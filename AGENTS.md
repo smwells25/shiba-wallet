@@ -285,7 +285,46 @@ Full records: docs/phases/phase-28.md (grep it for the item or pass).
       (commit 8ea90f5; engine 1,452, app 12,375 across 69 suites).
       Unverified: everything on a device; the Spanish drafts.
 
-Still open in the phase 28 plan: item 0 (the estimate stand-in was not
-shown to run during a real burst); items 1, 2 and 5 are built but not
-yet seen on the emulator; item 3's Stargate retry; item 6 (the iOS third
-pass); item 7 (the refresh). Item 4 was done in pass p28-emu1.
+- [x] Emulator pass p28-emu2 (2026-11-23, Metro at 41b489d; nothing
+      signed): the signet switch, the over-limit alert's "Nothing was
+      signed.", the Spanish screens and the pre-prompt busy lines seen. Its
+      "Bridge Review hangs" finding was wrong (no provider was chosen; see
+      p28-emu3); the estimate stand-in left nothing observable.
+- [x] The p28-emu2 fixes — sendCalls reports which gas estimate it used
+      and the app says so when the stand-in was used; the Start busy line
+      under Start; ten Spanish ids (commit 5caf6f6; engine 1,453, app
+      12,425 across 69 suites). Unverified: everything on a device.
+- [x] Emulator pass p28-emu3 (2026-11-23): no Bridge hang; the three CCTP
+      confirm lines of item 5 seen; a 0.1 USDC burn from the Kernel on Base
+      Sepolia and its mint on Arbitrum Sepolia.
+- [x] The Bridge form fix — a provider tap lands with the keyboard open, a
+      line above the disabled buttons, a 60-second bound on quotes (commit
+      3b359a7; engine 1,453, app 12,444 across 69 suites). Unverified: the
+      timeout sentence on a device, the Spanish drafts.
+- [x] Emulator pass p28-emu4 (2026-11-23, Metro rebuilt at 3b359a7): the
+      Bridge form fix and the p28-emu2 fixes seen in English and Spanish;
+      four Lend sends from the Kernel never used the estimate stand-in; the
+      ERC-7677 USDC-fee send completed (1.702806 USDC). Findings: the Lend
+      form swallows a tap with the keyboard open; a stale busy line.
+- [x] The p28-emu4 fixes — six screens with text fields take one tap with
+      the keyboard open; the last pre-prompt line says "then waiting for
+      your approval on this device" (commit 886738f; engine 1,453, app
+      12,453 across 69 suites). Not done: the Spanish leftovers of
+      p28-emu4.
+- [x] Pass p28-ios3 (2026-11-23, at 886738f; nothing signed): the p28-emu4
+      fixes seen on Android; the iOS third pass (item 6) saw the Bitcoin
+      warning and signet. Its smart-account send was not done: a throwaway
+      wallet has no bundler endpoint. iOS findings, not fixed: the keyboard
+      covers the focused field; the name field still shows "Passwords".
+
+Still open in the phase 28 plan: item 0 (the stand-in reports itself but
+did not fire in the four sends of p28-emu4); item 2's pending card, its
+prompt and any signet transaction (they need a new account and signet
+coins); item 1's cold-signing, guardian and passkey paths (they need a
+watch-only account and guardians); the busy lines on iOS (item 6; they
+need a bundler endpoint for a throwaway wallet, the Chairperson's
+call); the two iOS findings of p28-ios3; the Spanish leftovers of
+p28-emu4; the timeout sentence on a device; item 3's Stargate retry;
+item 7 (the refresh; row 19 was proven in p28-emu1 and its row still
+says built). Item 4 was done in pass p28-emu1. Metro's worktree is at
+886738f. An unrecorded Simulator device "shiba-ios-p28" exists.

@@ -254,3 +254,446 @@ entries were moved verbatim from AGENTS.md on 2026-11-20.
       hold). Agent slips: its baseline run overlapped its edits (the brief's
       counts used); a mutant restore reverted a lint fix, caught and
       re-applied before the green run.
+A NOTE ON THE HASHES BELOW (2026-11-30): the records from pass p28-emu2 on
+were first committed locally as five separate record commits between the
+three code commits. Before the push they were combined into one record
+commit placed after the code commits, at the Chairperson's choice, so the
+code commits were rebuilt and their hashes changed. Every hash below is a
+commit on main; where a pass ran on a tree that held a since-combined
+record commit, the hash named is the code commit with the same app and
+engine code.
+
+- [x] EMULATOR PASS p28-emu2 — THE SIGNET SWITCH, THE OVER-LIMIT ALERT, THE
+      SPANISH SCREENS AND THE PRE-PROMPT BUSY LINES SEEN; THE BRIDGE NEVER
+      REACHED A CONFIRM (reported as a hang, CORRECTED by pass p28-emu3: no
+      provider was chosen); NOTHING SIGNED (2026-11-23 18:09–19:50 UTC; Expo Go on emulator
+      37.1.11, a cold boot (the quick-boot snapshot did not load under
+      swangle), Metro from wt-app at 41b489d, 2,468 modules; the Mac's screen
+      was not locked; the REAL wallet; 6 prompts, every title read before it
+      was answered, 4 cancelled on purpose; NO transaction on any network; no
+      repository file touched; .dev-wallet never read; the driver's report
+      was returned as a message, its screenshots and masked dumps are in the
+      session scratchpad p28-emu2/). STATE ON ARRIVAL differed from the
+      p28-emu1 end state: the language was Español, "Use Bitcoin signet" was
+      already on, and Accounts 1 to 3 already had signet addresses in the
+      public cache — the emulator was used with item 2's code after
+      p28-emu1 and that use is not recorded (the Chairperson was asked).
+      (A) ITEM 2, SEEN: the on-note and off-note as written; the Bitcoin row
+      "Bitcoin signet" / "Bitcoin signet: test BTC, no value" / "Balance 0
+      test BTC" with no fiat value; Receive "Receive test BTC" with the
+      banner "TESTNET — Bitcoin signet is on. Amounts are test BTC, not real
+      funds." and Account 1's address
+      tb1qa5ppugvt2d2x66wtcrvdgpacz5gq490l2yatmw (m/84'/1'/0'/0/0); Activity
+      "Bitcoin signet activity" / "No transactions found for this address.";
+      Max refusing without a recipient and then with "No spendable coins on
+      this address."; a bc1 recipient refused on signet ("Bitcoin signet:
+      segwit address "bc1q…" is not valid on this network", read from a
+      screenshot) and a tb1 recipient refused on mainnet; with the switch off
+      the mainnet row back and the Bitcoin mainnet Send form's sentence
+      exactly as written, the Ordinals and Runes warning below it. NOT SEEN:
+      off by default, the pending card "Work out the signet address" and its
+      prompt (the addresses were already derived), any signet transaction
+      (the balance is 0: the CTO read the address on blockstream.info/signet,
+      tx_count 0, on 2026-11-23; the driver read the same on
+      mempool.space/signet). (B) ITEM 5, SEEN: with a limit of 0.0001 test
+      ETH per 1 hour a 0.0002 send was refused with NO prompt and the alert
+      ends "Nothing was signed." ("No se firmó nada." in Spanish); the limit
+      removed behind its prompt; in Spanish the Spending limits screen ("El
+      intervalo es móvil: un envío cuenta durante 1 hora después de
+      enviarse.", the chips 1 hora / 24 horas / 7 días / 30 días /
+      Personalizado), "No se envió" / "Autenticación cancelada.", the preview
+      and risk headings, Home's Solana devnet card and the two developer
+      switch rows. NOT SEEN: all three CCTP confirm lines (finding 1). (C)
+      ITEM 1, SEEN: on the ERC-7677 USDC-fee confirm (Ethereum Sepolia, a
+      0.00001 test ETH send from the Kernel) "Bundler gas estimate passed
+      with Pimlico’s paymaster terms.", and after the tap, in order,
+      "Checking the bundler’s gas estimate before asking you to approve. This
+      can take up to about half a minute; nothing has been signed.", then
+      "Running the last checks before asking you to approve; nothing has been
+      signed.", then the device prompt (about 7 to 11 s after the tap; a
+      screen recording with a variable frame rate); the prompt was cancelled
+      because the fee's worst case, 3.22095 USDC, was above the pass's 1 USDC
+      bound, so no bundle exists; a new recurring payment's Start showed
+      "Starting the clock now and asking the bundler again…" and the busy
+      line before its prompt, cancelled, nothing started. NOT REACHABLE on
+      this wallet: cold signing (no watch-only account), guardian recovery
+      (no guardians), passkeys (Expo Go). NOT RUN: TalkBack. (D) ITEM 0 —
+      NOTHING OBSERVABLE: when the send-time estimate throws
+      ImpossibleGasEstimateError, packages/chains-evm/src/smart-account.ts
+      (about lines 597–610, read by the CTO) uses the pre-checked estimate
+      without recording it; sendCalls returns only the hash and the
+      operation, nothing is logged and the chain cannot tell the two cases
+      apart, so no burst was attempted and nothing was spent. FINDINGS: (1)
+      AS REPORTED, AND WRONG (see pass p28-emu3 below: the driver's own dumps
+      show the provider row unchecked and the buttons reading "Get quotes",
+      so no quote was ever requested; the CTO passed the report on without
+      checking those dumps): THE BRIDGE REVIEW HANGS with no message — Base Sepolia, USDC, Circle
+      CCTP, 0.1 USDC, three runs (the Kernel to Arbitrum Sepolia over 6 and
+      over 4 minutes, the regular account to OP Sepolia over 3), both
+      buttons disabled, no error and no timeout, while a Send Review on Base
+      answered in 7 s; the same routes worked in p28-emu1 at 924cdfb; not
+      diagnosed in this pass (pass p28-emu3 dispatched); (2) the unrecorded
+      use above; (3) on the recurring payment's Start the busy line sits
+      below the fold, its second half under the TESTNET banner; (4) English
+      left on Spanish screens outside the "stays English" list: the Settings
+      → Tokens hint sentence and "Find my tokens", the chip "test ETH
+      (network coin)", "SAVED CONTACT" / "Saved contact", Home's account-card
+      accessibility label (from a dump, not heard); (5) uiautomator again
+      drops text that contains straight quotes; (6) Expo Go's floating Tools
+      button covers the "Use Solana devnet" switch at some scroll positions
+      (Expo's overlay, not the app); (7) the quick boot did not load; (8) a
+      note: the ERC-7677 worst-case fee for a 0.00001 test ETH send is
+      3.22095 USDC. A fix slice for (3), (4) and the item 0 signal was
+      dispatched. Driver slips: one BACK closed the Send form, an amount
+      typed into the recipient field once (refused by the form), text typed
+      once with no field focused; nothing was sent. END STATE: Home, Ethereum
+      Sepolia, Account 1, devnet OFF, signet OFF, language System, light
+      mode, TalkBack OFF, IME ADBKeyboard, no limit, nothing recurring;
+      screen protection OFF by inference only (adb screenshots worked).
+- [x] The pass p28-emu2 fixes — THE ESTIMATE STAND-IN REPORTS ITSELF, THE
+      START BUSY LINE STAYS IN VIEW, TEN MORE SPANISH IDS (commit 5caf6f6; 41
+      files, +1,008 / −92, one new — the golden fixture
+      app/scripts/fixtures/i18n-seventh-pass-golden.json; no new dependency;
+      engine 1,452 → 1,453 (smart-account.test 61 → 62), check-aa 479 → 496,
+      check-i18n 234 → 254, check-pending 391 → 399, check-subscriptions 203
+      → 206, check-dca 175 → 177; offline runner ALL GREEN in the CTO's
+      isolated worktree on 41b489d plus this record, with --skip-bundle,
+      after an engine
+      rebuild: engine 1,453, app 12,425 across 69 suites, lint 0/0, tsc
+      clean; the staged patch id f4e512f5aff9 equal to the verified
+      worktree's; eleven hand mutants and the in-suite mutants caught by the
+      agent; the CTO read the engine hunk; not seen on a device). (a) ITEM 0:
+      SmartAccountClient.sendCalls returns gasEstimateSource, 'pre-checked'
+      only when the pre-checked estimate replaced an impossible send-time
+      answer, otherwise 'send-time'; it only reports — a new engine test pins
+      that the stand-in and a fresh answer with the same numbers give the
+      same signed operation, hash and requests; cold signing never passes a
+      pre-checked estimate. The app carries the value through sendAa,
+      sendSessionCalls, submitGuardianRecovery and sendPasskeyCalls, keeps it
+      with the pending record as one optional key (gasEstimate:
+      'pre-checked'; old records parse unchanged) and, only when the stand-in
+      was used, shows aa.gasStandIn.sent — "The bundler’s gas estimate at
+      send time was unusable, so the estimate checked before you approved was
+      used for this operation’s gas limits. Nothing else changed." — under
+      the hash on 13 result views and on Activity's pending card. NOT
+      COVERED: the Bridge result view (the Bridge screen was being changed
+      separately; its pending card still shows the sentence); the result
+      views read an in-memory set of 64 hashes that an app restart empties,
+      after which only the pending card shows it. (b) FINDING 3: on the
+      subscription, recurring payment and recurring swap reviews Start stays
+      in place, disabled, with the busy line directly under it, as on the
+      Send screen's smart-account confirm; no scroll-into-view was added, so
+      a Start tapped at the very bottom edge could still leave the line below
+      the fold. (c) FINDING 4: ten ids migrated with Spanish drafts —
+      settings.tokens.fee and feeUsdc, tokens.find.title and again,
+      limits.token.native ("{symbol} (moneda de la red)"), contacts.saved,
+      and the four account-switcher accessibility labels; the "Find my
+      tokens" left inside the Spanish settings.tokens.perNetwork draft now
+      reads “Buscar mis tokens”. THE SECRET SCAN REFUSED THE FIRST COMMIT:
+      one line of the new golden fixture (the Ethereum Sepolia token list,
+      which prints Circle's public Sepolia USDC address) equalled a line of
+      a local private file; the scan and its allow list were left alone, the
+      CTO removed that one case (13 → 12; the Base Sepolia, Arbitrum Sepolia
+      and mainnet cases cover the same function), the scan then passed and
+      the runner was repeated on the revised patch (the agent's patch id was
+      5a4bb46ab879). UNVERIFIED: everything on a device; that the stand-in
+      fires on a real send; the Spanish drafts.
+- [x] EMULATOR PASS p28-emu3 — NO BRIDGE HANG; THE THREE CCTP CONFIRM LINES
+      SEEN; A BURN FROM THE KERNEL AND A MINT TO IT (2026-11-23 about
+      19:55–20:45 UTC; Expo Go, Metro from wt-app at 41b489d and, after a
+      reload, 41b489d plus the bridge fix; the REAL wallet; 3 prompts, each
+      title read first, none cancelled; .dev-wallet not read by the driver;
+      THE CTO RE-READ both receipts on two RPCs per network and the p28-emu2
+      dumps). THE "HANG" OF p28-emu2 WAS NOT A HANG: on the same code every
+      Review answered within about 6 s (the regular account to OP Sepolia,
+      the Kernel to Arbitrum Sepolia and to OP Sepolia); the earlier pass's
+      own dumps show the CCTP row with checked=false, the hint "One provider
+      serves this route; choose it to continue." and the buttons reading
+      "Get quotes", and the buttons are disabled while no provider is
+      chosen, so no quote was requested. REPRODUCED: with the amount field's
+      keyboard open, one tap on the provider row only closed the keyboard and
+      chose nothing. Not a regression (924cdfb gates the buttons the same
+      way). The choice is also cleared, by design since 8110b7b, when the
+      destination, asset or network changes or the screen is reopened.
+      Reachability from inside the emulator was normal. THE CONFIRM LINES OF
+      ITEM 5: (i) the Kernel's burn confirm on Base Sepolia shows the row
+      "Total test ETH (worst case)" (0.0000048628482 test ETH); (ii) no
+      first-mint paymaster sentence for an OP Sepolia destination where the
+      Kernel holds 0 USDC; (iii) the mint confirm reads "This mint pays 0.1
+      USDC to Account 1’s smart account
+      (0xD31c2C54F21684eE2026a6C41e391130BdEeD8FA), the recipient written
+      into the burn, not to the account sending it (Account 1
+      (0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F)). The balance-change
+      preview below is simulated for the sending account only, so it does
+      not show the USDC arriving." TRANSACTIONS: the burn of 0.1 USDC from
+      the Kernel on Base Sepolia, bundle
+      0xe57849bd57ac93bc118b3435b6aa15db9771d7eb5bdb30f7a7accccef129327a,
+      block 62715479, 227,327 gas, 9 logs; Circle's attestation first seen
+      complete about 1,344–1,374 s after the burn block; the mint from
+      Account 1 on Arbitrum Sepolia,
+      0x5dab1a47acce36cc40fc0bcddba69577fa2338c5d655ac2d53e53786a589fa51,
+      block 332079637, 154,169 gas, 4 logs; the Kernel's Base USDC
+      21,166,350 → 21,066,350 and its Arbitrum USDC 1,045,442 → 1,145,442
+      (the driver's reads). A FINDING WITHDRAWN: the driver first reported
+      that "Running the last checks before asking you to approve; nothing has
+      been signed." stays on screen while the operation is signed and sent.
+      Asked for its evidence, it had one uiautomator dump, not kept, taken
+      5 to 11 s after the fingerprint and 2 to 8 s before the app recorded
+      the send: it shows the confirm view with that line and the disabled
+      button, and no "Signing and submitting to the bundler…". The Bridge
+      confirm draws the line only while the phase is not 'aa-sending' and
+      sets that phase as soon as the device check returns, so the dump shows
+      at most that the prompt's result had not yet reached the app on a slow
+      emulator (or a stale accessibility tree); nothing had been signed, so
+      the sentence was not untrue. No defect is recorded. Driver slips: it ran the repository's secret scan in its
+      worktree unasked (it printed no value); a filtered dump line printed
+      Account 1's public address. END STATE: Home, Ethereum Sepolia, Account
+      1, devnet and signet OFF, IME ADBKeyboard, TalkBack OFF; language,
+      theme, screen protection and limits not re-read; Metro still serves
+      41b489d plus the first bridge patch, not HEAD.
+- [x] The Bridge form fix — A PROVIDER TAP LANDS WITH THE KEYBOARD OPEN, THE
+      DISABLED BUTTONS SAY WHY, QUOTES ARE BOUNDED (commit 3b359a7; 7 files,
+      +301 / −14, app only; check-bridge 446 → 463, check-i18n 254 → 256; the
+      driver's patch, cut against 41b489d, was rebased by the driver onto
+      5caf6f6 keeping both string blocks; offline runner ALL GREEN in the
+      CTO's isolated worktree on 5caf6f6 with --skip-bundle: engine 1,453,
+      app 12,444 across 69 suites, lint 0/0, tsc clean; the staged patch id
+      70ca08766dff equal to the verified worktree's and the driver's; six
+      scripted and six hand mutants caught; the pre-commit scan clean). The
+      form's scroll view takes keyboardShouldPersistTaps "handled" (as the
+      Swap form does); bridge.form.chooseProviderFirst — "Get quotes and
+      Review stay off until you choose a provider under “Choose a provider”
+      above." — is drawn right above the disabled buttons while a provider
+      could be chosen and none is; Review on both paths and each Get quotes
+      row run under withBridgeQuoteDeadline (60 s, the size of the Activity
+      page bound), which ends with bridge.quote.timeout — "The quote was
+      stopped: no answer came within {seconds} seconds. Nothing was signed or
+      sent. Try again in a moment." — and drops a late answer; ordinary
+      JSON-RPC reads had no bound (the engine's transport bounds broadcasts
+      only). SEEN ON THE EMULATOR (on 41b489d plus the first patch): one tap
+      on the provider row with the keyboard up selects it; the new line
+      shows and goes. UNVERIFIED: the timeout sentence on a device, the
+      Spanish drafts, TalkBack's reading of the new line.
+- [x] Emulator pass p28-emu4 — THE BRIDGE FORM FIX AND THE P28-EMU2 FIXES
+      SEEN AT HEAD; THE STAND-IN DID NOT FIRE IN FOUR SENDS; THE ERC-7677
+      SEND COMPLETED (2026-11-23, about 21:07–22:17 UTC; one driver; Expo Go
+      on the AVD "shiba"; Metro's worktree removed and rebuilt at 3b359a7,
+      2,468 modules; the real wallet; seven device prompts, each title read
+      before it was answered, one cancelled on purpose; no repository file
+      changed). The CTO checked each claim below against the pass's numbered
+      dumps and screenshots and re-read the five receipts and the end
+      balances on two public RPCs each; what it did not check is marked.
+      THE BRIDGE FORM (3b359a7), ENGLISH AND SPANISH: with no provider chosen
+      on Base Sepolia → Arbitrum Sepolia, the line "Get quotes and Review
+      stay off until you choose a provider under “Choose a provider” above."
+      sits directly above Get quotes and Review, both disabled; with the
+      amount field focused and the keyboard shown, ONE tap on "Circle CCTP
+      (USDC)" checks the row and leaves the field focused; the line is then
+      gone and both buttons are enabled; Review reached "Step 1 of 2 —
+      Approve exactly the amount" within about 2 to 5 s (nothing approved).
+      In Spanish the line reads "Obtener cotizaciones y Revisar siguen
+      desactivados hasta que elijas un proveedor en «Elige un proveedor»,
+      más arriba." with both buttons disabled, and it goes when the provider
+      is chosen. The 60-second timeout sentence was not provoked. THE
+      RECURRING START (5caf6f6): on a recurring payment review (Base
+      Sepolia, 0.00001 test ETH, every 2 minutes, 3 payments) the Start
+      button stays in place, disabled, with "Checking the bundler’s gas
+      estimate before asking you to approve. This can take up to about half
+      a minute; nothing has been signed." directly under it and fully above
+      the test-network banner (screenshot and a screen recording); "Running
+      the last checks…" and "Starting the clock now…" were not caught (the
+      recording has gaps of up to about 0.5 s). The prompt was cancelled:
+      "Not granted" / "Authentication cancelled.", and Sessions lists
+      nothing. The subscription and recurring-swap reviews were not run.
+      THE SPANISH IDS OF 5caf6f6: the Settings → Tokens hint with its USDC
+      fee sentence, "Buscar mis tokens" as a heading, the limit chip "✓ test
+      ETH (moneda de la red)", "Contacto guardado" on the Send form, and
+      TalkBack's "Cuenta activa: Account 1. Cambiar de cuenta. Button" on
+      the account card. STILL ENGLISH UNDER ESPAÑOL (seen): the account
+      card's "Switch ▾"; the account sheet ("What is backed up?", "More
+      accounts below — scroll the list.", "Import a private key", "Manage
+      accounts", "Close", the multisig line, "On Ethereum Sepolia"; the
+      driver's reading of a screenshot, not re-read by the CTO); most of the
+      Tokens screen ("Tracked tokens on Base Sepolia", the intro, "USDC · 6
+      decimals", the two paragraphs under "Buscar mis tokens", the
+      accessibility labels "Send USDC" and "Remove USDC from tracked
+      tokens"; "Add a token" and its form are the driver's reading); the
+      contacts picker ("Base Sepolia contacts", "The picked address is
+      checked exactly like a typed one…", "Close"); the Bridge provider
+      card's "There is no refund…" and "Circle documents…" paragraphs (the
+      driver's reading). ITEM 0, THE ESTIMATE STAND-IN: four Lend
+      operations of 0.1 USDC from the Kernel
+      (0xD31c2C54F21684eE2026a6C41e391130BdEeD8FA) on Arbitrum Sepolia,
+      about 2.5 to 3 minutes apart (supply, withdraw, supply, withdraw
+      all). The stand-in sentence is in no result view and on no Activity
+      card: in these four sends the bundler's send-time estimate was usable
+      every time, so the stand-in was not exercised. Item 0 stays open; a
+      run under heavier bundler load was not tried. The four, each status 1
+      with its UserOperationEvent success 1 on sepolia-rollup.arbitrum.io
+      and publicnode: userOp 0xd55a16bc…080e71be in transaction
+      0x2583f1b6f919ac52a03b44915fe82040361a94e8e79a34bff529ffce5abaea7f
+      (block 332093671, 316,046 gas, nonce 12); 0x6014c4cb…1b9b40d0 in
+      0x651e4df51bf256cef27ec186216f43bd59e4cf3b6a637bb09265dde34428e698
+      (block 332094508, 292,527 gas, nonce 13); 0xdc70de6d…25004b5d in
+      0x6830adc42cbc52e4f6427883a6b4963970257a3693ef7430e86f58d5214bd9bb
+      (block 332095095, 316,034 gas, nonce 14); 0x813cd6ae…42b19e1e in
+      0xadc896f557331e3055d04ecf080a8b3ecce32bbeb22a22f9288c2f3c2f5b943c
+      (block 332095680, 292,868 gas, nonce 15); fees 0.000026293832944 test
+      ETH in all. Afterwards the Kernel holds 1,145,442 USDC base units and
+      0 of the aToken, as before the pass. THE ERC-7677 USDC-FEE SEND
+      (Ethereum Sepolia, 0.00001 test ETH to the burn address): the confirm
+      read "up to 3.197854 USDC" and "Bundler gas estimate passed with
+      Pimlico’s paymaster terms."; TalkBack spoke "Checking the bundler’s
+      gas estimate before asking you to approve. This can take up to about
+      half a minute; nothing has been signed." once and "Running the last
+      checks before asking you to approve; nothing has been signed." once
+      (the second about 8 s after the prompt window had taken focus; the
+      speech log shows it right after the first, long line and a usage
+      hint, so it was probably waiting in TalkBack's queue, which was not
+      tested; the driver's own dump then suspended TalkBack for about
+      10 s); the result view read "Included
+      on-chain — succeeded." and "Network fee charged: 1.702806 USDC" (the
+      driver's reading of a screenshot; the Activity row's "−1.702806 USDC"
+      is in a dump). Transaction
+      0xf885c46449ca2d205a557c471f68087c171936ac2be7bed442c7ad713f6f03a5,
+      block 12198473, status 1, 335,488 gas, 7 logs, userOp
+      0xff152ca8f9bead1963437e7f1d1f6f2d039bc819ffac828b6c49c3d4d6f657af,
+      nonce 42, success 1 (publicnode and Tenderly); the Kernel's USDC
+      23,685,052 → 21,982,246. No stand-in sentence there either.
+      FINDINGS: (1) THE LEND FORM SWALLOWS THE FIRST TAP ON REVIEW WHILE THE
+      AMOUNT KEYBOARD IS OPEN (three of three): the tap closes the keyboard
+      and moves the button, and a second tap opens the review. LendScreen's
+      form scroll view does not set keyboardShouldPersistTaps, the same
+      cause the Bridge form had; the Send form took one tap. (2) ON THE LEND
+      SMART-ACCOUNT CONFIRM, "RUNNING THE LAST CHECKS BEFORE ASKING YOU TO
+      APPROVE; NOTHING HAS BEEN SIGNED." IS STILL DRAWN 6 TO 10 S AFTER THE
+      FINGERPRINT (a screenshot on each of the four sends, this time kept),
+      before "Signing and submitting to the bundler…" replaces it. The
+      screen draws the line until the device check returns to the app, so
+      nothing has been signed while it shows and "nothing has been signed"
+      is true; "before asking you to approve" is out of date once the
+      prompt is up or answered. This is the observation withdrawn for want
+      of evidence in pass p28-emu3, now with evidence, and it is a wording
+      defect, not a signing one. (3) The Spanish leftovers above. (4)
+      uiautomator again dropped a paragraph that contains straight quotes.
+      TOOLING: with TalkBack on, adb taps activate at once, so focus was
+      moved with a uinput keyboard; a uiautomator dump suspends TalkBack
+      while it runs. NOT REACHABLE WITHOUT THE CHAIRPERSON: the signet
+      pending card (needs a new account), the cold-signing line (needs a
+      watch-only account), guardian recovery (no guardians are set up).
+      Driver slips: two taps meant to focus the account card opened the
+      account sheet (closed; Account 1 stayed active); its masking helper
+      left the first six characters of what it reports as the app's
+      built-in WalletConnect project id (a constant in
+      app/src/wallet/walletconnect.ts) in nine scratch dumps and once in
+      its own output, since fully masked; it read nothing under
+      .dev-wallet. END STATE (each read): Home, Ethereum Sepolia, Account 1,
+      devnet and signet OFF, language System ("In use now: English."),
+      TalkBack OFF, screen protection OFF (the switch), no limit on Base or
+      Ethereum Sepolia, nothing recurring on Base Sepolia, no Aave
+      position; Metro serves the worktree at 3b359a7.
+- [x] The p28-emu4 fixes — FORMS TAKE ONE TAP WITH THE KEYBOARD OPEN; THE
+      LAST PRE-PROMPT LINE STAYS TRUE WHILE THE PROMPT IS UP (commit
+      886738f; 12 files, +76 / −12, app only; written by the CTO in the main
+      checkout; offline runner ALL GREEN with --skip-bundle: engine 1,453,
+      app 12,453 across 69 suites, lint 0/0, tsc clean; check-notes 229 →
+      238; the pre-commit scan clean). FINDING 1: the form scroll views of
+      Lend, Staking and the Solana token send, the Tokens and Solana tokens
+      screens and Settings take keyboardShouldPersistTaps "handled" (React
+      Native's default swallows the first tap outside a focused field to
+      close the keyboard). check-notes now sweeps every file under
+      src/screens and src/components: a ScrollView whose own JSX holds a
+      <TextInput must pass taps through; Settings is pinned by name (its
+      fields are inside child components); six mutants, one per changed
+      screen, are caught. The sweep is lexical: a field inside a child
+      component of some other screen is not seen by it. FINDING 2:
+      aa.prePrompt.final now reads "Running the last checks, then waiting
+      for your approval on this device; nothing has been signed." (Spanish
+      draft: "Haciendo las últimas comprobaciones y esperando después tu
+      aprobación en este dispositivo; no se ha firmado nada."). No stage or
+      timing changed. NOT DONE: the Spanish leftovers of pass p28-emu4 (the
+      account sheet, the Tokens screen, the contacts picker, the Bridge
+      provider card, "Switch ▾"). UNVERIFIED: everything on a device,
+      including that a button tapped on these screens now leaves the
+      keyboard open where it used to close it; the Spanish draft.
+- [x] Pass p28-ios3 — THE P28-EMU4 FIXES SEEN ON ANDROID; THE iOS SIMULATOR
+      THIRD PASS (ITEM 6) WITHOUT ITS SMART-ACCOUNT SEND (2026-11-23,
+      22:38–23:45 UTC; one driver; Metro's worktree rebuilt at 886738f,
+      2,468 modules; nothing signed or sent on either device; no
+      transaction; no repository file changed). The CTO checked the claims
+      below against the pass's dumps, screenshots and text captures; what
+      it did not check is marked. ANDROID (the real wallet, two prompts:
+      the unlock, and "Supply 0.1 USDC to Aave from your smart account",
+      cancelled): the bundle holds the new sentence once and the old ending
+      not at all. (A1) On the Lend form on Arbitrum Sepolia, with the
+      amount field focused and the keyboard shown, ONE tap on Review opened
+      the review ("YOU SUPPLY 0.1 USDC"); pass p28-emu4 needed two, three
+      times of three. (A2) On the confirm, a recording shows "Checking the
+      bundler’s gas estimate before asking you to approve. This can take up
+      to about half a minute; nothing has been signed." for about 0.7 s,
+      then "Running the last checks, then waiting for your approval on this
+      device; nothing has been signed." until the prompt's secure window
+      blanked the recording; after the cancel that line was drawn for
+      about another 0.3 to 0.5 s (the driver's frame times), then "Not
+      sent" / "Authentication cancelled.". How long it stays after an
+      ACCEPTED prompt was not looked at again. (A3) On the Tokens screen
+      (Base Sepolia), with "abc" typed and the keyboard open, one tap on
+      "Look up token" produced "An Ethereum address is 0x followed by
+      exactly 40 hex characters." with the field still focused; no token
+      was added. The button sat partly under the test-network banner. END
+      STATE (each read by the driver; the switches, the language and Home
+      re-read by the CTO in the dumps): Home, Ethereum Sepolia, Account 1,
+      devnet and signet OFF, language System, screen protection OFF,
+      TalkBack OFF, no Aave position, nothing recurring; Metro serves the
+      worktree at 886738f. iOS (a Debug Simulator build from 886738f in the
+      worktree wt-ios3: prebuild 3.5 s, pod install 59 s with "[QuickCrypto]
+      ✅ Static OpenSSL ready", xcodebuild "BUILD SUCCEEDED" in about 11
+      minutes, the app 138 MB x86_64, all as the driver reports; a new
+      device "shiba-ios3", iPhone 17 on iOS 26.5, because the second pass's
+      device no longer exists; its own Metro on 8083; a THROWAWAY wallet
+      with a new phrase, captured only into a 0700 folder, never printed,
+      removed with rm -P after the in-app wipe; driven by screenshots, text
+      recognition and synthetic clicks). (B1) THE NAME FIELD'S TAG DOES NOT
+      DO WHAT cfb9f39 HOPED: on Import a private key, with "Account name
+      (optional)" focused, iOS still shows its "Passwords" bar above the
+      keyboard (a screenshot; the driver typed one letter and saw it land in
+      the name field). The private-key field shows the bar too (that it was
+      the focused field is the driver's inference from the keyboard
+      layout). The source comment already called the tag an inference.
+      Simulator only. (B2) BITCOIN: the mainnet Send form's header reads
+      "Bitcoin • Mainnet • from Account 1 (bc1q…)" with the full Ordinals
+      and Runes warning; with Ethereum Sepolia chosen it adds "This send is
+      on Bitcoin mainnet, with real funds. The TESTNET banner at the bottom
+      of the screen is about the Ethereum network chosen in Settings →
+      Developer, not about this send." and the Sepolia banner is still
+      drawn (the plan's wording was "no longer shown"; item 2 built the
+      sentence instead). With "Use Bitcoin signet" on: the banner "TESTNET
+      — Bitcoin signet is on. Amounts are test BTC, not real funds.", the
+      header "Bitcoin signet • TESTNET • from Account 1 (tb1q…)", and no
+      Ordinals warning; Home's signet row and the switch's notes are the
+      driver's reading. Signet was turned off again. No Bitcoin
+      transaction. (B3) THE BUSY LINES ON iOS: NOT DONE. A new wallet has no
+      bundler endpoint, so its Send form offers no smart-account option
+      (seen), and the only bundler endpoints on this Mac are in the dev
+      wallet's files and in the real wallet's Settings, which a driver may
+      not read. The driver did not choose a public bundler on its own and
+      did not fund the throwaway wallet. This needs the Chairperson: a
+      bundler endpoint for a throwaway wallet. FINDINGS ON iOS: (1) the
+      Passwords bar, above. (2) THE KEYBOARD COVERS THE FOCUSED FIELD: on
+      Import a private key the focused field stays under the keyboard, and
+      on the Tokens screen the address field and "Look up token" are both
+      under it and a drag does not bring them up (screenshots). Import a
+      private key already wraps its scroll view in a KeyboardAvoidingView
+      with "padding" on iOS, so that alone is not enough there; the Tokens
+      screen has nothing. No fix was written: it needs the Simulator to
+      try it. (3) With the keyboard open, one tap on the visible "Find my
+      tokens" button landed (the 886738f change on iOS). Not fixed in this
+      pass: any of the three. ALSO FOUND: a Simulator device "shiba-ios-p28"
+      with the app installed, made on 2026-11-16 or 17, that no record
+      mentions; it was left alone. KEPT: the worktree wt-ios3 (2.5 GB) and
+      its derived data (3.2 GB) in the scratchpad, the device shiba-ios3
+      shut down, "Connect Hardware Keyboard" ticked again. Driver slips: a
+      mistyped tap coordinate and a Back tap under an alert on Android, no
+      visible effect; one tool call (a scroll to show the empty bundler
+      field) was refused by the permission check and nothing was captured.
+      NOT VERIFIED: everything in B3; a real iPhone; any spoken line.
