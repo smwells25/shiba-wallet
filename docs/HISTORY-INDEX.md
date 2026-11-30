@@ -1,8 +1,10 @@
 # Phase index — what each closed phase delivered
 
-One bullet per phase, moved verbatim from AGENTS.md on 2026-11-20. Full
+One bullet per phase; those of phases 1 to 27 were moved verbatim from
+AGENTS.md on 2026-11-20. Full
 records: docs/HISTORY.md (phases 1 to 12) and docs/HISTORY-phases-13-27.md
-(phases 13 to 27; grep it, never read it whole). Many commit hashes
+(phases 13 to 27; grep it, never read it whole); from phase 28 on,
+docs/phases/phase-NN.md. Many commit hashes
 recorded there are pre-rewrite: look every hash up in the git-ignored
 .local/history-rewrite-2026-11-03-commit-map.tsv before checking
 anything out (the rule is in AGENTS.md, under the read-first table).
@@ -85,3 +87,9 @@ anything out (the rule is in AGENTS.md, under the read-first table).
   smart-account confirm, the Bitcoin inscriptions warning, the Aave pins
   in verify-pins.mjs. Its status section is the last section of
   docs/HISTORY-phases-13-27.md.
+- Phase 28: the pre-prompt estimate on the remaining smart-account paths
+  and cold signing, a Bitcoin signet switch, CCTP from and to the smart
+  account and the first OP Sepolia route, an Ethereum spending limit
+  proven on a real send (feature 19, 64 of 99 proven live), the Bridge
+  and keyboard form fixes, more Spanish drafts, the iOS third pass. Full
+  record and closing status: docs/phases/phase-28.md.

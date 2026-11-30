@@ -6,8 +6,9 @@ Read it fully before doing any work, then the rule file your task needs
 one that talks to the Chairperson (the user) and dispatches subagents.
 The CTO updates this file after each verified slice or pass (see Record
 keeping); a subagent edits it only when its brief says so.
-The full record of phases 1 to 12 lives in docs/HISTORY.md and of phases
-13 to 27 in docs/HISTORY-phases-13-27.md, with a one-bullet index in
+The full record of phases 1 to 12 lives in docs/HISTORY.md, of phases
+13 to 27 in docs/HISTORY-phases-13-27.md and of each later phase in
+docs/phases/phase-NN.md, with a one-bullet index in
 docs/HISTORY-INDEX.md; this file keeps the rules, the decisions, the open
 decisions and holds, and the current phase.
 
@@ -84,7 +85,7 @@ docs/                      Plain-English documents for leadership & engineers
   HISTORY.md / HISTORY-phases-13-27.md
                            Full records of phases 1–12 and 13–27 (grep the
                            second; it is about 1.5 MB)
-  phases/phase-NN.md       Full records of the current phase
+  phases/phase-NN.md       Full records of phase 28 and each later phase
   agent-rules/             Rules read only for their task: EMULATOR.md,
                            VERIFY_AND_COMMIT.md,
                            SECRETS_AND_LIVE_SCRIPTS.md
@@ -173,7 +174,7 @@ Read the matching file BEFORE the task, and only then:
 | run any script under scripts/testnet, or anything else that needs a key | docs/agent-rules/SECRETS_AND_LIVE_SCRIPTS.md |
 | look up the current phase's slices and passes | docs/phases/phase-NN.md |
 | look up what a closed phase delivered | docs/HISTORY-INDEX.md |
-| look up a past pass, commit or finding | grep docs/HISTORY-phases-13-27.md (13 to 27; never read it whole) or docs/HISTORY.md (1 to 12) |
+| look up a past pass, commit or finding | grep docs/HISTORY-phases-13-27.md (13 to 27; never read it whole), docs/HISTORY.md (1 to 12) or docs/phases/phase-NN.md (28 on) |
 
 Many commit hashes recorded before 2026-11-03 are pre-rewrite and are
 not on main, and some later records repeat them. Look EVERY recorded hash
@@ -199,132 +200,74 @@ file its task does not need.
 
 ## Phase history
 
-Phases 1 to 27 are closed. One bullet per phase: docs/HISTORY-INDEX.md.
+Phases 1 to 28 are closed. One bullet per phase: docs/HISTORY-INDEX.md.
 Full records: docs/HISTORY.md (1 to 12), docs/HISTORY-phases-13-27.md
-(13 to 27; grep it, never read it whole).
+(13 to 27; grep it, never read it whole), docs/phases/phase-28.md (28;
+grep it for the item or pass; its closing status and its plan are the
+last two sections).
 
 ## Open decisions and holds (carried from the phase 26 to 28 records)
 
-Waiting on the Chairperson: the Bitcoin protect-only slice's two
-remaining inputs, the index and the test coins (docs/BITCOIN_ASSETS.md;
-the third, a test-network switch, was built in phase 28 item 2); Tropic
-Square section 12.1 and Stage 3 (docs/TROPIC_SQUARE.md, whose section
-10.1 lists the forbidden chip operations); the release signing key, audit firm, budget, C1 scope and
+Waiting on the Chairperson: the phase 29 plan (see Current phase); the
+Bitcoin protect-only slice's two remaining inputs, the index and the test
+coins (docs/BITCOIN_ASSETS.md); signet coins at Account 1's signet
+address (phase 28 item 2; no signet transaction has been sent); a bundler
+endpoint for a throwaway wallet in the iOS Simulator (the busy lines on
+iOS, carried from phase 28 item 6 by the Chairperson's choice of
+2026-11-30); Tropic Square section 12.1 and Stage 3
+(docs/TROPIC_SQUARE.md, whose section 10.1 lists the forbidden chip
+operations); the release signing key, audit firm, budget, C1 scope and
 git tag; address screening section 9 (docs/ADDRESS_SCREENING.md);
 docs/DURESS_WALLET.md section 8.5; whether Lend accepts an EIP-7702 owner;
 stash@{0}; Homebrew's rust and ruby; a glance at the emulator window;
-signet coins at Account 1's signet address (phase 28 item 2); whether
-Home should say that a Solana token send needs test SOL when an account
-holds none; explicit "Copy" accessibility actions for the mint and the
-Activity header address (both carried from the phase 26 status).
+whether Home should say that a Solana token send needs test SOL when an
+account holds none; explicit "Copy" accessibility actions for the mint
+and the Activity header address; whether to delete the local branch
+backup/p28-pre-squash (the history before the squash of 2026-11-30; never
+push it).
 On hold by the Chairperson: a native Spanish reviewer, the fiat off-ramp
 provider, the disclosure decision.
 Both ENS names expire on 2026-12-22 (0.613701 test USDC each to renew).
-The full phase 27 status is the last section of
-docs/HISTORY-phases-13-27.md.
 
-## Phase 28 plan (approved 2026-11-16 "everything else approved for phase 28"): the loose ends closed, a Bitcoin test-network switch, the bridging gaps, built rows proven
+Carried open from phase 28, none needing outside input unless it says so
+(the full list is the closing status in docs/phases/phase-28.md):
 
-Proposed by the CTO and approved by the Chairperson with one item struck:
-the Across live leg is SKIPPED ("BUSL license seems high risk, skip for
-now") — no Across code, script or transfer in this phase. Every item needs
-no outside input; the holds and the input-gated items stay as they are.
+- Pass p28-emu5 finding 1: a smart-account send was refused after the
+  fingerprint had been accepted, because the bundler's fresh estimate made
+  the worst-case fee 0.0007 % higher than the reviewed one and
+  signedFeeGuard (app/src/wallet/aa.ts) refuses any growth. What to allow
+  is a design decision for the phase 29 plan.
+- Finding 2: the last pre-prompt line ("…then waiting for your approval on
+  this device…") stays about 15 s after the prompt was accepted.
+- The gas-estimate stand-in has never been seen in use on a real send.
+- Not seen on a device: the passkey and guardian-recovery pre-prompt
+  paths (guardians are not set up; setting them up is not approved), the
+  subscription and DCA Start lines, the cold-signing "submit" line, the
+  Bridge quote's 60-second sentence, the Stargate stranded case and its
+  retry, the signet pending card (unreachable on the emulator's wallet).
+- iOS Simulator findings of p28-ios3: the keyboard covers the focused
+  field (Import a private key, Tokens); the name field still shows the
+  "Passwords" bar.
+- Copy and small defects of p28-emu5: the revoke confirm reuses the
+  upgrade's "installs code" sentence; old "Pending on this phone" cards
+  on Arbitrum Sepolia until a refresh; the account switcher's scroll hint
+  at the end of the list.
+- The Spanish leftovers of p28-emu4 (the account sheet, most of the
+  Tokens screen, the contacts picker, the Bridge provider cards, "Switch
+  ▾"); every Spanish string is still an unreviewed draft.
 
-0. An emulator re-check of f146133 (the estimate stand-in during a real
-   ZeroDev burst on Arbitrum Sepolia, the busy line spoken once, the
-   handle's "Not sent" alert).
-1. The pre-prompt estimate coverage finished: the passkey, USDC-fee and
-   guardian-recovery quotes and the subscription, recurring and DCA Start
-   handlers checked before the device prompt where an honest check exists;
-   a truthful busy line for cold signing (one new string id).
-2. A Bitcoin test-network switch (signet) under Settings → Developer,
-   modelled on "Use Solana devnet": the whole Bitcoin slot (balance, send,
-   history, receive) moves; endpoints verified from the providers' own
-   pages and live; the inscriptions warning stays mainnet-only; the
-   Ethereum test banner no longer shown on the Bitcoin mainnet Send form.
-   The prerequisite for the protect-only slice of docs/BITCOIN_ASSETS.md;
-   the index and the test coins stay the Chairperson's inputs.
-3. Bridging gaps, in-app: a CCTP burn from the smart account and a mint
-   to the smart account, one OP Sepolia CCTP route; the Stargate
-   stranded-transfer retry live only if it can be done without an agent
-   reading the dev wallet (else recorded as still open).
-4. Built rows proven: an EVM spending limit refusing a real send before
-   any prompt and allowing a smaller one (row 19).
-5. The Spanish gaps of passes p27-emu1 and p27-emu2 (drafts; the reviewer
-   stays on hold).
-6. An iOS Simulator third pass (the worktree rebuilt first): the import
-   screen's name-field tag, the Bitcoin warning, the busy line.
-7. Leadership refresh at the end; the shareable page only if a status
-   changes.
+Device state to know: the emulator's real wallet holds, besides Accounts
+1 to 3 and the two multisigs, Account 4 (index 3,
+0x0C66dA7a001fae566dfd21155A36a84770695268, no code on any network) and
+the watch-only account "Dev EOA watch", both added on 2026-11-30 with the
+Chairperson's approval. Simulator devices "shiba-ios3" and
+"shiba-ios-p28" exist, shut down. A reboot clears the scratchpad, and
+with it Metro's worktree and the kept pass evidence.
 
-Waves: 1 — (A) item 1, (B) item 2, in parallel worktrees (the CTO rebases
-the string-table tails), and one emulator driver for items 0, 3 and 4; 2 —
-item 5, the fixes from the pass, item 6; 7 last. Subagents on Opus.
+## Current phase
 
-## Phase 28 progress
-
-Full records: docs/phases/phase-28.md (grep it for the item or pass).
-
-- [x] Item 1 — the pre-prompt estimate on the remaining smart-account
-      paths, and a truthful busy line for cold signing (commit 2af4bc5;
-      engine 1,447, app 12,256 across 68 suites). No honest pre-prompt
-      check exists for Circle's USDC-fee path. Unverified: every layout
-      and spoken line, any live run.
-- [x] Item 2 — a Bitcoin signet switch under Settings → Developer, and the
-      Bitcoin mainnet Send form naming its network (commit d3a79be; engine
-      1,452, app 12,338 across 69 suites). Signet uses its own derivation
-      path; never valued. Unverified: everything on a device, any signet
-      transaction (input: signet coins at Account 1's signet address).
-- [x] Emulator pass p28-emu1 (2026-11-16, Metro at 924cdfb, before items 1
-      and 2): the first CCTP burn from and mint to a smart account, the
-      first OP Sepolia CCTP route, an EVM spending limit refusing a real
-      send before any prompt (row 19), the f146133 busy line heard once.
-      The estimate stand-in was not shown to have been exercised.
-- [x] Item 5 and the p28-emu1 findings — the Spanish gaps (132 ids), the
-      CCTP confirm lines, the over-limit alert's "Nothing was signed."
-      (commit 8ea90f5; engine 1,452, app 12,375 across 69 suites).
-      Unverified: everything on a device; the Spanish drafts.
-
-- [x] Emulator pass p28-emu2 (2026-11-23, Metro at 41b489d; nothing
-      signed): the signet switch, the over-limit alert's "Nothing was
-      signed.", the Spanish screens and the pre-prompt busy lines seen. Its
-      "Bridge Review hangs" finding was wrong (no provider was chosen; see
-      p28-emu3); the estimate stand-in left nothing observable.
-- [x] The p28-emu2 fixes — sendCalls reports which gas estimate it used
-      and the app says so when the stand-in was used; the Start busy line
-      under Start; ten Spanish ids (commit 5caf6f6; engine 1,453, app
-      12,425 across 69 suites). Unverified: everything on a device.
-- [x] Emulator pass p28-emu3 (2026-11-23): no Bridge hang; the three CCTP
-      confirm lines of item 5 seen; a 0.1 USDC burn from the Kernel on Base
-      Sepolia and its mint on Arbitrum Sepolia.
-- [x] The Bridge form fix — a provider tap lands with the keyboard open, a
-      line above the disabled buttons, a 60-second bound on quotes (commit
-      3b359a7; engine 1,453, app 12,444 across 69 suites). Unverified: the
-      timeout sentence on a device, the Spanish drafts.
-- [x] Emulator pass p28-emu4 (2026-11-23, Metro rebuilt at 3b359a7): the
-      Bridge form fix and the p28-emu2 fixes seen in English and Spanish;
-      four Lend sends from the Kernel never used the estimate stand-in; the
-      ERC-7677 USDC-fee send completed (1.702806 USDC). Findings: the Lend
-      form swallows a tap with the keyboard open; a stale busy line.
-- [x] The p28-emu4 fixes — six screens with text fields take one tap with
-      the keyboard open; the last pre-prompt line says "then waiting for
-      your approval on this device" (commit 886738f; engine 1,453, app
-      12,453 across 69 suites). Not done: the Spanish leftovers of
-      p28-emu4.
-- [x] Pass p28-ios3 (2026-11-23, at 886738f; nothing signed): the p28-emu4
-      fixes seen on Android; the iOS third pass (item 6) saw the Bitcoin
-      warning and signet. Its smart-account send was not done: a throwaway
-      wallet has no bundler endpoint. iOS findings, not fixed: the keyboard
-      covers the focused field; the name field still shows "Passwords".
-
-Still open in the phase 28 plan: item 0 (the stand-in reports itself but
-did not fire in the four sends of p28-emu4); item 2's pending card, its
-prompt and any signet transaction (they need a new account and signet
-coins); item 1's cold-signing, guardian and passkey paths (they need a
-watch-only account and guardians); the busy lines on iOS (item 6; they
-need a bundler endpoint for a throwaway wallet, the Chairperson's
-call); the two iOS findings of p28-ios3; the Spanish leftovers of
-p28-emu4; the timeout sentence on a device; item 3's Stargate retry;
-item 7 (the refresh; row 19 was proven in p28-emu1 and its row still
-says built). Item 4 was done in pass p28-emu1. Metro's worktree is at
-886738f. An unrecorded Simulator device "shiba-ios-p28" exists.
+None is open. Phase 28 closed on 2026-11-30 (engine 1,453, app 12,453
+across 69 suites; the last code commit is 886738f; the closing status is
+in docs/phases/phase-28.md). Phase 29 has no approved
+plan: the CTO proposes one and the Chairperson approves it before any
+phase 29 work starts.

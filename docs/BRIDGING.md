@@ -563,7 +563,7 @@ An OFT mints to (`OFT._credit`, line 85) or transfers to (`OFTAdapter._credit`, 
 | The dev EOA `0x16DA…C5C` | none | `OFTReceived`: delivered |
 | An unused address `0x…c0ffee01` | none | `OFTReceived` |
 
-This is the same 2,300-gas pattern as the rETH burn (`docs/THREAT_MODEL.md` F-73). So: a deployed smart account can receive Stargate ETH only with a second, permissionless transaction on the destination; an EIP-7702-delegated EOA was not tested (F-73's trace suggests it depends on the delegate's receive path). Mock-USDC and other ERC-20 pools are not affected.
+This is the same 2,300-gas pattern as the rETH burn (`docs/THREAT_MODEL.md` F-73). So: a deployed smart account can receive Stargate ETH only with a second, permissionless transaction on the destination; an EIP-7702-delegated EOA was not tested then (F-73's trace suggests it depends on the delegate's receive path). It has been tested once since: on 2026-11-30 UTC (phase 28, pass p28-emu5) a regular account upgraded to Kernel v3.3 with EIP-7702 on Arbitrum Sepolia received 0.000499 test ETH from Stargate directly, through the app (delivery in Arbitrum Sepolia block 333990675, with `OFTReceived` and a `Received` event from the account's own delegated code, and no `UnreceivedTokenCached`). That is one run with one amount, so the app's warning for a recipient with code stays as it is. Mock-USDC and other ERC-20 pools are not affected.
 
 ### 15.9 Keys and tracking
 

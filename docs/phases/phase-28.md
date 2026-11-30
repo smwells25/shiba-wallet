@@ -697,3 +697,298 @@ engine code.
       visible effect; one tool call (a scroll to show the empty bundler
       field) was refused by the permission check and nothing was captured.
       NOT VERIFIED: everything in B3; a real iPhone; any spoken line.
+- [x] Emulator pass p28-emu5 — THE SIGNET PENDING CARD CANNOT BE REACHED
+      WITH A NEW ACCOUNT; THE COLD-SIGNING BUSY LINE SEEN AND HEARD; ONE LEND
+      SEND REFUSED AFTER AN ACCEPTED PROMPT; STARGATE ETH DELIVERED TO AN
+      EIP-7702-UPGRADED ACCOUNT (2026-11-30 19:40–21:06 UTC; the last pass
+      of phase 28; Expo Go on the emulator, cold-booted after the Mac's
+      reboot; Metro from the scratchpad worktree wt-app at 24ae937; the REAL
+      wallet; ten device prompts, none cancelled; no repository file
+      touched; nothing under .dev-wallet read, no scripts/testnet script
+      run; the evidence, numbered 001 to 149 with captures.log, in the
+      session scratchpad p28-emu5/, which a reboot clears. THE CTO re-read
+      all eight receipts on two public RPCs per network (identical status,
+      block, sender, value, gas and log count), decoded the delivery
+      transaction's three logs, re-read Account 4's code on Ethereum,
+      Arbitrum and OP Sepolia (none, two RPCs each), the Kernel's USDC and
+      aToken balances on Arbitrum Sepolia, and the cited code lines; and
+      looked at the refusal alert, the tracking panel and Home's signet
+      row in the screenshots, and read the spoken log and the cold-sign
+      and revoke dumps). APPROVED BY THE CHAIRPERSON ON 2026-11-30 for this
+      pass: adding an Account 4 and one watch-only account to the real
+      emulator wallet. BASELINE: Account 1 active on Ethereum Sepolia;
+      Accounts 1 to 3, Multisig 2 and Multisig 3; the language was set to
+      Español and "Use Bitcoin signet" was ON, neither set by a recorded
+      pass (the Chairperson said on 2026-11-30 that unexplained device state
+      was probably their own clicks); both were put back (System, OFF).
+      (A) THE SIGNET PENDING CARD NEVER APPEARED. "Add account" (one prompt,
+      "Unlock your recovery phrase to create the account") made Account 4,
+      0x0C66dA7a001fae566dfd21155A36a84770695268, derivation index 3, and
+      made it active. Turning "Use Bitcoin signet" on raised no prompt and
+      Home went straight to a "Bitcoin signet" row (tb1q2en6jp…6q0ep8hn,
+      "Bitcoin signet: test BTC, no value", 0 test BTC); Receive shows
+      tb1q2en6jpw58sy6l399a0a4c2jr3dp9w36q0ep8hn and the path
+      m/84'/1'/3'/0/0. The reason is in the code: adding an account derives
+      its signet address under the add-account prompt itself (derivePublic
+      in app/src/wallet/WalletContext.tsx, whose comment reads "so the
+      switch never needs a prompt for an account derived from now on"). So
+      the card "Work out the signet address" and its prompt can only show
+      for an account whose cached public data was written before d3a79be,
+      and Accounts 1 to 3 were already derived for signet before pass
+      p28-emu2. On this wallet the card is unreachable (the last step is an
+      inference from the code and from what was seen); the offline checks
+      of d3a79be remain its only verification. Signet OFF again. (B) THE
+      COLD-SIGNING BUSY LINE (item 1). One watch-only account, "Dev EOA
+      watch", was added for the dev EOA's public address
+      0x16DA2CAeaDa26516F919C6872F6C38AB378CaC5C (taken from docs/DEMO.md;
+      no prompt, no key). On Ethereum Sepolia, "Send with an off-line
+      signer" with "Send from the smart account" on showed the watched
+      owner's Kernel 0xc995E49acA5C888F4FF1E50E8467E9fFc31CC5AC,
+      "Deployed.". Review of 0.00001 test ETH to the 0x…dEaD address passed
+      ("Bundler gas estimate passed"). On "Show for the off-line signer"
+      the line read, word for word, "Checking the spending limits, the
+      bundler’s minimum fee and its gas estimate before the request for the
+      off-line signer is shown. This can take up to about a minute; nothing
+      has been signed or sent." It appeared about 0.25 s after the tap and
+      stayed about 5.25 s; both buttons ("Show for the off-line signer" and
+      "Back") are REPLACED meanwhile by a spinner labelled "Preparing the
+      request for the off-line signer" with the line below it, so no frame
+      shows a disabled button. Then the request view "For the off-line
+      signer" in two QR parts; "Submit to the bundler" stayed disabled; no
+      signature was entered and nothing was submitted. With TalkBack on,
+      the line was spoken ONCE and in full as an announcement, about 2.5 s
+      after the tap (the spoken log); the arrival of the request view was
+      not announced. TalkBack OFF afterwards. Not seen:
+      coldSign.prePrompt.submit, because nothing was submitted. (C) THE
+      LAST PRE-PROMPT LINE AFTER AN ACCEPTED PROMPT, three Lend sends from
+      Account 1's Kernel (0xd31c2c54f21684ee2026a6c41e391130bdeed8fa) on
+      Arbitrum Sepolia. Timings are from 4-frames-per-second screen
+      recordings whose start time was estimated from the log, so they are
+      good to about half a second. Supply 0.1 USDC, first try: the line
+      "Running the last checks, then waiting for your approval on this
+      device; nothing has been signed." stayed about 18 s after the
+      fingerprint touch, then "Signing and submitting to the bundler…" for
+      about 3 s, then an alert: "The gas estimate grew. Please review
+      again." / "The gas estimate grew: the bundler's fresh gas estimate
+      makes the worst-case fee 21670460718480 wei, above the 21670308475200
+      wei you reviewed. Nothing was signed or sent. Review the operation
+      again: the new quote shows the higher fee, and the wallet never signs
+      more than the worst-case fee you approved." The chain agrees: the
+      Kernel's USDC and its EntryPoint nonce (16) were unchanged. The growth
+      was 152,243,280 wei, about 0.0007 %. Supply, second try: the line
+      stayed about 17.5 to 18 s after the touch, the submitting line about
+      2.5 s, then "Supplied 0.1 USDC; your position is now 0.1 USDC"
+      (bundle 0xff09891fed6197dc55096825f0612d89fa11ec6f24b418401b845fd8a28a76a4,
+      block 333987223, userOp 0xa3fbb4f2…4722, nonce 16, success, actual
+      cost 7,033,872,636,000 wei). Withdraw all: about 17 s, then about
+      3.5 s, then "Withdrawn 0.1 USDC to this account; your position is now
+      0 USDC" (bundle
+      0x1257a4447314ea19fd88f64e98de53110053d2302343b9574d43554ae72f57ed,
+      block 333988098, userOp 0x51208ea3…c01c, nonce 17, success, actual
+      cost 6,149,076,478,000 wei). The Kernel holds 1,145,442 base units of
+      USDC again and 0 of the aToken. THE ESTIMATE STAND-IN SENTENCE was on
+      neither result view and on neither "Pending on this phone" card;
+      after the cards settled, Activity lists no smart-account operations
+      on Arbitrum Sepolia (no history indexer is configured there), so a
+      settled Activity card could not be checked. Item 0 stays open: the
+      stand-in has still not been seen firing. (D) STARGATE INTO AN
+      EIP-7702-UPGRADED ACCOUNT, wholly through the app, with Account 4
+      only. The upgrade is offered on Ethereum, Base, Arbitrum and OP
+      Sepolia and Stargate serves Ethereum, Arbitrum and OP Sepolia (the
+      driver's reading of app/src/config/evm-chain.ts and
+      app/src/wallet/delegation.ts); the route chosen was Ethereum Sepolia
+      to Arbitrum Sepolia. Funding from Account 1's regular account: 0.001
+      test ETH on Sepolia (tx
+      0x1124a4b0926279c3bc3f4f102b6a82b25efb9aa9b4111cc8b75912371975ba14,
+      block 12245675, 204,600 gas and one Transfer-shaped log from the
+      system address; the confirm's worst case was 207,391 gas; Account 4
+      had never been used on Sepolia, which fits the state-creation
+      repricing of docs/THREAT_MODEL.md F-65, though the cause was not
+      separately established) and 0.0001 on Arbitrum Sepolia (tx
+      0x687871c023a39a3076bd4b18542839354daa72f2c8d2826da3e997f424136cc7,
+      block 333988991, 21,005 gas). Upgrade on Arbitrum Sepolia with
+      "Upgrade now with a transaction" (prompt "Approve upgrading this
+      account"; tx
+      0x935964afcad4649f4fb74db2868397c81c952435e066273ca45aa37ce30b179c,
+      block 333989272, type 0x04, authorization for
+      0xd6CEDDe84be40893d153Be9d467CD6aD37875b28); Account 4's code at the
+      delivery block was 0xef0100d6cedde84be40893d153be9d467cd6ad37875b28
+      (the CTO, on the one RPC that still served that state). Bridge of
+      0.0005 test ETH from Account 4 on Sepolia through LayerZero
+      (Stargate) (prompt "Bridge 0.0005 test ETH to Arbitrum Sepolia
+      through LayerZero (Stargate)"; tx
+      0xc2e3ee85f91ade018659da280c808d2a5dfa1df61a1650a543a2f6c22c9e3e6f,
+      block 12245813, 20:48:00 UTC, value 0.000608479814372558: the amount
+      plus a messaging fee of 0.000108479814372558; pool fee 0.000001). The
+      confirm carried the warning "Your regular account has contract code
+      on Arbitrum Sepolia (an account upgrade, for example). Stargate’s
+      2,300-gas delivery may not be accepted there; the ETH would then wait
+      in Stargate’s pool, and the tracking below offers the transaction
+      that delivers it." THE ETH WAS DELIVERED DIRECTLY, NO RETRY NEEDED:
+      the tracking panel went from "On its way" to "Delivered on Arbitrum
+      Sepolia" and offered no retry; the delivery transaction
+      0x2b456441b705ca8762e7cf82ca0bf0e76253de07279a3a0ea050812ed23684ec
+      (block 333990675, 20:49:26 UTC, 86 s after the source block) has
+      three logs: OFTReceived for GUID 0xbaa43f31…e958 with
+      499,000,000,000,000 wei to Account 4, a LayerZero endpoint event, and
+      Received(address,uint256) emitted BY ACCOUNT 4 ITSELF, that is, by
+      the Kernel code it delegates to, for the same amount from the pool.
+      No UnreceivedTokenCached. docs/BRIDGING.md section 15.8 had listed
+      this case as not tested; it is now tested once, with one amount, on
+      one route, and the section says so. The stranded case and its retry
+      were therefore NOT exercised and stay unseen live. Revoke on
+      Arbitrum Sepolia (prompt "Approve undoing the upgrade"; tx
+      0x7e92ee4ad20246e35ce21fbc0820ac59335e291bd5a40408beeb34ba245a0e54,
+      block 333991933, authorization for the zero address); Account 4
+      holds no code on any of the three networks. SPEND: 0.0011 test ETH
+      moved from Account 1 to Account 4 (0.001 on Sepolia, 0.0001 on
+      Arbitrum Sepolia), of which 0.0005 was bridged, plus fees; 0.1 USDC
+      through Aave and back. Account 4 holds 0.000391520182406332 test ETH
+      on Sepolia and 0.00059750546 on Arbitrum Sepolia. THE TEN PROMPTS, in
+      order: Unlock Shiba Wallet; Unlock your recovery phrase to create the
+      account; Approve sending 0.001 test ETH; Supply 0.1 USDC to Aave from
+      your smart account (then refused); the same again; Withdraw all your
+      USDC from Aave from your smart account; Approve sending 0.0001 test
+      ETH; Approve upgrading this account; the bridge; Approve undoing the
+      upgrade. None came for the signet switch, the watch-only account,
+      cold signing or the language. FINDINGS, none fixed in phase 28:
+      (1) IMPORTANT: A SEND REFUSED AFTER THE FINGERPRINT WAS ACCEPTED,
+      one of the three smart-account sends. signedFeeGuard
+      (app/src/wallet/aa.ts) refuses ANY growth of the worst-case fee over
+      the reviewed one, and here the growth was 0.0007 % about 18 s after
+      the touch; the user had approved, saw "Signing and submitting to the
+      bundler…", and was sent back to review and approve again. The guard
+      runs before the signature (the engine's beforeSign), so "Nothing was
+      signed or sent" is true, but the submitting line was on screen before
+      it. Whether a small tolerance, a margin on the reviewed fee, or
+      reusing the pre-prompt estimate is right is a design decision that
+      touches what the user approved, so it goes to the phase 29 plan.
+      (2) THE REWORDED LAST LINE IS STILL STALE AFTER AN ACCEPTED PROMPT:
+      "…then waiting for your approval on this device…" stays 17 to 18 s
+      after the touch, about 15 to 16 s of it after the prompt has closed.
+      The 886738f rewording made the line true while the prompt is up; it
+      is not true after approval. A third stage shown once the prompt has
+      returned is the likely fix (not written). (3) The signet pending card
+      is unreachable for any account added since d3a79be (above). (4) A
+      7702-delegated Kernel EOA accepted Stargate's 2,300-gas transfer
+      once; the confirm's warning is conservative for that case, and was
+      left as it is because one run does not establish it for every delegate
+      or amount. (5) COPY: the revoke confirm reuses the upgrade's
+      sentence, "No pre-flight simulation: this transaction installs code
+      at your address, and a simulation would run against the code that is
+      there now, so it could not show what the upgrade does.", which is
+      not accurate for a revoke (the CTO read it in the dump). (6) Low:
+      three older "Pending on this phone" smart-account cards from Lend on
+      Arbitrum Sepolia, and the two new ones, stayed listed until "Check
+      status" or a refresh cleared them (that the old ones date from
+      earlier passes is the driver's inference). (7) Low: the account
+      switcher's hint "More accounts below — scroll the list." still shows
+      at the end of the list. END STATE (each read by the driver from the
+      screen or a dump): Home, Ethereum Sepolia, Account 1 active, devnet
+      and signet OFF, language System ("In use now: English"), TalkBack
+      OFF, screen protection OFF, input method ADBKeyboard, no Aave
+      position, no recurring payment or recurring swap, Account 4 and "Dev
+      EOA watch (watch-only)" present, Account 4 with no code. The
+      emulator, its caffeinate and Metro were left running. Driver slips:
+      an amount typed into the recipient field on the cold-sign form
+      (cleared and retyped); a mask helper that broke the XML of seven
+      kept dumps (still masked); a screenshot poll that ran at about 3 s
+      per capture instead of 0.5 s. NOT VERIFIED: the signet card and its
+      prompt; the Stargate retry; the stand-in sentence on a settled
+      Activity card; TalkBack on the Lend sends.
+
+## Phase 28 closing status (2026-11-30)
+
+Phase 28 closed on 2026-11-30 after pass p28-emu5 and the leadership
+refresh of the same day (item 7). The plan as approved on 2026-11-16, and
+what became of each item:
+
+0. The emulator re-check of f146133. DONE IN PART: the busy line was heard
+   once and the handle's "Not sent" alert was seen (p28-emu1). The estimate
+   stand-in now reports when it was used (5caf6f6), but it was never seen
+   firing: not in four Lend sends and one USDC-fee send (p28-emu4), nor in
+   two more Lend sends (p28-emu5). CARRIED.
+1. The pre-prompt estimate on the remaining smart-account paths and the
+   cold-signing busy line. BUILT (2af4bc5). Seen on a device: the Lend,
+   USDC-fee (ERC-7677) and cold-signing "show" lines. Not seen: the
+   passkey and guardian-recovery paths, the subscription and DCA Start
+   handlers (a recurring payment's Start line was seen in p28-emu4), and
+   the cold-signing "submit" line. CARRIED.
+2. The Bitcoin signet switch. BUILT (d3a79be) and seen on Android and in
+   the iOS Simulator. No signet transaction (it needs signet coins, the
+   Chairperson's input). The pending card and its prompt are unreachable
+   on this wallet (p28-emu5). The Ethereum test banner is still drawn on
+   the Bitcoin mainnet Send form, with a sentence that says what it is
+   about; the plan's wording was "no longer shown". CARRIED.
+3. Bridging gaps. DONE: a CCTP burn from the smart account and a mint to
+   it, twice, and the first OP Sepolia CCTP route (p28-emu1, p28-emu3).
+   The Stargate stranded-transfer retry was NOT exercised: the one
+   transfer sent to an EIP-7702-upgraded account was delivered directly
+   (p28-emu5). CARRIED as unseen live.
+4. An EVM spending limit refusing a real send before any prompt and
+   allowing a smaller one. DONE (p28-emu1); feature row 19 moved to proven
+   live at the refresh.
+5. The Spanish gaps. DONE as drafts (8ea90f5, 5caf6f6). Leftovers found in
+   p28-emu4 (the account sheet, most of the Tokens screen, the contacts
+   picker, the Bridge provider card paragraphs, "Switch ▾"). CARRIED; the
+   reviewer stays on hold.
+6. The iOS Simulator third pass. DONE IN PART (p28-ios3): the Bitcoin
+   warning and signet seen. The busy lines were not seen, because a
+   throwaway wallet has no bundler endpoint; on 2026-11-30 the Chairperson
+   chose to carry this to phase 29. Two iOS findings are not fixed: the
+   keyboard covers the focused field, and the name field on Import a
+   private key still shows the "Passwords" bar. CARRIED.
+7. The leadership refresh. DONE on 2026-11-30: docs/FEATURE_UNIVERSE.md
+   section 15 (row 19 to proven live, 64 of 99 features; rows 11, 13, 16,
+   23, 30, 35 and 91 extended), docs/BRIDGING.md section 15.8, and the
+   shareable page, rebuilt from that table and republished as its
+   version 30 after the CTO had read every line of version 29.
+
+Also carried: the Bridge quote's timeout sentence has not been seen on a
+device; findings 1, 2, 5, 6 and 7 of pass p28-emu5. The real emulator
+wallet gained two lasting entries on 2026-11-30, both approved by the
+Chairperson: Account 4 and the watch-only account "Dev EOA watch".
+
+Counts at the close (the offline runner with --skip-bundle in the main
+checkout on 2026-11-30, ALL GREEN): engine 1,453, app 12,453 across 69
+suites, lint 0 errors and 0 warnings, tsc clean. The last code commit of
+the phase is 886738f; the closing commit changes documents only. CI was
+green on 24ae937.
+
+## The phase 28 plan, moved verbatim from AGENTS.md at the close (approved 2026-11-16 "everything else approved for phase 28"): the loose ends closed, a Bitcoin test-network switch, the bridging gaps, built rows proven
+
+Proposed by the CTO and approved by the Chairperson with one item struck:
+the Across live leg is SKIPPED ("BUSL license seems high risk, skip for
+now") — no Across code, script or transfer in this phase. Every item needs
+no outside input; the holds and the input-gated items stay as they are.
+
+0. An emulator re-check of f146133 (the estimate stand-in during a real
+   ZeroDev burst on Arbitrum Sepolia, the busy line spoken once, the
+   handle's "Not sent" alert).
+1. The pre-prompt estimate coverage finished: the passkey, USDC-fee and
+   guardian-recovery quotes and the subscription, recurring and DCA Start
+   handlers checked before the device prompt where an honest check exists;
+   a truthful busy line for cold signing (one new string id).
+2. A Bitcoin test-network switch (signet) under Settings → Developer,
+   modelled on "Use Solana devnet": the whole Bitcoin slot (balance, send,
+   history, receive) moves; endpoints verified from the providers' own
+   pages and live; the inscriptions warning stays mainnet-only; the
+   Ethereum test banner no longer shown on the Bitcoin mainnet Send form.
+   The prerequisite for the protect-only slice of docs/BITCOIN_ASSETS.md;
+   the index and the test coins stay the Chairperson's inputs.
+3. Bridging gaps, in-app: a CCTP burn from the smart account and a mint
+   to the smart account, one OP Sepolia CCTP route; the Stargate
+   stranded-transfer retry live only if it can be done without an agent
+   reading the dev wallet (else recorded as still open).
+4. Built rows proven: an EVM spending limit refusing a real send before
+   any prompt and allowing a smaller one (row 19).
+5. The Spanish gaps of passes p27-emu1 and p27-emu2 (drafts; the reviewer
+   stays on hold).
+6. An iOS Simulator third pass (the worktree rebuilt first): the import
+   screen's name-field tag, the Bitcoin warning, the busy line.
+7. Leadership refresh at the end; the shareable page only if a status
+   changes.
+
+Waves: 1 — (A) item 1, (B) item 2, in parallel worktrees (the CTO rebases
+the string-table tails), and one emulator driver for items 0, 3 and 4; 2 —
+item 5, the fixes from the pass, item 6; 7 last. Subagents on Opus.
