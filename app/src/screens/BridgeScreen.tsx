@@ -88,7 +88,9 @@ import {
   bridgeChoiceNote,
   bridgeFormInputsShown,
   bridgeProviderChoiceHint,
+  bridgeButtonsNeedProviderLine,
   chosenBridgeProvider,
+  withBridgeQuoteDeadline,
   bridgeOfferFor,
   bridgePromptTitle,
   bridgeProviderRows,
@@ -385,6 +387,7 @@ export function BridgeScreen({ navigation }: Props) {
   // The user's own choice only (pass p21b, finding 2): no provider is selected until a row is tapped.
   const chosenProvider = chosenBridgeProvider(rows, providerId);
   const providerChoiceHint = bridgeProviderChoiceHint(rows, chosenProvider);
+  const buttonsNeedProvider = bridgeButtonsNeedProviderLine(rows, chosenProvider);
   const inputsShown = offer !== null && bridgeFormInputsShown(offer);
   // The note under "Choose a provider", true for this network (p21b follow-up).
   const choiceNote = offer !== null ? bridgeChoiceNote(offer, rows.length) : null;
@@ -563,7 +566,8 @@ export function BridgeScreen({ navigation }: Props) {
       const start = await currentEndpoint();
       for (const row of rows.filter((r) => r.selectable)) {
         try {
-          const { value } = await callWithFailover(start, (ep) => quotePlan(amount, row.id, ep.url));
+          // Bounded (pass p28-emu3): a row that does not answer in time shows the timeout sentence as its warning.
+          const { value } = await withBridgeQuoteDeadline(callWithFailover(start, (ep) => quotePlan(amount, row.id, ep.url)));
           const model = bridgeConfirmModel(value);
           byProvider[row.id] = { fee: model.feeLines.map((f) => `${f.value}`).join(' + '), arrives: `${model.arrives}.` };
         } catch (e) {
@@ -590,13 +594,19 @@ export function BridgeScreen({ navigation }: Props) {
     if (aaActive) {
       try {
         const bundle = aa.bundle;
-        if (!bundle || !aa.url) throw new Error('The smart-account session expired; go back and try again.');
-        const p = await quotePlan(amount, chosenProvider, aa.url);
+        const aaUrl = aa.url;
+        if (!bundle || !aaUrl) throw new Error('The smart-account session expired; go back and try again.');
+        // Bounded (pass p28-emu3): only the race's result is used, so an answer after the deadline is dropped.
+        const prepared = await withBridgeQuoteDeadline(
+          (async () => {
+            const p = await quotePlan(amount, chosenProvider, aaUrl);
+            return { p, q: await prepareBridgeAa(bundle, account.address, p) };
+          })(),
+        );
         preparedFrom.current = account.address;
-        const q = await prepareBridgeAa(bundle, account.address, p);
-        setPlan(p);
-        setAaQuote(q);
-        setQuotedUrl(aa.url);
+        setPlan(prepared.p);
+        setAaQuote(prepared.q);
+        setQuotedUrl(aaUrl);
         setPhase('aa-confirm');
       } catch (e) {
         const described = e instanceof BridgeRefusal || !aaType ? null : describeAaError(e, { accountType: aaType, deployed: null });
@@ -606,7 +616,8 @@ export function BridgeScreen({ navigation }: Props) {
     }
     try {
       const start = await currentEndpoint();
-      const outcome = await callWithFailover(start, async (ep) => {
+      // Bounded (pass p28-emu3), as on the smart-account path.
+      const outcome = await withBridgeQuoteDeadline(callWithFailover(start, async (ep) => {
         const p = await quotePlan(amount, chosenProvider, ep.url);
         // USDC through CCTP: step 1 is the exact approval, unless an unused approval of at least the amount is
         // already in place; the burn's pre-flight can pass only after it.
@@ -614,7 +625,7 @@ export function BridgeScreen({ navigation }: Props) {
           return { p, q: await prepareBridgeApprove(ep.url, account.address, p), step: 'approve' as const };
         }
         return { p, q: await prepareBridgeSend(ep.url, account.address, p), step: 'main' as const };
-      });
+      }));
       if (outcome.switched) setEndpoint(outcome.endpoint);
       preparedFrom.current = account.address;
       setQuotedUrl(outcome.endpoint.url);
@@ -1074,8 +1085,13 @@ export function BridgeScreen({ navigation }: Props) {
   // --------------------------------------------------------------- form
   const currentRowQuotes = rowQuotes && rowQuotes.key === rowQuoteKey ? rowQuotes.byProvider : {};
   const amountField = fieldLabel('amount', t('send.field.amount', { symbol: assetName }));
+  // The form keeps a tap on a button or a provider row while the amount field has the keyboard open (pass p28-emu3):
+  // React Native's default ('never') spends that tap on closing the keyboard, so the first tap on the provider row
+  // after typing an amount chose nothing and Get quotes and Review stayed disabled. 'handled' is what the Swap form
+  // and the note views use (components/TransactionNoteField.tsx NOTE_VIEW_SCROLL_PROPS); a tap on empty space still
+  // closes the keyboard.
   return (
-    <ScrollView key="bridge-form" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+    <ScrollView key="bridge-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
       <Text style={[styles.hint, { color: theme.text }]}>{localize(BRIDGE_INTRO)}</Text>
       <Text accessibilityRole="header" style={[styles.label, { color: theme.textMuted }]}><T>Asset to bridge</T></Text>
@@ -1233,6 +1249,7 @@ export function BridgeScreen({ navigation }: Props) {
         sendingView(tx('Reading the provider’s contracts and preparing the quote…'))
       ) : (
         <>
+          {buttonsNeedProvider ? <Text style={[styles.hint, { color: theme.text }]}>{buttonsNeedProvider}</Text> : null}
           <Button title={quoting ? 'Getting quotes…' : 'Get quotes'} variant="secondary" onPress={() => void onGetQuotes()} disabled={quoting || chosenProvider === null} />
           <Button title="Review" onPress={() => void onReview()} disabled={quoting || chosenProvider === null} />
         </>

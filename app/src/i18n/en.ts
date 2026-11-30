@@ -2519,4 +2519,10 @@ export const en = {
   'accounts.switcher.labelMultisig': 'Active account: {name}, multi-signature account, operations need co-signers. Switch account',
   'accounts.switcher.labelWatchOnlyMultisig': 'Active account: {name}, watch-only, no key in this wallet, multi-signature account, operations need co-signers. Switch account',
   // ---- END pass p28-emu2 fixes ----
+  // ---- BEGIN pass p28-emu3 (the Bridge form): the line above Get quotes and Review while no provider is chosen, and
+  // the sentence of a quote stopped after BRIDGE_QUOTE_TIMEOUT_MS (wallet/bridge.ts bridgeButtonsNeedProviderLine and
+  // BridgeQuoteTimeoutError).
+  'bridge.form.chooseProviderFirst': 'Get quotes and Review stay off until you choose a provider under “Choose a provider” above.',
+  'bridge.quote.timeout': 'The quote was stopped: no answer came within {seconds} seconds. Nothing was signed or sent. Try again in a moment.',
+  // ---- END pass p28-emu3 ----
 } as const;

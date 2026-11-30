@@ -84,7 +84,11 @@ import {
   bridgeChoiceNote,
   bridgeFormInputsShown,
   bridgeProviderChoiceHint,
+  bridgeButtonsNeedProviderLine,
   chosenBridgeProvider,
+  withBridgeQuoteDeadline,
+  BridgeQuoteTimeoutError,
+  BRIDGE_QUOTE_TIMEOUT_MS,
   providerRowSpokenLabel,
   BRIDGE_INTRO,
   BRIDGE_LOG_TOO_OLD,
@@ -2968,6 +2972,149 @@ console.log('check-bridge: pass p23-cctp-recheck — usedNonces decides the mint
   check("phase 27 item 2: Bridge (smart account) \u2014 Approve and Back disabled while the guard runs, the busy line between them", guardScreen0.includes("<Button title={bridgePromptTitle(plan)} onPress={onAaSendTap} disabled={prePrompt.stage !== 'idle'} />\n            <PrePromptCheckNote stage={prePrompt.stage} />\n            <Button title=\"Back\" variant=\"secondary\" onPress={() => backToForm('')} disabled={prePrompt.stage !== 'idle'} />"));
   check("phase 27 item 2: Bridge (smart account) \u2014 no confirm button still calls the handler outside the guard",
     ["onPress={() => void onAaSend()}"].every((old) => !guardScreen0.includes(old)));
+}
+
+// ---------------------------------------------------------------------------
+// Pass p28-emu3: no silent endless wait on the Bridge form. Pass p28-emu2 saw Get quotes and Review disabled for
+// minutes and read it as a quote that never answered; its dumps show the CCTP row unchecked with the "choose it to
+// continue" hint, i.e. no provider chosen (the first tap on the row after typing an amount only closed the keyboard).
+// The fix: the form keeps taps while the keyboard is open, a line above the disabled buttons says why they are off,
+// and Review and each Get quotes row are bounded by BRIDGE_QUOTE_TIMEOUT_MS with a sentence that says nothing was
+// signed or sent (the reads had no bound: the engine's httpTransport times out broadcasts only).
+// ---------------------------------------------------------------------------
+{
+  const TIMEOUT_LINE = 'The quote was stopped: no answer came within 60 seconds. Nothing was signed or sent. Try again in a moment.';
+  const fakeTimers = () => {
+    const pending = new Map();
+    let next = 1;
+    return {
+      pending,
+      setTimer: (fn, ms) => { const h = next++; pending.set(h, { fn, ms }); return h; },
+      clearTimer: (h) => { pending.delete(h); },
+      fire: () => { for (const [h, t] of [...pending]) { pending.delete(h); t.fn(); } },
+    };
+  };
+  const settled = async (promise) => {
+    let state = 'pending';
+    promise.then(() => { state = 'resolved'; }, () => { state = 'rejected'; });
+    for (let i = 0; i < 5; i += 1) await Promise.resolve();
+    return state;
+  };
+  check('p28-emu3: the bound is 60 seconds, the Activity page bound’s size', BRIDGE_QUOTE_TIMEOUT_MS === 60_000);
+  {
+    const timers = fakeTimers();
+    const value = await withBridgeQuoteDeadline(Promise.resolve('quoted'), timers);
+    check('…an answer in time is returned as it is, and its timer is cleared (none left pending), set at the bound',
+      value === 'quoted' && timers.pending.size === 0);
+    const t2 = fakeTimers();
+    let seenMs = null;
+    const p2 = withBridgeQuoteDeadline(new Promise(() => {}), { ...t2, setTimer: (fn, ms) => { seenMs = ms; return t2.setTimer(fn, ms); } });
+    check('…a quote that never answers is still pending before the timer fires (the timer is set for BRIDGE_QUOTE_TIMEOUT_MS)',
+      (await settled(p2)) === 'pending' && seenMs === BRIDGE_QUOTE_TIMEOUT_MS);
+    t2.fire();
+    const e2 = await rejection(() => p2);
+    check('…and when it fires the wait ends with BridgeQuoteTimeoutError: a BridgeRefusal (shown whole, never reworded as a send error) whose sentence says nothing was signed or sent (exact)',
+      e2 instanceof BridgeQuoteTimeoutError && e2 instanceof BridgeRefusal && e2.name === 'BridgeRefusal' && e2.message === TIMEOUT_LINE && e2.timeoutMs === 60_000,
+      `${e2?.name}: ${e2?.message}`);
+  }
+  {
+    // A late answer after the deadline changes nothing; a late failure is not an unhandled rejection.
+    const timers = fakeTimers();
+    let resolveLate;
+    const p = withBridgeQuoteDeadline(new Promise((r) => { resolveLate = r; }), timers);
+    timers.fire();
+    const e = await rejection(() => p);
+    resolveLate('too late');
+    const unhandled = [];
+    const onUnhandled = (reason) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+    const t3 = fakeTimers();
+    let rejectLate;
+    const p3 = withBridgeQuoteDeadline(new Promise((_, rej) => { rejectLate = rej; }), t3);
+    t3.fire();
+    await rejection(() => p3);
+    rejectLate(new Error('late node error'));
+    await new Promise((r) => setTimeout(r, 20));
+    process.off('unhandledRejection', onUnhandled);
+    check('…an answer arriving after the deadline is dropped (the caller already has the timeout), and a late failure is not left unhandled',
+      e instanceof BridgeQuoteTimeoutError && unhandled.length === 0, String(unhandled[0]));
+  }
+  {
+    const timers = fakeTimers();
+    const nodeError = new Error('RPC HTTP error 503 for eth_call');
+    const e = await rejection(() => withBridgeQuoteDeadline(Promise.reject(nodeError), timers));
+    check('…a failure in time passes through unchanged (the same error object, so endpoint failover and the existing wording apply) and clears the timer',
+      e === nodeError && timers.pending.size === 0);
+  }
+  {
+    // The real timer, end to end: quoteBridge over a node that never answers (the shape of the reported wait).
+    const silent = { transportFor: () => () => new Promise(() => {}) };
+    const unbounded = quoteBridge(cctpRequest({ readers: silent }));
+    const bounded = withBridgeQuoteDeadline(quoteBridge(cctpRequest({ readers: silent })), { timeoutMs: 30 });
+    const e = await rejection(() => bounded);
+    check('…quoteBridge over a node that never answers waits for ever unbounded, and stops with the timeout sentence when bounded (real timer, 30 ms; seconds rounded)',
+      (await settled(unbounded)) === 'pending' && e instanceof BridgeQuoteTimeoutError && e.timeoutMs === 30 &&
+        e.message === TIMEOUT_LINE.replace('60 seconds', '0 seconds'), `${e?.name}: ${e?.message}`);
+  }
+  const mDeadline = await bridgeMutant(
+    "        handle = setTimer(() => reject(new BridgeQuoteTimeoutError(timeoutMs)), timeoutMs);\n",
+    "        handle = setTimer(() => undefined, timeoutMs);\n");
+  {
+    const timers = fakeTimers();
+    const p = mDeadline.withBridgeQuoteDeadline(new Promise(() => {}), timers);
+    timers.fire();
+    check('MUTANT (the timer fires but does not end the wait) is caught', (await settled(p)) === 'pending');
+  }
+  const mPlain = await bridgeMutant('export class BridgeQuoteTimeoutError extends BridgeRefusal {', 'export class BridgeQuoteTimeoutError extends Error {');
+  {
+    const timers = fakeTimers();
+    const p = mPlain.withBridgeQuoteDeadline(new Promise(() => {}), timers);
+    timers.fire();
+    const e = await rejection(() => p);
+    check('MUTANT (the timeout as a plain Error, which the screen would reword as a send error) is caught', !(e instanceof mPlain.BridgeRefusal));
+  }
+
+  // The line above the disabled buttons.
+  const one = [{ id: CCTP_V2_PROVIDER_ID, selectable: true }];
+  const LINE = 'Get quotes and Review stay off until you choose a provider under “Choose a provider” above.';
+  check('p28-emu3: the line above the buttons is shown while a provider could be chosen and none is (exact), for one row or several',
+    bridgeButtonsNeedProviderLine(one, null) === LINE && bridgeButtonsNeedProviderLine([...one, { id: 'other', selectable: true }], null) === LINE);
+  check('…and is gone once one is chosen, or when no row can be chosen at all',
+    bridgeButtonsNeedProviderLine(one, CCTP_V2_PROVIDER_ID) === null && bridgeButtonsNeedProviderLine([{ id: 'x', selectable: false }], null) === null &&
+      bridgeButtonsNeedProviderLine([], null) === null);
+  const mLine = await bridgeMutant('  return chosen === null && rows.some((r) => r.selectable) ? t(\'bridge.form.chooseProviderFirst\') : null;',
+    '  return rows.some((r) => r.selectable) ? t(\'bridge.form.chooseProviderFirst\') : null;');
+  check('MUTANT (the line kept after a provider is chosen) is caught', mLine.bridgeButtonsNeedProviderLine(one, CCTP_V2_PROVIDER_ID) !== null);
+
+  // Source pins on the screen.
+  const scr = source('src/screens/BridgeScreen.tsx');
+  const FORM_SCROLL = '<ScrollView key="bridge-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">';
+  const AA_BOUND = 'const prepared = await withBridgeQuoteDeadline(\n          (async () => {\n            const p = await quotePlan(amount, chosenProvider, aaUrl);\n            return { p, q: await prepareBridgeAa(bundle, account.address, p) };\n          })(),\n        );';
+  const EOA_BOUND = 'const outcome = await withBridgeQuoteDeadline(callWithFailover(start, async (ep) => {';
+  const ROW_BOUND = 'const { value } = await withBridgeQuoteDeadline(callWithFailover(start, (ep) => quotePlan(amount, row.id, ep.url)));';
+  const LINE_JSX = '{buttonsNeedProvider ? <Text style={[styles.hint, { color: theme.text }]}>{buttonsNeedProvider}</Text> : null}';
+  const pinsOk = (src) => {
+    const review = src.slice(src.indexOf('const onReview = async () => {'), src.indexOf('const onApprove = async () => {'));
+    const quotes = src.slice(src.indexOf('const onGetQuotes = async () => {'), src.indexOf('const onReview = async () => {'));
+    const line = src.indexOf(LINE_JSX);
+    const getQuotes = src.indexOf("<Button title={quoting ? 'Getting quotes…' : 'Get quotes'}");
+    return src.includes(FORM_SCROLL) && review.includes(AA_BOUND) && review.includes(EOA_BOUND) && quotes.includes(ROW_BOUND) &&
+      // Nothing on either path awaits the quote outside the bound.
+      (review.match(/await quotePlan\(/g) ?? []).length === 2 && (review.match(/quotePlan\(/g) ?? []).length === 2 && (quotes.match(/quotePlan\(/g) ?? []).length === 1 &&
+      review.indexOf('setPlan(prepared.p);') > review.indexOf(AA_BOUND) &&
+      src.includes('const buttonsNeedProvider = bridgeButtonsNeedProviderLine(rows, chosenProvider);') && line > 0 && getQuotes > line && getQuotes - line < 200 &&
+      // The smart-account path still shows a BridgeRefusal (the timeout) whole instead of describing it as a smart-account error.
+      review.includes('const described = e instanceof BridgeRefusal || !aaType ? null : describeAaError(');
+  };
+  check('p28-emu3 (source): the form keeps taps while the keyboard is open, Review (both paths) and each Get quotes row are bounded, the quote is used only from the bound, and the line sits right above Get quotes',
+    pinsOk(scr));
+  check('MUTANT (the form back on the default tap handling) is caught by the source pin', !pinsOk(scr.replace(' keyboardShouldPersistTaps="handled">', '>')));
+  check('MUTANT (the regular-account Review unbounded) is caught by the source pin',
+    !pinsOk(scr.replace(EOA_BOUND, 'const outcome = await (callWithFailover(start, async (ep) => {')));
+  check('MUTANT (a Get quotes row unbounded) is caught by the source pin',
+    !pinsOk(scr.replace(ROW_BOUND, 'const { value } = await callWithFailover(start, (ep) => quotePlan(amount, row.id, ep.url));')));
+  check('MUTANT (the line above the buttons not drawn) is caught by the source pin', !pinsOk(scr.replace(LINE_JSX, '')));
+  mutantCount += 4;
 }
 console.log(`\ncheck-bridge: ${passed} passed, ${failed} failed (${mutantCount} mutants)`);
 process.exit(failed === 0 ? 0 : 1);

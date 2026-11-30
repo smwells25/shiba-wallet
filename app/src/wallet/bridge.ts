@@ -342,6 +342,88 @@ export function bridgeProviderChoiceHint(
 }
 
 /**
+ * The line drawn right above the disabled Get quotes and Review buttons
+ * while no provider is chosen but one could be (pass p28-emu3). The
+ * provider hint sits above the provider rows, whose trust statements push
+ * it a screen or more away from the buttons, so a user looking at two
+ * disabled buttons saw no reason for them: pass p28-emu2 read that state
+ * as a quote that never answered. Null once a provider is chosen, and
+ * when no row can be chosen (the offer's own sentence explains that).
+ */
+export function bridgeButtonsNeedProviderLine(
+  rows: readonly Pick<BridgeProviderRow, 'selectable'>[],
+  chosen: string | null,
+): string | null {
+  return chosen === null && rows.some((r) => r.selectable) ? t('bridge.form.chooseProviderFirst') : null;
+}
+
+/**
+ * How long Review and each provider's Get quotes row may take before the
+ * wait is stopped (pass p28-emu3). Neither path had a bound: the reads of
+ * an ordinary JSON-RPC method go through the engine's httpTransport with no
+ * timer and no abort signal (only broadcasts are bounded, BROADCAST_TIMEOUT_MS),
+ * and React Native's fetch has no read timeout of its own, so one request
+ * that was never answered left "Reading the provider’s contracts and
+ * preparing the quote…" on screen for ever. A quote normally takes a few
+ * seconds (5 s or less on the emulator in pass p28-emu3, for both the
+ * regular account and the smart account); a minute leaves room for the
+ * endpoint failover's second attempt and a slow bundler estimate, as the
+ * Activity list's page bound does (history-controller.ts
+ * HISTORY_PAGE_TIMEOUT_MS).
+ */
+export const BRIDGE_QUOTE_TIMEOUT_MS = 60_000;
+
+/**
+ * The quote was stopped after BRIDGE_QUOTE_TIMEOUT_MS. A BridgeRefusal, so
+ * the screen shows its sentence whole (describeBridgeError) and never
+ * rewords it as a send or smart-account error: nothing was signed or sent,
+ * because Review and Get quotes only read and estimate.
+ */
+export class BridgeQuoteTimeoutError extends BridgeRefusal {
+  readonly timeoutMs: number;
+  constructor(timeoutMs: number) {
+    super(t('bridge.quote.timeout', { seconds: String(Math.round(timeoutMs / 1000)) }));
+    this.name = 'BridgeRefusal';
+    this.timeoutMs = timeoutMs;
+  }
+}
+
+/**
+ * Races `work` (a quote: the provider's reads, the wallet's own checks and,
+ * on Review, the send path's preparation, which signs nothing) against
+ * BRIDGE_QUOTE_TIMEOUT_MS, the pattern of history-controller.ts nextPage.
+ * On expiry it rejects with BridgeQuoteTimeoutError; `work` keeps running,
+ * but its answer is dropped because the caller only ever uses the race's
+ * result (Promise.race has subscribed to `work`, so a late rejection is
+ * handled). An error of `work` itself passes through unchanged. The timer
+ * is cleared whichever side settles first. `setTimer` / `clearTimer` exist for
+ * the offline checks.
+ */
+export async function withBridgeQuoteDeadline<T>(
+  work: Promise<T>,
+  options: {
+    timeoutMs?: number;
+    setTimer?: (fn: () => void, ms: number) => unknown;
+    clearTimer?: (handle: unknown) => void;
+  } = {},
+): Promise<T> {
+  const timeoutMs = options.timeoutMs ?? BRIDGE_QUOTE_TIMEOUT_MS;
+  const setTimer = options.setTimer ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
+  const clearTimer = options.clearTimer ?? ((handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>));
+  let handle: unknown = null;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_, reject) => {
+        handle = setTimer(() => reject(new BridgeQuoteTimeoutError(timeoutMs)), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (handle !== null) clearTimer(handle);
+  }
+}
+
+/**
  * Whether the form shows the destination chips and the amount field (pass
  * p21b, finding 7): only when some provider can send from this network.
  * Where none can (Base Sepolia: Stargate has no pool there), the

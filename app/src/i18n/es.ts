@@ -2513,4 +2513,10 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   'accounts.switcher.labelMultisig': 'Cuenta activa: {name}, cuenta de firma múltiple, las operaciones necesitan cofirmantes. Cambiar de cuenta',
   'accounts.switcher.labelWatchOnlyMultisig': 'Cuenta activa: {name}, de solo lectura, sin clave en esta billetera, cuenta de firma múltiple, las operaciones necesitan cofirmantes. Cambiar de cuenta',
   // ---- END pass p28-emu2 fixes ----
+  // ---- BEGIN pass p28-emu3 (the Bridge form): the line above Get quotes and Review while no provider is chosen, and
+  // the sentence of a quote stopped after BRIDGE_QUOTE_TIMEOUT_MS (wallet/bridge.ts bridgeButtonsNeedProviderLine and
+  // BridgeQuoteTimeoutError).
+  'bridge.form.chooseProviderFirst': 'Obtener cotizaciones y Revisar siguen desactivados hasta que elijas un proveedor en «Elige un proveedor», más arriba.',
+  'bridge.quote.timeout': 'Se detuvo la cotización: no llegó ninguna respuesta en {seconds} segundos. No se firmó ni se envió nada. Vuelve a intentarlo dentro de un momento.',
+  // ---- END pass p28-emu3 ----
 };

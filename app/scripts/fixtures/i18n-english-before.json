@@ -14330,7 +14330,9 @@
   "pnl.btcSignet",
   "insights.network.btcSignet",
   "bridge.mint.recipientOther",
-  "aa.gasStandIn.sent"
+  "aa.gasStandIn.sent",
+  "bridge.form.chooseProviderFirst",
+  "bridge.quote.timeout"
  ],
  "changed": {
   "activity.note.privacy": {
