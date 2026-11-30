@@ -107,7 +107,7 @@ import {
   type OwnAccount,
 } from '../wallet/multisig';
 import { BalanceChangePreview } from '../components/BalanceChangePreview';
-import { PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
+import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
 import type { PrePromptStep } from '../wallet/pre-prompt-guard';
 import { RiskWarnings } from '../components/RiskWarnings';
 import {
@@ -1122,6 +1122,8 @@ export function MultisigScreen() {
                 : tx('Done')}
         </Text>
         <InfoRow label={tx('UserOperation hash')} value={progress.userOpHash} monoValue />
+        {/* Pass p28-emu2: one sentence, only when the gas limits came from the estimate checked before approval. */}
+        <GasStandInNote userOpHash={progress.userOpHash} />
         {progress.txHash ? <InfoRow label={tx('Transaction')} value={progress.txHash} monoValue /> : null}
         {progress.state === 'pending' ? <ActivityIndicator color={theme.accent} /> : null}
         {progress.state === 'timeout' ? (

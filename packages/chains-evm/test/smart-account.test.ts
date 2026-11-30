@@ -885,11 +885,13 @@ describe('a pre-checked estimate stands in for an impossible send-time estimate 
     const pre = await prePrompt(b.bundler);
     const { client: c, signed } = client(b.bundler);
     const seenBySign: UserOperation[] = [];
-    const { userOp } = await c.sendCalls(ownerAccount(), CALLS, FEES, {
+    const { userOp, gasEstimateSource } = await c.sendCalls(ownerAccount(), CALLS, FEES, {
       preCheckedEstimate: pre,
       nowMs: () => NOW + 15_000,
       beforeSign: (op) => void seenBySign.push(op),
     });
+    // Pass p28-emu2: the result says the pre-checked estimate stood in.
+    expect(gasEstimateSource).toBe('pre-checked');
     // 1 pre-prompt estimate + exactly 1 send-time estimate (no retries), 1 send.
     expect(b.counts()).toEqual({ estimates: 2, sends: 1 });
     expect(signed()).toBe(1);
@@ -938,7 +940,8 @@ describe('a pre-checked estimate stands in for an impossible send-time estimate 
     const b = burstBundler(REAL, fresh);
     const pre = await prePrompt(b.bundler);
     const { client: c } = client(b.bundler);
-    const { userOp } = await c.sendCalls(ownerAccount(), CALLS, FEES, { preCheckedEstimate: pre, nowMs: () => NOW });
+    const { userOp, gasEstimateSource } = await c.sendCalls(ownerAccount(), CALLS, FEES, { preCheckedEstimate: pre, nowMs: () => NOW });
+    expect(gasEstimateSource).toBe('send-time');
     expect(userOp.callGasLimit).toBe(0x999n);
     expect(userOp.verificationGasLimit).toBe(0x888n);
     expect(b.counts()).toEqual({ estimates: 2, sends: 1 });
@@ -982,8 +985,9 @@ describe('a pre-checked estimate stands in for an impossible send-time estimate 
     const b = burstBundler(REAL, ZERO);
     const pre = await prePrompt(b.bundler, stubOp(), NOW - PRE_CHECKED_ESTIMATE_MAX_AGE_MS);
     const { client: c } = client(b.bundler);
-    const { userOp } = await c.sendCalls(ownerAccount(), CALLS, FEES, { preCheckedEstimate: pre, nowMs: () => NOW });
+    const { userOp, gasEstimateSource } = await c.sendCalls(ownerAccount(), CALLS, FEES, { preCheckedEstimate: pre, nowMs: () => NOW });
     expect(userOp.verificationGasLimit).toBe(0x222n);
+    expect(gasEstimateSource).toBe('pre-checked');
   });
 
   it('never with a paymaster: the client with a paymaster retries and refuses as before', async () => {
@@ -1030,6 +1034,29 @@ describe('a pre-checked estimate stands in for an impossible send-time estimate 
       nowMs: () => NOW,
     });
     expect(r2.userOp).toEqual(r1.userOp);
+    // Neither used a pre-checked estimate (pass p28-emu2).
+    expect(r1.gasEstimateSource).toBe('send-time');
+    expect(r2.gasEstimateSource).toBe('send-time');
+  });
+
+  it('pass p28-emu2: the reported source changes nothing sent — the stand-in and a fresh answer with the same numbers give the same signed operation and requests', async () => {
+    // The stand-in: good once, zeros after. A fresh send-time answer equal to
+    // the pre-checked one: good twice. The operations, the signatures and
+    // every request must be identical; only gasEstimateSource differs.
+    const standIn = burstBundler(REAL, ZERO);
+    const fresh = burstBundler(REAL, REAL);
+    const preA = await prePrompt(standIn.bundler);
+    const preB = await prePrompt(fresh.bundler);
+    const a = await client(standIn.bundler).client.sendCalls(ownerAccount(), CALLS, FEES, { preCheckedEstimate: preA, nowMs: () => NOW });
+    const b = await client(fresh.bundler).client.sendCalls(ownerAccount(), CALLS, FEES, { preCheckedEstimate: preB, nowMs: () => NOW });
+    expect(a.gasEstimateSource).toBe('pre-checked');
+    expect(b.gasEstimateSource).toBe('send-time');
+    expect(a.userOp).toEqual(b.userOp);
+    expect(a.userOpHash).toBe(b.userOpHash);
+    expect(standIn.seen).toEqual(fresh.seen);
+    expect(standIn.counts()).toEqual(fresh.counts());
+    // Exactly the two values, nothing else.
+    expect(['send-time', 'pre-checked']).toContain(a.gasEstimateSource);
   });
 });
 
@@ -1150,7 +1177,8 @@ describe('estimateBeforeSigning: the estimate sendCalls would ask for, signing n
     const sa = signCounting();
     const c = new SmartAccountClient({ chainId: 1n, entryPoint: ENTRYPOINT_V07, bundler: a.bundler, node: a.node, spec: sa.spec, estimateRetries: NO_WAIT });
     const pre = await c.estimateBeforeSigning(addressOnlyOwner(ownerAccount().address, 1n), CALLS, FEES, { nowMs: () => NOW });
-    const { userOp } = await c.sendCalls(ownerAccount(), CALLS, FEES, { preCheckedEstimate: pre, nowMs: () => NOW + 10_000 });
+    const { userOp, gasEstimateSource } = await c.sendCalls(ownerAccount(), CALLS, FEES, { preCheckedEstimate: pre, nowMs: () => NOW + 10_000 });
+    expect(gasEstimateSource).toBe('pre-checked');
     expect(a.seen.length).toBe(2);
     expect(a.sends()).toBe(1);
     expect(sa.signed()).toBe(1);

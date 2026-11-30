@@ -82,6 +82,8 @@ import { isBroadcastOutcomeUnknown } from '../wallet/broadcast-outcome';
 import {
   AA_SELF_PAID_FEE_SENTENCE,
   aaAccountTypeLabel,
+  aaGasEstimateField,
+  type AaGasEstimateSource,
   aaMaxAdjustmentSentence,
   aaQuoteHasPrePromptEstimate,
   checkAaQuoteBeforeApproval,
@@ -204,7 +206,7 @@ import { fiatLine, formatFiat, nativePriceAssetId, tokenPriceAssetId } from '../
 import { BITCOIN, DOGECOIN } from '@shiba-wallet/chains-utxo';
 import { usePasskeyInfo } from '../wallet/usePasskeyInfo';
 import { NOTE_VIEW_SCROLL_PROPS, TransactionNoteField, dismissKeyboardThenClose } from '../components/TransactionNoteField';
-import { PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
+import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
 import type { PrePromptStep } from '../wallet/pre-prompt-guard';
 import { OfflineNotice, TechnicalDetail } from '../wallet/connectivity';
 import { PendingTransactionsSection } from '../components/PendingTransactions';
@@ -1553,7 +1555,7 @@ export function SendScreen({ route, navigation }: Props) {
       tokenId: tokenId ?? null,
       nft: nftMode,
     });
-  const rememberUserOperation = (q: AaSendQuote, userOpHash: string) => {
+  const rememberUserOperation = (q: AaSendQuote, userOpHash: string, gasEstimateSource?: AaGasEstimateSource) => {
     if (!quotedFrom) return;
     void recordPendingUserOperation({
       chain: evmChain.caip2,
@@ -1562,6 +1564,8 @@ export function SendScreen({ route, navigation }: Props) {
       owner: quotedFrom,
       resend: resendFor(q),
       origin: 'send',
+      // Pass p28-emu2: kept with the record when the stand-in was used.
+      ...aaGasEstimateField(gasEstimateSource),
     });
   };
 
@@ -1655,7 +1659,7 @@ export function SendScreen({ route, navigation }: Props) {
       }
       setPhase('sending');
       try {
-        const { userOpHash } = await sendPasskeyCalls(
+        const { userOpHash, gasEstimateSource } = await sendPasskeyCalls(
           bundle,
           quote,
           {
@@ -1678,7 +1682,7 @@ export function SendScreen({ route, navigation }: Props) {
           ref: userOpHash,
         });
         setAaResult({ userOpHash, receiptState: 'pending', success: null, txHash: null });
-        rememberUserOperation(quote, userOpHash);
+        rememberUserOperation(quote, userOpHash, gasEstimateSource);
         setPhase('success');
         void waitForAaReceipt(bundle, userOpHash, { timeoutMs: 120_000, pollMs: 3_000 }).then(
           ({ summary }) =>
@@ -1854,6 +1858,8 @@ export function SendScreen({ route, navigation }: Props) {
             {aaResult.userOpHash}
           </Text>
         </View>
+        {/* Pass p28-emu2: one sentence, only when the gas limits came from the estimate checked before approval. */}
+        <GasStandInNote userOpHash={aaResult.userOpHash} />
         {aaResult.receiptState === 'pending' ? (
           <View style={styles.center}>
             <ActivityIndicator size="large" color={theme.accent} />

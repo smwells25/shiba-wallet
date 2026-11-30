@@ -1,0 +1,177 @@
+{
+  "base": "41b489d",
+  "about": "Pass p28-emu2: the English each migrated function gave at commit 41b489d (wallet/token-gas.ts and wallet/spending-policy.ts copied from that checkout and called with these arguments in English; the account-switcher label evaluated from the inline template literal of components/AccountSwitcher.tsx at that commit, line 158, which wallet/accounts.ts accountSwitcherLabel replaces), replayed by scripts/check-i18n.mjs against the migrated modules. Arguments are JSON as check-i18n goldenArg reads them.",
+  "cases": [
+    {
+      "module": "wallet/token-gas.ts",
+      "fn": "settingsTokensFeeSentence",
+      "args": [],
+      "out": "The network fee for a token send is normally paid in ETH (test ETH on test networks), not in the token; on Ethereum Sepolia, Base Sepolia and Arbitrum Sepolia, a smart-account send can pay it in USDC instead when the Send screen offers that choice."
+    },
+    {
+      "module": "wallet/spending-policy.ts",
+      "fn": "spendingTokenOptions",
+      "args": [
+        "eip155:84532",
+        "test ETH",
+        []
+      ],
+      "out": [
+        {
+          "token": "0x0000000000000000000000000000000000000000",
+          "symbol": "test ETH",
+          "decimals": 18,
+          "label": "test ETH (network coin)"
+        },
+        {
+          "token": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+          "symbol": "USDC",
+          "decimals": 6,
+          "label": "USDC · 0x036C…CF7e"
+        },
+        {
+          "token": "0x808456652fdb597867f38412077A9182bf77359F",
+          "symbol": "EURC",
+          "decimals": 6,
+          "label": "EURC · 0x8084…359F"
+        }
+      ]
+    },
+    {
+      "module": "wallet/spending-policy.ts",
+      "fn": "spendingTokenOptions",
+      "args": [
+        "eip155:421614",
+        "test ETH",
+        []
+      ],
+      "out": [
+        {
+          "token": "0x0000000000000000000000000000000000000000",
+          "symbol": "test ETH",
+          "decimals": 18,
+          "label": "test ETH (network coin)"
+        },
+        {
+          "token": "0x75faf114eafb1BDbe2F0316DF893fd58CE46AA4d",
+          "symbol": "USDC",
+          "decimals": 6,
+          "label": "USDC · 0x75fa…AA4d"
+        }
+      ]
+    },
+    {
+      "module": "wallet/spending-policy.ts",
+      "fn": "spendingTokenOptions",
+      "args": [
+        "eip155:1",
+        "ETH",
+        []
+      ],
+      "out": [
+        {
+          "token": "0x0000000000000000000000000000000000000000",
+          "symbol": "ETH",
+          "decimals": 18,
+          "label": "ETH (network coin)"
+        }
+      ]
+    },
+    {
+      "module": "wallet/accounts.ts",
+      "fn": "accountSwitcherLabel",
+      "args": [
+        {
+          "name": "Account 1",
+          "watchOnly": false,
+          "multisig": false
+        }
+      ],
+      "out": "Active account: Account 1. Switch account"
+    },
+    {
+      "module": "wallet/accounts.ts",
+      "fn": "accountSwitcherLabel",
+      "args": [
+        {
+          "name": "Multisig 2 (2-of-3)",
+          "watchOnly": false,
+          "multisig": false
+        }
+      ],
+      "out": "Active account: Multisig 2 (2-of-3). Switch account"
+    },
+    {
+      "module": "wallet/accounts.ts",
+      "fn": "accountSwitcherLabel",
+      "args": [
+        {
+          "name": "Account 1",
+          "watchOnly": true,
+          "multisig": false
+        }
+      ],
+      "out": "Active account: Account 1, watch-only, no key in this wallet. Switch account"
+    },
+    {
+      "module": "wallet/accounts.ts",
+      "fn": "accountSwitcherLabel",
+      "args": [
+        {
+          "name": "Multisig 2 (2-of-3)",
+          "watchOnly": true,
+          "multisig": false
+        }
+      ],
+      "out": "Active account: Multisig 2 (2-of-3), watch-only, no key in this wallet. Switch account"
+    },
+    {
+      "module": "wallet/accounts.ts",
+      "fn": "accountSwitcherLabel",
+      "args": [
+        {
+          "name": "Account 1",
+          "watchOnly": false,
+          "multisig": true
+        }
+      ],
+      "out": "Active account: Account 1, multi-signature account, operations need co-signers. Switch account"
+    },
+    {
+      "module": "wallet/accounts.ts",
+      "fn": "accountSwitcherLabel",
+      "args": [
+        {
+          "name": "Multisig 2 (2-of-3)",
+          "watchOnly": false,
+          "multisig": true
+        }
+      ],
+      "out": "Active account: Multisig 2 (2-of-3), multi-signature account, operations need co-signers. Switch account"
+    },
+    {
+      "module": "wallet/accounts.ts",
+      "fn": "accountSwitcherLabel",
+      "args": [
+        {
+          "name": "Account 1",
+          "watchOnly": true,
+          "multisig": true
+        }
+      ],
+      "out": "Active account: Account 1, watch-only, no key in this wallet, multi-signature account, operations need co-signers. Switch account"
+    },
+    {
+      "module": "wallet/accounts.ts",
+      "fn": "accountSwitcherLabel",
+      "args": [
+        {
+          "name": "Multisig 2 (2-of-3)",
+          "watchOnly": true,
+          "multisig": true
+        }
+      ],
+      "out": "Active account: Multisig 2 (2-of-3), watch-only, no key in this wallet, multi-signature account, operations need co-signers. Switch account"
+    }
+  ]
+}

@@ -2,6 +2,7 @@ import { AsyncStorage, readStoreItem, removeStoreItem, writeStoreItem, STORE_KEY
 import type { RemovableKeyValueStore } from './store-keys.ts';
 import type { ChainKeyProvider, DerivedAccount } from '@shiba-wallet/core';
 import { toChecksumAddress } from '@shiba-wallet/core';
+import { t } from '../i18n/index.ts';
 // Explicit .ts extensions: this module is imported by scripts/check-accounts.mjs
 // under Node's type stripping, which resolves relative specifiers literally.
 import { CHAINS } from './chains.ts';
@@ -901,6 +902,23 @@ export function deriveSignerFor(
 export function shortAccountAddress(address: string): string {
   if (address.length <= 14) return address;
   return `${address.slice(0, 6)}…${address.slice(-4)}`;
+}
+
+/**
+ * The spoken label of Home's account switcher (components/AccountSwitcher.tsx):
+ * "Active account: Account 1. Switch account", with the watch-only and
+ * multi-signature notes when they apply. Through the string table since pass
+ * p28-emu2; in English exactly the label the component built before.
+ */
+export function accountSwitcherLabel(account: { name: string; watchOnly?: boolean; multisig?: boolean }): string {
+  const id = account.watchOnly
+    ? account.multisig
+      ? 'accounts.switcher.labelWatchOnlyMultisig'
+      : 'accounts.switcher.labelWatchOnly'
+    : account.multisig
+      ? 'accounts.switcher.labelMultisig'
+      : 'accounts.switcher.label';
+  return t(id, { name: account.name });
 }
 
 /** "Account 2 (0x6Fac…b9C0)" — a name is always shown with its address. */

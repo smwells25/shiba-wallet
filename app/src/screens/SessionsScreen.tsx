@@ -56,7 +56,7 @@ import {
 } from '../wallet/aa';
 import { AaDepositNote } from '../components/AaDepositNote';
 import { NOTE_VIEW_SCROLL_PROPS, TransactionNoteField, dismissKeyboardThenClose } from '../components/TransactionNoteField';
-import { PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
+import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
 import type { PrePromptStep } from '../wallet/pre-prompt-guard';
 import { findExactContact, listContacts, matchRecipient, type Contact } from '../wallet/contacts';
 import { sessionKeyVault } from '../wallet/storage';
@@ -2043,6 +2043,8 @@ export function SessionsScreen({ navigation }: Props) {
         <Text selectable style={[styles.monoText, { color: theme.text }]}>
           {progress.userOpHash}
         </Text>
+        {/* Pass p28-emu2: one sentence, only when the gas limits came from the estimate checked before approval. */}
+        <GasStandInNote userOpHash={progress.userOpHash} />
         {progress.kind === 'test' ? (
           <Text style={[styles.hint, { color: theme.textMuted }]}><T>Signed by the session key only.</T></Text>
         ) : null}
@@ -2210,8 +2212,11 @@ export function SessionsScreen({ navigation }: Props) {
           sending={phase === 'sub-sending'}
           sendStage={subSendStage}
           // Phase 28 item 1: the busy line, only while the new quote and the
-          // bundler check run (never during "Signing and sending…").
+          // bundler check run (never during "Signing and sending…"). Pass
+          // p28-emu2: drawn directly under Start, which stays where it was
+          // tapped, disabled with Back while the guard runs (as on Send).
           prePromptNote={subSendStage === 'requote' ? <PrePromptCheckNote stage={prePrompt.stage} /> : null}
+          guardBusy={prePrompt.stage !== 'idle'}
           onStart={onDcaInstallTap}
           onBack={() => {
             discardPending();
@@ -2355,20 +2360,24 @@ export function SessionsScreen({ navigation }: Props) {
         <Text style={[styles.ok, { color: theme.success }]}>
           <T>Bundler gas estimate passed (eth_estimateUserOperationGas simulated the install).</T>
         </Text>
-        {phase === 'sub-sending' ? (
+        {phase === 'sub-sending' && subSendStage === 'signing' ? (
           <View style={styles.center}>
             <ActivityIndicator size="large" color={theme.accent} />
-            <Text style={[styles.hint, { color: theme.textMuted }]}>
-              {subSendStage === 'requote'
-                ? tx('Starting the clock now and asking the bundler again…')
-                : tx('Signing and sending…')}
-            </Text>
-            {/* Phase 28 item 1: the busy line, only before the device prompt (never during "Signing and sending…"). */}
-            {subSendStage === 'requote' ? <PrePromptCheckNote stage={prePrompt.stage} /> : null}
+            <Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Signing and sending…')}</Text>
           </View>
         ) : (
           <>
+            {/* Pass p28-emu2: while the re-quote and the checks before the device prompt run, the screen keeps
+                Start where it was tapped (disabled) and draws the busy line directly under it, as Send's
+                smart-account confirm does; the stage text and Back (disabled) follow. Until then the buttons
+                were replaced by a taller block whose busy line, drawn last, fell below the fold. */}
             {funding.canStart ? <Button title={startButton} onPress={onSubInstallTap} disabled={prePrompt.stage !== 'idle'} /> : null}
+            {phase === 'sub-sending' ? (
+              <>
+                <PrePromptCheckNote stage={prePrompt.stage} />
+                <Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Starting the clock now and asking the bundler again…')}</Text>
+              </>
+            ) : null}
             <Button
               title="Back"
               variant="secondary"
@@ -2376,6 +2385,7 @@ export function SessionsScreen({ navigation }: Props) {
                 discardPending();
                 setPhase('sub-form');
               }}
+              disabled={prePrompt.stage !== 'idle'}
             />
           </>
         )}

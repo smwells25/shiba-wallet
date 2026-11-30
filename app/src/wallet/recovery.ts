@@ -69,6 +69,7 @@ import { assertFeatureAllowed, eip155Caip2 } from '../config/readiness.ts';
 import {
   AA_DEPOSIT_TOPUP_VERIFICATION_GAS,
   aaEstimateRetriesFor,
+  aaGasEstimateField,
   aaPreCheckedEstimateFor,
   addressOnlyOwner,
   registerPrePromptEstimate,
@@ -91,6 +92,7 @@ import {
   ROTATION_TARGET_HAS_OTHER_ACCOUNT,
   type AaChainConfig,
   type AaClientBundle,
+  type AaGasEstimateSource,
   type AaReceiptSummary,
   type AaSendQuote,
   type AaSentEvent,
@@ -2771,7 +2773,7 @@ export async function submitGuardianRecovery(args: {
   bundler: JsonRpcTransport;
   chainId: bigint;
   signer: DerivedAccount;
-}): Promise<{ userOpHash: string; client: SmartAccountClient }> {
+}): Promise<{ userOpHash: string; client: SmartAccountClient; gasEstimateSource: AaGasEstimateSource }> {
   assertFeatureAllowed('guardians', eip155Caip2(args.chainId));
   if (!same(args.signer.address, args.quote.submitter)) {
     throw new Error(`This recovery was prepared for guardian ${args.quote.submitter}. Nothing was signed.`);
@@ -2785,7 +2787,7 @@ export async function submitGuardianRecovery(args: {
   const client = guardianSubmitClient(args);
   // Listed in the pending registry before it is handed to the bundler
   // (phase 23 item 8); kept when the bundler does not answer in time.
-  const { userOpHash } = await submitWithPendingRecord(
+  const { userOpHash, gasEstimateSource } = await submitWithPendingRecord(
     {
       chain: eip155Caip2(args.chainId),
       sender: args.quote.request.account,
@@ -2818,8 +2820,10 @@ export async function submitGuardianRecovery(args: {
     sentAt: Date.now(),
     kind: 'other',
     resend: null,
+    // Pass p28-emu2: kept with the pending record when the stand-in was used.
+    ...aaGasEstimateField(gasEstimateSource),
   });
-  return { userOpHash, client };
+  return { userOpHash, client, gasEstimateSource };
 }
 
 // ---------------------------------------------------------------------------

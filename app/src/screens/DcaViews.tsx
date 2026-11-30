@@ -316,8 +316,13 @@ export function DcaReviewView(props: {
   feePricing: { maxFeePerGas: bigint | null; source: SubscriptionFeeSource | null; edited: boolean };
   sending: boolean;
   sendStage: 'requote' | 'signing';
-  /** Phase 28 item 1: the pre-prompt busy line the screen draws under the stage text while sending, or null. */
+  /**
+   * Phase 28 item 1: the pre-prompt busy line while the re-quote and the checks before the device prompt run, or
+   * null. Pass p28-emu2: drawn directly under Start (as on Send's smart-account confirm), not under the stage text.
+   */
   prePromptNote?: React.ReactNode;
+  /** Pass p28-emu2: true while the pre-prompt guard runs; Start and Back are disabled then. */
+  guardBusy?: boolean;
   onStart: () => void;
   onBack: () => void;
   row: (label: string, value: string, sub?: string | null, monoFont?: boolean) => React.ReactNode;
@@ -436,18 +441,23 @@ export function DcaReviewView(props: {
       <Text style={[styles.ok, { color: theme.success }]}>
         <T>Bundler gas estimate passed (eth_estimateUserOperationGas simulated the set-up).</T>
       </Text>
-      {props.sending ? (
+      {props.sending && props.sendStage === 'signing' ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={theme.accent} />
-          <Text style={[styles.hint, { color: theme.textMuted }]}>
-            {props.sendStage === 'requote' ? tx('Starting the clock now and asking the bundler again…') : tx('Signing and sending…')}
-          </Text>
-          {props.prePromptNote ?? null}
+          <Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Signing and sending…')}</Text>
         </View>
       ) : (
         <>
-          {funding.canStart ? <Button title={startButton} onPress={props.onStart} /> : null}
-          <Button title="Back" variant="secondary" onPress={props.onBack} />
+          {/* Pass p28-emu2: during the re-quote Start stays where it was tapped (disabled) and the busy line sits
+              directly under it, as on Send's smart-account confirm; the stage text and Back (disabled) follow. */}
+          {funding.canStart ? <Button title={startButton} onPress={props.onStart} disabled={props.guardBusy === true} /> : null}
+          {props.sending ? (
+            <>
+              {props.prePromptNote ?? null}
+              <Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Starting the clock now and asking the bundler again…')}</Text>
+            </>
+          ) : null}
+          <Button title="Back" variant="secondary" onPress={props.onBack} disabled={props.guardBusy === true} />
         </>
       )}
     </>

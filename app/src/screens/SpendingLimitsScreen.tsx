@@ -63,7 +63,7 @@ const UNITS: WindowUnit[] = ['minutes', 'hours', 'days'];
  */
 export function SpendingLimitsScreen({ navigation }: Props) {
   const theme = useTheme();
-  const { t, tx, localize } = useI18n();
+  const { t, tx, localize, language } = useI18n();
   const fieldLabel = useFieldLabels();
   const { accounts, activeAccount } = useWallet();
   const { evmChain, hideAmounts, solanaDevnet } = usePrefs();
@@ -114,7 +114,8 @@ export function SpendingLimitsScreen({ navigation }: Props) {
       });
     }
     return base;
-  }, [evmChain.caip2, evmChain.displaySymbol, tracked, editingPolicy]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `language`: the network coin's chip label is built through the string table (spendingTokenOptions, pass p28-emu2), so a language change must rebuild the options although the body does not name it.
+  }, [evmChain.caip2, evmChain.displaySymbol, tracked, editingPolicy, language]);
   const chosen = options.find((o) => o.token === tokenChoice) ?? options[0]!;
 
   useEffect(() => {

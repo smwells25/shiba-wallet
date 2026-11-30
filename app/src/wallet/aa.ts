@@ -41,6 +41,7 @@ import {
   verifyKernelDeployment,
   withDepositTopUpHeadroom,
   type Call,
+  type GasEstimateSource,
   type JsonRpcTransport,
   type MultisigApproval,
   type MultisigConfig,
@@ -4325,6 +4326,15 @@ export interface AaOperationSentEvent {
   sentAt: number;
   kind: AaOperationKind;
   resend: AaOperationResend | null;
+  /**
+   * Present, and then always 'pre-checked', only when the operation's gas
+   * limits came from the estimate checked before the device prompt because
+   * the bundler's send-time estimate was impossible (pass p28-emu2; the
+   * engine's GasEstimateSource). Absent for every other operation. The
+   * pending registry keeps it with the record (pending-transactions.ts), so
+   * Activity's pending card can say so.
+   */
+  gasEstimate?: 'pre-checked';
 }
 
 export type AaOperationSentListener = (event: AaOperationSentEvent) => void | Promise<unknown>;
@@ -4399,6 +4409,69 @@ export function addAaBroadcastRecorder(recorder: AaBroadcastRecorder): () => voi
 }
 
 /**
+ * Where an accepted operation's gas limits came from (pass p28-emu2): the
+ * engine's GasEstimateSource, as SmartAccountClient.sendCalls reports it.
+ * 'pre-checked' means the bundler's estimate at send time was impossible and
+ * the estimate checked before the device prompt was used instead; nothing
+ * else about the operation differs.
+ */
+export type AaGasEstimateSource = GasEstimateSource;
+
+/** How many accepted operations that used the stand-in are remembered in memory (judgement: far more than one screen shows). */
+const GAS_STAND_IN_MEMORY = 64;
+/** Lower-case userOpHashes of accepted operations whose gas limits came from the pre-checked estimate, oldest first. */
+const gasStandInHashes = new Set<string>();
+
+/**
+ * Records that the accepted operation `userOpHash` used the pre-checked
+ * estimate (submitWithPendingRecord calls it). Memory only, at most
+ * GAS_STAND_IN_MEMORY entries: the result screens read it right after the
+ * send (aaGasStandInUsed); the lasting copy is the pending record's
+ * `gasEstimate`.
+ */
+function rememberGasStandIn(userOpHash: string): void {
+  const key = userOpHash.toLowerCase();
+  gasStandInHashes.delete(key);
+  gasStandInHashes.add(key);
+  while (gasStandInHashes.size > GAS_STAND_IN_MEMORY) {
+    const oldest = gasStandInHashes.values().next().value;
+    if (oldest === undefined) break;
+    gasStandInHashes.delete(oldest);
+  }
+}
+
+/**
+ * True when the operation this phone sent as `userOpHash` (since the app
+ * started) had its gas limits from the pre-checked estimate, the stand-in
+ * for an impossible send-time estimate (pass p28-emu2). The result screens
+ * show AA_GAS_STAND_IN_SENTENCE then, and only then. Exported for the
+ * screens and scripts/check-aa.mjs.
+ */
+export function aaGasStandInUsed(userOpHash: string | null | undefined): boolean {
+  return typeof userOpHash === 'string' && gasStandInHashes.has(userOpHash.toLowerCase());
+}
+
+/**
+ * The AaOperationSentEvent field for `source`: `{ gasEstimate: 'pre-checked' }`
+ * when the stand-in was used, nothing otherwise (so every other event and
+ * record keeps exactly its previous shape). For the callers of
+ * notifyAaOperationSent and recordPendingUserOperation.
+ */
+export function aaGasEstimateField(source: AaGasEstimateSource | undefined): { gasEstimate?: 'pre-checked' } {
+  return source === 'pre-checked' ? { gasEstimate: 'pre-checked' } : {};
+}
+
+/**
+ * The one sentence shown after a send whose gas limits came from the
+ * pre-checked estimate (pass p28-emu2), in the active language. Only then:
+ * a screen shows it when aaGasStandInUsed(userOpHash) is true, Activity's
+ * pending card when the record's `gasEstimate` is 'pre-checked'.
+ */
+export function aaGasStandInSentence(): string {
+  return t('aa.gasStandIn.sent');
+}
+
+/**
  * Runs one smart-account submission with the pending record written BEFORE
  * eth_sendUserOperation (phase 23 item 8). `submit` receives the engine's
  * beforeSend hook (SmartAccountClient.sendCalls / submitPreparedUserOperation),
@@ -4430,6 +4503,11 @@ export function addAaBroadcastRecorder(recorder: AaBroadcastRecorder): () => voi
  * acceptance re-keyed to the bundler's userOpHash when it differs, so the
  * acceptance recorders (sendAa's sent listener, the screens'
  * recordAcceptedSpend) find it and add nothing.
+ *
+ * Pass p28-emu2: when the accepted result carries the engine's
+ * `gasEstimateSource` and it is 'pre-checked', the accepted userOpHash is
+ * remembered (aaGasStandInUsed), so the screen that shows the result can say
+ * so. Nothing else about the submission depends on it.
  */
 export async function submitWithPendingRecord<T>(
   base: AaOperationBase,
@@ -4483,9 +4561,12 @@ export async function submitWithPendingRecord<T>(
     throw error;
   }
   const done = announced as { event: AaOperationSentEvent; states: RecorderState[]; spendStates: BroadcastSpendStates } | null;
+  const returned = (result as { userOpHash?: unknown } | null)?.userOpHash;
   if (done) {
-    const returned = (result as { userOpHash?: unknown } | null)?.userOpHash;
     await spendAccepted(spend, done.event.userOpHash, typeof returned === 'string' ? returned : done.event.userOpHash, done.spendStates);
+  }
+  if ((result as { gasEstimateSource?: unknown } | null)?.gasEstimateSource === 'pre-checked' && typeof returned === 'string') {
+    rememberGasStandIn(returned);
   }
   return result;
 }
@@ -4821,7 +4902,9 @@ export async function checkAaQuoteBeforeApproval(
  * Refuses before signing when the signer's smart account is not the quoted
  * sender (e.g. the configuration changed after the quote). Returns the
  * bundler-issued userOpHash — inclusion is asynchronous; poll with
- * waitForAaReceipt.
+ * waitForAaReceipt — and, since pass p28-emu2, which estimate the signed
+ * gas limits came from (AaGasEstimateSource; also remembered for
+ * aaGasStandInUsed and put on the operation-sent event).
  *
  * Fees (the 2026-10-04 refusal after the biometric prompt): the operation
  * is signed with exactly the quoted fees, never raised. Before signing,
@@ -4846,7 +4929,7 @@ export async function sendAa(
   owner: DerivedAccount,
   quote: AaSendQuote,
   meta: AaSendMeta = { kind: 'other' },
-): Promise<{ userOpHash: string }> {
+): Promise<{ userOpHash: string; gasEstimateSource: AaGasEstimateSource }> {
   if (quote.passkey) {
     throw new Error('This operation was prepared for the passkey signer. Nothing was signed; review it again.');
   }
@@ -4903,7 +4986,7 @@ export async function sendAa(
       : bundle.client;
     // Listed in the pending registry before it is handed to the bundler
     // (phase 23 item 8): an answer that never comes leaves it listed.
-    const { userOpHash } = await submitWithPendingRecord(
+    const { userOpHash, gasEstimateSource } = await submitWithPendingRecord(
       {
         chain: eip155Caip2(bundle.chainId),
         sender,
@@ -4935,8 +5018,10 @@ export async function sendAa(
       sentAt: Date.now(),
       kind: meta.kind,
       resend: meta.resend ?? null,
+      // Pass p28-emu2: kept with the pending record when the stand-in was used.
+      ...aaGasEstimateField(gasEstimateSource),
     });
-    return { userOpHash };
+    return { userOpHash, gasEstimateSource };
   } finally {
     if (bundle.eip7702) {
       bundle.eip7702.gate.allowAuthorization = false;

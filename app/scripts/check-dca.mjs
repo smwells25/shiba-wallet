@@ -1125,10 +1125,29 @@ console.log('check-dca: phase 20 item 0 finding 8 (a review never started leaves
   check('phase 28 item 1: recurring-swap Start — under the guard: the re-quote, the fee floor and estimate check, "final", then the device prompt (source)',
     startOk(startScreen, 'onDcaInstall', dcaTap, "await requireLocalAuth('Approve this recurring swap');"));
   const dcaViewsSrc = readFileSync(new URL('../src/screens/DcaViews.tsx', import.meta.url), 'utf8');
-  check('phase 28 item 1: …Start goes through the guard and the busy line is passed to the review view only during the re-quote stage, drawn under the stage text (source)',
-    startScreen.includes('onStart={onDcaInstallTap}') &&
-      startScreen.includes("prePromptNote={subSendStage === 'requote' ? <PrePromptCheckNote stage={prePrompt.stage} /> : null}") &&
-      dcaViewsSrc.includes('          {props.prePromptNote ?? null}\n        </View>') && !startScreen.includes('onStart={() => void onDcaInstall()}'));
+  // Pass p28-emu2 (the pin changed in place): the busy line is no longer drawn under the stage text at the end of the
+  // spinner block (it fell below the fold on the recurring-payment review, which had the same layout); Start stays where
+  // it was tapped, disabled while the guard runs, with the busy line directly under it as on Send's smart-account
+  // confirm, then the stage text and Back (disabled); the "Signing and sending…" block carries no busy line.
+  const dcaPlacementOk = (screen, views) => {
+    const signing = views.indexOf("{props.sending && props.sendStage === 'signing' ? (");
+    const startAt = views.indexOf('{funding.canStart ? <Button title={startButton} onPress={props.onStart} disabled={props.guardBusy === true} /> : null}');
+    const lineAt = views.indexOf("{props.sending ? (\n            <>\n              {props.prePromptNote ?? null}\n              <Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Starting the clock now and asking the bundler again…')}</Text>");
+    const backAt = views.indexOf('<Button title="Back" variant="secondary" onPress={props.onBack} disabled={props.guardBusy === true} />');
+    const signingBlock = signing < 0 ? '' : views.slice(signing, startAt);
+    return screen.includes('onStart={onDcaInstallTap}') &&
+      screen.includes("prePromptNote={subSendStage === 'requote' ? <PrePromptCheckNote stage={prePrompt.stage} /> : null}") &&
+      screen.includes("guardBusy={prePrompt.stage !== 'idle'}") &&
+      signing > 0 && startAt > signing && lineAt > startAt && backAt > lineAt &&
+      (views.match(/props\.prePromptNote/g) ?? []).length === 1 && !signingBlock.includes('prePromptNote') &&
+      !screen.includes('onStart={() => void onDcaInstall()}');
+  };
+  check('phase 28 item 1 / pass p28-emu2: …Start goes through the guard, stays in place disabled while it runs, and the busy line passed to the review view only during the re-quote is drawn directly under it, then the stage text and Back (disabled) (source)',
+    dcaPlacementOk(startScreen, dcaViewsSrc));
+  check('pass p28-emu2 (mutant): the busy line drawn under the stage text in the spinner block again is caught',
+    !dcaPlacementOk(startScreen, dcaViewsSrc.replace("<Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Signing and sending…')}</Text>\n        </View>", "<Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Signing and sending…')}</Text>\n          {props.prePromptNote ?? null}\n        </View>")));
+  check('pass p28-emu2 (mutant): the screen no longer disabling Start and Back while the guard runs is caught',
+    !dcaPlacementOk(startScreen.replace("guardBusy={prePrompt.stage !== 'idle'}", ''), dcaViewsSrc));
   check('phase 28 item 1 (mutant): the check removed from the recurring-swap Start is caught',
     !startOk(startScreen.replace(/await checkAaQuoteBeforeApproval\(p\.bundle\.bundler, p\.quote\);(?![\s\S]*await checkAaQuoteBeforeApproval\(p\.bundle\.bundler, p\.quote\);)/, 'void 0;'), 'onDcaInstall', dcaTap, "await requireLocalAuth('Approve this recurring swap');"));
 }

@@ -11,7 +11,7 @@ import { getEndpoint } from '../config/networks';
 import { requireLocalAuth } from '../wallet/biometric';
 import { useWallet } from '../wallet/WalletContext';
 import { usePrefs } from '../wallet/PrefsContext';
-import { getAaConfig } from '../wallet/aa';
+import { aaGasStandInSentence, getAaConfig } from '../wallet/aa';
 import { listTokens } from '../wallet/tokens';
 import { formatUnits } from '../wallet/balances';
 import { TechnicalDetail } from '../wallet/connectivity';
@@ -530,6 +530,10 @@ export function PendingTransactionsSection({
           </Text>
           {userOpShowsNoReplacementSentence(status) ? (
             <Text style={[styles.muted, { color: theme.textMuted }]}>{SMART_ACCOUNT_NO_REPLACEMENT_SENTENCE}</Text>
+          ) : null}
+          {/* Pass p28-emu2: only when the gas limits came from the estimate checked before approval. */}
+          {record.gasEstimate === 'pre-checked' ? (
+            <Text style={[styles.muted, { color: theme.textMuted }]}>{aaGasStandInSentence()}</Text>
           ) : null}
           {status ? <Text style={[styles.text, { color: theme.text }]}>{userOpStatusSentence(status, record)}</Text> : null}
           <TechnicalDetail text={error} />

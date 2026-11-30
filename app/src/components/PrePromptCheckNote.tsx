@@ -10,6 +10,7 @@ import {
   type PrePromptGuard,
   type PrePromptStage,
 } from '../wallet/pre-prompt-guard';
+import { aaGasStandInSentence, aaGasStandInUsed } from '../wallet/aa';
 
 /**
  * One pre-prompt guard per confirm screen (wallet/pre-prompt-guard.ts) and
@@ -54,6 +55,21 @@ export function PrePromptCheckNote({ stage }: { stage: PrePromptStage }) {
 export function ColdSignCheckNote({ stage, kind }: { stage: PrePromptStage; kind: 'show' | 'submit' }) {
   useI18n();
   return <BusyLine text={coldSignCheckText(stage, kind)} />;
+}
+
+/**
+ * After a smart-account send (pass p28-emu2): one plain sentence, ONLY when
+ * the operation's gas limits came from the estimate checked before the
+ * device prompt because the bundler's send-time estimate was unusable
+ * (aa.ts aaGasStandInUsed, filled by submitWithPendingRecord from the
+ * engine's gasEstimateSource). Nothing for any other operation, so the
+ * result screens look exactly as before in the ordinary case.
+ */
+export function GasStandInNote({ userOpHash }: { userOpHash: string | null | undefined }) {
+  const theme = useTheme();
+  useI18n();
+  if (!aaGasStandInUsed(userOpHash)) return null;
+  return <Text style={[styles.text, { color: theme.textMuted }]}>{aaGasStandInSentence()}</Text>;
 }
 
 /** The shared row: a spinner and the line, announced once per distinct sentence. */

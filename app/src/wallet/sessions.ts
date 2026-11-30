@@ -63,6 +63,8 @@ import {
   MULTISIG_CONFIG_BUNDLE_REFUSAL,
   notifyAaOperationSent,
   submitWithPendingRecord,
+  aaGasEstimateField,
+  type AaGasEstimateSource,
   type AaOperationKind,
 } from './aa.ts';
 import { formatUnits, parseUnits } from './balances.ts';
@@ -1520,7 +1522,7 @@ export async function sendSessionCalls(args: {
    * the broadcast (./broadcast-spend.ts): recurring payments and swaps.
    */
   spend?: BroadcastSpend;
-}): Promise<{ userOpHash: string; client: SmartAccountClient }> {
+}): Promise<{ userOpHash: string; client: SmartAccountClient; gasEstimateSource: AaGasEstimateSource }> {
   const { record, bundle } = args;
   // Mainnet readiness: using a session key is refused where session keys
   // are not allowed (revoking one never is), before the vault is read.
@@ -1639,7 +1641,7 @@ export async function sendSessionCalls(args: {
   }
   // Listed in the pending registry before it is handed to the bundler
   // (phase 23 item 8); kept when the bundler does not answer in time.
-  const { userOpHash } = await submitWithPendingRecord(
+  const { userOpHash, gasEstimateSource } = await submitWithPendingRecord(
     {
       chain: record.chain,
       sender: record.account,
@@ -1662,8 +1664,10 @@ export async function sendSessionCalls(args: {
     sentAt: Date.now(),
     kind: sessionOperationKind(record.source),
     resend: null,
+    // Pass p28-emu2: kept with the pending record when the stand-in was used.
+    ...aaGasEstimateField(gasEstimateSource),
   });
-  return { userOpHash, client };
+  return { userOpHash, client, gasEstimateSource };
 }
 
 /**

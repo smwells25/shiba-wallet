@@ -35,7 +35,7 @@ import {
   type AaClientBundle,
 } from '../wallet/aa';
 import { AaDepositNote } from '../components/AaDepositNote';
-import { PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
+import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
 import type { PrePromptStep } from '../wallet/pre-prompt-guard';
 import { findExactContact, listContacts, matchRecipient, type Contact } from '../wallet/contacts';
 import {
@@ -494,6 +494,8 @@ export function GuardiansScreen({ navigation }: Props) {
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}>{what} sent to the bundler</Text>
         <InfoRow label="UserOperation hash" value={progress.userOpHash} monoValue />
+        {/* Pass p28-emu2: one sentence, only when the gas limits came from the estimate checked before approval. */}
+        <GasStandInNote userOpHash={progress.userOpHash} />
         {progress.state === 'pending' ? (
           <View style={styles.center}>
             <ActivityIndicator color={theme.accent} />

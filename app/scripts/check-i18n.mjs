@@ -112,6 +112,8 @@ import * as RISKM from '../src/wallet/risk.ts';
 import * as ENSN from '../src/wallet/ens-names.ts';
 import * as PTX from '../src/wallet/period-text.ts';
 import * as BRM from '../src/wallet/bridge.ts';
+// Pass p28-emu2: the account switcher's spoken label (wallet/accounts.ts) and the stand-in sentence (wallet/aa.ts).
+import * as ACC from '../src/wallet/accounts.ts';
 
 // The golden cases below replay dates through config/dates.ts
 // localDateLabel, which labels a timestamp in the LOCAL calendar by design, so
@@ -344,6 +346,9 @@ const BTC_SIGNET_NEW = ['settings.btcSignet.label', 'settings.btcSignet.offNote'
 // Pass p28-emu1 finding 3: the CCTP mint confirm's line when the mint pays another account than the one sending it
 // (wallet/bridge.ts bridgeMintRecipientLine); in the phase 28 item 5 block at the end of en.ts / es.ts.
 const P28_FIX_NEW = ['bridge.mint.recipientOther'];
+// Pass p28-emu2: the one sentence after a send whose gas limits came from the estimate checked before approval
+// (wallet/aa.ts aaGasStandInSentence); in the pass p28-emu2 block at the end of en.ts / es.ts.
+const P28_EMU2_NEW = ['aa.gasStandIn.sent'];
 const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 'nft.ens.handover', 'nft.ens.resolver', 'nft.ens.expiry',
   'nft.ens.expired', 'nft.ens.stale', 'nft.ens.reading', 'nft.ens.unread'];
 {
@@ -363,8 +368,8 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
   // broadcast sentences (an HTTP 5xx or a dropped connection, not a timeout).
   const BROADCAST_OPEN_NEW = ['broadcast.open.title', 'broadcast.tx.open', 'broadcast.tx.openUnlisted', 'broadcast.userop.open',
     'broadcast.userop.openUnlisted', 'broadcast.open'];
-  check('the new entries are exactly the Settings → Language ones, the five passphrase forms of the app-lock notes, the cold-aa readiness row, the Solana token-send readiness row, the wallet handle\'s, the six open-outcome broadcast sentences, the co-signer card\'s numbered Scan label, the eight period words of the hygiene slice, the four Bridge lines of pass p23-mint, the five lines of the p23-build fixes, the three Bridge lines of pass p23-bridge-recheck and the three navigation-bar lines of pass p23-navbar and the three iOS-pass lines (two iOS reminder notes, the "an" scanner sentence) and the five lines of the Solana-pass fix slice (the Solana devnet banner, the Solana token-fee line, the Solana devnet readiness line, two Max-lowering sentences) and the two smart-account Max-lowering sentences of the trim slice and the devnet form of the Solana token-fee line (pass p24-recheck) and the nine lines of the p24-unblock fixes (the Solana token Send link and its hint, seven Solana Activity sentences) and the hidden-fee word of an Activity row and the four gains-report lines of phase 25 item 3 and the ten ENS name-token lines of pass p25-emu1 and the three pending-list lines of phase 26 item 4 (account removal) and the Dogecoin no-endpoint line of pass p25-emu2 and the Solana spending-limit lines of phase 26 item 3b and the Lend screen\'s lines with its readiness row (phase 26 item 2) and the profit-and-loss devnet sentence of the p26-emu1 fixes and the three lines of the p26-emu2 fixes and the two withheld-fee lines of phase 27 item 1 and the two cold-signing busy lines of phase 28 item 1 and the twelve Bitcoin signet lines of phase 28 item 2 and the mint confirm\'s other-recipient line of pass p28-emu1',
-    FIXTURE.new.every((id) => id.startsWith('settings.language.') || LOCK_KIND_NEW.includes(id) || COLD_AA_NEW.includes(id) || SPL_TOKENS_NEW.includes(id) || handleNew(id) || BROADCAST_OPEN_NEW.includes(id) || THIRD_PASS_NEW.includes(id) || PERIOD_NEW.includes(id) || BRIDGE_MINT_NEW.includes(id) || BUILD_FIX_NEW.includes(id) || BRIDGE_RECHECK_NEW.includes(id) || NAVBAR_FIX_NEW.includes(id) || IOS_FIX_NEW.includes(id) || SOLANA_FIX_NEW.includes(id) || AA_TRIM_NEW.includes(id) || RECHECK_FIX_NEW.includes(id) || UNBLOCK_FIX_NEW.includes(id) || SOLHIST_NEW.includes(id) || GAINS_NEW.includes(id) || NFT_ENS_NEW.includes(id) || PENDING_FORGET_NEW.includes(id) || DOGE_ENDPOINT_NEW.includes(id) || insightsNew(id) || spendingSolNew(id) || lendNew(id) || EMU1_FIX_NEW.includes(id) || EMU2_FIX_NEW.includes(id) || P27_SCREENS_NEW.includes(id) || P27_ACTIVITY_NEW.includes(id) || P28_PROMPT_NEW.includes(id) || BTC_SIGNET_NEW.includes(id) || P28_FIX_NEW.includes(id)) &&
+  check('the new entries are exactly the Settings → Language ones, the five passphrase forms of the app-lock notes, the cold-aa readiness row, the Solana token-send readiness row, the wallet handle\'s, the six open-outcome broadcast sentences, the co-signer card\'s numbered Scan label, the eight period words of the hygiene slice, the four Bridge lines of pass p23-mint, the five lines of the p23-build fixes, the three Bridge lines of pass p23-bridge-recheck and the three navigation-bar lines of pass p23-navbar and the three iOS-pass lines (two iOS reminder notes, the "an" scanner sentence) and the five lines of the Solana-pass fix slice (the Solana devnet banner, the Solana token-fee line, the Solana devnet readiness line, two Max-lowering sentences) and the two smart-account Max-lowering sentences of the trim slice and the devnet form of the Solana token-fee line (pass p24-recheck) and the nine lines of the p24-unblock fixes (the Solana token Send link and its hint, seven Solana Activity sentences) and the hidden-fee word of an Activity row and the four gains-report lines of phase 25 item 3 and the ten ENS name-token lines of pass p25-emu1 and the three pending-list lines of phase 26 item 4 (account removal) and the Dogecoin no-endpoint line of pass p25-emu2 and the Solana spending-limit lines of phase 26 item 3b and the Lend screen\'s lines with its readiness row (phase 26 item 2) and the profit-and-loss devnet sentence of the p26-emu1 fixes and the three lines of the p26-emu2 fixes and the two withheld-fee lines of phase 27 item 1 and the two cold-signing busy lines of phase 28 item 1 and the twelve Bitcoin signet lines of phase 28 item 2 and the mint confirm\'s other-recipient line of pass p28-emu1 and the stand-in sentence of pass p28-emu2',
+    FIXTURE.new.every((id) => id.startsWith('settings.language.') || LOCK_KIND_NEW.includes(id) || COLD_AA_NEW.includes(id) || SPL_TOKENS_NEW.includes(id) || handleNew(id) || BROADCAST_OPEN_NEW.includes(id) || THIRD_PASS_NEW.includes(id) || PERIOD_NEW.includes(id) || BRIDGE_MINT_NEW.includes(id) || BUILD_FIX_NEW.includes(id) || BRIDGE_RECHECK_NEW.includes(id) || NAVBAR_FIX_NEW.includes(id) || IOS_FIX_NEW.includes(id) || SOLANA_FIX_NEW.includes(id) || AA_TRIM_NEW.includes(id) || RECHECK_FIX_NEW.includes(id) || UNBLOCK_FIX_NEW.includes(id) || SOLHIST_NEW.includes(id) || GAINS_NEW.includes(id) || NFT_ENS_NEW.includes(id) || PENDING_FORGET_NEW.includes(id) || DOGE_ENDPOINT_NEW.includes(id) || insightsNew(id) || spendingSolNew(id) || lendNew(id) || EMU1_FIX_NEW.includes(id) || EMU2_FIX_NEW.includes(id) || P27_SCREENS_NEW.includes(id) || P27_ACTIVITY_NEW.includes(id) || P28_PROMPT_NEW.includes(id) || BTC_SIGNET_NEW.includes(id) || P28_FIX_NEW.includes(id) || P28_EMU2_NEW.includes(id)) &&
       BUILD_FIX_NEW.every((id) => FIXTURE.new.includes(id)) && BRIDGE_RECHECK_NEW.every((id) => FIXTURE.new.includes(id)) &&
       LOCK_KIND_NEW.every((id) => FIXTURE.new.includes(id)) && COLD_AA_NEW.every((id) => FIXTURE.new.includes(id)) && SPL_TOKENS_NEW.every((id) => FIXTURE.new.includes(id)) &&
       BROADCAST_OPEN_NEW.every((id) => FIXTURE.new.includes(id)) && THIRD_PASS_NEW.every((id) => FIXTURE.new.includes(id)) && PERIOD_NEW.every((id) => FIXTURE.new.includes(id)) &&
@@ -374,7 +379,7 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
       SOLHIST_NEW.every((id) => FIXTURE.new.includes(id)) && GAINS_NEW.every((id) => FIXTURE.new.includes(id)) &&
       NFT_ENS_NEW.every((id) => FIXTURE.new.includes(id)) && PENDING_FORGET_NEW.every((id) => FIXTURE.new.includes(id)) && DOGE_ENDPOINT_NEW.every((id) => FIXTURE.new.includes(id)) &&
       EMU1_FIX_NEW.every((id) => FIXTURE.new.includes(id)) && EMU2_FIX_NEW.every((id) => FIXTURE.new.includes(id)) && P27_SCREENS_NEW.every((id) => FIXTURE.new.includes(id)) &&
-      P27_ACTIVITY_NEW.every((id) => FIXTURE.new.includes(id)) && P28_PROMPT_NEW.every((id) => FIXTURE.new.includes(id)) && BTC_SIGNET_NEW.every((id) => FIXTURE.new.includes(id)) && P28_FIX_NEW.every((id) => FIXTURE.new.includes(id)) &&
+      P27_ACTIVITY_NEW.every((id) => FIXTURE.new.includes(id)) && P28_PROMPT_NEW.every((id) => FIXTURE.new.includes(id)) && BTC_SIGNET_NEW.every((id) => FIXTURE.new.includes(id)) && P28_FIX_NEW.every((id) => FIXTURE.new.includes(id)) && P28_EMU2_NEW.every((id) => FIXTURE.new.includes(id)) &&
       Object.keys(en).filter(insightsNew).length > 0 && Object.keys(en).filter(insightsNew).every((id) => FIXTURE.new.includes(id)) &&
       Object.keys(en).filter(spendingSolNew).length > 0 && Object.keys(en).filter(spendingSolNew).every((id) => FIXTURE.new.includes(id)) &&
       Object.keys(en).filter(lendNew).length > 0 && Object.keys(en).filter(lendNew).every((id) => FIXTURE.new.includes(id)));
@@ -864,6 +869,25 @@ function oldSpoken(visible) {
         'spl.row.outsideMany': [oldOutside(4), SPLT.splOutsideLine('0.25', 'USDC', 4)],
         'spl.row.skippedOne': [oldSkipped(1), SPLT.splSkippedLine(1)],
         'spl.row.skippedMany': [oldSkipped(6), SPLT.splSkippedLine(6)],
+      };
+    })(),
+    // Pass p28-emu2 (base 41b489d): Settings → Tokens' fee sentence (wallet/token-gas.ts) and Home's account-switcher
+    // label (components/AccountSwitcher.tsx), each assembled exactly as the 41b489d code built it, beside the migrated
+    // function's answer (English).
+    ...(() => {
+      const base = 'The network fee for a token send is normally paid in ETH (test ETH on test networks), not in the token';
+      const oldJoin = (labels) => (labels.length <= 2 ? labels.join(' and ') : `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`);
+      const labels = TGM.tokenGasAnyNetworkLabels();
+      const oldFee = (ls) => (ls.length === 0 ? `${base}.` : `${base}; on ${oldJoin(ls)}, a smart-account send can pay it in ${'USDC'} instead ` + 'when the Send screen offers that choice.');
+      const oldSwitcher = (a) => `Active account: ${a.name}${a.watchOnly ? ', watch-only, no key in this wallet' : ''}${a.multisig ? ', multi-signature account, operations need co-signers' : ''}. Switch account`;
+      const acct = (watchOnly, multisig) => ({ name: 'Account 1', watchOnly, multisig });
+      return {
+        'settings.tokens.fee': [oldFee([]), en['settings.tokens.fee']],
+        'settings.tokens.feeUsdc': [oldFee(labels), labels.length > 0 ? TGM.settingsTokensFeeSentence() : 'no USDC network'],
+        'accounts.switcher.label': [oldSwitcher(acct(false, false)), ACC.accountSwitcherLabel(acct(false, false))],
+        'accounts.switcher.labelWatchOnly': [oldSwitcher(acct(true, false)), ACC.accountSwitcherLabel(acct(true, false))],
+        'accounts.switcher.labelMultisig': [oldSwitcher(acct(false, true)), ACC.accountSwitcherLabel(acct(false, true))],
+        'accounts.switcher.labelWatchOnlyMultisig': [oldSwitcher(acct(true, true)), ACC.accountSwitcherLabel(acct(true, true))],
       };
     })(),
   };
@@ -2016,6 +2040,114 @@ const SIXTH_SAME_IN_SPANISH = ['spl.row.mint'];
   caught6('phase 28 item 5: the devnet switch\'s English label restored', !devnetThroughTable(settingsSrc6.replace("t('settings.solanaDevnet.label')", "'Use Solana devnet'")));
 }
 check(`phase 28 item 5: at least five mutants of its own, all caught (${SIXTH_CAUGHT} of ${SIXTH_MUTANTS})`, SIXTH_MUTANTS >= 5 && SIXTH_CAUGHT === SIXTH_MUTANTS);
+
+// ---------------------------------------------------------------------------
+console.log('check-i18n: pass p28-emu2 — the stand-in sentence and the English left on Spanish screens');
+// ---------------------------------------------------------------------------
+// Settings → Tokens' fee sentence and the Tokens screen's "Find my tokens" / "Search again", the Spending limits chip
+// of the network's coin, the saved-contact label and Home's account-switcher label: 10 entries recorded from 41b489d,
+// their English proven byte for byte by the fixture (literals, the chip's template parts, the composites assembled the
+// old way above) and by i18n-seventh-pass-golden.json, replayed here against the migrated modules; and the one new
+// sentence shown after a send whose gas limits came from the estimate checked before approval.
+let SEVENTH_MUTANTS = 0;
+let SEVENTH_CAUGHT = 0;
+function caught7(name, wasCaught) {
+  SEVENTH_MUTANTS += 1;
+  if (wasCaught) SEVENTH_CAUGHT += 1;
+  check(`mutant caught: ${name}`, wasCaught);
+}
+const GOLDEN7 = JSON.parse(read('scripts/fixtures/i18n-seventh-pass-golden.json'));
+const SEVENTH_MODULES = { 'wallet/token-gas.ts': TGM, 'wallet/spending-policy.ts': SPP, 'wallet/accounts.ts': ACC };
+{
+  const SEVENTH = ['literal', 'template', 'composite'].flatMap((s) => Object.entries(FIXTURE[s]).filter(([, f]) => f.base === '41b489d').map(([id]) => id));
+  const kinds = ['literal', 'template', 'composite'].map((s) => SEVENTH.filter((id) => FIXTURE[s][id]).length);
+  const ph = (x) => (x.match(/\{[A-Za-z][A-Za-z0-9]*\}/g) ?? []).sort().join(',');
+  const draftOk = (id) => typeof en[id] === 'string' && typeof es[id] === 'string' && es[id] !== en[id] && ph(es[id]) === ph(en[id]);
+  check(`pass p28-emu2: ${SEVENTH.length} ids migrated from 41b489d (3 literals, 1 template, 6 composites), each with a Spanish draft keeping the placeholders`,
+    SEVENTH.length === 10 && kinds.join() === '3,1,6' && SEVENTH.every(draftOk), SEVENTH.filter((id) => !draftOk(id)).join(', '));
+  check('…and the one new line (aa.gasStandIn.sent) with a Spanish draft, none of these listed as changed',
+    P28_EMU2_NEW.every(draftOk) && !SEVENTH.some((id) => FIXTURE.new.includes(id) || id in (FIXTURE.changed ?? {})));
+  const enSrc7 = read('src/i18n/en.ts');
+  const esSrc7 = read('src/i18n/es.ts');
+  const block7 = (src) => {
+    const b = src.lastIndexOf('// ---- BEGIN pass p28-emu2 fixes');
+    const e = src.lastIndexOf('// ---- END pass p28-emu2 fixes ----');
+    return b > 0 && e > b && [...SEVENTH, ...P28_EMU2_NEW].every((id) => { const at = src.indexOf(`'${id}'`); return at > b && at < e; }) &&
+      ONLY_BLOCKS_THEN_CLOSE.test(src.slice(src.indexOf('\n', e) + 1));
+  };
+  check('…all 11 in one delimited block at the end of each table', block7(enSrc7) && block7(esSrc7));
+  check('the stand-in sentence, English and Spanish exact: calm, says the send-time estimate was unusable, that the estimate checked before approval was used, and that nothing else changed',
+    en['aa.gasStandIn.sent'] === 'The bundler’s gas estimate at send time was unusable, so the estimate checked before you approved was used for this operation’s gas limits. Nothing else changed.' &&
+      es['aa.gasStandIn.sent'] === 'La estimación de gas del bundler en el momento del envío no se podía usar, así que para los límites de gas de esta operación se usó la estimación comprobada antes de tu aprobación. No cambió nada más.' &&
+      aa.aaGasStandInSentence() === en['aa.gasStandIn.sent']);
+  // The golden cases: the 41b489d English of every migrated function, call by call.
+  const goldenBad = await goldenProblems(GOLDEN7.cases, SEVENTH_MODULES);
+  const fns7 = new Set(GOLDEN7.cases.map((c) => `${c.module} ${c.fn}`));
+  check(`the golden cases (${GOLDEN7.cases.length}, recorded from the 41b489d modules and the old switcher template): 3 functions give exactly the English they gave there`,
+    GOLDEN7.base === '41b489d' && GOLDEN7.cases.length === 12 && fns7.size === 3 && goldenBad.length === 0, goldenBad.slice(0, 3).join('; '));
+  // In Spanish: no English left in these lines; the unit symbol ("test ETH") stays as given.
+  const spanish7 = (() => {
+    I.setActiveLanguage('es');
+    try {
+      return {
+        fee: TGM.settingsTokensFeeSentence(),
+        chip: SPP.spendingTokenOptions('eip155:11155111', 'test ETH', [])[0].label,
+        switcher: ACC.accountSwitcherLabel({ name: 'Account 1', watchOnly: false, multisig: false }),
+        switcherWatch: ACC.accountSwitcherLabel({ name: 'Cuenta vigilada', watchOnly: true, multisig: false }),
+        standIn: aa.aaGasStandInSentence(),
+        perNetwork: I.t('settings.tokens.perNetwork', { network: 'Ethereum Sepolia' }),
+        find: I.localizeIn('es', 'Find my tokens'),
+        again: I.localizeIn('es', 'Search again'),
+        saved: I.t('contacts.saved'),
+      };
+    } finally {
+      I.setActiveLanguage('en');
+    }
+  })();
+  check('…in Spanish: the Tokens fee sentence is Spanish with "y" joining the networks, the coin chip keeps "test ETH", the switcher label and the stand-in sentence are Spanish',
+    spanish7.fee === 'La comisión de red de un envío de tokens se paga normalmente en ETH (ETH de prueba en las redes de prueba), no en el token; en Ethereum Sepolia, Base Sepolia y Arbitrum Sepolia, un envío desde la cuenta inteligente puede pagarla en USDC cuando la pantalla Enviar ofrece esa opción.' &&
+      spanish7.chip === 'test ETH (moneda de la red)' && spanish7.switcher === 'Cuenta activa: Account 1. Cambiar de cuenta' &&
+      spanish7.switcherWatch === 'Cuenta activa: Cuenta vigilada, de solo lectura, sin clave en esta billetera. Cambiar de cuenta' &&
+      spanish7.standIn === es['aa.gasStandIn.sent'] && spanish7.saved === 'Contacto guardado' &&
+      !/network fee|token send| and |network coin|Active account|Switch account/.test(`${spanish7.fee} ${spanish7.chip} ${spanish7.switcher} ${spanish7.switcherWatch}`), JSON.stringify(spanish7));
+  check('…the Settings → Tokens hint names the Tokens screen\'s button by its Spanish label, which that button and section title now show ("Buscar mis tokens", "Buscar de nuevo")',
+    spanish7.find === 'Buscar mis tokens' && spanish7.again === 'Buscar de nuevo' && spanish7.perNetwork.includes(`“${spanish7.find}”`) && !spanish7.perNetwork.includes('Find my tokens'));
+  check('…in English the lines are exactly the old ones (golden above), the chip "test ETH (network coin)"',
+    SPP.spendingTokenOptions('eip155:11155111', 'test ETH', [])[0].label === 'test ETH (network coin)' &&
+      ACC.accountSwitcherLabel({ name: 'Account 1' }) === 'Active account: Account 1. Switch account');
+  // Source: every call site goes through the table; no English literal of these lines is left in the components.
+  const contactsSrc = read('src/components/Contacts.tsx');
+  const switcherSrc = read('src/components/AccountSwitcher.tsx');
+  const tokensSrc = read('src/screens/TokensScreen.tsx');
+  const tokenGasSrc = read('src/wallet/token-gas.ts');
+  const spendSrc7 = read('src/wallet/spending-policy.ts');
+  const contactsOk = (src) => src.split("t('contacts.saved')").length - 1 === 2 && !src.includes('Saved contact') && src.includes('const { t } = useI18n();');
+  const switcherOk = (src) => src.includes('accessibilityLabel={accountSwitcherLabel(activeAccount)}') && !src.includes('Active account:') && src.includes('  useI18n();');
+  const tokensOk = (src) => src.includes('<T>Find my tokens</T></Text>') && src.includes("title={shownDiscovery ? 'Search again' : 'Find my tokens'}");
+  const tokenGasOk = (src) => { const b = fnBodyOf(src, 'settingsTokensFeeSentence'); return b.includes("t('settings.tokens.fee')") && b.includes("t('settings.tokens.feeUsdc',") && !b.includes('The network fee'); };
+  const chipOk = (src) => src.includes("label: t('limits.token.native', { symbol: nativeSymbol })") && !src.includes('(network coin)`');
+  check('Contacts: the saved-contact label and its spoken label come from the table', contactsOk(contactsSrc));
+  check('AccountSwitcher: the spoken label comes from accountSwitcherLabel, re-rendered on a language change', switcherOk(switcherSrc));
+  check('TokensScreen: the "Find my tokens" title goes through <T>; the button\'s English titles are table entries Button localizes', tokensOk(tokensSrc) &&
+    I.idOfEnglish('Find my tokens') === 'tokens.find.title' && I.idOfEnglish('Search again') === 'tokens.find.again');
+  check('token-gas.ts: settingsTokensFeeSentence builds through the table (no English left in its body)', tokenGasOk(tokenGasSrc));
+  check('spending-policy.ts: the network coin\'s chip label goes through the table', chipOk(spendSrc7));
+  // Mutants.
+  const esMissing7 = { ...es };
+  delete esMissing7['contacts.saved'];
+  caught7('pass p28-emu2: a Spanish line missing for a migrated id', [...SEVENTH, ...P28_EMU2_NEW].some((id) => typeof esMissing7[id] !== 'string'));
+  caught7('pass p28-emu2: an English entry changed by one character (the coin chip without its closing parenthesis)',
+    fixtureProblems({ ...en, 'limits.token.native': '{symbol} (network coin' }, FIXTURE).length >= 1);
+  const drifted7 = GOLDEN7.cases.find((c) => c.fn === 'accountSwitcherLabel');
+  caught7('pass p28-emu2: a module whose English drifted from 41b489d (a golden case one character off)',
+    (await goldenProblems([{ ...drifted7, out: `${drifted7.out}x` }], SEVENTH_MODULES)).length === 1);
+  caught7('pass p28-emu2: the saved-contact English literal restored', !contactsOk(contactsSrc.replace("{t('contacts.saved')}</Text>", 'Saved contact</Text>')));
+  caught7('pass p28-emu2: the inline English switcher label restored',
+    !switcherOk(switcherSrc.replace('accessibilityLabel={accountSwitcherLabel(activeAccount)}', 'accessibilityLabel={`Active account: ${activeAccount.name}. Switch account`}')));
+  caught7('pass p28-emu2: the old English-only fee sentence restored',
+    !tokenGasOk(tokenGasSrc.replace("? t('settings.tokens.fee')", "? 'The network fee for a token send is normally paid in ETH (test ETH on test networks), not in the token.'")));
+}
+check(`pass p28-emu2: at least five mutants of its own, all caught (${SEVENTH_CAUGHT} of ${SEVENTH_MUTANTS})`, SEVENTH_MUTANTS >= 5 && SEVENTH_CAUGHT === SEVENTH_MUTANTS);
 
 // ---------------------------------------------------------------------------
 console.log('check-i18n: the stored language choice (device-wide, through the storage seam)');

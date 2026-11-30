@@ -417,7 +417,8 @@ export function spendingTokenOptions(
   tracked: readonly FungibleAsset[],
 ): SpendingTokenOption[] {
   const out: SpendingTokenOption[] = [
-    { token: NATIVE_TOKEN, symbol: nativeSymbol, decimals: 18, label: `${nativeSymbol} (network coin)` },
+    // Through the string table (pass p28-emu2); the symbol itself ("test ETH") is kept as given.
+    { token: NATIVE_TOKEN, symbol: nativeSymbol, decimals: 18, label: t('limits.token.native', { symbol: nativeSymbol }) },
   ];
   const seen = new Set<string>();
   for (const asset of [...tracked, ...knownTokensForChain(chain)]) {

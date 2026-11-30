@@ -10,7 +10,7 @@ import { localDateLabel } from '../config/dates';
 import { ContactPicker, RecipientContactNotice } from '../components/Contacts';
 import { GuardianSetView, InfoRow, PasteOrScan, RecoveryNetworkBadge, recoveryLayout as styles } from '../components/RecoveryViews';
 import { AaDepositNote } from '../components/AaDepositNote';
-import { PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
+import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
 import type { PrePromptStep } from '../wallet/pre-prompt-guard';
 import { useTheme } from '../theme';
 import { getEndpoint } from '../config/networks';
@@ -409,6 +409,8 @@ export function InheritanceScreen({ navigation }: Props) {
         {risk}
         <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}>{what} sent to the bundler</Text>
         <InfoRow label="UserOperation hash" value={progress.userOpHash} monoValue />
+        {/* Pass p28-emu2: one sentence, only when the gas limits came from the estimate checked before approval. */}
+        <GasStandInNote userOpHash={progress.userOpHash} />
         {progress.state === 'pending' ? (
           <View style={styles.center}>
             <ActivityIndicator color={theme.accent} />

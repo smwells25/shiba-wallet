@@ -99,7 +99,7 @@ import { PREVIEW_AA_NOTE } from '../wallet/simulation';
 import { Eip7702QuoteNotice } from '../components/DelegationViews';
 import { AaDepositNote } from '../components/AaDepositNote';
 import { NOTE_VIEW_SCROLL_PROPS, TransactionNoteField, dismissKeyboardThenClose } from '../components/TransactionNoteField';
-import { PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
+import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
 import type { PrePromptStep } from '../wallet/pre-prompt-guard';
 import { usePrices } from '../wallet/usePrices';
 import { fiatLine, formatFiat, nativePriceAssetId, tokenPriceAssetId } from '../wallet/prices';
@@ -1047,6 +1047,8 @@ export function SwapScreen({ navigation }: Props) {
             {aaResult.userOpHash}
           </Text>
         </View>
+        {/* Pass p28-emu2: one sentence, only when the gas limits came from the estimate checked before approval. */}
+        <GasStandInNote userOpHash={aaResult.userOpHash} />
         {aaResult.receiptState === 'pending' ? (
           <View style={styles.center}>
             <ActivityIndicator size="large" color={theme.accent} />

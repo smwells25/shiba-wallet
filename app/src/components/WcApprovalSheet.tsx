@@ -87,7 +87,7 @@ import {
 } from '../wallet/wc-sent';
 import { passkeyRecordForAccount } from '../wallet/passkeys';
 import type { PrePromptStep } from '../wallet/pre-prompt-guard';
-import { PrePromptCheckNote, usePrePromptGuard } from './PrePromptCheckNote';
+import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from './PrePromptCheckNote';
 import { passkeyGateNow } from '../wallet/passkey-native';
 
 const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
@@ -626,6 +626,8 @@ export function WcSentView({ result, onDone }: { result: WcSentResult; onDone: (
                   {result.userOpHash}
                 </Text>
               </View>
+              {/* Pass p28-emu2: one sentence, only when the gas limits came from the estimate checked before approval. */}
+              <GasStandInNote userOpHash={result.userOpHash} />
             </>
           ) : null}
           {result.receiptState === 'pending' ? (

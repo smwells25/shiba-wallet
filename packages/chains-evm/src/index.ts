@@ -56,6 +56,7 @@ export {
 export type {
   BeforeSendHook,
   Call,
+  GasEstimateSource,
   PreCheckedGasEstimate,
   SmartAccountClientConfig,
   SmartAccountSignatureContext,

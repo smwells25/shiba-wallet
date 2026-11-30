@@ -182,6 +182,14 @@ export interface PendingUserOpRecord {
    * (userOpOrigin).
    */
   origin?: AaOperationKind;
+  /**
+   * Pass p28-emu2: present, and then always 'pre-checked', only when the
+   * operation's gas limits came from the estimate checked before the device
+   * prompt because the bundler's send-time estimate was impossible (aa.ts
+   * AaOperationSentEvent.gasEstimate). Absent in every other record, and in
+   * all records stored before it existed. Activity's pending card says so.
+   */
+  gasEstimate?: 'pre-checked';
 }
 
 /** Every submission path a stored record may name (the strict parse accepts only these). */
@@ -548,6 +556,11 @@ function validUserOp(r: Record<string, unknown>): PendingUserOpRecord | null {
     if (typeof r.origin !== 'string' || !(USEROP_ORIGINS as readonly string[]).includes(r.origin)) return null;
     keys.push('origin');
   }
+  // Pass p28-emu2: one more optional key, whose only value is 'pre-checked'.
+  if ('gasEstimate' in r) {
+    if (r.gasEstimate !== 'pre-checked') return null;
+    keys.push('gasEstimate');
+  }
   if (Object.keys(r).length !== keys.length || !keys.every((k) => k in r)) return null;
   if (typeof r.chain !== 'string' || !CHAIN.test(r.chain)) return null;
   if (typeof r.userOpHash !== 'string' || !HASH.test(r.userOpHash)) return null;
@@ -900,6 +913,7 @@ export async function recordPendingUserOperationBeforeBroadcast(
     sentAt: event.sentAt,
     resend: event.kind === 'send' ? event.resend : null,
     origin: event.kind,
+    ...(event.gasEstimate === 'pre-checked' ? { gasEstimate: 'pre-checked' as const } : {}),
   };
   if (!validateRecord(full)) return 'failed';
   let state: BroadcastRecordState = 'created';
@@ -942,10 +956,15 @@ export function pendingUserOpBroadcastRecorder(store: PendingStore = AsyncStorag
  * above). `origin` defaults to 'send' (the Send screen's own passkey path
  * calls this directly). A second record of the same operation replaces the
  * first but never loses what the first knew: a non-null "Send again"
- * pre-fill and a specific origin are kept over null / 'other'.
+ * pre-fill and a specific origin are kept over null / 'other', and (pass
+ * p28-emu2) a `gasEstimate` of 'pre-checked' is kept when either has it.
  */
 export async function recordPendingUserOperation(
-  record: Omit<PendingUserOpRecord, 'kind' | 'sentAt' | 'origin'> & { sentAt?: number; origin?: AaOperationKind },
+  record: Omit<PendingUserOpRecord, 'kind' | 'sentAt' | 'origin' | 'gasEstimate'> & {
+    sentAt?: number;
+    origin?: AaOperationKind;
+    gasEstimate?: 'pre-checked';
+  },
   store: PendingStore = AsyncStorage,
   nowMs: number = Date.now(),
 ): Promise<boolean> {
@@ -958,6 +977,7 @@ export async function recordPendingUserOperation(
     sentAt: record.sentAt ?? nowMs,
     resend: record.resend,
     origin: record.origin ?? 'send',
+    ...(record.gasEstimate === 'pre-checked' ? { gasEstimate: 'pre-checked' as const } : {}),
   };
   if (!validateRecord(full)) return false;
   try {
@@ -972,6 +992,9 @@ export async function recordPendingUserOperation(
               ...full,
               resend: full.resend ?? earlier.resend,
               origin: full.origin === 'other' ? userOpOrigin(earlier) : full.origin,
+              ...(full.gasEstimate === 'pre-checked' || earlier.gasEstimate === 'pre-checked'
+                ? { gasEstimate: 'pre-checked' as const }
+                : {}),
             }
           : full;
         return [...records.filter((r) => !same(r)), merged];
@@ -1006,6 +1029,7 @@ export function pendingUserOpRecorder(
         sentAt: event.sentAt,
         resend: event.kind === 'send' ? event.resend : null,
         origin: event.kind,
+        ...(event.gasEstimate === 'pre-checked' ? { gasEstimate: 'pre-checked' as const } : {}),
       },
       store,
       event.sentAt,

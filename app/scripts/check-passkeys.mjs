@@ -492,7 +492,8 @@ console.log('check-passkeys: feature gate (Expo Go, rpId placeholder)');
   const noAnnounce = screenSrc.replace(notifyBlock, '');
   check('…mutant caught: the announcement removed', noAnnounce !== screenSrc && !announceOk(noAnnounce));
   const block = screenSrc.match(notifyBlock)?.[0] ?? '';
-  const beforeSubmit = noAnnounce.replace('      const { userOpHash } = await sendPasskeyCalls(t.pbundle, t.quote, {', block + '\n      const { userOpHash } = await sendPasskeyCalls(t.pbundle, t.quote, {');
+  // Pass p28-emu2: the call also takes gasEstimateSource from the result (the pin changed in place).
+  const beforeSubmit = noAnnounce.replace('      const { userOpHash, gasEstimateSource } = await sendPasskeyCalls(t.pbundle, t.quote, {', block + '\n      const { userOpHash, gasEstimateSource } = await sendPasskeyCalls(t.pbundle, t.quote, {');
   check('…mutant caught: the announcement moved before the submit (would fire for a refused one)', beforeSubmit !== noAnnounce && !announceOk(beforeSubmit));
 }
 

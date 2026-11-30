@@ -5,7 +5,7 @@ import { BundlerClient, ENTRYPOINT_V07, httpTransport, toHex, type JsonRpcTransp
 import type { RootStackParamList } from '../navigation';
 import { Button, TestNetworksOnlyCard, WarningBox, screenStyle } from '../components';
 import { RecipientContactNotice } from '../components/Contacts';
-import { PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
+import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
 import type { PrePromptStep } from '../wallet/pre-prompt-guard';
 import {
   GuardianSetView,
@@ -327,6 +327,8 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}>Recovery submitted to the bundler</Text>
         <InfoRow label="UserOperation hash (send this to the account holder)" value={submitted.userOpHash} monoValue />
+        {/* Pass p28-emu2: one sentence, only when the gas limits came from the estimate checked before approval. */}
+        <GasStandInNote userOpHash={submitted.userOpHash} />
         {submitted.state === 'pending' ? (
           <View style={styles.center}>
             <ActivityIndicator color={theme.accent} />

@@ -238,8 +238,10 @@ export function tokenGasAnyNetworkLabels(): string[] {
 
 /** "A", "A and B", "A, B and C". */
 function joinLabels(labels: string[]): string {
-  if (labels.length <= 2) return labels.join(' and ');
-  return `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`;
+  // The conjunction from the string table (pass p28-emu2; English "and" as before).
+  const and = t('common.and');
+  if (labels.length <= 2) return labels.join(` ${and} `);
+  return `${labels.slice(0, -1).join(', ')} ${and} ${labels[labels.length - 1]}`;
 }
 
 /**
@@ -266,14 +268,16 @@ export function tokenSendFeeSentence(chainCaip2: string, account: { keyless?: bo
 }
 
 
-/** Settings → Tokens: the same rule for every network the app knows. */
+/**
+ * Settings → Tokens: the same rule for every network the app knows. Through
+ * the string table since pass p28-emu2 (settings.tokens.fee / feeUsdc); in
+ * English exactly the sentence this function built before.
+ */
 export function settingsTokensFeeSentence(): string {
   const labels = tokenGasAnyNetworkLabels();
-  const base = 'The network fee for a token send is normally paid in ETH (test ETH on test networks), not in the token';
   return labels.length === 0
-    ? `${base}.`
-    : `${base}; on ${joinLabels(labels)}, a smart-account send can pay it in ${TOKEN_GAS_SYMBOL} instead ` +
-        'when the Send screen offers that choice.';
+    ? t('settings.tokens.fee')
+    : t('settings.tokens.feeUsdc', { networks: joinLabels(labels), token: TOKEN_GAS_SYMBOL });
 }
 
 /** Where a user looks for the choice on a network without a verified paymaster. */

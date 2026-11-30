@@ -2502,4 +2502,21 @@ export const en = {
   'settings.solanaDevnet.offNote': 'Off: the Solana row is on Solana mainnet. On: the Solana row, its sends, its history and its tracked tokens use Solana devnet, where SOL and tokens have no value. This choice is separate from the Ethereum network above. Solana token sends are offered only on devnet.',
   'settings.solanaDevnet.onNote': 'Solana devnet is on: the Solana row shows test SOL and devnet tokens, which have no value. Solana token sends are offered here (test networks only). Turn it off to return the Solana row to mainnet.',
   // ---- END phase 28 item 5 and the p28-emu1 fixes ----
+  // ---- BEGIN pass p28-emu2 fixes: the sentence after a send whose gas limits came from the estimate checked before
+  // approval (wallet/aa.ts aaGasStandInSentence), and English left on Spanish screens — Settings → Tokens' fee sentence
+  // (wallet/token-gas.ts settingsTokensFeeSentence) and the Tokens screen's "Find my tokens", the Spending limits token
+  // chip of the network's coin (wallet/spending-policy.ts spendingTokenOptions), the saved-contact label (components/
+  // Contacts.tsx) and Home's account-switcher label (components/AccountSwitcher.tsx) ----
+  'aa.gasStandIn.sent': 'The bundler’s gas estimate at send time was unusable, so the estimate checked before you approved was used for this operation’s gas limits. Nothing else changed.',
+  'settings.tokens.fee': 'The network fee for a token send is normally paid in ETH (test ETH on test networks), not in the token.',
+  'settings.tokens.feeUsdc': 'The network fee for a token send is normally paid in ETH (test ETH on test networks), not in the token; on {networks}, a smart-account send can pay it in {token} instead when the Send screen offers that choice.',
+  'tokens.find.title': 'Find my tokens',
+  'tokens.find.again': 'Search again',
+  'limits.token.native': '{symbol} (network coin)',
+  'contacts.saved': 'Saved contact',
+  'accounts.switcher.label': 'Active account: {name}. Switch account',
+  'accounts.switcher.labelWatchOnly': 'Active account: {name}, watch-only, no key in this wallet. Switch account',
+  'accounts.switcher.labelMultisig': 'Active account: {name}, multi-signature account, operations need co-signers. Switch account',
+  'accounts.switcher.labelWatchOnlyMultisig': 'Active account: {name}, watch-only, no key in this wallet, multi-signature account, operations need co-signers. Switch account',
+  // ---- END pass p28-emu2 fixes ----
 } as const;

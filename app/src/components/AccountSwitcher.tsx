@@ -20,7 +20,8 @@ import {
   type OverflowAnnouncer,
 } from '../a11y';
 import { useTheme } from '../theme';
-import { shortAccountAddress } from '../wallet/accounts';
+import { accountSwitcherLabel, shortAccountAddress } from '../wallet/accounts';
+import { useI18n } from '../i18n/useI18n';
 import {
   PHRASE_ACCOUNT_WAS_IMPORTED_TITLE,
   accountsBackupHint,
@@ -60,6 +61,8 @@ import { T } from '../i18n/T';
  */
 export function AccountSwitcher({ onManage, onImportKey }: { onManage: () => void; onImportKey: () => void }) {
   const theme = useTheme();
+  // Re-rendered on a language change: the switcher's spoken label comes from the table (pass p28-emu2).
+  useI18n();
   const { activeAccount, accountList, watchOnlyAccounts, multisigAccounts, switchAccount, addAccount } = useWallet();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -155,7 +158,7 @@ export function AccountSwitcher({ onManage, onImportKey }: { onManage: () => voi
     <>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Active account: ${activeAccount.name}${activeAccount.watchOnly ? ', watch-only, no key in this wallet' : ''}${activeAccount.multisig ? ', multi-signature account, operations need co-signers' : ''}. Switch account`}
+        accessibilityLabel={accountSwitcherLabel(activeAccount)}
         onPress={() => {
           setIntroOpen(false);
           setScrollY(0);

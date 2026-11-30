@@ -892,7 +892,7 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   'settings.proof.note': 'Firma un desafío que te hayan dado (o una declaración tuya) con esta cuenta o con su cuenta inteligente, y comparte una prueba que cualquiera pueda comprobar. Los inicios de sesión de sitios web no se firman aquí: pasan por WalletConnect.',
   'settings.proof.button': 'Demostrar la propiedad',
   'settings.tokens.track': 'Sigue tokens ERC-20 en la pantalla Inicio: sus saldos y su envío.',
-  'settings.tokens.perNetwork': 'Cada red tiene su propia lista ({network} ahora), y Find my tokens muestra lo que tiene tu dirección cuando hay un indexador del historial configurado.',
+  'settings.tokens.perNetwork': 'Cada red tiene su propia lista ({network} ahora), y “Buscar mis tokens” muestra lo que tiene tu dirección cuando hay un indexador del historial configurado.',
   'settings.spending.button': 'Límites de gasto',
   'settings.approvals.note': 'Mira qué contratos pueden mover tus tokens seguidos y tus colecciones de NFT sin volver a preguntarte, y revócalos. Revocar es una transacción normal con una comisión de red normal.',
   'settings.swaps.note': 'Los intercambios (el enlace Intercambiar de la pantalla Inicio) los cotiza el agregador 0x y necesitan tu propia clave API: crea una gratis en dashboard.0x.org. La clave se guarda solo en este dispositivo y se envía solo a api.0x.org con las solicitudes de cotización; nunca se incluye ni se publica en ningún sitio. Al guardar se verifica primero la clave con una solicitud de cotización real (no se intercambia nada), y una clave rechazada no se guarda. La función sigue desactivada hasta que se guarde una clave aquí.',
@@ -2496,4 +2496,21 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   'settings.solanaDevnet.offNote': 'Desactivado: la fila de Solana está en la red principal de Solana. Activado: la fila de Solana, sus envíos, su historial y sus tokens seguidos usan Solana devnet, donde SOL y los tokens no tienen valor. Esta opción es independiente de la red de Ethereum de arriba. Los envíos de tokens de Solana solo se ofrecen en devnet.',
   'settings.solanaDevnet.onNote': 'Solana devnet está activada: la fila de Solana muestra SOL de prueba y tokens de devnet, que no tienen valor. Aquí se ofrecen envíos de tokens de Solana (solo redes de prueba). Desactívala para devolver la fila de Solana a la red principal.',
   // ---- END phase 28 item 5 and the p28-emu1 fixes ----
+  // ---- BEGIN pass p28-emu2 fixes: the sentence after a send whose gas limits came from the estimate checked before
+  // approval (wallet/aa.ts aaGasStandInSentence), and English left on Spanish screens — Settings → Tokens' fee sentence
+  // (wallet/token-gas.ts settingsTokensFeeSentence) and the Tokens screen's "Find my tokens", the Spending limits token
+  // chip of the network's coin (wallet/spending-policy.ts spendingTokenOptions), the saved-contact label (components/
+  // Contacts.tsx) and Home's account-switcher label (components/AccountSwitcher.tsx) ----
+  'aa.gasStandIn.sent': 'La estimación de gas del bundler en el momento del envío no se podía usar, así que para los límites de gas de esta operación se usó la estimación comprobada antes de tu aprobación. No cambió nada más.',
+  'settings.tokens.fee': 'La comisión de red de un envío de tokens se paga normalmente en ETH (ETH de prueba en las redes de prueba), no en el token.',
+  'settings.tokens.feeUsdc': 'La comisión de red de un envío de tokens se paga normalmente en ETH (ETH de prueba en las redes de prueba), no en el token; en {networks}, un envío desde la cuenta inteligente puede pagarla en {token} cuando la pantalla Enviar ofrece esa opción.',
+  'tokens.find.title': 'Buscar mis tokens',
+  'tokens.find.again': 'Buscar de nuevo',
+  'limits.token.native': '{symbol} (moneda de la red)',
+  'contacts.saved': 'Contacto guardado',
+  'accounts.switcher.label': 'Cuenta activa: {name}. Cambiar de cuenta',
+  'accounts.switcher.labelWatchOnly': 'Cuenta activa: {name}, de solo lectura, sin clave en esta billetera. Cambiar de cuenta',
+  'accounts.switcher.labelMultisig': 'Cuenta activa: {name}, cuenta de firma múltiple, las operaciones necesitan cofirmantes. Cambiar de cuenta',
+  'accounts.switcher.labelWatchOnlyMultisig': 'Cuenta activa: {name}, de solo lectura, sin clave en esta billetera, cuenta de firma múltiple, las operaciones necesitan cofirmantes. Cambiar de cuenta',
+  // ---- END pass p28-emu2 fixes ----
 };

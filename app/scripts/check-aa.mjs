@@ -96,6 +96,8 @@ import {
 } from '../src/wallet/aa.ts';
 import { EVM_CHAIN_ID, describeSendError, minimumFeeRehearsalArmed, setMinimumFeeRehearsal } from '../src/wallet/send.ts';
 import { addAaOperationSentListener } from '../src/wallet/aa.ts';
+// Pass p28-emu2: which estimate an accepted operation's gas limits came from.
+import { aaGasEstimateField, aaGasStandInSentence, aaGasStandInUsed, submitWithPendingRecord } from '../src/wallet/aa.ts';
 import { loadPendingRegistry, pendingUserOpRecorder } from '../src/wallet/pending-transactions.ts';
 import { formatUnits, parseUnits } from '../src/wallet/balances.ts';
 import {
@@ -2626,7 +2628,8 @@ await (async () => {
   // A bundle whose bundler answers `script` in turn (the last answer
   // repeats); script() can be replaced between the quote and the send.
   const scripted = (initial, options = {}, aaModule = null) => {
-    const state = { answers: initial, next: 0, estimates: 0, sends: 0, nonce: null, sentOp: null };
+    // `hash` (pass p28-emu2): the userOpHash the bundler answers, when a check needs one of its own.
+    const state = { answers: initial, next: 0, estimates: 0, sends: 0, nonce: null, sentOp: null, hash: null };
     // The account's EntryPoint nonce can be changed between the check and the
     // send (state.nonce; pass p27-emu2 finding 1); otherwise fakeNode's 0x07.
     const node0 = fakeNode({});
@@ -2647,6 +2650,7 @@ await (async () => {
       if (method === 'eth_sendUserOperation') {
         state.sends += 1;
         state.sentOp = params[0];
+        if (state.hash) return state.hash;
       }
       // A bundler fee floor when a check sets one (pass p26-emu2 finding 1: the floor check runs before the pre-prompt estimate).
       if (method === 'pimlico_getUserOperationGasPrice' && state.floor) return { slow: state.floor, standard: state.floor, fast: state.floor };
@@ -3033,6 +3037,148 @@ await (async () => {
     const e = await sendAa(b.bundle, owner, q).then(() => null, (x) => x);
     check('pass p27-emu2: no pre-prompt check → no stand-in; the bundle\'s 3 asks and the old refusal', isImpossibleGasEstimateError(e) && b.state.estimates === at + 3 && b.state.sends === 0);
   }
+  // ---------------------------------------------------------------------
+  // Pass p28-emu2: nothing showed whether the stand-in was ever used on a
+  // real send. The engine now reports which estimate the signed limits came
+  // from (sendCalls' gasEstimateSource); sendAa returns it, puts it on the
+  // operation-sent event (so the pending record keeps it) and, through
+  // submitWithPendingRecord, remembers the accepted hash for the result
+  // screens (aaGasStandInUsed). The sentence is shown ONLY for the stand-in.
+  console.log('\ncheck-aa: which estimate the signed gas limits came from, and the sentence after the send (pass p28-emu2)');
+  const hashP28 = (n) => '0x' + n.toString(16).padStart(2, '0').repeat(32);
+  const sendCollecting = async (sendFn) => {
+    const events = [];
+    const off = addAaOperationSentListener((e) => void events.push(e));
+    try {
+      const r = await sendFn().then((x) => x, (x) => x);
+      return { r, events };
+    } finally {
+      off();
+    }
+  };
+  {
+    // A usable send-time answer after the pre-prompt check: the fresh estimate, no sentence.
+    const b = scripted([REAL], { estimateRetries: NO_WAIT });
+    const q = await prepareAaSend(b.bundle, owner.address, RECIPIENT, AMOUNT);
+    await checkAaQuoteBeforeApproval(b.bundle.bundler, q);
+    b.state.hash = hashP28(0xc1);
+    const { r, events } = await sendCollecting(() => sendAa(b.bundle, owner, q));
+    check('pass p28-emu2: a usable send-time answer → sendAa reports "send-time", the hash is not remembered, the event has no gasEstimate key',
+      r?.userOpHash === hashP28(0xc1) && r.gasEstimateSource === 'send-time' && !aaGasStandInUsed(r.userOpHash) &&
+        events.length === 1 && !('gasEstimate' in events[0]), r?.message);
+  }
+  {
+    // No pre-prompt check: no stand-in is possible, the fresh estimate.
+    const b = scripted([REAL], { estimateRetries: NO_WAIT });
+    const q = await prepareAaSend(b.bundle, owner.address, RECIPIENT, AMOUNT);
+    b.state.hash = hashP28(0xc2);
+    const { r, events } = await sendCollecting(() => sendAa(b.bundle, owner, q));
+    check('pass p28-emu2: no pre-prompt check → "send-time", nothing remembered, no gasEstimate on the event',
+      r?.gasEstimateSource === 'send-time' && !aaGasStandInUsed(hashP28(0xc2)) && events.length === 1 && !('gasEstimate' in events[0]), r?.message);
+  }
+  {
+    // The stand-in: good at the pre-prompt check, zeros at send time.
+    const b = scripted([REAL], { estimateRetries: NO_WAIT });
+    const q = await prepareAaSend(b.bundle, owner.address, RECIPIENT, AMOUNT);
+    await checkAaQuoteBeforeApproval(b.bundle.bundler, q);
+    b.answer([ZERO]);
+    b.state.hash = hashP28(0xc3);
+    const { r, events } = await sendCollecting(() => sendAa(b.bundle, owner, q));
+    check('pass p28-emu2: the stand-in used → sendAa reports "pre-checked", the hash is remembered (any letter case), the event carries gasEstimate "pre-checked"',
+      r?.userOpHash === hashP28(0xc3) && r.gasEstimateSource === 'pre-checked' && aaGasStandInUsed(hashP28(0xc3)) &&
+        aaGasStandInUsed(hashP28(0xc3).replace(/c/g, 'C')) && events.length === 1 && events[0].gasEstimate === 'pre-checked', r?.message);
+    const store = memoryStore();
+    await pendingUserOpRecorder(store)(events[0]);
+    const reg = await loadPendingRegistry(store);
+    check('…and the pending registry keeps it with the record (Activity\'s pending card reads it there)',
+      reg.records.length === 1 && reg.records[0].gasEstimate === 'pre-checked' && reg.records[0].userOpHash === hashP28(0xc3));
+  }
+  check('pass p28-emu2: aaGasEstimateField gives the event key only for "pre-checked"',
+    JSON.stringify(aaGasEstimateField('pre-checked')) === '{"gasEstimate":"pre-checked"}' &&
+      JSON.stringify(aaGasEstimateField('send-time')) === '{}' && JSON.stringify(aaGasEstimateField(undefined)) === '{}');
+  check('pass p28-emu2: nothing is remembered for an unknown, empty or missing hash',
+    !aaGasStandInUsed(null) && !aaGasStandInUsed(undefined) && !aaGasStandInUsed('') && !aaGasStandInUsed(hashP28(0xc9)));
+  check('pass p28-emu2: the sentence, exactly (wallet/aa.ts aaGasStandInSentence, English)',
+    aaGasStandInSentence() === 'The bundler’s gas estimate at send time was unusable, so the estimate checked before you approved was used for this operation’s gas limits. Nothing else changed.');
+  {
+    // submitWithPendingRecord directly: only an accepted result with gasEstimateSource 'pre-checked' is remembered;
+    // a refused one, a 'send-time' one and one without the field (the cold-signing submit) never are; at most 64.
+    const base = { chain: 'eip155:11155111', sender: owner.address, owner: owner.address, bundler: async () => null, kind: 'other', resend: null };
+    await submitWithPendingRecord(base, async () => ({ userOpHash: hashP28(0xd1), gasEstimateSource: 'send-time' }));
+    await submitWithPendingRecord(base, async () => ({ userOpHash: hashP28(0xd2) }));
+    await submitWithPendingRecord(base, async () => { throw new Error('refused'); }).catch(() => null);
+    check('pass p28-emu2: submitWithPendingRecord remembers neither a "send-time" result nor one without the field',
+      !aaGasStandInUsed(hashP28(0xd1)) && !aaGasStandInUsed(hashP28(0xd2)));
+    const many = Array.from({ length: 70 }, (_, i) => '0x' + (0xe000 + i).toString(16).padStart(64, '0'));
+    for (const h of many) await submitWithPendingRecord(base, async () => ({ userOpHash: h, gasEstimateSource: 'pre-checked' }));
+    check('pass p28-emu2: …remembers each "pre-checked" result, the last 64 only (memory bound)',
+      many.slice(6).every((h) => aaGasStandInUsed(h)) && many.slice(0, 6).every((h) => !aaGasStandInUsed(h)));
+  }
+  {
+    // M-S1: every accepted operation remembered (the 'pre-checked' condition dropped) — the sentence would show after
+    // an ordinary send.
+    const m = await mutant("  if ((result as { gasEstimateSource?: unknown } | null)?.gasEstimateSource === 'pre-checked' && typeof returned === 'string') {",
+      "  if (typeof returned === 'string') {");
+    const b = scripted([REAL], { estimateRetries: NO_WAIT }, m);
+    const q = await m.prepareAaSend(b.bundle, owner.address, RECIPIENT, AMOUNT);
+    await m.checkAaQuoteBeforeApproval(b.bundle.bundler, q);
+    b.state.hash = hashP28(0xc4);
+    const r = await m.sendAa(b.bundle, owner, q).then((x) => x, (x) => x);
+    check('M-S1 caught: remembering every accepted operation would show the sentence after an ordinary send (the "send-time" check above would fail)',
+      r?.gasEstimateSource === 'send-time' && m.aaGasStandInUsed(hashP28(0xc4)));
+  }
+  {
+    // M-S2: sendAa no longer puts the field on the event — the pending card would never say so.
+    const m = await mutant('      ...aaGasEstimateField(gasEstimateSource),\n    });\n    return { userOpHash, gasEstimateSource };',
+      '    });\n    return { userOpHash, gasEstimateSource };');
+    const b = scripted([REAL], { estimateRetries: NO_WAIT }, m);
+    const q = await m.prepareAaSend(b.bundle, owner.address, RECIPIENT, AMOUNT);
+    await m.checkAaQuoteBeforeApproval(b.bundle.bundler, q);
+    b.answer([ZERO]);
+    const events = [];
+    const off = m.addAaOperationSentListener((e) => void events.push(e));
+    const r = await m.sendAa(b.bundle, owner, q).then((x) => x, (x) => x);
+    off();
+    check('M-S2 caught: without the field the event of a stand-in send carries no gasEstimate (the check above would fail)',
+      r?.gasEstimateSource === 'pre-checked' && events.length === 1 && !('gasEstimate' in events[0]));
+  }
+  // Source: every app caller of sendCalls takes the source and announces it; every result screen draws the note; the
+  // note and the pending card show the sentence only for the stand-in.
+  {
+    const src = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
+    const callers = {
+      'wallet/aa.ts': ['const { userOpHash, gasEstimateSource } = await submitWithPendingRecord(', '...aaGasEstimateField(gasEstimateSource),', 'return { userOpHash, gasEstimateSource };'],
+      'wallet/sessions.ts': ['const { userOpHash, gasEstimateSource } = await submitWithPendingRecord(', '...aaGasEstimateField(gasEstimateSource),', 'return { userOpHash, client, gasEstimateSource };'],
+      'wallet/recovery.ts': ['const { userOpHash, gasEstimateSource } = await submitWithPendingRecord(', '...aaGasEstimateField(gasEstimateSource),', 'return { userOpHash, client, gasEstimateSource };'],
+      'wallet/passkeys.ts': ['const { userOpHash, userOp, gasEstimateSource } = listAs ? await submitWithPendingRecord(listAs, submit, spend ?? null) : await submit();', 'return { userOpHash, signature: userOp.signature, gasEstimateSource };'],
+      'screens/PasskeyScreen.tsx': ['const { userOpHash, gasEstimateSource } = await sendPasskeyCalls(t.pbundle, t.quote, {', '...aaGasEstimateField(gasEstimateSource),'],
+      'screens/SendScreen.tsx': ['const { userOpHash, gasEstimateSource } = await sendPasskeyCalls(', 'rememberUserOperation(quote, userOpHash, gasEstimateSource);', '...aaGasEstimateField(gasEstimateSource),'],
+    };
+    const callersOk = Object.entries(callers).every(([f, needles]) => needles.every((n) => src(f).includes(n)));
+    check('pass p28-emu2: every app caller of sendCalls (sendAa, sendSessionCalls, submitGuardianRecovery, sendPasskeyCalls and its two callers) takes gasEstimateSource and passes it on (source)',
+      callersOk, Object.entries(callers).filter(([f, needles]) => !needles.every((n) => src(f).includes(n))).map(([f]) => f).join(', '));
+    const notes = {
+      'screens/SendScreen.tsx': 'aaResult.userOpHash', 'screens/SwapScreen.tsx': 'aaResult.userOpHash', 'screens/StakingScreen.tsx': 'aaResult?.userOpHash',
+      'screens/LendScreen.tsx': 'aaResult?.userOpHash', 'screens/HandleScreen.tsx': 'result.userOpHash', 'screens/SessionsScreen.tsx': 'progress.userOpHash',
+      'screens/PasskeyScreen.tsx': 'progress.userOpHash', 'screens/GuardiansScreen.tsx': 'progress.userOpHash', 'screens/InheritanceScreen.tsx': 'progress.userOpHash',
+      'screens/OwnerRotationScreen.tsx': 'progress.userOpHash', 'screens/MultisigScreen.tsx': 'progress.userOpHash',
+      'screens/ApproveRecoveryScreen.tsx': 'submitted.userOpHash', 'components/WcApprovalSheet.tsx': 'result.userOpHash',
+    };
+    const notesOk = (read) => Object.entries(notes).every(([f, expr]) => (read(f).split(`<GasStandInNote userOpHash={${expr}} />`).length - 1) === 1);
+    check(`pass p28-emu2: the ${Object.keys(notes).length} smart-account result views each draw the note once, for the hash they show (source; the Bridge screen is left to the agent fixing it)`,
+      notesOk(src), Object.entries(notes).filter(([f, expr]) => !src(f).includes(`<GasStandInNote userOpHash={${expr}} />`)).map(([f]) => f).join(', '));
+    const noteSrc = src('components/PrePromptCheckNote.tsx');
+    const gateOk = (s0) => /export function GasStandInNote\(\{ userOpHash \}: \{ userOpHash: string \| null \| undefined \}\) \{\n  const theme = useTheme\(\);\n  useI18n\(\);\n  if \(!aaGasStandInUsed\(userOpHash\)\) return null;\n  return <Text style=\{\[styles\.text, \{ color: theme\.textMuted \}\]\}>\{aaGasStandInSentence\(\)\}<\/Text>;\n\}/.test(s0);
+    check('pass p28-emu2: GasStandInNote draws the sentence only when aaGasStandInUsed(userOpHash), nothing otherwise (source)', gateOk(noteSrc));
+    check('pass p28-emu2 (mutant): the note drawn without the gate is caught', !gateOk(noteSrc.replace('  if (!aaGasStandInUsed(userOpHash)) return null;\n', '')));
+    const cardSrc = src('components/PendingTransactions.tsx');
+    const cardOk = (s0) => s0.includes("{record.gasEstimate === 'pre-checked' ? (\n            <Text style={[styles.muted, { color: theme.textMuted }]}>{aaGasStandInSentence()}</Text>\n          ) : null}") &&
+      (s0.match(/aaGasStandInSentence\(\)/g) ?? []).length === 1;
+    check('pass p28-emu2: Activity\'s pending card says it only for a record whose gasEstimate is "pre-checked" (source)', cardOk(cardSrc));
+    check('pass p28-emu2 (mutant): the card line shown for every record is caught',
+      !cardOk(cardSrc.replace("{record.gasEstimate === 'pre-checked' ? (", '{true ? (')));
+  }
+
   {
     // M-P5: sendAa does not hand the pre-checked estimate to the engine (the code before this fix).
     const m = await mutant(

@@ -1512,6 +1512,41 @@ console.log('check-pending: every smart-account path is recorded (phase 20 item 
   merged = userOpsFor((await loadPendingRegistry(m1)).records, CHAIN, FROM);
   check('…but a later specific origin replaces an earlier one', merged.length === 1 && merged[0].origin === 'swap');
 
+  // Pass p28-emu2: one more optional key, `gasEstimate`, present only as 'pre-checked' when the operation's gas limits
+  // came from the estimate checked before the device prompt. Records without it keep exactly their old shape.
+  const withStandIn = { ...legacy, origin: 'swap', gasEstimate: 'pre-checked' };
+  const standInReg = parseRegistry(JSON.stringify({ version: 1, records: [withStandIn] }));
+  check('pass p28-emu2: a record with gasEstimate "pre-checked" parses and keeps it',
+    !standInReg.readOnly && standInReg.records.length === 1 && standInReg.records[0].gasEstimate === 'pre-checked');
+  check('pass p28-emu2: …any other value of it makes the registry read-only ("send-time", true, null, "")',
+    ['send-time', true, null, ''].every((v) => parseRegistry(JSON.stringify({ version: 1, records: [{ ...legacy, gasEstimate: v }] })).readOnly));
+  check('pass p28-emu2: …and it is accepted on a record without an origin too (old shape plus the key)',
+    !parseRegistry(JSON.stringify({ version: 1, records: [{ ...legacy, gasEstimate: 'pre-checked' }] })).readOnly);
+  {
+    const sStore = memoryStore();
+    await pendingUserOpRecorder(sStore)(event(320, 'swap', { gasEstimate: 'pre-checked' }));
+    await pendingUserOpRecorder(sStore)(event(321, 'swap'));
+    const sOps = userOpsFor((await loadPendingRegistry(sStore)).records, CHAIN, FROM);
+    check('pass p28-emu2: the recorder keeps gasEstimate "pre-checked" from the event, and writes no such key otherwise',
+      sOps.find((o) => o.userOpHash === H(320))?.gasEstimate === 'pre-checked' && !('gasEstimate' in (sOps.find((o) => o.userOpHash === H(321)) ?? { gasEstimate: 1 })));
+    // Merge: the before-broadcast record has no source yet; the accepted one brings it — and a later write without it
+    // (the Send screen's passkey path records again) never drops it.
+    const mStore = memoryStore();
+    check('pass p28-emu2: the before-broadcast record is written as before (no key)',
+      (await pending.recordPendingUserOperationBeforeBroadcast(event(330, 'send'), mStore)) === 'created' &&
+        !('gasEstimate' in userOpsFor((await loadPendingRegistry(mStore)).records, CHAIN, FROM)[0]));
+    await pendingUserOpRecorder(mStore)(event(330, 'send', { gasEstimate: 'pre-checked' }));
+    let mOps = userOpsFor((await loadPendingRegistry(mStore)).records, CHAIN, FROM);
+    check('pass p28-emu2: …the accepted event merges gasEstimate into it', mOps.length === 1 && mOps[0].gasEstimate === 'pre-checked');
+    await recordPendingUserOperation({ chain: CHAIN, userOpHash: H(330), sender: TO, owner: FROM, resend: null, origin: 'send' }, mStore, T0);
+    mOps = userOpsFor((await loadPendingRegistry(mStore)).records, CHAIN, FROM);
+    check('pass p28-emu2: …and a later record of the same operation without it never drops it', mOps.length === 1 && mOps[0].gasEstimate === 'pre-checked');
+    const m2 = memoryStore();
+    await recordPendingUserOperation({ chain: CHAIN, userOpHash: H(331), sender: TO, owner: FROM, resend: null, origin: 'send', gasEstimate: 'pre-checked' }, m2, T0);
+    check('pass p28-emu2: recordPendingUserOperation (the Send screen\'s passkey path) writes it when given',
+      userOpsFor((await loadPendingRegistry(m2)).records, CHAIN, FROM)[0]?.gasEstimate === 'pre-checked');
+  }
+
   // The cap: the listener can never grow the registry past MAX_PENDING_RECORDS.
   const capStore = memoryStore();
   const capRecorder = pendingUserOpRecorder(capStore);
@@ -1595,7 +1630,8 @@ console.log('check-pending: the screens wire the gates in order (source)');
   check('mutant caught: the paragraph shown unconditionally (the old card)', oldView !== view && !gatedOk(oldView));
   const sendScreen = readFileSync(join(HERE, '../src/screens/SendScreen.tsx'), 'utf8');
   check('Send success view offers it for the transaction just sent', sendScreen.includes('<PendingTransactionsSection from={quotedFrom} onlyHash={result.txid} />'));
-  check('the passkey submit path remembers the operation itself (origin send)', (sendScreen.match(/rememberUserOperation\(quote, userOpHash\)/g) ?? []).length === 1 && sendScreen.includes("origin: 'send',"));
+  // Pass p28-emu2: the call also hands over which estimate the gas limits came from (the pin changed in place).
+  check('the passkey submit path remembers the operation itself (origin send)', (sendScreen.match(/rememberUserOperation\(quote, userOpHash, gasEstimateSource\)/g) ?? []).length === 1 && sendScreen.includes("origin: 'send',"));
   check('the sendAa submit path hands its pre-fill to the shared listener', sendScreen.includes("sendAa(bundle, signer, quote, { kind: 'send', resend: resendFor(quote) })"));
   check('Activity cards: the path title, the per-path status line, Send again only where a re-quote exists',
     view.includes('{userOpCardTitle(record)}') && view.includes('userOpStatusSentence(status, record)') && view.includes('userOpCanBeSentAgain(record) && onSendAgain'));

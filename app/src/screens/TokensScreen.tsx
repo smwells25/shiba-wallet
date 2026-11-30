@@ -29,6 +29,7 @@ import {
 import { addToken, listTokens, removeToken, testNetworkTokenValueSentence } from '../wallet/tokens';
 import { tokenSendFeeSentence } from '../wallet/token-gas';
 import { tokensSendNote } from '../wallet/watch-only';
+import { T } from '../i18n/T';
 import {
   FIND_TOKENS_WARNING,
   KNOWN_STAKING_TOKEN_TAG,
@@ -350,7 +351,7 @@ export function TokensScreen({ navigation }: Props) {
       </View>
 
       <View style={styles.section}>
-        <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Find my tokens</Text>
+        <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>Find my tokens</T></Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>
           Lists tokens your address holds on {evmChain.label} that you do not
           track yet, using the history indexer in Settings. Their details are

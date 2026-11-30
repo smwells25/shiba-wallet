@@ -299,6 +299,19 @@ export interface PreCheckedGasEstimate {
 export const PRE_CHECKED_ESTIMATE_MAX_AGE_MS = 90_000;
 
 /**
+ * Where the gas limits of an operation sendCalls signed came from (pass
+ * p28-emu2: until then nothing showed whether the pre-checked estimate ever
+ * stood in on a real send):
+ *  - 'send-time'   the bundler's answer to the send-time estimate (with or
+ *                  without a pre-checked estimate given), as always;
+ *  - 'pre-checked' the send-time answer was impossible and the matching
+ *                  pre-checked estimate (PreCheckedGasEstimate) took its place.
+ * Reporting it changes nothing that is sent: the same estimate is used, the
+ * same padding, checks, signature and requests follow.
+ */
+export type GasEstimateSource = 'send-time' | 'pre-checked';
+
+/**
  * Refusal of SmartAccountClient.estimateBeforeSigning for an EIP-7702 spec
  * (phase 28 item 1): building that spec's stub signs an authorization, and
  * the method exists to run before anything is signed.
@@ -429,6 +442,11 @@ export class SmartAccountClient {
    * once instead of under the retry policy. See PreCheckedGasEstimate.
    * Omitting it keeps the previous behaviour exactly. `options.nowMs` is
    * the clock for its age (Date.now when absent; tests pass their own).
+   *
+   * The result's `gasEstimateSource` (pass p28-emu2) says which estimate the
+   * signed operation's gas limits came from: 'pre-checked' only when the
+   * pre-checked estimate replaced an impossible send-time answer, otherwise
+   * 'send-time'. It only reports; nothing about the operation depends on it.
    */
   async sendCalls(
     owner: DerivedAccount,
@@ -440,15 +458,16 @@ export class SmartAccountClient {
       preCheckedEstimate?: PreCheckedGasEstimate;
       nowMs?: () => number;
     } = {},
-  ): Promise<{ userOpHash: string; userOp: UserOperation }> {
+  ): Promise<{ userOpHash: string; userOp: UserOperation; gasEstimateSource: GasEstimateSource }> {
     const spec = this.config.spec;
-    let op = await this.buildUnsignedOperation(
+    const built = await this.buildUnsignedOperation(
       owner,
       calls,
       fees,
       options.beforeSign,
       options.preCheckedEstimate ? { estimate: options.preCheckedEstimate, nowMs: options.nowMs ?? Date.now } : undefined,
     );
+    let op = built.op;
 
     const hash = getUserOpHash(op, this.config.entryPoint, this.config.chainId);
     // Awaited: a spec may sign asynchronously (for example behind a passkey
@@ -462,7 +481,7 @@ export class SmartAccountClient {
 
     if (options.beforeSend) await options.beforeSend(op, bytesToHexStrict(hash));
     const userOpHash = await this.bundlerClient.sendUserOperation(op);
-    return { userOpHash, userOp: op };
+    return { userOpHash, userOp: op, gasEstimateSource: built.gasEstimateSource };
   }
 
   /**
@@ -564,7 +583,8 @@ export class SmartAccountClient {
    * deployment, nonce, the paymaster stub, the checked bundler estimate
    * and padding, the deposit top-up headroom, the final paymaster data,
    * the final impossible-limit check and `beforeSign`. Returns the
-   * operation with the estimation stub still in its signature field.
+   * operation with the estimation stub still in its signature field, and
+   * which estimate its gas limits came from (GasEstimateSource).
    */
   private async buildUnsignedOperation(
     owner: DerivedAccount,
@@ -572,7 +592,7 @@ export class SmartAccountClient {
     fees: { maxFeePerGas: bigint; maxPriorityFeePerGas: bigint },
     beforeSign: ((op: UserOperation) => void | Promise<void>) | undefined,
     preChecked?: { estimate: PreCheckedGasEstimate; nowMs: () => number },
-  ): Promise<UserOperation> {
+  ): Promise<{ op: UserOperation; gasEstimateSource: GasEstimateSource }> {
     let op = await this.estimationStub(owner, calls, fees);
 
     // An estimate with an impossible (zero) limit is refused and asked for
@@ -595,12 +615,14 @@ export class SmartAccountClient {
         ? preChecked.estimate.estimate
         : null;
     let gas: GasEstimate;
+    let gasEstimateSource: GasEstimateSource = 'send-time';
     if (usablePreChecked) {
       try {
         gas = await this.bundlerClient.estimateUserOperationGasChecked(op, { attempts: 1, delayMs: 0 });
       } catch (e) {
         if (!(e instanceof ImpossibleGasEstimateError)) throw e;
         gas = usablePreChecked;
+        gasEstimateSource = 'pre-checked';
       }
     } else {
       gas = await this.bundlerClient.estimateUserOperationGasChecked(
@@ -672,7 +694,7 @@ export class SmartAccountClient {
     }
 
     if (beforeSign) await beforeSign(op);
-    return op;
+    return { op, gasEstimateSource };
   }
 
   /**
@@ -705,7 +727,9 @@ export class SmartAccountClient {
     const spec = this.config.spec;
     if (spec.getEip7702Authorization) throw new Error(EXTERNAL_SIGNER_7702_REFUSAL);
     const owner = addressOnlyOwner(ownerAddress, this.config.chainId);
-    const op = await this.buildUnsignedOperation(owner, calls, fees, options.beforeSign);
+    // No pre-checked estimate is passed here, so the limits are always the
+    // send-time estimate's (gasEstimateSource 'send-time').
+    const { op } = await this.buildUnsignedOperation(owner, calls, fees, options.beforeSign);
     if (op.eip7702Auth) throw new Error(EXTERNAL_SIGNER_7702_REFUSAL);
     const userOpHash = getUserOpHash(op, this.config.entryPoint, this.config.chainId);
     const signingDigest = options.scheme.digest(userOpHash);

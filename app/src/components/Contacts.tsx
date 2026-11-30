@@ -13,6 +13,7 @@ import {
 import { Button, WarningBox, useFieldLabels } from '../components';
 import { contactRowSpokenLabel } from '../a11y';
 import { useTheme } from '../theme';
+import { useI18n } from '../i18n/useI18n';
 import {
   LookalikeContactError,
   MAX_CONTACT_NAME_LENGTH,
@@ -44,13 +45,15 @@ export function RecipientContactNotice({
   address: string;
 }) {
   const theme = useTheme();
+  // Re-rendered on a language change; the label comes from the table (pass p28-emu2).
+  const { t } = useI18n();
   if (match.kind === 'lookalike') {
     return <WarningBox>{lookalikeWarning(match.contacts)}</WarningBox>;
   }
   if (match.kind !== 'exact') return null;
   return (
     <View style={[styles.contactBox, { backgroundColor: theme.card, borderColor: theme.border }]}>
-      <Text accessibilityLabel="Saved contact" style={[styles.contactLabel, { color: theme.textMuted }]}>Saved contact</Text>
+      <Text accessibilityLabel={t('contacts.saved')} style={[styles.contactLabel, { color: theme.textMuted }]}>{t('contacts.saved')}</Text>
       <Text style={[styles.contactName, { color: theme.text }]}>{match.contact.name}</Text>
       <Text selectable style={[styles.address, { color: theme.text }]}>
         {address}

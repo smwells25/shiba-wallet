@@ -46,6 +46,7 @@ import {
   resolveAaSender,
   summarizeAaReceipt,
   type AaClientBundle,
+  type AaGasEstimateSource,
   type AaReceiptSummary,
   type AaSendQuote,
   type AaTokenSpend,
@@ -1544,7 +1545,7 @@ export async function sendPasskeyCalls(
   quote: AaSendQuote,
   listAs?: AaOperationBase,
   spend?: BroadcastSpend,
-): Promise<{ userOpHash: string; signature: Uint8Array }> {
+): Promise<{ userOpHash: string; signature: Uint8Array; gasEstimateSource: AaGasEstimateSource }> {
   assertFeatureAllowed('passkeys', eip155Caip2(bundle.chainId));
   if (!quote.passkey) throw new Error('This operation was not prepared for the passkey signer. Nothing was signed.');
   if (!same(quote.sender, bundle.passkey.record.account)) {
@@ -1569,8 +1570,11 @@ export async function sendPasskeyCalls(
     });
   // `spend` (with `listAs` only): counted against the spending limits before
   // the broadcast (./broadcast-spend.ts), as submitWithPendingRecord describes.
-  const { userOpHash, userOp } = listAs ? await submitWithPendingRecord(listAs, submit, spend ?? null) : await submit();
-  return { userOpHash, signature: userOp.signature };
+  const { userOpHash, userOp, gasEstimateSource } = listAs ? await submitWithPendingRecord(listAs, submit, spend ?? null) : await submit();
+  // Pass p28-emu2: which estimate the signed gas limits came from, for the
+  // callers' own announcements (aaGasEstimateField). Without `listAs` it is
+  // not remembered for aaGasStandInUsed (no caller sends without it).
+  return { userOpHash, signature: userOp.signature, gasEstimateSource };
 }
 
 /** The "Test passkey" operation: one zero-value call to the owner EOA (a call to the account itself is refused by design). */

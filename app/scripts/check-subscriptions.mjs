@@ -1096,10 +1096,36 @@ console.log('\ncheck-subscriptions: pass p20c findings 8 and 19');
   const subTap = 'const onSubInstallTap = () => void prePrompt.guard.run((step) => onSubInstall(step));';
   check('phase 28 item 1: subscription / recurring Start — under the guard: the re-quote, the fee floor and estimate check, "final", then the device prompt (source)',
     startOk(startScreen, 'onSubInstall', subTap, 'await requireLocalAuth(\'Approve this recurring payment\')'));
-  check('phase 28 item 1: …the Start button goes through the guard and is disabled while it runs; the busy line only during the re-quote stage (source)',
-    startScreen.includes("{funding.canStart ? <Button title={startButton} onPress={onSubInstallTap} disabled={prePrompt.stage !== 'idle'} /> : null}") &&
-      startScreen.includes("{subSendStage === 'requote' ? <PrePromptCheckNote stage={prePrompt.stage} /> : null}") &&
-      !startScreen.includes('onPress={() => void onSubInstall()}'));
+  // Pass p28-emu2 (the pin changed in place and tightened to the subscription / recurring review itself): during the
+  // re-quote and the checks before the device prompt, Start stays where it was tapped (disabled) and the busy line is
+  // drawn DIRECTLY under it, as on Send's smart-account confirm; the stage text and Back (disabled) follow; the
+  // "Signing and sending…" block after the prompt carries no busy line. Until then the buttons were replaced by a
+  // taller block whose busy line, drawn last, fell below the fold (seen on the emulator).
+  const subReview = (src) => {
+    const b = src.indexOf("if ((phase === 'sub-confirm' || phase === 'sub-sending') && subPendingView && account) {");
+    return b < 0 ? '' : src.slice(b, src.indexOf('\n  if (', b + 10));
+  };
+  const placementOk = (src) => {
+    const v = subReview(src);
+    const signing = v.indexOf("{phase === 'sub-sending' && subSendStage === 'signing' ? (");
+    const startAt = v.indexOf("{funding.canStart ? <Button title={startButton} onPress={onSubInstallTap} disabled={prePrompt.stage !== 'idle'} /> : null}");
+    const lineAt = v.indexOf("{phase === 'sub-sending' ? (\n              <>\n                <PrePromptCheckNote stage={prePrompt.stage} />\n                <Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Starting the clock now and asking the bundler again…')}</Text>");
+    const backAt = v.indexOf("                setPhase('sub-form');\n              }}\n              disabled={prePrompt.stage !== 'idle'}\n            />");
+    const signingBlock = signing < 0 ? '' : v.slice(signing, startAt);
+    return signing > 0 && startAt > signing && lineAt > startAt && backAt > lineAt &&
+      (v.match(/<PrePromptCheckNote /g) ?? []).length === 1 && !signingBlock.includes('PrePromptCheckNote') &&
+      signingBlock.includes("tx('Signing and sending…')") && !startScreen.includes('onPress={() => void onSubInstall()}');
+  };
+  check('phase 28 item 1 / pass p28-emu2: …Start goes through the guard and stays in place, disabled while it runs; the busy line directly under it only during the re-quote, then the stage text, then Back (disabled); none after the device prompt (source)',
+    placementOk(startScreen));
+  check('pass p28-emu2 (mutant): the busy line drawn last in the old spinner block again is caught',
+    !placementOk(startScreen.replace("{phase === 'sub-sending' && subSendStage === 'signing' ? (\n          <View style={styles.center}>\n            <ActivityIndicator size=\"large\" color={theme.accent} />\n            <Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Signing and sending…')}</Text>\n",
+      "{phase === 'sub-sending' && subSendStage === 'signing' ? (\n          <View style={styles.center}>\n            <ActivityIndicator size=\"large\" color={theme.accent} />\n            <Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Signing and sending…')}</Text>\n            <PrePromptCheckNote stage={prePrompt.stage} />\n")));
+  check('pass p28-emu2 (mutant): the stage text put between Start and the busy line is caught',
+    !placementOk(startScreen.replace("{phase === 'sub-sending' ? (\n              <>\n                <PrePromptCheckNote stage={prePrompt.stage} />\n                <Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Starting the clock now and asking the bundler again…')}</Text>",
+      "{phase === 'sub-sending' ? (\n              <>\n                <Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Starting the clock now and asking the bundler again…')}</Text>\n                <PrePromptCheckNote stage={prePrompt.stage} />")));
+  check('pass p28-emu2 (mutant): Back left enabled while the guard runs is caught',
+    !placementOk(startScreen.replace("                setPhase('sub-form');\n              }}\n              disabled={prePrompt.stage !== 'idle'}\n            />", "                setPhase('sub-form');\n              }}\n            />")));
   check('phase 28 item 1 (mutant): the check removed from the subscription Start is caught',
     !startOk(startScreen.replace('await checkAaQuoteBeforeApproval(p.bundle.bundler, p.quote);', 'void 0;'), 'onSubInstall', subTap, 'await requireLocalAuth(\'Approve this recurring payment\')'));
   check('phase 28 item 1 (mutant): the "final" step removed (the line would keep naming the estimate during the device prompt) is caught',

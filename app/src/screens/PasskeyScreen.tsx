@@ -13,6 +13,7 @@ import { requireLocalAuth } from '../wallet/biometric';
 import { formatUnits } from '../wallet/balances';
 import { EVM_CHAIN_ID, describeSendError } from '../wallet/send';
 import {
+  aaGasEstimateField,
   aaQuoteHasPrePromptEstimate,
   checkAaQuoteBeforeApproval,
   createAaClientFromConfig,
@@ -25,7 +26,7 @@ import {
   type AaSendQuote,
 } from '../wallet/aa';
 import { AaDepositNote } from '../components/AaDepositNote';
-import { PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
+import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
 import type { PrePromptStep } from '../wallet/pre-prompt-guard';
 import { loadPasskeyNative } from '../wallet/passkey-native';
 import { readinessGate } from '../config/readiness';
@@ -354,7 +355,7 @@ export function PasskeyScreen({ navigation }: Props) {
     // assertion without the UV flag on-chain.
     setPhase('sending');
     try {
-      const { userOpHash } = await sendPasskeyCalls(t.pbundle, t.quote, {
+      const { userOpHash, gasEstimateSource } = await sendPasskeyCalls(t.pbundle, t.quote, {
         chain: t.pbundle.passkey.record.chain,
         sender: t.quote.sender,
         owner: t.pbundle.passkey.record.owner,
@@ -377,6 +378,8 @@ export function PasskeyScreen({ navigation }: Props) {
         sentAt: Date.now(),
         kind: 'other',
         resend: null,
+        // Pass p28-emu2: kept with the pending record when the stand-in was used.
+        ...aaGasEstimateField(gasEstimateSource),
       });
       setPendingTest(null);
       setProgress({ kind: 'test', userOpHash, state: 'pending', txHash: null, detail: null });
@@ -504,6 +507,8 @@ export function PasskeyScreen({ navigation }: Props) {
         <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}>{what} sent to the bundler</Text>
         <Text style={[styles.label, { color: theme.textMuted }]}>UserOperation hash</Text>
         <Text selectable style={[styles.monoText, { color: theme.text }]}>{progress.userOpHash}</Text>
+        {/* Pass p28-emu2: one sentence, only when the gas limits came from the estimate checked before approval. */}
+        <GasStandInNote userOpHash={progress.userOpHash} />
         {progress.kind === 'test' ? (
           <Text style={[styles.hint, { color: theme.textMuted }]}>Signed by the passkey only; your recovery phrase was not used.</Text>
         ) : null}
