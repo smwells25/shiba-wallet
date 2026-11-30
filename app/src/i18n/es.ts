@@ -2326,7 +2326,7 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   // 28 days" button (wallet/handle.ts handleRenewButtonLabel) and the Ordinals / Runes warning on Bitcoin mainnet's send form
   // and confirm (wallet/send.ts bitcoinAssetsWarningText).
   'aa.prePrompt.bundler': 'Comprobando la estimación de gas del bundler antes de pedirte la aprobación. Puede tardar hasta medio minuto; no se ha firmado nada.',
-  'aa.prePrompt.final': 'Haciendo las últimas comprobaciones antes de pedirte la aprobación; no se ha firmado nada.',
+  'aa.prePrompt.final': 'Haciendo las últimas comprobaciones y esperando después tu aprobación en este dispositivo; no se ha firmado nada.',
   'handle.renew.buttonLabel': 'Renovar {name} por {days} días',
   'send.btc.assetsWarning': 'Esta billetera no sigue las inscripciones de Ordinals ni las Runes. Un envío normal de Bitcoin, y Máx. en particular, puede gastar salidas que las contengan, lo que puede entregarlas al destinatario o al minero. Si esta dirección ha recibido alguna vez una inscripción o Runes, no envíes desde ella con esta billetera.',
   // ---- END phase 27 items 2 and 3 ----

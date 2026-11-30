@@ -662,7 +662,7 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
     check('phase 27 item 2: the busy line per stage (none when idle)',
       G.prePromptStageText('idle') === null &&
         G.prePromptStageText('bundler') === 'Checking the bundler’s gas estimate before asking you to approve. This can take up to about half a minute; nothing has been signed.' &&
-        G.prePromptStageText('final') === 'Running the last checks before asking you to approve; nothing has been signed.');
+        G.prePromptStageText('final') === 'Running the last checks, then waiting for your approval on this device; nothing has been signed.');
 
     const screen = read('src/screens/LendScreen.tsx');
     const aaStart = screen.indexOf('const aaSendGuarded = async');

@@ -953,7 +953,7 @@ export function StakingScreen({ navigation }: Props) {
   const rocketRefusal = choice === 'rocket' ? rocket?.depositRefusal ?? null : null;
 
   return (
-    <ScrollView key="staking-form" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+    <ScrollView key="staking-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
       <Text style={[styles.hint, { color: theme.text }]}>
         <T>Staking puts test ETH into a liquid-staking protocol and gives you a token for it. These are test networks: the

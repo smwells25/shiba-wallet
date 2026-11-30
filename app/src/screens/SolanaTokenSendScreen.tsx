@@ -293,7 +293,7 @@ export function SolanaTokenSendScreen({ navigation, route }: Props) {
   }
 
   return (
-    <ScrollView key="spl-send-form" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+    <ScrollView key="spl-send-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <SolanaDevnetBanner chainId={SOLANA_CHAIN_ID} />
       <Text style={[styles.hint, { color: theme.textMuted }]}>
         {splSendFormIntro(token.symbol, token.assetId.reference, label, endpoint.network.symbol)}

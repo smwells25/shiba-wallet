@@ -784,7 +784,7 @@ export function LendScreen({ navigation }: Props) {
   const loadError = current?.error ?? null;
   const amountLabel = t('send.field.amount', { symbol: asset.symbol });
   return (
-    <ScrollView key="lend-form" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+    <ScrollView key="lend-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
       <LendIntro deployment={deployment} theme={theme} />
 

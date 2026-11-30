@@ -191,7 +191,7 @@ export function SolanaTokensScreen({ navigation }: Props) {
   const sendRefusal = network ? splSendGate(network) : null;
 
   return (
-    <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+    <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <SolanaDevnetBanner chainId={SOLANA_SLOT_CHAIN_ID} />
       <View style={styles.section}>
         <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>

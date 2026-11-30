@@ -2261,6 +2261,7 @@ export function SettingsScreen({ navigation, route }: Props) {
       ref={scrollRef}
       style={screenStyle(theme)}
       contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
       onScrollBeginDrag={() => {
         pendingSection.current = null;
       }}

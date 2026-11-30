@@ -290,7 +290,7 @@ export function TokensScreen({ navigation }: Props) {
   const needsManualEntry = preview !== null && fetchedSymbol === '';
 
   return (
-    <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+    <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View style={styles.section}>
         <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Tracked tokens on {evmChain.label}</Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>

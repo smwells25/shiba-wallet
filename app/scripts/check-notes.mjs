@@ -22,7 +22,7 @@
 //   export PATH="$HOME/.nvm/versions/node/v24.21.0/bin:$PATH"
 //   node scripts/check-notes.mjs
 
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as notes from '../src/wallet/notes.ts';
@@ -578,6 +578,64 @@ console.log('One tap on Done saves the note and closes (emulator pass of 2026-10
   for (const [label, src] of views) {
     check(`…${label} without the scroll props or the Done helper is caught`, oneTapProblems(undo(src), label).length > 0);
   }
+
+  // The same default swallowed the first tap on Review while the Lend
+  // form's amount keyboard was open (emulator pass p28-emu4, finding 1, three
+  // of three), as it had on the Bridge form (pass p28-emu3). The rule is now
+  // swept over every screen and component: a ScrollView whose own JSX holds a
+  // <TextInput passes taps through ("handled", directly or through
+  // NOTE_VIEW_SCROLL_PROPS). Settings is pinned by name because its fields
+  // sit inside child components, which this lexical sweep cannot see.
+  /** The opening tag that starts at `open`, braces respected (a `=>` inside a prop does not end it). */
+  const openingTag = (src, open) => {
+    let depth = 0;
+    for (let i = open; i < src.length; i += 1) {
+      const c = src[i];
+      if (c === '{') depth += 1;
+      else if (c === '}') depth -= 1;
+      else if (c === '>' && depth === 0) return src.slice(open, i + 1);
+    }
+    return '';
+  };
+  const persistsTaps = (tag) => tag.includes('keyboardShouldPersistTaps="handled"') || tag.includes('{...NOTE_VIEW_SCROLL_PROPS}');
+  /** The ScrollViews of `src` that hold a <TextInput and keep the default tap handling. */
+  const swallowingScrollViews = (src, label) => {
+    const problems = [];
+    let open = src.indexOf('<ScrollView');
+    while (open >= 0) {
+      const tag = openingTag(src, open);
+      const close = src.indexOf('</ScrollView>', open);
+      const body = tag.endsWith('/>') || close < 0 ? '' : src.slice(open + tag.length, close);
+      if (body.includes('<TextInput') && !persistsTaps(tag)) problems.push(`${label}: line ${src.slice(0, open).split('\n').length}`);
+      open = src.indexOf('<ScrollView', open + 1);
+    }
+    return problems;
+  };
+  const uiFiles = ['src/screens', 'src/components'].flatMap((dir) =>
+    readdirSync(join(HERE, '..', dir)).filter((name) => name.endsWith('.tsx')).map((name) => `${dir}/${name}`));
+  const uiSources = uiFiles.map((rel) => [rel, readSrc(rel)]);
+  const withInput = uiSources.filter(([, src]) => src.includes('<ScrollView') && src.includes('<TextInput'));
+  const swallowing = uiSources.flatMap(([rel, src]) => swallowingScrollViews(src, rel));
+  check('every ScrollView that holds a text field passes taps through, so one tap reaches a button while the keyboard is open (the sweep reads at least 20 such files)',
+    withInput.length >= 20 && swallowing.length === 0, { files: withInput.length, swallowing });
+  const SETTINGS = readSrc('src/screens/SettingsScreen.tsx');
+  const settingsScroll = (src) => persistsTaps(openingTag(src, src.indexOf('<ScrollView\n      ref={scrollRef}')));
+  check('Settings: the screen\'s scroll view passes taps through (its fields are inside child components)', settingsScroll(SETTINGS));
+  const FORM_TAGS = [
+    ['src/screens/LendScreen.tsx', '<ScrollView key="lend-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">'],
+    ['src/screens/StakingScreen.tsx', '<ScrollView key="staking-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">'],
+    ['src/screens/SolanaTokenSendScreen.tsx', '<ScrollView key="spl-send-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">'],
+    ['src/screens/TokensScreen.tsx', '<ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">'],
+    ['src/screens/SolanaTokensScreen.tsx', '<ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">'],
+  ];
+  for (const [rel, tag] of FORM_TAGS) {
+    const src = readSrc(rel);
+    check(`MUTANT (${rel} back on the default tap handling) is caught by the sweep`,
+      src.includes(tag) && swallowingScrollViews(src.replace(tag, tag.replace(' keyboardShouldPersistTaps="handled"', '')), rel).length === 1);
+  }
+  check('MUTANT (Settings back on the default tap handling) is caught', !settingsScroll(SETTINGS.replace('      keyboardShouldPersistTaps="handled"\n', '')));
+  check('the sweep reads a tag whose props hold an arrow function to its real end (the Name screen\'s scroll view)',
+    persistsTaps(openingTag(readSrc('src/screens/HandleScreen.tsx'), readSrc('src/screens/HandleScreen.tsx').indexOf('<ScrollView\n      key="handle-main"'))));
 }
 
 check('the moved field: saves through notes.ts, links a UserOperation note, saves on unmount, shows the privacy line', fieldOk(FIELD));

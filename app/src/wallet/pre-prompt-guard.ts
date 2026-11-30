@@ -25,7 +25,12 @@
  * - 'bundler' the bundler's gas estimate (checkAaQuoteBeforeApproval);
  * - 'final'   the checks after it and before the device prompt (a
  *             renewal's or a registration's pre-flight, the spending
- *             limits); the device prompt then covers the screen.
+ *             limits), and then the device prompt itself, until its
+ *             result reaches the handler. The line therefore says "then
+ *             waiting for your approval on this device": on the emulator
+ *             it was still drawn 6 to 10 s after the fingerprint was
+ *             accepted (pass p28-emu4), where "before asking you to
+ *             approve" was out of date.
  * A refusal (an Alert) is shown by the handler, which then returns, and the
  * guard goes back to 'idle' in its `finally`.
  */

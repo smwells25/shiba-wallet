@@ -436,13 +436,13 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
     };
     const WANT_EN = {
       'aa.prePrompt.bundler': 'Checking the bundler’s gas estimate before asking you to approve. This can take up to about half a minute; nothing has been signed.',
-      'aa.prePrompt.final': 'Running the last checks before asking you to approve; nothing has been signed.',
+      'aa.prePrompt.final': 'Running the last checks, then waiting for your approval on this device; nothing has been signed.',
       'handle.renew.buttonLabel': 'Renew {name} for {days} days',
       'send.btc.assetsWarning': 'This wallet does not track Ordinals inscriptions or Runes. An ordinary Bitcoin send, and Max in particular, can spend outputs that hold them, which can give them away to the recipient or to the miner. If this address has ever received an inscription or Runes, do not send from it with this wallet.',
     };
     const WANT_ES = {
       'aa.prePrompt.bundler': 'Comprobando la estimación de gas del bundler antes de pedirte la aprobación. Puede tardar hasta medio minuto; no se ha firmado nada.',
-      'aa.prePrompt.final': 'Haciendo las últimas comprobaciones antes de pedirte la aprobación; no se ha firmado nada.',
+      'aa.prePrompt.final': 'Haciendo las últimas comprobaciones y esperando después tu aprobación en este dispositivo; no se ha firmado nada.',
       'handle.renew.buttonLabel': 'Renovar {name} por {days} días',
       'send.btc.assetsWarning': 'Esta billetera no sigue las inscripciones de Ordinals ni las Runes. Un envío normal de Bitcoin, y Máx. en particular, puede gastar salidas que las contengan, lo que puede entregarlas al destinatario o al minero. Si esta dirección ha recibido alguna vez una inscripción o Runes, no envíes desde ella con esta billetera.',
     };
