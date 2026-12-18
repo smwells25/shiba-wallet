@@ -340,22 +340,36 @@ networks, no feature in the app.
 
 ## 9. Decisions needed from the Chairperson
 
+All five were answered by the Chairperson on 2026-12-18; each answer is
+given under its question. The answers follow the recommendations.
+
 1. **Which shapes to evaluate.** Recommended: A, B and C; D, E and the
    identity-provider idea only described, because each needs a hosted
    service the project does not have.
+   *Decided: "recommendation approved". Shapes A, B and C are evaluated; D,
+   E and the identity-provider idea are described only.*
 2. **Whether a hosted component may be considered at all**, even one that
    never holds a key. Recommended for the evaluation: no; local mocks only.
+   *Decided: "recommendation agreed". No hosted component in the
+   evaluation; local mocks only.*
 3. **Whether third-party code may be run for the prototype.** The community
    client is not published to npm and had 3 stars on 2026-12-18.
    Recommended: yes, at a pinned commit, in an isolated folder, after its
    source has been read, and never as a dependency of the app or the engine.
+   *Decided: "yes, it'd be good to have the option in case we expand". It
+   may be run, under the four conditions of the recommendation.*
 4. **Whether the project speaks upstream.** Opening or commenting on an
    issue is public and is given under the protocol's contribution terms.
    Recommended: not during the evaluation; decide on the result.
+   *Decided: "not during the evaluation, we can review result". Nobody
+   posts to the protocol's repository; the question is put again with the
+   evaluation's result.*
 5. **When the evaluation starts.** Phase 29 still has the parallel-send
    guard and lanes, two small fixes, the Spanish sweep, an emulator pass and
    the leadership refresh. Recommended: item 1 of the plan, which is reading
    only, may run beside phase 29; the prototype waits until phase 29 closes.
+   *Decided: "agree with your recommendation". Item 1 of the plan was
+   started the same day; the prototype waits until phase 29 closes.*
 
 ## 10. Not verified
 

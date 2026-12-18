@@ -374,7 +374,13 @@ Phase 30 preparation (asked for by the Chairperson on 2026-12-18): an
 evaluation of the Personal Agent Protocol ("Poppy", Sierra and Meta,
 version 1.0 of 2026-11-14) with the wallet.
 docs/PERSONAL_AGENT_PROTOCOL.md holds what was read, five possible
-shapes, a proposed plan (its section 8, NOT approved) and five decisions
-for the Chairperson (its section 9). No phase 30 work starts before a
-plan is approved, and nobody posts to the protocol's GitHub repository:
-speaking upstream is the Chairperson's decision.
+shapes, a proposed plan and the Chairperson's five decisions of
+2026-12-18: the wallet is evaluated as the user's signer of approvals,
+as the means of payment for an approved operation and with a session key
+as a mandate (shapes A, B and C; the others are described only); no
+hosted component, local mocks only; third-party code may be run for the
+prototype at a pinned commit, in an isolated folder, after its source
+has been read, never as a dependency; nobody posts to the protocol's
+GitHub repository during the evaluation; the plan's first item (reading
+at source, started 2026-12-18) runs beside phase 29 and the prototype
+waits until phase 29 closes.
