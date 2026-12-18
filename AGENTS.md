@@ -222,12 +222,15 @@ docs/DURESS_WALLET.md section 8.5; whether Lend accepts an EIP-7702 owner;
 stash@{0}; Homebrew's rust and ruby; a glance at the emulator window;
 whether Home should say that a Solana token send needs test SOL when an
 account holds none; explicit "Copy" accessibility actions for the mint
-and the Activity header address; whether to delete the local branch
-backup/p28-pre-squash (the history before the squash of 2026-11-30; never
-push it).
+and the Activity header address.
 On hold by the Chairperson: a native Spanish reviewer, the fiat off-ramp
 provider, the disclosure decision.
-Both ENS names expire on 2026-12-22 (0.613701 test USDC each to renew).
+Both ENS names expire on 2026-12-22 and are NOT being renewed (the
+Chairperson, 2026-12-18: nothing in the current plan needs them, so the
+test USDC is kept). The registrar's 28-day grace period, in which the
+Wallet handle screen can still renew a name at 0.613701 test USDC, ends
+on 2027-01-19; docs/DEMO.md, warning 7, lists the demo steps that stop
+working without the names.
 
 Carried open from phase 28, none needing outside input unless it says so
 (the full list is the closing status in docs/phases/phase-28.md; the
@@ -281,10 +284,12 @@ The plan:
    recommendation approved with the plan is that the review shows a
    worst-case fee carrying a small, stated margin over the bundler's
    estimate, and that signedFeeGuard stays exact against the fee shown, so
-   the wallet still never signs above what was reviewed. The size of the
-   margin is not decided: it is set from measured movement of the
-   estimate and reported to the Chairperson before the slice is
-   committed. (b) Finding 2: a third busy-line stage once the device
+   the wallet still never signs above what was reviewed. The Chairperson
+   confirmed this approach for the MVP on 2026-12-18 and asked that it be
+   listed as an item to review before production: the slice adds that
+   item to docs/MAINNET_READINESS.md. The size of the margin is not
+   decided: it is set from measured movement of the estimate and
+   reported to the Chairperson before the slice is committed. (b) Finding 2: a third busy-line stage once the device
    prompt has returned. (c) Finding 5: the revoke confirm's own sentence.
    (d) Findings 6 and 7: the old "Pending on this phone" cards and the
    account switcher's scroll hint at the end of the list.
