@@ -353,9 +353,14 @@ let deployingRequest;
 {
   const w = world();
   const { bundle, quote } = await quoted(w);
-  check('the quote is the Send screen\'s smart-account quote: self-paid, not deployed, the predicted sender, fee = gas × max fee',
+  // Phase 29 item 1 (a): 50,000 call + 400,000 verification + the 40,000
+  // deposit top-up headroom (deposit 0) + 55,000 preVerification = 545,000
+  // gas; the 1 % margin is 5,450 gas.
+  check('the quote is the Send screen\'s smart-account quote: self-paid, not deployed, the predicted sender, fee = (gas + the 1 % margin) × max fee',
     quote.kind === 'aa' && !quote.sponsored && quote.deployed === false && quote.sender === SENDER &&
-      quote.fee === (quote.callGasLimit + quote.verificationGasLimit + quote.preVerificationGas) * quote.maxFeePerGas);
+      quote.callGasLimit + quote.verificationGasLimit + quote.preVerificationGas === 545_000n && quote.depositTopUpHeadroom === 40_000n &&
+      quote.gasMargin?.estimateGasTotal === 545_000n && quote.gasMargin?.margin === 5_450n && quote.gasMargin?.percent === aa.AA_GAS_ESTIMATE_MARGIN_PERCENT &&
+      quote.fee === (545_000n + 5_450n) * quote.maxFeePerGas);
   check('…priced at the bundler floor + 100% (the Send screen\'s headroom)', quote.maxPriorityFeePerGas === 2_000_000n && quote.maxFeePerGas >= 4_000_000n, `${quote.maxPriorityFeePerGas} / ${quote.maxFeePerGas}`);
   const sendsBefore = w.state.sends.length;
   const request = await ca.prepareColdAaRequest({ bundle, owner: OWNER, quote, nowSeconds: NOW, nativeSymbol: 'test ETH', requestId: RID(1) });
@@ -375,7 +380,8 @@ let deployingRequest;
     request.accountIndex === '0' && request.userOp.factory === KERNEL_V3_3.metaFactory && request.sender === SENDER && request.nonceKey === '0' && request.owner === OWNER);
   check('…no paymaster, the quoted fees exactly, lifetime 30 minutes', request.userOp.paymaster === null && request.userOp.maxFeePerGas === String(quote.maxFeePerGas) &&
     request.userOp.maxPriorityFeePerGas === String(quote.maxPriorityFeePerGas) && Number(request.expiresAt) - Number(request.createdAt) === 30 * 60);
-  check('…the signed worst case is at most the reviewed fee', requiredPrefund(prepared.userOp) <= quote.fee);
+  check('…the signed worst case is at most the reviewed fee: with the estimate unchanged it is the fee less the margin (5,450 gas)',
+    requiredPrefund(prepared.userOp) === quote.fee - 5_450n * quote.maxFeePerGas);
   check('…it survives the signer\'s strict parser', serializeColdUserOpRequest(parseColdUserOpRequest(serializeColdUserOpRequest(request))) === serializeColdUserOpRequest(request));
   check('…and nothing was sent to the bundler', w.state.sends.length === sendsBefore);
   check('the summary (exact)', request.summary ===
@@ -432,6 +438,29 @@ let deployingRequest;
   const e2 = await rejection(() => ca.prepareColdAaRequest({ bundle: q2.bundle, owner: OWNER, quote: q2.quote, nowSeconds: NOW, nativeSymbol: 'test ETH' }));
   check('an estimate that grew since the review: refused by signedFeeGuard (title "The gas estimate grew")',
     e2 instanceof aa.AaFeeRoseError && e2.reason === 'gas' && ca.describeColdAaError(e2, 'prepare', { deployed: false }).title === aa.AA_GAS_GREW_TITLE);
+
+  // Phase 29 item 1 (a): growth up to the margin is accepted at "Show" with
+  // the fresh limits, and the request's summary states that real worst case;
+  // one gas more is refused by the check before "Show", before the engine
+  // prepares anything.
+  const wm = world();
+  const qm = await quoted(wm);
+  wm.state.estimate = { ...wm.state.estimate, verificationGasLimit: wm.state.estimate.verificationGasLimit + 5_450n };
+  const rm = await ca.prepareColdAaRequest({ bundle: qm.bundle, owner: OWNER, quote: qm.quote, nowSeconds: NOW, nativeSymbol: 'test ETH' });
+  const opm = coldUserOpFromFields(rm.sender, rm.userOp);
+  check('phase 29 item 1 (a): an estimate grown by exactly the margin (5,450 gas) is accepted at "Show": the fresh limits, worst case = the displayed fee, stated in the summary',
+    opm.verificationGasLimit === 400_000n + 5_450n + 40_000n && requiredPrefund(opm) === qm.quote.fee &&
+      rm.summary.endsWith(`Network fee at most ${formatUnits(qm.quote.fee, 18, 18)} test ETH, paid by the smart account.`), rm.summary);
+  const wo = world();
+  const qo = await quoted(wo);
+  wo.state.estimate = { ...wo.state.estimate, verificationGasLimit: wo.state.estimate.verificationGasLimit + 5_451n };
+  const estimatesAt = wo.calls.bundler.filter((m) => m === 'eth_estimateUserOperationGas').length;
+  const eo = await rejection(() => ca.prepareColdAaRequest({ bundle: qo.bundle, owner: OWNER, quote: qo.quote, nowSeconds: NOW, nativeSymbol: 'test ETH' }));
+  const reused = await rejection(() => ca.prepareColdAaRequest({ bundle: qo.bundle, owner: OWNER, quote: qo.quote, nowSeconds: NOW, nativeSymbol: 'test ETH' }));
+  check('phase 29 item 1 (a): one gas more (5,451) is refused before "Show" by the pre-check (reason gas, each time with one estimate and no engine preparation; the refused quote is not claimed)',
+    eo instanceof aa.AaFeeRoseError && eo.reason === 'gas' &&
+      wo.calls.bundler.filter((m) => m === 'eth_estimateUserOperationGas').length === estimatesAt + 2 &&
+      reused instanceof aa.AaFeeRoseError && reused.reason === 'gas', eo?.message);
 
   const w3 = world();
   const q3 = await quoted(w3);
@@ -873,7 +902,8 @@ console.log('check-cold-aa: the smart-account Max reservation and the trim sente
   const w = world();
   const details = await aa.maxAaSendDetails(bundleFor(w), OWNER, TO);
   check('maxAaSendDetails for the cold owner: the amount maxAaSend gives, and a reservation (whole gas, max fee per gas, worst-case fee)',
-    details.amount === (await aa.maxAaSend(bundleFor(w), OWNER, TO)) && details.reserved.fee === details.reserved.gasTotal * details.reserved.maxFeePerGas &&
+    details.amount === (await aa.maxAaSend(bundleFor(w), OWNER, TO)) &&
+      details.reserved.fee === (details.reserved.gasTotal + aa.withAaGasEstimateMargin(details.reserved.gasTotal, aa.AA_GAS_ESTIMATE_MARGIN_PERCENT).margin) * details.reserved.maxFeePerGas &&
       details.amount === w.state.balance - details.reserved.fee);
   w.state.estimate = { ...w.state.estimate, callGasLimit: w.state.estimate.callGasLimit - 11_300n };
   const lowGas = await aa.maxAaSendDetails(bundleFor(w), OWNER, TO);
@@ -987,6 +1017,21 @@ console.log('check-cold-aa: mutation checks (broken copies must fail)');
     const e = await rejection(() => ca.submitColdAa({ bundle: q2.bundle, request: r2, quote: low2, signatureText: signAs(ownerKey, r2), nowSeconds: NOW }));
     check('M10 caught: without signedFeeGuard at submission a worst case above the displayed fee is sent (the real module refuses it, "gas")',
       w.state.sends.length === 1 && e instanceof aa.AaFeeRoseError && e.reason === 'gas' && w2.state.sends.length === 0);
+  }
+  // M11 (phase 29 item 1 (a)): the quote without the margin (aa.ts
+  // prepareAaCalls with marginPercent 0, reached through a cold-aa.ts copy
+  // that imports that aa.ts). The growth the real module accepts at "Show"
+  // (exactly the margin, checked above) is then refused.
+  await mutant('src/wallet/aa.ts', '      marginPercent: aaGasEstimateMarginPercentFor(bundle.chainId),\n', '      marginPercent: 0n,\n');
+  const m11aa = pathToFileURL(join(MUTANT_DIR, `m${mutantCount}-aa.ts`)).href;
+  const m11 = await mutant('src/wallet/cold-aa.ts', "} from './aa.ts';", `} from '${m11aa}';`);
+  {
+    const w = world();
+    const q = await m11.quoteColdAa(bundleFor(w), OWNER, NATIVE);
+    w.state.estimate = { ...w.state.estimate, verificationGasLimit: w.state.estimate.verificationGasLimit + 5_450n };
+    const e = await rejection(() => m11.prepareColdAaRequest({ bundle: bundleFor(w), owner: OWNER, quote: q, nowSeconds: NOW, nativeSymbol: 'test ETH' }));
+    check('M11 caught: without the margin the cold quote\'s fee is the bare worst case and a growth of 5,450 gas is refused (the real module accepts it)',
+      q.fee === 545_000n * q.maxFeePerGas && e?.reason === 'gas', e?.message);
   }
 }
 

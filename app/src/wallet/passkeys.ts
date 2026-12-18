@@ -1356,7 +1356,11 @@ export async function forgetPasskey(args: {
  * src/utils/WebAuthn.sol, the "deferredResult" comment), so verification gas
  * is representative. A real clientDataJSON may be longer than the stub, which
  * costs more calldata (preVerificationGas) and hashing, hence the margin.
- * Applied identically to the quote and by SmartAccountClient at send time.
+ * Applied by the passkey bundle's SmartAccountClient (gasPaddingPct) at
+ * send time, and to the quote by prepareAaCalls through the same client's
+ * padding and the same engine arithmetic (aa.ts aaQuoteGasFromEstimate →
+ * signedGasLimits), so the quote's limits are the ones the client signs
+ * for the same estimate.
  */
 export const PASSKEY_GAS_PADDING = { verification: 110, preVerification: 115 } as const;
 
@@ -1444,15 +1448,21 @@ export function createPasskeyBundle(
   };
 }
 
-const pad = (value: bigint, pct: number) => (value * BigInt(pct)) / 100n;
-
 /**
  * The passkey-signed quote for `calls`: prepareAaCalls over the passkey
  * bundle (same chain-id check, balance checks and bundler-estimate gate as
- * any smart-account send, with the passkey nonce key and stub signature),
- * then the PASSKEY_GAS_PADDING margin applied to the gas limits, the fee and
- * the balance check. Calls to the account itself are refused by the engine
- * (the self-call guard).
+ * any smart-account send, with the passkey nonce key and stub signature).
+ * Since phase 29 item 1 (a) prepareAaCalls pads the estimate with the
+ * passkey client's own PASSKEY_GAS_PADDING (aa.ts aaQuoteGasFromEstimate),
+ * decides the deposit top-up headroom on the padded, margined prefund, and
+ * adds the gas-estimate margin to the displayed fee, so the quote's limits
+ * and fee are already the passkey's; this wrapper only marks the quote as
+ * passkey-signed and keeps its own stricter balance check (the deposit is
+ * not counted). Until then the padding was applied here, after
+ * prepareAaCalls had decided the headroom on the UNPADDED prefund, so a
+ * deposit between the unpadded and the padded prefund gave a quote without
+ * the headroom that the client then added at send time. Calls to the
+ * account itself are refused by the engine (the self-call guard).
  */
 export async function preparePasskeyCalls(
   bundle: PasskeyBundle,
@@ -1463,28 +1473,26 @@ export async function preparePasskeyCalls(
   // request where passkeys are not allowed.
   assertFeatureAllowed('passkeys', eip155Caip2(bundle.chainId));
   const base = await prepareAaCalls(bundle, bundle.passkey.record.account, calls, options);
-  // The engine pads the bundler's estimate first and adds the deposit
-  // top-up headroom afterwards, so the quote does the same: pad the plain
-  // estimate, then add back the headroom prepareAaCalls already included.
-  const headroom = base.depositTopUpHeadroom ?? 0n;
-  const verificationGasLimit =
-    pad(base.verificationGasLimit - headroom, PASSKEY_GAS_PADDING.verification) + headroom;
-  const preVerificationGas = pad(base.preVerificationGas, PASSKEY_GAS_PADDING.preVerification);
-  const fee = (base.callGasLimit + verificationGasLimit + preVerificationGas) * base.maxFeePerGas;
+  // base.fee is the displayed worst case: the padded limits plus the
+  // gas-estimate margin, at the quoted max fee per gas.
+  const fee = base.fee;
   if (base.amount + fee > base.senderBalance) {
     throw new Error(
       `Insufficient funds: the smart account pays its own gas, and sending ${base.amount} wei plus a ` +
         `worst-case fee of ${fee} wei exceeds its balance of ${base.senderBalance} wei.`,
     );
   }
-  const quote: AaSendQuote = { ...base, verificationGasLimit, preVerificationGas, fee, total: base.amount + fee, passkey: true };
+  const quote: AaSendQuote = { ...base, passkey: true };
   // Phase 28 item 1: the pre-prompt estimate prepareAaCalls registered for
   // `base` asks the bundler for the stub operation of this passkey bundle's
   // own spec (its nonce key and stub signature, the same calls and fees),
-  // which is exactly what sendPasskeyCalls' client estimates; the padding
-  // above is applied after the estimate, by the client as here. So the
-  // passkey quote carries it, and checkAaQuoteBeforeApproval runs it before
-  // the passkey prompt.
+  // which is exactly what sendPasskeyCalls' client estimates. It was
+  // registered with this bundle's client (phase 29 item 1 (a)), whose
+  // gasLimitsForEstimate pads the fresh estimate (PASSKEY_GAS_PADDING) and
+  // adds the headroom exactly as the send will, so the comparison with this
+  // quote's fee before the passkey prompt counts the padding. The passkey
+  // quote carries it, and checkAaQuoteBeforeApproval runs it before the
+  // passkey prompt.
   carryPrePromptEstimate(base, quote);
   return quote;
 }
@@ -1517,6 +1525,8 @@ export async function maxPasskeySendDetails(
   } catch {
     probe = await preparePasskeyCalls(bundle, transfer(0n));
   }
+  // probe.fee is the probe quote's displayed worst case, margin included
+  // (phase 29 item 1 (a)); the reserved gas total is the limits' alone.
   const gasTotal = probe.callGasLimit + probe.verificationGasLimit + probe.preVerificationGas;
   return {
     amount: probe.senderBalance > probe.fee ? probe.senderBalance - probe.fee : 0n,

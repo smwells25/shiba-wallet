@@ -14,6 +14,7 @@ import { formatUnits } from '../wallet/balances';
 import {
   AA_DEPOSIT_ROW_LABEL,
   AA_SELF_PAID_FEE_SENTENCE,
+  aaWorstCaseSentence,
   aaAccountTypeLabel,
   aaPreviewNote,
   aaRiskWarningTarget,
@@ -232,7 +233,6 @@ export function ColdAaConfirm({
 }) {
   const theme = useTheme();
   const fmt = (wei: bigint) => `${formatUnits(wei, 18, 18)} ${symbol}`;
-  const gas = quote.callGasLimit + quote.verificationGasLimit + quote.preVerificationGas;
   const adjustment = aaMaxAdjustmentSentence(quote, fmt);
   return (
     <View style={styles.stack}>
@@ -264,7 +264,7 @@ export function ColdAaConfirm({
       {!quote.deployed ? <Text style={[styles.hint, { color: theme.textMuted }]}>{kernelDeploymentNote(bundlerUrl)}</Text> : null}
       <InfoRow label="Max network fee (bundler estimate)" value={fmt(quote.fee)} theme={theme} />
       <Text style={[styles.hint, { color: theme.textMuted }]}>
-        {`Worst case at ${formatUnits(quote.maxFeePerGas, 9, 9)} gwei max fee × ${gas.toString()} gas (bundler eth_estimateUserOperationGas).` +
+        {aaWorstCaseSentence(quote, formatUnits(quote.maxFeePerGas, 9, 9)) +
           (quote.deposit !== undefined && quote.deposit > 0n ? '' : ` ${AA_SELF_PAID_FEE_SENTENCE}`)}
       </Text>
       <AaDepositNote fee={quote.fee} deposit={quote.deposit} sponsored={false} symbol={symbol} />

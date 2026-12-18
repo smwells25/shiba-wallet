@@ -52,6 +52,12 @@ import {
   withFeeFloorHeadroom,
   feeFloorShortfall,
   signedFeeGuard,
+  AA_GAS_ESTIMATE_MARGIN_PERCENT,
+  aaGasEstimateMarginPercentFor,
+  withAaGasEstimateMargin,
+  aaQuoteGasFromEstimate,
+  aaWorstCaseSentence,
+  aaQuoteSpendInput,
   isBundlerFeeFloorRefusal,
   AaFeeRoseError,
   AA_FEE_ROSE_TITLE,
@@ -563,10 +569,21 @@ check(
 check('undeployed account reported as "will deploy"', quote.deployed === false);
 check('smart-account balance read (1 ETH fake)', quote.senderBalance === 10n ** 18n);
 const gasTotal = 0x111n + 0x222n + 0x333n;
+// Phase 29 item 1 (a): the displayed fee is the estimate's gas total plus the
+// gas-estimate margin (1 % of 1,638 gas = 16.38, rounded up to 17), times the
+// max fee per gas; the limits themselves are the estimate's.
+const FAKE_MARGIN = 17n;
 check(
-  'fee = (callGas + verificationGas + preVerificationGas) × maxFeePerGas',
-  quote.fee === gasTotal * quote.maxFeePerGas && quote.maxFeePerGas === 3_000_000_000n,
+  'fee = (callGas + verificationGas + preVerificationGas + the 1 % margin, rounded up) × maxFeePerGas',
+  quote.fee === (gasTotal + FAKE_MARGIN) * quote.maxFeePerGas && quote.maxFeePerGas === 3_000_000_000n,
   `fee=${quote.fee} maxFeePerGas=${quote.maxFeePerGas}`,
+);
+check(
+  'the quote states the estimate\'s own gas total, the margin and its percentage (from AA_GAS_ESTIMATE_MARGIN_PERCENT); the limits carry no margin',
+  quote.gasMargin?.estimateGasTotal === gasTotal && quote.gasMargin?.margin === FAKE_MARGIN && quote.gasMargin?.percent === AA_GAS_ESTIMATE_MARGIN_PERCENT &&
+    AA_GAS_ESTIMATE_MARGIN_PERCENT === 1n &&
+    quote.callGasLimit === 0x111n && quote.verificationGasLimit === 0x222n && quote.preVerificationGas === 0x333n,
+  JSON.stringify(quote.gasMargin, (_k, v) => (typeof v === 'bigint' ? v.toString() : v)),
 );
 check('total = amount + fee', quote.total === AMOUNT + quote.fee);
 
@@ -666,6 +683,28 @@ await flushSpendingWrites();
       records.some((r) => r.kind === 'fee' && r.amount === sendQuote.fee),
     JSON.stringify(records, (_k, v) => (typeof v === 'bigint' ? v.toString() : v)),
   );
+  // Phase 29 item 1 (a): a limit that counts network fees counts the DISPLAYED
+  // worst case, with the gas-estimate margin (the conservative side), not the
+  // signed operation's smaller worst case.
+  const signedOp = sendBundlerT.lastOp;
+  const signedWorst = (BigInt(signedOp.callGasLimit) + BigInt(signedOp.verificationGasLimit) + BigInt(signedOp.preVerificationGas)) * BigInt(signedOp.maxFeePerGas);
+  check(
+    'spending limits: the fee counted is the margined worst case ((estimate + margin) × max fee), above the signed one by exactly the margin; aaQuoteSpendInput says so',
+    records.some((r) => r.kind === 'fee' && r.amount === (gasTotal + FAKE_MARGIN) * sendQuote.maxFeePerGas) &&
+      aaQuoteSpendInput(sendQuote).fee === sendQuote.fee && sendQuote.fee - signedWorst === FAKE_MARGIN * sendQuote.maxFeePerGas,
+  );
+  {
+    // MUTANT: the spending input counts the fee without the margin (the
+    // signed limits' worst case). Both the spending review and the recorded
+    // spend read aaQuoteSpendInput (spending-policy.ts and aa.ts sendAa).
+    const spendAnchor = '  return { spender: quote.sender, calls: quote.calls, fee: quote.sponsored ? 0n : quote.fee };';
+    const spendSrc = readFileSync(new URL('../src/wallet/aa.ts', import.meta.url), 'utf8');
+    if (!spendSrc.includes(spendAnchor)) throw new Error('mutation anchor not found: aaQuoteSpendInput');
+    const bare = await importMutant('src/wallet/aa.ts', spendSrc.replace(spendAnchor,
+      '  return { spender: quote.sender, calls: quote.calls, fee: quote.sponsored ? 0n : quote.fee - ((quote as AaSendQuote).gasMargin?.margin ?? 0n) * (quote as AaSendQuote).maxFeePerGas };'));
+    check('MUTANT (the spending input without the margin) is caught: it counts the signed worst case, so the check above would fail',
+      bare.aaQuoteSpendInput(sendQuote).fee === signedWorst && bare.aaQuoteSpendInput(sendQuote).fee !== sendQuote.fee);
+  }
   const rejectNode = fakeNode({});
   const acceptingBundler = fakeBundler({});
   const rejectingBundler = async (method, params) => {
@@ -1363,8 +1402,10 @@ await (async () => {
   // during validation and the quote carries aa.ts's
   // AA_DEPOSIT_TOPUP_VERIFICATION_GAS (40,000) on the verification limit.
   const gasTotal = 0x100n + 0x200n + 40_000n + 0x300n;
-  const worst = gasTotal * (2n * 1_000_000_000n + 100_000_000n);
-  check('self-paid max = balance minus worst-case fee', maxSelf === 10n ** 18n - worst);
+  // Phase 29 item 1 (a): Max reserves the displayed worst case, which adds the
+  // 1 % gas-estimate margin to that total (415.36 gas, rounded up to 416).
+  const worst = (gasTotal + 416n) * (2n * 1_000_000_000n + 100_000_000n);
+  check('self-paid max = balance minus the displayed worst-case fee (the estimate plus its 1 % margin)', maxSelf === 10n ** 18n - worst);
 
   // Sponsored pipeline: the engine's two-phase 7677 flow must hit the
   // paymaster transport before and after estimation.
@@ -1525,14 +1566,15 @@ await (async () => {
       const qq = await prepareAaSend(b, owner.address, RECIPIENT, AMOUNT);
       check('quote with a floor above the suggestion: priority 4 gwei (floor × 2), maxFee 3 gwei + 3 gwei',
         qq.maxPriorityFeePerGas === 4_000_000_000n && qq.maxFeePerGas === 6_000_000_000n);
-      check('the displayed worst case is priced at those fees (the headroom is inside it)', qq.fee === (0x111n + 0x222n + 0x333n) * 6_000_000_000n);
+      check('the displayed worst case is priced at those fees (the fee-floor headroom is inside it), with the 1 % gas-estimate margin', qq.fee === (0x111n + 0x222n + 0x333n + 17n) * 6_000_000_000n);
       mb.state.priority = 2_160_000_000n; // +8 %, as observed live
       await sendAa(b, owner, qq);
       const op = mb.base.lastOp;
       check('8 % floor drift: sent, signed with EXACTLY the quoted fees (never raised)',
         sent(mb) === 1 && BigInt(op.maxPriorityFeePerGas) === qq.maxPriorityFeePerGas && BigInt(op.maxFeePerGas) === qq.maxFeePerGas);
-      check('the signed worst case equals the displayed one',
-        (BigInt(op.callGasLimit) + BigInt(op.verificationGasLimit) + BigInt(op.preVerificationGas)) * BigInt(op.maxFeePerGas) === qq.fee);
+      const signedWorst = (BigInt(op.callGasLimit) + BigInt(op.verificationGasLimit) + BigInt(op.preVerificationGas)) * BigInt(op.maxFeePerGas);
+      check('the signed worst case is at most the displayed one, below it by exactly the margin (the margin is never signed)',
+        signedWorst <= qq.fee && qq.fee - signedWorst === qq.gasMargin.margin * qq.maxFeePerGas && qq.gasMargin.margin === 17n);
     }
     {
       const { b, mb } = movingBundle();
@@ -1552,13 +1594,25 @@ await (async () => {
       check('a maxFeePerGas floor above the quoted one at send → refused, nothing sent', r instanceof AaFeeRoseError && /maximum fee/.test(r.message) && sent(mb) === 0);
     }
     {
-      // The client re-estimates at send: a larger estimate must not be signed.
+      // The client re-estimates at send. Phase 29 item 1 (a): growth up to the
+      // displayed margin (17 gas here) is signed, with the fresh estimate's own
+      // limits; one gas more is refused before signing.
+      const { b: bm, mb: mbm } = movingBundle();
+      const qm = await prepareAaSend(bm, owner.address, RECIPIENT, AMOUNT);
+      mbm.state.estimate = { callGasLimit: '0x111', verificationGasLimit: '0x222', preVerificationGas: '0x' + (0x333n + 17n).toString(16) };
+      const rm = await sendAa(bm, owner, qm).then(() => null, (e) => e);
+      const om = mbm.base.lastOp;
+      check('re-estimate grown by exactly the margin (17 gas) → signed and sent',
+        rm === null && sent(mbm) === 1, rm?.message);
+      check('…the signed limits are the fresh estimate\'s exactly (the margin is never added to a limit), and the signed worst case equals the displayed fee',
+        om !== undefined && BigInt(om.callGasLimit) === 0x111n && BigInt(om.verificationGasLimit) === 0x222n && BigInt(om.preVerificationGas) === 0x333n + 17n &&
+          (BigInt(om.callGasLimit) + BigInt(om.verificationGasLimit) + BigInt(om.preVerificationGas)) * BigInt(om.maxFeePerGas) === qm.fee);
       const { b, mb } = movingBundle();
       const qq = await prepareAaSend(b, owner.address, RECIPIENT, AMOUNT);
-      mb.state.estimate = { callGasLimit: '0x111', verificationGasLimit: '0x222', preVerificationGas: '0x334' };
+      mb.state.estimate = { callGasLimit: '0x111', verificationGasLimit: '0x222', preVerificationGas: '0x' + (0x333n + 18n).toString(16) };
       const r = await sendAa(b, owner, qq).then(() => null, (e) => e);
-      check('re-estimate one gas higher than the quote → AaFeeRoseError before signing, nothing sent',
-        r instanceof AaFeeRoseError && /fresh gas estimate/.test(r.message) && sent(mb) === 0);
+      check('re-estimate one gas above the margin → AaFeeRoseError (reason gas) before signing, nothing sent',
+        r instanceof AaFeeRoseError && r.reason === 'gas' && /fresh gas estimate/.test(r.message) && sent(mb) === 0);
       const { b: b2, mb: mb2 } = movingBundle();
       const q2b = await prepareAaSend(b2, owner.address, RECIPIENT, AMOUNT);
       mb2.state.estimate = { callGasLimit: '0x110', verificationGasLimit: '0x222', preVerificationGas: '0x333' };
@@ -1743,8 +1797,8 @@ await (async () => {
       check(`scaled ${c.name}: the pre-approval check now passes (the live rise fits in 100 %)`, pre === null);
       await sendAa(b, owner, qq);
       check(`…and sendAa signs and sends it with exactly the quoted fees`, sends(tb) === 1 && BigInt(tb.base.lastOp.maxPriorityFeePerGas) === qq.maxPriorityFeePerGas && BigInt(tb.base.lastOp.maxFeePerGas) === qq.maxFeePerGas);
-      check('…and the signed worst case equals the displayed one',
-        (BigInt(tb.base.lastOp.callGasLimit) + BigInt(tb.base.lastOp.verificationGasLimit) + BigInt(tb.base.lastOp.preVerificationGas)) * BigInt(tb.base.lastOp.maxFeePerGas) === qq.fee);
+      check('…and the signed worst case is the displayed one less exactly its margin (the margin is never signed)',
+        (BigInt(tb.base.lastOp.callGasLimit) + BigInt(tb.base.lastOp.verificationGasLimit) + BigInt(tb.base.lastOp.preVerificationGas) + qq.gasMargin.margin) * BigInt(tb.base.lastOp.maxFeePerGas) === qq.fee);
     }
     {
       // A rise past the headroom: the standard tier +120 %, so even the slow
@@ -1787,7 +1841,8 @@ await (async () => {
         late instanceof AaFeeRoseError && late.reason === 'floor' && sends(tb) === 0);
       const { b: b2, tb: tb2 } = tieredBundle();
       const q2b = await prepareAaSend(b2, owner.address, RECIPIENT, AMOUNT);
-      tb2.state.estimate = { callGasLimit: '0x111', verificationGasLimit: '0x222', preVerificationGas: '0x334' };
+      // One gas above the 17-gas margin (phase 29 item 1 (a)).
+      tb2.state.estimate = { callGasLimit: '0x111', verificationGasLimit: '0x222', preVerificationGas: '0x' + (0x333n + 18n).toString(16) };
       const grew = await sendAa(b2, owner, q2b).then(() => null, (e) => e);
       const g = describeAaError(grew, { accountType: 'simple', deployed: false });
       check('a grown gas estimate: reason gas, title "The gas estimate grew. Please review again.", detail names both worst cases',
@@ -2337,7 +2392,13 @@ await (async () => {
   const MAXFEE = 3_000_000_000n; // fakeNode: base 1 gwei × 2 + priority 1 gwei
   const gasSet = { cgl: 100_000n, vgl: 200_000n, pvg: 50_000n };
   const estimates = [];
-  const priced = (g) => (g.cgl + g.vgl + g.pvg) * MAXFEE;
+  // The displayed worst case (phase 29 item 1 (a)): the estimate's gas total
+  // plus its 1 % margin, rounded up, times the max fee (written out here, not
+  // through aa.ts's helper).
+  const priced = (g) => {
+    const total = g.cgl + g.vgl + g.pvg;
+    return (total + (total + 99n) / 100n) * MAXFEE;
+  };
   function tunableBundle(nodeOptions = {}, onEstimate = null) {
     const node = fakeNode(nodeOptions);
     const bundler = async (method, params) => {
@@ -2465,13 +2526,15 @@ await (async () => {
         transportFor: (url) => (url === 'https://node.example' ? node : bundler),
       });
     };
-    const nonZeroFee = (valueAware.cgl + valueAware.vgl + valueAware.pvg) * MAXFEE;
-    const zeroFee = (valueAware.cgl - CALL_VALUE_GAS + valueAware.vgl + valueAware.pvg) * MAXFEE;
+    // Displayed worst cases (phase 29 item 1 (a)): the gas plus its 1 % margin, rounded up, × the max fee.
+    const shown = (gas, maxFee) => (gas + (gas + 99n) / 100n) * maxFee;
+    const nonZeroFee = shown(valueAware.cgl + valueAware.vgl + valueAware.pvg, MAXFEE);
+    const zeroFee = shown(valueAware.cgl - CALL_VALUE_GAS + valueAware.vgl + valueAware.pvg, MAXFEE);
     valueEstimates.length = 0;
     const vMax = await maxAaSend(valueAwareBundle(), owner.address, RECIPIENT);
     check('the smart-account Max probe asks the bundler once, for a 1-wei transfer (AA_MAX_PROBE_VALUE_WEI)',
       AA_MAX_PROBE_VALUE_WEI === 1n && valueEstimates.length === 1 && valueEstimates[0] === 1n, valueEstimates.join(','));
-    check('…so Max reserves the gas of a NON-ZERO transfer: balance − (callGasLimit with the CALL value charge + the rest) × max fee',
+    check('…so Max reserves the gas of a NON-ZERO transfer: balance − (callGasLimit with the CALL value charge + the rest, plus the 1 % margin) × max fee',
       vMax === BAL - nonZeroFee, `${vMax} vs ${BAL - nonZeroFee}`);
     valueEstimates.length = 0;
     const vQuote = await prepareAaSend(valueAwareBundle(), owner.address, RECIPIENT, vMax, { fromMax: true });
@@ -2543,7 +2606,7 @@ await (async () => {
       return createAaClient({ nodeUrl: 'https://node.example', bundlerUrl: 'https://bundler.example', factory: FACTORY_INPUT, transportFor: (url) => (url === 'https://node.example' ? node : bundler) });
     };
     const details = await maxAaSendDetails(valueAwareWith(), owner.address, RECIPIENT);
-    check('maxAaSendDetails: the same amount as maxAaSend, and the reservation = the 1-wei probe\'s whole gas, its max fee per gas and its worst-case fee',
+    check('maxAaSendDetails: the same amount as maxAaSend, and the reservation = the 1-wei probe\'s whole gas (no margin), its max fee per gas and its displayed worst-case fee (with the margin)',
       details.amount === vMax && details.reserved.gasTotal === RES_GAS && details.reserved.maxFeePerGas === MAXFEE && details.reserved.fee === nonZeroFee,
       `${details.amount} ${details.reserved.gasTotal} ${details.reserved.maxFeePerGas} ${details.reserved.fee}`);
     const unchanged = await prepareAaSend(valueAwareWith(), owner.address, RECIPIENT, details.amount, { fromMax: true, maxReserved: details.reserved });
@@ -2570,7 +2633,7 @@ await (async () => {
     // The per-gas fee rose (base fee 1 → 2 gwei, so 3 → 5 gwei): reason "fee", the old sentence.
     const feeQuote = await prepareAaSend(valueAwareWith({ baseFeeHex: '0x77359400' }), owner.address, RECIPIENT, details.amount, { fromMax: true, maxReserved: details.reserved });
     check('the per-gas fee rose after Max: lowered to balance − the new fee, reason "fee", the old sentence',
-      feeQuote.maxFeePerGas === 5_000_000_000n && feeQuote.amount === BAL - RES_GAS * 5_000_000_000n && feeQuote.maxAdjustment?.reason === 'fee' &&
+      feeQuote.maxFeePerGas === 5_000_000_000n && feeQuote.amount === BAL - shown(RES_GAS, 5_000_000_000n) && feeQuote.maxAdjustment?.reason === 'fee' &&
         aaMaxAdjustmentSentence(feeQuote, (v) => `${v} wei`) === FEE_SENTENCE(`${details.amount} wei`, `${feeQuote.amount} wei`),
       `${feeQuote.maxFeePerGas} ${feeQuote.amount} ${feeQuote.maxAdjustment?.reason}`);
     // Only the balance fell (by 1,000 wei, still above the Max figure): reason "balance".
@@ -2636,6 +2699,10 @@ await (async () => {
     const node = async (method, params) => {
       if (state.nonce !== null && method === 'eth_call' && same(params[0].to, ENTRYPOINT_V07) && params[0].data.startsWith(sel('getNonce(address,uint192)'))) {
         return state.nonce;
+      }
+      // The account's EntryPoint deposit when a check sets one (phase 29 item 1 (a)); otherwise the read fails, as before.
+      if (state.deposit !== undefined && state.deposit !== null && method === 'eth_call' && same(params[0].to, ENTRYPOINT_V07) && params[0].data.startsWith(sel('balanceOf(address)'))) {
+        return '0x' + state.deposit.toString(16).padStart(64, '0');
       }
       return node0(method, params);
     };
@@ -2869,7 +2936,8 @@ await (async () => {
   {
     // M-P1: the pre-prompt estimate not run.
     // Phase 28 item 1: the check now keeps or drops the passing estimate itself (the anchor changed in place; the mutant still removes the run).
-    const m = await mutant('  const estimate = prePromptEstimates.get(quote);\n  if (estimate) {\n', '  const estimate = undefined;\n  if (estimate) {\n');
+    // Phase 29 item 1 (a): the entry carries the signing client too (the anchor follows; the mutant still removes the run).
+    const m = await mutant('  const entry = prePromptEstimates.get(quote);\n  if (entry) {\n', '  const entry = undefined;\n  if (entry) {\n');
     const b = scripted([REAL], { estimateRetries: NO_WAIT }, m);
     const q = await m.prepareAaSend(b.bundle, owner.address, RECIPIENT, AMOUNT);
     b.answer([ZERO]);
@@ -2887,7 +2955,9 @@ await (async () => {
     const q = await m.prepareAaSend(b.bundle, owner.address, RECIPIENT, AMOUNT);
     b.answer([ZERO]);
     const e = await m.checkAaQuoteBeforeApproval(b.bundle.bundler, q).then(() => null, (x) => x);
-    check('M-P2 caught: an unchecked pre-prompt estimate lets the zero answer through', e === null);
+    // Since phase 29 item 1 (a) the pre-prompt comparison may still refuse this zero answer as a larger worst case
+    // (its callGasLimit is far above the quote's); what the mutant loses is the impossible-estimate refusal itself.
+    check('M-P2 caught: an unchecked pre-prompt estimate lets the zero answer past the impossible-estimate refusal', !isImpossibleGasEstimateError(e), e?.message);
   }
   {
     // M-P3: the per-chain policy ignored.
@@ -2899,7 +2969,7 @@ await (async () => {
     // M-P4: the estimate moved before the fee-floor check.
     const m = await mutant(
       "  if (submittedQuotes.has(quote)) throw new AaFeeRoseError(AA_QUOTE_ALREADY_USED, 'used');\n  await assertQuoteFeesMeetBundlerFloor(bundler, {",
-      "  if (submittedQuotes.has(quote)) throw new AaFeeRoseError(AA_QUOTE_ALREADY_USED, 'used');\n  { const early = prePromptEstimates.get(quote); if (early) await early(); }\n  await assertQuoteFeesMeetBundlerFloor(bundler, {",
+      "  if (submittedQuotes.has(quote)) throw new AaFeeRoseError(AA_QUOTE_ALREADY_USED, 'used');\n  { const early = prePromptEstimates.get(quote); if (early) await early.check(); }\n  await assertQuoteFeesMeetBundlerFloor(bundler, {",
     );
     const b = scripted([REAL], { estimateRetries: NO_WAIT }, m);
     const q = await m.prepareAaSend(b.bundle, owner.address, RECIPIENT, AMOUNT);
@@ -2946,16 +3016,185 @@ await (async () => {
       op !== null && (BigInt(op.callGasLimit) + BigInt(op.verificationGasLimit) + BigInt(op.preVerificationGas)) * BigInt(op.maxFeePerGas) <= q.fee);
   }
   {
-    // A pre-prompt estimate ABOVE the quote, then zeros: the stand-in would sign more than was shown, so signedFeeGuard refuses.
+    // A pre-prompt estimate ABOVE the quote. Until phase 29 item 1 (a) it passed
+    // the pre-prompt check and only signedFeeGuard refused it, after the
+    // prompt; now the check compares the worst case the client would sign
+    // for it with the displayed fee and refuses before the prompt.
     const b = scripted([REAL], { estimateRetries: NO_WAIT });
     const q = await prepareAaSend(b.bundle, owner.address, RECIPIENT, AMOUNT);
     b.answer([BIG]);
-    await checkAaQuoteBeforeApproval(b.bundle.bundler, q);
-    b.answer([ZERO]);
     signatures = 0;
-    const e = await sendAa(b.bundle, countingOwner, q).then(() => null, (x) => x);
-    check('pass p27-emu2: a pre-checked estimate above the reviewed fee is refused by signedFeeGuard (reason gas); nothing signed or sent',
-      e instanceof AaFeeRoseError && e.reason === 'gas' && signatures === 0 && b.state.sends === 0, e?.message);
+    let deviceCheckReached = false;
+    const e = await (async () => {
+      await checkAaQuoteBeforeApproval(b.bundle.bundler, q);
+      deviceCheckReached = true;
+      await sendAa(b.bundle, countingOwner, q);
+    })().then(() => null, (x) => x);
+    check('phase 29 item 1 (a): a larger pre-prompt estimate is refused BEFORE the prompt (reason gas, the same words as signedFeeGuard); the device check is never reached, nothing signed or sent, no estimate kept',
+      e instanceof AaFeeRoseError && e.reason === 'gas' &&
+        e.message === `The gas estimate grew: the bundler's fresh gas estimate makes the worst-case fee ${(0x111111n + 0x222222n + 0x333333n) * q.maxFeePerGas} wei, above the ${q.fee} wei you reviewed. Nothing was signed or sent. Review the operation again: the new quote shows the higher fee, and the wallet never signs more than the worst-case fee you approved.` &&
+        !deviceCheckReached && signatures === 0 && b.state.sends === 0 && aaPreCheckedEstimateFor(q) === undefined &&
+        describeAaError(e, { accountType: 'simple', deployed: false })?.title === AA_GAS_GREW_TITLE,
+      e?.message);
+    // The comparison removed (a mutant of aa.ts): the larger estimate passes
+    // the check and is kept; signedFeeGuard still refuses it after the prompt
+    // (the stand-in can never sign more than was shown), which is the late
+    // refusal the comparison exists to bring forward.
+    const m = await mutant(
+      '    if (passed && entry.signingClient && !quote.sponsored && !quote.tokenGas) {',
+      '    if (false && passed && entry.signingClient && !quote.sponsored && !quote.tokenGas) {',
+    );
+    const mb = scripted([REAL], { estimateRetries: NO_WAIT }, m);
+    const mq = await m.prepareAaSend(mb.bundle, owner.address, RECIPIENT, AMOUNT);
+    mb.answer([BIG]);
+    const pre = await m.checkAaQuoteBeforeApproval(mb.bundle.bundler, mq).then(() => null, (x) => x);
+    mb.answer([ZERO]);
+    signatures = 0;
+    const late = await m.sendAa(mb.bundle, countingOwner, mq).then(() => null, (x) => x);
+    check('MUTANT (the pre-prompt comparison removed) is caught: the larger estimate passes the check (the refusal above would fail) and is refused only by signedFeeGuard after the prompt; nothing signed or sent',
+      pre === null && late?.name === 'AaFeeRoseError' && late.reason === 'gas' && signatures === 0 && mb.state.sends === 0, late?.message);
+  }
+  {
+    // Phase 29 item 1 (a): growth inside the margin, before and after the prompt.
+    const GROWN = (gas) => ({ callGasLimit: '0x111', verificationGasLimit: '0x222', preVerificationGas: '0x' + (0x333n + gas).toString(16) });
+    const b = scripted([REAL], { estimateRetries: NO_WAIT });
+    const q = await prepareAaSend(b.bundle, owner.address, RECIPIENT, AMOUNT);
+    b.answer([GROWN(17n)]);
+    const pre = await checkAaQuoteBeforeApproval(b.bundle.bundler, q).then(() => null, (x) => x);
+    signatures = 0;
+    await sendAa(b.bundle, countingOwner, q);
+    const op = b.state.sentOp;
+    check('phase 29 item 1 (a): a fresh estimate grown by exactly the margin passes the pre-prompt check and is signed once, with the fresh estimate\'s own limits (no margin in any limit)',
+      pre === null && signatures === 1 && b.state.sends === 1 && q.gasMargin.margin === 17n &&
+        BigInt(op.callGasLimit) === 0x111n && BigInt(op.verificationGasLimit) === 0x222n && BigInt(op.preVerificationGas) === 0x333n + 17n &&
+        (BigInt(op.callGasLimit) + BigInt(op.verificationGasLimit) + BigInt(op.preVerificationGas)) * BigInt(op.maxFeePerGas) === q.fee,
+      pre?.message);
+    const b2 = scripted([REAL], { estimateRetries: NO_WAIT });
+    const q2 = await prepareAaSend(b2.bundle, owner.address, RECIPIENT, AMOUNT);
+    b2.answer([GROWN(18n)]);
+    signatures = 0;
+    const e2 = await checkAaQuoteBeforeApproval(b2.bundle.bundler, q2).then(() => null, (x) => x);
+    check('…one gas above the margin is refused before the prompt (reason gas), nothing signed or sent',
+      e2 instanceof AaFeeRoseError && e2.reason === 'gas' && signatures === 0 && b2.state.sends === 0, e2?.message);
+
+    // Mutants of the margin itself, each through the send-time guard (no pre-prompt check), growth of exactly the margin.
+    const grownSend = async (mod) => {
+      const mb = scripted([REAL], { estimateRetries: NO_WAIT }, mod);
+      const mq = await mod.prepareAaSend(mb.bundle, owner.address, RECIPIENT, AMOUNT);
+      mb.answer([GROWN(17n)]);
+      const r = await mod.sendAa(mb.bundle, owner, mq).then(() => null, (x) => x);
+      return { r, mb, mq };
+    };
+    const real = await grownSend({ prepareAaSend, sendAa, createAaClient });
+    check('the same growth through sendAa alone (no pre-prompt check): signed and sent', real.r === null && real.mb.state.sends === 1);
+    const noMargin = await grownSend(await mutant('export const AA_GAS_ESTIMATE_MARGIN_PERCENT = 1n;', 'export const AA_GAS_ESTIMATE_MARGIN_PERCENT = 0n;'));
+    check('MUTANT (the margin removed) is caught: growth of 17 gas is refused after the prompt (reason gas)',
+      noMargin.r?.name === 'AaFeeRoseError' && noMargin.r.reason === 'gas' && noMargin.mb.state.sends === 0);
+    const bareGuard = await grownSend(await mutant(
+      '          beforeSign: signedFeeGuard(fees, quote.sponsored ? 0n : quote.fee),',
+      '          beforeSign: signedFeeGuard(fees, quote.sponsored ? 0n : quote.gasMargin.estimateGasTotal * quote.maxFeePerGas),',
+    ));
+    check('MUTANT (signedFeeGuard compared with the bare estimate) is caught: growth inside the margin is refused (reason gas)',
+      bareGuard.r?.name === 'AaFeeRoseError' && bareGuard.r.reason === 'gas' && bareGuard.mb.state.sends === 0);
+    // The margin applied to a limit (as padding on the signing client): the
+    // displayed fee would then be signed in full and the margin charged as
+    // unused preVerificationGas. The limits check catches it.
+    const padded = await grownSend(await mutant(
+      '    depositTopUpVerificationGas: AA_DEPOSIT_TOPUP_VERIFICATION_GAS,\n    estimateRetries,\n    ...(paymasterTransport',
+      '    depositTopUpVerificationGas: AA_DEPOSIT_TOPUP_VERIFICATION_GAS,\n    gasPaddingPct: { preVerification: 101 },\n    estimateRetries,\n    ...(paymasterTransport',
+    ));
+    const pop = padded.mb.state.sentOp;
+    check('MUTANT (the margin applied to a limit) is caught: the signed preVerificationGas is not the fresh estimate\'s (the limits check above would fail)',
+      pop === null || BigInt(pop.preVerificationGas) !== 0x333n + 17n);
+
+    // A deposit between the bare prefund and the margined one (1,638 and
+    // 1,655 gas at the quoted max fee): the quote decides the top-up headroom
+    // on the margined prefund, so it carries the 40,000 gas, and a fresh
+    // estimate inside the margin, which crosses the deposit, is still signed.
+    const between = async (mod) => {
+      const mb = scripted([REAL], { estimateRetries: NO_WAIT }, mod);
+      mb.state.deposit = 1_640n * 3_000_000_000n;
+      const mq = await mod.prepareAaSend(mb.bundle, owner.address, RECIPIENT, AMOUNT);
+      mb.answer([GROWN(17n)]);
+      const pre = await mod.checkAaQuoteBeforeApproval(mb.bundle.bundler, mq).then(() => null, (x) => x);
+      const r = pre ?? (await mod.sendAa(mb.bundle, owner, mq).then(() => null, (x) => x));
+      return { pre, r, mb, mq };
+    };
+    const dep = await between({ prepareAaSend, sendAa, checkAaQuoteBeforeApproval, createAaClient });
+    const dop = dep.mb.state.sentOp;
+    check('phase 29 item 1 (a): a deposit between the bare and the margined prefund → the quote carries the top-up headroom (decided on the margined prefund), and a fresh estimate inside the margin passes the pre-prompt check and is signed with the headroom, at or below the displayed fee',
+      dep.mq.maxFeePerGas === 3_000_000_000n && dep.mq.depositTopUpHeadroom === 40_000n && dep.mq.verificationGasLimit === 0x222n + 40_000n &&
+        dep.mq.gasMargin.estimateGasTotal === 1_638n + 40_000n && dep.pre === null && dep.r === null && dep.mb.state.sends === 1 &&
+        BigInt(dop.verificationGasLimit) === 0x222n + 40_000n &&
+        (BigInt(dop.callGasLimit) + BigInt(dop.verificationGasLimit) + BigInt(dop.preVerificationGas)) * BigInt(dop.maxFeePerGas) <= dep.mq.fee,
+      `${dep.pre?.message ?? ''} ${dep.r?.message ?? ''}`);
+    const bareDecision = await between(await mutant(
+      'args.deposit < marginedPrefund',
+      'args.deposit < operationGasTotal(padded) * padded.maxFeePerGas',
+    ));
+    check('MUTANT (the headroom decided on the bare prefund) is caught: the quote leaves the headroom out, and the fresh estimate that crosses the deposit is refused (reason gas) with nothing sent',
+      bareDecision.mq.depositTopUpHeadroom === 0n && bareDecision.r?.name === 'AaFeeRoseError' && bareDecision.r.reason === 'gas' && bareDecision.mb.state.sends === 0);
+
+    // Each fee path carries the margin: prepareAaCalls and Max (the passkey,
+    // recovery and cold paths are pinned in their own suites).
+    const noQuoteMargin = await mutant(
+      '      marginPercent: aaGasEstimateMarginPercentFor(bundle.chainId),',
+      '      marginPercent: 0n,',
+    );
+    const nb = scripted([REAL], { estimateRetries: NO_WAIT }, noQuoteMargin);
+    const nq = await noQuoteMargin.prepareAaSend(nb.bundle, owner.address, RECIPIENT, AMOUNT);
+    check('MUTANT (prepareAaCalls without the margin) is caught: its fee is the bare (1,638 gas) worst case, not the pinned (1,638 + 17) one',
+      nq.fee === 1_638n * nq.maxFeePerGas && nq.fee !== (1_638n + 17n) * nq.maxFeePerGas);
+    const maxBundle = () => scripted([REAL], { estimateRetries: NO_WAIT }).bundle;
+    const md = await maxAaSendDetails(maxBundle(), owner.address, RECIPIENT);
+    check('Max reserves the probe quote\'s own displayed fee, margin included: amount = balance − (1,638 + 17) gas × max fee',
+      md.reserved.fee === (1_638n + 17n) * 3_000_000_000n && md.amount === 10n ** 18n - md.reserved.fee && md.reserved.gasTotal === 1_638n);
+    const noMaxMargin = await mutant('  const worstCase = probe.fee;', '  const worstCase = gasTotal * probe.maxFeePerGas;');
+    const mmd = await noMaxMargin.maxAaSendDetails(scripted([REAL], { estimateRetries: NO_WAIT }, noMaxMargin).bundle, owner.address, RECIPIENT);
+    check('MUTANT (Max recomputing the fee without the margin) is caught: it reserves 17 gas × max fee less (the Max check above would fail)',
+      md.reserved.fee - mmd.reserved.fee === 17n * 3_000_000_000n && mmd.amount !== md.amount);
+  }
+  {
+    // The helpers themselves (phase 29 item 1 (a)).
+    check('withAaGasEstimateMargin: the margin is rounded UP to whole gas (1,638 → 17; 100 → 1; 101 → 2; 0 → 0), exact at 0 % (no margin)',
+      withAaGasEstimateMargin(1_638n, 1n).margin === 17n && withAaGasEstimateMargin(1_638n, 1n).total === 1_655n &&
+        withAaGasEstimateMargin(100n, 1n).margin === 1n && withAaGasEstimateMargin(101n, 1n).margin === 2n && withAaGasEstimateMargin(0n, 1n).margin === 0n &&
+        withAaGasEstimateMargin(427_020n, 1n).margin === 4_271n && withAaGasEstimateMargin(1_638n, 0n).margin === 0n);
+    check('withAaGasEstimateMargin refuses a negative total or percentage',
+      [() => withAaGasEstimateMargin(-1n, 1n), () => withAaGasEstimateMargin(1n, -1n)].every((f) => { try { f(); return false; } catch { return true; } }));
+    check('aaGasEstimateMarginPercentFor: every chain returns AA_GAS_ESTIMATE_MARGIN_PERCENT for now (1 %)',
+      [1n, 11_155_111n, 84_532n, 421_614n, 11_155_420n, 42_161n, 8_453n].every((c) => aaGasEstimateMarginPercentFor(c) === AA_GAS_ESTIMATE_MARGIN_PERCENT));
+    // Pass p28-emu5's refused supply: 427,020 gas, growth of 3 gas (0.0007 %), inside a 1 % margin of 4,271 gas.
+    const stubOp = { sender: SENDER, nonce: 0n, callData: new Uint8Array(0), callGasLimit: 0n, verificationGasLimit: 0n, preVerificationGas: 0n, maxFeePerGas: 50_743_460_000n, maxPriorityFeePerGas: 1n, signature: new Uint8Array(0) };
+    const est = { callGasLimit: 200_000n, verificationGasLimit: 150_000n, preVerificationGas: 77_020n };
+    const quoted = aaQuoteGasFromEstimate({ op: stubOp, estimate: est, deposit: null, depositTopUpVerificationGas: 40_000n, marginPercent: 1n });
+    check('aaQuoteGasFromEstimate: the p28-emu5 shape (427,020 gas) → limits unchanged, margin 4,271 gas, worst case (427,020 + 4,271) × max fee; a 3-gas growth now fits',
+      quoted.limits.preVerificationGas === 77_020n && quoted.headroom === 0n && quoted.gasMargin.estimateGasTotal === 427_020n && quoted.gasMargin.margin === 4_271n &&
+        quoted.worstCase === 431_291n * 50_743_460_000n && (427_020n + 3n) * 50_743_460_000n <= quoted.worstCase);
+    const prefundAt = (gas) => gas * stubOp.maxFeePerGas;
+    const withDeposit = (deposit) => aaQuoteGasFromEstimate({ op: stubOp, estimate: est, deposit, depositTopUpVerificationGas: 40_000n, marginPercent: 1n });
+    check('aaQuoteGasFromEstimate: the headroom is added for a deposit below the MARGINED prefund (even one at or above the bare prefund) and not at or above it; never with a paymaster or no headroom configured',
+      withDeposit(prefundAt(431_291n) - 1n).headroom === 40_000n && withDeposit(prefundAt(427_020n)).headroom === 40_000n &&
+        withDeposit(prefundAt(431_291n)).headroom === 0n && withDeposit(0n).limits.verificationGasLimit === 190_000n &&
+        withDeposit(0n).gasMargin.estimateGasTotal === 467_020n && withDeposit(0n).gasMargin.margin === 4_671n &&
+        aaQuoteGasFromEstimate({ op: { ...stubOp, paymaster: '0x' + '11'.repeat(20) }, estimate: est, deposit: 0n, depositTopUpVerificationGas: 40_000n, marginPercent: 1n }).headroom === 0n &&
+        aaQuoteGasFromEstimate({ op: stubOp, estimate: est, deposit: 0n, depositTopUpVerificationGas: 0n, marginPercent: 1n }).headroom === 0n);
+    check('aaQuoteGasFromEstimate pads as the signing client would (engine signedGasLimits) before the margin',
+      aaQuoteGasFromEstimate({ op: stubOp, estimate: est, gasPaddingPct: { verification: 110, preVerification: 115 }, deposit: null, depositTopUpVerificationGas: 40_000n, marginPercent: 1n }).gasMargin.estimateGasTotal ===
+        200_000n + 165_000n + 88_573n);
+    // The confirm's sentence: the estimate, the margin from the quote (and so from the constant), and the product.
+    const sq = { callGasLimit: 0x111n, verificationGasLimit: 0x222n, preVerificationGas: 0x333n, gasMargin: { estimateGasTotal: 1_638n, margin: 17n, percent: AA_GAS_ESTIMATE_MARGIN_PERCENT } };
+    check('the worst-case sentence states the max fee × the margined gas, the estimate, the margin and its percentage, that nothing above is signed, and that the margin is never charged (English exact)',
+      aaWorstCaseSentence(sq, '3') === 'Worst case at 3 gwei max fee × 1655 gas: the gas limits from the bundler’s estimate (1638 gas) plus a 1% margin (17 gas) in case the estimate moves slightly before signing. Nothing above this amount is ever signed. The margin is not part of the signed operation, so it is never charged.',
+      aaWorstCaseSentence(sq, '3'));
+    check('…the percentage comes from the quote (from the constant), never a literal: another percentage is stated as given',
+      /plus a 7% margin \(70 gas\)/.test(aaWorstCaseSentence({ ...sq, gasMargin: { estimateGasTotal: 1_000n, margin: 70n, percent: 7n } }, '3')) &&
+        /× 1070 gas/.test(aaWorstCaseSentence({ ...sq, gasMargin: { estimateGasTotal: 1_000n, margin: 70n, percent: 7n } }, '3')));
+    const sendSrc = readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
+    const coldSrc = readFileSync(new URL('../src/screens/ColdSignViews.tsx', import.meta.url), 'utf8');
+    check('the Send confirm and the off-line signing confirm state the figure through aaWorstCaseSentence (no hand-built product left)',
+      sendSrc.includes('aaWorstCaseSentence(quote, exact(quote.maxFeePerGas, 9))') && coldSrc.includes('aaWorstCaseSentence(quote, formatUnits(quote.maxFeePerGas, 9, 9))') &&
+        !coldSrc.includes('(bundler eth_estimateUserOperationGas)') && !sendSrc.includes("t('send.aa.worstCase'"));
   }
   {
     // The account's nonce changed after the check: another operation, no stand-in, the old refusal.
@@ -3273,7 +3512,8 @@ await (async () => {
   }
   {
     // M-P8: carryPrePromptEstimate gives nothing (the code before this slice: the passkey quote had no estimate).
-    const m = await mutant('  if (check) prePromptEstimates.set(to, check);\n', '');
+    // Phase 29 item 1 (a): the carried entry holds the signing client too (the anchor follows; the mutant is unchanged).
+    const m = await mutant('  if (entry) prePromptEstimates.set(to, entry);\n', '');
     const b = scripted([REAL], { estimateRetries: NO_WAIT }, m);
     const q = await m.prepareAaSend(b.bundle, owner.address, RECIPIENT, AMOUNT);
     const copy = { ...q, passkey: true };

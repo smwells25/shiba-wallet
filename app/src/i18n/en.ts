@@ -608,7 +608,7 @@ export const en = {
   'send.aa.row.totalOfWorst': 'Total {symbol} (worst case)',
   'send.aa.row.totalOf': 'Total {symbol}',
   'send.aa.sponsoredNote': 'An ERC-7677 paymaster sponsors this operation’s gas: the smart account pays only the amount. The paymaster may still decline at send time; that shows up as a bundler error, not a charge.',
-  'send.aa.worstCase': 'Worst case at {gwei} gwei max fee × {gas} gas (bundler eth_estimateUserOperationGas).',
+  'send.aa.worstCase': 'Worst case at {gwei} gwei max fee × {gas} gas: the gas limits from the bundler’s estimate ({estimate} gas) plus a {percent}% margin ({margin} gas) in case the estimate moves slightly before signing. Nothing above this amount is ever signed. The margin is not part of the signed operation, so it is never charged.',
   'send.aa.estimatePassed': 'Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).',
   'send.aa.submitting': 'Signing and submitting to the bundler…',
   'send.aa.button.passkey': 'Sign with passkey and send {symbol}',

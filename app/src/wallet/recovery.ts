@@ -44,7 +44,6 @@ import {
   verifyGuardianApproval,
   verifyKernelAccountForOwner,
   verifyRecoveryMetadataOnChain,
-  withDepositTopUpHeadroom,
   type Call,
   type GuardianRecoveryRequest,
   type GuardianRole,
@@ -69,6 +68,8 @@ import { assertFeatureAllowed, eip155Caip2 } from '../config/readiness.ts';
 import {
   AA_DEPOSIT_TOPUP_VERIFICATION_GAS,
   aaEstimateRetriesFor,
+  aaGasEstimateMarginPercentFor,
+  aaQuoteGasFromEstimate,
   aaGasEstimateField,
   aaPreCheckedEstimateFor,
   addressOnlyOwner,
@@ -93,6 +94,7 @@ import {
   type AaChainConfig,
   type AaClientBundle,
   type AaGasEstimateSource,
+  type AaGasMargin,
   type AaReceiptSummary,
   type AaSendQuote,
   type AaSentEvent,
@@ -2573,8 +2575,15 @@ export interface GuardianSubmissionQuote {
   preVerificationGas: bigint;
   maxFeePerGas: bigint;
   maxPriorityFeePerGas: bigint;
-  /** Worst case, paid by the ACCOUNT being recovered (no paymaster). */
+  /**
+   * The displayed worst case, paid by the ACCOUNT being recovered (no
+   * paymaster): (the three gas limits + the gas-estimate margin) ×
+   * maxFeePerGas (phase 29 item 1 (a); aa.ts AA_GAS_ESTIMATE_MARGIN_PERCENT).
+   * The submit never signs a worst case above it (signedFeeGuard).
+   */
   fee: bigint;
+  /** The limits' gas total, the margin added to it for `fee`, and its percentage. */
+  gasMargin: AaGasMargin;
   accountBalance: bigint;
 }
 
@@ -2678,21 +2687,30 @@ export async function prepareGuardianSubmission(args: {
     op,
     aaEstimateRetriesFor(args.chainId),
   );
-  const verificationGasLimit =
-    deposit === null
-      ? estimated.verificationGasLimit
-      : withDepositTopUpHeadroom(
-          {
-            ...op,
-            callGasLimit: estimated.callGasLimit,
-            verificationGasLimit: estimated.verificationGasLimit,
-            preVerificationGas: estimated.preVerificationGas,
-          },
-          deposit,
-          AA_DEPOSIT_TOPUP_VERIFICATION_GAS,
-        );
-  const gas = { ...estimated, verificationGasLimit };
-  const fee = (gas.callGasLimit + gas.verificationGasLimit + gas.preVerificationGas) * fees.maxFeePerGas;
+  // The limits the submit client would sign for this estimate (it has no
+  // padding; the deposit top-up headroom decided on the MARGINED prefund)
+  // and the displayed worst case with the gas-estimate margin: the same
+  // quote arithmetic as every self-paid smart-account quote (aa.ts
+  // aaQuoteGasFromEstimate; phase 29 item 1 (a)). A failed deposit read
+  // counts as "not read", like the client (no headroom). This one client,
+  // built from what the quote will carry, also asks for the pre-prompt
+  // estimate below.
+  const submitClient = guardianSubmitClient({
+    quote: { request, approvals, submitter: checksum(args.submitter) },
+    node: args.node,
+    bundler: args.bundler,
+    chainId: args.chainId,
+  });
+  const quoted = aaQuoteGasFromEstimate({
+    op,
+    estimate: estimated,
+    ...(submitClient.gasPaddingPct ? { gasPaddingPct: submitClient.gasPaddingPct } : {}),
+    deposit,
+    depositTopUpVerificationGas: submitClient.depositTopUpVerificationGas,
+    marginPercent: aaGasEstimateMarginPercentFor(args.chainId),
+  });
+  const gas = quoted.limits;
+  const fee = quoted.worstCase;
   if (fee > accountBalance) {
     throw new Error(
       `The account pays its own gas and holds ${accountBalance} wei, below the worst-case fee of ${fee} wei. ` +
@@ -2710,6 +2728,7 @@ export async function prepareGuardianSubmission(args: {
     maxFeePerGas: fees.maxFeePerGas,
     maxPriorityFeePerGas: fees.maxPriorityFeePerGas,
     fee,
+    gasMargin: quoted.gasMargin,
     accountBalance,
   };
   // Phase 28 item 1: the pre-prompt estimate (aa.ts checkAaQuoteBeforeApproval,
@@ -2720,13 +2739,18 @@ export async function prepareGuardianSubmission(args: {
   // an address only (SmartAccountClient.estimateBeforeSigning: nothing is
   // signed, no key is read), so an impossible (zero) answer is refused before
   // the prompt. No paymaster takes part, so the estimate is kept and stands
-  // in for an impossible send-time answer (aaPreCheckedEstimateFor).
-  registerPrePromptEstimate(quote, () =>
-    guardianSubmitClient({ quote, node: args.node, bundler: args.bundler, chainId: args.chainId }).estimateBeforeSigning(
-      addressOnlyOwner(quote.submitter),
-      [recoveryCall(request)],
-      { maxFeePerGas: fees.maxFeePerGas, maxPriorityFeePerGas: fees.maxPriorityFeePerGas },
-    ),
+  // in for an impossible send-time answer (aaPreCheckedEstimateFor). Phase 29
+  // item 1 (a): registered with that client, so the check also refuses,
+  // before the prompt, a fresh estimate whose signed worst case would be
+  // above this quote's fee.
+  registerPrePromptEstimate(
+    quote,
+    () =>
+      submitClient.estimateBeforeSigning(addressOnlyOwner(quote.submitter), [recoveryCall(request)], {
+        maxFeePerGas: fees.maxFeePerGas,
+        maxPriorityFeePerGas: fees.maxPriorityFeePerGas,
+      }),
+    submitClient,
   );
   return quote;
 }
@@ -2740,7 +2764,7 @@ export async function prepareGuardianSubmission(args: {
  * chain's retry policy for impossible estimates.
  */
 function guardianSubmitClient(args: {
-  quote: GuardianSubmissionQuote;
+  quote: Pick<GuardianSubmissionQuote, 'request' | 'approvals' | 'submitter'>;
   node: JsonRpcTransport;
   bundler: JsonRpcTransport;
   chainId: bigint;

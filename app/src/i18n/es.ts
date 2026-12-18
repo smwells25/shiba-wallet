@@ -609,7 +609,7 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   'send.aa.row.totalOfWorst': 'Total de {symbol} (en el peor caso)',
   'send.aa.row.totalOf': 'Total de {symbol}',
   'send.aa.sponsoredNote': 'Un paymaster ERC-7677 patrocina el gas de esta operación: la cuenta inteligente solo paga el importe. El paymaster aún puede negarse en el momento del envío; eso aparece como un error del bundler, no como un cobro.',
-  'send.aa.worstCase': 'En el peor caso, a {gwei} gwei de comisión máxima × {gas} de gas (eth_estimateUserOperationGas del bundler).',
+  'send.aa.worstCase': 'En el peor caso, a {gwei} gwei de comisión máxima × {gas} de gas: los límites de gas de la estimación del bundler ({estimate} de gas) más un margen del {percent} % ({margin} de gas) por si la estimación cambia ligeramente antes de firmar. Nunca se firma nada por encima de este importe. El margen no forma parte de la operación firmada, así que nunca se cobra.',
   'send.aa.estimatePassed': 'La estimación de gas del bundler fue correcta (eth_estimateUserOperationGas simuló la operación).',
   'send.aa.submitting': 'Firmando y enviando al bundler…',
   'send.aa.button.passkey': 'Firmar con la llave de acceso y enviar {symbol}',

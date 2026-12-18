@@ -16,10 +16,12 @@ import {
   needsDepositTopUp,
   preCheckedEstimateMismatch,
   requiredPrefund,
+  signedGasLimits,
   toEthSignedMessageHash,
   withDepositTopUpHeadroom,
   withEthereumV,
   type Call,
+  type GasPaddingPct,
   type PreCheckedGasEstimate,
   type SmartAccountSpec,
 } from '../src/smart-account.js';
@@ -31,6 +33,7 @@ import {
   ImpossibleGasEstimateError,
   gasEstimateProblems,
   gasLimitProblems,
+  type GasEstimate,
   type JsonRpcTransport,
 } from '../src/rpc.js';
 
@@ -1183,5 +1186,237 @@ describe('estimateBeforeSigning: the estimate sendCalls would ask for, signing n
     expect(a.sends()).toBe(1);
     expect(sa.signed()).toBe(1);
     expect(userOp.verificationGasLimit).toBe(0x222n);
+  });
+});
+
+describe('signedGasLimits and gasLimitsForEstimate: the one place an estimate becomes signed limits (phase 29 item 1 (a))', () => {
+  const balanceOfSelector = toHex(keccak_256(utf8ToBytes('balanceOf(address)')).slice(0, 4));
+  const getNonceSelector = toHex(keccak_256(utf8ToBytes('getNonce(address,uint192)')).slice(0, 4));
+  const PAYMASTER = '0x' + '66'.repeat(20);
+
+  /**
+   * The arithmetic buildUnsignedOperation ran inline before phase 29 item 1
+   * (a), copied verbatim from the previous revision (pad each limit, then the
+   * top-up headroom on the padded limits when there is no paymaster client, a
+   * non-zero headroom and a readable deposit). The extraction must give the
+   * same operation for every input.
+   */
+  function legacyLimits(
+    stub: UserOperation,
+    gas: GasEstimate,
+    config: { gasPaddingPct?: GasPaddingPct; depositTopUpVerificationGas?: bigint },
+    hasPaymasterClient: boolean,
+    deposit: bigint | null,
+  ): UserOperation {
+    const pad = (value: bigint, pct: number | undefined): bigint =>
+      pct === undefined || pct === 100 ? value : (value * BigInt(pct)) / 100n;
+    const padding = config.gasPaddingPct;
+    let op: UserOperation = {
+      ...stub,
+      callGasLimit: pad(gas.callGasLimit, padding?.call),
+      verificationGasLimit: pad(gas.verificationGasLimit, padding?.verification),
+      preVerificationGas: pad(gas.preVerificationGas, padding?.preVerification),
+      ...(gas.paymasterVerificationGasLimit !== undefined
+        ? { paymasterVerificationGasLimit: pad(gas.paymasterVerificationGasLimit, padding?.verification) }
+        : {}),
+    };
+    const topUpHeadroom = config.depositTopUpVerificationGas ?? 0n;
+    if (!hasPaymasterClient && topUpHeadroom > 0n && deposit !== null) {
+      op = { ...op, verificationGasLimit: withDepositTopUpHeadroom(op, deposit, topUpHeadroom) };
+    }
+    return op;
+  }
+
+  /** Transports with a chosen estimate and deposit (null = the balanceOf read fails). */
+  function transports(estimate: Record<string, string>, deposit: bigint | null, sponsored = false) {
+    const t = makeTransports({ deployed: true, sponsored });
+    const reads: string[] = [];
+    const node: JsonRpcTransport = async (method, params) => {
+      if (method === 'eth_call') {
+        const data = (params[0] as { data: string }).data;
+        reads.push(data.slice(0, 10));
+        if (data.startsWith(balanceOfSelector)) {
+          if (deposit === null) throw new Error('node refused');
+          return '0x' + deposit.toString(16);
+        }
+        if (data.startsWith(getNonceSelector)) return '0x05';
+      }
+      return t.node(method, params);
+    };
+    const bundler: JsonRpcTransport = async (method, params) => {
+      if (method === 'eth_estimateUserOperationGas') return estimate;
+      return t.bundler(method, params);
+    };
+    return { ...t, node, bundler, reads };
+  }
+
+  const ESTIMATE = { callGasLimit: '0x186a0', verificationGasLimit: '0x1d4c0', preVerificationGas: '0xc351' };
+  const GAS: GasEstimate = { callGasLimit: 0x186a0n, verificationGasLimit: 0x1d4c0n, preVerificationGas: 0xc351n };
+  const PADDINGS: (GasPaddingPct | undefined)[] = [
+    undefined,
+    { verification: 110, preVerification: 115 },
+    { call: 120, verification: 100, preVerification: 133 },
+    { verification: 200 },
+  ];
+  // With FEES (max fee 100 wei per gas) the unpadded prefund is (100,000 + 120,000 + 50,001) × 100.
+  const DEPOSITS: (bigint | null)[] = [null, 0n, 27_000_099n, 27_000_100n, 10n ** 18n];
+
+  it('buildUnsignedOperation signs, byte for byte, what the previous inline arithmetic produced (padding × deposit × headroom)', async () => {
+    let cases = 0;
+    for (const gasPaddingPct of PADDINGS) {
+      for (const deposit of DEPOSITS) {
+        for (const headroom of [0n, 40_000n]) {
+          const t = transports(ESTIMATE, deposit);
+          const seen: { op?: UserOperation } = {};
+          const client = new SmartAccountClient({
+            chainId: 1n,
+            entryPoint: ENTRYPOINT_V07,
+            bundler: t.bundler,
+            node: t.node,
+            spec,
+            ...(gasPaddingPct ? { gasPaddingPct } : {}),
+            ...(headroom > 0n ? { depositTopUpVerificationGas: headroom } : {}),
+          });
+          const { userOp } = await client.sendCalls(ownerAccount(), [], FEES, {
+            beforeSign: (op) => {
+              seen.op = op;
+            },
+          });
+          const stub: UserOperation = { ...seen.op!, callGasLimit: 0n, verificationGasLimit: 0n, preVerificationGas: 0n };
+          const legacy = legacyLimits(stub, GAS, { ...(gasPaddingPct ? { gasPaddingPct } : {}), depositTopUpVerificationGas: headroom }, false, deposit);
+          expect(seen.op).toEqual(legacy);
+          expect(getUserOpHash(userOp, ENTRYPOINT_V07, 1n)).toEqual(getUserOpHash(legacy, ENTRYPOINT_V07, 1n));
+          // The deposit is read only with a non-zero headroom, after the nonce, exactly as before.
+          expect(t.reads).toEqual(headroom > 0n ? [getNonceSelector, balanceOfSelector] : [getNonceSelector]);
+          cases++;
+        }
+      }
+    }
+    expect(cases).toBe(PADDINGS.length * DEPOSITS.length * 2);
+  });
+
+  it('with a paymaster client: the same limits as before, and the deposit is never read', async () => {
+    for (const gasPaddingPct of PADDINGS) {
+      const t = transports({ ...ESTIMATE, paymasterVerificationGasLimit: '0x7531' }, 0n, true);
+      const seen: { op?: UserOperation } = {};
+      const client = new SmartAccountClient({
+        chainId: 1n,
+        entryPoint: ENTRYPOINT_V07,
+        bundler: t.bundler,
+        node: t.node,
+        paymaster: { transport: t.paymaster },
+        spec,
+        ...(gasPaddingPct ? { gasPaddingPct } : {}),
+        depositTopUpVerificationGas: 40_000n,
+      });
+      await client.sendCalls(ownerAccount(), [], FEES, {
+        beforeSign: (op) => {
+          seen.op = op;
+        },
+      });
+      const padded = legacyLimits(
+        { ...seen.op!, callGasLimit: 0n, verificationGasLimit: 0n, preVerificationGas: 0n },
+        { ...GAS, paymasterVerificationGasLimit: 0x7531n },
+        { ...(gasPaddingPct ? { gasPaddingPct } : {}), depositTopUpVerificationGas: 40_000n },
+        true,
+        0n,
+      );
+      expect(seen.op!.callGasLimit).toBe(padded.callGasLimit);
+      expect(seen.op!.verificationGasLimit).toBe(padded.verificationGasLimit);
+      expect(seen.op!.preVerificationGas).toBe(padded.preVerificationGas);
+      expect(seen.op!.paymasterVerificationGasLimit).toBe(padded.paymasterVerificationGasLimit);
+      expect(t.reads).toEqual([getNonceSelector]);
+    }
+  });
+
+  function stub(overrides: Partial<UserOperation> = {}): UserOperation {
+    return {
+      sender: ACCOUNT_ADDRESS,
+      nonce: 5n,
+      callData: new Uint8Array([1, 2]),
+      callGasLimit: 0n,
+      verificationGasLimit: 0n,
+      preVerificationGas: 0n,
+      maxFeePerGas: 100n,
+      maxPriorityFeePerGas: 2n,
+      signature: new Uint8Array(65).fill(1),
+      ...overrides,
+    };
+  }
+
+  it('pads each limit by its own percentage, rounding down, and keeps every other field', () => {
+    const op = signedGasLimits(stub(), { callGasLimit: 1_001n, verificationGasLimit: 1_001n, preVerificationGas: 1_001n }, {
+      gasPaddingPct: { call: 150, verification: 110, preVerification: 115 },
+      deposit: null,
+    });
+    // 1,001 × 150 / 100 = 1,501.5 → 1,501; × 110 / 100 = 1,101.1 → 1,101; × 115 / 100 = 1,151.15 → 1,151.
+    expect([op.callGasLimit, op.verificationGasLimit, op.preVerificationGas]).toEqual([1_501n, 1_101n, 1_151n]);
+    expect(op.nonce).toBe(5n);
+    expect(op.callData).toEqual(new Uint8Array([1, 2]));
+    expect(op.paymasterVerificationGasLimit).toBeUndefined();
+    // 100 (or no entry) leaves the estimate as it is.
+    const plain = signedGasLimits(stub(), GAS, { gasPaddingPct: { call: 100 }, deposit: null });
+    expect([plain.callGasLimit, plain.verificationGasLimit, plain.preVerificationGas]).toEqual([GAS.callGasLimit, GAS.verificationGasLimit, GAS.preVerificationGas]);
+  });
+
+  it('pads paymasterVerificationGasLimit by the verification percentage only when the estimate has one', () => {
+    const op = signedGasLimits(stub({ paymaster: PAYMASTER }), { ...GAS, paymasterVerificationGasLimit: 30_001n }, {
+      gasPaddingPct: { verification: 110 },
+      deposit: null,
+    });
+    expect(op.paymasterVerificationGasLimit).toBe(33_001n);
+  });
+
+  it('adds the headroom only when the deposit is read, below the PADDED prefund, with no paymaster and a non-zero headroom', () => {
+    const padding: GasPaddingPct = { verification: 110, preVerification: 115 };
+    // Padded: call 100,000, verification 132,000, pre 57,501 → 289,501 gas × 100 = 28,950,100 wei.
+    const paddedPrefund = 28_950_100n;
+    const unpaddedPrefund = 27_000_100n;
+    const at = (deposit: bigint | null, headroom: bigint, extra: Partial<UserOperation> = {}) =>
+      signedGasLimits(stub(extra), GAS, { gasPaddingPct: padding, depositTopUpVerificationGas: headroom, deposit }).verificationGasLimit;
+    expect(at(0n, 40_000n)).toBe(132_000n + 40_000n);
+    // Between the unpadded and the padded prefund: decided on the padded one, so the headroom is added.
+    expect(at(unpaddedPrefund, 40_000n)).toBe(172_000n);
+    expect(at(paddedPrefund - 1n, 40_000n)).toBe(172_000n);
+    // Equal to the padded prefund: missingAccountFunds would be 0, no top-up.
+    expect(at(paddedPrefund, 40_000n)).toBe(132_000n);
+    expect(at(null, 40_000n)).toBe(132_000n);
+    expect(at(0n, 0n)).toBe(132_000n);
+    expect(at(0n, 40_000n, { paymaster: PAYMASTER })).toBe(132_000n);
+    expect(requiredPrefund(signedGasLimits(stub(), GAS, { gasPaddingPct: padding, deposit: null }))).toBe(paddedPrefund);
+  });
+
+  it('gasLimitsForEstimate gives exactly the operation beforeSign receives for the same estimate, reading the deposit as the client does', async () => {
+    for (const deposit of [0n, 28_950_100n, null]) {
+      const t = transports(ESTIMATE, deposit);
+      const client = new SmartAccountClient({
+        chainId: 1n,
+        entryPoint: ENTRYPOINT_V07,
+        bundler: t.bundler,
+        node: t.node,
+        spec,
+        gasPaddingPct: { verification: 110, preVerification: 115 },
+        depositTopUpVerificationGas: 40_000n,
+      });
+      expect(client.gasPaddingPct).toEqual({ verification: 110, preVerification: 115 });
+      const seen: { op?: UserOperation } = {};
+      await client.sendCalls(ownerAccount(), [], FEES, {
+        beforeSign: (op) => {
+          seen.op = op;
+        },
+      });
+      const stubOp: UserOperation = { ...seen.op!, callGasLimit: 0n, verificationGasLimit: 0n, preVerificationGas: 0n };
+      t.reads.length = 0;
+      const predicted = await client.gasLimitsForEstimate(stubOp, GAS);
+      expect(predicted).toEqual(seen.op);
+      expect(t.reads).toEqual([balanceOfSelector]);
+    }
+    // No headroom configured: no deposit read at all, padding only.
+    const t = transports(ESTIMATE, 0n);
+    const plain = new SmartAccountClient({ chainId: 1n, entryPoint: ENTRYPOINT_V07, bundler: t.bundler, node: t.node, spec });
+    expect(plain.gasPaddingPct).toBeUndefined();
+    const op = await plain.gasLimitsForEstimate(stub(), GAS);
+    expect(op.verificationGasLimit).toBe(GAS.verificationGasLimit);
+    expect(t.reads).toEqual([]);
   });
 });

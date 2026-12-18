@@ -36,12 +36,14 @@ import {
   readDelegationStatus,
   requiredPrefund,
   signHashForSmartAccount,
+  signedGasLimits,
   toBytes,
   toHex,
   verifyKernelDeployment,
-  withDepositTopUpHeadroom,
   type Call,
+  type GasEstimate,
   type GasEstimateSource,
+  type GasPaddingPct,
   type JsonRpcTransport,
   type MultisigApproval,
   type MultisigConfig,
@@ -998,6 +1000,155 @@ export function withFeeFloorHeadroom(value: bigint): bigint {
 }
 
 /**
+ * Margin (percent) that a SELF-PAID smart-account quote adds to the gas total
+ * of the bundler's estimate in the worst-case fee it DISPLAYS (phase 29 item
+ * 1 (a), pass p28-emu5 finding 1). A judgement call, not a standard, and not
+ * a measured bound.
+ *
+ * Why there is a margin: the client estimates the operation again when it
+ * signs (SmartAccountClient.sendCalls), and signedFeeGuard refuses to sign
+ * anything whose worst case is above the fee the user reviewed. In pass
+ * p28-emu5 (2026-11-30) a Lend supply on Arbitrum Sepolia was refused AFTER
+ * the fingerprint had been accepted because the fresh estimate made the
+ * worst case 3 gas of 427,020 higher (about 0.0007 %; the two fee figures
+ * differ by exactly 3 × the max fee per gas, which fits a growth of
+ * preVerificationGas). With the margin, a fresh estimate that grew by up to
+ * the margin is still at or below the reviewed fee, so it is signed.
+ *
+ * Where the margin is, and where it is not: ONLY in the displayed figure
+ * (AaSendQuote.fee, with the estimate's own gas total and the margin in
+ * AaSendQuote.gasMargin). The signed operation carries the send-time
+ * estimate's limits exactly as before and never the margin, because
+ * EntryPoint v0.7 (eth-infinitism/account-abstraction v0.7.0,
+ * contracts/core/EntryPoint.sol) reserves the prefund from the signed limits
+ * (_getRequiredPrefund) and charges preVerificationGas in full and 10 % of
+ * unused call and postOp gas (_postExecution, PENALTY_PERCENT): a margin in
+ * the limits would cost the user money, while a margin in the displayed
+ * figure is neither reserved nor charged. signedFeeGuard stays exact
+ * against the displayed fee, so the wallet still never signs more than the
+ * worst case the user reviewed.
+ *
+ * Why 1 %: a read-only measurement on 2026-12-18 (2,184 bundler estimates
+ * of one fixed operation at fixed fees: the refused Aave supply on Arbitrum
+ * Sepolia, and a 1-wei transfer on Ethereum, Base, OP and Arbitrum Sepolia,
+ * through ZeroDev's bundler and, on Ethereum Sepolia, Alchemy's; three
+ * windows of about ten minutes, about 3 s apart) saw NO movement at all:
+ * every gas field was constant in every series, at every lag from 6 s to
+ * 300 s. On idle test networks the estimate is deterministic, not a
+ * distribution; the L1 data price, the likely moving part of
+ * preVerificationGas on a layer 2, was zero on Arbitrum Sepolia that day.
+ * What did move is in the on-chain history of the emulator wallet's Kernel
+ * on Arbitrum Sepolia (18 operations): preVerificationGas by +30 and +27 gas
+ * on 2026-11-30 against earlier days, when the bundles for the first time
+ * had an L1 share, and the refused send fits a growth of 3 gas. A bundler
+ * software revision between 2026-11-30 and 2026-12-18 moved the same
+ * supply's total by −0.26 %. One percent is more than a hundred times the
+ * largest upward movement seen and four times that revision. Nothing was
+ * measured on a main network. The Chairperson approved this approach for
+ * the MVP on 2026-12-18 and asked for it to be reviewed before production
+ * (docs/MAINNET_READINESS.md): a read-only measurement on the main networks
+ * the wallet would support, layer 2s with a real L1 data price above all,
+ * and a per-chain margin (aaGasEstimateMarginPercentFor) come first.
+ */
+export const AA_GAS_ESTIMATE_MARGIN_PERCENT = 1n;
+
+/**
+ * The gas-estimate margin (percent) for a chain. Every chain returns
+ * AA_GAS_ESTIMATE_MARGIN_PERCENT for now; the lookup exists so that a
+ * per-chain margin, which the review before production is expected to set
+ * (see AA_GAS_ESTIMATE_MARGIN_PERCENT), is a change in one place.
+ */
+export function aaGasEstimateMarginPercentFor(chainId: bigint): bigint {
+  void chainId;
+  return AA_GAS_ESTIMATE_MARGIN_PERCENT;
+}
+
+/**
+ * `gasTotal` plus `percent` percent of it, in exact bigint arithmetic. The
+ * margin is rounded UP to a whole unit of gas, which is the safe direction:
+ * the displayed worst case is then never below the estimate plus the stated
+ * percentage, and it only widens what signedFeeGuard accepts by less than
+ * one gas while the guard stays exact against the figure shown.
+ */
+export function withAaGasEstimateMargin(gasTotal: bigint, percent: bigint): { margin: bigint; total: bigint } {
+  if (gasTotal < 0n || percent < 0n) throw new Error('A gas total and a margin percentage cannot be negative.');
+  const margin = (gasTotal * percent + 99n) / 100n;
+  return { margin, total: gasTotal + margin };
+}
+
+/**
+ * What a self-paid smart-account quote states about its worst-case fee
+ * (AaSendQuote.gasMargin): the gas total of the limits the quote carries
+ * (from the bundler's estimate, with the wallet's padding and deposit
+ * headroom where they apply), the margin added to it for the displayed fee,
+ * and the percentage that margin came from. fee = (estimateGasTotal +
+ * margin) × maxFeePerGas.
+ */
+export interface AaGasMargin {
+  estimateGasTotal: bigint;
+  margin: bigint;
+  percent: bigint;
+}
+
+/** The gas a UserOperation's limits add up to, as EntryPoint v0.7's _getRequiredPrefund sums them. */
+function operationGasTotal(op: UserOperation): bigint {
+  return (
+    op.callGasLimit +
+    op.verificationGasLimit +
+    op.preVerificationGas +
+    (op.paymasterVerificationGasLimit ?? 0n) +
+    (op.paymasterPostOpGasLimit ?? 0n)
+  );
+}
+
+/**
+ * The quote side of a self-paid smart-account fee (phase 29 item 1 (a)), for
+ * prepareAaCalls and the guardian-recovery quote (./recovery.ts):
+ *  1. the estimate is padded exactly as the signing client pads it (the
+ *     engine's signedGasLimits with the client's gasPaddingPct, no deposit);
+ *  2. the deposit top-up headroom is added when the deposit was read, the
+ *     headroom is configured, there is no paymaster, and the deposit is
+ *     below the MARGINED prefund, (padded total + its margin) ×
+ *     maxFeePerGas. Deciding on the margined prefund is what keeps a fresh
+ *     estimate inside the margin from crossing the deposit at signing time
+ *     and adding headroom the displayed fee did not include (the client
+ *     decides on the fresh padded prefund with the same strict rule as
+ *     EntryPoint v0.7's _validateAccountPrepayment: a top-up happens
+ *     exactly when the deposit is below the prefund);
+ *  3. the margin is taken of the gas total of those limits, rounded up
+ *     (withAaGasEstimateMargin), and worstCase = (total + margin) ×
+ *     maxFeePerGas.
+ * `limits` is `op` with the limits the quote carries (never the margin).
+ */
+export function aaQuoteGasFromEstimate(args: {
+  op: UserOperation;
+  estimate: GasEstimate;
+  gasPaddingPct?: GasPaddingPct;
+  deposit: bigint | null;
+  depositTopUpVerificationGas: bigint;
+  marginPercent: bigint;
+}): { limits: UserOperation; headroom: bigint; gasMargin: AaGasMargin; worstCase: bigint } {
+  const padded = signedGasLimits(args.op, args.estimate, {
+    ...(args.gasPaddingPct ? { gasPaddingPct: args.gasPaddingPct } : {}),
+    deposit: null,
+  });
+  const marginedPrefund = withAaGasEstimateMargin(operationGasTotal(padded), args.marginPercent).total * padded.maxFeePerGas;
+  const headroom =
+    args.deposit !== null && args.depositTopUpVerificationGas > 0n && !padded.paymaster && args.deposit < marginedPrefund
+      ? args.depositTopUpVerificationGas
+      : 0n;
+  const limits = headroom > 0n ? { ...padded, verificationGasLimit: padded.verificationGasLimit + headroom } : padded;
+  const estimateGasTotal = operationGasTotal(limits);
+  const { margin, total } = withAaGasEstimateMargin(estimateGasTotal, args.marginPercent);
+  return {
+    limits,
+    headroom,
+    gasMargin: { estimateGasTotal, margin, percent: args.marginPercent },
+    worstCase: total * limits.maxFeePerGas,
+  };
+}
+
+/**
  * The fees a smart-account quote uses: the node's suggestion, raised where
  * it sits below the bundler's floor PLUS AA_FEE_FLOOR_HEADROOM_PERCENT
  * (priority fee first, keeping the base-fee allowance like
@@ -1107,8 +1258,9 @@ export function isImpossibleGasEstimateError(error: unknown): error is Error & {
  * Why an operation must be reviewed again:
  *  - 'floor': the bundler's minimum fee rose above the quoted fees
  *    (feeFloorShortfall), before the device check or at send time;
- *  - 'gas': the bundler's fresh gas estimate at send time makes the
- *    worst-case fee larger than the displayed one (signedFeeGuard);
+ *  - 'gas': the bundler's fresh gas estimate makes the worst-case fee
+ *    larger than the displayed one, before the device check
+ *    (checkAaQuoteBeforeApproval) or at send time (signedFeeGuard);
  *  - 'fees-changed': the operation about to be signed does not carry the
  *    quoted fees (an internal invariant; signedFeeGuard);
  *  - 'used': the quote was already submitted once (claimQuoteForSubmission).
@@ -1194,6 +1346,18 @@ export async function assertQuoteFeesMeetBundlerFloor(
 }
 
 /**
+ * The refusal for a worst case above the reviewed fee (reason 'gas'), the
+ * same words before the device check (checkAaQuoteBeforeApproval) and at
+ * send time (signedFeeGuard).
+ */
+function aaGasGrewMessage(worstCase: bigint, displayedFee: bigint): string {
+  return (
+    `The gas estimate grew: the bundler's fresh gas estimate makes the worst-case fee ${worstCase} wei, ` +
+    `above the ${displayedFee} wei you reviewed. ${AA_FEE_ROSE_NEXT_STEP}`
+  );
+}
+
+/**
  * The SmartAccountClient.sendCalls beforeSign check for a reviewed quote:
  * the operation about to be signed must carry exactly the quoted fees, and
  * when the account pays its own gas (no paymaster on the operation) its
@@ -1201,9 +1365,13 @@ export async function assertQuoteFeesMeetBundlerFloor(
  * requiredPrefund — must not exceed the fee the confirm screen showed
  * (`displayedFee`). The client re-estimates the gas limits when it sends,
  * so a bundler estimate that grew since the quote would otherwise be signed
- * silently. Paymaster operations are not checked here: a sponsored
- * operation costs the account nothing, and a USDC-fee operation is capped
- * by the permit (maxTokenCharge, enforced by the engine's transport and
+ * silently. Exact comparison, no tolerance: since phase 29 item 1 (a) the
+ * displayed fee of a self-paid quote already carries the gas-estimate
+ * margin (AA_GAS_ESTIMATE_MARGIN_PERCENT), so a fresh estimate that grew by
+ * up to that margin is signed, and one gas more is refused. Paymaster
+ * operations are not checked here: a sponsored operation costs the account
+ * nothing, and a USDC-fee operation is capped by the permit
+ * (maxTokenCharge, enforced by the engine's transport and
  * assertTokenGasPermit).
  */
 export function signedFeeGuard(
@@ -1219,13 +1387,7 @@ export function signedFeeGuard(
     }
     if (op.paymaster) return;
     const worstCase = requiredPrefund(op);
-    if (worstCase > displayedFee) {
-      throw new AaFeeRoseError(
-        `The gas estimate grew: the bundler's fresh gas estimate makes the worst-case fee ${worstCase} wei, ` +
-          `above the ${displayedFee} wei you reviewed. ${AA_FEE_ROSE_NEXT_STEP}`,
-        'gas',
-      );
-    }
+    if (worstCase > displayedFee) throw new AaFeeRoseError(aaGasGrewMessage(worstCase, displayedFee), 'gas');
   };
 }
 
@@ -2546,10 +2708,10 @@ export interface AaSendQuote {
   kind: 'aa';
   /**
    * The deposit top-up headroom already included in verificationGasLimit
-   * (0 when the account's EntryPoint deposit covers the prefund, when a
-   * paymaster sponsors the operation, or when the deposit could not be
-   * read). Wrappers that pad the limits again must pad the estimate
-   * without this margin and add it back, as the engine does.
+   * (0 when the account's EntryPoint deposit covers the margined prefund,
+   * when a paymaster sponsors the operation, or when the deposit could not
+   * be read; see aaQuoteGasFromEstimate). The limits are already padded as
+   * the signing client pads them, so no wrapper pads them again.
    */
   depositTopUpHeadroom?: bigint;
   /**
@@ -2569,14 +2731,31 @@ export interface AaSendQuote {
   senderBalance: bigint;
   /** False means this send deploys the account (factory args included). */
   deployed: boolean;
-  /** Bundler gas estimate for the operation. */
+  /**
+   * The gas limits from the bundler's estimate, as the signing client would
+   * sign them for that estimate (its padding, and the deposit top-up
+   * headroom where it applies). Never includes the gas-estimate margin.
+   */
   callGasLimit: bigint;
   verificationGasLimit: bigint;
   preVerificationGas: bigint;
   maxFeePerGas: bigint;
   maxPriorityFeePerGas: bigint;
-  /** Worst case: (sum of the three gas limits) × maxFeePerGas. */
+  /**
+   * The displayed worst-case fee, the most the wallet will sign for. Self-
+   * paid: (sum of the three gas limits + the gas-estimate margin) ×
+   * maxFeePerGas (gasMargin; phase 29 item 1 (a)). Sponsored and USDC-fee
+   * quotes: 0n.
+   */
   fee: bigint;
+  /**
+   * Self-paid quotes only (absent when sponsored or when the fee is paid in
+   * USDC): the gas total of the limits above, the margin added to it for
+   * `fee`, and its percentage (AA_GAS_ESTIMATE_MARGIN_PERCENT through
+   * aaGasEstimateMarginPercentFor), so a screen can state the estimate, the
+   * margin and the product.
+   */
+  gasMargin?: AaGasMargin;
   total: bigint;
   /** True when an ERC-7677 paymaster sponsors the gas (user fee = 0). */
   sponsored: boolean;
@@ -3064,6 +3243,33 @@ export function aaSelfPaidFeeSentence(
   if (deposit <= 0n) return t('aa.fee.selfPaid');
   if (deposit >= p.fee) return t('aa.fee.depositCovers', { deposit: format(deposit) });
   return t('aa.fee.depositFirst', { deposit: format(deposit), rest: format(p.fee - deposit) });
+}
+
+/**
+ * The self-paid smart-account confirm's sentence under the worst-case fee
+ * (string 'send.aa.worstCase', phase 29 item 1 (a)): the max fee per gas
+ * (`gwei`, already formatted by the screen) times the gas the fee is priced
+ * at, and what that gas is: the gas total of the limits from the bundler's
+ * estimate plus the margin, with the percentage taken from the quote
+ * (AaSendQuote.gasMargin, which comes from AA_GAS_ESTIMATE_MARGIN_PERCENT),
+ * never from a literal. A quote without gasMargin (none is made by the
+ * wallet for a self-paid operation) is stated with a zero margin, which is
+ * then what its fee is priced at.
+ */
+export function aaWorstCaseSentence(
+  quote: Pick<AaSendQuote, 'callGasLimit' | 'verificationGasLimit' | 'preVerificationGas' | 'gasMargin'>,
+  gwei: string,
+): string {
+  const estimate = quote.gasMargin?.estimateGasTotal ?? quote.callGasLimit + quote.verificationGasLimit + quote.preVerificationGas;
+  const margin = quote.gasMargin?.margin ?? 0n;
+  const percent = quote.gasMargin?.percent ?? 0n;
+  return t('send.aa.worstCase', {
+    gwei,
+    gas: (estimate + margin).toString(),
+    estimate: estimate.toString(),
+    margin: margin.toString(),
+    percent: percent.toString(),
+  });
 }
 
 /**
@@ -3574,13 +3780,16 @@ export async function prepareAaCalls(
   // amounts, contract calls, batches and sponsored operations are not.
   //
   // DEPOSIT RULE FOR MAX (a decision): a Max amount must fit beside the FULL
-  // worst-case fee, i.e. amount + fee <= balance, ignoring the EntryPoint
-  // deposit. SmartAccountClient.sendCalls re-estimates the gas limits when it
-  // signs, so the signed fee can be a little above the quoted one; the
-  // account pays (fee - deposit) from its balance during validation, before
-  // the transfer runs, so the unused deposit is what absorbs such a rise
-  // instead of the transfer failing on-chain with the fee already charged.
-  // aaCanPaySelf (typed amounts) still lets the deposit pay the fee.
+  // displayed worst-case fee, i.e. amount + fee <= balance, ignoring the
+  // EntryPoint deposit. SmartAccountClient.sendCalls re-estimates the gas
+  // limits when it signs; since phase 29 item 1 (a) the displayed fee
+  // carries the gas-estimate margin and signedFeeGuard refuses any signed
+  // worst case above it, so the prefund the account is asked for during
+  // validation, before the transfer runs, is at most this fee minus the
+  // deposit. With amount + fee <= balance the transfer therefore always
+  // fits after the prefund, whatever the deposit; the unused deposit stays
+  // a reserve. aaCanPaySelf (typed amounts) still lets the deposit pay the
+  // fee.
   const trimMax =
     options.fromMax === true && !bundle.sponsored && calls.length === 1 && calls[0]!.data.length === 0;
   // Funding pre-check, BEFORE any bundler call. A new smart account starts
@@ -3717,29 +3926,26 @@ export async function prepareAaCalls(
       }
       throw e;
     }
-    // Mirror the bundle client's deposit top-up headroom so the confirm
-    // screen's worst-case fee and the balance check use the limit that will
-    // actually be signed (sendCalls re-estimates and applies the same rule,
-    // and, like here, keeps the plain estimate when the deposit read fails).
-    // Clients built without the headroom (none configured) are mirrored as
-    // such: the plain estimate. The deposit was read once above, with the
-    // other node reads, and also counts in the funding checks.
-    const headroom = bundle.client.depositTopUpVerificationGas;
-    const gas = deposit === null || headroom === 0n
-      ? estimated
-      : {
-          ...estimated,
-          verificationGasLimit: withDepositTopUpHeadroom(
-            {
-              ...op,
-              callGasLimit: estimated.callGasLimit,
-              verificationGasLimit: estimated.verificationGasLimit,
-              preVerificationGas: estimated.preVerificationGas,
-            },
-            deposit,
-            headroom,
-          ),
-        };
+    // The limits the bundle's client would sign for this estimate (its
+    // padding, then the deposit top-up headroom), and the displayed
+    // worst-case fee with the gas-estimate margin (aaQuoteGasFromEstimate;
+    // phase 29 item 1 (a)). The headroom is decided on the MARGINED prefund,
+    // so a fresh estimate at signing time that grew by no more than the
+    // margin cannot cross the deposit and add headroom the displayed fee
+    // did not include. Like the client, the quote keeps the plain estimate
+    // when the deposit read failed, and a client built without the headroom
+    // (none configured) is mirrored as such. The deposit was read once
+    // above, with the other node reads, and also counts in the funding
+    // checks; a sponsored operation reads none.
+    const quoted = aaQuoteGasFromEstimate({
+      op,
+      estimate: estimated,
+      ...(bundle.client.gasPaddingPct ? { gasPaddingPct: bundle.client.gasPaddingPct } : {}),
+      deposit: bundle.sponsored ? null : deposit,
+      depositTopUpVerificationGas: bundle.client.depositTopUpVerificationGas ?? 0n,
+      marginPercent: aaGasEstimateMarginPercentFor(bundle.chainId),
+    });
+    const gas = quoted.limits;
     // OP-stack chains (Base Sepolia): NO separate layer 1 data fee is added
     // here, unlike the EOA quotes in send.ts. The bundler's EOA sends the
     // handleOps transaction and pays its L1 data fee; the account repays the
@@ -3760,10 +3966,17 @@ export async function prepareAaCalls(
     // at its maxFeePerGas (about 1,000 gas). That is consistent with the L1
     // data cost being priced in, not a proof of ZeroDev's formula.
     const gasTotal = gas.callGasLimit + gas.verificationGasLimit + gas.preVerificationGas;
-    const worstCaseGasCost = gasTotal * fees.maxFeePerGas;
     // With a paymaster the sponsor pays the gas: the account only needs to
-    // cover the amount itself. Self-paid keeps the full worst-case check.
-    return { estimated, gas, gasTotal, fee: bundle.sponsored ? 0n : worstCaseGasCost };
+    // cover the amount itself. Self-paid keeps the full worst-case check,
+    // on the displayed (margined) worst case.
+    return {
+      estimated,
+      gas,
+      gasTotal,
+      headroom: quoted.headroom,
+      gasMargin: quoted.gasMargin,
+      fee: bundle.sponsored ? 0n : quoted.worstCase,
+    };
   };
   // Why a Max amount had to be lowered: what Max reserved against the first
   // figures priced here, before any lowering (the rule is send.ts
@@ -3809,7 +4022,7 @@ export async function prepareAaCalls(
       priced = await price(currentCalls);
     }
   }
-  const { estimated, gas, fee } = priced;
+  const { gas, fee } = priced;
   const affordable = bundle.sponsored
     ? amount <= senderBalance
     : aaCanPaySelf({ amount, fee, balance: senderBalance, deposit });
@@ -3838,11 +4051,12 @@ export async function prepareAaCalls(
     deployed,
     callGasLimit: gas.callGasLimit,
     verificationGasLimit: gas.verificationGasLimit,
-    depositTopUpHeadroom: gas.verificationGasLimit - estimated.verificationGasLimit,
+    depositTopUpHeadroom: priced.headroom,
     preVerificationGas: gas.preVerificationGas,
     maxFeePerGas: fees.maxFeePerGas,
     maxPriorityFeePerGas: fees.maxPriorityFeePerGas,
     fee,
+    ...(bundle.sponsored ? {} : { gasMargin: priced.gasMargin }),
     total: amount + fee,
     sponsored: bundle.sponsored,
     accountType: bundle.accountType,
@@ -3875,8 +4089,11 @@ export async function prepareAaCalls(
   // operation, with the nonce and the deployment state read again, asked of
   // the bundler once more by checkAaQuoteBeforeApproval just before the
   // device prompt.
+  // Since phase 29 item 1 (a) it also says which client signs, so the check
+  // can work out what that client would sign for the fresh estimate and
+  // compare it with the displayed fee before the prompt.
   const finalCalls = currentCalls;
-  prePromptEstimates.set(quote, async () => {
+  registerPrePromptEstimate(quote, async () => {
     const [nonceNow, deployedNow] = await Promise.all([
       bundle.client.getNonce(owner),
       eip7702 ? Promise.resolve(deployed) : bundle.client.isDeployed(owner),
@@ -3905,7 +4122,7 @@ export async function prepareAaCalls(
       chainId: bundle.chainId,
       entryPoint: ENTRYPOINT_V07,
     };
-  });
+  }, bundle.client);
   return quote;
 }
 
@@ -4134,8 +4351,10 @@ export async function maxAaSend(
 /**
  * What the smart-account Max reserved for the fee: the operation's whole gas
  * (callGasLimit + verificationGasLimit, with the deposit top-up headroom the
- * quote adds, + preVerificationGas), the max fee per gas it was priced at,
- * and the worst-case fee (0 under sponsorship, when the account pays none).
+ * quote adds, + preVerificationGas; the gas-estimate margin is not in it),
+ * the max fee per gas it was priced at, and the probe quote's own displayed
+ * worst-case fee, margin included (0 under sponsorship, when the account
+ * pays none).
  */
 export interface MaxAaReservation {
   gasTotal: bigint;
@@ -4170,7 +4389,10 @@ export async function maxAaSendDetails(
   if (bundle.sponsored) {
     return { amount: probe.senderBalance, reserved: { gasTotal, maxFeePerGas: probe.maxFeePerGas, fee: 0n } };
   }
-  const worstCase = gasTotal * probe.maxFeePerGas;
+  // The probe quote's own displayed worst case (phase 29 item 1 (a)): it
+  // carries the gas-estimate margin, so Max leaves room for exactly the fee
+  // a Review of that amount would display and the wallet would sign at most.
+  const worstCase = probe.fee;
   return {
     amount: probe.senderBalance > worstCase ? probe.senderBalance - worstCase : 0n,
     reserved: { gasTotal, maxFeePerGas: probe.maxFeePerGas, fee: worstCase },
@@ -4604,8 +4826,9 @@ export async function submitWithPendingRecord<T>(
 
 /**
  * What a smart-account quote counts against the app's spending limits: the
- * smart account's own outflows (its calls) and the worst-case fee, 0 when a
- * paymaster sponsors it. The one definition: spending-policy.ts
+ * smart account's own outflows (its calls) and the displayed worst-case fee
+ * (since phase 29 item 1 (a) with the gas-estimate margin, the conservative
+ * side: the most the wallet will sign for), 0 when a paymaster sponsors it. The one definition: spending-policy.ts
  * spendingInputForQuote uses it for an 'aa' quote, and sendAa counts it
  * before the broadcast (./broadcast-spend.ts).
  */
@@ -4787,7 +5010,21 @@ const submittedQuotes = new WeakSet<object>();
  * "WHY THE QUOTE HAS NO BUNDLER ESTIMATE"), which is never read before the
  * device prompt.
  */
-const prePromptEstimates = new WeakMap<object, () => Promise<PreCheckedGasEstimate | null>>();
+const prePromptEstimates = new WeakMap<object, PrePromptEstimateEntry>();
+
+/**
+ * The client that will sign a quote's operation, as far as the pre-prompt
+ * comparison needs it (phase 29 item 1 (a)): the engine's
+ * SmartAccountClient.gasLimitsForEstimate, the same code its sendCalls uses
+ * to turn an estimate into signed limits.
+ */
+export type AaSigningLimits = Pick<SmartAccountClient, 'gasLimitsForEstimate'>;
+
+/** One registered pre-prompt estimate and, when known, the client that signs. */
+interface PrePromptEstimateEntry {
+  check: () => Promise<PreCheckedGasEstimate | null>;
+  signingClient: AaSigningLimits | null;
+}
 
 /**
  * Registers `check` as `quote`'s pre-prompt estimate (phase 28 item 1), run
@@ -4796,23 +5033,32 @@ const prePromptEstimates = new WeakMap<object, () => Promise<PreCheckedGasEstima
  * spec, calls, fees and stub) and throw what the bundler throws
  * (ImpossibleGasEstimateError for an answer that stays impossible); it
  * returns the estimate when sendCalls may use it as a stand-in, or null when
- * not (a paymaster takes part). Exported for ./token-gas.ts and
- * ./recovery.ts.
+ * not (a paymaster takes part). `signingClient` (phase 29 item 1 (a)) is the
+ * client that will sign the operation: with it, the check also works out the
+ * worst case that client would sign for the returned estimate and refuses,
+ * before the device prompt, one above the displayed fee. Exported for
+ * ./token-gas.ts and ./recovery.ts.
  */
-export function registerPrePromptEstimate(quote: object, check: () => Promise<PreCheckedGasEstimate | null>): void {
-  prePromptEstimates.set(quote, check);
+export function registerPrePromptEstimate(
+  quote: object,
+  check: () => Promise<PreCheckedGasEstimate | null>,
+  signingClient: AaSigningLimits | null = null,
+): void {
+  prePromptEstimates.set(quote, { check, signingClient });
 }
 
 /**
  * Gives `to` the pre-prompt estimate of `from` (phase 28 item 1): for a
- * wrapper that returns a copy of a prepareAaCalls quote with figures of its
- * own (./passkeys.ts preparePasskeyCalls), whose send estimates exactly the
- * stub operation `from`'s check estimates. A `from` without one gives
+ * wrapper that returns a copy of a prepareAaCalls quote
+ * (./passkeys.ts preparePasskeyCalls), whose send estimates exactly the
+ * stub operation `from`'s check estimates, through the same client (so the
+ * signing client registered with `from` is carried too). The comparison
+ * runs against `to`'s own displayed fee. A `from` without one gives
  * nothing.
  */
 export function carryPrePromptEstimate(from: object, to: object): void {
-  const check = prePromptEstimates.get(from);
-  if (check) prePromptEstimates.set(to, check);
+  const entry = prePromptEstimates.get(from);
+  if (entry) prePromptEstimates.set(to, entry);
 }
 
 /**
@@ -4884,8 +5130,8 @@ export function claimQuoteForSubmission(quote: object): void {
  * assertQuoteFeesMeetBundlerFloor). The quote stays usable when this
  * passes; sendAa (and the passkey and guardian submits) still run the same
  * floor check again at send time as the last line of defence, and the
- * gas-estimate check (signedFeeGuard) can only run there, because the
- * client re-estimates the operation while it signs.
+ * gas-estimate check on the signed operation (signedFeeGuard) runs there
+ * too, because the client re-estimates the operation while it signs.
  *
  * Then, for a quote prepareAaCalls made (and, since phase 28 item 1, a
  * quote registered by registerPrePromptEstimate or carryPrePromptEstimate),
@@ -4904,24 +5150,52 @@ export function claimQuoteForSubmission(quote: object): void {
  * preCheckedEstimate), so a zero burst that starts after this check no
  * longer wastes the device prompt.
  *
- * `quote` needs only the quoted fees; `bundler` is the transport the quote
- * was priced against (AaClientBundle.bundler, or the guardian submit's).
+ * Phase 29 item 1 (a): when the quote was registered with the client that
+ * will sign it (prepareAaCalls, and through it the passkey quote; the
+ * guardian recovery submission), the fresh estimate is also turned into the
+ * limits that client would sign (the engine's gasLimitsForEstimate, the
+ * very code sendCalls runs) and, for a self-paid quote, a worst case above
+ * the displayed fee is refused HERE, before the prompt, with an
+ * AaFeeRoseError of reason 'gas' and nothing signed. Before this, a larger
+ * estimate passed here and was refused only by signedFeeGuard after the
+ * prompt. The send-time estimate can still move after this check; a
+ * growth beyond the displayed fee's margin between here and the send is
+ * still refused by signedFeeGuard, after the prompt.
+ *
+ * `quote` needs the quoted fees and the displayed fee (with `sponsored` and
+ * `tokenGas` when present); `bundler` is the transport the quote was priced
+ * against (AaClientBundle.bundler, or the guardian submit's).
  */
 export async function checkAaQuoteBeforeApproval(
   bundler: JsonRpcTransport,
-  quote: { maxFeePerGas: bigint; maxPriorityFeePerGas: bigint },
+  quote: { maxFeePerGas: bigint; maxPriorityFeePerGas: bigint; fee: bigint; sponsored?: boolean; tokenGas?: unknown },
 ): Promise<void> {
   if (submittedQuotes.has(quote)) throw new AaFeeRoseError(AA_QUOTE_ALREADY_USED, 'used');
   await assertQuoteFeesMeetBundlerFloor(bundler, {
     maxFeePerGas: quote.maxFeePerGas,
     maxPriorityFeePerGas: quote.maxPriorityFeePerGas,
   });
-  const estimate = prePromptEstimates.get(quote);
-  if (estimate) {
+  const entry = prePromptEstimates.get(quote);
+  if (entry) {
     // A pre-checked estimate is kept only from a check that passed (pass
     // p27-emu2 finding 1); a later check that fails leaves none behind.
     prePromptPassed.delete(quote);
-    const passed = await estimate();
+    const passed = await entry.check();
+    // Phase 29 item 1 (a): the worst case the signing client WOULD sign for
+    // this fresh estimate (its padding and its deposit top-up headroom with
+    // the deposit read now, the engine's gasLimitsForEstimate) must not be
+    // above the displayed fee; otherwise the send would be refused by
+    // signedFeeGuard after the prompt, so it is refused here, before it,
+    // with the same reason and words. Self-paid only: a sponsored or
+    // USDC-fee operation is outside this check, as it is outside
+    // signedFeeGuard (and its check returns no estimate anyway).
+    if (passed && entry.signingClient && !quote.sponsored && !quote.tokenGas) {
+      const wouldSign = await entry.signingClient.gasLimitsForEstimate(passed.op, passed.estimate);
+      if (!wouldSign.paymaster) {
+        const worstCase = requiredPrefund(wouldSign);
+        if (worstCase > quote.fee) throw new AaFeeRoseError(aaGasGrewMessage(worstCase, quote.fee), 'gas');
+      }
+    }
     if (passed) prePromptPassed.set(quote, passed);
   }
 }
@@ -4943,7 +5217,9 @@ export async function checkAaQuoteBeforeApproval(
  * once the client has re-estimated the gas, the worst case is checked
  * against the displayed fee (signedFeeGuard); either refusal is an
  * AaFeeRoseError and nothing is signed. The quote's fees already carry
- * AA_FEE_FLOOR_HEADROOM_PERCENT over the floor, so a modest drift passes.
+ * AA_FEE_FLOOR_HEADROOM_PERCENT over the floor, and its displayed fee the
+ * gas-estimate margin (AA_GAS_ESTIMATE_MARGIN_PERCENT), so a modest drift
+ * of either passes.
  * A quote can be submitted once (claimQuoteForSubmission).
  *
  * `meta` says where the operation comes from (AaOperationKind; 'other' when

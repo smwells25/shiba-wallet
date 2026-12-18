@@ -65,7 +65,7 @@ import { ethers } from 'ethers';
 // independent verifier next to Node's crypto.
 import { p256 } from '../../node_modules/@noble/curves/nist.js';
 import { keccak_256 } from '../../node_modules/@noble/hashes/sha3.js';
-import { AA_DEPOSIT_TOPUP_VERIFICATION_GAS, AA_MAX_PROBE_VALUE_WEI, AA_QUOTE_ALREADY_USED, AaFeeRoseError, aaPreCheckedEstimateFor, aaQuoteHasPrePromptEstimate, addAaOperationSentListener, checkAaQuoteBeforeApproval, createAaClient, isImpossibleGasEstimateError, sendAa } from '../src/wallet/aa.ts';
+import { AA_DEPOSIT_TOPUP_VERIFICATION_GAS, AA_GAS_ESTIMATE_MARGIN_PERCENT, AA_GAS_GREW_TITLE, AA_MAX_PROBE_VALUE_WEI, describeAaError, AA_QUOTE_ALREADY_USED, AaFeeRoseError, aaPreCheckedEstimateFor, aaQuoteHasPrePromptEstimate, addAaOperationSentListener, checkAaQuoteBeforeApproval, createAaClient, isImpossibleGasEstimateError, sendAa } from '../src/wallet/aa.ts';
 import { PASSKEY_RP_ID, PASSKEY_RP_ID_PLACEHOLDER } from '../src/config/passkey.ts';
 import {
   PASSKEYS_KEY,
@@ -745,10 +745,16 @@ console.log('check-passkeys: passkey-signed operation (the owner key is never us
   // quote is the padded estimate plus the headroom, in the engine's order.
   check('deposit top-up headroom applied to the quote (fake deposit below the prefund)',
     quote.depositTopUpHeadroom === AA_DEPOSIT_TOPUP_VERIFICATION_GAS);
-  check('gas padding applied to the quote (verification ×1.10 plus the headroom, preVerification ×1.15) and the fee',
+  // Phase 29 item 1 (a): the padded limits total 65,536 + 184,179 + 226,099 =
+  // 475,814 gas; the displayed fee adds the 1 % margin (4,758.14, rounded up
+  // to 4,759) on top of the padding.
+  const PK_TOTAL = 0x10000n + (0x20000n * 110n) / 100n + AA_DEPOSIT_TOPUP_VERIFICATION_GAS + (0x30000n * 115n) / 100n;
+  check('gas padding applied to the quote (verification ×1.10 plus the headroom, preVerification ×1.15), and the fee = (padded limits + the 1 % margin) × max fee',
     quote.verificationGasLimit === (0x20000n * BigInt(PASSKEY_GAS_PADDING.verification)) / 100n + AA_DEPOSIT_TOPUP_VERIFICATION_GAS &&
       quote.preVerificationGas === (0x30000n * BigInt(PASSKEY_GAS_PADDING.preVerification)) / 100n &&
-      quote.fee === (quote.callGasLimit + quote.verificationGasLimit + quote.preVerificationGas) * quote.maxFeePerGas);
+      PK_TOTAL === 475_814n && quote.gasMargin?.estimateGasTotal === PK_TOTAL && quote.gasMargin?.margin === 4_759n &&
+      quote.gasMargin?.percent === AA_GAS_ESTIMATE_MARGIN_PERCENT &&
+      quote.fee === (PK_TOTAL + 4_759n) * quote.maxFeePerGas && quote.total === quote.amount + quote.fee);
   check('sendAa (owner path) refuses a passkey quote', /passkey signer/.test((await caught(() => sendAa(bundle, owner, quote)))?.message ?? ''));
 
   // Phase 21 item 4: sendPasskeyCalls announces nothing itself (the Passkey
@@ -917,6 +923,64 @@ console.log('check-passkeys: passkey-signed operation (the owner key is never us
         isImpossibleGasEstimateError(e) && bundler.sends() === sendsB, e?.message);
     }
   }
+  // Phase 29 item 1 (a): the pre-prompt comparison counts the passkey client's
+  // padding. A fresh estimate whose preVerificationGas grew by 4,759 (the
+  // margin) is inside the margin unpadded but, padded ×1.15, 5,473 gas above
+  // the quote's: refused before the passkey prompt. A growth of 4,000 (4,600
+  // padded) still fits and passes.
+  {
+    const grownPvg = (g) => ({ callGasLimit: '0x10000', verificationGasLimit: '0x20000', preVerificationGas: '0x' + (0x30000n + g).toString(16) });
+    const q = await preparePasskeyCalls(pbundle, calls);
+    const getsNow = auth.calls.get;
+    const sendsNow = bundler.sends();
+    bundler.estimateOverride = grownPvg(4_000n);
+    const fits = await caught(() => checkAaQuoteBeforeApproval(pbundle.bundler, q));
+    bundler.estimateOverride = null;
+    const q2 = await preparePasskeyCalls(pbundle, calls);
+    bundler.estimateOverride = grownPvg(4_759n);
+    const over = await caught(() => checkAaQuoteBeforeApproval(pbundle.bundler, q2));
+    bundler.estimateOverride = null;
+    check('phase 29 item 1 (a): a passkey estimate grown inside the margin after its padding passes the pre-prompt check',
+      fits === null && aaPreCheckedEstimateFor(q) !== undefined, fits?.message);
+    check('phase 29 item 1 (a): a passkey estimate that exceeds the fee only after its preVerificationGas padding is refused BEFORE the passkey prompt (reason gas), nothing signed or sent, no estimate kept',
+      q2.fee === (PK_TOTAL + 4_759n) * q2.maxFeePerGas && over instanceof AaFeeRoseError && over.reason === 'gas' && describeAaError(over, { accountType: 'kernel-v3.3', deployed: true })?.title === AA_GAS_GREW_TITLE &&
+        over.message.includes(`makes the worst-case fee ${(0x10000n + (0x20000n * 110n) / 100n + AA_DEPOSIT_TOPUP_VERIFICATION_GAS + ((0x30000n + 4_759n) * 115n) / 100n) * q2.maxFeePerGas} wei, above the ${q2.fee} wei you reviewed`) &&
+        auth.calls.get === getsNow && bundler.sends() === sendsNow && aaPreCheckedEstimateFor(q2) === undefined,
+      over?.message);
+    // MUTANTS: aa.ts with the padding ignored in the comparison (the passkey
+    // path reaches it through a passkeys.ts copy importing that aa.ts); and
+    // passkeys.ts with a fee recomputed without the margin.
+    const MDIR = join(dirname(fileURLToPath(import.meta.url)), `.mutants-passkeys-p29-${process.pid}`);
+    process.on('exit', () => rmSync(MDIR, { recursive: true, force: true }));
+    mkdirSync(MDIR, { recursive: true });
+    const rewrite = (src, dir) => src.replace(/(from\s+)'(\.{1,2}\/[^']+)'/g, (_m, kw, spec) => `${kw}'${pathToFileURL(resolve(dir, spec)).href}'`);
+    const walletDir = dirname(fileURLToPath(new URL('../src/wallet/passkeys.ts', import.meta.url)));
+    const aaSrc = readFileSync(new URL('../src/wallet/aa.ts', import.meta.url), 'utf8');
+    const pkSrc = readFileSync(new URL('../src/wallet/passkeys.ts', import.meta.url), 'utf8');
+    const aaAnchor = '      const wouldSign = await entry.signingClient.gasLimitsForEstimate(passed.op, passed.estimate);';
+    if (!aaSrc.includes(aaAnchor)) throw new Error('mutation anchor not found: the pre-prompt comparison');
+    const aaFile = join(MDIR, 'm1-aa.ts');
+    writeFileSync(aaFile, rewrite(aaSrc.replace(aaAnchor, '      const wouldSign = { ...(await entry.signingClient.gasLimitsForEstimate(passed.op, passed.estimate)), preVerificationGas: passed.estimate.preVerificationGas };'), walletDir));
+    const pkFile = join(MDIR, 'm1-passkeys.ts');
+    writeFileSync(pkFile, rewrite(pkSrc, walletDir).replace(`'${pathToFileURL(resolve(walletDir, './aa.ts')).href}'`, `'${pathToFileURL(aaFile).href}'`));
+    const mAa = await import(pathToFileURL(aaFile).href);
+    const mPk = await import(pathToFileURL(pkFile).href);
+    const mb = mPk.createPasskeyBundle(bundle, record, makePasskeyAssert(auth, record));
+    const mq = await mPk.preparePasskeyCalls(mb, calls);
+    bundler.estimateOverride = grownPvg(4_759n);
+    const missed = await caught(() => mAa.checkAaQuoteBeforeApproval(mb.bundler, mq));
+    bundler.estimateOverride = null;
+    check('MUTANT (the padding ignored in the pre-prompt comparison) is caught: the same estimate passes the check and would reach the passkey prompt',
+      mq.fee === q2.fee && missed === null, missed?.message);
+    const feeAnchor = '  const quote: AaSendQuote = { ...base, passkey: true };';
+    if (!pkSrc.includes(feeAnchor)) throw new Error('mutation anchor not found: the passkey quote');
+    const pkFile2 = join(MDIR, 'm2-passkeys.ts');
+    writeFileSync(pkFile2, rewrite(pkSrc.replace(feeAnchor, '  const quote: AaSendQuote = { ...base, fee: (base.callGasLimit + base.verificationGasLimit + base.preVerificationGas) * base.maxFeePerGas, passkey: true };'), walletDir));
+    const mPk2 = await import(pathToFileURL(pkFile2).href);
+    const mq2 = await mPk2.preparePasskeyCalls(mPk2.createPasskeyBundle(bundle, record, makePasskeyAssert(auth, record)), calls);
+    check('MUTANT (the passkey quote without the margin) is caught: its fee is the bare padded worst case (the fee pin above would fail)',
+      mq2.fee === PK_TOTAL * mq2.maxFeePerGas && mq2.fee !== (PK_TOTAL + 4_759n) * mq2.maxFeePerGas);
+  }
   check('self-call refused (the engine\'s client-side D1 guard)', /may not call the account itself/.test((await caught(() => preparePasskeyCalls(pbundle, [{ to: ACCOUNT, value: 0n, data: new Uint8Array(0) }])))?.message ?? ''));
   check('the passkey bundle refuses to quote for another address', /own smart account/.test((await caught(() => pbundle.client.getAddress({ ...owner })))?.message ?? ''));
   check('an owner-signed quote cannot be sent through the passkey path', /not prepared for the passkey/.test((await caught(() => sendPasskeyCalls(pbundle, { ...quote, passkey: undefined })))?.message ?? ''));
@@ -980,8 +1044,13 @@ console.log('check-passkeys: the passkey Max probes with a non-zero value');
   const zeroQuote = await preparePasskeyCalls(passkeyBundleWith(BAL), transfer(0n));
   const nonZeroFee = nonZeroQuote.fee;
   const zeroFee = zeroQuote.fee;
-  check('fixture: the value-aware bundler prices a 1-wei transfer 11,300 call gas above a zero-value one, at one max fee per gas',
-    nonZeroQuote.maxFeePerGas === zeroQuote.maxFeePerGas && nonZeroFee - zeroFee === CALL_VALUE_GAS * nonZeroQuote.maxFeePerGas &&
+  // Phase 29 item 1 (a): each fee is its own padded gas total plus that total's 1 % margin, so the fees differ by the CALL
+  // value charge and the difference of the two margins.
+  const gasOf = (q) => q.callGasLimit + q.verificationGasLimit + q.preVerificationGas;
+  check('fixture: the value-aware bundler prices a 1-wei transfer 11,300 call gas above a zero-value one, at one max fee per gas; each fee carries its own 1 % margin',
+    nonZeroQuote.maxFeePerGas === zeroQuote.maxFeePerGas && gasOf(nonZeroQuote) - gasOf(zeroQuote) === CALL_VALUE_GAS &&
+      nonZeroFee === (gasOf(nonZeroQuote) + (gasOf(nonZeroQuote) + 99n) / 100n) * nonZeroQuote.maxFeePerGas &&
+      zeroFee === (gasOf(zeroQuote) + (gasOf(zeroQuote) + 99n) / 100n) * zeroQuote.maxFeePerGas &&
       nonZeroQuote.callGasLimit - zeroQuote.callGasLimit === CALL_VALUE_GAS && estimates.join(',') === '1,0',
     `${nonZeroFee} / ${zeroFee}`);
 
@@ -989,10 +1058,10 @@ console.log('check-passkeys: the passkey Max probes with a non-zero value');
   const details = await maxPasskeySendDetails(passkeyBundleWith(BAL), MAX_TO);
   check('the passkey Max asks the bundler once, for a 1-wei transfer (AA_MAX_PROBE_VALUE_WEI)',
     AA_MAX_PROBE_VALUE_WEI === 1n && estimates.length === 1 && estimates[0] === 1n, estimates.join(','));
-  check('…and reserves the NON-ZERO fee: reserved.fee = the 1-wei passkey quote\'s fee = gasTotal × maxFeePerGas',
+  check('…and reserves the NON-ZERO fee: reserved.fee = the 1-wei passkey quote\'s displayed fee = (gasTotal + its 1 % margin) × maxFeePerGas',
     details.reserved.fee === nonZeroFee && details.reserved.maxFeePerGas === nonZeroQuote.maxFeePerGas &&
       details.reserved.gasTotal === nonZeroQuote.callGasLimit + nonZeroQuote.verificationGasLimit + nonZeroQuote.preVerificationGas &&
-      details.reserved.fee === details.reserved.gasTotal * details.reserved.maxFeePerGas,
+      details.reserved.fee === (details.reserved.gasTotal + nonZeroQuote.gasMargin.margin) * details.reserved.maxFeePerGas,
     `${details.reserved.fee} vs ${nonZeroFee}`);
   check('…so Max = balance − the non-zero fee', details.amount === BAL - nonZeroFee, `${details.amount}`);
   const review = await preparePasskeyCalls(passkeyBundleWith(BAL), transfer(details.amount)).catch((e) => e);

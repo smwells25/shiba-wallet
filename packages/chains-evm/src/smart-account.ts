@@ -228,6 +228,61 @@ export function withDepositTopUpHeadroom(op: UserOperation, deposit: bigint, hea
   return op.verificationGasLimit + headroom;
 }
 
+/** The percentage padding of SmartAccountClientConfig.gasPaddingPct (100 or absent = the estimate as returned). */
+export type GasPaddingPct = NonNullable<SmartAccountClientConfig['gasPaddingPct']>;
+
+/**
+ * The gas limits SmartAccountClient signs for a bundler estimate, as one pure
+ * function (phase 29 item 1 (a)): every caller that needs to know what the
+ * client WOULD sign for an estimate (the client itself in
+ * buildUnsignedOperation, and a wallet's check before its device prompt)
+ * uses this, so the two cannot drift apart.
+ *
+ * In this order, exactly as the client has always done it:
+ *  1. each limit of `gas` is padded by its percentage in `gasPaddingPct`
+ *     (value × pct / 100, rounded down by bigint division; absent or 100
+ *     leaves the value as it is): callGasLimit by `call`,
+ *     verificationGasLimit and paymasterVerificationGasLimit (only when the
+ *     estimate has one) by `verification`, preVerificationGas by
+ *     `preVerification`;
+ *  2. the deposit top-up headroom (withDepositTopUpHeadroom), decided on the
+ *     PADDED limits at `op`'s fees: added to verificationGasLimit when
+ *     `depositTopUpVerificationGas` is above zero, `deposit` is not null
+ *     (null means "not read", and the operation then goes out as estimated),
+ *     the operation has no paymaster, and the deposit is below the padded
+ *     operation's required prefund.
+ *
+ * Every other field of `op` is kept. Nothing is read or signed here.
+ */
+export function signedGasLimits(
+  op: UserOperation,
+  gas: GasEstimate,
+  options: { gasPaddingPct?: GasPaddingPct; depositTopUpVerificationGas?: bigint; deposit: bigint | null },
+): UserOperation {
+  const pad = (value: bigint, pct: number | undefined): bigint =>
+    pct === undefined || pct === 100 ? value : (value * BigInt(pct)) / 100n;
+  const padding = options.gasPaddingPct;
+  let out: UserOperation = {
+    ...op,
+    callGasLimit: pad(gas.callGasLimit, padding?.call),
+    verificationGasLimit: pad(gas.verificationGasLimit, padding?.verification),
+    preVerificationGas: pad(gas.preVerificationGas, padding?.preVerification),
+    ...(gas.paymasterVerificationGasLimit !== undefined
+      ? {
+          paymasterVerificationGasLimit: pad(
+            gas.paymasterVerificationGasLimit,
+            padding?.verification,
+          ),
+        }
+      : {}),
+  };
+  const headroom = options.depositTopUpVerificationGas ?? 0n;
+  if (headroom > 0n && options.deposit !== null) {
+    out = { ...out, verificationGasLimit: withDepositTopUpHeadroom(out, options.deposit, headroom) };
+  }
+  return out;
+}
+
 /** getNonce(address,uint192) selector on the EntryPoint (nonce manager). */
 const GET_NONCE_SELECTOR = keccak_256(utf8ToBytes('getNonce(address,uint192)')).slice(0, 4);
 /** balanceOf(address) selector on the EntryPoint (StakeManager deposit). */
@@ -411,6 +466,38 @@ export class SmartAccountClient {
    */
   get depositTopUpVerificationGas(): bigint {
     return this.config.depositTopUpVerificationGas ?? 0n;
+  }
+
+  /**
+   * A copy of the configured gas padding (undefined when none), so callers
+   * that quote an operation separately can pad as the client does
+   * (signedGasLimits).
+   */
+  get gasPaddingPct(): GasPaddingPct | undefined {
+    return this.config.gasPaddingPct ? { ...this.config.gasPaddingPct } : undefined;
+  }
+
+  /**
+   * The operation this client would sign for the bundler estimate `gas` of
+   * the stub operation `op` (phase 29 item 1 (a)): the EntryPoint deposit is
+   * read exactly when buildUnsignedOperation reads it (no paymaster client
+   * and a non-zero depositTopUpVerificationGas; a failed read counts as not
+   * read), then signedGasLimits applies this client's padding and the
+   * headroom. buildUnsignedOperation itself calls this, so a caller that
+   * asks it about an estimate gets the limits the client signs for that
+   * estimate. Reads the deposit only; signs nothing.
+   */
+  async gasLimitsForEstimate(op: UserOperation, gas: GasEstimate): Promise<UserOperation> {
+    const topUpHeadroom = this.config.depositTopUpVerificationGas ?? 0n;
+    const deposit =
+      !this.paymasterClient && topUpHeadroom > 0n
+        ? await this.getEntryPointDeposit(op.sender).catch(() => null)
+        : null;
+    return signedGasLimits(op, gas, {
+      ...(this.config.gasPaddingPct ? { gasPaddingPct: this.config.gasPaddingPct } : {}),
+      depositTopUpVerificationGas: topUpHeadroom,
+      deposit,
+    });
   }
 
   /** The sender's EntryPoint deposit (StakeManager balanceOf), in wei. */
@@ -630,38 +717,17 @@ export class SmartAccountClient {
         this.config.estimateRetries ?? DEFAULT_ESTIMATE_RETRIES,
       );
     }
-    const pad = (value: bigint, pct: number | undefined): bigint =>
-      pct === undefined || pct === 100 ? value : (value * BigInt(pct)) / 100n;
-    const padding = this.config.gasPaddingPct;
-    op = {
-      ...op,
-      callGasLimit: pad(gas.callGasLimit, padding?.call),
-      verificationGasLimit: pad(gas.verificationGasLimit, padding?.verification),
-      preVerificationGas: pad(gas.preVerificationGas, padding?.preVerification),
-      ...(gas.paymasterVerificationGasLimit !== undefined
-        ? {
-            paymasterVerificationGasLimit: pad(
-              gas.paymasterVerificationGasLimit,
-              padding?.verification,
-            ),
-          }
-        : {}),
-    };
-
-    // Self-paid operations that must top up the EntryPoint deposit during
-    // validation get the configured verification headroom (see
-    // depositTopUpVerificationGas for the evidence). Decided on the padded
-    // limits, before signing, so the signed operation carries it.
-    // If the deposit cannot be read, the operation goes out as estimated
+    // The padding, then, for self-paid operations that must top up the
+    // EntryPoint deposit during validation, the configured verification
+    // headroom (see depositTopUpVerificationGas for the evidence), decided
+    // on the padded limits before signing, so the signed operation carries
+    // it. If the deposit cannot be read, the operation goes out as estimated
     // (the previous behaviour); a bundler refusal then still arrives
-    // verbatim as the error.
-    const topUpHeadroom = this.config.depositTopUpVerificationGas ?? 0n;
-    if (!this.paymasterClient && topUpHeadroom > 0n) {
-      const deposit = await this.getEntryPointDeposit(op.sender).catch(() => null);
-      if (deposit !== null) {
-        op = { ...op, verificationGasLimit: withDepositTopUpHeadroom(op, deposit, topUpHeadroom) };
-      }
-    }
+    // verbatim as the error. Phase 29 item 1 (a): this arithmetic lives in
+    // gasLimitsForEstimate / signedGasLimits (moved there unchanged, the
+    // same deposit read at the same point), so a wallet's check before its
+    // device prompt works out exactly what this would sign.
+    op = await this.gasLimitsForEstimate(op, gas);
 
     if (this.paymasterClient) {
       const finalData = await this.paymasterClient.getPaymasterData(

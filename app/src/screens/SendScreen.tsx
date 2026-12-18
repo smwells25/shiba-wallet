@@ -86,6 +86,7 @@ import {
   type AaGasEstimateSource,
   aaMaxAdjustmentSentence,
   aaQuoteHasPrePromptEstimate,
+  aaWorstCaseSentence,
   checkAaQuoteBeforeApproval,
   aaPreviewNote,
   aaRiskWarningTarget,
@@ -2134,10 +2135,7 @@ export function SendScreen({ route, navigation }: Props) {
             <Text style={[styles.hint, { color: theme.textMuted }]}>
               {quote.sponsored
                 ? t('send.aa.sponsoredNote')
-                : t('send.aa.worstCase', {
-                    gwei: exact(quote.maxFeePerGas, 9),
-                    gas: (quote.callGasLimit + quote.verificationGasLimit + quote.preVerificationGas).toString(),
-                  }) +
+                : aaWorstCaseSentence(quote, exact(quote.maxFeePerGas, 9)) +
                   // With an EntryPoint deposit the deposit pays first:
                   // AaDepositNote below says so instead of this sentence.
                   (quote.deposit !== undefined && quote.deposit > 0n ? '' : ` ${localize(AA_SELF_PAID_FEE_SENTENCE)}`)}

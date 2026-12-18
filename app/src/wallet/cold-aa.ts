@@ -21,6 +21,18 @@
 // through the userOpHash, so a bundler floor that rises before submission is
 // a refusal and a fresh request, never a reprice.
 //
+// THE GAS-ESTIMATE MARGIN (phase 29 item 1 (a)) means here what it means on
+// the Send screen, once: the confirm's worst-case fee is the quote's
+// estimate plus AA_GAS_ESTIMATE_MARGIN_PERCENT, the check before "Show"
+// (checkAaQuoteBeforeApproval) refuses a fresh estimate whose signed worst
+// case would be above it, and at "Show" the engine estimates once more and
+// fixes the limits, which signedFeeGuard accepts only at or below that fee.
+// From then on the limits cannot change (the owner's signature covers
+// them), so the margin plays no further part: the request's summary for the
+// off-line signer states the PREPARED operation's real worst case
+// (requiredPrefund), which is at most the fee the confirm showed, and the
+// submit's signedFeeGuard runs on that same operation again.
+//
 // The account: the watched owner's own Kernel v3.3 account at CREATE2 index
 // COLD_AA_ACCOUNT_INDEX (0; aa.ts explains the rule), with no paymaster and
 // no token fee (aa.ts createColdOwnerAaClient). EIP-7702, recovered,

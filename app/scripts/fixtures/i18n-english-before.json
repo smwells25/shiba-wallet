@@ -14395,6 +14395,11 @@
    "before": "Reminders, alerts and sent transactions",
    "en": "Reminders, alerts, requests from connected apps that the wallet sent, speed-ups and cancellations",
    "why": "Phase 24 (the Solana-pass fix slice): Home's Inbox link hint carried the same claim (sent transactions), which a send from the Send screen never adds; it now names what is listed, as the reworded inbox intro does."
+  },
+  "send.aa.worstCase": {
+   "before": "Worst case at {gwei} gwei max fee × {gas} gas (bundler eth_estimateUserOperationGas).",
+   "en": "Worst case at {gwei} gwei max fee × {gas} gas: the gas limits from the bundler’s estimate ({estimate} gas) plus a {percent}% margin ({margin} gas) in case the estimate moves slightly before signing. Nothing above this amount is ever signed. The margin is not part of the signed operation, so it is never charged.",
+   "why": "Phase 29 item 1 (a) (pass p28-emu5 finding 1): a self-paid smart-account quote's worst-case fee now carries a stated margin over the bundler's gas estimate (aa.ts AA_GAS_ESTIMATE_MARGIN_PERCENT), so the sentence states the estimate, the margin and its percentage, and the product; that nothing above the amount is ever signed; and that the margin is not part of the signed operation and is never charged."
   }
  }
 }

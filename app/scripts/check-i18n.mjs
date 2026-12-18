@@ -287,6 +287,8 @@ const INBOX_WORDING_CHANGED = ['inbox.intro', 'inbox.empty'];
 // are new; the inbox's PIN note, the Open-the-inbox hint and Home's Inbox hint were reworded like the intro.
 const SOLANA_FIX_NEW = ['banner.solanaDevnet', 'home.solanaTokens.fee', 'readiness.solanaDevnet', 'send.maxAdjustmentGas', 'send.maxAdjustmentBalance'];
 const INBOX_NOTES_CHANGED = ['inbox.pinNote', 'settings.openInbox.hint', 'home.link.inbox.hint'];
+// Phase 29 item 1 (a): the smart-account worst-case sentence was reworded to state the gas-estimate margin.
+const AA_MARGIN_CHANGED = ['send.aa.worstCase'];
 // Phase 24, the smart-account trim slice: the smart-account Max's two sentences for a lowering the fee did not cause
 // (more gas than Max reserved; a lower balance), the smart-account forms of the two send.* sentences above.
 const AA_TRIM_NEW = ['aa.maxAdjustmentGas', 'aa.maxAdjustmentBalance'];
@@ -634,8 +636,9 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
     check('…mutant caught: a Spanish name-token line missing', !ensOk(en, { ...es, 'nft.ens.handover': undefined }));
     check('…mutant caught: a placeholder dropped from a Spanish line', !ensOk(en, { ...es, 'nft.ens.is': es['nft.ens.is'].replace('{name}', 'el nombre') }));
   }
-  check('the changed entries are exactly the transaction-notes line (reworded for the records backup), the watch-only notice (reworded for the off-line signer), the bridge readiness reason (CCTP sent, phase 23), the records-backup note (smart-account recovery records, pass p23-build) the three CCTP time sentences (the measured spread, pass p23-bridge-recheck) and the inbox intro and empty line (what is listed, phase 24 item 4) and the inbox PIN note and the two inbox link hints (the same rewording, the Solana-pass fix slice), each with its reason',
-    JSON.stringify(Object.keys(FIXTURE.changed ?? {})) === JSON.stringify(['activity.note.privacy', 'notice.watchOnly', 'readiness.bridge.reason', 'recordsBackup.what', ...CCTP_TIME_CHANGED, ...INBOX_WORDING_CHANGED, ...INBOX_NOTES_CHANGED]) &&
+  check('the changed entries are exactly the transaction-notes line (reworded for the records backup), the watch-only notice (reworded for the off-line signer), the bridge readiness reason (CCTP sent, phase 23), the records-backup note (smart-account recovery records, pass p23-build) the three CCTP time sentences (the measured spread, pass p23-bridge-recheck) and the inbox intro and empty line (what is listed, phase 24 item 4) and the inbox PIN note and the two inbox link hints (the same rewording, the Solana-pass fix slice) and the smart-account worst-case sentence (the gas-estimate margin, phase 29 item 1 (a)), each with its reason',
+    JSON.stringify(Object.keys(FIXTURE.changed ?? {})) === JSON.stringify(['activity.note.privacy', 'notice.watchOnly', 'readiness.bridge.reason', 'recordsBackup.what', ...CCTP_TIME_CHANGED, ...INBOX_WORDING_CHANGED, ...INBOX_NOTES_CHANGED, ...AA_MARGIN_CHANGED]) &&
+      AA_MARGIN_CHANGED.every((id) => typeof FIXTURE.changed[id].why === 'string' && FIXTURE.changed[id].why.length > 0) &&
       en['activity.note.privacy'] === 'Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. A records backup (Settings → Records backup) includes them, and your recovery phrase restores them from it. Hide amounts does not hide them.');
   // Pass p22a: the shared watch-only notice no longer says the wallet cannot
   // send for the address (the off-line signer screen prepares sends for it,
@@ -2466,6 +2469,18 @@ function caught(name, wasCaught) {
       !['inbox.pinNote', 'inbox.passphraseNote', 'settings.openInbox.hint', 'home.link.inbox.hint'].some((id) => /sent transactions|transacciones enviadas/.test(en[id] + es[id])));
   check('…mutant caught: the old inbox PIN note restored',
     fixtureProblems({ ...en, 'inbox.pinNote': FIXTURE.changed['inbox.pinNote'].before }, FIXTURE).length === 1);
+  // Phase 29 item 1 (a): the worst-case sentence states the estimate, the margin
+  // (its percentage a placeholder filled from aa.ts AA_GAS_ESTIMATE_MARGIN_PERCENT,
+  // never a literal) and the product; the Spanish draft has the same placeholders.
+  {
+    const id = 'send.aa.worstCase';
+    const ph = (x) => (x.match(/\{[a-zA-Z]+\}/g) ?? []).sort().join();
+    check('phase 29 item 1 (a): the worst-case sentence (exact English) states the estimate, the margin from a placeholder and the product; the Spanish draft has the same placeholders and no literal percentage',
+      en[id] === FIXTURE.changed[id].en &&
+        en[id] === 'Worst case at {gwei} gwei max fee × {gas} gas: the gas limits from the bundler’s estimate ({estimate} gas) plus a {percent}% margin ({margin} gas) in case the estimate moves slightly before signing. Nothing above this amount is ever signed. The margin is not part of the signed operation, so it is never charged.' &&
+        ph(es[id]) === ph(en[id]) && ph(en[id]) === '{estimate},{gas},{gwei},{margin},{percent}' && !/\d\s?%/.test(en[id] + es[id]));
+    check('…mutant caught: the old worst-case sentence restored', fixtureProblems({ ...en, [id]: FIXTURE.changed[id].before }, FIXTURE).length === 1);
+  }
   const q = (reason) => ({ amount: 5n, maxAdjustment: { requested: 9n, ...(reason ? { reason } : {}) } });
   const wei = (v) => `${v} wei`;
   check('the Max sentences: "fee" and no reason keep the old sentence; "gas" and "balance" have their own, and neither says the network fee rose',

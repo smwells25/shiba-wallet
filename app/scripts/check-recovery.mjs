@@ -71,6 +71,8 @@ import {
 import { ethers } from 'ethers';
 import {
   AA_DEPOSIT_TOPUP_VERIFICATION_GAS,
+  AA_GAS_ESTIMATE_MARGIN_PERCENT,
+  AaFeeRoseError,
   RECOVERED_7702_CONFLICT,
   ROTATION_TARGET_HAS_OTHER_ACCOUNT,
   createAaClient,
@@ -852,10 +854,16 @@ console.log('check-recovery: recovery on a new wallet (no delay)');
   const engineOp = { sender: op.sender, nonce: BigInt(op.nonce), callData: toBytes(op.callData), callGasLimit: BigInt(op.callGasLimit), verificationGasLimit: BigInt(op.verificationGasLimit), preVerificationGas: BigInt(op.preVerificationGas), maxFeePerGas: BigInt(op.maxFeePerGas), maxPriorityFeePerGas: BigInt(op.maxPriorityFeePerGas), signature: new Uint8Array(0) };
   const opHash = getUserOpHash(engineOp, ENTRYPOINT_V07, CHAIN_ID);
   check('op signature = A’s approval || B’s EIP-191 signature over the userOpHash (ethers)', sig.length === 130 && ethers.hexlify(sig.slice(0, 65)) === toHex(sigA) && same(ethers.verifyMessage(opHash, ethers.hexlify(sig.slice(65))), wB.address) && typeof userOpHash === 'string');
-  check('guardian quote: the submitted worst case equals the displayed one (fees exact, deposit top-up headroom mirrored)',
+  // Phase 29 item 1 (a): the displayed fee is the estimate's 0x111 + 0x222 +
+  // 40,000 (headroom, deposit 0) + 0x333 = 41,638 gas plus the 1 % margin
+  // (416.38, rounded up to 417); with the estimate unchanged the submitted
+  // worst case is that fee less the margin.
+  check('guardian quote: the submitted limits are the displayed ones (fees exact, deposit top-up headroom mirrored) and its worst case is the displayed fee less the 1 % margin (417 gas)',
     BigInt(op.maxFeePerGas) === quote.maxFeePerGas && BigInt(op.maxPriorityFeePerGas) === quote.maxPriorityFeePerGas &&
       BigInt(op.verificationGasLimit) === quote.verificationGasLimit &&
-      (BigInt(op.callGasLimit) + BigInt(op.verificationGasLimit) + BigInt(op.preVerificationGas)) * BigInt(op.maxFeePerGas) === quote.fee,
+      quote.gasMargin?.estimateGasTotal === 41_638n && quote.gasMargin?.margin === 417n && quote.gasMargin?.percent === AA_GAS_ESTIMATE_MARGIN_PERCENT &&
+      quote.fee === (41_638n + 417n) * quote.maxFeePerGas &&
+      (BigInt(op.callGasLimit) + BigInt(op.verificationGasLimit) + BigInt(op.preVerificationGas)) * BigInt(op.maxFeePerGas) === quote.fee - 417n * quote.maxFeePerGas,
     `${op.verificationGasLimit} vs ${quote.verificationGasLimit}`);
   const wrongSigner = await caught(() => submitGuardianRecovery({ quote, node, bundler, chainId: CHAIN_ID, signer: gA }));
   check('submission refuses a signer other than the quoted guardian', wrongSigner && /prepared for guardian/.test(wrongSigner.message));
@@ -916,7 +924,7 @@ console.log('check-recovery: recovery on a new wallet (no delay)');
       isImpossibleGasEstimateError(refusedAt) && zb2.inner.calls.every((c) => c.method !== 'eth_sendUserOperation') && aaPreCheckedEstimateFor(pq2) === undefined, refusedAt?.message);
     // MUTANT on recovery.ts: the registration removed (a submission had no pre-prompt estimate before this slice).
     const recSource = readFileSync(new URL('../src/wallet/recovery.ts', import.meta.url), 'utf8');
-    const regAnchor = '  registerPrePromptEstimate(quote, () =>\n';
+    const regAnchor = '  registerPrePromptEstimate(\n    quote,\n';
     if (!recSource.includes(regAnchor)) throw new Error('mutation anchor not found (the guardian pre-prompt registration)');
     const recDir = new URL('../src/wallet/', import.meta.url);
     const mutantDir = new URL(`./.mutants-recovery-${process.pid}/`, import.meta.url);
@@ -925,11 +933,60 @@ console.log('check-recovery: recovery on a new wallet (no delay)');
     mk(mutantDir, { recursive: true });
     const mFile = new URL('m1-recovery.ts', mutantDir);
     writeFileSync(mFile, recSource
-      .replace(regAnchor, '  void ((_q, _f) => null)(quote, () =>\n')
+      .replace(regAnchor, '  void ((_q, _f, _c) => null)(\n    quote,\n')
       .replace(/(from\s+)'(\.{1,2}\/[^']+)'/g, (_m, kw, spec) => `${kw}'${new URL(spec, recDir).href}'`));
     const mRec = await import(mFile.href);
     const mq = await mRec.prepareGuardianSubmission({ node, bundler: fakeBundler(), chainId: CHAIN_ID, request: progress.request, approvals: approvalsB, submitter: gB.address });
     check('MUTANT (the guardian registration removed) is caught: the submission has no pre-prompt estimate (the checks above would fail)', aaQuoteHasPrePromptEstimate(mq) === false);
+
+    // Phase 29 item 1 (a): the guardian submission carries the margin. A fresh
+    // estimate grown by exactly the margin (417 gas) passes the check before
+    // the device prompt and is submitted with the fresh limits at exactly the
+    // displayed fee; one gas more is refused by that check, before the
+    // prompt, through the client submitGuardianRecovery signs with.
+    const growable = (inner) => {
+      const t = async (method, params) => {
+        if (method === 'eth_estimateUserOperationGas' && t.grow) {
+          const e = await inner(method, params);
+          return { ...e, verificationGasLimit: '0x' + (BigInt(e.verificationGasLimit) + t.grow).toString(16) };
+        }
+        return inner(method, params);
+      };
+      t.grow = 0n;
+      t.inner = inner;
+      return t;
+    };
+    const gb = growable(fakeBundler());
+    const gq = await prepareGuardianSubmission({ node, bundler: gb, chainId: CHAIN_ID, request: progress.request, approvals: approvalsB, submitter: gB.address });
+    gb.grow = 417n;
+    const gCheck = await caught(() => checkAaQuoteBeforeApproval(gb, gq));
+    const gSent = await submitGuardianRecovery({ quote: gq, node, bundler: gb, chainId: CHAIN_ID, signer: gB }).then((x) => x, (e) => e);
+    const gop = gb.inner.lastOp;
+    check('phase 29 item 1 (a): a guardian estimate grown by exactly the margin passes the pre-prompt check and is submitted with the fresh limits, its worst case exactly the displayed fee',
+      gCheck === null && typeof gSent?.userOpHash === 'string' && gop && BigInt(gop.verificationGasLimit) === 0x222n + AA_DEPOSIT_TOPUP_VERIFICATION_GAS + 417n &&
+        (BigInt(gop.callGasLimit) + BigInt(gop.verificationGasLimit) + BigInt(gop.preVerificationGas)) * BigInt(gop.maxFeePerGas) === gq.fee,
+      gCheck?.message ?? gSent?.message);
+    const gb2 = growable(fakeBundler());
+    const gq2 = await prepareGuardianSubmission({ node, bundler: gb2, chainId: CHAIN_ID, request: progress.request, approvals: approvalsB, submitter: gB.address });
+    gb2.grow = 418n;
+    const gOver = await caught(() => checkAaQuoteBeforeApproval(gb2, gq2));
+    check('phase 29 item 1 (a): one gas more (418) is refused BEFORE the device prompt (AaFeeRoseError "gas"), nothing signed or sent, no estimate kept',
+      gOver instanceof AaFeeRoseError && gOver.reason === 'gas' && gb2.inner.calls.every((c) => c.method !== 'eth_sendUserOperation') &&
+        aaPreCheckedEstimateFor(gq2) === undefined, gOver?.message);
+    // MUTANT on recovery.ts: the guardian quote without the margin.
+    const marginAnchor = '    marginPercent: aaGasEstimateMarginPercentFor(args.chainId),\n';
+    if (!recSource.includes(marginAnchor)) throw new Error('mutation anchor not found (the guardian quote margin)');
+    const mFile2 = new URL('m2-recovery.ts', mutantDir);
+    writeFileSync(mFile2, recSource
+      .replace(marginAnchor, '    marginPercent: 0n,\n')
+      .replace(/(from\s+)'(\.{1,2}\/[^']+)'/g, (_m, kw, spec) => `${kw}'${new URL(spec, recDir).href}'`));
+    const mRec2 = await import(mFile2.href);
+    const gb3 = growable(fakeBundler());
+    const mq2 = await mRec2.prepareGuardianSubmission({ node, bundler: gb3, chainId: CHAIN_ID, request: progress.request, approvals: approvalsB, submitter: gB.address });
+    gb3.grow = 417n;
+    const mOver = await caught(() => checkAaQuoteBeforeApproval(gb3, mq2));
+    check('MUTANT (the guardian quote without the margin) is caught: its fee is the bare worst case and a growth of 417 gas is refused (the real module accepts it)',
+      mq2.fee === 41_638n * mq2.maxFeePerGas && mOver instanceof AaFeeRoseError && mOver.reason === 'gas', mOver?.message);
   }
 
   // After inclusion: attach only after the on-chain owner check.
@@ -1401,7 +1458,7 @@ console.log('check-recovery: owner rotation ("Change owner")');
     const expectedVgl = 0x222n + (expectHeadroom ? AA_DEPOSIT_TOPUP_VERIFICATION_GAS : 0n);
     check(`${label}: quote verificationGasLimit ${expectedVgl}, worst-case fee includes it`,
       rotation.quote.verificationGasLimit === expectedVgl &&
-      rotation.quote.fee === (0x111n + expectedVgl + 0x333n) * rotation.quote.maxFeePerGas);
+      rotation.quote.fee === (0x111n + expectedVgl + 0x333n + (0x111n + expectedVgl + 0x333n + 99n) / 100n) * rotation.quote.maxFeePerGas);
     await submitOwnerRotation({ rotation, chain: M, store, submit: (q) => sendAa(bundle, owner, q) });
     const sentOp = fromRpc(bundler.lastOp);
     check(`${label}: SUBMITTED op has verificationGasLimit ${expectedVgl} (call 0x111, pre-verification 0x333 unchanged), signed by the current owner over that exact op`,
