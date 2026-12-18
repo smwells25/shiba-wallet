@@ -363,3 +363,12 @@ lanes on the Send screen; two small fixes found by p29-B (a phrase typed
 with the iOS double-space full stop fails the import; importPrivateKey's
 derivation without a signet output); item 5, the Spanish sweep; one
 Android emulator pass for everything not yet seen on a device; item 6.
+
+Phase 30 preparation (asked for by the Chairperson on 2026-12-18): an
+evaluation of the Personal Agent Protocol ("Poppy", Sierra and Meta,
+version 1.0 of 2026-11-14) with the wallet.
+docs/PERSONAL_AGENT_PROTOCOL.md holds what was read, five possible
+shapes, a proposed plan (its section 8, NOT approved) and five decisions
+for the Chairperson (its section 9). No phase 30 work starts before a
+plan is approved, and nobody posts to the protocol's GitHub repository:
+speaking upstream is the Chairperson's decision.
