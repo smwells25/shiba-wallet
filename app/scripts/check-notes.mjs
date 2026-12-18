@@ -622,11 +622,11 @@ console.log('One tap on Done saves the note and closes (emulator pass of 2026-10
   const settingsScroll = (src) => persistsTaps(openingTag(src, src.indexOf('<ScrollView\n      ref={scrollRef}')));
   check('Settings: the screen\'s scroll view passes taps through (its fields are inside child components)', settingsScroll(SETTINGS));
   const FORM_TAGS = [
-    ['src/screens/LendScreen.tsx', '<ScrollView key="lend-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">'],
+    ['src/screens/LendScreen.tsx', '<ScrollView key="lend-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>'],
     ['src/screens/StakingScreen.tsx', '<ScrollView key="staking-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">'],
     ['src/screens/SolanaTokenSendScreen.tsx', '<ScrollView key="spl-send-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">'],
-    ['src/screens/TokensScreen.tsx', '<ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">'],
-    ['src/screens/SolanaTokensScreen.tsx', '<ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">'],
+    ['src/screens/TokensScreen.tsx', '<ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>'],
+    ['src/screens/SolanaTokensScreen.tsx', '<ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>'],
   ];
   for (const [rel, tag] of FORM_TAGS) {
     const src = readSrc(rel);
@@ -634,6 +634,40 @@ console.log('One tap on Done saves the note and closes (emulator pass of 2026-10
       src.includes(tag) && swallowingScrollViews(src.replace(tag, tag.replace(' keyboardShouldPersistTaps="handled"', '')), rel).length === 1);
   }
   check('MUTANT (Settings back on the default tap handling) is caught', !settingsScroll(SETTINGS.replace('      keyboardShouldPersistTaps="handled"\n', '')));
+  // Phase 29 item 4 (pass p29-B, iOS 26.5 Simulator): on these forms the
+  // focused field stayed under the keyboard (and on Tokens a drag did not bring
+  // it up). automaticallyAdjustKeyboardInsets (iOS only; React Native 0.86.3
+  // ScrollView.d.ts 360; the reasons are on ImportKeyScreen.tsx) scrolls the
+  // focused field above the keyboard and adds the keyboard's height as bottom
+  // inset, so the button under the field is one drag away with the keyboard
+  // open. Android's view config does not carry the prop.
+  const KEYBOARD_INSET_FORMS = [
+    ['src/screens/ImportKeyScreen.tsx', null],
+    ['src/screens/TokensScreen.tsx', null],
+    ['src/screens/SolanaTokensScreen.tsx', null],
+    ['src/screens/LendScreen.tsx', '<ScrollView key="lend-form"'],
+    ['src/screens/BridgeScreen.tsx', '<ScrollView key="bridge-form"'],
+    ['src/screens/ContactsScreen.tsx', null],
+    ['src/screens/SettingsScreen.tsx', '<ScrollView\n      ref={scrollRef}'],
+  ];
+  /** The opening tag of the form's scroll view: the one named, or the file's only ScrollView. */
+  const formScrollTag = (src, marker) => {
+    if (marker === null) {
+      const opens = src.split('<ScrollView').length - 1;
+      return opens === 1 ? openingTag(src, src.indexOf('<ScrollView')) : '';
+    }
+    return src.includes(marker) ? openingTag(src, src.indexOf(marker)) : '';
+  };
+  const insetsOn = (tag) => /\sautomaticallyAdjustKeyboardInsets(\s|>)/.test(tag) && !/automaticallyAdjustKeyboardInsets=\{false\}/.test(tag);
+  const missingInsets = KEYBOARD_INSET_FORMS.filter(([rel, marker]) => !insetsOn(formScrollTag(readSrc(rel), marker))).map(([rel]) => rel);
+  check('the forms seen with the field under the iOS keyboard (Import a private key, Tokens, Solana tokens, Lend, Bridge, Contacts, Settings) scroll the focused field above it (automaticallyAdjustKeyboardInsets)',
+    missingInsets.length === 0, missingInsets);
+  for (const [rel, marker] of KEYBOARD_INSET_FORMS) {
+    const src = readSrc(rel);
+    const tag = formScrollTag(src, marker);
+    const mutated = src.replace(tag, tag.replace(/\s+automaticallyAdjustKeyboardInsets(?=\s|>)/, ''));
+    check(`MUTANT (${rel} without automaticallyAdjustKeyboardInsets) is caught`, tag !== '' && mutated !== src && !insetsOn(formScrollTag(mutated, marker)));
+  }
   check('the sweep reads a tag whose props hold an arrow function to its real end (the Name screen\'s scroll view)',
     persistsTaps(openingTag(readSrc('src/screens/HandleScreen.tsx'), readSrc('src/screens/HandleScreen.tsx').indexOf('<ScrollView\n      key="handle-main"'))));
 }

@@ -79,6 +79,13 @@ export function ImportScreen() {
           autoCapitalize="none"
           autoCorrect={false}
           autoComplete="off"
+          // Pass p29-B, iOS 26.5 Simulator: with autoCorrect off but
+          // spellCheck unset (UITextSpellCheckingTypeDefault,
+          // RCTTextInputUtils.mm 87-91) the keyboard still offered word
+          // completions above the keys for a typed phrase word; with
+          // spellCheck={false} (TextInput.d.ts 211; iOS only) it offered
+          // none. Not checked on a real iPhone.
+          spellCheck={false}
           placeholder="Enter your 12–24 word recovery phrase, separated by spaces"
           placeholderTextColor={theme.textMuted}
           value={input}

@@ -1090,9 +1090,11 @@ export function BridgeScreen({ navigation }: Props) {
   // React Native's default ('never') spends that tap on closing the keyboard, so the first tap on the provider row
   // after typing an amount chose nothing and Get quotes and Review stayed disabled. 'handled' is what the Swap form
   // and the note views use (components/TransactionNoteField.tsx NOTE_VIEW_SCROLL_PROPS); a tap on empty space still
-  // closes the keyboard.
+  // closes the keyboard. automaticallyAdjustKeyboardInsets (iOS only; see ImportKeyScreen.tsx) keeps the focused
+  // amount field above the keyboard and the provider rows and Get quotes one drag away with the keyboard open (seen in
+  // the iOS Simulator, pass p29-B); Android ignores it.
   return (
-    <ScrollView key="bridge-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView key="bridge-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
       <Text style={[styles.hint, { color: theme.text }]}>{localize(BRIDGE_INTRO)}</Text>
       <Text accessibilityRole="header" style={[styles.label, { color: theme.textMuted }]}><T>Asset to bridge</T></Text>

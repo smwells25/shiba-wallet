@@ -206,6 +206,10 @@ export function ContactsScreen(_props: Props) {
       style={screenStyle(theme)}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
+      // iOS: the focused field of the add form is scrolled above the keyboard
+      // and Save contact stays one drag away (see ImportKeyScreen.tsx; seen in
+      // the iOS Simulator, pass p29-B). Android ignores the prop.
+      automaticallyAdjustKeyboardInsets
     >
       <Text style={[styles.hint, { color: theme.textMuted }]}>
         Named addresses for sending. A contact name is shown only when a

@@ -785,8 +785,11 @@ export function LendScreen({ navigation }: Props) {
   const reserve = current?.state ?? null;
   const loadError = current?.error ?? null;
   const amountLabel = t('send.field.amount', { symbol: asset.symbol });
+  // iOS: automaticallyAdjustKeyboardInsets keeps the focused amount field above
+  // the keyboard and Max and Review one drag away (see ImportKeyScreen.tsx;
+  // seen in the iOS Simulator, pass p29-B). Android ignores the prop.
   return (
-    <ScrollView key="lend-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView key="lend-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
       <LendIntro deployment={deployment} theme={theme} />
 

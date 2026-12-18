@@ -2262,6 +2262,11 @@ export function SettingsScreen({ navigation, route }: Props) {
       style={screenStyle(theme)}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
+      // iOS: a focused field is scrolled above the keyboard and the button
+      // under it is one drag away (see ImportKeyScreen.tsx; seen in the iOS
+      // Simulator for the new-account name and the backup-word fields, pass
+      // p29-B). Android ignores the prop.
+      automaticallyAdjustKeyboardInsets
       onScrollBeginDrag={() => {
         pendingSection.current = null;
       }}

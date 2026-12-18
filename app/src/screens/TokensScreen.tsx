@@ -289,8 +289,15 @@ export function TokensScreen({ navigation }: Props) {
 
   const needsManualEntry = preview !== null && fetchedSymbol === '';
 
+  // Pass p28-ios3: in the iOS 26.5 Simulator the address field and "Look up
+  // token" stayed under the keyboard and a drag did not bring them up.
+  // automaticallyAdjustKeyboardInsets (iOS only; the reasons and sources are
+  // on ImportKeyScreen.tsx) adds the keyboard's height as bottom inset and
+  // scrolls the focused field above it; the button is then one drag away with
+  // the keyboard still open (seen in the Simulator, pass p29-B). Android
+  // ignores the prop.
   return (
-    <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <View style={styles.section}>
         <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Tracked tokens on {evmChain.label}</Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>

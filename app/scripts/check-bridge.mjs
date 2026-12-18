@@ -3088,7 +3088,8 @@ console.log('check-bridge: pass p23-cctp-recheck — usedNonces decides the mint
 
   // Source pins on the screen.
   const scr = source('src/screens/BridgeScreen.tsx');
-  const FORM_SCROLL = '<ScrollView key="bridge-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">';
+  // Pass p29-B added automaticallyAdjustKeyboardInsets (iOS; checked in check-notes.mjs).
+  const FORM_SCROLL = '<ScrollView key="bridge-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>';
   const AA_BOUND = 'const prepared = await withBridgeQuoteDeadline(\n          (async () => {\n            const p = await quotePlan(amount, chosenProvider, aaUrl);\n            return { p, q: await prepareBridgeAa(bundle, account.address, p) };\n          })(),\n        );';
   const EOA_BOUND = 'const outcome = await withBridgeQuoteDeadline(callWithFailover(start, async (ep) => {';
   const ROW_BOUND = 'const { value } = await withBridgeQuoteDeadline(callWithFailover(start, (ep) => quotePlan(amount, row.id, ep.url)));';
@@ -3108,7 +3109,7 @@ console.log('check-bridge: pass p23-cctp-recheck — usedNonces decides the mint
   };
   check('p28-emu3 (source): the form keeps taps while the keyboard is open, Review (both paths) and each Get quotes row are bounded, the quote is used only from the bound, and the line sits right above Get quotes',
     pinsOk(scr));
-  check('MUTANT (the form back on the default tap handling) is caught by the source pin', !pinsOk(scr.replace(' keyboardShouldPersistTaps="handled">', '>')));
+  check('MUTANT (the form back on the default tap handling) is caught by the source pin', !pinsOk(scr.replace(FORM_SCROLL, FORM_SCROLL.replace(' keyboardShouldPersistTaps="handled"', ''))));
   check('MUTANT (the regular-account Review unbounded) is caught by the source pin',
     !pinsOk(scr.replace(EOA_BOUND, 'const outcome = await (callWithFailover(start, async (ep) => {')));
   check('MUTANT (a Get quotes row unbounded) is caught by the source pin',

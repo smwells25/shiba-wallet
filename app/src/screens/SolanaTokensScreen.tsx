@@ -190,8 +190,12 @@ export function SolanaTokensScreen({ navigation }: Props) {
 
   const sendRefusal = network ? splSendGate(network) : null;
 
+  // iOS: the focused mint field is scrolled above the keyboard and the rest of
+  // the form stays reachable by a drag (automaticallyAdjustKeyboardInsets; see
+  // ImportKeyScreen.tsx; seen in the iOS Simulator, pass p29-B). Android
+  // ignores the prop.
   return (
-    <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <SolanaDevnetBanner chainId={SOLANA_SLOT_CHAIN_ID} />
       <View style={styles.section}>
         <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>

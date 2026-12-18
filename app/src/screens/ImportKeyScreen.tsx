@@ -125,36 +125,54 @@ export function ImportKeyScreen({ navigation }: Props) {
 
   return (
     <KeyboardAvoidingView style={screenStyle(theme)} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      {/* Pass p28-ios3: in the iOS 26.5 Simulator the focused field stayed
+          under the keyboard although this KeyboardAvoidingView pads on iOS
+          (most likely because its padding is worked out from its onLayout
+          frame, which is relative to its parent and leaves out the navigation
+          header above it: KeyboardAvoidingView.js _relativeKeyboardHeight).
+          automaticallyAdjustKeyboardInsets
+          (iOS; React Native 0.86.3 ScrollView.d.ts 360, "adjust its
+          contentInset and scrollViewInsets when the Keyboard changes its
+          size") makes the native scroll view measure the keyboard in window
+          coordinates, add that much bottom inset and scroll the focused field
+          above the keyboard (RCTScrollViewComponentView.mm 187-236), so the
+          rest of the form can be dragged up with the keyboard still open.
+          Seen working in the Simulator in pass p29-B. Android ignores the
+          prop (it is not among the Android view config's attributes,
+          ScrollViewNativeComponent.js) and the KeyboardAvoidingView has no
+          behavior there, so Android is unchanged. */}
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>Import a private key</Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>{IMPORT_KEY_INTRO}</Text>
         <ImportedKeyNotice />
         <WarningBox>{IMPORT_KEY_TRUST_WARNING}</WarningBox>
 
         <Text {...fieldLabel('name', 'Account name (optional)').label} style={[styles.label, { color: theme.text }]}>Account name (optional)</Text>
-        {/* Pass p24-ioskey found iOS's "Passwords" bar above this field (in
-            the iOS 26.5 Simulator), most likely because iOS read it, untagged
-            beside the secure key field, as the user-name half of a login.
-            Apple's "About the Password AutoFill workflow": "If you haven't
-            tagged the input field, the system uses heuristics to identify
-            the view's type". Of the content types React Native 0.86.3 lists
-            (TextInput.d.ts 219–266), "username" is Apple's "an account or
-            login name" — a credential, the wrong tag here — and "name" is a
-            person's name; Apple defines UITextContentType.nickname as "the
-            content in a text input area as a nickname", the closest to a
-            label the user chooses for an account, and not a credential type
-            (Apple's "Enabling Password AutoFill on a text input view" lists
-            only user name, password, new password and one-time code). React
-            Native maps "nickname" to UITextContentTypeNickname
-            (RCTTextInputUtils.mm 206). iOS only; Android ignores the prop.
-            Not yet seen in the Simulator: that the tag removes the bar is an
-            inference, and iOS may still offer a nickname from the owner's
-            own contact card. */}
+        {/* Keeping this form out of iOS Password AutoFill. Pass p24-ioskey
+            found iOS's "Passwords" bar above this field (iOS 26.5 Simulator),
+            and pass p28-ios3 found it still there after the field was tagged
+            UITextContentType.nickname (commit cfb9f39), over this field and
+            over the key field below. Apple's "Enabling Password AutoFill on a
+            text input view" says the heuristics "assume the user name and
+            password inputs are on the same page", and "About the Password
+            AutoFill workflow": "If you haven't tagged the input field, the
+            system uses heuristics to identify the view's type". A plain text
+            field above a secure one is read as a login form, and a nickname
+            tag does not take the field out of it. Tagged
+            UITextContentType.oneTimeCode (RCTTextInputUtils.mm 216, as on the
+            key field and the backup-word and passphrase fields), the bar was
+            gone from BOTH fields in the iOS 26.5 Simulator (pass p29-B). An
+            account name is not a one-time code; the tag is used only to keep
+            a password manager away from this form. Seen in the Simulator only:
+            on a real iPhone iOS could still offer a security code from an SMS
+            above this field (Apple: the QuickType bar shows such a code "for
+            up to three minutes after it has been received"). iOS only; Android
+            ignores textContentType. */}
         <TextInput
           {...fieldLabel('name', 'Account name (optional)').input}
           value={name}
           onChangeText={setName}
-          textContentType="nickname"
+          textContentType="oneTimeCode"
           maxLength={MAX_ACCOUNT_NAME_LENGTH * 2}
           placeholder="Imported N"
           placeholderTextColor={theme.textMuted}

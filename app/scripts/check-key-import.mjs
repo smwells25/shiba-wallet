@@ -1130,29 +1130,66 @@ console.log('check-key-import: honesty and input hygiene in the screens (source 
   };
   check('key field: password field, no autocorrect, autocomplete, autofill or spell-check, tagged textContentType="oneTimeCode" to stay out of iOS Password AutoFill',
     keyFieldKeptFromPasswords(imp), keyFieldOf(imp).slice(0, 400));
+  // The mutant edits the key field's own tag (the name field above carries
+  // the same tag since pass p29-B, so a whole-file replace would hit it first).
+  const inKeyField = (screen, from, to) => screen.replace(keyFieldOf(screen), keyFieldOf(screen).replace(from, to));
   check('mutant caught: the key field back on textContentType="none" (an untagged secure field iOS may offer to save in Passwords)',
-    !keyFieldKeptFromPasswords(imp.replace('          textContentType="oneTimeCode"\n', '          textContentType="none"\n')));
+    !keyFieldKeptFromPasswords(inKeyField(imp, '          textContentType="oneTimeCode"\n', '          textContentType="none"\n')));
   check('mutant caught: the key field loses secure entry (the key would show in clear)',
     !keyFieldKeptFromPasswords(imp.replace(/\n(\s*)secureTextEntry\n/, '\n')));
-  // Phase 25 item 0d: pass p24-ioskey saw iOS's Passwords bar above the
-  // "Account name (optional)" field (most likely read, untagged, as the
-  // user-name half of a login beside the secure key field). Tagged
-  // UITextContentType.nickname (RCTTextInputUtils.mm 206; Apple: "the
-  // content in a text input area as a nickname"), not "username" (Apple: "an
-  // account or login name", a credential) and not left untagged.
+  // Phase 25 item 0d tagged the "Account name (optional)" field
+  // UITextContentType.nickname after pass p24-ioskey saw iOS's Passwords bar
+  // above it; pass p28-ios3 saw the bar still there, over this field and over
+  // the key field. Apple ("Enabling Password AutoFill on a text input view"):
+  // the heuristics "assume the user name and password inputs are on the same
+  // page", so a plain text field above a secure one reads as a login form.
+  // Pass p29-B tagged the name field UITextContentType.oneTimeCode
+  // (RCTTextInputUtils.mm 216), the tag that keeps the key, backup-word and
+  // passphrase fields out of the heuristics, and in the iOS 26.5 Simulator the
+  // bar was gone from both fields (nickname, the old tag, still showed it).
   const nameFieldOf = (screen) => screen.slice(screen.indexOf("{...fieldLabel('name', 'Account name (optional)').input}"), screen.indexOf("<Text {...fieldLabel('key', 'Ethereum private key').label}"));
   const nameFieldTagged = (screen) => {
     const field = nameFieldOf(screen);
-    return field.length > 0 && (field.match(/textContentType=/g) ?? []).length === 1 && field.includes('textContentType="nickname"') &&
+    return field.length > 0 && (field.match(/textContentType=/g) ?? []).length === 1 && field.includes('textContentType="oneTimeCode"') &&
       !/secureTextEntry/.test(field);
   };
-  check('account-name field: tagged textContentType="nickname" (a name the user picks, not a credential), not secure, one tag only',
+  check('account-name field: tagged textContentType="oneTimeCode" so the form is not read as a login (pass p29-B), not secure, one tag only',
     nameFieldTagged(imp), nameFieldOf(imp).slice(0, 300));
+  const inNameField = (screen, from, to) => screen.replace(nameFieldOf(screen), nameFieldOf(screen).replace(from, to));
   check('mutant caught: the account-name field left untagged again (iOS may read it as a login name)',
-    !nameFieldTagged(imp.replace('          textContentType="nickname"\n', '')));
+    !nameFieldTagged(inNameField(imp, '          textContentType="oneTimeCode"\n', '')));
+  check('mutant caught: the account-name field back on "nickname" (pass p28-ios3: the Passwords bar stayed over both fields)',
+    !nameFieldTagged(inNameField(imp, 'textContentType="oneTimeCode"', 'textContentType="nickname"')));
   check('mutant caught: the account-name field tagged "username" (Apple: an account or login name — a password-manager field)',
-    !nameFieldTagged(imp.replace('textContentType="nickname"', 'textContentType="username"')));
+    !nameFieldTagged(inNameField(imp, 'textContentType="oneTimeCode"', 'textContentType="username"')));
   check('…and the key field keeps its own tag ("oneTimeCode") beside it', keyFieldKeptFromPasswords(imp));
+  // Pass p28-ios3 (iOS 26.5 Simulator): the focused field stayed under the
+  // keyboard despite the KeyboardAvoidingView. Pass p29-B: the scroll view's
+  // automaticallyAdjustKeyboardInsets (iOS; ScrollView.d.ts 360) scrolls the
+  // focused field above the keyboard and leaves the rest one drag away.
+  const IMPORT_KEY_SCROLL = '<ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>';
+  const keyboardInsetsOn = (screen) => screen.includes(IMPORT_KEY_SCROLL) && (screen.match(/<ScrollView/g) ?? []).length === 1;
+  check('the form\'s scroll view adjusts its insets for the keyboard on iOS (automaticallyAdjustKeyboardInsets), and keeps taps',
+    keyboardInsetsOn(imp));
+  check('mutant caught: the scroll view without automaticallyAdjustKeyboardInsets (the field under the keyboard of pass p28-ios3)',
+    !keyboardInsetsOn(imp.replace(' automaticallyAdjustKeyboardInsets>', '>')));
+  // The recovery-phrase field of the Import screen (feature 2): a multiline
+  // field cannot be a secure one (TextInput.d.ts secureTextEntry: "Does not
+  // work with multiline"), so autocorrect, autocomplete and spell-check are
+  // switched off explicitly. Pass p29-B saw word completions above the iOS
+  // keyboard while spellCheck was unset, and none with spellCheck={false}.
+  const phraseScreen = src('screens/ImportScreen.tsx');
+  const phraseFieldOf = (screen) => screen.slice(screen.indexOf("{...fieldLabel('phrase', 'Recovery phrase'"), screen.indexOf('onChangeText={(text) => {'));
+  const phraseFieldQuiet = (screen) => {
+    const field = phraseFieldOf(screen);
+    // Each prop is matched as its own line, so a comment that names it does not count.
+    return field.length > 0 && /\n\s*multiline\n/.test(field) && /\n\s*autoCorrect=\{false\}\n/.test(field) && /\n\s*autoComplete="off"\n/.test(field) &&
+      /\n\s*spellCheck=\{false\}\n/.test(field) && /\n\s*autoCapitalize="none"\n/.test(field);
+  };
+  check('recovery-phrase field: autocorrect, autocomplete, spell-check and auto-capitalisation off', phraseFieldQuiet(phraseScreen), phraseFieldOf(phraseScreen).slice(0, 300));
+  check('mutant caught: the phrase field with spell-check left to its default (word completions shown on iOS, pass p29-B)',
+    !phraseFieldQuiet(phraseScreen.replace('          spellCheck={false}\n', '')));
+  check('mutant caught: the phrase field with autocorrect on', !phraseFieldQuiet(phraseScreen.replace('autoCorrect={false}', 'autoCorrect')));
   check('screenshots are blocked while the field holds text', /if \(!hasText\) return undefined;\s*preventScreenCaptureAsync\(CAPTURE_KEY\)/.test(imp));
   check('the key is cleared from state right after saving, and the clipboard warning is shown', /await importPrivateKey\(input, [^\n]*\);\s*\/\/[^\n]*\n\s*setInput\(''\);/.test(imp) && /IMPORT_KEY_CLIPBOARD_WARNING/.test(imp) && /Clipboard\.setStringAsync\(''\)/.test(imp));
   check('a scanned QR goes through the same validation (it only fills the field)', /onScanned=\{\(data\) => \{\s*setScanning\(false\);\s*setInput\(data\.trim\(\)\);/.test(imp) && /parsePrivateKeyInput\(input\)/.test(imp));
