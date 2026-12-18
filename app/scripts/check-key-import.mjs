@@ -36,7 +36,7 @@ import { dirname, join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ethers } from 'ethers';
 import { en as EN_TABLE } from '../src/i18n/en.ts';
-import { bitcoinKeyProvider, evmKeyProvider, mnemonicToSeed, solanaKeyProvider } from '@shiba-wallet/core';
+import { bitcoinKeyProvider, createMnemonic, evmKeyProvider, isValidMnemonic, mnemonicToSeed, solanaKeyProvider } from '@shiba-wallet/core';
 import { ENTRYPOINT_V07, KERNEL_V3_3, getUserOpHash, predictKernelAddress } from '@shiba-wallet/chains-evm';
 import {
   IMPORTED_KEYS_DAMAGED_MESSAGE,
@@ -125,6 +125,7 @@ import {
   resolveGuardianAccount,
   resolveOwnerRotationAccount,
 } from '../src/wallet/recovery.ts';
+import { normaliseRecoveryPhrase, recoveryPhraseWords } from '../src/wallet/phrase-input.ts';
 import { walletAddressesFor } from '../src/wallet/activity-sentences.ts';
 import { ownWalletAddresses } from '../src/wallet/risk.ts';
 import { WC_KERNEL_SMART_ACCOUNT_METHODS, loadSmartBindings, saveSmartBinding } from '../src/wallet/walletconnect.ts';
@@ -334,6 +335,127 @@ console.log('check-key-import: validation with engine code, cross-checked agains
       (() => { try { new ethers.Wallet(hex32(N)); return false; } catch { return true; } })() &&
       new ethers.Wallet(hex32(N - 1n)).address === parsePrivateKeyInput(hex32(N - 1n)).address);
   check('the length error states the count in a full sentence', keyLengthError(63).endsWith('This one has 63.'));
+}
+
+// ===========================================================================
+console.log('check-key-import: a recovery phrase typed with the iOS double-space full stop (slice p29-I)');
+// ===========================================================================
+// Pass p29-B (iOS 26.5 Simulator) saw the iOS keyboard turn two typed spaces
+// into a full stop and a space, and the phrase then failed the Import screen.
+// src/wallet/phrase-input.ts is the one rule for a typed phrase: separators
+// are runs of whitespace and full stops that contain whitespace, runs at the
+// ends are dropped, the words are lower-cased; the BIP-39 check stays with
+// the engine (@scure/bip39 validateMnemonic). Only public BIP-39 test
+// vectors and one freshly generated throwaway phrase are used, and no check
+// prints a phrase.
+{
+  const VECTORS = [
+    ['the 12-word "abandon … about" vector', TEST_MNEMONIC],
+    ['the 12-word "legal winner … yellow" vector', 'legal winner thank year wave sausage worth useful legal winner thank yellow'],
+    ['the 24-word "abandon … art" vector', `${'abandon '.repeat(23)}art`],
+    ['a fresh 24-word throwaway phrase', createMnemonic(256)],
+  ];
+  check('the canonical vectors are valid to the engine before any rewriting', VECTORS.every(([, p]) => isValidMnemonic(p)));
+  // Every separator the rule accepts, mixed in one phrase: the keyboard's
+  // ". ", a plain space, two spaces, a line break, a tab, a no-break space,
+  // and runs of full stops and whitespace.
+  const MIXED = ['. ', ' ', '  ', '\n', '\t', '\u00a0', '.\n', ' . ', '.. ', ' .', '. \n '];
+  const mixed = (words) => words.reduce((acc, w, i) => (i === 0 ? w : acc + MIXED[(i - 1) % MIXED.length] + w), '');
+  const typedLikeIos = (p) => `${p.split(' ').join('. ')}. `;
+  const accepted = (mod, typed, canonical) => mod.normaliseRecoveryPhrase(typed) === canonical && isValidMnemonic(mod.normaliseRecoveryPhrase(typed));
+  const real = { normaliseRecoveryPhrase, recoveryPhraseWords };
+  for (const [name, p] of VECTORS) {
+    const words = p.split(' ');
+    check(`accepted: ${name} as stored (unchanged)`, accepted(real, p, p));
+    check(`accepted: ${name} typed with a double space between every word (". ") and after the last`, accepted(real, typedLikeIos(p), p));
+    check(`accepted: ${name} with mixed separators (". ", spaces, line breaks, a tab, a no-break space, runs of both)`, accepted(real, mixed(words), p));
+    check(`accepted: ${name} with separators at both ends ("  . " before, "." after)`, accepted(real, `  . ${p}.`, p));
+    check(`the word count of ${name} typed with ". " is ${words.length}`, recoveryPhraseWords(typedLikeIos(p)).length === words.length);
+  }
+  check('upper case is folded as before (the Import screen and importExisting both lower-cased)', accepted(real, typedLikeIos(TEST_MNEMONIC.toUpperCase()), TEST_MNEMONIC));
+  // Refused: nothing looser than the keyboard's separators.
+  const words = TEST_MNEMONIC.split(' ');
+  const refusedWith = (typed) => !isValidMnemonic(normaliseRecoveryPhrase(typed));
+  check('a full stop inside a word stays in the word ("aban.don" is one word)', recoveryPhraseWords(['aban.don', ...words.slice(1)].join('. '))[0] === 'aban.don');
+  check('refused: a full stop inside a word', refusedWith(['aban.don', ...words.slice(1)].join(' ')));
+  check('a full stop alone between two words is not a separator ("abandon.abandon" is one word)', recoveryPhraseWords(`abandon.abandon ${words.slice(2).join(' ')}`).length === 11);
+  check('refused: two words joined by a full stop without a space', refusedWith(`abandon.abandon ${words.slice(2).join(' ')}`));
+  check('refused: words separated by commas', refusedWith(words.join(', ')));
+  check('refused: words separated by an ellipsis character (U+2026) and a space', refusedWith(words.join('… ')));
+  check('refused: a trailing exclamation mark (only full stops are dropped at the ends)', refusedWith(`${TEST_MNEMONIC}!`));
+  check('refused: a wrong checksum typed with ". " (twelve "abandon"; the engine decides)', refusedWith(`${'abandon. '.repeat(12)}`) && recoveryPhraseWords(`${'abandon. '.repeat(12)}`).length === 12);
+  check('refused: eleven words typed with ". "', refusedWith(typedLikeIos(words.slice(1).join(' '))));
+  check('nothing typed, or only separators, is no word', recoveryPhraseWords('').length === 0 && recoveryPhraseWords(' . \n.. ').length === 0);
+  check('one long run of full stops is scanned in one pass (a word inside it stays whole)',
+    recoveryPhraseWords(`x${'.'.repeat(200_000)}y`).length === 1 && recoveryPhraseWords(`${'.'.repeat(200_000)}x`)[0] === 'x');
+  // The private-key form recognises a phrase by the same rule.
+  check('the private-key form says "looks like a recovery phrase" for a phrase typed with ". "',
+    (() => { const r = parsePrivateKeyInput(typedLikeIos(TEST_MNEMONIC)); return !r.ok && r.error === KEY_LOOKS_LIKE_PHRASE_ERROR; })());
+  check('the private-key form still calls a key with a full stop in it "not hex", not a phrase',
+    (() => { const r = parsePrivateKeyInput(`${KEY_A.slice(0, 40)}.${KEY_A.slice(41)}`); return !r.ok && r.error === KEY_NOT_HEX_ERROR; })());
+
+  // Source checks: one rule, used at every entry point, never echoing the phrase.
+  const ruleSrc = src('wallet/phrase-input.ts');
+  const importScreen = src('screens/ImportScreen.tsx');
+  const ctx = src('wallet/WalletContext.tsx');
+  const importExistingBody = ctx.slice(ctx.indexOf('const importExisting = useCallback('), ctx.indexOf('[activate],', ctx.indexOf('const importExisting = useCallback(')));
+  const screenWired = (screen) =>
+    screen.includes("import { recoveryPhraseWords } from '../wallet/phrase-input';") &&
+    screen.includes('const normalized = recoveryPhraseWords(input);') &&
+    screen.includes("const mnemonic = normalized.join(' ');\n    if (!isValidMnemonic(mnemonic)) {") &&
+    !/\.split\(/.test(screen);
+  check('Import screen: the word count and the validation read the shared rule; the engine validates', screenWired(importScreen));
+  check('mutant caught: the Import screen back on its own whitespace split',
+    !screenWired(importScreen.replace('const normalized = recoveryPhraseWords(input);', 'const normalized = input.trim().toLowerCase().split(/\\s+/).filter(Boolean);')));
+  const ctxWired = (body) => /const mnemonic = normaliseRecoveryPhrase\(raw\);\n\s*if \(!isValidMnemonic\(mnemonic\)\) \{\n\s*throw new Error\('Invalid BIP-39 mnemonic \(bad word or checksum\)'\);/.test(body);
+  check('importExisting: the shared rule, then the engine\'s check; the error does not echo the phrase', importExistingBody.length > 0 && ctxWired(importExistingBody));
+  check('mutant caught: importExisting back on its own whitespace split',
+    !ctxWired(importExistingBody.replace('normaliseRecoveryPhrase(raw)', "raw.trim().toLowerCase().split(/\\s+/).join(' ')")));
+  const ruleFiles = ['screens/ImportScreen.tsx', 'screens/ImportKeyScreen.tsx', 'wallet/WalletContext.tsx', 'wallet/imported-keys.ts', 'wallet/duress.ts', 'wallet/pin.ts', 'screens/SettingsScreen.tsx'];
+  check('the rule is not copied: no other entry point holds the "[\\s.]" separator class', ruleSrc.includes('/[\\s.]+/g') && ruleFiles.every((f) => !src(f).includes('[\\s.]')));
+  check('phrase-input.ts is pure: no import, no logging, no storage', !/^import /m.test(ruleSrc) && !/console\.\w+\(/.test(ruleSrc) && !/AsyncStorage|SecureStore|savePublic|setItem/.test(ruleSrc));
+  check('the Import screen\'s messages never interpolate the typed text', !/\$\{(input|mnemonic|normalized(?!\.length))/.test(importScreen) && !/console\.\w+\(/.test(importScreen));
+
+  // Mutants of the rule itself, run as code.
+  const viaIos = (mod) => accepted(mod, typedLikeIos(TEST_MNEMONIC), TEST_MNEMONIC) && accepted(mod, mixed(words), TEST_MNEMONIC);
+  const keepsInnerStop = (mod) => mod.recoveryPhraseWords('aban.don about')[0] === 'aban.don';
+  const stopAloneNotSeparator = (mod) => mod.recoveryPhraseWords('abandon.abandon about').length === 2;
+  const dropsEdges = (mod) => mod.recoveryPhraseWords('.abandon about.').join(' ') === 'abandon about';
+  const foldsCase = (mod) => accepted(mod, TEST_MNEMONIC.toUpperCase(), TEST_MNEMONIC);
+  check('the real rule passes every behaviour the mutants below break', viaIos(real) && keepsInnerStop(real) && stopAloneNotSeparator(real) && dropsEdges(real) && foldsCase(real));
+  const ruleMutant = async (from, to) => {
+    if (!ruleSrc.includes(from)) return null;
+    return importAppMutant('src/wallet/phrase-input.ts', ruleSrc.replace(from, to));
+  };
+  {
+    const m = await ruleMutant('const SEPARATOR_RUN = /[\\s.]+/g;', 'const SEPARATOR_RUN = /\\s+/g;');
+    check('mutant caught: the full stop not treated as a separator (the p29-B failure)', m !== null && !viaIos(m));
+  }
+  {
+    const m = await ruleMutant('      word += run;\n', "      word += '';\n");
+    check('mutant caught: a full stop removed from inside a word', m !== null && !keepsInnerStop(m));
+  }
+  {
+    const m = await ruleMutant('if (atEdge || WHITESPACE.test(run)) {', 'if (true) {');
+    check('mutant caught: a full stop on its own between two words taken as a separator (looser than the keyboard)', m !== null && !stopAloneNotSeparator(m));
+  }
+  {
+    const m = await ruleMutant('if (atEdge || WHITESPACE.test(run)) {', 'if (WHITESPACE.test(run)) {');
+    check('mutant caught: full stops at the ends kept', m !== null && !dropsEdges(m));
+  }
+  {
+    const m = await ruleMutant('const text = raw.toLowerCase();', 'const text = raw;');
+    check('mutant caught: the case no longer folded', m !== null && !foldsCase(m));
+  }
+  {
+    const ikSrc = src('wallet/imported-keys.ts');
+    const from = 'const phraseWords = recoveryPhraseWords(text);';
+    const m = ikSrc.includes(from)
+      ? await importAppMutant('src/wallet/imported-keys.ts', ikSrc.replace(from, 'const phraseWords = text.split(/\\s+/).filter(Boolean);'))
+      : null;
+    const r = m ? m.parsePrivateKeyInput(typedLikeIos(TEST_MNEMONIC)) : null;
+    check('mutant caught: the private-key form back on its own whitespace split misses a phrase typed with ". "', r !== null && !r.ok && r.error !== KEY_LOOKS_LIKE_PHRASE_ERROR);
+  }
 }
 
 // ===========================================================================

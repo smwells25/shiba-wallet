@@ -123,6 +123,7 @@ import {
   withBitcoinSignetRow,
   type SignetAddress,
 } from './bitcoin-signet';
+import { normaliseRecoveryPhrase } from './phrase-input';
 import { resetContacts } from './contacts';
 import { resetTrackedTokens } from './tokens';
 import { resetTakeoverScanStates } from './inheritance';
@@ -1072,7 +1073,9 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
 
   const importExisting = useCallback(
     async (raw: string) => {
-      const mnemonic = raw.trim().toLowerCase().split(/\s+/).join(' ');
+      // The shared rule for a typed phrase (./phrase-input.ts); the BIP-39
+      // check itself stays with the engine (@scure/bip39 validateMnemonic).
+      const mnemonic = normaliseRecoveryPhrase(raw);
       if (!isValidMnemonic(mnemonic)) {
         throw new Error('Invalid BIP-39 mnemonic (bad word or checksum)');
       }
@@ -1275,18 +1278,31 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         const phraseIndices = derivedIndices(state);
         if (phraseIndices.some((i) => derivedRef.current[i] === undefined)) {
           const cached: Record<number, ChainAccount[]> = {};
+          // Slice p29-I: each account filled in here also gets its Bitcoin
+          // signet address, read from the cache entry or derived with the
+          // other addresses, as at launch and in ensureDerived. Before, this
+          // was the one derivation without it, so after a start-up whose
+          // prompt was cancelled the "Work out the signet address" card could
+          // show for an account whose address this call had just derived.
+          const signetFound: Record<number, SignetAddress> = {};
           const missing: number[] = [];
           for (const index of phraseIndices) {
             if (derivedRef.current[index] !== undefined) continue;
-            const rows = hydratePublic(await loadPublicAccount(index));
+            const entries = await loadPublicAccount(index);
+            const rows = hydratePublic(entries);
             if (rows) cached[index] = rows;
             else missing.push(index);
+            const sig = rows ? signetAddressFromCache(entries) : null;
+            if (sig) signetFound[index] = sig;
           }
           if (missing.length > 0) {
             const mnemonic = await readPhrase(PROMPT_CHECK_IMPORT);
             if (!mnemonic) throw new Error('No wallet found in secure storage');
-            Object.assign(cached, derivePublic(mnemonic, missing));
+            const fresh = derivePublic(mnemonic, missing, signetFound);
+            Object.assign(cached, fresh);
           }
+          setSignet((prev) => ({ ...prev, ...signetFound }));
+          signetRef.current = { ...signetRef.current, ...signetFound };
           setDerived((prev) => ({ ...prev, ...cached }));
           derivedRef.current = { ...derivedRef.current, ...cached };
         }

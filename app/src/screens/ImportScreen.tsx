@@ -12,6 +12,7 @@ import { isValidMnemonic } from '@shiba-wallet/core';
 import { Button, WarningBox, screenStyle, useFieldLabels } from '../components';
 import { useTheme } from '../theme';
 import { useWallet } from '../wallet/WalletContext';
+import { recoveryPhraseWords } from '../wallet/phrase-input';
 
 const VALID_WORD_COUNTS = [12, 15, 18, 21, 24];
 
@@ -29,7 +30,10 @@ export function ImportScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const normalized = input.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  // The shared rule for a typed phrase (../wallet/phrase-input.ts): words
+  // separated by whitespace, or by the full stop and space the iOS keyboard
+  // makes of a double space; lower-cased.
+  const normalized = recoveryPhraseWords(input);
 
   const onImport = async () => {
     setError(null);

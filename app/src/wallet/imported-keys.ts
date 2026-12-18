@@ -11,6 +11,7 @@ import type { ChainKeyProvider, DerivedAccount } from '@shiba-wallet/core';
 import { evmAccountFromPrivateKey, isValidEvmPrivateKey, publicKeyToEvmAddress } from '@shiba-wallet/core';
 import { ACCOUNT_CHANGED_MESSAGE } from './accounts.ts';
 import { IMPORTED_KEY_EVM_ONLY, IMPORTED_KEY_PATH } from './account-ids.ts';
+import { recoveryPhraseWords } from './phrase-input.ts';
 import { t } from '../i18n/index.ts';
 
 export type ParsedPrivateKey =
@@ -60,7 +61,11 @@ function hexToBytes(hex: string): Uint8Array {
 export function parsePrivateKeyInput(raw: string): ParsedPrivateKey {
   const text = raw.trim();
   if (text === '') return { ok: false, error: KEY_EMPTY_ERROR };
-  if (/\s/.test(text) && text.split(/\s+/).length >= 12 && /^[a-z\s]+$/i.test(text)) {
+  // Twelve or more letter-only words, split by the same rule as the Import
+  // screen (./phrase-input.ts), so a phrase typed with the iOS double-space
+  // full stop is recognised here too.
+  const phraseWords = recoveryPhraseWords(text);
+  if (phraseWords.length >= 12 && phraseWords.every((w) => /^[a-z]+$/.test(w))) {
     return { ok: false, error: KEY_LOOKS_LIKE_PHRASE_ERROR };
   }
   const body = /^0x/i.test(text) ? text.slice(2) : text;
