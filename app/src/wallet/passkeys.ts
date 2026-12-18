@@ -35,11 +35,15 @@ import type { DerivedAccount } from '@shiba-wallet/core';
 // Explicit .ts extensions: this module is imported by scripts/check-passkeys.mjs
 // under Node's type stripping, which resolves relative specifiers literally.
 import {
+  aaLaneOf,
   aaPreCheckedEstimateFor,
+  assertAaLaneFree,
   assertQuoteFeesMeetBundlerFloor,
+  carryAaQuoteLane,
   carryPrePromptEstimate,
   claimQuoteForSubmission,
   prepareAaCalls,
+  refuseUsedQuote,
   signedFeeGuard,
   submitWithPendingRecord,
   type AaOperationBase,
@@ -1494,6 +1498,10 @@ export async function preparePasskeyCalls(
   // quote carries it, and checkAaQuoteBeforeApproval runs it before the
   // passkey prompt.
   carryPrePromptEstimate(base, quote);
+  // Slice p29-G: and the lane prepareAaCalls registered for `base` (this
+  // bundle's spec, so the passkey validator's nonce key), so the "an earlier
+  // operation is still waiting" guard runs before the passkey prompt too.
+  carryAaQuoteLane(base, quote);
   return quote;
 }
 
@@ -1561,6 +1569,15 @@ export async function sendPasskeyCalls(
   if (!same(quote.sender, bundle.passkey.record.account)) {
     throw new Error('The operation was prepared for another account. Nothing was signed.');
   }
+  // Slice p29-G: the passkey signs on its own lane (the passkey validator's
+  // nonce key), where a second operation while the first waits would get the
+  // same nonce exactly as on the root lane; the guard runs here too, before
+  // the passkey prompt (which runs inside sendCalls) and before the quote is
+  // claimed, like sendAa's. The callers already ran it through
+  // checkAaQuoteBeforeApproval; this is the last line. A quote submitted
+  // before is refused as such first.
+  refuseUsedQuote(quote);
+  await assertAaLaneFree(aaLaneOf(bundle, bundle.passkey.spec.signer, quote.sender));
   // The fee rules of aa.ts sendAa, all before the passkey prompt (which
   // runs inside the spec's signUserOpHash): one submission per quote, the
   // quoted fees exactly (re-checked against the bundler's floor now), and a

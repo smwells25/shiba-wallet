@@ -66,11 +66,13 @@ import {
   COLD_AA_ACCOUNT_INDEX,
   QUOTE_FAILED_TITLE,
   addressOnlyOwner,
+  assertAaLaneFree,
   assertQuoteFeesMeetBundlerFloor,
   checkAaQuoteBeforeApproval,
   claimQuoteForSubmission,
   describeAaError,
   forgetSmartAccountAddress,
+  isAaLaneBusyError,
   isBundlerFeeFloorRefusal,
   notifyAaOperationSent,
   submitWithPendingRecord,
@@ -94,6 +96,7 @@ import {
 } from './broadcast-outcome.ts';
 import { eip155Caip2 } from '../config/readiness.ts';
 import type { BroadcastSpend } from './broadcast-spend.ts';
+import { ROOT_LANE_KEY } from './lanes.ts';
 
 // ---------------------------------------------------------------------------
 // QR codes in parts: the request's own prefix
@@ -186,6 +189,18 @@ export const COLD_AA_SENDER_CHANGED =
 export const COLD_AA_DEPLOYMENT_CHANGED =
   'The smart account’s deployment changed since you reviewed this send (another operation deployed it), so the ' +
   'reviewed fee no longer describes it. Nothing was prepared; review the send again.';
+
+/**
+ * Slice p29-G: cold signing's Submit refused because an operation sent from
+ * this phone after the request was prepared is still waiting with the very
+ * nonce the off-line signer signed (both read the account's EntryPoint
+ * nonce at 'latest'). Once that operation is included, this signed request
+ * can never be, so the screen goes back to the form.
+ */
+export const COLD_AA_SAME_PLACE =
+  'An operation sent from this phone after this request was prepared is still waiting to be included, and it holds ' +
+  'the same place in the account’s order as this signed request, so this request can no longer be included once that ' +
+  'one is. Nothing was sent. Check the earlier operation under Activity, and prepare a new request once it is included.';
 
 export const COLD_AA_FEES_DIFFER =
   'This request’s fees differ from the ones you reviewed, so it was refused. Nothing was sent; review the send again.';
@@ -529,6 +544,29 @@ export async function submitColdAa(args: {
     throw new ColdAaRefusedError(COLD_AA_FEES_DIFFER);
   }
   refusePastedPart(args.signatureText);
+  // Slice p29-G: the "an earlier operation is still waiting" guard, before
+  // the request is handed over. Show already ran it (prepareColdAaRequest →
+  // checkAaQuoteBeforeApproval, with the lane prepareAaCalls registered), but
+  // an operation sent from this phone since then would hold the same place:
+  // the engine's nonce check below reads 'latest' and cannot see it. The
+  // off-line signer has signed by now, so the refusal says only that nothing
+  // was sent (`signed`); the request is kept (describeColdAaError: a refusal
+  // at Submit does not go back), so Submit can be tried again. A request is
+  // always for the root lane (prepareColdAaRequest refuses any other key).
+  // When the waiting operation holds this request's own nonce, the request
+  // is dead once that one is included: refused with COLD_AA_SAME_PLACE (back
+  // to the form) instead of "submit again once it is included".
+  try {
+    await assertAaLaneFree(
+      { chain: eip155Caip2(bundle.chainId), sender: request.sender, key: ROOT_LANE_KEY, node: bundle.node, bundler: bundle.bundler },
+      { signed: true },
+    );
+  } catch (e) {
+    if (isAaLaneBusyError(e) && e.reason === 'busy' && e.earlierNonce !== null && e.earlierNonce === BigInt(request.userOp.nonce).toString()) {
+      throw new ColdAaRefusedError(COLD_AA_SAME_PLACE);
+    }
+    throw e;
+  }
   const guard = signedFeeGuard(fees, quote.fee);
   // Listed in the pending registry before it is handed to the bundler
   // (phase 23 item 8); kept when the bundler does not answer in time.
@@ -604,6 +642,7 @@ export function describeColdAaError(
       name === 'ExternalSignatureError' ||
       message === COLD_USEROP_EXPIRED ||
       message === COLD_AA_FEES_DIFFER ||
+      message === COLD_AA_SAME_PLACE ||
       message === COLD_AA_SENDER_CHANGED;
     return { title: stage === 'quote' ? QUOTE_FAILED_TITLE : COLD_AA_NOT_SENT_TITLE, detail: message, back };
   }

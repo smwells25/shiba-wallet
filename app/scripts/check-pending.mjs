@@ -132,6 +132,9 @@ const CHAIN = 'eip155:11155111';
 const URL = 'https://pending-node.example/rpc';
 const H = (n) => `0x${n.toString(16).padStart(64, '0')}`;
 const T0 = 1_791_700_000_000; // ms
+// Slice p29-G: every "most likely dropped" line adds that the operation could
+// still be included until another operation takes its place (exact English).
+const STILL_INCLUDABLE = 'Until another operation from this account takes its place, it could still be included.';
 
 function quoteLike(over = {}) {
   return {
@@ -1432,7 +1435,7 @@ console.log('check-pending: smart-account operations');
   s = await checkUserOperation(bundler({ eth_getUserOperationReceipt: null, eth_getUserOperationByHash: null }), record, T0 + USEROP_UNKNOWN_AFTER_MS - 1);
   check('no record before 10 minutes → unknown, no resend offered', s.state === 'unknown' && s.resendOffered === false);
   s = await checkUserOperation(bundler({ eth_getUserOperationReceipt: null, eth_getUserOperationByHash: null }), record, T0 + USEROP_UNKNOWN_AFTER_MS);
-  check('no record after 10 minutes → "Send again" offered', s.state === 'unknown' && s.resendOffered === true && userOpStatusSentence(s) === USEROP_RESEND_OFFER);
+  check('no record after 10 minutes → "Send again" offered', s.state === 'unknown' && s.resendOffered === true && userOpStatusSentence(s) === `${USEROP_RESEND_OFFER} ${STILL_INCLUDABLE}`);
   s = await checkUserOperation(bundler({ eth_getUserOperationReceipt: null, eth_getUserOperationByHash: new Error('method not found') }), record, T0 + USEROP_UNKNOWN_AFTER_MS);
   check('a bundler without eth_getUserOperationByHash counts as no record', s.state === 'unknown' && s.resendOffered === true);
 
@@ -1557,11 +1560,11 @@ console.log('check-pending: every smart-account path is recorded (phase 20 item 
 
   // The card: Check status for all, Send again only where a re-quote exists.
   const dropped = { state: 'unknown', resendOffered: true };
-  check('Send with a pre-fill: "Send again" and the old offer sentence', userOpCanBeSentAgain({ origin: 'send', resend: native }) && userOpStatusSentence(dropped, { origin: 'send', resend: native }) === USEROP_RESEND_OFFER);
+  check('Send with a pre-fill: "Send again" and the old offer sentence', userOpCanBeSentAgain({ origin: 'send', resend: native }) && userOpStatusSentence(dropped, { origin: 'send', resend: native }) === `${USEROP_RESEND_OFFER} ${STILL_INCLUDABLE}`);
   check('legacy record with a pre-fill: still "Send again"', userOpCanBeSentAgain({ resend: native }));
   for (const kind of kinds) {
     const line = userOpStatusSentence(dropped, { origin: kind, resend: null });
-    if (userOpCanBeSentAgain({ origin: kind, resend: native }) || line !== `${USEROP_DROPPED_SENTENCE} ${USEROP_RETRY_SENTENCES[kind]}` || line.includes('Send screen opens')) {
+    if (userOpCanBeSentAgain({ origin: kind, resend: native }) || line !== `${USEROP_DROPPED_SENTENCE} ${STILL_INCLUDABLE} ${USEROP_RETRY_SENTENCES[kind]}` || line.includes('Send screen opens')) {
       check(`no Send again for ${kind}; the line says where to retry`, false, line);
     }
   }
@@ -1579,15 +1582,15 @@ console.log('check-pending: every smart-account path is recorded (phase 20 item 
   check('a bridge operation (Bridge screen, phase 21): its title and its retry sentence (exact)',
     userOpCardTitle({ userOpHash: H(204), origin: 'bridge', resend: null }) === `Smart-account operation ${shortHashOf(H(204))} from Bridge.` &&
       USEROP_RETRY_SENTENCES.bridge === 'To try again, open Bridge and get a new quote; nothing is resent from here.' &&
-      userOpStatusSentence(dropped, { origin: 'bridge', resend: null }) === `${USEROP_DROPPED_SENTENCE} To try again, open Bridge and get a new quote; nothing is resent from here.`);
+      userOpStatusSentence(dropped, { origin: 'bridge', resend: null }) === `${USEROP_DROPPED_SENTENCE} ${STILL_INCLUDABLE} To try again, open Bridge and get a new quote; nothing is resent from here.`);
   check('a handle operation (Wallet handle (ENS) screen, after pass p23-handle): its title and its retry sentence (exact)',
     userOpCardTitle({ userOpHash: H(205), origin: 'handle', resend: null }) === `Smart-account operation ${shortHashOf(H(205))} from Wallet handle (ENS).` &&
       USEROP_RETRY_SENTENCES.handle === 'To try again, open Wallet handle (ENS): it reads from the chain which step of the registration is done and offers the next one. Nothing is resent from here.' &&
-      userOpStatusSentence(dropped, { origin: 'handle', resend: null }) === `${USEROP_DROPPED_SENTENCE} ${USEROP_RETRY_SENTENCES.handle}`);
+      userOpStatusSentence(dropped, { origin: 'handle', resend: null }) === `${USEROP_DROPPED_SENTENCE} ${STILL_INCLUDABLE} ${USEROP_RETRY_SENTENCES.handle}`);
   check('a lending operation (Lend screen, phase 26 item 2): its title and its retry sentence (exact)',
     userOpCardTitle({ userOpHash: H(206), origin: 'lending', resend: null }) === `Smart-account operation ${shortHashOf(H(206))} from Lend.` &&
       USEROP_RETRY_SENTENCES.lending === 'To try again, open Lend: it reads your position and the reserve again before a new quote; nothing is resent from here.' &&
-      userOpStatusSentence(dropped, { origin: 'lending', resend: null }) === `${USEROP_DROPPED_SENTENCE} ${USEROP_RETRY_SENTENCES.lending}`);
+      userOpStatusSentence(dropped, { origin: 'lending', resend: null }) === `${USEROP_DROPPED_SENTENCE} ${STILL_INCLUDABLE} ${USEROP_RETRY_SENTENCES.lending}`);
   check('card title keeps the Send wording with a pre-fill', userOpCardTitle({ userOpHash: H(203), origin: 'send', resend: native }) === `Smart-account operation ${shortHashOf(H(203))}: 0.000000000000000005 test ETH to ${TO}.`);
   check('every path has a phrase entry and a retry sentence', USEROP_ORIGINS.every((k) => typeof USEROP_ORIGIN_PHRASES[k] === 'string' && USEROP_RETRY_SENTENCES[k].length > 20));
 }
@@ -2505,6 +2508,75 @@ console.log('check-pending: phase 26 item 4 — a removed account\'s records are
   } finally {
     rm(dir, { recursive: true, force: true });
   }
+}
+
+// ---------------------------------------------------------------------------
+// Phase 29 item 2, slice p29-G: the nonce a smart-account record stores, and
+// the card's "its place was used by another operation".
+// ---------------------------------------------------------------------------
+console.log('\ncheck-pending: slice p29-G, the stored nonce and "its place was used"');
+{
+  const PKEY = 'shiba-wallet.pending-tx.v1';
+  const base = { kind: 'userop', chain: CHAIN, userOpHash: H(901), sender: TO, owner: FROM_L, sentAt: T0, resend: null, origin: 'swap' };
+  const parsed = (records) => pending.parseRegistry(JSON.stringify({ version: 1, records }));
+  const k5 = (5n << 64n) | 3n;
+  check('a record with a consistent nonce pair parses (root lane, and key 5)',
+    !parsed([{ ...base, nonceKey: '0', nonce: '7' }]).readOnly && parsed([{ ...base, nonceKey: '5', nonce: k5.toString() }]).records[0]?.nonce === k5.toString());
+  check('an old record without the pair still parses (records stored before this slice stay valid)', !parsed([base]).readOnly && parsed([base]).records.length === 1);
+  const malformed = [
+    ['only the key', { nonceKey: '0' }],
+    ['only the nonce', { nonce: '7' }],
+    ['a key that does not match the nonce', { nonceKey: '1', nonce: '7' }],
+    ['a hex string', { nonceKey: '0', nonce: '0x7' }],
+    ['a number', { nonceKey: 0, nonce: 7 }],
+    ['a leading zero', { nonceKey: '0', nonce: '07' }],
+    ['a nonce above uint256', { nonceKey: (1n << 192n).toString(), nonce: (1n << 256n).toString() }],
+  ];
+  for (const [name, pair] of malformed) {
+    const r = parsed([{ ...base, ...pair }]);
+    check(`a malformed pair (${name}) drops the record and turns the registry read-only`, r.readOnly === true && r.records.length === 0);
+  }
+  check('noncePairOf: decimal key and nonce from a full nonce; nothing for none or out of range',
+    JSON.stringify(pending.noncePairOf(k5)) === JSON.stringify({ nonceKey: '5', nonce: k5.toString() }) &&
+      Object.keys(pending.noncePairOf(undefined)).length === 0 && Object.keys(pending.noncePairOf(-1n)).length === 0 && Object.keys(pending.noncePairOf(1n << 256n)).length === 0);
+
+  // The before-broadcast record carries the nonce; the acceptance record (without one) keeps it.
+  const st = memoryStore();
+  const recorder = pending.pendingUserOpBroadcastRecorder(st);
+  const event = { chain: CHAIN, userOpHash: H(902), sender: TO, owner: FROM, sentAt: T0, kind: 'swap', resend: null, nonce: 7n };
+  check('the before-broadcast record is created with the nonce pair', (await recorder.record(event)) === 'created');
+  const one = pending.userOpsFor((await pending.loadPendingRegistry(st)).records, CHAIN, FROM)[0];
+  check('…stored as nonceKey "0", nonce "7"', one?.nonceKey === '0' && one?.nonce === '7');
+  check('the recorder lists it for the guard (pending())', (await recorder.pending()).some((r) => r.userOpHash === H(902)));
+  await pending.recordPendingUserOperation({ chain: CHAIN, userOpHash: H(902), sender: TO, owner: FROM, resend: null, origin: 'swap' }, st, T0 + 5);
+  const merged = pending.userOpsFor((await pending.loadPendingRegistry(st)).records, CHAIN, FROM).filter((r) => r.userOpHash === H(902));
+  check('the acceptance record (no nonce) merges and keeps the stored pair', merged.length === 1 && merged[0].nonce === '7' && merged[0].nonceKey === '0');
+  check('a damaged registry still lists its valid records to the guard',
+    (await pending.pendingUserOpBroadcastRecorder(memoryStore({ [PKEY]: JSON.stringify({ version: 1, records: [{ ...base, nonceKey: '1', nonce: '7' }, { ...base, userOpHash: H(903) }] }) })).pending()).map((r) => r.userOpHash).join() === H(903));
+
+  // pending.checkUserOperation's placeUsed, and the card's sentences.
+  const none = async (method) => {
+    if (method === 'eth_getUserOperationReceipt' || method === 'eth_getUserOperationByHash') return null;
+    throw new Error(`unexpected ${method}`);
+  };
+  const withNonce = { userOpHash: H(904), sentAt: T0, nonceKey: '0', nonce: '7' };
+  let asked = 0;
+  let s = await pending.checkUserOperation(none, withNonce, T0 + 1, { placeUsed: async () => ((asked += 1), true) });
+  check('no receipt, no record at the bundler, the lane moved past: "place-used"', s.state === 'place-used' && asked === 1);
+  check('…its sentence (exact English) and no "Send again"; the no-replacement sentence is not shown',
+    pending.userOpStatusSentence(s, { origin: 'send', resend: null }) === 'It can no longer be included: this account has already used its place in the account’s order, and the bundler has no receipt for it, so another operation most likely took its place. A bundler looks back only so far, so if it was sent long ago, check the included transactions in Activity before sending it again.' &&
+      !pending.userOpShowsNoReplacementSentence(s));
+  s = await pending.checkUserOperation(none, withNonce, T0 + pending.USEROP_UNKNOWN_AFTER_MS, { placeUsed: async () => false });
+  check('the lane not past: still "most likely dropped" after 10 minutes, with the still-includable sentence', s.state === 'unknown' && s.resendOffered === true &&
+    pending.userOpStatusSentence(s, { origin: 'swap', resend: null }) === `${pending.USEROP_DROPPED_SENTENCE} ${STILL_INCLUDABLE} ${pending.USEROP_RETRY_SENTENCES.swap}`);
+  s = await pending.checkUserOperation(none, withNonce, T0 + 1, { placeUsed: async () => { throw new Error('node down'); } });
+  check('a failed lane read counts as not past (the bundler\'s answers decide)', s.state === 'unknown');
+  asked = 0;
+  s = await pending.checkUserOperation(none, { userOpHash: H(905), sentAt: T0 }, T0 + 1, { placeUsed: async () => ((asked += 1), true) });
+  check('an old record (no nonce) is never "place-used", and the lane is not asked', s.state === 'unknown' && asked === 0);
+  asked = 0;
+  s = await pending.checkUserOperation(async (m) => (m === 'eth_getUserOperationReceipt' ? null : { sender: TO }), withNonce, T0 + 1, { placeUsed: async () => ((asked += 1), true) });
+  check('the bundler still holds it: in-bundler, the lane is not asked', s.state === 'in-bundler' && asked === 0);
 }
 
 console.log(`\ncheck-pending: ${passed} passed, ${failed} failed`);

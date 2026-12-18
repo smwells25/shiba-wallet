@@ -102,6 +102,22 @@ import {
   type BroadcastSpendStates,
 } from './broadcast-spend.ts';
 import { t } from '../i18n/index.ts';
+// Slice p29-G: the pure lane rules (./lanes.ts imports only a constant and
+// types from ./pending-transactions.ts, which imports only types from here).
+import {
+  ROOT_LANE_KEY,
+  laneKeyOfNonce,
+  laneRecordState,
+  laneVerdict,
+  nextLaneRead,
+  recordIsOnLane,
+  sequenceOfNonce,
+  type LaneId,
+  type LaneReads,
+  type LaneRecordState,
+  type LaneVerdict,
+} from './lanes.ts';
+import type { PendingUserOpRecord } from './pending-transactions.ts';
 
 /**
  * ERC-4337 smart-account glue for the app (experimental, off by default):
@@ -4123,6 +4139,11 @@ export async function prepareAaCalls(
       entryPoint: ENTRYPOINT_V07,
     };
   }, bundle.client);
+  // Slice p29-G: the lane this quote will be sent on (the spec's own nonce
+  // key, a passkey's, or the root lane), so checkAaQuoteBeforeApproval can
+  // refuse it before the device prompt while an earlier operation of this
+  // phone still waits on that lane.
+  registerAaQuoteLane(quote, aaLaneOf(bundle, owner, sender));
   return quote;
 }
 
@@ -4557,6 +4578,16 @@ export interface AaOperationSentEvent {
    * Activity's pending card can say so.
    */
   gasEstimate?: 'pre-checked';
+  /**
+   * Slice p29-G: the full EntryPoint nonce of the signed operation (its lane
+   * in the upper 192 bits, its sequence in the lower 64), set by
+   * submitWithPendingRecord from the operation the engine's beforeSend hook
+   * receives. The pending registry stores it with the record
+   * (pending-transactions.ts), so ./lanes.ts can tell whether the operation
+   * still holds its place. Absent on the acceptance events the callers fire
+   * (the registry keeps the one the before-broadcast record stored).
+   */
+  nonce?: bigint;
 }
 
 export type AaOperationSentListener = (event: AaOperationSentEvent) => void | Promise<unknown>;
@@ -4621,6 +4652,13 @@ export interface AaBroadcastRecorder {
    * recorder that keeps nothing pending need not implement it.
    */
   settle?(key: { chain: string; userOpHash: string }): Promise<void>;
+  /**
+   * Slice p29-G: the smart-account operations this recorder still lists as
+   * pending on this phone, for the "an earlier operation is still waiting"
+   * guard (checkAaLaneFree). Optional: a recorder that keeps nothing pending
+   * need not implement it, and then the guard knows of no earlier operation.
+   */
+  pending?(): Promise<readonly PendingUserOpRecord[]>;
 }
 
 const broadcastRecorders = new Set<AaBroadcastRecorder>();
@@ -4769,8 +4807,17 @@ export async function submitWithPendingRecord<T>(
 ): Promise<T> {
   let announced: { event: AaOperationSentEvent; states: RecorderState[]; spendStates: BroadcastSpendStates } | null =
     null;
-  const beforeSend = async (_op: unknown, userOpHash: string): Promise<void> => {
-    const event: AaOperationSentEvent = { ...base, userOpHash, sentAt: Date.now() };
+  const beforeSend = async (op: unknown, userOpHash: string): Promise<void> => {
+    // Slice p29-G: the nonce the operation was signed for, from the signed
+    // operation itself (the engine's BeforeSendHook passes the complete
+    // UserOperation, whose `nonce` is a bigint), so the record knows its lane.
+    const nonce = (op as { nonce?: unknown } | null)?.nonce;
+    const event: AaOperationSentEvent = {
+      ...base,
+      userOpHash,
+      sentAt: Date.now(),
+      ...(typeof nonce === 'bigint' ? { nonce } : {}),
+    };
     const states: RecorderState[] = [];
     for (const recorder of [...broadcastRecorders]) {
       let state: AaBroadcastRecordState;
@@ -5121,6 +5168,237 @@ export function claimQuoteForSubmission(quote: object): void {
 }
 
 /**
+ * Refuses, like claimQuoteForSubmission but without claiming it, a quote that
+ * was submitted before. Run ahead of the lane guard (assertAaLaneFree) so a
+ * quote used once is refused with AA_QUOTE_ALREADY_USED rather than with the
+ * earlier operation it created. Exported for the passkey path (./passkeys.ts).
+ */
+export function refuseUsedQuote(quote: object): void {
+  if (submittedQuotes.has(quote)) throw new AaFeeRoseError(AA_QUOTE_ALREADY_USED, 'used');
+}
+
+// ---------------------------------------------------------------------------
+// "An earlier operation is still waiting" (phase 29 item 2, slice p29-G)
+// ---------------------------------------------------------------------------
+
+/**
+ * One lane of one account as the guard reads it (./lanes.ts LaneId), with
+ * the node its EntryPoint sequence is read from and the bundler asked about
+ * this phone's earlier operations.
+ */
+export interface AaLaneContext extends LaneId {
+  node: JsonRpcTransport;
+  bundler: JsonRpcTransport;
+}
+
+/** EntryPoint v0.7 NonceManager.getNonce(address sender, uint192 key), as the engine's SmartAccountClient.getNonce calls it. */
+const GET_NONCE_SIGNATURE = 'getNonce(address,uint192)';
+
+/**
+ * The sequence of `sender`'s lane `key`, read from the EntryPoint at
+ * 'latest' (eth_call getNonce(sender, key), which returns `key << 64 |
+ * sequence`). Throws when the answer is not a number or names another key
+ * (the engine's getNonce refuses the same). Exported for the pending card
+ * (components/PendingTransactions.tsx) and scripts/check-lanes.mjs.
+ */
+export async function readLaneSequence(node: JsonRpcTransport, sender: string, key: bigint): Promise<bigint> {
+  const raw = await ethCall(
+    node,
+    ENTRYPOINT_V07,
+    encodeFunctionCall(GET_NONCE_SIGNATURE, [
+      { kind: 'address', value: sender },
+      { kind: 'uint256', value: key },
+    ]),
+  );
+  if (typeof raw !== 'string' || !/^0x[0-9a-fA-F]{1,64}$/.test(raw)) {
+    throw new Error('EntryPoint.getNonce did not return a number');
+  }
+  const nonce = BigInt(raw);
+  if (laneKeyOfNonce(nonce) !== key) throw new Error('EntryPoint.getNonce returned a nonce for a different key');
+  return sequenceOfNonce(nonce);
+}
+
+/** The nonce key a bundle's spec signs `owner`'s operations with: the spec's own (a passkey's) or the root lane. */
+export function aaBundleLaneKey(bundle: Pick<AaClientBundle, 'spec'>, owner: DerivedAccount): bigint {
+  return bundle.spec.getNonceKey ? bundle.spec.getNonceKey(owner) : ROOT_LANE_KEY;
+}
+
+/** The lane a bundle's operations for `owner` from `sender` run on. */
+export function aaLaneOf(
+  bundle: Pick<AaClientBundle, 'spec' | 'chainId' | 'node' | 'bundler'>,
+  owner: DerivedAccount,
+  sender: string,
+): AaLaneContext {
+  return {
+    chain: eip155Caip2(bundle.chainId),
+    sender,
+    key: aaBundleLaneKey(bundle, owner),
+    node: bundle.node,
+    bundler: bundle.bundler,
+  };
+}
+
+/** This phone's pending smart-account records on `lane`, from every registered recorder, oldest first. */
+async function phoneRecordsOnLane(lane: LaneId): Promise<PendingUserOpRecord[]> {
+  const out: PendingUserOpRecord[] = [];
+  const seen = new Set<string>();
+  for (const recorder of [...broadcastRecorders]) {
+    if (!recorder.pending) continue;
+    let records: readonly PendingUserOpRecord[];
+    try {
+      records = await recorder.pending();
+    } catch {
+      // A registry that cannot be read at all yields no record: the guard
+      // then knows of no earlier operation, as before this slice. It never
+      // claims one it has not read.
+      continue;
+    }
+    for (const record of records) {
+      if (record.kind !== 'userop' || seen.has(record.userOpHash) || !recordIsOnLane(record, lane)) continue;
+      seen.add(record.userOpHash);
+      out.push(record);
+    }
+  }
+  return out.sort((a, b) => a.sentAt - b.sentAt);
+}
+
+/**
+ * Whether an operation of THIS PHONE still occupies `lane` (./lanes.ts
+ * laneVerdict). No network request at all when the registry lists nothing
+ * on the lane (the common case). Otherwise, per record and only where it can
+ * change the answer (./lanes.ts nextLaneRead): the lane's sequence at
+ * 'latest' (read once per lane), the bundler's receipt, the bundler's own
+ * lookup (eth_getUserOperationByHash). A failed read is recorded as failed,
+ * never as an answer; the rules in ./lanes.ts decide what a failure means
+ * (fail closed while the record is younger than the waiting age).
+ */
+export async function checkAaLaneFree(
+  lane: AaLaneContext,
+  nowMs: number = Date.now(),
+): Promise<LaneVerdict<PendingUserOpRecord>> {
+  const records = await phoneRecordsOnLane(lane);
+  if (records.length === 0) return { kind: 'free' };
+  let laneSequence: bigint | null | undefined;
+  const states: { record: PendingUserOpRecord; state: LaneRecordState }[] = [];
+  for (const record of records) {
+    const reads: LaneReads = {};
+    for (let next = nextLaneRead(record, reads, nowMs); next !== null; next = nextLaneRead(record, reads, nowMs)) {
+      if (next === 'lane') {
+        if (laneSequence === undefined) {
+          laneSequence = await readLaneSequence(lane.node, lane.sender, lane.key).catch(() => null);
+        }
+        reads.laneSequence = laneSequence;
+      } else if (next === 'receipt') {
+        reads.receipt = await lane.bundler('eth_getUserOperationReceipt', [record.userOpHash]).then(
+          (receipt) => receipt !== null && typeof receipt === 'object',
+          () => null,
+        );
+      } else {
+        reads.bundlerReports = await lane.bundler('eth_getUserOperationByHash', [record.userOpHash]).then(
+          (op) => op !== null && typeof op === 'object',
+          () => null,
+        );
+      }
+    }
+    states.push({ record, state: laneRecordState(record, reads, nowMs) });
+  }
+  return laneVerdict(states);
+}
+
+/**
+ * The guard's refusal: an earlier operation of this phone still occupies the
+ * lane ('busy'), or one younger than the waiting age could not be checked
+ * ('unchecked'). `signed` says whether the operation being refused was
+ * already signed (an off-line signature at cold-signing's Submit): then the
+ * sentence says only that nothing was sent. describeAaError shows `title`
+ * and the message.
+ */
+export class AaLaneBusyError extends Error {
+  readonly title: string;
+  readonly reason: 'busy' | 'unchecked';
+  readonly signed: boolean;
+  /** The earlier operation's userOpHash (lower-case), as Pending on this phone lists it. */
+  readonly earlier: string;
+  /** The earlier operation's full nonce (decimal) when its record stores one, else null (cold-aa.ts compares it). */
+  readonly earlierNonce: string | null;
+  constructor(reason: 'busy' | 'unchecked', earlier: string, signed = false, earlierNonce: string | null = null) {
+    const sentence =
+      reason === 'busy'
+        ? t(signed ? 'aa.lane.busySigned' : 'aa.lane.busy')
+        : t(signed ? 'aa.lane.uncheckedSigned' : 'aa.lane.unchecked');
+    super(`${sentence}\n\n${t('aa.lane.earlier', { hash: `${earlier.slice(0, 6)}…${earlier.slice(-4)}` })}`);
+    this.name = 'AaLaneBusyError';
+    this.title = t(reason === 'busy' ? 'aa.lane.busyTitle' : 'aa.lane.uncheckedTitle');
+    this.reason = reason;
+    this.signed = signed;
+    this.earlier = earlier;
+    this.earlierNonce = earlierNonce;
+  }
+}
+
+/** True for the guard's refusal (by name too, so a copy of this module loaded by a check script is recognised). */
+export function isAaLaneBusyError(error: unknown): error is AaLaneBusyError {
+  return error instanceof AaLaneBusyError || (error as { name?: unknown } | null)?.name === 'AaLaneBusyError';
+}
+
+/**
+ * Refuses, with an AaLaneBusyError, an operation for `lane` while an earlier
+ * operation of this phone still occupies it, or while one younger than the
+ * waiting age could not be checked (checkAaLaneFree). Resolves otherwise.
+ */
+export async function assertAaLaneFree(
+  lane: AaLaneContext,
+  options: { signed?: boolean; nowMs?: number } = {},
+): Promise<void> {
+  const verdict = await checkAaLaneFree(lane, options.nowMs ?? Date.now());
+  if (verdict.kind === 'free') return;
+  throw new AaLaneBusyError(verdict.kind, verdict.record.userOpHash, options.signed === true, verdict.record.nonce ?? null);
+}
+
+/**
+ * The lane each quote will be sent on, registered where the quote is made
+ * (prepareAaCalls, ./token-gas.ts; ./passkeys.ts carries it to the passkey
+ * quote), so checkAaQuoteBeforeApproval runs the guard before the device
+ * prompt without any screen passing the lane. Beside the quote, not in it,
+ * like the pre-prompt estimates.
+ */
+const quoteLanes = new WeakMap<object, AaLaneContext>();
+
+/** Registers the lane `quote` will be sent on (see quoteLanes). */
+export function registerAaQuoteLane(quote: object, lane: AaLaneContext): void {
+  quoteLanes.set(quote, lane);
+}
+
+/** Gives `to` the lane of `from` (a wrapper's copy of a quote; ./passkeys.ts). */
+export function carryAaQuoteLane(from: object, to: object): void {
+  const lane = quoteLanes.get(from);
+  if (lane) quoteLanes.set(to, lane);
+}
+
+/** The lane registered for `quote`, if any (for the screens and the check scripts). */
+export function aaQuoteLane(quote: object): AaLaneContext | undefined {
+  return quoteLanes.get(quote);
+}
+
+/**
+ * The Review step's early notice (slice p29-G): the guard's question asked
+ * for a quote as soon as it is shown, so a user learns before Approve that
+ * it will be refused. Never throws and never blocks the Review: any failure,
+ * an unregistered quote, a free lane and an unchecked one all give null (the
+ * Approve check still runs and decides).
+ */
+export async function aaQuoteLaneNotice(quote: object, nowMs: number = Date.now()): Promise<string | null> {
+  const lane = quoteLanes.get(quote);
+  if (!lane) return null;
+  try {
+    const verdict = await checkAaLaneFree(lane, nowMs);
+    return verdict.kind === 'busy' ? t('aa.lane.reviewNotice') : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * The purely network checks of sendAa's fee rules, run by the screens
  * BEFORE the device check (the 2026-10-04 emulator run: two sends were
  * refused with "The network fee rose" only after the user had passed the
@@ -5162,6 +5440,16 @@ export function claimQuoteForSubmission(quote: object): void {
  * growth beyond the displayed fee's margin between here and the send is
  * still refused by signedFeeGuard, after the prompt.
  *
+ * Phase 29 item 2 (slice p29-G): right after the 'used' check, for a quote
+ * whose lane was registered when it was made (registerAaQuoteLane:
+ * prepareAaCalls, and through it every sendAa quote, the passkey quote and
+ * the off-line signer's request at Show; ./token-gas.ts's USDC-fee quotes),
+ * the "an earlier operation is still waiting" guard (assertAaLaneFree): an
+ * AaLaneBusyError, nothing signed, while an operation of this phone still
+ * occupies that lane or one younger than the waiting age could not be
+ * checked. Without it a second operation would get the same nonce as the
+ * waiting one (the engine reads the nonce at 'latest').
+ *
  * `quote` needs the quoted fees and the displayed fee (with `sponsored` and
  * `tokenGas` when present); `bundler` is the transport the quote was priced
  * against (AaClientBundle.bundler, or the guardian submit's).
@@ -5171,6 +5459,8 @@ export async function checkAaQuoteBeforeApproval(
   quote: { maxFeePerGas: bigint; maxPriorityFeePerGas: bigint; fee: bigint; sponsored?: boolean; tokenGas?: unknown },
 ): Promise<void> {
   if (submittedQuotes.has(quote)) throw new AaFeeRoseError(AA_QUOTE_ALREADY_USED, 'used');
+  const lane = quoteLanes.get(quote);
+  if (lane) await assertAaLaneFree(lane);
   await assertQuoteFeesMeetBundlerFloor(bundler, {
     maxFeePerGas: quote.maxFeePerGas,
     maxPriorityFeePerGas: quote.maxPriorityFeePerGas,
@@ -5276,6 +5566,15 @@ export async function sendAa(
   if (bundle.eip7702 && !quote.eip7702) {
     throw new Error('This operation was prepared for another account type. Nothing was signed.');
   }
+  // A quote submitted before is refused as such first (the lane guard below
+  // would otherwise answer for it with the earlier operation it created).
+  refuseUsedQuote(quote);
+  // Slice p29-G: the last line of the "an earlier operation is still
+  // waiting" guard, before anything is signed, for EVERY owner operation
+  // (the screens already ran it before the device prompt through
+  // checkAaQuoteBeforeApproval; this one also covers a quote whose lane was
+  // not registered). The quote stays usable when it refuses.
+  await assertAaLaneFree(aaLaneOf(bundle, owner, sender));
   // From here on the quote goes to the network: it is used up whatever
   // happens (the local refusals above leave it usable).
   claimQuoteForSubmission(quote);
@@ -5447,6 +5746,96 @@ export function aaPreviewNote(quote: Pick<AaSendQuote, 'calls' | 'tokenGas'>): s
 }
 
 /**
+ * The bundlers' own refusals of an operation because another operation of
+ * the same account is still in their hands (slice p29-G): the last line of
+ * defence behind the guard (assertAaLaneFree), which knows only this phone's
+ * records, so another device or a restored wallet can still collide. Each
+ * entry: a test on the bundler's text, a title id and a sentence id.
+ *
+ * The texts, and where each one is from:
+ *  - "AA25 invalid account nonce: Another UserOperation with same sender and
+ *    nonce is already being processed": OBSERVED LIVE, verbatim, from
+ *    ZeroDev's bundler on Ethereum Sepolia on 2026-12-18 (JSON-RPC code
+ *    -32602; docs/phases/phase-29.md, slice p29-E, run q3). In Alto's source
+ *    (pimlicolabs/alto at 214b76b7, src/store/createMempoolStore.ts lines
+ *    223–227) it is the refusal while the earlier operation is already in a
+ *    bundle transaction.
+ *  - Every other text below is quoted from bundler SOURCES read on
+ *    2026-12-18 and was NOT observed live, so each is matched by a tolerant
+ *    pattern (case-insensitive, on its distinctive words only):
+ *    Alto 214b76b7 src/mempool/mempool.ts lines 402–421 (an earlier
+ *    operation still in the mempool, refused because the new one's fees are
+ *    not both at least 110 % of it; the message gets ", bump the gas price by
+ *    minimum 10%" appended): "AA25 invalid account nonce: User operation
+ *    already present in mempool", "AA10 sender already constructed: A
+ *    conflicting userOperation with initCode for this sender is already in
+ *    the mempool", "AA10 sender already constructed: Sender already has an
+ *    inflight EIP-7702 authorization"; src/store/createMempoolStore.ts lines
+ *    216–235 and 263–274: "AA10 invalid account deployment: Another
+ *    deployment operation for this sender is already being processed", the
+ *    same EIP-7702 text, "AA25 invalid account nonce: Maximum number of
+ *    parallel user operations for that is allowed for this sender reached"
+ *    and "… Maximum number of queued user operations reached for this sender
+ *    and nonce key". Rundler (alchemyplatform/rundler at bede475b): the pool
+ *    errors of crates/types/src/pool/error.rs lines 55–59 read "Replacement
+ *    operation underpriced. …" and "Max operations ({0}) reached for entity
+ *    {1}", but the RPC layer the wallet talks to (crates/rpc/src/eth/
+ *    error.rs lines 105–128 and 300–304) sends them as "replacement
+ *    underpriced" and "Max operations ({0}) reached for {1} due to being
+ *    unstaked"; both forms are matched.
+ * The texts arrive only from eth_sendUserOperation, after the operation was
+ * signed, so no sentence says that nothing was signed: each says that
+ * nothing was sent, which a refusal means.
+ */
+const BUNDLER_LANE_REFUSALS: readonly {
+  test: RegExp;
+  title: 'aa.refused.earlierTitle' | 'aa.refused.tooManyTitle';
+  sentence:
+    | 'aa.refused.sameNonceProcessing'
+    | 'aa.refused.sameNonceWaiting'
+    | 'aa.refused.deployWaiting'
+    | 'aa.refused.upgradeWaiting'
+    | 'aa.refused.tooMany';
+}[] = [
+  {
+    test: /another useroperation with (the )?same sender and nonce is already being processed/i,
+    title: 'aa.refused.earlierTitle',
+    sentence: 'aa.refused.sameNonceProcessing',
+  },
+  {
+    test: /user ?operation already present in (the )?mempool|replacement (operation )?underpriced/i,
+    title: 'aa.refused.earlierTitle',
+    sentence: 'aa.refused.sameNonceWaiting',
+  },
+  {
+    test: /conflicting useroperation with initcode for this sender|another deployment operation for this sender/i,
+    title: 'aa.refused.earlierTitle',
+    sentence: 'aa.refused.deployWaiting',
+  },
+  {
+    test: /already has an inflight eip-?7702 authori[sz]ation/i,
+    title: 'aa.refused.earlierTitle',
+    sentence: 'aa.refused.upgradeWaiting',
+  },
+  {
+    test: /max operations \(\d+\) reached for|maximum number of (parallel|queued) user ?operations/i,
+    title: 'aa.refused.tooManyTitle',
+    sentence: 'aa.refused.tooMany',
+  },
+];
+
+/**
+ * The plain title and sentence for a bundler's refusal because another
+ * operation of the same account is in its hands (BUNDLER_LANE_REFUSALS), or
+ * null. The bundler's text stays as the technical line.
+ */
+export function describeBundlerLaneRefusal(message: string): { title: string; detail: string } | null {
+  const hit = BUNDLER_LANE_REFUSALS.find((r) => r.test.test(message));
+  if (!hit) return null;
+  return { title: t(hit.title), detail: `${t(hit.sentence)}\n\nThe bundler's message: ${message}` };
+}
+
+/**
  * Plain-language error for the AA path, keeping the bundler's message
  * verbatim as the detail. A smart account that cannot pay (the wallet's
  * own check, or a bundler AA21 "didn't pay prefund") gets the funding title
@@ -5481,6 +5870,13 @@ export function describeAaError(
   const detail = error instanceof Error ? error.message : String(error);
   if (error instanceof AaFundingError) return { title: error.title, detail };
   if (error instanceof AaFeeRoseError) return { title: aaFeeRoseTitle(error), detail };
+  // Slice p29-G: the guard's own refusal (an earlier operation of this phone
+  // still waits on the lane), then the bundlers' refusals for the same cause.
+  // Before the funding and deployment mappings below: an AA10 refusal of a
+  // second deploying operation is not a refused deployment.
+  if (isAaLaneBusyError(error)) return { title: error.title, detail };
+  const laneRefusal = describeBundlerLaneRefusal(detail);
+  if (laneRefusal) return laneRefusal;
   if (isImpossibleGasEstimateError(error)) {
     return { title: AA_IMPOSSIBLE_ESTIMATE_TITLE, detail: `${AA_IMPOSSIBLE_ESTIMATE_SENTENCE}\n\nTechnical detail: ${detail}` };
   }

@@ -54,6 +54,7 @@ import {
   TOKEN_GAS_PADDING_PCT,
   getAaConfig,
   erc7677TokenGasClient,
+  registerAaQuoteLane,
   registerPrePromptEstimate,
   isImpossibleGasEstimateError,
   isPrefundError,
@@ -1067,7 +1068,7 @@ function assembleQuote(
   },
 ): AaSendQuote {
   const amount = calls.reduce((sum, c) => sum + c.value, 0n);
-  return {
+  const quote: AaSendQuote = {
     kind: 'aa',
     calls,
     to: extra.to,
@@ -1094,6 +1095,23 @@ function assembleQuote(
     ...(extra.maxAdjustment ? { maxAdjustment: extra.maxAdjustment } : {}),
     tokenGas: facts.tokenGas,
   };
+  // Slice p29-G: the lane the quote will be sent on, so
+  // checkAaQuoteBeforeApproval runs the "an earlier operation is still
+  // waiting" guard before the device prompt. A USDC-fee send is an owner
+  // operation of a Kernel v3.3 account (aa.ts sendAa refuses any other
+  // bundle), whose spec has no nonce key of its own: the root lane. A bundle
+  // whose spec names its own key is not registered here; sendAa's guard still
+  // runs before signing.
+  if (!bundle.spec.getNonceKey) {
+    registerAaQuoteLane(quote, {
+      chain: eip155Caip2(bundle.chainId),
+      sender: facts.sender,
+      key: 0n,
+      node: bundle.node,
+      bundler: bundle.bundler,
+    });
+  }
+  return quote;
 }
 
 // ---------------------------------------------------------------------------

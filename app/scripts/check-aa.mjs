@@ -202,6 +202,7 @@ function fakeNode({
   senderDeployed = false,
   senderBalance = 10n ** 18n, // 1 ETH
   deposit = null, // EntryPoint deposit; null = the read fails (as before)
+  nonce = 7n, // EntryPoint.getNonce's answer (key 0, this sequence)
   calls = [],
 } = {}) {
   const transport = async (method, params) => {
@@ -231,7 +232,7 @@ function fakeNode({
         return pad32(entryPoint);
       }
       if (same(to, ENTRYPOINT_V07) && data.startsWith(sel('getNonce(address,uint192)'))) {
-        return '0x07';
+        return '0x' + nonce.toString(16).padStart(2, '0');
       }
       if (deposit !== null && same(to, ENTRYPOINT_V07) && data.startsWith(sel('balanceOf(address)'))) {
         return '0x' + deposit.toString(16).padStart(64, '0');
@@ -926,8 +927,16 @@ stopAaState();
 
   // A record that already existed (an earlier attempt whose outcome is
   // unknown) is never removed by a later refusal of the same operation.
+  // Slice p29-G: the earlier record is made older than the waiting age (and
+  // this fake bundler cannot answer eth_getUserOperationByHash), so the
+  // "an earlier operation is still waiting" guard lets the later attempt
+  // through to the bundler, whose refusal this part is about.
   const keepStore = pstore();
-  keepStore.map.set(KEY, store.map.get(KEY));
+  {
+    const reg = JSON.parse(store.map.get(KEY));
+    for (const r of reg.records ?? []) r.sentAt -= 11 * 60 * 1000;
+    keepStore.map.set(KEY, JSON.stringify(reg));
+  }
   const stopKeep = addAaBroadcastRecorder(pendingUserOpBroadcastRecorder(keepStore));
   stopRef();
   const known = bundlerOverFetch(() => {
@@ -992,6 +1001,7 @@ stopAaState();
   const uninstall = spending.installSpendingRecorder(spendStore);
   const countedFor = async (hash) => (await spending.listSpendRecords(scope, spendStore)).records.filter((r) => r.ref.toLowerCase() === hash.toLowerCase());
   // `onSend(id)` answers eth_sendUserOperation (a Response-like object, or it throws).
+  let laneMoves = 0;
   function bundleAnswering(onSend, store) {
     const inner = fakeBundler({});
     const seen = [];
@@ -1010,7 +1020,10 @@ stopAaState();
       }
       return { ok: true, status: 200, json: async () => body };
     };
-    const node = fakeNode({});
+    // Slice p29-G: each operation here starts after the previous one moved
+    // the account's lane on (its EntryPoint sequence one higher), so the
+    // "an earlier operation is still waiting" guard lets it through.
+    const node = fakeNode({ nonce: 7n + BigInt(laneMoves++) });
     const bundle = createAaClient({
       nodeUrl: 'https://node.example',
       bundlerUrl: 'https://bundler.example',
@@ -1888,7 +1901,7 @@ await (async () => {
     }
     {
       const m = await loadAaMutant(
-        "  if (submittedQuotes.has(quote)) throw new AaFeeRoseError(AA_QUOTE_ALREADY_USED, 'used');\n  await assertQuoteFeesMeetBundlerFloor(bundler, {",
+        "  if (submittedQuotes.has(quote)) throw new AaFeeRoseError(AA_QUOTE_ALREADY_USED, 'used');\n  const lane = quoteLanes.get(quote);\n  if (lane) await assertAaLaneFree(lane);\n  await assertQuoteFeesMeetBundlerFloor(bundler, {",
         "  claimQuoteForSubmission(quote);\n  await assertQuoteFeesMeetBundlerFloor(bundler, {",
       );
       const quote = { maxFeePerGas: 10n, maxPriorityFeePerGas: 10n };
@@ -2968,8 +2981,8 @@ await (async () => {
   {
     // M-P4: the estimate moved before the fee-floor check.
     const m = await mutant(
-      "  if (submittedQuotes.has(quote)) throw new AaFeeRoseError(AA_QUOTE_ALREADY_USED, 'used');\n  await assertQuoteFeesMeetBundlerFloor(bundler, {",
-      "  if (submittedQuotes.has(quote)) throw new AaFeeRoseError(AA_QUOTE_ALREADY_USED, 'used');\n  { const early = prePromptEstimates.get(quote); if (early) await early.check(); }\n  await assertQuoteFeesMeetBundlerFloor(bundler, {",
+      "  if (submittedQuotes.has(quote)) throw new AaFeeRoseError(AA_QUOTE_ALREADY_USED, 'used');\n  const lane = quoteLanes.get(quote);\n  if (lane) await assertAaLaneFree(lane);\n  await assertQuoteFeesMeetBundlerFloor(bundler, {",
+      "  if (submittedQuotes.has(quote)) throw new AaFeeRoseError(AA_QUOTE_ALREADY_USED, 'used');\n  const lane = quoteLanes.get(quote);\n  if (lane) await assertAaLaneFree(lane);\n  { const early = prePromptEstimates.get(quote); if (early) await early.check(); }\n  await assertQuoteFeesMeetBundlerFloor(bundler, {",
     );
     const b = scripted([REAL], { estimateRetries: NO_WAIT }, m);
     const q = await m.prepareAaSend(b.bundle, owner.address, RECIPIENT, AMOUNT);
@@ -3803,6 +3816,24 @@ await (async () => {
   check("phase 27 item 2: Change owner \u2014 Change owner and Back disabled while the guard runs, the busy line under it", guardScreen1.includes("<Button title=\"Change owner\" variant=\"destructive\" onPress={onConfirmTap} disabled={prePrompt.stage !== 'idle'} />\n            <PrePromptCheckNote stage={prePrompt.stage} />\n            <Button\n              title=\"Back\"\n              variant=\"secondary\"\n              disabled={prePrompt.stage !== 'idle'}\n              onPress={() => {\n                setRotation(null);"));
   check("phase 27 item 2: Change owner \u2014 no confirm button still calls the handler outside the guard",
     ["onPress={() => void onConfirm()}"].every((old) => !guardScreen1.includes(old)));
+}
+
+// Slice p29-G: the bundler refusal observed live on 2026-12-18 (ZeroDev,
+// Ethereum Sepolia, a second operation on the same nonce) gets its own title
+// and a sentence that says nothing was sent but never that nothing was
+// signed, with the bundler's text kept; and a quote submitted once is still
+// refused as such (not as "an earlier operation is still waiting").
+{
+  console.log('\ncheck-aa: slice p29-G, the waiting-operation refusals');
+  const live = new Error('RPC error -32602: AA25 invalid account nonce: Another UserOperation with same sender and nonce is already being processed (eth_sendUserOperation)');
+  const d = describeAaError(live, { accountType: 'kernel-v3.3', deployed: true, sender: SENDER });
+  check('slice p29-G: the live AA25 "same sender and nonce" refusal: "The bundler is still handling an earlier operation from this account.", "Nothing was sent.", never "nothing was signed", the bundler text kept',
+    d?.title === 'The bundler is still handling an earlier operation from this account.' && d.detail.includes('Nothing was sent.') && !/nothing was signed|not signed/i.test(d.detail) && d.detail.includes(live.message));
+  check('slice p29-G: the refusal is not mistaken for the prefund or the Kernel deployment mappings', d?.title !== AA_FUNDING_TITLE && !/deploy/i.test(d?.title ?? ''));
+  const aaSrcG = readFileSync(join(APP_ROOT, 'src/wallet/aa.ts'), 'utf8');
+  const sendAaG = aaSrcG.slice(aaSrcG.indexOf('export async function sendAa('), aaSrcG.indexOf('claimQuoteForSubmission(quote);', aaSrcG.indexOf('export async function sendAa(')));
+  check('slice p29-G: sendAa refuses a used quote before the lane guard (the same quote again keeps AA_QUOTE_ALREADY_USED)',
+    sendAaG.indexOf('refuseUsedQuote(quote);') > 0 && sendAaG.indexOf('refuseUsedQuote(quote);') < sendAaG.indexOf('await assertAaLaneFree('));
 }
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

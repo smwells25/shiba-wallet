@@ -190,6 +190,18 @@ export interface PendingUserOpRecord {
    * all records stored before it existed. Activity's pending card says so.
    */
   gasEstimate?: 'pre-checked';
+  /**
+   * Phase 29 item 2 (slice p29-G): the EntryPoint nonce the operation was
+   * signed for, taken from the signed operation itself when the record is
+   * written just before the broadcast (aa.ts submitWithPendingRecord, the
+   * engine's beforeSend hook): `nonceKey` is its lane (the upper 192 bits,
+   * decimal) and `nonce` the full uint256 (decimal), so `nonce >> 64` equals
+   * `nonceKey`. Both present or both absent: absent in every record stored
+   * before this slice, and in a record written only after acceptance whose
+   * before-broadcast record could not be written. wallet/lanes.ts reads them.
+   */
+  nonceKey?: string;
+  nonce?: string;
 }
 
 /** Every submission path a stored record may name (the strict parse accepts only these). */
@@ -495,7 +507,8 @@ export const SMART_ACCOUNT_NO_REPLACEMENT_SENTENCE =
  * finding 10).
  */
 export function userOpShowsNoReplacementSentence(status: Pick<UserOpStatus, 'state'> | null | undefined): boolean {
-  return status?.state !== 'included';
+  // Slice p29-G: nor once its place was used (it can never be included).
+  return status?.state !== 'included' && status?.state !== 'place-used';
 }
 
 export const USEROP_RESEND_OFFER =
@@ -561,6 +574,13 @@ function validUserOp(r: Record<string, unknown>): PendingUserOpRecord | null {
     if (r.gasEstimate !== 'pre-checked') return null;
     keys.push('gasEstimate');
   }
+  // Slice p29-G: the nonce pair, both or neither, consistent with each other.
+  // A malformed pair fails the record like any other malformed field, so the
+  // registry turns read-only (parseRegistry), as for every damaged record.
+  if ('nonceKey' in r || 'nonce' in r) {
+    if (!validNoncePair(r.nonceKey, r.nonce)) return null;
+    keys.push('nonceKey', 'nonce');
+  }
   if (Object.keys(r).length !== keys.length || !keys.every((k) => k in r)) return null;
   if (typeof r.chain !== 'string' || !CHAIN.test(r.chain)) return null;
   if (typeof r.userOpHash !== 'string' || !HASH.test(r.userOpHash)) return null;
@@ -580,6 +600,33 @@ function validUserOp(r: Record<string, unknown>): PendingUserOpRecord | null {
     if (x.tokenId !== null && (typeof x.tokenId !== 'string' || x.tokenId.length > 200)) return null;
   }
   return r as unknown as PendingUserOpRecord;
+}
+
+/** The largest uint192 (a nonce key) and uint256 (a full nonce). */
+const MAX_UINT192 = (1n << 192n) - 1n;
+const MAX_UINT256 = (1n << 256n) - 1n;
+
+/**
+ * A stored nonce pair (PendingUserOpRecord.nonceKey / nonce): two canonical
+ * decimal strings, the key a uint192, the nonce a uint256 whose upper 192
+ * bits are the key (EntryPoint v0.7: `key << 64 | sequence`).
+ */
+function validNoncePair(nonceKey: unknown, nonce: unknown): boolean {
+  if (typeof nonceKey !== 'string' || typeof nonce !== 'string') return false;
+  if (!DECIMAL.test(nonceKey) || !DECIMAL.test(nonce) || nonceKey.length > 78 || nonce.length > 78) return false;
+  const key = BigInt(nonceKey);
+  const full = BigInt(nonce);
+  return key <= MAX_UINT192 && full <= MAX_UINT256 && full >> 64n === key;
+}
+
+/**
+ * The record's nonce pair from an operation's full nonce (slice p29-G), or
+ * nothing when it is absent or out of range, so a record keeps its earlier
+ * shape rather than failing the strict parse.
+ */
+export function noncePairOf(nonce: bigint | undefined): { nonceKey: string; nonce: string } | Record<string, never> {
+  if (typeof nonce !== 'bigint' || nonce < 0n || nonce > MAX_UINT256) return {};
+  return { nonceKey: (nonce >> 64n).toString(), nonce: nonce.toString() };
 }
 
 function validResolved(r: Record<string, unknown>): ResolvedRecord | null {
@@ -914,6 +961,8 @@ export async function recordPendingUserOperationBeforeBroadcast(
     resend: event.kind === 'send' ? event.resend : null,
     origin: event.kind,
     ...(event.gasEstimate === 'pre-checked' ? { gasEstimate: 'pre-checked' as const } : {}),
+    // Slice p29-G: the nonce the operation was signed for (lanes.ts).
+    ...noncePairOf(event.nonce),
   };
   if (!validateRecord(full)) return 'failed';
   let state: BroadcastRecordState = 'created';
@@ -947,11 +996,17 @@ export function pendingUserOpBroadcastRecorder(store: PendingStore = AsyncStorag
   record: (event: AaOperationSentEvent) => Promise<BroadcastRecordState>;
   forget: (event: AaOperationSentEvent) => Promise<void>;
   settle: (key: { chain: string; userOpHash: string }) => Promise<void>;
+  pending: () => Promise<PendingUserOpRecord[]>;
 } {
   return {
     record: (event) => recordPendingUserOperationBeforeBroadcast(event, store),
     forget: (event) => forgetUserOperation({ chain: event.chain, userOpHash: event.userOpHash }, store),
     settle: (key) => forgetUserOperation(key, store),
+    // Slice p29-G: the smart-account operations this phone still lists, for
+    // the "an earlier operation is still waiting" guard (aa.ts
+    // checkAaLaneFree). A damaged registry still yields its valid records
+    // (parseRegistry), so the guard sees every record Activity shows.
+    pending: async () => (await loadPendingRegistry(store)).records.filter((r): r is PendingUserOpRecord => r.kind === 'userop'),
   };
 }
 
@@ -964,10 +1019,12 @@ export function pendingUserOpBroadcastRecorder(store: PendingStore = AsyncStorag
  * p28-emu2) a `gasEstimate` of 'pre-checked' is kept when either has it.
  */
 export async function recordPendingUserOperation(
-  record: Omit<PendingUserOpRecord, 'kind' | 'sentAt' | 'origin' | 'gasEstimate'> & {
+  record: Omit<PendingUserOpRecord, 'kind' | 'sentAt' | 'origin' | 'gasEstimate' | 'nonceKey' | 'nonce'> & {
     sentAt?: number;
     origin?: AaOperationKind;
     gasEstimate?: 'pre-checked';
+    /** Slice p29-G: the full nonce the operation was signed for, when the caller has it. */
+    nonce?: bigint;
   },
   store: PendingStore = AsyncStorage,
   nowMs: number = Date.now(),
@@ -982,6 +1039,7 @@ export async function recordPendingUserOperation(
     resend: record.resend,
     origin: record.origin ?? 'send',
     ...(record.gasEstimate === 'pre-checked' ? { gasEstimate: 'pre-checked' as const } : {}),
+    ...noncePairOf(record.nonce),
   };
   if (!validateRecord(full)) return false;
   try {
@@ -998,6 +1056,12 @@ export async function recordPendingUserOperation(
               origin: full.origin === 'other' ? userOpOrigin(earlier) : full.origin,
               ...(full.gasEstimate === 'pre-checked' || earlier.gasEstimate === 'pre-checked'
                 ? { gasEstimate: 'pre-checked' as const }
+                : {}),
+              // Slice p29-G: the nonce the before-broadcast record stored is
+              // kept when the acceptance record has none (every caller of
+              // notifyAaOperationSent today).
+              ...(full.nonce === undefined && earlier.nonce !== undefined && earlier.nonceKey !== undefined
+                ? { nonceKey: earlier.nonceKey, nonce: earlier.nonce }
                 : {}),
             }
           : full;
@@ -1034,6 +1098,7 @@ export function pendingUserOpRecorder(
         resend: event.kind === 'send' ? event.resend : null,
         origin: event.kind,
         ...(event.gasEstimate === 'pre-checked' ? { gasEstimate: 'pre-checked' as const } : {}),
+        ...(event.nonce !== undefined ? { nonce: event.nonce } : {}),
       },
       store,
       event.sentAt,
@@ -1692,6 +1757,12 @@ export function createPendingSectionRefresher(options: {
    * settled only by "Check status", as before (pass p24-solhist finding 6).
    */
   bundler?: () => Promise<((method: string, params: unknown[]) => Promise<unknown>) | null>;
+  /**
+   * Slice p29-G: checkUserOperation's `placeUsed` (the lane read for a
+   * record that stores its nonce). Without it a card never reads
+   * 'place-used', as before.
+   */
+  placeUsed?: (record: Pick<PendingUserOpRecord, 'chain' | 'sender' | 'nonceKey' | 'nonce'>) => Promise<boolean>;
   /** Draws a view. */
   apply: (view: PendingSectionView) => void;
   /** Called after a network re-read that may have settled a nonce. */
@@ -1762,7 +1833,8 @@ export function createPendingSectionRefresher(options: {
           for (let i = 0; i < count; i++) {
             const record = oldestFirst[(start + i) % oldestFirst.length]!;
             try {
-              const status = await checkUserOperation(bundler, record, now());
+              const placeUsed = options.placeUsed;
+              const status = await checkUserOperation(bundler, record, now(), placeUsed ? { placeUsed: () => placeUsed(record) } : {});
               userOpStatuses[record.userOpHash] = status;
               if (status.state === 'included') {
                 await forgetUserOperation({ chain: options.chain, userOpHash: record.userOpHash }, store, now()).catch(() => undefined);
@@ -1947,7 +2019,15 @@ export function feeLine(maxFeePerGas: bigint, maxPriorityFeePerGas: bigint): str
 export type UserOpStatus =
   | { state: 'included'; success: boolean | null; txHash: string | null }
   | { state: 'in-bundler' }
-  | { state: 'unknown'; resendOffered: boolean };
+  | { state: 'unknown'; resendOffered: boolean }
+  /**
+   * Slice p29-G: the bundler has neither a receipt nor the operation, and
+   * the account's EntryPoint sequence for the record's lane, read now, is
+   * above the one it was signed for (wallet/lanes.ts placeUsedByAnother):
+   * another operation took its place and it can never be included. Only for
+   * a record that stores its nonce, and only from those reads.
+   */
+  | { state: 'place-used' };
 
 /**
  * One status read for a smart-account operation through its bundler:
@@ -1961,8 +2041,19 @@ export type UserOpStatus =
  */
 export async function checkUserOperation(
   bundler: (method: string, params: unknown[]) => Promise<unknown>,
-  record: Pick<PendingUserOpRecord, 'userOpHash' | 'sentAt'>,
+  record: Pick<PendingUserOpRecord, 'userOpHash' | 'sentAt'> & Partial<Pick<PendingUserOpRecord, 'nonceKey' | 'nonce'>>,
   nowMs: number,
+  options: {
+    /**
+     * Slice p29-G: asked only when the bundler has neither a receipt nor the
+     * operation and the record stores its nonce. Resolves true when the
+     * account's lane has moved past the record (the caller reads the
+     * EntryPoint sequence and decides with wallet/lanes.ts
+     * placeUsedByAnother), false otherwise; a failure (a rejection) counts
+     * as false, so the status stays what the bundler's answers say.
+     */
+    placeUsed?: (record: Pick<PendingUserOpRecord, 'nonceKey' | 'nonce'>) => Promise<boolean>;
+  } = {},
 ): Promise<UserOpStatus> {
   const receipt = (await bundler('eth_getUserOperationReceipt', [record.userOpHash])) as Record<string, unknown> | null;
   if (receipt && typeof receipt === 'object') {
@@ -1982,6 +2073,10 @@ export async function checkUserOperation(
     op = null;
   }
   if (op && typeof op === 'object') return { state: 'in-bundler' };
+  if (options.placeUsed && typeof record.nonce === 'string' && typeof record.nonceKey === 'string') {
+    const used = await options.placeUsed(record).catch(() => false);
+    if (used === true) return { state: 'place-used' };
+  }
   return { state: 'unknown', resendOffered: nowMs - record.sentAt >= USEROP_UNKNOWN_AFTER_MS };
 }
 
@@ -2002,11 +2097,16 @@ export function userOpStatusSentence(
       : `Included${status.txHash ? ` in transaction ${shortHash(status.txHash)}` : ''}.`;
   }
   if (status.state === 'in-bundler') return 'The bundler still holds it and has not included it yet.';
+  if (status.state === 'place-used') return t('pending.userop.placeUsed');
   if (!status.resendOffered) {
     return 'The bundler has no record of it right now. That can mean it is still waiting or that it was dropped; check again in a few minutes.';
   }
-  if (!record || userOpCanBeSentAgain(record)) return USEROP_RESEND_OFFER;
-  return `${USEROP_DROPPED_SENTENCE} ${USEROP_RETRY_SENTENCES[userOpOrigin(record)]}`;
+  // Slice p29-G: a "most likely dropped" operation is still a signed
+  // operation for its place in the account's order; it stays includable
+  // until another operation takes that place, and the card says so.
+  const stillPossible = t('pending.userop.couldStillBeIncluded');
+  if (!record || userOpCanBeSentAgain(record)) return `${USEROP_RESEND_OFFER} ${stillPossible}`;
+  return `${USEROP_DROPPED_SENTENCE} ${stillPossible} ${USEROP_RETRY_SENTENCES[userOpOrigin(record)]}`;
 }
 
 /** True only where a re-quote path exists: an operation from the Send screen that it can fill in again. */

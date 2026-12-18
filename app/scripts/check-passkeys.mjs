@@ -837,6 +837,35 @@ console.log('check-passkeys: passkey-signed operation (the owner key is never us
   check('no refused passkey submit announced anything (zero events across every refusal above)', passkeyOpEvents.length === 0, String(passkeyOpEvents.length));
   offPasskeyOpEvents();
 
+  // Slice p29-G: the passkey signs on its own lane (the passkey validator's
+  // nonce key); an earlier operation of this phone still waiting on that
+  // lane refuses the next one before the passkey prompt, at the check before
+  // approval (the lane carried to the passkey quote) and at sendPasskeyCalls.
+  // A record on the root lane does not block the passkey's lane.
+  {
+    const aaMod = await import('../src/wallet/aa.ts');
+    const pendingMod = await import('../src/wallet/pending-transactions.ts');
+    const PKEY = 'shiba-wallet.pending-tx.v1';
+    const seededOn = (key) => {
+      const map = new Map([[PKEY, JSON.stringify({ version: 1, records: [{ kind: 'userop', chain: CHAIN, userOpHash: '0x' + 'e2'.repeat(32), sender: ACCOUNT.toLowerCase(), owner: OWNER_0.toLowerCase(), sentAt: Date.now() - 1000, resend: null, origin: 'send', nonceKey: key.toString(), nonce: ((key << 64n) | (1n << 62n)).toString() }] })]]);
+      return { getItem: async (k) => map.get(k) ?? null, setItem: async (k, v) => void map.set(k, v), removeItem: async (k) => void map.delete(k) };
+    };
+    const q = await preparePasskeyCalls(pbundle, calls);
+    check('slice p29-G: the passkey quote carries the passkey\'s own lane (its nonce key)', aaMod.aaQuoteLane(q)?.key === webAuthnNonceKey() && same(aaMod.aaQuoteLane(q)?.sender ?? '', ACCOUNT));
+    const offPk = aaMod.addAaBroadcastRecorder(pendingMod.pendingUserOpBroadcastRecorder(seededOn(webAuthnNonceKey())));
+    const before = bundler.sends();
+    const getsNow = auth.calls.get;
+    const atCheck = await caught(() => aaMod.checkAaQuoteBeforeApproval(pbundle.bundler, q));
+    const atSend = await caught(() => sendPasskeyCalls(pbundle, q));
+    offPk();
+    check('slice p29-G: an earlier operation waiting on the passkey lane refuses at the check before approval and at sendPasskeyCalls, no prompt, nothing submitted',
+      aaMod.isAaLaneBusyError(atCheck) && aaMod.isAaLaneBusyError(atSend) && auth.calls.get === getsNow && bundler.sends() === before, `${atCheck?.message} / ${atSend?.message}`);
+    const offRoot = aaMod.addAaBroadcastRecorder(pendingMod.pendingUserOpBroadcastRecorder(seededOn(0n)));
+    const rootOnly = await caught(() => aaMod.checkAaQuoteBeforeApproval(pbundle.bundler, q));
+    offRoot();
+    check('slice p29-G: a record waiting on the root lane does not block the passkey\'s lane', !aaMod.isAaLaneBusyError(rootOnly), rootOnly?.message);
+  }
+
   // Phase 28 item 1: the passkey quote carries the pre-prompt estimate of its
   // own stub operation (passkeys.ts preparePasskeyCalls → aa.ts
   // carryPrePromptEstimate), so checkAaQuoteBeforeApproval refuses a zero

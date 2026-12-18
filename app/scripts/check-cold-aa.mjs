@@ -642,6 +642,54 @@ console.log('check-cold-aa: a submission with no answer from the bundler (phase 
 }
 
 // ===========================================================================
+console.log('check-cold-aa: Submit while an earlier operation of this phone waits (slice p29-G)');
+// ===========================================================================
+{
+  const PKEY = 'shiba-wallet.pending-tx.v1';
+  const seeded = (nonce) => {
+    const st = memoryStore();
+    st.setItem(PKEY, JSON.stringify({ version: 1, records: [{ kind: 'userop', chain: 'eip155:11155111', userOpHash: '0x' + 'e1'.repeat(32), sender: SENDER.toLowerCase(), owner: OWNER.toLowerCase(), sentAt: Date.now() - 1000, resend: null, origin: 'send', nonceKey: '0', nonce: nonce.toString() }] }));
+    return st;
+  };
+  {
+    // The earlier operation was sent after Show with the very nonce the off-line signer signed.
+    const w = world({ nonce: 4n });
+    const { bundle, quote } = await quoted(w);
+    const request = await ca.prepareColdAaRequest({ bundle, owner: OWNER, quote, nowSeconds: NOW, nativeSymbol: 'test ETH', requestId: RID(21) });
+    const offRec = aa.addAaBroadcastRecorder(pending.pendingUserOpBroadcastRecorder(seeded(4n)));
+    const e = await rejection(() => ca.submitColdAa({ bundle, request, quote, signatureText: signAs(ownerKey, request), nowSeconds: NOW }));
+    offRec();
+    const d = ca.describeColdAaError(e, 'submit', { deployed: false, sender: SENDER });
+    check('the waiting operation holds the request\'s own nonce: refused with COLD_AA_SAME_PLACE, nothing sent, back to the form (the request is dead once that one is included)',
+      e?.message === ca.COLD_AA_SAME_PLACE && w.state.sends.length === 0 && d.back === true && d.title === ca.COLD_AA_NOT_SENT_TITLE && !/nothing was signed/i.test(d.detail));
+  }
+  {
+    // An earlier, lower place still waits: this request can follow it.
+    const w = world({ nonce: 4n });
+    const { bundle, quote } = await quoted(w);
+    const request = await ca.prepareColdAaRequest({ bundle, owner: OWNER, quote, nowSeconds: NOW, nativeSymbol: 'test ETH', requestId: RID(22) });
+    w.state.nonce = 3n; // the lane still reads the earlier operation's place
+    const offRec = aa.addAaBroadcastRecorder(pending.pendingUserOpBroadcastRecorder(seeded(3n)));
+    const e = await rejection(() => ca.submitColdAa({ bundle, request, quote, signatureText: signAs(ownerKey, request), nowSeconds: NOW }));
+    offRec();
+    const d = ca.describeColdAaError(e, 'submit', { deployed: false, sender: SENDER });
+    check('an earlier operation at a lower place still waits: refused (AaLaneBusyError, the signed form), nothing sent',
+      aa.isAaLaneBusyError(e) && e.signed === true && e.reason === 'busy' && w.state.sends.length === 0);
+    check('…described with the guard\'s title, only "Nothing was sent." (never "signed or sent"), the request kept for another Submit',
+      d.title === 'An earlier operation is still waiting.' && d.detail.includes('Nothing was sent.') && !/signed or sent/i.test(d.detail) && d.back === false);
+  }
+  {
+    // Show runs the guard too (checkAaQuoteBeforeApproval with the lane prepareAaCalls registered).
+    const w = world({ nonce: 4n });
+    const { bundle, quote } = await quoted(w);
+    const offRec = aa.addAaBroadcastRecorder(pending.pendingUserOpBroadcastRecorder(seeded(4n)));
+    const e = await rejection(() => ca.prepareColdAaRequest({ bundle, owner: OWNER, quote, nowSeconds: NOW, nativeSymbol: 'test ETH', requestId: RID(23) }));
+    offRec();
+    check('Show refuses while an earlier operation waits on the root lane (no request is made)', aa.isAaLaneBusyError(e) && e.signed === false);
+  }
+}
+
+// ===========================================================================
 console.log('check-cold-aa: zero signing, zero secure-store reads');
 // ===========================================================================
 {

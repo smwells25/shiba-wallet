@@ -2529,4 +2529,26 @@ export const en = {
   // approval, while the signing key is prepared (wallet/pre-prompt-guard.ts prePromptStageText, stage 'approved').
   'aa.prePrompt.approved': 'Approved. Preparing your signing key; this can take several seconds. Nothing has been signed yet.',
   // ---- END phase 29 item 1 (b) ----
+  // ---- BEGIN phase 29 item 2, slice p29-G: the "an earlier operation is still waiting" guard (wallet/aa.ts
+  // AaLaneBusyError and aaQuoteLaneNotice), the bundlers' own refusals for the same cause (wallet/aa.ts
+  // describeBundlerLaneRefusal) and the pending card's two new lines (wallet/pending-transactions.ts
+  // userOpStatusSentence).
+  'aa.lane.busyTitle': 'An earlier operation is still waiting.',
+  'aa.lane.busy': 'An earlier operation from this account is still waiting to be included. Check it under Activity and try again once it is included. Nothing was signed or sent.',
+  'aa.lane.busySigned': 'An earlier operation from this account is still waiting to be included, so this signed operation was not handed to the bundler. Nothing was sent. Check the earlier one under Activity and submit again once it is included.',
+  'aa.lane.uncheckedTitle': 'The earlier operation could not be checked.',
+  'aa.lane.unchecked': 'An earlier operation from this account, sent from this phone less than ten minutes ago, could not be checked just now, and it may still be waiting to be included. Nothing was signed or sent. Try again in a moment, or check it under Activity.',
+  'aa.lane.uncheckedSigned': 'An earlier operation from this account, sent from this phone less than ten minutes ago, could not be checked just now, and it may still be waiting to be included, so this signed operation was not handed to the bundler. Nothing was sent. Try again in a moment, or check it under Activity.',
+  'aa.lane.earlier': 'The earlier operation is {hash}, listed under Pending on this phone in Activity.',
+  'aa.lane.reviewNotice': 'An earlier operation from this account is still waiting to be included, so this one cannot be sent yet: approving now stops before anything is signed. Check it under Activity and review again once it is included.',
+  'aa.refused.earlierTitle': 'The bundler is still handling an earlier operation from this account.',
+  'aa.refused.sameNonceProcessing': 'The bundler refused this operation: an earlier operation from this account, for the same place in the account’s order, is already being included. Nothing was sent. Check Activity, and review this one again once the earlier operation is included.',
+  'aa.refused.sameNonceWaiting': 'The bundler refused this operation: it already holds an earlier operation from this account for the same place in the account’s order, and it kept that one. Nothing was sent. Check Activity, and review this one again once the earlier operation is included.',
+  'aa.refused.deployWaiting': 'The bundler refused this operation: it already holds an earlier operation that deploys this smart account. Nothing was sent. Review this one again once the earlier operation is included (Activity shows it).',
+  'aa.refused.upgradeWaiting': 'The bundler refused this operation: it already holds an earlier operation that upgrades this account (an EIP-7702 authorization). Nothing was sent. Review this one again once the earlier operation is included (Activity shows it).',
+  'aa.refused.tooManyTitle': 'The bundler holds too many operations from this account.',
+  'aa.refused.tooMany': 'The bundler refused this operation: it already holds as many waiting operations from this account as it accepts. Nothing was sent. Review it again once one of them is included (Activity shows them).',
+  'pending.userop.placeUsed': 'It can no longer be included: this account has already used its place in the account’s order, and the bundler has no receipt for it, so another operation most likely took its place. A bundler looks back only so far, so if it was sent long ago, check the included transactions in Activity before sending it again.',
+  'pending.userop.couldStillBeIncluded': 'Until another operation from this account takes its place, it could still be included.',
+  // ---- END phase 29 item 2, slice p29-G ----
 } as const;

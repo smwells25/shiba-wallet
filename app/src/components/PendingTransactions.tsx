@@ -11,7 +11,8 @@ import { getEndpoint } from '../config/networks';
 import { requireLocalAuth } from '../wallet/biometric';
 import { useWallet } from '../wallet/WalletContext';
 import { usePrefs } from '../wallet/PrefsContext';
-import { aaGasStandInSentence, getAaConfig } from '../wallet/aa';
+import { aaGasStandInSentence, getAaConfig, readLaneSequence } from '../wallet/aa';
+import { placeUsedByAnother, recordLaneNonce } from '../wallet/lanes';
 import { listTokens } from '../wallet/tokens';
 import { formatUnits } from '../wallet/balances';
 import { TechnicalDetail } from '../wallet/connectivity';
@@ -129,6 +130,22 @@ function describeReplacementError(e: unknown, symbol: string): { title: string; 
   return { title: d.title, detail: d.detail, technical: d.technical ?? null };
 }
 
+/**
+ * Phase 29 item 2 (slice p29-G): true only for a record that stores its
+ * nonce whose lane's EntryPoint sequence, read now through the network
+ * endpoint in use (the one the replacement checks read), is above the
+ * record's (wallet/lanes.ts placeUsedByAnother). Asked by
+ * checkUserOperation only after the bundler returned neither a receipt nor
+ * the operation; a failed read rejects, which counts as false there.
+ */
+async function placeUsedRead(record: Pick<PendingUserOpRecord, 'sender' | 'nonceKey' | 'nonce'>): Promise<boolean> {
+  const own = recordLaneNonce(record);
+  if (!own) return false;
+  const url = (await getEndpoint(EVM_CHAIN_ID))?.url ?? null;
+  if (!url) return false;
+  return placeUsedByAnother(record, await readLaneSequence(httpTransport(url), record.sender, own.key));
+}
+
 export function PendingTransactionsSection({
   from,
   onlyHash,
@@ -209,6 +226,9 @@ export function PendingTransactionsSection({
           const aa = await getAaConfig(chain);
           return aa.bundlerUrl ? httpTransport(aa.bundlerUrl) : null;
         },
+        // Phase 29 item 2 (slice p29-G): "its place was used by another
+        // operation", only from a read of the account's EntryPoint sequence.
+        placeUsed: placeUsedRead,
         apply: (view: PendingSectionView) => {
           if (!mounted.current) return;
           setRegistry(view.registry);
@@ -339,7 +359,7 @@ export function PendingTransactionsSection({
     try {
       const aa = await getAaConfig(chain);
       if (!aa.bundlerUrl) throw new Error('No bundler is configured for this network, so the status cannot be read.');
-      const status = await checkUserOperation(httpTransport(aa.bundlerUrl), record, Date.now());
+      const status = await checkUserOperation(httpTransport(aa.bundlerUrl), record, Date.now(), { placeUsed: () => placeUsedRead(record) });
       if (status.state === 'included') {
         // Activity lists the bundle transaction from now on.
         await forgetUserOperation({ chain, userOpHash: record.userOpHash }).catch(() => undefined);
@@ -368,7 +388,9 @@ export function PendingTransactionsSection({
     try {
       const aa = await getAaConfig(chain);
       if (aa.bundlerUrl) {
-        const status = await checkUserOperation(httpTransport(aa.bundlerUrl), record, Date.now());
+        // Slice p29-G: with the lane read too, an operation whose place was
+        // used is never filled in again from here.
+        const status = await checkUserOperation(httpTransport(aa.bundlerUrl), record, Date.now(), { placeUsed: () => placeUsedRead(record) });
         if (status.state !== 'unknown' || !status.resendOffered) {
           setUserOps((prev) => prev.map((p) => (p.record.userOpHash === record.userOpHash ? { ...p, status } : p)));
           return;

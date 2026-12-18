@@ -86,6 +86,7 @@ import {
   type AaGasEstimateSource,
   aaMaxAdjustmentSentence,
   aaQuoteHasPrePromptEstimate,
+  aaQuoteLaneNotice,
   aaWorstCaseSentence,
   checkAaQuoteBeforeApproval,
   aaPreviewNote,
@@ -374,6 +375,22 @@ export function SendScreen({ route, navigation }: Props) {
   // preview and risk checks read the same URL.
   const [quotedUrl, setQuotedUrl] = useState<string | null>(null);
   const [overrideSimulation, setOverrideSimulation] = useState(false);
+  // Phase 29 item 2 (slice p29-G): the smart-account confirm's early notice
+  // that an earlier operation from this account is still waiting
+  // (aa.ts aaQuoteLaneNotice), read once per quote in the background. It
+  // never blocks the Review and never disables Approve: the check before the
+  // device prompt (checkAaQuoteBeforeApproval) is what refuses.
+  const [laneNotice, setLaneNotice] = useState<{ quote: object; text: string } | null>(null);
+  useEffect(() => {
+    if (!quote || quote.kind !== 'aa') return;
+    let current = true;
+    void aaQuoteLaneNotice(quote).then((text) => {
+      if (current && text) setLaneNotice({ quote, text });
+    });
+    return () => {
+      current = false;
+    };
+  }, [quote]);
   const [result, setResult] = useState<SendResult | null>(null);
   // Contacts (phase 6 item 4) for the ACTIVE network of this slot (the
   // endpoint's network.chainId — 'eip155:11155111' in Sepolia test mode),
@@ -2179,6 +2196,7 @@ export function SendScreen({ route, navigation }: Props) {
             <T>Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).</T>
           </Text>
         )}
+        {laneNotice && laneNotice.quote === quote ? <WarningBox>{laneNotice.text}</WarningBox> : null}
 
         {phase === 'sending' ? (
           <View style={styles.center}>

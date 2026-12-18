@@ -78,6 +78,11 @@ export const APP_SCRIPTS = {
   // the 10% replacement bump, speed up / cancel, nonce outcomes, the
   // smart-account status (fakes only).
   'check-pending.mjs': { kind: 'offline', summary: 'counts' },
+  // Phase 29 item 2, slice p29-G: the "an earlier operation is still waiting"
+  // guard: the pure lane rules (wallet/lanes.ts), the guard through aa.ts with
+  // the real pending registry, the bundlers' refusals for the same cause, the
+  // guarded paths, and mutants of each rule (fakes only).
+  'check-lanes.mjs': { kind: 'offline', summary: 'counts' },
   'check-inbox.mjs': { kind: 'offline', summary: 'counts' }, // Phase 22 item 5: the notifications inbox and deep links (features 83 and 80; fakes only).
   'check-i18n.mjs': { kind: 'offline', summary: 'counts' }, // Phase 22 item 6: localisation groundwork (feature 91): the tables, the accessor, byte identity, the language choice (fakes only).
   'check-cold-signing.mjs': { kind: 'offline', summary: 'counts' }, // Phase 22 item 3: cold signing for a watch-only account, the QR half (feature 11; fakes only).

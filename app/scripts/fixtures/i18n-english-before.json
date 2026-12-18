@@ -14333,7 +14333,24 @@
   "aa.gasStandIn.sent",
   "bridge.form.chooseProviderFirst",
   "bridge.quote.timeout",
-  "aa.prePrompt.approved"
+  "aa.prePrompt.approved",
+  "aa.lane.busyTitle",
+  "aa.lane.busy",
+  "aa.lane.busySigned",
+  "aa.lane.uncheckedTitle",
+  "aa.lane.unchecked",
+  "aa.lane.uncheckedSigned",
+  "aa.lane.earlier",
+  "aa.lane.reviewNotice",
+  "aa.refused.earlierTitle",
+  "aa.refused.sameNonceProcessing",
+  "aa.refused.sameNonceWaiting",
+  "aa.refused.deployWaiting",
+  "aa.refused.upgradeWaiting",
+  "aa.refused.tooManyTitle",
+  "aa.refused.tooMany",
+  "pending.userop.placeUsed",
+  "pending.userop.couldStillBeIncluded"
  ],
  "changed": {
   "activity.note.privacy": {

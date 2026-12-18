@@ -2523,4 +2523,26 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   // approval, while the signing key is prepared (wallet/pre-prompt-guard.ts prePromptStageText, stage 'approved').
   'aa.prePrompt.approved': 'Aprobado. Preparando tu clave de firma; puede tardar varios segundos. Todavía no se ha firmado nada.',
   // ---- END phase 29 item 1 (b) ----
+  // ---- BEGIN phase 29 item 2, slice p29-G: the "an earlier operation is still waiting" guard (wallet/aa.ts
+  // AaLaneBusyError and aaQuoteLaneNotice), the bundlers' own refusals for the same cause (wallet/aa.ts
+  // describeBundlerLaneRefusal) and the pending card's two new lines (wallet/pending-transactions.ts
+  // userOpStatusSentence).
+  'aa.lane.busyTitle': 'Una operación anterior sigue esperando.',
+  'aa.lane.busy': 'Una operación anterior de esta cuenta sigue esperando a ser incluida. Revísala en Actividad y vuelve a intentarlo cuando esté incluida. No se firmó ni se envió nada.',
+  'aa.lane.busySigned': 'Una operación anterior de esta cuenta sigue esperando a ser incluida, así que esta operación firmada no se entregó al bundler. No se envió nada. Revisa la anterior en Actividad y vuelve a enviar cuando esté incluida.',
+  'aa.lane.uncheckedTitle': 'No se pudo comprobar la operación anterior.',
+  'aa.lane.unchecked': 'Una operación anterior de esta cuenta, enviada desde este teléfono hace menos de diez minutos, no se pudo comprobar ahora mismo y puede que siga esperando a ser incluida. No se firmó ni se envió nada. Vuelve a intentarlo dentro de un momento o revísala en Actividad.',
+  'aa.lane.uncheckedSigned': 'Una operación anterior de esta cuenta, enviada desde este teléfono hace menos de diez minutos, no se pudo comprobar ahora mismo y puede que siga esperando a ser incluida, así que esta operación firmada no se entregó al bundler. No se envió nada. Vuelve a intentarlo dentro de un momento o revísala en Actividad.',
+  'aa.lane.earlier': 'La operación anterior es {hash}, en la lista Pendiente en este teléfono de Actividad.',
+  'aa.lane.reviewNotice': 'Una operación anterior de esta cuenta sigue esperando a ser incluida, así que esta todavía no se puede enviar: si la apruebas ahora, se detiene antes de firmar nada. Revisa la anterior en Actividad y vuelve a revisar esta cuando esté incluida.',
+  'aa.refused.earlierTitle': 'El bundler todavía está procesando una operación anterior de esta cuenta.',
+  'aa.refused.sameNonceProcessing': 'El bundler rechazó esta operación: una operación anterior de esta cuenta, para el mismo lugar en el orden de la cuenta, ya se está incluyendo. No se envió nada. Revisa Actividad y vuelve a revisar esta cuando la anterior esté incluida.',
+  'aa.refused.sameNonceWaiting': 'El bundler rechazó esta operación: ya tiene una operación anterior de esta cuenta para el mismo lugar en el orden de la cuenta y conservó esa. No se envió nada. Revisa Actividad y vuelve a revisar esta cuando la anterior esté incluida.',
+  'aa.refused.deployWaiting': 'El bundler rechazó esta operación: ya tiene una operación anterior que despliega esta cuenta inteligente. No se envió nada. Vuelve a revisar esta cuando la anterior esté incluida (Actividad la muestra).',
+  'aa.refused.upgradeWaiting': 'El bundler rechazó esta operación: ya tiene una operación anterior que actualiza esta cuenta (una autorización EIP-7702). No se envió nada. Vuelve a revisar esta cuando la anterior esté incluida (Actividad la muestra).',
+  'aa.refused.tooManyTitle': 'El bundler tiene demasiadas operaciones de esta cuenta.',
+  'aa.refused.tooMany': 'El bundler rechazó esta operación: ya tiene tantas operaciones en espera de esta cuenta como acepta. No se envió nada. Vuelve a revisarla cuando una de ellas esté incluida (Actividad las muestra).',
+  'pending.userop.placeUsed': 'Ya no se puede incluir: esta cuenta ya usó su lugar en el orden de la cuenta y el bundler no tiene recibo de ella, así que lo más probable es que otra operación ocupara su lugar. Un bundler solo busca hasta cierto punto en el pasado, así que si se envió hace mucho, revisa las transacciones incluidas en Actividad antes de volver a enviarla.',
+  'pending.userop.couldStillBeIncluded': 'Mientras ninguna otra operación de esta cuenta ocupe su lugar, todavía podría incluirse.',
+  // ---- END phase 29 item 2, slice p29-G ----
 };
