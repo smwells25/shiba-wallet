@@ -387,5 +387,8 @@ hosted component, local mocks only; third-party code may be run for the
 prototype at a pinned commit, in an isolated folder, after its source
 has been read, never as a dependency; nobody posts to the protocol's
 GitHub repository during the evaluation; the plan's first item (reading
-at source, started 2026-12-18) runs beside phase 29 and the prototype
-waits until phase 29 closes.
+at source) runs beside phase 29 and was done on 2026-12-18 (its summary
+item 7: a smart account as payer fits x402 worse than assumed, a signed
+approval has a place but no format, an on-chain mandate is matched
+nowhere upstream); the prototype waits until phase 29 closes, and the
+plan beyond its first item is not yet approved.

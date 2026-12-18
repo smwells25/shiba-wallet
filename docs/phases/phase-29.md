@@ -557,3 +557,41 @@ Further decisions of the Chairperson on 2026-12-18:
       words after a whitespace-only split (pin.ts recoveryWordsIn). NOT
       VERIFIED: anything on a device; whether the keyboard inserts
       anything else.
+
+- [x] PHASE 30 PREPARATION, THE DECISIONS AND THE READING AT SOURCE (commit
+      fee99ca for the decisions; the commit that carries this entry for
+      the reading; documents only). The Chairperson answered the five
+      questions of docs/PERSONAL_AGENT_PROTOCOL.md on 2026-12-18, each in
+      line with its recommendation (the answers are quoted under each
+      question there). Under the fifth, the plan's first step was done the
+      same day by an Opus subagent in a worktree at 828b33d (patch id
+      04b1d6d9…, one file, +783 / −143; it applied by three-way merge beside
+      the decisions; the subagent used readers of its own, whose model the
+      CTO cannot confirm). Read at source, each cloned shallowly and only
+      read: the protocol's specification sections 3 to 7 and 10 and its
+      Operations extension, with the draft 1.1 differences (b34f347); UCP
+      (85acc4d); AP2 (e1ea56d); x402 (6025422); ERC-7715, ERC-7710 and
+      ERC-3009 (ethereum/ERCs 899c300); fifteen of the protocol's issues.
+      The CTO spot-checked against those clones: ERC-7715's method name and
+      both ERCs' draft status, ERC-3009's sentence on smart contract
+      accounts, x402's "recovers to" rule and its ERC-7710 and
+      transaction-proof passages, the Operations sentences on ignored
+      members and on `requires`, UCP's registry sentence and its zero
+      mentions of blockchain terms, and this repository's own note in
+      kernel-permissions.ts. WHAT IT CHANGED: paying from a smart account
+      fits worse than the first version assumed (x402's default method
+      expects a signature that recovers to the payer; the smart-account
+      routes are an ERC-7710 delegation, which Kernel's permission
+      validator is not, or a transaction-proof in which the account sends
+      the transfer and pays the gas; UCP and AP2 define nothing for
+      blockchain payment); a signed approval has a place in the protocol
+      but no format, and every format proposed upstream is Ed25519, P-256
+      or WebAuthn; an on-chain-enforced mandate is matched nowhere
+      upstream. The recommendation is unchanged; the proposed plan's
+      prototype step now says what to try first. NOT READ: specification
+      sections 8, 9 and 11, the other four extensions, most of the guides,
+      the closed issues, the a2a-x402 repository; the announcement posts
+      remain summaries. NOT CHECKED: whether the test networks' USDC
+      accepts a smart account's signature for EIP-3009; whether a
+      transaction-proof payment sent through a bundler verifies. The plan
+      beyond its first step is still not approved.
