@@ -229,6 +229,16 @@ export function AccountSwitcher({ onManage, onImportKey }: { onManage: () => voi
             onContentSizeChange={(_w, h) => setContentHeight(h)}
             onScroll={(e) => setScrollY(e.nativeEvent.contentOffset.y)}
             scrollEventThrottle={100}
+            // Pass p28-emu5 finding 7: the hint stayed at the end of the list.
+            // On Android a scroll event that comes less than
+            // scrollEventThrottle ms after the last one sent is DROPPED, not
+            // delayed (RN 0.86.3 ReactScrollViewHelper.kt emitScrollEvent:
+            // only the SCROLL type is throttled), so the last position of a
+            // drag or a fling can be missing from onScroll and scrollY stays
+            // short of the end. The drag-end and momentum-end events are
+            // never throttled and carry the final offset, so they record it.
+            onScrollEndDrag={(e) => setScrollY(e.nativeEvent.contentOffset.y)}
+            onMomentumScrollEnd={(e) => setScrollY(e.nativeEvent.contentOffset.y)}
             ListHeaderComponent={
               <View style={styles.introBlock}>
                 <Pressable

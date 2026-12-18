@@ -33,7 +33,7 @@ import {
 } from '../wallet/aa';
 import { AaDepositNote } from '../components/AaDepositNote';
 import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
-import type { PrePromptStep } from '../wallet/pre-prompt-guard';
+import { afterDeviceApproval, type PrePromptStep } from '../wallet/pre-prompt-guard';
 import {
   OWNER_ROTATION_EXPLANATION,
   OWNER_ROTATION_OLD_KEY_WARNING,
@@ -253,6 +253,7 @@ export function OwnerRotationScreen({ navigation }: Props) {
       Alert.alert(tx('Not sent'), auth.message);
       return;
     }
+    await afterDeviceApproval(step);
     setPhase('sending');
     try {
       const { userOpHash, previous, recordError } = await submitOwnerRotation({

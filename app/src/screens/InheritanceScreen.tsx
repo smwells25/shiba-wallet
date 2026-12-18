@@ -11,7 +11,7 @@ import { ContactPicker, RecipientContactNotice } from '../components/Contacts';
 import { GuardianSetView, InfoRow, PasteOrScan, RecoveryNetworkBadge, recoveryLayout as styles } from '../components/RecoveryViews';
 import { AaDepositNote } from '../components/AaDepositNote';
 import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
-import type { PrePromptStep } from '../wallet/pre-prompt-guard';
+import { afterDeviceApproval, type PrePromptStep } from '../wallet/pre-prompt-guard';
 import { useTheme } from '../theme';
 import { getEndpoint } from '../config/networks';
 import { useWallet } from '../wallet/WalletContext';
@@ -343,6 +343,7 @@ export function InheritanceScreen({ navigation }: Props) {
       Alert.alert(tx('Not sent'), auth.message);
       return;
     }
+    await afterDeviceApproval(step);
     setPhase('sending');
     try {
       const { userOpHash } = await submitGuardianOperation({

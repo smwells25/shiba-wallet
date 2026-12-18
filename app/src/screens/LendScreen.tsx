@@ -18,6 +18,7 @@ import { SpendingPolicyNotice, spendingGateForQuote } from '../components/Spendi
 import { AaDepositNote } from '../components/AaDepositNote';
 import { NOTE_VIEW_SCROLL_PROPS, TransactionNoteField, dismissKeyboardThenClose } from '../components/TransactionNoteField';
 import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
+import { afterDeviceApproval, type PrePromptStep } from '../wallet/pre-prompt-guard';
 import { useWallet } from '../wallet/WalletContext';
 import { usePrefs } from '../wallet/PrefsContext';
 import { requireLocalAuth } from '../wallet/biometric';
@@ -487,7 +488,7 @@ export function LendScreen({ navigation }: Props) {
    * after it ('final') run, before the device prompt.
    */
   const onAaSend = () => void prePrompt.guard.run((step) => aaSendGuarded(step));
-  const aaSendGuarded = async (step: (stage: 'bundler' | 'final') => void) => {
+  const aaSendGuarded = async (step: PrePromptStep) => {
     const bundle = aa.bundle;
     if (!aaQuote || !plan || !bundle) return;
     const bundleUrl = aa.url;
@@ -520,6 +521,7 @@ export function LendScreen({ navigation }: Props) {
       Alert.alert(tx('Not sent'), auth.message);
       return;
     }
+    await afterDeviceApproval(step);
     setPhase('aa-sending');
     try {
       const { userOpHash } = await signWith(EVM_CHAIN_ID, preparedFrom.current ?? '', (signer) => sendAa(bundle, signer, aaQuote, { kind: 'lending' }));

@@ -31,6 +31,7 @@ import {
   PENDING_UPGRADE_UNAVAILABLE_WARNING,
   REVOKE_NOTE,
  
+  REVOKE_NO_SIMULATION_NOTE,
   SET_CODE_NO_SIMULATION_NOTE,
   SET_CODE_WARNING,
   UPGRADE_EXPLANATION,
@@ -377,7 +378,8 @@ export function UpgradeAccountScreen({ navigation }: Props) {
           value={`${exact(quote.balance, 18)} ${evmChain.displaySymbol}`}
           theme={theme}
         />
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{SET_CODE_NO_SIMULATION_NOTE}</Text>
+        {/* Pass p28-emu5 finding 5: the revocation has its own sentence (delegation.ts REVOKE_NO_SIMULATION_NOTE). */}
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{upgrade ? SET_CODE_NO_SIMULATION_NOTE : REVOKE_NO_SIMULATION_NOTE}</Text>
         {upgrade ? (
           <Text style={[styles.hint, { color: theme.textMuted }]}>{UPGRADE_RECEIVE_NOTE}</Text>
         ) : (

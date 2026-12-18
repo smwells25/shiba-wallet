@@ -2519,4 +2519,8 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   'bridge.form.chooseProviderFirst': 'Obtener cotizaciones y Revisar siguen desactivados hasta que elijas un proveedor en «Elige un proveedor», más arriba.',
   'bridge.quote.timeout': 'Se detuvo la cotización: no llegó ninguna respuesta en {seconds} segundos. No se firmó ni se envió nada. Vuelve a intentarlo dentro de un momento.',
   // ---- END pass p28-emu3 ----
+  // ---- BEGIN phase 29 item 1 (b) (pass p28-emu5 finding 2): the busy line once the device prompt has returned with an
+  // approval, while the signing key is prepared (wallet/pre-prompt-guard.ts prePromptStageText, stage 'approved').
+  'aa.prePrompt.approved': 'Aprobado. Preparando tu clave de firma; puede tardar varios segundos. Todavía no se ha firmado nada.',
+  // ---- END phase 29 item 1 (b) ----
 };

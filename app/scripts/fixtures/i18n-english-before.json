@@ -14332,7 +14332,8 @@
   "bridge.mint.recipientOther",
   "aa.gasStandIn.sent",
   "bridge.form.chooseProviderFirst",
-  "bridge.quote.timeout"
+  "bridge.quote.timeout",
+  "aa.prePrompt.approved"
  ],
  "changed": {
   "activity.note.privacy": {

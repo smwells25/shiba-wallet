@@ -1091,7 +1091,13 @@ console.log('\ncheck-subscriptions: pass p20c findings 8 and 19');
     const checkAt = body.indexOf('await checkAaQuoteBeforeApproval(p.bundle.bundler, p.quote);');
     const finalAt = body.indexOf("step('final');");
     const authAt = body.indexOf(authNeedle);
-    return quoteAt > 0 && requoteAt > quoteAt && checkAt > requoteAt && finalAt > checkAt && authAt > finalAt;
+    // Phase 29 item 1 (b) (pass p28-emu5 finding 2): the 'approved' line once the prompt has approved, drawn before
+    // the signing stage starts (pre-prompt-guard.ts afterDeviceApproval).
+    const okAt = body.indexOf('    if (!auth.ok) {', authAt);
+    const approvedAt = body.indexOf('    await afterDeviceApproval(step);\n', authAt);
+    const signingAt = body.indexOf("    setSubSendStage('signing');", authAt);
+    return quoteAt > 0 && requoteAt > quoteAt && checkAt > requoteAt && finalAt > checkAt && authAt > finalAt &&
+      okAt > authAt && approvedAt > okAt && signingAt > approvedAt && body.indexOf('afterDeviceApproval', approvedAt + '    await afterDeviceApproval'.length) < 0;
   };
   const subTap = 'const onSubInstallTap = () => void prePrompt.guard.run((step) => onSubInstall(step));';
   check('phase 28 item 1: subscription / recurring Start — under the guard: the re-quote, the fee floor and estimate check, "final", then the device prompt (source)',
@@ -1105,31 +1111,42 @@ console.log('\ncheck-subscriptions: pass p20c findings 8 and 19');
     const b = src.indexOf("if ((phase === 'sub-confirm' || phase === 'sub-sending') && subPendingView && account) {");
     return b < 0 ? '' : src.slice(b, src.indexOf('\n  if (', b + 10));
   };
+  // Phase 29 item 1 (b) (pass p28-emu5 finding 2): once the device prompt has approved, the guard's 'approved' line says
+  // what runs and the re-quote line ("…asking the bundler again…", no longer true) is not drawn.
+  const REQUOTE_HIDDEN = "                {prePrompt.stage === 'approved' ? null : (\n                  <Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Starting the clock now and asking the bundler again…')}</Text>\n                )}";
   const placementOk = (src) => {
     const v = subReview(src);
     const signing = v.indexOf("{phase === 'sub-sending' && subSendStage === 'signing' ? (");
     const startAt = v.indexOf("{funding.canStart ? <Button title={startButton} onPress={onSubInstallTap} disabled={prePrompt.stage !== 'idle'} /> : null}");
-    const lineAt = v.indexOf("{phase === 'sub-sending' ? (\n              <>\n                <PrePromptCheckNote stage={prePrompt.stage} />\n                <Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Starting the clock now and asking the bundler again…')}</Text>");
+    // Phase 29 item 1 (b): the re-quote line follows the busy line, except in the 'approved' stage (REQUOTE_HIDDEN below).
+    const lineAt = v.indexOf("{phase === 'sub-sending' ? (\n              <>\n                <PrePromptCheckNote stage={prePrompt.stage} />\n");
+    const requoteAt = v.indexOf(REQUOTE_HIDDEN);
     const backAt = v.indexOf("                setPhase('sub-form');\n              }}\n              disabled={prePrompt.stage !== 'idle'}\n            />");
     const signingBlock = signing < 0 ? '' : v.slice(signing, startAt);
-    return signing > 0 && startAt > signing && lineAt > startAt && backAt > lineAt &&
+    return signing > 0 && startAt > signing && lineAt > startAt && requoteAt > lineAt && backAt > requoteAt &&
       (v.match(/<PrePromptCheckNote /g) ?? []).length === 1 && !signingBlock.includes('PrePromptCheckNote') &&
       signingBlock.includes("tx('Signing and sending…')") && !startScreen.includes('onPress={() => void onSubInstall()}');
   };
-  check('phase 28 item 1 / pass p28-emu2: …Start goes through the guard and stays in place, disabled while it runs; the busy line directly under it only during the re-quote, then the stage text, then Back (disabled); none after the device prompt (source)',
+  check('phase 28 item 1 / pass p28-emu2: …Start goes through the guard and stays in place, disabled while it runs; the busy line directly under it while the guard runs, then the stage text (not in the "approved" stage), then Back (disabled); none in the "Signing and sending…" block (source)',
     placementOk(startScreen));
   check('pass p28-emu2 (mutant): the busy line drawn last in the old spinner block again is caught',
     !placementOk(startScreen.replace("{phase === 'sub-sending' && subSendStage === 'signing' ? (\n          <View style={styles.center}>\n            <ActivityIndicator size=\"large\" color={theme.accent} />\n            <Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Signing and sending…')}</Text>\n",
       "{phase === 'sub-sending' && subSendStage === 'signing' ? (\n          <View style={styles.center}>\n            <ActivityIndicator size=\"large\" color={theme.accent} />\n            <Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Signing and sending…')}</Text>\n            <PrePromptCheckNote stage={prePrompt.stage} />\n")));
   check('pass p28-emu2 (mutant): the stage text put between Start and the busy line is caught',
-    !placementOk(startScreen.replace("{phase === 'sub-sending' ? (\n              <>\n                <PrePromptCheckNote stage={prePrompt.stage} />\n                <Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Starting the clock now and asking the bundler again…')}</Text>",
-      "{phase === 'sub-sending' ? (\n              <>\n                <Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Starting the clock now and asking the bundler again…')}</Text>\n                <PrePromptCheckNote stage={prePrompt.stage} />")));
+    !placementOk(startScreen.replace("{phase === 'sub-sending' ? (\n              <>\n                <PrePromptCheckNote stage={prePrompt.stage} />\n",
+      "{phase === 'sub-sending' ? (\n              <>\n                <Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Starting the clock now and asking the bundler again…')}</Text>\n                <PrePromptCheckNote stage={prePrompt.stage} />\n")));
+  check('phase 29 item 1 (b) (mutant): the re-quote line drawn in the "approved" stage again is caught',
+    !placementOk(startScreen.replace(REQUOTE_HIDDEN, "                <Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Starting the clock now and asking the bundler again…')}</Text>")));
   check('pass p28-emu2 (mutant): Back left enabled while the guard runs is caught',
     !placementOk(startScreen.replace("                setPhase('sub-form');\n              }}\n              disabled={prePrompt.stage !== 'idle'}\n            />", "                setPhase('sub-form');\n              }}\n            />")));
   check('phase 28 item 1 (mutant): the check removed from the subscription Start is caught',
     !startOk(startScreen.replace('await checkAaQuoteBeforeApproval(p.bundle.bundler, p.quote);', 'void 0;'), 'onSubInstall', subTap, 'await requireLocalAuth(\'Approve this recurring payment\')'));
   check('phase 28 item 1 (mutant): the "final" step removed (the line would keep naming the estimate during the device prompt) is caught',
     !startOk(startScreen.replace("    step('final');\n    const auth =\n      p.mode === 'recurring'", "    const auth =\n      p.mode === 'recurring'"), 'onSubInstall', subTap, 'await requireLocalAuth(\'Approve this recurring payment\')'));
+  check('phase 29 item 1 (b) (mutant): the "approved" stage removed after the device prompt (the "final" line would stay while the key is prepared) is caught',
+    !startOk(startScreen.replace("      setPhase('sub-confirm');\n      return;\n    }\n    await afterDeviceApproval(step);\n    setSubSendStage('signing');", "      setPhase('sub-confirm');\n      return;\n    }\n    setSubSendStage('signing');"), 'onSubInstall', subTap, 'await requireLocalAuth(\'Approve this recurring payment\')'));
+  check('phase 29 item 1 (b) (mutant): the "approved" stage moved after the signing stage starts is caught',
+    !startOk(startScreen.replace("    await afterDeviceApproval(step);\n    setSubSendStage('signing');", "    setSubSendStage('signing');\n    await afterDeviceApproval(step);"), 'onSubInstall', subTap, 'await requireLocalAuth(\'Approve this recurring payment\')'));
 }
 
 console.log(`\ncheck-subscriptions: ${passed} passed, ${failed} failed`);

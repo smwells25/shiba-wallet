@@ -61,6 +61,8 @@ import {
   invalidateAccountDelegation,
   kernelDelegateMissingMessage,
   PENDING_UPGRADE_UNAVAILABLE_WARNING,
+  REVOKE_NO_SIMULATION_NOTE,
+  SET_CODE_NO_SIMULATION_NOTE,
   prepareSetCodeTx,
   readAccountDelegation,
   sendSetCodeTx,
@@ -669,7 +671,24 @@ console.log('check-7702: "Revoke upgrade" — zero-address tuple');
     const tx = ethers.Transaction.from(node.raws[0]);
     const auth = tx.authorizationList[0];
     check(`revoke (${label}) decoded by ethers: type 4, to self, tuple → 0x0…0, nonce rule, authority = account`, tx.type === 4 && tx.to === OWNER_0 && auth.address === ZERO_ADDRESS && auth.nonce === BigInt(tx.nonce) + 1n && auth.chainId === 11155111n && ethers.verifyAuthorization(auth, auth.signature) === OWNER_0);
+    // Phase 29 item 1 (c) (pass p28-emu5 finding 5): what the revoke confirm's own sentence says, read from the
+    // transaction and the requests: 0 ETH to the account itself with empty data, one tuple, and no pre-flight
+    // simulation (no eth_call and no eth_estimateGas on this layer-1 network, where no fee oracle is asked either).
+    check(`revoke (${label}): value 0 and empty data to the account itself, one tuple; no eth_call or eth_estimateGas was sent`,
+      tx.value === 0n && tx.data === '0x' && tx.authorizationList.length === 1 &&
+        !node.calls.some((c) => c.method === 'eth_call' || c.method === 'eth_estimateGas'), JSON.stringify(node.calls.map((c) => c.method)));
   }
+  // The revoke confirm's own no-simulation sentence (until phase 29 it showed the upgrade's, which says the
+  // transaction installs code).
+  check('phase 29 item 1 (c): the revocation\'s no-simulation sentence, exact, and not the upgrade\'s',
+    REVOKE_NO_SIMULATION_NOTE === 'No pre-flight simulation: this transaction removes the code at your address before its call runs, and a simulation would run against the code that is there now, so it could not show what removing it does. The transaction sends 0 ETH to yourself; only the network fee is spent.' &&
+      !REVOKE_NO_SIMULATION_NOTE.includes('installs') && !REVOKE_NO_SIMULATION_NOTE.includes('upgrade') && REVOKE_NO_SIMULATION_NOTE !== SET_CODE_NO_SIMULATION_NOTE);
+  const upgradeScreenSrc = readFileSync(new URL('../src/screens/UpgradeAccountScreen.tsx', import.meta.url), 'utf8');
+  const noteOk = (src) => src.includes('{upgrade ? SET_CODE_NO_SIMULATION_NOTE : REVOKE_NO_SIMULATION_NOTE}') &&
+    (src.match(/\{SET_CODE_NO_SIMULATION_NOTE\}/g) ?? []).length === 0 && (src.match(/\{REVOKE_NO_SIMULATION_NOTE\}/g) ?? []).length === 0;
+  check('phase 29 item 1 (c): the confirm shows the upgrade\'s sentence for an upgrade and the revocation\'s for a revocation, nowhere else', noteOk(upgradeScreenSrc));
+  check('phase 29 item 1 (c) (mutant): the revoke confirm showing the upgrade\'s sentence again is caught',
+    !noteOk(upgradeScreenSrc.replace('{upgrade ? SET_CODE_NO_SIMULATION_NOTE : REVOKE_NO_SIMULATION_NOTE}', '{SET_CODE_NO_SIMULATION_NOTE}')));
   await checkRejects('revoke refused for a plain account (nothing to undo)', () => prepareSetCodeTx({ url: NODE_URL, from: OWNER_0, action: 'revoke', expectedChainId: 11155111n, transportFor: () => fake7702Node({ chainIdHex: '0xaa36a7' }) }), 'nothing to undo');
 }
 

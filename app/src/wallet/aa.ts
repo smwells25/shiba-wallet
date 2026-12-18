@@ -4393,6 +4393,12 @@ export type AaBroadcastRecordState = 'created' | 'existed' | 'failed';
 export interface AaBroadcastRecorder {
   record(event: AaOperationSentEvent): Promise<AaBroadcastRecordState>;
   forget(event: AaOperationSentEvent): Promise<void>;
+  /**
+   * The bundler returned this operation's receipt to the app (it is
+   * included): the record may go (settleAaOperationIncluded). Optional, so a
+   * recorder that keeps nothing pending need not implement it.
+   */
+  settle?(key: { chain: string; userOpHash: string }): Promise<void>;
 }
 
 const broadcastRecorders = new Set<AaBroadcastRecorder>();
@@ -4406,6 +4412,31 @@ export function addAaBroadcastRecorder(recorder: AaBroadcastRecorder): () => voi
   return () => {
     broadcastRecorders.delete(recorder);
   };
+}
+
+/**
+ * Tells every registered recorder that the bundler has returned the receipt
+ * of this operation to the app, so its "Pending on this phone" record can go
+ * (pass p28-emu5 finding 6). Until this existed a record was settled only by
+ * Activity: its re-read (on focus and every PENDING_POLL_MS while Activity is
+ * shown on that network and account, PENDING_USEROP_CHECKS_PER_REFRESH
+ * operations per re-read) or the card's "Check status". An operation whose
+ * own screen had already read the receipt (the Lend screen's "Supplied …"
+ * line comes from it) therefore stayed listed until Activity was opened on
+ * that network and got to it. The evidence is the same one those two use: a
+ * receipt from eth_getUserOperationReceipt (pending-transactions.ts
+ * checkUserOperation), so nothing is called settled without having been read.
+ * Bookkeeping only: a recorder's error is ignored.
+ */
+export async function settleAaOperationIncluded(chain: string, userOpHash: string): Promise<void> {
+  for (const recorder of [...broadcastRecorders]) {
+    if (!recorder.settle) continue;
+    try {
+      await recorder.settle({ chain, userOpHash });
+    } catch {
+      // Bookkeeping only.
+    }
+  }
 }
 
 /**
@@ -5285,8 +5316,12 @@ export function summarizeAaReceipt(receipt: unknown): AaReceiptSummary {
 
 /**
  * Polls the bundler for the UserOperation receipt (SmartAccountClient's
- * own waitForReceipt loop) and summarizes it. Throws on timeout — the
- * operation may still land later; the userOpHash remains the lookup key.
+ * own waitForReceipt loop, which returns only a non-null receipt) and
+ * summarizes it. Throws on timeout — the operation may still land later;
+ * the userOpHash remains the lookup key, and its pending record stays.
+ * Once the receipt is read, the operation's "Pending on this phone" record
+ * is settled (settleAaOperationIncluded; pass p28-emu5 finding 6), whether
+ * the operation succeeded or reverted, as Activity's own check does.
  */
 export async function waitForAaReceipt(
   bundle: AaClientBundle,
@@ -5294,6 +5329,7 @@ export async function waitForAaReceipt(
   options: { timeoutMs?: number; pollMs?: number } = {},
 ): Promise<{ raw: unknown; summary: AaReceiptSummary }> {
   const raw = await bundle.client.waitForReceipt(userOpHash, options);
+  await settleAaOperationIncluded(eip155Caip2(bundle.chainId), userOpHash);
   return { raw, summary: summarizeAaReceipt(raw) };
 }
 

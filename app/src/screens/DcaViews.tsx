@@ -323,6 +323,11 @@ export function DcaReviewView(props: {
   prePromptNote?: React.ReactNode;
   /** Pass p28-emu2: true while the pre-prompt guard runs; Start and Back are disabled then. */
   guardBusy?: boolean;
+  /**
+   * Pass p28-emu5 finding 2: true once the device prompt has returned with an approval (the guard's 'approved'
+   * stage). The bundler is no longer being asked then, so the re-quote line is not drawn; the busy line says what runs.
+   */
+  approved?: boolean;
   onStart: () => void;
   onBack: () => void;
   row: (label: string, value: string, sub?: string | null, monoFont?: boolean) => React.ReactNode;
@@ -454,7 +459,9 @@ export function DcaReviewView(props: {
           {props.sending ? (
             <>
               {props.prePromptNote ?? null}
-              <Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Starting the clock now and asking the bundler again…')}</Text>
+              {props.approved === true ? null : (
+                <Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Starting the clock now and asking the bundler again…')}</Text>
+              )}
             </>
           ) : null}
           <Button title="Back" variant="secondary" onPress={props.onBack} disabled={props.guardBusy === true} />

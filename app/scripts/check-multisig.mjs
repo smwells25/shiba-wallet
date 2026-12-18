@@ -1607,6 +1607,12 @@ console.log('check-multisig: the multisig as an account in the switcher (phase 1
       need('a scrollbar that stays visible (a FlatList prop)', modal.indexOf('            persistentScrollbar\n') > listAt && modal.indexOf('            persistentScrollbar\n') < headerAt);
       need('the sizes for the scroll hint are measured', modal.includes('onLayout={(e) => setListHeight(e.nativeEvent.layout.height)}') &&
         modal.includes('onContentSizeChange={(_w, h) => setContentHeight(h)}') && modal.includes('onScroll={(e) => setScrollY(e.nativeEvent.contentOffset.y)}'));
+      // Phase 29 item 1 (d) (pass p28-emu5 finding 7): Android drops a scroll event that
+      // comes within scrollEventThrottle ms of the last one sent, so the final offset is
+      // also taken from the drag-end and momentum-end events, which are never throttled.
+      need('the final offset of a drag and of a fling is recorded (not only the throttled onScroll)',
+        modal.includes('onScrollEndDrag={(e) => setScrollY(e.nativeEvent.contentOffset.y)}') &&
+          modal.includes('onMomentumScrollEnd={(e) => setScrollY(e.nativeEvent.contentOffset.y)}'));
       need('the scroll hint sits between the list and the buttons',
         modal.indexOf('switcherListOverflows({ listHeight, contentHeight, scrollY })') > listEnd &&
           modal.indexOf('{SWITCHER_SCROLL_HINT}') > listEnd && modal.indexOf('{SWITCHER_SCROLL_HINT}') < addAt);
@@ -1622,6 +1628,8 @@ console.log('check-multisig: the multisig as an account in the switcher (phase 1
       ['M-switcher-2 no scroll hint', '{SWITCHER_SCROLL_HINT}', "{''}"],
       ['M-switcher-3 intro always open', '{introOpen ? (\n                  <Text style={[styles.hint', '{true ? (\n                  <Text style={[styles.hint'],
       ['M-switcher-4 scrollbar fades', '            persistentScrollbar\n', ''],
+      ['M-switcher-5 (phase 29 finding 7) no drag-end offset', '            onScrollEndDrag={(e) => setScrollY(e.nativeEvent.contentOffset.y)}\n', ''],
+      ['M-switcher-6 (phase 29 finding 7) no momentum-end offset', '            onMomentumScrollEnd={(e) => setScrollY(e.nativeEvent.contentOffset.y)}\n', ''],
     ]) {
       check(`mutation anchor present (${name})`, switcher.includes(from));
       if (name.startsWith('M-switcher-1')) {
@@ -2427,9 +2435,18 @@ console.log('check-multisig: wipe');
 {
   const { readFileSync: readGuardSrc } = await import('node:fs');
   const guardScreen = readGuardSrc(new URL('../src/screens/MultisigScreen.tsx', import.meta.url), 'utf8');
-  const sub = guardScreen.slice(guardScreen.indexOf('const onSubmit = async (step: PrePromptStep) => {'), guardScreen.indexOf('submitMultisigWithGate({', guardScreen.indexOf('const onSubmit = async (step')));
-  check('phase 27 item 2: onSubmit runs under the guard, "final" just before the device prompt, the spinner only after it is approved',
-    ["  const prePrompt = usePrePromptGuard();\n", "  const onSubmitTap = () => void prePrompt.guard.run((step) => onSubmit(step));\n  const onSubmit = async (step: PrePromptStep) => {\n", "    const requireLocalAuthAfterChecks = async (title: string) => {\n      step('final');\n      const auth = await requireLocalAuth(title);\n      if (auth.ok) setPhase('sending');\n      return auth;\n    };\n", "        requireAuth: requireLocalAuthAfterChecks,\n"].every((s) => guardScreen.includes(s)) && sub.length > 0 && sub.split("setPhase('sending')").length === 2 && sub.includes("if (auth.ok) setPhase('sending');"));
+  const msGuardOk = (src) => {
+    const sub = src.slice(src.indexOf('const onSubmit = async (step: PrePromptStep) => {'), src.indexOf('submitMultisigWithGate({', src.indexOf('const onSubmit = async (step')));
+    return ["  const prePrompt = usePrePromptGuard();\n", "  const onSubmitTap = () => void prePrompt.guard.run((step) => onSubmit(step));\n  const onSubmit = async (step: PrePromptStep) => {\n", "    const requireLocalAuthAfterChecks = async (title: string) => {\n      step('final');\n      const auth = await requireLocalAuth(title);\n      if (auth.ok) {\n        // Pass p28-emu5 finding 2: the 'approved' line is drawn before the\n        // signing key is prepared (pre-prompt-guard.ts afterDeviceApproval).\n        await afterDeviceApproval(step);\n        setPhase('sending');\n      }\n      return auth;\n    };\n", "        requireAuth: requireLocalAuthAfterChecks,\n"].every((x) => src.includes(x)) && sub.length > 0 && sub.split("setPhase('sending')").length === 2;
+  };
+  check('phase 27 item 2 / phase 29 item 1 (b): onSubmit runs under the guard, "final" just before the device prompt, the "approved" line once it is approved, then the spinner',
+    msGuardOk(guardScreen));
+  // Phase 29 item 1 (b) (pass p28-emu5 finding 2): once the device prompt has approved, the 'approved' line is drawn
+  // (afterDeviceApproval) before the spinner replaces the confirm and the signing key is prepared.
+  check('phase 29 item 1 (b) (mutant): the "approved" stage removed after the device prompt is caught',
+    !msGuardOk(guardScreen.replace("        await afterDeviceApproval(step);\n        setPhase('sending');", "        setPhase('sending');")));
+  check('phase 29 item 1 (b) (mutant): the spinner set before the "approved" stage is drawn is caught',
+    !msGuardOk(guardScreen.replace("        await afterDeviceApproval(step);\n        setPhase('sending');", "        setPhase('sending');\n        await afterDeviceApproval(step);")));
   check('phase 27 item 2: Approve and submit and Back disabled while the guard runs, the busy line under it; no button calls onSubmit outside the guard',
     guardScreen.includes("<Button title=\"Approve and submit\" onPress={onSubmitTap} disabled={readiness !== null || prePrompt.stage !== 'idle'} />\n            <PrePromptCheckNote stage={prePrompt.stage} />\n            <Button\n              title=\"Back\"\n              variant=\"secondary\"\n              disabled={prePrompt.stage !== 'idle'}\n") && !guardScreen.includes('onPress={() => void onSubmit()}'));
 }

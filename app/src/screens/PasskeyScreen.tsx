@@ -27,7 +27,7 @@ import {
 } from '../wallet/aa';
 import { AaDepositNote } from '../components/AaDepositNote';
 import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
-import type { PrePromptStep } from '../wallet/pre-prompt-guard';
+import { afterDeviceApproval, type PrePromptStep } from '../wallet/pre-prompt-guard';
 import { loadPasskeyNative } from '../wallet/passkey-native';
 import { readinessGate } from '../config/readiness';
 import {
@@ -263,6 +263,7 @@ export function PasskeyScreen({ navigation }: Props) {
       Alert.alert('Not added', auth.message);
       return;
     }
+    await afterDeviceApproval(step);
     setPhase('sending');
     try {
       const { record: saved, userOpHash } = await installPasskey({
@@ -440,6 +441,7 @@ export function PasskeyScreen({ navigation }: Props) {
       Alert.alert('Not removed', auth.message);
       return;
     }
+    await afterDeviceApproval(step);
     setPhase('sending');
     try {
       const { userOpHash } = await removePasskey({

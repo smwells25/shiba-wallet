@@ -207,7 +207,7 @@ import { BITCOIN, DOGECOIN } from '@shiba-wallet/chains-utxo';
 import { usePasskeyInfo } from '../wallet/usePasskeyInfo';
 import { NOTE_VIEW_SCROLL_PROPS, TransactionNoteField, dismissKeyboardThenClose } from '../components/TransactionNoteField';
 import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
-import type { PrePromptStep } from '../wallet/pre-prompt-guard';
+import { afterDeviceApproval, type PrePromptStep } from '../wallet/pre-prompt-guard';
 import { OfflineNotice, TechnicalDetail } from '../wallet/connectivity';
 import { PendingTransactionsSection } from '../components/PendingTransactions';
 import { recordPendingUserOperation, userOpResendFor } from '../wallet/pending-transactions';
@@ -1728,6 +1728,10 @@ export function SendScreen({ route, navigation }: Props) {
       Alert.alert(tx('Not sent'), auth.message);
       return;
     }
+    // Pass p28-emu5 finding 2: a smart-account confirm shows the 'approved'
+    // line while the signing key is prepared (pre-prompt-guard.ts
+    // afterDeviceApproval). A regular-account confirm has no guard or line.
+    if (quote.kind === 'aa') await afterDeviceApproval(step);
     setPhase('sending');
     try {
       if (quote.kind === 'aa') {

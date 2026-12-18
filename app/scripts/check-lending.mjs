@@ -23,7 +23,7 @@
 // ("abandon … about"), which is public knowledge.
 
 import { Interface, getBytes } from 'ethers';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { evmKeyProvider, mnemonicToSeed } from '@shiba-wallet/core';
@@ -724,8 +724,138 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
     const r3 = await exercise(m3);
     caught('no busy stage at the tap: the line does not show while the bundler check runs', r3.duringStage !== 'bundler');
   }
+
+  // -------------------------------------------------------------------------
+  // Phase 29 item 1 (b) (pass p28-emu5 finding 2): the 'approved' stage. Once the
+  // device prompt has returned with an approval, afterDeviceApproval moves the
+  // guard to 'approved' and lets the current task end, so the line is drawn
+  // before the handler sets its sending phase and signWith derives the key
+  // (React Native draws only between tasks; pre-prompt-guard.ts explains).
+  // -------------------------------------------------------------------------
+  {
+    const A = 'Approved. Preparing your signing key; this can take several seconds. Nothing has been signed yet.';
+    check('phase 29 item 1 (b): the busy line of the "approved" stage', G.prePromptStageText('approved') === A);
+    // A timer queued before the call must have run before afterDeviceApproval resolves (the task ended in between),
+    // and the guard must already be at 'approved' while it waits.
+    const exerciseApproved = async (mod) => {
+      const guard = mod.createPrePromptGuard();
+      const seen = [];
+      guard.subscribe(() => seen.push(guard.stage()));
+      const r = { stageDuringWait: null, timerRanFirst: null };
+      await guard.run(async (step) => {
+        step('final');
+        let timerRan = false;
+        setTimeout(() => { timerRan = true; }, 0);
+        const waiting = mod.afterDeviceApproval(step);
+        r.stageDuringWait = guard.stage();
+        await waiting;
+        r.timerRanFirst = timerRan;
+      });
+      return { ...r, seen: seen.join(',') };
+    };
+    const ra = await exerciseApproved(G);
+    check('phase 29 item 1 (b): afterDeviceApproval moves the guard to "approved" at once and resolves only after the current task has ended (a timer queued before it has run); the guard is "idle" again when the handler returns',
+      ra.stageDuringWait === 'approved' && ra.timerRanFirst === true && ra.seen === 'bundler,final,approved,idle', JSON.stringify(ra));
+    {
+      // After the handler has returned (the guard released), a late call moves nothing.
+      const guard = G.createPrePromptGuard();
+      let kept = null;
+      await guard.run(async (step) => { kept = step; });
+      await G.afterDeviceApproval(kept);
+      check('phase 29 item 1 (b): a late afterDeviceApproval after the handler returned leaves the guard "idle"', guard.stage() === 'idle');
+    }
+    {
+      // The announcer: bundler, final and approved are three distinct sentences, each announced once.
+      const said = [];
+      const announce = G.createPrePromptAnnouncer((sentence) => said.push(sentence));
+      const B = G.prePromptStageText('bundler');
+      const F = G.prePromptStageText('final');
+      for (const shown of [null, B, B, F, F, A, A, A, null]) announce(shown);
+      check('phase 29 item 1 (b): one approval is announced once per stage (bundler, final, approved); the "approved" line drawn again says nothing',
+        said.length === 3 && said[0] === B && said[1] === F && said[2] === A, JSON.stringify(said));
+    }
+    const ma1 = await guardMutant("  step('approved');\n  await yieldToScreen();", '  await yieldToScreen();');
+    const ra1 = await exerciseApproved(ma1);
+    caught('the "approved" stage never set: the "final" line stays after the approval', ra1.stageDuringWait !== 'approved');
+    const ma2 = await guardMutant('  return new Promise<void>((resolve) => setTimeout(resolve, 0));', '  return Promise.resolve();');
+    const ra2 = await exerciseApproved(ma2);
+    caught('the wait made a microtask: the task never ends, so the line is not drawn before the key derivation', ra2.timerRanFirst !== true);
+    const ma3 = await guardMutant("  if (stage === 'approved') return t('aa.prePrompt.approved');\n", '');
+    caught('no line for the "approved" stage', ma3.prePromptStageText('approved') !== A);
+
+    // Every guarded device prompt: right after the approval check, afterDeviceApproval and nothing else before the
+    // handler's own next step (the phase change that hides the confirm, or the WalletConnect hand-over).
+    const GUARDED_PROMPTS = [
+      ['src/screens/LendScreen.tsx', 'const aaSendGuarded = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('aa-sending');"],
+      ['src/screens/BridgeScreen.tsx', 'const onAaSend = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('aa-sending');"],
+      ['src/screens/SwapScreen.tsx', 'const onAaSwap = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('aa-sending');"],
+      ['src/screens/StakingScreen.tsx', 'const onAaSend = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('aa-sending');"],
+      ['src/screens/HandleScreen.tsx', 'const aaApproveGuarded = async (step: PrePromptStep) => {', 'if (!(await authorizeJob(job, aaQuote, url))) return;', "setPhase('aa-sending');"],
+      ['src/screens/SendScreen.tsx', 'const onSend = async (step: PrePromptStep = () => {}) => {', 'const auth = await requireLocalAuth(', "setPhase('sending');"],
+      ['src/screens/GuardiansScreen.tsx', 'const onConfirm = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('sending');"],
+      ['src/screens/InheritanceScreen.tsx', 'const onConfirm = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('sending');"],
+      ['src/screens/OwnerRotationScreen.tsx', 'const onConfirm = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('sending');"],
+      ['src/screens/PasskeyScreen.tsx', 'const onInstall = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('sending');"],
+      ['src/screens/PasskeyScreen.tsx', 'const onRemove = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('sending');"],
+      ['src/screens/SessionsScreen.tsx', 'const onInstall = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('sending');"],
+      ['src/screens/SessionsScreen.tsx', 'const onSubInstall = async (step: PrePromptStep) => {', ": await requireLocalAuth('Approve this subscription');", "setSubSendStage('signing');"],
+      ['src/screens/SessionsScreen.tsx', 'const onDcaInstall = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setSubSendStage('signing');"],
+      ['src/screens/SessionsScreen.tsx', 'const onRevoke = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('sending');"],
+      ['src/screens/ApproveRecoveryScreen.tsx', 'const onSubmit = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('sending');"],
+      ['src/screens/MultisigScreen.tsx', 'const requireLocalAuthAfterChecks = async (title: string) => {', 'await requireLocalAuth(title);', "setPhase('sending');"],
+      ['src/wallet/WalletConnectContext.tsx', "prePromptStep?.('final');\n      const dapp", 'const auth = await requireLocalAuth(promptTitle);', 'if (!controller.begin(item.key)) return;'],
+    ];
+    const sitesOk = (readFile) => {
+      const bad = [];
+      for (const [file, from, auth, marker] of GUARDED_PROMPTS) {
+        const src = readFile(file);
+        const f = src.indexOf(from);
+        const a = f < 0 ? -1 : src.indexOf(auth, f);
+        const m = a < 0 ? -1 : src.indexOf(marker, a);
+        const seg = m < 0 ? '' : src.slice(a, m);
+        const call = file.endsWith('WalletConnectContext.tsx') ? 'await afterDeviceApproval(prePromptStep);' : 'await afterDeviceApproval(step);';
+        const c = seg.indexOf(call);
+        // Nothing but white space between the call and the handler's next step, and the call only once there.
+        if (c < 0 || seg.slice(c + call.length).trim() !== '' || seg.indexOf('afterDeviceApproval', c + call.length) >= 0) bad.push(`${file}: ${from.slice(0, 40)}`);
+      }
+      return bad;
+    };
+    const readApp = (f) => read(f);
+    const badSites = sitesOk(readApp);
+    check('phase 29 item 1 (b): every guarded device prompt (18 sites in 14 files) is followed by afterDeviceApproval right before the handler\'s next step',
+      badSites.length === 0, badSites.join('; '));
+    {
+      // Completeness: each screen under the guard (except the off-line signing screen, which has no device prompt)
+      // carries as many afterDeviceApproval calls as the table lists for it, so a new guarded prompt is noticed.
+      const screens = readdirSync(join(APP_ROOT, 'src/screens')).filter((n) => n.endsWith('.tsx')).map((n) => `src/screens/${n}`);
+      const guarded = screens.filter((f) => read(f).includes('usePrePromptGuard()') && !f.endsWith('ColdSignScreen.tsx'));
+      const files = [...guarded, 'src/wallet/WalletConnectContext.tsx'];
+      const mismatched = files.filter((f) => (read(f).match(/await afterDeviceApproval\(/g) ?? []).length !== GUARDED_PROMPTS.filter(([file]) => file === f).length);
+      check('phase 29 item 1 (b): the table covers every screen under the guard (and the WalletConnect provider), call for call',
+        guarded.length === 13 && mismatched.length === 0, mismatched.join(', '));
+    }
+    {
+      // The passkey-signed paths: the platform passkey prompt runs inside sendPasskeyCalls, after the screen has
+      // already set its sending phase, so the screen cannot observe that prompt returning and shows no stage for it.
+      const passkey = read('src/screens/PasskeyScreen.tsx');
+      const test = passkey.slice(passkey.indexOf('const onTest = async (step: PrePromptStep) => {'), passkey.indexOf('const onRemove'));
+      const send = read('src/screens/SendScreen.tsx');
+      const branch = send.slice(send.indexOf("if (quote.kind === 'aa' && quote.passkey) {"), send.indexOf('const auth = await requireLocalAuth(', send.indexOf("if (quote.kind === 'aa' && quote.passkey) {")));
+      check('phase 29 item 1 (b): the passkey-signed paths (Passkey test, Send with a passkey) claim no "approved" stage',
+        test.length > 0 && branch.length > 0 && !test.includes('afterDeviceApproval') && !branch.includes('afterDeviceApproval') &&
+          test.includes("setPhase('sending');") && branch.includes("setPhase('sending');"));
+    }
+    // Source mutants of the sweep (text replaced in memory, not counted with the module mutants above): the call
+    // removed from one site, moved after the phase change at another, and removed from the WalletConnect provider.
+    const lendSrc = read('src/screens/LendScreen.tsx');
+    check(`MUTANT (${'the "approved" stage removed from the Lend confirm'}) is caught (source)`, sitesOk((f) => f === 'src/screens/LendScreen.tsx' ? lendSrc.replace("    await afterDeviceApproval(step);\n    setPhase('aa-sending');", "    setPhase('aa-sending');") : read(f)).length === 1);
+    const sendSrc = read('src/screens/SendScreen.tsx');
+    check(`MUTANT (${'the Send confirm\'s phase set before the "approved" line is drawn'}) is caught (source)`, sitesOk((f) => f === 'src/screens/SendScreen.tsx' ? sendSrc.replace("    if (quote.kind === 'aa') await afterDeviceApproval(step);\n    setPhase('sending');", "    setPhase('sending');\n    if (quote.kind === 'aa') await afterDeviceApproval(step);") : read(f)).length === 1);
+    const wcSrc = read('src/wallet/WalletConnectContext.tsx');
+    check(`MUTANT (${'the WalletConnect provider without the "approved" stage'}) is caught (source)`, sitesOk((f) => f === 'src/wallet/WalletConnectContext.tsx' ? wcSrc.replace('      if (prePromptStep) await afterDeviceApproval(prePromptStep);\n', '') : read(f)).length === 1);
+  }
   fetchNode = null;
-  check(`${mutantsCaught} of ${mutantCount} in-suite mutants caught`, mutantsCaught === mutantCount && mutantCount >= 8);
+  check(`${mutantsCaught} of ${mutantCount} in-suite mutants caught`, mutantsCaught === mutantCount && mutantCount >= 14);
 }
 
 console.log(`\ncheck-lending: ${passed} passed, ${failed} failed (${mutantCount} mutants)`);

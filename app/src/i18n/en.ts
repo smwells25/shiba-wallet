@@ -2525,4 +2525,8 @@ export const en = {
   'bridge.form.chooseProviderFirst': 'Get quotes and Review stay off until you choose a provider under “Choose a provider” above.',
   'bridge.quote.timeout': 'The quote was stopped: no answer came within {seconds} seconds. Nothing was signed or sent. Try again in a moment.',
   // ---- END pass p28-emu3 ----
+  // ---- BEGIN phase 29 item 1 (b) (pass p28-emu5 finding 2): the busy line once the device prompt has returned with an
+  // approval, while the signing key is prepared (wallet/pre-prompt-guard.ts prePromptStageText, stage 'approved').
+  'aa.prePrompt.approved': 'Approved. Preparing your signing key; this can take several seconds. Nothing has been signed yet.',
+  // ---- END phase 29 item 1 (b) ----
 } as const;

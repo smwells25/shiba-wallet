@@ -572,7 +572,8 @@ export function WcApprovalSheet({
               onReject={onReject}
             />
           )}
-          {/* Once the device prompt is answered the provider holds the request (busy): the line is gone then. */}
+          {/* Once the device prompt has approved, the line says so while the signing key is prepared ('approved',
+              pre-prompt-guard.ts afterDeviceApproval); once the provider holds the request (busy) it is gone. */}
           <PrePromptCheckNote stage={busy ? 'idle' : prePrompt.stage} />
         </ScrollView>
       </View>

@@ -36,7 +36,7 @@ import {
 } from '../wallet/aa';
 import { AaDepositNote } from '../components/AaDepositNote';
 import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
-import type { PrePromptStep } from '../wallet/pre-prompt-guard';
+import { afterDeviceApproval, type PrePromptStep } from '../wallet/pre-prompt-guard';
 import { findExactContact, listContacts, matchRecipient, type Contact } from '../wallet/contacts';
 import {
   DEFAULT_GUARDIAN_DELAY_SECONDS,
@@ -361,6 +361,7 @@ export function GuardiansScreen({ navigation }: Props) {
       Alert.alert(tx('Not sent'), auth.message);
       return;
     }
+    await afterDeviceApproval(step);
     setPhase('sending');
     try {
       const { userOpHash } = await submitGuardianOperation({

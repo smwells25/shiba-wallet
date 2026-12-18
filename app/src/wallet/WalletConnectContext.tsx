@@ -57,7 +57,7 @@ import {
   waitForAaReceipt,
   type AaSendMeta,
 } from './aa';
-import type { PrePromptStep } from './pre-prompt-guard';
+import { afterDeviceApproval, type PrePromptStep } from './pre-prompt-guard';
 import {
   buildErc7715Response,
   finalizeSessionInstall,
@@ -978,6 +978,11 @@ export function WalletConnectProvider({ children }: { children: React.ReactNode 
         Alert.alert('Not approved', auth.message);
         return;
       }
+      // Pass p28-emu5 finding 2: a smart-account request approved under the
+      // sheet's pre-prompt guard shows the 'approved' line while the signing
+      // key is prepared (pre-prompt-guard.ts afterDeviceApproval); other
+      // requests carry no step and go on at once, as before.
+      if (prePromptStep) await afterDeviceApproval(prePromptStep);
       if (!controller.begin(item.key)) return; // locked or gone meanwhile
       const stale = controller.staleChainError(item) ?? controller.staleAccountError(item);
       if (stale) {

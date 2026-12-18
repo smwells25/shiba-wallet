@@ -108,7 +108,7 @@ import {
 } from '../wallet/multisig';
 import { BalanceChangePreview } from '../components/BalanceChangePreview';
 import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
-import type { PrePromptStep } from '../wallet/pre-prompt-guard';
+import { afterDeviceApproval, type PrePromptStep } from '../wallet/pre-prompt-guard';
 import { RiskWarnings } from '../components/RiskWarnings';
 import {
   MultisigCallsView,
@@ -504,7 +504,12 @@ export function MultisigScreen() {
     const requireLocalAuthAfterChecks = async (title: string) => {
       step('final');
       const auth = await requireLocalAuth(title);
-      if (auth.ok) setPhase('sending');
+      if (auth.ok) {
+        // Pass p28-emu5 finding 2: the 'approved' line is drawn before the
+        // signing key is prepared (pre-prompt-guard.ts afterDeviceApproval).
+        await afterDeviceApproval(step);
+        setPhase('sending');
+      }
       return auth;
     };
     try {

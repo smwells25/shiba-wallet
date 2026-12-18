@@ -368,6 +368,30 @@ export const SET_CODE_NO_SIMULATION_NOTE =
   'would run against the code that is there now, so it could not show what the upgrade does. ' +
   'The transaction sends 0 ETH to yourself; only the network fee is spent.';
 
+/**
+ * The revocation's own sentence (pass p28-emu5 finding 5: the revoke confirm
+ * showed SET_CODE_NO_SIMULATION_NOTE, which says the transaction installs
+ * code). What the code establishes for a revocation:
+ *  - the transaction is the same self-sponsored type 0x04 transaction to the
+ *    account's own address with value 0 and empty data, whose one
+ *    authorization names the zero address (prepareSetCodeTx, sendSetCodeTx);
+ *    EIP-7702 processes the authorization before the call, and for the zero
+ *    address it clears the account's code, so the call then runs no code
+ *    (SET_CODE_EXECUTION_GAS: "nothing for a revocation");
+ *  - no pre-flight simulation runs for it, for the same reason as for the
+ *    upgrade: the eth_call request this app sends has no field for an
+ *    authorization list, so a simulation would run the self-call against the
+ *    code there now (the current delegate's, the wallet's Kernel or another
+ *    one; a revocation is offered for both), which the transaction removes
+ *    before its call runs.
+ * Value 0 and the account paying its own fee hold for both actions, so the
+ * last sentence is the upgrade note's own.
+ */
+export const REVOKE_NO_SIMULATION_NOTE =
+  'No pre-flight simulation: this transaction removes the code at your address before its call runs, and a ' +
+  'simulation would run against the code that is there now, so it could not show what removing it does. ' +
+  'The transaction sends 0 ETH to yourself; only the network fee is spent.';
+
 export const REVOKE_NOTE =
   'Undoing the upgrade is a transaction from this account that sets its code back to none ' +
   '(an EIP-7702 authorization for the zero address). It costs a normal network fee in ETH ' +

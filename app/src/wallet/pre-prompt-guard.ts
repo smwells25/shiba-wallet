@@ -17,8 +17,8 @@
  * until the handler returns), so two taps in one frame cannot both start
  * it — `begin` is synchronous and the second call returns false before any
  * await. While the guard is held the screen disables its Approve button;
- * while the stage is 'bundler' or 'final' it also shows the plain line and
- * announces it (components/PrePromptCheckNote.tsx).
+ * while the stage is 'bundler', 'final' or 'approved' it also shows the
+ * plain line and announces it (components/PrePromptCheckNote.tsx).
  *
  * Stages:
  * - 'idle'    nothing is running; the button is enabled;
@@ -31,13 +31,23 @@
  *             it was still drawn 6 to 10 s after the fingerprint was
  *             accepted (pass p28-emu4), where "before asking you to
  *             approve" was out of date.
+ * - 'approved' the device prompt has returned with an approval and the
+ *             handler is about to start signing (afterDeviceApproval, below).
+ *             Pass p28-emu5 finding 2: the 'final' line stayed 15 to 16 s
+ *             after the prompt had closed, because nothing could be drawn
+ *             until the signing code first waited for the network (see
+ *             afterDeviceApproval for why). The line now says what is true
+ *             then: the approval is in and the signing key is being prepared;
+ *             nothing has been signed. It is announced once, like the other
+ *             stages (createPrePromptAnnouncer): a screen-reader user hears
+ *             that the approval was taken instead of 15 s of silence.
  * A refusal (an Alert) is shown by the handler, which then returns, and the
  * guard goes back to 'idle' in its `finally`.
  */
 
 import { t } from '../i18n/index.ts';
 
-export type PrePromptStage = 'idle' | 'bundler' | 'final';
+export type PrePromptStage = 'idle' | 'bundler' | 'final' | 'approved';
 
 /** The `step` an approval handler receives from PrePromptGuard.run. */
 export type PrePromptStep = (stage: Exclude<PrePromptStage, 'idle'>) => void;
@@ -107,7 +117,57 @@ export function createPrePromptGuard(): PrePromptGuard {
 export function prePromptStageText(stage: PrePromptStage): string | null {
   if (stage === 'bundler') return t('aa.prePrompt.bundler');
   if (stage === 'final') return t('aa.prePrompt.final');
+  if (stage === 'approved') return t('aa.prePrompt.approved');
   return null;
+}
+
+/**
+ * Lets the screen draw before the handler goes on (afterDeviceApproval): a
+ * timer, so the current JavaScript task ends first. A resolved promise would
+ * not do: its continuation runs in the same task, before anything is drawn.
+ */
+export function nextTask(): Promise<void> {
+  return new Promise<void>((resolve) => setTimeout(resolve, 0));
+}
+
+/**
+ * Called by a smart-account approval handler as soon as the device prompt
+ * has returned with an approval (requireLocalAuth resolved ok), BEFORE it
+ * changes its phase or calls signWith. Pass p28-emu5 finding 2.
+ *
+ * WHY THE LINE STAYED. After the prompt returns, the handler sets its
+ * "sending" phase and calls signWith, which takes the phrase the prompt
+ * opened and derives the signing key synchronously (WalletContext.tsx
+ * signWith: mnemonicToSeed, BIP-39's 2,048 rounds of PBKDF2-HMAC-SHA512 in
+ * JavaScript, then the BIP-32 path). Nothing in that stretch waits, so the
+ * JavaScript thread stays busy until sendAa's first network request. React
+ * Native draws only between tasks: in the new architecture a React commit
+ * is handed to the platform in the event loop's "update the rendering" step
+ * at the end of a task, after its microtasks (RN 0.86.3
+ * RuntimeScheduler_Modern.cpp runEventLoopTick and updateRendering;
+ * Scheduler.cpp uiManagerDidFinishTransaction queues the commit there). So
+ * the confirm, with its 'final' line, stayed on screen for the whole
+ * derivation. Pass p28-emu5 timed that stretch at 15 to 16 s on the
+ * emulator, which fits the threat model's T-66 (adding an account, which
+ * runs the same derivation, took about 15 s there); that the derivation
+ * fills the whole stretch is inferred from the code, not measured.
+ *
+ * WHAT THIS DOES. It moves the guard to 'approved', whose store update React
+ * commits in a microtask (useSyncExternalStore updates are synchronous), and
+ * then waits for nextTask(), so the current task ends and the new line is
+ * drawn and announced (the note's announcement is a passive effect, which
+ * React runs at once after a synchronous commit) before the handler sets its
+ * phase and starts the derivation. The line then stays until the handler's
+ * own "sending" view is drawn, which can only happen at the first network
+ * request inside the send, and every send path signs only after such a
+ * request (sendAa reads the bundler's fee floor first), so "nothing has been
+ * signed yet" holds while the line is visible.
+ *
+ * `step` is ignored once the guard is no longer held (as for every stage).
+ */
+export async function afterDeviceApproval(step: PrePromptStep, yieldToScreen: () => Promise<void> = nextTask): Promise<void> {
+  step('approved');
+  await yieldToScreen();
 }
 
 /**

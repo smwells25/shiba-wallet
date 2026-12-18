@@ -1119,7 +1119,13 @@ console.log('check-dca: phase 20 item 0 finding 8 (a review never started leaves
     const checkAt = body.indexOf('await checkAaQuoteBeforeApproval(p.bundle.bundler, p.quote);');
     const finalAt = body.indexOf("step('final');");
     const authAt = body.indexOf(authNeedle);
-    return quoteAt > 0 && requoteAt > quoteAt && checkAt > requoteAt && finalAt > checkAt && authAt > finalAt;
+    // Phase 29 item 1 (b) (pass p28-emu5 finding 2): the 'approved' line once the prompt has approved, drawn before
+    // the signing stage starts (pre-prompt-guard.ts afterDeviceApproval).
+    const okAt = body.indexOf('    if (!auth.ok) {', authAt);
+    const approvedAt = body.indexOf('    await afterDeviceApproval(step);\n', authAt);
+    const signingAt = body.indexOf("    setSubSendStage('signing');", authAt);
+    return quoteAt > 0 && requoteAt > quoteAt && checkAt > requoteAt && finalAt > checkAt && authAt > finalAt &&
+      okAt > authAt && approvedAt > okAt && signingAt > approvedAt;
   };
   const dcaTap = 'const onDcaInstallTap = () => void prePrompt.guard.run((step) => onDcaInstall(step));';
   check('phase 28 item 1: recurring-swap Start — under the guard: the re-quote, the fee floor and estimate check, "final", then the device prompt (source)',
@@ -1129,15 +1135,19 @@ console.log('check-dca: phase 20 item 0 finding 8 (a review never started leaves
   // spinner block (it fell below the fold on the recurring-payment review, which had the same layout); Start stays where
   // it was tapped, disabled while the guard runs, with the busy line directly under it as on Send's smart-account
   // confirm, then the stage text and Back (disabled); the "Signing and sending…" block carries no busy line.
+  const DCA_LINE_AND_REQUOTE = "{props.sending ? (\n            <>\n              {props.prePromptNote ?? null}\n              {props.approved === true ? null : (\n                <Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Starting the clock now and asking the bundler again…')}</Text>\n              )}";
   const dcaPlacementOk = (screen, views) => {
     const signing = views.indexOf("{props.sending && props.sendStage === 'signing' ? (");
     const startAt = views.indexOf('{funding.canStart ? <Button title={startButton} onPress={props.onStart} disabled={props.guardBusy === true} /> : null}');
-    const lineAt = views.indexOf("{props.sending ? (\n            <>\n              {props.prePromptNote ?? null}\n              <Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Starting the clock now and asking the bundler again…')}</Text>");
+    // Phase 29 item 1 (b) (pass p28-emu5 finding 2): the re-quote line follows the busy line, except once the device
+    // prompt has approved (the screen passes approved = the guard's 'approved' stage), when it is no longer true.
+    const lineAt = views.indexOf(DCA_LINE_AND_REQUOTE);
     const backAt = views.indexOf('<Button title="Back" variant="secondary" onPress={props.onBack} disabled={props.guardBusy === true} />');
     const signingBlock = signing < 0 ? '' : views.slice(signing, startAt);
     return screen.includes('onStart={onDcaInstallTap}') &&
       screen.includes("prePromptNote={subSendStage === 'requote' ? <PrePromptCheckNote stage={prePrompt.stage} /> : null}") &&
       screen.includes("guardBusy={prePrompt.stage !== 'idle'}") &&
+      screen.includes("          approved={prePrompt.stage === 'approved'}\n          onStart={onDcaInstallTap}") &&
       signing > 0 && startAt > signing && lineAt > startAt && backAt > lineAt &&
       (views.match(/props\.prePromptNote/g) ?? []).length === 1 && !signingBlock.includes('prePromptNote') &&
       !screen.includes('onStart={() => void onDcaInstall()}');
@@ -1148,6 +1158,12 @@ console.log('check-dca: phase 20 item 0 finding 8 (a review never started leaves
     !dcaPlacementOk(startScreen, dcaViewsSrc.replace("<Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Signing and sending…')}</Text>\n        </View>", "<Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Signing and sending…')}</Text>\n          {props.prePromptNote ?? null}\n        </View>")));
   check('pass p28-emu2 (mutant): the screen no longer disabling Start and Back while the guard runs is caught',
     !dcaPlacementOk(startScreen.replace("guardBusy={prePrompt.stage !== 'idle'}", ''), dcaViewsSrc));
+  check('phase 29 item 1 (b) (mutant): the re-quote line drawn in the "approved" stage again is caught',
+    !dcaPlacementOk(startScreen, dcaViewsSrc.replace("              {props.approved === true ? null : (\n                <Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Starting the clock now and asking the bundler again…')}</Text>\n              )}", "              <Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Starting the clock now and asking the bundler again…')}</Text>")));
+  check('phase 29 item 1 (b) (mutant): the screen no longer telling the review view that the prompt approved is caught',
+    !dcaPlacementOk(startScreen.replace("          approved={prePrompt.stage === 'approved'}\n", ''), dcaViewsSrc));
+  check('phase 29 item 1 (b) (mutant): the recurring-swap Start without the "approved" stage after the device prompt is caught',
+    !startOk(startScreen.replace(/    await afterDeviceApproval\(step\);\n(    setSubSendStage\('signing'\);)(?![\s\S]*await afterDeviceApproval\(step\);\n    setSubSendStage)/, '$1'), 'onDcaInstall', dcaTap, "await requireLocalAuth('Approve this recurring swap');"));
   check('phase 28 item 1 (mutant): the check removed from the recurring-swap Start is caught',
     !startOk(startScreen.replace(/await checkAaQuoteBeforeApproval\(p\.bundle\.bundler, p\.quote\);(?![\s\S]*await checkAaQuoteBeforeApproval\(p\.bundle\.bundler, p\.quote\);)/, 'void 0;'), 'onDcaInstall', dcaTap, "await requireLocalAuth('Approve this recurring swap');"));
 }

@@ -938,16 +938,20 @@ export async function recordPendingUserOperationBeforeBroadcast(
 /**
  * The recorder WalletContext registers with aa.ts addAaBroadcastRecorder:
  * every smart-account operation is listed before it is handed to the
- * bundler, and removed again when the bundler refuses it (only when this
- * attempt created the record).
+ * bundler, removed again when the bundler refuses it (only when this
+ * attempt created the record), and removed once the app has read its
+ * receipt (aa.ts settleAaOperationIncluded, called by waitForAaReceipt;
+ * pass p28-emu5 finding 6), as Activity's "Check status" removes it.
  */
 export function pendingUserOpBroadcastRecorder(store: PendingStore = AsyncStorage): {
   record: (event: AaOperationSentEvent) => Promise<BroadcastRecordState>;
   forget: (event: AaOperationSentEvent) => Promise<void>;
+  settle: (key: { chain: string; userOpHash: string }) => Promise<void>;
 } {
   return {
     record: (event) => recordPendingUserOperationBeforeBroadcast(event, store),
     forget: (event) => forgetUserOperation({ chain: event.chain, userOpHash: event.userOpHash }, store),
+    settle: (key) => forgetUserOperation(key, store),
   };
 }
 

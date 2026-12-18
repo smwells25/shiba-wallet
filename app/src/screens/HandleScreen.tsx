@@ -17,6 +17,7 @@ import { SpendingPolicyNotice, spendingGateForQuote } from '../components/Spendi
 import { AaDepositNote } from '../components/AaDepositNote';
 import { NOTE_VIEW_SCROLL_PROPS, TransactionNoteField, dismissKeyboardThenClose } from '../components/TransactionNoteField';
 import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
+import { afterDeviceApproval, type PrePromptStep } from '../wallet/pre-prompt-guard';
 import { useWallet } from '../wallet/WalletContext';
 import { usePrefs } from '../wallet/PrefsContext';
 import { requireLocalAuth } from '../wallet/biometric';
@@ -845,7 +846,7 @@ export function HandleScreen({ navigation }: Props) {
    * pre-flight and spending checks ('final') run, before the device prompt.
    */
   const onAaApprove = () => void prePrompt.guard.run((step) => aaApproveGuarded(step));
-  const aaApproveGuarded = async (step: (stage: 'bundler' | 'final') => void) => {
+  const aaApproveGuarded = async (step: PrePromptStep) => {
     if (!job || !aaQuote || !bundle || !url) return;
     try {
       await checkAaQuoteBeforeApproval(bundle.bundler, aaQuote);
@@ -857,6 +858,7 @@ export function HandleScreen({ navigation }: Props) {
     }
     step('final');
     if (!(await authorizeJob(job, aaQuote, url))) return;
+    await afterDeviceApproval(step);
     setPhase('aa-sending');
     try {
       const { userOpHash } = await signWith(EVM_CHAIN_ID, address, (signer) => sendAa(bundle, signer, aaQuote, { kind: 'handle' }));

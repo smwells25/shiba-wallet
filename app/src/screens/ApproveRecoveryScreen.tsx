@@ -6,7 +6,7 @@ import type { RootStackParamList } from '../navigation';
 import { Button, TestNetworksOnlyCard, WarningBox, screenStyle } from '../components';
 import { RecipientContactNotice } from '../components/Contacts';
 import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
-import type { PrePromptStep } from '../wallet/pre-prompt-guard';
+import { afterDeviceApproval, type PrePromptStep } from '../wallet/pre-prompt-guard';
 import {
   GuardianSetView,
   InfoRow,
@@ -279,6 +279,7 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
       Alert.alert(tx('Not sent'), auth.message);
       return;
     }
+    await afterDeviceApproval(step);
     setPhase('sending');
     try {
       const bundler = await bundlerFor();

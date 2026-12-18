@@ -57,7 +57,7 @@ import {
 import { AaDepositNote } from '../components/AaDepositNote';
 import { NOTE_VIEW_SCROLL_PROPS, TransactionNoteField, dismissKeyboardThenClose } from '../components/TransactionNoteField';
 import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
-import type { PrePromptStep } from '../wallet/pre-prompt-guard';
+import { afterDeviceApproval, type PrePromptStep } from '../wallet/pre-prompt-guard';
 import { findExactContact, listContacts, matchRecipient, type Contact } from '../wallet/contacts';
 import { sessionKeyVault } from '../wallet/storage';
 import { readinessGate, readinessRefusal } from '../config/readiness';
@@ -836,6 +836,7 @@ export function SessionsScreen({ navigation }: Props) {
       Alert.alert(tx('Not granted'), auth.message);
       return;
     }
+    await afterDeviceApproval(step);
     setPhase('sending');
     try {
       const { record, userOpHash } = await installSession({
@@ -1162,6 +1163,7 @@ export function SessionsScreen({ navigation }: Props) {
       setPhase('sub-confirm');
       return;
     }
+    await afterDeviceApproval(step);
     setSubSendStage('signing');
     const sendBundle = p.bundle;
     try {
@@ -1482,6 +1484,7 @@ export function SessionsScreen({ navigation }: Props) {
       setPhase('sub-confirm');
       return;
     }
+    await afterDeviceApproval(step);
     setSubSendStage('signing');
     const sendBundle = p.bundle;
     try {
@@ -1884,6 +1887,7 @@ export function SessionsScreen({ navigation }: Props) {
       Alert.alert(tx('Not revoked'), auth.message);
       return;
     }
+    await afterDeviceApproval(step);
     setPhase('sending');
     try {
       const { record, userOpHash } = await revokeSession({
@@ -2217,6 +2221,7 @@ export function SessionsScreen({ navigation }: Props) {
           // tapped, disabled with Back while the guard runs (as on Send).
           prePromptNote={subSendStage === 'requote' ? <PrePromptCheckNote stage={prePrompt.stage} /> : null}
           guardBusy={prePrompt.stage !== 'idle'}
+          approved={prePrompt.stage === 'approved'}
           onStart={onDcaInstallTap}
           onBack={() => {
             discardPending();
@@ -2375,7 +2380,11 @@ export function SessionsScreen({ navigation }: Props) {
             {phase === 'sub-sending' ? (
               <>
                 <PrePromptCheckNote stage={prePrompt.stage} />
-                <Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Starting the clock now and asking the bundler again…')}</Text>
+                {/* Pass p28-emu5 finding 2: once the device prompt has approved, the bundler is no longer being
+                    asked; the 'approved' line above says what runs, so the re-quote line is not drawn then. */}
+                {prePrompt.stage === 'approved' ? null : (
+                  <Text style={[styles.hint, { color: theme.textMuted }]}>{tx('Starting the clock now and asking the bundler again…')}</Text>
+                )}
               </>
             ) : null}
             <Button

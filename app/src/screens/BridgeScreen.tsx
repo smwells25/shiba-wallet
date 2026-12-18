@@ -18,7 +18,7 @@ import { SpendingPolicyNotice, spendingGateForQuote } from '../components/Spendi
 import { AaDepositNote } from '../components/AaDepositNote';
 import { NOTE_VIEW_SCROLL_PROPS, TransactionNoteField, dismissKeyboardThenClose } from '../components/TransactionNoteField';
 import { PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
-import type { PrePromptStep } from '../wallet/pre-prompt-guard';
+import { afterDeviceApproval, type PrePromptStep } from '../wallet/pre-prompt-guard';
 import { useWallet } from '../wallet/WalletContext';
 import { useOwnEvmAddresses } from '../wallet/useOwnAddresses';
 import { usePrefs } from '../wallet/PrefsContext';
@@ -751,6 +751,7 @@ export function BridgeScreen({ navigation }: Props) {
       Alert.alert(tx('Not sent'), auth.message);
       return;
     }
+    await afterDeviceApproval(step);
     setPhase('aa-sending');
     try {
       const {

@@ -2430,5 +2430,82 @@ console.log('check-pending: phase 26 item 4 — a removed account\'s records are
   }
 }
 
+// ---------------------------------------------------------------------------
+// Phase 29 item 1 (d) (pass p28-emu5 finding 6): an operation whose receipt the
+// app has read (aa.ts waitForAaReceipt, used by the Lend, Swap, Bridge,
+// Staking, Handle, Multisig, Send, off-line signing and WalletConnect paths)
+// leaves "Pending on this phone" at once, through the recorder's settle, as
+// Activity's "Check status" removes it. No receipt (a timeout) leaves it.
+// ---------------------------------------------------------------------------
+{
+  const aaMod = await import('../src/wallet/aa.ts');
+  const ARB = 'eip155:421614';
+  const op = (n, chain = ARB) => ({ kind: 'userop', chain, userOpHash: H(n), sender: TO, owner: FROM_L, sentAt: T0, resend: null, origin: 'lending' });
+  const seeded = () => memoryStore({ [PENDING_TX_KEY]: JSON.stringify({ version: 1, records: [op(0xe1), op(0xe2), op(0xe1, CHAIN)] }) });
+  const hashesIn = async (store) => (await loadPendingRegistry(store)).records.map((r) => `${r.chain}/${r.userOpHash.slice(-2)}`).sort().join(',');
+  const RECEIPT = { success: true, receipt: { transactionHash: '0x' + 'ab'.repeat(32) } };
+  const bundleWith = (waitForReceipt) => ({ chainId: 421614n, client: { waitForReceipt } });
+  const runWith = async (mod, recorderOf, store, waitForReceipt) => {
+    const off = mod.addAaBroadcastRecorder(recorderOf(store));
+    let result = null;
+    let error = null;
+    try {
+      result = await mod.waitForAaReceipt(bundleWith(waitForReceipt), H(0xe1), { timeoutMs: 1, pollMs: 1 });
+    } catch (e) {
+      error = e;
+    } finally {
+      off();
+    }
+    return { result, error, left: await hashesIn(store) };
+  };
+  {
+    const store = seeded();
+    const recorder = pending.pendingUserOpBroadcastRecorder(store);
+    if (typeof recorder.settle === 'function') await recorder.settle({ chain: ARB, userOpHash: H(0xe1).toUpperCase().replace('0X', '0x') });
+    check('phase 29 item 1 (d): the recorder\'s settle removes exactly that operation on that network (the hash compared in lower case)',
+      typeof recorder.settle === 'function' && (await hashesIn(store)) === `${CHAIN}/e1,${ARB}/e2`, await hashesIn(store));
+  }
+  const found = await runWith(aaMod, pending.pendingUserOpBroadcastRecorder, seeded(), async () => RECEIPT);
+  check('phase 29 item 1 (d): waitForAaReceipt settles the operation once the bundler returned its receipt, and still returns the receipt and its summary',
+    found.error === null && found.result?.raw === RECEIPT && found.result.summary.success === true && found.left === `${CHAIN}/e1,${ARB}/e2`, JSON.stringify(found.left));
+  const reverted = await runWith(aaMod, pending.pendingUserOpBroadcastRecorder, seeded(), async () => ({ success: false, receipt: {} }));
+  check('phase 29 item 1 (d): a reverted operation\'s receipt settles it too (it is included; Activity\'s check settles it the same way)',
+    reverted.error === null && reverted.result.summary.success === false && reverted.left === `${CHAIN}/e1,${ARB}/e2`);
+  const timedOut = await runWith(aaMod, pending.pendingUserOpBroadcastRecorder, seeded(), async () => { throw new Error('Timed out waiting for UserOperation'); });
+  check('phase 29 item 1 (d): no receipt (a timeout) settles nothing and the timeout is passed on',
+    timedOut.error?.message === 'Timed out waiting for UserOperation' && timedOut.left === `${CHAIN}/e1,${ARB}/e1,${ARB}/e2`);
+  const failing = await runWith(aaMod, () => ({ record: async () => 'created', forget: async () => {}, settle: async () => { throw new Error('storage full'); } }), seeded(), async () => RECEIPT);
+  check('phase 29 item 1 (d): a recorder whose settle fails does not cost the screen its receipt (bookkeeping only)',
+    failing.error === null && failing.result?.raw === RECEIPT);
+  const without = await runWith(aaMod, () => ({ record: async () => 'created', forget: async () => {} }), seeded(), async () => RECEIPT);
+  check('phase 29 item 1 (d): a recorder without settle is skipped', without.error === null && without.result?.raw === RECEIPT);
+
+  // Mutants: the settle call removed from waitForAaReceipt (aa.ts), and the recorder without settle
+  // (pending-transactions.ts); each leaves the read operation listed.
+  const HERE_P = dirname(fileURLToPath(import.meta.url));
+  const { mkdirSync: mk, writeFileSync: wr, rmSync: rm } = await import('node:fs');
+  const { pathToFileURL: toUrl } = await import('node:url');
+  const { resolve: res } = await import('node:path');
+  const toUrls = (src) => src.replace(/(from\s+)'(\.{1,2}\/[^']+)'/g, (_m, kw, spec) => `${kw}'${toUrl(res(join(HERE_P, '../src/wallet'), spec)).href}'`);
+  const dir = join(HERE_P, `.mutants-pending-settle-${process.pid}`);
+  mk(dir, { recursive: true });
+  try {
+    const aaSrc = readFileSync(join(HERE_P, '../src/wallet/aa.ts'), 'utf8');
+    const SETTLE = '  await settleAaOperationIncluded(eip155Caip2(bundle.chainId), userOpHash);\n';
+    wr(join(dir, 'aa-no-settle.ts'), toUrls(aaSrc.replace(SETTLE, '')));
+    const m1 = await import(toUrl(join(dir, 'aa-no-settle.ts')).href);
+    const r1 = await runWith(m1, pending.pendingUserOpBroadcastRecorder, seeded(), async () => RECEIPT);
+    check('MUTANT caught: waitForAaReceipt without the settle leaves the read operation listed', aaSrc.includes(SETTLE) && r1.left === `${CHAIN}/e1,${ARB}/e1,${ARB}/e2`, r1.left);
+    const pSrc = readFileSync(join(HERE_P, '../src/wallet/pending-transactions.ts'), 'utf8');
+    const SETTLE_REC = '    settle: (key) => forgetUserOperation(key, store),\n';
+    wr(join(dir, 'pending-no-settle.ts'), toUrls(pSrc.replace(SETTLE_REC, '')));
+    const m2 = await import(toUrl(join(dir, 'pending-no-settle.ts')).href);
+    const r2 = await runWith(aaMod, m2.pendingUserOpBroadcastRecorder, seeded(), async () => RECEIPT);
+    check('MUTANT caught: the pending registry\'s recorder without settle leaves the read operation listed', pSrc.includes(SETTLE_REC) && r2.left === `${CHAIN}/e1,${ARB}/e1,${ARB}/e2`, r2.left);
+  } finally {
+    rm(dir, { recursive: true, force: true });
+  }
+}
+
 console.log(`\ncheck-pending: ${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);
