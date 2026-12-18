@@ -366,14 +366,22 @@ Completed entries (full records in docs/phases/phase-29.md):
   suites. Unverified: on a device. Open: the backup quiz has the same
   full-stop defect for single words.
 
+- p29-H, item 2, parallel sends, commit 4fa2713: a self-paid send from
+  the Send screen can go out on root lanes 0 to 3 beside waiting ones
+  (cap of four, reservations in the balance check and Max, the deposit
+  counted as zero beside a waiting operation). Engine 1,469, app 12,843
+  across 70 suites. Unverified: on a device, live, EIP-7702 above lane 0.
+
 Decided by the Chairperson on 2026-12-18 for item 2: the "earlier
 operation still waiting" guard first and on its own; parallel sends on
 the Send screen only; a cap of four waiting operations per account; no
 on-phone queue and no paid cancel in the first version.
 
-Still to do in this phase: the lanes on the Send screen (slice p29-H,
-being built); item 5, the Spanish sweep; one Android emulator pass for
-everything not yet seen on a device; item 6.
+Still to do in this phase: three small follow-ups (the Review does not
+say when a new send takes a dropped operation's place; the reserved
+amounts are shown in wei; the backup quiz refuses a word typed with the
+iOS double-space full stop); item 5, the Spanish sweep; one Android
+emulator pass for everything not yet seen on a device; item 6.
 
 Phase 30 preparation (asked for by the Chairperson on 2026-12-18): an
 evaluation of the Personal Agent Protocol ("Poppy", Sierra and Meta,

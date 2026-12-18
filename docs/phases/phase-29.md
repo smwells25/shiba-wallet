@@ -595,3 +595,88 @@ Further decisions of the Chairperson on 2026-12-18:
       accepts a smart account's signature for EIP-3009; whether a
       transaction-proof payment sent through a bundler verifies. The plan
       beyond its first step is still not approved.
+
+- [x] Slice p29-H — ITEM 2, PARALLEL SENDS FROM THE SEND SCREEN, commit
+      4fa2713 (built by an Opus subagent in a worktree at 828b33d, patch id
+      86dce66a…, re-applied by the CTO on 665de50 in the verify worktree:
+      apply exit 0, 16 files, no new file, engine rebuilt; engine 1,469,
+      which is 1,459 plus 10 root-lane tests; app 12,843 across 70 suites,
+      which is 12,737 plus 106: check-lanes 98 to 195, check-i18n 268 to
+      277; lint and typecheck clean. The CTO read the engine diff, the
+      additions to lanes.ts, the planner, the reservation and the signing
+      guard in aa.ts; the screens and the registry were covered by the
+      runner only). WHAT IT IS: the first version approved on 2026-12-18.
+      Root lanes are the nonce keys 0 to 3. ELIGIBLE (laneEligible): a
+      self-paid send made by the Send screen from a deployed kernel-v3.3
+      account (recovered ones included) or an already delegated kernel-7702
+      account, with no EIP-7702 authorization, no sponsorship, no token
+      fee, no passkey, no spec with its own nonce key and no cold signing.
+      Everything else never asks for a lane and stays on its own key under
+      the p29-G guard; sendAa refuses a quote that carries a lane together
+      with a token fee, a sponsor, a passkey or an own-key spec. ALLOCATION
+      (planAaQuoteLanes, allocateRootLane): no request when the phone has no
+      record for the account; each lane is occupied (a waiting, held or
+      young unchecked record), dropped, or free; the lowest dropped lane
+      first, then the lowest free lane, else a refusal before any estimate
+      ("Four operations from this account are already waiting."); an
+      occupying old record without a nonce forces lane 0. The lane is put
+      on the quote, registered for the guard, used for the estimate's
+      nonce at the quote and at the pre-prompt check, passed to sendCalls,
+      and checked on the operation about to be signed (rootLaneSignGuard,
+      after signedFeeGuard, which is unchanged and exact). A lane taken by
+      another send before Approve is refused by the guard and never
+      switched. "Send again" is pinned to the dropped operation's lane and
+      nonce and refused if that place has been used since, or if it is
+      attempted with another fee payment or signer. RESERVATIONS: sendAa
+      stores on the record what the operation sets aside (the coin its
+      calls send plus the displayed worst-case fee; the token it spends);
+      every prepareAaCalls quote subtracts the sum over the account's
+      records whose reservation has not ended (included, moved past,
+      place-used or dropped end it), leaving out its own lane, in the
+      funding checks and in Max; old records reserve nothing. THE DEPOSIT,
+      established from the code: the 40,000-gas top-up headroom is added
+      only when the EntryPoint deposit read at 'latest' is below the
+      prefund, but a waiting operation of the same account draws on that
+      deposit first and the lanes are included in no fixed order (p29-E:
+      0, 1, 3, 2), so above lane 0, and on lane 0 whenever another lane
+      waits, the quote and the signing both treat the deposit as zero (and
+      the engine forces this above lane 0). Unused verification gas is not
+      charged; the displayed worst case is higher. ENGINE: ROOT_LANE_COUNT,
+      rootLaneNonceKey, a rootLane option on getNonce, sendCalls and
+      estimateBeforeSigning; refused for a spec with getNonceKey, for a key
+      outside 0 to 3, and above lane 0 for an undeployed account (read
+      before an EIP-7702 spec is asked to sign an authorization) or a stub
+      that carries factory data or an authorization. TWELVE NEW STRINGS,
+      each with a Spanish draft; none says "nonce" or "lane" (the three
+      engine refusals, which are developer invariants, do). DEVIATIONS
+      ACCEPTED: the Review line shows when another lane is occupied, not
+      merely when the lane is not 0; a dropped lane is reused even when
+      lane 0 is free; the deposit counts as zero on lane 0 too beside a
+      waiting operation; an eligible "Send again" pinned to a passkey's key
+      is refused; the Max probe re-throws lane refusals. THE CTO'S
+      FINDINGS, not fixed: (1) when a new send reuses a dropped
+      operation's lane, the Review does not say that the earlier operation
+      can then never be included; with Alto never reporting a waiting
+      operation by hash (slice p29-G's main limit), an operation older
+      than ten minutes that still waits counts as dropped, so an unrelated
+      new send can take its place without the user being told. (2) The
+      reserved-balance sentences show amounts in wei and base units, not
+      in the asset's own units. THE BUILDER'S FINDINGS, not fixed: a
+      lane-0 operation signed without the headroom can still be short if a
+      later lane is included first, and ineligible lane-0 operations made
+      beside a parallel send still read the deposit at 'latest'; the
+      passkey, cold, recovery, session and USDC-fee paths store no
+      reservation, and USDC-fee quotes do not subtract any; a dropped
+      operation's reservation ends although it could still be included
+      until its place is used; an old unchecked record gets no
+      dropped-first priority. In the end-to-end checks the Kernel bundle is
+      the SimpleAccount bundle relabelled, so no real Kernel encoding ran
+      there. NOT VERIFIED: anything on a device or live; EIP-7702 accounts
+      above lane 0 (p29-E measured a Kernel account only); four operations
+      waiting at once; two waiting on a layer 2; whether a bundler's
+      estimate accounts for waiting operations. For the emulator pass: two
+      and then four sends waiting on Ethereum Sepolia and the fifth
+      refused with no prompt, the Review line, Max and the funding note
+      with one waiting, a token send's reservation, a stale quote refused
+      after its lane was taken, the return to lane 0, Swap and the
+      USDC-fee path still refused while one waits, the Spanish lines.
