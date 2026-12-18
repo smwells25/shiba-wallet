@@ -513,3 +513,47 @@ Further decisions of the Chairperson on 2026-12-18:
       how small a Company the protocol allows, and that a personal agent
       in public use is reported to speak the protocol). Nothing was built
       and nobody was contacted.
+
+- [x] Slice p29-I — THE TWO SMALL FIXES FOUND BY p29-B, commit 9423bc3
+      (built by an Opus subagent in a worktree at 828b33d, patch id
+      425a8609…, re-applied by the CTO on fee99ca in the verify worktree:
+      apply exit 0, 6 files, one new; engine 1,459, app 12,737 across 70
+      suites, which is 12,682 plus 55; check-key-import 263 to 312,
+      check-btc-signet 65 to 71; the CTO read the new module and the three
+      source changes). THE PHRASE: the Import screen and importExisting
+      each split the typed text on whitespace only, so the "word. word."
+      that the iOS keyboard makes of double spaces failed the wordlist
+      check. A new pure module, app/src/wallet/phrase-input.ts, is now the
+      one rule: a separator is a run of whitespace and full stops that
+      contains at least one whitespace character; such a run at either end
+      is dropped; a full stop with no whitespace beside it stays inside its
+      word ("aban.don" and "abandon.abandon" stay one word each and are
+      refused by the wordlist check); words are lower-cased as before;
+      nothing else is a separator or is removed. The validity of the
+      result is still decided by the engine's isValidMnemonic
+      (@scure/bip39 validateMnemonic), unchanged. Used by the Import
+      screen (word count and validation), importExisting and the
+      private-key form's "looks like a recovery phrase" test (which only
+      changes the message shown). No other screen takes a whole typed
+      phrase (RecoverAccount, LockGate, RecoveryViews, ColdSign, Guardians
+      and Settings were checked by the builder). NOT HANDLED, because no
+      source shows the keyboard inserts them: the zero-width space, the
+      ellipsis, curly quotes and dashes, commas. THE SIGNET ADDRESS:
+      importPrivateKey was the one derivePublic call without a signet
+      output and it ignored the cached signet entry; it now reads the
+      cached entry, derives the missing ones and publishes them, as the
+      launch path and ensureDerived do. The card's code is unchanged.
+      Mutants caught, among others: the full stop not a separator, a full
+      stop removed from inside a word, a lone full stop as a separator,
+      the signet output dropped again, the cached entry ignored. OPEN:
+      importPrivateKey still does not write the rows it derives to the
+      public cache (every other derivation does, through cachePublic; it
+      was so before d3a79be), so the next start-up prompts again for those
+      accounts; not changed, because it is outside what p29-B proposed.
+      FINDINGS NOT FIXED: the backup quiz compares single typed words
+      after trim and lower-casing, so a word followed by a double space on
+      iOS arrives as "word." and would not match (duress.ts
+      backupWordsMatch); the lock-passphrase strength rule counts recovery
+      words after a whitespace-only split (pin.ts recoveryWordsIn). NOT
+      VERIFIED: anything on a device; whether the keyboard inserts
+      anything else.
