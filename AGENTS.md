@@ -208,7 +208,7 @@ last two sections).
 
 ## Open decisions and holds (carried from the phase 26 to 28 records)
 
-Waiting on the Chairperson: the phase 29 plan (see Current phase); the
+Waiting on the Chairperson: the
 Bitcoin protect-only slice's two remaining inputs, the index and the test
 coins (docs/BITCOIN_ASSETS.md); signet coins at Account 1's signet
 address (phase 28 item 2; no signet transaction has been sent); a bundler
@@ -230,13 +230,15 @@ provider, the disclosure decision.
 Both ENS names expire on 2026-12-22 (0.613701 test USDC each to renew).
 
 Carried open from phase 28, none needing outside input unless it says so
-(the full list is the closing status in docs/phases/phase-28.md):
+(the full list is the closing status in docs/phases/phase-28.md; the
+phase 29 plan under Current phase takes up findings 1 and 2, the iOS
+findings, the copy and small defects and the Spanish leftovers):
 
 - Pass p28-emu5 finding 1: a smart-account send was refused after the
   fingerprint had been accepted, because the bundler's fresh estimate made
   the worst-case fee 0.0007 % higher than the reviewed one and
-  signedFeeGuard (app/src/wallet/aa.ts) refuses any growth. What to allow
-  is a design decision for the phase 29 plan.
+  signedFeeGuard (app/src/wallet/aa.ts) refuses any growth. Phase 29
+  item 1 takes it up.
 - Finding 2: the last pre-prompt line ("…then waiting for your approval on
   this device…") stays about 15 s after the prompt was accepted.
 - The gas-estimate stand-in has never been seen in use on a real send.
@@ -266,8 +268,52 @@ with it Metro's worktree and the kept pass evidence.
 
 ## Current phase
 
-None is open. Phase 28 closed on 2026-11-30 (engine 1,453, app 12,453
-across 69 suites; the last code commit is 886738f; the closing status is
-in docs/phases/phase-28.md). Phase 29 has no approved
-plan: the CTO proposes one and the Chairperson approves it before any
-phase 29 work starts.
+Phase 29, opened on 2026-12-18. The CTO proposed the plan on 2026-11-30
+and the Chairperson approved it unchanged on 2026-12-18 ("phase 29
+approved"). Phase 28 closed on 2026-11-30 (engine 1,453, app 12,453
+across 69 suites; its last code commit is 886738f). The full record of
+each phase 29 slice and pass goes in docs/phases/phase-29.md; this
+section keeps the plan and at most five lines per completed entry.
+
+The plan:
+
+1. The fixes from pass p28-emu5. (a) Finding 1, the fee guard: the
+   recommendation approved with the plan is that the review shows a
+   worst-case fee carrying a small, stated margin over the bundler's
+   estimate, and that signedFeeGuard stays exact against the fee shown, so
+   the wallet still never signs above what was reviewed. The size of the
+   margin is not decided: it is set from measured movement of the
+   estimate and reported to the Chairperson before the slice is
+   committed. (b) Finding 2: a third busy-line stage once the device
+   prompt has returned. (c) Finding 5: the revoke confirm's own sentence.
+   (d) Findings 6 and 7: the old "Pending on this phone" cards and the
+   account switcher's scroll hint at the end of the list.
+2. A user-facing queue for parallel operations (feature row 26); the
+   engine's nonce-key support exists.
+3. Seed import seen on a device (feature row 2), and in the same item
+   whether the signet pending card is reachable at all (the derivePublic
+   call in importPrivateKey, app/src/wallet/WalletContext.tsx, passes no
+   signet option; what that path does is not established).
+4. iOS: the keyboard covering the focused field (Import a private key,
+   Tokens) and the "Passwords" bar on the name field. The carried iOS
+   busy lines still need a bundler endpoint for a throwaway wallet from
+   the Chairperson.
+5. One systematic Spanish sweep in place of per-pass leftovers. Every
+   string stays a draft; the reviewer stays on hold.
+6. The leadership refresh at the end.
+
+Left out on purpose: ERC-4626 vaults and token-bound accounts (the
+research on both said no-go for now).
+
+Waves: 1 — in parallel worktrees, (A) item 1 (b) to (d), (B) item 4,
+(C) the design of item 2 (no code), (D) the measurement and design for
+item 1 (a) (no code); 2 — item 1 (a) and item 2 built, item 5, then one
+device pass for items 3 and 4 (the iOS Simulator with a throwaway
+wallet) and one emulator pass for the item 1 fixes; 6 last. Subagents
+on Opus; the CTO rebases the string-table tails.
+
+Device state on 2026-12-18: the Mac was rebooted about five days before,
+so the emulator and Metro are not running and the scratchpad worktree
+wt-app is gone (its stale entry was pruned).
+
+Completed entries: none yet.
