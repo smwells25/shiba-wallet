@@ -321,4 +321,21 @@ Device state on 2026-12-18: the Mac was rebooted about five days before,
 so the emulator and Metro are not running and the scratchpad worktree
 wt-app is gone (its stale entry was pruned).
 
-Completed entries: none yet.
+Completed entries (full records in docs/phases/phase-29.md):
+
+- p29-A, item 1 (b) to (d), commit 472ffb5: an "Approved" stage after the
+  device prompt at 18 smart-account sites, the revoke confirm's own
+  sentence, pending cards settled when a screen reads the receipt, the
+  switcher hint fixed. App 12,493 across 69 suites, engine 1,453.
+  Unverified: all of it on a device.
+- p29-C, the design of item 2 (no code): four root lanes (nonce keys 0 to
+  3) for self-paid sends from the Send screen, reservations, a "lane
+  busy" refusal elsewhere. It found a defect of today: a second send
+  while one waits reuses the nonce. Waiting on the Chairperson's four
+  answers before anything user-facing is built.
+- p29-E, commit 8dc7212: scripts/testnet/parallel-lanes-smoke.mjs and its
+  live runs of 2026-12-18. ZeroDev's bundler on Ethereum Sepolia held
+  three operations of one account at once on keys 0 to 2 and refused a
+  same-nonce operation with a raw AA25 text; root key 1 works on all
+  four test networks. Unverified: four at once, same-nonce replacement,
+  two waiting at once on a layer 2.
