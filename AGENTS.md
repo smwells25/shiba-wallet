@@ -331,11 +331,35 @@ Completed entries (full records in docs/phases/phase-29.md):
 - p29-C, the design of item 2 (no code): four root lanes (nonce keys 0 to
   3) for self-paid sends from the Send screen, reservations, a "lane
   busy" refusal elsewhere. It found a defect of today: a second send
-  while one waits reuses the nonce. Waiting on the Chairperson's four
-  answers before anything user-facing is built.
+  while one waits reuses the nonce. The Chairperson approved the
+  first version on 2026-12-18 (below).
 - p29-E, commit 8dc7212: scripts/testnet/parallel-lanes-smoke.mjs and its
   live runs of 2026-12-18. ZeroDev's bundler on Ethereum Sepolia held
   three operations of one account at once on keys 0 to 2 and refused a
   same-nonce operation with a raw AA25 text; root key 1 works on all
   four test networks. Unverified: four at once, same-nonce replacement,
   two waiting at once on a layer 2.
+- p29-D and p29-F, item 1 (a), commit 66587b6: a one percent margin in
+  the displayed worst-case fee (never in the signed operation, so never
+  charged), signedFeeGuard still exact, and the comparison made before
+  the device prompt too. 2,184 read-only estimates on four test networks
+  did not move at all. Engine 1,459. The Chairperson approved one percent
+  for the MVP; docs/MAINNET_READINESS.md lists its review before
+  production. Unverified: on a device; any main network.
+- p29-B, items 3 and 4, commit 5440fd3, in the iOS Simulator with a
+  throwaway wallet: a phrase import gave back all five addresses of the
+  created wallet (feature row 2 seen on a device); the keyboard no longer
+  covers seven forms; the "Passwords" bar is gone; the signet card shows
+  only for a public cache written before d3a79be. App 12,545 across 69
+  suites. Unverified: a real iPhone, Android, sixteen other forms.
+
+Decided by the Chairperson on 2026-12-18 for item 2: the "earlier
+operation still waiting" guard first and on its own; parallel sends on
+the Send screen only; a cap of four waiting operations per account; no
+on-phone queue and no paid cancel in the first version.
+
+Still to do in this phase: the guard (slice p29-G, being built), then the
+lanes on the Send screen; two small fixes found by p29-B (a phrase typed
+with the iOS double-space full stop fails the import; importPrivateKey's
+derivation without a signet output); item 5, the Spanish sweep; one
+Android emulator pass for everything not yet seen on a device; item 6.

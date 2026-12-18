@@ -48,6 +48,20 @@ Decisions of the Chairperson on 2026-12-18, after the phase opened:
   and docs/phases/phase-28.md, so no code was unique to it. It was never
   pushed.
 
+Further decisions of the Chairperson on 2026-12-18:
+
+- The fee guard's margin: one percent is fine, with a note that it may be
+  improved later ("1% margin fine, note it if we want to enhance in
+  future"). The note is the item in docs/MAINNET_READINESS.md.
+- Parallel operations (item 2), the four questions put to them, all
+  approved ("sure seems to make sense"): the "an earlier operation is
+  still waiting" guard ships first and on its own; parallel sends on the
+  Send screen only in the first version; a cap of four waiting operations
+  per account; no queue of signed operations on the phone and no paid
+  cancel in the first version.
+- Pushing to GitHub is allowed for this session after the checks (no
+  secrets, the runner).
+
 ## Entries
 
 - [x] Slice p29-A — ITEM 1 (b) TO (d): AN "APPROVED" LINE AFTER THE DEVICE
@@ -217,3 +231,188 @@ Decisions of the Chairperson on 2026-12-18, after the phase opened:
       bundle; two operations waiting at once on a layer-2 network; a
       sponsored or USDC-fee operation beside a waiting one; an EIP-7702
       account's lanes; estimates made while another lane waits.
+
+- [x] Slice p29-D — THE MEASUREMENT AND THE DESIGN FOR THE FEE GUARD (item 1
+      (a); no repository file changed, nothing signed or sent; one
+      read-only helper in the scratchpad, run by the agent in the way-3
+      subshell with an allowlist of read-only methods and an address-only
+      owner whose sign() throws; its numeric output, the helper and the
+      decoded history are kept in the git-ignored .local/p29-fee/; the
+      agent grepped its kept files for URLs, long hex and uuid shapes and
+      found none). THE MEASUREMENT, 2026-12-18, 19:23 to 20:15 UTC: 2,184
+      bundler estimates of one fixed operation at fixed fees, made with the
+      engine's own stub (estimationStub) for the emulator wallet's Account 1
+      Kernel 0xD31c2C54F21684eE2026a6C41e391130BdEeD8FA: the Aave supply
+      that was refused in pass p28-emu5 on Arbitrum Sepolia, and a 1-wei
+      transfer on Ethereum, Base, OP and Arbitrum Sepolia, through
+      ZeroDev's bundler and, on Ethereum Sepolia, Alchemy's too; three
+      windows of about ten minutes, samples about 3 s apart. EVERY GAS
+      FIELD WAS CONSTANT in every series and between the first and third
+      windows, 31 minutes apart; no impossible answer, no error, no rate
+      limit. So at every lag from 6 s to 300 s no later estimate was
+      higher. This shows that the estimate is deterministic on idle test
+      networks; it is not a distribution: Arbitrum Sepolia's L1 data price
+      read zero that day. WHAT MOVED ON 2026-11-30, decoded from the 18
+      operations this Kernel has on Arbitrum Sepolia: preVerificationGas
+      was 52,203 on every supply until that day and 52,233 then (+30), and
+      a withdraw's moved by +27; those were the only bundles with an L1
+      share (22 and 23 gas). The refused send: the two fee figures differ
+      by 152,243,280 wei, which is exactly 3 × 50,747,760, and
+      21,670,308,475,200 / 50,747,760 = 427,020 exactly (the CTO
+      recomputed both), so the refusal fits a growth of 3 gas at that max
+      fee; that the 3 gas were in preVerificationGas is an inference. A
+      bundler revision since then changed the same supply's total by
+      −0.26 %. WHAT ENTRYPOINT v0.7 CHARGES (the agent fetched
+      eth-infinitism/account-abstraction v0.7.0): the prefund is the sum
+      of the limits × maxFeePerGas; preVerificationGas is charged in full;
+      10 % of unused call gas is charged; so a margin that exists only in
+      the displayed fee is never charged, while one inside a signed limit
+      would be. THE RECOMMENDATION, adopted: the stated margin in the
+      displayed fee with the guard exact, plus a comparison of the
+      pre-prompt estimate with the displayed fee before the prompt, at one
+      percent, with a per-chain lookup and a main-network measurement
+      before production. Not recommended now: signing with the pre-prompt
+      estimate's limits (a stale call gas limit could turn a free refusal
+      into a paid failure). NOT VERIFIED: which field carried the 3 gas;
+      ZeroDev's preVerificationGas formula; any main network.
+
+- [x] Slice p29-F — ITEM 1 (a): THE FEE GUARD'S STATED MARGIN (commit
+      66587b6; 18 files, +1,269 / −214 as the agent delivered it, no new
+      file, no new dependency; engine 1,453 → 1,459 (chains-evm 972 → 978);
+      check-aa 496 → 522, check-passkeys 162 → 166, check-cold-aa 131 →
+      134, check-recovery 282 → 285, check-i18n 258 → 260; the agent's
+      patch 4cb03234173e ALL GREEN in the CTO's isolated worktree on HEAD
+      57b2f2e with the engine rebuilt, apply 0 / 18 files, app 12,531
+      across 69 suites, lint 0/0, tsc clean, every suite count equal to
+      the agent's; then the CTO shortened the confirm sentence in five
+      files, re-ran check-aa and check-i18n and the full runner, ALL GREEN
+      with the same totals; the committed patch id 70d5ca4e45c0 equals the
+      verified one; the pre-commit scan clean; thirteen in-suite mutants
+      and four hand mutants on the engine caught by the agent; the CTO
+      read the engine hunk, the margin arithmetic, the comparison before
+      the prompt and the sentence builder; NOT SEEN ON A DEVICE, nothing
+      live). THE CHAIRPERSON approved one percent on 2026-12-18 ("1%
+      margin fine, note it if we want to enhance in future"); the note is
+      in docs/MAINNET_READINESS.md (section 6 and item 6 of section 8).
+      WHAT CHANGED. aa.ts: AA_GAS_ESTIMATE_MARGIN_PERCENT = 1n,
+      aaGasEstimateMarginPercentFor(chainId) (every chain returns it for
+      now), withAaGasEstimateMargin (the margin rounded UP to a whole unit
+      of gas) and aaQuoteGasFromEstimate, which pads the estimate as the
+      signing client does, decides the 40,000-gas deposit top-up headroom
+      on the MARGINED prefund, and prices the fee at (gas total + margin)
+      × maxFeePerGas. A self-paid quote carries gasMargin (the estimate's
+      gas total, the margin, the percentage). The signed operation is
+      unchanged: the send-time estimate's limits at exactly the quoted
+      fees. signedFeeGuard is unchanged and exact against the displayed
+      fee. checkAaQuoteBeforeApproval now works out what the signing
+      client would sign for the fresh estimate it already fetched and
+      refuses BEFORE the prompt, with reason 'gas', when that is above the
+      displayed fee. ENGINE: the padding and headroom arithmetic moved,
+      unchanged, out of buildUnsignedOperation into the pure
+      signedGasLimits and SmartAccountClient.gasLimitsForEstimate, which
+      buildUnsignedOperation calls; a test compares the result byte for
+      byte with a copy of the old arithmetic over 40 combinations. THE
+      OTHER PATHS: maxAaSendDetails reserves the quote's own fee; the
+      passkey quote takes its fee from prepareAaCalls with the passkey
+      client's padding (before, it decided the headroom on the unpadded
+      prefund, a defect this removes); the guardian-recovery quote uses
+      the same function with one client for the quote and the check; cold
+      signing needs no code change (its limits are fixed at "Show" under
+      the guard, and its off-line summary prints the prepared operation's
+      real worst case, now lower than the confirm's by the margin).
+      Spending limits that count network fees count the margined worst
+      case. THE SENTENCE (send.aa.worstCase, on Send and on the cold
+      confirm): "Worst case at {gwei} gwei max fee × {gas} gas: the gas
+      limits from the bundler’s estimate ({estimate} gas) plus a
+      {percent}% margin ({margin} gas) in case the estimate moves slightly
+      before signing. Nothing above this amount is ever signed. The margin
+      is not part of the signed operation, so it is never charged." with
+      a Spanish draft; the agent's version went on to describe what the
+      EntryPoint charges, which the CTO cut as too long for a confirm. A
+      REFUSAL AFTER THE PROMPT can still happen when the estimate grows
+      past the margin between the check and the signature, when the
+      deposit falls or its read fails at quote time and succeeds at
+      signing, or when a fresh estimate crosses the deposit in that gap.
+      FOUND, NOT FIXED: docs/THREAT_MODEL.md F-95 may be out of date for
+      the passkey and guardian paths (not re-read). NOT VERIFIED, for the
+      emulator pass: on a self-paid confirm, the fee equal to the max fee
+      × the stated gas, the stated gas equal to the estimate plus its
+      hundredth rounded up, the signed limits × max fee at or below the
+      displayed fee, the Lend supply of p28-emu5 going through after the
+      fingerprint, the cold summary's lower figure, the Spanish sentence.
+
+- [x] Slice p29-B — ITEMS 3 AND 4 IN THE iOS SIMULATOR: SEED IMPORT SEEN ON
+      A DEVICE, THE SIGNET CARD QUESTION ANSWERED, THE KEYBOARD AND THE
+      "PASSWORDS" BAR FIXED (commit 5440fd3; 11 files, +163 / −41, no new
+      file, no new dependency, no new string; cut against 83f5655 and
+      applied by the CTO on HEAD 66587b6: apply 0 / 11 files, the staged
+      patch id e1a86864a5b9 equal to the agent's, the engine rebuilt,
+      offline runner ALL GREEN with --skip-bundle, engine 1,459, app
+      12,545 across 69 suites, lint 0/0, tsc clean; check-key-import 257
+      → 263, check-notes 238 → 246, check-bridge 463 unchanged; nine hand
+      mutants and the in-suite mutants caught by the agent; the CTO read
+      the Import, Import a private key and Tokens hunks, looked at
+      screenshots 21 and 54, and compared the two address lists. DEVICE:
+      Simulator "shiba-ios3", iOS 26.5, a development build made again in
+      the agent's worktree, its own Metro, a THROWAWAY wallet, never
+      funded; nothing sent on any network; the Android AVD not touched; 56
+      screenshots in the session scratchpad p29b-evidence/, which a reboot
+      clears; the folder that held the throwaway phrase deleted at the
+      end). ITEM 3. A wallet was created, its Account 1 addresses read
+      (Ethereum 0xc0eA1F9d08A7d3027Bd1D4228C3b4cd526E35CfD, Bitcoin
+      bc1qal64ygyjavnag7gdceu8s0lkp4fyhzqdaga9z6, Solana
+      8YrZCEknwqZ4UbQSHM71bS4fC3r8ofXUgWh16kEEZeKd, Dogecoin
+      DRoKg3jjiwpTMcihJZDQPirNh3QCx37puZ, signet
+      tb1qy0jyyspps55zexa2et62jjgmc2kdwl6wvxeq07), the wallet wiped in the
+      app, and the same phrase IMPORTED, typed with capitals in two words
+      and a leading and a trailing space: accepted, and all five addresses
+      came back identical; the engine's HdKeyring, run in Node on the
+      phrase file, gives the same four mainnet addresses. Refused on the
+      way: an empty field, eleven words, a non-word, a wrong checksum.
+      Feature row 2 has now been seen on a device (the Simulator); its
+      status is decided at the leadership refresh. FINDING, not fixed: the
+      iOS keyboard turns a double space into a full stop and a space, and
+      a phrase typed that way fails validation. THE SIGNET CARD (code
+      read, nothing changed): a wallet created, imported or extended on
+      the current code always derives its signet address, so the card
+      "Work out the signet address" cannot show; it shows only for a
+      protected wallet whose public cache was written before d3a79be, or
+      after a start-up at which a cache entry was missing and the prompt
+      was cancelled, when the derivePublic call in importPrivateKey
+      (app/src/wallet/WalletContext.tsx) fills the gap without a signet
+      output. The card's code is therefore still needed for upgraded
+      wallets. It was not reached on the Simulator. Proposed, not done:
+      pass a signet output at that call and read the cached signet entry
+      there. ITEM 4 (1), THE KEYBOARD. automaticallyAdjustKeyboardInsets
+      on the form's ScrollView (an iOS-only prop: React Native 0.86.3
+      ScrollView.d.ts ScrollViewPropsIOS; the Android view config does not
+      list it), on Import a private key, Tokens, Solana tokens, the Bridge
+      form, Contacts, Settings and the Lend form: with the keyboard open
+      the focused field is in view and the action button can be dragged
+      into reach (screenshots before and after for each, except Lend,
+      which has no "before"). Why the existing KeyboardAvoidingView on
+      Import a private key was not enough is inferred (its padding is
+      worked out from a frame that leaves out the navigation header), not
+      proven. ITEM 4 (2), THE "PASSWORDS" BAR. Apple's Password AutoFill
+      heuristics read a plain field above a secure one as a login form;
+      the name field's tag went from "nickname" to "oneTimeCode", and the
+      bar was gone from both fields. The cost, not seen: on a real iPhone
+      iOS may offer a security code from a text message above the name
+      field for a few minutes. The recovery-phrase field on Import showed
+      word completions (spellCheck was unset); with spellCheck false it
+      showed none. NOT CHECKED OR CHANGED: sixteen other forms of the same
+      pattern (Staking, Swap, Multisig, Sessions, Inheritance, Guardians,
+      RecoverAccount, Handle, SolanaTokenSend, ColdSign, PriceAlerts,
+      SpendingLimits, ProveOwnership, Connections, ApproveRecovery,
+      OwnerRotation); the Settings endpoint, indexer and API-key fields
+      (never captured while open); the passphrase field. DRIVER SLIPS: a
+      printing helper showed the FIRST throwaway phrase in the agent's own
+      tool output; that wallet was abandoned unused and unfunded, a new
+      one made, and the helper given a guard. A stash push and pop in the
+      worktree touched the shared stash list and left it as it was. END
+      STATE: the device shut down, the throwaway wallet wiped, the
+      hardware keyboard ticked, Face ID enrolment left ticked (it was
+      unticked at the start), Metro stopped; the worktree and about 3 GB
+      of derived data kept in the scratchpad. NOT VERIFIED: a real iPhone;
+      Android (the prop is iOS-only by the sources; the emulator pass
+      re-checks the forms); the signet card on any device.
