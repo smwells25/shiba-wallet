@@ -416,3 +416,100 @@ Further decisions of the Chairperson on 2026-12-18:
       of derived data kept in the scratchpad. NOT VERIFIED: a real iPhone;
       Android (the prop is iOS-only by the sources; the emulator pass
       re-checks the forms); the signet card on any device.
+
+- [x] Slice p29-G — ITEM 2, THE "AN EARLIER OPERATION IS STILL WAITING"
+      GUARD, commit c511897 (built by an Opus subagent in a worktree at
+      66587b6, patch id 4ee0dfd8…, re-applied by the CTO on bbe2a31 in the
+      verify worktree: apply exit 0, 18 files, engine 1,459, app 12,682
+      across 70 suites, which is 12,545 plus the 137 new checks; lint and
+      typecheck clean). THE DEFECT: every owner operation reads its nonce
+      from the EntryPoint at 'latest', so a second operation made while the
+      first still waits in a bundler got the same nonce (slice p29-E, run
+      q3: ZeroDev refused it with a raw AA25 text; by Alto's source at
+      214b76b7, read and not observed, a second one with both fees at least
+      110 % of the first's would instead replace it). THE GUARD: a pending
+      record now stores the operation's nonce key and nonce (optional
+      decimal strings; a malformed pair drops the record and makes the
+      registry read-only; old records stay valid). A new pure module,
+      app/src/wallet/lanes.ts, decides from this phone's records and
+      EntryPoint.getNonce(sender, key) at 'latest' whether a record still
+      holds its place, with one comparison (the lane's sequence above the
+      record's means the place was used). It runs (1) in
+      checkAaQuoteBeforeApproval, before the device prompt, for every quote
+      with a registered lane (prepareAaCalls, the passkey quote, the
+      USDC-fee quotes; cold signing's Show step passes through it); (2) in
+      sendAa before anything is signed, for every owner operation, from the
+      bundle's own key; (3) in sendPasskeyCalls on the passkey's key before
+      the passkey prompt; (4) at cold signing's Submit, where the operation
+      is already signed and the sentence says only that nothing was sent,
+      and a request whose own place is held is sent back to the form. The
+      Send screen's Review shows a notice as soon as a quote is shown. THE
+      RULES: no network read when nothing is recorded on the lane; while the
+      lane still reads the record's own place and the record is younger
+      than ten minutes (USEROP_UNKNOWN_AFTER_MS, the pending card's existing
+      age), busy; a young record that cannot be checked refuses (fails
+      closed); from ten minutes on a record lets the next operation through
+      unless the bundler still reports it; a registry that cannot be read
+      yields no records (fails open, as before the slice). An old record
+      without a nonce counts as on the lane unless its origin is a
+      session-key path. A dropped operation's "Send again" still works: it
+      reuses the same place and the guard lets a dropped record through.
+      ALSO: the bundlers' same-nonce, deployment, upgrade and
+      too-many-operations refusals are mapped to plain sentences that say
+      "Nothing was sent." and keep the bundler's own text; the pending card
+      has a new state for a record whose place was used by another
+      operation, with a hedge because a bundler may look for a receipt only
+      in recent blocks; a quote submitted once is refused as used before the
+      guard answers for it; seventeen new strings, each with a Spanish
+      draft, and no user-facing line says "nonce" or "lane" (checked by two
+      suites). The CTO read lanes.ts and the guard in aa.ts in full before
+      the commit; the other files were covered by the runner only. THE MAIN
+      LIMIT, from Alto's source and not observed: Alto's
+      eth_getUserOperationByHash finds only operations already in a block,
+      so on ZeroDev's bundler "the bundler still reports it" can never be
+      true for a waiting operation, and the guard stops refusing ten minutes
+      after an operation was sent even if that operation still waits. On
+      the test networks inclusion took 5 to 16 seconds on 2026-12-18; on a
+      main network with a low fee this window matters, and it belongs to
+      the fee guard's review before production. NOT GUARDED: the
+      session-key paths (session sends, recurring payments, recurring
+      swaps), which sign on the session permission's own key and can still
+      reuse a waiting operation's nonce (their records now store the nonce,
+      so a guard on that key is possible); guardian recovery (its nonce
+      comes from the request); an operation sent from another device or a
+      restored wallet, where the bundler-refusal sentences are the only
+      help; two sends that both pass the guard before either is recorded
+      (the screens' own busy state is the only bar). FINDINGS NOT FIXED: a
+      dropped passkey-lane operation re-sent through the owner path, or an
+      operation included longer ago than the bundler's look-back range and
+      still offered "Send again", could pay twice; place-used records are
+      never removed; screens that poll waitForReceipt directly still do not
+      settle their records. NOT VERIFIED: anything on a device or live;
+      every bundler text except ZeroDev's live AA25 "already being
+      processed" (source only: Alto 214b76b7, Rundler bede475b); the layout
+      of the eth_getUserOperationByHash answer (only "not null" is used).
+      For the emulator pass: a second Send review opened at once after a
+      smart-account Send on Ethereum Sepolia (the Review notice, then the
+      refusal at Approve with no fingerprint prompt), the retry after
+      inclusion, Lend as the second operation, the "could not be checked"
+      refusal with the network cut, the dropped card's new sentence.
+
+- [x] PHASE 30 PREPARATION, commits bbe2a31 and the one that carries this
+      entry (documents only): docs/PERSONAL_AGENT_PROTOCOL.md, written at
+      the Chairperson's request of 2026-12-18 to evaluate integrating
+      Poppy, the Personal Agent Protocol, with the wallet. Read at source:
+      the protocol's repository at b34f347 and six of its 60 issues; the
+      rest through page summaries, marked as such. The document recommends
+      evaluating the wallet as the user's approval and payment instrument
+      beside a personal agent (a signer of approvals, a means of payment
+      for an approved operation, a session key as a mandate), with a
+      prototype on test networks against a local mock company. Its plan is
+      not approved and five decisions wait on the Chairperson. The
+      Chairperson suggested on 2026-12-18 that success for a first version
+      be measured by whether Muse, Meta's personal agent, could use the
+      wallet, and withdrew the suggestion the same day in favour of the
+      document's recommendation: it is NOT a goal. The second commit
+      corrects three statements of the first (the count of unread issues,
+      how small a Company the protocol allows, and that a personal agent
+      in public use is reported to speak the protocol). Nothing was built
+      and nobody was contacted.

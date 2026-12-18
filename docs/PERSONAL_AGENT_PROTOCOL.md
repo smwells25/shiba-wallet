@@ -65,13 +65,15 @@ All read on 2026-12-18.
 | The same repository's issues, through GitHub's public API | read 2026-12-18 | the issue lists for the labels "roadmap: approvals" (12 issues), "roadmap: payments" (9) and "roadmap: self-hosted agents" (5); the opening text and comments of issues 37, 42, 61, 70, 71 and 128 | Section 5 |
 | personalagentprotocol.org pages for the specification, the Operations and UCP extensions, the Assertion Sign-In proposal and the changelog | version 1.0 | through a tool that summarises each page | The outline in section 3. Details taken only from a summary are marked "(summary)"; the facts they rest on that matter most were then checked in the clone |
 | Sierra's post, `sierra.ai/blog/poppy` | dated 2026-10-09 | summary | Who announced the protocol and when |
+| Sierra's post `sierra.ai/blog/releasing-poppy` and Meta's post `muse.ai/blog/poppy-personal-agent-protocol` | both dated 2026-11-13 | summary | The one statement in section 10 about who is reported to use the protocol |
+| The company implementation kit in the clone, `kit/company/milestones/foundation.md` | commit `b34f347` | read directly | How small a Company may be (section 6, shape D) |
 | `ucp.dev` and its "UCP and AP2" page | undated | summary | What the Universal Commerce Protocol and AP2 are said to be |
 | `github.com/descope/poppy-agent` | not pinned | summary of the README | The community TypeScript client |
 | This repository at `4098fd2` | — | read directly | What the wallet has today (section 7) |
 
 Not read: sections 4 to 7 of the specification in full, the guides (about
-98,000 characters), the other 55 open issues, the company implementation
-kit, the validator and its tests, the Universal Commerce Protocol and AP2
+98,000 characters), the other 54 issues, the company implementation kit
+apart from its first milestone, the validator and its tests, the Universal Commerce Protocol and AP2
 specifications themselves, and any personal agent's or company's live
 implementation. Section 10 lists what follows from that.
 
@@ -271,9 +273,14 @@ presented to a company.
 **D. The wallet as a Company.** A service of the wallet's publishes
 `poppy.json`, lets a personal agent sign in and exposes wallet actions as
 APIs, each one returning an operation that the user approves in the app.
-This needs a domain, an OAuth server and an always-on service. The wallet
-has none, and requirement 1 ("No server ever sees key material") would have
-to be shown to hold for a server that relays requests to the phone. It
+This needs a domain and a hosted service. It need not be a large one: by the
+protocol's implementation kit (`kit/company/milestones/foundation.md` in
+the clone) a company that offers only its website publishes the one file and
+"needs no issuer", and "A Company that offers only signed-out interactions
+needs no authorization server". Anything that touches a user's account does
+need sign-in, and so an OAuth server. The wallet has no domain and no
+service, and requirement 1 ("No server ever sees key material") would have
+to be shown to hold for a server that relays requests to the phone, which
 would also need a push channel to the device.
 
 **E. The wallet as a Personal Agent.** The wallet would act for the user at
@@ -363,9 +370,10 @@ networks, no feature in the app.
 - What the Universal Commerce Protocol, AP2 and x402 require of a wallet was
   not read at source. In particular, whether any of them accepts a
   smart-account signature is not known.
-- Whether any company serves `poppy.json` in production, and whether any
-  personal agent in public use speaks the protocol, was not checked. Issue
-  37's author reported finding none at the authors' and launch partners'
-  domains on 2026-10-25; that is one person's report from before version
-  1.0.
+- Whether any company serves `poppy.json` in production was not checked.
+  Issue 37's author reported finding none at the authors' and launch
+  partners' domains on 2026-10-25; that is one person's report from before
+  version 1.0. Sierra's and Meta's posts of 2026-11-13 say that Muse, Meta's
+  personal agent, supports the protocol and that Shopify publishes the file
+  for every store (read as summaries only, not tried).
 - No code was run. Nothing in section 6 has been tried.

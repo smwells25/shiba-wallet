@@ -353,16 +353,22 @@ Completed entries (full records in docs/phases/phase-29.md):
   only for a public cache written before d3a79be. App 12,545 across 69
   suites. Unverified: a real iPhone, Android, sixteen other forms.
 
+- p29-G, item 2, the guard, commit c511897: a pending record stores its
+  nonce, and an earlier operation of this phone that still holds its place
+  stops the next one before the device prompt and before anything is
+  signed (app/src/wallet/lanes.ts). App 12,682 across 70 suites, engine
+  1,459. Unverified: on a device; the session-key paths are not guarded.
+
 Decided by the Chairperson on 2026-12-18 for item 2: the "earlier
 operation still waiting" guard first and on its own; parallel sends on
 the Send screen only; a cap of four waiting operations per account; no
 on-phone queue and no paid cancel in the first version.
 
-Still to do in this phase: the guard (slice p29-G, being built), then the
-lanes on the Send screen; two small fixes found by p29-B (a phrase typed
-with the iOS double-space full stop fails the import; importPrivateKey's
-derivation without a signet output); item 5, the Spanish sweep; one
-Android emulator pass for everything not yet seen on a device; item 6.
+Still to do in this phase: the lanes on the Send screen; two small fixes
+found by p29-B (a phrase typed with the iOS double-space full stop fails
+the import; importPrivateKey's derivation without a signet output); item
+5, the Spanish sweep; one Android emulator pass for everything not yet
+seen on a device; item 6.
 
 Phase 30 preparation (asked for by the Chairperson on 2026-12-18): an
 evaluation of the Personal Agent Protocol ("Poppy", Sierra and Meta,
