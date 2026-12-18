@@ -2551,4 +2551,19 @@ export const en = {
   'pending.userop.placeUsed': 'It can no longer be included: this account has already used its place in the account’s order, and the bundler has no receipt for it, so another operation most likely took its place. A bundler looks back only so far, so if it was sent long ago, check the included transactions in Activity before sending it again.',
   'pending.userop.couldStillBeIncluded': 'Until another operation from this account takes its place, it could still be included.',
   // ---- END phase 29 item 2, slice p29-G ----
+  // ---- BEGIN phase 29 item 2, slice p29-H: parallel sends from the Send screen (wallet/aa.ts AaLaneRefusalError,
+  // AaReservedShortfallError, aaQuoteAlongsideNotice, the funding note and sendAa's two checks of a parallel send).
+  'aa.lanes.fullTitle': 'Four operations from this account are already waiting.',
+  'aa.lanes.full': 'Four operations from this account are already waiting to be included, which is as many as can wait at the same time. Try again when one of them is included (Activity shows them). Nothing was signed or sent.',
+  'aa.lanes.alongside': 'An earlier operation from this account is still waiting to be included. This one goes out alongside it, and either of them may be included first.',
+  'aa.lanes.resendMovedTitle': 'The dropped operation’s place has been used.',
+  'aa.lanes.resendMoved': 'This send was meant to take the place of the dropped operation, but that place in the account’s order has been used since, so the dropped operation may have been included after all. Nothing was signed or sent. Check Activity before you send it again.',
+  'aa.lanes.resendSameWayTitle': 'Send it again the way it was first sent.',
+  'aa.lanes.resendSameWay': 'Prepared this way (another fee payment or another signer), this send could not take the place of the dropped operation, so both of them could be included and paid for. Nothing was signed or sent. Send it again the way the dropped operation was sent.',
+  'aa.lanes.reservedTitle': 'Part of the balance is set aside for waiting operations.',
+  'aa.lanes.tokenReserved': 'Of this account’s {symbol}, {reserved} base units are set aside for its operations that are still waiting to be included, so at most {available} base units can be sent now. Nothing was signed or sent.',
+  'aa.lanes.reservedNote': 'The balance above leaves out {amount}, set aside for this account’s operations that are still waiting to be included (their amounts and worst-case fees).',
+  'aa.lanes.wrongWay': 'This operation was prepared to go out beside a waiting one, which is offered only when the account pays its own fee and this phone’s key signs. Nothing was signed; review it again.',
+  'aa.lanes.wrongPlace': 'The operation about to be signed was not for the reviewed place in the account’s order. Nothing was signed; review it again.',
+  // ---- END phase 29 item 2, slice p29-H ----
 } as const;

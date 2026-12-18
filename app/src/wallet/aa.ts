@@ -105,17 +105,28 @@ import { t } from '../i18n/index.ts';
 // Slice p29-G: the pure lane rules (./lanes.ts imports only a constant and
 // types from ./pending-transactions.ts, which imports only types from here).
 import {
+  MAX_WAITING_PER_ACCOUNT,
+  NO_RESERVATION,
   ROOT_LANE_KEY,
+  allocateRootLane,
+  availableAfterReservation,
+  laneEligible,
   laneKeyOfNonce,
   laneRecordState,
   laneVerdict,
   nextLaneRead,
   recordIsOnLane,
+  recordLaneNonce,
+  rootLaneClass,
   sequenceOfNonce,
+  sumReservations,
+  type LaneAllocation,
   type LaneId,
   type LaneReads,
   type LaneRecordState,
+  type LaneReservation,
   type LaneVerdict,
+  type RootLaneClass,
 } from './lanes.ts';
 import type { PendingUserOpRecord } from './pending-transactions.ts';
 
@@ -2789,6 +2800,22 @@ export interface AaSendQuote {
    */
   deposit?: bigint;
   /**
+   * Slice p29-H: the part of `senderBalance` (wei) that this phone's earlier
+   * operations from the same account, still waiting to be included on other
+   * lanes, have set aside (./lanes.ts sumReservations). The quote's funding
+   * checks used the balance less this amount, and the smart-account Max
+   * leaves it out. Absent when nothing is set aside.
+   */
+  reservedForWaiting?: bigint;
+  /**
+   * Slice p29-H: present only on a quote the Send screen made for a send
+   * eligible for parallel sends (./lanes.ts laneEligible): the root lane it
+   * goes out on, chosen when the quote was made, and never changed after the
+   * review (sendAa signs on exactly this lane or refuses). Absent: the
+   * operation goes out on the spec's own key, as before this slice.
+   */
+  rootLane?: AaQuoteRootLane;
+  /**
    * Present only when the amount came from the smart-account Max button
    * (prepareAaCalls option fromMax) and the re-quoted worst-case fee no
    * longer fitted beside it, so the quote lowered the amount (see
@@ -3723,6 +3750,14 @@ export async function prepareAaCalls(
      * changes the amount, which is always the balance minus the fee read now.
      */
     maxReserved?: MaxAaReservation;
+    /**
+     * Slice p29-H: set ONLY by the Send screen for its own smart-account
+     * send (owner key, fee from the account). An eligible quote
+     * (./lanes.ts laneEligible) then goes out on the root lane allocated
+     * here (allocateRootLane) instead of always lane 0; any other quote,
+     * with or without this option, goes out exactly as before.
+     */
+    lanes?: AaSendScreenLanes;
   } = {},
 ): Promise<AaSendQuote> {
   if (calls.length === 0) throw new Error('Nothing to send: the operation has no calls.');
@@ -3767,7 +3802,7 @@ export async function prepareAaCalls(
   // it is read for self-paid operations only, because it can pay the fee
   // (see aaCanPaySelf). A failed read counts as no deposit, which is the
   // stricter side and what the wallet assumed before it was read here.
-  const [senderBalance, deployed, nonce, suggestedFees, tokenBalance, deposit] = await Promise.all([
+  const [senderBalance, deployed, nonceRead, suggestedFees, tokenBalance, depositRead] = await Promise.all([
     nodeClient.getBalance(sender),
     eip7702 ? Promise.resolve(!eip7702.upgrade) : bundle.client.isDeployed(owner),
     bundle.client.getNonce(owner),
@@ -3778,12 +3813,69 @@ export async function prepareAaCalls(
     bundle.sponsored ? Promise.resolve(null) : bundle.client.getEntryPointDeposit(sender).catch(() => null),
   ]);
 
+  // Slice p29-H: the root lane of an eligible Send-screen quote, and what this
+  // phone's operations of the same account that are still waiting set aside
+  // (planAaQuoteLanes; no request at all when this phone has no record of the
+  // account). A quote that is not eligible keeps the spec's own key, exactly
+  // as before, and only has the reservations subtracted.
+  const rootLane = await planAaQuoteLanes({
+    bundle,
+    owner,
+    sender,
+    eligible: laneEligible({
+      sendScreen: options.lanes?.sendScreen === true,
+      accountType: bundle.accountType,
+      deployed,
+      eip7702Upgrade: eip7702?.upgrade === true,
+      sponsored: bundle.sponsored,
+      // A token-paid fee (./token-gas.ts), a passkey signer (./passkeys.ts,
+      // whose spec also has its own key) and an off-line signer
+      // (./cold-aa.ts) never pass the Send screen's `lanes` option here.
+      tokenGas: false,
+      passkey: false,
+      specHasOwnKey: bundle.spec.getNonceKey !== undefined,
+      cold: false,
+    }),
+    resendOf: options.lanes?.resendOf ?? null,
+    nowMs: Date.now(),
+  });
+  const lane = rootLane.lane;
+  const reserved = rootLane.reserved;
+  // The nonce of the quote's own lane: read again only for a lane above 0
+  // (the read above is lane 0's, or the spec's own key's).
+  const nonce = lane !== null && lane.key !== ROOT_LANE_KEY ? await bundle.client.getNonce(owner, { rootLane: lane.key }) : nonceRead;
+  // "Send again": the new operation must take exactly the dropped one's place.
+  if (lane !== null && lane.pinnedNonce !== null && nonce !== lane.pinnedNonce) throw new AaLaneRefusalError('resend-moved');
+  // Above lane 0, or while another root lane of the account holds a waiting
+  // operation, the deposit counts as zero (AaQuoteRootLane.depositAsZero, the
+  // engine's RootLaneOption): the waiting operation's fee may be taken from
+  // it first. The deposit row is then not shown either.
+  const deposit = lane?.depositAsZero === true ? 0n : depositRead;
+  // The balance the funding checks may use: the account's balance less what
+  // its waiting operations set aside (their amounts and displayed fees).
+  const balance = availableAfterReservation(senderBalance, reserved.native);
+
   if (options.tokenSpend && tokenBalance !== null && options.tokenSpend.amount > tokenBalance) {
     throw new Error(
       `Sending ${options.tokenSpend.amount} base units of ${options.tokenSpend.symbol} exceeds ` +
         `the token balance of ${tokenBalance} base units held by the smart account ${sender}. ` +
         'Smart-account sends spend the smart account’s tokens, not the owner address’s.',
     );
+  }
+  if (options.tokenSpend && tokenBalance !== null) {
+    const tokenReserved = reserved.tokens.get(options.tokenSpend.contract.toLowerCase()) ?? 0n;
+    const tokenAvailable = availableAfterReservation(tokenBalance, tokenReserved);
+    if (options.tokenSpend.amount > tokenAvailable) {
+      throw new AaReservedShortfallError(
+        sender,
+        t('aa.lanes.tokenReserved', {
+          reserved: `${tokenReserved}`,
+          available: `${tokenAvailable}`,
+          symbol: options.tokenSpend.symbol,
+        }),
+        tokenAvailable,
+      );
+    }
   }
 
   const requested = calls.reduce((sum, c) => sum + c.value, 0n);
@@ -3823,10 +3915,10 @@ export async function prepareAaCalls(
   // whether the account can pay for a zero-value operation at all.
   const checkAmount = trimMax ? 0n : amount;
   const cannotPay = bundle.sponsored
-    ? checkAmount > senderBalance
+    ? checkAmount > balance
     : (deposit ?? 0n) > 0n
-      ? checkAmount > senderBalance
-      : suggestedFees.maxFeePerGas > 0n && checkAmount >= senderBalance;
+      ? checkAmount > balance
+      : suggestedFees.maxFeePerGas > 0n && checkAmount >= balance;
   // The "can be funded before it is deployed" sentence belongs to factory
   // accounts that are not deployed yet; an EIP-7702 account is the owner's own
   // address, so the sentence is left out there (deployed: null).
@@ -3834,7 +3926,7 @@ export async function prepareAaCalls(
   const fundingFacts = () => ({
     sender,
     amount,
-    balance: senderBalance,
+    balance,
     sponsored: bundle.sponsored,
     deployed: eip7702 ? null : deployed,
     deposit,
@@ -3850,10 +3942,10 @@ export async function prepareAaCalls(
     // amount; an account with nothing keeps AA_FUNDING_TITLE. A zero amount
     // (token sends, the Max probe) is refused here only when the account
     // has nothing at all.
-    const canPaySomeSend = bundle.sponsored || senderBalance > 0n || (deposit ?? 0n) > 0n;
+    const canPaySomeSend = bundle.sponsored || balance > 0n || (deposit ?? 0n) > 0n;
     throw new AaFundingError(
       sender,
-      aaFundingMessage({ ...fundingFacts(), fee: null }),
+      aaFundingMessage({ ...fundingFacts(), fee: null }) + reservedBalanceNote(reserved.native),
       checkAmount > 0n && canPaySomeSend
         ? aaAmountShortfallTitle(nativeSymbolFor(bundle.chainId), !bundle.sponsored)
         : fundingTitle,
@@ -3931,12 +4023,14 @@ export async function prepareAaCalls(
           (sendsNothing
             ? aaEstimateFundingMessage({
                 sender,
-                balance: senderBalance,
+                balance,
                 deposit,
                 deployed: eip7702 ? null : deployed,
                 ...(multisigSender ? { multisig: true } : {}),
               })
-            : aaFundingMessage({ ...fundingFacts(), fee: null })) + `\n\nThe bundler's message: ${raw}`,
+            : aaFundingMessage({ ...fundingFacts(), fee: null })) +
+            reservedBalanceNote(reserved.native) +
+            `\n\nThe bundler's message: ${raw}`,
           fundingTitle,
         );
       }
@@ -4003,7 +4097,7 @@ export async function prepareAaCalls(
   // The single call of a Max transfer with another value.
   const withValue = (value: bigint): Call[] => [{ ...calls[0]!, value }];
   let currentCalls = calls;
-  if (trimMax && amount >= senderBalance) {
+  if (trimMax && amount >= balance) {
     // The balance no longer exceeds the Max figure (it fell, or the Max was
     // computed while a paymaster sponsored the gas). A transfer of more than
     // the account can pay is not a safe thing to ask the bundler to
@@ -4020,9 +4114,13 @@ export async function prepareAaCalls(
     // transfer, as Max priced) with the reservation, so with the same fee and
     // gas it reads 'balance'.
     firstPriced = probe;
-    const room = senderBalance > probe.fee ? senderBalance - probe.fee : 0n;
+    const room = balance > probe.fee ? balance - probe.fee : 0n;
     if (room <= 0n) {
-      throw new AaFundingError(sender, aaFundingMessage({ ...fundingFacts(), fee: probe.fee }), fundingTitle);
+      throw new AaFundingError(
+        sender,
+        aaFundingMessage({ ...fundingFacts(), fee: probe.fee }) + reservedBalanceNote(reserved.native),
+        fundingTitle,
+      );
     }
     amount = room;
     currentCalls = withValue(amount);
@@ -4030,8 +4128,8 @@ export async function prepareAaCalls(
   let priced = await price(currentCalls);
   if (firstPriced === null) firstPriced = priced;
   if (trimMax) {
-    for (let round = 0; round < AA_MAX_TRIM_ROUNDS && amount + priced.fee > senderBalance; round++) {
-      const lowered = senderBalance - priced.fee;
+    for (let round = 0; round < AA_MAX_TRIM_ROUNDS && amount + priced.fee > balance; round++) {
+      const lowered = balance - priced.fee;
       if (lowered <= 0n) break;
       amount = lowered;
       currentCalls = withValue(amount);
@@ -4040,17 +4138,17 @@ export async function prepareAaCalls(
   }
   const { gas, fee } = priced;
   const affordable = bundle.sponsored
-    ? amount <= senderBalance
-    : aaCanPaySelf({ amount, fee, balance: senderBalance, deposit });
+    ? amount <= balance
+    : aaCanPaySelf({ amount, fee, balance, deposit });
   if (!affordable) {
     // Self-paid: if the balance (with the deposit) covers the fee alone, the
     // account is short only for the amount plus the fee; if it cannot cover
     // even the fee, no send would go through and AA_FUNDING_TITLE stays.
     // Sponsored: the fee is not the account's, so only the amount is short.
-    const feeAloneFits = bundle.sponsored || aaFeeFromBalance(fee, deposit) <= senderBalance;
+    const feeAloneFits = bundle.sponsored || aaFeeFromBalance(fee, deposit) <= balance;
     throw new AaFundingError(
       sender,
-      aaFundingMessage({ ...fundingFacts(), fee: bundle.sponsored ? null : fee }),
+      aaFundingMessage({ ...fundingFacts(), fee: bundle.sponsored ? null : fee }) + reservedBalanceNote(reserved.native),
       amount > 0n && feeAloneFits
         ? aaAmountShortfallTitle(nativeSymbolFor(bundle.chainId), !bundle.sponsored)
         : fundingTitle,
@@ -4082,7 +4180,9 @@ export async function prepareAaCalls(
     ...(options.token ? { token: options.token } : {}),
     ...(eip7702 ? { eip7702 } : {}),
     ...(bundle.recovered ? { recovered: true } : {}),
-    ...(deposit !== null ? { deposit } : {}),
+    ...(deposit !== null && lane?.depositAsZero !== true ? { deposit } : {}),
+    ...(reserved.native > 0n ? { reservedForWaiting: reserved.native } : {}),
+    ...(lane !== null ? { rootLane: lane } : {}),
     ...(amount !== requested
       ? {
           maxAdjustment: options.maxReserved
@@ -4111,9 +4211,14 @@ export async function prepareAaCalls(
   const finalCalls = currentCalls;
   registerPrePromptEstimate(quote, async () => {
     const [nonceNow, deployedNow] = await Promise.all([
-      bundle.client.getNonce(owner),
+      // Slice p29-H: the nonce of the quote's own lane, never lane 0's for a
+      // quote on another lane.
+      bundle.client.getNonce(owner, lane !== null ? { rootLane: lane.key } : {}),
       eip7702 ? Promise.resolve(deployed) : bundle.client.isDeployed(owner),
     ]);
+    // "Send again": refused before the prompt once the dropped operation's
+    // place has been used.
+    if (lane !== null && lane.pinnedNonce !== null && nonceNow !== lane.pinnedNonce) throw new AaLaneRefusalError('resend-moved');
     const authNow =
       eip7702?.upgrade === true
         ? stubEip7702Authorization(
@@ -4138,12 +4243,13 @@ export async function prepareAaCalls(
       chainId: bundle.chainId,
       entryPoint: ENTRYPOINT_V07,
     };
-  }, bundle.client);
+  }, lane?.depositAsZero === true ? depositAsZeroSigningLimits(bundle.client) : bundle.client);
   // Slice p29-G: the lane this quote will be sent on (the spec's own nonce
   // key, a passkey's, or the root lane), so checkAaQuoteBeforeApproval can
   // refuse it before the device prompt while an earlier operation of this
-  // phone still waits on that lane.
-  registerAaQuoteLane(quote, aaLaneOf(bundle, owner, sender));
+  // phone still waits on that lane. Slice p29-H: the root lane allocated
+  // above when the quote has one.
+  registerAaQuoteLane(quote, aaLaneOf(bundle, owner, sender, quote.rootLane?.key));
   return quote;
 }
 
@@ -4203,7 +4309,7 @@ export async function prepareAaSend(
   ownerAddress: string,
   to: string,
   amount: bigint,
-  options: { fromMax?: boolean; maxReserved?: MaxAaReservation } = {},
+  options: { fromMax?: boolean; maxReserved?: MaxAaReservation; lanes?: AaSendScreenLanes } = {},
 ): Promise<AaSendQuote> {
   return prepareAaCalls(
     bundle,
@@ -4212,6 +4318,7 @@ export async function prepareAaSend(
     {
       ...(options.fromMax === true ? { fromMax: true } : {}),
       ...(options.maxReserved ? { maxReserved: options.maxReserved } : {}),
+      ...(options.lanes ? { lanes: options.lanes } : {}),
     },
   );
 }
@@ -4266,6 +4373,7 @@ export async function prepareAaErc20Send(
   bundle: AaClientBundle,
   ownerAddress: string,
   token: AaErc20Target & { amount: bigint },
+  options: { lanes?: AaSendScreenLanes } = {},
 ): Promise<AaSendQuote> {
   assertAaTokenChain(bundle, token);
   // The quote's `token` carries exactly the display fields (never the
@@ -4285,6 +4393,7 @@ export async function prepareAaErc20Send(
       tokenSpend: { contract: token.contract, amount: token.amount, symbol: token.symbol },
       displayTo: token.recipient,
       token: display,
+      ...(options.lanes ? { lanes: options.lanes } : {}),
     },
   );
 }
@@ -4295,18 +4404,30 @@ export async function prepareAaErc20Send(
  * — when the smart account's ETH cannot cover the worst-case fee for
  * sending that balance. Returns 0n for an empty token balance. A token from
  * another chain (`chainCaip2`) is refused before any request.
+ * Slice p29-H: when part of the token balance is set aside for this
+ * account's waiting operations, the quote refuses the full balance before any
+ * bundler call (AaReservedShortfallError) and Max is what is left
+ * (`available`), quoted once more; 0n when nothing is left.
  */
 export async function maxAaErc20Send(
   bundle: AaClientBundle,
   ownerAddress: string,
   token: AaErc20Target,
+  options: { lanes?: AaSendScreenLanes } = {},
 ): Promise<bigint> {
   assertAaTokenChain(bundle, token);
   const sender = await resolveAaSender(bundle, ownerAddress);
   const balance = await fetchTokenBalanceVia(bundle.node, token.contract, sender);
   if (balance === 0n) return 0n;
-  await prepareAaErc20Send(bundle, ownerAddress, { ...token, amount: balance });
-  return balance;
+  try {
+    await prepareAaErc20Send(bundle, ownerAddress, { ...token, amount: balance }, options);
+    return balance;
+  } catch (e) {
+    if (!(e instanceof AaReservedShortfallError)) throw e;
+    if (e.available === 0n) return 0n;
+    await prepareAaErc20Send(bundle, ownerAddress, { ...token, amount: e.available }, options);
+    return e.available;
+  }
 }
 
 /**
@@ -4365,8 +4486,9 @@ export async function maxAaSend(
   bundle: AaClientBundle,
   ownerAddress: string,
   to: string,
+  options: { lanes?: AaSendScreenLanes } = {},
 ): Promise<bigint> {
-  return (await maxAaSendDetails(bundle, ownerAddress, to)).amount;
+  return (await maxAaSendDetails(bundle, ownerAddress, to, options)).amount;
 }
 
 /**
@@ -4394,28 +4516,38 @@ export type LastAaMaxResult = Omit<LastMaxResult, 'reserved'> & { reserved?: Max
  * maxAaSend with what it reserved for the fee, so a quote that later has to
  * lower the Max amount can say why (prepareAaCalls option maxReserved), as
  * send.ts maxEvmSendDetails does for the regular account.
+ * Slice p29-H: what this account's waiting operations set aside
+ * (AaSendQuote.reservedForWaiting) is left out of the balance first, and the
+ * probe is quoted with the Send screen's `lanes` option, so it is priced on
+ * the lane the send itself would take.
  */
 export async function maxAaSendDetails(
   bundle: AaClientBundle,
   ownerAddress: string,
   to: string,
+  options: { lanes?: AaSendScreenLanes } = {},
 ): Promise<{ amount: bigint; reserved: MaxAaReservation }> {
+  const laneOption = options.lanes ? { lanes: options.lanes } : {};
   let probe: AaSendQuote;
   try {
-    probe = await prepareAaSend(bundle, ownerAddress, to, AA_MAX_PROBE_VALUE_WEI);
-  } catch {
-    probe = await prepareAaSend(bundle, ownerAddress, to, 0n);
+    probe = await prepareAaSend(bundle, ownerAddress, to, AA_MAX_PROBE_VALUE_WEI, laneOption);
+  } catch (e) {
+    // A refusal of the parallel-send rules (four waiting, a "Send again"
+    // whose place was used) is the answer itself, not a probe to retry.
+    if (isAaLaneRefusalError(e)) throw e;
+    probe = await prepareAaSend(bundle, ownerAddress, to, 0n, laneOption);
   }
   const gasTotal = probe.callGasLimit + probe.verificationGasLimit + probe.preVerificationGas;
+  const available = availableAfterReservation(probe.senderBalance, probe.reservedForWaiting ?? 0n);
   if (bundle.sponsored) {
-    return { amount: probe.senderBalance, reserved: { gasTotal, maxFeePerGas: probe.maxFeePerGas, fee: 0n } };
+    return { amount: available, reserved: { gasTotal, maxFeePerGas: probe.maxFeePerGas, fee: 0n } };
   }
   // The probe quote's own displayed worst case (phase 29 item 1 (a)): it
   // carries the gas-estimate margin, so Max leaves room for exactly the fee
   // a Review of that amount would display and the wallet would sign at most.
   const worstCase = probe.fee;
   return {
-    amount: probe.senderBalance > worstCase ? probe.senderBalance - worstCase : 0n,
+    amount: available > worstCase ? available - worstCase : 0n,
     reserved: { gasTotal, maxFeePerGas: probe.maxFeePerGas, fee: worstCase },
   };
 }
@@ -4588,6 +4720,16 @@ export interface AaOperationSentEvent {
    * (the registry keeps the one the before-broadcast record stored).
    */
   nonce?: bigint;
+  /**
+   * Slice p29-H: what the operation sets aside while it waits (its coin
+   * amount plus its displayed worst-case fee, and the tokens it spends; see
+   * aaQuoteReservation). The pending registry stores it with the record, and
+   * the next quote of the same account subtracts it from the balance until
+   * the record is included, its place used, or dropped (./lanes.ts
+   * sumReservations). Absent when the operation sets nothing aside or its
+   * path does not say (an old record reserves nothing).
+   */
+  reserve?: { native: bigint; tokens: readonly { contract: string; amount: bigint }[] };
 }
 
 export type AaOperationSentListener = (event: AaOperationSentEvent) => void | Promise<unknown>;
@@ -5067,6 +5209,18 @@ const prePromptEstimates = new WeakMap<object, PrePromptEstimateEntry>();
  */
 export type AaSigningLimits = Pick<SmartAccountClient, 'gasLimitsForEstimate'>;
 
+/**
+ * The signing limits of `client` for an operation that counts the EntryPoint
+ * deposit as zero (slice p29-H, AaQuoteRootLane.depositAsZero), exactly as
+ * sendCalls signs it with the same RootLaneOption: the pre-prompt comparison
+ * then works out what will really be signed.
+ */
+export function depositAsZeroSigningLimits(client: AaSigningLimits): AaSigningLimits {
+  return {
+    gasLimitsForEstimate: (op, estimate) => client.gasLimitsForEstimate(op, estimate, { depositAsZero: true }),
+  };
+}
+
 /** One registered pre-prompt estimate and, when known, the client that signs. */
 interface PrePromptEstimateEntry {
   check: () => Promise<PreCheckedGasEstimate | null>;
@@ -5223,16 +5377,21 @@ export function aaBundleLaneKey(bundle: Pick<AaClientBundle, 'spec'>, owner: Der
   return bundle.spec.getNonceKey ? bundle.spec.getNonceKey(owner) : ROOT_LANE_KEY;
 }
 
-/** The lane a bundle's operations for `owner` from `sender` run on. */
+/**
+ * The lane a bundle's operations for `owner` from `sender` run on: `rootLane`
+ * when a quote was given one (slice p29-H, AaSendQuote.rootLane), else the
+ * spec's own key or the root lane 0.
+ */
 export function aaLaneOf(
   bundle: Pick<AaClientBundle, 'spec' | 'chainId' | 'node' | 'bundler'>,
   owner: DerivedAccount,
   sender: string,
+  rootLane?: bigint,
 ): AaLaneContext {
   return {
     chain: eip155Caip2(bundle.chainId),
     sender,
-    key: aaBundleLaneKey(bundle, owner),
+    key: rootLane ?? aaBundleLaneKey(bundle, owner),
     node: bundle.node,
     bundler: bundle.bundler,
   };
@@ -5240,6 +5399,15 @@ export function aaLaneOf(
 
 /** This phone's pending smart-account records on `lane`, from every registered recorder, oldest first. */
 async function phoneRecordsOnLane(lane: LaneId): Promise<PendingUserOpRecord[]> {
+  return phoneRecordsWhere((record) => recordIsOnLane(record, lane));
+}
+
+/**
+ * This phone's pending smart-account records for which `keep` is true, from
+ * every registered recorder (each operation once), oldest first. A recorder
+ * that cannot be read yields no record (see below).
+ */
+async function phoneRecordsWhere(keep: (record: PendingUserOpRecord) => boolean): Promise<PendingUserOpRecord[]> {
   const out: PendingUserOpRecord[] = [];
   const seen = new Set<string>();
   for (const recorder of [...broadcastRecorders]) {
@@ -5254,7 +5422,7 @@ async function phoneRecordsOnLane(lane: LaneId): Promise<PendingUserOpRecord[]> 
       continue;
     }
     for (const record of records) {
-      if (record.kind !== 'userop' || seen.has(record.userOpHash) || !recordIsOnLane(record, lane)) continue;
+      if (record.kind !== 'userop' || seen.has(record.userOpHash) || !keep(record)) continue;
       seen.add(record.userOpHash);
       out.push(record);
     }
@@ -5278,23 +5446,40 @@ export async function checkAaLaneFree(
 ): Promise<LaneVerdict<PendingUserOpRecord>> {
   const records = await phoneRecordsOnLane(lane);
   if (records.length === 0) return { kind: 'free' };
-  let laneSequence: bigint | null | undefined;
+  return laneVerdict(await readRecordStates(lane, records, nowMs));
+}
+
+/**
+ * The state of each of `records` (this phone's records of `account`), read
+ * as checkAaLaneFree reads them: per record only the reads that can change
+ * the answer (./lanes.ts nextLaneRead), each lane's sequence read once (a
+ * record's own stored key; a record without one never asks for it), a failed
+ * read recorded as failed.
+ */
+async function readRecordStates(
+  account: Pick<AaLaneContext, 'node' | 'bundler' | 'sender'>,
+  records: readonly PendingUserOpRecord[],
+  nowMs: number,
+): Promise<{ record: PendingUserOpRecord; state: LaneRecordState }[]> {
+  const sequences = new Map<bigint, bigint | null>();
   const states: { record: PendingUserOpRecord; state: LaneRecordState }[] = [];
   for (const record of records) {
     const reads: LaneReads = {};
     for (let next = nextLaneRead(record, reads, nowMs); next !== null; next = nextLaneRead(record, reads, nowMs)) {
       if (next === 'lane') {
-        if (laneSequence === undefined) {
-          laneSequence = await readLaneSequence(lane.node, lane.sender, lane.key).catch(() => null);
+        // nextLaneRead asks for the lane only for a record with its own nonce.
+        const key = recordLaneNonce(record)!.key;
+        if (!sequences.has(key)) {
+          sequences.set(key, await readLaneSequence(account.node, account.sender, key).catch(() => null));
         }
-        reads.laneSequence = laneSequence;
+        reads.laneSequence = sequences.get(key) ?? null;
       } else if (next === 'receipt') {
-        reads.receipt = await lane.bundler('eth_getUserOperationReceipt', [record.userOpHash]).then(
+        reads.receipt = await account.bundler('eth_getUserOperationReceipt', [record.userOpHash]).then(
           (receipt) => receipt !== null && typeof receipt === 'object',
           () => null,
         );
       } else {
-        reads.bundlerReports = await lane.bundler('eth_getUserOperationByHash', [record.userOpHash]).then(
+        reads.bundlerReports = await account.bundler('eth_getUserOperationByHash', [record.userOpHash]).then(
           (op) => op !== null && typeof op === 'object',
           () => null,
         );
@@ -5302,7 +5487,7 @@ export async function checkAaLaneFree(
     }
     states.push({ record, state: laneRecordState(record, reads, nowMs) });
   }
-  return laneVerdict(states);
+  return states;
 }
 
 /**
@@ -5398,6 +5583,248 @@ export async function aaQuoteLaneNotice(quote: object, nowMs: number = Date.now(
   }
 }
 
+// ---------------------------------------------------------------------------
+// Parallel sends from the Send screen (phase 29 item 2, slice p29-H)
+// ---------------------------------------------------------------------------
+
+/**
+ * The "Send again" pin (slice p29-H): the account and the full nonce of the
+ * dropped operation being sent again, from its pending record (only a record
+ * that stores its nonce gives one). A quote for another account ignores it.
+ */
+export interface AaResendPin {
+  /** The dropped operation's smart account (or upgraded EOA). */
+  sender: string;
+  /** Its nonce key (its lane). */
+  nonceKey: bigint;
+  /** Its full EntryPoint nonce (key and sequence). */
+  nonce: bigint;
+}
+
+/**
+ * prepareAaCalls option `lanes`: set only by the Send screen for its own
+ * smart-account send. `resendOf` is the "Send again" pin: on an eligible
+ * quote the new operation takes exactly the dropped operation's place (its
+ * lane and nonce), so the dropped one can never also be included.
+ */
+export interface AaSendScreenLanes {
+  sendScreen: true;
+  resendOf?: AaResendPin;
+}
+
+/** AaSendQuote.rootLane: where an eligible Send-screen quote goes out (see planAaQuoteLanes). */
+export interface AaQuoteRootLane {
+  /** The root lane's nonce key, 0 to 3. */
+  key: bigint;
+  /**
+   * The deposit counts as zero for the deposit top-up headroom and the
+   * funding checks (the engine's RootLaneOption.depositAsZero): above lane
+   * 0, or whenever another root lane of the account holds a waiting
+   * operation, whose fee the EntryPoint may take from the same deposit first.
+   */
+  depositAsZero: boolean;
+  /** Another root lane of the account holds an operation of this phone that is still waiting (the Review line). */
+  alongsideWaiting: boolean;
+  /** "Send again": the full nonce the operation must be signed for; null when not pinned to one. */
+  pinnedNonce: bigint | null;
+}
+
+/** Why a parallel-send rule refused a quote or a send (AaLaneRefusalError). */
+export type AaLaneRefusalReason = 'full' | 'resend-moved' | 'resend-same-way';
+
+/**
+ * Refusal of the parallel-send rules (slice p29-H), always before anything
+ * is signed:
+ *  - 'full': every root lane of the account holds an operation of this
+ *    phone that is still waiting (MAX_WAITING_PER_ACCOUNT of them);
+ *  - 'resend-moved': "Send again" is pinned to the dropped operation's place
+ *    in the account's order, and that place has been used since (the dropped
+ *    operation may have been included after all);
+ *  - 'resend-same-way': "Send again" of an operation from a lane this send
+ *    would not take (sent another way: another fee payment or signer), which
+ *    would leave the dropped operation able to go through as well.
+ * describeAaError shows `title` and the message.
+ */
+export class AaLaneRefusalError extends Error {
+  readonly title: string;
+  readonly reason: AaLaneRefusalReason;
+  constructor(reason: AaLaneRefusalReason) {
+    // The sentences say "four": MAX_WAITING_PER_ACCOUNT, the approved cap
+    // (app/scripts/check-lanes.mjs checks that they agree).
+    super(t(reason === 'full' ? 'aa.lanes.full' : reason === 'resend-moved' ? 'aa.lanes.resendMoved' : 'aa.lanes.resendSameWay'));
+    this.name = 'AaLaneRefusalError';
+    this.reason = reason;
+    this.title = t(
+      reason === 'full' ? 'aa.lanes.fullTitle' : reason === 'resend-moved' ? 'aa.lanes.resendMovedTitle' : 'aa.lanes.resendSameWayTitle',
+    );
+  }
+}
+
+/** True for AaLaneRefusalError (by name too, so a copy of this module loaded by a check script is recognised). */
+export function isAaLaneRefusalError(error: unknown): error is AaLaneRefusalError {
+  return error instanceof AaLaneRefusalError || (error as { name?: unknown } | null)?.name === 'AaLaneRefusalError';
+}
+
+/**
+ * A token amount refused only because part of the token balance is set aside
+ * for this account's waiting operations (slice p29-H). `available` is what
+ * may still be sent; the token Max (maxAaErc20Send) quotes that instead.
+ */
+export class AaReservedShortfallError extends AaFundingError {
+  readonly available: bigint;
+  constructor(sender: string, message: string, available: bigint) {
+    super(sender, message, t('aa.lanes.reservedTitle'));
+    this.name = 'AaReservedShortfallError';
+    this.available = available;
+  }
+}
+
+/**
+ * The Send screen's refusal, before any quote, of a "Send again" whose
+ * dropped operation went out on a root lane above 0 when the new send is
+ * prepared another way (a token-paid fee or the passkey signer): such a send
+ * cannot take that lane, so the dropped operation would stay able to go
+ * through as well. Null when nothing needs refusing (no pin, or a pin on
+ * lane 0 or on a key that is not a root lane, which those paths treat as
+ * before this slice).
+ */
+export function aaResendNeedsSameWay(resendOf: AaResendPin | null | undefined): AaLaneRefusalError | null {
+  if (!resendOf) return null;
+  return resendOf.nonceKey > 0n && resendOf.nonceKey < BigInt(MAX_WAITING_PER_ACCOUNT) ? new AaLaneRefusalError('resend-same-way') : null;
+}
+
+/** The root-lane classes of an account's records (index = nonce key 0 to 3), and whether an old record without a nonce occupies a lane. */
+function rootLaneClassesOf(
+  states: readonly { record: PendingUserOpRecord; state: LaneRecordState }[],
+): { classes: RootLaneClass[]; legacyOccupied: boolean } {
+  const classes: RootLaneClass[] = [];
+  for (let i = 0; i < MAX_WAITING_PER_ACCOUNT; i++) {
+    const key = BigInt(i);
+    classes.push(rootLaneClass(states.filter((s) => recordLaneNonce(s.record)?.key === key).map((s) => s.state)));
+  }
+  const legacyOccupied = states.some(
+    (s) => recordLaneNonce(s.record) === null && rootLaneClass([s.state]) === 'occupied',
+  );
+  return { classes, legacyOccupied };
+}
+
+/**
+ * The lane and the reservations of one smart-account quote (slice p29-H),
+ * read before the bundler is asked anything. Without any record of this
+ * phone for the account it makes no request at all.
+ *
+ * Reservations, for EVERY quote: what this phone's operations of the same
+ * account set aside while they wait (./lanes.ts sumReservations), leaving
+ * out the quote's own lane. For a quote that is not eligible only the
+ * records that store a reservation and sit on another lane are read, so a
+ * phone that never sent in parallel reads nothing new.
+ *
+ * The lane, for an eligible Send-screen quote (./lanes.ts laneEligible):
+ *  - "Send again" pinned to a root lane: that lane (its nonce is checked
+ *    against the pin by the caller); pinned to a key that is not a root lane
+ *    (a passkey's): refused ('resend-same-way');
+ *  - otherwise allocateRootLane over the four root lanes' classes: a dropped
+ *    operation's lane first, then the lowest free one; 'full' is refused here,
+ *    before any prompt.
+ * A quote that is not eligible gets no lane (the spec's own key, as before),
+ * except that a "Send again" pinned to a root lane above 0 is refused
+ * ('resend-same-way'): it could not take that place.
+ */
+async function planAaQuoteLanes(args: {
+  bundle: AaClientBundle;
+  owner: DerivedAccount;
+  sender: string;
+  eligible: boolean;
+  resendOf: AaResendPin | null;
+  nowMs: number;
+}): Promise<{ lane: AaQuoteRootLane | null; reserved: LaneReservation }> {
+  const { bundle, owner, sender, eligible } = args;
+  // A pin for another account says nothing about this one.
+  const resendOf = args.resendOf !== null && args.resendOf.sender.toLowerCase() === sender.toLowerCase() ? args.resendOf : null;
+  const chain = eip155Caip2(bundle.chainId);
+  const rootKeys = (key: bigint | undefined) => key !== undefined && key >= 0n && key < BigInt(MAX_WAITING_PER_ACCOUNT);
+  if (!eligible) {
+    if (resendOf && resendOf.nonceKey > 0n && rootKeys(resendOf.nonceKey)) throw new AaLaneRefusalError('resend-same-way');
+    const ownKey = aaBundleLaneKey(bundle, owner);
+    const reserving = await phoneRecordsWhere(
+      (r) =>
+        r.chain === chain &&
+        r.sender.toLowerCase() === sender.toLowerCase() &&
+        r.reserve !== undefined &&
+        recordLaneNonce(r)?.key !== ownKey,
+    );
+    if (reserving.length === 0) return { lane: null, reserved: NO_RESERVATION };
+    const states = await readRecordStates({ node: bundle.node, bundler: bundle.bundler, sender }, reserving, args.nowMs);
+    return { lane: null, reserved: sumReservations(states, ownKey) };
+  }
+  if (resendOf && !rootKeys(resendOf.nonceKey)) throw new AaLaneRefusalError('resend-same-way');
+  // Every record of this phone for the account that sits on a root lane (or
+  // has no stored nonce, so may), or that sets something aside.
+  const records = await phoneRecordsWhere((r) => {
+    if (r.chain !== chain || r.sender.toLowerCase() !== sender.toLowerCase()) return false;
+    const own = recordLaneNonce(r);
+    return own === null ? recordIsOnLane(r, { chain, sender, key: ROOT_LANE_KEY }) : rootKeys(own.key) || r.reserve !== undefined;
+  });
+  const states =
+    records.length === 0 ? [] : await readRecordStates({ node: bundle.node, bundler: bundle.bundler, sender }, records, args.nowMs);
+  const { classes, legacyOccupied } = rootLaneClassesOf(states);
+  let allocation: LaneAllocation;
+  if (resendOf) {
+    const i = Number(resendOf.nonceKey);
+    allocation = {
+      kind: 'lane',
+      key: resendOf.nonceKey,
+      reusesDropped: classes[i] === 'dropped',
+      othersWaiting: classes.some((c, j) => j !== i && c === 'occupied'),
+    };
+  } else {
+    allocation = allocateRootLane(classes, { legacyOccupied });
+  }
+  if (allocation.kind === 'full') throw new AaLaneRefusalError('full');
+  return {
+    lane: {
+      key: allocation.key,
+      depositAsZero: allocation.key > 0n || allocation.othersWaiting,
+      alongsideWaiting: allocation.othersWaiting,
+      pinnedNonce: resendOf ? resendOf.nonce : null,
+    },
+    reserved: sumReservations(states, allocation.key),
+  };
+}
+
+/**
+ * What a smart-account quote sets aside while its operation waits (stored on
+ * the pending record, slice p29-H): the coin its calls send plus its
+ * displayed worst-case fee (0 for the fee when a paymaster pays it), the
+ * token it spends (tokenSpend) and, for a token-paid fee, the fee's worst
+ * case in that token. Undefined when it sets nothing aside.
+ */
+export function aaQuoteReservation(
+  quote: Pick<AaSendQuote, 'calls' | 'fee' | 'sponsored' | 'tokenGas'> & { tokenSpend?: AaTokenSpend },
+): { native: bigint; tokens: { contract: string; amount: bigint }[] } | undefined {
+  const value = quote.calls.reduce((sum, c) => sum + c.value, 0n);
+  const native = value + (quote.sponsored || quote.tokenGas ? 0n : quote.fee);
+  const tokens: { contract: string; amount: bigint }[] = [];
+  if (quote.tokenSpend && quote.tokenSpend.amount > 0n) tokens.push({ contract: quote.tokenSpend.contract, amount: quote.tokenSpend.amount });
+  if (quote.tokenGas && quote.tokenGas.maxTokenCharge > 0n) tokens.push({ contract: quote.tokenGas.token, amount: quote.tokenGas.maxTokenCharge });
+  if (native === 0n && tokens.length === 0) return undefined;
+  return { native, tokens };
+}
+
+/**
+ * The Review line of a parallel send (slice p29-H): shown when the quote
+ * goes out while an earlier operation of this phone from the same account
+ * is still waiting on another lane. Null otherwise.
+ */
+export function aaQuoteAlongsideNotice(quote: Pick<AaSendQuote, 'rootLane'>): string | null {
+  return quote.rootLane?.alongsideWaiting === true ? t('aa.lanes.alongside') : null;
+}
+
+/** The sentence added to a funding refusal when part of the balance is set aside (slice p29-H). */
+function reservedBalanceNote(reserved: bigint): string {
+  return reserved > 0n ? `\n\n${t('aa.lanes.reservedNote', { amount: `${reserved} wei` })}` : '';
+}
+
 /**
  * The purely network checks of sendAa's fee rules, run by the screens
  * BEFORE the device check (the 2026-10-04 emulator run: two sends were
@@ -5490,6 +5917,28 @@ export async function checkAaQuoteBeforeApproval(
   }
 }
 
+/** The event's `reserve` field for `quote` (aaQuoteReservation), or nothing. */
+function aaReserveField(quote: AaSendQuote): { reserve?: NonNullable<AaOperationSentEvent['reserve']> } {
+  const reserve = aaQuoteReservation(quote);
+  return reserve ? { reserve } : {};
+}
+
+/**
+ * sendAa's check of the signed operation for a quote on a root lane (slice
+ * p29-H), run with signedFeeGuard before anything is signed: the operation's
+ * nonce must be on the quote's lane and, for "Send again", exactly the
+ * pinned nonce. signedFeeGuard runs first and unchanged.
+ */
+export function rootLaneSignGuard(lane: AaQuoteRootLane, feeGuard: (op: UserOperation) => void): (op: UserOperation) => void {
+  return (op) => {
+    feeGuard(op);
+    if (laneKeyOfNonce(op.nonce) !== lane.key) {
+      throw new Error(t('aa.lanes.wrongPlace'));
+    }
+    if (lane.pinnedNonce !== null && op.nonce !== lane.pinnedNonce) throw new AaLaneRefusalError('resend-moved');
+  };
+}
+
 /**
  * Signs and submits the quoted calls as one UserOperation through
  * SmartAccountClient.sendCalls (stub → estimate → sign → send; the client
@@ -5574,7 +6023,16 @@ export async function sendAa(
   // (the screens already ran it before the device prompt through
   // checkAaQuoteBeforeApproval; this one also covers a quote whose lane was
   // not registered). The quote stays usable when it refuses.
-  await assertAaLaneFree(aaLaneOf(bundle, owner, sender));
+  // Slice p29-H: on the quote's own root lane when it has one, so a send that
+  // took the lane after this quote was reviewed makes the guard refuse it
+  // (the user reviews again; the lane is never switched silently).
+  await assertAaLaneFree(aaLaneOf(bundle, owner, sender, quote.rootLane?.key));
+  const lane = quote.rootLane;
+  if (lane !== undefined && (quote.tokenGas || quote.sponsored || quote.passkey || bundle.spec.getNonceKey)) {
+    // Never reached through prepareAaCalls (such a quote is not eligible);
+    // refused for a quote assembled any other way.
+    throw new Error(t('aa.lanes.wrongWay'));
+  }
   // From here on the quote goes to the network: it is used up whatever
   // happens (the local refusals above leave it usable).
   claimQuoteForSubmission(quote);
@@ -5590,6 +6048,10 @@ export async function sendAa(
         ? erc7677TokenGasClient(bundle, sender, quote)
         : tokenGasClient(bundle, owner, sender, quote.tokenGas)
       : bundle.client;
+    // The signed worst case must not exceed the displayed fee (exact). Slice
+    // p29-H: for a quote on a root lane, the signed operation's nonce is
+    // also checked against the quote's lane (rootLaneSignGuard).
+    const feeGuard = signedFeeGuard(fees, quote.sponsored ? 0n : quote.fee);
     // Listed in the pending registry before it is handed to the bundler
     // (phase 23 item 8): an answer that never comes leaves it listed.
     const { userOpHash, gasEstimateSource } = await submitWithPendingRecord(
@@ -5600,11 +6062,15 @@ export async function sendAa(
         bundler: bundle.bundler,
         kind: meta.kind,
         resend: meta.resend ?? null,
+        ...aaReserveField(quote),
       },
       (beforeSend) =>
         client.sendCalls(owner, quote.calls, fees, {
-          beforeSign: signedFeeGuard(fees, quote.sponsored ? 0n : quote.fee),
+          beforeSign: lane ? rootLaneSignGuard(lane, feeGuard) : feeGuard,
           beforeSend,
+          // Slice p29-H: the quote's root lane, and the deposit counted as
+          // zero exactly as the quote counted it.
+          ...(lane ? { rootLane: { nonceKey: lane.key, depositAsZero: lane.depositAsZero } } : {}),
           // Pass p27-emu2 finding 1: the estimate the pre-prompt check
           // passed stands in only for an impossible send-time answer.
           ...(aaPreCheckedEstimateFor(quote) ? { preCheckedEstimate: aaPreCheckedEstimateFor(quote) } : {}),
@@ -5624,6 +6090,8 @@ export async function sendAa(
       sentAt: Date.now(),
       kind: meta.kind,
       resend: meta.resend ?? null,
+      // Slice p29-H: what the operation sets aside while it waits.
+      ...aaReserveField(quote),
       // Pass p28-emu2: kept with the pending record when the stand-in was used.
       ...aaGasEstimateField(gasEstimateSource),
     });
@@ -5875,6 +6343,8 @@ export function describeAaError(
   // Before the funding and deployment mappings below: an AA10 refusal of a
   // second deploying operation is not a refused deployment.
   if (isAaLaneBusyError(error)) return { title: error.title, detail };
+  // Slice p29-H: the parallel-send refusals (all before anything is signed).
+  if (isAaLaneRefusalError(error)) return { title: error.title, detail };
   const laneRefusal = describeBundlerLaneRefusal(detail);
   if (laneRefusal) return laneRefusal;
   if (isImpossibleGasEstimateError(error)) {

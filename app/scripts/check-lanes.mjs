@@ -1,6 +1,7 @@
 // Phase 29 item 2, slice p29-G: the "an earlier operation is still waiting"
-// guard. Exercises, with FAKE transports only (no network, nothing signed
-// against a live chain, nothing broadcast):
+// guard, and slice p29-H: parallel sends from the Send screen on the root
+// lanes (nonce keys 0 to 3). Exercises, with FAKE transports only (no
+// network, nothing signed against a live chain, nothing broadcast):
 //
 //  1. the pure rules of src/wallet/lanes.ts (which lane a record is on,
 //     the state of a record from what was read, the verdict for a lane, the
@@ -15,7 +16,12 @@
 //  3. the bundlers' refusals for the same cause in describeAaError;
 //  4. the guarded paths, by source;
 //  5. mutants: each rule above broken on purpose in a scratch copy of the
-//     module, and the check that would catch it.
+//     module, and the check that would catch it;
+//  6. slice p29-H: eligibility, allocation (lowest free lane, a dropped
+//     lane's place first, the cap of four), reservations (the stored shape,
+//     the sum, the balance check, Max), the deposit counted as zero, the
+//     "Send again" pin, all end to end through aa.ts with the real pending
+//     registry, the Send screen's wiring by source, and the slice's mutants.
 //
 // Run from the app directory:
 //
@@ -26,7 +32,7 @@
 // ("abandon ... about"), whose addresses are public knowledge.
 
 import { evmKeyProvider, mnemonicToSeed } from '@shiba-wallet/core';
-import { ENTRYPOINT_V07, selector, toHex } from '@shiba-wallet/chains-evm';
+import { ENTRYPOINT_V07, ROOT_LANE_COUNT, selector, toHex } from '@shiba-wallet/chains-evm';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -84,6 +90,7 @@ const IMPL = '0x' + '66'.repeat(20);
 const SENDER = '0x' + '77'.repeat(20);
 const OTHER_SENDER = '0x' + '78'.repeat(20);
 const RECIPIENT = '0x' + 'aa'.repeat(20);
+const TOKEN = '0x' + 'cc'.repeat(20);
 const AMOUNT = 123_456_789n;
 const MIN = 60 * 1000;
 const H = (n) => `0x${n.toString(16).padStart(64, '0')}`;
@@ -113,24 +120,34 @@ function ageRecords(store, ms) {
 
 /**
  * A fake chain: the node serves what prepareAaSend reads, and
- * EntryPoint.getNonce from `state.sequence` (key 0; 'throw' makes the read
- * fail). The bundler estimates, accepts eth_sendUserOperation (answering the
- * hash this phone recorded for that nonce, as a real bundler answers the
- * operation's own hash), and answers the receipt and the by-hash lookup from
- * `state` ('throw' makes them fail).
+ * EntryPoint.getNonce per key: key 0 from `state.sequence`, any other key
+ * from `state.lanes` (default 0; slice p29-H), answered as the full nonce
+ * (key << 64 | sequence) as the EntryPoint answers it; 'throw' makes the read
+ * fail. `state.balance` is the sender's balance, `state.deployed` gives it
+ * code, `state.deposit` (when set) its EntryPoint deposit (an unset deposit
+ * fails the read, as before), `state.tokenBalance` its balance of TOKEN. The
+ * bundler estimates (each estimated operation kept in `state.estimates`),
+ * accepts eth_sendUserOperation (answering the hash this phone recorded for
+ * that nonce, as a real bundler answers the operation's own hash), and
+ * answers the receipt and the by-hash lookup from `state` ('throw' makes
+ * them fail; a function answers per hash).
  */
 function fakeChain() {
-  const state = { sequence: 7n, receipt: null, byHash: null, sent: [], calls: [], store: null };
+  const state = {
+    sequence: 7n, lanes: new Map(), balance: 10n ** 18n, deployed: false, deposit: undefined, tokenBalance: 0n,
+    receipt: null, byHash: null, sent: [], estimates: [], calls: [], store: null,
+  };
   const node = async (method, params) => {
     state.calls.push(`node:${method}`);
     if (method === 'eth_chainId') return '0xaa36a7';
-    if (method === 'eth_getBalance') return '0x' + (10n ** 18n).toString(16);
+    if (method === 'eth_getBalance') return '0x' + state.balance.toString(16);
     if (method === 'eth_getBlockByNumber') return { baseFeePerGas: '0x3b9aca00' };
     if (method === 'eth_maxPriorityFeePerGas') return '0x3b9aca00';
     if (method === 'eth_getCode') {
       const [address] = params;
       if (same(address, FACTORY)) return '0x6001';
       if (same(address, IMPL)) return '0x6002';
+      if (same(address, SENDER) && state.deployed) return '0x6003';
       return '0x';
     }
     if (method === 'eth_call') {
@@ -139,10 +156,16 @@ function fakeChain() {
       if (same(to, FACTORY) && data.startsWith(sel('getAddress(address,uint256)'))) return pad32(SENDER);
       if (same(to, IMPL) && data.startsWith(sel('entryPoint()'))) return pad32(ENTRYPOINT_V07);
       if (same(to, ENTRYPOINT_V07) && data.startsWith(sel('getNonce(address,uint192)'))) {
-        state.calls.push('getNonce');
-        if (state.sequence === 'throw') throw new Error('fake node: getNonce unavailable');
-        return '0x' + state.sequence.toString(16).padStart(2, '0');
+        const key = BigInt('0x' + data.slice(10 + 64, 10 + 128));
+        state.calls.push(key === 0n ? 'getNonce' : `getNonce:${key}`);
+        const sequence = key === 0n ? state.sequence : state.lanes.get(key) ?? 0n;
+        if (sequence === 'throw') throw new Error('fake node: getNonce unavailable');
+        return '0x' + ((key << 64n) | sequence).toString(16).padStart(2, '0');
       }
+      if (same(to, ENTRYPOINT_V07) && data.startsWith(sel('balanceOf(address)')) && state.deposit !== undefined) {
+        return '0x' + state.deposit.toString(16).padStart(64, '0');
+      }
+      if (same(to, TOKEN) && data.startsWith(sel('balanceOf(address)'))) return '0x' + state.tokenBalance.toString(16).padStart(64, '0');
       throw new Error(`fake node: unexpected eth_call ${data.slice(0, 10)}`);
     }
     throw new Error(`fake node: unexpected method ${method}`);
@@ -151,7 +174,10 @@ function fakeChain() {
     state.calls.push(`bundler:${method}`);
     if (method === 'eth_chainId') return '0xaa36a7';
     if (method === 'eth_supportedEntryPoints') return [ENTRYPOINT_V07];
-    if (method === 'eth_estimateUserOperationGas') return { callGasLimit: '0x111', verificationGasLimit: '0x222', preVerificationGas: '0x333' };
+    if (method === 'eth_estimateUserOperationGas') {
+      state.estimates.push(params[0]);
+      return { callGasLimit: '0x111', verificationGasLimit: '0x222', preVerificationGas: '0x333' };
+    }
     if (method === 'eth_sendUserOperation') {
       state.sent.push(params[0]);
       const nonce = BigInt(params[0].nonce).toString();
@@ -164,7 +190,7 @@ function fakeChain() {
     }
     if (method === 'eth_getUserOperationByHash') {
       if (state.byHash === 'throw') throw new Error('fake bundler: lookup unavailable');
-      return state.byHash;
+      return typeof state.byHash === 'function' ? state.byHash(params[0]) : state.byHash;
     }
     throw new Error(`fake bundler: unexpected method ${method}`);
   };
@@ -410,15 +436,17 @@ console.log('\ncheck-lanes: 4. where the guard runs (source)');
   };
   const aaSrc = src('src/wallet/aa.ts');
   const sendAaBody = body(aaSrc, 'export async function sendAa(', '\n}\n');
+  // Slice p29-H: the guard runs on the quote's own root lane when it has one.
+  const SEND_AA_GUARD = 'await assertAaLaneFree(aaLaneOf(bundle, owner, sender, quote.rootLane?.key));';
   check('sendAa: the used-quote refusal, then the guard, then the claim, all before submitWithPendingRecord',
     sendAaBody.indexOf('refuseUsedQuote(quote);') > 0 &&
-      sendAaBody.indexOf('refuseUsedQuote(quote);') < sendAaBody.indexOf('await assertAaLaneFree(aaLaneOf(bundle, owner, sender));') &&
-      sendAaBody.indexOf('await assertAaLaneFree(aaLaneOf(bundle, owner, sender));') < sendAaBody.indexOf('claimQuoteForSubmission(quote);') &&
+      sendAaBody.indexOf('refuseUsedQuote(quote);') < sendAaBody.indexOf(SEND_AA_GUARD) &&
+      sendAaBody.indexOf(SEND_AA_GUARD) < sendAaBody.indexOf('claimQuoteForSubmission(quote);') &&
       sendAaBody.indexOf('claimQuoteForSubmission(quote);') < sendAaBody.indexOf('submitWithPendingRecord('));
   check('checkAaQuoteBeforeApproval: the guard right after the used-quote check, for a quote with a registered lane',
     body(aaSrc, 'export async function checkAaQuoteBeforeApproval(', '\n}\n').includes("'used');\n  const lane = quoteLanes.get(quote);\n  if (lane) await assertAaLaneFree(lane);"));
   check('prepareAaCalls registers the lane of every quote it makes',
-    body(aaSrc, 'export async function prepareAaCalls(', '\n}\n').includes('registerAaQuoteLane(quote, aaLaneOf(bundle, owner, sender));'));
+    body(aaSrc, 'export async function prepareAaCalls(', '\n}\n').includes('registerAaQuoteLane(quote, aaLaneOf(bundle, owner, sender, quote.rootLane?.key));'));
   const pk = src('src/wallet/passkeys.ts');
   const pkSend = body(pk, 'export async function sendPasskeyCalls(', '\n}\n');
   check('the passkey path: the guard on the passkey\'s own lane before the claim (and the passkey prompt), the lane carried to its quote',
@@ -491,7 +519,8 @@ async function secondRefused(mod, recorderModule = pending) {
 }
 {
   // M4: the guard removed from one path (sendAa).
-  const m = await importMutant('src/wallet/aa.ts', '  await assertAaLaneFree(aaLaneOf(bundle, owner, sender));\n', '');
+  // Slice p29-H: the anchor carries the quote's root lane (the mutant is unchanged: the guard removed).
+  const m = await importMutant('src/wallet/aa.ts', '  await assertAaLaneFree(aaLaneOf(bundle, owner, sender, quote.rootLane?.key));\n', '');
   const r = await secondRefused(m);
   check('M4 caught: without the guard in sendAa the second operation reaches the bundler', !r.refused && r.chain.state.sent.length === 2);
 }
@@ -548,6 +577,548 @@ async function secondRefused(mod, recorderModule = pending) {
   // M8: a mapping that claims nothing was signed.
   const m = await importMutant('src/wallet/aa.ts', 'detail: `${t(hit.sentence)}\\n\\n', 'detail: `${t(hit.sentence)} Nothing was signed.\\n\\n');
   check('M8 caught: a refusal that says "Nothing was signed." fails every mapping check above', refusalsMapped(m.describeAaError).every((r) => r.ok === false));
+}
+
+// ---------------------------------------------------------------------------
+// 6. Slice p29-H: parallel sends from the Send screen
+// ---------------------------------------------------------------------------
+console.log('\ncheck-lanes: 6a. slice p29-H: the pure rules (eligibility, allocation, reservations)');
+{
+  check('the cap is four waiting operations per account, one per root lane (the engine\'s ROOT_LANE_COUNT)',
+    lanes.MAX_WAITING_PER_ACCOUNT === 4 && ROOT_LANE_COUNT === 4);
+  const base = { sendScreen: true, accountType: 'kernel-v3.3', deployed: true, eip7702Upgrade: false, sponsored: false, tokenGas: false, passkey: false, specHasOwnKey: false, cold: false };
+  check('eligible: a self-paid Send-screen send from a deployed Kernel v3.3 account or an already delegated EIP-7702 account',
+    lanes.laneEligible(base) && lanes.laneEligible({ ...base, accountType: 'kernel-7702' }));
+  const exclusions = [
+    ['a quote not made by the Send screen', { sendScreen: false }],
+    ['a SimpleAccount', { accountType: 'simple' }],
+    ['a multi-signature account', { accountType: 'kernel-multisig' }],
+    ['an operation that deploys the account (or a 7702 account not yet delegated)', { deployed: false }],
+    ['an operation carrying an EIP-7702 authorization', { eip7702Upgrade: true }],
+    ['a sponsored operation', { sponsored: true }],
+    ['a USDC fee (either source)', { tokenGas: true }],
+    ['a passkey signer', { passkey: true }],
+    ['a signing spec with its own nonce key', { specHasOwnKey: true }],
+    ['an off-line (cold) signer', { cold: true }],
+  ];
+  for (const [name, over] of exclusions) check(`not eligible: ${name}`, !lanes.laneEligible({ ...base, ...over }));
+
+  const C = lanes.rootLaneClass;
+  check('rootLaneClass: occupied by waiting, held or unchecked-young; dropped when one record is dropped and none occupies; else free',
+    C([]) === 'free' && C(['included', 'place-used', 'moved-past', 'unchecked-old']) === 'free' && C(['dropped']) === 'dropped' &&
+      C(['dropped', 'place-used']) === 'dropped' && C(['waiting']) === 'occupied' && C(['held', 'dropped']) === 'occupied' &&
+      C(['unchecked-young']) === 'occupied' && C(['unchecked-young', 'dropped']) === 'occupied');
+  const show = (a) => (a.kind === 'lane' ? `${a.key}${a.reusesDropped ? 'd' : ''}${a.othersWaiting ? 'w' : ''}` : a.kind);
+  const F = 'free';
+  const O = 'occupied';
+  const D = 'dropped';
+  const table = [
+    ['four free lanes: lane 0, nothing else waiting', [F, F, F, F], {}, '0'],
+    ['lane 0 occupied: lane 1, beside a waiting one', [O, F, F, F], {}, '1w'],
+    ['the LOWEST free lane, not the one after the highest occupied', [O, F, O, F], {}, '1w'],
+    ['lanes 0, 1 and 3 occupied: lane 2', [O, O, F, O], {}, '2w'],
+    ['lane 0 free again while lane 1 waits: lane 0', [F, O, F, F], {}, '0w'],
+    ['a dropped lane is reused first, before any free lane', [O, O, F, D], {}, '3dw'],
+    ['the lowest dropped lane', [O, D, D, F], {}, '1dw'],
+    ['a dropped lane first even when lane 0 is free (its place must be taken)', [F, D, F, F], {}, '1d'],
+    ['all four occupied: full', [O, O, O, O], {}, 'full'],
+    ['a missing entry counts as occupied (the stricter side)', [O], {}, 'full'],
+    ['an occupying old record without a nonce: lane 0, as before this slice (the p29-G guard decides)', [F, O, F, F], { legacyOccupied: true }, '0w'],
+  ];
+  for (const [name, classes, options, want] of table) {
+    const got = show(lanes.allocateRootLane(classes, options));
+    check(`allocateRootLane: ${name}`, got === want, `got ${got}`);
+  }
+
+  check('reservationEnded: included, moved past, place used and dropped end it; waiting, held and both unchecked states keep it',
+    ['included', 'moved-past', 'place-used', 'dropped'].every(lanes.reservationEnded) &&
+      !['waiting', 'held', 'unchecked-young', 'unchecked-old'].some(lanes.reservationEnded));
+  const T1 = '0x' + 'c1'.repeat(20);
+  const R = (native, tokens = []) => ({ native: String(native), tokens });
+  const on = (key, seq, reserve) => ({ nonceKey: String(key), nonce: String((BigInt(key) << 64n) | BigInt(seq)), ...(reserve ? { reserve } : {}) });
+  const entries = [
+    { record: on(0, 7, R(100, [{ contract: T1, amount: '5' }])), state: 'waiting' },
+    { record: on(1, 0, R(10)), state: 'held' },
+    { record: on(2, 0, R(1000)), state: 'included' },
+    { record: on(3, 0, R(1000)), state: 'dropped' },
+    { record: on(3, 1, R(1000)), state: 'place-used' },
+    { record: { reserve: R(7) }, state: 'unchecked-young' },
+    { record: on(1, 1), state: 'waiting' },
+  ];
+  const sum = (except) => {
+    const r = lanes.sumReservations(entries, except);
+    return `${r.native}|${[...r.tokens].map(([c, a]) => `${c}:${a}`).join(',')}`;
+  };
+  check('sumReservations: only records whose reservation has not ended, tokens added per contract; an old record without a reservation adds nothing',
+    sum(null) === `117|${T1}:5`, sum(null));
+  check('sumReservations: the new operation\'s own lane is left out (a record without a nonce never is)',
+    sum(0n) === '17|' && sum(1n) === `107|${T1}:5`, `${sum(0n)} / ${sum(1n)}`);
+  check('availableAfterReservation: the balance less the reservation, never below zero',
+    lanes.availableAfterReservation(10n, 3n) === 7n && lanes.availableAfterReservation(5n, 7n) === 0n && lanes.availableAfterReservation(5n, 0n) === 5n);
+  check('recordReservation: null for a record without one; the stored strings read back',
+    lanes.recordReservation({}) === null && lanes.recordReservation({ reserve: R(9, [{ contract: T1, amount: '2' }]) })?.tokens.get(T1) === 2n);
+
+  // The stored shape (pending-transactions.ts): strict, and optional.
+  const now = Date.now();
+  const stored = (reserve) => JSON.stringify({ version: 1, records: [{
+    kind: 'userop', chain: CHAIN, userOpHash: H(0x71), sender: SENDER.toLowerCase(), owner: owner.address.toLowerCase(), sentAt: now,
+    resend: null, origin: 'send', nonceKey: '1', nonce: String((1n << 64n) | 3n), ...(reserve === undefined ? {} : { reserve }),
+  }] });
+  const parses = (reserve) => {
+    const reg = pending.parseRegistry(stored(reserve));
+    return reg.readOnly === false && reg.records.length === 1;
+  };
+  check('the registry keeps a record with a reservation, and an old record without one is still valid',
+    parses(R(5, [{ contract: T1, amount: '3' }])) && parses(undefined) && parses(R(5)) && parses(R(0, [{ contract: T1, amount: '1' }])) &&
+      pending.parseRegistry(stored(R(5, [{ contract: T1, amount: '3' }]))).records[0].reserve?.tokens[0]?.amount === '3');
+  const invalid = [
+    ['an extra key', { native: '5', tokens: [], x: 1 }],
+    ['a native amount that is not a canonical decimal', R('05')],
+    ['a negative native amount', R('-5')],
+    ['a contract in upper case', R(0, [{ contract: T1.toUpperCase().replace('0X', '0x'), amount: '1' }])],
+    ['the same contract twice', R(0, [{ contract: T1, amount: '1' }, { contract: T1, amount: '2' }])],
+    ['a zero token amount', R(1, [{ contract: T1, amount: '0' }])],
+    ['five tokens', R(1, [1, 2, 3, 4, 5].map((i) => ({ contract: '0x' + String(i).repeat(40), amount: '1' })))],
+    ['nothing set aside', R(0)],
+    ['tokens not a list', { native: '1', tokens: {} }],
+  ];
+  for (const [name, reserve] of invalid) check(`the registry refuses a reservation with ${name}`, !parses(reserve));
+  check('reservationOf: merges a token named twice (any case), leaves out zero amounts, stores nothing for an empty reservation',
+    JSON.stringify(pending.reservationOf({ native: 4n, tokens: [{ contract: T1.toUpperCase().replace('0X', '0x'), amount: 2n }, { contract: T1, amount: 3n }, { contract: TOKEN, amount: 0n }] })) ===
+      JSON.stringify({ reserve: { native: '4', tokens: [{ contract: T1, amount: '5' }] } }) &&
+      Object.keys(pending.reservationOf({ native: 0n, tokens: [] })).length === 0 && Object.keys(pending.reservationOf(undefined)).length === 0);
+
+  // What a quote sets aside (aa.ts aaQuoteReservation).
+  const call = (value) => ({ to: RECIPIENT, value, data: new Uint8Array(0) });
+  const res = (q) => JSON.stringify(aa.aaQuoteReservation(q), (_k, v) => (typeof v === 'bigint' ? v.toString() : v));
+  check('aaQuoteReservation: the coin sent plus the displayed fee; a sponsored fee is not the account\'s; the token spent and a token fee\'s worst case',
+    res({ calls: [call(5n), call(6n)], fee: 3n, sponsored: false }) === '{"native":"14","tokens":[]}' &&
+      res({ calls: [call(5n)], fee: 3n, sponsored: true }) === '{"native":"5","tokens":[]}' &&
+      res({ calls: [call(0n)], fee: 3n, sponsored: false, tokenSpend: { contract: TOKEN, amount: 9n, symbol: 'TKN' } }) === `{"native":"3","tokens":[{"contract":"${TOKEN}","amount":"9"}]}` &&
+      res({ calls: [call(0n)], fee: 3n, sponsored: false, tokenGas: { token: T1, maxTokenCharge: 4n } }) === `{"native":"0","tokens":[{"contract":"${T1}","amount":"4"}]}` &&
+      aa.aaQuoteReservation({ calls: [call(0n)], fee: 0n, sponsored: true }) === undefined);
+
+  // sendAa's check of the signed operation for a quote on a root lane.
+  const op = (nonce) => ({ nonce, maxFeePerGas: 1n, maxPriorityFeePerGas: 1n });
+  const throwsName = (fn) => { try { fn(); return null; } catch (e) { return e; } };
+  const okGuard = () => undefined;
+  const wrongPlace = throwsName(() => aa.rootLaneSignGuard({ key: 1n, pinnedNonce: null }, okGuard)(op(7n)));
+  const moved = throwsName(() => aa.rootLaneSignGuard({ key: 0n, pinnedNonce: 7n }, okGuard)(op(8n)));
+  const feeFirst = throwsName(() => aa.rootLaneSignGuard({ key: 1n, pinnedNonce: null }, () => { throw new Error('fee guard'); })(op(7n)));
+  check('rootLaneSignGuard: the signed nonce must be on the quote\'s lane and, pinned, exactly the pinned nonce; signedFeeGuard runs first',
+    wrongPlace?.message === en['aa.lanes.wrongPlace'] && aa.isAaLaneRefusalError(moved) && moved.reason === 'resend-moved' && feeFirst?.message === 'fee guard' &&
+      throwsName(() => aa.rootLaneSignGuard({ key: 1n, pinnedNonce: null }, okGuard)(op((1n << 64n) | 3n))) === null);
+  check('aaResendNeedsSameWay (the USDC-fee and passkey paths): refused only for a pin on root lanes 1 to 3',
+    aa.aaResendNeedsSameWay(null) === null && aa.aaResendNeedsSameWay({ sender: SENDER, nonceKey: 0n, nonce: 7n }) === null &&
+      aa.aaResendNeedsSameWay({ sender: SENDER, nonceKey: 5n << 64n, nonce: (5n << 128n) }) === null &&
+      [1n, 2n, 3n].every((k) => aa.aaResendNeedsSameWay({ sender: SENDER, nonceKey: k, nonce: k << 64n })?.reason === 'resend-same-way'));
+}
+
+console.log('\ncheck-lanes: 6b. slice p29-H: parallel sends end to end (aa.ts over a fake node and bundler, the real pending registry)');
+const LANES = { sendScreen: true };
+const BAL = 10n ** 18n;
+/**
+ * A deployed account on a fresh fake chain, with this phone's registry. `kb`
+ * is a bundle that says it is a Kernel v3.3 account: its spec is the
+ * SimpleAccount one of bundleOn (the fake chain serves that factory), which
+ * changes nothing that is checked here (eligibility reads only the account
+ * type and whether the spec has its own nonce key; the operation's encoding
+ * is not under test). `sb` is the same account as a SimpleAccount bundle,
+ * which is never eligible.
+ */
+function parallelEnv(mod = aa, pendingModule = pending) {
+  const st = memStore();
+  const ch = fakeChain();
+  ch.state.store = st;
+  ch.state.deployed = true;
+  const stop = mod.addAaBroadcastRecorder(pendingModule.pendingUserOpBroadcastRecorder(st));
+  const sb = bundleOn(ch, mod);
+  return { store: st, chain: ch, stop, sb, kb: { ...sb, accountType: 'kernel-v3.3' } };
+}
+const keyOf = (op) => lanes.laneKeyOfNonce(BigInt(op.nonce));
+const errOf = (p) => p.then(() => null, (e) => e);
+/** Four Send-screen sends while each earlier one still waits, then a fifth quote; on `mod` (an aa.ts copy). */
+async function fourThenFifth(mod = aa, pendingModule = pending) {
+  const env = parallelEnv(mod, pendingModule);
+  const out = { env, quotes: [], keys: [], estimateKeys: [], errors: [], fifth: null, fifthEstimates: 0 };
+  try {
+    for (let i = 0; i < 4; i++) {
+      const before = env.chain.state.estimates.length;
+      const q = await mod.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT + BigInt(i), { lanes: LANES }).catch((e) => e);
+      if (q instanceof Error) {
+        out.errors.push(q);
+        out.keys.push('error');
+        continue;
+      }
+      out.quotes.push(q);
+      out.keys.push(q.rootLane?.key);
+      const e = (await errOf(mod.checkAaQuoteBeforeApproval(env.kb.bundler, q))) ?? (await errOf(mod.sendAa(env.kb, owner, q, { kind: 'send' })));
+      if (e) out.errors.push(e);
+      out.estimateKeys.push(env.chain.state.estimates.slice(before).map(keyOf));
+    }
+    const before = env.chain.state.estimates.length;
+    out.fifth = await errOf(mod.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT + 9n, { lanes: LANES }));
+    out.fifthEstimates = env.chain.state.estimates.length - before;
+    return out;
+  } finally {
+    env.stop();
+  }
+}
+{
+  const r = await fourThenFifth();
+  const [q0, q1, q2, q3] = r.quotes;
+  check('four Send-screen sends while each earlier one waits: lanes 0, 1, 2, 3 in turn, nothing refused', r.keys.join() === '0,1,2,3' && r.errors.length === 0, `${r.keys.join()} ${r.errors.map((e) => e.message).join(' | ')}`);
+  check('the first (nothing waiting): lane 0, no Review line, the deposit counted as read', q0?.rootLane?.alongsideWaiting === false && q0.rootLane.depositAsZero === false && aa.aaQuoteAlongsideNotice(q0) === null);
+  check('the others: beside a waiting one, the Review line (exact English), the deposit counted as zero',
+    [q1, q2, q3].every((q) => q?.rootLane?.alongsideWaiting === true && q.rootLane.depositAsZero === true && aa.aaQuoteAlongsideNotice(q) === en['aa.lanes.alongside']) &&
+      en['aa.lanes.alongside'] === 'An earlier operation from this account is still waiting to be included. This one goes out alongside it, and either of them may be included first.');
+  check('each quote\'s registered lane (used by the check before the device prompt) is its own root lane',
+    r.quotes.every((q, i) => aa.aaQuoteLane(q)?.key === BigInt(i)));
+  check('the estimate is asked with the lane\'s own nonce at the quote, the check before the prompt and the send (never lane 0\'s for lanes 1 to 3)',
+    r.estimateKeys.length === 4 && r.estimateKeys.every((keys, i) => keys.length === 3 && keys.every((k) => k === BigInt(i))), JSON.stringify(r.estimateKeys.map((k) => k.map(String))));
+  const sent = r.env.chain.state.sent.map((op) => BigInt(op.nonce));
+  check('signed and sent on lanes 0 to 3 with each lane\'s next sequence (lane 0 at 7, the others at 0)',
+    sent.length === 4 && sent[0] === 7n && sent[1] === 1n << 64n && sent[2] === 2n << 64n && sent[3] === 3n << 64n, sent.map(String).join());
+  const recs = opsIn(r.env.store);
+  check('each record stores its lane and nonce from the signed operation, and what it sets aside (amount plus displayed fee)',
+    recs.length === 4 && recs.every((rec, i) => rec.nonceKey === String(i) && rec.nonce === sent[i].toString() &&
+      rec.reserve?.native === String(AMOUNT + BigInt(i) + r.quotes[i].fee) && rec.reserve.tokens.length === 0));
+  check('a fifth while four wait: refused before any estimate, with the cap sentence (exact English); nothing sent',
+    aa.isAaLaneRefusalError(r.fifth) && r.fifth.reason === 'full' && r.fifth.message === en['aa.lanes.full'] && r.fifthEstimates === 0 && r.env.chain.state.sent.length === 4,
+    String(r.fifth?.message));
+  const d = aa.describeAaError(r.fifth, { accountType: 'kernel-v3.3', deployed: true, sender: SENDER });
+  check('describeAaError: the cap title and sentence, no "nonce" or "lane"',
+    d?.title === en['aa.lanes.fullTitle'] && d.title === 'Four operations from this account are already waiting.' && d.detail === en['aa.lanes.full'] && !/nonce|lane/i.test(d.title + d.detail));
+  // Lane 0's operation is included: lane 0 is free again, the others still wait.
+  r.env.chain.state.sequence = 8n;
+  const stop = aa.addAaBroadcastRecorder(pending.pendingUserOpBroadcastRecorder(r.env.store));
+  const again = await aa.prepareAaSend(r.env.kb, owner.address, RECIPIENT, AMOUNT, { lanes: LANES });
+  check('lane 0\'s operation included: the next send takes lane 0 again, beside the three still waiting (deposit counted as zero)',
+    again.rootLane?.key === 0n && again.rootLane.alongsideWaiting === true && again.rootLane.depositAsZero === true);
+  check('…and its reservation ended: only the three waiting operations are set aside',
+    again.reservedForWaiting === [1, 2, 3].reduce((s, i) => s + AMOUNT + BigInt(i) + r.quotes[i].fee, 0n));
+  for (const k of [1n, 2n, 3n]) r.env.chain.state.lanes.set(k, 1n);
+  const quiet = await aa.prepareAaSend(r.env.kb, owner.address, RECIPIENT, AMOUNT, { lanes: LANES });
+  check('all included: lane 0, no Review line, nothing set aside, the deposit counted as read',
+    quiet.rootLane?.key === 0n && quiet.rootLane.alongsideWaiting === false && quiet.rootLane.depositAsZero === false && quiet.reservedForWaiting === undefined && aa.aaQuoteAlongsideNotice(quiet) === null);
+  stop();
+}
+{
+  // The lane is never switched silently: a second quote reviewed for the
+  // same lane is refused once the first one took it.
+  const env = parallelEnv();
+  try {
+    await aa.sendAa(env.kb, owner, await aa.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT, { lanes: LANES }), { kind: 'send' });
+    const qa = await aa.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT + 1n, { lanes: LANES });
+    const qb = await aa.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT + 2n, { lanes: LANES });
+    await aa.sendAa(env.kb, owner, qa, { kind: 'send' });
+    const sentBefore = env.chain.state.sent.length;
+    const pre = await errOf(aa.checkAaQuoteBeforeApproval(env.kb.bundler, qb));
+    const e = await errOf(aa.sendAa(env.kb, owner, qb, { kind: 'send' }));
+    check('two quotes reviewed for lane 1; once the first is sent, the second is refused before the prompt and at sendAa (busy), never moved to lane 2',
+      qa.rootLane?.key === 1n && qb.rootLane?.key === 1n && aa.isAaLaneBusyError(pre) && pre.reason === 'busy' && aa.isAaLaneBusyError(e) &&
+        env.chain.state.sent.length === sentBefore);
+  } finally {
+    env.stop();
+  }
+}
+{
+  // The deposit counted as zero (the engine's RootLaneOption.depositAsZero).
+  const env = parallelEnv();
+  env.chain.state.deposit = 10n ** 17n;
+  try {
+    const q0 = await aa.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT, { lanes: LANES });
+    await aa.sendAa(env.kb, owner, q0, { kind: 'send' });
+    const q1 = await aa.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT + 1n, { lanes: LANES });
+    await aa.checkAaQuoteBeforeApproval(env.kb.bundler, q1);
+    await aa.sendAa(env.kb, owner, q1, { kind: 'send' });
+    const [s0, s1] = env.chain.state.sent;
+    check('lane 0 with nothing waiting and a deposit that covers the fee: the deposit shown, no top-up headroom (as before this slice)',
+      q0.deposit === 10n ** 17n && q0.depositTopUpHeadroom === 0n && BigInt(s0.verificationGasLimit) === q0.verificationGasLimit);
+    check('lane 1 beside it: the deposit counted as zero (not shown), the top-up headroom in the quote and in the signed operation',
+      q1.deposit === undefined && q1.depositTopUpHeadroom === aa.AA_DEPOSIT_TOPUP_VERIFICATION_GAS &&
+        BigInt(s1.verificationGasLimit) === q1.verificationGasLimit && q1.verificationGasLimit === q0.verificationGasLimit + aa.AA_DEPOSIT_TOPUP_VERIFICATION_GAS,
+      `${q1.depositTopUpHeadroom} ${BigInt(s1.verificationGasLimit)} ${q1.verificationGasLimit}`);
+    check('…and its displayed worst case covers what was signed (signedFeeGuard exact, so it went out)', env.chain.state.sent.length === 2 && q1.fee > q0.fee);
+  } finally {
+    env.stop();
+  }
+}
+/** The balance scenario: 0.6 of 1 coin waits on lane 0, then a send of `second`; on `mod`. */
+async function reservedBalance(mod = aa, pendingModule = pending) {
+  const env = parallelEnv(mod, pendingModule);
+  try {
+    const q0 = await mod.prepareAaSend(env.kb, owner.address, RECIPIENT, 6n * 10n ** 17n, { lanes: LANES });
+    await mod.sendAa(env.kb, owner, q0, { kind: 'send' });
+    const estimatesBefore = env.chain.state.estimates.length;
+    const big = await errOf(mod.prepareAaSend(env.kb, owner.address, RECIPIENT, 5n * 10n ** 17n, { lanes: LANES }));
+    const bigEstimates = env.chain.state.estimates.length - estimatesBefore;
+    const small = await mod.prepareAaSend(env.kb, owner.address, RECIPIENT, 3n * 10n ** 17n, { lanes: LANES });
+    const probe = await mod.prepareAaSend(env.kb, owner.address, RECIPIENT, 1n, { lanes: LANES });
+    const max = await mod.maxAaSendDetails(env.kb, owner.address, RECIPIENT, { lanes: LANES });
+    return { env, q0, big, bigEstimates, small, probe, max, reserved: 6n * 10n ** 17n + q0.fee };
+  } finally {
+    env.stop();
+  }
+}
+{
+  const r = await reservedBalance();
+  const note = en['aa.lanes.reservedNote'].replace('{amount}', `${r.reserved} wei`);
+  check('0.6 of 1 coin waiting: a send of 0.5 is refused before any estimate (the balance less the waiting amount and fee), the note says why (exact English)',
+    r.big?.name === 'AaFundingError' && r.bigEstimates === 0 && r.big.message.endsWith(`\n\n${note}`) &&
+      note === `The balance above leaves out ${r.reserved} wei, set aside for this account’s operations that are still waiting to be included (their amounts and worst-case fees).`,
+    String(r.big?.message));
+  check('…a send of 0.3 is quoted, on lane 1, with what is set aside on the quote', r.small.rootLane?.key === 1n && r.small.reservedForWaiting === r.reserved && r.small.senderBalance === BAL);
+  check('Max leaves out what is set aside: the balance less the waiting amount and fee, less the fee of a 1-wei send on the same lane',
+    r.max.amount === BAL - r.reserved - r.probe.fee, `${r.max.amount} vs ${BAL - r.reserved - r.probe.fee}`);
+}
+{
+  // Reservations of a quote that is not eligible, and their end.
+  const env = parallelEnv();
+  try {
+    const q0 = await aa.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT, { lanes: LANES });
+    await aa.sendAa(env.kb, owner, q0, { kind: 'send' });
+    const q1 = await aa.prepareAaSend(env.kb, owner.address, RECIPIENT, 2n * AMOUNT, { lanes: LANES });
+    await aa.sendAa(env.kb, owner, q1, { kind: 'send' });
+    const simple = await aa.prepareAaSend(env.sb, owner.address, RECIPIENT, AMOUNT, { lanes: LANES });
+    check('a quote that is not eligible (a SimpleAccount) gets no lane but has the waiting operations of OTHER lanes set aside (lane 1\'s; its own lane 0 is the guard\'s)',
+      simple.rootLane === undefined && aa.aaQuoteLane(simple)?.key === 0n && simple.reservedForWaiting === 2n * AMOUNT + q1.fee);
+    env.chain.state.lanes.set(1n, 1n);
+    const afterInclusion = await aa.prepareAaSend(env.sb, owner.address, RECIPIENT, AMOUNT, { lanes: LANES });
+    check('…lane 1\'s operation included: its reservation ends', afterInclusion.reservedForWaiting === undefined);
+    env.chain.state.lanes.set(1n, 0n);
+    ageRecords(env.store, 11 * MIN);
+    env.chain.state.byHash = null;
+    const afterDrop = await aa.prepareAaSend(env.sb, owner.address, RECIPIENT, AMOUNT, { lanes: LANES });
+    check('…dropped (eleven minutes old, the bundler does not report it): its reservation ends too', afterDrop.reservedForWaiting === undefined);
+  } finally {
+    env.stop();
+  }
+}
+{
+  // Token reservations.
+  const env = parallelEnv();
+  env.chain.state.tokenBalance = 1000n;
+  const tok = (amount) => ({ contract: TOKEN, recipient: RECIPIENT, amount, symbol: 'TKN', decimals: 6 });
+  try {
+    const q0 = await aa.prepareAaErc20Send(env.kb, owner.address, tok(600n), { lanes: LANES });
+    await aa.sendAa(env.kb, owner, q0, { kind: 'send' });
+    const rec = opsIn(env.store)[0];
+    check('a token send stores the tokens it spends and its fee in the coin', rec?.reserve?.native === String(q0.fee) && rec.reserve.tokens.length === 1 && rec.reserve.tokens[0].contract === TOKEN && rec.reserve.tokens[0].amount === '600');
+    const estimatesBefore = env.chain.state.estimates.length;
+    const e = await errOf(aa.prepareAaErc20Send(env.kb, owner.address, tok(500n), { lanes: LANES }));
+    check('600 of 1,000 waiting: a send of 500 is refused before any estimate, saying 400 can be sent (exact English)',
+      e instanceof aa.AaReservedShortfallError && e.available === 400n && env.chain.state.estimates.length === estimatesBefore &&
+        e.message === en['aa.lanes.tokenReserved'].replace('{symbol}', 'TKN').replace('{reserved}', '600').replace('{available}', '400') &&
+        aa.describeAaError(e, { accountType: 'kernel-v3.3', deployed: true, sender: SENDER })?.title === en['aa.lanes.reservedTitle']);
+    const max = await aa.maxAaErc20Send(env.kb, owner.address, tok(0n), { lanes: LANES });
+    const ok = await aa.prepareAaErc20Send(env.kb, owner.address, tok(400n), { lanes: LANES });
+    check('the token Max is what is left (400), and 400 is quoted on lane 1', max === 400n && ok.rootLane?.key === 1n);
+  } finally {
+    env.stop();
+  }
+}
+{
+  // Quotes that are not eligible behave exactly as before this slice.
+  const env = parallelEnv();
+  try {
+    await aa.sendAa(env.kb, owner, await aa.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT, { lanes: LANES }), { kind: 'send' });
+    const noOption = await aa.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT + 1n);
+    const simple = await aa.prepareAaSend(env.sb, owner.address, RECIPIENT, AMOUNT + 1n, { lanes: LANES });
+    const a = await errOf(aa.checkAaQuoteBeforeApproval(env.kb.bundler, noOption));
+    const b = await errOf(aa.checkAaQuoteBeforeApproval(env.sb.bundler, simple));
+    check('while lane 0 waits, a Kernel quote made without the Send screen\'s option (every other path) stays on lane 0 and is refused by the p29-G guard',
+      noOption.rootLane === undefined && aa.aaQuoteLane(noOption)?.key === 0n && aa.isAaLaneBusyError(a) && a.reason === 'busy');
+    check('…so is a SimpleAccount quote made with it', simple.rootLane === undefined && aa.aaQuoteLane(simple)?.key === 0n && aa.isAaLaneBusyError(b));
+    check('…and their estimates asked with lane 0\'s nonce, as before', env.chain.state.estimates.slice(-2).every((op) => keyOf(op) === 0n));
+  } finally {
+    env.stop();
+  }
+  const fresh = parallelEnv();
+  try {
+    fresh.chain.state.deployed = false;
+    const q = await aa.prepareAaSend(fresh.kb, owner.address, RECIPIENT, AMOUNT, { lanes: LANES });
+    check('an account not deployed yet (the operation deploys it): no lane, as before', q.rootLane === undefined && aa.aaQuoteLane(q)?.key === 0n);
+  } finally {
+    fresh.stop();
+  }
+}
+/** "Send again": lanes 0, 1 and 2 used, all eleven minutes old, the bundler holding 0 and 1 but not 2; then `then(env, records)`. */
+async function droppedLaneTwo(mod = aa, then) {
+  const env = parallelEnv(mod);
+  try {
+    for (let i = 0; i < 3; i++) {
+      await mod.sendAa(env.kb, owner, await mod.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT + BigInt(i), { lanes: LANES }), { kind: 'send' });
+    }
+    ageRecords(env.store, 11 * MIN);
+    const records = opsIn(env.store);
+    const held = new Set(records.filter((r) => r.nonceKey !== '2').map((r) => r.userOpHash));
+    env.chain.state.byHash = (hash) => (held.has(String(hash).toLowerCase()) ? { userOperation: {} } : null);
+    return await then(env, records);
+  } finally {
+    env.stop();
+  }
+}
+{
+  const r = await droppedLaneTwo(aa, async (env, records) => {
+    const plain = await aa.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT, { lanes: LANES });
+    const dropped = records.find((x) => x.nonceKey === '2');
+    const pin = { sender: SENDER, nonceKey: 2n, nonce: BigInt(dropped.nonce) };
+    const otherAccount = await aa.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT, { lanes: { sendScreen: true, resendOf: { ...pin, sender: OTHER_SENDER } } });
+    const pinned = await aa.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT, { lanes: { sendScreen: true, resendOf: pin } });
+    const sentBefore = env.chain.state.sent.length;
+    await aa.checkAaQuoteBeforeApproval(env.kb.bundler, pinned);
+    await aa.sendAa(env.kb, owner, pinned, { kind: 'send' });
+    const sentNonce = BigInt(env.chain.state.sent[sentBefore].nonce);
+    const sameWay = await errOf(aa.prepareAaSend(env.sb, owner.address, RECIPIENT, AMOUNT, { lanes: { sendScreen: true, resendOf: pin } }));
+    const passkeyPin = await errOf(aa.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT, { lanes: { sendScreen: true, resendOf: { sender: SENDER, nonceKey: 5n << 64n, nonce: 5n << 128n } } }));
+    return { plain, pinned, pin, sentNonce, sameWay, passkeyPin, otherAccount };
+  });
+  check('a dropped operation on lane 2 (lanes 0 and 1 held, lane 3 free): the next send reuses lane 2 first, so the dropped one can no longer go through',
+    r.plain.rootLane?.key === 2n && r.plain.rootLane.alongsideWaiting === true);
+  check('"Send again" pinned to it: lane 2, signed for exactly the dropped operation\'s nonce', r.pinned.rootLane?.key === 2n && r.pinned.rootLane.pinnedNonce === r.pin.nonce && r.sentNonce === r.pin.nonce);
+  check('…the same pin on a quote that cannot take lane 2 (a SimpleAccount): refused before any estimate, "send it again the way it was first sent"',
+    aa.isAaLaneRefusalError(r.sameWay) && r.sameWay.reason === 'resend-same-way' && r.sameWay.message === en['aa.lanes.resendSameWay']);
+  check('…a pin on a key that is not a root lane (a passkey\'s) on the owner path: refused the same way',
+    aa.isAaLaneRefusalError(r.passkeyPin) && r.passkeyPin.reason === 'resend-same-way');
+  check('…a pin for another account is ignored', r.otherAccount.rootLane?.key === 2n && r.otherAccount.rootLane.pinnedNonce === null);
+  const moved = await droppedLaneTwo(aa, async (env, records) => {
+    const dropped = records.find((x) => x.nonceKey === '2');
+    env.chain.state.lanes.set(2n, 1n);
+    const before = env.chain.state.estimates.length;
+    const e = await errOf(aa.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT, { lanes: { sendScreen: true, resendOf: { sender: SENDER, nonceKey: 2n, nonce: BigInt(dropped.nonce) } } }));
+    return { e, estimates: env.chain.state.estimates.length - before };
+  });
+  check('"Send again" once the dropped operation\'s place was used: refused before any estimate (exact English), nothing signed',
+    aa.isAaLaneRefusalError(moved.e) && moved.e.reason === 'resend-moved' && moved.e.message === en['aa.lanes.resendMoved'] && moved.estimates === 0 &&
+      en['aa.lanes.resendMoved'].endsWith('Nothing was signed or sent. Check Activity before you send it again.'));
+}
+
+console.log('\ncheck-lanes: 6c. slice p29-H: where it is wired (source)');
+{
+  const src = (rel) => readFileSync(join(APP_ROOT, rel), 'utf8');
+  const send = src('src/screens/SendScreen.tsx');
+  check('the Send screen passes its lane option to exactly the owner smart-account quote and Max (four calls)',
+    (send.match(/lanes: sendScreenLanes\(\)/g) ?? []).length === 4 &&
+      /maxAaErc20Send\(\s*bundle,[\s\S]{0,400}\{ lanes: sendScreenLanes\(\) \}/.test(send) && send.includes('maxAaSendDetails(bundle, account.address, validation.normalized, { lanes: sendScreenLanes() })') &&
+      /prepareAaErc20Send\(\s*bundle,[\s\S]{0,400}\{ lanes: sendScreenLanes\(\) \}/.test(send) && /prepareAaSend\(bundle, account\.address, validation\.normalized, amount, \{[\s\S]{0,120}lanes: sendScreenLanes\(\),/.test(send));
+  check('the passkey and USDC-fee paths refuse a "Send again" from lanes 1 to 3 before quoting (and before Max)',
+    (send.match(/aaResendNeedsSameWay\(aaResendPin\(\)\)/g) ?? []).length === 3);
+  check('no other file passes the Send screen\'s option', ['src/wallet/passkeys.ts', 'src/wallet/token-gas.ts', 'src/wallet/cold-aa.ts', 'src/screens/SwapScreen.tsx', 'src/wallet/sessions.ts']
+    .every((rel) => !src(rel).includes('sendScreen: true')));
+  check('the Review shows the line for a parallel send', send.includes('aaQuoteAlongsideNotice(quote)'));
+  const pt = src('src/components/PendingTransactions.tsx');
+  check('"Send again" carries the dropped operation\'s place, and keeps a lane 1 to 3 record listed (so its place is offered first)',
+    pt.includes('nonceKey: record.nonceKey, nonce: record.nonce') && /if \(own === null \|\| own\.key <= 0n \|\| own\.key >= BigInt\(MAX_WAITING_PER_ACCOUNT\)\) \{\s*await forgetUserOperation/.test(pt) &&
+      src('src/screens/ActivityScreen.tsx').includes('resendOf: prefill.resendOf'));
+  const aaSrc = src('src/wallet/aa.ts');
+  check('sendAa passes the quote\'s lane to the engine with the deposit rule, and checks the signed nonce after signedFeeGuard',
+    aaSrc.includes('...(lane ? { rootLane: { nonceKey: lane.key, depositAsZero: lane.depositAsZero } } : {}),') &&
+      aaSrc.includes('beforeSign: lane ? rootLaneSignGuard(lane, feeGuard) : feeGuard,') && aaSrc.includes('const feeGuard = signedFeeGuard(fees, quote.sponsored ? 0n : quote.fee);'));
+  check('the pre-prompt comparison uses the signing limits with the deposit counted as zero for such a quote',
+    aaSrc.includes('}, lane?.depositAsZero === true ? depositAsZeroSigningLimits(bundle.client) : bundle.client);'));
+}
+
+console.log('\ncheck-lanes: 6d. slice p29-H: mutants');
+{
+  // MH1: the lowest free lane off by one.
+  const { aaM, lanesM } = await aaOnMutantLanes(
+    "  for (let i = 0; i < MAX_WAITING_PER_ACCOUNT; i++) {\n    if (classOf(i) === 'free')",
+    "  for (let i = 1; i < MAX_WAITING_PER_ACCOUNT; i++) {\n    if (classOf(i) === 'free')",
+  );
+  const r = await fourThenFifth(aaM);
+  check('MH1 caught: the lowest free lane off by one, the first send no longer goes on lane 0 (the "lanes 0, 1, 2, 3" check fails)', r.keys.join() !== '0,1,2,3', r.keys.join());
+  check('MH1 caught by the allocation table too', lanesM.allocateRootLane(['free', 'free', 'free', 'free']).key !== 0n);
+}
+{
+  // MH2: a dropped lane not preferred.
+  const { aaM } = await aaOnMutantLanes(
+    "    if (classOf(i) === 'dropped') return { kind: 'lane', key: BigInt(i), reusesDropped: true, othersWaiting: othersWaiting(i) };\n",
+    '',
+  );
+  const key = await droppedLaneTwo(aaM, async (env) => (await aaM.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT, { lanes: LANES })).rootLane?.key);
+  check('MH2 caught: without the dropped-first rule the next send takes free lane 3 and leaves the dropped one able to go through', key === 3n, String(key));
+}
+{
+  // MH3: a cap of five.
+  const { aaM } = await aaOnMutantLanes('export const MAX_WAITING_PER_ACCOUNT = ROOT_LANE_COUNT;', 'export const MAX_WAITING_PER_ACCOUNT = ROOT_LANE_COUNT + 1;');
+  const r = await fourThenFifth(aaM);
+  check('MH3 caught: with a cap of five the fifth quote is not refused with the cap sentence (the "a fifth while four wait" check fails)',
+    !(aaM.isAaLaneRefusalError(r.fifth) && r.fifth.reason === 'full'), String(r.fifth?.message));
+}
+{
+  // MH4: the reservation left out of the balance check.
+  const m = await importMutant('src/wallet/aa.ts', '  const balance = availableAfterReservation(senderBalance, reserved.native);', '  const balance = senderBalance;');
+  const r = await reservedBalance(m);
+  check('MH4 caught: without the reservation in the balance check the 0.5 send is quoted while 0.6 waits', r.big === null || r.big?.name !== 'AaFundingError');
+}
+{
+  // MH5: the reservation left out of Max.
+  const m = await importMutant('src/wallet/aa.ts', 'const available = availableAfterReservation(probe.senderBalance, probe.reservedForWaiting ?? 0n);', 'const available = probe.senderBalance;');
+  const r = await reservedBalance(m);
+  check('MH5 caught: without it Max offers the waiting operation\'s amount and fee again', r.max.amount === BAL - r.probe.fee);
+}
+{
+  // MH5b: the reservation not stored with the record.
+  const pm = await importMutant('src/wallet/pending-transactions.ts', '    ...reservationOf(event.reserve),\n', '');
+  const r = await reservedBalance(aa, pm);
+  check('MH5b caught: a record without its reservation sets nothing aside (the 0.5 send is quoted)', r.big === null);
+}
+{
+  // MH6: an ineligible send given a lane (every path treated as the Send screen's).
+  const m = await importMutant('src/wallet/aa.ts', '      sendScreen: options.lanes?.sendScreen === true,', '      sendScreen: true,');
+  const env = parallelEnv(m);
+  try {
+    await m.sendAa(env.kb, owner, await m.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT), { kind: 'send' });
+    const q = await m.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT + 1n);
+    const e = await errOf(m.checkAaQuoteBeforeApproval(env.kb.bundler, q));
+    check('MH6 caught: a quote of another path goes out beside the waiting one instead of being refused (the "stays on lane 0" check fails)', q.rootLane?.key === 1n && e === null);
+  } finally {
+    env.stop();
+  }
+}
+{
+  // MH6b: eligibility that ignores the account type.
+  const { aaM } = await aaOnMutantLanes("    (f.accountType === 'kernel-v3.3' || f.accountType === 'kernel-7702') &&\n", '');
+  const env = parallelEnv(aaM);
+  try {
+    await aaM.sendAa(env.sb, owner, await aaM.prepareAaSend(env.sb, owner.address, RECIPIENT, AMOUNT), { kind: 'send' });
+    const q = await aaM.prepareAaSend(env.sb, owner.address, RECIPIENT, AMOUNT + 1n, { lanes: LANES });
+    check('MH6b caught: a SimpleAccount quote given lane 1 (the SimpleAccount check fails)', q.rootLane?.key === 1n);
+  } finally {
+    env.stop();
+  }
+}
+{
+  // MH7: the estimate asked with lane 0's nonce at the quote.
+  const m = await importMutant('src/wallet/aa.ts',
+    '  const nonce = lane !== null && lane.key !== ROOT_LANE_KEY ? await bundle.client.getNonce(owner, { rootLane: lane.key }) : nonceRead;',
+    '  const nonce = nonceRead;');
+  const r = await fourThenFifth(m);
+  check('MH7 caught: the quote\'s estimate asked with lane 0\'s nonce for lanes 1 to 3 (the "lane\'s own nonce" check fails)',
+    r.estimateKeys.slice(1).some((keys) => keys.some((k) => k === 0n)), JSON.stringify(r.estimateKeys.map((k) => k.map(String))));
+}
+{
+  // MH7b: the same at the check before the device prompt.
+  const m = await importMutant('src/wallet/aa.ts', '      bundle.client.getNonce(owner, lane !== null ? { rootLane: lane.key } : {}),', '      bundle.client.getNonce(owner),');
+  const r = await fourThenFifth(m);
+  check('MH7b caught: the pre-prompt estimate asked with lane 0\'s nonce (the same check fails)',
+    r.estimateKeys.slice(1).some((keys) => keys.some((k) => k === 0n)), JSON.stringify(r.estimateKeys.map((k) => k.map(String))));
+}
+{
+  // MH8: the deposit counted as read beside a waiting operation.
+  const m = await importMutant('src/wallet/aa.ts', '  const deposit = lane?.depositAsZero === true ? 0n : depositRead;', '  const deposit = depositRead;');
+  const env = parallelEnv(m);
+  env.chain.state.deposit = 10n ** 17n;
+  try {
+    await m.sendAa(env.kb, owner, await m.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT, { lanes: LANES }), { kind: 'send' });
+    const q1 = await m.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT + 1n, { lanes: LANES });
+    const e = await errOf(m.checkAaQuoteBeforeApproval(env.kb.bundler, q1));
+    check('MH8 caught: the quote leaves out the headroom the engine signs on lane 1, so the check before the prompt refuses the fee (the deposit check fails)',
+      q1.depositTopUpHeadroom === 0n && e?.name === 'AaFeeRoseError', String(e?.message));
+  } finally {
+    env.stop();
+  }
 }
 
 console.log(`\ncheck-lanes: ${passed} passed, ${failed} failed (${mutantCount} mutant files)`);

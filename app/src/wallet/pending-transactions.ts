@@ -202,7 +202,28 @@ export interface PendingUserOpRecord {
    */
   nonceKey?: string;
   nonce?: string;
+  /**
+   * Slice p29-H: what the operation sets aside while it waits, so a send made
+   * beside it cannot spend the same funds (wallet/lanes.ts sumReservations):
+   * `native` is the coin its calls send plus its displayed worst-case fee (0
+   * for the fee when a paymaster pays it), in wei; `tokens` what it spends of
+   * each token (lower-case contract, base units), a token-paid fee's worst
+   * case included. Decimal strings, at most MAX_RESERVED_TOKENS tokens, each
+   * contract once. Absent in every record stored before this slice (which
+   * then sets nothing aside), and when the operation sends nothing and pays
+   * no fee of its own.
+   */
+  reserve?: StoredReservation;
 }
+
+/** PendingUserOpRecord.reserve as stored (slice p29-H). */
+export interface StoredReservation {
+  native: string;
+  tokens: { contract: string; amount: string }[];
+}
+
+/** The most tokens one stored reservation names (a token send whose fee is paid in another token names two). */
+export const MAX_RESERVED_TOKENS = 4;
 
 /** Every submission path a stored record may name (the strict parse accepts only these). */
 export const USEROP_ORIGINS: readonly AaOperationKind[] = [
@@ -581,6 +602,11 @@ function validUserOp(r: Record<string, unknown>): PendingUserOpRecord | null {
     if (!validNoncePair(r.nonceKey, r.nonce)) return null;
     keys.push('nonceKey', 'nonce');
   }
+  // Slice p29-H: one more optional key, checked as strictly as the rest.
+  if ('reserve' in r) {
+    if (!validReservation(r.reserve)) return null;
+    keys.push('reserve');
+  }
   if (Object.keys(r).length !== keys.length || !keys.every((k) => k in r)) return null;
   if (typeof r.chain !== 'string' || !CHAIN.test(r.chain)) return null;
   if (typeof r.userOpHash !== 'string' || !HASH.test(r.userOpHash)) return null;
@@ -617,6 +643,60 @@ function validNoncePair(nonceKey: unknown, nonce: unknown): boolean {
   const key = BigInt(nonceKey);
   const full = BigInt(nonce);
   return key <= MAX_UINT192 && full <= MAX_UINT256 && full >> 64n === key;
+}
+
+/**
+ * A stored reservation (PendingUserOpRecord.reserve, slice p29-H): exactly the
+ * keys `native` and `tokens`; `native` a canonical decimal uint256; `tokens`
+ * an array of at most MAX_RESERVED_TOKENS entries, each exactly `contract`
+ * (a lower-case address, no contract twice) and `amount` (a canonical
+ * decimal uint256 above zero); and something set aside (a native amount above
+ * zero or at least one token), since an empty reservation is never stored.
+ */
+function validReservation(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const r = value as Record<string, unknown>;
+  if (Object.keys(r).length !== 2 || !('native' in r) || !('tokens' in r)) return false;
+  const uint = (v: unknown): v is string => typeof v === 'string' && DECIMAL.test(v) && v.length <= 78 && BigInt(v) <= MAX_UINT256;
+  if (!uint(r.native)) return false;
+  if (!Array.isArray(r.tokens) || r.tokens.length > MAX_RESERVED_TOKENS) return false;
+  const seen = new Set<string>();
+  for (const t of r.tokens as unknown[]) {
+    if (typeof t !== 'object' || t === null || Array.isArray(t)) return false;
+    const x = t as Record<string, unknown>;
+    if (Object.keys(x).length !== 2 || typeof x.contract !== 'string' || !ADDRESS.test(x.contract) || seen.has(x.contract)) return false;
+    if (!uint(x.amount) || x.amount === '0') return false;
+    seen.add(x.contract);
+  }
+  return r.native !== '0' || r.tokens.length > 0;
+}
+
+/**
+ * The record's reservation from what an operation sets aside (slice p29-H),
+ * or nothing when it sets nothing aside or anything is out of range, so a
+ * record keeps its earlier shape rather than failing the strict parse.
+ * Amounts of the same token are added together; zero token amounts are left
+ * out.
+ */
+export function reservationOf(
+  reserve: { native: bigint; tokens: readonly { contract: string; amount: bigint }[] } | undefined,
+): { reserve: StoredReservation } | Record<string, never> {
+  if (!reserve || typeof reserve.native !== 'bigint' || reserve.native < 0n || reserve.native > MAX_UINT256) return {};
+  const tokens = new Map<string, bigint>();
+  for (const t of reserve.tokens) {
+    if (typeof t.amount !== 'bigint' || t.amount < 0n || typeof t.contract !== 'string') return {};
+    const contract = t.contract.toLowerCase();
+    if (!ADDRESS.test(contract)) return {};
+    if (t.amount > 0n) tokens.set(contract, (tokens.get(contract) ?? 0n) + t.amount);
+  }
+  if (tokens.size > MAX_RESERVED_TOKENS || [...tokens.values()].some((v) => v > MAX_UINT256)) return {};
+  if (reserve.native === 0n && tokens.size === 0) return {};
+  return {
+    reserve: {
+      native: reserve.native.toString(),
+      tokens: [...tokens].map(([contract, amount]) => ({ contract, amount: amount.toString() })),
+    },
+  };
 }
 
 /**
@@ -963,6 +1043,8 @@ export async function recordPendingUserOperationBeforeBroadcast(
     ...(event.gasEstimate === 'pre-checked' ? { gasEstimate: 'pre-checked' as const } : {}),
     // Slice p29-G: the nonce the operation was signed for (lanes.ts).
     ...noncePairOf(event.nonce),
+    // Slice p29-H: what it sets aside while it waits (lanes.ts sumReservations).
+    ...reservationOf(event.reserve),
   };
   if (!validateRecord(full)) return 'failed';
   let state: BroadcastRecordState = 'created';
@@ -1019,12 +1101,14 @@ export function pendingUserOpBroadcastRecorder(store: PendingStore = AsyncStorag
  * p28-emu2) a `gasEstimate` of 'pre-checked' is kept when either has it.
  */
 export async function recordPendingUserOperation(
-  record: Omit<PendingUserOpRecord, 'kind' | 'sentAt' | 'origin' | 'gasEstimate' | 'nonceKey' | 'nonce'> & {
+  record: Omit<PendingUserOpRecord, 'kind' | 'sentAt' | 'origin' | 'gasEstimate' | 'nonceKey' | 'nonce' | 'reserve'> & {
     sentAt?: number;
     origin?: AaOperationKind;
     gasEstimate?: 'pre-checked';
     /** Slice p29-G: the full nonce the operation was signed for, when the caller has it. */
     nonce?: bigint;
+    /** Slice p29-H: what the operation sets aside while it waits, when the caller has it. */
+    reserve?: { native: bigint; tokens: readonly { contract: string; amount: bigint }[] };
   },
   store: PendingStore = AsyncStorage,
   nowMs: number = Date.now(),
@@ -1040,6 +1124,7 @@ export async function recordPendingUserOperation(
     origin: record.origin ?? 'send',
     ...(record.gasEstimate === 'pre-checked' ? { gasEstimate: 'pre-checked' as const } : {}),
     ...noncePairOf(record.nonce),
+    ...reservationOf(record.reserve),
   };
   if (!validateRecord(full)) return false;
   try {
@@ -1063,6 +1148,8 @@ export async function recordPendingUserOperation(
               ...(full.nonce === undefined && earlier.nonce !== undefined && earlier.nonceKey !== undefined
                 ? { nonceKey: earlier.nonceKey, nonce: earlier.nonce }
                 : {}),
+              // Slice p29-H: likewise the reservation.
+              ...(full.reserve === undefined && earlier.reserve !== undefined ? { reserve: earlier.reserve } : {}),
             }
           : full;
         return [...records.filter((r) => !same(r)), merged];
@@ -1099,6 +1186,7 @@ export function pendingUserOpRecorder(
         origin: event.kind,
         ...(event.gasEstimate === 'pre-checked' ? { gasEstimate: 'pre-checked' as const } : {}),
         ...(event.nonce !== undefined ? { nonce: event.nonce } : {}),
+        ...(event.reserve !== undefined ? { reserve: event.reserve } : {}),
       },
       store,
       event.sentAt,

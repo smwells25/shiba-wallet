@@ -2558,9 +2558,10 @@ await (async () => {
     // too little, so Review lowered the amount and the sentence blamed a fee
     // rise that did not happen (the per-gas fee is the same MAXFEE).
     const aaSourceForProbe = readFileSync(new URL('../src/wallet/aa.ts', import.meta.url), 'utf8');
-    const probeAnchor = '    probe = await prepareAaSend(bundle, ownerAddress, to, AA_MAX_PROBE_VALUE_WEI);';
+    // Slice p29-H: the probe passes the Send screen's lane option on.
+    const probeAnchor = '    probe = await prepareAaSend(bundle, ownerAddress, to, AA_MAX_PROBE_VALUE_WEI, laneOption);';
     if (!aaSourceForProbe.includes(probeAnchor)) throw new Error('mutation anchor not found: the Max probe');
-    const zeroProbe = await importMutant('src/wallet/aa.ts', aaSourceForProbe.replace(probeAnchor, '    probe = await prepareAaSend(bundle, ownerAddress, to, 0n);'));
+    const zeroProbe = await importMutant('src/wallet/aa.ts', aaSourceForProbe.replace(probeAnchor, '    probe = await prepareAaSend(bundle, ownerAddress, to, 0n, laneOption);'));
     const oldMax = await zeroProbe.maxAaSend(valueAwareBundle(), owner.address, RECIPIENT);
     const oldQuote = await prepareAaSend(valueAwareBundle(), owner.address, RECIPIENT, oldMax, { fromMax: true });
     check('MUTANT (the zero-value Max probe) is caught: it reserves the zero-value fee, and Review lowers the amount with the false "the network fee rose" sentence at an unchanged per-gas fee',
@@ -2685,11 +2686,12 @@ await (async () => {
   check('SendScreen keeps a separate lastAaMax record (with the smart-account reservation), cleared on every Max tap',
     /const lastAaMax = useRef<LastAaMaxResult \| null>\(null\);/.test(send) && /lastEvmMax\.current = null;\s*\n\s*lastAaMax\.current = null;/.test(send));
   check('…set only after the smart-account native Max (not the passkey or token path), with what Max reserved',
-    /const details = await maxAaSendDetails\(bundle, account\.address, validation\.normalized\);\s*max = details\.amount;[\s\S]{0,500}lastAaMax\.current = \{[\s\S]{0,200}reserved: details\.reserved,/.test(send));
+    /const details = await maxAaSendDetails\(bundle, account\.address, validation\.normalized, \{ lanes: sendScreenLanes\(\) \}\);\s*max = details\.amount;[\s\S]{0,500}lastAaMax\.current = \{[\s\S]{0,200}reserved: details\.reserved,/.test(send));
   check('…and the reservation passed to prepareAaSend only while the form holds that Max figure',
     /prepareAaSend\(bundle, account\.address, validation\.normalized, amount, \{[\s\S]{0,600}amountIsLastMax\(lastAaMax\.current, \{[\s\S]{0,200}\}\) && lastAaMax\.current\?\.reserved\s*\? \{ maxReserved: lastAaMax\.current\.reserved \}/.test(send));
   check('…and passed as fromMax only to prepareAaSend',
-    /prepareAaSend\(bundle, account\.address, validation\.normalized, amount, \{\s*fromMax: amountIsLastMax\(lastAaMax\.current,/.test(send));
+    // Slice p29-H: the Send screen's lane option comes first (with its comment).
+    /prepareAaSend\(bundle, account\.address, validation\.normalized, amount, \{\s*\/\/ Slice p29-H[^\n]*\n\s*lanes: sendScreenLanes\(\),\s*fromMax: amountIsLastMax\(lastAaMax\.current,/.test(send));
   check('the confirm shows aaMaxAdjustmentSentence for a lowered smart-account Max', /quote\.kind === 'aa' && quote\.maxAdjustment[\s\S]{0,200}aaMaxAdjustmentSentence\(quote,/.test(send));
 })();
 
@@ -3104,8 +3106,9 @@ await (async () => {
     check('MUTANT (the margin removed) is caught: growth of 17 gas is refused after the prompt (reason gas)',
       noMargin.r?.name === 'AaFeeRoseError' && noMargin.r.reason === 'gas' && noMargin.mb.state.sends === 0);
     const bareGuard = await grownSend(await mutant(
-      '          beforeSign: signedFeeGuard(fees, quote.sponsored ? 0n : quote.fee),',
-      '          beforeSign: signedFeeGuard(fees, quote.sponsored ? 0n : quote.gasMargin.estimateGasTotal * quote.maxFeePerGas),',
+      // Slice p29-H: the guard is built once before the call (the anchor follows; the mutant is unchanged).
+      '    const feeGuard = signedFeeGuard(fees, quote.sponsored ? 0n : quote.fee);',
+      '    const feeGuard = signedFeeGuard(fees, quote.sponsored ? 0n : quote.gasMargin.estimateGasTotal * quote.maxFeePerGas);',
     ));
     check('MUTANT (signedFeeGuard compared with the bare estimate) is caught: growth inside the margin is refused (reason gas)',
       bareGuard.r?.name === 'AaFeeRoseError' && bareGuard.r.reason === 'gas' && bareGuard.mb.state.sends === 0);

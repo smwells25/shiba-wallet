@@ -1029,7 +1029,13 @@ export function ActivityScreen({ navigation, route }: Props) {
           navigation.navigate('Send', {
             chainId: EVM_CHAIN_ID,
             ...(prefill.tokenId ? { tokenId: prefill.tokenId } : {}),
-            request: { recipient: prefill.recipient, amountText: prefill.amountText, lines: prefill.lines },
+            request: {
+              recipient: prefill.recipient,
+              amountText: prefill.amountText,
+              lines: prefill.lines,
+              // Slice p29-H: the dropped operation's place, so the new one takes it.
+              ...(prefill.resendOf ? { resendOf: prefill.resendOf } : {}),
+            },
           });
         }}
       />

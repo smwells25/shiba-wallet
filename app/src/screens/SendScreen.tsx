@@ -87,6 +87,10 @@ import {
   aaMaxAdjustmentSentence,
   aaQuoteHasPrePromptEstimate,
   aaQuoteLaneNotice,
+  aaQuoteAlongsideNotice,
+  aaResendNeedsSameWay,
+  type AaResendPin,
+  type AaSendScreenLanes,
   aaWorstCaseSentence,
   checkAaQuoteBeforeApproval,
   aaPreviewNote,
@@ -391,6 +395,30 @@ export function SendScreen({ route, navigation }: Props) {
       current = false;
     };
   }, [quote]);
+  // Slice p29-H: "Send again" of a dropped smart-account operation arrives
+  // with that operation's place (route.params.request.resendOf); the
+  // smart-account quote is pinned to it, so the new operation takes the
+  // dropped one's place. Only for the same network and owner; cleared once a
+  // send was accepted.
+  const [resendPinParam, setResendPinParam] = useState(route.params.request?.resendOf ?? null);
+  const aaResendPin = (): AaResendPin | null => {
+    if (!resendPinParam || !account) return null;
+    if (resendPinParam.chain !== evmChain.caip2 || resendPinParam.owner.toLowerCase() !== account.address.toLowerCase()) {
+      return null;
+    }
+    try {
+      return { sender: resendPinParam.sender, nonceKey: BigInt(resendPinParam.nonceKey), nonce: BigInt(resendPinParam.nonce) };
+    } catch {
+      return null;
+    }
+  };
+  // The prepareAaCalls option of the Send screen's own smart-account send
+  // (aa.ts AaSendScreenLanes): an eligible quote may go out beside an
+  // earlier operation that is still waiting.
+  const sendScreenLanes = (): AaSendScreenLanes => {
+    const pin = aaResendPin();
+    return pin ? { sendScreen: true, resendOf: pin } : { sendScreen: true };
+  };
   const [result, setResult] = useState<SendResult | null>(null);
   // Contacts (phase 6 item 4) for the ACTIVE network of this slot (the
   // endpoint's network.chainId — 'eip155:11155111' in Sepolia test mode),
@@ -1072,6 +1100,8 @@ export function SendScreen({ route, navigation }: Props) {
           // Network fee in USDC: native Max = the smart account's full ETH
           // balance (no ETH pays for gas); USDC Max = its USDC balance minus
           // the worst-case fee; another token's Max = its full balance.
+          const sameWay = aaResendNeedsSameWay(aaResendPin());
+          if (sameWay) throw sameWay;
           const tbundle = buildAaBundle(start.url);
           if (token) {
             max = await maxAaTokenGasErc20Send(
@@ -1104,6 +1134,8 @@ export function SendScreen({ route, navigation }: Props) {
         if (passkeyActive) {
           // Passkey path: the passkey's own quote (nonce key, stub, padding)
           // prices the fee; tokens use the full token balance.
+          const sameWay = aaResendNeedsSameWay(aaResendPin());
+          if (sameWay) throw sameWay;
           const pbundle = await buildPasskeyBundle(start.url);
           const pkAccount = pbundle.passkey.record.account;
           if (token) {
@@ -1127,16 +1159,21 @@ export function SendScreen({ route, navigation }: Props) {
         }
         const bundle = buildAaBundle(start.url);
         if (token) {
-          max = await maxAaErc20Send(bundle, account.address, {
-            contract: token.assetId.reference,
-            recipient: validation.normalized,
-            symbol: token.symbol,
-            decimals: token.decimals,
-            chainCaip2: token.assetId.chainId,
-          });
+          max = await maxAaErc20Send(
+            bundle,
+            account.address,
+            {
+              contract: token.assetId.reference,
+              recipient: validation.normalized,
+              symbol: token.symbol,
+              decimals: token.decimals,
+              chainCaip2: token.assetId.chainId,
+            },
+            { lanes: sendScreenLanes() },
+          );
           if (max <= 0n) throw new Error(`The smart account's ${token.symbol} balance is zero.`);
         } else {
-          const details = await maxAaSendDetails(bundle, account.address, validation.normalized);
+          const details = await maxAaSendDetails(bundle, account.address, validation.normalized, { lanes: sendScreenLanes() });
           max = details.amount;
           if (max <= 0n) throw new Error('The smart account balance cannot cover the network fee.');
           // What the smart-account Max reserved for the fee (aa.ts
@@ -1378,6 +1415,12 @@ export function SendScreen({ route, navigation }: Props) {
         // from the bundler as well as the node, and charging a bundler
         // refusal to the node endpoint would be wrong. They quote through
         // the endpoint resolved just now and are pinned to it like the rest.
+        // Slice p29-H: "Send again" of an operation that went out beside a
+        // waiting one cannot take its place with a fee paid in USDC or with
+        // the passkey signer (they never go out beside another), so it is
+        // refused before any quote rather than risking both being included.
+        const sameWay = tokenGasActive || passkeyActive ? aaResendNeedsSameWay(aaResendPin()) : null;
+        if (sameWay) throw sameWay;
         if (tokenGasActive) {
           // Network fee in USDC. Circle's paymaster is quoted WITHOUT a
           // bundler estimate (the estimation stub needs a permit signed by
@@ -1453,15 +1496,22 @@ export function SendScreen({ route, navigation }: Props) {
         const bundle = buildAaBundle(start.url);
         aaBundle.current = bundle;
         next = token
-          ? await prepareAaErc20Send(bundle, account.address, {
-              contract: token.assetId.reference,
-              recipient: validation.normalized,
-              amount,
-              symbol: token.symbol,
-              decimals: token.decimals,
-              chainCaip2: token.assetId.chainId,
-            })
+          ? await prepareAaErc20Send(
+              bundle,
+              account.address,
+              {
+                contract: token.assetId.reference,
+                recipient: validation.normalized,
+                amount,
+                symbol: token.symbol,
+                decimals: token.decimals,
+                chainCaip2: token.assetId.chainId,
+              },
+              { lanes: sendScreenLanes() },
+            )
           : await prepareAaSend(bundle, account.address, validation.normalized, amount, {
+              // Slice p29-H: the Send screen's own send may go out beside a waiting one.
+              lanes: sendScreenLanes(),
               fromMax: amountIsLastMax(lastAaMax.current, {
                 text: amountText,
                 from: account.address,
@@ -1760,6 +1810,8 @@ export function SendScreen({ route, navigation }: Props) {
         const { userOpHash } = await signWith(route.params.chainId, quotedFrom, (signer) =>
           sendAa(bundle, signer, quote, { kind: 'send', resend: resendFor(quote) }),
         );
+        // Slice p29-H: the "Send again" pin is used up by this send.
+        setResendPinParam(null);
         setAaResult({ userOpHash, receiptState: 'pending', success: null, txHash: null });
         setPhase('success');
         // Poll for the receipt in the background; the success screen shows
@@ -2197,6 +2249,10 @@ export function SendScreen({ route, navigation }: Props) {
           </Text>
         )}
         {laneNotice && laneNotice.quote === quote ? <WarningBox>{laneNotice.text}</WarningBox> : null}
+        {/* Slice p29-H: the send goes out beside an earlier operation that is still waiting. */}
+        {quote.kind === 'aa' && aaQuoteAlongsideNotice(quote) ? (
+          <Text style={[styles.hint, { color: theme.textMuted }]}>{aaQuoteAlongsideNotice(quote)}</Text>
+        ) : null}
 
         {phase === 'sending' ? (
           <View style={styles.center}>

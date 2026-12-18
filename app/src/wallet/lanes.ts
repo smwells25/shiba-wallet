@@ -33,14 +33,24 @@
  * components/PendingTransactions.tsx (Activity's pending card). It answers
  * one question for now, "is this lane occupied by an operation of this
  * phone?", and classifies a record whose place was used by another
- * operation. The lanes slice adds allocation next to these names (the lowest
- * free lane, a dropped operation's lane first, the cap of waiting operations
- * per account); nothing here allocates a lane, and every operation still goes
- * out on the key it uses today.
+ * operation.
+ *
+ * SLICE p29-H (phase 29 item 2, approved by the Chairperson on 2026-12-18):
+ * parallel sends from the Send screen. Below the p29-G rules, this module
+ * also decides, still without any network of its own:
+ *  - which sends may use a root lane other than 0 (laneEligible);
+ *  - which root lane a send gets (rootLaneClass, allocateRootLane): a lane
+ *    whose records of this phone are only 'dropped' first, then the lowest
+ *    free lane, and a refusal when all ROOT_LANE_COUNT (four) lanes hold a
+ *    waiting operation;
+ *  - what the account's waiting operations have set aside (the record's
+ *    `reserve`, recordReservation, reservationEnded, sumReservations), so the
+ *    next quote and the Max button leave it out of the balance.
  */
 import type { PendingUserOpRecord } from './pending-transactions.ts';
-import type { AaOperationKind } from './aa.ts';
+import type { AaAccountType, AaOperationKind } from './aa.ts';
 import { USEROP_UNKNOWN_AFTER_MS } from './pending-transactions.ts';
+import { ROOT_LANE_COUNT } from '@shiba-wallet/chains-evm';
 
 /** The nonce key of the root lane: Kernel's root validator, and the only key of the other account types. */
 export const ROOT_LANE_KEY = 0n;
@@ -306,4 +316,217 @@ export function laneVerdict<R>(states: readonly { record: R; state: LaneRecordSt
  */
 export function placeUsedByAnother(record: Pick<PendingUserOpRecord, 'nonceKey' | 'nonce'>, laneSequence: bigint): boolean {
   return recordLaneNonce(record) !== null && laneRecordState({ nonceKey: record.nonceKey, nonce: record.nonce, sentAt: 0 }, { laneSequence, receipt: false, bundlerReports: false }, 0) === 'place-used';
+}
+
+// ---------------------------------------------------------------------------
+// Slice p29-H: parallel sends from the Send screen
+// ---------------------------------------------------------------------------
+
+/**
+ * The most operations of one account that may wait at the same time, one per
+ * root lane: the nonce keys 0 to 3 (the engine's ROOT_LANE_COUNT, approved as
+ * the cap by the Chairperson on 2026-12-18). Allocation never offers a key at
+ * or above it, and the engine refuses one.
+ */
+export const MAX_WAITING_PER_ACCOUNT = ROOT_LANE_COUNT;
+
+/**
+ * What decides whether a smart-account quote may go out on a root lane
+ * other than 0 (laneEligible). Every field is what the quote itself was made
+ * with; the caller reads nothing extra for it.
+ */
+export interface LaneEligibilityFacts {
+  /** True only for a quote the Send screen made for its own send (prepareAaCalls option `lanes`). */
+  sendScreen: boolean;
+  accountType: AaAccountType;
+  /** The account has code: a deployed Kernel, or an EOA already delegated with EIP-7702. */
+  deployed: boolean;
+  /** The operation carries an EIP-7702 authorization (it upgrades the account). */
+  eip7702Upgrade: boolean;
+  /** An ERC-7677 paymaster sponsors the gas. */
+  sponsored: boolean;
+  /** The fee is paid in a token through a token paymaster (either source). */
+  tokenGas: boolean;
+  /** The operation is signed by a passkey. */
+  passkey: boolean;
+  /** The signing spec chooses its own nonce key (getNonceKey). */
+  specHasOwnKey: boolean;
+  /** The operation is prepared for an off-line signer. */
+  cold: boolean;
+}
+
+/**
+ * True when a quote may use a root lane other than 0 (slice p29-H, the
+ * approved design): a self-paid send from the Send screen, from a deployed
+ * Kernel v3.3 account (recovered ones included: they validate on the same
+ * root validator) or an already delegated EIP-7702 account. Never a
+ * multi-signature account (another account type), a token-paid fee, a
+ * sponsored operation, a passkey or any spec with its own nonce key, an
+ * off-line signature, an operation that deploys the account, or one that
+ * carries an EIP-7702 authorization. A quote that is not eligible goes out
+ * exactly as before this slice: on the spec's own key (lane 0 for an owner
+ * operation), under the p29-G guard.
+ *
+ * WHY THE EXCLUSIONS. Sponsored and token-paid fees: how a paymaster treats
+ * two waiting operations of one account was not observed (slice p29-C,
+ * UNVERIFIED), so they stay out. Passkey and other own-key specs: their
+ * operations already run on their own lane. Off-line signing: the signature
+ * is made elsewhere for a nonce fixed at Show. Deployment and the EIP-7702
+ * authorization: they change the account itself, and a later operation on
+ * another lane could be included before them.
+ */
+export function laneEligible(f: LaneEligibilityFacts): boolean {
+  return (
+    f.sendScreen &&
+    (f.accountType === 'kernel-v3.3' || f.accountType === 'kernel-7702') &&
+    f.deployed &&
+    !f.eip7702Upgrade &&
+    !f.sponsored &&
+    !f.tokenGas &&
+    !f.passkey &&
+    !f.specHasOwnKey &&
+    !f.cold
+  );
+}
+
+/**
+ * One root lane as allocation sees it, from the states of this phone's
+ * records on it (laneRecordState):
+ *  - 'occupied' a record occupies it ('waiting', 'held') or a young record
+ *               could not be checked ('unchecked-young'): the guard would
+ *               refuse an operation on it;
+ *  - 'dropped'  not occupied, and at least one record on it is 'dropped':
+ *               that operation could still be included until another
+ *               operation takes its place;
+ *  - 'free'     anything else (no record, or records that are included,
+ *               place-used, moved past or 'unchecked-old').
+ */
+export type RootLaneClass = 'free' | 'dropped' | 'occupied';
+
+/** The class of one root lane from the states of this phone's records on it (see RootLaneClass). */
+export function rootLaneClass(states: readonly LaneRecordState[]): RootLaneClass {
+  if (states.some((s) => stateOccupiesLane(s) || s === 'unchecked-young')) return 'occupied';
+  if (states.some((s) => s === 'dropped')) return 'dropped';
+  return 'free';
+}
+
+/**
+ * Where a parallel-eligible send goes:
+ *  - 'lane': the root lane `key`; `reusesDropped` when its record is
+ *    'dropped' (the new operation takes that place, so the dropped one can
+ *    never be included and pay a second time); `othersWaiting` when another
+ *    root lane of the account is occupied (the Review line says the send
+ *    goes out beside an earlier one, and the deposit counts as zero);
+ *  - 'full': every root lane is occupied (MAX_WAITING_PER_ACCOUNT operations
+ *    wait): refused before any prompt.
+ */
+export type LaneAllocation =
+  | { kind: 'lane'; key: bigint; reusesDropped: boolean; othersWaiting: boolean }
+  | { kind: 'full' };
+
+/**
+ * The root lane for a parallel-eligible send, from the class of each root
+ * lane (index = nonce key, MAX_WAITING_PER_ACCOUNT entries; a missing entry
+ * counts as 'occupied', the stricter side):
+ *  1. the lowest lane whose class is 'dropped' (reusing its place is what
+ *     invalidates the dropped operation);
+ *  2. else the lowest 'free' lane (so a user who never sends in parallel
+ *     always gets lane 0, as before this slice);
+ *  3. else 'full'.
+ * `legacyOccupied`: an occupying record stored before records carried a
+ * nonce (its lane is not known, ./lanes.ts recordIsOnLane counts it on every
+ * owner lane): lane 0 is returned, so the operation behaves exactly as
+ * before this slice and the p29-G guard decides.
+ */
+export function allocateRootLane(
+  classes: readonly RootLaneClass[],
+  options: { legacyOccupied?: boolean } = {},
+): LaneAllocation {
+  const classOf = (i: number): RootLaneClass => classes[i] ?? 'occupied';
+  const othersWaiting = (key: number) =>
+    Array.from({ length: MAX_WAITING_PER_ACCOUNT }, (_v, i) => i).some((i) => i !== key && classOf(i) === 'occupied');
+  if (options.legacyOccupied === true) return { kind: 'lane', key: ROOT_LANE_KEY, reusesDropped: false, othersWaiting: othersWaiting(0) };
+  for (let i = 0; i < MAX_WAITING_PER_ACCOUNT; i++) {
+    if (classOf(i) === 'dropped') return { kind: 'lane', key: BigInt(i), reusesDropped: true, othersWaiting: othersWaiting(i) };
+  }
+  for (let i = 0; i < MAX_WAITING_PER_ACCOUNT; i++) {
+    if (classOf(i) === 'free') return { kind: 'lane', key: BigInt(i), reusesDropped: false, othersWaiting: othersWaiting(i) };
+  }
+  return { kind: 'full' };
+}
+
+/**
+ * What one operation of this phone sets aside while it waits (the record's
+ * `reserve`, pending-transactions.ts): `native` is the coin it sends plus its
+ * displayed worst-case fee (0 for the fee when a paymaster pays it), in wei;
+ * `tokens` what it spends of each token (lower-case contract → base units),
+ * a token-paid fee's worst case included.
+ */
+export interface LaneReservation {
+  native: bigint;
+  tokens: ReadonlyMap<string, bigint>;
+}
+
+/** No reservation at all. */
+export const NO_RESERVATION: LaneReservation = { native: 0n, tokens: new Map() };
+
+/**
+ * The reservation a record stores, or null when it stores none (every record
+ * written before this slice, and operations that send nothing and pay no
+ * fee of their own). The registry's strict parse has already checked the
+ * shape; anything unreadable here counts as no reservation.
+ */
+export function recordReservation(record: Pick<PendingUserOpRecord, 'reserve'>): LaneReservation | null {
+  const r = record.reserve;
+  if (!r) return null;
+  try {
+    const tokens = new Map<string, bigint>();
+    for (const t of r.tokens) tokens.set(t.contract.toLowerCase(), (tokens.get(t.contract.toLowerCase()) ?? 0n) + BigInt(t.amount));
+    return { native: BigInt(r.native), tokens };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * True when a record in `state` no longer sets anything aside: it was
+ * included ('included', or 'moved-past', which means included or its place
+ * used), its place was used by another operation ('place-used'), or it is
+ * 'dropped' (the approved rule: a reservation ends when its record is
+ * included, place-used or dropped). Every other state keeps it, the
+ * unchecked ones included (the stricter side).
+ */
+export function reservationEnded(state: LaneRecordState): boolean {
+  return state === 'included' || state === 'moved-past' || state === 'place-used' || state === 'dropped';
+}
+
+/**
+ * The sum of what this phone's records set aside, over the records whose
+ * reservation has not ended, leaving out the records on `exceptKey` (the
+ * lane the new operation itself goes out on: a record still occupying it
+ * makes the guard refuse the new one anyway, and one that does not occupy it
+ * holds nothing the new operation could add to). A record without a stored
+ * nonce has no known lane and is never left out.
+ */
+export function sumReservations(
+  entries: readonly { record: Pick<PendingUserOpRecord, 'reserve' | 'nonceKey' | 'nonce'>; state: LaneRecordState }[],
+  exceptKey: bigint | null,
+): LaneReservation {
+  let native = 0n;
+  const tokens = new Map<string, bigint>();
+  for (const { record, state } of entries) {
+    if (reservationEnded(state)) continue;
+    const own = recordLaneNonce(record);
+    if (exceptKey !== null && own !== null && own.key === exceptKey) continue;
+    const r = recordReservation(record);
+    if (!r) continue;
+    native += r.native;
+    for (const [contract, amount] of r.tokens) tokens.set(contract, (tokens.get(contract) ?? 0n) + amount);
+  }
+  return { native, tokens };
+}
+
+/** `balance` less `reserved`, never below zero. */
+export function availableAfterReservation(balance: bigint, reserved: bigint): bigint {
+  return balance > reserved ? balance - reserved : 0n;
 }

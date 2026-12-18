@@ -283,6 +283,88 @@ export function signedGasLimits(
   return out;
 }
 
+/**
+ * Root lanes (phase 29 item 2, slice p29-H): the nonce keys 0 to
+ * ROOT_LANE_COUNT - 1 on which the owner's operations of an account WITHOUT
+ * its own nonce key (no SmartAccountSpec.getNonceKey) may be signed, so that
+ * up to ROOT_LANE_COUNT of them can wait in a bundler at the same time.
+ *
+ * Why these keys reach the same validator as key 0: an EntryPoint v0.7 nonce
+ * is `key << 64 | sequence` and each key has its own sequence
+ * (NonceManager). Kernel v3.3 reads its validation mode and type from the top
+ * two bytes of the key, then a 20-byte identifier, then a 2-byte parallel key
+ * (see ./kernel-account.ts, "Validation routing and signature"); type 0x00
+ * is the root validator whatever the other bytes hold, so the integer keys 1
+ * to 3 differ from key 0 only in that parallel key. Live on 2026-12-18
+ * (docs/phases/phase-29.md, slice p29-E) a deployed Kernel v3.3 account on
+ * Ethereum Sepolia had operations on keys 0 to 3 accepted and included
+ * through ZeroDev's bundler. Which callers may use a lane above 0 is the
+ * caller's decision; the engine only refuses what it can see is wrong (a
+ * spec with its own key, a key outside the range, a deployment or an
+ * EIP-7702 authorization above lane 0).
+ */
+export const ROOT_LANE_COUNT = 4;
+
+/** Refusal of a root-lane option for a spec that chooses its own nonce key (getNonceKey: a passkey, a session, a guardian). */
+export const ROOT_LANE_OWN_KEY_REFUSAL =
+  'This account signer chooses its own nonce key, so its operation cannot be placed on a root lane. Nothing was signed.';
+
+/** Refusal of a root-lane option outside nonce keys 0 to ROOT_LANE_COUNT - 1. */
+export const ROOT_LANE_RANGE_REFUSAL = `A root lane is a nonce key from 0 to ${ROOT_LANE_COUNT - 1}. Nothing was signed.`;
+
+/**
+ * Refusal of a root lane above 0 for an operation that would deploy the
+ * account or carry an EIP-7702 authorization: those change the account itself
+ * and are signed only on lane 0, where a later operation cannot overtake them.
+ */
+export const ROOT_LANE_DEPLOYMENT_REFUSAL =
+  'An operation that deploys the account or carries an EIP-7702 authorization is signed only on root lane 0. Nothing was signed.';
+
+/**
+ * The nonce key of root lane `lane` (0 to ROOT_LANE_COUNT - 1), or a throw
+ * (ROOT_LANE_RANGE_REFUSAL) for anything else: a negative, fractional or
+ * larger number, or a value that is not a number at all.
+ */
+export function rootLaneNonceKey(lane: number | bigint): bigint {
+  let key: bigint | null = null;
+  if (typeof lane === 'bigint') key = lane;
+  else if (typeof lane === 'number' && Number.isSafeInteger(lane)) key = BigInt(lane);
+  if (key === null || key < 0n || key >= BigInt(ROOT_LANE_COUNT)) throw new Error(ROOT_LANE_RANGE_REFUSAL);
+  return key;
+}
+
+/**
+ * The root-lane option of sendCalls and estimateBeforeSigning (slice p29-H).
+ * Absent: exactly the previous behaviour (the spec's own key, or key 0).
+ *
+ * `depositAsZero`: decide the deposit top-up headroom (see
+ * depositTopUpVerificationGas) as if the account's EntryPoint deposit were
+ * zero, without reading it, so the headroom is always added to a self-paid
+ * operation when one is configured. It is always on above lane 0, and a
+ * caller may turn it on for lane 0 too. Why: the headroom is decided on the
+ * deposit read at 'latest', but while another operation of the same account
+ * waits in a bundler, the EntryPoint will take that operation's prefund from
+ * the same deposit first (v0.7 _validatePrepayment deducts the prefund from
+ * the deposit and _postExecution credits back only the unused part), and the
+ * waiting operations are included in no fixed order (slice p29-E, run q2:
+ * keys 0, 1, 3, 2). So a deposit that covers this operation when it is
+ * signed may not cover it when it is validated; the account then sends
+ * missingAccountFunds during validation, which is the case the headroom
+ * exists for (Rundler refused such operations without it, see
+ * depositTopUpVerificationGas). Unused verification gas is not charged, so
+ * the cost is only a higher worst-case prefund.
+ */
+export interface RootLaneOption {
+  nonceKey: bigint;
+  depositAsZero?: boolean;
+}
+
+/** A RootLaneOption checked against the client's spec (resolveRootLane). */
+interface ResolvedRootLane {
+  nonceKey: bigint;
+  depositAsZero: boolean;
+}
+
 /** getNonce(address,uint192) selector on the EntryPoint (nonce manager). */
 const GET_NONCE_SELECTOR = keccak_256(utf8ToBytes('getNonce(address,uint192)')).slice(0, 4);
 /** balanceOf(address) selector on the EntryPoint (StakeManager deposit). */
@@ -432,12 +514,30 @@ export class SmartAccountClient {
   }
 
   /**
-   * Reads the account's ERC-4337 nonce from the EntryPoint, for the spec's
-   * nonce key (getNonceKey) or key 0 when the spec has none.
+   * A root-lane option checked against this client's spec (slice p29-H), or
+   * null when none was given. Refused, before any request: a spec with its
+   * own nonce key (ROOT_LANE_OWN_KEY_REFUSAL) and a key outside the root
+   * lanes (ROOT_LANE_RANGE_REFUSAL). Above lane 0 the deposit is always
+   * treated as zero (RootLaneOption.depositAsZero).
    */
-  async getNonce(owner: DerivedAccount): Promise<bigint> {
+  private resolveRootLane(option: RootLaneOption | undefined): ResolvedRootLane | null {
+    if (option === undefined) return null;
+    if (this.config.spec.getNonceKey) throw new Error(ROOT_LANE_OWN_KEY_REFUSAL);
+    const nonceKey = rootLaneNonceKey(option.nonceKey);
+    return { nonceKey, depositAsZero: nonceKey > 0n || option.depositAsZero === true };
+  }
+
+  /**
+   * Reads the account's ERC-4337 nonce from the EntryPoint, for the spec's
+   * nonce key (getNonceKey) or key 0 when the spec has none. With
+   * `options.rootLane` (slice p29-H), for that root lane instead; refused for
+   * a spec with its own key and for a key outside the root lanes, before any
+   * request.
+   */
+  async getNonce(owner: DerivedAccount, options: { rootLane?: bigint } = {}): Promise<bigint> {
+    const lane = options.rootLane === undefined ? null : this.resolveRootLane({ nonceKey: options.rootLane });
     const sender = await this.getAddress(owner);
-    const key = this.config.spec.getNonceKey ? this.config.spec.getNonceKey(owner) : 0n;
+    const key = lane ? lane.nonceKey : this.config.spec.getNonceKey ? this.config.spec.getNonceKey(owner) : 0n;
     if (key < 0n || key >= 1n << 192n) throw new Error('Nonce key must be a uint192');
     const data = new Uint8Array(4 + 32 + 32);
     data.set(GET_NONCE_SELECTOR, 0);
@@ -486,12 +586,23 @@ export class SmartAccountClient {
    * headroom. buildUnsignedOperation itself calls this, so a caller that
    * asks it about an estimate gets the limits the client signs for that
    * estimate. Reads the deposit only; signs nothing.
+   *
+   * `options.depositAsZero` (slice p29-H, RootLaneOption.depositAsZero): the
+   * deposit is not read and counts as zero, so the headroom is added whenever
+   * one is configured and there is no paymaster client. Absent or false:
+   * exactly the previous behaviour.
    */
-  async gasLimitsForEstimate(op: UserOperation, gas: GasEstimate): Promise<UserOperation> {
+  async gasLimitsForEstimate(
+    op: UserOperation,
+    gas: GasEstimate,
+    options: { depositAsZero?: boolean } = {},
+  ): Promise<UserOperation> {
     const topUpHeadroom = this.config.depositTopUpVerificationGas ?? 0n;
     const deposit =
       !this.paymasterClient && topUpHeadroom > 0n
-        ? await this.getEntryPointDeposit(op.sender).catch(() => null)
+        ? options.depositAsZero === true
+          ? 0n
+          : await this.getEntryPointDeposit(op.sender).catch(() => null)
         : null;
     return signedGasLimits(op, gas, {
       ...(this.config.gasPaddingPct ? { gasPaddingPct: this.config.gasPaddingPct } : {}),
@@ -534,6 +645,14 @@ export class SmartAccountClient {
    * signed operation's gas limits came from: 'pre-checked' only when the
    * pre-checked estimate replaced an impossible send-time answer, otherwise
    * 'send-time'. It only reports; nothing about the operation depends on it.
+   *
+   * `options.rootLane` (slice p29-H, RootLaneOption): the operation is signed
+   * on that root lane's nonce, read for that key, and the deposit top-up
+   * headroom is decided with the deposit treated as zero above lane 0 (or
+   * when asked). Refused before any request for a spec with its own nonce
+   * key or a key outside the root lanes, and before anything is signed for
+   * an operation above lane 0 that would deploy the account or carry an
+   * EIP-7702 authorization. Omitting it keeps the previous behaviour exactly.
    */
   async sendCalls(
     owner: DerivedAccount,
@@ -544,15 +663,18 @@ export class SmartAccountClient {
       beforeSend?: BeforeSendHook;
       preCheckedEstimate?: PreCheckedGasEstimate;
       nowMs?: () => number;
+      rootLane?: RootLaneOption;
     } = {},
   ): Promise<{ userOpHash: string; userOp: UserOperation; gasEstimateSource: GasEstimateSource }> {
     const spec = this.config.spec;
+    const lane = this.resolveRootLane(options.rootLane);
     const built = await this.buildUnsignedOperation(
       owner,
       calls,
       fees,
       options.beforeSign,
       options.preCheckedEstimate ? { estimate: options.preCheckedEstimate, nowMs: options.nowMs ?? Date.now } : undefined,
+      lane,
     );
     let op = built.op;
 
@@ -578,13 +700,23 @@ export class SmartAccountClient {
    * the EIP-7702 authorization if the spec has one, the deployment state and
    * factory arguments, the sender, the nonce, the zero gas fields, the fees,
    * the spec's stub signature and, with a paymaster, its stub data.
+   *
+   * With a root lane above 0 (slice p29-H) the account must already have
+   * code (a deployed account, or an EOA that already carries a delegation):
+   * that is read FIRST, before an EIP-7702 spec is asked for an
+   * authorization (which it would sign), and an operation that would still
+   * carry factory arguments or an authorization is refused
+   * (ROOT_LANE_DEPLOYMENT_REFUSAL). Lane 0 and no lane: unchanged.
    */
   private async estimationStub(
     owner: DerivedAccount,
     calls: Call[],
     fees: { maxFeePerGas: bigint; maxPriorityFeePerGas: bigint },
+    lane: ResolvedRootLane | null = null,
   ): Promise<UserOperation> {
     const spec = this.config.spec;
+    const aboveLaneZero = lane !== null && lane.nonceKey > 0n;
+    if (aboveLaneZero && !(await this.isDeployed(owner))) throw new Error(ROOT_LANE_DEPLOYMENT_REFUSAL);
     // EIP-7702 senders are EOAs: no factory ever; the delegation (if not yet
     // in place) travels as the op's eip7702Auth tuple instead.
     const eip7702Auth = spec.getEip7702Authorization
@@ -592,10 +724,11 @@ export class SmartAccountClient {
       : undefined;
     const deployed = spec.getEip7702Authorization ? true : await this.isDeployed(owner);
     const factoryArgs = deployed ? undefined : await spec.getFactoryArgs(owner);
+    if (aboveLaneZero && (factoryArgs || eip7702Auth)) throw new Error(ROOT_LANE_DEPLOYMENT_REFUSAL);
 
     let op: UserOperation = {
       sender: await this.getAddress(owner),
-      nonce: await this.getNonce(owner),
+      nonce: await this.getNonce(owner, lane ? { rootLane: lane.nonceKey } : {}),
       ...(factoryArgs
         ? { factory: factoryArgs.factory, factoryData: factoryArgs.factoryData }
         : {}),
@@ -641,15 +774,20 @@ export class SmartAccountClient {
    * permit for its stub, so a caller must not pass a client built with it
    * before the owner is allowed to sign. Refused before any request for an
    * EIP-7702 spec (its authorization is signed while the stub is built).
+   *
+   * `options.rootLane` (slice p29-H): the stub carries that root lane's
+   * nonce, exactly as sendCalls with the same option builds it; refused like
+   * there.
    */
   async estimateBeforeSigning(
     owner: DerivedAccount,
     calls: Call[],
     fees: { maxFeePerGas: bigint; maxPriorityFeePerGas: bigint },
-    options: { nowMs?: () => number } = {},
+    options: { nowMs?: () => number; rootLane?: RootLaneOption } = {},
   ): Promise<PreCheckedGasEstimate> {
     if (this.config.spec.getEip7702Authorization) throw new Error(ESTIMATE_BEFORE_SIGNING_7702_REFUSAL);
-    const op = await this.estimationStub(owner, calls, fees);
+    const lane = this.resolveRootLane(options.rootLane);
+    const op = await this.estimationStub(owner, calls, fees, lane);
     const estimate = await this.bundlerClient.estimateUserOperationGasChecked(
       op,
       this.config.estimateRetries ?? DEFAULT_ESTIMATE_RETRIES,
@@ -672,6 +810,10 @@ export class SmartAccountClient {
    * the final impossible-limit check and `beforeSign`. Returns the
    * operation with the estimation stub still in its signature field, and
    * which estimate its gas limits came from (GasEstimateSource).
+   *
+   * `lane` (slice p29-H, already checked by resolveRootLane): the root lane
+   * the stub's nonce is read for, and whether the deposit top-up headroom is
+   * decided with the deposit treated as zero. Null: unchanged.
    */
   private async buildUnsignedOperation(
     owner: DerivedAccount,
@@ -679,8 +821,9 @@ export class SmartAccountClient {
     fees: { maxFeePerGas: bigint; maxPriorityFeePerGas: bigint },
     beforeSign: ((op: UserOperation) => void | Promise<void>) | undefined,
     preChecked?: { estimate: PreCheckedGasEstimate; nowMs: () => number },
+    lane: ResolvedRootLane | null = null,
   ): Promise<{ op: UserOperation; gasEstimateSource: GasEstimateSource }> {
-    let op = await this.estimationStub(owner, calls, fees);
+    let op = await this.estimationStub(owner, calls, fees, lane);
 
     // An estimate with an impossible (zero) limit is refused and asked for
     // again before anything is padded or signed (gasLimitProblems).
@@ -727,7 +870,7 @@ export class SmartAccountClient {
     // gasLimitsForEstimate / signedGasLimits (moved there unchanged, the
     // same deposit read at the same point), so a wallet's check before its
     // device prompt works out exactly what this would sign.
-    op = await this.gasLimitsForEstimate(op, gas);
+    op = await this.gasLimitsForEstimate(op, gas, lane?.depositAsZero ? { depositAsZero: true } : {});
 
     if (this.paymasterClient) {
       const finalData = await this.paymasterClient.getPaymasterData(

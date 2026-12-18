@@ -14350,7 +14350,19 @@
   "aa.refused.tooManyTitle",
   "aa.refused.tooMany",
   "pending.userop.placeUsed",
-  "pending.userop.couldStillBeIncluded"
+  "pending.userop.couldStillBeIncluded",
+  "aa.lanes.fullTitle",
+  "aa.lanes.full",
+  "aa.lanes.alongside",
+  "aa.lanes.resendMovedTitle",
+  "aa.lanes.resendMoved",
+  "aa.lanes.resendSameWayTitle",
+  "aa.lanes.resendSameWay",
+  "aa.lanes.reservedTitle",
+  "aa.lanes.tokenReserved",
+  "aa.lanes.reservedNote",
+  "aa.lanes.wrongWay",
+  "aa.lanes.wrongPlace"
  ],
  "changed": {
   "activity.note.privacy": {

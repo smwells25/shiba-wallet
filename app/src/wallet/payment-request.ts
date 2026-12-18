@@ -778,4 +778,13 @@ export interface SendRequestPrefill {
   recipient: string;
   amountText: string | null;
   lines: string[];
+  /**
+   * Slice p29-H: set only by Activity's "Send again" for a dropped
+   * smart-account operation whose record stores its nonce: the network
+   * (CAIP-2), the owner and the smart account it was sent from, and its
+   * nonce key and full nonce (decimal strings, as navigation parameters
+   * must be plain values). The Send screen pins its smart-account quote to
+   * that place (aa.ts AaResendPin).
+   */
+  resendOf?: { chain: string; owner: string; sender: string; nonceKey: string; nonce: string };
 }

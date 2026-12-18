@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation';
+import type { SendRequestPrefill } from '../wallet/payment-request';
 import { Button } from '../components';
 import { withShortAddresses } from '../a11y';
 import { useTheme } from '../theme';
@@ -12,7 +13,7 @@ import { requireLocalAuth } from '../wallet/biometric';
 import { useWallet } from '../wallet/WalletContext';
 import { usePrefs } from '../wallet/PrefsContext';
 import { aaGasStandInSentence, getAaConfig, readLaneSequence } from '../wallet/aa';
-import { placeUsedByAnother, recordLaneNonce } from '../wallet/lanes';
+import { MAX_WAITING_PER_ACCOUNT, placeUsedByAnother, recordLaneNonce } from '../wallet/lanes';
 import { listTokens } from '../wallet/tokens';
 import { formatUnits } from '../wallet/balances';
 import { TechnicalDetail } from '../wallet/connectivity';
@@ -400,7 +401,15 @@ export function PendingTransactionsSection({
       Alert.alert('Not opened', 'The bundler could not be asked about the operation just now, so it was not sent again. Try again in a moment.');
       return;
     }
-    await forgetUserOperation({ chain, userOpHash: record.userOpHash }).catch(() => undefined);
+    // Slice p29-H: a dropped operation on a root lane above 0 stays listed,
+    // so the Send screen's lane allocation still sees it and offers its place
+    // first (./lanes.ts allocateRootLane); "Send again" also pins the new
+    // operation to that place (resendPrefill). Any other record is forgotten
+    // here, as before.
+    const own = recordLaneNonce(record);
+    if (own === null || own.key <= 0n || own.key >= BigInt(MAX_WAITING_PER_ACCOUNT)) {
+      await forgetUserOperation({ chain, userOpHash: record.userOpHash }).catch(() => undefined);
+    }
     onSendAgain?.(record);
   };
 
@@ -762,14 +771,29 @@ function ReplacementConfirm({
   );
 }
 
-/** The Send screen's "Send again" pre-fill for a dropped smart-account operation. */
-export function resendPrefill(record: PendingUserOpRecord): { recipient: string; amountText: string; lines: string[]; tokenId: string | null } | null {
+/**
+ * The Send screen's "Send again" pre-fill for a dropped smart-account
+ * operation. Slice p29-H: with the record's own nonce, when it stores one
+ * (`resendOf`), so the new operation is pinned to the dropped one's place.
+ */
+export function resendPrefill(record: PendingUserOpRecord): {
+  recipient: string;
+  amountText: string;
+  lines: string[];
+  tokenId: string | null;
+  resendOf: SendRequestPrefill['resendOf'] | null;
+} | null {
   if (!record.resend) return null;
+  const own = recordLaneNonce(record);
   return {
     recipient: record.resend.recipient,
     amountText: formatUnits(BigInt(record.resend.amount), record.resend.decimals, record.resend.decimals),
     lines: [USEROP_RESEND_LINE],
     tokenId: record.resend.tokenId,
+    resendOf:
+      own !== null && typeof record.nonceKey === 'string' && typeof record.nonce === 'string'
+        ? { chain: record.chain, owner: record.owner, sender: record.sender, nonceKey: record.nonceKey, nonce: record.nonce }
+        : null,
   };
 }
 

@@ -11,11 +11,16 @@ import {
 import {
   ESTIMATE_BEFORE_SIGNING_7702_REFUSAL,
   PRE_CHECKED_ESTIMATE_MAX_AGE_MS,
+  ROOT_LANE_COUNT,
+  ROOT_LANE_DEPLOYMENT_REFUSAL,
+  ROOT_LANE_OWN_KEY_REFUSAL,
+  ROOT_LANE_RANGE_REFUSAL,
   SmartAccountClient,
   addressOnlyOwner,
   needsDepositTopUp,
   preCheckedEstimateMismatch,
   requiredPrefund,
+  rootLaneNonceKey,
   signedGasLimits,
   toEthSignedMessageHash,
   withDepositTopUpHeadroom,
@@ -1418,5 +1423,215 @@ describe('signedGasLimits and gasLimitsForEstimate: the one place an estimate be
     const op = await plain.gasLimitsForEstimate(stub(), GAS);
     expect(op.verificationGasLimit).toBe(GAS.verificationGasLimit);
     expect(t.reads).toEqual([]);
+  });
+});
+
+describe('root lanes: a nonce-key option for an owner operation (phase 29 item 2, slice p29-H)', () => {
+  const balanceOfSelector = toHex(keccak_256(utf8ToBytes('balanceOf(address)')).slice(0, 4));
+  const getNonceSelector = toHex(keccak_256(utf8ToBytes('getNonce(address,uint192)')).slice(0, 4));
+  const iface = new Interface(['function getNonce(address sender, uint192 key)']);
+  const TO = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  const CALLS: Call[] = [{ to: TO, value: 1n, data: new Uint8Array(0) }];
+  // The estimate makeTransports answers: call 0x111, verification 0x222, pre 0x333.
+  const ESTIMATED_TOTAL = 0x111n + 0x222n + 0x333n;
+
+  /**
+   * A node that answers EntryPoint.getNonce(sender, key) for the key asked
+   * (`key << 64 | sequence`, sequence 9 + key), the deposit from `deposit`
+   * and eth_getCode from `code`; every request is recorded.
+   */
+  function laneTransports(options: { code?: string; deposit?: bigint } = {}) {
+    const t = makeTransports({ deployed: true, sponsored: false });
+    const reads: string[] = [];
+    const node: JsonRpcTransport = async (method, params) => {
+      t.calls.push({ method, params });
+      if (method === 'eth_getCode') return options.code ?? '0x6001';
+      if (method === 'eth_call') {
+        const data = (params[0] as { data: string }).data;
+        reads.push(data);
+        if (data.startsWith(balanceOfSelector)) return '0x' + (options.deposit ?? 0n).toString(16);
+        if (data.startsWith(getNonceSelector)) {
+          const key = BigInt('0x' + data.slice(-64));
+          return '0x' + ((key << 64n) | (9n + key)).toString(16).padStart(64, '0');
+        }
+      }
+      throw new Error(`unexpected node request ${method}`);
+    };
+    return { ...t, node, reads };
+  }
+
+  function signCounting(base: SmartAccountSpec = spec) {
+    let signed = 0;
+    const counted: SmartAccountSpec = {
+      ...base,
+      signUserOpHash: (owner, hash, context) => {
+        signed++;
+        return base.signUserOpHash(owner, hash, context);
+      },
+    };
+    return { spec: counted, signed: () => signed };
+  }
+
+  it('rootLaneNonceKey: the keys 0 to 3 only, as a number or a bigint', () => {
+    expect(ROOT_LANE_COUNT).toBe(4);
+    expect([0, 1, 2, 3].map((n) => rootLaneNonceKey(n))).toEqual([0n, 1n, 2n, 3n]);
+    expect(rootLaneNonceKey(3n)).toBe(3n);
+    for (const bad of [-1, 4, 1.5, Number.NaN, Number.POSITIVE_INFINITY, -1n, 4n, 1n << 64n]) {
+      expect(() => rootLaneNonceKey(bad as number | bigint)).toThrow(ROOT_LANE_RANGE_REFUSAL);
+    }
+    expect(() => rootLaneNonceKey('1' as unknown as number)).toThrow(ROOT_LANE_RANGE_REFUSAL);
+  });
+
+  it('signs on the lane\'s own nonce: getNonce is asked for that key, and the signed and sent operation carries key << 64 | sequence', async () => {
+    const t = laneTransports();
+    const sa = signCounting();
+    const client = new SmartAccountClient({ chainId: 1n, entryPoint: ENTRYPOINT_V07, bundler: t.bundler, node: t.node, spec: sa.spec });
+    const owner = ownerAccount();
+    const { userOp } = await client.sendCalls(owner, CALLS, FEES, { rootLane: { nonceKey: 2n } });
+    expect(userOp.nonce).toBe((2n << 64n) | 11n);
+    expect(t.reads.filter((d) => d.startsWith(getNonceSelector))).toEqual([iface.encodeFunctionData('getNonce', [ACCOUNT_ADDRESS, 2n])]);
+    const estimated = t.calls.find((c) => c.method === 'eth_estimateUserOperationGas')!.params[0] as { nonce: string };
+    const sent = t.calls.find((c) => c.method === 'eth_sendUserOperation')!.params[0] as { nonce: string };
+    // The bundler estimates the operation with the lane's nonce, not lane 0's.
+    expect(BigInt(estimated.nonce)).toBe((2n << 64n) | 11n);
+    expect(BigInt(sent.nonce)).toBe((2n << 64n) | 11n);
+    expect(sa.signed()).toBe(1);
+    expect(recoverAddress(hashMessage(getUserOpHash(userOp, ENTRYPOINT_V07, 1n)), toHex(userOp.signature))).toBe(owner.address);
+    expect(await client.getNonce(owner, { rootLane: 3n })).toBe((3n << 64n) | 12n);
+  });
+
+  it('lane 0 given explicitly: the same requests in the same order and the same operation as without the option', async () => {
+    const a = laneTransports({ deposit: 10n ** 18n });
+    const b = laneTransports({ deposit: 10n ** 18n });
+    const withLane = new SmartAccountClient({ chainId: 1n, entryPoint: ENTRYPOINT_V07, bundler: a.bundler, node: a.node, spec, depositTopUpVerificationGas: 40_000n });
+    const without = new SmartAccountClient({ chainId: 1n, entryPoint: ENTRYPOINT_V07, bundler: b.bundler, node: b.node, spec, depositTopUpVerificationGas: 40_000n });
+    const seenA: UserOperation[] = [];
+    const seenB: UserOperation[] = [];
+    await withLane.sendCalls(ownerAccount(), CALLS, FEES, { rootLane: { nonceKey: 0n }, beforeSign: (op) => void seenA.push(op) });
+    await without.sendCalls(ownerAccount(), CALLS, FEES, { beforeSign: (op) => void seenB.push(op) });
+    expect(seenA).toEqual(seenB);
+    expect(a.calls.map((c) => c.method)).toEqual(b.calls.map((c) => c.method));
+    expect(a.reads).toEqual(b.reads);
+    // The deposit covers the prefund: no headroom on lane 0.
+    expect(seenA[0]!.verificationGasLimit).toBe(0x222n);
+  });
+
+  it('is refused, before any request and with nothing signed, for a spec with its own nonce key (a passkey, a session)', async () => {
+    const t = laneTransports();
+    const sa = signCounting({ ...spec, getNonceKey: () => 0x1234n << 160n });
+    const client = new SmartAccountClient({ chainId: 1n, entryPoint: ENTRYPOINT_V07, bundler: t.bundler, node: t.node, spec: sa.spec });
+    for (const nonceKey of [0n, 1n]) {
+      await expect(client.sendCalls(ownerAccount(), CALLS, FEES, { rootLane: { nonceKey } })).rejects.toThrow(ROOT_LANE_OWN_KEY_REFUSAL);
+      await expect(client.estimateBeforeSigning(addressOnlyOwner(ownerAccount().address, 1n), CALLS, FEES, { rootLane: { nonceKey } })).rejects.toThrow(ROOT_LANE_OWN_KEY_REFUSAL);
+      await expect(client.getNonce(ownerAccount(), { rootLane: nonceKey })).rejects.toThrow(ROOT_LANE_OWN_KEY_REFUSAL);
+    }
+    expect(t.calls).toEqual([]);
+    expect(sa.signed()).toBe(0);
+  });
+
+  it('is refused, before any request, for a key outside 0 to 3', async () => {
+    const t = laneTransports();
+    const sa = signCounting();
+    const client = new SmartAccountClient({ chainId: 1n, entryPoint: ENTRYPOINT_V07, bundler: t.bundler, node: t.node, spec: sa.spec });
+    for (const nonceKey of [4n, -1n, 1n << 160n]) {
+      await expect(client.sendCalls(ownerAccount(), CALLS, FEES, { rootLane: { nonceKey } })).rejects.toThrow(ROOT_LANE_RANGE_REFUSAL);
+      await expect(client.estimateBeforeSigning(addressOnlyOwner(ownerAccount().address, 1n), CALLS, FEES, { rootLane: { nonceKey } })).rejects.toThrow(ROOT_LANE_RANGE_REFUSAL);
+      await expect(client.getNonce(ownerAccount(), { rootLane: nonceKey })).rejects.toThrow(ROOT_LANE_RANGE_REFUSAL);
+    }
+    expect(t.calls).toEqual([]);
+    expect(sa.signed()).toBe(0);
+  });
+
+  it('above lane 0, an account without code is refused before its factory arguments are built, estimated or signed; lane 0 still deploys it', async () => {
+    const t = laneTransports({ code: '0x' });
+    let factoryAsked = 0;
+    const sa = signCounting({ ...spec, getFactoryArgs: async (owner) => { factoryAsked++; return spec.getFactoryArgs(owner); } });
+    const client = new SmartAccountClient({ chainId: 1n, entryPoint: ENTRYPOINT_V07, bundler: t.bundler, node: t.node, spec: sa.spec });
+    await expect(client.sendCalls(ownerAccount(), CALLS, FEES, { rootLane: { nonceKey: 1n } })).rejects.toThrow(ROOT_LANE_DEPLOYMENT_REFUSAL);
+    expect(t.calls.map((c) => c.method)).toEqual(['eth_getCode']);
+    expect(factoryAsked).toBe(0);
+    expect(sa.signed()).toBe(0);
+    const { userOp } = await client.sendCalls(ownerAccount(), CALLS, FEES, { rootLane: { nonceKey: 0n } });
+    expect(userOp.factory).toBe(FACTORY);
+  });
+
+  it('above lane 0, an EIP-7702 EOA that is not delegated yet is refused before the spec is asked for (and would sign) an authorization', async () => {
+    const t = laneTransports({ code: '0x' });
+    let asked = 0;
+    const s7702: SmartAccountSpec = { ...spec, getEip7702Authorization: async () => { asked++; return undefined; } };
+    const client = new SmartAccountClient({ chainId: 1n, entryPoint: ENTRYPOINT_V07, bundler: t.bundler, node: t.node, spec: s7702 });
+    await expect(client.sendCalls(ownerAccount(), CALLS, FEES, { rootLane: { nonceKey: 1n } })).rejects.toThrow(ROOT_LANE_DEPLOYMENT_REFUSAL);
+    expect(asked).toBe(0);
+    // An already delegated EOA (its code is the delegation indicator) is sent on the lane.
+    const d = laneTransports({ code: '0xef0100' + '12'.repeat(20) });
+    const delegated = new SmartAccountClient({ chainId: 1n, entryPoint: ENTRYPOINT_V07, bundler: d.bundler, node: d.node, spec: s7702 });
+    const { userOp } = await delegated.sendCalls(ownerAccount(), CALLS, FEES, { rootLane: { nonceKey: 1n } });
+    expect(userOp.nonce).toBe((1n << 64n) | 10n);
+    expect(userOp.eip7702Auth).toBeUndefined();
+    // A spec that would still attach an authorization above lane 0 is refused after it answered, before anything is estimated.
+    const e = laneTransports({ code: '0xef0100' + '12'.repeat(20) });
+    const stillAuth: SmartAccountSpec = {
+      ...spec,
+      getEip7702Authorization: async () => ({ chainId: 1n, address: '0x' + '12'.repeat(20), nonce: 0n, yParity: 1, r: new Uint8Array(32), s: new Uint8Array(32) }),
+    };
+    const c3 = new SmartAccountClient({ chainId: 1n, entryPoint: ENTRYPOINT_V07, bundler: e.bundler, node: e.node, spec: stillAuth });
+    await expect(c3.sendCalls(ownerAccount(), CALLS, FEES, { rootLane: { nonceKey: 2n } })).rejects.toThrow(ROOT_LANE_DEPLOYMENT_REFUSAL);
+    expect(e.calls.map((c) => c.method)).not.toContain('eth_estimateUserOperationGas');
+  });
+
+  it('above lane 0 the deposit counts as zero: the top-up headroom is added although the deposit covers the prefund, and the deposit is not read', async () => {
+    const covering = ESTIMATED_TOTAL * FEES.maxFeePerGas * 10n;
+    const t = laneTransports({ deposit: covering });
+    const client = new SmartAccountClient({ chainId: 1n, entryPoint: ENTRYPOINT_V07, bundler: t.bundler, node: t.node, spec, depositTopUpVerificationGas: 40_000n });
+    const { userOp } = await client.sendCalls(ownerAccount(), CALLS, FEES, { rootLane: { nonceKey: 1n } });
+    expect(userOp.verificationGasLimit).toBe(0x222n + 40_000n);
+    expect(t.reads.some((d) => d.startsWith(balanceOfSelector))).toBe(false);
+    // depositAsZero: false cannot turn it off above lane 0.
+    const t2 = laneTransports({ deposit: covering });
+    const c2 = new SmartAccountClient({ chainId: 1n, entryPoint: ENTRYPOINT_V07, bundler: t2.bundler, node: t2.node, spec, depositTopUpVerificationGas: 40_000n });
+    expect((await c2.sendCalls(ownerAccount(), CALLS, FEES, { rootLane: { nonceKey: 3n, depositAsZero: false } })).userOp.verificationGasLimit).toBe(0x222n + 40_000n);
+    // On lane 0 it is the caller's choice: asked for, the headroom is added without reading the deposit.
+    const t3 = laneTransports({ deposit: covering });
+    const c3 = new SmartAccountClient({ chainId: 1n, entryPoint: ENTRYPOINT_V07, bundler: t3.bundler, node: t3.node, spec, depositTopUpVerificationGas: 40_000n });
+    expect((await c3.sendCalls(ownerAccount(), CALLS, FEES, { rootLane: { nonceKey: 0n, depositAsZero: true } })).userOp.verificationGasLimit).toBe(0x222n + 40_000n);
+    expect(t3.reads.some((d) => d.startsWith(balanceOfSelector))).toBe(false);
+    // No headroom configured: nothing is added on any lane.
+    const t4 = laneTransports({ deposit: 0n });
+    const c4 = new SmartAccountClient({ chainId: 1n, entryPoint: ENTRYPOINT_V07, bundler: t4.bundler, node: t4.node, spec });
+    expect((await c4.sendCalls(ownerAccount(), CALLS, FEES, { rootLane: { nonceKey: 2n } })).userOp.verificationGasLimit).toBe(0x222n);
+  });
+
+  it('gasLimitsForEstimate with depositAsZero gives exactly what sendCalls signs on a lane above 0', async () => {
+    const t = laneTransports({ deposit: 10n ** 18n });
+    const client = new SmartAccountClient({
+      chainId: 1n, entryPoint: ENTRYPOINT_V07, bundler: t.bundler, node: t.node, spec,
+      gasPaddingPct: { verification: 110, preVerification: 115 }, depositTopUpVerificationGas: 40_000n,
+    });
+    const seen: UserOperation[] = [];
+    await client.sendCalls(ownerAccount(), CALLS, FEES, { rootLane: { nonceKey: 1n }, beforeSign: (op) => void seen.push(op) });
+    const stubOp: UserOperation = { ...seen[0]!, callGasLimit: 0n, verificationGasLimit: 0n, preVerificationGas: 0n };
+    const gas: GasEstimate = { callGasLimit: 0x111n, verificationGasLimit: 0x222n, preVerificationGas: 0x333n };
+    t.reads.length = 0;
+    expect(await client.gasLimitsForEstimate(stubOp, gas, { depositAsZero: true })).toEqual(seen[0]);
+    expect(t.reads).toEqual([]);
+    // Without the option the covering deposit is read and no headroom is added.
+    expect((await client.gasLimitsForEstimate(stubOp, gas)).verificationGasLimit).toBe((0x222n * 110n) / 100n);
+    expect(t.reads.map((d) => d.slice(0, 10))).toEqual([balanceOfSelector]);
+  });
+
+  it('estimateBeforeSigning with a lane estimates the operation sendCalls signs on that lane, and it stands in only for that lane', async () => {
+    const NOW = 1_800_000_000_000;
+    const t = laneTransports();
+    const client = new SmartAccountClient({ chainId: 1n, entryPoint: ENTRYPOINT_V07, bundler: t.bundler, node: t.node, spec });
+    const pre = await client.estimateBeforeSigning(addressOnlyOwner(ownerAccount().address, 1n), CALLS, FEES, { rootLane: { nonceKey: 2n }, nowMs: () => NOW });
+    expect(pre.op.nonce).toBe((2n << 64n) | 11n);
+    const seen: UserOperation[] = [];
+    await client.sendCalls(ownerAccount(), CALLS, FEES, { rootLane: { nonceKey: 2n }, beforeSign: (op) => void seen.push(op) });
+    const stubOp: UserOperation = { ...seen[0]!, callGasLimit: 0n, verificationGasLimit: 0n, preVerificationGas: 0n, signature: spec.stubSignature() };
+    const ctx = { chainId: 1n, entryPoint: ENTRYPOINT_V07, nowMs: NOW, clientHasPaymaster: false };
+    expect(preCheckedEstimateMismatch(pre, stubOp, ctx)).toBeNull();
+    const lane0 = await client.estimateBeforeSigning(addressOnlyOwner(ownerAccount().address, 1n), CALLS, FEES, { nowMs: () => NOW });
+    expect(lane0.op.nonce).toBe(9n);
+    expect(preCheckedEstimateMismatch(lane0, stubOp, ctx)).toMatch(/another operation/);
   });
 });

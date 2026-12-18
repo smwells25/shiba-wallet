@@ -2545,4 +2545,19 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   'pending.userop.placeUsed': 'Ya no se puede incluir: esta cuenta ya usó su lugar en el orden de la cuenta y el bundler no tiene recibo de ella, así que lo más probable es que otra operación ocupara su lugar. Un bundler solo busca hasta cierto punto en el pasado, así que si se envió hace mucho, revisa las transacciones incluidas en Actividad antes de volver a enviarla.',
   'pending.userop.couldStillBeIncluded': 'Mientras ninguna otra operación de esta cuenta ocupe su lugar, todavía podría incluirse.',
   // ---- END phase 29 item 2, slice p29-G ----
+  // ---- BEGIN phase 29 item 2, slice p29-H: parallel sends from the Send screen (wallet/aa.ts AaLaneRefusalError,
+  // AaReservedShortfallError, aaQuoteAlongsideNotice, the funding note and sendAa's two checks of a parallel send).
+  'aa.lanes.fullTitle': 'Ya hay cuatro operaciones de esta cuenta en espera.',
+  'aa.lanes.full': 'Ya hay cuatro operaciones de esta cuenta esperando a ser incluidas, que es el máximo que puede esperar a la vez. Vuelve a intentarlo cuando una de ellas esté incluida (Actividad las muestra). No se firmó ni se envió nada.',
+  'aa.lanes.alongside': 'Una operación anterior de esta cuenta todavía espera a ser incluida. Esta sale junto a ella, y cualquiera de las dos puede incluirse primero.',
+  'aa.lanes.resendMovedTitle': 'El lugar de la operación descartada ya se usó.',
+  'aa.lanes.resendMoved': 'Este envío debía ocupar el lugar de la operación descartada, pero ese lugar en el orden de la cuenta se ha usado desde entonces, así que la operación descartada puede haberse incluido después de todo. No se firmó ni se envió nada. Revisa Actividad antes de volver a enviarla.',
+  'aa.lanes.resendSameWayTitle': 'Vuelve a enviarla como se envió la primera vez.',
+  'aa.lanes.resendSameWay': 'Preparado de esta forma (otro pago de la comisión u otro firmante), este envío no podría ocupar el lugar de la operación descartada, así que ambas podrían incluirse y pagarse. No se firmó ni se envió nada. Vuelve a enviarla como se envió la operación descartada.',
+  'aa.lanes.reservedTitle': 'Parte del saldo está reservada para operaciones en espera.',
+  'aa.lanes.tokenReserved': 'Del {symbol} de esta cuenta, {reserved} unidades base están reservadas para sus operaciones que todavía esperan a ser incluidas, así que ahora se pueden enviar como máximo {available} unidades base. No se firmó ni se envió nada.',
+  'aa.lanes.reservedNote': 'El saldo anterior no incluye {amount}, reservado para las operaciones de esta cuenta que todavía esperan a ser incluidas (sus importes y sus comisiones en el peor caso).',
+  'aa.lanes.wrongWay': 'Esta operación se preparó para salir junto a otra en espera, lo que solo se ofrece cuando la cuenta paga su propia comisión y firma la clave de este teléfono. No se firmó nada; vuelve a revisarla.',
+  'aa.lanes.wrongPlace': 'La operación que iba a firmarse no era para el lugar revisado en el orden de la cuenta. No se firmó nada; vuelve a revisarla.',
+  // ---- END phase 29 item 2, slice p29-H ----
 };
