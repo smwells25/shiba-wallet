@@ -83,6 +83,11 @@ export const APP_SCRIPTS = {
   // the real pending registry, the bundlers' refusals for the same cause, the
   // guarded paths, and mutants of each rule (fakes only).
   'check-lanes.mjs': { kind: 'offline', summary: 'counts' },
+  // Phase 31 item 3, slice p31-3b: revoking a permission with an ordinary
+  // transaction from the regular account when the bundler is the obstacle:
+  // when it is offered, every refusal, the fee, the whole path, and mutants
+  // of the set-up rule and the owner checks (fakes only).
+  'check-direct-revoke.mjs': { kind: 'offline', summary: 'counts' },
   'check-inbox.mjs': { kind: 'offline', summary: 'counts' }, // Phase 22 item 5: the notifications inbox and deep links (features 83 and 80; fakes only).
   'check-i18n.mjs': { kind: 'offline', summary: 'counts' }, // Phase 22 item 6: localisation groundwork (feature 91): the tables, the accessor, byte identity, the language choice (fakes only).
   // Phase 29 item 5, slice p29-K: the standing source scan for user-facing English

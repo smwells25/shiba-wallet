@@ -5525,6 +5525,29 @@ async function readRecordStates(
 }
 
 /**
+ * Slice p31-3b: the state of this phone's pending records whose userOpHash
+ * is one of `userOpHashes`, read exactly as the guard reads them
+ * (readRecordStates: the lane's sequence, the bundler's receipt and its own
+ * lookup, each only where it can change the answer, a failed read recorded
+ * as failed). A hash this phone holds no pending record of is simply absent
+ * from the result. The Sessions screen uses it to tell whether a
+ * permission's set-up can still be included and whether its revocation has
+ * waited at the bundler longer than LANE_WAITING_AGE_MS. When no bundler is
+ * configured, `account.bundler` may be a transport that always fails: the
+ * bundler's reads then count as failed reads.
+ */
+export async function readPhoneOperationStates(
+  account: Pick<AaLaneContext, 'node' | 'bundler' | 'sender'>,
+  userOpHashes: readonly string[],
+  nowMs: number = Date.now(),
+): Promise<{ record: PendingUserOpRecord; state: LaneRecordState }[]> {
+  const wanted = new Set(userOpHashes.map((h) => h.toLowerCase()));
+  if (wanted.size === 0) return [];
+  const records = await phoneRecordsWhere((record) => wanted.has(record.userOpHash.toLowerCase()));
+  return records.length === 0 ? [] : readRecordStates(account, records, nowMs);
+}
+
+/**
  * An operation's userOpHash as the app's sentences name it: its first six
  * characters ("0x" and four hex digits) and its last four, joined by an
  * ellipsis. The guard's refusal (AaLaneBusyError) and the Review line of a

@@ -44,7 +44,7 @@ import { useWallet } from '../wallet/WalletContext';
 import { usePrefs } from '../wallet/PrefsContext';
 import { requireLocalAuth } from '../wallet/biometric';
 import { formatUnits, parseUnits } from '../wallet/balances';
-import { EVM_CHAIN_ID, describeSendError } from '../wallet/send';
+import { EVM_CHAIN_ID, QUOTE_ENDPOINT_CHANGED_TITLE, describeSendError, quoteEndpointChange, sendEvm } from '../wallet/send';
 import {
   aaQuoteAlongsideNotice,
   aaQuoteLaneNotice,
@@ -111,7 +111,21 @@ import {
   type SessionChainStatus,
   type SessionProgressKind,
   type SessionRecord,
+  directRevokeEarlierNotice,
+  directRevokeKeySentence,
+  directRevokeTriggerOfQuoteError,
+  directRevokeTriggerSentence,
+  finalizeSessionDirectRevoke,
+  isDirectRevokeRefusedError,
+  loadSessions,
+  pendingDirectRevocation,
+  prepareDirectSessionRevoke,
+  readRevocationOverdue,
+  revokeSessionDirect,
+  type DirectRevokeQuote,
+  type DirectRevokeTrigger,
 } from '../wallet/sessions';
+import { loadPendingRegistry } from '../wallet/pending-transactions';
 import {
   SUBSCRIPTION_AUDIT_NOTE,
   SUBSCRIPTION_KEY_HOLDER_TEXT,
@@ -438,6 +452,20 @@ export function SessionsScreen({ navigation }: Props) {
       current = false;
     };
   }, [revokeQuote]);
+  // Slice p31-3b: per card (sessionRecordKey), why the revocation by a direct transaction from the regular account is
+  // offered (sessions.ts directRevokeTriggerOfQuoteError, readRevocationOverdue); a card with no entry offers nothing.
+  const [directOffers, setDirectOffers] = useState<Record<string, DirectRevokeTrigger>>({});
+  // The direct revocation on the revoke confirm (the same phase as the bundler path's), with the endpoint it was quoted on.
+  const [directTarget, setDirectTarget] = useState<DirectRevokeQuote | null>(null);
+  const [directBusy, setDirectBusy] = useState(false);
+  // True from the tap on the direct revocation's "Sign and send" until its handler returns. A ref, not state: a
+  // second tap that arrives before the next render must find it set, so that one tap means one device prompt and
+  // one broadcast (the bundler path's confirm has the same protection through its pre-prompt guard).
+  const directSending = useRef(false);
+  // With no bundler set the list below is not built (loadSessionContext); this account's permissions on this network
+  // are then listed from the stored records, for the direct revocation only.
+  const [noBundler, setNoBundler] = useState(false);
+  const [noBundlerRecords, setNoBundlerRecords] = useState<SessionRecord[]>([]);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [subForm, setSubForm] = useState<SubscriptionFormState>(EMPTY_SUBSCRIPTION_FORM);
   const [subPickerOpen, setSubPickerOpen] = useState(false);
@@ -548,6 +576,7 @@ export function SessionsScreen({ navigation }: Props) {
         setContactsNetworkId(ctx.contactsNetworkId);
         setBundle(ctx.bundle);
         setResolution(ctx.resolution);
+        setNoBundler(ctx.noBundler);
       },
       (e: unknown) => {
         // An endpoint that did not answer is described in plain words with
@@ -566,6 +595,34 @@ export function SessionsScreen({ navigation }: Props) {
   // and ones resumed from the stored list below), by userOpHash.
   const waitingFor = useRef(new Set<string>());
   const reloadRef = useRef<() => void>(() => undefined);
+  const reloadNoBundlerRef = useRef<() => void>(() => undefined);
+  /**
+   * Slice p31-3b: a revocation sent as the regular account's own transaction and not yet settled is resumed from the
+   * stored record (as the bundler path's operations are below): the record becomes revoked only once the transaction
+   * is included and the permission reads back as removed (sessions.ts finalizeSessionDirectRevoke). Needs no bundler.
+   */
+  const resumeDirect = useCallback((r: SessionRecord) => {
+    const direct = pendingDirectRevocation(r);
+    if (!direct || waitingFor.current.has(direct.txHash)) return;
+    waitingFor.current.add(direct.txHash);
+    void (async () => {
+      const registry = await loadPendingRegistry().catch(() => null);
+      return withEndpoint(EVM_CHAIN_ID, (endpoint) =>
+        finalizeSessionDirectRevoke(httpTransport(endpoint.url), r, AsyncStorage, {
+          timeoutMs: 60_000,
+          pendingRecords: registry?.records ?? [],
+        }),
+      );
+    })().then(
+      () => {
+        requestReminderSync('full');
+        reloadRef.current();
+        reloadNoBundlerRef.current();
+      },
+      // Not included yet (or unreadable): "Refresh status" tries again.
+      () => waitingFor.current.delete(direct.txHash),
+    );
+  }, []);
   /**
    * Runs a status read on the RPC endpoint in use now, under the endpoint
    * failover rule (networks.ts withEndpoint, through recurring.ts
@@ -655,8 +712,19 @@ export function SessionsScreen({ navigation }: Props) {
           () => waitingFor.current.delete(op.userOpHash),
         );
       }
+      // Slice p31-3b: a revocation by direct transaction is resumed; a revocation that has waited at the bundler for
+      // more than ten minutes makes the card offer the direct transaction.
+      resumeDirect(r);
+      if (r.localStatus === 'revoking' && r.revokeUserOpHash) {
+        void readRevocationOverdue({ node: bundle.node, bundler: bundle.bundler }, r).then(
+          (overdue) => {
+            if (overdue) setDirectOffers((prev) => (prev[key] ? prev : { ...prev, [key]: 'revocation-overdue' }));
+          },
+          () => undefined,
+        );
+      }
     },
-    [bundle, readWithFailover],
+    [bundle, readWithFailover, resumeDirect],
   );
   const reloadList = useCallback(() => {
     if (!account) return;
@@ -672,6 +740,30 @@ export function SessionsScreen({ navigation }: Props) {
   useEffect(() => {
     reloadRef.current = reloadList;
   }, [reloadList]);
+  /** Slice p31-3b: with no bundler set, this account's stored permissions on this network, their status read from the node. */
+  const reloadNoBundler = useCallback(() => {
+    if (!owner || !noBundler) return;
+    loadSessions(AsyncStorage).then(
+      (load) => {
+        const mine = load.records.filter((r) => r.chain === evmChain.caip2 && r.owner.toLowerCase() === owner.toLowerCase());
+        setNoBundlerRecords(mine);
+        for (const r of mine) {
+          const key = sessionRecordKey(r.chain, r.account, r.permissionId);
+          setStatuses((prev) => ({ ...prev, [key]: 'loading' }));
+          void readWithFailover((node) => readSessionStatus(node, r))
+            .catch((e: unknown) => unknownStatusFrom(e))
+            .then((st) => setStatuses((prev) => ({ ...prev, [key]: st })));
+          resumeDirect(r);
+          setDirectOffers((prev) => (prev[key] ? prev : { ...prev, [key]: 'no-bundler' }));
+        }
+      },
+      () => setListFlags({ corrupt: true, unreadable: true }),
+    );
+  }, [owner, noBundler, evmChain.caip2, readWithFailover, resumeDirect]);
+  useEffect(() => {
+    reloadNoBundlerRef.current = reloadNoBundler;
+  }, [reloadNoBundler]);
+  useFocusEffect(reloadNoBundler);
   // Loads on mount and again every time the screen comes back into focus
   // (finding 5 of the rehearsal: counts stayed stale until a manual refresh).
   useFocusEffect(reloadList);
@@ -728,6 +820,8 @@ export function SessionsScreen({ navigation }: Props) {
             transportFor: sessionTransportFor(endpoint.url, httpTransport, {
               paymasterUrl: config.paymasterUrl,
               plainHttp: true,
+              // Slice p31-3b: a bundler that did not answer is told apart (directRevokeTriggerOfQuoteError).
+              bundlerUrl: config.bundlerUrl,
             }),
           });
           return { value: await op(b), bundle: b };
@@ -1876,7 +1970,132 @@ export function SessionsScreen({ navigation }: Props) {
       Alert.alert(title, detail);
       // Finding 8: the card re-reads its status after any failed action.
       refreshRecord(record);
+      // Slice p31-3b: when the bundler is the obstacle, the card offers the direct transaction.
+      void getAaConfig(evmChain.caip2).then(
+        (config) => {
+          const trigger = directRevokeTriggerOfQuoteError(e, { bundlerConfigured: config.bundlerUrl !== null });
+          const key = sessionRecordKey(record.chain, record.account, record.permissionId);
+          if (trigger) setDirectOffers((prev) => ({ ...prev, [key]: trigger }));
+        },
+        () => undefined,
+      );
     }
+  };
+
+  /**
+   * Slice p31-3b: prepares the revocation as an ordinary transaction from the regular account (sessions.ts
+   * prepareDirectSessionRevoke: every refusal of the design first, then the ordinary send path's quote and
+   * simulation), on the endpoint in use now, and shows it on the revoke confirm. A refusal is shown and nothing is
+   * signed.
+   */
+  const onDirectQuote = async (record: SessionRecord, trigger: DirectRevokeTrigger) => {
+    if (!owner || !activeAccount || directBusy) return;
+    setDirectBusy(true);
+    try {
+      const config = await getAaConfig(evmChain.caip2);
+      const registry = await loadPendingRegistry().catch(() => null);
+      const { value } = await withEndpoint(EVM_CHAIN_ID, (endpoint) =>
+        prepareDirectSessionRevoke({
+          url: endpoint.url,
+          record,
+          trigger,
+          checks: {
+            node: httpTransport(endpoint.url),
+            bundler: config.bundlerUrl ? httpTransport(config.bundlerUrl) : null,
+            accountType: bundle?.accountType ?? config.accountType,
+            ecdsaValidator: bundle?.kernel?.ecdsaValidator ?? config.kernelValidator ?? undefined,
+            signer: { address: owner, watchOnly: activeAccount.watchOnly, multisig: activeAccount.multisig },
+            pendingRecords: registry?.records ?? [],
+          },
+        }),
+      );
+      setDirectTarget(value);
+      setPhase('revoke-confirm');
+    } catch (e) {
+      if (isDirectRevokeRefusedError(e)) {
+        Alert.alert(t('sessions.direct.refusedTitle'), e.message);
+      } else {
+        const { title, detail } = describeSendError(e, symbol, symbol);
+        Alert.alert(title, detail);
+      }
+      refreshRecord(record);
+    } finally {
+      setDirectBusy(false);
+    }
+  };
+
+  /**
+   * Slice p31-3b: signs and sends the direct revocation through the ordinary send path (signWith → sendEvm), after
+   * the device prompt and only on the endpoint it was quoted on. Once the endpoint accepted it, the phone-held key is
+   * deleted and the card says "being revoked" (sessions.ts revokeSessionDirect).
+   */
+  const onDirectSend = async () => {
+    const target = directTarget;
+    if (!target || target.kind !== 'ready' || directBusy || directSending.current) return;
+    directSending.current = true;
+    try {
+      await sendDirect(target);
+    } finally {
+      directSending.current = false;
+    }
+  };
+  const sendDirect = async (target: Extract<DirectRevokeQuote, { kind: 'ready' }>) => {
+    let currentUrl: string | null = null;
+    try {
+      currentUrl = (await getEndpoint(EVM_CHAIN_ID))?.url ?? null;
+    } catch {
+      currentUrl = null;
+    }
+    const changed = quoteEndpointChange(target.url, currentUrl);
+    if (changed) {
+      Alert.alert(QUOTE_ENDPOINT_CHANGED_TITLE, changed);
+      setDirectTarget(null);
+      setPhase('list');
+      return;
+    }
+    const auth = await requireLocalAuth(t('sessions.direct.prompt'));
+    if (!auth.ok) {
+      Alert.alert(tx('Not revoked'), auth.message);
+      return;
+    }
+    setDirectBusy(true);
+    setPhase('sending');
+    try {
+      const { record, txHash } = await revokeSessionDirect({
+        prepared: target,
+        store: AsyncStorage,
+        vault: sessionKeyVault,
+        send: (quote) => signWith(EVM_CHAIN_ID, target.record.owner, (signer) => sendEvm(target.url, signer, quote, evmChain.explorerTxBase)),
+      });
+      requestReminderSync('local');
+      Alert.alert(t('sessions.direct.sentTitle'), t('sessions.direct.sent', { hash: txHash }));
+      setDirectTarget(null);
+      setPhase('list');
+      resumeDirect(record);
+      reloadList();
+      reloadNoBundler();
+    } catch (e) {
+      const { title, detail } = describeSendError(e, symbol, symbol);
+      Alert.alert(title, detail);
+      setDirectTarget(null);
+      setPhase('list');
+      refreshRecord(target.record);
+    } finally {
+      setDirectBusy(false);
+    }
+  };
+
+  /** Slice p31-3b: the card's offer (its reason and its button), or nothing when the card has no reason to offer it. */
+  const directOffer = (r: SessionRecord, status: SessionChainStatus | 'loading' | undefined) => {
+    const key = sessionRecordKey(r.chain, r.account, r.permissionId);
+    const trigger = directOffers[key];
+    if (!trigger || status === undefined || status === 'loading' || status.kind !== 'active') return null;
+    return (
+      <>
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{directRevokeTriggerSentence(trigger, r)}</Text>
+        <Button title={t('sessions.direct.offer')} variant="destructive" onPress={() => void onDirectQuote(r, trigger)} disabled={directBusy} />
+      </>
+    );
   };
 
   /**
@@ -2658,6 +2877,78 @@ export function SessionsScreen({ navigation }: Props) {
     );
   }
 
+  // Slice p31-3b: the revoke confirm for a revocation by the regular account's own transaction.
+  if ((phase === 'revoke-confirm' || phase === 'sending') && directTarget) {
+    const d = directTarget;
+    const directCopy = revokeConfirmCopy(d.record, d.record.label);
+    const earlier = directRevokeEarlierNotice(d.facts);
+    return (
+      <ScrollView key="direct-revoke-confirm" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+        <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{directCopy.heading}</Text>
+        <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>{t('sessions.direct.offer')}</Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{directRevokeTriggerSentence(d.trigger, d.record)}</Text>
+        <Text style={[styles.hint, { color: theme.text }]}>{t('sessions.direct.what', { owner: d.facts.owner, account: d.record.account })}</Text>
+        <Row label={t('sessions.direct.row.from')} value={d.facts.owner} mono theme={theme} />
+        <Row label={t('sessions.direct.row.to')} value={d.record.account} mono theme={theme} />
+        <Row label="Permission id" value={d.record.permissionId} mono theme={theme} />
+        <Text style={[styles.hint, { color: theme.text }]}>{t('sessions.direct.effect')}</Text>
+        <Text style={[styles.hint, { color: theme.text }]}>{directRevokeKeySentence(d.record)}</Text>
+        {earlier ? <WarningBox>{earlier}</WarningBox> : null}
+        {d.kind === 'ready' ? (
+          <>
+            <Row
+              label={t('send.row.maxFee')}
+              value={`${formatUnits(d.quote.fee, 18, 18)} ${symbol}`}
+              sub={t('sessions.direct.payer')}
+              theme={theme}
+            />
+            <Text style={[styles.hint, { color: theme.textMuted }]}>
+              {t('sessions.direct.balance', { balance: formatUnits(d.quote.balance, 18, 18), symbol })}
+            </Text>
+          </>
+        ) : null}
+        {d.kind === 'balance-too-small' ? (
+          <>
+            <Row
+              label={t('send.row.maxFee')}
+              value={`${formatUnits(d.fee, 18, 18)} ${symbol}`}
+              sub={t('sessions.direct.payer')}
+              theme={theme}
+            />
+            <WarningBox>
+              {t('sessions.direct.balanceTooSmall', {
+                owner: d.facts.owner,
+                balance: formatUnits(d.balance, 18, 18),
+                fee: formatUnits(d.fee, 18, 18),
+                symbol,
+              })}
+            </WarningBox>
+          </>
+        ) : null}
+        {d.kind === 'simulation-failed' ? <WarningBox>{t('sessions.direct.simulationFailed', { reason: d.reason })}</WarningBox> : null}
+        {phase === 'sending' ? (
+          <ActivityIndicator size="large" color={theme.accent} />
+        ) : (
+          <>
+            {d.kind === 'ready' ? (
+              <Button title={t('sessions.direct.button')} variant="destructive" onPress={() => void onDirectSend()} disabled={directBusy} />
+            ) : null}
+            <Button
+              title="Back"
+              variant="secondary"
+              disabled={directBusy}
+              onPress={() => {
+                setDirectTarget(null);
+                setPhase('list');
+              }}
+            />
+          </>
+        )}
+      </ScrollView>
+    );
+  }
+
   if ((phase === 'revoke-confirm' || phase === 'sending') && revokeTarget) {
     const q = revokeTarget.quote;
     let revokeTitle = revokeTarget.record.label;
@@ -2874,6 +3165,30 @@ export function SessionsScreen({ navigation }: Props) {
       {setupError ? <Text style={[styles.error, { color: theme.danger }]}>{setupError}</Text> : null}
       {resolution === null && !setupError && owner ? <ActivityIndicator color={theme.accent} /> : null}
       {resolution && !resolution.ok ? <WarningBox>{resolution.reason}</WarningBox> : null}
+      {/* Slice p31-3b: with no bundler set, this account's permissions on this network, for the direct revocation only. */}
+      {noBundler && noBundlerRecords.length > 0 ? (
+        <>
+          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>{t('sessions.direct.noBundler.heading')}</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}>{t('sessions.direct.noBundler.hint')}</Text>
+          {noBundlerRecords.map((r) => {
+            const key = sessionRecordKey(r.chain, r.account, r.permissionId);
+            const status = statuses[key];
+            return (
+              <View key={key} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>{r.label}</Text>
+                <Text style={[styles.status, { color: theme.text }]}>
+                  {status === undefined || status === 'loading' ? tx('Reading status…') : localize(sessionStatusText(status))}
+                </Text>
+                <Text style={[styles.hint, { color: theme.textMuted }]}>{sessionLocalStatusText(r)}</Text>
+                <Row label="Permission id" value={r.permissionId} mono theme={theme} />
+                {r.revokeTxHash ? <Row label={t('sessions.direct.row.txHash')} value={r.revokeTxHash} mono theme={theme} /> : null}
+                {directOffer(r, status)}
+              </View>
+            );
+          })}
+          <Button title="Refresh status" variant="secondary" onPress={() => reloadNoBundler()} />
+        </>
+      ) : null}
       {resolution?.ok ? (
         <>
           {!evmChain.testnet ? <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(SESSIONS_AUDIT_NOTE)}</Text> : null}
@@ -2985,6 +3300,7 @@ export function SessionsScreen({ navigation }: Props) {
                 {r.revokeUserOpHash ? (
                   <Row label="Revocation UserOperation hash" value={r.revokeUserOpHash} mono theme={theme} />
                 ) : null}
+                {r.revokeTxHash ? <Row label={t('sessions.direct.row.txHash')} value={r.revokeTxHash} mono theme={theme} /> : null}
                 {due?.kind === 'completed' && settled && status.kind === 'active' ? (
                   <>
                     <WarningBox>{RECURRING_COMPLETED_TEXT}</WarningBox>
@@ -3003,6 +3319,7 @@ export function SessionsScreen({ navigation }: Props) {
                     disabled={busy}
                   />
                 ) : null}
+                {directOffer(r, status)}
                 {settled && (status.kind === 'revoked' || status.kind === 'not-installed') ? (
                   <Button title="Forget" variant="secondary" onPress={() => onForget(r)} />
                 ) : null}
@@ -3024,6 +3341,7 @@ export function SessionsScreen({ navigation }: Props) {
               onSwapNow={() => void onSwapNow(r)}
               onRefresh={() => refreshRecord(r)}
               onRevoke={(options) => void onRevokeQuote(r, options)}
+              directRevoke={directOffer(r, statuses[key])}
               onForget={() => onForget(r)}
               row={(label, value, sub = null, monoFont = false) => (
                 <Row label={label} value={value} sub={sub} mono={monoFont} theme={theme} />
@@ -3092,6 +3410,7 @@ export function SessionsScreen({ navigation }: Props) {
                   {r.revokeUserOpHash ? (
                     <Row label="Revocation UserOperation hash" value={r.revokeUserOpHash} mono theme={theme} />
                   ) : null}
+                  {r.revokeTxHash ? <Row label={t('sessions.direct.row.txHash')} value={r.revokeTxHash} mono theme={theme} /> : null}
                   {handover === 'offer' ? (
                     <Button title="Hand the key to the merchant (shown once)" onPress={() => void onShowKey(r)} />
                   ) : null}
@@ -3099,6 +3418,7 @@ export function SessionsScreen({ navigation }: Props) {
                   {settled && (status.kind === 'active' || status.kind === 'unknown') ? (
                     <Button title="Revoke (stop the subscription)" variant="destructive" onPress={() => void onRevokeQuote(r)} />
                   ) : null}
+                  {directOffer(r, status)}
                   {settled && (status.kind === 'revoked' || status.kind === 'not-installed') ? (
                     <Button title="Forget" variant="secondary" onPress={() => onForget(r)} />
                   ) : null}
@@ -3144,6 +3464,7 @@ export function SessionsScreen({ navigation }: Props) {
                 {r.revokeUserOpHash ? (
                   <Row label="Revocation UserOperation hash" value={r.revokeUserOpHash} mono theme={theme} />
                 ) : null}
+                {r.revokeTxHash ? <Row label={t('sessions.direct.row.txHash')} value={r.revokeTxHash} mono theme={theme} /> : null}
                 <GrantReview
                   grant={grant}
                   account={r.account}
@@ -3166,6 +3487,7 @@ export function SessionsScreen({ navigation }: Props) {
                 {status !== undefined && status !== 'loading' && (status.kind === 'active' || status.kind === 'unknown') ? (
                   <Button title="Revoke" variant="destructive" onPress={() => void onRevokeQuote(r)} />
                 ) : null}
+                {directOffer(r, status)}
                 {status !== undefined && status !== 'loading' && (status.kind === 'revoked' || status.kind === 'not-installed') ? (
                   <Button title="Forget" variant="secondary" onPress={() => onForget(r)} />
                 ) : null}
@@ -3190,7 +3512,7 @@ async function loadSessionContext(
   accountIndex: number,
   caip2: string,
   chainId: bigint,
-): Promise<{ bundle: AaClientBundle | null; resolution: SessionAccountResolution; contactsNetworkId: string }> {
+): Promise<{ bundle: AaClientBundle | null; resolution: SessionAccountResolution; contactsNetworkId: string; noBundler: boolean }> {
   const endpoint = await getEndpoint(EVM_CHAIN_ID);
   if (!endpoint?.url) throw new Error('No RPC endpoint is configured for this network.');
   const config = await getAaConfig(caip2);
@@ -3205,9 +3527,17 @@ async function loadSessionContext(
         reason: `${e instanceof Error ? e.message : String(e)} Sessions need a verified bundler and a Kernel v3.3 account.`,
       },
       contactsNetworkId: endpoint.network.chainId,
+      // Slice p31-3b: with no bundler set, the screen still lists this account's stored permissions on this network,
+      // for the revocation by a direct transaction only.
+      noBundler: config.bundlerUrl === null,
     };
   }
-  return { bundle, resolution: await resolveSessionAccount(bundle, owner), contactsNetworkId: endpoint.network.chainId };
+  return {
+    bundle,
+    resolution: await resolveSessionAccount(bundle, owner),
+    contactsNetworkId: endpoint.network.chainId,
+    noBundler: false,
+  };
 }
 
 function NetworkBadge({ label, testnet, theme }: { label: string; testnet: boolean; theme: Theme }) {

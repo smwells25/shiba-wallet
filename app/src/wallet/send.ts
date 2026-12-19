@@ -319,6 +319,37 @@ export interface EvmSendQuote {
   minimumFee?: MinimumFeeRehearsal;
 }
 
+/**
+ * prepareEvmSend's refusal when the amount plus the worst-case fee exceeds the
+ * balance (slice p31-3b). The message is exactly the one prepareEvmSend threw
+ * before as a plain Error ("Insufficient funds: sending … wei plus a
+ * worst-case fee of … wei exceeds the balance of … wei"), so every reader of
+ * the message (describeSendError) is unaffected; the figures are kept as
+ * fields so a caller can show them without reading them back out of the text.
+ */
+export class InsufficientFundsError extends Error {
+  /** Marks the class without changing `name` (still 'Error', so String(error) reads as before). */
+  readonly insufficientFunds = true;
+  readonly amount: bigint;
+  readonly fee: bigint;
+  readonly balance: bigint;
+  // No TS parameter properties: Node's strip-only type stripping rejects them.
+  constructor(amount: bigint, fee: bigint, balance: bigint) {
+    super(`Insufficient funds: sending ${amount} wei plus a worst-case fee of ${fee} wei exceeds the balance of ${balance} wei`);
+    this.amount = amount;
+    this.fee = fee;
+    this.balance = balance;
+  }
+}
+
+/** True for InsufficientFundsError (by its marker too, so a copy of this module loaded by a check script is recognised). */
+export function isInsufficientFundsError(error: unknown): error is InsufficientFundsError {
+  return (
+    error instanceof InsufficientFundsError ||
+    (error instanceof Error && (error as { insufficientFunds?: unknown }).insufficientFunds === true && typeof (error as { fee?: unknown }).fee === 'bigint')
+  );
+}
+
 /** Options for prepareEvmSend beyond the positional arguments. */
 export interface PrepareEvmSendOptions {
   /**
@@ -1095,10 +1126,11 @@ export async function prepareEvmSend(
   }
 
   if (amount + fee > balance) {
-    throw new Error(
-      `Insufficient funds: sending ${amount} wei plus a worst-case fee of ${fee} wei ` +
-        `exceeds the balance of ${balance} wei`,
-    );
+    // Slice p31-3b: the same message as before, now carrying the figures, so
+    // a caller can show the expected fee beside the balance that is too small
+    // (sessions.ts prepareDirectSessionRevoke). describeSendError reads only
+    // the message, which is unchanged.
+    throw new InsufficientFundsError(amount, fee, balance);
   }
 
   const simulation = await simulateCall(transport, { from, to, value: amount, data });

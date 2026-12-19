@@ -500,6 +500,8 @@ export function DcaCard(props: {
   onSwapNow: () => void;
   onRefresh: () => void;
   onRevoke: (options?: { forgetAfter?: boolean }) => void;
+  /** Slice p31-3b: the offer to revoke with a transaction from the regular account (SessionsScreen.tsx directOffer), or null. */
+  directRevoke?: React.ReactNode;
   onForget: () => void;
   row: (label: string, value: string, sub?: string | null, monoFont?: boolean) => React.ReactNode;
 }) {
@@ -546,6 +548,7 @@ export function DcaCard(props: {
       {props.row('Permission id', r.permissionId, null, true)}
       {r.installUserOpHash ? props.row('Set-up UserOperation hash', r.installUserOpHash, null, true) : null}
       {r.revokeUserOpHash ? props.row('Revocation UserOperation hash', r.revokeUserOpHash, null, true) : null}
+      {r.revokeTxHash ? props.row(t('sessions.direct.row.txHash'), r.revokeTxHash, null, true) : null}
       {r.dca?.lastSwap ? props.row('Last swap UserOperation hash', r.dca.lastSwap.userOpHash, null, true) : null}
       {due?.kind === 'completed' && settled && status.kind === 'active' ? (
         <>
@@ -555,6 +558,7 @@ export function DcaCard(props: {
       ) : settled && (status.kind === 'active' || status.kind === 'unknown') ? (
         <Button title="Revoke (stop the recurring swap)" variant="destructive" onPress={() => props.onRevoke()} disabled={props.busy} />
       ) : null}
+      {props.directRevoke ?? null}
       {settled && (status.kind === 'revoked' || status.kind === 'not-installed') ? (
         <Button title="Forget" variant="secondary" onPress={props.onForget} />
       ) : null}

@@ -875,6 +875,23 @@ networks used). Limits:
   gate, a working bundler and ETH for the fee. The Kernel account's owner
   could also call the uninstall directly in an ordinary transaction
   (`kernel-spending.ts`, header, reason 2), but the app offers no such path.
+- *Note of 2026-12-19 (phase 31, slice p31-3b):* the bullet above no
+  longer holds in full: the app now offers the owner's direct transaction: an ordinary
+  transaction from the regular account that owns the Kernel v3.3 smart
+  account to that account, carrying the same `uninstallValidation` call as
+  the bundler path (`checkDirectSessionRevoke`, `prepareDirectSessionRevoke`,
+  `revokeSessionDirect` and `finalizeSessionDirectRevoke` in
+  `app/src/wallet/sessions.ts`; the Sessions screen's cards for sessions,
+  subscriptions, recurring payments and recurring swaps). It is offered
+  only when all four root lanes are full, when the permission's own
+  revocation has waited at the bundler longer than ten minutes, or when the
+  revocation's quote failed because the bundler did not answer or no
+  bundler is set; never while the permission's set-up may still be
+  included; only for a deployed Kernel v3.3 account whose owner, read from
+  the chain, is the regular account with its key on this phone. The fee is
+  paid by the regular account, which needs test ETH of its own. Checked
+  with fakes only (`app/scripts/check-direct-revoke.mjs`); not run from the
+  app on any network and not seen on a device.
 - After a wipe or a restore from the phrase, the wallet no longer lists the
   grant, which "stay[s] active on-chain until [it] expire[s]"
   (`SESSIONS_WIPE_WARNING`; T-52); the wallet has no way to discover
@@ -908,6 +925,9 @@ networks used). Limits:
   and no revocation has been seen waiting beside another operation,
   because the test bundler includes within seconds. The owner's direct
   transaction is still not offered in the app.
+- *Note of 2026-12-19 (phase 31, slice p31-3b):* the last sentence of the
+  note above no longer holds; see the note after the bullet on what
+  revocation needs, earlier in this section.
 
 ### 7.5 The batching limit: what the code and the records establish
 
@@ -1113,6 +1133,11 @@ still waiting.
   way for a revocation to go out while another operation waits (another
   lane, or an exemption from the guard); a grant whose first slot opens after a delay the user chooses. All
   four the wallet could build alone.
+- *Note of 2026-12-19 (phase 31, slice p31-3b):* the direct
+  owner-transaction revoke that needs no bundler is no longer missing in
+  the app, within the limits section 7.4's note of the same date lists;
+  it still needs the phone and ETH at the regular account. Checked with
+  fakes only.
 
 **PA-C5. A misled agent asks for a broad grant.** Through ERC-7715 the
 agent proposes the calls, rules, expiry, rate limit and budget; the user
@@ -1560,6 +1585,10 @@ written.
    permission (about 229,000 gas), with no bundler and no user operation,
    and a session payment afterwards was refused. The app does not offer
    this path; it would not be subject to the lane guard.
+   *Note of 2026-12-19 (phase 31, slice p31-3b):* the app now offers this
+   path in three situations only, as section 7.4's note of the same date
+   says; it is indeed not subject to the lane guard, being an ordinary
+   transaction. Checked with fakes only.
 9. **The limits a grant does enforce were each refused as section 7.2's
    table says:** over the cap, another recipient, another token, a second
    operation in the same period, an operation beyond the count, after the
@@ -1615,6 +1644,12 @@ only the account and the bundler stood between the key and the funds.
    reverted". This is the path that does not wait behind the lane guard
    (PA-C4 and section 7.4). Its cost is that the owner address needs
    test ETH of its own. The app does not offer this path.
+   *Note of 2026-12-19 (phase 31, slice p31-3b):* the app now offers this
+   path (section 7.4's note of the same date). It sends the same call
+   data form as this run (checked offline for length and layout; the raw
+   bytes of this run were not recorded), with the node's gas estimate as
+   the limit and no added margin, where this run added 20 per cent.
+   Not run from the app.
 4. **The fee budget is charged as section 12 item 2 describes.** For the
    first session operation the gas policy charged 32,771,566 wei, which is
    the declared limits (565,027 gas) times the declared fee (58 wei), and

@@ -21,6 +21,7 @@ import {
   permissionValidationId,
   prepareKernelPermissionInstall,
   readDelegationStatus,
+  readKernelOwner,
   readKernelPermissionState,
   readSessionSigner,
   selector as abiSelector,
@@ -42,6 +43,7 @@ import {
   type SubscriptionGrant,
   type DcaTerms,
   type SerializedDcaTerms,
+  KERNEL_V3_3,
 } from '@shiba-wallet/chains-evm';
 import { toChecksumAddress, type DerivedAccount } from '@shiba-wallet/core';
 // Explicit .ts extensions: this module is imported by scripts/check-sessions.mjs
@@ -69,13 +71,23 @@ import {
   aaGasEstimateField,
   type AaGasEstimateSource,
   type AaOperationKind,
+  isAaLaneRefusalError,
+  readPhoneOperationStates,
 } from './aa.ts';
+import { LANE_WAITING_AGE_MS, revocationMustFollow, type LaneRecordState } from './lanes.ts';
+import {
+  groupForHash,
+  nodeReader,
+  nonceGroups,
+  type PendingRecord,
+  type PendingUserOpRecord,
+} from './pending-transactions.ts';
 import { formatUnits, parseUnits } from './balances.ts';
 import type { BroadcastSpend } from './broadcast-spend.ts';
 import { readAtInclusionBlock } from './recovery.ts';
 import { t, type StringId } from '../i18n/index.ts';
 import { WALLET_7702_DELEGATE } from './delegation.ts';
-import { EVM_CHAIN_ID, validateRecipient } from './send.ts';
+import { EVM_CHAIN_ID, isInsufficientFundsError, prepareEvmSend, validateRecipient, type EvmSendQuote } from './send.ts';
 import type { KeyValueStore } from './tokens.ts';
 import { assertFeatureAllowed, eip155Caip2 } from '../config/readiness.ts';
 import { NO_ANSWER_SENTENCE, isEndpointFailure, sanitizeEndpointMessage } from '../config/endpoint-probe.ts';
@@ -322,6 +334,18 @@ export interface SessionRecord {
   keyHeld: boolean;
   installUserOpHash: string | null;
   revokeUserOpHash: string | null;
+  /**
+   * Slice p31-3b: the hash of the ordinary transaction from the regular
+   * account (the smart account's owner) that carries this permission's
+   * revocation, stored once the network endpoint accepted it
+   * (revokeSessionDirect). Optional: a record that never used that way,
+   * including every record stored before this slice, has no such field and
+   * stays valid. While it is set and the record is 'revoking', the card says
+   * the permission is being revoked; the record becomes 'revoked' only when
+   * the transaction is included and the permission reads back as removed
+   * (finalizeSessionDirectRevoke).
+   */
+  revokeTxHash?: string | null;
   localStatus: SessionLocalStatus;
   /** Present exactly when source is 'subscription' or 'recurring' (sessionCarriesTerms). */
   subscription?: SessionSubscriptionMeta | null;
@@ -416,6 +440,9 @@ function reviveRecord(value: unknown): SessionRecord | null {
     if (typeof v.keyHeld !== 'boolean') return null;
     const hashOrNull = (h: unknown) => h === null || (typeof h === 'string' && USEROP_HASH.test(h));
     if (!hashOrNull(v.installUserOpHash) || !hashOrNull(v.revokeUserOpHash)) return null;
+    // Slice p31-3b: the optional revoking transaction's hash. Absent on older
+    // records (still valid); when present it must be null or a 32-byte hash.
+    if (v.revokeTxHash !== undefined && !hashOrNull(v.revokeTxHash)) return null;
     if (!LOCAL_STATUSES.includes(v.localStatus as SessionLocalStatus)) return null;
     return {
       chain: v.chain,
@@ -434,6 +461,8 @@ function reviveRecord(value: unknown): SessionRecord | null {
       keyHeld: v.keyHeld,
       installUserOpHash: (v.installUserOpHash as string | null) ?? null,
       revokeUserOpHash: (v.revokeUserOpHash as string | null) ?? null,
+      // Carried only when it holds a hash, so an older record revives exactly as before.
+      ...(typeof v.revokeTxHash === 'string' ? { revokeTxHash: v.revokeTxHash } : {}),
       localStatus: v.localStatus as SessionLocalStatus,
       ...(subscription ? { subscription } : {}),
       ...(dca ? { dca } : {}),
@@ -1173,7 +1202,8 @@ export function sessionLocalStatusText(record: SessionRecord): string {
     case 'failed':
       return t('sessions.local.installRefused');
     case 'revoking':
-      return t('sessions.local.revocationSent');
+      // Slice p31-3b: a revocation sent as the regular account's own transaction.
+      return record.revokeTxHash ? t('sessions.direct.local.beingRevoked') : t('sessions.local.revocationSent');
     case 'revoked':
       return t('sessions.local.revocationIncluded');
   }
@@ -1416,11 +1446,15 @@ export function isSubmissionTransportFailure(error: unknown): boolean {
 export function sessionTransportFor(
   nodeUrl: string,
   base: TransportFactory,
-  options: { paymasterUrl?: string | null; plainHttp?: boolean } = {},
+  options: { paymasterUrl?: string | null; plainHttp?: boolean; bundlerUrl?: string | null } = {},
 ): TransportFactory {
   return (url) => {
     if (url === nodeUrl) return markNodeErrors(base(url));
     if (options.plainHttp && options.paymasterUrl && url === options.paymasterUrl) return paymasterProbeTransport(url);
+    // Slice p31-3b: with `bundlerUrl`, the bundler's errors carry the method that failed (markBundlerErrors), so a
+    // revocation quote that failed because the bundler did not answer can be told apart
+    // (directRevokeTriggerOfQuoteError). Without it, unchanged.
+    if (options.bundlerUrl && url === options.bundlerUrl) return markBundlerErrors(base(url));
     return base(url);
   };
 }
@@ -1990,6 +2024,433 @@ export async function finalizeSessionRevoke(
       ? await updateRecord(record, { localStatus: 'revoked' }, store)
       : record;
   return { record: next, receipt, status };
+}
+
+// ---------------------------------------------------------------------------
+// Revocation by the owner's direct transaction (phase 31 item 3, slice p31-3b)
+// ---------------------------------------------------------------------------
+
+/*
+ * WHAT. When a permission's revocation cannot get through the bundler, the
+ * regular account (the smart account's owner: the EOA whose key is the
+ * Kernel account's root ECDSA owner) may send the SAME revoking call as an
+ * ordinary EIP-1559 transaction to the smart account: to = the smart
+ * account, value 0, data = permissionRevokeCall(...).data, i.e.
+ * uninstallValidation(bytes21,bytes,bytes) with policyCount + 1 empty
+ * deinit entries. No bundler, no UserOperation, no paymaster: the regular
+ * account pays the fee from its own balance.
+ *
+ * WHY KERNEL ACCEPTS IT. This is the repository's reading of Kernel v3.3
+ * plus ONE live record on Ethereum Sepolia, nothing more:
+ *  - the reading: Kernel's onlyEntryPointOrSelfOrRoot lets the root
+ *    validator's owner call the account's management functions directly in
+ *    a normal transaction (packages/chains-evm/src/kernel-spending.ts, its
+ *    header, reason 2, and encodeSpendingLimitHookRemoval: "Kernel accepts
+ *    from the root owner [K onlyEntryPointOrSelfOrRoot]");
+ *  - the live record: the phase 30 prototype run of 2026-12-19
+ *    (docs/phases/phase-30.md, step (7); docs/PERSONAL_AGENT_THREATS.md
+ *    section 12 item 8 and section 13 item 3): an ordinary transaction from
+ *    the owner address to the smart account, carrying uninstallValidation
+ *    for a permission with policyCount 4 (548 bytes of call data), was
+ *    included with status 1 (transaction 0xfc211022…2f39f1, block
+ *    12370610, 229,270 gas), the permission read back as not installed, and
+ *    a later session operation was refused.
+ *
+ * WHEN IT IS OFFERED (directRevokeTriggerOfQuoteError, revocationOverdue):
+ * only when the bundler is the obstacle: all four root lanes hold waiting
+ * operations (AaLaneRefusalError 'full'); this permission's own revocation
+ * has waited at the bundler longer than LANE_WAITING_AGE_MS (ten minutes);
+ * the revocation's quote failed because the bundler did not answer
+ * (isBundlerTransportFailureBeforeSubmit) or no bundler is set.
+ *
+ * WHAT IS REFUSED (checkDirectSessionRevoke), each with its own sentence: a
+ * signer that is not the regular account with its key on this phone
+ * (watch-only, off-line signer, multisig) or is another account; an account
+ * upgraded with EIP-7702; a SimpleAccount network; an account with no code;
+ * an owner on chain that is not the regular account (or an owner that
+ * cannot be read); and, never offered, a permission whose set-up may still
+ * be included (see installCanNoLongerBeIncluded).
+ */
+
+/** Why the direct revocation is offered (the three situations of the design; the last one has two causes). */
+export type DirectRevokeTrigger = 'lanes-full' | 'revocation-overdue' | 'bundler-unreachable' | 'no-bundler';
+
+/**
+ * The trigger a failed bundler-path revocation quote (prepareSessionRevoke)
+ * stands for, or null: no bundler set; all four lanes full; the bundler did
+ * not answer before anything was handed to it (the app's existing test,
+ * isBundlerTransportFailureBeforeSubmit, which needs the bundler transport
+ * wrapped by markBundlerErrors: sessionTransportFor's `bundlerUrl` option).
+ * Any other failure (a node that did not answer, a fee refusal, a refused
+ * estimate) is not a reason to offer it.
+ */
+export function directRevokeTriggerOfQuoteError(
+  error: unknown,
+  options: { bundlerConfigured: boolean },
+): DirectRevokeTrigger | null {
+  if (!options.bundlerConfigured) return 'no-bundler';
+  if (isAaLaneRefusalError(error) && error.reason === 'full') return 'lanes-full';
+  if (isBundlerTransportFailureBeforeSubmit(error)) return 'bundler-unreachable';
+  return null;
+}
+
+/**
+ * True when `record`'s own revocation (revokeUserOpHash) is listed in this
+ * phone's pending registry (`states`, from aa.ts readPhoneOperationStates),
+ * was handed to the bundler more than LANE_WAITING_AGE_MS ago, and is not
+ * known to be included or out of the way (lanes.ts revocationMustFollow).
+ */
+export function revocationOverdue(
+  record: Pick<SessionRecord, 'localStatus' | 'revokeUserOpHash'>,
+  states: readonly { record: Pick<PendingUserOpRecord, 'userOpHash' | 'sentAt'>; state: LaneRecordState }[],
+  nowMs: number,
+): boolean {
+  if (record.localStatus !== 'revoking' || !record.revokeUserOpHash) return false;
+  const hash = record.revokeUserOpHash.toLowerCase();
+  const own = states.find((s) => s.record.userOpHash.toLowerCase() === hash);
+  if (!own) return false;
+  if (nowMs - own.record.sentAt <= LANE_WAITING_AGE_MS) return false;
+  return revocationMustFollow(own.state);
+}
+
+/** A bundler transport for a network with no bundler set: every read fails, and counts as a failed read. */
+export const NO_BUNDLER_TRANSPORT: JsonRpcTransport = async () => {
+  throw new Error('No bundler is configured for this network.');
+};
+
+/** Reads whether `record`'s revocation is overdue at the bundler (revocationOverdue). No request when this phone lists no such operation. */
+export async function readRevocationOverdue(
+  account: { node: JsonRpcTransport; bundler: JsonRpcTransport | null },
+  record: SessionRecord,
+  nowMs: number = Date.now(),
+): Promise<boolean> {
+  if (record.localStatus !== 'revoking' || !record.revokeUserOpHash) return false;
+  const states = await readPhoneOperationStates(
+    { node: account.node, bundler: account.bundler ?? NO_BUNDLER_TRANSPORT, sender: record.account },
+    [record.revokeUserOpHash],
+    nowMs,
+  );
+  return revocationOverdue(record, states, nowMs);
+}
+
+/** The card's line saying why the direct revocation is offered. */
+export function directRevokeTriggerSentence(trigger: DirectRevokeTrigger, record: Pick<SessionRecord, 'revokeUserOpHash'>): string {
+  switch (trigger) {
+    case 'lanes-full':
+      return t('sessions.direct.why.lanesFull');
+    case 'revocation-overdue':
+      return t('sessions.direct.why.overdue', { hash: shortUserOpHash(record.revokeUserOpHash ?? '') });
+    case 'bundler-unreachable':
+      return t('sessions.direct.why.unreachable');
+    case 'no-bundler':
+      return t('sessions.direct.why.noBundler');
+  }
+}
+
+/** Why a direct revocation was refused before anything was signed. */
+export type DirectRevokeRefusal =
+  | 'signer'
+  | 'other-account'
+  | 'eip7702'
+  | 'simple-account'
+  | 'not-deployed'
+  | 'owner-unreadable'
+  | 'owner-differs'
+  | 'not-ecdsa-root'
+  | 'install-may-be-included'
+  | 'nothing-to-revoke'
+  | 'status-unknown'
+  | 'earlier-transaction-waiting';
+
+/** A direct revocation refused before anything was signed; the message is the sentence the screen shows. */
+export class DirectRevokeRefusedError extends Error {
+  readonly reason: DirectRevokeRefusal;
+  // No TS parameter properties: Node's strip-only type stripping rejects them.
+  constructor(reason: DirectRevokeRefusal, message: string) {
+    super(message);
+    this.name = 'DirectRevokeRefusedError';
+    this.reason = reason;
+  }
+}
+
+/** True for DirectRevokeRefusedError (by name too, so a copy of this module loaded by a check script is recognised). */
+export function isDirectRevokeRefusedError(error: unknown): error is DirectRevokeRefusedError {
+  return error instanceof DirectRevokeRefusedError || (error as { name?: unknown } | null)?.name === 'DirectRevokeRefusedError';
+}
+
+/** Who would sign: the active account as the screen knows it (WalletContext AccountView). */
+export interface DirectRevokeSigner {
+  address: string;
+  watchOnly: boolean;
+  multisig: boolean;
+}
+
+/** What checkDirectSessionRevoke reads with. */
+export interface DirectRevokeChecks {
+  /** The node on the endpoint the transaction will be quoted on. */
+  node: JsonRpcTransport;
+  /** The bundler, or null when none is set (its reads then count as failed). */
+  bundler: JsonRpcTransport | null;
+  /** The network's configured smart-account type (or the bundle's); null when not known. */
+  accountType: AaAccountType | null;
+  /** The ECDSA validator the owner is read from (the bundle's or configuration's; KERNEL_V3_3's by default). */
+  ecdsaValidator?: string;
+  signer: DirectRevokeSigner;
+  /** This phone's pending-transaction records (the regular account's own transactions), to find an earlier revoking transaction. */
+  pendingRecords?: readonly PendingRecord[];
+  nowMs?: number;
+}
+
+/** What the checks established, for the confirm. */
+export interface DirectRevokeFacts {
+  /** The owner read from the chain (equal to the signer and to the record's owner). */
+  owner: string;
+  /** This permission's earlier revocation at the bundler, still listed and not known to be included; null otherwise. */
+  earlierRevocation: string | null;
+}
+
+/** The call data of this record's revocation, as hex (the same call the bundler path sends). */
+export function directRevokeData(record: Pick<SessionRecord, 'account' | 'permissionId' | 'policyCount'>): string {
+  return toHex(permissionRevokeCall(record.account, record.permissionId, record.policyCount).data).toLowerCase();
+}
+
+/**
+ * Rule 6 of the design: true only when this permission's set-up can no
+ * longer be included, so a revocation included now cannot be followed by
+ * the set-up taking effect. Any one of:
+ *  - the record says the set-up was included and read back ('installed');
+ *  - this phone's pending record of the set-up is in a state in which the
+ *    bundler path itself no longer keeps a revocation behind it (lanes.ts
+ *    revocationMustFollow is false: 'included', 'moved-past', 'place-used');
+ *  - the chain shows the permission installed with this grant's own session
+ *    key (readSessionStatus 'active'): the wallet signs exactly one set-up
+ *    per permission and key (each grant has a fresh key and its own record),
+ *    so that set-up was included and its place in the account's order is
+ *    used. This last point is the repository's reading, not a chain fact.
+ * A 'dropped' set-up is NOT counted: a dropped operation may still be
+ * included while its place in the account's order is free.
+ */
+export function installCanNoLongerBeIncluded(
+  record: Pick<SessionRecord, 'localStatus'>,
+  status: SessionChainStatus,
+  installState: LaneRecordState | null,
+): boolean {
+  if (record.localStatus === 'installed') return true;
+  if (status.kind === 'active') return true;
+  return installState !== null && !revocationMustFollow(installState);
+}
+
+const EIP7702_DESIGNATOR = /^0xef0100/i;
+
+/**
+ * Every refusal of the design (answers 4, 6 and 7), in order, before any fee
+ * is quoted or anything signed; throws DirectRevokeRefusedError with the
+ * sentence. Returns what the confirm shows.
+ */
+export async function checkDirectSessionRevoke(record: SessionRecord, checks: DirectRevokeChecks): Promise<DirectRevokeFacts> {
+  const refuse = (reason: DirectRevokeRefusal, message: string): never => {
+    throw new DirectRevokeRefusedError(reason, message);
+  };
+  // 7: the regular account with its key on this phone, and the one that granted the permission.
+  if (checks.signer.watchOnly || checks.signer.multisig) refuse('signer', t('sessions.direct.refuse.signer'));
+  if (!same(checks.signer.address, record.owner)) refuse('other-account', t('sessions.direct.refuse.otherAccount', { owner: record.owner }));
+  // 4: a deployed Kernel v3.3 smart account only.
+  if (record.accountKind === 'kernel-7702' || checks.accountType === 'kernel-7702') refuse('eip7702', t('sessions.direct.refuse.eip7702'));
+  if (checks.accountType === 'simple') refuse('simple-account', t('sessions.direct.refuse.simple'));
+  const code = (await checks.node('eth_getCode', [record.account, 'latest'])) as unknown;
+  if (typeof code === 'string' && EIP7702_DESIGNATOR.test(code)) refuse('eip7702', t('sessions.direct.refuse.eip7702'));
+  if (typeof code !== 'string' || code === '0x' || code === '0x0' || code === '') {
+    refuse('not-deployed', t('sessions.direct.refuse.notDeployed', { account: record.account }));
+  }
+  // 7: the owner on chain must be this regular account.
+  let ownerState: Awaited<ReturnType<typeof readKernelOwner>>;
+  try {
+    ownerState = await readKernelOwner(checks.node, record.account, checks.ecdsaValidator ?? KERNEL_V3_3.ecdsaValidator);
+  } catch (e) {
+    return refuse('owner-unreadable', t('sessions.direct.refuse.ownerUnreadable', { reason: (e instanceof Error ? e.message : String(e)).replace(/\.$/, '') }));
+  }
+  if (!ownerState.ecdsaRoot) refuse('not-ecdsa-root', t('sessions.direct.refuse.notEcdsaRoot', { root: ownerState.rootValidator }));
+  if (!same(ownerState.owner, checks.signer.address)) {
+    refuse('owner-differs', t('sessions.direct.refuse.ownerDiffers', { account: record.account, onChain: ownerState.owner, owner: checks.signer.address }));
+  }
+  // 6: never while the set-up of this permission may still be included.
+  const nowMs = checks.nowMs ?? Date.now();
+  const hashes = [record.installUserOpHash, record.revokeUserOpHash].filter((h): h is string => typeof h === 'string');
+  const states = await readPhoneOperationStates(
+    { node: checks.node, bundler: checks.bundler ?? NO_BUNDLER_TRANSPORT, sender: record.account },
+    hashes,
+    nowMs,
+  );
+  const stateOf = (hash: string | null) =>
+    hash ? (states.find((s) => s.record.userOpHash.toLowerCase() === hash.toLowerCase())?.state ?? null) : null;
+  const status = await readSessionStatus(checks.node, record);
+  if (!installCanNoLongerBeIncluded(record, status, stateOf(record.installUserOpHash))) {
+    refuse('install-may-be-included', t('sessions.direct.refuse.installPending'));
+  }
+  if (status.kind === 'unknown') refuse('status-unknown', t('sessions.direct.refuse.statusUnknown', { reason: status.reason.replace(/\.$/, '') }));
+  if (status.kind !== 'active') refuse('nothing-to-revoke', t('sessions.direct.refuse.nothingToRevoke'));
+  // An earlier revoking transaction of this permission that the node still holds as waiting: a second one would
+  // only wait behind it (prepareEvmSend takes the next nonce). One the node no longer knows, or one included, is no
+  // reason to refuse: the record then still says "being revoked" and the permission can be revoked again.
+  const data = directRevokeData(record);
+  const earlierTxs = new Set<string>();
+  if (record.revokeTxHash) earlierTxs.add(record.revokeTxHash.toLowerCase());
+  for (const r of checks.pendingRecords ?? []) {
+    if (r.kind === 'tx' && r.chain === record.chain && same(r.from, record.owner) && same(r.to, record.account) && r.data.toLowerCase() === data) {
+      earlierTxs.add(r.hash.toLowerCase());
+    }
+  }
+  const reader = nodeReader(checks.node);
+  for (const hash of earlierTxs) {
+    const listed = await reader.transaction(hash);
+    if (listed && listed.blockNumber === null) {
+      refuse('earlier-transaction-waiting', t('sessions.direct.refuse.earlierTransaction', { hash: shortUserOpHash(hash) }));
+    }
+  }
+  // 3: the bundler's revocation of the same permission is left alone; the confirm says so while it is listed.
+  const earlierState = stateOf(record.revokeUserOpHash);
+  return {
+    owner: ownerState.owner,
+    earlierRevocation: record.revokeUserOpHash && earlierState !== null && revocationMustFollow(earlierState) ? record.revokeUserOpHash : null,
+  };
+}
+
+/** A prepared direct revocation: ready to sign, or why it cannot be signed (nothing is offered for signing then). */
+export type DirectRevokeQuote =
+  | { kind: 'ready'; record: SessionRecord; trigger: DirectRevokeTrigger; facts: DirectRevokeFacts; url: string; quote: EvmSendQuote }
+  | { kind: 'balance-too-small'; record: SessionRecord; trigger: DirectRevokeTrigger; facts: DirectRevokeFacts; url: string; fee: bigint; balance: bigint }
+  | { kind: 'simulation-failed'; record: SessionRecord; trigger: DirectRevokeTrigger; facts: DirectRevokeFacts; url: string; reason: string };
+
+/**
+ * Prepares the direct revocation on `url` through the app's ordinary send
+ * path (send.ts prepareEvmSend: the endpoint's chain checked against the
+ * record's, balance, nonce, fees, eth_estimateGas, the balance check and the
+ * eth_call simulation), after checkDirectSessionRevoke. A balance smaller
+ * than the worst-case fee and a failed simulation (a refused estimate or a
+ * failed eth_call) come back as their own kinds, with nothing to sign.
+ */
+export async function prepareDirectSessionRevoke(args: {
+  url: string;
+  record: SessionRecord;
+  trigger: DirectRevokeTrigger;
+  checks: DirectRevokeChecks;
+}): Promise<DirectRevokeQuote> {
+  const { url, record, trigger } = args;
+  const facts = await checkDirectSessionRevoke(record, args.checks);
+  const call = permissionRevokeCall(record.account, record.permissionId, record.policyCount);
+  let quote: EvmSendQuote;
+  try {
+    quote = await prepareEvmSend(url, record.owner, record.account, 0n, call.data, record.chain);
+  } catch (e) {
+    if (isInsufficientFundsError(e)) {
+      return { kind: 'balance-too-small', record, trigger, facts, url, fee: e.fee, balance: e.balance };
+    }
+    if ((e as { name?: unknown } | null)?.name === 'GasEstimateRevertError') {
+      const reason = (e as { reason?: string | null }).reason;
+      return { kind: 'simulation-failed', record, trigger, facts, url, reason: reason ? `execution reverted: ${reason}` : 'execution reverted' };
+    }
+    throw e;
+  }
+  assertDirectRevokeQuote(record, quote);
+  if (!quote.simulation.ok) return { kind: 'simulation-failed', record, trigger, facts, url, reason: quote.simulation.reason };
+  return { kind: 'ready', record, trigger, facts, url, quote };
+}
+
+function assertDirectRevokeQuote(record: SessionRecord, quote: EvmSendQuote): void {
+  if (
+    !same(quote.to, record.account) ||
+    quote.amount !== 0n ||
+    !quote.data ||
+    toHex(quote.data).toLowerCase() !== directRevokeData(record)
+  ) {
+    throw new Error('The quoted transaction is not this session’s revocation. Nothing was signed.');
+  }
+}
+
+/**
+ * Sends a ready direct revocation through `send` (in the app: signWith →
+ * send.ts sendEvm, the ordinary signing and broadcast path with its pending
+ * record written before the broadcast). Once the network endpoint ACCEPTED
+ * the transaction (send returned its hash), the phone-held session key is
+ * deleted and the record becomes 'revoking' with the transaction's hash in
+ * revokeTxHash. A refused or unanswered broadcast throws before either
+ * happens, so the key stays and the record is unchanged. The bundler's
+ * revocation of the same permission, if any, is left as it is.
+ */
+export async function revokeSessionDirect(args: {
+  prepared: Extract<DirectRevokeQuote, { kind: 'ready' }>;
+  store: KeyValueStore;
+  vault: SessionKeyVault | null;
+  send: (quote: EvmSendQuote) => Promise<{ txid: string }>;
+}): Promise<{ record: SessionRecord; txHash: string }> {
+  const { record, quote } = args.prepared;
+  assertDirectRevokeQuote(record, quote);
+  const { txid } = await args.send(quote);
+  if (record.keyHeld && args.vault) {
+    await args.vault.remove(sessionVaultId(record.chain, record.account, record.permissionId));
+  }
+  const next = await updateRecord(record, { keyHeld: false, localStatus: 'revoking', revokeTxHash: txid }, args.store);
+  return { record: next, txHash: txid };
+}
+
+/** A direct revocation sent and not yet settled locally ('revoking' with a transaction hash), or null. */
+export function pendingDirectRevocation(record: SessionRecord): { txHash: string } | null {
+  return record.localStatus === 'revoking' && record.revokeTxHash ? { txHash: record.revokeTxHash } : null;
+}
+
+/**
+ * Waits for the revoking transaction (or a speed-up of it that this phone's
+ * pending list holds: same nonce, recipient and call data) to be included,
+ * then reads the permission back as of the including block, exactly as the
+ * bundler path ends (readAtInclusionBlock with definiteSessionStatus). The
+ * record becomes 'revoked' only when the transaction succeeded AND the
+ * permission reads back as removed. Throws while nothing is included yet.
+ */
+export async function finalizeSessionDirectRevoke(
+  node: JsonRpcTransport,
+  record: SessionRecord,
+  store: KeyValueStore,
+  options: { timeoutMs?: number; pollMs?: number; pendingRecords?: readonly PendingRecord[] } = {},
+): Promise<{ record: SessionRecord; receipt: { txHash: string; success: boolean; blockNumber: bigint }; status: SessionChainStatus }> {
+  if (!record.revokeTxHash) throw new Error('This session has no revoking transaction to wait for.');
+  const hashes = [record.revokeTxHash.toLowerCase()];
+  const group = groupForHash(nonceGroups(options.pendingRecords ?? [], record.chain, record.owner), record.revokeTxHash);
+  const data = directRevokeData(record);
+  for (const tx of group?.txs ?? []) {
+    if (same(tx.to, record.account) && tx.data.toLowerCase() === data && !hashes.includes(tx.hash.toLowerCase())) hashes.push(tx.hash.toLowerCase());
+  }
+  const deadline = Date.now() + (options.timeoutMs ?? 120_000);
+  const pollMs = options.pollMs ?? 3_000;
+  for (;;) {
+    for (const hash of hashes) {
+      const raw = (await node('eth_getTransactionReceipt', [hash])) as Record<string, unknown> | null;
+      if (raw && typeof raw === 'object' && typeof raw.blockNumber === 'string') {
+        const success = raw.status === '0x1';
+        const status = success
+          ? await readAtInclusionBlock(node, raw, (n) => definiteSessionStatus(n, record), {
+              ...(options.pollMs !== undefined ? { pollMs: options.pollMs } : {}),
+            }).catch(() => readSessionStatus(node, record))
+          : await readSessionStatus(node, record);
+        const next =
+          success && status.kind === 'revoked'
+            ? await updateRecord(record, { localStatus: 'revoked', revokeTxHash: hash }, store)
+            : record;
+        return { record: next, receipt: { txHash: hash, success, blockNumber: BigInt(raw.blockNumber) }, status };
+      }
+    }
+    if (Date.now() >= deadline) throw new Error('The revoking transaction is not included yet.');
+    await new Promise<void>((resolve) => setTimeout(resolve, pollMs));
+  }
+}
+
+/** The confirm's sentence about the session key for a direct revocation. */
+export function directRevokeKeySentence(record: Pick<SessionRecord, 'keyHeld'>): string {
+  return t(record.keyHeld ? 'sessions.direct.key.held' : 'sessions.direct.key.notHeld');
+}
+
+/** The confirm's line about this permission's earlier revocation at the bundler (answer 3), or null. */
+export function directRevokeEarlierNotice(facts: Pick<DirectRevokeFacts, 'earlierRevocation'>): string | null {
+  return facts.earlierRevocation ? t('sessions.direct.earlierRevocation', { hash: shortUserOpHash(facts.earlierRevocation) }) : null;
 }
 
 /**
