@@ -433,13 +433,19 @@ Completed entries (full records in docs/phases/phase-29.md):
   measurements; both pre-prompt lines seen in Spanish. Six small
   leftovers (Contacts, an English age, two spoken labels): slice p29-Q.
 
+- p29-Q, item 5, the six leftovers of p29-emu3, commit 93fa7f8: the
+  Contacts header and fields, a localized age on Risk overview, two
+  spoken labels, five Spanish entries that named a Settings section in
+  English (6 ids, 3,847 in all). App 13,086 across 71 suites. Unverified:
+  on a device.
+
 Decided by the Chairperson on 2026-12-18 for item 2: the "earlier
 operation still waiting" guard first and on its own; parallel sends on
 the Send screen only; a cap of four waiting operations per account; no
 on-phone queue and no paid cancel in the first version.
 
-Still to do in this phase: slice p29-Q (six small Spanish leftovers of
-pass p29-emu3, verified offline only); item 6.
+Still to do in this phase: the shareable page of item 6 and the closing
+status (the documents of item 6 were refreshed on 2026-12-19).
 Open for the CTO's proposal to the Chairperson: a notice on every
 smart-account confirm, not only Send, when the operation takes a dropped
 one's place.

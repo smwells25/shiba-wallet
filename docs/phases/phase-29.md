@@ -1630,3 +1630,55 @@ Further decisions of the Chairperson on 2026-12-18:
       in part by the CTO: language System (English), auto-lock 1 min,
       screen protection off, Home, Account 1, Ethereum Sepolia, the input
       method ADBKeyboard, the emulator, caffeinate and Metro running.
+
+- [x] Slice p29-Q — ITEM 5, THE SIX LEFTOVERS OF PASS p29-emu3 (commit
+      93fa7f8; 17 files, +470 / −59, one new file, the golden fixture
+      app/scripts/fixtures/i18n-p29q-golden.json; nothing under packages/;
+      built by one Opus agent in its own worktree with no device; the
+      staged patch scanned for secrets first, clean, then verified by the
+      CTO in the clean worktree on 2ce7c1f with --skip-bundle: apply 0 /
+      17 files, the staged patch id 4d6df0a860b8 equal to the builder's
+      and to the one committed, engine 1,469, app 13,086 across 71 suites
+      (check-i18n 406 → 436, check-i18n-coverage 24 → 28), lint 0/0, tsc
+      clean, ALL GREEN; nine hand mutants and thirteen in-suite mutants
+      caught by the builder; NOT SEEN ON A DEVICE). 1. CONTACTS. The
+      header showed the route's name because the route had no title
+      option at all, and the title checks only read titles that exist: a
+      gap in the scan. The route now has a title, and
+      check-i18n-coverage.mjs fails on any of the 40 routes that has no
+      title, does not hide its header and whose screen sets none. The two
+      placeholders, the address caption and the scanner sentence were
+      allow-list entries pinned by check-devmode and check-i18n; they now
+      go through the tables and the pins are re-anchored (the allow-list
+      went from 107 to 103 entries). The scanner sentence is in-app text:
+      QrScanner renders it in its own modal and asks for the camera
+      permission with no argument (expo-camera 57.0.6, read in its
+      typings and in Expo's SDK 57 camera page); the system's own prompt
+      text is the English line in app.json, untouched. 2. RISK OVERVIEW.
+      The English age came from describeAge in prices.ts through ageText
+      in insights.ts; ageText now uses the screen-only shownAge of slice
+      p29-P, proven equal to describeAge in English at every boundary.
+      describeAge is unchanged where the gains report and price alerts
+      use it. 3. THE NFT TILE'S spoken label, read only by the NFTs
+      screen, moved in place (one copy, several copies). 4. THE MULTISIG
+      ROW'S spoken label in the switcher, read only there, moved in
+      place; the account name with its shape label is untouched. 5.
+      SPANISH ENTRIES THAT NAMED A SETTINGS SECTION IN ENGLISH, corrected:
+      "Records backup" in the notes privacy paragraph, and "Account
+      Abstraction" in four entries; a standing check now fails on that
+      pattern. settings.language.shared is left, because its own text
+      says that shared texts name screens in English. 6. THE NFTs INTRO:
+      the screen passed the English smart-account label into the Spanish
+      sentence; it now localizes it. Six new ids; the tables hold 3,847.
+      A golden file of 31 cases over four functions, one case per line,
+      recorded from the modules at 95ee0e2. OPEN: twelve Spanish entries
+      quote «Pending on this phone» in English although the card's own
+      title is shown in Spanish; the rename caption "New name for …" on
+      Contacts is still pinned; "network unknown" in the multisig row is
+      English; whether an open Risk overview re-renders its source lines
+      after a language switch is not established. NOT VERIFIED: anything
+      on a device; every Spanish string is an unreviewed draft.
+
+      ITEM 5, FINAL TOTALS (p29-K, L, M, N, P, Q): 1,400 new ids (354,
+      721, 63, 166, 90, 6); the tables went from 2,447 to 3,847 ids; four
+      golden files hold 423 cases (97, 185, 110, 31).
