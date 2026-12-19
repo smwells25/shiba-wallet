@@ -80,6 +80,7 @@ docs/                      Plain-English documents for leadership & engineers
   AUDIT_SCOPE.md           The scope handed to outside security auditors (C1, C2)
   PERSONAL_AGENT_PROTOCOL.md / _THREATS.md / _DECISION.md
                            The phase 30 evaluation of the Personal Agent Protocol
+  PERSONAL_AGENT_DEMO.md   The design of the phase 31 demonstration
   DEMO.md                  Presenter's walkthrough on the emulator
   RELEASE.md / STORE_LISTING.md / PRIVACY.md / DEVICE_BUILDS.md /
   CONTRIBUTING.md
@@ -382,3 +383,8 @@ Completed entries (full records in docs/phases/phase-31.md):
   recipient, exact amount, window and nonce, with a warning that the
   signature moves tokens. Engine 1,469; app 13,175 across 71 suites.
   NOT SEEN ON A DEVICE (planned with the agent's body, step 6).
+- p31-5 (step 5): the design, docs/PERSONAL_AGENT_DEMO.md. No new
+  WalletConnect method; Path 2 is x402's default (ERC-3009), whose
+  settlement from a smart account is simulated only, so step 8 starts
+  with a live trial. Step 6 is cut into slices 6a to 6d. Nothing in the
+  design has run.

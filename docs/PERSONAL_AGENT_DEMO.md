@@ -1,0 +1,540 @@
+# The personal-agent demonstration: design
+
+Status: a design, written by the CTO on 2026-12-19 as step 5 of phase 31
+(docs/phases/phase-31.md). Nothing in it is built yet. It follows the
+Chairperson's answers of 2026-12-19, quoted word for word in the phase
+record. Where this document states a fact about the code, the file is
+named; where something has not been checked or tried, it says so.
+
+## 1. What the audience sees
+
+A person asks their personal agent, "Scout", to buy something from a
+shop. Scout finds the item, and the shop asks for the person's approval.
+The approval appears in Shiba Wallet on the phone with the company, the
+item, the price and the payee in plain words. The person approves, the
+purchase is paid on a test network, and the shop shows a receipt.
+
+The same purchase is then made a second time under a different
+protocol, with the same wallet and no change of settings. That is the
+point of the demonstration: the wallet is not built around one protocol.
+
+- **The company** is "Shiba Supply Co." Its shop is "Bark & Mortar"
+  ("Much supply. Very checkout."), which sells treats and toys priced in
+  test USDC.
+- **The agent** is "Scout".
+- **Path 1** is the Personal Agent Protocol ("Poppy"): the user signs an
+  approval of the exact terms, then pays from the smart account.
+- **Path 2** is x402: the user signs one payment authorisation, and the
+  company submits it and pays the network fee.
+
+The two paths differ in a way worth showing. In Path 1 the user sees the
+item and approves it, then confirms the payment: two confirmations, and
+the user's account pays the fee. In Path 2 the user gives one signature
+and the company settles, but what is signed names only the token, the
+amount and the recipient, not the item, because x402 has no place for
+the item in the signed message.
+
+## 2. Limits
+
+These repeat the limits of phase 31 and add what this design needs.
+
+- Test networks only: Ethereum Sepolia, with the test USDC the app
+  already tracks (0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238,
+  app/src/wallet/tokens.ts).
+- The shop and the agent's program run on the development Mac. Nothing
+  is hosted.
+- Outside services contacted: the WalletConnect relay and the bundler,
+  which the app already uses; Ethereum Sepolia nodes; and, only in a run
+  with the model brain and a key the Chairperson has provided,
+  Anthropic's API.
+- Nothing is posted to any other project.
+- The Personal Agent Protocol's community client that phase 30 used is
+  NOT used here. The demonstration's shop and agent are the project's
+  own code, written from the protocol's text, so no third-party code is
+  run.
+- The demonstration is a module that can be removed (section 9).
+- It is labelled as a demonstration wherever it appears in the app.
+
+## 3. What already exists and is reused
+
+Read in the code on 2026-12-19:
+
+- **WalletConnect.** The app accepts personal_sign,
+  eth_signTypedData_v4, eth_sendTransaction and, on a session connected
+  as the smart account, wallet_sendCalls with wallet_getCallsStatus
+  (app/src/wallet/walletconnect.ts). The user pairs by pasting a link or
+  scanning a code on the "Connected apps" screen and chooses "Connect
+  as" the regular account or the smart account
+  (app/src/components/WcApprovalSheet.tsx). There is no deep link for
+  pairing.
+- **Signing as the smart account.** On a smart-account session a
+  typed-data request is signed by signHashAsSmartAccount
+  (app/src/wallet/aa.ts), which returns a signature in Kernel's ERC-1271
+  format, wrapped as ERC-6492 while the account has no code
+  (packages/chains-evm/src/account-signatures.ts).
+- **Verifying such a signature.** verifyContractSignature and
+  verifyErc6492Signature in the engine
+  (packages/chains-evm/src/erc1271.ts, erc6492.ts). The shop uses them.
+- **Batched calls.** wallet_sendCalls becomes one user operation
+  (prepareAaCalls and sendAa in app/src/wallet/aa.ts).
+- **The ERC-3009 card.** Since commit fbd1b26 a transfer authorisation
+  gets its own card and warnings (app/src/wallet/typed-data-summary.ts).
+- **Contacts.** A recipient that exactly matches a saved contact is
+  shown with the contact's name.
+
+The consequence: **no new WalletConnect method is needed.** Both paths
+use requests the wallet already accepts. The agent is, to the wallet, an
+ordinary connected app.
+
+What has never run live and so is tried for the first time here:
+smart-account sessions over WalletConnect, wallet_sendCalls over
+WalletConnect, and a typed-data signature from the smart account given
+to a real counterparty (docs/FEATURE_UNIVERSE.md, feature 78: "built and
+verified offline only").
+
+## 4. The parts
+
+```
+ development Mac                                    emulator
+ +-----------------------------+                   +----------------+
+ | Bark & Mortar (the shop)    |                   |  Shiba Wallet  |
+ |  HTTP on 127.0.0.1          |                   |                |
+ |  reads Ethereum Sepolia     |                   |  approval card |
+ |  Path 2: submits the        |                   |  payment card  |
+ |  transfer with its own key  |                   +--------^-------+
+ +--------------^--------------+                            |
+                | HTTP                              WalletConnect
+ +--------------v--------------+                    (through the relay)
+ | Scout (the agent)           |                            |
+ |  brain: scripted, or model  +----------------------------+
+ |  body: tools, shop client,  |
+ |        WalletConnect client |
+ +-----------------------------+
+```
+
+The phone never talks to the shop. Only the agent does. So the emulator
+needs no access to the Mac's local network.
+
+### 4.1 The shop
+
+A small HTTP server in Node with no framework. It has:
+
+- a catalogue (a handful of items with a name, a line of description and
+  a price in test USDC, for example a squeaky bone and a bag of treats);
+- the purchase endpoint, which behaves as each protocol specifies
+  (sections 5 and 6);
+- a page for the presenter's screen that shows the storefront and, live,
+  the state of each order: waiting for approval, approved, paid, with
+  the transaction's link on the test network's explorer;
+- its own checks on the chain: it reads Ethereum Sepolia through a
+  public node that needs no key, and believes nothing the agent says
+  that it can read for itself.
+
+For Path 2 it also holds the company's throwaway key (approved, R5),
+which pays the fee when the company submits the transfer. The key is
+made for the demonstration, is kept outside the repository, and holds a
+little test ETH and nothing else.
+
+### 4.2 The agent
+
+**The body** is an ordinary program. It offers these tools and nothing
+else:
+
+| Tool | Input | What it does |
+|---|---|---|
+| look_at_catalogue | none | Returns the shop's items and prices. |
+| start_purchase | item id, quantity, path (1 or 2) | Asks the shop to buy. Returns the shop's answer in summary: what it wants approved or paid. |
+| ask_wallet_to_approve | order id | Path 1. Sends the shop's terms to the wallet for a signed approval. |
+| ask_wallet_to_pay | order id | Sends the payment request to the wallet: the transfer (Path 1) or the authorisation to sign (Path 2). |
+| hand_in | order id | Gives the shop the approval or the proof of payment. |
+| read_receipt | order id | Returns the shop's receipt. |
+
+The inputs are an item, a quantity, a path and an order id. **No tool
+takes an amount, a token, a payee or an address.** Those values travel
+from the shop's answer to the wallet inside the body, which checks them
+against the catalogue it read. A brain, scripted or model, can choose
+what to buy and in which order to call the tools; it cannot make up
+where the money goes or how much. The body also refuses a tool call that
+is out of order (paying before approval in Path 1, for example) and
+stops after a fixed number of calls.
+
+**The brain** decides which tool to call next. There are two behind one
+interface (the Chairperson's answer to R4):
+
+- The **scripted brain** calls the tools in a fixed order. The checks
+  use it, and a presenter can fall back on it.
+- The **model brain** gives an AI model the task in words ("buy one
+  squeaky toy for less than 2 USDC") and the tool list, and carries out
+  the tool calls the model asks for, in a loop on the Mac, until the
+  model says it is done. The Chairperson's "QA Shiba" is this brain. It
+  uses Anthropic's Messages API with tool use through the official
+  software kit, and the model is one constant (the CTO's default: Claude
+  Opus 5.5). It needs a key that only the Chairperson can create
+  (docs/phases/phase-31.md, the answer to R4, says how such a key can be
+  limited). The key is read from the secrets folder by name when the
+  program starts and is never printed.
+
+What a misbehaving model could do: call the tools in a foolish order,
+which the body refuses; choose the wrong item, which the user sees on
+the approval card and can refuse; or spend the key's allowance, which
+the workspace's spend limit bounds. It cannot sign, pay, or see any key
+of the wallet or the company.
+
+Before a key exists, a subagent of the CTO's session can stand in for
+the model brain by calling the same tools from the command line. That
+tries the tool list with a real model and needs no new credential.
+
+### 4.3 The wallet
+
+The wallet is the app as it is, plus three small things (section 8): a
+card for the Path 1 approval, a line on the payment card that says
+whether the payment matches an approved purchase, and a contact entry
+for the company's payee so that its name appears.
+
+## 5. Path 1: the Personal Agent Protocol
+
+The protocol's text is summarised in docs/PERSONAL_AGENT_PROTOCOL.md,
+section 3: a company refuses an operation that needs the user's consent
+with HTTP 403 and `approval_required`, giving an operation with an id, a
+revision, a summary, the terms as a JSON object and an expiry; the
+approval travels back in a `Poppy-Approval` header. The protocol has no
+signed approval yet (it is on its roadmap only) and no payment step.
+Both are added here as this project's own extension, clearly named as
+such, the way the phase 30 prototype did.
+
+Step by step:
+
+1. Scout asks the shop to buy an item. The shop answers 403 with the
+   operation: the item, the quantity, and the payment it wants (the
+   chain, the token, the amount in base units, the payee), an expiry
+   some minutes ahead, and a statement that it requires a signature from
+   the user's account.
+2. Scout sends the wallet an eth_signTypedData_v4 request with the
+   approval message (below).
+3. The wallet shows the approval card. The user approves. The wallet
+   signs as the smart account.
+4. Scout hands the signature to the shop. The shop rebuilds the message
+   from its OWN copy of the terms, and checks the signature against the
+   user's account on Ethereum Sepolia with ERC-1271 (ERC-6492 if the
+   account had no code). It marks the order approved and now accepts
+   payment for it.
+5. Scout sends the wallet a wallet_sendCalls request with one call: the
+   token's `transfer(payee, amount)`. The wallet shows its usual payment
+   card with one added line: the payment matches the purchase just
+   approved (or a warning that it matches none).
+6. The user confirms. The wallet sends one user operation. Scout reads
+   its status through wallet_getCallsStatus and hands the transaction
+   hash to the shop.
+7. The shop reads the receipt itself: a Transfer of the exact amount of
+   the token, from the approving account to the payee, in a transaction
+   it has not accepted before, and included after the approval. It marks
+   the order paid and issues the receipt.
+
+### 5.1 The approval message, with readable terms
+
+Phase 30's approval signed two digests (of the terms and of the
+summary), so a card could show neither the amount nor the payee. This
+version puts the terms that matter in the message itself:
+
+- Domain: name "Shiba Wallet personal-agent approval", version "0.2",
+  chainId 11155111. No verifyingContract, because no contract is
+  involved. The chain id makes the wallet's existing rule apply: a
+  typed-data request for another chain than the active one is refused
+  (parseTypedDataV4, app/src/wallet/walletconnect.ts).
+- Type `PersonalAgentApproval` with these fields, in this order:
+  `company` (string), `shop` (string), `operationId` (string),
+  `revision` (string), `item` (string), `quantity` (uint256), `token`
+  (address), `amount` (uint256), `payee` (address), `expiresAt`
+  (uint256, unix time), `termsDigest` (bytes32).
+- `termsDigest` is the hash of the complete terms in a canonical JSON
+  form, so that anything in the terms that has no field of its own is
+  still bound by the signature.
+
+The card is shown only when the request's own type definition matches
+this one field for field, the rule the permit and ERC-3009 summaries
+already follow. Anything else gets the generic card.
+
+### 5.2 What the approval card says
+
+- The title: "Purchase approval (personal agent, demonstration)".
+- The company and the shop, with a plain statement that the names are
+  what the request says and that the wallet cannot check who is behind
+  them; the connected app's identity from WalletConnect is shown by the
+  sheet as for every request.
+- The item and the quantity.
+- The price in the token's units, and the payee in full, with the
+  contact's name when it matches a saved contact exactly.
+- The expiry, and a warning when it has passed or is far away.
+- What signing does and does not do: "Signing approves this purchase on
+  these terms. It does not pay. A payment request should follow, and the
+  wallet will say whether it matches."
+- A warning when the token is one the wallet does not track.
+
+### 5.3 What ties the payment to the approval, and what does not
+
+The wallet remembers, for as long as the app runs and for the same
+connected app, the terms it approved. When a wallet_sendCalls request
+arrives it says "matches" only when the request is exactly one call, to
+the approved token, encoding a transfer of the approved amount to the
+approved payee, before the expiry. This is a statement on the card, not
+a block: the user decides, as everywhere in the sheet.
+
+On the shop's side the payment is tied to the order by the account, the
+token, the amount, the payee, the time, and by accepting a transaction
+once only. This is weaker than a binding inside the transaction: two
+orders of the same amount from the same account can be told apart only
+by order of arrival. The protocol defines no binding (phase 30 found
+this, docs/PERSONAL_AGENT_DECISION.md), and inventing a stronger one is
+outside a demonstration. The limitation is stated in section 11.
+
+## 6. Path 2: x402
+
+x402 is summarised in docs/PERSONAL_AGENT_PROTOCOL.md, section 6.3, from
+the specification at the commit pinned there: the server answers 402
+with a `PAYMENT-REQUIRED` header listing what it accepts (a scheme, a
+network, an amount in base units, an asset, a payee, a time limit); the
+client repeats the request with a `PAYMENT-SIGNATURE` header; the server
+verifies, settles, and answers with `PAYMENT-RESPONSE`. A company may
+run the verifying and settling itself. The exact shape of each message
+is taken from the specification's files at the pinned commit when the
+shop is built, and the builder cites file and line; it is not restated
+here from memory.
+
+**The method chosen: the default one, a transfer authorisation
+(ERC-3009).** The user signs a `TransferWithAuthorization` for the exact
+amount to the company's payee, valid for a few minutes, and the company
+submits it to the token contract and pays the fee.
+
+Step by step:
+
+1. Scout asks the shop to buy an item with x402. The shop answers 402
+   with its payment requirements.
+2. Scout builds the `TransferWithAuthorization` from them (from: the
+   user's account; to: the payee; the amount; a window of a few minutes;
+   a random nonce) and sends it to the wallet as eth_signTypedData_v4.
+3. The wallet shows the ERC-3009 card of commit fbd1b26: the token, the
+   account the tokens leave, the recipient (with the company's name from
+   contacts), the exact amount, the window, and the warning that this
+   signature moves tokens. The user signs.
+4. Scout repeats the request with the signed payload.
+5. The shop verifies the signature against the account (ERC-1271),
+   simulates the transfer, submits it with the company's key, waits for
+   inclusion, reads the receipt, and answers with the order's receipt.
+
+**Why this method.** It is x402's default, it shows the card built in
+Part 1, and it is the sharpest contrast with Path 1 (one signature, the
+company pays the fee).
+
+**What is not yet proven, and the fallbacks.** The payer is a smart
+account. Its signature is not the 65-byte kind, so the company must call
+the token's variant of `transferWithAuthorization` that takes the
+signature as bytes and checks it through ERC-1271. Circle's contract
+does this (contracts/v2/EIP3009.sol at the commit cited in
+typed-data-summary.ts), and phase 30 saw the transfer succeed for a
+deployed smart account in simulation on Ethereum Sepolia, but it has
+NEVER BEEN SUBMITTED LIVE by this project. The same simulation showed
+that the token does not accept a signature in the ERC-6492 wrapper, so
+the paying account must already be deployed; by the records Account 1's
+smart account on Ethereum Sepolia is (docs/HISTORY.md, and its lanes in
+docs/phases/phase-29.md), and step 8 reads it again before the trial.
+The x402 specification itself
+describes a 65-byte signature for this method. So step 8 begins with a
+live trial of exactly this transfer, before any work in the app depends
+on it. If it fails:
+
+- Fallback A: the transaction-proof method, in which the account pays
+  by its own transaction and signs a statement that binds the
+  transaction to the request. Its signature check ran live in phase 30.
+  It costs the contrast (the user pays the fee again) and needs a plain
+  personal_sign card.
+- Fallback B: connect the session as the regular account for Path 2,
+  whose 65-byte signature is what the specification describes. It costs
+  the claim that one smart account serves both protocols.
+
+The choice among these is recorded in the phase record when the trial
+has run.
+
+## 7. The seam in the engine
+
+Each protocol is one module behind one interface, in the manner of the
+bridge providers (BridgeProvider and BridgeRegistry in
+packages/chains-evm/src/bridge/), which is the engine's best-developed
+plug-in seam. The interface is the lasting part; the two modules can be
+deleted without touching it.
+
+A sketch, to be settled by the builder against the code:
+
+```ts
+/** What a purchase costs and who is paid, in one shape for every protocol. */
+interface PurchaseTerms {
+  protocol: string;          // the module's id
+  chain: string;             // CAIP-2
+  asset: string;             // CAIP-19
+  amount: bigint;            // base units
+  payee: string;
+  payer: string;
+  expiresAt: number | null;  // unix time
+  merchant?: { company: string; shop?: string };
+  item?: { description: string; quantity: bigint };
+  reference: string;         // the order's id at the merchant
+}
+
+interface AgentPaymentProtocol {
+  readonly id: string;
+  readonly label: string;
+  /** Wallet side: recognise a typed-data request of this protocol; null when it is not one. */
+  readSigningRequest(typedData: TypedDataInput): PurchaseTerms | null;
+  /** Wallet side: does this batch of calls pay exactly these terms? */
+  matchesPayment(terms: PurchaseTerms, calls: readonly Call[]): boolean;
+  /** Agent side: the request to put to the wallet for a merchant's answer. */
+  buildWalletRequest(merchantAnswer: unknown, payer: string): WalletRequest;
+  /** Merchant side: check what came back (a signature, a proof) against its own terms. */
+  verify(terms: PurchaseTerms, evidence: unknown, chain: ChainReads): Promise<Verification>;
+}
+```
+
+A registry holds the modules by id, refuses duplicates, and is what the
+wallet, the agent and the shop all ask. The same module therefore serves
+all three sides, which keeps them from drifting apart, and each module's
+checks can run all three sides against one another without a phone or a
+network.
+
+Adding a third protocol later (for example AP2, which phase 30 also
+read about) means writing one module and registering it.
+
+## 8. What changes in the app
+
+Three things, all small, and two extension points that stay.
+
+**Extension points (part of the wallet, they stay):**
+
+1. In app/src/wallet/typed-data-summary.ts: a list of additional
+   summarisers, asked after the built-in exact matches and before the
+   generic card. A summariser returns a summary or nothing. It can only
+   change what is displayed; it cannot change what is signed, and the
+   raw message stays visible below the card as today.
+2. In the approval sheet's handling of wallet_sendCalls: a list of
+   annotators that may add one line to the payment card.
+
+**The demonstration module (removable):**
+
+3. A folder of its own under app/src/ that registers one summariser
+   (the Path 1 approval card) and one annotator (the "matches the
+   purchase you approved" line), both through the engine's seam. It is
+   switched on by one switch in the Developer section of Settings,
+   "Personal-agent demonstration", off by default, and available on test
+   networks only through the existing readiness table
+   (app/src/config/readiness.ts).
+
+No new screen is planned for the first version. The demonstration
+happens in the approval sheet the user already knows, which is the more
+honest picture of how such a request would arrive. A screen that lists
+what the agent bought can be added later inside the same folder.
+
+The card's sentences are in English in both languages, like the permit
+and ERC-3009 summaries, whose sentences come from the wallet module and
+are not in the language files.
+
+## 9. Removing it
+
+The Chairperson's answer to R2 makes this a requirement, so it gets a
+check of its own.
+
+- The demonstration's code lives in four places only: the module folder
+  in the app; the two protocol modules in the engine; the shop and the
+  agent in a folder of their own at the top of the repository, outside
+  app/ and packages/; and this document with the walkthrough.
+- Outside those places, every line that refers to the demonstration sits
+  between a pair of marker comments. There are few: the registration in
+  the app, the switch in Settings with its readiness entry, the
+  registration of the checks in the runner, and the modules' export
+  lines in the engine.
+- A check in the runner proves it statically: no file outside the
+  demonstration's folders imports from them or names them, except
+  between markers.
+- Once, at the rehearsal (step 9), the removal is really carried out in
+  a throwaway worktree: the folders and the marked lines are deleted and
+  the full runner must pass. The result is recorded.
+
+The fixes of Part 1 and the two extension points are not removed with
+it. They are improvements to the wallet.
+
+## 10. Where the code goes, and the order of work
+
+- `demo/agent-purchase/` at the top of the repository: `shop/`,
+  `agent/` (the body, the two brains), a README, and their checks. It
+  has its own package file for the two libraries only it needs (the
+  WalletConnect client for a connecting app, and Anthropic's software
+  kit for the model brain), so neither becomes a dependency of the app
+  or the engine. The WalletConnect client is already on disk as a part
+  of the app's wallet kit; whether the agent can use that copy or needs
+  its own is settled when it is built.
+- `packages/chains-evm/src/agent-payments/`: the interface, the
+  registry, and one file per protocol.
+- `app/src/demo/agent-purchase/`: the module of section 8.
+
+Step 6 of the plan, in slices:
+
+- 6a. The engine's seam and the two modules, with checks that run the
+  wallet side, the agent side and the merchant side of each protocol
+  against one another offline.
+- 6b. The shop and the agent's body with the scripted brain, and a
+  stand-in for the wallet that signs with the public test phrase's
+  account. With it both paths run from end to end on the Mac with no
+  phone and no network, as a check in the runner.
+- 6c. The agent's WalletConnect client, and the first pairing with the
+  app on the emulator. This is also the first look on a device at the
+  ERC-3009 card of commit fbd1b26.
+- 6d. The model brain, checked offline against a stand-in for the model
+  service. A run with a real model waits for the key.
+
+Step 7: Path 1 in the app (the two extension points, the module, the
+card, the matching line), then Path 1 live on the emulator.
+
+Step 8: the live trial of the Path 2 settlement first, then Path 2 live
+on the emulator.
+
+Step 9: the rehearsal, the removal trial, the walkthrough in
+docs/DEMO.md, and the leadership refresh of feature 100.
+
+## 11. What the demonstration does not prove
+
+- **It is not a product feature.** No real company speaks either
+  protocol to this wallet, and the Personal Agent Protocol has no signed
+  approval of its own; the approval message here is this project's
+  extension.
+- **The company's name on the card is unverified.** Anyone can send a
+  request that names "Shiba Supply Co." Knowing who is asking is the
+  unsolved half of the problem, and the card says so.
+- **The payment is tied to the approval loosely** (section 5.3).
+- **x402 as specified expects a regular account** for its default
+  method. Paying from a smart account works because of how Circle's
+  token checks signatures, not because the specification says so, and it
+  works only for tokens that do the same.
+- **Nothing here uses a mandate.** The agent holds no key that can move
+  money. Every purchase needs the user's approval on the phone. A
+  session key held by the agent (shape C of the evaluation) stays a
+  no-go with the policies deployed today, because they cannot add
+  amounts up (docs/PERSONAL_AGENT_DECISION.md).
+- **Test network only.** Fees, congestion, and a bundler that is slow or
+  refuses are not represented.
+- **A model brain shows that the tool list is usable by a model**, not
+  that an agent can be trusted with purchases. The safety of the
+  demonstration rests on the body's tools and on the user's approval,
+  not on the model behaving well.
+
+## 12. Open points
+
+Decided by the CTO unless marked for the Chairperson.
+
+- How the pairing link reaches the emulator in front of an audience.
+  Planned: pair once before the presentation; the session stays. A deep
+  link for pairing is a change to the wallet with its own risks and is
+  not planned.
+- Whether Account 1's smart account holds enough test USDC and test ETH
+  for the rehearsals. To be read at step 6c; not checked yet.
+- The prices and the catalogue's wording.
+- For the Chairperson, when the model brain is ready: the key
+  (docs/phases/phase-31.md, the answer to R4).
+- For the Chairperson, after the rehearsal: whether anything is proposed
+  to the two projects upstream.

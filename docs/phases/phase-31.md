@@ -414,3 +414,58 @@ request gets the generic card. That is no longer true, so the
 prototype's self-test now reports that expectation as not met. The
 prototype is not part of npm test. Its expectation is brought up to date
 in the documents pass (item 4).
+
+### p31-5 (2026-12-19): the design of the demonstration (Part 2, step 5)
+
+docs/PERSONAL_AGENT_DEMO.md, written by the CTO. No code.
+
+**How it was prepared.** A read-only subagent listed, with file and line,
+what the app's WalletConnect code accepts and how it signs as the smart
+account, the engine's functions for ERC-1271 and ERC-6492, the engine's
+plug-in seams, how the app's checks treat a new screen or new strings,
+and what the phase 30 prototype's messages look like. The CTO wrote the
+design from that list, from section 6.3 of
+docs/PERSONAL_AGENT_PROTOCOL.md and from the phase 30 records, and
+checked the statements it leans on most against the records themselves.
+
+**The decisions in it.**
+
+- No new WalletConnect method. Both paths use requests the wallet
+  already accepts: typed-data signing, and batched calls on a
+  smart-account session. To the wallet the agent is an ordinary
+  connected app.
+- Path 1 (the Personal Agent Protocol): a signed approval whose message
+  carries the item, the quantity, the token, the amount, the payee and
+  the expiry as fields, so the card can show them (the phase 30 approval
+  signed two digests), followed by a payment the smart account makes,
+  with a line on the payment card saying whether it matches the approved
+  purchase.
+- Path 2 (x402): the default method, an ERC-3009 transfer authorisation
+  that the company submits and pays the fee for. It shows the card of
+  slice p31-1. The settlement from a smart account has been seen in
+  simulation only (phase 30), so step 8 starts with a live trial, and
+  two fallbacks are named.
+- The agent's tools take an item, a quantity, a path and an order id,
+  and never an amount, a token or an address: those travel from the
+  shop to the wallet inside the body. A brain, scripted or model,
+  cannot make up where the money goes.
+- The seam in the engine is one interface with a registry, modelled on
+  the bridge providers; the same protocol module serves the wallet, the
+  agent and the shop.
+- In the app: two extension points that stay (additional typed-data
+  summarisers; annotators for the batched-calls card) and one removable
+  module with one switch, off by default, test networks only. No new
+  screen in the first version.
+- Removal is checked statically in the runner and carried out once for
+  real at the rehearsal.
+- The phase 30 community client is not used; the shop and the agent are
+  the project's own code.
+- Step 6 is cut into four slices (6a the seam and modules, 6b the shop
+  and the agent with a stand-in wallet, 6c the WalletConnect client and
+  the first pairing, 6d the model brain).
+
+**Not verified.** Nothing in the design has run. In particular: a
+smart-account session over WalletConnect has never been live; the
+Path 2 settlement has never been submitted; whether the agent can use
+the WalletConnect client library already on disk is not settled; and
+the balances of Account 1's smart account have not been read.
