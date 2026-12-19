@@ -344,11 +344,15 @@ Part 1, the fixes the phase 30 evaluation found:
 
 1. A summary and a warning for an ERC-3009 transfer authorisation in the
    typed-data review (today a generic card with no warning).
-2. Minimum terms for every ERC-7715 grant: a required fee budget, a
-   longest expiry, a refusal or warning for a transfer grant with no rule
-   on the recipient or the amount.
-3. A revoke that cannot be held back by another pending operation:
-   design first (a free lane, or the owner's direct transaction).
+2. What a dApp may ask of the smart account (slice p31-2): minimum
+   terms for every ERC-7715 grant (a required fee budget, a longest
+   expiry, a refusal or warning for a transfer grant with no rule on the
+   recipient or the amount), and a refusal of a dApp's call to the
+   account itself (the open point of p31-4).
+3. A revoke that cannot be held back by another pending operation. The
+   design is in docs/phases/phase-31.md ("p31-3, the design"): 3a, a
+   revocation may take a free root lane; 3b, the owner's direct
+   transaction as the way out.
 4. The documents that disagree with the code, with the decision on
    requirement 1 written in (docs/PERSONAL_AGENT_THREATS.md, section 10).
 
@@ -383,6 +387,11 @@ Completed entries (full records in docs/phases/phase-31.md):
   recipient, exact amount, window and nonce, with a warning that the
   signature moves tokens. Engine 1,469; app 13,175 across 71 suites.
   NOT SEEN ON A DEVICE (planned with the agent's body, step 6).
+- p31-4 (item 4, 2cf1eae): ARCHITECTURE invariant 1, sections 3.4 and
+  5.3 and D6, THREAT_MODEL (T-35, new T-98), SESSION_KEYS and feature
+  row 69 brought into line. Counts unchanged. OPEN POINT, taken into
+  p31-2: no refusal was found of a dApp's call to the smart account
+  itself; whether a later layer refuses it is not established.
 - p31-5 (step 5): the design, docs/PERSONAL_AGENT_DEMO.md. No new
   WalletConnect method; Path 2 is x402's default (ERC-3009), whose
   settlement from a smart account is simulated only, so step 8 starts

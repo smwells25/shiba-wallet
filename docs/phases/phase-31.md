@@ -469,3 +469,147 @@ smart-account session over WalletConnect has never been live; the
 Path 2 settlement has never been submitted; whether the agent can use
 the WalletConnect client library already on disk is not settled; and
 the balances of Account 1's smart account have not been read.
+
+### p31-4 (2026-12-19): the documents that disagreed with the code (Part 1, item 4)
+
+Commit 2cf1eae. Five documents and one prototype file; no code under
+app/ or packages/.
+
+**What was done.** Section 10 of docs/PERSONAL_AGENT_THREATS.md listed
+nine places where a document disagreed with the code. Two had been
+corrected in phase 30. An Opus builder corrected the other seven in its
+own worktree, checking each statement against the file it names, and
+handed back a patch (git patch-id --stable c3394067). Each correction is
+dated and quotes the wording it replaces.
+
+- docs/ARCHITECTURE.md, invariant 1: it now covers the user's own keys
+  (the recovery phrase, every key derived from it, every imported
+  private key), and says that a session key is outside it and may be
+  held by another party. This writes in the Chairperson's decision of
+  2026-12-19 on requirement 1.
+- Sections 3.4 and 5.3: what the deployed session-key policies enforce,
+  what they do not bound (the total amount; the fees when there is no
+  fee budget), and who holds each kind of key.
+- Decision D6: what a dApp can and cannot cause to be installed through
+  an ERC-7715 request, as the code does it.
+- docs/THREAT_MODEL.md: T-35's residual risk with the live records of
+  phases 12, 13, 19 and 30; a new row T-98 for the subscription key
+  hand-over, rated Medium / High on test networks (proposed by the
+  builder, confirmed by the CTO); asset 4 and the key-storage row with
+  the three cases of who holds a session key.
+- docs/SESSION_KEYS.md: a dated section at the top on how what was
+  built differs from the design the document sketched, and dated notes
+  on four passages.
+- docs/FEATURE_UNIVERSE.md, row 69: "refused on-chain" is replaced, in
+  both places it occurred, by what the records show: the refusals came
+  from the account's validation as simulated by the bundler, and no
+  refused transaction was included. No count, status or tier changed.
+  The leadership page's card 69 still carries the old words until the
+  refresh of step 9.
+
+The CTO added a dated note to section 7.2 of the threats document, which
+still asked which reading of requirement 1 holds, and brought the phase
+30 prototype's expectation about the ERC-3009 summary up to date
+(scripts/prototypes/personal-agent/approval.mjs, expectation 7.summary);
+run offline under the README's conditions, the prototype met 27 of 27
+expectations.
+
+**What the pass found.**
+
+- Section 10 was itself wrong in one place. It said no fee-budget
+  (GasPolicy) refusal had been recorded live. One was, in the app on
+  Ethereum Sepolia on 2026-10-11 (docs/HISTORY-phases-13-27.md, phase
+  19 item 2). T-35 now cites it. What has still never been recorded
+  live is a budget used up by successful operations.
+- An over-cap pull of an ERC-20 token was refused with
+  CallViolatesParamRule on 2026-10-04; section 10 had cited only the
+  value rule.
+- AN OPEN POINT, taken up at once as part of slice p31-2. Decision D6
+  says module installs are never grantable to dApps. The WalletConnect
+  parsers refuse EIP-7702 authorisations and calls that touch the
+  guardian modules, but neither the builder nor the CTO, reading
+  parseWcRequest and parseSendCalls and searching the sheet, the
+  controller and aa.ts for such a rule, found a refusal of a dApp
+  request whose call target is the smart account itself (for example
+  one of Kernel's own install functions). Such a request would still
+  need the user's confirmation on the approval sheet. Whether a later
+  layer refuses it is not established. Smart-account connections have
+  never been used live (feature 78).
+
+**How it was verified.** The builder ran the runner before and after
+its change with identical totals. The CTO applied the patch on the
+current head in the clean worktree, read the changes to the
+architecture and the threat model in full and the others in part,
+confirmed that the record of 2026-10-11 exists, and ran the full runner
+in the main checkout before the commit: engine 1,469, app 13,175 across
+71 suites.
+
+**Not verified.** How the long table cells and nested lists render.
+Whether the sheet really withholds narrowing when a dApp disallows
+adjustment (the builder relied on a comment). The statements about the
+deployed contracts rest on the code's comments and the records, not on
+a new reading of the contracts.
+
+### p31-3, the design (2026-12-19): a revocation that another waiting operation cannot hold back (Part 1, item 3)
+
+Written by the CTO. Nothing is built yet.
+
+**The defect, read in the code.** A session revocation is quoted by
+prepareSessionRevoke (app/src/wallet/sessions.ts), which calls
+prepareAaCalls without the option that lets a quote use a root lane
+other than 0. Only a send from the Send screen may use lanes 1 to 3
+(laneEligible in app/src/wallet/lanes.ts requires sendScreen). So a
+revocation always goes out on lane 0, and while an earlier operation of
+the phone is waiting there, the guard (assertAaLaneFree in aa.ts)
+refuses it with "an earlier operation is still waiting". A user who
+wants to stop a session key at once must wait for an unrelated payment.
+
+**What is known and not known about the bundler.** Operations on root
+lanes 0 to 3 of a deployed Kernel v3.3 account were accepted and
+included through ZeroDev's bundler on Ethereum Sepolia on 2026-12-18
+(docs/phases/phase-29.md, slice p29-E). Four operations waiting at the
+same time have never been seen, and neither has the refusal of a fifth.
+The owner's direct transaction, with no bundler, removed a permission on
+2026-12-19 (docs/phases/phase-30.md, p30-3e: 229,270 gas).
+
+**The design, in two slices.**
+
+- **3a. A revocation may take a free lane.** A revocation becomes
+  eligible for lanes 1 to 3 under the same conditions as a send from
+  the Send screen (a deployed Kernel v3.3 account or an account already
+  delegated with EIP-7702; a fee the account pays itself; no passkey,
+  no off-line signature, no deployment, no EIP-7702 authorisation). It
+  takes the lowest free lane, so one to three waiting operations no
+  longer hold it back. The engine does not change: it already signs for
+  lanes 0 to 3. One exception keeps the order safe: while the INSTALL of
+  the same permission is still waiting, its revocation stays behind it
+  on the same lane, because a revocation included first would fail and
+  the install would then take effect. Revocations of subscriptions,
+  recurring payments and recurring swaps go through the same function
+  and gain the same rule.
+- **3b. The way out when the bundler is the obstacle.** When all four
+  lanes hold a waiting operation, when the revocation itself has waited
+  longer than a set time, or when the bundler cannot be reached, the
+  session's card offers a revocation by the owner's direct transaction:
+  an ordinary transaction from the regular account, which needs no
+  bundler and pays its fee from the regular account's own balance. The
+  card says so, and says when that balance is too small. This is the
+  transaction the phase 30 live run sent from a script.
+
+**What stays as it is, with the reason.** A revocation on a sponsored
+or token-paid fee, with a passkey, or prepared for an off-line signer
+keeps to lane 0 in 3a, for the reasons lanes.ts gives for sends (how a
+paymaster treats two waiting operations was never observed; the others
+have their own nonce key or sign elsewhere). For those cases 3b is the
+way out. A dedicated fifth lane for revocations was considered and not
+chosen: the cap of four waiting operations was approved by the
+Chairperson on 2026-12-18, and it is not established that a bundler
+accepts a fifth operation of one account.
+
+**What neither slice gives.** A revocation does not undo operations
+already included, and until it is included the key still works. The
+phone-held key is deleted as soon as the bundler accepts the revocation,
+as today; a key held by a merchant or a dApp cannot be deleted by the
+wallet. Neither slice can be shown with a real waiting operation on the
+test bundler, which includes within seconds; a scripted or slow bundler
+is needed, the same open item as for parallel sends.
