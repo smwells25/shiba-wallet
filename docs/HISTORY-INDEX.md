@@ -93,3 +93,11 @@ anything out (the rule is in AGENTS.md, under the read-first table).
   proven on a real send (feature 19, 64 of 99 proven live), the Bridge
   and keyboard form fixes, more Spanish drafts, the iOS third pass. Full
   record and closing status: docs/phases/phase-28.md.
+- Phase 29: the fee guard's stated one percent margin and an "Approved"
+  line after the device prompt, parallel smart-account sends on four
+  nonce lanes with a guard on the other paths (feature 26) and seed
+  import seen on a device (feature 2), both to proven live (66 of 99),
+  the iOS keyboard and "Passwords" fixes, the Android keyboard fix, one
+  Spanish sweep of 1,400 strings walked twice on the emulator, three
+  emulator passes. Full record and closing status:
+  docs/phases/phase-29.md.

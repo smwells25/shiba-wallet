@@ -5,8 +5,9 @@ the plan and a summary of at most five lines per entry and points here.
 
 Phase 29 was opened on 2026-12-18. The CTO proposed its plan on
 2026-11-30, at the close of phase 28, and the Chairperson approved it
-unchanged on 2026-12-18 ("phase 29 approved"). The plan is in AGENTS.md
-under "Current phase" and moves here when the phase closes.
+unchanged on 2026-12-18 ("phase 29 approved"). The plan was in AGENTS.md
+under "Current phase" while the phase ran and was moved here when it
+closed (the last section).
 
 Starting point: main at 83f5655, level with origin/main; engine 1,453
 tests, app 12,453 checks across 69 suites (the phase 28 close). The Mac
@@ -1682,3 +1683,292 @@ Further decisions of the Chairperson on 2026-12-18:
       ITEM 5, FINAL TOTALS (p29-K, L, M, N, P, Q): 1,400 new ids (354,
       721, 63, 166, 90, 6); the tables went from 2,447 to 3,847 ids; four
       golden files hold 423 cases (97, 185, 110, 31).
+
+## Phase 29 closing status (2026-12-19)
+
+Phase 29 closed on 2026-12-19 after pass p29-emu3, slice p29-Q and the
+leadership refresh of the same day (item 6). The plan as approved on
+2026-12-18, and what became of each item:
+
+1. The fixes from pass p28-emu5. DONE AND SEEN ON THE EMULATOR (p29-emu1).
+   (a) The fee guard (66587b6): the Review shows a worst-case fee with a
+   stated margin of one percent over the bundler's estimate, the margin
+   is never in the signed operation, the guard stays exact against the
+   fee shown and also runs before the device prompt; ten smart-account
+   sends in a row were not refused. The margin's review before production
+   is listed in docs/MAINNET_READINESS.md. Not verified: the signed
+   limits against the fee shown, the cold-signing summary, any main
+   network. (b) An "Approved" stage after the device prompt at 18 sites
+   (472ffb5); seen on Send, in English and in Spanish. Not seen on the
+   other screens. (c) The revoke confirm's own sentence; seen. (d) Old
+   pending cards settle when a screen reads the receipt, and the account
+   switcher's hint goes at the end of the list; seen on Ethereum Sepolia,
+   the settle path not exercised on Arbitrum Sepolia.
+2. A user-facing way to run operations in parallel. BUILT, PARTLY SEEN.
+   The design (p29-C), a live script that held three operations of one
+   account at once on a test bundler (8dc7212), the guard that stops the
+   next operation while an earlier one holds its place (c511897),
+   parallel sends from the Send screen on root lanes 0 to 3 with a cap of
+   four (4fa2713) and the follow-ups (3454db0). On the emulator one send
+   went out on lane 1 beside a waiting one's Review; two operations were
+   never waiting at once, because the test bundler includes within
+   seconds. Feature row 26 moved to proven live, partial. CARRIED: two to
+   four waiting at once, the refused fifth, Max and the set-aside note
+   beside a waiting operation, the guard's refusal on another screen, a
+   dropped operation, EIP-7702 above lane 0; the session-key paths are
+   not guarded; every path other than Send takes a dropped lane-0
+   operation's place without saying so.
+3. Seed import seen on a device. DONE in the iOS Simulator with a
+   throwaway wallet (5440fd3); feature row 2 moved to proven live. The
+   signet card question was answered and importPrivateKey now derives the
+   signet address (9423bc3). The fixes for a phrase typed with the iOS
+   double-space full stop (9423bc3, 3454db0) are verified offline only.
+   CARRIED: import on Android or a real phone.
+4. iOS: the keyboard and the "Passwords" bar. DONE in the Simulator for
+   seven forms (5440fd3); sixteen other forms of the same pattern were
+   not checked on iOS. The iOS busy lines still wait on a bundler
+   endpoint for a throwaway wallet. CARRIED. Found on the way and fixed:
+   on Android the keyboard hid the focused field in most forms; the app's
+   own ScrollView now brings it back into view (15500d2), seen in sixteen
+   forms in Expo Go and NOT in a development or release build, where the
+   window may not resize for the keyboard at all. CARRIED as unverified.
+5. One systematic Spanish sweep. DONE as drafts in six commits (cb07b47,
+   2598fe4, 3782ddc, 9dbc218, 421352f, 93fa7f8): 1,400 new ids, 3,847 in
+   all, the English byte-identical, a standing scan for screens,
+   components and header titles, four golden files for module-built
+   sentences. Walked twice on the emulator (p29-emu2, p29-emu3): of the
+   22 groups of English the first walk found, 18 read Spanish in the
+   second; the six leftovers of the second walk are fixed and verified
+   offline only. STILL ENGLISH, for size: the " (watch-only)" suffix and
+   the multisig shape label on account names, the Activity row sentences,
+   the titles of network failures, the Bridge's measured summary and
+   transfer status lines. Still English by decision: stored, exported and
+   shared texts, device prompts, error messages, the units. Every Spanish
+   string is an unreviewed draft; the reviewer stays on hold.
+6. The leadership refresh. DONE on 2026-12-19 (c5c6959):
+   docs/FEATURE_UNIVERSE.md section 15 (rows 2 and 26 to proven live, 66
+   of 99 features; rows 13, 16, 23 and 91 extended; localisation stays
+   "built"), docs/MAINNET_READINESS.md section 4, and the shareable page,
+   updated from that table by 120 exact text replacements that the server
+   applied to the live page (its head and tail were read first and
+   matched the kept base; every replacement matched exactly once).
+
+Three emulator passes ran on 2026-12-19 on the real wallet, with fourteen
+live operations on Ethereum Sepolia, all succeeded: twelve in p29-emu1
+(ten sends of 0.00001 test ETH to Burn, one EIP-7702 upgrade and its
+revoke on Account 2) and one send each in p29-emu2 and p29-emu3.
+
+Findings left open, none needing outside input unless it says so:
+
+- The "Pay the network fee in USDC" Review fails on Ethereum Sepolia with
+  "The paymaster approval must be a positive amount" while the gas price
+  there is near zero: the maximum charge comes out as 0 units of USDC and
+  the engine refuses an approval of 0 (cause read in the source).
+- The "goes out alongside it" line on a second Review is fixed when the
+  quote is made and stays after the first operation has been included.
+- During the 18 to 20 seconds of the "Approved" line the app does not
+  respond to taps in Expo Go; a release build was not measured.
+- One path through the Apps screen (Manage connections, focus the
+  pairing field, close the keyboard, back) leaves Home's frame 136 px
+  short until a reload.
+- From the earlier slices: an old unchecked operation counts as free; the
+  guard stops refusing after ten minutes on ZeroDev's bundler (read in
+  its source only); six pending-card strings say "nonce".
+- Spanish: twelve entries quote «Pending on this phone» in English
+  although the card's title is shown in Spanish; "Hoodi o OP Sepolia"
+  wants "u"; "Activa" is reused for a masculine noun; some texts built
+  when a screen loads keep the old language after a switch until a
+  refresh; the English grammar defects kept byte-identical are listed in
+  the entries of p29-L, p29-M and p29-P.
+- The pre-commit secret scan refused three commits on harmless lines that
+  equal lines of a file in the git-ignored secrets folder (p29-L, p29-N
+  and the first record of p29-N). The scan and its allow list were not
+  changed; whether to narrow that rule is the Chairperson's decision.
+
+Counts at the close (the offline runner with the bundle step in the main
+checkout on 2026-12-19, ALL GREEN): engine 1,469, app 13,086 across 71
+suites, lint 0 errors and 0 warnings, tsc clean. The phase opened at
+engine 1,453 and app 12,453 across 69 suites. The last code commit of the
+phase is 93fa7f8; the closing commit changes documents only. CI was green
+on c5c6959, the commit before the closing one.
+
+## The phase 29 plan and its running status, moved verbatim from AGENTS.md at the close (approved 2026-12-18 "phase 29 approved")
+
+Phase 29, opened on 2026-12-18. The CTO proposed the plan on 2026-11-30
+and the Chairperson approved it unchanged on 2026-12-18 ("phase 29
+approved"). Phase 28 closed on 2026-11-30 (engine 1,453, app 12,453
+across 69 suites; its last code commit is 886738f). The full record of
+each phase 29 slice and pass goes in docs/phases/phase-29.md; this
+section keeps the plan and at most five lines per completed entry.
+
+The plan:
+
+1. The fixes from pass p28-emu5. (a) Finding 1, the fee guard: the
+   recommendation approved with the plan is that the review shows a
+   worst-case fee carrying a small, stated margin over the bundler's
+   estimate, and that signedFeeGuard stays exact against the fee shown, so
+   the wallet still never signs above what was reviewed. The Chairperson
+   confirmed this approach for the MVP on 2026-12-18 and asked that it be
+   listed as an item to review before production: the slice adds that
+   item to docs/MAINNET_READINESS.md. The size of the margin is not
+   decided: it is set from measured movement of the estimate and
+   reported to the Chairperson before the slice is committed. (b) Finding 2: a third busy-line stage once the device
+   prompt has returned. (c) Finding 5: the revoke confirm's own sentence.
+   (d) Findings 6 and 7: the old "Pending on this phone" cards and the
+   account switcher's scroll hint at the end of the list.
+2. A user-facing queue for parallel operations (feature row 26); the
+   engine's nonce-key support exists.
+3. Seed import seen on a device (feature row 2), and in the same item
+   whether the signet pending card is reachable at all (the derivePublic
+   call in importPrivateKey, app/src/wallet/WalletContext.tsx, passes no
+   signet option; what that path does is not established).
+4. iOS: the keyboard covering the focused field (Import a private key,
+   Tokens) and the "Passwords" bar on the name field. The carried iOS
+   busy lines still need a bundler endpoint for a throwaway wallet from
+   the Chairperson.
+5. One systematic Spanish sweep in place of per-pass leftovers. Every
+   string stays a draft; the reviewer stays on hold.
+6. The leadership refresh at the end.
+
+Left out on purpose: ERC-4626 vaults and token-bound accounts (the
+research on both said no-go for now).
+
+Waves: 1 — in parallel worktrees, (A) item 1 (b) to (d), (B) item 4,
+(C) the design of item 2 (no code), (D) the measurement and design for
+item 1 (a) (no code); 2 — item 1 (a) and item 2 built, item 5, then one
+device pass for items 3 and 4 (the iOS Simulator with a throwaway
+wallet) and one emulator pass for the item 1 fixes; 6 last. Subagents
+on Opus; the CTO rebases the string-table tails.
+
+Device state on 2026-12-18: the Mac was rebooted about five days before,
+so the emulator and Metro are not running and the scratchpad worktree
+wt-app is gone (its stale entry was pruned).
+
+Completed entries (full records in docs/phases/phase-29.md):
+
+- p29-A, item 1 (b) to (d), commit 472ffb5: an "Approved" stage after the
+  device prompt at 18 smart-account sites, the revoke confirm's own
+  sentence, pending cards settled when a screen reads the receipt, the
+  switcher hint fixed. App 12,493 across 69 suites, engine 1,453.
+  Unverified: all of it on a device.
+- p29-C, the design of item 2 (no code): four root lanes (nonce keys 0 to
+  3) for self-paid sends from the Send screen, reservations, a "lane
+  busy" refusal elsewhere. It found a defect of today: a second send
+  while one waits reuses the nonce. The Chairperson approved the
+  first version on 2026-12-18 (below).
+- p29-E, commit 8dc7212: scripts/testnet/parallel-lanes-smoke.mjs and its
+  live runs of 2026-12-18. ZeroDev's bundler on Ethereum Sepolia held
+  three operations of one account at once on keys 0 to 2 and refused a
+  same-nonce operation with a raw AA25 text; root key 1 works on all
+  four test networks. Unverified: four at once, same-nonce replacement,
+  two waiting at once on a layer 2.
+- p29-D and p29-F, item 1 (a), commit 66587b6: a one percent margin in
+  the displayed worst-case fee (never in the signed operation, so never
+  charged), signedFeeGuard still exact, and the comparison made before
+  the device prompt too. 2,184 read-only estimates on four test networks
+  did not move at all. Engine 1,459. The Chairperson approved one percent
+  for the MVP; docs/MAINNET_READINESS.md lists its review before
+  production. Unverified: on a device; any main network.
+- p29-B, items 3 and 4, commit 5440fd3, in the iOS Simulator with a
+  throwaway wallet: a phrase import gave back all five addresses of the
+  created wallet (feature row 2 seen on a device); the keyboard no longer
+  covers seven forms; the "Passwords" bar is gone; the signet card shows
+  only for a public cache written before d3a79be. App 12,545 across 69
+  suites. Unverified: a real iPhone, Android, sixteen other forms.
+
+- p29-G, item 2, the guard, commit c511897: a pending record stores its
+  nonce, and an earlier operation of this phone that still holds its place
+  stops the next one before the device prompt and before anything is
+  signed (app/src/wallet/lanes.ts). App 12,682 across 70 suites, engine
+  1,459. Unverified: on a device; the session-key paths are not guarded.
+
+- p29-I, the two small fixes found by p29-B, commit 9423bc3: one shared
+  rule for a typed recovery phrase accepts the iOS double-space full stop
+  (app/src/wallet/phrase-input.ts; the BIP-39 check is unchanged), and
+  importPrivateKey derives the signet address. App 12,737 across 70
+  suites. Unverified: on a device. Open: the backup quiz has the same
+  full-stop defect for single words.
+
+- p29-H, item 2, parallel sends, commit 4fa2713: a self-paid send from
+  the Send screen can go out on root lanes 0 to 3 beside waiting ones
+  (cap of four, reservations in the balance check and Max, the deposit
+  counted as zero beside a waiting operation). Engine 1,469, app 12,843
+  across 70 suites. Unverified: on a device, live, EIP-7702 above lane 0.
+
+- p29-J, follow-ups, commit 3454db0: the Send Review says when a send
+  takes a dropped operation's place (and refuses if that place has moved),
+  set-aside amounts in the asset's units, the backup check and the
+  passphrase rule accept the iOS full stop. App 12,892 across 70 suites.
+  Unverified: on a device. Open: every OTHER smart-account path still
+  takes a dropped lane-0 operation's place without saying so.
+
+- p29-K, item 5, the Spanish sweep, first part, commit cb07b47: 354 more
+  strings through the tables (the carried leftovers, the first-run and
+  every-day screens) and a standing scan (check-i18n-coverage.mjs) with
+  one allow-list. App 12,925 across 71 suites. Not done: 1,043 literals
+  in the recovery, guardian, cold-signing and WalletConnect screens.
+
+- p29-L, item 5, second part, commit 2598fe4: those 1,043 literals
+  migrated or classed (721 more ids, 3,522 in all; the allow-list holds
+  122 entries, none "not migrated"). App 12,940 across 71 suites. Open:
+  sentences built in wallet modules, security warnings among them, are
+  still English (slice p29-M). Unverified: on a device; all Spanish.
+
+- p29-M, item 5, third part, commit 3782ddc: the screen-only warnings and
+  status lines built in wallet modules (guardian and heir exposure,
+  takeover, Approvals notes, proof refusals, price-alert lines; 63 ids,
+  3,585 in all). App 12,976 across 71 suites. Open: a short list of
+  module sentences and the 55 pinned literals are still English.
+
+- p29-emu1, the money paths on the emulator, 2026-12-19, 12 live Sepolia
+  operations, no code: seen, the margin and ten sends not refused, the
+  "Approved" stage, the first app send on lane 1, the revoke sentence, no
+  stale cards, the switcher hint. Not seen: two operations waiting at
+  once. Found: the USDC-fee Review fails when the charge rounds to 0.
+
+- p29-emu2, the forms and a Spanish walk on the emulator, 2026-12-19, no
+  code, one live send: the Android keyboard covers the focused field in
+  11 of 19 forms (behind the TESTNET banner); the Spanish margin and
+  "Aprobado" lines seen; 22 groups of English the scan cannot see (header
+  titles, module sentences, constant maps). Slices p29-N and p29-O follow.
+
+- p29-O, the Android keyboard, commit 15500d2: the app's own ScrollView
+  (app/src/components/ScrollView.tsx) brings the focused field back into
+  view on Android; the cause was a two-step resize, not the banner. Seen
+  in Expo Go in 16 forms. App 12,990 across 71 suites. Unverified: a
+  development or release build, where the window may not resize at all.
+
+- p29-N, item 5, fourth part, commit 9dbc218: the warnings and every-day
+  texts pass p29-emu2 found in English (risk and Approvals notes, Review
+  lines, Inheritance, 26 header titles, session cards; 166 ids, 3,751 in
+  all). App 13,022 across 71 suites. The secret scan refused the first
+  commit on harmless fixture lines again. Rest: slice p29-P.
+
+- p29-P, item 5, fifth part, commit 421352f: Portfolio, the recurring
+  forms, Staking, the Bridge trust statements, Apps and smaller texts (90
+  ids, 3,841 in all). App 13,052 across 71 suites. Still English, for
+  size: the " (watch-only)" suffix and multisig shape labels, the Activity
+  row sentences, network-failure titles, two engine-built Bridge texts.
+
+- p29-emu3, the Spanish re-check and the keyboard fix on the emulator,
+  2026-12-19, no code, one live send: 18 of the 22 groups now Spanish,
+  the other four as left; the field visible in 12 of 12 keyboard
+  measurements; both pre-prompt lines seen in Spanish. Six small
+  leftovers (Contacts, an English age, two spoken labels): slice p29-Q.
+
+- p29-Q, item 5, the six leftovers of p29-emu3, commit 93fa7f8: the
+  Contacts header and fields, a localized age on Risk overview, two
+  spoken labels, five Spanish entries that named a Settings section in
+  English (6 ids, 3,847 in all). App 13,086 across 71 suites. Unverified:
+  on a device.
+
+Decided by the Chairperson on 2026-12-18 for item 2: the "earlier
+operation still waiting" guard first and on its own; parallel sends on
+the Send screen only; a cap of four waiting operations per account; no
+on-phone queue and no paid cancel in the first version.
+
+Still to do in this phase: the shareable page of item 6 and the closing
+status (the documents of item 6 were refreshed on 2026-12-19).
+Open for the CTO's proposal to the Chairperson: a notice on every
+smart-account confirm, not only Send, when the operation takes a dropped
+one's place.
