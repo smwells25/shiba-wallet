@@ -400,17 +400,17 @@ export const REVOKE_NOTE =
 export const FOREIGN_DELEGATE_WARNING =
   "This is not the wallet's Kernel delegate. If you did not do this, revoke it now.";
 
-/** Status line for the upgrade screen. */
+/** Status line for the upgrade screen (through the string table, slice p29-L; in English exactly the lines it returned before). */
 export function delegationStatusText(status: AccountDelegation): string {
   switch (status.kind) {
     case 'plain':
-      return 'Regular account (no code)';
+      return t('upgrade.status.plain');
     case 'kernel-v3.3':
-      return 'Upgraded to Kernel v3.3';
+      return t('upgrade.status.kernel');
     case 'other':
-      return `Delegated elsewhere: ${status.delegate}`;
+      return t('upgrade.status.other', { delegate: status.delegate });
     case 'contract':
-      return 'This address holds contract code that is not an EIP-7702 delegation';
+      return t('upgrade.status.contract');
   }
 }
 

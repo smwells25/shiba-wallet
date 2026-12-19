@@ -74,7 +74,9 @@ import {
   takeoverStatusText,
   type TakeoverCheckResult,
 } from '../wallet/inheritance';
-import { tx } from '../i18n/index';
+import { localize, t, tx } from '../i18n/index';
+import { T } from '../i18n/T';
+import { useI18n } from '../i18n/useI18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Inheritance'>;
 
@@ -104,6 +106,7 @@ function localTimeLabel(ms: number): string {
  * fee floor, biometric gate, signWith(owner), sendAa).
  */
 export function InheritanceScreen({ navigation }: Props) {
+  useI18n();
   const theme = useTheme();
   const fieldLabel = useFieldLabels();
   const { accounts, activeAccount, signWith } = useWallet();
@@ -378,7 +381,7 @@ export function InheritanceScreen({ navigation }: Props) {
         setWatchInput('');
         void runCheck();
       },
-      (e: unknown) => Alert.alert('Not added', e instanceof Error ? e.message : String(e)),
+      (e: unknown) => Alert.alert(tx('Not added'), e instanceof Error ? e.message : String(e)),
     );
   };
 
@@ -389,14 +392,15 @@ export function InheritanceScreen({ navigation }: Props) {
     <>
       <Text style={[styles.hint, { color: theme.textMuted }]}>
         {evmChain.label}
-        {evmChain.testnet ? ' · TESTNET' : ''} · chain id {evmChain.chainIdDecimal}
+        {evmChain.testnet ? tx(' · TESTNET') : ''}
+        {t('upgrade.chainId', { id: evmChain.chainIdDecimal })}
       </Text>
-      <InfoRow label="Owner account (signs setup, vetoes and removal)" value={activeAccount?.name ?? 'Account'} sub={owner} />
+      <InfoRow label="Owner account (signs setup, vetoes and removal)" value={activeAccount?.name ?? tx('Account')} sub={owner} />
       {resolution?.ok ? (
         <InfoRow
           label={resolution.kind === 'recovered' ? 'Recovered Kernel account' : 'Kernel smart account'}
           value={resolution.account}
-          sub={resolution.kind === 'recovered' ? RECOVERED_NOT_DERIVABLE_NOTE : null}
+          sub={resolution.kind === 'recovered' ? localize(RECOVERED_NOT_DERIVABLE_NOTE) : null}
           monoValue
         />
       ) : null}
@@ -404,25 +408,30 @@ export function InheritanceScreen({ navigation }: Props) {
   );
 
   if (phase === 'progress' && progress) {
-    const what = progress.kind === 'install' ? 'Heir setup' : progress.kind === 'remove' ? 'Heir removal' : 'Veto';
+    const sentTitle =
+      progress.kind === 'install'
+        ? tx('Heir setup sent to the bundler')
+        : progress.kind === 'remove'
+          ? tx('Heir removal sent to the bundler')
+          : tx('Veto sent to the bundler');
     return (
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
         {risk}
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}>{what} sent to the bundler</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}>{sentTitle}</Text>
         <InfoRow label="UserOperation hash" value={progress.userOpHash} monoValue />
         {/* Pass p28-emu2: one sentence, only when the gas limits came from the estimate checked before approval. */}
         <GasStandInNote userOpHash={progress.userOpHash} />
         {progress.state === 'pending' ? (
           <View style={styles.center}>
             <ActivityIndicator color={theme.accent} />
-            <Text style={[styles.hint, { color: theme.textMuted }]}>Bundling… waiting for the receipt.</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}><T>Bundling… waiting for the receipt.</T></Text>
           </View>
         ) : null}
-        {progress.state === 'done' ? <Text style={[styles.ok, { color: theme.success }]}>Included on-chain — succeeded.</Text> : null}
+        {progress.state === 'done' ? <Text style={[styles.ok, { color: theme.success }]}><T>Included on-chain — succeeded.</T></Text> : null}
         {progress.state === 'failed' ? <WarningBox>Included, but the operation reverted.</WarningBox> : null}
         {progress.state === 'timeout' ? (
           <Text style={[styles.hint, { color: theme.textMuted }]}>
-            Not included within two minutes. It may still be included; this screen reads the chain.
+            <T>Not included within two minutes. It may still be included; this screen reads the chain.</T>
           </Text>
         ) : null}
         {progress.txHash && evmChain.explorerTxBase ? (
@@ -430,7 +439,7 @@ export function InheritanceScreen({ navigation }: Props) {
         ) : null}
         {progress.state === 'done' && progress.kind === 'install' ? (
           <Text style={[styles.hint, { color: theme.text }]}>
-            Back up the updated recovery record from the Guardians screen: it now lists your heirs (role “heirs”).
+            <T>Back up the updated recovery record from the Guardians screen: it now lists your heirs (role “heirs”).</T>
           </Text>
         ) : null}
         <Button
@@ -449,16 +458,17 @@ export function InheritanceScreen({ navigation }: Props) {
 
   if ((phase === 'confirm' || phase === 'sending') && operation) {
     const q = operation.quote;
-    const title = operation.kind === 'install' ? 'Add these heirs?' : operation.kind === 'remove' ? 'Remove the heirs?' : 'Veto this takeover?';
+    const title =
+      operation.kind === 'install' ? tx('Add these heirs?') : operation.kind === 'remove' ? tx('Remove the heirs?') : tx('Veto this takeover?');
     const vetoCount = operation.vetoed?.length ?? 0;
     const opLine =
       operation.kind === 'install'
-        ? '2 calls to your own account: installModule (WeightedECDSAValidator, allowed to call only doRecovery) and installModule (RecoveryAction)'
+        ? tx('2 calls to your own account: installModule (WeightedECDSAValidator, allowed to call only doRecovery) and installModule (RecoveryAction)')
         : operation.kind === 'remove'
-          ? `3 calls to your own account (uninstallValidation, revoke doRecovery access, uninstallModule (RecoveryAction))${
-              vetoCount > 0 ? ` and ${vetoCount} veto call${vetoCount === 1 ? '' : 's'} to the guardian contract` : ''
-            }`
-          : `One call from your account to the guardian contract: veto(${operation.proposalHash})`;
+          ? vetoCount === 0
+            ? tx('3 calls to your own account (uninstallValidation, revoke doRecovery access, uninstallModule (RecoveryAction))')
+            : t(vetoCount === 1 ? 'inherit.op.removeVetoOne' : 'inherit.op.removeVetoMany', { count: vetoCount })
+          : t('guardians.op.veto', { hash: String(operation.proposalHash) });
     return (
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
         {risk}
@@ -474,28 +484,28 @@ export function InheritanceScreen({ navigation }: Props) {
                 • {line}
               </Text>
             ))}
-            <Text style={[styles.hint, { color: theme.textMuted }]}>{GUARDIANS_AUDIT_NOTE}</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}><T>{GUARDIANS_AUDIT_NOTE}</T></Text>
           </>
         ) : null}
-        {operation.kind === 'remove' ? <Text style={[styles.hint, { color: theme.text }]}>{INHERITANCE_REMOVE_NOTE}</Text> : null}
+        {operation.kind === 'remove' ? <Text style={[styles.hint, { color: theme.text }]}><T>{INHERITANCE_REMOVE_NOTE}</T></Text> : null}
         {operation.kind === 'veto' ? (
           <Text style={[styles.hint, { color: theme.text }]}>
-            The takeover is marked rejected and can never execute. A veto stops only this takeover: the heir can start
-            another one. If you no longer trust the heir, remove them.
+            <T>The takeover is marked rejected and can never execute. A veto stops only this takeover: the heir can start
+            another one. If you no longer trust the heir, remove them.</T>
           </Text>
         ) : null}
-        <InfoRow label="Operation" value={opLine} sub="Signed by your account key as the account's root validator." />
+        <InfoRow label="Operation" value={opLine} sub={tx('Signed by your account key as the account\'s root validator.')} />
         <InfoRow
           label={q.sponsored ? 'Network fee' : 'Max network fee (bundler estimate)'}
-          value={q.sponsored ? 'Sponsored — the account pays 0' : `${formatUnits(q.fee, 18, 18)} ${symbol}`}
+          value={q.sponsored ? tx('Sponsored — the account pays 0') : `${formatUnits(q.fee, 18, 18)} ${symbol}`}
         />
         <InfoRow label="Account balance" value={`${formatUnits(q.senderBalance, 18, 18)} ${symbol}`} />
         <AaDepositNote fee={q.fee} deposit={q.deposit} sponsored={q.sponsored} symbol={symbol} />
-        <Text style={[styles.ok, { color: theme.success }]}>Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).</Text>
+        <Text style={[styles.ok, { color: theme.success }]}><T>Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).</T></Text>
         {phase === 'sending' ? (
           <View style={styles.center}>
             <ActivityIndicator size="large" color={theme.accent} />
-            <Text style={[styles.hint, { color: theme.textMuted }]}>Signing and sending…</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}><T>Signing and sending…</T></Text>
           </View>
         ) : (
           <>
@@ -526,33 +536,33 @@ export function InheritanceScreen({ navigation }: Props) {
     return (
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {risk}
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Add heirs</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Add heirs</T></Text>
         {header}
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          Each heir is an Ethereum address held by the person you choose. A takeover needs heirs whose weights add up to
-          the threshold (one heir with threshold 1 is the usual will).
+          <T>Each heir is an Ethereum address held by the person you choose. A takeover needs heirs whose weights add up to
+          the threshold (one heir with threshold 1 is the usual will).</T>
         </Text>
         {drafts.map((d, i) => (
           <View key={i} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            <Text {...fieldLabel(`heir-${i}`, `Heir ${i + 1} address`).label} style={[styles.hint, { color: theme.textMuted }]}>Heir {i + 1}</Text>
+            <Text {...fieldLabel(`heir-${i}`, t('inherit.addressN', { n: i + 1 })).label} style={[styles.hint, { color: theme.textMuted }]}>{t('inherit.heirN', { n: i + 1 })}</Text>
             <TextInput
-              {...fieldLabel(`heir-${i}`, `Heir ${i + 1} address`).input}
+              {...fieldLabel(`heir-${i}`, t('inherit.addressN', { n: i + 1 })).input}
               value={d.address}
               onChangeText={(t) => setDrafts((p) => p.map((x, j) => (j === i ? { ...x, address: t } : x)))}
-              placeholder="Heir address (0x…)"
+              placeholder={tx('Heir address (0x…)')}
               placeholderTextColor={theme.textMuted}
               autoCapitalize="none"
               autoCorrect={false}
               style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
             />
             {draftMatches[i] && draftMatches[i]!.kind !== 'none' ? <RecipientContactNotice match={draftMatches[i]!} address={d.address.trim()} /> : null}
-            <Button title="Pick from contacts" accessibilityLabel={`Pick heir ${i + 1} from contacts`} variant="secondary" onPress={() => setPickerFor(i)} />
+            <Button title="Pick from contacts" accessibilityLabel={t('inherit.pickN', { n: i + 1 })} variant="secondary" onPress={() => setPickerFor(i)} />
             <Text {...fieldLabel(`heir-${i}-label`, `Heir ${i + 1} label (optional)`).label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel(`heir-${i}-label`, `Heir ${i + 1} label (optional)`).text}</Text>
             <TextInput
               {...fieldLabel(`heir-${i}-label`, `Heir ${i + 1} label (optional)`).input}
               value={d.label}
               onChangeText={(t) => setDrafts((p) => p.map((x, j) => (j === i ? { ...x, label: t } : x)))}
-              placeholder="Stored in the recovery record"
+              placeholder={tx('Stored in the recovery record')}
               placeholderTextColor={theme.textMuted}
               style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
             />
@@ -561,20 +571,20 @@ export function InheritanceScreen({ navigation }: Props) {
               {...fieldLabel(`heir-${i}-weight`, `Heir ${i + 1} weight`).input}
               value={d.weight}
               onChangeText={(t) => setDrafts((p) => p.map((x, j) => (j === i ? { ...x, weight: t } : x)))}
-              placeholder="1 or more"
+              placeholder={tx('1 or more')}
               placeholderTextColor={theme.textMuted}
               keyboardType="number-pad"
               style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
             />
             {drafts.length > 1 ? (
-              <Button title="Remove this heir" accessibilityLabel={`Remove heir ${i + 1}`} variant="secondary" onPress={() => setDrafts((p) => p.filter((_, j) => j !== i))} />
+              <Button title="Remove this heir" accessibilityLabel={t('inherit.removeN', { n: i + 1 })} variant="secondary" onPress={() => setDrafts((p) => p.filter((_, j) => j !== i))} />
             ) : null}
           </View>
         ))}
         {drafts.length < MAX_HEIRS ? (
           <Button title="Add another heir" variant="secondary" onPress={() => setDrafts((p) => [...p, { ...EMPTY_GUARDIAN_DRAFT }])} />
         ) : null}
-        <Text {...fieldLabel('threshold', 'Threshold (total weight a takeover needs)').label} style={[styles.hint, { color: theme.textMuted }]}>Threshold (total weight a takeover needs)</Text>
+        <Text {...fieldLabel('threshold', 'Threshold (total weight a takeover needs)').label} style={[styles.hint, { color: theme.textMuted }]}><T>Threshold (total weight a takeover needs)</T></Text>
         <TextInput
           {...fieldLabel('threshold', 'Threshold (total weight a takeover needs)').input}
           value={threshold}
@@ -583,15 +593,15 @@ export function InheritanceScreen({ navigation }: Props) {
           style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
         />
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          Delay between the heir’s on-chain approval and the takeover. During it, and until the takeover executes, you
-          can veto from this wallet — if you know about it.
+          <T>Delay between the heir’s on-chain approval and the takeover. During it, and until the takeover executes, you
+          can veto from this wallet — if you know about it.</T>
         </Text>
         {INHERITANCE_DELAY_PRESETS.map((p) => (
           <Button
             key={p.seconds}
             title={delaySeconds === p.seconds ? `✓ ${p.label}` : p.label}
             selected={delaySeconds === p.seconds}
-            accessibilityLabel={`Delay ${p.label}`}
+            accessibilityLabel={t('guardians.delayA11y', { label: localize(p.label) })}
             variant={delaySeconds === p.seconds ? 'primary' : 'secondary'}
             onPress={() => setDelaySeconds(p.seconds)}
           />
@@ -599,23 +609,23 @@ export function InheritanceScreen({ navigation }: Props) {
         {draftSet ? (
           <WarningBox>{describeHeirExposure(draftSet.set, (a) => draftSet.labels[a.toLowerCase()] ?? labelFor(a))}</WarningBox>
         ) : (
-          <Text style={[styles.hint, { color: theme.textMuted }]}>What these heirs could do appears here once the list is complete.</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}><T>What these heirs could do appears here once the list is complete.</T></Text>
         )}
         {INHERITANCE_HOW_IT_WORKS.map((line) => (
           <Text key={line} style={[styles.hint, { color: theme.textMuted }]}>
             • {line}
           </Text>
         ))}
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{GUARDIANS_AUDIT_NOTE}</Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{GUARDIANS_AUDIT_NOTE}</T></Text>
         <View style={styles.toggleRow}>
-          <Text importantForAccessibility="no" accessibilityElementsHidden style={[styles.toggleLabel, { color: theme.text }]}>{INHERITANCE_ACK_TEXT}</Text>
-          <Switch {...switchColors(theme)} accessibilityLabel={INHERITANCE_ACK_TEXT} value={ack} onValueChange={setAck} />
+          <Text importantForAccessibility="no" accessibilityElementsHidden style={[styles.toggleLabel, { color: theme.text }]}><T>{INHERITANCE_ACK_TEXT}</T></Text>
+          <Switch {...switchColors(theme)} accessibilityLabel={localize(INHERITANCE_ACK_TEXT)} value={ack} onValueChange={setAck} />
         </View>
         {formError ? <WarningBox>{formError}</WarningBox> : null}
         {phase === 'quoting' ? (
           <View style={styles.center}>
             <ActivityIndicator color={theme.accent} />
-            <Text style={[styles.hint, { color: theme.textMuted }]}>Reading the account and asking the bundler…</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}><T>Reading the account and asking the bundler…</T></Text>
           </View>
         ) : (
           <>
@@ -650,14 +660,14 @@ export function InheritanceScreen({ navigation }: Props) {
       {risk}
       {!evmChain.testnet ? <WarningBox>{INHERITANCE_TESTNET_ONLY}</WarningBox> : null}
       {header}
-      {!owner ? <Text style={[styles.error, { color: theme.danger }]}>No Ethereum address for this account.</Text> : null}
+      {!owner ? <Text style={[styles.error, { color: theme.danger }]}><T>No Ethereum address for this account.</T></Text> : null}
       {setupError ? <Text style={[styles.error, { color: theme.danger }]}>{setupError}</Text> : null}
       {resolution === null && !setupError && owner ? <ActivityIndicator color={theme.accent} /> : null}
       {resolution && !resolution.ok ? <WarningBox>{resolution.reason}</WarningBox> : null}
       {loadError ? <WarningBox>{loadError}</WarningBox> : null}
       {resolution?.ok ? (
         <>
-          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Heirs</Text>
+          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>Heirs</T></Text>
           {status === null ? <ActivityIndicator color={theme.accent} /> : null}
           {conflict ? (
             <>
@@ -667,7 +677,7 @@ export function InheritanceScreen({ navigation }: Props) {
           ) : null}
           {status && !conflict && !heirsInstalled ? (
             <>
-              <Text style={[styles.hint, { color: theme.text }]}>No heirs are set up for this account.</Text>
+              <Text style={[styles.hint, { color: theme.text }]}><T>No heirs are set up for this account.</T></Text>
               <Button title="Add heirs" onPress={() => setPhase('form')} disabled={!evmChain.testnet} />
             </>
           ) : null}
@@ -675,21 +685,21 @@ export function InheritanceScreen({ navigation }: Props) {
             <>
               <Text style={[styles.ok, { color: status?.state.active ? theme.text : theme.danger }]}>
                 {status?.state.active
-                  ? `Heirs are installed. Delay ${formatDuration(set.delaySeconds)}.`
-                  : 'The heir modules are only partly installed (a takeover would not work). Remove them and add them again.'}
+                  ? t('inherit.installed', { delay: formatDuration(set.delaySeconds) })
+                  : tx('The heir modules are only partly installed (a takeover would not work). Remove them and add them again.')}
               </Text>
               <GuardianSetView set={set} labelFor={labelFor} title="Heirs" memberNoun="Heir" />
               <WarningBox>{describeHeirExposure(set, labelFor)}</WarningBox>
 
-              <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Takeover attempts</Text>
+              <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>Takeover attempts</T></Text>
               {check ? (
                 <>
                   <Text style={[styles.ok, { color: pending.length > 0 ? theme.danger : theme.text }]}>
                     {pending.length > 0
-                      ? `${pending.length} takeover attempt${pending.length === 1 ? '' : 's'} found — see below.`
-                      : 'No pending takeover attempts found.'}
+                      ? t(pending.length === 1 ? 'inherit.foundOne' : 'inherit.foundMany', { count: pending.length })
+                      : tx('No pending takeover attempts found.')}
                   </Text>
-                  <Text style={[styles.hint, { color: theme.textMuted }]}>Last check: {localTimeLabel(check.lastCheckedAt)}</Text>
+                  <Text style={[styles.hint, { color: theme.textMuted }]}>{t('inherit.lastCheck', { time: localTimeLabel(check.lastCheckedAt) })}</Text>
                   <Text style={[styles.hint, { color: theme.textMuted }]}>{takeoverCoverageText(check)}</Text>
                   {check.notes.map((n) => (
                     <Text key={n} style={[styles.hint, { color: theme.danger }]}>
@@ -698,9 +708,9 @@ export function InheritanceScreen({ navigation }: Props) {
                   ))}
                 </>
               ) : (
-                <Text style={[styles.hint, { color: theme.textMuted }]}>Not checked yet.</Text>
+                <Text style={[styles.hint, { color: theme.textMuted }]}><T>Not checked yet.</T></Text>
               )}
-              {checkError ? <WarningBox>The check failed: {checkError}</WarningBox> : null}
+              {checkError ? <WarningBox>{t('inherit.checkFailed', { error: checkError })}</WarningBox> : null}
               {checking ? <ActivityIndicator color={theme.accent} /> : <Button title="Check for takeover attempts" variant="secondary" onPress={onCheckNow} />}
               {(check?.views ?? []).map((p) => (
                 <View key={p.hash} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -708,11 +718,11 @@ export function InheritanceScreen({ navigation }: Props) {
                   {p.newOwner ? <InfoRow label="Proposed new owner" value={p.newOwner} monoValue /> : null}
                   <Text style={[styles.ok, { color: p.canVeto && p.state?.status === 'approved' ? theme.danger : theme.text }]}>{takeoverStatusText(p, now)}</Text>
                   {p.canVeto ? (
-                    <Button title="Veto" accessibilityLabel={`Veto takeover ${p.hash.slice(0, 10)}`} variant="destructive" onPress={() => void onVetoQuote(p.hash)} />
+                    <Button title="Veto" accessibilityLabel={t('inherit.vetoA11y', { id: p.hash.slice(0, 10) })} variant="destructive" onPress={() => void onVetoQuote(p.hash)} />
                   ) : null}
                   <Button
                     title="Stop watching"
-                    accessibilityLabel={`Stop watching takeover ${p.hash.slice(0, 10)}`}
+                    accessibilityLabel={t('inherit.stopA11y', { id: p.hash.slice(0, 10) })}
                     variant="secondary"
                     onPress={() => void removeWatchedProposal(chain, resolution.account, p.hash).then(() => runCheck(), () => runCheck())}
                   />
@@ -727,25 +737,25 @@ export function InheritanceScreen({ navigation }: Props) {
               />
               <Button title="Watch this takeover" variant="secondary" disabled={!watchInput.trim() || !entry} onPress={onWatch} />
 
-              <Text style={[styles.hint, { color: theme.text }]}>{INHERITANCE_REMOVE_NOTE}</Text>
+              <Text style={[styles.hint, { color: theme.text }]}><T>{INHERITANCE_REMOVE_NOTE}</T></Text>
               <Button title="Remove heirs" variant="destructive" onPress={() => void onRemoveQuote()} />
             </>
           ) : null}
         </>
       ) : null}
 
-      <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>How this works</Text>
+      <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>How this works</T></Text>
       {INHERITANCE_HOW_IT_WORKS.map((line) => (
         <Text key={line} style={[styles.hint, { color: theme.textMuted }]}>
           • {line}
         </Text>
       ))}
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{INHERITANCE_PRODUCTION_NEEDS}</Text>
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{GUARDIANS_AUDIT_NOTE}</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{INHERITANCE_PRODUCTION_NEEDS}</T></Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{GUARDIANS_AUDIT_NOTE}</T></Text>
 
-      <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>If you are an heir</Text>
+      <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>If you are an heir</T></Text>
       <Text style={[styles.hint, { color: theme.textMuted }]}>
-        Start a takeover from the account that should become the owner, then approve and submit it with your heir address.
+        <T>Start a takeover from the account that should become the owner, then approve and submit it with your heir address.</T>
       </Text>
       <Button title="Start a takeover (new owner = this account)" variant="secondary" onPress={() => navigation.navigate('RecoverAccount', { role: 'heir' })} />
       <Button title="Approve or submit a takeover (as the heir)" variant="secondary" onPress={() => navigation.navigate('ApproveRecovery', { role: 'heir' })} />

@@ -89,6 +89,9 @@ import { passkeyRecordForAccount } from '../wallet/passkeys';
 import type { PrePromptStep } from '../wallet/pre-prompt-guard';
 import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from './PrePromptCheckNote';
 import { passkeyGateNow } from '../wallet/passkey-native';
+import { localize, t, tx } from '../i18n/index';
+import { T } from '../i18n/T';
+import { useI18n } from '../i18n/useI18n';
 
 const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
 
@@ -138,7 +141,7 @@ function initialTxQuote(
 ): TxQuoteState | null {
   if (item.type === 'request' && item.parsed.kind === 'permissions') {
     if (!item.smart || !permissionGrant) {
-      return { status: 'error', message: 'Permission requests are served only on Kernel smart-account connections.' };
+      return { status: 'error', message: tx('Permission requests are served only on Kernel smart-account connections.') };
     }
     return { status: 'loading' };
   }
@@ -148,9 +151,9 @@ function initialTxQuote(
   ) {
     return null;
   }
-  if (!address) return { status: 'error', message: 'Wallet account unavailable.' };
+  if (!address) return { status: 'error', message: tx('Wallet account unavailable.') };
   if (!item.smart && item.parsed.kind !== 'transaction') {
-    return { status: 'error', message: 'Batches are only served on smart-account connections.' };
+    return { status: 'error', message: tx('Batches are only served on smart-account connections.') };
   }
   return { status: 'loading' };
 }
@@ -248,6 +251,7 @@ export function WcApprovalSheet({
   ) => void | Promise<void>;
   onReject: () => void;
 }) {
+  useI18n();
   const theme = useTheme();
   // WalletConnect Verify (N-06): scam-flagged or origin-mismatched items
   // need this switch before any approve button works. Cleared per item.
@@ -415,7 +419,7 @@ export function WcApprovalSheet({
           if (!cancelled) {
             const { title, detail } =
               describeAaError(e, { accountType: smart.accountType as AaAccountType, deployed: null }) ?? {
-                title: 'The bundler could not estimate this operation (it would fail or cannot be sent).',
+                title: t('wc.error.bundlerEstimate'),
                 detail: e instanceof Error ? e.message : String(e),
               };
             setTxQuote({ status: 'error', message: `${title}\n${detail}` });
@@ -517,7 +521,7 @@ export function WcApprovalSheet({
         setOverrideSimulation(false);
         setTxQuote({
           status: 'error',
-          message: `The network endpoint changed and a fresh quote could not be prepared.\n${title}\n${detail}`,
+          message: t('wc.requote.failed', { title, detail }),
         });
         return;
       } finally {
@@ -594,6 +598,7 @@ export type { WcSentResult } from '../wallet/wc-sent';
  * like Done, which saves a typed note.
  */
 export function WcSentView({ result, onDone }: { result: WcSentResult; onDone: () => void }) {
+  useI18n();
   const theme = useTheme();
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -607,11 +612,11 @@ export function WcSentView({ result, onDone }: { result: WcSentResult; onDone: (
       <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
         <ScrollView key={result.key} contentContainerStyle={styles.content} {...NOTE_VIEW_SCROLL_PROPS}>
           <Text accessibilityRole="header" style={[styles.modalTitle, { color: result.outcomeUnknown ? theme.warningText : theme.success }]}>{result.title}</Text>
-          <Text style={[styles.hint, { color: theme.textMuted }]}>Sent for {result.dappName}.</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}>{t('wc.sent.for', { name: result.dappName })}</Text>
           {result.detail ? <Text style={[styles.hint, { color: theme.text }]}>{result.detail}</Text> : null}
           {result.txid ? (
             <>
-              <Text accessibilityLabel="Transaction" style={[styles.fieldLabel, { color: theme.textMuted }]}>Transaction</Text>
+              <Text accessibilityLabel={tx('Transaction')} style={[styles.fieldLabel, { color: theme.textMuted }]}><T>Transaction</T></Text>
               <View style={[styles.box, { backgroundColor: theme.card, borderColor: theme.border }]}>
                 <Text selectable style={[styles.monoText, { color: theme.text }]}>
                   {result.txid}
@@ -621,7 +626,7 @@ export function WcSentView({ result, onDone }: { result: WcSentResult; onDone: (
           ) : null}
           {result.userOpHash ? (
             <>
-              <Text accessibilityLabel="UserOperation hash" style={[styles.fieldLabel, { color: theme.textMuted }]}>UserOperation hash</Text>
+              <Text accessibilityLabel={tx('UserOperation hash')} style={[styles.fieldLabel, { color: theme.textMuted }]}><T>UserOperation hash</T></Text>
               <View style={[styles.box, { backgroundColor: theme.card, borderColor: theme.border }]}>
                 <Text selectable style={[styles.monoText, { color: theme.text }]}>
                   {result.userOpHash}
@@ -632,17 +637,17 @@ export function WcSentView({ result, onDone }: { result: WcSentResult; onDone: (
             </>
           ) : null}
           {result.receiptState === 'pending' ? (
-            <Text style={[styles.hint, { color: theme.textMuted }]}>{WC_SENT_PENDING_LINE}</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}><T>{WC_SENT_PENDING_LINE}</T></Text>
           ) : null}
           {result.receiptState === 'timeout' ? (
-            <Text style={[styles.hint, { color: theme.textMuted }]}>{WC_SENT_TIMEOUT_LINE}</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}><T>{WC_SENT_TIMEOUT_LINE}</T></Text>
           ) : null}
           {result.receiptState === 'found' ? (
             result.success === false ? (
               <WarningBox>{WC_SENT_REVERTED_LINE}</WarningBox>
             ) : (
               <Text style={[styles.simulationOk, { color: theme.success }]}>
-                Included on-chain{result.success === true ? ' — succeeded.' : '.'}
+                {result.success === true ? t('send.aa.included.succeeded') : t('send.aa.included')}
               </Text>
             )
           ) : null}
@@ -724,7 +729,7 @@ function ProposalBody({
   );
   return (
     <>
-      <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>Connection request</Text>
+      <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}><T>Connection request</T></Text>
       <Field label="dApp" value={summary.name} theme={theme} />
       {summary.url ? <Field label="URL" value={summary.url} theme={theme} /> : null}
       {summary.description ? (
@@ -733,20 +738,20 @@ function ProposalBody({
       <Field
         label="Requested chains"
         value={
-          [...summary.requiredChains, ...summary.optionalChains].join(', ') || 'none specified'
+          [...summary.requiredChains, ...summary.optionalChains].join(', ') || tx('none specified')
         }
         theme={theme}
       />
       <Field
         label="Requested methods"
-        value={summary.methods.join(', ') || 'none specified'}
+        value={summary.methods.join(', ') || tx('none specified')}
         theme={theme}
       />
       {smart === undefined ? (
-        <Text style={[styles.hint, { color: theme.textMuted }]}>Checking for a smart account…</Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}><T>Checking for a smart account…</T></Text>
       ) : smart ? (
         <>
-          <Text accessibilityLabel="Connect as" style={[styles.fieldLabel, { color: theme.textMuted }]}>Connect as</Text>
+          <Text accessibilityLabel={tx('Connect as')} style={[styles.fieldLabel, { color: theme.textMuted }]}><T>Connect as</T></Text>
           <Button
             title={connectAs === 'eoa' ? '✓ Regular account (EOA)' : 'Regular account (EOA)'}
             variant={connectAs === 'eoa' ? 'primary' : 'secondary'}
@@ -756,8 +761,8 @@ function ProposalBody({
           <Button
             title={
               connectAs === 'smart'
-                ? `✓ Smart account (${aaAccountTypeLabel(smart.accountType)})`
-                : `Smart account (${aaAccountTypeLabel(smart.accountType)})`
+                ? `✓ ${t('wc.proposal.smartChoice', { type: aaAccountTypeLabel(smart.accountType) })}`
+                : t('wc.proposal.smartChoice', { type: aaAccountTypeLabel(smart.accountType) })
             }
             variant={connectAs === 'smart' ? 'primary' : 'secondary'}
             onPress={() => setConnectAs('smart')}
@@ -767,13 +772,9 @@ function ProposalBody({
             <>
               <Field label="Smart account address" value={smart.address} monoValue theme={theme} />
               <Text style={[styles.hint, { color: theme.textMuted }]}>
-                The dApp sees the smart account (it may not be deployed yet — that is
-                fine; it deploys with its first transaction). Transactions and
-                batches (ERC-5792) run as UserOperations paid from the smart
-                account. {smart.signsMessages
-                  ? 'Messages and logins are signed with ERC-1271 by the smart account ' +
-                    '(ERC-6492-wrapped while it is not deployed); dApps that only accept ' +
-                    'plain account signatures will reject them.'
+                <T>The dApp sees the smart account (it may not be deployed yet — that is fine; it deploys with its first transaction). Transactions and batches (ERC-5792) run as UserOperations paid from the smart account.</T>{' '}
+                {smart.signsMessages
+                  ? tx('Messages and logins are signed with ERC-1271 by the smart account (ERC-6492-wrapped while it is not deployed); dApps that only accept plain account signatures will reject them.')
                   : ''}
               </Text>
               {!smart.signsMessages ? (
@@ -789,7 +790,7 @@ function ProposalBody({
         </>
       ) : smartError ? (
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          Smart account unavailable for this connection: {smartError}
+          {t('wc.proposal.smartUnavailable', { error: smartError })}
         </Text>
       ) : null}
       {decision.ok ? (
@@ -798,7 +799,7 @@ function ProposalBody({
           {asSmart ? (
             <Field
               label="Will connect"
-              value={`Smart account ${smart.address}${accountLabel ? ` (owner: ${accountLabel})` : ''}`}
+              value={accountLabel ? t('wc.proposal.willConnectSmartOwner', { address: smart.address, owner: accountLabel }) : t('wc.proposal.willConnectSmart', { address: smart.address })}
               theme={theme}
             />
           ) : accountLabel ? (
@@ -806,17 +807,15 @@ function ProposalBody({
           ) : null}
           {decision.droppedChains.length > 0 ? (
             <Text style={[styles.hint, { color: theme.textMuted }]}>
-              The dApp also offered {decision.droppedChains.map(describeChain).join(', ')}.
-              The wallet connects only on its active chain, so those are not
-              included.
+              {t('wc.proposal.alsoOffered', { chains: decision.droppedChains.map(describeChain).join(', ') })}
             </Text>
           ) : null}
           <Text style={[styles.hint, { color: theme.textMuted }]}>
-            Approving shares this account&apos;s Ethereum address with this dApp and
+            <T>Approving shares this account&apos;s Ethereum address with this dApp and
             lets it send signature and transaction requests. The connection
             stays bound to this account: while another account is active, its
             requests are declined. Every request still needs your explicit
-            approval here — nothing is ever signed automatically.
+            approval here — nothing is ever signed automatically.</T>
           </Text>
         </>
       ) : (
@@ -936,11 +935,11 @@ function RequestBody({
     const { typedData } = parsed;
     return (
       <>
-        <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>Sign typed data</Text>
+        <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}><T>Sign typed data</T></Text>
         <Field label="From dApp" value={dappName} theme={theme} />
         {accountLabel ? <Field label="Signing account" value={accountLabel} theme={theme} /> : null}
         <TypedDataSummaryCard typedData={typedData} signer={item.address} evmChain={evmChain} theme={theme} />
-        <Text accessibilityLabel="Exactly what is signed" style={[styles.fieldLabel, { color: theme.textMuted }]}>Exactly what is signed</Text>
+        <Text accessibilityLabel={tx('Exactly what is signed')} style={[styles.fieldLabel, { color: theme.textMuted }]}><T>Exactly what is signed</T></Text>
         {typedData.domain.name ? (
           <Field label="Signing domain" value={typedData.domain.name} theme={theme} />
         ) : null}
@@ -953,7 +952,7 @@ function RequestBody({
           />
         ) : null}
         <Field label="Type" value={typedData.primaryType} theme={theme} />
-        <Text accessibilityLabel="Message" style={[styles.fieldLabel, { color: theme.textMuted }]}>Message</Text>
+        <Text accessibilityLabel={tx('Message')} style={[styles.fieldLabel, { color: theme.textMuted }]}><T>Message</T></Text>
         <View style={[styles.box, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <Text selectable style={[styles.monoText, { color: theme.text }]}>
             {JSON.stringify(typedData.message, null, 2)}
@@ -1009,11 +1008,11 @@ function RequestBody({
     : null;
   return (
     <>
-      <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>Transaction request</Text>
+      <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}><T>Transaction request</T></Text>
       {evmChain.testnet ? (
         <View style={[styles.mainnetBadge, { backgroundColor: theme.testnetFill, borderColor: theme.testnetFill }]}>
           <Text style={[styles.mainnetBadgeText, { color: theme.onTestnetFill }]}>
-            {evmChain.label} TESTNET — test funds only
+            {t('send.badge.testnet', { label: evmChain.label })}
           </Text>
         </View>
       ) : (
@@ -1024,7 +1023,7 @@ function RequestBody({
           ]}
         >
           <Text style={[styles.mainnetBadgeText, { color: theme.danger }]}>
-            Ethereum Mainnet — real funds
+            {t('send.badge.mainnet', { label: 'Ethereum' })}
           </Text>
         </View>
       )}
@@ -1037,7 +1036,7 @@ function RequestBody({
         <View style={styles.center}>
           <ActivityIndicator color={theme.accent} />
           <Text style={[styles.hint, { color: theme.textMuted }]}>
-            Fetching fee quote and simulating…
+            <T>Fetching fee quote and simulating…</T>
           </Text>
         </View>
       ) : null}
@@ -1080,20 +1079,17 @@ function RequestBody({
           <SpendingPolicyNotice owner={txQuote.from} quote={txQuote.quote} from={txQuote.from} />
           {txQuote.quote.simulation.ok ? (
             <Text style={[styles.simulationOk, { color: theme.success }]}>
-              Pre-flight simulation passed (eth_call).
+              <T>Pre-flight simulation passed (eth_call).</T>
             </Text>
           ) : (
             <>
               <WarningBox>
-                Pre-flight simulation failed:{' '}
-                {txQuote.quote.simulation.ok === false ? txQuote.quote.simulation.reason : ''}.
-                This transaction would very likely fail on-chain and still
-                cost the fee.
+                {t('wc.tx.simFailed', { reason: txQuote.quote.simulation.ok === false ? txQuote.quote.simulation.reason : '' })}
               </WarningBox>
               <View style={styles.overrideRow}>
                 <Switch {...switchColors(theme)} value={overrideSimulation} onValueChange={setOverrideSimulation} />
                 <Text style={[styles.overrideLabel, { color: theme.text }]}>
-                  Send anyway (I understand it will probably fail)
+                  <T>Send anyway (I understand it will probably fail)</T>
                 </Text>
               </View>
             </>
@@ -1138,18 +1134,18 @@ function TxFields({
   /** "Call 2 of 3" prefix for batches. */
   index?: { n: number; of: number };
 }) {
-  const prefix = index ? `Call ${index.n} of ${index.of} · ` : '';
+  const prefix = index ? `${t('staking.aa.call', { n: index.n, count: index.of })} · ` : '';
   return (
     <>
-      <Field label={`${prefix}To`} value={tx.to} monoValue theme={theme} />
+      <Field label={`${prefix}${t('send.row.to')}`} value={tx.to} monoValue theme={theme} />
       <Field
-        label={`${prefix}Amount`}
+        label={`${prefix}${t('send.row.amount')}`}
         value={`${formatUnits(tx.valueWei, 18, 18)} ${evmChain.displaySymbol}`}
         theme={theme}
       />
       {tx.data.length > 0 ? (
         <Field
-          label={`${prefix}Calldata (${tx.data.length} bytes)`}
+          label={`${prefix}${t('wc.tx.calldata', { bytes: tx.data.length })}`}
           value={truncateHex(tx.data)}
           monoValue
           theme={theme}
@@ -1198,7 +1194,7 @@ function PasskeySignerChoice({
   if (!available) return null;
   return (
     <View style={{ gap: 6 }}>
-      <Text accessibilityLabel="Sign with" style={[styles.fieldLabel, { color: theme.textMuted }]}>Sign with</Text>
+      <Text accessibilityLabel={tx('Sign with')} style={[styles.fieldLabel, { color: theme.textMuted }]}><T>Sign with</T></Text>
       <Button
         title={signer === 'owner' ? '✓ Account key (default)' : 'Account key (default)'}
         variant={signer === 'owner' ? 'primary' : 'secondary'}
@@ -1211,8 +1207,8 @@ function PasskeySignerChoice({
       />
       {signer === 'passkey' ? (
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          The passkey signs as the smart account (ERC-1271 through the WebAuthn validator). A passkey
-          prompt follows the approval.
+          <T>The passkey signs as the smart account (ERC-1271 through the WebAuthn validator). A passkey
+          prompt follows the approval.</T>
         </Text>
       ) : null}
     </View>
@@ -1265,14 +1261,14 @@ function PersonalSignBody({
   return (
     <>
       <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>
-        {siwe.kind === 'siwe' ? siwe.summary.title : 'Sign message'}
+        {siwe.kind === 'siwe' ? siwe.summary.title : tx('Sign message')}
       </Text>
       <Field label="From dApp" value={dappName} theme={theme} />
       {accountLabel ? <Field label="Signing account" value={accountLabel} theme={theme} /> : null}
       {siwe.kind === 'siwe' ? <SiweSummaryCard state={siwe} theme={theme} /> : null}
       {siwe.kind === 'malformed' ? siwe.warnings.map((w) => <WarningBox key={w}>{w}</WarningBox>) : null}
-      <Text accessibilityLabel={parsed.messageText !== null ? 'Message (exactly what is signed)' : 'Message (hex — not printable text)'} style={[styles.fieldLabel, { color: theme.textMuted }]}>
-        {parsed.messageText !== null ? 'Message (exactly what is signed)' : 'Message (hex — not printable text)'}
+      <Text accessibilityLabel={parsed.messageText !== null ? tx('Message (exactly what is signed)') : tx('Message (hex — not printable text)')} style={[styles.fieldLabel, { color: theme.textMuted }]}>
+        {parsed.messageText !== null ? tx('Message (exactly what is signed)') : tx('Message (hex — not printable text)')}
       </Text>
       <View style={[styles.box, { backgroundColor: theme.card, borderColor: theme.border }]}>
         <Text selectable style={[styles.monoText, { color: theme.text }]}>
@@ -1284,9 +1280,9 @@ function PersonalSignBody({
         <PasskeySignerChoice smart={smart} theme={theme} signer={messageSigner} setSigner={setMessageSigner} />
       ) : null}
       <Text style={[styles.hint, { color: theme.textMuted }]}>
-        Signing proves account ownership to the dApp (EIP-191). It costs
+        <T>Signing proves account ownership to the dApp (EIP-191). It costs
         nothing and moves no funds, but only sign messages from dApps you
-        trust.
+        trust.</T>
       </Text>
       {busy ? (
         <ActivityIndicator color={theme.accent} />
@@ -1311,7 +1307,7 @@ function SiweSummaryCard({
   const { summary } = state;
   return (
     <View style={[styles.box, { backgroundColor: theme.card, borderColor: theme.border, gap: 10 }]}>
-      <Text accessibilityRole="header" style={[styles.summaryTitle, { color: theme.text }]}>Sign-In with Ethereum (EIP-4361)</Text>
+      <Text accessibilityRole="header" style={[styles.summaryTitle, { color: theme.text }]}><T>Sign-In with Ethereum (EIP-4361)</T></Text>
       {summary.rows.map((row) => (
         <View key={row.label} style={[styles.fieldRow, { borderColor: theme.border }]}>
           <Text accessibilityLabel={row.label} style={[styles.fieldLabel, { color: theme.textMuted }]}>{row.label}</Text>
@@ -1325,8 +1321,8 @@ function SiweSummaryCard({
       ))}
       {summary.resources.length > 0 ? (
         <View style={[styles.fieldRow, { borderColor: theme.border }]}>
-          <Text accessibilityLabel={`Resources (${summary.resources.length})`} style={[styles.fieldLabel, { color: theme.textMuted }]}>
-            Resources ({summary.resources.length})
+          <Text accessibilityLabel={t('wc.siwe.resources', { count: summary.resources.length })} style={[styles.fieldLabel, { color: theme.textMuted }]}>
+            {t('wc.siwe.resources', { count: summary.resources.length })}
           </Text>
           {summary.resources.map((r, i) => (
             <Text key={`${i}-${r}`} selectable style={[styles.monoText, { color: theme.text }]}>
@@ -1350,11 +1346,10 @@ function SiweSummaryCard({
 function SmartSigningNote({ smart, theme }: { smart: WcSmartBinding; theme: Theme }) {
   return (
     <Text style={[styles.hint, { color: theme.textMuted }]}>
-      Signed by your smart account {smart.address} through its validator (ERC-1271
-      {smart.accountType === 'kernel-v3.3' ? '; ERC-6492-wrapped if the account is not deployed yet' : ''}).
-      Your account key signs Kernel&apos;s wrapper — a hash of this exact request bound to
-      the smart account and this chain — so a hardware or external signer would show only
-      that hash. What you are approving is the content shown above.
+      {t('wc.smartSigning.note', {
+        address: smart.address,
+        wrapped: smart.accountType === 'kernel-v3.3' ? t('wc.smartSigning.wrapped') : '',
+      })}
     </Text>
   );
 }
@@ -1397,12 +1392,12 @@ function SmartAccountTxBody({
   return (
     <>
       <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>
-        {batch ? `Batch request (${txs.length} call${txs.length === 1 ? '' : 's'})` : 'Transaction request'}
+        {batch ? t(txs.length === 1 ? 'wc.batch.titleOne' : 'wc.batch.titleMany', { count: txs.length }) : tx('Transaction request')}
       </Text>
       {evmChain.testnet ? (
         <View style={[styles.mainnetBadge, { backgroundColor: theme.testnetFill, borderColor: theme.testnetFill }]}>
           <Text style={[styles.mainnetBadgeText, { color: theme.onTestnetFill }]}>
-            {evmChain.label} TESTNET — test funds only
+            {t('send.badge.testnet', { label: evmChain.label })}
           </Text>
         </View>
       ) : (
@@ -1413,7 +1408,7 @@ function SmartAccountTxBody({
           ]}
         >
           <Text style={[styles.mainnetBadgeText, { color: theme.danger }]}>
-            Ethereum Mainnet — real funds
+            {t('send.badge.mainnet', { label: 'Ethereum' })}
           </Text>
         </View>
       )}
@@ -1426,13 +1421,14 @@ function SmartAccountTxBody({
       ) : null}
       {batch ? (
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          The dApp asked for {txs.length} call{txs.length === 1 ? '' : 's'} (ERC-5792
-          wallet_sendCalls{parsed.kind === 'calls' && parsed.batch.atomicRequired ? ', atomic required' : ''}).
-          They run in this order as ONE smart-account operation: all succeed, or none take
-          effect.
-          {parsed.kind === 'calls' && parsed.batch.ignoredCapabilities.length > 0
-            ? ` Optional capabilities this wallet does not support were ignored: ${parsed.batch.ignoredCapabilities.join(', ')}.`
-            : ''}
+          {t(txs.length === 1 ? 'wc.batch.askedOne' : 'wc.batch.askedMany', {
+            count: txs.length,
+            atomic: parsed.kind === 'calls' && parsed.batch.atomicRequired ? t('wc.batch.atomic') : '',
+            ignored:
+              parsed.kind === 'calls' && parsed.batch.ignoredCapabilities.length > 0
+                ? t('wc.batch.ignoredCaps', { caps: parsed.batch.ignoredCapabilities.join(', ') })
+                : '',
+          })}
         </Text>
       ) : null}
       {txs.map((tx, i) => (
@@ -1448,7 +1444,7 @@ function SmartAccountTxBody({
         <View style={styles.center}>
           <ActivityIndicator color={theme.accent} />
           <Text style={[styles.hint, { color: theme.textMuted }]}>
-            Asking the bundler to estimate the operation…
+            <T>Asking the bundler to estimate the operation…</T>
           </Text>
         </View>
       ) : null}
@@ -1457,17 +1453,17 @@ function SmartAccountTxBody({
         <>
           <Field
             label="Deployment"
-            value={ready.quote.deployed ? 'Already deployed' : 'Will deploy with this operation'}
+            value={ready.quote.deployed ? tx('Already deployed') : tx('Will deploy with this operation')}
             theme={theme}
           />
           {!ready.quote.deployed && ready.quote.accountType === 'kernel-v3.3' ? (
-            <Text style={[styles.hint, { color: theme.textMuted }]}>{KERNEL_BUNDLER_NOTE}</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}><T>{KERNEL_BUNDLER_NOTE}</T></Text>
           ) : null}
           <Field
-            label={ready.quote.sponsored ? 'Network fee' : 'Max network fee (bundler estimate)'}
+            label={ready.quote.sponsored ? tx('Network fee') : tx('Max network fee (bundler estimate)')}
             value={
               ready.quote.sponsored
-                ? 'Sponsored — the smart account pays 0'
+                ? tx('Sponsored — the smart account pays 0')
                 : `${formatUnits(ready.quote.fee, 18, 18)} ${evmChain.displaySymbol}`
             }
             theme={theme}
@@ -1512,12 +1508,12 @@ function SmartAccountTxBody({
           />
           <SpendingPolicyNotice owner={ready.owner} quote={ready.quote} from={ready.owner} />
           <Text style={[styles.simulationOk, { color: theme.success }]}>
-            Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).
+            <T>Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).</T>
           </Text>
           {!batch ? (
             <Text style={[styles.hint, { color: theme.textMuted }]}>
-              The dApp expects a transaction hash, so after approving the wallet waits (up to
-              two minutes) for the bundler to include the operation.
+              <T>The dApp expects a transaction hash, so after approving the wallet waits (up to
+              two minutes) for the bundler to include the operation.</T>
             </Text>
           ) : null}
         </>
@@ -1591,23 +1587,21 @@ function PermissionRequestBody({
   };
   return (
     <>
-      <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>Session permission request</Text>
+      <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}><T>Session permission request</T></Text>
       {evmChain.testnet ? (
         <View style={[styles.mainnetBadge, { backgroundColor: theme.testnetFill, borderColor: theme.testnetFill }]}>
           <Text style={[styles.mainnetBadgeText, { color: theme.onTestnetFill }]}>
-            {evmChain.label} TESTNET — test funds only
+            {t('send.badge.testnet', { label: evmChain.label })}
           </Text>
         </View>
       ) : (
         <View style={[styles.mainnetBadge, { backgroundColor: theme.dangerSurface, borderColor: theme.danger }]}>
-          <Text style={[styles.mainnetBadgeText, { color: theme.danger }]}>Ethereum Mainnet — real funds</Text>
+          <Text style={[styles.mainnetBadgeText, { color: theme.danger }]}>{t('send.badge.mainnet', { label: 'Ethereum' })}</Text>
         </View>
       )}
       <Field label="From dApp" value={dappName} theme={theme} />
       <Text style={[styles.hint, { color: theme.textMuted }]}>
-        {dappName} asks for a session key it holds ({grant.sessionKey}) to act for your smart account
-        without asking you again, within the limits below, until the session expires (ERC-7715
-        wallet_requestExecutionPermissions).
+        {t('wc.perm.asks', { dapp: dappName, key: grant.sessionKey })}
       </Text>
       {smart ? <Field label="Smart account" value={smart.address} monoValue theme={theme} /> : null}
       {accountLabel ? <Field label="Owner (signs the install)" value={accountLabel} theme={theme} /> : null}
@@ -1621,11 +1615,11 @@ function PermissionRequestBody({
       />
       {parsed.isAdjustmentAllowed ? (
         <>
-          <Text accessibilityLabel="Narrow this grant (optional)" style={[styles.fieldLabel, { color: theme.textMuted }]}>Narrow this grant (optional)</Text>
+          <Text accessibilityLabel={tx('Narrow this grant (optional)')} style={[styles.fieldLabel, { color: theme.textMuted }]}><T>Narrow this grant (optional)</T></Text>
           {requested.calls.map((c, i) => (
             <Button
               key={`k${i}`}
-              title={`${keep[i] ? '✓ Keep' : '✗ Drop'} allowed call ${i + 1} (${c.target.slice(0, 6)}…${c.target.slice(-4)})`}
+              title={t(keep[i] ? 'wc.perm.keepCall' : 'wc.perm.dropCall', { n: i + 1, target: `${c.target.slice(0, 6)}…${c.target.slice(-4)}` })}
               variant={keep[i] ? 'primary' : 'secondary'}
               onPress={() => apply({ keep: keep.map((v, j) => (j === i ? !v : v)) })}
               disabled={busy}
@@ -1640,7 +1634,7 @@ function PermissionRequestBody({
           {shorter.map((p) => (
             <Button
               key={p.seconds}
-              title={`Expire in ${p.label} instead`}
+              title={t('wc.perm.expireIn', { period: localize(p.label) })}
               variant="secondary"
               onPress={() => apply({ validUntil: Math.floor(Date.now() / 1000) + p.seconds })}
               disabled={busy}
@@ -1650,30 +1644,30 @@ function PermissionRequestBody({
         </>
       ) : (
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          The dApp does not allow changes (isAdjustmentAllowed is false): grant exactly what is shown,
-          or decline.
+          <T>The dApp does not allow changes (isAdjustmentAllowed is false): grant exactly what is shown,
+          or decline.</T>
         </Text>
       )}
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{SESSIONS_INSTALL_MODE_NOTE}</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{SESSIONS_INSTALL_MODE_NOTE}</T></Text>
       {!evmChain.testnet ? <WarningBox>{SESSIONS_AUDIT_NOTE}</WarningBox> : null}
       <Text style={[styles.hint, { color: theme.textMuted }]}>
-        You can revoke this session at any time in Settings → Session keys. The wallet answers the dApp
-        only after the install is included on-chain (up to two minutes).
+        <T>You can revoke this session at any time in Settings → Session keys. The wallet answers the dApp
+        only after the install is included on-chain (up to two minutes).</T>
       </Text>
       {txQuote?.status === 'loading' ? (
         <View style={styles.center}>
           <ActivityIndicator color={theme.accent} />
-          <Text style={[styles.hint, { color: theme.textMuted }]}>Reading the account and asking the bundler…</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}><T>Reading the account and asking the bundler…</T></Text>
         </View>
       ) : null}
       {txQuote?.status === 'error' ? <WarningBox>{txQuote.message}</WarningBox> : null}
       {ready ? (
         <>
           <Field
-            label={ready.quote.sponsored ? 'Network fee' : 'Max network fee (bundler estimate)'}
+            label={ready.quote.sponsored ? tx('Network fee') : tx('Max network fee (bundler estimate)')}
             value={
               ready.quote.sponsored
-                ? 'Sponsored — the smart account pays 0'
+                ? tx('Sponsored — the smart account pays 0')
                 : `${formatUnits(ready.quote.fee, 18, 18)} ${evmChain.displaySymbol}`
             }
             theme={theme}
@@ -1685,7 +1679,7 @@ function PermissionRequestBody({
             symbol={evmChain.displaySymbol}
           />
           <Text style={[styles.simulationOk, { color: theme.success }]}>
-            Bundler gas estimate passed (eth_estimateUserOperationGas simulated the install).
+            <T>Bundler gas estimate passed (eth_estimateUserOperationGas simulated the install).</T>
           </Text>
         </>
       ) : null}
@@ -1736,7 +1730,7 @@ function IdentityBanner({
       {identity.requiresAcknowledgement ? (
         <View style={styles.overrideRow}>
           <Switch {...switchColors(theme)} value={acknowledged} onValueChange={setAcknowledged} />
-          <Text style={[styles.overrideLabel, { color: theme.text }]}>{IDENTITY_RISK_SWITCH_LABEL}</Text>
+          <Text style={[styles.overrideLabel, { color: theme.text }]}><T>{IDENTITY_RISK_SWITCH_LABEL}</T></Text>
         </View>
       ) : null}
     </>
@@ -1881,9 +1875,11 @@ function Field({
   monoValue?: boolean;
   theme: Theme;
 }) {
+  // The label is translated when it is exactly an English table entry; the value is data and is shown as it is.
+  const shownLabel = localize(label);
   return (
     <View style={[styles.fieldRow, { borderColor: theme.border }]}>
-      <Text accessibilityLabel={label} style={[styles.fieldLabel, { color: theme.textMuted }]}>{label}</Text>
+      <Text accessibilityLabel={shownLabel} style={[styles.fieldLabel, { color: theme.textMuted }]}>{shownLabel}</Text>
       <Text
         selectable
         style={[

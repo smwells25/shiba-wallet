@@ -60,6 +60,7 @@ import {
   dcaSummary,
 } from '../wallet/dca';
 import { dcaTermsOf } from '../wallet/sessions';
+import { useI18n } from '../i18n/useI18n';
 
 /**
  * The recurring-swap (dollar-cost averaging) views of the Sessions screen
@@ -108,6 +109,7 @@ export function DcaFormView(props: {
   onReview: () => void;
   onCancel: () => void;
 }) {
+  useI18n();
   const theme = useTheme();
   const field = useFieldLabels();
   const { form, setForm } = props;
@@ -126,18 +128,18 @@ export function DcaFormView(props: {
   });
   const input = [styles.input, { color: theme.text, borderColor: theme.controlBorder }];
   // Visible labels tied to their fields (pass p20c finding 1).
-  const amountField = field('amount', `${props.symbol} to swap each period`);
+  const amountField = field('amount', t('dca.field.amount', { symbol: props.symbol }));
   const floorField = field('floor', 'Minimum to receive per swap (% of the quote at review)');
-  const countField = field('count', `Number of swaps (1–${SUBSCRIPTION_MAX_PAYMENTS}; sets the end date)`);
-  const feeField = field('fee-budget', `Fee budget (${props.symbol}, all swaps together)`);
+  const countField = field('count', t('dca.field.count', { max: SUBSCRIPTION_MAX_PAYMENTS }));
+  const feeField = field('fee-budget', t('dca.field.fee', { symbol: props.symbol }));
   const nameField = field('name', 'Name (optional)');
   return (
     <>
       <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>New recurring swap</T></Text>
       {props.header}
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{DCA_FORM_INTRO}</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{DCA_FORM_INTRO}</T></Text>
       <WarningBox>{DCA_WHILE_OPEN_NOTE}</WarningBox>
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{DCA_SPENDING_NOTE}</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{DCA_SPENDING_NOTE}</T></Text>
       <Text style={[styles.hint, { color: theme.textMuted }]}>{dcaSetupCostNote(props.feeFacts.maxFeePerGas, props.symbol)}</Text>
       {fundingWarning ? <WarningBox>{fundingWarning}</WarningBox> : null}
       <Text {...amountField.label} style={[styles.label, { color: theme.textMuted }]}>{amountField.text}</Text>
@@ -145,7 +147,7 @@ export function DcaFormView(props: {
         {...amountField.input}
         value={form.amount}
         onChangeText={(t) => setForm((prev) => ({ ...prev, amount: t }))}
-        placeholder={`Amount in ${props.symbol}`}
+        placeholder={t('multisig.field.amountIn', { symbol: props.symbol })}
         placeholderTextColor={theme.textMuted}
         keyboardType="decimal-pad"
         style={input}
@@ -332,6 +334,7 @@ export function DcaReviewView(props: {
   onBack: () => void;
   row: (label: string, value: string, sub?: string | null, monoFont?: boolean) => React.ReactNode;
 }) {
+  useI18n();
   const theme = useTheme();
   const { terms, quote: q, symbol } = props;
   const review = dcaReview(terms, { nativeSymbol: symbol, stage: 'review' });
@@ -366,10 +369,10 @@ export function DcaReviewView(props: {
           </Text>
         ),
       )}
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{DCA_START_NOTE}</Text>
-      <Text style={[styles.hint, { color: theme.text }]}>{DCA_WHILE_OPEN_NOTE}</Text>
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{DCA_PAY_PROMPT_NOTE}</Text>
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{DCA_SPENDING_NOTE}</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{DCA_START_NOTE}</T></Text>
+      <Text style={[styles.hint, { color: theme.text }]}><T>{DCA_WHILE_OPEN_NOTE}</T></Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{DCA_PAY_PROMPT_NOTE}</T></Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{DCA_SPENDING_NOTE}</T></Text>
       {shortWindow ? <WarningBox>{shortWindow}</WarningBox> : null}
       <Text style={[styles.label, { color: theme.textMuted }]}><T>Your account enforces on-chain:</T></Text>
       {review.enforced.map((line) => (
@@ -377,7 +380,7 @@ export function DcaReviewView(props: {
           • {line}
         </Text>
       ))}
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{DCA_AUDIT_NOTE}</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{DCA_AUDIT_NOTE}</T></Text>
       <Text style={[styles.label, { color: theme.textMuted }]}><T>Technical details (the grant as installed)</T></Text>
       <GrantReview
         grant={props.grant}
@@ -388,7 +391,7 @@ export function DcaReviewView(props: {
         permissionId={null}
       />
       <Text style={[styles.hint, { color: theme.textMuted }]}>{permissionIdAtStartNote(startButton)}</Text>
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{SESSIONS_INSTALL_MODE_NOTE}</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{SESSIONS_INSTALL_MODE_NOTE}</T></Text>
       {props.row(
         'Set-up operation',
         `2 calls to your own account (installValidations, grantAccess), 0 ${symbol}`,
@@ -403,7 +406,7 @@ export function DcaReviewView(props: {
               `${SUBSCRIPTION_REQUOTE_FEE_TOLERANCE_PERCENT}% for the new quote taken when you tap ${startButton} ` +
               '(the clock restarts then). Nothing above this is ever signed; a higher fee brings you back here.',
       )}
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{DCA_INSTALL_PADDING_NOTE}</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{DCA_INSTALL_PADDING_NOTE}</T></Text>
       <Text style={[styles.hint, { color: theme.textMuted }]}>{dcaSetupCostNote(props.feePricing.maxFeePerGas, symbol)}</Text>
       {props.row('Account balance', `${formatUnits(q.senderBalance, 18, 18)} ${symbol}`)}
       {q.deposit !== undefined && q.deposit > 0n
@@ -473,6 +476,7 @@ export function DcaReviewView(props: {
 
 /** The heading and note above the recurring-swap cards. */
 export function DcaListHeading({ count }: { count: number }) {
+  useI18n();
   const theme = useTheme();
   return (
     <>
@@ -497,6 +501,7 @@ export function DcaCard(props: {
   onForget: () => void;
   row: (label: string, value: string, sub?: string | null, monoFont?: boolean) => React.ReactNode;
 }) {
+  useI18n();
   const theme = useTheme();
   const { record: r, status, due, symbol } = props;
   const settled = status !== undefined && status !== 'loading';
@@ -532,7 +537,7 @@ export function DcaCard(props: {
           disabled={props.busy || props.readinessBlocked}
         />
       ) : null}
-      <Button title="Refresh status" variant="secondary" accessibilityLabel={`Refresh the status of ${r.label}`} onPress={props.onRefresh} />
+      <Button title="Refresh status" variant="secondary" accessibilityLabel={t('sessions.refreshStatusOf', { name: r.label })} onPress={props.onRefresh} />
       {live ? <WarningBox>{review.batching}</WarningBox> : null}
       {live && review.caveats[0] ? <WarningBox>{review.caveats[0]}</WarningBox> : null}
       <Text style={[styles.hint, { color: theme.text }]}>{review.sentence}</Text>

@@ -56,7 +56,9 @@ import {
   type PendingOwnerRotation,
   type WalletOwnerAccount,
 } from '../wallet/recovery';
-import { tx } from '../i18n/index';
+import { localize, t, tx } from '../i18n/index';
+import { T } from '../i18n/T';
+import { useI18n } from '../i18n/useI18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'OwnerRotation'>;
 
@@ -86,6 +88,7 @@ interface Progress {
  * the current owner, a guardian, or not one of this wallet's accounts.
  */
 export function OwnerRotationScreen({ navigation }: Props) {
+  useI18n();
   const theme = useTheme();
   const { accounts, activeAccount, accountList, signWith, switchAccount } = useWallet();
   const { evmChain } = usePrefs();
@@ -116,7 +119,7 @@ export function OwnerRotationScreen({ navigation }: Props) {
   const [backupMeta, setBackupMeta] = useState<KernelRecoveryMetadata | null>(null);
 
   useEffect(() => {
-    navigation.setOptions({ title: 'Change owner' });
+    navigation.setOptions({ title: tx('Change owner') });
   }, [navigation]);
 
   /**
@@ -307,7 +310,7 @@ export function OwnerRotationScreen({ navigation }: Props) {
         if (progress && progress.rotation.account === p.account) setProgress({ ...progress, outcome });
         setup();
       },
-      (e: unknown) => Alert.alert('Not checked', e instanceof Error ? e.message : String(e)),
+      (e: unknown) => Alert.alert(tx('Not checked'), e instanceof Error ? e.message : String(e)),
     );
   };
 
@@ -317,14 +320,15 @@ export function OwnerRotationScreen({ navigation }: Props) {
     <>
       <Text style={[styles.hint, { color: theme.textMuted }]}>
         {evmChain.label}
-        {evmChain.testnet ? ' · TESTNET' : ''} · chain id {evmChain.chainIdDecimal}
+        {evmChain.testnet ? tx(' · TESTNET') : ''}
+        {t('upgrade.chainId', { id: evmChain.chainIdDecimal })}
       </Text>
-      <InfoRow label="Current owner (signs this change)" value={activeAccount?.name ?? 'Account'} sub={owner} />
+      <InfoRow label="Current owner (signs this change)" value={activeAccount?.name ?? tx('Account')} sub={owner} />
       {resolution?.ok ? (
         <InfoRow
           label={resolution.kind === 'recovered' ? 'Recovered Kernel account (address stays the same)' : 'Kernel smart account (address stays the same)'}
           value={resolution.account}
-          sub={resolution.kind === 'recovered' ? RECOVERED_NOT_DERIVABLE_NOTE : null}
+          sub={resolution.kind === 'recovered' ? localize(RECOVERED_NOT_DERIVABLE_NOTE) : null}
           monoValue
         />
       ) : null}
@@ -335,9 +339,9 @@ export function OwnerRotationScreen({ navigation }: Props) {
     const exp = recordExport(backupMeta);
     return (
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Back up the updated recovery record</Text>
-        <Text style={[styles.hint, { color: theme.text }]}>{RECOVERY_RECORD_NOTE}</Text>
-        <PayloadQr value={exp.qrValue} caption={`Recovery record for ${backupMeta.account} (${exp.bytes} bytes)`} />
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Back up the updated recovery record</T></Text>
+        <Text style={[styles.hint, { color: theme.text }]}><T>{RECOVERY_RECORD_NOTE}</T></Text>
+        <PayloadQr value={exp.qrValue} caption={t('guardians.recordCaptionFor', { account: backupMeta.account, bytes: exp.bytes })} />
         <RecordFileExportButton metadata={backupMeta} />
         <ShareActions text={exp.shareText} shareTitle="Recovery record" />
         <Button
@@ -345,7 +349,7 @@ export function OwnerRotationScreen({ navigation }: Props) {
           onPress={() => {
             markRecordExported(backupMeta.chainId, backupMeta.account).then(
               () => setBackupMeta(null),
-              (err: unknown) => Alert.alert('Not saved', err instanceof Error ? err.message : String(err)),
+              (err: unknown) => Alert.alert(tx('Not saved'), err instanceof Error ? err.message : String(err)),
             );
           }}
         />
@@ -359,20 +363,19 @@ export function OwnerRotationScreen({ navigation }: Props) {
     const newName = progress.rotation.newOwner.name;
     return (
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}>Owner change sent to the bundler</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}><T>Owner change sent to the bundler</T></Text>
         <InfoRow label="UserOperation hash" value={progress.userOpHash} monoValue />
         {/* Pass p28-emu2: one sentence, only when the gas limits came from the estimate checked before approval. */}
         <GasStandInNote userOpHash={progress.userOpHash} />
         {progress.recordError ? (
           <WarningBox>
-            The operation was accepted, but the recovery record could not be updated yet: {progress.recordError}. The
-            wallet retries when the change is confirmed below.
+            {t('rotation.recordNotUpdated', { error: progress.recordError })}
           </WarningBox>
         ) : null}
         {o === null ? (
           <View style={styles.center}>
             <ActivityIndicator color={theme.accent} />
-            <Text style={[styles.hint, { color: theme.textMuted }]}>Bundling… waiting for the receipt, then reading the owner on-chain.</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}><T>Bundling… waiting for the receipt, then reading the owner on-chain.</T></Text>
           </View>
         ) : (
           <Text style={[styles.ok, { color: o.state === 'done' ? theme.success : o.state === 'pending' ? theme.text : theme.danger }]}>
@@ -380,7 +383,7 @@ export function OwnerRotationScreen({ navigation }: Props) {
           </Text>
         )}
         {o?.state === 'done' && !o.recordCheck.ok ? (
-          <WarningBox>The recovery record differs from the chain: {o.recordCheck.problems.join('; ')}</WarningBox>
+          <WarningBox>{t('rotation.recordDiffers', { problems: o.recordCheck.problems.join('; ') })}</WarningBox>
         ) : null}
         {evmChain.explorerTxBase && (progress.receiptTx || (o?.state === 'done' && o.txHash)) ? (
           <Button
@@ -415,13 +418,13 @@ export function OwnerRotationScreen({ navigation }: Props) {
               title="Back up the recovery record"
               onPress={() => {
                 getRecoveryRecord(chain, progress.rotation.account).then(
-                  (e) => (e ? setBackupMeta(e.metadata) : Alert.alert('No record', 'There is no recovery record for this account on this device.')),
-                  (err: unknown) => Alert.alert('Not read', err instanceof Error ? err.message : String(err)),
+                  (e) => (e ? setBackupMeta(e.metadata) : Alert.alert(tx('No record'), tx('There is no recovery record for this account on this device.'))),
+                  (err: unknown) => Alert.alert(tx('Not read'), err instanceof Error ? err.message : String(err)),
                 );
               }}
             />
             <Button
-              title={`Switch to ${newName}`}
+              title={t('rotation.switchTo', { name: newName })}
               variant="secondary"
               onPress={() => void switchAccount(progress.rotation.newOwner.index)}
             />
@@ -447,7 +450,7 @@ export function OwnerRotationScreen({ navigation }: Props) {
     return (
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
         <RecoveryNetworkBadge label={evmChain.label} testnet={evmChain.testnet} />
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Change the owner key?</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Change the owner key?</T></Text>
         {header}
         <InfoRow label="Current owner (stops working for this account)" value={rotation.currentOwner} sub={nameOf(rotation.currentOwner)} monoValue />
         <InfoRow
@@ -459,54 +462,50 @@ export function OwnerRotationScreen({ navigation }: Props) {
         <WarningBox>{OWNER_ROTATION_OLD_KEY_WARNING}</WarningBox>
         {rotation.removeGuardians ? (
           <Text style={[styles.hint, { color: theme.text }]}>
-            The guardians are removed in the same operation: afterwards nobody can recover this account with guardians,
-            and they can no longer sign messages as the account.
+            <T>The guardians are removed in the same operation: afterwards nobody can recover this account with guardians,
+            and they can no longer sign messages as the account.</T>
           </Text>
         ) : rotation.guardians ? (
           <>
             <Text style={[styles.hint, { color: theme.text }]}>
-              The guardians stay as they are. Together they can still replace the owner — including the new one.
+              <T>The guardians stay as they are. Together they can still replace the owner — including the new one.</T>
             </Text>
             <GuardianSetView set={rotation.guardians} />
           </>
         ) : null}
         {rotation.attach ? (
           <Text style={[styles.hint, { color: theme.text }]}>
-            After the change, smart-account sends from {rotation.newOwner.name} on this network use this account. Its
-            address cannot be computed from {rotation.newOwner.name}’s key, so the wallet keeps it attached and the
-            recovery record lists it.
             {rotation.newOwnerOwnSmartAccount
-              ? ` While it is attached, ${rotation.newOwner.name}’s own smart account (${rotation.newOwnerOwnSmartAccount}) is not used for its smart-account sends; funds there stay where they are.`
-              : ''}
+              ? t('rotation.attachOwnSmart', { name: rotation.newOwner.name, smart: rotation.newOwnerOwnSmartAccount })
+              : t('rotation.attach', { name: rotation.newOwner.name })}
           </Text>
         ) : (
           <Text style={[styles.hint, { color: theme.text }]}>
-            This account is {rotation.newOwner.name}’s own smart account on this network (derived from its key), so it
-            needs no attachment after the change.
+            {t('rotation.ownSmart', { name: rotation.newOwner.name })}
           </Text>
         )}
         <InfoRow
           label="Operation"
           value={
             rotation.removeGuardians
-              ? `${callCount} calls from your account: the owner validator’s onUninstall and onInstall(new owner), then uninstallValidation, revoke doRecovery access and uninstallModule (RecoveryAction)`
-              : '2 calls from your account to the owner validator: onUninstall, then onInstall(new owner)'
+              ? t('rotation.opWithGuardians', { count: callCount })
+              : tx('2 calls from your account to the owner validator: onUninstall, then onInstall(new owner)')
           }
-          sub="Signed by the current owner key as the account's root validator."
+          sub={tx('Signed by the current owner key as the account\'s root validator.')}
         />
         <InfoRow
           label={q.sponsored ? 'Network fee' : 'Max network fee (bundler estimate)'}
-          value={q.sponsored ? 'Sponsored — the account pays 0' : `${formatUnits(q.fee, 18, 18)} ${symbol}`}
+          value={q.sponsored ? tx('Sponsored — the account pays 0') : `${formatUnits(q.fee, 18, 18)} ${symbol}`}
         />
         <InfoRow label="Account balance" value={`${formatUnits(q.senderBalance, 18, 18)} ${symbol}`} />
         <AaDepositNote fee={q.fee} deposit={q.deposit} sponsored={q.sponsored} symbol={symbol} />
         <Text style={[styles.ok, { color: theme.success }]}>
-          Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).
+          <T>Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).</T>
         </Text>
         {phase === 'sending' ? (
           <View style={styles.center}>
             <ActivityIndicator size="large" color={theme.accent} />
-            <Text style={[styles.hint, { color: theme.textMuted }]}>Signing and sending…</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}><T>Signing and sending…</T></Text>
           </View>
         ) : (
           <>
@@ -531,24 +530,24 @@ export function OwnerRotationScreen({ navigation }: Props) {
   return (
     <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       {readiness ? <TestNetworksOnlyCard feature={readiness.feature} hint={readiness.hint} style={styles.card} titleStyle={styles.ok} bodyStyle={styles.hint} hintStyle={styles.hint} /> : null}
-      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Change the owner key</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Change the owner key</T></Text>
       {header}
       {OWNER_ROTATION_EXPLANATION.map((line) => (
         <Text key={line} style={[styles.hint, { color: theme.text }]}>
           {line}
         </Text>
       ))}
-      {!owner ? <Text style={[styles.error, { color: theme.danger }]}>No Ethereum address for this account.</Text> : null}
+      {!owner ? <Text style={[styles.error, { color: theme.danger }]}><T>No Ethereum address for this account.</T></Text> : null}
       {setupError ? <WarningBox>{setupError}</WarningBox> : null}
       {resolution === null && !setupError && owner ? <ActivityIndicator color={theme.accent} /> : null}
       {resolution && !resolution.ok ? <WarningBox>{resolution.reason}</WarningBox> : null}
 
       {pending.length > 0 ? (
         <>
-          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Unfinished owner changes</Text>
+          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>Unfinished owner changes</T></Text>
           <Text style={[styles.hint, { color: theme.textMuted }]}>
-            The app was closed before these were confirmed. Check reads the owner on-chain and finishes the change (or
-            tells you it is still pending).
+            <T>The app was closed before these were confirmed. Check reads the owner on-chain and finishes the change (or
+            tells you it is still pending).</T>
           </Text>
           {pending.map((p) => (
             <View key={p.account} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -567,11 +566,11 @@ export function OwnerRotationScreen({ navigation }: Props) {
                 disabled={!bundle}
                 onPress={() =>
                   Alert.alert(
-                    'Forget this owner change?',
-                    'Only allowed while the chain still shows the previous owner. The recovery record goes back to the previous owner.',
+                    tx('Forget this owner change?'),
+                    tx('Only allowed while the chain still shows the previous owner. The recovery record goes back to the previous owner.'),
                     [
-                      { text: 'Keep', style: 'cancel' },
-                      { text: 'Forget', style: 'destructive', onPress: () => recheck({ ...p, removeGuardians: false }, true) },
+                      { text: tx('Keep'), style: 'cancel' },
+                      { text: tx('Forget'), style: 'destructive', onPress: () => recheck({ ...p, removeGuardians: false }, true) },
                     ],
                   )
                 }
@@ -586,8 +585,8 @@ export function OwnerRotationScreen({ navigation }: Props) {
 
       {resolution?.ok ? (
         <>
-          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>New owner</Text>
-          <Text style={[styles.hint, { color: theme.textMuted }]}>Choose which of your accounts’ keys will own this account.</Text>
+          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>New owner</T></Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}><T>Choose which of your accounts’ keys will own this account.</T></Text>
           {walletOwners.map((w) => {
             const refusal = refusalFor(w);
             const chosen = target?.index === w.index;
@@ -597,7 +596,7 @@ export function OwnerRotationScreen({ navigation }: Props) {
                 <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>
                   {chosen ? '✓ ' : ''}
                   {w.name}
-                  {isCurrent ? ' (current owner)' : ''}
+                  {isCurrent ? tx(' (current owner)') : ''}
                 </Text>
                 <Text selectable style={[styles.mono, { color: theme.textMuted }]}>
                   {w.address}
@@ -607,7 +606,7 @@ export function OwnerRotationScreen({ navigation }: Props) {
                   <Button
                     title={chosen ? 'Chosen' : 'Make this the new owner'}
                     selected={chosen}
-                    accessibilityLabel={`Make ${w.name} the new owner`}
+                    accessibilityLabel={t('rotation.makeA11y', { name: w.name })}
                     variant={chosen ? 'primary' : 'secondary'}
                     onPress={() => setTarget(w)}
                     disabled={readiness !== null}
@@ -618,17 +617,17 @@ export function OwnerRotationScreen({ navigation }: Props) {
           })}
           {walletOwners.length < 2 ? (
             <Text style={[styles.hint, { color: theme.textMuted }]}>
-              This wallet has only one account. Add another account (Settings → Accounts) to hand this account to it.
+              <T>This wallet has only one account. Add another account (Settings → Accounts) to hand this account to it.</T>
             </Text>
           ) : null}
           {guardiansPresent ? (
             <View style={styles.toggleRow}>
               <Text style={[styles.toggleLabel, { color: theme.text }]}>
-                Also remove the guardians in the same operation (otherwise they stay unchanged and can still replace the
-                new owner)
+                <T>Also remove the guardians in the same operation (otherwise they stay unchanged and can still replace the
+                new owner)</T>
               </Text>
               <Switch {...switchColors(theme)}
-                accessibilityLabel="Also remove the guardians in the same operation"
+                accessibilityLabel={tx('Also remove the guardians in the same operation')}
                 value={removeGuardians}
                 onValueChange={setRemoveGuardians}
               />
@@ -638,7 +637,7 @@ export function OwnerRotationScreen({ navigation }: Props) {
           {phase === 'quoting' ? (
             <View style={styles.center}>
               <ActivityIndicator color={theme.accent} />
-              <Text style={[styles.hint, { color: theme.textMuted }]}>Reading the account and asking the bundler…</Text>
+              <Text style={[styles.hint, { color: theme.textMuted }]}><T>Reading the account and asking the bundler…</T></Text>
             </View>
           ) : (
             <Button title="Review" disabled={!target || readiness !== null} onPress={() => void onReview()} />
@@ -654,17 +653,16 @@ function outcomeText(o: OwnerRotationOutcome, newName: string): string {
   switch (o.state) {
     case 'done':
       return (
-        `Included — the owner is now ${newName} (checked on-chain). Switch to ${newName} to use this smart account.` +
-        (o.txHash ? '' : ' The transaction hash was not found in recent blocks; the record keeps the UserOperation hash.')
+        o.txHash ? t('rotation.outcome.done', { name: newName }) : t('rotation.outcome.doneNoHash', { name: newName })
       );
     case 'pending':
-      return 'Not confirmed yet: the chain still shows the previous owner. It may still be included; check again later.';
+      return tx('Not confirmed yet: the chain still shows the previous owner. It may still be included; check again later.');
     case 'failed':
       return o.detail;
     case 'other-owner':
-      return `The account is now owned by ${o.owner}, which is neither the previous nor the chosen owner. Nothing was changed on this device.`;
+      return t('rotation.outcome.otherOwner', { owner: o.owner });
     case 'unverified':
-      return `The ownership check failed, so nothing was attached: ${o.problems.join('; ')}.`;
+      return t('rotation.outcome.unverified', { problems: o.problems.join('; ') });
   }
 }
 

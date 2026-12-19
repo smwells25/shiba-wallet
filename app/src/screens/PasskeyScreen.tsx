@@ -64,6 +64,9 @@ import {
   type PasskeyRecord,
   type PasskeyRegistration,
 } from '../wallet/passkeys';
+import { localize, t, tx } from '../i18n/index';
+import { T } from '../i18n/T';
+import { useI18n } from '../i18n/useI18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Passkey'>;
 
@@ -110,6 +113,7 @@ const short = (hex: string) => `${hex.slice(0, 10)}…${hex.slice(-8)}`;
  * phrase, so it works everywhere.
  */
 export function PasskeyScreen({ navigation }: Props) {
+  useI18n();
   const theme = useTheme();
   const { accounts, activeAccount, signWith } = useWallet();
   const { evmChain } = usePrefs();
@@ -137,7 +141,7 @@ export function PasskeyScreen({ navigation }: Props) {
   const [progress, setProgress] = useState<Progress | null>(null);
 
   useEffect(() => {
-    navigation.setOptions({ title: 'Passkey' });
+    navigation.setOptions({ title: tx('Passkey') });
   }, [navigation]);
 
   useEffect(() => {
@@ -244,7 +248,7 @@ export function PasskeyScreen({ navigation }: Props) {
     try {
       await checkAaQuoteBeforeApproval(bundle.bundler, p.plan.quote);
     } catch (e) {
-      Alert.alert('Not added', describe(e));
+      Alert.alert(tx('Not added'), describe(e));
       setPendingInstall(null);
       setPhase('quoting');
       try {
@@ -260,7 +264,7 @@ export function PasskeyScreen({ navigation }: Props) {
     step('final');
     const auth = await requireLocalAuth('Approve adding this passkey to your smart account');
     if (!auth.ok) {
-      Alert.alert('Not added', auth.message);
+      Alert.alert(tx('Not added'), auth.message);
       return;
     }
     await afterDeviceApproval(step);
@@ -292,7 +296,7 @@ export function PasskeyScreen({ navigation }: Props) {
         () => setProgress((prev) => (prev && prev.userOpHash === userOpHash ? { ...prev, state: 'timeout' } : prev)),
       );
     } catch (e) {
-      Alert.alert('Not added', describe(e));
+      Alert.alert(tx('Not added'), describe(e));
       // The quote went out once and is used up (aa.ts
       // claimQuoteForSubmission): quote the same registration again, so the
       // confirm shows fresh fees instead of re-sending the old figures.
@@ -345,7 +349,7 @@ export function PasskeyScreen({ navigation }: Props) {
     try {
       await checkAaQuoteBeforeApproval(t.pbundle.bundler, t.quote);
     } catch (checkError) {
-      Alert.alert('Passkey test not sent', describe(checkError));
+      Alert.alert(tx('Passkey test not sent'), describe(checkError));
       setPendingTest(null);
       setPhase('main');
       return;
@@ -395,7 +399,7 @@ export function PasskeyScreen({ navigation }: Props) {
         () => setProgress((prev) => (prev && prev.userOpHash === userOpHash ? { ...prev, state: 'timeout' } : prev)),
       );
     } catch (e) {
-      Alert.alert('Passkey test not sent', describe(e));
+      Alert.alert(tx('Passkey test not sent'), describe(e));
       // Used-up quote: back to the main view; "Test" quotes again.
       setPendingTest(null);
       setPhase('main');
@@ -430,7 +434,7 @@ export function PasskeyScreen({ navigation }: Props) {
     try {
       await checkAaQuoteBeforeApproval(bundle.bundler, quote);
     } catch (e) {
-      Alert.alert('Not removed', describe(e));
+      Alert.alert(tx('Not removed'), describe(e));
       setPendingRemove(null);
       setPhase('main');
       return;
@@ -438,7 +442,7 @@ export function PasskeyScreen({ navigation }: Props) {
     step('final');
     const auth = await requireLocalAuth('Approve removing the passkey from your smart account');
     if (!auth.ok) {
-      Alert.alert('Not removed', auth.message);
+      Alert.alert(tx('Not removed'), auth.message);
       return;
     }
     await afterDeviceApproval(step);
@@ -462,14 +466,14 @@ export function PasskeyScreen({ navigation }: Props) {
                   ...prev,
                   state: receipt.success === false ? 'failed' : 'done',
                   txHash: receipt.txHash,
-                  detail: forgotten ? `Removed; the passkey details were deleted from this device. ${PASSKEY_OS_CLEANUP_NOTE}` : passkeyStatusText(st),
+                  detail: forgotten ? t('passkey.removedForgotten', { note: localize(PASSKEY_OS_CLEANUP_NOTE) }) : passkeyStatusText(st),
                 }
               : prev,
           ),
         () => setProgress((prev) => (prev && prev.userOpHash === userOpHash ? { ...prev, state: 'timeout' } : prev)),
       );
     } catch (e) {
-      Alert.alert('Not removed', describe(e));
+      Alert.alert(tx('Not removed'), describe(e));
       // Used-up quote: back to the main view; "Remove" quotes again.
       setPendingRemove(null);
       setPhase('main');
@@ -478,12 +482,11 @@ export function PasskeyScreen({ navigation }: Props) {
 
   const onResetList = () => {
     Alert.alert(
-      'Reset the saved passkey details?',
-      'This only clears what this device remembers. Passkeys installed in your smart accounts stay installed; ' +
-        'remove them on this screen first if you no longer want them.',
+      tx('Reset the saved passkey details?'),
+        tx('This only clears what this device remembers. Passkeys installed in your smart accounts stay installed; remove them on this screen first if you no longer want them.'),
       [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Reset', style: 'destructive', onPress: () => void resetPasskeys().then(reloadStatus, reloadStatus) },
+        { text: tx('Cancel'), style: 'cancel' },
+        { text: tx('Reset'), style: 'destructive', onPress: () => void resetPasskeys().then(reloadStatus, reloadStatus) },
       ],
     );
   };
@@ -494,35 +497,36 @@ export function PasskeyScreen({ navigation }: Props) {
     <>
       <Text style={[styles.networkLine, { color: theme.textMuted }]}>
         {evmChain.label}
-        {evmChain.testnet ? ' · TESTNET' : ''} · chain id {evmChain.chainIdDecimal}
+        {evmChain.testnet ? tx(' · TESTNET') : ''}
+        {t('upgrade.chainId', { id: evmChain.chainIdDecimal })}
       </Text>
-      <Row label="Owner account (adds and removes the passkey)" value={activeAccount?.name ?? 'Account'} sub={owner} theme={theme} />
+      <Row label={tx('Owner account (adds and removes the passkey)')} value={activeAccount?.name ?? tx('Account')} sub={owner} theme={theme} />
       <ImportedKeyNotice show={activeAccount?.imported === true} />
-      {account ? <Row label="Kernel smart account (address unchanged)" value={account} mono theme={theme} /> : null}
+      {account ? <Row label={tx('Kernel smart account (address unchanged)')} value={account} mono theme={theme} /> : null}
     </>
   );
 
   if (phase === 'progress' && progress) {
-    const what = progress.kind === 'install' ? 'Passkey install' : progress.kind === 'remove' ? 'Passkey removal' : 'Passkey test operation';
     return (
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}>{what} sent to the bundler</Text>
-        <Text style={[styles.label, { color: theme.textMuted }]}>UserOperation hash</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}>{t(progress.kind === 'install' ? 'passkey.sent.install' : progress.kind === 'remove' ? 'passkey.sent.remove' : 'passkey.sent.test')}</Text>
+        <Text style={[styles.label, { color: theme.textMuted }]}><T>UserOperation hash</T></Text>
         <Text selectable style={[styles.monoText, { color: theme.text }]}>{progress.userOpHash}</Text>
         {/* Pass p28-emu2: one sentence, only when the gas limits came from the estimate checked before approval. */}
         <GasStandInNote userOpHash={progress.userOpHash} />
         {progress.kind === 'test' ? (
-          <Text style={[styles.hint, { color: theme.textMuted }]}>Signed by the passkey only; your recovery phrase was not used.</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}><T>Signed by the passkey only; your recovery phrase was not used.</T></Text>
         ) : null}
         {progress.state === 'pending' ? (
           <View style={styles.center}>
             <ActivityIndicator color={theme.accent} />
-            <Text style={[styles.hint, { color: theme.textMuted }]}>Bundling… waiting for the receipt.</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}><T>Bundling… waiting for the receipt.</T></Text>
           </View>
         ) : null}
         {progress.state === 'done' ? (
           <Text style={[styles.ok, { color: theme.success }]}>
-            Included on-chain — succeeded.{progress.detail ? ` ${progress.detail}.` : ''}
+            {t('send.aa.included.succeeded')}
+            {progress.detail ? ` ${progress.detail}.` : ''}
           </Text>
         ) : null}
         {progress.state === 'failed' ? (
@@ -530,7 +534,7 @@ export function PasskeyScreen({ navigation }: Props) {
         ) : null}
         {progress.state === 'timeout' ? (
           <Text style={[styles.hint, { color: theme.textMuted }]}>
-            Not included within two minutes. It may still be included; this screen reads the status from the chain.
+            <T>Not included within two minutes. It may still be included; this screen reads the status from the chain.</T>
           </Text>
         ) : null}
         {progress.txHash && evmChain.explorerTxBase ? (
@@ -555,20 +559,20 @@ export function PasskeyScreen({ navigation }: Props) {
   const feeRows = (q: AaSendQuote) => (
     <>
       <Row
-        label={q.sponsored ? 'Network fee' : 'Max network fee (bundler estimate)'}
-        value={q.sponsored ? 'Sponsored — the account pays 0' : `${formatUnits(q.fee, 18, 18)} ${symbol}`}
+        label={q.sponsored ? tx('Network fee') : tx('Max network fee (bundler estimate)')}
+        value={q.sponsored ? tx('Sponsored — the account pays 0') : `${formatUnits(q.fee, 18, 18)} ${symbol}`}
         theme={theme}
       />
-      <Row label="Smart account balance" value={`${formatUnits(q.senderBalance, 18, 18)} ${symbol}`} theme={theme} />
+      <Row label={tx('Smart account balance')} value={`${formatUnits(q.senderBalance, 18, 18)} ${symbol}`} theme={theme} />
       <AaDepositNote fee={q.fee} deposit={q.deposit} sponsored={q.sponsored} symbol={symbol} />
-      <Text style={[styles.ok, { color: theme.success }]}>Bundler gas estimate passed (eth_estimateUserOperationGas).</Text>
+      <Text style={[styles.ok, { color: theme.success }]}><T>Bundler gas estimate passed (eth_estimateUserOperationGas).</T></Text>
     </>
   );
 
   const busy = (
     <View style={styles.center}>
       <ActivityIndicator size="large" color={theme.accent} />
-      <Text style={[styles.hint, { color: theme.textMuted }]}>Signing and sending…</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}><T>Signing and sending…</T></Text>
     </View>
   );
 
@@ -577,36 +581,36 @@ export function PasskeyScreen({ navigation }: Props) {
     return (
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Add this passkey to your smart account?</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Add this passkey to your smart account?</T></Text>
         {header}
-        <Text style={[styles.hint, { color: theme.text }]}>{PASSKEY_EXPLANATION}</Text>
+        <Text style={[styles.hint, { color: theme.text }]}><T>{PASSKEY_EXPLANATION}</T></Text>
         <WarningBox>{PASSKEY_SELF_CALL_RISK}</WarningBox>
         {!evmChain.testnet ? <WarningBox>{PASSKEY_AUDIT_NOTE}</WarningBox> : null}
-        <Row label="Passkey public key (P-256)" value={`x ${short('0x' + registration.publicKey.x.toString(16).padStart(64, '0'))}`} mono theme={theme} />
-        <Row label="Credential id" value={registration.credentialIdB64} mono theme={theme} />
+        <Row label={tx('Passkey public key (P-256)')} value={`x ${short('0x' + registration.publicKey.x.toString(16).padStart(64, '0'))}`} mono theme={theme} />
+        <Row label={tx('Credential id')} value={registration.credentialIdB64} mono theme={theme} />
         <Row
-          label="Validator module"
+          label={tx('Validator module')}
           value={KERNEL_WEBAUTHN_VALIDATOR.address}
-          sub={`ZeroDev WebAuthnValidator v${KERNEL_WEBAUTHN_VALIDATOR.version} (code verified on this chain)`}
+          sub={t('passkey.validatorSub', { version: KERNEL_WEBAUTHN_VALIDATOR.version })}
           mono
           theme={theme}
         />
         <Row
-          label="Signature check"
-          value={plan.usePrecompiled ? 'P-256 precompile (0x100) on this chain' : 'Daimo P-256 verifier contract (no precompile here)'}
-          sub={plan.usePrecompiled ? null : 'Each passkey operation then costs roughly 315,000 more gas.'}
+          label={tx('Signature check')}
+          value={plan.usePrecompiled ? tx('P-256 precompile (0x100) on this chain') : tx('Daimo P-256 verifier contract (no precompile here)')}
+          sub={plan.usePrecompiled ? null : tx('Each passkey operation then costs roughly 315,000 more gas.')}
           theme={theme}
         />
         {registration.backupEligible ? (
           <Text style={[styles.hint, { color: theme.textMuted }]}>
-            Your phone may sync this passkey to your other devices (iCloud Keychain / Google Password Manager); any
-            device that has it can sign for the smart account.
+            <T>Your phone may sync this passkey to your other devices (iCloud Keychain / Google Password Manager); any
+            device that has it can sign for the smart account.</T>
           </Text>
         ) : null}
         <Row
-          label="Install operation"
-          value={`1 call to your own account (installModule), 0 ${symbol}`}
-          sub="Signed by your account key (recovery phrase) as the account's root validator."
+          label={tx('Install operation')}
+          value={t('passkey.install.value', { symbol })}
+          sub={tx('Signed by your account key (recovery phrase) as the account\'s root validator.')}
           theme={theme}
         />
         {feeRows(plan.quote)}
@@ -637,15 +641,15 @@ export function PasskeyScreen({ navigation }: Props) {
     return (
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Test the passkey</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Test the passkey</T></Text>
         {header}
         <Row
-          label="Test operation"
-          value={`A call with 0 ${symbol} and no data to your owner address`}
-          sub={`${q.to} — a call to the smart account itself is refused by design.`}
+          label={tx('Test operation')}
+          value={t('passkey.test.value', { symbol })}
+          sub={t('passkey.test.sub', { to: q.to })}
           theme={theme}
         />
-        <Row label="Signer" value="This phone's passkey (platform prompt follows)" sub="Your recovery phrase is not used." theme={theme} />
+        <Row label={tx('Signer')} value={tx('This phone\'s passkey (platform prompt follows)')} sub={tx('Your recovery phrase is not used.')} theme={theme} />
         {feeRows(q)}
         {phase === 'sending' ? (
           busy
@@ -672,12 +676,12 @@ export function PasskeyScreen({ navigation }: Props) {
     return (
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Remove the passkey</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Remove the passkey</T></Text>
         {header}
         <Row
-          label="Operation"
-          value="2 calls to your own account: uninstallValidation for the passkey validator, then revoke its access"
-          sub="Signed by your account key (recovery phrase). Afterwards the passkey can no longer sign for this account."
+          label={tx('Operation')}
+          value={tx('2 calls to your own account: uninstallValidation for the passkey validator, then revoke its access')}
+          sub={tx('Signed by your account key (recovery phrase). Afterwards the passkey can no longer sign for this account.')}
           theme={theme}
         />
         {feeRows(pendingRemove)}
@@ -707,13 +711,13 @@ export function PasskeyScreen({ navigation }: Props) {
   return (
     <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
       {readiness ? <TestNetworksOnlyCard feature={readiness.feature} hint={readiness.hint} /> : null}
-      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Passkey (device biometrics signer)</Text>
-      <Text style={[styles.hint, { color: theme.text }]}>{PASSKEY_EXPLANATION}</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Passkey (device biometrics signer)</T></Text>
+      <Text style={[styles.hint, { color: theme.text }]}><T>{PASSKEY_EXPLANATION}</T></Text>
       {gate && !gate.ok ? <WarningBox>{gate.reason}</WarningBox> : null}
       {header}
       <WarningBox>{PASSKEY_SELF_CALL_RISK}</WarningBox>
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{PASSKEY_AUDIT_NOTE}</Text>
-      {!owner ? <Text style={[styles.error, { color: theme.danger }]}>No Ethereum address for this account.</Text> : null}
+      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{PASSKEY_AUDIT_NOTE}</T></Text>
+      {!owner ? <Text style={[styles.error, { color: theme.danger }]}><T>No Ethereum address for this account.</T></Text> : null}
       {setupError ? <Text style={[styles.error, { color: theme.danger }]}>{setupError}</Text> : null}
       {resolution === null && !setupError && owner ? <ActivityIndicator color={theme.accent} /> : null}
       {resolution && !resolution.ok ? <WarningBox>{resolution.reason}</WarningBox> : null}
@@ -722,24 +726,24 @@ export function PasskeyScreen({ navigation }: Props) {
         <View style={styles.center}>
           <ActivityIndicator color={theme.accent} />
           <Text style={[styles.hint, { color: theme.textMuted }]}>
-            {phase === 'registering' ? 'Waiting for the passkey prompt…' : 'Reading the account and asking the bundler…'}
+            {phase === 'registering' ? tx('Waiting for the passkey prompt…') : tx('Reading the account and asking the bundler…')}
           </Text>
         </View>
       ) : null}
       {resolution?.ok && phase === 'main' ? (
         <>
-          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Status</Text>
+          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>Status</T></Text>
           <Text style={[styles.status, { color: installedHere ? theme.success : theme.text }]}>
-            {status ? passkeyStatusText(status) : 'Reading status…'}
+            {status ? passkeyStatusText(status) : tx('Reading status…')}
           </Text>
           {record ? (
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Row label="Credential id" value={record.credentialId} mono theme={theme} />
-              <Row label="Relying party (rpId)" value={record.rpId} theme={theme} />
+              <Row label={tx('Credential id')} value={record.credentialId} mono theme={theme} />
+              <Row label={tx('Relying party (rpId)')} value={record.rpId} theme={theme} />
               <Row
-                label="Added"
+                label={tx('Added')}
                 value={new Date(record.createdAt).toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC')}
-                sub={`Local state: ${record.localStatus}${record.usePrecompiled ? ' · P-256 precompile' : ' · Daimo verifier'}`}
+                sub={t('passkey.localState', { state: record.localStatus, verifier: record.usePrecompiled ? t('passkey.localState.precompile') : t('passkey.localState.daimo') })}
                 theme={theme}
               />
             </View>
@@ -751,7 +755,7 @@ export function PasskeyScreen({ navigation }: Props) {
             <Button title="Test passkey" variant="secondary" onPress={() => void onTestQuote()} disabled={!gate?.ok || !native || readiness !== null} />
           ) : null}
           {somethingOnChain ? <Button title="Remove passkey" variant="destructive" onPress={() => void onRemoveQuote()} /> : null}
-          <Text style={[styles.hint, { color: theme.textMuted }]}>{PASSKEY_WIPE_NOTE}</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}><T>{PASSKEY_WIPE_NOTE}</T></Text>
           <Button title="Refresh status" variant="secondary" onPress={reloadStatus} />
           <Button title="Reset saved passkey details" variant="secondary" onPress={onResetList} />
         </>
@@ -793,13 +797,13 @@ function NetworkBadge({ label, testnet, theme }: { label: string; testnet: boole
   if (testnet) {
     return (
       <View style={[styles.badge, { backgroundColor: theme.testnetFill, borderColor: theme.testnetFill }]}>
-        <Text style={[styles.badgeText, { color: theme.onTestnetFill }]}>{label} TESTNET — test funds only</Text>
+        <Text style={[styles.badgeText, { color: theme.onTestnetFill }]}>{t('send.badge.testnet', { label })}</Text>
       </View>
     );
   }
   return (
     <View style={[styles.badge, { backgroundColor: theme.dangerSurface, borderColor: theme.danger }]}>
-      <Text style={[styles.badgeText, { color: theme.danger }]}>{label} Mainnet — real funds</Text>
+      <Text style={[styles.badgeText, { color: theme.danger }]}>{t('send.badge.mainnet', { label })}</Text>
     </View>
   );
 }

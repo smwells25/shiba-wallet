@@ -36,6 +36,7 @@ export function exact18(amount: bigint): string {
 
 /** The confirm-screen badge of the send and swap flows (TESTNET / mainnet). */
 export function NetworkBadge({ label, testnet, theme }: { label: string; testnet: boolean; theme: Theme }) {
+  useI18n();
   if (testnet) {
     return (
       <View style={[styles.badge, { backgroundColor: theme.testnetFill, borderColor: theme.testnetFill }]}>
@@ -97,6 +98,7 @@ export function Row({
 
 /** A protocol's own statement, quoted verbatim, with the source and the date it was read. */
 export function QuotedStatementCard({ statement, theme }: { statement: QuotedStatement; theme: Theme }) {
+  useI18n();
   return (
     <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
       <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>{statement.intro}</Text>
@@ -135,6 +137,7 @@ export function StakingBalancesCard({
   holderLine: string;
   theme: Theme;
 }) {
+  useI18n();
   const show = (amount: bigint, symbol: string) => (hidden ? `•••• ${symbol}` : `${exact18(amount)} ${symbol}`);
   // What a screen reader says for a balance row: the token's full name with
   // its symbol ("Liquid staked Ether 2.0 (stETH)"), the amount, the note.
@@ -174,7 +177,7 @@ export function StakingBalancesCard({
           {balances.requests.map((r) => (
             <Row
               key={String(r.requestId)}
-              label={`Request ${String(r.requestId)}`}
+              label={t('staking.requestN', { id: String(r.requestId) })}
               value={hidden ? '•••• stETH' : `${exact18(r.amountOfStETH)} stETH`}
               sub={r.isClaimed ? 'Claimed.' : r.isFinalized ? 'Finalized: ready to claim.' : 'Waiting in Lido’s queue.'}
               theme={theme}
@@ -193,6 +196,7 @@ export function StakingBalancesCard({
  * Informational: the eth_call (or bundler) gate stays the only gate.
  */
 export function StakeOutcomeCard({ url, plan, theme, nativeSymbol }: { url: string | null; plan: StakingPlan; theme: Theme; nativeSymbol: string }) {
+  useI18n();
   const [preview, setPreview] = useState<StakeOutcomePreview | 'unavailable' | null>(null);
   const key = `${url ?? ''}|${plan.holder}|${plan.calls.map((c) => `${c.to}:${c.value}:${c.data.length}`).join(',')}`;
   const [shownKey, setShownKey] = useState(key);

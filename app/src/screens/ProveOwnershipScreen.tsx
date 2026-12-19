@@ -38,6 +38,9 @@ import {
   suggestedChallenge,
   type OwnershipProof,
 } from '../wallet/proof';
+import { localize, t, tx } from '../i18n/index';
+import { T } from '../i18n/T';
+import { useI18n } from '../i18n/useI18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProveOwnership'>;
 
@@ -63,6 +66,7 @@ interface SmartOption {
  * WalletConnect, where the wallet can check which site is asking.
  */
 export function ProveOwnershipScreen({ navigation }: Props) {
+  useI18n();
   const theme = useTheme();
   const fieldLabel = useFieldLabels();
   const { accounts, activeAccount, signWith } = useWallet();
@@ -79,7 +83,7 @@ export function ProveOwnershipScreen({ navigation }: Props) {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    navigation.setOptions({ title: 'Prove ownership' });
+    navigation.setOptions({ title: tx('Prove ownership') });
   }, [navigation]);
 
   useEffect(() => {
@@ -113,7 +117,7 @@ export function ProveOwnershipScreen({ navigation }: Props) {
   if (!eoa || accountIndex === null) {
     return (
       <View style={[screenStyle(theme), styles.center]}>
-        <Text style={{ color: theme.textMuted }}>No Ethereum account is available.</Text>
+        <Text style={{ color: theme.textMuted }}><T>No Ethereum account is available.</T></Text>
       </View>
     );
   }
@@ -166,16 +170,17 @@ export function ProveOwnershipScreen({ navigation }: Props) {
     const text = formatProofText(proof);
     return (
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Your proof</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Your proof</T></Text>
         <Row label="Address" value={proof.address} mono theme={theme} />
-        <Row label="Network" value={`${proof.network.name} (chain ID ${proof.network.chainId})`} theme={theme} />
+        <Row label="Network" value={t('proof.networkValue', { network: proof.network.name, chainId: proof.network.chainId })} theme={theme} />
         <Row
           label="Signed as"
           value={
             proof.kind === 'eoa'
-              ? `${activeAccount?.name ?? 'Your account'} (EIP-191 message signature)`
-              : `Smart account — ${aaAccountTypeLabel((proof.accountType ?? 'kernel-v3.3') as AaAccountType)}` +
-                (proof.erc6492 ? ', not deployed yet (ERC-6492-wrapped)' : ' (ERC-1271)')
+              ? t('proof.signedAsEoa', { name: activeAccount?.name ?? tx('Your account') })
+              : t(proof.erc6492 ? 'proof.signedAsSmartUndeployed' : 'proof.signedAsSmartDeployed', {
+                  type: aaAccountTypeLabel((proof.accountType ?? 'kernel-v3.3') as AaAccountType),
+                })
           }
           theme={theme}
         />
@@ -197,8 +202,8 @@ export function ProveOwnershipScreen({ navigation }: Props) {
           }}
         />
         <Text style={[styles.note, { color: theme.textMuted }]}>
-          The proof contains no secret: only the message, your address and the signature. Copied
-          text can be read by other apps.
+          <T>The proof contains no secret: only the message, your address and the signature. Copied
+          text can be read by other apps.</T>
         </Text>
         <Button
           title="Sign another"
@@ -215,11 +220,11 @@ export function ProveOwnershipScreen({ navigation }: Props) {
 
   return (
     <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Prove you own an address</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Prove you own an address</T></Text>
       <Text style={[styles.note, { color: theme.text }]}>
-        Sign a challenge that someone gave you — a code from a support desk, an exchange or a
+        <T>Sign a challenge that someone gave you — a code from a support desk, an exchange or a
         verifier — or write your own statement. Anyone can then check the signature against your
-        address. Signing costs nothing and moves no funds.
+        address. Signing costs nothing and moves no funds.</T>
       </Text>
       <WarningBox>
         Only sign challenges you hold yourself. Never paste something a stranger sends you. Logins to
@@ -227,7 +232,7 @@ export function ProveOwnershipScreen({ navigation }: Props) {
         refuses them unless you type the site yourself.
       </WarningBox>
 
-      <Text accessibilityLabel="Prove ownership of" style={[styles.label, { color: theme.textMuted }]}>Prove ownership of</Text>
+      <Text accessibilityLabel={tx('Prove ownership of')} style={[styles.label, { color: theme.textMuted }]}><T>Prove ownership of</T></Text>
       <View style={styles.choiceRow}>
         <Button
           title={mode === 'eoa' ? '✓ This account' : 'This account'}
@@ -246,18 +251,16 @@ export function ProveOwnershipScreen({ navigation }: Props) {
           />
         ) : null}
       </View>
-      <Row label={`On ${evmChain.label}`} value={proving} mono theme={theme} />
+      <Row label={t('proof.onNetwork', { network: evmChain.label })} value={proving} mono theme={theme} />
       {smart === undefined ? (
-        <Text style={[styles.note, { color: theme.textMuted }]}>Checking for a smart account…</Text>
+        <Text style={[styles.note, { color: theme.textMuted }]}><T>Checking for a smart account…</T></Text>
       ) : useSmart ? (
         <Text style={[styles.note, { color: theme.textMuted }]}>
-          Signed by your smart account ({aaAccountTypeLabel(smart.accountType)}) with ERC-1271, and
-          ERC-6492-wrapped if it is not deployed yet. Your account key signs on its behalf. The proof
-          is checked on {evmChain.label}.
+          {t('proof.smartNote', { type: aaAccountTypeLabel(smart.accountType), network: evmChain.label })}
         </Text>
       ) : null}
 
-      <Text accessibilityLabel="Challenge" {...fieldLabel('challenge', 'Challenge').label} style={[styles.label, { color: theme.textMuted }]}>Challenge</Text>
+      <Text accessibilityLabel={tx('Challenge')} {...fieldLabel('challenge', 'Challenge').label} style={[styles.label, { color: theme.textMuted }]}><T>Challenge</T></Text>
       <TextInput
         {...fieldLabel('challenge', 'Challenge').input}
         value={challenge}
@@ -265,7 +268,7 @@ export function ProveOwnershipScreen({ navigation }: Props) {
           setChallenge(t);
           setError(null);
         }}
-        placeholder="Paste or type the challenge"
+        placeholder={tx('Paste or type the challenge')}
         placeholderTextColor={theme.textMuted}
         autoCapitalize="none"
         autoCorrect={false}
@@ -294,7 +297,7 @@ export function ProveOwnershipScreen({ navigation }: Props) {
         />
       </View>
 
-      <Text accessibilityLabel="Site (only for a website sign-in message)" {...fieldLabel('site', 'Site (only for a website sign-in message)').label} style={[styles.label, { color: theme.textMuted }]}>Site (only for a website sign-in message)</Text>
+      <Text accessibilityLabel={tx('Site (only for a website sign-in message)')} {...fieldLabel('site', 'Site (only for a website sign-in message)').label} style={[styles.label, { color: theme.textMuted }]}><T>Site (only for a website sign-in message)</T></Text>
       <TextInput
         {...fieldLabel('site', 'Site (only for a website sign-in message)').input}
         value={site}
@@ -317,8 +320,8 @@ export function ProveOwnershipScreen({ navigation }: Props) {
         <Button title="Sign proof" onPress={() => void onSign()} />
       )}
       <Text style={[styles.note, { color: theme.textMuted }]}>
-        What is signed is exactly the text above (EIP-191 personal message). You confirm with your
-        fingerprint, face or device passcode first.
+        <T>What is signed is exactly the text above (EIP-191 personal message). You confirm with your
+        fingerprint, face or device passcode first.</T>
       </Text>
     </ScrollView>
   );
@@ -344,9 +347,11 @@ function Row({
   mono?: boolean;
   theme: Theme;
 }) {
+  // The label is translated when it is exactly an English table entry; the value is data and is shown as it is.
+  const shownLabel = localize(label);
   return (
     <View style={[styles.row, { borderColor: theme.border }]}>
-      <Text accessibilityLabel={label} style={[styles.label, { color: theme.textMuted }]}>{label}</Text>
+      <Text accessibilityLabel={shownLabel} style={[styles.label, { color: theme.textMuted }]}>{shownLabel}</Text>
       <Text selectable style={[styles.value, { color: theme.text }, monoValue ? { fontFamily: mono, fontSize: 13 } : null]}>
         {value}
       </Text>

@@ -186,7 +186,9 @@ console.log('check-i18n-coverage: mutants');
   const plantedT = (await tExpressionProblems({ [FILE]: plant("<Text><T>{props.n > 1 ? 'Planted and not an entry' : 'Close'}</T></Text>") })).bad;
   caught('a <T>{…}</T> whose text is not an English entry is reported (and its other branch, an entry, is not)',
     plantedT.length === 1 && plantedT[0].includes('Planted and not an entry'));
-  const someEntry = ALLOW.entries.find(([, , r]) => r === 'not migrated in p29-K');
+  // Slice p29-L migrated the last "not migrated" entry, so the mutant removes the first entry of any reason when none
+  // is left with that one; removing any listed entry must make the scan report its text again.
+  const someEntry = ALLOW.entries.find(([, , r]) => r === 'not migrated in p29-K') ?? ALLOW.entries[0];
   caught('an allow-list entry removed: its text is reported again',
     problems(findings, ALLOW.entries.filter((e) => e !== someEntry)).unlisted.some((f) => f.file === someEntry[0] && f.text === someEntry[1]));
   caught('a stale allow-list entry (a text the scan does not find) is refused',

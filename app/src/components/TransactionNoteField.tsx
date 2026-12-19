@@ -5,6 +5,7 @@ import { useTheme } from '../theme';
 import { closeNoteView, linkUserOperation, NOTE_PRIVACY_LINE, sanitizeNote, saveNote } from '../wallet/notes';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { tx } from '../i18n/index';
 
 /**
  * Props for the ScrollView of every view that shows a TransactionNoteField
@@ -122,7 +123,7 @@ export function TransactionNoteField({
         onSubmitEditing={saveWithStatus}
         returnKeyType="done"
         submitBehavior="blurAndSubmit"
-        placeholder="For example: rent for October"
+        placeholder={tx('For example: rent for October')}
         placeholderTextColor={theme.textMuted}
         style={[styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }]}
       />

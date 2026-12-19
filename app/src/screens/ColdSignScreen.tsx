@@ -5,7 +5,7 @@ import { formatAssetId, type FungibleAsset } from '@shiba-wallet/core';
 import { randomBytes } from '@noble/hashes/utils.js';
 import type { RootStackParamList } from '../navigation';
 import { Button, WarningBox, WatchOnlyNotice, screenStyle, switchColors, useFieldLabels } from '../components';
-import { localize } from '../i18n/index';
+import { localize, t, tx } from '../i18n/index';
 import { useI18n } from '../i18n/useI18n';
 import { ShareActions } from '../components/RecoveryViews';
 import { QrScanner } from '../components/QrScanner';
@@ -126,6 +126,7 @@ import {
   type ColdSignVerified,
 } from '../wallet/cold-signing';
 import { COLD_AA_QR_KIND, ColdAaAccountCard, ColdAaConfirm, ColdSignPayloadQr, ColdSignScanButton } from './ColdSignViews';
+import { T } from '../i18n/T';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ColdSign'>;
 
@@ -172,7 +173,7 @@ function describeColdError(
   options: { minimumFeeRehearsal?: boolean } = {},
 ): { title: string; detail: string } {
   if (e instanceof ReplacementRefusedError || (e as { name?: unknown } | null)?.name === 'ReplacementRefusedError') {
-    return { title: 'Not replaced', detail: (e as Error).message };
+    return { title: tx('Not replaced'), detail: (e as Error).message };
   }
   const d = describeSendError(e, sendSymbol, feeSymbol, options);
   return { title: d.title, detail: d.detail };
@@ -398,7 +399,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
   }
 
   const recipientField = field('cold-recipient', 'Recipient address');
-  const amountField = field('cold-amount', `Amount (${token ? token.symbol : symbol})`);
+  const amountField = field('cold-amount', t('paymentRequest.amountField', { symbol: token ? token.symbol : symbol }));
   const signatureField = field('cold-signature', COLD_SIGN_PASTE_LABEL);
   const decimals = token ? token.decimals : 18;
   const sendSymbol = token ? token.symbol : symbol;
@@ -430,7 +431,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
     if (!from) return;
     const validation = validateRecipient(EVM_CHAIN_ID, recipient);
     if (!validation.ok) {
-      setError({ title: 'Check the recipient', detail: validation.error });
+      setError({ title: tx('Check the recipient'), detail: validation.error });
       return;
     }
     let amount: bigint;
@@ -438,7 +439,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
       amount = parseUnits(amountText, decimals);
       if (amount <= 0n) throw new Error('Enter an amount greater than zero.');
     } catch (e) {
-      setError({ title: 'Check the amount', detail: e instanceof Error ? e.message : 'Invalid amount.' });
+      setError({ title: tx('Check the amount'), detail: e instanceof Error ? e.message : tx('Invalid amount.') });
       return;
     }
     // True only while the form still holds exactly the native Max figure for
@@ -656,7 +657,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
     setError(null);
     const validation = validateRecipient(EVM_CHAIN_ID, recipient);
     if (!validation.ok) {
-      setError({ title: 'Check the recipient', detail: validation.error });
+      setError({ title: tx('Check the recipient'), detail: validation.error });
       return;
     }
     let amount: bigint;
@@ -664,7 +665,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
       amount = parseUnits(amountText, decimals);
       if (amount <= 0n) throw new Error('Enter an amount greater than zero.');
     } catch (e) {
-      setError({ title: 'Check the amount', detail: e instanceof Error ? e.message : 'Invalid amount.' });
+      setError({ title: tx('Check the amount'), detail: e instanceof Error ? e.message : tx('Invalid amount.') });
       return;
     }
     setPhase('quoting');
@@ -762,7 +763,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
         });
         allowed = await confirmSpendingCheck(check);
       } catch (e) {
-        Alert.alert('Spending limits could not be checked', `Nothing was prepared. ${e instanceof Error ? e.message : String(e)}`);
+        Alert.alert(tx('Spending limits could not be checked'), t('coldSign.nothingPrepared', { error: e instanceof Error ? e.message : String(e) }));
         return;
       }
     } else {
@@ -788,7 +789,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
       setSignatureError(null);
       setPhase('show');
     } catch (e) {
-      setError({ title: 'The request could not be prepared', detail: e instanceof Error ? e.message : String(e) });
+      setError({ title: tx('The request could not be prepared'), detail: e instanceof Error ? e.message : String(e) });
     }
   };
 
@@ -863,11 +864,11 @@ export function ColdSignScreen({ route, navigation }: Props) {
   if (phase === 'success' && result) {
     return (
       <ScrollView key="cold-success" style={screenStyle(theme)} contentContainerStyle={styles.content} {...NOTE_VIEW_SCROLL_PROPS}>
-        <Text accessibilityRole="header" style={[styles.heading, { color: theme.success }]}>Sent ✓</Text>
+        <Text accessibilityRole="header" style={[styles.heading, { color: theme.success }]}><T>Sent ✓</T></Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          The signed transaction was accepted by the network endpoint.
+          <T>The signed transaction was accepted by the network endpoint.</T>
         </Text>
-        <Text style={[styles.label, { color: theme.textMuted }]}>Transaction id</Text>
+        <Text style={[styles.label, { color: theme.textMuted }]}><T>Transaction id</T></Text>
         <View style={[styles.box, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <Text selectable style={[styles.monoText, { color: theme.text }]}>{result.txid}</Text>
         </View>
@@ -887,20 +888,20 @@ export function ColdSignScreen({ route, navigation }: Props) {
   if (phase === 'aa-success' && aaResult) {
     return (
       <ScrollView key="cold-aa-success" style={screenStyle(theme)} contentContainerStyle={styles.content} {...NOTE_VIEW_SCROLL_PROPS}>
-        <Text accessibilityRole="header" style={[styles.heading, { color: theme.success }]}>Sent to bundler ✓</Text>
-        <Text style={[styles.label, { color: theme.textMuted }]}>UserOperation hash</Text>
+        <Text accessibilityRole="header" style={[styles.heading, { color: theme.success }]}><T>Sent to bundler ✓</T></Text>
+        <Text style={[styles.label, { color: theme.textMuted }]}><T>UserOperation hash</T></Text>
         <View style={[styles.box, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <Text selectable style={[styles.monoText, { color: theme.text }]}>{aaResult.userOpHash}</Text>
         </View>
         {aaResult.receiptState === 'pending' ? (
           <View style={styles.center}>
             <ActivityIndicator size="large" color={theme.accent} />
-            <Text style={[styles.hint, { color: theme.textMuted }]}>Bundling… waiting for the UserOperation receipt.</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}><T>Bundling… waiting for the UserOperation receipt.</T></Text>
           </View>
         ) : null}
         {aaResult.receiptState === 'timeout' ? (
           <Text style={[styles.hint, { color: theme.textMuted }]}>
-            No receipt yet. The operation may still be included — keep the UserOperation hash above to look it up later.
+            <T>No receipt yet. The operation may still be included — keep the UserOperation hash above to look it up later.</T>
           </Text>
         ) : null}
         {aaResult.receiptState === 'found' ? (
@@ -910,11 +911,11 @@ export function ColdSignScreen({ route, navigation }: Props) {
                 The bundler reports the operation was included but reverted on-chain. The gas was still charged to the smart account.
               </WarningBox>
             ) : (
-              <Text style={[styles.body, { color: theme.success }]}>Included on-chain{aaResult.success === true ? ' — succeeded.' : '.'}</Text>
+              <Text style={[styles.body, { color: theme.success }]}>{aaResult.success === true ? t('send.aa.included.succeeded') : t('send.aa.included')}</Text>
             )}
             {aaResult.txHash ? (
               <>
-                <Text style={[styles.label, { color: theme.textMuted }]}>Transaction</Text>
+                <Text style={[styles.label, { color: theme.textMuted }]}><T>Transaction</T></Text>
                 <View style={[styles.box, { backgroundColor: theme.card, borderColor: theme.border }]}>
                   <Text selectable style={[styles.monoText, { color: theme.text }]}>{aaResult.txHash}</Text>
                 </View>
@@ -928,8 +929,8 @@ export function ColdSignScreen({ route, navigation }: Props) {
               </>
             ) : (
               <Text style={[styles.hint, { color: theme.textMuted }]}>
-                The bundler&apos;s receipt did not include a recognizable transaction hash; look the UserOperation hash up in
-                an ERC-4337 explorer you trust.
+                <T>The bundler&apos;s receipt did not include a recognizable transaction hash; look the UserOperation hash up in
+                an ERC-4337 explorer you trust.</T>
               </Text>
             )}
           </>
@@ -946,24 +947,24 @@ export function ColdSignScreen({ route, navigation }: Props) {
     const details = coldUserOpDetails(aaRequest);
     return (
       <ScrollView key="cold-aa-show" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>For the off-line signer</Text>
+        <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}><T>For the off-line signer</T></Text>
         <Text style={[styles.body, { color: theme.text }]}>{aaRequest.summary}</Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(COLD_AA_QR_CONTENTS)}</Text>
         <WarningBox>{COLD_AA_CHECK_ON_SIGNER}</WarningBox>
         <ColdSignPayloadQr payload={payload} caption={localize(COLD_AA_REQUEST_CAPTION)} kind={COLD_AA_QR_KIND} />
         <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(COLD_AA_FORMAT_NOTE)}</Text>
-        <ShareActions text={payload} shareTitle="Smart-account signing request" />
-        <Row label="Worst-case network fee in the signed operation" value={`${fmt(details.worstCaseFee)} ${symbol}`} theme={theme} />
+        <ShareActions text={payload} shareTitle={tx('Smart-account signing request')} />
+        <Row label={tx('Worst-case network fee in the signed operation')} value={`${fmt(details.worstCaseFee)} ${symbol}`} theme={theme} />
         <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(COLD_AA_FEES_FIXED_NOTE)}</Text>
         <Text style={[styles.body, { color: theme.text }]}>{coldAaExpiryLine(aaRequest)}</Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          Request {aaRequest.requestId} · userOpHash {aaRequest.userOpHash} · digest to sign {aaRequest.signingDigest}
+          {t('coldSign.aa.requestLine', { id: aaRequest.requestId, hash: aaRequest.userOpHash, digest: aaRequest.signingDigest })}
         </Text>
 
-        <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>The signature</Text>
+        <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}><T>The signature</T></Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(COLD_AA_SCAN_NOTE)}</Text>
         <ColdSignScanButton
-          title={COLD_SIGN_SCAN_BUTTON}
+          title={localize(COLD_SIGN_SCAN_BUTTON)}
           rationale={localize(COLD_AA_SCAN_RATIONALE)}
           onComplete={onAaSignatureText}
           onError={(message) => {
@@ -979,7 +980,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
             setSignatureText(t);
             setSignatureError(null);
           }}
-          placeholder="Paste the signature JSON"
+          placeholder={tx('Paste the signature JSON')}
           placeholderTextColor={theme.textMuted}
           autoCapitalize="none"
           autoCorrect={false}
@@ -1005,7 +1006,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
           </View>
         ) : null}
         {phase === 'aa-sending' ? (
-          <ActivityIndicator color={theme.accent} accessibilityLabel="Submitting the signed operation to the bundler" />
+          <ActivityIndicator color={theme.accent} accessibilityLabel={tx('Submitting the signed operation to the bundler')} />
         ) : (
           <>
             <Button title={COLD_AA_SUBMIT_BUTTON} disabled={!aaSignature || prePrompt.stage !== 'idle'} onPress={onAaSubmitTap} />
@@ -1024,7 +1025,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
   if ((phase === 'aa-review' || phase === 'aa-preparing') && aaQuote) {
     return (
       <ScrollView key="cold-aa-review" style={screenStyle(theme)} contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>Review</Text>
+        <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}><T>Review</T></Text>
         <ColdAaConfirm
           quote={aaQuote}
           owner={from}
@@ -1040,7 +1041,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
           </View>
         ) : null}
         {phase === 'aa-preparing' ? (
-          <ActivityIndicator color={theme.accent} accessibilityLabel="Preparing the request for the off-line signer" />
+          <ActivityIndicator color={theme.accent} accessibilityLabel={tx('Preparing the request for the off-line signer')} />
         ) : (
           <>
             <Button title={COLD_SIGN_SHOW_BUTTON} onPress={onAaShowTap} disabled={prePrompt.stage !== 'idle'} />
@@ -1059,22 +1060,22 @@ export function ColdSignScreen({ route, navigation }: Props) {
     return (
       <ScrollView key="cold-show" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <WatchOnlyNotice />
-        <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>For the off-line signer</Text>
+        <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}><T>For the off-line signer</T></Text>
         <Text style={[styles.body, { color: theme.text }]}>{request.summary}</Text>
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{COLD_SIGN_QR_CONTENTS}</Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{COLD_SIGN_QR_CONTENTS}</T></Text>
         <WarningBox>{COLD_SIGN_CHECK_ON_SIGNER}</WarningBox>
         <ColdSignPayloadQr payload={payload} caption="Unsigned transaction for the off-line signer" />
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{COLD_SIGN_FORMAT_NOTE}</Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{COLD_SIGN_FORMAT_NOTE}</T></Text>
         <ShareActions text={payload} shareTitle="Unsigned transaction" />
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          Request {request.requestId} · signing hash {request.signingHash}
+          {t('coldSign.requestLine', { id: request.requestId, hash: request.signingHash })}
         </Text>
 
-        <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>The signature</Text>
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{COLD_SIGN_SCAN_NOTE}</Text>
+        <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}><T>The signature</T></Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{COLD_SIGN_SCAN_NOTE}</T></Text>
         <ColdSignScanButton
-          title={COLD_SIGN_SCAN_BUTTON}
-          rationale={COLD_SIGN_SCAN_RATIONALE}
+          title={localize(COLD_SIGN_SCAN_BUTTON)}
+          rationale={localize(COLD_SIGN_SCAN_RATIONALE)}
           onComplete={onSignatureText}
           onError={(message) => {
             setVerified(null);
@@ -1089,7 +1090,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
             setSignatureText(t);
             setSignatureError(null);
           }}
-          placeholder="Paste the signature JSON"
+          placeholder={tx('Paste the signature JSON')}
           placeholderTextColor={theme.textMuted}
           autoCapitalize="none"
           autoCorrect={false}
@@ -1108,7 +1109,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
         {verified ? (
           <>
             <Text accessibilityLiveRegion="polite" style={[styles.body, { color: theme.success }]}>{coldSignVerifiedLine(request.from)}</Text>
-            <Text style={[styles.hint, { color: theme.textMuted }]}>Transaction id once broadcast: {verified.signed.txHash}</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}>{t('coldSign.txIdOnce', { hash: verified.signed.txHash })}</Text>
           </>
         ) : null}
         {error ? (
@@ -1118,7 +1119,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
           </View>
         ) : null}
         {phase === 'sending' ? (
-          <ActivityIndicator color={theme.accent} accessibilityLabel="Broadcasting the signed transaction" />
+          <ActivityIndicator color={theme.accent} accessibilityLabel={tx('Broadcasting the signed transaction')} />
         ) : (
           <>
             <Button title={COLD_SIGN_BROADCAST_BUTTON} disabled={!verified} onPress={() => void onBroadcast()} />
@@ -1133,7 +1134,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
             />
           </>
         )}
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{COLD_SIGN_REVIEW_AGAIN_NOTE}</Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{COLD_SIGN_REVIEW_AGAIN_NOTE}</T></Text>
       </ScrollView>
     );
   }
@@ -1142,46 +1143,51 @@ export function ColdSignScreen({ route, navigation }: Props) {
   if (phase === 'review' && quote) {
     const replacement = isReplacement(quote) ? quote : null;
     const cancel = replacement?.replacement.recordedAction === 'cancel';
-    const tx = coldSignTxFromQuote(quote);
+    const unsignedTx = coldSignTxFromQuote(quote);
     const simulationFailed = !quote.simulation.ok || (quote.kind === 'erc20' && quote.returnedFalse);
     return (
       <ScrollView key="cold-review" style={screenStyle(theme)} contentContainerStyle={styles.content}>
         <WatchOnlyNotice />
         <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>
-          {replacement ? (cancel ? 'Cancel the transaction' : 'Speed up') : 'Review'}
+          {replacement ? (cancel ? tx('Cancel the transaction') : tx('Speed up')) : tx('Review')}
         </Text>
         {replacement ? (
           <>
-            <Text style={[styles.hint, { color: theme.textMuted }]}>{cancel ? CANCEL_EXPLAINER : SPEED_UP_EXPLAINER}</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}>{cancel ? localize(CANCEL_EXPLAINER) : localize(SPEED_UP_EXPLAINER)}</Text>
             <Text style={[styles.body, { color: theme.text }]}>
-              Replaces {shortHash(replacement.replacement.replaces)} (nonce {replacement.nonce.toString()}). New fees:{' '}
-              {feeLine(replacement.maxFeePerGas, replacement.maxPriorityFeePerGas)} (was{' '}
-              {feeLine(replacement.replacement.pooled.maxFeePerGas, replacement.replacement.pooled.maxPriorityFeePerGas)}).
+              {t('pending.replace.replaces', { hash: shortHash(replacement.replacement.replaces), nonce: replacement.nonce.toString() })}{' '}
+              {t('coldSign.newFees', {
+                fees: feeLine(replacement.maxFeePerGas, replacement.maxPriorityFeePerGas),
+                was: feeLine(replacement.replacement.pooled.maxFeePerGas, replacement.replacement.pooled.maxPriorityFeePerGas),
+              })}
             </Text>
           </>
         ) : null}
-        <Row label="Network" value={`${evmChain.label} (chain id ${quote.chainId.toString()})`} theme={theme} />
-        <Row label="From (watched address)" value={from} monoValue theme={theme} />
+        <Row label={tx('Network')} value={t('multisig.cosign.network', { network: evmChain.label, chainId: quote.chainId.toString() })} theme={theme} />
+        <Row label={tx('From (watched address)')} value={from} monoValue theme={theme} />
         {quote.kind === 'erc20' ? (
           <>
-            <Row label="To" value={quote.to} monoValue theme={theme} />
-            <Row label="Amount" value={`${formatUnits(quote.amount, quote.decimals, quote.decimals)} ${quote.symbol}`} theme={theme} />
-            <Row label="Token contract" value={quote.contract} monoValue theme={theme} />
+            <Row label={tx('To')} value={quote.to} monoValue theme={theme} />
+            <Row label={tx('Amount')} value={`${formatUnits(quote.amount, quote.decimals, quote.decimals)} ${quote.symbol}`} theme={theme} />
+            <Row label={tx('Token contract')} value={quote.contract} monoValue theme={theme} />
           </>
         ) : (
           <>
-            <Row label="To" value={quote.to} monoValue theme={theme} />
-            <Row label="Amount" value={`${fmt(quote.amount)} ${symbol}`} theme={theme} />
+            <Row label={tx('To')} value={quote.to} monoValue theme={theme} />
+            <Row label={tx('Amount')} value={`${fmt(quote.amount)} ${symbol}`} theme={theme} />
           </>
         )}
         {quote.kind === 'evm' && quote.maxAdjustment ? (
           <WarningBox>{maxAdjustmentSentence(quote, (v) => `${fmt(v)} ${symbol}`)}</WarningBox>
         ) : null}
-        <Row label="Nonce" value={quote.nonce.toString()} theme={theme} />
-        <Row label="Network fee (worst case)" value={`${fmt(quote.fee)} ${symbol}`} theme={theme} />
+        <Row label={tx('Nonce')} value={quote.nonce.toString()} theme={theme} />
+        <Row label={tx('Network fee (worst case)')} value={`${fmt(quote.fee)} ${symbol}`} theme={theme} />
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          Worst case at {formatUnits(quote.maxFeePerGas, 9, 9)} gwei max fee × {quote.gasLimit.toString()} gas
-          {quote.opStack ? ', plus the layer 1 data fee' : ''}; the actual fee is usually lower.
+          {t('coldSign.worstCase', {
+            gwei: formatUnits(quote.maxFeePerGas, 9, 9),
+            gas: quote.gasLimit.toString(),
+            l1: quote.opStack ? t('coldSign.l1') : '',
+          })}
         </Text>
         {quote.kind === 'evm' && minimumFeeRehearsalOf(quote) ? (
           <>
@@ -1189,36 +1195,36 @@ export function ColdSignScreen({ route, navigation }: Props) {
             <Text style={[styles.hint, { color: theme.textMuted }]}>{minimumFeeRehearsalFeeLine(quote)}</Text>
           </>
         ) : null}
-        <BalanceChangePreview url={quotedUrl} request={{ from, to: tx.to!, value: tx.value, ...(tx.data ? { data: tx.data } : {}) }} />
+        <BalanceChangePreview url={quotedUrl} request={{ from, to: unsignedTx.to!, value: unsignedTx.value, ...(unsignedTx.data ? { data: unsignedTx.data } : {}) }} />
         {cancel ? (
           <Text style={[styles.body, { color: theme.text }]}>{cancelRiskLine(from)}</Text>
         ) : (
           <RiskWarnings
             url={quotedUrl}
             wallet={from}
-            to={tx.to!}
+            to={unsignedTx.to!}
             {...(quote.kind === 'erc20' ? { counterparty: quote.to } : {})}
-            {...(tx.data ? { data: tx.data } : {})}
+            {...(unsignedTx.data ? { data: unsignedTx.data } : {})}
           />
         )}
         {replacement ? null : <SpendingPolicyNotice owner={from} quote={quote} from={from} />}
         {!simulationFailed ? (
-          <Text style={[styles.body, { color: theme.success }]}>Pre-flight simulation passed (eth_call).</Text>
+          <Text style={[styles.body, { color: theme.success }]}><T>Pre-flight simulation passed (eth_call).</T></Text>
         ) : (
           <View style={styles.stack}>
             <WarningBox>
               {quote.simulation.ok
                 ? 'The token contract reports the transfer would not go through: it returned false instead of reverting.'
-                : `Pre-flight simulation failed: ${quote.simulation.reason}. This transaction would very likely fail on-chain and still cost the fee.`}
+                : t('wc.tx.simFailed', { reason: quote.simulation.reason })}
             </WarningBox>
             <View style={styles.overrideRow}>
               <Switch {...switchColors(theme)}
-                accessibilityLabel="Prepare it anyway, although the pre-flight simulation failed"
+                accessibilityLabel={tx('Prepare it anyway, although the pre-flight simulation failed')}
                 value={overrideSimulation}
                 onValueChange={setOverrideSimulation}
               />
               <Text importantForAccessibility="no" style={[styles.body, { color: theme.text, flex: 1 }]}>
-                Prepare it anyway (I understand it will probably fail)
+                <T>Prepare it anyway (I understand it will probably fail)</T>
               </Text>
             </View>
           </View>
@@ -1243,7 +1249,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
   if (phase === 'quoting') {
     return (
       <View style={[screenStyle(theme), styles.center]}>
-        <ActivityIndicator color={theme.accent} accessibilityLabel="Preparing the quote" />
+        <ActivityIndicator color={theme.accent} accessibilityLabel={tx('Preparing the quote')} />
       </View>
     );
   }
@@ -1253,7 +1259,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
       <Text style={[styles.body, { color: theme.text }]}>{COLD_SIGN_INTRO}</Text>
       {requestPrefill && !replace ? <PaymentRequestNotice lines={requestPrefill.lines} /> : null}
       <Text style={[styles.hint, { color: theme.textMuted }]}>
-        {evmChain.label} · from {activeAccount?.name ?? ''} ({from})
+        {t('coldSign.fromLine', { network: evmChain.label, name: activeAccount?.name ?? '', address: from })}
       </Text>
       {replace ? null : (
         <>
@@ -1282,7 +1288,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
               ) : null}
             </>
           ) : aaConfig?.bundlerUrl && aaRefusal ? (
-            <Text style={[styles.hint, { color: theme.textMuted }]}>Smart account: {aaRefusal}</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}>{t('coldSign.smartRefusal', { reason: aaRefusal })}</Text>
           ) : null}
           <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>What to send</Text>
           {/* Choice chips (pass p22a finding 2): the chosen asset is drawn
@@ -1312,7 +1318,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
           </View>
           {token ? (
             <Text style={[styles.hint, { color: theme.textMuted }]}>
-              Sending {token.symbol} (token contract {token.assetId.reference}); the network fee is paid in {symbol}.
+              {t('coldSign.sendingToken', { symbol: token.symbol, contract: token.assetId.reference, fee: symbol })}
             </Text>
           ) : null}
           <Text {...recipientField.label} style={[styles.label, { color: theme.textMuted }]}>{recipientField.text}</Text>
@@ -1332,7 +1338,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
           <Button title="Scan an address" variant="secondary" onPress={() => setScannerOpen(true)} />
           <QrScanner
             visible={scannerOpen}
-            rationale="The camera reads the recipient's address from a QR code."
+            rationale={tx('The camera reads the recipient\'s address from a QR code.')}
             onScanned={(data) => {
               setScannerOpen(false);
               setRecipient(extractScannedAddress(EVM_CHAIN_ID, data));

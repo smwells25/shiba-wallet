@@ -1,6 +1,6 @@
 {
  "base": "c5baff6",
- "about": "The English each migrated string-table entry had in the app at commit c5baff6, before the localisation groundwork (phase 22 item 6). Generated from that checkout: \"literal\" entries were found as a string literal, a folded string concatenation or a JSX text (whitespace collapsed as JSX does) at the places listed; \"template\" entries have their static parts (the text between placeholders) found in that order in a template literal, a string concatenation or a JSX element; \"composite\" entries were assembled from several pieces, described with their place; \"new\" entries did not exist (Settings → Language). scripts/check-i18n.mjs compares app/src/i18n/en.ts with this file. \"changed\" entries are migrated entries whose English was reworded on purpose after the migration: \"before\" is the text at c5baff6 (equal to the entry's own record above), \"en\" the text now, \"why\" the reason; the \"new\" list also holds the ids added since (the Settings → Language note on shared texts and the passphrase forms of the app-lock notes, phase 22 polish). Phase 23 item 8 (the second localisation pass): entries carrying \"base\": \"5cb4601\" were located the same way in the checkout of commit 5cb4601, where the screens they come from stood when they were migrated (the base above applies to every entry without one). Phase 23 item 8 (the third localisation pass): entries carrying \"base\": \"6a1d2bb\" were located the same way in the checkout of commit 6a1d2bb (Bridge, Multisig and the rest of Home). Phase 23 item 8 (the fourth localisation pass): entries carrying \"base\": \"a9998cc\" were located the same way in the checkout of commit a9998cc (the sentences built inside the wallet modules). Phase 23 item 8 (the fifth localisation pass): entries carrying \"base\": \"337c60c\" were located the same way in the checkout of commit 337c60c (the Settings endpoint tag and its fallback note, which the fourth pass had left for the log-window fix). Phase 28 item 5 (the Spanish gaps of passes p27-emu1 and p27-emu2): entries carrying \"base\": \"df6926b\" were located the same way in the checkout of commit df6926b (the spending limits, the device check's cancel text, the preview's and the risk card's own lines, the Solana token layer's app-built sentences, Home's Solana lines, the coin form of the Send recipient placeholder and the Solana devnet switch). Phase 29 item 5 (slice p29-K, the Spanish sweep): entries carrying \"base\": \"c6e0446\" were located the same way in the checkout of commit c6e0446 (the user-facing texts of the screens and components that had not gone through the accessor yet).",
+ "about": "The English each migrated string-table entry had in the app at commit c5baff6, before the localisation groundwork (phase 22 item 6). Generated from that checkout: \"literal\" entries were found as a string literal, a folded string concatenation or a JSX text (whitespace collapsed as JSX does) at the places listed; \"template\" entries have their static parts (the text between placeholders) found in that order in a template literal, a string concatenation or a JSX element; \"composite\" entries were assembled from several pieces, described with their place; \"new\" entries did not exist (Settings → Language). scripts/check-i18n.mjs compares app/src/i18n/en.ts with this file. \"changed\" entries are migrated entries whose English was reworded on purpose after the migration: \"before\" is the text at c5baff6 (equal to the entry's own record above), \"en\" the text now, \"why\" the reason; the \"new\" list also holds the ids added since (the Settings → Language note on shared texts and the passphrase forms of the app-lock notes, phase 22 polish). Phase 23 item 8 (the second localisation pass): entries carrying \"base\": \"5cb4601\" were located the same way in the checkout of commit 5cb4601, where the screens they come from stood when they were migrated (the base above applies to every entry without one). Phase 23 item 8 (the third localisation pass): entries carrying \"base\": \"6a1d2bb\" were located the same way in the checkout of commit 6a1d2bb (Bridge, Multisig and the rest of Home). Phase 23 item 8 (the fourth localisation pass): entries carrying \"base\": \"a9998cc\" were located the same way in the checkout of commit a9998cc (the sentences built inside the wallet modules). Phase 23 item 8 (the fifth localisation pass): entries carrying \"base\": \"337c60c\" were located the same way in the checkout of commit 337c60c (the Settings endpoint tag and its fallback note, which the fourth pass had left for the log-window fix). Phase 28 item 5 (the Spanish gaps of passes p27-emu1 and p27-emu2): entries carrying \"base\": \"df6926b\" were located the same way in the checkout of commit df6926b (the spending limits, the device check's cancel text, the preview's and the risk card's own lines, the Solana token layer's app-built sentences, Home's Solana lines, the coin form of the Send recipient placeholder and the Solana devnet switch). Phase 29 item 5 (slice p29-K, the Spanish sweep): entries carrying \"base\": \"c6e0446\" were located the same way in the checkout of commit c6e0446 (the user-facing texts of the screens and components that had not gone through the accessor yet). Phase 29 item 5 (slice p29-L, the Spanish sweep, second part): entries carrying \"base\": \"44c7e43\" were located the same way in the checkout of commit 44c7e43 (the user-facing texts of the screens and components that slice p29-K had left).",
  "literal": {
   "common.cancel": {
    "en": "Cancel",
@@ -10757,6 +10757,4056 @@
     "src/components/RecordFileActions.tsx:215 jsx"
    ],
    "base": "c6e0446"
+  },
+  "approvals.returnedFalse": {
+   "en": "The token contract reports the revoke would not go through: approve() returned false instead of reverting. Sending anyway would cost the fee and leave the allowance unchanged.",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.searchFailed": {
+   "en": "Search failed",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:340 literal",
+    "src/screens/ApprovalsScreen.tsx:391 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.noOtherEndpoint": {
+   "en": "No other built-in endpoint answered for this network right now.",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:364 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.revokeSent": {
+   "en": "Revoke sent ✓",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:468 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.disappears": {
+   "en": "The approval disappears from the active list once the transaction is included in a block. Pull down on the list to re-check.",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:483 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.action": {
+   "en": "Action",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:512 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.revokeCollection": {
+   "en": "Revoke collection-wide approval",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:513 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.operator": {
+   "en": "Operator",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:523 literal",
+    "src/screens/ApprovalsScreen.tsx:700 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.current": {
+   "en": "Current approval",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:529 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.revokeErc20Note": {
+   "en": "Revoking sets this allowance to zero with approve(spender, 0). That works even on tokens that require an allowance to be zeroed before it can be changed.",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:531 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.revokeOperatorNote": {
+   "en": "Revoking calls setApprovalForAll(operator, false): the operator can no longer move any item in this collection.",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:531 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.intro": {
+   "en": "An approval lets a contract (or another address) move your tokens without asking you again — every later transfer it makes happens without a confirmation from you. Revoking an approval is an ordinary transaction and costs a normal network fee.",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:606 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.preparingRevoke": {
+   "en": "Preparing the revoke…",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:616 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.searching": {
+   "en": "Searching approval events…",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:616 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.noEndpoint": {
+   "en": "Approvals cannot be checked: no RPC endpoint is configured for this network.",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:641 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.openEndpoints": {
+   "en": "Open network endpoint settings",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:643 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.kind.erc20": {
+   "en": "  ERC-20 allowance",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:693 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.kind.operator": {
+   "en": "  NFT operator (whole collection)",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:693 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "common.searching": {
+   "en": "Searching…",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:748 literal",
+    "src/screens/ApprovalsScreen.tsx:785 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.searchElsewhere": {
+   "en": "Search older with another endpoint",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:748 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.searchElsewhere.hint": {
+   "en": "Searches the refused older blocks through another built-in endpoint for this network",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:751 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.active": {
+   "en": "Active approvals",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:763 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.noneActive": {
+   "en": "No active approvals found in the searched range.",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:766 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.couldNotConfirm": {
+   "en": "Could not confirm",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:774 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.couldNotConfirm.note": {
+   "en": "The current state of these approvals could not be read, so they are shown neither as active nor as revoked. You can still revoke them.",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:776 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.searchOlder": {
+   "en": "Search older blocks",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:785 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.showRevoked.label": {
+   "en": "Show revoked or used-up approvals",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:795 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.savedContact": {
+   "en": " · saved contact",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:872 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.thisAccountLower": {
+   "en": "this account",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:84 pieces",
+    "src/screens/ApproveRecoveryScreen.tsx:177 pieces",
+    "src/screens/ApproveRecoveryScreen.tsx:367 pieces",
+    "src/screens/ApproveRecoveryScreen.tsx:440 pieces",
+    "src/screens/ApproveRecoveryScreen.tsx:479 pieces"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.titleHeir": {
+   "en": "Approve a takeover (heir)",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:106 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.title": {
+   "en": "Approve a recovery",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:106 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.confirm.title": {
+   "en": "Hand control of this account to the new owner?",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:177 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.approve": {
+   "en": "Approve",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:183 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.addedLocal": {
+   "en": "The recovery in progress on this device has this approval now.",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:212 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.signingAs": {
+   "en": "Signing as guardian",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:320 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.submitted.title": {
+   "en": "Recovery submitted to the bundler",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:329 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.opHash": {
+   "en": "UserOperation hash (send this to the account holder)",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:330 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.included": {
+   "en": "Included on-chain. The account holder can now attach the account on their new wallet.",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:343 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.timeout": {
+   "en": "Not included within two minutes; it may still be.",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:347 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.submit.title": {
+   "en": "Submit the recovery?",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:366 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.warning": {
+   "en": "Approving hands control of this account to the new owner shown below. Only approve if the account holder asked you in person or on a channel you trust, and you have checked the new owner address with them character by character. Never approve a request you did not expect.",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:367 constant",
+    "src/screens/ApproveRecoveryScreen.tsx:440 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.newOwnerAfter": {
+   "en": "NEW OWNER after this operation",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:370 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.operationValue": {
+   "en": "doRecovery on the account (replaces its owner key), signed by your guardian key",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:374 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.alreadyApproved": {
+   "en": "The proposal is already approved on-chain.",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:375 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.maxFeeAccount": {
+   "en": "Max network fee — paid by the ACCOUNT being recovered",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:378 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.placeholderSig": {
+   "en": "The estimate uses a placeholder signature; the bundler checks your real signature only when it accepts the operation, so a rejection then is shown exactly as returned.",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:384 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.submitButton": {
+   "en": "Submit recovery",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:391 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.signed.title": {
+   "en": "Approval signed",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:404 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.approvalCaption": {
+   "en": "Guardian approval",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:409 literal",
+    "src/screens/ApproveRecoveryScreen.tsx:410 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.addLocal": {
+   "en": "Add it to the recovery in progress on this device",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:412 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.takeoverRequest": {
+   "en": "Takeover request",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:439 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.recoveryRequest": {
+   "en": "Recovery request",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:439 literal",
+    "src/screens/RecoverAccountScreen.tsx:585 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.accountToRecover": {
+   "en": "Account to be recovered",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:442 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.ownerNow": {
+   "en": "Its owner now",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:443 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.proposedOwner": {
+   "en": "PROPOSED NEW OWNER",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:444 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.chainNonce": {
+   "en": "Chain id · guardian nonce",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:447 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.outOfDate": {
+   "en": "This request is out of date (the account’s guardian nonce moved). Ask for a new one.",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:475 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.approveAsGuardian": {
+   "en": "Approve (sign as guardian)",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:489 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.submitTheRecovery": {
+   "en": "Submit the recovery",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:495 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.titleHeirLong": {
+   "en": "Approve a takeover (as the heir)",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:516 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.intro": {
+   "en": "Someone who named you as a guardian lost access to their account and asks you to make a new key its owner. Paste or scan their request. Nothing is signed until you review it and tap Approve.",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:518 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.pasteRequest": {
+   "en": "Paste the recovery request",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:526 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.scanRequest": {
+   "en": "Scan the recovery request QR code on the account holder's new phone.",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:528 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.review": {
+   "en": "Review request",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:535 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.inProgress": {
+   "en": "Recoveries in progress on this device",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:542 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.tooLarge": {
+   "en": "Too large for QR codes — use Share or Copy instead.",
+   "where": [
+    "src/screens/ColdSignViews.tsx:82 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.noEthAddress": {
+   "en": "This account has no Ethereum address.",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:395 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.checkRecipient": {
+   "en": "Check the recipient",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:433 literal",
+    "src/screens/ColdSignScreen.tsx:659 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.checkAmount": {
+   "en": "Check the amount",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:441 literal",
+    "src/screens/ColdSignScreen.tsx:667 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.notPrepared": {
+   "en": "The request could not be prepared",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:791 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.accepted": {
+   "en": "The signed transaction was accepted by the network endpoint.",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:868 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.forSigner": {
+   "en": "For the off-line signer",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:949 jsx",
+    "src/screens/ColdSignScreen.tsx:1062 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.worstFeeSigned": {
+   "en": "Worst-case network fee in the signed operation",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:956 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.theSignature": {
+   "en": "The signature",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:963 jsx",
+    "src/screens/ColdSignScreen.tsx:1073 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.scanSignature": {
+   "en": "Scan the signature",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:966 constant",
+    "src/screens/ColdSignScreen.tsx:1076 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.pasteSignature": {
+   "en": "Paste the signature JSON",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:982 literal",
+    "src/screens/ColdSignScreen.tsx:1092 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.checkPasted": {
+   "en": "Check the pasted signature",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:990 constant",
+    "src/screens/ColdSignScreen.tsx:1100 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.submitting": {
+   "en": "Submitting the signed operation to the bundler",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:1008 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.preparingRequest": {
+   "en": "Preparing the request for the off-line signer",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:1043 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.show": {
+   "en": "Show for the off-line signer",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:1046 constant",
+    "src/screens/ColdSignScreen.tsx:1232 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.qrContents": {
+   "en": "These QR codes contain only the unsigned transaction (the network, the sending address, the nonce, the fees, the recipient, the amount and the call data), a plain summary and a request number. They contain no key and no secret: anyone who sees them learns what you plan to send, but cannot send it.",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:1064 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.checkOnSigner": {
+   "en": "Before signing, check on the off-line signer that it shows the same recipient, amount, network and fee as this screen. Sign only if they match.",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:1065 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.format": {
+   "en": "This is Shiba Wallet’s own request format (shiba-wallet/cold-sign-request, version 1), not the EIP-4527 format some hardware signers read, so the off-line signer must understand this format.",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:1067 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.scanNote": {
+   "en": "Scan the signature the off-line signer shows. A signature for a different request, from a different key or over changed transaction details is refused. The wallet broadcasts only after it has checked that the watched address signed exactly the transaction shown above.",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:1074 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.broadcasting": {
+   "en": "Broadcasting the signed transaction",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:1121 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.broadcast": {
+   "en": "Broadcast the signed transaction",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:1124 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.keptWhileOpen": {
+   "en": "The request is kept only while this screen is open. If you leave, review the send again and have the new request signed; an old signature is refused for a new request.",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:1136 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.fromWatched": {
+   "en": "From (watched address)",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:1164 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.feeWorst": {
+   "en": "Network fee (worst case)",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:1181 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.l1": {
+   "en": ", plus the layer 1 data fee",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:1184 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.returnedFalse": {
+   "en": "The token contract reports the transfer would not go through: it returned false instead of reverting.",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:1211 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.anyway.label": {
+   "en": "Prepare it anyway, although the pre-flight simulation failed",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:1216 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.anyway": {
+   "en": "Prepare it anyway (I understand it will probably fail)",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:1221 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.preparingQuote": {
+   "en": "Preparing the quote",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:1246 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.scanAddress": {
+   "en": "Scan an address",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:1332 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.scanRationale": {
+   "en": "The camera reads the recipient's address from a QR code.",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:1335 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "dca.field.floor": {
+   "en": "Minimum to receive per swap (% of the quote at review)",
+   "where": [
+    "src/screens/DcaViews.tsx:130 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "dca.form.intro": {
+   "en": "Swaps a fixed amount of test ETH from your smart account for USDC once per period, always through the same Uniswap pool, until the swaps run out or you revoke. A new swap key is created on this phone and never leaves it; your account enforces the limits on-chain.",
+   "where": [
+    "src/screens/DcaViews.tsx:138 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "dca.whileOpen": {
+   "en": "Swaps are sent only while this wallet is open. When one is due, the wallet shows it on this screen (and in a banner when you open the app) and sends it only after you confirm. Nothing is swapped in the background or while the wallet is closed. A swap missed while the wallet was closed is not lost: your account allows it to be sent later, until the end date.",
+   "where": [
+    "src/screens/DcaViews.tsx:139 constant",
+    "src/screens/DcaViews.tsx:370 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "dca.spendingNote": {
+   "en": "Your spending limits (this app only) are checked before each swap, by the test ETH it sells: a swap that would go over a limit is not sent. The network fee of a swap is not counted against limits; the fee budget caps it on-chain.",
+   "where": [
+    "src/screens/DcaViews.tsx:140 constant",
+    "src/screens/DcaViews.tsx:372 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "dca.startsWhen": {
+   "en": "The schedule starts when you tap Start recurring swap, not when this screen opened: the dates above move forward by the time you spend here, and the final dates are shown once the bundler accepts the set-up. The first swap is due right away. The minimum to receive stays exactly as shown.",
+   "where": [
+    "src/screens/DcaViews.tsx:369 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "dca.confirmEach": {
+   "en": "You confirm each swap in the wallet. The swap key signs it, not your account key, so your recovery phrase is never opened for it. If the swap key is protected by biometrics (it is when your recovery phrase was protected at set-up), the phone also asks once: \"Use the session key\".",
+   "where": [
+    "src/screens/DcaViews.tsx:371 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "dca.audit": {
+   "en": "Recurring swaps use ZeroDev’s ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, GasPolicy and RateLimitPolicy, and Uniswap’s SwapRouter02 and pool contracts. No published security audit names these permission modules, and the pool’s code is not verified against published source (this wallet checks the pool against Uniswap’s factory on every read), so treat recurring swaps as experimental.",
+   "where": [
+    "src/screens/DcaViews.tsx:380 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "dca.setupGas": {
+   "en": "The set-up is signed at the bundler’s own gas estimate; this wallet adds no extra call-gas margin for it. The fee shown is that estimate plus up to 20% for the new quote taken when you tap Start recurring swap.",
+   "where": [
+    "src/screens/DcaViews.tsx:406 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "delegation.setCodeWarning": {
+   "en": "This changes what code runs at your address. Until you undo it, every call to your address runs Kernel v3.3.",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:332 constant",
+    "src/components/DelegationViews.tsx:39 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "delegation.delegateLabel": {
+   "en": "Delegate (Kernel v3.3 implementation)",
+   "where": [
+    "src/components/DelegationViews.tsx:41 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "delegation.receiveNote": {
+   "en": "After the upgrade, a plain ETH transfer to your address runs the account code. Senders that use a fixed 21,000-gas limit (some exchanges do) may fail to send to it until you undo the upgrade; wallets that estimate gas are not affected.",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:384 constant",
+    "src/screens/UpgradeAccountScreen.tsx:420 constant",
+    "src/components/DelegationViews.tsx:47 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.reset.body": {
+   "en": "The unreadable records on this device are cleared. Nothing on-chain changes: guardians stay installed and owners stay as they are. Records you backed up off-device can be imported again.",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:802 literal (two joined pieces)"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.sent.install": {
+   "en": "Guardian setup sent to the bundler",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:488 jsx (local constant and text)"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.sent.renew": {
+   "en": "Guardian change sent to the bundler",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:490 jsx (local constant and text)"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.sent.remove": {
+   "en": "Guardian removal sent to the bundler",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:492 jsx (local constant and text)"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.sent.veto": {
+   "en": "Veto sent to the bundler",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:493 jsx (local constant and text)"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.confirm.install": {
+   "en": "Install these guardians?",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:558 literal (local constant)"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.confirm.renew": {
+   "en": "Replace the guardians?",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:560 literal (local constant)"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.confirm.remove": {
+   "en": "Remove all guardians?",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:562 literal (local constant)"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.confirm.veto": {
+   "en": "Veto this recovery?",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:563 literal (local constant)"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.op.install": {
+   "en": "2 calls to your own account: installModule (WeightedECDSAValidator, allowed to call only doRecovery) and installModule (RecoveryAction)",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:566 literal (local constant)"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.op.renew": {
+   "en": "One call from your account to the guardian contract: renew (replaces the whole list, threshold and delay)",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:568 literal (local constant)"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.op.remove": {
+   "en": "3 calls to your own account: uninstallValidation, revoke doRecovery access, uninstallModule (RecoveryAction)",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:570 literal (local constant)"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.preset.48h": {
+   "en": "48 hours (default)",
+   "where": [
+    "src/wallet/recovery.ts:1125 literal (delay preset label)"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.preset.7d": {
+   "en": "7 days",
+   "where": [
+    "src/wallet/recovery.ts:1126 literal (delay preset label)"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.preset.none": {
+   "en": "No delay (no veto)",
+   "where": [
+    "src/wallet/recovery.ts:1127 literal (delay preset label)"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.preset.10minTest": {
+   "en": "10 minutes (test networks only)",
+   "where": [
+    "src/wallet/recovery.ts:1137 literal (delay preset label)"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.recordMatches": {
+   "en": "The recovery record matches the chain.",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:396 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.recordMismatch": {
+   "en": "The recovery record does not match the chain as of the including block; use “Update record from chain” in the Recovery record section.",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:397 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.ownerAccount": {
+   "en": "Owner account (signs setup, changes and vetoes)",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:447 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.recoveredKernel": {
+   "en": "Recovered Kernel account",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:450 literal",
+    "src/screens/InheritanceScreen.tsx:397 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.backup.title": {
+   "en": "Back up the recovery record",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:463 jsx",
+    "src/screens/GuardiansScreen.tsx:531 literal",
+    "src/screens/GuardiansScreen.tsx:923 literal",
+    "src/screens/OwnerRotationScreen.tsx:415 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.recordNote": {
+   "en": "This record contains no secrets. It lists the account address, how it was created, every owner it has had and its guardians. Once an owner has changed, the address cannot be computed from any recovery phrase, so keep this record somewhere other than this phone (a file in your cloud storage, a printout of the QR code, or with your guardians).",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:464 constant",
+    "src/screens/GuardiansScreen.tsx:896 constant",
+    "src/screens/OwnerRotationScreen.tsx:339 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.savedElsewhere": {
+   "en": "I saved it somewhere other than this phone",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:469 literal",
+    "src/screens/OwnerRotationScreen.tsx:344 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.later": {
+   "en": "Later",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:480 literal",
+    "src/screens/OwnerRotationScreen.tsx:352 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.timeout": {
+   "en": "Not included within two minutes. It may still be included; the Guardians screen reads the chain.",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:514 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.backupNow": {
+   "en": "Back up the updated recovery record now. It lists your guardians and every owner this account has had; a restored wallet needs it once an owner has changed.",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:527 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.auditNote": {
+   "en": "The guardian modules (ZeroDev WeightedECDSAValidator 0.0.3 and RecoveryAction for Kernel v3) have no published audit of the deployed versions: the published Kalos reports cover the Kernel v2 plugins, and the v3.1 incremental audit covers a different contract. ZeroDev’s own npm package lists the validator for Kernel 0.3.0–0.3.1, while its repository says 0.3.0–0.3.3.",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:583 constant",
+    "src/screens/GuardiansScreen.tsx:744 constant",
+    "src/screens/GuardiansScreen.tsx:843 constant",
+    "src/screens/InheritanceScreen.tsx:477 constant",
+    "src/screens/InheritanceScreen.tsx:609 constant",
+    "src/screens/InheritanceScreen.tsx:744 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.mainnetCondition": {
+   "en": "Mainnet: real funds. The project has not cleared Kernel for mainnet funds yet (conditions C1–C3: an audit of the shipped version, bug-bounty coverage, a support horizon), and these guardian modules are unaudited. Use guardians on mainnet only if you accept that.",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:584 constant",
+    "src/screens/GuardiansScreen.tsx:747 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.removeNote": {
+   "en": "After this, nobody can recover the account with guardians, and guardians can no longer sign messages as the account. Your recovery phrase still controls it.",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:589 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.vetoNote": {
+   "en": "The proposal is marked rejected and can never execute. A veto stops only this proposal: the guardians can propose again. Ask them what happened, and if you no longer trust them, remove or replace them.",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:595 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.install": {
+   "en": "Install guardians",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:619 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.replace": {
+   "en": "Replace guardians",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:621 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.remove": {
+   "en": "Remove guardians",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:623 literal",
+    "src/screens/GuardiansScreen.tsx:850 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.veto": {
+   "en": "Veto",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:624 literal",
+    "src/screens/GuardiansScreen.tsx:871 literal",
+    "src/screens/InheritanceScreen.tsx:503 literal",
+    "src/screens/InheritanceScreen.tsx:711 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.change": {
+   "en": "Change guardians",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:650 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.setUp": {
+   "en": "Set up guardians",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:650 literal",
+    "src/screens/GuardiansScreen.tsx:820 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.eachIs": {
+   "en": "Each guardian is an Ethereum address (a key held by someone you trust). Recovery needs guardians whose weights add up to the threshold.",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:654 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.addressPlaceholder": {
+   "en": "Guardian address (0x…)",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:664 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.labelPlaceholder": {
+   "en": "Stored in the recovery record",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:684 literal",
+    "src/screens/InheritanceScreen.tsx:555 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.weightPlaceholder": {
+   "en": "1 or more",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:693 literal",
+    "src/screens/InheritanceScreen.tsx:564 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.removeOne": {
+   "en": "Remove this guardian",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:700 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.addAnother": {
+   "en": "Add another guardian",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:708 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.threshold": {
+   "en": "Threshold (total weight needed to recover)",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:709 literal",
+    "src/screens/GuardiansScreen.tsx:709 jsx",
+    "src/screens/GuardiansScreen.tsx:711 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.delayNote": {
+   "en": "Delay between the guardians’ on-chain approval and the change of owner. During the delay you can veto from this wallet.",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:718 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.noVetoAck": {
+   "en": "No delay means enough guardians can replace your key in a single operation, and you cannot veto it. I understand there will be no veto.",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:733 constant",
+    "src/screens/GuardiansScreen.tsx:734 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.warningLater": {
+   "en": "The warning about what these guardians could do appears here once the list is complete.",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:741 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.mainnetAck": {
+   "en": "I understand the guardian modules are unaudited and that mainnet use is at my own risk.",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:749 constant",
+    "src/screens/GuardiansScreen.tsx:750 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.reset": {
+   "en": "Reset recovery records",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:797 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.reset.title": {
+   "en": "Reset recovery records?",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:801 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.none": {
+   "en": "No guardians are set up for this account.",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:818 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.installed": {
+   "en": "Guardians are installed and can recover this account.",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:827 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.partial": {
+   "en": "Guardians are only partly installed on-chain (recovery would not work). Remove them and set them up again.",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:828 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.heirsOnGuardians": {
+   "en": "These are heirs, set up on the Inheritance (demonstration) screen. Manage them there.",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:835 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.openInheritance": {
+   "en": "Open Inheritance (demonstration)",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:837 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.renew": {
+   "en": "Change guardians (renew)",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:845 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.proposals": {
+   "en": "Recovery proposals (veto)",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:856 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.discovery": {
+   "en": "The guardian contract does not announce approvals on-chain, so this wallet cannot find recovery proposals by itself. Ask your guardians to tell you whenever someone asks them to approve a recovery, and add the request (or its proposal id) here: the wallet then shows its status, the time left before it can execute, and a Veto button.",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:857 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.noneWatched": {
+   "en": "None watched.",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:858 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.proposedOwner": {
+   "en": "Proposed new owner",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:864 literal",
+    "src/screens/InheritanceScreen.tsx:708 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.pasteRequest": {
+   "en": "Paste a recovery request or a proposal id (0x…)",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:889 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.requestPlaceholder": {
+   "en": "Request text or a 0x… id",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:890 literal",
+    "src/screens/InheritanceScreen.tsx:725 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.scanRequest": {
+   "en": "Scan the recovery request your guardian showed you.",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:891 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.watch": {
+   "en": "Watch this proposal",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:893 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.notBackedUp": {
+   "en": "Not backed up since its last change.",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:902 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.matches": {
+   "en": "Matches the chain ✓",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:906 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.update": {
+   "en": "Update record from chain",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:911 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.notUpdated": {
+   "en": "Not updated",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:916 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.noRecord": {
+   "en": "No record for this account on this device. Import it on the Recover screen (Settings → Guardians (social recovery) → Recover an account with guardians).",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:927 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.refresh": {
+   "en": "Refresh",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:931 literal",
+    "src/screens/InheritanceScreen.tsx:752 literal",
+    "src/screens/OwnerRotationScreen.tsx:648 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.ownerKey": {
+   "en": "Owner key",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:939 jsx",
+    "src/screens/GuardiansScreen.tsx:944 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.importedNotOffered": {
+   "en": "Changing the owner is not offered for a smart account owned by an imported private key in this version.",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:940 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.recoveredOwnerKey": {
+   "en": "This recovered account is controlled by this account’s key. You can hand it to another of your accounts (for example the one you normally use); the address stays the same.",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:947 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.handOver": {
+   "en": "Hand this Kernel account to the key of another of your accounts. The address stays the same; the current key stops working for it. Unfinished owner changes are also finished there.",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:948 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.sent.install": {
+   "en": "Heir setup sent to the bundler",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:407 jsx (local constant and text)"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.sent.remove": {
+   "en": "Heir removal sent to the bundler",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:407 jsx (local constant and text)"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.confirm.install": {
+   "en": "Add these heirs?",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:452 literal (local constant)"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.confirm.remove": {
+   "en": "Remove the heirs?",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:452 literal (local constant)"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.confirm.veto": {
+   "en": "Veto this takeover?",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:452 literal (local constant)"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.op.remove": {
+   "en": "3 calls to your own account (uninstallValidation, revoke doRecovery access, uninstallModule (RecoveryAction))",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:458 template (local constant)"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.ownerAccount": {
+   "en": "Owner account (signs setup, vetoes and removal)",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:394 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.timeout": {
+   "en": "Not included within two minutes. It may still be included; this screen reads the chain.",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:425 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.backupFromGuardians": {
+   "en": "Back up the updated recovery record from the Guardians screen: it now lists your heirs (role “heirs”).",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:433 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.removeNote": {
+   "en": "Removing the heirs also vetoes every takeover this wallet knows about that is still pending, in the same operation. A takeover this wallet has not found stays approved: if you ever add the same heir again, it comes back to life.",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:480 constant",
+    "src/screens/InheritanceScreen.tsx:730 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.vetoNote": {
+   "en": "The takeover is marked rejected and can never execute. A veto stops only this takeover: the heir can start another one. If you no longer trust the heir, remove them.",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:483 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.add": {
+   "en": "Add heirs",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:503 literal",
+    "src/screens/InheritanceScreen.tsx:529 jsx",
+    "src/screens/InheritanceScreen.tsx:671 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.remove": {
+   "en": "Remove heirs",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:503 literal",
+    "src/screens/InheritanceScreen.tsx:731 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.eachIs": {
+   "en": "Each heir is an Ethereum address held by the person you choose. A takeover needs heirs whose weights add up to the threshold (one heir with threshold 1 is the usual will).",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:532 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.addressPlaceholder": {
+   "en": "Heir address (0x…)",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:542 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.removeOne": {
+   "en": "Remove this heir",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:570 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.addAnother": {
+   "en": "Add another heir",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:575 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.threshold": {
+   "en": "Threshold (total weight a takeover needs)",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:577 literal",
+    "src/screens/InheritanceScreen.tsx:577 jsx",
+    "src/screens/InheritanceScreen.tsx:579 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.delayNote": {
+   "en": "Delay between the heir’s on-chain approval and the takeover. During it, and until the takeover executes, you can veto from this wallet — if you know about it.",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:586 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.warningLater": {
+   "en": "What these heirs could do appears here once the list is complete.",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:602 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.ack": {
+   "en": "I understand that my heir can sign as this account from today, including token permits, and that a takeover I do not see in time cannot be stopped.",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:611 constant",
+    "src/screens/InheritanceScreen.tsx:612 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.testnetOnly": {
+   "en": "Inheritance is a test-network demonstration only: the deployed modules let an heir sign as the account immediately and give the owner no reliable way to see a takeover coming, so it is not offered with real funds. Nothing was signed.",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:651 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.openGuardians": {
+   "en": "Open Guardians",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:665 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.none": {
+   "en": "No heirs are set up for this account.",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:670 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.partial": {
+   "en": "The heir modules are only partly installed (a takeover would not work). Remove them and add them again.",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:679 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.attempts": {
+   "en": "Takeover attempts",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:684 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.noPending": {
+   "en": "No pending takeover attempts found.",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:690 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.notChecked": {
+   "en": "Not checked yet.",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:701 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.check": {
+   "en": "Check for takeover attempts",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:704 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.takeoverId": {
+   "en": "Takeover id (proposal)",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:707 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.pasteRequest": {
+   "en": "Paste a takeover request or its id (0x…)",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:724 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.scanRequest": {
+   "en": "Scan the takeover request your heir showed you.",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:726 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.watch": {
+   "en": "Watch this takeover",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:728 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.how": {
+   "en": "How this works",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:737 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.productionNeeds": {
+   "en": "A production inheritance switch would need modules that do not exist in audited, deployed form for this account today: an heir validator that refuses every message signature (so the heir has no power before the takeover), approvals that emit events (so the owner’s wallet can always see a takeover coming), and a claim that expires whenever the owner uses the account (a real proof of life).",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:743 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.ifHeir": {
+   "en": "If you are an heir",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:746 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.ifHeirNote": {
+   "en": "Start a takeover from the account that should become the owner, then approve and submit it with your heir address.",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:748 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.startTakeover": {
+   "en": "Start a takeover (new owner = this account)",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:750 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.approveTakeover": {
+   "en": "Approve or submit a takeover (as the heir)",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:751 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "multisig.file.saveRecord": {
+   "en": "Save the multisig record",
+   "where": [
+    "src/screens/MultisigScreen.tsx:897 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "multisig.file.saveRequest": {
+   "en": "Save the signing request",
+   "where": [
+    "src/screens/MultisigScreen.tsx:1019 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "multisig.file.saveApproval": {
+   "en": "Save the approval",
+   "where": [
+    "src/screens/MultisigScreen.tsx:1313 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.outcome.pending": {
+   "en": "Not confirmed yet: the chain still shows the previous owner. It may still be included; check again later.",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:664 literal (outcomeText)"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.title": {
+   "en": "Change owner",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:119 literal",
+    "src/screens/OwnerRotationScreen.tsx:513 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.notChecked": {
+   "en": "Not checked",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:310 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.currentOwnerSigns": {
+   "en": "Current owner (signs this change)",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:322 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.recoveredKernel": {
+   "en": "Recovered Kernel account (address stays the same)",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:325 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.kernel": {
+   "en": "Kernel smart account (address stays the same)",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:325 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.backup.title": {
+   "en": "Back up the updated recovery record",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:338 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.sent": {
+   "en": "Owner change sent to the bundler",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:362 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.bundling": {
+   "en": "Bundling… waiting for the receipt, then reading the owner on-chain.",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:375 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.checkAgain": {
+   "en": "Check again",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:394 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.backupNow": {
+   "en": "Back up the updated recovery record now: it lists the new owner, and a wallet restored from your phrase may need it to find this account.",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:411 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.noRecord": {
+   "en": "No record",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:418 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.noRecordBody": {
+   "en": "There is no recovery record for this account on this device.",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:418 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.notRead": {
+   "en": "Not read",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:419 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.confirm.title": {
+   "en": "Change the owner key?",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:450 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.currentStops": {
+   "en": "Current owner (stops working for this account)",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:452 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.newOwner": {
+   "en": "New owner (one of your accounts)",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:454 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.warning": {
+   "en": "The current owner key stops working for this account immediately: once the change is included, operations signed by it are refused. Nobody can undo this except the new owner (by changing the owner again) or enough guardians (by a recovery).",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:459 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.guardiansRemoved": {
+   "en": "The guardians are removed in the same operation: afterwards nobody can recover this account with guardians, and they can no longer sign messages as the account.",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:462 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.guardiansStay": {
+   "en": "The guardians stay as they are. Together they can still replace the owner — including the new one.",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:468 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.op2": {
+   "en": "2 calls from your account to the owner validator: onUninstall, then onInstall(new owner)",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:493 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.signedCurrent": {
+   "en": "Signed by the current owner key as the account's root validator.",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:495 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.changeKey": {
+   "en": "Change the owner key",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:534 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.unfinished": {
+   "en": "Unfinished owner changes",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:548 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.unfinishedNote": {
+   "en": "The app was closed before these were confirmed. Check reads the owner on-chain and finishes the change (or tells you it is still pending).",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:550 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.checkFinish": {
+   "en": "Check and finish",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:559 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.forgetNever": {
+   "en": "Forget (only if it never went through)",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:565 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.forget.title": {
+   "en": "Forget this owner change?",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:570 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.forget.body": {
+   "en": "Only allowed while the chain still shows the previous owner. The recovery record goes back to the previous owner.",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:571 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.newOwnerTitle": {
+   "en": "New owner",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:589 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.choose": {
+   "en": "Choose which of your accounts’ keys will own this account.",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:590 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.currentSuffix": {
+   "en": " (current owner)",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:600 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.chosen": {
+   "en": "Chosen",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:608 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.makeNew": {
+   "en": "Make this the new owner",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:608 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.onlyOne": {
+   "en": "This wallet has only one account. Add another account (Settings → Accounts) to hand this account to it.",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:621 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.alsoRemove": {
+   "en": "Also remove the guardians in the same operation (otherwise they stay unchanged and can still replace the new owner)",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:627 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.alsoRemoveShort": {
+   "en": "Also remove the guardians in the same operation",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:631 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.reset.body": {
+   "en": "This only clears what this device remembers. Passkeys installed in your smart accounts stay installed; remove them on this screen first if you no longer want them.",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.sent.install": {
+   "en": "Passkey install sent to the bundler",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.sent.remove": {
+   "en": "Passkey removal sent to the bundler",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.sent.test": {
+   "en": "Passkey test operation sent to the bundler",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.localState.precompile": {
+   "en": " · P-256 precompile",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:742 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.localState.daimo": {
+   "en": " · Daimo verifier",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:742 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.testNotSent": {
+   "en": "Passkey test not sent",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:348 literal",
+    "src/screens/PasskeyScreen.tsx:398 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.reset.title": {
+   "en": "Reset the saved passkey details?",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:481 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.row.owner": {
+   "en": "Owner account (adds and removes the passkey)",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:499 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.row.kernel": {
+   "en": "Kernel smart account (address unchanged)",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:501 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.signedByPasskey": {
+   "en": "Signed by the passkey only; your recovery phrase was not used.",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:515 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.notIncluded": {
+   "en": "Not included within two minutes. It may still be included; this screen reads the status from the chain.",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:533 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.estimatePassed": {
+   "en": "Bundler gas estimate passed (eth_estimateUserOperationGas).",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:564 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.add.title": {
+   "en": "Add this passkey to your smart account?",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:580 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.row.publicKey": {
+   "en": "Passkey public key (P-256)",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:585 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.row.credentialId": {
+   "en": "Credential id",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:586 literal",
+    "src/screens/PasskeyScreen.tsx:737 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.row.validator": {
+   "en": "Validator module",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:588 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.row.signatureCheck": {
+   "en": "Signature check",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:595 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.precompile": {
+   "en": "P-256 precompile (0x100) on this chain",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:596 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.daimo": {
+   "en": "Daimo P-256 verifier contract (no precompile here)",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:596 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.daimoGas": {
+   "en": "Each passkey operation then costs roughly 315,000 more gas.",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:597 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.syncWarning": {
+   "en": "Your phone may sync this passkey to your other devices (iCloud Keychain / Google Password Manager); any device that has it can sign for the smart account.",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:602 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.signedByRoot": {
+   "en": "Signed by your account key (recovery phrase) as the account's root validator.",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:609 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.add": {
+   "en": "Add passkey",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:617 literal",
+    "src/screens/PasskeyScreen.tsx:748 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.test.title": {
+   "en": "Test the passkey",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:640 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.row.testOp": {
+   "en": "Test operation",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:643 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.phraseNotUsed": {
+   "en": "Your recovery phrase is not used.",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:648 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.signAndSend": {
+   "en": "Sign with passkey and send",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:654 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.remove.title": {
+   "en": "Remove the passkey",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:675 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.remove.calls": {
+   "en": "2 calls to your own account: uninstallValidation for the passkey validator, then revoke its access",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:679 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.remove.signedBy": {
+   "en": "Signed by your account key (recovery phrase). Afterwards the passkey can no longer sign for this account.",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:680 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.remove": {
+   "en": "Remove passkey",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:688 literal",
+    "src/screens/PasskeyScreen.tsx:753 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.waitingPrompt": {
+   "en": "Waiting for the passkey prompt…",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:725 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "common.status": {
+   "en": "Status",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:731 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.row.rpId": {
+   "en": "Relying party (rpId)",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:738 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.row.added": {
+   "en": "Added",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:212 literal",
+    "src/screens/PasskeyScreen.tsx:740 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.test": {
+   "en": "Test passkey",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:751 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.wipeNote": {
+   "en": "Wiping this wallet forgets the passkey details on this device, but the passkey stays installed in your smart account and stays in your phone’s passkey list. Remove it here first if you no longer want it. A restored wallet can still remove an installed passkey (the recovery phrase controls the account).",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:754 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.reset": {
+   "en": "Reset saved passkey details",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:756 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "paymentRequest.title": {
+   "en": "Payment request",
+   "where": [
+    "src/components/PaymentRequestViews.tsx:37 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "paymentRequest.request.hint": {
+   "en": "Builds a payment request with an amount, shown as a QR code and as a link",
+   "where": [
+    "src/components/PaymentRequestViews.tsx:202 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "paymentRequest.labelField": {
+   "en": "Label (optional, for example your name)",
+   "where": [
+    "src/components/PaymentRequestViews.tsx:240 literal",
+    "src/components/PaymentRequestViews.tsx:241 jsx",
+    "src/components/PaymentRequestViews.tsx:244 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "paymentRequest.noteField": {
+   "en": "Note (optional)",
+   "where": [
+    "src/components/PaymentRequestViews.tsx:251 literal",
+    "src/components/PaymentRequestViews.tsx:251 jsx",
+    "src/components/PaymentRequestViews.tsx:253 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "paymentRequest.qrLabel": {
+   "en": "QR code of this payment request",
+   "where": [
+    "src/components/PaymentRequestViews.tsx:275 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "paymentRequest.copyLink": {
+   "en": "Copy request link",
+   "where": [
+    "src/components/PaymentRequestViews.tsx:283 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "paymentRequest.shareLink": {
+   "en": "Share request link",
+   "where": [
+    "src/components/PaymentRequestViews.tsx:296 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "proof.noAccount": {
+   "en": "No Ethereum account is available.",
+   "where": [
+    "src/screens/ProveOwnershipScreen.tsx:116 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "proof.yourProof": {
+   "en": "Your proof",
+   "where": [
+    "src/screens/ProveOwnershipScreen.tsx:169 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "proof.address": {
+   "en": "Address",
+   "where": [
+    "src/screens/ProveOwnershipScreen.tsx:170 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "proof.signedAs": {
+   "en": "Signed as",
+   "where": [
+    "src/screens/ProveOwnershipScreen.tsx:173 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "proof.yourAccount": {
+   "en": "Your account",
+   "where": [
+    "src/screens/ProveOwnershipScreen.tsx:176 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "proof.signature": {
+   "en": "Signature",
+   "where": [
+    "src/screens/ProveOwnershipScreen.tsx:183 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "proof.copy": {
+   "en": "Copy proof",
+   "where": [
+    "src/screens/ProveOwnershipScreen.tsx:186 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "proof.share": {
+   "en": "Share proof",
+   "where": [
+    "src/screens/ProveOwnershipScreen.tsx:193 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "proof.noSecret": {
+   "en": "The proof contains no secret: only the message, your address and the signature. Copied text can be read by other apps.",
+   "where": [
+    "src/screens/ProveOwnershipScreen.tsx:200 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "proof.signAnother": {
+   "en": "Sign another",
+   "where": [
+    "src/screens/ProveOwnershipScreen.tsx:204 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "proof.title": {
+   "en": "Prove you own an address",
+   "where": [
+    "src/screens/ProveOwnershipScreen.tsx:218 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "proof.intro": {
+   "en": "Sign a challenge that someone gave you — a code from a support desk, an exchange or a verifier — or write your own statement. Anyone can then check the signature against your address. Signing costs nothing and moves no funds.",
+   "where": [
+    "src/screens/ProveOwnershipScreen.tsx:220 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "proof.warning": {
+   "en": "Only sign challenges you hold yourself. Never paste something a stranger sends you. Logins to websites go through WalletConnect, where the wallet checks which site is asking; this screen refuses them unless you type the site yourself.",
+   "where": [
+    "src/screens/ProveOwnershipScreen.tsx:225 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "proof.ownershipOf": {
+   "en": "Prove ownership of",
+   "where": [
+    "src/screens/ProveOwnershipScreen.tsx:230 literal",
+    "src/screens/ProveOwnershipScreen.tsx:230 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "proof.thisAccount": {
+   "en": "This account",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:321 literal",
+    "src/screens/ApproveRecoveryScreen.tsx:479 literal",
+    "src/screens/ProveOwnershipScreen.tsx:233 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "proof.challenge": {
+   "en": "Challenge",
+   "where": [
+    "src/screens/ProveOwnershipScreen.tsx:260 literal",
+    "src/screens/ProveOwnershipScreen.tsx:260 jsx",
+    "src/screens/ProveOwnershipScreen.tsx:262 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "proof.challengePlaceholder": {
+   "en": "Paste or type the challenge",
+   "where": [
+    "src/screens/ProveOwnershipScreen.tsx:268 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "proof.writeOne": {
+   "en": "Write one for me",
+   "where": [
+    "src/screens/ProveOwnershipScreen.tsx:287 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "proof.site": {
+   "en": "Site (only for a website sign-in message)",
+   "where": [
+    "src/screens/ProveOwnershipScreen.tsx:297 literal",
+    "src/screens/ProveOwnershipScreen.tsx:297 jsx",
+    "src/screens/ProveOwnershipScreen.tsx:299 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "proof.sign": {
+   "en": "Sign proof",
+   "where": [
+    "src/screens/ProveOwnershipScreen.tsx:317 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "proof.whatIsSigned": {
+   "en": "What is signed is exactly the text above (EIP-191 personal message). You confirm with your fingerprint, face or device passcode first.",
+   "where": [
+    "src/screens/ProveOwnershipScreen.tsx:320 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "records.file.dialogTitle": {
+   "en": "Save the recovery record",
+   "where": [
+    "src/components/RecordFileActions.tsx:119 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.fresh.body": {
+   "en": "A new account named “Recovered account” is added to this wallet and made active. Its key will become the owner of the recovered account. The app returns to Home; open “Recover an account with guardians” again to continue.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:196 literal (three joined pieces)"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.attachedNotUpdated.body": {
+   "en": "The account is attached, but its recovery record could not be extended: the recovery transaction was not found in recent blocks and no hash was pasted. The record still shows the previous owner.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:394 literal (two joined pieces)"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.searchNone": {
+   "en": "No verified accounts in recent blocks. Older recoveries need the recovery record or the address.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:453 template (no candidates)"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.currentOwnerOther": {
+   "en": "Current owner (not this wallet)",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:699 literal (label)"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.stage.collecting": {
+   "en": "Waiting for guardians’ approvals.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:816 literal (StageLine)"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.stage.readyToApprove": {
+   "en": "Enough approvals: send them on-chain to start the delay.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:818 literal (StageLine)"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.stage.readyToSubmit": {
+   "en": "Ready: a guardian can submit the recovery now.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:822 literal (StageLine)"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.stage.recovered": {
+   "en": "Recovered: this wallet’s account is now the owner.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:824 literal (StageLine)"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.stage.vetoed": {
+   "en": "The current owner VETOED this recovery. It can never execute. Talk to your guardians before starting over.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:826 literal (StageLine)"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.risk": {
+   "en": "Read this first: your heir can sign messages AS THIS ACCOUNT from the moment you add them — not after the delay. Those signatures can move your tokens: with one signature the heir can give itself an allowance on this account’s USDC (USDC’s permit accepts the account’s signatures) or move any token you have approved to Permit2, and then take it. They also work for sign-in requests and off-chain orders. The delay and your veto protect only the change of owner, never these signatures. Add as heir only someone you would trust with everything in this account today.",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:84 constant",
+    "src/screens/GuardiansScreen.tsx:834 constant",
+    "src/screens/InheritanceScreen.tsx:387 constant",
+    "src/screens/RecoverAccountScreen.tsx:112 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.heirSide": {
+   "en": "Inheritance (demonstration): you are the heir. The takeover uses the guardian recovery steps: start the request from the account that should become the new owner, approve it with your heir address, wait out the delay, then submit it with your heir address. The current owner can veto it until it executes.",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:85 constant",
+    "src/screens/RecoverAccountScreen.tsx:113 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.heirNewOwner": {
+   "en": "The new owner must be an account other than your heir address: the wallet refuses a guardian or heir as the new owner.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:114 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.titleHeir": {
+   "en": "Take over as heir",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:142 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.title": {
+   "en": "Recover an account",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:142 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.fresh.title": {
+   "en": "Use a fresh account?",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:195 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.alreadyAdded": {
+   "en": "Already added",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:212 literal",
+    "src/screens/RecoverAccountScreen.tsx:320 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.approvalRejected": {
+   "en": "Approval not accepted",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:326 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.attachedNotUpdated": {
+   "en": "Attached; record not updated",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:393 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.notAttached": {
+   "en": "Not attached",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:400 literal",
+    "src/screens/RecoverAccountScreen.tsx:682 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.attached": {
+   "en": "Recovered account attached",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:410 literal",
+    "src/screens/RecoverAccountScreen.tsx:474 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.recordSaved": {
+   "en": "Record saved",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:410 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.itsOwner": {
+   "en": "its owner account",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:413 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.derivable": {
+   "en": "This account is derivable from your recovery phrase; the record is kept for its history and guardians.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:415 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.notImported": {
+   "en": "Not imported",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:419 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.forget.title": {
+   "en": "Forget this recovery?",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:426 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.forget.body": {
+   "en": "Only this device forgets it. Approvals already sent on-chain stay there; nothing else changes.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:427 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.keep": {
+   "en": "Keep",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:573 literal",
+    "src/screens/RecoverAccountScreen.tsx:429 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.searching": {
+   "en": "Searching the last ~9,000 blocks…",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:447 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.newOwner": {
+   "en": "New owner (this wallet's account)",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:464 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.backupNow": {
+   "en": "Back up the updated recovery record now (it lists the new owner):",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:479 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.recordCaption": {
+   "en": "Recovery record",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:467 literal",
+    "src/screens/GuardiansScreen.tsx:895 jsx",
+    "src/screens/OwnerRotationScreen.tsx:342 literal",
+    "src/screens/RecoverAccountScreen.tsx:481 literal",
+    "src/screens/RecoverAccountScreen.tsx:483 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.noRecord": {
+   "en": "No recovery record exists for this account on this device. Write down its address somewhere safe.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:487 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.handOver": {
+   "en": "To hand this account to another of your accounts (for example the one you normally use), use Change owner. The address stays the same.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:491 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.changeOwner": {
+   "en": "Change owner…",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:950 literal",
+    "src/screens/RecoverAccountScreen.tsx:494 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.sendApprovals.title": {
+   "en": "Send the guardians’ approvals on-chain?",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:504 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.newWalletPays": {
+   "en": "Anyone may send the guardians’ approvals to the guardian contract; the wallet sends them from this account’s own address, so this account pays the network fee in ETH (it needs a little ETH first). No key of the recovered account is involved.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:505 constant",
+    "src/screens/RecoverAccountScreen.tsx:601 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.fromPays": {
+   "en": "From (pays the fee)",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:506 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.toGuardian": {
+   "en": "To (guardian contract)",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:507 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.call": {
+   "en": "Call",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:509 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.yourBalance": {
+   "en": "Your balance",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:514 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.gasPassed": {
+   "en": "Gas estimate passed (eth_estimateGas simulated the call).",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:515 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.sendApprovals": {
+   "en": "Send approvals",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:524 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.proposalId": {
+   "en": "Proposal id",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:371 literal",
+    "src/screens/ApproveRecoveryScreen.tsx:446 literal",
+    "src/screens/GuardiansScreen.tsx:863 literal",
+    "src/screens/RecoverAccountScreen.tsx:542 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.recoveredAttach": {
+   "en": "The account’s owner is now this wallet’s account. Attach it to use it here. The wallet looks up the recovery transaction in recent blocks; if it is older, paste the transaction or UserOperation hash the guardian showed you (optional).",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:553 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.opHashLabel": {
+   "en": "UserOperation or transaction hash, optional",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:557 literal",
+    "src/screens/RecoverAccountScreen.tsx:559 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.useRecovered": {
+   "en": "Use this recovered account",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:567 literal",
+    "src/screens/RecoverAccountScreen.tsx:653 literal",
+    "src/screens/RecoverAccountScreen.tsx:673 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.step1": {
+   "en": "1. Send this request to your guardians",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:579 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.step1Note": {
+   "en": "Show the QR code in person, or share the text on a channel your guardians trust. They check the new owner address with you and approve in their wallet.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:581 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.requestCaption": {
+   "en": "Recovery request (with the approvals so far)",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:584 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.pasteApproval": {
+   "en": "Paste a guardian's approval (or a 65-byte signature from another wallet)",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:590 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.scanApproval": {
+   "en": "Scan the approval QR code your guardian shows you.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:592 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.step3": {
+   "en": "3. Send the approvals on-chain",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:600 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.reviewApproval": {
+   "en": "Review the approval transaction",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:602 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.guardianSubmits": {
+   "en": "The final recovery operation must be signed by one of the guardians (the guardian contract accepts it only with a guardian’s signature), so a guardian submits it from their wallet: “Approve a recovery” → scan the request → Submit. The account pays that operation’s gas from its own balance.",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:493 constant",
+    "src/screens/RecoverAccountScreen.tsx:611 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.forget": {
+   "en": "Forget this recovery",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:632 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.restore.title": {
+   "en": "Restore from a recovery record",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:642 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.ownerOnChain": {
+   "en": "Owner on-chain",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:644 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.ownersRecorded": {
+   "en": "Owners recorded",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:645 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.recordMatches": {
+   "en": "The record matches the chain ✓",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:647 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.saveRecord": {
+   "en": "Save the record",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:653 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.alreadyYours": {
+   "en": "This account is already yours",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:667 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.confirm.title": {
+   "en": "Recover this account?",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:694 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.accountToRecover": {
+   "en": "Account to recover",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:695 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.stepsNoDelay": {
+   "en": "Steps: your guardians approve; then a guardian submits the change. With no delay it takes effect at once.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:712 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.noRecordGiven": {
+   "en": "No recovery record was given, so the account’s history cannot be recorded. If you have its record (or the original owner address), go back and add it.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:717 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.createRequest": {
+   "en": "Create the recovery request",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:721 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.intro": {
+   "en": "For a Kernel smart account whose recovery phrase is lost: its guardians can make a key of THIS wallet the new owner. (If you still have the old phrase, import it instead — no guardians needed.)",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:733 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.addedForRecovery": {
+   "en": "This account was added for the recovery. Continue below.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:739 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.useFresh": {
+   "en": "Use a fresh account for this (recommended)",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:742 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.lostAccount": {
+   "en": "The lost account",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:748 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.lostAddress": {
+   "en": "Lost account address",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:749 literal",
+    "src/screens/RecoverAccountScreen.tsx:751 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.addressPlaceholder": {
+   "en": "Account address (0x…)",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:754 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.orRecord": {
+   "en": "Or its recovery record (recommended — it keeps the history):",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:760 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.pasteRecord": {
+   "en": "Paste or scan the recovery record",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:764 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.recordPlaceholder": {
+   "en": "Record text (JSON)",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:765 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.scanRecord": {
+   "en": "Scan the recovery record QR code you saved.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:766 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.importFile": {
+   "en": "Import from file (.json)",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:769 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.noRecordOptional": {
+   "en": "No record? Optional: the account’s ORIGINAL owner address, so the wallet can rebuild its record.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:775 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.originalOwner": {
+   "en": "Original owner address, optional",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:777 literal",
+    "src/screens/RecoverAccountScreen.tsx:779 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.check": {
+   "en": "Check the account",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:796 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.elsewhere": {
+   "en": "Already recovered elsewhere?",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:801 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.search": {
+   "en": "Search recent blocks",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:805 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recovery.tradeOff": {
+   "en": "Guardians are a trade-off, not a safety guarantee. They let people you choose replace the key that controls this account if you lose your recovery phrase — which also means that, together, they could take the account without you.",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:652 constant",
+    "src/screens/GuardiansScreen.tsx:819 constant",
+    "src/components/RecoveryViews.tsx:117 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "recovery.trust.anyKey": {
+   "en": "Enough guardians together can make ANY key the owner of this account. They can also replace the guardian list itself as part of a recovery.",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
+  },
+  "recovery.trust.signMessages": {
+   "en": "Guardians can sign messages AS THIS ACCOUNT from the moment they are installed — token permits (for example Permit2), off-chain orders and sign-in requests — with no delay and no veto, because the account accepts message signatures from every installed module. The recovery delay protects only the change of owner, not these signatures.",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
+  },
+  "recovery.trust.choose": {
+   "en": "Choose guardians who would never collude, keep their keys apart from yours, and never add the key that controls this account (the wallet refuses it).",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
+  },
+  "recovery.qrTooLarge": {
+   "en": "Too large for a single QR code — use Share or Copy below instead.",
+   "where": [
+    "src/components/RecoveryViews.tsx:173 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "recovery.share": {
+   "en": "Share…",
+   "where": [
+    "src/components/RecoveryViews.tsx:214 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recovery.copiedNoSecrets": {
+   "en": "Copied — note that the clipboard can be read by other apps. This text contains no secrets.",
+   "where": [
+    "src/components/RecoveryViews.tsx:237 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "recovery.guardian": {
+   "en": "Guardian",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:659 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "recovery.heir": {
+   "en": "Heir",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:836 literal",
+    "src/screens/InheritanceScreen.tsx:470 literal",
+    "src/screens/InheritanceScreen.tsx:537 jsx",
+    "src/screens/InheritanceScreen.tsx:681 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "recovery.heirs": {
+   "en": "Heirs",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:836 literal",
+    "src/screens/InheritanceScreen.tsx:470 literal",
+    "src/screens/InheritanceScreen.tsx:660 jsx",
+    "src/screens/InheritanceScreen.tsx:681 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "sessions.startRecurring": {
+   "en": "Start recurring payment",
+   "where": [
+    "src/screens/SessionsScreen.tsx:2276 pieces"
+   ],
+   "base": "44c7e43"
+  },
+  "sessions.startSubscription": {
+   "en": "Start subscription",
+   "where": [
+    "src/screens/SessionsScreen.tsx:2276 pieces"
+   ],
+   "base": "44c7e43"
+  },
+  "sessions.feeBudget.unknown": {
+   "en": "The fee budget could not be suggested: the network fee is not known yet. Enter a budget by hand.",
+   "where": [
+    "src/screens/SessionsScreen.tsx:1060 literal",
+    "src/screens/SessionsScreen.tsx:1397 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "sessions.revokedForgotten": {
+   "en": "Revoked and forgotten",
+   "where": [
+    "src/screens/SessionsScreen.tsx:1943 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "sessions.subscriptionWord": {
+   "en": "Subscription",
+   "where": [
+    "src/screens/SessionsScreen.tsx:2181 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "sessions.subscriptionQr.caption": {
+   "en": "Subscription key and terms (JSON) for the merchant's keeper.",
+   "where": [
+    "src/screens/SessionsScreen.tsx:2182 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "sessions.recurring.startsWhen": {
+   "en": "The schedule starts when you tap Start recurring payment, not when this screen opened: the dates above move forward by the time you spend here, and the final dates are shown once the bundler accepts the set-up. The first payment is due right away.",
+   "where": [
+    "src/screens/SessionsScreen.tsx:2276 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "sessions.subscription.startsWhen": {
+   "en": "The subscription starts when you tap Start subscription, not when this screen opened: the dates above move forward by the time you spend here, and the final dates are shown once the bundler accepts the install.",
+   "where": [
+    "src/screens/SessionsScreen.tsx:2276 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "sessions.recurring.audit": {
+   "en": "Recurring payments use ZeroDev’s ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, GasPolicy and RateLimitPolicy. No published security audit names these modules, so treat recurring payments as experimental with real funds.",
+   "where": [
+    "src/screens/SessionsScreen.tsx:2296 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "sessions.subscription.audit": {
+   "en": "Subscriptions use ZeroDev’s ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, GasPolicy and RateLimitPolicy. No published security audit names these modules, so treat subscriptions as experimental with real funds.",
+   "where": [
+    "src/screens/SessionsScreen.tsx:2296 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "sessions.customPeriod.label": {
+   "en": "Custom period length",
+   "where": [
+    "src/screens/DcaViews.tsx:204 literal",
+    "src/screens/DcaViews.tsx:206 literal",
+    "src/screens/SessionsScreen.tsx:2523 literal",
+    "src/screens/SessionsScreen.tsx:2525 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "sessions.selector.placeholder": {
+   "en": "0xa9059cbb or transfer(address,uint256)",
+   "where": [
+    "src/screens/SessionsScreen.tsx:2719 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "staking.notice.approvalConfirmed": {
+   "en": "Approval confirmed. The action was quoted again after the approval; these are the final numbers.",
+   "where": [
+    "src/screens/StakingScreen.tsx:555 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "staking.request.finalized": {
+   "en": "Finalized: ready to claim.",
+   "where": [
+    "src/screens/StakingViews.tsx:179 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "staking.request.waiting": {
+   "en": "Waiting in Lido’s queue.",
+   "where": [
+    "src/screens/StakingViews.tsx:179 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "subscriptionKey.dialogTitle": {
+   "en": "Send the subscription key to the merchant",
+   "where": [
+    "src/components/SubscriptionKeyHandover.tsx:61 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "swap.notice.refreshedPrices": {
+   "en": "The quote was older than 60 seconds, so it was refreshed with current prices. Review the updated numbers before continuing.",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
+  },
+  "swap.error.differentContract": {
+   "en": "The refreshed quote uses a different swap contract than the one just approved. Start the swap again to review the new approval.",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
+  },
+  "swap.notice.approvalConfirmed": {
+   "en": "Approval confirmed. The quote was refreshed after the approval — these are the final numbers.",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
+  },
+  "swap.notice.refreshedChecked": {
+   "en": "The quote was older than 60 seconds, so it was refreshed and re-checked. Review the updated numbers, then confirm again.",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
+  },
+  "swap.notice.refreshedEstimated": {
+   "en": "The quote was older than 60 seconds, so it was refreshed and re-estimated. Review the updated numbers, then confirm again.",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
+  },
+  "swap.error.pickReceive": {
+   "en": "Pick an asset to receive.",
+   "where": [
+    "src/screens/SwapScreen.tsx:592 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "swap.error.invalidInput": {
+   "en": "Invalid input.",
+   "where": [
+    "src/screens/SwapScreen.tsx:604 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "swap.error.quoteFailed": {
+   "en": "The quote request failed.",
+   "where": [
+    "src/screens/SwapScreen.tsx:617 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "swap.error.refreshFailed": {
+   "en": "The quote refresh failed.",
+   "where": [
+    "src/screens/SwapScreen.tsx:646 literal",
+    "src/screens/SwapScreen.tsx:822 literal",
+    "src/screens/SwapScreen.tsx:920 literal",
+    "src/screens/SwapScreen.tsx:1581 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "swap.error.postApprovalFailed": {
+   "en": "The post-approval quote failed.",
+   "where": [
+    "src/screens/SwapScreen.tsx:775 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "swap.slippage.customLabel": {
+   "en": "Custom maximum slippage in basis points",
+   "where": [
+    "src/screens/SwapScreen.tsx:1767 literal",
+    "src/screens/SwapScreen.tsx:1769 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.withSend.body": {
+   "en": "Nothing is signed now. Your next send with \"Send from smart account\" turned on will carry the EIP-7702 authorization, and its confirm screen will say so. You can cancel before then.",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.withSend.hint": {
+   "en": "No transaction now: the authorization rides on your next smart-account send and the bundler includes it. Gas is paid from this account (or a configured paymaster).",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.status.plain": {
+   "en": "Regular account (no code)",
+   "where": [
+    "src/wallet/delegation.ts:407 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.status.kernel": {
+   "en": "Upgraded to Kernel v3.3",
+   "where": [
+    "src/wallet/delegation.ts:409 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.status.contract": {
+   "en": "This address holds contract code that is not an EIP-7702 delegation",
+   "where": [
+    "src/wallet/delegation.ts:413 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.withSend.title": {
+   "en": "Upgrade with the next smart-account send?",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:128 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.sent.upgrade": {
+   "en": "Upgrade transaction broadcast. Smart-account sends from this account now use it at its own address.",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:272 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.sent.revoke": {
+   "en": "Revocation broadcast. Smart-account sends from this account use the network’s smart-account type again.",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:273 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.waitingInclusion": {
+   "en": "Waiting for inclusion…",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:284 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.rereading": {
+   "en": "re-reading…",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:289 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.includedFailed": {
+   "en": "The transaction was included but failed. Check the status below before trying again.",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:294 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.notIncluded": {
+   "en": "Not included within two minutes. It may still be included; the status on the previous screen is read from the chain.",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:299 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.nowWithTx": {
+   "en": "Upgrade now with a transaction",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:330 literal",
+    "src/screens/UpgradeAccountScreen.tsx:486 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.revoke": {
+   "en": "Revoke upgrade",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:330 literal",
+    "src/screens/UpgradeAccountScreen.tsx:396 literal",
+    "src/screens/UpgradeAccountScreen.tsx:517 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.row.account": {
+   "en": "Account (sends and signs)",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:333 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.row.newCodeDelegate": {
+   "en": "New code at your address (delegate)",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:335 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.row.newCode": {
+   "en": "New code at your address",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:335 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.row.none": {
+   "en": "None — the delegation is removed (zero address)",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:336 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.row.currentStatus": {
+   "en": "Current status",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:340 literal",
+    "src/screens/UpgradeAccountScreen.tsx:422 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.noSimulation.upgrade": {
+   "en": "No pre-flight simulation: this transaction installs code at your address, and a simulation would run against the code that is there now, so it could not show what the upgrade does. The transaction sends 0 ETH to yourself; only the network fee is spent.",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:382 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.noSimulation.revoke": {
+   "en": "No pre-flight simulation: this transaction removes the code at your address before its call runs, and a simulation would run against the code that is there now, so it could not show what removing it does. The transaction sends 0 ETH to yourself; only the network fee is spent.",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:382 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.revokeNote": {
+   "en": "Undoing the upgrade is a transaction from this account that sets its code back to none (an EIP-7702 authorization for the zero address). It costs a normal network fee in ETH (about 37,000 gas on Sepolia) and cannot be sponsored, because the account itself must send it.",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:386 constant",
+    "src/screens/UpgradeAccountScreen.tsx:515 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.confirm": {
+   "en": "Upgrade account",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:396 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.testnetSuffix": {
+   "en": " · TESTNET",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:445 literal",
+    "src/screens/InheritanceScreen.tsx:392 literal",
+    "src/screens/OwnerRotationScreen.tsx:320 literal",
+    "src/screens/PasskeyScreen.tsx:497 literal",
+    "src/screens/UpgradeAccountScreen.tsx:412 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.row.delegate": {
+   "en": "Kernel v3.3 delegate",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:419 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.notReadYet": {
+   "en": "not read yet",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:427 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.pendingNotDeployed": {
+   "en": "An upgrade is pending for this account on this network, but the Kernel v3.3 code it points to is not deployed here. Cancel it so no smart-account send carries it.",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:454 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.cancelPending": {
+   "en": "Cancel pending upgrade",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:455 literal",
+    "src/screens/UpgradeAccountScreen.tsx:467 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.pendingNote": {
+   "en": "Pending: your next send with \"Send from smart account\" on will carry the upgrade. Its confirm screen says so before anything is signed.",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:464 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.withSend": {
+   "en": "Upgrade with the next smart-account send",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:472 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.needsBundler": {
+   "en": "Needs a verified bundler for this network (Settings → Account Abstraction).",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:481 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.notUsedYet": {
+   "en": "This account is upgraded on-chain, but smart-account sends do not use it yet on this device.",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:501 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.useUpgraded": {
+   "en": "Use this upgraded account for smart-account sends",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:505 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.proposal.smartSignsMessages": {
+   "en": "Messages and logins are signed with ERC-1271 by the smart account (ERC-6492-wrapped while it is not deployed); dApps that only accept plain account signatures will reject them.",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.smartSigning.wrapped": {
+   "en": "; ERC-6492-wrapped if the account is not deployed yet",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1354 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.batch.atomic": {
+   "en": ", atomic required",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1430 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "sessions.preset.10min": {
+   "en": "10 minutes",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
+  },
+  "sessions.preset.1h": {
+   "en": "1 hour",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
+  },
+  "sessions.preset.24h": {
+   "en": "24 hours",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.error.permissionsKernelOnly": {
+   "en": "Permission requests are served only on Kernel smart-account connections.",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:141 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.error.accountUnavailable": {
+   "en": "Wallet account unavailable.",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:151 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.error.batchesSmartOnly": {
+   "en": "Batches are only served on smart-account connections.",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:153 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.error.bundlerEstimate": {
+   "en": "The bundler could not estimate this operation (it would fail or cannot be sent).",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:418 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.sent.waitingReceipt": {
+   "en": "Waiting for the UserOperation receipt. The bundle transaction appears here once the operation is included.",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:635 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.proposal.title": {
+   "en": "Connection request",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:727 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.proposal.chains": {
+   "en": "Requested chains",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:734 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.proposal.noneSpecified": {
+   "en": "none specified",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:736 literal",
+    "src/components/WcApprovalSheet.tsx:742 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.proposal.methods": {
+   "en": "Requested methods",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:741 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.proposal.checkingSmart": {
+   "en": "Checking for a smart account…",
+   "where": [
+    "src/screens/ProveOwnershipScreen.tsx:251 jsx",
+    "src/components/WcApprovalSheet.tsx:746 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.proposal.connectAs": {
+   "en": "Connect as",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:749 literal",
+    "src/components/WcApprovalSheet.tsx:749 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.proposal.regular": {
+   "en": "Regular account (EOA)",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:751 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.proposal.smartAddress": {
+   "en": "Smart account address",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:768 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.proposal.smartSees": {
+   "en": "The dApp sees the smart account (it may not be deployed yet — that is fine; it deploys with its first transaction). Transactions and batches (ERC-5792) run as UserOperations paid from the smart account.",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:770 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.proposal.simpleNoSign": {
+   "en": "This smart account type (SimpleAccount) cannot sign messages: it has no ERC-1271 support. Logins (sign-in with Ethereum) and every message or typed-data signature request from this dApp will be refused. Connect with the regular account if the dApp needs signatures.",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:781 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.proposal.willConnectOn": {
+   "en": "Will connect on",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:797 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.proposal.willConnect": {
+   "en": "Will connect",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:800 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.proposal.willConnectAccount": {
+   "en": "Will connect account",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:805 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.proposal.approveShares": {
+   "en": "Approving shares this account's Ethereum address with this dApp and lets it send signature and transaction requests. The connection stays bound to this account: while another account is active, its requests are declined. Every request still needs your explicit approval here — nothing is ever signed automatically.",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:815 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.proposal.approve": {
+   "en": "Approve connection",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:830 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "common.reject": {
+   "en": "Reject",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:834 literal",
+    "src/components/WcApprovalSheet.tsx:976 literal",
+    "src/components/WcApprovalSheet.tsx:1108 literal",
+    "src/components/WcApprovalSheet.tsx:1296 literal",
+    "src/components/WcApprovalSheet.tsx:1530 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "common.decline": {
+   "en": "Decline",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:837 literal",
+    "src/components/WcApprovalSheet.tsx:1697 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.typed.title": {
+   "en": "Sign typed data",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:939 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.fromDapp": {
+   "en": "From dApp",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:940 literal",
+    "src/components/WcApprovalSheet.tsx:1031 literal",
+    "src/components/WcApprovalSheet.tsx:1270 literal",
+    "src/components/WcApprovalSheet.tsx:1420 literal",
+    "src/components/WcApprovalSheet.tsx:1606 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.signingAccount": {
+   "en": "Signing account",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:941 literal",
+    "src/components/WcApprovalSheet.tsx:1271 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.typed.exactly": {
+   "en": "Exactly what is signed",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:943 literal",
+    "src/components/WcApprovalSheet.tsx:943 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.typed.domain": {
+   "en": "Signing domain",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:945 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.typed.verifyingContract": {
+   "en": "Verifying contract",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:949 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.typed.type": {
+   "en": "Type",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:955 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.typed.message": {
+   "en": "Message",
+   "where": [
+    "src/screens/ProveOwnershipScreen.tsx:182 literal",
+    "src/components/WcApprovalSheet.tsx:956 literal",
+    "src/components/WcApprovalSheet.tsx:956 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.typed.warning": {
+   "en": "Typed-data signatures can authorize on-chain actions later (token permits, orders). Only approve if you understand what this dApp does with it.",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:967 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "common.sign": {
+   "en": "Sign",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:975 literal",
+    "src/components/WcApprovalSheet.tsx:1295 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.tx.title": {
+   "en": "Transaction request",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1012 jsx",
+    "src/components/WcApprovalSheet.tsx:1400 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.tx.sendingAccount": {
+   "en": "Sending account",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1032 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.tx.fetching": {
+   "en": "Fetching fee quote and simulating…",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1040 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.tx.approveSend": {
+   "en": "Approve & send",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1107 literal",
+    "src/components/WcApprovalSheet.tsx:1529 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.signWith": {
+   "en": "Sign with",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1201 literal",
+    "src/components/WcApprovalSheet.tsx:1201 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.signWith.accountKey": {
+   "en": "Account key (default)",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1203 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.signWith.passkey": {
+   "en": "This phone’s passkey",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1208 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.signWith.passkeyNote": {
+   "en": "The passkey signs as the smart account (ERC-1271 through the WebAuthn validator). A passkey prompt follows the approval.",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1214 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.message.title": {
+   "en": "Sign message",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1268 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.message.exactly": {
+   "en": "Message (exactly what is signed)",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1274 literal",
+    "src/components/WcApprovalSheet.tsx:1275 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.message.hex": {
+   "en": "Message (hex — not printable text)",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1274 literal",
+    "src/components/WcApprovalSheet.tsx:1275 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.message.note": {
+   "en": "Signing proves account ownership to the dApp (EIP-191). It costs nothing and moves no funds, but only sign messages from dApps you trust.",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1287 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.siwe.title": {
+   "en": "Sign-In with Ethereum (EIP-4361)",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1314 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.batch.sendingSmart": {
+   "en": "Sending smart account",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1423 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.batch.ownerSigns": {
+   "en": "Owner (signs)",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1424 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.batch.estimating": {
+   "en": "Asking the bundler to estimate the operation…",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1451 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.batch.sponsored": {
+   "en": "Sponsored — the smart account pays 0",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1470 literal",
+    "src/components/WcApprovalSheet.tsx:1676 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.batch.totalWorst": {
+   "en": "Total from the smart account (worst case)",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1476 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.batch.smartBalance": {
+   "en": "Smart account balance",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:562 literal",
+    "src/components/WcApprovalSheet.tsx:1481 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.batch.waitsForHash": {
+   "en": "The dApp expects a transaction hash, so after approving the wallet waits (up to two minutes) for the bundler to include the operation.",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1519 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.batch.approveSend": {
+   "en": "Approve & send batch",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1529 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.perm.title": {
+   "en": "Session permission request",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1594 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.perm.ownerSignsInstall": {
+   "en": "Owner (signs the install)",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1613 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.perm.erc7715Note": {
+   "en": "Only dApps that understand Kernel session keys can use this. ERC-7715 expects an ERC-7710 \"delegation manager\" in the answer; this wallet’s sessions are Kernel permissions instead (the dApp’s key signs operations for your account), so that field is left out and the dApp receives the Kernel permission details instead.",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1614 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.perm.narrow": {
+   "en": "Narrow this grant (optional)",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1624 literal",
+    "src/components/WcApprovalSheet.tsx:1624 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.perm.expiryAsRequested": {
+   "en": "Expiry as requested",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1635 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.perm.noAdjust": {
+   "en": "The dApp does not allow changes (isAdjustmentAllowed is false): grant exactly what is shown, or decline.",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1653 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.perm.revokeNote": {
+   "en": "You can revoke this session at any time in Settings → Session keys. The wallet answers the dApp only after the install is included on-chain (up to two minutes).",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1660 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.perm.grantInstall": {
+   "en": "Grant & install",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1696 literal"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.identity.approveAnyway": {
+   "en": "I understand the risk — let me approve anyway",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1739 constant"
+   ],
+   "base": "44c7e43"
+  },
+  "delegation.already.send": {
+   "en": "Your account is already upgraded (Kernel v3.3 at your own address, EIP-7702). This send carries no new delegation.",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
+  },
+  "delegation.already.swap": {
+   "en": "Your account is already upgraded (Kernel v3.3 at your own address, EIP-7702). This swap carries no new delegation.",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
+  },
+  "delegation.upgrades.send": {
+   "en": "This send also upgrades your account (EIP-7702 delegation to Kernel v3.3).",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
+  },
+  "delegation.upgrades.swap": {
+   "en": "This swap also upgrades your account (EIP-7702 delegation to Kernel v3.3).",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
+  },
+  "delegation.stays": {
+   "en": "Your address stays the same and your recovery phrase still controls it. You can undo the upgrade at any time from Upgrade this account.",
+   "where": [
+    "src/components/DelegationViews.tsx:46 jsx"
+   ],
+   "base": "44c7e43"
+  },
+  "limits.loosen.raises": {
+   "en": "raises the limit",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
+  },
+  "limits.loosen.shortens": {
+   "en": "shortens the time window",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
+  },
+  "limits.loosen.override": {
+   "en": "allows \"Send anyway\"",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
+  },
+  "limits.loosen.fees": {
+   "en": "stops counting network fees",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
+  },
+  "dca.startButton": {
+   "en": "Start recurring swap",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "44c7e43"
   }
  },
  "template": {
@@ -15876,6 +19926,1907 @@
     ""
    ],
    "base": "c6e0446"
+  },
+  "approvals.revokeAllowance": {
+   "en": "Revoke {symbol} allowance",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:513 template"
+   ],
+   "old": [
+    "Revoke ",
+    " allowance"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.worstCase": {
+   "en": "Worst case at {gwei} gwei max fee × {gas} gas; the actual fee is usually lower. Revoking is a normal transaction and costs this fee even though no tokens move.",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:540 pieces",
+    "src/screens/ApprovalsScreen.tsx:541 pieces"
+   ],
+   "old": [
+    "Worst case at ",
+    " gwei max fee × ",
+    " gas; the actual fee is usually lower. Revoking is a normal transaction and costs this fee even though no tokens move."
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.lastEvent": {
+   "en": "Last approval event in block {block}",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:719 pieces"
+   ],
+   "old": [
+    "Last approval event in block ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.skippedOne": {
+   "en": "{count} approval event had a non-standard format and was not used, so this list may be incomplete.",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "",
+    " approval event had a non-standard format and was not used, so this list may be incomplete."
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.skippedMany": {
+   "en": "{count} approval events had a non-standard format and were not used, so this list may be incomplete.",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "",
+    " approval events had a non-standard format and were not used, so this list may be incomplete."
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.showRevokedOne": {
+   "en": "Show {count} revoked or used-up approval",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:795 pieces",
+    "src/screens/ApprovalsScreen.tsx:800 pieces"
+   ],
+   "old": [
+    "Show ",
+    " revoked or used-up approval"
+   ],
+   "base": "44c7e43"
+  },
+  "approvals.showRevokedMany": {
+   "en": "Show {count} revoked or used-up approvals",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:795 pieces",
+    "src/screens/ApprovalsScreen.tsx:800 pieces"
+   ],
+   "old": [
+    "Show ",
+    " revoked or used-up approvals"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.confirm.body": {
+   "en": "You are approving that {newOwner} becomes the owner of {account}. Only continue if the account holder asked you and you checked the new owner address with them.",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:178 pieces"
+   ],
+   "old": [
+    "You are approving that ",
+    " becomes the owner of ",
+    ". Only continue if the account holder asked you and you checked the new owner address with them."
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.carriesOther": {
+   "en": "Carries {count} other guardian approval(s).",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:375 template"
+   ],
+   "old": [
+    "Carries ",
+    " other guardian approval(s)."
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.accountBalance": {
+   "en": "Account balance: {amount} {symbol}. You pay nothing.",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:380 template"
+   ],
+   "old": [
+    "Account balance: ",
+    " ",
+    ". You pay nothing."
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.giveApproval": {
+   "en": "Give this approval to the account holder (show the QR code, or share the text). It approves only proposal {proposal}.",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:406 pieces"
+   ],
+   "old": [
+    "Give this approval to the account holder (show the QR code, or share the text). It approves only proposal ",
+    "."
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.you": {
+   "en": "You ({name})",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "You (",
+    ")"
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.guardianN": {
+   "en": "Guardian {n}",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:409 pieces",
+    "src/screens/ApproveRecoveryScreen.tsx:410 pieces",
+    "src/screens/ApproveRecoveryScreen.tsx:482 pieces"
+   ],
+   "old": [
+    "Guardian ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.carries": {
+   "en": "Carries {count} verified approval(s), weight {weight}: {guardians}",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:375 pieces",
+    "src/screens/ApproveRecoveryScreen.tsx:467 pieces"
+   ],
+   "old": [
+    "Carries ",
+    " verified approval(s), weight ",
+    ": ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.ignored": {
+   "en": "Ignored approvals that did not verify: {problems}",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:472 pieces"
+   ],
+   "old": [
+    "Ignored approvals that did not verify: ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.notGuardian": {
+   "en": "{name} ({address}) is not a guardian of this account, so it cannot approve.",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:479 pieces"
+   ],
+   "old": [
+    "",
+    " (",
+    ") is not a guardian of this account, so it cannot approve."
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.notGuardianOtherOne": {
+   "en": "{name} ({address}) is not a guardian of this account, so it cannot approve. {others} of this wallet is — switch to it first.",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:479 pieces"
+   ],
+   "old": [
+    "",
+    " (",
+    ") is not a guardian of this account, so it cannot approve. ",
+    " of this wallet is — switch to it first."
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.notGuardianOtherMany": {
+   "en": "{name} ({address}) is not a guardian of this account, so it cannot approve. {others} of this wallet are — switch to it first.",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:479 pieces"
+   ],
+   "old": [
+    "",
+    " (",
+    ") is not a guardian of this account, so it cannot approve. ",
+    " of this wallet are — switch to it first."
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.yourWeight": {
+   "en": "Your guardian weight: {weight}",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:486 pieces"
+   ],
+   "old": [
+    "Your guardian weight: ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.submitIn": {
+   "en": "Approved on-chain; it can be submitted in {delay}.",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:504 pieces"
+   ],
+   "old": [
+    "Approved on-chain; it can be submitted in ",
+    "."
+   ],
+   "base": "44c7e43"
+  },
+  "approveRec.reviewFor": {
+   "en": "Review the request for {account}",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:546 template"
+   ],
+   "old": [
+    "Review the request for ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.nothingPrepared": {
+   "en": "Nothing was prepared. {error}",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "Nothing was prepared. ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.aa.requestLine": {
+   "en": "Request {id} · userOpHash {hash} · digest to sign {digest}",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "Request ",
+    " · userOpHash ",
+    " · digest to sign ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.requestLine": {
+   "en": "Request {id} · signing hash {hash}",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "Request ",
+    " · signing hash ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.txIdOnce": {
+   "en": "Transaction id once broadcast: {hash}",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "Transaction id once broadcast: ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.newFees": {
+   "en": "New fees: {fees} (was {was}).",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "New fees: ",
+    " (was ",
+    ")."
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.worstCase": {
+   "en": "Worst case at {gwei} gwei max fee × {gas} gas{l1}; the actual fee is usually lower.",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "Worst case at ",
+    " gwei max fee × ",
+    " gas",
+    "; the actual fee is usually lower."
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.fromLine": {
+   "en": "{network} · from {name} ({address})",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "",
+    " · from ",
+    " (",
+    ")"
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.smartRefusal": {
+   "en": "Smart account: {reason}",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "Smart account: ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.sendingToken": {
+   "en": "Sending {symbol} (token contract {contract}); the network fee is paid in {fee}.",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "Sending ",
+    " (token contract ",
+    "); the network fee is paid in ",
+    "."
+   ],
+   "base": "44c7e43"
+  },
+  "coldSign.scanNextOf": {
+   "en": "Scan the next part: {title}",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "Scan the next part: ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.op.veto": {
+   "en": "One call from your account to the guardian contract: veto({hash})",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:571 template (local constant)"
+   ],
+   "old": [
+    "One call from your account to the guardian contract: veto(",
+    ")"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.addressN": {
+   "en": "Guardian {n} address",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:659 template",
+    "src/screens/GuardiansScreen.tsx:661 template"
+   ],
+   "old": [
+    "Guardian ",
+    " address"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.pickN": {
+   "en": "Pick guardian {n} from contacts",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:675 template"
+   ],
+   "old": [
+    "Pick guardian ",
+    " from contacts"
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.removeN": {
+   "en": "Remove guardian {n}",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:701 template"
+   ],
+   "old": [
+    "Remove guardian ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.delayA11y": {
+   "en": "Delay {label}",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:726 template"
+   ],
+   "old": [
+    "Delay ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.timeLeft": {
+   "en": "Time left before it can execute: {delay}",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:867 pieces"
+   ],
+   "old": [
+    "Time left before it can execute: ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.vetoA11y": {
+   "en": "Veto proposal {id}",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:872 template"
+   ],
+   "old": [
+    "Veto proposal ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.stopA11y": {
+   "en": "Stop watching proposal {id}",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:879 template"
+   ],
+   "old": [
+    "Stop watching proposal ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.differs": {
+   "en": "Differs from the chain: {problems}",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:909 pieces"
+   ],
+   "old": [
+    "Differs from the chain: ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "guardians.recordCaptionFor": {
+   "en": "Recovery record for {account} ({bytes} bytes)",
+   "where": [
+    "src/screens/GuardiansScreen.tsx:465 template"
+   ],
+   "old": [
+    "Recovery record for ",
+    " (",
+    " bytes)"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.op.removeVetoOne": {
+   "en": "3 calls to your own account (uninstallValidation, revoke doRecovery access, uninstallModule (RecoveryAction)) and {count} veto call to the guardian contract",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:458 template (local constant)"
+   ],
+   "old": [
+    "3 calls to your own account (uninstallValidation, revoke doRecovery access, uninstallModule (RecoveryAction)) and ",
+    " veto call to the guardian contract"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.op.removeVetoMany": {
+   "en": "3 calls to your own account (uninstallValidation, revoke doRecovery access, uninstallModule (RecoveryAction)) and {count} veto calls to the guardian contract",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:458 template (local constant)"
+   ],
+   "old": [
+    "3 calls to your own account (uninstallValidation, revoke doRecovery access, uninstallModule (RecoveryAction)) and ",
+    " veto calls to the guardian contract"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.addressN": {
+   "en": "Heir {n} address",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:537 template",
+    "src/screens/InheritanceScreen.tsx:539 template"
+   ],
+   "old": [
+    "Heir ",
+    " address"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.heirN": {
+   "en": "Heir {n}",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:537 template",
+    "src/screens/InheritanceScreen.tsx:539 template",
+    "src/screens/InheritanceScreen.tsx:550 template",
+    "src/screens/InheritanceScreen.tsx:552 template",
+    "src/screens/InheritanceScreen.tsx:559 template",
+    "src/screens/InheritanceScreen.tsx:561 template"
+   ],
+   "old": [
+    "Heir ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.pickN": {
+   "en": "Pick heir {n} from contacts",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:549 template"
+   ],
+   "old": [
+    "Pick heir ",
+    " from contacts"
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.removeN": {
+   "en": "Remove heir {n}",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:570 template"
+   ],
+   "old": [
+    "Remove heir ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.installed": {
+   "en": "Heirs are installed. Delay {delay}.",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:678 template"
+   ],
+   "old": [
+    "Heirs are installed. Delay ",
+    "."
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.foundOne": {
+   "en": "{count} takeover attempt found — see below.",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "",
+    " takeover attempt found — see below."
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.foundMany": {
+   "en": "{count} takeover attempts found — see below.",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "",
+    " takeover attempts found — see below."
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.lastCheck": {
+   "en": "Last check: {time}",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:692 pieces"
+   ],
+   "old": [
+    "Last check: ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.checkFailed": {
+   "en": "The check failed: {error}",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:703 pieces"
+   ],
+   "old": [
+    "The check failed: ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.vetoA11y": {
+   "en": "Veto takeover {id}",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:711 template"
+   ],
+   "old": [
+    "Veto takeover ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "inherit.stopA11y": {
+   "en": "Stop watching takeover {id}",
+   "where": [
+    "src/screens/InheritanceScreen.tsx:715 template"
+   ],
+   "old": [
+    "Stop watching takeover ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.recordNotUpdated": {
+   "en": "The operation was accepted, but the recovery record could not be updated yet: {error}. The wallet retries when the change is confirmed below.",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:368 pieces"
+   ],
+   "old": [
+    "The operation was accepted, but the recovery record could not be updated yet: ",
+    ". The wallet retries when the change is confirmed below."
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.recordDiffers": {
+   "en": "The recovery record differs from the chain: {problems}",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:383 pieces"
+   ],
+   "old": [
+    "The recovery record differs from the chain: ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.switchTo": {
+   "en": "Switch to {name}",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:424 template"
+   ],
+   "old": [
+    "Switch to ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.attach": {
+   "en": "After the change, smart-account sends from {name} on this network use this account. Its address cannot be computed from {name}’s key, so the wallet keeps it attached and the recovery record lists it.",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:475 pieces",
+    "src/screens/OwnerRotationScreen.tsx:476 pieces"
+   ],
+   "old": [
+    "After the change, smart-account sends from ",
+    " on this network use this account. Its address cannot be computed from ",
+    "’s key, so the wallet keeps it attached and the recovery record lists it."
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.attachOwnSmart": {
+   "en": "After the change, smart-account sends from {name} on this network use this account. Its address cannot be computed from {name}’s key, so the wallet keeps it attached and the recovery record lists it. While it is attached, {name}’s own smart account ({smart}) is not used for its smart-account sends; funds there stay where they are.",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:475 pieces",
+    "src/screens/OwnerRotationScreen.tsx:479 pieces"
+   ],
+   "old": [
+    "After the change, smart-account sends from ",
+    " on this network use this account. Its address cannot be computed from ",
+    "’s key, so the wallet keeps it attached and the recovery record lists it. While it is attached, ",
+    "’s own smart account (",
+    ") is not used for its smart-account sends; funds there stay where they are."
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.ownSmart": {
+   "en": "This account is {name}’s own smart account on this network (derived from its key), so it needs no attachment after the change.",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:484 pieces"
+   ],
+   "old": [
+    "This account is ",
+    "’s own smart account on this network (derived from its key), so it needs no attachment after the change."
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.opWithGuardians": {
+   "en": "{count} calls from your account: the owner validator’s onUninstall and onInstall(new owner), then uninstallValidation, revoke doRecovery access and uninstallModule (RecoveryAction)",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:492 template"
+   ],
+   "old": [
+    "",
+    " calls from your account: the owner validator’s onUninstall and onInstall(new owner), then uninstallValidation, revoke doRecovery access and uninstallModule (RecoveryAction)"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.makeA11y": {
+   "en": "Make {name} the new owner",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:610 template"
+   ],
+   "old": [
+    "Make ",
+    " the new owner"
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.outcome.done": {
+   "en": "Included — the owner is now {name} (checked on-chain). Switch to {name} to use this smart account.",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:660 template (outcomeText)"
+   ],
+   "old": [
+    "Included — the owner is now ",
+    " (checked on-chain). Switch to ",
+    " to use this smart account."
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.outcome.doneNoHash": {
+   "en": "Included — the owner is now {name} (checked on-chain). Switch to {name} to use this smart account. The transaction hash was not found in recent blocks; the record keeps the UserOperation hash.",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:660 template and src/screens/OwnerRotationScreen.tsx:661 literal (outcomeText)"
+   ],
+   "old": [
+    "Included — the owner is now ",
+    " (checked on-chain). Switch to ",
+    " to use this smart account. The transaction hash was not found in recent blocks; the record keeps the UserOperation hash."
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.outcome.otherOwner": {
+   "en": "The account is now owned by {owner}, which is neither the previous nor the chosen owner. Nothing was changed on this device.",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:668 template (outcomeText)"
+   ],
+   "old": [
+    "The account is now owned by ",
+    ", which is neither the previous nor the chosen owner. Nothing was changed on this device."
+   ],
+   "base": "44c7e43"
+  },
+  "rotation.outcome.unverified": {
+   "en": "The ownership check failed, so nothing was attached: {problems}.",
+   "where": [
+    "src/screens/OwnerRotationScreen.tsx:670 template (outcomeText)"
+   ],
+   "old": [
+    "The ownership check failed, so nothing was attached: ",
+    "."
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.removedForgotten": {
+   "en": "Removed; the passkey details were deleted from this device. {note}",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:465 template"
+   ],
+   "old": [
+    "Removed; the passkey details were deleted from this device. ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.validatorSub": {
+   "en": "ZeroDev WebAuthnValidator v{version} (code verified on this chain)",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:590 template"
+   ],
+   "old": [
+    "ZeroDev WebAuthnValidator v",
+    " (code verified on this chain)"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.install.value": {
+   "en": "1 call to your own account (installModule), 0 {symbol}",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:608 template"
+   ],
+   "old": [
+    "1 call to your own account (installModule), 0 ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.test.value": {
+   "en": "A call with 0 {symbol} and no data to your owner address",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:644 template"
+   ],
+   "old": [
+    "A call with 0 ",
+    " and no data to your owner address"
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.test.sub": {
+   "en": "{to} — a call to the smart account itself is refused by design.",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:645 template"
+   ],
+   "old": [
+    "",
+    " — a call to the smart account itself is refused by design."
+   ],
+   "base": "44c7e43"
+  },
+  "passkey.localState": {
+   "en": "Local state: {state}{verifier}",
+   "where": [
+    "src/screens/PasskeyScreen.tsx:742 template"
+   ],
+   "old": [
+    "Local state: ",
+    "",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "proof.networkValue": {
+   "en": "{network} (chain ID {chainId})",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "",
+    " (chain ID ",
+    ")"
+   ],
+   "base": "44c7e43"
+  },
+  "proof.signedAsEoa": {
+   "en": "{name} (EIP-191 message signature)",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "",
+    " (EIP-191 message signature)"
+   ],
+   "base": "44c7e43"
+  },
+  "proof.signedAsSmartUndeployed": {
+   "en": "Smart account — {type}, not deployed yet (ERC-6492-wrapped)",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "Smart account — ",
+    ", not deployed yet (ERC-6492-wrapped)"
+   ],
+   "base": "44c7e43"
+  },
+  "proof.signedAsSmartDeployed": {
+   "en": "Smart account — {type} (ERC-1271)",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "Smart account — ",
+    " (ERC-1271)"
+   ],
+   "base": "44c7e43"
+  },
+  "proof.onNetwork": {
+   "en": "On {network}",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "On ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "proof.smartNote": {
+   "en": "Signed by your smart account ({type}) with ERC-1271, and ERC-6492-wrapped if it is not deployed yet. Your account key signs on its behalf. The proof is checked on {network}.",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "Signed by your smart account (",
+    ") with ERC-1271, and ERC-6492-wrapped if it is not deployed yet. Your account key signs on its behalf. The proof is checked on ",
+    "."
+   ],
+   "base": "44c7e43"
+  },
+  "recover.alreadyApproved": {
+   "en": "{address} has already approved.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:320 template"
+   ],
+   "old": [
+    "",
+    " has already approved."
+   ],
+   "base": "44c7e43"
+  },
+  "recover.txSent": {
+   "en": "Approvals sent: {txid}. Waiting for inclusion…",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:354 template"
+   ],
+   "old": [
+    "Approvals sent: ",
+    ". Waiting for inclusion…"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.txIncluded": {
+   "en": "Approvals included on-chain ({txid}).",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:358 template"
+   ],
+   "old": [
+    "Approvals included on-chain (",
+    ")."
+   ],
+   "base": "44c7e43"
+  },
+  "recover.txReverted": {
+   "en": "The approval transaction reverted ({txid}).",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:358 template"
+   ],
+   "old": [
+    "The approval transaction reverted (",
+    ")."
+   ],
+   "base": "44c7e43"
+  },
+  "recover.txTimeout": {
+   "en": "Not included within two minutes ({txid}); it may still be. Refresh later.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:361 template"
+   ],
+   "old": [
+    "Not included within two minutes (",
+    "); it may still be. Refresh later."
+   ],
+   "base": "44c7e43"
+  },
+  "recover.attachedBody": {
+   "en": "{account} is now used for smart-account sends by {owner} on this network.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:412 template"
+   ],
+   "old": [
+    "",
+    " is now used for smart-account sends by ",
+    " on this network."
+   ],
+   "base": "44c7e43"
+  },
+  "recover.searchFound": {
+   "en": "Accounts owned by {owner} (verified on-chain): {accounts}. Paste one above to attach it.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:452 template"
+   ],
+   "old": [
+    "Accounts owned by ",
+    " (verified on-chain): ",
+    ". Paste one above to attach it."
+   ],
+   "base": "44c7e43"
+  },
+  "recover.searchNoneRejected": {
+   "en": "No verified accounts in recent blocks ({count} candidates failed verification). Older recoveries need the recovery record or the address.",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "No verified accounts in recent blocks (",
+    " candidates failed verification). Older recoveries need the recovery record or the address."
+   ],
+   "base": "44c7e43"
+  },
+  "recover.searchFailed": {
+   "en": "Search failed: {error}",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:456 template"
+   ],
+   "old": [
+    "Search failed: ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "recover.ownerSub": {
+   "en": "{owner}\nThe recovered account will be controlled by this account's key.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:466 pieces"
+   ],
+   "old": [
+    "",
+    "\nThe recovered account will be controlled by this account's key."
+   ],
+   "base": "44c7e43"
+  },
+  "recover.callValue": {
+   "en": "approveWithSig for proposal {hash}",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:510 template"
+   ],
+   "old": [
+    "approveWithSig for proposal ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "recover.callSub": {
+   "en": "{approvals} approval(s), weight {weight}. 0 {symbol} sent.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:511 template"
+   ],
+   "old": [
+    "",
+    " approval(s), weight ",
+    ". 0 ",
+    " sent."
+   ],
+   "base": "44c7e43"
+  },
+  "recover.afterInclusion": {
+   "en": "After inclusion the change can execute {delay} later; the current owner can veto it until then.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:517 pieces"
+   ],
+   "old": [
+    "After inclusion the change can execute ",
+    " later; the current owner can veto it until then."
+   ],
+   "base": "44c7e43"
+  },
+  "recover.recovering": {
+   "en": "Recovering {account}",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:540 pieces"
+   ],
+   "old": [
+    "Recovering ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "recover.approver": {
+   "en": "✓ {label} {address} (weight {weight})",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:576 pieces"
+   ],
+   "old": [
+    "✓ ",
+    " ",
+    " (weight ",
+    ")"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.submitTitle": {
+   "en": "{step} A guardian submits the recovery",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:609 pieces"
+   ],
+   "old": [
+    "",
+    " A guardian submits the recovery"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.canSubmitNow": {
+   "en": "Guardians who can submit now (with the approvals in the QR code above): {names}.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:614 pieces"
+   ],
+   "old": [
+    "Guardians who can submit now (with the approvals in the QR code above): ",
+    "."
+   ],
+   "base": "44c7e43"
+  },
+  "recover.guardianHereOne": {
+   "en": "{names} of THIS wallet is a guardian. Switch to it and open Settings → Guardians → Approve a recovery to sign as that guardian.",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "",
+    " of THIS wallet is a guardian. Switch to it and open Settings → Guardians → Approve a recovery to sign as that guardian."
+   ],
+   "base": "44c7e43"
+  },
+  "recover.guardianHereMany": {
+   "en": "{names} of THIS wallet are guardians. Switch to it and open Settings → Guardians → Approve a recovery to sign as that guardian.",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "",
+    " of THIS wallet are guardians. Switch to it and open Settings → Guardians → Approve a recovery to sign as that guardian."
+   ],
+   "base": "44c7e43"
+  },
+  "recover.recordDiffers": {
+   "en": "The record differs from the chain: {problems}",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:649 pieces"
+   ],
+   "old": [
+    "The record differs from the chain: ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "recover.ownerThisWallet": {
+   "en": "{name} (this wallet)",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:644 template"
+   ],
+   "old": [
+    "",
+    " (this wallet)"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.alreadyOwns": {
+   "en": "{name} already owns {account} on-chain (checked: Kernel v3.3 proxy, owner validator, owner). No recovery is needed; attach it to use it in this wallet.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:669 pieces"
+   ],
+   "old": [
+    "",
+    " already owns ",
+    " on-chain (checked: Kernel v3.3 proxy, owner validator, owner). No recovery is needed; attach it to use it in this wallet."
+   ],
+   "base": "44c7e43"
+  },
+  "recover.currentOwnerMine": {
+   "en": "Current owner (this wallet’s {name})",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:699 template (label)"
+   ],
+   "old": [
+    "Current owner (this wallet’s ",
+    ")"
+   ],
+   "base": "44c7e43"
+  },
+  "recover.stepsDelay": {
+   "en": "Steps: your guardians approve; this wallet sends their approvals on-chain (it pays a small fee); after {delay} a guardian submits the change. The current owner can veto during the delay.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:711 template"
+   ],
+   "old": [
+    "Steps: your guardians approve; this wallet sends their approvals on-chain (it pays a small fee); after ",
+    " a guardian submits the change. The current owner can veto during the delay."
+   ],
+   "base": "44c7e43"
+  },
+  "recover.searchOwner": {
+   "en": "Search recent blocks for Kernel accounts whose owner is {name} (each result is verified on-chain).",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:803 pieces"
+   ],
+   "old": [
+    "Search recent blocks for Kernel accounts whose owner is ",
+    " (each result is verified on-chain)."
+   ],
+   "base": "44c7e43"
+  },
+  "recover.stage.waiting": {
+   "en": "Approved on-chain. The change can execute in {delay}. The current owner can veto until then.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:820 template (StageLine)"
+   ],
+   "old": [
+    "Approved on-chain. The change can execute in ",
+    ". The current owner can veto until then."
+   ],
+   "base": "44c7e43"
+  },
+  "recover.stage.stale": {
+   "en": "These approvals are void: {reason}",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:828 template (StageLine)"
+   ],
+   "old": [
+    "These approvals are void: ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "recover.stage.executedOther": {
+   "en": "The proposal was consumed, but the owner is {owner}, not this wallet’s account.",
+   "where": [
+    "src/screens/RecoverAccountScreen.tsx:830 template (StageLine)"
+   ],
+   "old": [
+    "The proposal was consumed, but the owner is ",
+    ", not this wallet’s account."
+   ],
+   "base": "44c7e43"
+  },
+  "recovery.set.member": {
+   "en": "{name} · weight {weight}",
+   "where": [
+    "src/components/RecoveryViews.tsx:145 pieces"
+   ],
+   "old": [
+    "",
+    " · weight ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "recovery.set.thresholdDelay": {
+   "en": "Threshold {threshold} of total weight {total} · delay {delay} (you can veto)",
+   "where": [
+    "src/components/RecoveryViews.tsx:154 pieces",
+    "src/components/RecoveryViews.tsx:155 pieces"
+   ],
+   "old": [
+    "Threshold ",
+    " of total weight ",
+    " · delay ",
+    " (you can veto)"
+   ],
+   "base": "44c7e43"
+  },
+  "recovery.set.thresholdNoDelay": {
+   "en": "Threshold {threshold} of total weight {total} · no delay (no veto)",
+   "where": [
+    "src/components/RecoveryViews.tsx:154 pieces"
+   ],
+   "old": [
+    "Threshold ",
+    " of total weight ",
+    " · no delay (no veto)"
+   ],
+   "base": "44c7e43"
+  },
+  "recovery.weightProgress": {
+   "en": "Approvals: weight {weight} of the threshold {threshold}",
+   "where": [
+    "src/components/RecoveryViews.tsx:321 pieces"
+   ],
+   "old": [
+    "Approvals: weight ",
+    " of the threshold ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "sessions.dca.enterAmountFirst": {
+   "en": "Enter the amount of {symbol} to swap each period first.",
+   "where": [
+    "src/screens/SessionsScreen.tsx:1274 template"
+   ],
+   "old": [
+    "Enter the amount of ",
+    " to swap each period first."
+   ],
+   "base": "44c7e43"
+  },
+  "sessions.install.twoCalls": {
+   "en": "2 calls to your own account (installValidations, grantAccess), 0 {symbol}",
+   "where": [
+    "src/screens/SessionsScreen.tsx:2137 template",
+    "src/screens/SessionsScreen.tsx:2310 template"
+   ],
+   "old": [
+    "2 calls to your own account (installValidations, grantAccess), 0 ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "sessions.fee.toleranceSub": {
+   "en": "The bundler's estimate ({fee} {symbol}) plus up to {percent}% for the new quote taken when you tap {button} (the clock restarts then). Nothing above this is ever signed; a higher fee brings you back here.",
+   "where": [
+    "src/screens/SessionsScreen.tsx:2320 pieces",
+    "src/screens/SessionsScreen.tsx:2321 pieces",
+    "src/screens/SessionsScreen.tsx:2322 pieces"
+   ],
+   "old": [
+    "The bundler's estimate (",
+    " ",
+    ") plus up to ",
+    "% for the new quote taken when you tap ",
+    " (the clock restarts then). Nothing above this is ever signed; a higher fee brings you back here."
+   ],
+   "base": "44c7e43"
+  },
+  "sessions.refreshStatusOf": {
+   "en": "Refresh the status of {name}",
+   "where": [
+    "src/screens/SessionsScreen.tsx:2936 template",
+    "src/screens/SessionsScreen.tsx:3035 template"
+   ],
+   "old": [
+    "Refresh the status of ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "swap.error.resolveSmart": {
+   "en": "Could not resolve the smart-account address: {error}",
+   "where": [
+    "src/screens/SwapScreen.tsx:372 template"
+   ],
+   "old": [
+    "Could not resolve the smart-account address: ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "swap.aa.swapButton": {
+   "en": "Swap {sell} for {buy} from smart account",
+   "where": [
+    "src/screens/SwapScreen.tsx:1230 template"
+   ],
+   "old": [
+    "Swap ",
+    " for ",
+    " from smart account"
+   ],
+   "base": "44c7e43"
+  },
+  "swap.approveButton": {
+   "en": "Approve {symbol}",
+   "where": [
+    "src/screens/SwapScreen.tsx:734 template",
+    "src/screens/SwapScreen.tsx:1360 template"
+   ],
+   "old": [
+    "Approve ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "swap.swapButton": {
+   "en": "Swap {sell} for {buy}",
+   "where": [
+    "src/screens/SwapScreen.tsx:869 template",
+    "src/screens/SwapScreen.tsx:985 template",
+    "src/screens/SwapScreen.tsx:1230 template",
+    "src/screens/SwapScreen.tsx:1478 template"
+   ],
+   "old": [
+    "Swap ",
+    " for ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "swap.feeEstimate.label": {
+   "en": "Network fee estimate (paid in {symbol})",
+   "where": [
+    "src/screens/SwapScreen.tsx:1535 template"
+   ],
+   "old": [
+    "Network fee estimate (paid in ",
+    ")"
+   ],
+   "base": "44c7e43"
+  },
+  "swap.feeEstimate.value": {
+   "en": "~{fee} {symbol} (0x gas estimate {gas} × our current max fee)",
+   "where": [
+    "src/screens/SwapScreen.tsx:1538 template"
+   ],
+   "old": [
+    "~",
+    " ",
+    " (0x gas estimate ",
+    " × our current max fee)"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.includedStatus": {
+   "en": "Included — status: {status}",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:289 pieces"
+   ],
+   "old": [
+    "Included — status: ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.row.setCode": {
+   "en": "EIP-7702 set-code (type 0x04) to yourself, 0 {symbol}",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:343 template"
+   ],
+   "old": [
+    "EIP-7702 set-code (type 0x04) to yourself, 0 ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.row.nonces": {
+   "en": "Transaction nonce {nonce}; authorization nonce {authNonce} (transaction nonce + 1, because you send it yourself); chain id {chainId}",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:344 template"
+   ],
+   "old": [
+    "Transaction nonce ",
+    "; authorization nonce ",
+    " (transaction nonce + 1, because you send it yourself); chain id ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.l1Note": {
+   "en": "This is a layer-2 network: every transaction also pays for publishing its data on Ethereum. The network's fee oracle estimates {estimate} {symbol} for this transaction (priced before the authorization is signed, with a stand-in signature of the same size); {percent}% more is reserved because this fee follows Ethereum's fees and cannot be capped. It is included in the max network fee.",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "This is a layer-2 network: every transaction also pays for publishing its data on Ethereum. The network's fee oracle estimates ",
+    " ",
+    " for this transaction (priced before the authorization is signed, with a stand-in signature of the same size); ",
+    "% more is reserved because this fee follows Ethereum's fees and cannot be capped. It is included in the max network fee."
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.yourBalance": {
+   "en": "Your {symbol} balance",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:377 template"
+   ],
+   "old": [
+    "Your ",
+    " balance"
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.chainId": {
+   "en": " · chain id {id}",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:412 pieces"
+   ],
+   "old": [
+    " · chain id ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.statusUnknown": {
+   "en": "Status unknown: {error}",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:427 pieces"
+   ],
+   "old": [
+    "Status unknown: ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.delegatedElsewhere": {
+   "en": "Delegated elsewhere: {delegate}.",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:432 pieces"
+   ],
+   "old": [
+    "Delegated elsewhere: ",
+    "."
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.contractCannot": {
+   "en": "{status}. The wallet cannot upgrade or revoke it.",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:436 pieces"
+   ],
+   "old": [
+    "",
+    ". The wallet cannot upgrade or revoke it."
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.nowWithTx.hint": {
+   "en": "Sends one transaction from this account; it needs a little {symbol} for gas.",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:492 pieces"
+   ],
+   "old": [
+    "Sends one transaction from this account; it needs a little ",
+    " for gas."
+   ],
+   "base": "44c7e43"
+  },
+  "upgrade.status.other": {
+   "en": "Delegated elsewhere: {delegate}",
+   "where": [
+    "src/wallet/delegation.ts:411 template"
+   ],
+   "old": [
+    "Delegated elsewhere: ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "wc.requote.failed": {
+   "en": "The network endpoint changed and a fresh quote could not be prepared.\n{title}\n{detail}",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:520 pieces"
+   ],
+   "old": [
+    "The network endpoint changed and a fresh quote could not be prepared.\n",
+    "\n",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "wc.sent.for": {
+   "en": "Sent for {name}.",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:610 pieces"
+   ],
+   "old": [
+    "Sent for ",
+    "."
+   ],
+   "base": "44c7e43"
+  },
+  "wc.proposal.smartChoice": {
+   "en": "Smart account ({type})",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:759 template",
+    "src/components/WcApprovalSheet.tsx:760 template"
+   ],
+   "old": [
+    "Smart account (",
+    ")"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.proposal.smartUnavailable": {
+   "en": "Smart account unavailable for this connection: {error}",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:792 pieces"
+   ],
+   "old": [
+    "Smart account unavailable for this connection: ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "wc.proposal.willConnectSmartOwner": {
+   "en": "Smart account {address} (owner: {owner})",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:801 template"
+   ],
+   "old": [
+    "Smart account ",
+    " (owner: ",
+    ")"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.proposal.willConnectSmart": {
+   "en": "Smart account {address}",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:759 template",
+    "src/components/WcApprovalSheet.tsx:760 template",
+    "src/components/WcApprovalSheet.tsx:801 template"
+   ],
+   "old": [
+    "Smart account ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "wc.proposal.alsoOffered": {
+   "en": "The dApp also offered {chains}. The wallet connects only on its active chain, so those are not included.",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:809 pieces"
+   ],
+   "old": [
+    "The dApp also offered ",
+    ". The wallet connects only on its active chain, so those are not included."
+   ],
+   "base": "44c7e43"
+  },
+  "wc.tx.simFailed": {
+   "en": "Pre-flight simulation failed: {reason}. This transaction would very likely fail on-chain and still cost the fee.",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1088 pieces",
+    "src/components/WcApprovalSheet.tsx:1089 pieces"
+   ],
+   "old": [
+    "Pre-flight simulation failed: ",
+    ". This transaction would very likely fail on-chain and still cost the fee."
+   ],
+   "base": "44c7e43"
+  },
+  "wc.tx.calldata": {
+   "en": "Calldata ({bytes} bytes)",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1152 template"
+   ],
+   "old": [
+    "Calldata (",
+    " bytes)"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.siwe.resources": {
+   "en": "Resources ({count})",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1328 template"
+   ],
+   "old": [
+    "Resources (",
+    ")"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.smartSigning.note": {
+   "en": "Signed by your smart account {address} through its validator (ERC-1271{wrapped}). Your account key signs Kernel's wrapper — a hash of this exact request bound to the smart account and this chain — so a hardware or external signer would show only that hash. What you are approving is the content shown above.",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1353 pieces",
+    "src/components/WcApprovalSheet.tsx:1354 pieces"
+   ],
+   "old": [
+    "Signed by your smart account ",
+    " through its validator (ERC-1271",
+    "). Your account key signs Kernel's wrapper — a hash of this exact request bound to the smart account and this chain — so a hardware or external signer would show only that hash. What you are approving is the content shown above."
+   ],
+   "base": "44c7e43"
+  },
+  "wc.batch.titleOne": {
+   "en": "Batch request ({count} call)",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1083 pieces",
+    "src/components/WcApprovalSheet.tsx:1400 pieces"
+   ],
+   "old": [
+    "Batch request (",
+    " call)"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.batch.titleMany": {
+   "en": "Batch request ({count} calls)",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1400 pieces"
+   ],
+   "old": [
+    "Batch request (",
+    " calls)"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.batch.askedOne": {
+   "en": "The dApp asked for {count} call (ERC-5792 wallet_sendCalls{atomic}). They run in this order as ONE smart-account operation: all succeed, or none take effect.{ignored}",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1429 pieces",
+    "src/components/WcApprovalSheet.tsx:1430 pieces"
+   ],
+   "old": [
+    "The dApp asked for ",
+    " call (ERC-5792 wallet_sendCalls",
+    "). They run in this order as ONE smart-account operation: all succeed, or none take effect.",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "wc.batch.askedMany": {
+   "en": "The dApp asked for {count} calls (ERC-5792 wallet_sendCalls{atomic}). They run in this order as ONE smart-account operation: all succeed, or none take effect.{ignored}",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1429 pieces",
+    "src/components/WcApprovalSheet.tsx:1430 pieces"
+   ],
+   "old": [
+    "The dApp asked for ",
+    " calls (ERC-5792 wallet_sendCalls",
+    "). They run in this order as ONE smart-account operation: all succeed, or none take effect.",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "wc.batch.ignoredCaps": {
+   "en": " Optional capabilities this wallet does not support were ignored: {caps}.",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1434 template"
+   ],
+   "old": [
+    " Optional capabilities this wallet does not support were ignored: ",
+    "."
+   ],
+   "base": "44c7e43"
+  },
+  "wc.perm.asks": {
+   "en": "{dapp} asks for a session key it holds ({key}) to act for your smart account without asking you again, within the limits below, until the session expires (ERC-7715 wallet_requestExecutionPermissions).",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1608 pieces"
+   ],
+   "old": [
+    "",
+    " asks for a session key it holds (",
+    ") to act for your smart account without asking you again, within the limits below, until the session expires (ERC-7715 wallet_requestExecutionPermissions)."
+   ],
+   "base": "44c7e43"
+  },
+  "wc.perm.keepCall": {
+   "en": "✓ Keep allowed call {n} ({target})",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "✓ Keep allowed call ",
+    " (",
+    ")"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.perm.dropCall": {
+   "en": "✗ Drop allowed call {n} ({target})",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "✗ Drop allowed call ",
+    " (",
+    ")"
+   ],
+   "base": "44c7e43"
+  },
+  "wc.perm.expireIn": {
+   "en": "Expire in {period} instead",
+   "where": [
+    "src/components/WcApprovalSheet.tsx:1643 template"
+   ],
+   "old": [
+    "Expire in ",
+    " instead"
+   ],
+   "base": "44c7e43"
+  },
+  "staking.requestN": {
+   "en": "Request {id}",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "Request ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "dca.field.amount": {
+   "en": "{symbol} to swap each period",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "",
+    " to swap each period"
+   ],
+   "base": "44c7e43"
+  },
+  "dca.field.count": {
+   "en": "Number of swaps (1–{max}; sets the end date)",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "Number of swaps (1–",
+    "; sets the end date)"
+   ],
+   "base": "44c7e43"
+  },
+  "dca.field.fee": {
+   "en": "Fee budget ({symbol}, all swaps together)",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "Fee budget (",
+    ", all swaps together)"
+   ],
+   "base": "44c7e43"
+  },
+  "paymentRequest.lookingUp": {
+   "en": "Looking up {name}…",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "Looking up ",
+    "…"
+   ],
+   "base": "44c7e43"
+  },
+  "paymentRequest.resolvedBy": {
+   "en": "Resolved by {registry}. The address above, not the name, is what will be checked and used; the name is looked up again when you tap Review.",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "Resolved by ",
+    ". The address above, not the name, is what will be checked and used; the name is looked up again when you tap Review."
+   ],
+   "base": "44c7e43"
+  },
+  "paymentRequest.builds": {
+   "en": "Builds a standard payment request ({standard}) that other wallets can scan. The plain address code above stays available.",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "Builds a standard payment request (",
+    ") that other wallets can scan. The plain address code above stays available."
+   ],
+   "base": "44c7e43"
+  },
+  "paymentRequest.amountField": {
+   "en": "Amount ({symbol})",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "Amount (",
+    ")"
+   ],
+   "base": "44c7e43"
+  },
+  "paymentRequest.evmNoLabel": {
+   "en": "Ethereum payment requests have no label or note. The request always names the network the wallet is on ({network}).",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "Ethereum payment requests have no label or note. The request always names the network the wallet is on (",
+    ")."
+   ],
+   "base": "44c7e43"
+  },
+  "delegation.already.other": {
+   "en": "Your account is already upgraded (Kernel v3.3 at your own address, EIP-7702). This {noun} carries no new delegation.",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "Your account is already upgraded (Kernel v3.3 at your own address, EIP-7702). This ",
+    " carries no new delegation."
+   ],
+   "base": "44c7e43"
+  },
+  "delegation.upgrades.other": {
+   "en": "This {noun} also upgrades your account (EIP-7702 delegation to Kernel v3.3).",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "This ",
+    " also upgrades your account (EIP-7702 delegation to Kernel v3.3)."
+   ],
+   "base": "44c7e43"
+  },
+  "limits.notSavedLoosen": {
+   "en": "Not saved: this change {changes}, and the device check did not pass. {message}",
+   "where": [
+    "(see the slice record)"
+   ],
+   "old": [
+    "Not saved: this change ",
+    ", and the device check did not pass. ",
+    ""
+   ],
+   "base": "44c7e43"
+  },
+  "browser.external.body": {
+   "en": "{host} is not on this wallet’s list of apps, so it does not open in the in-app browser. Open it in the phone’s own browser instead? The wallet is not connected there.\n\n{url}",
+   "where": [
+    "src/wallet/browser-sites.ts:243 template (externalLinkMessage, two joined pieces)"
+   ],
+   "old": [
+    "",
+    " is not on this wallet’s list of apps, so it does not open in the in-app browser. Open it in the phone’s own browser instead? The wallet is not connected there.\n\n",
+    ""
+   ],
+   "base": "44c7e43"
   }
  },
  "composite": {

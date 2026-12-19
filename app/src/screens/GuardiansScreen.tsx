@@ -80,7 +80,9 @@ import {
   type RecoveryRecordEntry,
 } from '../wallet/recovery';
 import { HEIRS_ON_GUARDIANS_NOTE, INHERITANCE_RISK_STATEMENT, isHeirRecord } from '../wallet/inheritance';
-import { tx } from '../i18n/index';
+import { localize, t, tx } from '../i18n/index';
+import { T } from '../i18n/T';
+import { useI18n } from '../i18n/useI18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Guardians'>;
 
@@ -106,6 +108,7 @@ interface Progress {
  * the status card; a guardian setup is never described as safe.
  */
 export function GuardiansScreen({ navigation }: Props) {
+  useI18n();
   const theme = useTheme();
   const fieldLabel = useFieldLabels();
   const { accounts, activeAccount, signWith } = useWallet();
@@ -148,7 +151,7 @@ export function GuardiansScreen({ navigation }: Props) {
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
 
   useEffect(() => {
-    navigation.setOptions({ title: 'Guardians' });
+    navigation.setOptions({ title: tx('Guardians') });
   }, [navigation]);
 
   // Countdowns on the proposal list tick once a second.
@@ -393,8 +396,8 @@ export function GuardiansScreen({ navigation }: Props) {
                     op.kind === 'veto'
                       ? null
                       : matches
-                        ? 'The recovery record matches the chain.'
-                        : 'The recovery record does not match the chain as of the including block; use “Update record from chain” in the Recovery record section.',
+                        ? tx('The recovery record matches the chain.')
+                        : tx('The recovery record does not match the chain as of the including block; use “Update record from chain” in the Recovery record section.'),
                 }
               : prev,
           ),
@@ -419,7 +422,7 @@ export function GuardiansScreen({ navigation }: Props) {
         setWatchInput('');
         reload();
       },
-      (e: unknown) => Alert.alert('Not added', e instanceof Error ? e.message : String(e)),
+      (e: unknown) => Alert.alert(tx('Not added'), e instanceof Error ? e.message : String(e)),
     );
   };
 
@@ -442,14 +445,15 @@ export function GuardiansScreen({ navigation }: Props) {
     <>
       <Text style={[styles.hint, { color: theme.textMuted }]}>
         {evmChain.label}
-        {evmChain.testnet ? ' · TESTNET' : ''} · chain id {evmChain.chainIdDecimal}
+        {evmChain.testnet ? tx(' · TESTNET') : ''}
+        {t('upgrade.chainId', { id: evmChain.chainIdDecimal })}
       </Text>
-      <InfoRow label="Owner account (signs setup, changes and vetoes)" value={activeAccount?.name ?? 'Account'} sub={owner} />
+      <InfoRow label="Owner account (signs setup, changes and vetoes)" value={activeAccount?.name ?? tx('Account')} sub={owner} />
       {resolution?.ok ? (
         <InfoRow
           label={resolution.kind === 'recovered' ? 'Recovered Kernel account' : 'Kernel smart account'}
           value={resolution.account}
-          sub={resolution.kind === 'recovered' ? RECOVERED_NOT_DERIVABLE_NOTE : null}
+          sub={resolution.kind === 'recovered' ? localize(RECOVERED_NOT_DERIVABLE_NOTE) : null}
           monoValue
         />
       ) : null}
@@ -460,9 +464,9 @@ export function GuardiansScreen({ navigation }: Props) {
     const exp = recordExport(entry.metadata);
     return (
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Back up the recovery record</Text>
-        <Text style={[styles.hint, { color: theme.text }]}>{RECOVERY_RECORD_NOTE}</Text>
-        <PayloadQr value={exp.qrValue} caption={`Recovery record for ${entry.metadata.account} (${exp.bytes} bytes)`} />
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Back up the recovery record</T></Text>
+        <Text style={[styles.hint, { color: theme.text }]}><T>{RECOVERY_RECORD_NOTE}</T></Text>
+        <PayloadQr value={exp.qrValue} caption={t('guardians.recordCaptionFor', { account: entry.metadata.account, bytes: exp.bytes })} />
         <RecordFileExportButton metadata={entry.metadata} />
         <ShareActions text={exp.shareText} shareTitle="Recovery record" />
         <Button
@@ -473,7 +477,7 @@ export function GuardiansScreen({ navigation }: Props) {
                 setEntry(e);
                 setPhase('overview');
               },
-              (err: unknown) => Alert.alert('Not saved', err instanceof Error ? err.message : String(err)),
+              (err: unknown) => Alert.alert(tx('Not saved'), err instanceof Error ? err.message : String(err)),
             );
           }}
         />
@@ -483,35 +487,36 @@ export function GuardiansScreen({ navigation }: Props) {
   }
 
   if (phase === 'progress' && progress) {
-    const what =
+    const sentTitle =
       progress.kind === 'install'
-        ? 'Guardian setup'
+        ? tx('Guardian setup sent to the bundler')
         : progress.kind === 'renew'
-          ? 'Guardian change'
+          ? tx('Guardian change sent to the bundler')
           : progress.kind === 'remove'
-            ? 'Guardian removal'
-            : 'Veto';
+            ? tx('Guardian removal sent to the bundler')
+            : tx('Veto sent to the bundler');
     return (
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}>{what} sent to the bundler</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}>{sentTitle}</Text>
         <InfoRow label="UserOperation hash" value={progress.userOpHash} monoValue />
         {/* Pass p28-emu2: one sentence, only when the gas limits came from the estimate checked before approval. */}
         <GasStandInNote userOpHash={progress.userOpHash} />
         {progress.state === 'pending' ? (
           <View style={styles.center}>
             <ActivityIndicator color={theme.accent} />
-            <Text style={[styles.hint, { color: theme.textMuted }]}>Bundling… waiting for the receipt.</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}><T>Bundling… waiting for the receipt.</T></Text>
           </View>
         ) : null}
         {progress.state === 'done' ? (
           <Text style={[styles.ok, { color: theme.success }]}>
-            Included on-chain — succeeded.{progress.detail ? ` ${progress.detail}` : ''}
+            {tx('Included on-chain — succeeded.')}
+            {progress.detail ? ` ${progress.detail}` : ''}
           </Text>
         ) : null}
-        {progress.state === 'failed' ? <WarningBox>Included, but the operation reverted. {progress.detail ?? ''}</WarningBox> : null}
+        {progress.state === 'failed' ? <WarningBox>{`${tx('Included, but the operation reverted.')} ${progress.detail ?? ''}`}</WarningBox> : null}
         {progress.state === 'timeout' ? (
           <Text style={[styles.hint, { color: theme.textMuted }]}>
-            Not included within two minutes. It may still be included; the Guardians screen reads the chain.
+            <T>Not included within two minutes. It may still be included; the Guardians screen reads the chain.</T>
           </Text>
         ) : null}
         {progress.txHash && evmChain.explorerTxBase ? (
@@ -557,20 +562,20 @@ export function GuardiansScreen({ navigation }: Props) {
     const q = operation.quote;
     const title =
       operation.kind === 'install'
-        ? 'Install these guardians?'
+        ? tx('Install these guardians?')
         : operation.kind === 'renew'
-          ? 'Replace the guardians?'
+          ? tx('Replace the guardians?')
           : operation.kind === 'remove'
-            ? 'Remove all guardians?'
-            : 'Veto this recovery?';
+            ? tx('Remove all guardians?')
+            : tx('Veto this recovery?');
     const opLine =
       operation.kind === 'install'
-        ? '2 calls to your own account: installModule (WeightedECDSAValidator, allowed to call only doRecovery) and installModule (RecoveryAction)'
+        ? tx('2 calls to your own account: installModule (WeightedECDSAValidator, allowed to call only doRecovery) and installModule (RecoveryAction)')
         : operation.kind === 'renew'
-          ? 'One call from your account to the guardian contract: renew (replaces the whole list, threshold and delay)'
+          ? tx('One call from your account to the guardian contract: renew (replaces the whole list, threshold and delay)')
           : operation.kind === 'remove'
-            ? '3 calls to your own account: uninstallValidation, revoke doRecovery access, uninstallModule (RecoveryAction)'
-            : `One call from your account to the guardian contract: veto(${operation.proposalHash})`;
+            ? tx('3 calls to your own account: uninstallValidation, revoke doRecovery access, uninstallModule (RecoveryAction)')
+            : t('guardians.op.veto', { hash: String(operation.proposalHash) });
     return (
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
         <RecoveryNetworkBadge label={evmChain.label} testnet={evmChain.testnet} />
@@ -580,36 +585,36 @@ export function GuardiansScreen({ navigation }: Props) {
           <>
             <GuardianSetView set={operation.set} labelFor={(a) => operation.labels[a.toLowerCase()] ?? labelFor(a)} />
             <GuardianExposureWarning set={operation.set} labelFor={(a) => operation.labels[a.toLowerCase()] ?? labelFor(a)} />
-            <Text style={[styles.hint, { color: theme.textMuted }]}>{GUARDIANS_AUDIT_NOTE}</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}><T>{GUARDIANS_AUDIT_NOTE}</T></Text>
             {!evmChain.testnet ? <WarningBox>{GUARDIANS_MAINNET_CONDITION}</WarningBox> : null}
           </>
         ) : null}
         {operation.kind === 'remove' ? (
           <Text style={[styles.hint, { color: theme.text }]}>
-            After this, nobody can recover the account with guardians, and guardians can no longer sign messages as
-            the account. Your recovery phrase still controls it.
+            <T>After this, nobody can recover the account with guardians, and guardians can no longer sign messages as
+            the account. Your recovery phrase still controls it.</T>
           </Text>
         ) : null}
         {operation.kind === 'veto' ? (
           <Text style={[styles.hint, { color: theme.text }]}>
-            The proposal is marked rejected and can never execute. A veto stops only this proposal: the guardians
-            can propose again. Ask them what happened, and if you no longer trust them, remove or replace them.
+            <T>The proposal is marked rejected and can never execute. A veto stops only this proposal: the guardians
+            can propose again. Ask them what happened, and if you no longer trust them, remove or replace them.</T>
           </Text>
         ) : null}
-        <InfoRow label="Operation" value={opLine} sub="Signed by your account key as the account's root validator." />
+        <InfoRow label="Operation" value={opLine} sub={tx('Signed by your account key as the account\'s root validator.')} />
         <InfoRow
           label={q.sponsored ? 'Network fee' : 'Max network fee (bundler estimate)'}
-          value={q.sponsored ? 'Sponsored — the account pays 0' : `${formatUnits(q.fee, 18, 18)} ${symbol}`}
+          value={q.sponsored ? tx('Sponsored — the account pays 0') : `${formatUnits(q.fee, 18, 18)} ${symbol}`}
         />
         <InfoRow label="Account balance" value={`${formatUnits(q.senderBalance, 18, 18)} ${symbol}`} />
         <AaDepositNote fee={q.fee} deposit={q.deposit} sponsored={q.sponsored} symbol={symbol} />
         <Text style={[styles.ok, { color: theme.success }]}>
-          Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).
+          <T>Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).</T>
         </Text>
         {phase === 'sending' ? (
           <View style={styles.center}>
             <ActivityIndicator size="large" color={theme.accent} />
-            <Text style={[styles.hint, { color: theme.textMuted }]}>Signing and sending…</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}><T>Signing and sending…</T></Text>
           </View>
         ) : (
           <>
@@ -647,21 +652,21 @@ export function GuardiansScreen({ navigation }: Props) {
   if ((phase === 'form' || phase === 'quoting') && account) {
     return (
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{renewing ? 'Change guardians' : 'Set up guardians'}</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{renewing ? tx('Change guardians') : tx('Set up guardians')}</Text>
         {header}
-        <Text style={[styles.hint, { color: theme.text }]}>{GUARDIANS_TRADE_OFF}</Text>
+        <Text style={[styles.hint, { color: theme.text }]}><T>{GUARDIANS_TRADE_OFF}</T></Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          Each guardian is an Ethereum address (a key held by someone you trust). Recovery needs guardians whose
-          weights add up to the threshold.
+          <T>Each guardian is an Ethereum address (a key held by someone you trust). Recovery needs guardians whose
+          weights add up to the threshold.</T>
         </Text>
         {drafts.map((d, i) => (
           <View key={i} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            <Text {...fieldLabel(`guardian-${i}`, `Guardian ${i + 1} address`).label} style={[styles.hint, { color: theme.textMuted }]}>Guardian {i + 1}</Text>
+            <Text {...fieldLabel(`guardian-${i}`, t('guardians.addressN', { n: i + 1 })).label} style={[styles.hint, { color: theme.textMuted }]}>{t('approveRec.guardianN', { n: i + 1 })}</Text>
             <TextInput
-              {...fieldLabel(`guardian-${i}`, `Guardian ${i + 1} address`).input}
+              {...fieldLabel(`guardian-${i}`, t('guardians.addressN', { n: i + 1 })).input}
               value={d.address}
               onChangeText={(t) => setDrafts((p) => p.map((x, j) => (j === i ? { ...x, address: t } : x)))}
-              placeholder="Guardian address (0x…)"
+              placeholder={tx('Guardian address (0x…)')}
               placeholderTextColor={theme.textMuted}
               autoCapitalize="none"
               autoCorrect={false}
@@ -672,7 +677,7 @@ export function GuardiansScreen({ navigation }: Props) {
             ) : null}
             <Button
               title="Pick from contacts"
-              accessibilityLabel={`Pick guardian ${i + 1} from contacts`}
+              accessibilityLabel={t('guardians.pickN', { n: i + 1 })}
               variant="secondary"
               onPress={() => setPickerFor(i)}
             />
@@ -681,7 +686,7 @@ export function GuardiansScreen({ navigation }: Props) {
               {...fieldLabel(`guardian-${i}-label`, `Guardian ${i + 1} label (optional)`).input}
               value={d.label}
               onChangeText={(t) => setDrafts((p) => p.map((x, j) => (j === i ? { ...x, label: t } : x)))}
-              placeholder="Stored in the recovery record"
+              placeholder={tx('Stored in the recovery record')}
               placeholderTextColor={theme.textMuted}
               style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
             />
@@ -690,7 +695,7 @@ export function GuardiansScreen({ navigation }: Props) {
               {...fieldLabel(`guardian-${i}-weight`, `Guardian ${i + 1} weight`).input}
               value={d.weight}
               onChangeText={(t) => setDrafts((p) => p.map((x, j) => (j === i ? { ...x, weight: t } : x)))}
-              placeholder="1 or more"
+              placeholder={tx('1 or more')}
               placeholderTextColor={theme.textMuted}
               keyboardType="number-pad"
               style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
@@ -698,7 +703,7 @@ export function GuardiansScreen({ navigation }: Props) {
             {drafts.length > 1 ? (
               <Button
                 title="Remove this guardian"
-                accessibilityLabel={`Remove guardian ${i + 1}`}
+                accessibilityLabel={t('guardians.removeN', { n: i + 1 })}
                 variant="secondary"
                 onPress={() => setDrafts((p) => p.filter((_, j) => j !== i))}
               />
@@ -706,7 +711,7 @@ export function GuardiansScreen({ navigation }: Props) {
           </View>
         ))}
         <Button title="Add another guardian" variant="secondary" onPress={() => setDrafts((p) => [...p, { ...EMPTY_GUARDIAN_DRAFT }])} />
-        <Text {...fieldLabel('threshold', 'Threshold (total weight needed to recover)').label} style={[styles.hint, { color: theme.textMuted }]}>Threshold (total weight needed to recover)</Text>
+        <Text {...fieldLabel('threshold', 'Threshold (total weight needed to recover)').label} style={[styles.hint, { color: theme.textMuted }]}><T>Threshold (total weight needed to recover)</T></Text>
         <TextInput
           {...fieldLabel('threshold', 'Threshold (total weight needed to recover)').input}
           value={threshold}
@@ -715,39 +720,39 @@ export function GuardiansScreen({ navigation }: Props) {
           style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
         />
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          Delay between the guardians’ on-chain approval and the change of owner. During the delay you can veto
-          from this wallet.
+          <T>Delay between the guardians’ on-chain approval and the change of owner. During the delay you can veto
+          from this wallet.</T>
         </Text>
         {delayPresetsFor(evmChain.testnet).map((p) => (
           <Button
             key={p.seconds}
             title={delaySeconds === p.seconds ? `✓ ${p.label}` : p.label}
             selected={delaySeconds === p.seconds}
-            accessibilityLabel={`Delay ${p.label}`}
+            accessibilityLabel={t('guardians.delayA11y', { label: localize(p.label) })}
             variant={delaySeconds === p.seconds ? 'primary' : 'secondary'}
             onPress={() => setDelaySeconds(p.seconds)}
           />
         ))}
         {delaySeconds === 0 ? (
           <View style={styles.toggleRow}>
-            <Text importantForAccessibility="no" accessibilityElementsHidden style={[styles.toggleLabel, { color: theme.text }]}>{NO_VETO_ACK_TEXT}</Text>
-            <Switch {...switchColors(theme)} accessibilityLabel={NO_VETO_ACK_TEXT} value={noVetoAck} onValueChange={setNoVetoAck} />
+            <Text importantForAccessibility="no" accessibilityElementsHidden style={[styles.toggleLabel, { color: theme.text }]}><T>{NO_VETO_ACK_TEXT}</T></Text>
+            <Switch {...switchColors(theme)} accessibilityLabel={localize(NO_VETO_ACK_TEXT)} value={noVetoAck} onValueChange={setNoVetoAck} />
           </View>
         ) : null}
         {draftSet ? (
           <GuardianExposureWarning set={draftSet.set} labelFor={draftLabelFor} />
         ) : (
           <Text style={[styles.hint, { color: theme.textMuted }]}>
-            The warning about what these guardians could do appears here once the list is complete.
+            <T>The warning about what these guardians could do appears here once the list is complete.</T>
           </Text>
         )}
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{GUARDIANS_AUDIT_NOTE}</Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{GUARDIANS_AUDIT_NOTE}</T></Text>
         {!evmChain.testnet ? (
           <>
             <WarningBox>{GUARDIANS_MAINNET_CONDITION}</WarningBox>
             <View style={styles.toggleRow}>
-              <Text importantForAccessibility="no" accessibilityElementsHidden style={[styles.toggleLabel, { color: theme.text }]}>{GUARDIANS_MAINNET_ACK}</Text>
-              <Switch {...switchColors(theme)} accessibilityLabel={GUARDIANS_MAINNET_ACK} value={mainnetAck} onValueChange={setMainnetAck} />
+              <Text importantForAccessibility="no" accessibilityElementsHidden style={[styles.toggleLabel, { color: theme.text }]}><T>{GUARDIANS_MAINNET_ACK}</T></Text>
+              <Switch {...switchColors(theme)} accessibilityLabel={localize(GUARDIANS_MAINNET_ACK)} value={mainnetAck} onValueChange={setMainnetAck} />
             </View>
           </>
         ) : null}
@@ -755,7 +760,7 @@ export function GuardiansScreen({ navigation }: Props) {
         {phase === 'quoting' ? (
           <View style={styles.center}>
             <ActivityIndicator color={theme.accent} />
-            <Text style={[styles.hint, { color: theme.textMuted }]}>Reading the account and asking the bundler…</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}><T>Reading the account and asking the bundler…</T></Text>
           </View>
         ) : (
           <>
@@ -787,7 +792,7 @@ export function GuardiansScreen({ navigation }: Props) {
     <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       {readiness ? <TestNetworksOnlyCard feature={readiness.feature} hint={readiness.hint} style={styles.card} titleStyle={styles.ok} bodyStyle={styles.hint} hintStyle={styles.hint} /> : null}
       {header}
-      {!owner ? <Text style={[styles.error, { color: theme.danger }]}>No Ethereum address for this account.</Text> : null}
+      {!owner ? <Text style={[styles.error, { color: theme.danger }]}><T>No Ethereum address for this account.</T></Text> : null}
       {setupError ? <Text style={[styles.error, { color: theme.danger }]}>{setupError}</Text> : null}
       {resolution === null && !setupError && owner ? <ActivityIndicator color={theme.accent} /> : null}
       {resolution && !resolution.ok ? <WarningBox>{resolution.reason}</WarningBox> : null}
@@ -798,12 +803,11 @@ export function GuardiansScreen({ navigation }: Props) {
           variant="destructive"
           onPress={() =>
             Alert.alert(
-              'Reset recovery records?',
-              'The unreadable records on this device are cleared. Nothing on-chain changes: guardians stay ' +
-                'installed and owners stay as they are. Records you backed up off-device can be imported again.',
+              tx('Reset recovery records?'),
+              tx('The unreadable records on this device are cleared. Nothing on-chain changes: guardians stay installed and owners stay as they are. Records you backed up off-device can be imported again.'),
               [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Reset', style: 'destructive', onPress: () => void resetRecoveryRecords().then(reload, reload) },
+                { text: tx('Cancel'), style: 'cancel' },
+                { text: tx('Reset'), style: 'destructive', onPress: () => void resetRecoveryRecords().then(reload, reload) },
               ],
             )
           }
@@ -811,12 +815,12 @@ export function GuardiansScreen({ navigation }: Props) {
       ) : null}
       {resolution?.ok ? (
         <>
-          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Guardians</Text>
+          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>Guardians</T></Text>
           {status === null ? <ActivityIndicator color={theme.accent} /> : null}
           {status && !configured ? (
             <>
-              <Text style={[styles.hint, { color: theme.text }]}>No guardians are set up for this account.</Text>
-              <Text style={[styles.hint, { color: theme.textMuted }]}>{GUARDIANS_TRADE_OFF}</Text>
+              <Text style={[styles.hint, { color: theme.text }]}><T>No guardians are set up for this account.</T></Text>
+              <Text style={[styles.hint, { color: theme.textMuted }]}><T>{GUARDIANS_TRADE_OFF}</T></Text>
               <Button title="Set up guardians" onPress={() => startForm(false)} disabled={readiness !== null} />
             </>
           ) : null}
@@ -824,15 +828,15 @@ export function GuardiansScreen({ navigation }: Props) {
             <>
               <Text style={[styles.ok, { color: status.state.active ? theme.text : theme.danger }]}>
                 {status.state.active
-                  ? 'Guardians are installed and can recover this account.'
-                  : 'Guardians are only partly installed on-chain (recovery would not work). Remove them and set them up again.'}
+                  ? tx('Guardians are installed and can recover this account.')
+                  : tx('Guardians are only partly installed on-chain (recovery would not work). Remove them and set them up again.')}
               </Text>
               {isHeirRecord(entry) ? (
                 // One set per account (inheritance.ts): an heir set is managed on the Inheritance screen,
                 // where removal also vetoes the takeovers it knows about.
                 <>
                   <WarningBox>{INHERITANCE_RISK_STATEMENT}</WarningBox>
-                  <Text style={[styles.hint, { color: theme.text }]}>{HEIRS_ON_GUARDIANS_NOTE}</Text>
+                  <Text style={[styles.hint, { color: theme.text }]}><T>{HEIRS_ON_GUARDIANS_NOTE}</T></Text>
                   <GuardianSetView set={set} labelFor={labelFor} title="Heirs" memberNoun="Heir" />
                   <Button title="Open Inheritance (demonstration)" variant="secondary" onPress={() => navigation.navigate('Inheritance')} />
                 </>
@@ -840,7 +844,7 @@ export function GuardiansScreen({ navigation }: Props) {
                 <>
                   <GuardianSetView set={set} labelFor={labelFor} />
                   <GuardianExposureWarning set={set} labelFor={labelFor} />
-                  <Text style={[styles.hint, { color: theme.textMuted }]}>{GUARDIANS_AUDIT_NOTE}</Text>
+                  <Text style={[styles.hint, { color: theme.textMuted }]}><T>{GUARDIANS_AUDIT_NOTE}</T></Text>
                   <Button
                     title="Change guardians (renew)"
                     variant="secondary"
@@ -853,9 +857,9 @@ export function GuardiansScreen({ navigation }: Props) {
             </>
           ) : null}
 
-          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Recovery proposals (veto)</Text>
-          <Text style={[styles.hint, { color: theme.textMuted }]}>{PROPOSAL_DISCOVERY_NOTE}</Text>
-          {proposals.length === 0 ? <Text style={[styles.hint, { color: theme.textMuted }]}>None watched.</Text> : null}
+          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>Recovery proposals (veto)</T></Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}><T>{PROPOSAL_DISCOVERY_NOTE}</T></Text>
+          {proposals.length === 0 ? <Text style={[styles.hint, { color: theme.textMuted }]}><T>None watched.</T></Text> : null}
           {proposals.map((p) => {
             const left = p.state?.status === 'approved' ? Math.max(0, p.state.validAfter - now) : null;
             return (
@@ -864,19 +868,19 @@ export function GuardiansScreen({ navigation }: Props) {
                 {p.newOwner ? <InfoRow label="Proposed new owner" value={p.newOwner} monoValue /> : null}
                 <Text style={[styles.ok, { color: p.canVeto ? theme.danger : theme.text }]}>{p.text}</Text>
                 {left !== null && left > 0 ? (
-                  <Text style={[styles.hint, { color: theme.text }]}>Time left before it can execute: {formatDuration(left)}</Text>
+                  <Text style={[styles.hint, { color: theme.text }]}>{t('guardians.timeLeft', { delay: formatDuration(left) })}</Text>
                 ) : null}
                 {p.canVeto ? (
                   <Button
                     title="Veto"
-                    accessibilityLabel={`Veto proposal ${p.hash.slice(0, 10)}`}
+                    accessibilityLabel={t('guardians.vetoA11y', { id: p.hash.slice(0, 10) })}
                     variant="destructive"
                     onPress={() => void onVetoQuote(p.hash)}
                   />
                 ) : null}
                 <Button
                   title="Stop watching"
-                  accessibilityLabel={`Stop watching proposal ${p.hash.slice(0, 10)}`}
+                  accessibilityLabel={t('guardians.stopA11y', { id: p.hash.slice(0, 10) })}
                   variant="secondary"
                   onPress={() => void removeWatchedProposal(chain, resolution.account, p.hash).then(reload, reload)}
                 />
@@ -892,28 +896,28 @@ export function GuardiansScreen({ navigation }: Props) {
           />
           <Button title="Watch this proposal" variant="secondary" disabled={!watchInput.trim() || !entry} onPress={onWatch} />
 
-          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Recovery record</Text>
-          <Text style={[styles.hint, { color: theme.textMuted }]}>{RECOVERY_RECORD_NOTE}</Text>
+          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>Recovery record</T></Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}><T>{RECOVERY_RECORD_NOTE}</T></Text>
           {entry ? (
             <>
               <Text style={[styles.hint, { color: entry.exportedAt ? theme.text : theme.danger }]}>
                 {entry.exportedAt
                   ? `Backed up off-device ${localDateLabel(entry.exportedAt)}.`
-                  : 'Not backed up since its last change.'}
+                  : tx('Not backed up since its last change.')}
               </Text>
               {status?.recordCheck ? (
                 status.recordCheck.ok ? (
-                  <Text style={[styles.ok, { color: theme.success }]}>Matches the chain ✓</Text>
+                  <Text style={[styles.ok, { color: theme.success }]}><T>Matches the chain ✓</T></Text>
                 ) : (
                   <>
-                    <WarningBox>Differs from the chain: {status.recordCheck.problems.join('; ')}</WarningBox>
+                    <WarningBox>{t('guardians.differs', { problems: status.recordCheck.problems.join('; ') })}</WarningBox>
                     <Button
                       title="Update record from chain"
                       variant="secondary"
                       onPress={() => {
                         if (!bundle) return;
                         syncRecordGuardiansFromChain(bundle.node, chain, resolution.account).then(reload, (e: unknown) =>
-                          Alert.alert('Not updated', e instanceof Error ? e.message : String(e)),
+                          Alert.alert(tx('Not updated'), e instanceof Error ? e.message : String(e)),
                         );
                       }}
                     />
@@ -924,8 +928,8 @@ export function GuardiansScreen({ navigation }: Props) {
             </>
           ) : (
             <Text style={[styles.hint, { color: theme.textMuted }]}>
-              No record for this account on this device. Import it on the Recover screen (Settings → Guardians (social
-              recovery) → Recover an account with guardians).
+              <T>No record for this account on this device. Import it on the Recover screen (Settings → Guardians (social
+              recovery) → Recover an account with guardians).</T>
             </Text>
           )}
           <Button title="Refresh" variant="secondary" onPress={reload} />
@@ -936,16 +940,16 @@ export function GuardiansScreen({ navigation }: Props) {
         // key are refused (recovery.ts OWNER_ROTATION_IMPORTED_REFUSAL), so
         // the button is not offered at all.
         <>
-          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Owner key</Text>
-          <Text style={[styles.hint, { color: theme.textMuted }]}>{OWNER_ROTATION_IMPORTED_NOT_OFFERED}</Text>
+          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>Owner key</T></Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}><T>{OWNER_ROTATION_IMPORTED_NOT_OFFERED}</T></Text>
         </>
       ) : owner ? (
         <>
-          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Owner key</Text>
+          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>Owner key</T></Text>
           <Text style={[styles.hint, { color: theme.textMuted }]}>
             {resolution?.ok && resolution.kind === 'recovered'
-              ? 'This recovered account is controlled by this account’s key. You can hand it to another of your accounts (for example the one you normally use); the address stays the same.'
-              : 'Hand this Kernel account to the key of another of your accounts. The address stays the same; the current key stops working for it. Unfinished owner changes are also finished there.'}
+              ? tx('This recovered account is controlled by this account’s key. You can hand it to another of your accounts (for example the one you normally use); the address stays the same.')
+              : tx('Hand this Kernel account to the key of another of your accounts. The address stays the same; the current key stops working for it. Unfinished owner changes are also finished there.')}
           </Text>
           <Button title="Change owner…" variant="secondary" onPress={() => navigation.navigate('OwnerRotation')} />
         </>

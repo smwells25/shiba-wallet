@@ -58,7 +58,7 @@ const fileDeps: SecretFileShareDeps = {
     Sharing.shareAsync(uri, {
       mimeType: SUBSCRIPTION_KEY_FILE_MIME_TYPE,
       UTI: SUBSCRIPTION_KEY_FILE_UTI,
-      dialogTitle: 'Send the subscription key to the merchant',
+      dialogTitle: tx('Send the subscription key to the merchant'),
     }),
   schedule: (fn, ms) => {
     setTimeout(fn, ms);

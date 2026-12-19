@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { Button, WarningBox } from '../components';
-import { localize } from '../i18n/index';
+import { localize, t, tx } from '../i18n/index';
 import { useI18n } from '../i18n/useI18n';
 import { PayloadQr } from '../components/RecoveryViews';
 import { QrScanner } from '../components/QrScanner';
@@ -44,6 +44,7 @@ import {
   type ColdSignQrScan,
   type ColdSignQrScanResult,
 } from '../wallet/cold-signing';
+import { T } from '../i18n/T';
 
 /**
  * Which kind of multi-part QR code a view shows or reads: the regular
@@ -75,11 +76,12 @@ export const COLD_AA_QR_KIND: ColdQrKind = {
  * as the multisig screens show theirs.
  */
 export function ColdSignPayloadQr({ payload, caption, kind = COLD_SIGN_QR_KIND }: { payload: string; caption: string; kind?: ColdQrKind }) {
+  useI18n();
   const theme = useTheme();
   const parts = kind.split(payload);
   const [page, setPage] = useState(0);
   if (!parts) {
-    return <Text style={[styles.hint, { color: theme.textMuted }]}>{COLD_SIGN_QR_TOO_LARGE}</Text>;
+    return <Text style={[styles.hint, { color: theme.textMuted }]}><T>{COLD_SIGN_QR_TOO_LARGE}</T></Text>;
   }
   const total = parts.length;
   const index = Math.min(page, total - 1);
@@ -116,6 +118,7 @@ export function ColdSignScanButton({
   onError: (message: string) => void;
   kind?: ColdQrKind;
 }) {
+  useI18n();
   const theme = useTheme();
   const [visible, setVisible] = useState(false);
   const [scan, setScan] = useState<ColdSignQrScan | null>(null);
@@ -128,7 +131,7 @@ export function ColdSignScanButton({
     <View style={styles.stack}>
       <Button
         title={scan ? 'Scan the next part' : title}
-        accessibilityLabel={scan ? `Scan the next part: ${title}` : title}
+        accessibilityLabel={scan ? t('coldSign.scanNextOf', { title }) : title}
         variant="secondary"
         onPress={() => setVisible(true)}
       />
@@ -198,9 +201,9 @@ export function ColdAaAccountCard({
       {error ? <Text style={[styles.body, { color: theme.danger }]}>{error}</Text> : null}
       {account ? (
         <>
-          <InfoRow label="Smart account (Kernel v3.3)" value={account.address} sub={smartAccountDeploymentNote(account.deployed)} monoValue theme={theme} />
-          <InfoRow label={`Smart account ${symbol} balance`} value={fmt(account.balance)} theme={theme} />
-          {account.deposit !== null && account.deposit > 0n ? <InfoRow label={AA_DEPOSIT_ROW_LABEL} value={fmt(account.deposit)} theme={theme} /> : null}
+          <InfoRow label={tx('Smart account (Kernel v3.3)')} value={account.address} sub={smartAccountDeploymentNote(account.deployed)} monoValue theme={theme} />
+          <InfoRow label={t('send.aa.row.smartBalance', { symbol })} value={fmt(account.balance)} theme={theme} />
+          {account.deposit !== null && account.deposit > 0n ? <InfoRow label={localize(AA_DEPOSIT_ROW_LABEL)} value={fmt(account.deposit)} theme={theme} /> : null}
         </>
       ) : null}
     </View>
@@ -231,44 +234,45 @@ export function ColdAaConfirm({
   networkLabel: string;
   bundlerUrl: string | null;
 }) {
+  useI18n();
   const theme = useTheme();
   const fmt = (wei: bigint) => `${formatUnits(wei, 18, 18)} ${symbol}`;
   const adjustment = aaMaxAdjustmentSentence(quote, fmt);
   return (
     <View style={styles.stack}>
       <Text style={[styles.tag, { color: theme.accent, borderColor: theme.accent }]}>
-        EXPERIMENTAL · ERC-4337 smart account · {aaAccountTypeLabel(quote.accountType)}
+        {t('send.aa.confirm.tag', { type: aaAccountTypeLabel(quote.accountType) })}
       </Text>
-      <InfoRow label="Network" value={networkLabel} theme={theme} />
-      <InfoRow label="To" value={quote.to} monoValue theme={theme} />
+      <InfoRow label={tx('Network')} value={networkLabel} theme={theme} />
+      <InfoRow label={tx('To')} value={quote.to} monoValue theme={theme} />
       {quote.token ? (
         <>
-          <InfoRow label="Amount" value={`${formatUnits(quote.token.amount, quote.token.decimals, quote.token.decimals)} ${quote.token.symbol}`} theme={theme} />
-          <InfoRow label="Token contract" value={quote.token.contract} monoValue theme={theme} />
+          <InfoRow label={tx('Amount')} value={`${formatUnits(quote.token.amount, quote.token.decimals, quote.token.decimals)} ${quote.token.symbol}`} theme={theme} />
+          <InfoRow label={tx('Token contract')} value={quote.token.contract} monoValue theme={theme} />
           {quote.tokenSpend ? (
             <InfoRow
-              label={`Smart account ${quote.token.symbol} balance`}
+              label={t('send.aa.row.smartBalance', { symbol: quote.token.symbol })}
               value={`${formatUnits(quote.tokenSpend.balance, quote.token.decimals, quote.token.decimals)} ${quote.token.symbol}`}
               theme={theme}
             />
           ) : null}
         </>
       ) : (
-        <InfoRow label="Amount" value={fmt(quote.amount)} theme={theme} />
+        <InfoRow label={tx('Amount')} value={fmt(quote.amount)} theme={theme} />
       )}
       {adjustment ? <WarningBox>{adjustment}</WarningBox> : null}
       <InfoRow label={localize(COLD_AA_OWNER_ROW_LABEL)} value={owner} monoValue theme={theme} />
       <InfoRow label={aaSenderLabel(quote)} value={quote.sender} monoValue theme={theme} />
-      <InfoRow label={`Smart account ${symbol} balance`} value={fmt(quote.senderBalance)} theme={theme} />
-      <InfoRow label="Deployment" value={quote.deployed ? 'Already deployed' : 'Will deploy with this send'} theme={theme} />
+      <InfoRow label={t('send.aa.row.smartBalance', { symbol })} value={fmt(quote.senderBalance)} theme={theme} />
+      <InfoRow label={tx('Deployment')} value={quote.deployed ? tx('Already deployed') : tx('Will deploy with this send')} theme={theme} />
       {!quote.deployed ? <Text style={[styles.hint, { color: theme.textMuted }]}>{kernelDeploymentNote(bundlerUrl)}</Text> : null}
-      <InfoRow label="Max network fee (bundler estimate)" value={fmt(quote.fee)} theme={theme} />
+      <InfoRow label={tx('Max network fee (bundler estimate)')} value={fmt(quote.fee)} theme={theme} />
       <Text style={[styles.hint, { color: theme.textMuted }]}>
         {aaWorstCaseSentence(quote, formatUnits(quote.maxFeePerGas, 9, 9)) +
           (quote.deposit !== undefined && quote.deposit > 0n ? '' : ` ${AA_SELF_PAID_FEE_SENTENCE}`)}
       </Text>
       <AaDepositNote fee={quote.fee} deposit={quote.deposit} sponsored={false} symbol={symbol} />
-      <InfoRow label={quote.token ? `Total ${symbol} (worst case)` : 'Total (worst case)'} value={fmt(quote.total)} theme={theme} />
+      <InfoRow label={quote.token ? t('send.aa.row.totalOfWorst', { symbol }) : tx('Total (worst case)')} value={fmt(quote.total)} theme={theme} />
       <BalanceChangePreview
         url={url}
         request={{ from: quote.sender, to: quote.calls[0]!.to, value: quote.calls[0]!.value, data: quote.calls[0]!.data }}

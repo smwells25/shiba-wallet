@@ -70,7 +70,9 @@ import {
   type ApprovalScan,
   type RevokeQuote,
 } from '../wallet/approvals';
-import { tx } from '../i18n/index';
+import { localize, t, tx } from '../i18n/index';
+import { T } from '../i18n/T';
+import { useI18n } from '../i18n/useI18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Approvals'>;
 
@@ -115,6 +117,7 @@ type Phase = 'list' | 'quoting' | 'confirm' | 'sending' | 'success';
  * biometric gate, success with the transaction id.
  */
 export function ApprovalsScreen({ navigation }: Props) {
+  useI18n();
   const theme = useTheme();
   const { accounts, activeAccount, signWith } = useWallet();
   const { evmChain, hideAmounts } = usePrefs();
@@ -337,7 +340,7 @@ export function ApprovalsScreen({ navigation }: Props) {
       }
     } catch (e) {
       const { title, detail } = describeNetworkError(e, 'older approvals');
-      Alert.alert('Search failed', `${title}\n\n${detail}`);
+      Alert.alert(tx('Search failed'), `${title}\n\n${detail}`);
     } finally {
       setExtending(false);
     }
@@ -361,7 +364,7 @@ export function ApprovalsScreen({ navigation }: Props) {
       if (!alternate) {
         setState({
           ...state,
-          alternateNote: 'No other built-in endpoint answered for this network right now.',
+          alternateNote: tx('No other built-in endpoint answered for this network right now.'),
           alternateRefused: true,
         });
         return;
@@ -388,7 +391,7 @@ export function ApprovalsScreen({ navigation }: Props) {
       }
     } catch (e) {
       const { title, detail } = describeNetworkError(e, 'older approvals');
-      Alert.alert('Search failed', `${title}\n\n${detail}`);
+      Alert.alert(tx('Search failed'), `${title}\n\n${detail}`);
     } finally {
       setExtending(false);
     }
@@ -465,8 +468,8 @@ export function ApprovalsScreen({ navigation }: Props) {
   if (phase === 'success' && result) {
     return (
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={[styles.successTitle, { color: theme.success }]}>Revoke sent ✓</Text>
-        <Text style={[styles.label, { color: theme.textMuted }]}>Transaction id</Text>
+        <Text accessibilityRole="header" style={[styles.successTitle, { color: theme.success }]}><T>Revoke sent ✓</T></Text>
+        <Text style={[styles.label, { color: theme.textMuted }]}><T>Transaction id</T></Text>
         <View style={[styles.box, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <Text selectable style={[styles.monoText, { color: theme.text }]}>
             {result.txid}
@@ -480,8 +483,8 @@ export function ApprovalsScreen({ navigation }: Props) {
           />
         ) : null}
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          The approval disappears from the active list once the transaction is
-          included in a block. Pull down on the list to re-check.
+          <T>The approval disappears from the active list once the transaction is
+          included in a block. Pull down on the list to re-check.</T>
         </Text>
         <Button
           title="Done"
@@ -510,7 +513,7 @@ export function ApprovalsScreen({ navigation }: Props) {
         <ImportedKeyNotice show={activeAccount?.imported === true} />
         <Row
           label="Action"
-          value={item.kind === 'erc20' ? `Revoke ${item.symbol} allowance` : 'Revoke collection-wide approval'}
+          value={item.kind === 'erc20' ? t('approvals.revokeAllowance', { symbol: item.symbol }) : tx('Revoke collection-wide approval')}
           theme={theme}
         />
         <Row
@@ -520,7 +523,7 @@ export function ApprovalsScreen({ navigation }: Props) {
           theme={theme}
         />
         <SpenderRow
-          label={item.kind === 'erc20' ? 'Spender' : 'Operator'}
+          label={item.kind === 'erc20' ? tx('Spender') : tx('Operator')}
           name={who.name}
           address={who.address}
           tag={who.tag}
@@ -528,21 +531,19 @@ export function ApprovalsScreen({ navigation }: Props) {
         />
         <Row label="Current approval" value={describeApprovalAmount(item, hideAmounts)} theme={theme} />
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          {item.kind === 'erc20' ? REVOKE_ERC20_NOTE : REVOKE_OPERATOR_NOTE}
+          {item.kind === 'erc20' ? localize(REVOKE_ERC20_NOTE) : localize(REVOKE_OPERATOR_NOTE)}
         </Text>
         {zeroFirst ? <Text style={[styles.hint, { color: theme.textMuted }]}>{zeroFirst}</Text> : null}
         <Row
-          label={`Max network fee (paid in ${evmChain.displaySymbol})`}
+          label={t('send.row.maxFeePaidIn', { symbol: evmChain.displaySymbol })}
           value={`${formatUnits(quote.fee, 18, 18)} ${evmChain.displaySymbol}`}
           theme={theme}
         />
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          Worst case at {formatUnits(quote.maxFeePerGas, 9, 9)} gwei max fee ×{' '}
-          {quote.gasLimit.toString()} gas; the actual fee is usually lower. Revoking
-          is a normal transaction and costs this fee even though no tokens move.
+          {t('approvals.worstCase', { gwei: formatUnits(quote.maxFeePerGas, 9, 9), gas: quote.gasLimit.toString() })}
         </Text>
         <Row
-          label={`${evmChain.displaySymbol} balance`}
+          label={t('send.row.balanceOf', { symbol: evmChain.displaySymbol })}
           value={`${formatUnits(quote.balance, 18, 18)} ${evmChain.displaySymbol}`}
           theme={theme}
         />
@@ -554,27 +555,23 @@ export function ApprovalsScreen({ navigation }: Props) {
 
         {!simulationFailed && !revoke.returnedFalse ? (
           <Text style={[styles.simulationOk, { color: theme.success }]}>
-            Pre-flight simulation passed (eth_call).
+            <T>Pre-flight simulation passed (eth_call).</T>
           </Text>
         ) : (
           <View style={styles.simulationBlock}>
             <WarningBox>
               {simulationFailed
-                ? `Pre-flight simulation failed: ${
-                    quote.simulation.ok ? '' : quote.simulation.reason
-                  }. This transaction would very likely fail on-chain and still cost the fee.`
-                : 'The token contract reports the revoke would not go through: approve() ' +
-                  'returned false instead of reverting. Sending anyway would cost the fee ' +
-                  'and leave the allowance unchanged.'}
+                ? t('wc.tx.simFailed', { reason: quote.simulation.ok ? '' : quote.simulation.reason })
+                : tx('The token contract reports the revoke would not go through: approve() returned false instead of reverting. Sending anyway would cost the fee and leave the allowance unchanged.')}
             </WarningBox>
             <View style={styles.overrideRow}>
               <Switch {...switchColors(theme)}
-                accessibilityLabel="Send anyway, although the pre-flight simulation failed"
+                accessibilityLabel={tx('Send anyway, although the pre-flight simulation failed')}
                 value={overrideSimulation}
                 onValueChange={setOverrideSimulation}
               />
               <Text style={[styles.overrideLabel, { color: theme.text }]}>
-                Send anyway (I understand it will probably fail)
+                <T>Send anyway (I understand it will probably fail)</T>
               </Text>
             </View>
           </View>
@@ -583,7 +580,7 @@ export function ApprovalsScreen({ navigation }: Props) {
         {phase === 'sending' ? (
           <View style={styles.center}>
             <ActivityIndicator size="large" color={theme.accent} />
-            <Text style={[styles.hint, { color: theme.textMuted }]}>Signing and broadcasting…</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}><T>Signing and broadcasting…</T></Text>
           </View>
         ) : (
           <>
@@ -599,11 +596,11 @@ export function ApprovalsScreen({ navigation }: Props) {
   const header = (
     <View style={styles.headerBlock}>
       <Text style={[styles.networkLine, { color: evmChain.testnet ? theme.testnetFill : theme.textMuted }]}>
-        {evmChain.label} · {evmChain.testnet ? 'TESTNET' : 'Mainnet'}
+        {evmChain.label} · {evmChain.testnet ? tx('TESTNET') : tx('Mainnet')}
         {activeAccount ? ` · ${activeAccount.name}` : ''}
       </Text>
       <OfflineNotice />
-      <Text style={[styles.body, { color: theme.text }]}>{APPROVALS_EXPLAINER}</Text>
+      <Text style={[styles.body, { color: theme.text }]}><T>{APPROVALS_EXPLAINER}</T></Text>
       <Text style={[styles.hint, { color: theme.textMuted }]}>{approvalsScopeNote(evmChain.testnet)}</Text>
     </View>
   );
@@ -613,7 +610,7 @@ export function ApprovalsScreen({ navigation }: Props) {
       <View style={[screenStyle(theme), styles.centerFill]}>
         <ActivityIndicator size="large" color={theme.accent} />
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          {phase === 'quoting' ? 'Preparing the revoke…' : 'Searching approval events…'}
+          {phase === 'quoting' ? tx('Preparing the revoke…') : tx('Searching approval events…')}
         </Text>
       </View>
     );
@@ -638,7 +635,7 @@ export function ApprovalsScreen({ navigation }: Props) {
         {header}
         {state.status === 'no-endpoint' ? (
           <>
-            <Text style={[styles.body, { color: theme.text }]}>{NO_ENDPOINT_NOTE}</Text>
+            <Text style={[styles.body, { color: theme.text }]}><T>{NO_ENDPOINT_NOTE}</T></Text>
             <Button
               title="Open network endpoint settings"
               onPress={() => navigation.navigate('Settings', { section: 'network-endpoints' })}
@@ -690,14 +687,14 @@ export function ApprovalsScreen({ navigation }: Props) {
         <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>
           {item.kind === 'erc20' ? item.symbol : item.title}
           <Text style={[styles.kind, { color: theme.textMuted }]}>
-            {item.kind === 'erc20' ? '  ERC-20 allowance' : '  NFT operator (whole collection)'}
+            {item.kind === 'erc20' ? tx('  ERC-20 allowance') : tx('  NFT operator (whole collection)')}
           </Text>
         </Text>
         <Text selectable style={[styles.monoSmall, { color: theme.textMuted }]}>
           {item.contract}
         </Text>
         <SpenderRow
-          label={item.kind === 'erc20' ? 'Spender' : 'Operator'}
+          label={item.kind === 'erc20' ? tx('Spender') : tx('Operator')}
           name={who.name}
           address={who.address}
           tag={who.tag}
@@ -716,7 +713,7 @@ export function ApprovalsScreen({ navigation }: Props) {
           <Text style={[styles.hint, { color: theme.textMuted }]}>{revokedReason(item)}</Text>
         ) : null}
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          Last approval event in block {item.loggedBlock.toString()}
+          {t('approvals.lastEvent', { block: item.loggedBlock.toString() })}
         </Text>
         {zeroFirst && withRevoke ? (
           <Text style={[styles.hint, { color: theme.textMuted }]}>{zeroFirst}</Text>
@@ -754,16 +751,14 @@ export function ApprovalsScreen({ navigation }: Props) {
       ) : null}
       {state.scan.skippedLogs > 0 ? (
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          {state.scan.skippedLogs} approval event{state.scan.skippedLogs === 1 ? '' : 's'} had a
-          non-standard format and {state.scan.skippedLogs === 1 ? 'was' : 'were'} not used, so this
-          list may be incomplete.
+          {t(state.scan.skippedLogs === 1 ? 'approvals.skippedOne' : 'approvals.skippedMany', { count: state.scan.skippedLogs })}
         </Text>
       ) : null}
 
-      <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Active approvals</Text>
+      <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>Active approvals</T></Text>
       {active.length === 0 ? (
         <Text style={[styles.body, { color: theme.textMuted }]}>
-          No active approvals found in the searched range.
+          <T>No active approvals found in the searched range.</T>
         </Text>
       ) : (
         active.map((item) => renderItem(item, true))
@@ -771,10 +766,10 @@ export function ApprovalsScreen({ navigation }: Props) {
 
       {unconfirmed.length > 0 ? (
         <>
-          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Could not confirm</Text>
+          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>Could not confirm</T></Text>
           <Text style={[styles.hint, { color: theme.textMuted }]}>
-            The current state of these approvals could not be read, so they are shown neither as
-            active nor as revoked. You can still revoke them.
+            <T>The current state of these approvals could not be read, so they are shown neither as
+            active nor as revoked. You can still revoke them.</T>
           </Text>
           {unconfirmed.map((item) => renderItem(item, true))}
         </>
@@ -792,12 +787,12 @@ export function ApprovalsScreen({ navigation }: Props) {
       {revoked.length > 0 ? (
         <View style={styles.revokedToggle}>
           <Switch {...switchColors(theme)}
-            accessibilityLabel="Show revoked or used-up approvals"
+            accessibilityLabel={tx('Show revoked or used-up approvals')}
             value={showRevoked}
             onValueChange={setShowRevoked}
           />
           <Text style={[styles.overrideLabel, { color: theme.text }]}>
-            Show {revoked.length} revoked or used-up approval{revoked.length === 1 ? '' : 's'}
+            {t(revoked.length === 1 ? 'approvals.showRevokedOne' : 'approvals.showRevokedMany', { count: revoked.length })}
           </Text>
         </View>
       ) : null}
@@ -809,11 +804,11 @@ export function ApprovalsScreen({ navigation }: Props) {
 function NetworkBadge({ label, testnet, theme }: { label: string; testnet: boolean; theme: Theme }) {
   return testnet ? (
     <View style={[styles.badge, { backgroundColor: theme.testnetFill, borderColor: theme.testnetFill }]}>
-      <Text style={[styles.badgeText, { color: theme.onTestnetFill }]}>{label} TESTNET — test funds only</Text>
+      <Text style={[styles.badgeText, { color: theme.onTestnetFill }]}>{t('send.badge.testnet', { label })}</Text>
     </View>
   ) : (
     <View style={[styles.badge, { backgroundColor: theme.dangerSurface, borderColor: theme.danger }]}>
-      <Text style={[styles.badgeText, { color: theme.danger }]}>{label} Mainnet — real funds</Text>
+      <Text style={[styles.badgeText, { color: theme.danger }]}>{t('send.badge.mainnet', { label })}</Text>
     </View>
   );
 }
@@ -833,7 +828,7 @@ function Row({
 }) {
   return (
     <View style={[styles.row, { borderColor: theme.border }]}>
-      <Text style={[styles.rowLabel, { color: theme.textMuted }]}>{label}</Text>
+      <Text style={[styles.rowLabel, { color: theme.textMuted }]}>{localize(label)}</Text>
       <Text
         selectable
         // "—" is a visual placeholder; screen readers hear "not available".
@@ -869,7 +864,7 @@ function SpenderRow({
     <View style={styles.spender}>
       <Text style={[styles.rowLabel, { color: theme.textMuted }]}>
         {label}
-        {name ? ' · saved contact' : tag ? ` · ${tag}` : ''}
+        {name ? tx(' · saved contact') : tag ? ` · ${tag}` : ''}
       </Text>
       {name ? <Text style={[styles.contactName, { color: theme.text }]}>{name}</Text> : null}
       <Text selectable style={[styles.monoText, { color: theme.text }]}>

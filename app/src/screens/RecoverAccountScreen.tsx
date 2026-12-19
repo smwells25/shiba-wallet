@@ -60,7 +60,9 @@ import {
   RECOVERY_IMPORTED_OWNER_REFUSAL,
 } from '../wallet/recovery';
 import { HEIR_NEW_OWNER_NOTE, HEIR_SIDE_NOTE, INHERITANCE_RISK_STATEMENT } from '../wallet/inheritance';
-import { tx } from '../i18n/index';
+import { t, tx } from '../i18n/index';
+import { T } from '../i18n/T';
+import { useI18n } from '../i18n/useI18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RecoverAccount'>;
 
@@ -88,6 +90,7 @@ type Phase = 'start' | 'checking' | 'candidate' | 'import-review' | 'progress' |
  * owned by the active account.
  */
 export function RecoverAccountScreen({ navigation, route }: Props) {
+  useI18n();
   const theme = useTheme();
   const fieldLabel = useFieldLabels();
   const { accounts, activeAccount, accountList, accountForEvmAddress, addAccount, switchAccount, signWith } = useWallet();
@@ -110,8 +113,8 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
       {heir ? (
         <>
           <WarningBox>{INHERITANCE_RISK_STATEMENT}</WarningBox>
-          <Text style={[styles.hint, { color: theme.text }]}>{HEIR_SIDE_NOTE}</Text>
-          <Text style={[styles.hint, { color: theme.textMuted }]}>{HEIR_NEW_OWNER_NOTE}</Text>
+          <Text style={[styles.hint, { color: theme.text }]}><T>{HEIR_SIDE_NOTE}</T></Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}><T>{HEIR_NEW_OWNER_NOTE}</T></Text>
         </>
       ) : null}
     </>
@@ -139,7 +142,7 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
 
   useEffect(() => {
-    navigation.setOptions({ title: heir ? 'Take over as heir' : 'Recover an account' });
+    navigation.setOptions({ title: heir ? tx('Take over as heir') : tx('Recover an account') });
   }, [navigation, heir]);
 
   useEffect(() => {
@@ -192,14 +195,12 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
 
   const onFreshAccount = () => {
     Alert.alert(
-      'Use a fresh account?',
-      'A new account named “Recovered account” is added to this wallet and made active. Its key will become ' +
-        'the owner of the recovered account. The app returns to Home; open “Recover an account with guardians” ' +
-        'again to continue.',
+      tx('Use a fresh account?'),
+      tx('A new account named “Recovered account” is added to this wallet and made active. Its key will become the owner of the recovered account. The app returns to Home; open “Recover an account with guardians” again to continue.'),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: tx('Cancel'), style: 'cancel' },
         {
-          text: 'Add account',
+          text: tx('Add account'),
           onPress: () => {
             void (async () => {
               try {
@@ -209,7 +210,7 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
                 }
                 await switchAccount(added.index);
               } catch (e) {
-                Alert.alert('Not added', e instanceof Error ? e.message : String(e));
+                Alert.alert(tx('Not added'), e instanceof Error ? e.message : String(e));
               }
             })();
           },
@@ -308,7 +309,7 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
       setProgress(saved);
       setPhase('progress');
     } catch (e) {
-      Alert.alert('Not saved', e instanceof Error ? e.message : String(e));
+      Alert.alert(tx('Not saved'), e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -317,13 +318,13 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
     try {
       const { progress: next, guardian, added } = addApprovalToProgress(progress, approvalInput);
       if (!added) {
-        Alert.alert('Already added', `${guardian.address} has already approved.`);
+        Alert.alert(tx('Already added'), t('recover.alreadyApproved', { address: guardian.address }));
         return;
       }
       setProgress(await saveRecoveryProgress(next));
       setApprovalInput('');
     } catch (e) {
-      Alert.alert('Approval not accepted', e instanceof Error ? e.message : String(e));
+      Alert.alert(tx('Approval not accepted'), e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -351,14 +352,14 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
       const saved = await saveRecoveryProgress({ ...progress, approveTxHash: txid });
       setProgress(saved);
       setApproveQuote(null);
-      setTxNote(`Approvals sent: ${txid}. Waiting for inclusion…`);
+      setTxNote(t('recover.txSent', { txid }));
       setPhase('progress');
       void waitForTransaction(node, txid).then(
         ({ success }) => {
-          setTxNote(success ? `Approvals included on-chain (${txid}).` : `The approval transaction reverted (${txid}).`);
+          setTxNote(success ? t('recover.txIncluded', { txid }) : t('recover.txReverted', { txid }));
           refreshStage();
         },
-        () => setTxNote(`Not included within two minutes (${txid}); it may still be. Refresh later.`),
+        () => setTxNote(t('recover.txTimeout', { txid })),
       );
     } catch (e) {
       const { title, detail } = describeSendError(e, symbol, symbol);
@@ -390,14 +391,13 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
       setAttachedMeta(result.entry?.metadata ?? null);
       if (result.entry && !result.historyUpdated) {
         Alert.alert(
-          'Attached; record not updated',
-          'The account is attached, but its recovery record could not be extended: the recovery transaction was not ' +
-            'found in recent blocks and no hash was pasted. The record still shows the previous owner.',
+          tx('Attached; record not updated'),
+          tx('The account is attached, but its recovery record could not be extended: the recovery transaction was not found in recent blocks and no hash was pasted. The record still shows the previous owner.'),
         );
       }
       setPhase('attached');
     } catch (e) {
-      Alert.alert('Not attached', e instanceof Error ? e.message : String(e));
+      Alert.alert(tx('Not attached'), e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -407,28 +407,29 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
       const { attached, entry } = await applyRecordImport({ node, review: importReview });
       setAttachedMeta(entry.metadata);
       Alert.alert(
-        attached ? 'Recovered account attached' : 'Record saved',
+        attached ? tx('Recovered account attached') : tx('Record saved'),
         attached
-          ? `${importReview.metadata.account} is now used for smart-account sends by ${
-              accountList.find((a) => a.index === importReview.ownerAccount?.index)?.name ?? 'its owner account'
-            } on this network.`
-          : 'This account is derivable from your recovery phrase; the record is kept for its history and guardians.',
+          ? t('recover.attachedBody', {
+              account: importReview.metadata.account,
+              owner: accountList.find((a) => a.index === importReview.ownerAccount?.index)?.name ?? tx('its owner account'),
+            })
+          : tx('This account is derivable from your recovery phrase; the record is kept for its history and guardians.'),
       );
       setPhase('attached');
     } catch (e) {
-      Alert.alert('Not imported', e instanceof Error ? e.message : String(e));
+      Alert.alert(tx('Not imported'), e instanceof Error ? e.message : String(e));
     }
   };
 
   const onCancelRecovery = () => {
     if (!owner) return;
     Alert.alert(
-      'Forget this recovery?',
-      'Only this device forgets it. Approvals already sent on-chain stay there; nothing else changes.',
+      tx('Forget this recovery?'),
+      tx('Only this device forgets it. Approvals already sent on-chain stay there; nothing else changes.'),
       [
-        { text: 'Keep', style: 'cancel' },
+        { text: tx('Keep'), style: 'cancel' },
         {
-          text: 'Forget',
+          text: tx('Forget'),
           style: 'destructive',
           onPress: () => {
             void removeRecoveryProgress(chain, owner).then(() => {
@@ -444,16 +445,17 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
 
   const onSearch = () => {
     if (!node || !owner) return;
-    setSearchResult('Searching the last ~9,000 blocks…');
+    setSearchResult(tx('Searching the last ~9,000 blocks…'));
     searchOwnedKernelAccounts(node, owner).then(
       ({ verified, rejected }) =>
         setSearchResult(
           verified.length > 0
-            ? `Accounts owned by ${owner} (verified on-chain): ${verified.join(', ')}. Paste one above to attach it.`
-            : `No verified accounts in recent blocks${rejected.length ? ` (${rejected.length} candidates failed verification)` : ''}. ` +
-                'Older recoveries need the recovery record or the address.',
+            ? t('recover.searchFound', { owner, accounts: verified.join(', ') })
+            : rejected.length
+              ? t('recover.searchNoneRejected', { count: rejected.length })
+              : tx('No verified accounts in recent blocks. Older recoveries need the recovery record or the address.'),
         ),
-      (e: unknown) => setSearchResult(`Search failed: ${e instanceof Error ? e.message : String(e)}`),
+      (e: unknown) => setSearchResult(t('recover.searchFailed', { error: e instanceof Error ? e.message : String(e) })),
     );
   };
 
@@ -463,7 +465,7 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
     <InfoRow
       label="New owner (this wallet's account)"
       value={ownerName}
-      sub={`${owner ?? ''}\nThe recovered account will be controlled by this account's key.`}
+      sub={t('recover.ownerSub', { owner: owner ?? '' })}
     />
   );
 
@@ -471,12 +473,12 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
     const exp = attachedMeta ? recordExport(attachedMeta) : null;
     return (
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}>Recovered account attached</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}><T>Recovered account attached</T></Text>
         <WarningBox>{RECOVERED_NOT_DERIVABLE_NOTE}</WarningBox>
         {exp ? (
           <>
             <Text style={[styles.hint, { color: theme.text }]}>
-              Back up the updated recovery record now (it lists the new owner):
+              <T>Back up the updated recovery record now (it lists the new owner):</T>
             </Text>
             <PayloadQr value={exp.qrValue} caption="Recovery record" />
             {attachedMeta ? <RecordFileExportButton metadata={attachedMeta} /> : null}
@@ -484,12 +486,12 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
           </>
         ) : (
           <Text style={[styles.hint, { color: theme.textMuted }]}>
-            No recovery record exists for this account on this device. Write down its address somewhere safe.
+            <T>No recovery record exists for this account on this device. Write down its address somewhere safe.</T>
           </Text>
         )}
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          To hand this account to another of your accounts (for example the one you normally use), use Change owner. The
-          address stays the same.
+          <T>To hand this account to another of your accounts (for example the one you normally use), use Change owner. The
+          address stays the same.</T>
         </Text>
         <Button title="Change owner…" variant="secondary" onPress={() => navigation.navigate('OwnerRotation')} />
         <Button title="Done" onPress={() => navigation.navigate('Home')} />
@@ -501,21 +503,20 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
     return (
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
         <RecoveryNetworkBadge label={evmChain.label} testnet={evmChain.testnet} />
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Send the guardians’ approvals on-chain?</Text>
-        <Text style={[styles.hint, { color: theme.text }]}>{NEW_WALLET_PAYS_NOTE}</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Send the guardians’ approvals on-chain?</T></Text>
+        <Text style={[styles.hint, { color: theme.text }]}><T>{NEW_WALLET_PAYS_NOTE}</T></Text>
         <InfoRow label="From (pays the fee)" value={ownerName} sub={approveQuote.from} />
         <InfoRow label="To (guardian contract)" value={approveQuote.to} monoValue />
         <InfoRow
           label="Call"
-          value={`approveWithSig for proposal ${progress?.request?.callDataAndNonceHash ?? ''}`}
-          sub={`${approveQuote.approvals} approval(s), weight ${approveQuote.weight}. 0 ${symbol} sent.`}
+          value={t('recover.callValue', { hash: progress?.request?.callDataAndNonceHash ?? '' })}
+          sub={t('recover.callSub', { approvals: approveQuote.approvals, weight: approveQuote.weight, symbol })}
         />
         <InfoRow label="Max network fee" value={`${formatUnits(approveQuote.fee, 18, 18)} ${symbol}`} />
         <InfoRow label="Your balance" value={`${formatUnits(approveQuote.balance, 18, 18)} ${symbol}`} />
-        <Text style={[styles.ok, { color: theme.success }]}>Gas estimate passed (eth_estimateGas simulated the call).</Text>
+        <Text style={[styles.ok, { color: theme.success }]}><T>Gas estimate passed (eth_estimateGas simulated the call).</T></Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          After inclusion the change can execute {progress?.set ? formatDuration(progress.set.delaySeconds) : ''} later; the
-          current owner can veto it until then.
+          {t('recover.afterInclusion', { delay: progress?.set ? formatDuration(progress.set.delaySeconds) : '' })}
         </Text>
         {phase === 'sending' ? (
           <ActivityIndicator size="large" color={theme.accent} />
@@ -537,7 +538,7 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
     return (
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {readinessCard}
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Recovering {progress.account}</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{t('recover.recovering', { account: progress.account ?? '' })}</Text>
         {ownerRow}
         <InfoRow label="Proposal id" value={progress.request.callDataAndNonceHash} monoValue />
         <GuardianSetView set={progress.set} labelFor={labelFor} />
@@ -550,9 +551,9 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
         {stage?.kind === 'recovered' ? (
           <>
             <Text style={[styles.hint, { color: theme.text }]}>
-              The account’s owner is now this wallet’s account. Attach it to use it here. The wallet looks up the
+              <T>The account’s owner is now this wallet’s account. Attach it to use it here. The wallet looks up the
               recovery transaction in recent blocks; if it is older, paste the transaction or UserOperation hash the
-              guardian showed you (optional).
+              guardian showed you (optional).</T>
             </Text>
             <Text {...fieldLabel('op-hash', 'UserOperation or transaction hash, optional').label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel('op-hash', 'UserOperation or transaction hash, optional').text}</Text>
             <TextInput
@@ -573,17 +574,17 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
             <WeightProgress weight={p.weight} threshold={p.threshold} />
             {p.approvers.map((g) => (
               <Text key={g.address} style={[styles.hint, { color: theme.text }]}>
-                ✓ {labelFor(g.address)} {g.address} (weight {g.weight})
+                {t('recover.approver', { label: labelFor(g.address) ?? '', address: g.address, weight: g.weight })}
               </Text>
             ))}
-            <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>1. Send this request to your guardians</Text>
+            <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>1. Send this request to your guardians</T></Text>
             <Text style={[styles.hint, { color: theme.textMuted }]}>
-              Show the QR code in person, or share the text on a channel your guardians trust. They check the new owner
-              address with you and approve in their wallet.
+              <T>Show the QR code in person, or share the text on a channel your guardians trust. They check the new owner
+              address with you and approve in their wallet.</T>
             </Text>
             <PayloadQr value={utf8Length(payload) <= QR_MAX_BYTES ? payload : null} caption="Recovery request (with the approvals so far)" />
             <ShareActions text={recoveryRequestShareText(progress.request, progress.approvals)} shareTitle="Recovery request" />
-            <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>2. Add each approval you receive</Text>
+            <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>2. Add each approval you receive</T></Text>
             <PasteOrScan
               value={approvalInput}
               onChange={setApprovalInput}
@@ -597,8 +598,8 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
 
         {stage?.kind === 'ready-to-approve' ? (
           <>
-            <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>3. Send the approvals on-chain</Text>
-            <Text style={[styles.hint, { color: theme.textMuted }]}>{NEW_WALLET_PAYS_NOTE}</Text>
+            <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>3. Send the approvals on-chain</T></Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}><T>{NEW_WALLET_PAYS_NOTE}</T></Text>
             <Button title="Review the approval transaction" onPress={() => void onApproveQuote()} disabled={readiness !== null} />
           </>
         ) : null}
@@ -606,20 +607,19 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
         {stage?.kind === 'ready-to-submit' ? (
           <>
             <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>
-              {progress.set.delaySeconds > 0 ? '4.' : '3.'} A guardian submits the recovery
+              {t('recover.submitTitle', { step: progress.set.delaySeconds > 0 ? '4.' : '3.' })}
             </Text>
-            <Text style={[styles.hint, { color: theme.text }]}>{GUARDIAN_SUBMITS_NOTE}</Text>
+            <Text style={[styles.hint, { color: theme.text }]}><T>{GUARDIAN_SUBMITS_NOTE}</T></Text>
             {progress.set.delaySeconds === 0 && p.possibleSubmitters.length > 0 ? (
               <Text style={[styles.hint, { color: theme.textMuted }]}>
-                Guardians who can submit now (with the approvals in the QR code above):{' '}
-                {p.possibleSubmitters.map((g) => labelFor(g.address) ?? g.address).join(', ')}.
+                {t('recover.canSubmitNow', { names: p.possibleSubmitters.map((g) => labelFor(g.address) ?? g.address).join(', ') })}
               </Text>
             ) : null}
             {guardianAccountsHere.length > 0 ? (
               <WarningBox>
-                {guardianAccountsHere.map((a) => a.name).join(', ')} of THIS wallet{' '}
-                {guardianAccountsHere.length === 1 ? 'is a guardian' : 'are guardians'}. Switch to it and open Settings →
-                Guardians → Approve a recovery to sign as that guardian.
+                {t(guardianAccountsHere.length === 1 ? 'recover.guardianHereOne' : 'recover.guardianHereMany', {
+                  names: guardianAccountsHere.map((a) => a.name).join(', '),
+                })}
               </WarningBox>
             ) : null}
           </>
@@ -639,14 +639,14 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
     return (
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
         {readinessCard}
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Restore from a recovery record</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Restore from a recovery record</T></Text>
         <InfoRow label="Account" value={importReview.metadata.account} monoValue />
-        <InfoRow label="Owner on-chain" value={ownerAccount ? `${ownerAccount.name} (this wallet)` : 'unknown'} sub={importReview.onChainOwner} />
+        <InfoRow label="Owner on-chain" value={ownerAccount ? t('recover.ownerThisWallet', { name: ownerAccount.name }) : tx('unknown')} sub={importReview.onChainOwner} />
         <InfoRow label="Owners recorded" value={String(importReview.metadata.owners.length)} />
         {importReview.verification.ok ? (
-          <Text style={[styles.ok, { color: theme.success }]}>The record matches the chain ✓</Text>
+          <Text style={[styles.ok, { color: theme.success }]}><T>The record matches the chain ✓</T></Text>
         ) : (
-          <WarningBox>The record differs from the chain: {importReview.verification.problems.join('; ')}</WarningBox>
+          <WarningBox>{t('recover.recordDiffers', { problems: importReview.verification.problems.join('; ') })}</WarningBox>
         )}
         {importReview.needsAttach ? <WarningBox>{RECOVERED_NOT_DERIVABLE_NOTE}</WarningBox> : null}
         <Button
@@ -664,10 +664,9 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
       return (
         <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
           {readinessCard}
-          <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>This account is already yours</Text>
+          <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>This account is already yours</T></Text>
           <Text style={[styles.hint, { color: theme.text }]}>
-            {ownerName} already owns {candidate.account} on-chain (checked: Kernel v3.3 proxy, owner validator, owner).
-            No recovery is needed; attach it to use it in this wallet.
+            {t('recover.alreadyOwns', { name: ownerName, account: candidate.account })}
           </Text>
           <Button
             title="Use this recovered account"
@@ -679,7 +678,7 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
                   setAttachedMeta(r.entry?.metadata ?? null);
                   setPhase('attached');
                 },
-                (e: unknown) => Alert.alert('Not attached', e instanceof Error ? e.message : String(e)),
+                (e: unknown) => Alert.alert(tx('Not attached'), e instanceof Error ? e.message : String(e)),
               );
             }}
           />
@@ -691,12 +690,12 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
         {readinessCard}
         <RecoveryNetworkBadge label={evmChain.label} testnet={evmChain.testnet} />
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Recover this account?</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Recover this account?</T></Text>
         <InfoRow label="Account to recover" value={candidate.account} monoValue />
         <InfoRow
           label={(() => {
             const mine = accountForEvmAddress(candidate.currentOwner);
-            return mine ? `Current owner (this wallet’s ${mine.name})` : 'Current owner (not this wallet)';
+            return mine ? t('recover.currentOwnerMine', { name: mine.name }) : tx('Current owner (not this wallet)');
           })()}
           value={candidate.currentOwner}
           monoValue
@@ -708,14 +707,14 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
         />
         <Text style={[styles.hint, { color: theme.text }]}>
           {candidate.set.delaySeconds > 0
-            ? `Steps: your guardians approve; this wallet sends their approvals on-chain (it pays a small fee); after ${formatDuration(candidate.set.delaySeconds)} a guardian submits the change. The current owner can veto during the delay.`
-            : 'Steps: your guardians approve; then a guardian submits the change. With no delay it takes effect at once.'}
+            ? t('recover.stepsDelay', { delay: formatDuration(candidate.set.delaySeconds) })
+            : tx('Steps: your guardians approve; then a guardian submits the change. With no delay it takes effect at once.')}
         </Text>
         <WarningBox>{RECOVERED_NOT_DERIVABLE_NOTE}</WarningBox>
         {!candidateMeta ? (
           <Text style={[styles.hint, { color: theme.textMuted }]}>
-            No recovery record was given, so the account’s history cannot be recorded. If you have its record (or the
-            original owner address), go back and add it.
+            <T>No recovery record was given, so the account’s history cannot be recorded. If you have its record (or the
+            original owner address), go back and add it.</T>
           </Text>
         ) : null}
         <Button title="Create the recovery request" onPress={() => void onCreateRequest()} disabled={readiness !== null} />
@@ -728,15 +727,15 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
   return (
     <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       {readinessCard}
-      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Recover an account with guardians</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Recover an account with guardians</T></Text>
       <Text style={[styles.hint, { color: theme.text }]}>
-        For a Kernel smart account whose recovery phrase is lost: its guardians can make a key of THIS wallet the new
-        owner. (If you still have the old phrase, import it instead — no guardians needed.)
+        <T>For a Kernel smart account whose recovery phrase is lost: its guardians can make a key of THIS wallet the new
+        owner. (If you still have the old phrase, import it instead — no guardians needed.)</T>
       </Text>
       {setupError ? <WarningBox>{setupError}</WarningBox> : null}
       {ownerRow}
       {progress && !progress.request ? (
-        <Text style={[styles.ok, { color: theme.success }]}>This account was added for the recovery. Continue below.</Text>
+        <Text style={[styles.ok, { color: theme.success }]}><T>This account was added for the recovery. Continue below.</T></Text>
       ) : (
         <Button
           title="Use a fresh account for this (recommended)"
@@ -745,19 +744,19 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
           disabled={readiness !== null}
         />
       )}
-      <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>The lost account</Text>
+      <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>The lost account</T></Text>
       <Text {...fieldLabel('lost-account', 'Lost account address').label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel('lost-account', 'Lost account address').text}</Text>
       <TextInput
         {...fieldLabel('lost-account', 'Lost account address').input}
         value={accountInput}
         onChangeText={setAccountInput}
-        placeholder="Account address (0x…)"
+        placeholder={tx('Account address (0x…)')}
         placeholderTextColor={theme.textMuted}
         autoCapitalize="none"
         autoCorrect={false}
         style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
       />
-      <Text style={[styles.hint, { color: theme.textMuted }]}>Or its recovery record (recommended — it keeps the history):</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}><T>Or its recovery record (recommended — it keeps the history):</T></Text>
       <PasteOrScan
         value={recordInput}
         onChange={setRecordInput}
@@ -772,7 +771,7 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
         onPress={() => void onImportFile()}
       />
       <Text style={[styles.hint, { color: theme.textMuted }]}>
-        No record? Optional: the account’s ORIGINAL owner address, so the wallet can rebuild its record.
+        <T>No record? Optional: the account’s ORIGINAL owner address, so the wallet can rebuild its record.</T>
       </Text>
       <Text {...fieldLabel('original-owner', 'Original owner address, optional').label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel('original-owner', 'Original owner address, optional').text}</Text>
       <TextInput
@@ -789,7 +788,7 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
       {phase === 'checking' ? (
         <View style={styles.center}>
           <ActivityIndicator color={theme.accent} />
-          <Text style={[styles.hint, { color: theme.textMuted }]}>Checking the account on-chain…</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}><T>Checking the account on-chain…</T></Text>
         </View>
       ) : (
         <Button
@@ -798,9 +797,9 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
           onPress={() => void onCheck(recordInput)}
         />
       )}
-      <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Already recovered elsewhere?</Text>
+      <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>Already recovered elsewhere?</T></Text>
       <Text style={[styles.hint, { color: theme.textMuted }]}>
-        Search recent blocks for Kernel accounts whose owner is {ownerName} (each result is verified on-chain).
+        {t('recover.searchOwner', { name: ownerName })}
       </Text>
       <Button title="Search recent blocks" variant="secondary" disabled={!node || !owner} onPress={onSearch} />
       {searchResult ? <Text selectable style={[styles.hint, { color: theme.text }]}>{searchResult}</Text> : null}
@@ -813,21 +812,21 @@ function StageLine({ stage, secondsLeft }: { stage: RecoveryStage; secondsLeft: 
   const text = (() => {
     switch (stage.kind) {
       case 'collecting':
-        return 'Waiting for guardians’ approvals.';
+        return tx('Waiting for guardians’ approvals.');
       case 'ready-to-approve':
-        return 'Enough approvals: send them on-chain to start the delay.';
+        return tx('Enough approvals: send them on-chain to start the delay.');
       case 'waiting':
-        return `Approved on-chain. The change can execute in ${formatDuration(secondsLeft ?? stage.secondsLeft)}. The current owner can veto until then.`;
+        return t('recover.stage.waiting', { delay: formatDuration(secondsLeft ?? stage.secondsLeft) });
       case 'ready-to-submit':
-        return 'Ready: a guardian can submit the recovery now.';
+        return tx('Ready: a guardian can submit the recovery now.');
       case 'recovered':
-        return 'Recovered: this wallet’s account is now the owner.';
+        return tx('Recovered: this wallet’s account is now the owner.');
       case 'vetoed':
-        return 'The current owner VETOED this recovery. It can never execute. Talk to your guardians before starting over.';
+        return tx('The current owner VETOED this recovery. It can never execute. Talk to your guardians before starting over.');
       case 'stale':
-        return `These approvals are void: ${stage.reason}`;
+        return t('recover.stage.stale', { reason: stage.reason });
       case 'executed-other':
-        return `The proposal was consumed, but the owner is ${stage.owner}, not this wallet’s account.`;
+        return t('recover.stage.executedOther', { owner: stage.owner });
     }
   })();
   const color =

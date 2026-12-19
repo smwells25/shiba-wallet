@@ -497,7 +497,7 @@ export function SessionsScreen({ navigation }: Props) {
   }, [phase]);
 
   useEffect(() => {
-    navigation.setOptions({ title: 'Sessions' });
+    navigation.setOptions({ title: tx('Sessions') });
   }, [navigation]);
 
   /** Zeroes and drops an unsubmitted session key. */
@@ -1271,7 +1271,7 @@ export function SessionsScreen({ navigation }: Props) {
   const onDcaQuote = async () => {
     setDcaQuoteError(null);
     if (dcaAmountWei <= 0n) {
-      setDcaQuoteError(`Enter the amount of ${symbol} to swap each period first.`);
+      setDcaQuoteError(t('sessions.dca.enterAmountFirst', { symbol }));
       return;
     }
     setDcaQuoting(true);
@@ -1940,7 +1940,7 @@ export function SessionsScreen({ navigation }: Props) {
               () => {
                 requestReminderSync('local');
                 setProgress((prev) =>
-                  prev && prev.userOpHash === userOpHash ? { ...prev, detail: 'Revoked and forgotten' } : prev,
+                  prev && prev.userOpHash === userOpHash ? { ...prev, detail: tx('Revoked and forgotten') } : prev,
                 );
                 reloadList();
               },
@@ -2134,7 +2134,7 @@ export function SessionsScreen({ navigation }: Props) {
         {!evmChain.testnet ? <WarningBox>{SESSIONS_AUDIT_NOTE}</WarningBox> : null}
         <Row
           label="Install operation"
-          value={`2 calls to your own account (installValidations, grantAccess), 0 ${symbol}`}
+          value={t('sessions.install.twoCalls', { symbol })}
           sub="Signed by your account key as the account's root validator."
           theme={theme}
         />
@@ -2179,7 +2179,7 @@ export function SessionsScreen({ navigation }: Props) {
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Hand the key to the merchant</T></Text>
         <WarningBox>{SUBSCRIPTION_KEY_WARNING}</WarningBox>
         <Row label="Subscription" value={subscriptionSummary(keyExport.record, nameFor(terms.merchant))} theme={theme} />
-        <PayloadQr value={keyExport.text} caption="Subscription key and terms (JSON) for the merchant's keeper." />
+        <PayloadQr value={keyExport.text} caption={tx('Subscription key and terms (JSON) for the merchant\'s keeper.')} />
         <Text selectable style={[styles.monoText, { color: theme.text }]}>
           {keyExport.text}
         </Text>
@@ -2273,7 +2273,7 @@ export function SessionsScreen({ navigation }: Props) {
             warning FIRST, then the plain sentence, then the on-chain lines. */}
         {batchCaveat ? <WarningBox>{batchCaveat}</WarningBox> : null}
         <Text style={[styles.ok, { color: theme.text }]}>{review.sentence}</Text>
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{recurring ? RECURRING_START_NOTE : SUBSCRIPTION_START_NOTE}</Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{recurring ? RECURRING_START_NOTE : SUBSCRIPTION_START_NOTE}</T></Text>
         {recurring ? (
           <>
             <Text style={[styles.hint, { color: theme.text }]}>{localize(RECURRING_WHILE_OPEN_NOTE)}</Text>
@@ -2293,7 +2293,7 @@ export function SessionsScreen({ navigation }: Props) {
             {line}
           </Text>
         ))}
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{recurring ? RECURRING_AUDIT_NOTE : SUBSCRIPTION_AUDIT_NOTE}</Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{recurring ? RECURRING_AUDIT_NOTE : SUBSCRIPTION_AUDIT_NOTE}</T></Text>
         <Text style={[styles.label, { color: theme.textMuted }]}><T>Technical details (the grant as installed)</T></Text>
         <GrantReview
           grant={subPendingView.grant}
@@ -2307,7 +2307,7 @@ export function SessionsScreen({ navigation }: Props) {
         <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(SESSIONS_INSTALL_MODE_NOTE)}</Text>
         <Row
           label="Install operation"
-          value={`2 calls to your own account (installValidations, grantAccess), 0 ${symbol}`}
+          value={t('sessions.install.twoCalls', { symbol })}
           sub="Signed by your account key as the account's root validator."
           theme={theme}
         />
@@ -2317,9 +2317,12 @@ export function SessionsScreen({ navigation }: Props) {
           sub={
             q.sponsored
               ? null
-              : `The bundler's estimate (${formatUnits(q.fee, 18, 18)} ${symbol}) plus up to ` +
-                `${SUBSCRIPTION_REQUOTE_FEE_TOLERANCE_PERCENT}% for the new quote taken when you tap ${startButton} ` +
-                '(the clock restarts then). Nothing above this is ever signed; a higher fee brings you back here.'
+              : t('sessions.fee.toleranceSub', {
+                  fee: formatUnits(q.fee, 18, 18),
+                  symbol,
+                  percent: String(SUBSCRIPTION_REQUOTE_FEE_TOLERANCE_PERCENT),
+                  button: localize(startButton),
+                })
           }
           theme={theme}
         />
@@ -2492,7 +2495,7 @@ export function SessionsScreen({ navigation }: Props) {
           {...fieldLabel('most', 'Most per payment').input}
           value={subForm.amount}
           onChangeText={(t) => setSubForm((prev) => ({ ...prev, amount: t }))}
-          placeholder={`Amount in ${choice?.symbol ?? ''}`}
+          placeholder={t('multisig.field.amountIn', { symbol: choice?.symbol ?? '' })}
           placeholderTextColor={theme.textMuted}
           keyboardType="decimal-pad"
           style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
@@ -2716,7 +2719,7 @@ export function SessionsScreen({ navigation }: Props) {
               {...fieldLabel(`call-${i}-function`, t('sessions.call.function', { n: i + 1 })).input}
               value={d.selector}
               onChangeText={(t) => setDrafts((prev) => prev.map((x, j) => (j === i ? { ...x, selector: t } : x)))}
-              placeholder="0xa9059cbb or transfer(address,uint256)"
+              placeholder={tx('0xa9059cbb or transfer(address,uint256)')}
               placeholderTextColor={theme.textMuted}
               autoCapitalize="none"
               autoCorrect={false}
@@ -2933,7 +2936,7 @@ export function SessionsScreen({ navigation }: Props) {
                 <Button
                   title="Refresh status"
                   variant="secondary"
-                  accessibilityLabel={`Refresh the status of ${r.label}`}
+                  accessibilityLabel={t('sessions.refreshStatusOf', { name: r.label })}
                   onPress={() => refreshRecord(r)}
                 />
                 {review.caveats[0] && cardShowsBatchingWarning(r, status, due?.kind === 'completed') ? (
@@ -3032,7 +3035,7 @@ export function SessionsScreen({ navigation }: Props) {
                   <Button
                     title="Refresh status"
                     variant="secondary"
-                    accessibilityLabel={`Refresh the status of ${title}`}
+                    accessibilityLabel={t('sessions.refreshStatusOf', { name: title })}
                     onPress={() => refreshRecord(r)}
                   />
                   {review.caveats[0] &&

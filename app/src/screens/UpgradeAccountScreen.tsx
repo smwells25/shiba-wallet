@@ -49,7 +49,9 @@ import {
   type SetCodeQuote, setCodeWorstCaseGasText } from '../wallet/delegation';
 import { useAccountDelegation } from '../wallet/useDelegation';
 import { readinessGate } from '../config/readiness';
-import { tx } from '../i18n/index';
+import { localize, t, tx } from '../i18n/index';
+import { T } from '../i18n/T';
+import { useI18n } from '../i18n/useI18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'UpgradeAccount'>;
 
@@ -80,6 +82,7 @@ function exact(amount: bigint, decimals: number): string {
  * zero address only, on the active chain only (ADR D6).
  */
 export function UpgradeAccountScreen({ navigation }: Props) {
+  useI18n();
   const theme = useTheme();
   const { accounts, activeAccount, signWith } = useWallet();
   const { evmChain } = usePrefs();
@@ -97,7 +100,7 @@ export function UpgradeAccountScreen({ navigation }: Props) {
   } | null>(null);
 
   useEffect(() => {
-    navigation.setOptions({ title: 'Upgrade this account' });
+    navigation.setOptions({ title: tx('Upgrade this account') });
   }, [navigation]);
 
   const reloadConfig = useCallback(() => {
@@ -125,18 +128,16 @@ export function UpgradeAccountScreen({ navigation }: Props) {
   const onUpgradeWithSend = () => {
     if (!address) return;
     Alert.alert(
-      'Upgrade with the next smart-account send?',
-      'Nothing is signed now. Your next send with "Send from smart account" turned on will ' +
-        'carry the EIP-7702 authorization, and its confirm screen will say so. You can cancel ' +
-        'before then.',
+      tx('Upgrade with the next smart-account send?'),
+      tx('Nothing is signed now. Your next send with "Send from smart account" turned on will carry the EIP-7702 authorization, and its confirm screen will say so. You can cancel before then.'),
       [
-        { text: 'Not now', style: 'cancel' },
+        { text: tx('Not now'), style: 'cancel' },
         {
-          text: 'Continue',
+          text: tx('Continue'),
           onPress: () => {
             setAccountEip7702(evmChain.caip2, address, true).then(
               (c) => setConfig(c),
-              (e: unknown) => Alert.alert('Not saved', e instanceof Error ? e.message : String(e)),
+              (e: unknown) => Alert.alert(tx('Not saved'), e instanceof Error ? e.message : String(e)),
             );
           },
         },
@@ -148,7 +149,7 @@ export function UpgradeAccountScreen({ navigation }: Props) {
     if (!address) return;
     setAccountEip7702(evmChain.caip2, address, false).then(
       (c) => setConfig(c),
-      (e: unknown) => Alert.alert('Not saved', e instanceof Error ? e.message : String(e)),
+      (e: unknown) => Alert.alert(tx('Not saved'), e instanceof Error ? e.message : String(e)),
     );
   };
 
@@ -159,7 +160,7 @@ export function UpgradeAccountScreen({ navigation }: Props) {
     // use the account at its own address. Signs nothing.
     setAccountEip7702(evmChain.caip2, address, true).then(
       (c) => setConfig(c),
-      (e: unknown) => Alert.alert('Not saved', e instanceof Error ? e.message : String(e)),
+      (e: unknown) => Alert.alert(tx('Not saved'), e instanceof Error ? e.message : String(e)),
     );
   };
 
@@ -257,7 +258,7 @@ export function UpgradeAccountScreen({ navigation }: Props) {
   if (!address) {
     return (
       <View style={[screenStyle(theme), styles.center]}>
-        <Text style={{ color: theme.textMuted }}>No Ethereum address for this account.</Text>
+        <Text style={{ color: theme.textMuted }}><T>No Ethereum address for this account.</T></Text>
       </View>
     );
   }
@@ -266,13 +267,13 @@ export function UpgradeAccountScreen({ navigation }: Props) {
   if (phase === 'success' && result) {
     return (
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={[styles.successTitle, { color: theme.success }]}>Sent ✓</Text>
+        <Text accessibilityRole="header" style={[styles.successTitle, { color: theme.success }]}><T>Sent ✓</T></Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>
           {result.action === 'upgrade'
-            ? 'Upgrade transaction broadcast. Smart-account sends from this account now use it at its own address.'
-            : 'Revocation broadcast. Smart-account sends from this account use the network’s smart-account type again.'}
+            ? tx('Upgrade transaction broadcast. Smart-account sends from this account now use it at its own address.')
+            : tx('Revocation broadcast. Smart-account sends from this account use the network’s smart-account type again.')}
         </Text>
-        <Text style={[styles.label, { color: theme.textMuted }]}>Transaction id</Text>
+        <Text style={[styles.label, { color: theme.textMuted }]}><T>Transaction id</T></Text>
         <View style={[styles.box, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <Text selectable style={[styles.monoText, { color: theme.text }]}>
             {result.txid}
@@ -281,12 +282,12 @@ export function UpgradeAccountScreen({ navigation }: Props) {
         {result.receipt === 'pending' ? (
           <View style={styles.center}>
             <ActivityIndicator size="small" color={theme.accent} />
-            <Text style={[styles.hint, { color: theme.textMuted }]}>Waiting for inclusion…</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}><T>Waiting for inclusion…</T></Text>
           </View>
         ) : null}
         {result.receipt === 'confirmed' ? (
           <Text style={[styles.ok, { color: theme.success }]}>
-            Included — status: {status ? delegationStatusText(status) : 're-reading…'}
+            {t('upgrade.includedStatus', { status: status ? delegationStatusText(status) : tx('re-reading…') })}
           </Text>
         ) : null}
         {result.receipt === 'failed' ? (
@@ -296,8 +297,8 @@ export function UpgradeAccountScreen({ navigation }: Props) {
         ) : null}
         {result.receipt === 'timeout' ? (
           <Text style={[styles.hint, { color: theme.textMuted }]}>
-            Not included within two minutes. It may still be included; the status on the previous
-            screen is read from the chain.
+            <T>Not included within two minutes. It may still be included; the status on the previous
+            screen is read from the chain.</T>
           </Text>
         ) : null}
         {result.explorerUrl ? (
@@ -327,25 +328,25 @@ export function UpgradeAccountScreen({ navigation }: Props) {
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
-          {upgrade ? 'Upgrade now with a transaction' : 'Revoke upgrade'}
+          {upgrade ? tx('Upgrade now with a transaction') : tx('Revoke upgrade')}
         </Text>
         {upgrade ? <WarningBox>{SET_CODE_WARNING}</WarningBox> : null}
-        <Row label="Account (sends and signs)" value={accountName} sub={quote.from} theme={theme} />
+        <Row label={tx('Account (sends and signs)')} value={accountName} sub={quote.from} theme={theme} />
         <Row
-          label={upgrade ? 'New code at your address (delegate)' : 'New code at your address'}
-          value={upgrade ? quote.delegate : 'None — the delegation is removed (zero address)'}
+          label={upgrade ? tx('New code at your address (delegate)') : tx('New code at your address')}
+          value={upgrade ? quote.delegate : tx('None — the delegation is removed (zero address)')}
           mono={upgrade}
           theme={theme}
         />
-        <Row label="Current status" value={delegationStatusText(quote.statusBefore)} theme={theme} />
+        <Row label={tx('Current status')} value={delegationStatusText(quote.statusBefore)} theme={theme} />
         <Row
-          label="Transaction"
-          value={`EIP-7702 set-code (type 0x04) to yourself, 0 ${evmChain.displaySymbol}`}
-          sub={`Transaction nonce ${quote.nonce}; authorization nonce ${quote.authorizationNonce} (transaction nonce + 1, because you send it yourself); chain id ${quote.chainId}`}
+          label={tx('Transaction')}
+          value={t('upgrade.row.setCode', { symbol: evmChain.displaySymbol })}
+          sub={t('upgrade.row.nonces', { nonce: String(quote.nonce), authNonce: String(quote.authorizationNonce), chainId: String(quote.chainId) })}
           theme={theme}
         />
         <Row
-          label="Max network fee"
+          label={tx('Max network fee')}
           value={`${exact(quote.fee, 18)} ${evmChain.displaySymbol}`}
           sub={`${setCodeWorstCaseGasText(quote)} × ${exact(quote.maxFeePerGas, 9)} gwei${quote.opStack ? ', plus the layer 1 data fee below' : ''}. Unused gas is refunded.`}
           theme={theme}
@@ -353,42 +354,42 @@ export function UpgradeAccountScreen({ navigation }: Props) {
         {quote.opStack ? (
           <>
             <Row
-              label="Layer 1 data fee (estimate)"
+              label={tx('Layer 1 data fee (estimate)')}
               value={`${exact(quote.opStack.l1DataFee, 18)} ${evmChain.displaySymbol}`}
               theme={theme}
             />
             {quote.opStack.operatorFee > 0n ? (
               <Row
-                label="Operator fee (worst case)"
+                label={tx('Operator fee (worst case)')}
                 value={`${exact(quote.opStack.operatorFee, 18)} ${evmChain.displaySymbol}`}
                 theme={theme}
               />
             ) : null}
             <Text style={[styles.hint, { color: theme.textMuted }]}>
-              {`This is a layer-2 network: every transaction also pays for publishing its data on Ethereum. The ` +
-                `network's fee oracle estimates ${exact(quote.opStack.l1DataFeeEstimate, 18)} ${evmChain.displaySymbol} ` +
-                `for this transaction (priced before the authorization is signed, with a stand-in signature of the ` +
-                `same size); ${L1_DATA_FEE_HEADROOM_PERCENT.toString()}% more is reserved because this fee follows ` +
-                "Ethereum's fees and cannot be capped. It is included in the max network fee."}
+              {t('upgrade.l1Note', {
+                estimate: exact(quote.opStack.l1DataFeeEstimate, 18),
+                symbol: evmChain.displaySymbol,
+                percent: L1_DATA_FEE_HEADROOM_PERCENT.toString(),
+              })}
             </Text>
           </>
         ) : null}
         <Row
-          label={`Your ${evmChain.displaySymbol} balance`}
+          label={t('upgrade.yourBalance', { symbol: evmChain.displaySymbol })}
           value={`${exact(quote.balance, 18)} ${evmChain.displaySymbol}`}
           theme={theme}
         />
         {/* Pass p28-emu5 finding 5: the revocation has its own sentence (delegation.ts REVOKE_NO_SIMULATION_NOTE). */}
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{upgrade ? SET_CODE_NO_SIMULATION_NOTE : REVOKE_NO_SIMULATION_NOTE}</Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{upgrade ? SET_CODE_NO_SIMULATION_NOTE : REVOKE_NO_SIMULATION_NOTE}</T></Text>
         {upgrade ? (
-          <Text style={[styles.hint, { color: theme.textMuted }]}>{UPGRADE_RECEIVE_NOTE}</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}><T>{UPGRADE_RECEIVE_NOTE}</T></Text>
         ) : (
-          <Text style={[styles.hint, { color: theme.textMuted }]}>{REVOKE_NOTE}</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}><T>{REVOKE_NOTE}</T></Text>
         )}
         {phase === 'sending' ? (
           <View style={styles.center}>
             <ActivityIndicator size="large" color={theme.accent} />
-            <Text style={[styles.hint, { color: theme.textMuted }]}>Signing and broadcasting…</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}><T>Signing and broadcasting…</T></Text>
           </View>
         ) : (
           <>
@@ -409,31 +410,32 @@ export function UpgradeAccountScreen({ navigation }: Props) {
     <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
       <Text style={[styles.networkLine, { color: theme.textMuted }]}>
         {evmChain.label}
-        {evmChain.testnet ? ' · TESTNET' : ''} · chain id {evmChain.chainIdDecimal}
+        {evmChain.testnet ? tx(' · TESTNET') : ''}
+        {t('upgrade.chainId', { id: evmChain.chainIdDecimal })}
       </Text>
       {gate ? <TestNetworksOnlyCard feature={gate.feature} hint={gate.hint} bodyStyle={styles.body} hintStyle={styles.hint} /> : null}
-      <Row label="Account" value={accountName} sub={address} theme={theme} />
+      <Row label={tx('Account')} value={accountName} sub={address} theme={theme} />
       <ImportedKeyNotice show={activeAccount?.imported === true} />
       {/* What the upgrade enables is described only where it can be done. */}
       {upgradeOffered ? <Text style={[styles.body, { color: theme.text }]}>{UPGRADE_EXPLANATION}</Text> : null}
-      <Row label="Kernel v3.3 delegate" value={WALLET_7702_DELEGATE} mono theme={theme} />
-      {upgradeOffered ? <Text style={[styles.hint, { color: theme.textMuted }]}>{UPGRADE_RECEIVE_NOTE}</Text> : null}
+      <Row label={tx('Kernel v3.3 delegate')} value={WALLET_7702_DELEGATE} mono theme={theme} />
+      {upgradeOffered ? <Text style={[styles.hint, { color: theme.textMuted }]}><T>{UPGRADE_RECEIVE_NOTE}</T></Text> : null}
 
-      <Text style={[styles.label, { color: theme.textMuted }]}>Current status</Text>
+      <Text style={[styles.label, { color: theme.textMuted }]}><T>Current status</T></Text>
       {delegation.loading ? (
         <ActivityIndicator size="small" color={theme.accent} />
       ) : status === null ? (
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          Status unknown: {delegation.error ?? 'not read yet'}
+          {t('upgrade.statusUnknown', { error: delegation.error ?? tx('not read yet') })}
         </Text>
       ) : status.kind === 'other' ? (
         <View style={styles.block}>
           <WarningBox>
-            Delegated elsewhere: {status.delegate}. {FOREIGN_DELEGATE_WARNING}
+            {`${t('upgrade.delegatedElsewhere', { delegate: status.delegate })} ${localize(FOREIGN_DELEGATE_WARNING)}`}
           </WarningBox>
         </View>
       ) : status.kind === 'contract' ? (
-        <WarningBox>{delegationStatusText(status)}. The wallet cannot upgrade or revoke it.</WarningBox>
+        <WarningBox>{t('upgrade.contractCannot', { status: delegationStatusText(status) })}</WarningBox>
       ) : (
         <Text style={[styles.status, { color: status.kind === 'kernel-v3.3' ? theme.success : theme.text }]}>
           {delegationStatusText(status)}
@@ -461,8 +463,8 @@ export function UpgradeAccountScreen({ navigation }: Props) {
           {optedIn ? (
             <>
               <Text style={[styles.body, { color: theme.text }]}>
-                Pending: your next send with &quot;Send from smart account&quot; on will carry the
-                upgrade. Its confirm screen says so before anything is signed.
+                <T>Pending: your next send with &quot;Send from smart account&quot; on will carry the
+                upgrade. Its confirm screen says so before anything is signed.</T>
               </Text>
               <Button title="Cancel pending upgrade" variant="secondary" onPress={onCancelPending} />
             </>
@@ -475,10 +477,8 @@ export function UpgradeAccountScreen({ navigation }: Props) {
               />
               <Text style={[styles.hint, { color: theme.textMuted }]}>
                 {bundlerReady
-                  ? 'No transaction now: the authorization rides on your next smart-account send ' +
-                    'and the bundler includes it. Gas is paid from this account (or a configured ' +
-                    'paymaster).'
-                  : 'Needs a verified bundler for this network (Settings → Account Abstraction).'}
+                  ? tx('No transaction now: the authorization rides on your next smart-account send and the bundler includes it. Gas is paid from this account (or a configured paymaster).')
+                  : tx('Needs a verified bundler for this network (Settings → Account Abstraction).')}
               </Text>
             </>
           )}
@@ -489,8 +489,7 @@ export function UpgradeAccountScreen({ navigation }: Props) {
             disabled={phase === 'quoting' || !delegation.url || gate !== null}
           />
           <Text style={[styles.hint, { color: theme.textMuted }]}>
-            Sends one transaction from this account; it needs a little {evmChain.displaySymbol} for
-            gas.
+            {t('upgrade.nowWithTx.hint', { symbol: evmChain.displaySymbol })}
           </Text>
         </View>
       ) : null}
@@ -498,8 +497,8 @@ export function UpgradeAccountScreen({ navigation }: Props) {
       {status?.kind === 'kernel-v3.3' && !optedIn && upgradeOffered ? (
         <View style={styles.block}>
           <Text style={[styles.hint, { color: theme.textMuted }]}>
-            This account is upgraded on-chain, but smart-account sends do not use it yet on this
-            device.
+            <T>This account is upgraded on-chain, but smart-account sends do not use it yet on this
+            device.</T>
           </Text>
           <Button
             title="Use this upgraded account for smart-account sends"
@@ -512,7 +511,7 @@ export function UpgradeAccountScreen({ navigation }: Props) {
 
       {status?.kind === 'kernel-v3.3' || status?.kind === 'other' ? (
         <View style={styles.block}>
-          <Text style={[styles.hint, { color: theme.textMuted }]}>{REVOKE_NOTE}</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}><T>{REVOKE_NOTE}</T></Text>
           <Button
             title="Revoke upgrade"
             variant="destructive"
@@ -529,13 +528,13 @@ function NetworkBadge({ label, testnet, theme }: { label: string; testnet: boole
   if (testnet) {
     return (
       <View style={[styles.badge, { backgroundColor: theme.testnetFill, borderColor: theme.testnetFill }]}>
-        <Text style={[styles.badgeText, { color: theme.onTestnetFill }]}>{label} TESTNET — test funds only</Text>
+        <Text style={[styles.badgeText, { color: theme.onTestnetFill }]}>{t('send.badge.testnet', { label })}</Text>
       </View>
     );
   }
   return (
     <View style={[styles.badge, { backgroundColor: theme.dangerSurface, borderColor: theme.danger }]}>
-      <Text style={[styles.badgeText, { color: theme.danger }]}>{label} Mainnet — real funds</Text>
+      <Text style={[styles.badgeText, { color: theme.danger }]}>{t('send.badge.mainnet', { label })}</Text>
     </View>
   );
 }
@@ -555,7 +554,7 @@ function Row({
 }) {
   return (
     <View style={[styles.row, { borderColor: theme.border }]}>
-      <Text style={[styles.rowLabel, { color: theme.textMuted }]}>{label}</Text>
+      <Text style={[styles.rowLabel, { color: theme.textMuted }]}>{localize(label)}</Text>
       <Text
         selectable
         style={[styles.rowValue, { color: theme.text }, monoFont ? { fontFamily: mono, fontSize: 13 } : null]}

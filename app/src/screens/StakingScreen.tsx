@@ -269,8 +269,8 @@ export function StakingScreen({ navigation }: Props) {
   } | null>(null);
 
   useEffect(() => {
-    navigation.setOptions({ title: 'Staking' });
-  }, [navigation]);
+    navigation.setOptions({ title: tx('Staking') });
+  }, [navigation, tx]);
 
   useEffect(() => {
     let cancelled = false;
@@ -552,7 +552,7 @@ export function StakingScreen({ navigation }: Props) {
       }
       const step = await quoteEoa(plan.action);
       if (step !== 'main') throw new Error('The approval is not in place yet. Nothing further was sent.');
-      setNotice('Approval confirmed. The action was quoted again after the approval; these are the final numbers.');
+      setNotice(tx('Approval confirmed. The action was quoted again after the approval; these are the final numbers.'));
       setPhase('confirm');
     } catch (e) {
       const { title, detail } = describeSendError(e, symbol, symbol);
@@ -813,7 +813,7 @@ export function StakingScreen({ navigation }: Props) {
           sendingView(tx('Approving, then waiting for the approval to take effect…'))
         ) : (
           <>
-            <Button title={`Approve ${plan.approval.symbol}`} onPress={() => void onApprove()} disabled={!eoaQuote.simulation.ok} />
+            <Button title={t('swap.approveButton', { symbol: plan.approval.symbol })} onPress={() => void onApprove()} disabled={!eoaQuote.simulation.ok} />
             <Button title="Back" variant="secondary" onPress={() => backToForm('')} />
           </>
         )}
@@ -898,10 +898,10 @@ export function StakingScreen({ navigation }: Props) {
             theme={theme}
           />
         ))}
-        <Row label={`Smart account ${symbol} balance`} value={`${exact18(aaQuote.senderBalance)} ${symbol}`} theme={theme} />
+        <Row label={t('send.aa.row.smartBalance', { symbol })} value={`${exact18(aaQuote.senderBalance)} ${symbol}`} theme={theme} />
         <Row label="Deployment" value={aaQuote.deployed ? 'Already deployed' : 'Will deploy with this operation'} theme={theme} />
         {!aaQuote.deployed && aaQuote.accountType === 'kernel-v3.3' ? (
-          <Text style={[styles.hint, { color: theme.textMuted }]}>{KERNEL_BUNDLER_NOTE}</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}><T>{KERNEL_BUNDLER_NOTE}</T></Text>
         ) : null}
         <Row
           label={aaQuote.sponsored ? 'Network fee' : 'Max network fee (bundler estimate)'}

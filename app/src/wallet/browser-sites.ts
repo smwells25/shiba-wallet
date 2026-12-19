@@ -3,6 +3,7 @@
 import { readStoreItem, removeStoreItem, writeStoreItem, STORE_KEYS } from './store-keys.ts';
 import type { RemovableKeyValueStore } from './store-keys.ts';
 import type { KeyValueStore } from './tokens.ts';
+import { t } from '../i18n/index.ts';
 
 /**
  * The in-app browser's allowlist, its origin parser and the per-origin
@@ -239,10 +240,8 @@ export function decideNavigation(url: unknown, options: { isTopFrame?: boolean }
 
 /** The confirmation shown before an off-list link opens in the system browser. */
 export function externalLinkMessage(host: string, url: string): string {
-  return (
-    `${host} is not on this wallet’s list of apps, so it does not open in the in-app browser. ` +
-    `Open it in the phone’s own browser instead? The wallet is not connected there.\n\n${url}`
-  );
+  // In the chosen language (phase 29 item 5, slice p29-L); the host and the URL are shown as they are.
+  return t('browser.external.body', { host, url });
 }
 
 // ---------------------------------------------------------------------------

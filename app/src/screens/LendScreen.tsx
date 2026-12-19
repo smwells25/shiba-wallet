@@ -747,7 +747,7 @@ export function LendScreen({ navigation }: Props) {
             theme={theme}
           />
         ))}
-        <Row label={`Smart account ${symbol} balance`} value={`${formatUnits(aaQuote.senderBalance, 18, 18)} ${symbol}`} theme={theme} />
+        <Row label={t('send.aa.row.smartBalance', { symbol })} value={`${formatUnits(aaQuote.senderBalance, 18, 18)} ${symbol}`} theme={theme} />
         <Row label="Deployment" value={aaQuote.deployed ? 'Already deployed' : 'Will deploy with this operation'} theme={theme} />
         <Row
           label={aaQuote.sponsored ? 'Network fee' : 'Max network fee (bundler estimate)'}

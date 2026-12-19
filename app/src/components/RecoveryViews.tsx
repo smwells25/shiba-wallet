@@ -11,6 +11,8 @@ import type { KernelGuardianSet } from '@shiba-wallet/chains-evm';
 import { Button, WarningBox, useFieldLabels } from '../components';
 import { payloadQrSpokenLabel } from '../a11y';
 import { useTheme } from '../theme';
+import { localize as localizeText, t } from '../i18n/index';
+import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
 import { QrScanner } from './QrScanner';
 import {
@@ -28,13 +30,13 @@ export function RecoveryNetworkBadge({ label, testnet }: { label: string; testne
   if (testnet) {
     return (
       <View style={[styles.badge, { backgroundColor: theme.testnetFill, borderColor: theme.testnetFill }]}>
-        <Text style={[styles.badgeText, { color: theme.onTestnetFill }]}>{label} TESTNET — test funds only</Text>
+        <Text style={[styles.badgeText, { color: theme.onTestnetFill }]}>{t('send.badge.testnet', { label })}</Text>
       </View>
     );
   }
   return (
     <View style={[styles.badge, { backgroundColor: theme.dangerSurface, borderColor: theme.danger }]}>
-      <Text style={[styles.badgeText, { color: theme.danger }]}>{label} Mainnet — real funds</Text>
+      <Text style={[styles.badgeText, { color: theme.danger }]}>{t('send.badge.mainnet', { label })}</Text>
     </View>
   );
 }
@@ -61,9 +63,11 @@ export function InfoRow({
   spokenValue?: string;
 }) {
   const theme = useTheme();
+  // The label is translated when it is exactly an English table entry; the value and the sub line are shown as given.
+  const shownLabel = localizeText(label);
   return (
     <View style={[styles.row, { borderColor: theme.border }]}>
-      <Text style={[styles.rowLabel, { color: theme.textMuted }]}>{label}</Text>
+      <Text style={[styles.rowLabel, { color: theme.textMuted }]}>{shownLabel}</Text>
       <Text
         selectable
         {...(spokenValue !== undefined ? { accessibilityLabel: spokenValue } : {})}
@@ -111,10 +115,10 @@ export function GuardianExposureWarning({
       {text ? <Text style={[styles.hint, { color: theme.text }]}>{text.recovery}</Text> : null}
       {GUARDIANS_TRUST_LINES.map((line) => (
         <Text key={line} style={[styles.hint, { color: theme.textMuted }]}>
-          • {line}
+          • {localizeText(line)}
         </Text>
       ))}
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{GUARDIANS_TRADE_OFF}</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{GUARDIANS_TRADE_OFF}</T></Text>
     </View>
   );
 }
@@ -136,13 +140,13 @@ export function GuardianSetView({
   const total = set.guardians.reduce((s, g) => s + g.weight, 0);
   return (
     <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-      <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>{title}</Text>
+      <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>{localizeText(title)}</Text>
       {set.guardians.map((g) => {
         const label = labelFor?.(g.address) ?? null;
         return (
           <View key={g.address} style={styles.guardianRow}>
             <Text style={[styles.guardianName, { color: theme.text }]}>
-              {label ?? memberNoun} · weight {g.weight}
+              {t('recovery.set.member', { name: label ?? localizeText(memberNoun), weight: g.weight })}
             </Text>
             <Text selectable style={[styles.mono, { color: theme.textMuted }]}>
               {g.address}
@@ -151,8 +155,9 @@ export function GuardianSetView({
         );
       })}
       <Text style={[styles.hint, { color: theme.text }]}>
-        Threshold {set.threshold} of total weight {total} ·{' '}
-        {set.delaySeconds > 0 ? `delay ${formatDuration(set.delaySeconds)} (you can veto)` : 'no delay (no veto)'}
+        {set.delaySeconds > 0
+          ? t('recovery.set.thresholdDelay', { threshold: set.threshold, total, delay: formatDuration(set.delaySeconds) })
+          : t('recovery.set.thresholdNoDelay', { threshold: set.threshold, total })}
       </Text>
     </View>
   );
@@ -162,15 +167,17 @@ export function GuardianSetView({
  * A payload as a QR code (white quiet zone kept white in dark mode), or a
  * note when it is too large for one code (the share text still works).
  */
-export function PayloadQr({ value, caption, label }: { value: string | null; caption: string; label?: string }) {
+export function PayloadQr({ value, caption: englishCaption, label }: { value: string | null; caption: string; label?: string }) {
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const [failed, setFailed] = useState(false);
+  // The caption is translated when it is exactly an English table entry (a cold-signing part caption is not).
+  const caption = localizeText(englishCaption);
   const size = Math.min(Math.round(width - 48 * 2), 300);
   if (!value || failed) {
     return (
       <Text style={[styles.hint, { color: theme.textMuted }]}>
-        Too large for a single QR code — use Share or Copy below instead.
+        <T>Too large for a single QR code — use Share or Copy below instead.</T>
       </Text>
     );
   }
@@ -234,7 +241,7 @@ export function ShareActions({ text, shareTitle, onShared }: { text: string; sha
       />
       {copied ? (
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          Copied — note that the clipboard can be read by other apps. This text contains no secrets.
+          <T>Copied — note that the clipboard can be read by other apps. This text contains no secrets.</T>
         </Text>
       ) : null}
     </View>
@@ -257,9 +264,9 @@ export function ShareActions({ text, shareTitle, onShared }: { text: string; sha
 export function PasteOrScan({
   value,
   onChange,
-  label,
-  placeholder,
-  rationale,
+  label: englishLabel,
+  placeholder: englishPlaceholder,
+  rationale: englishRationale,
   scanLabel,
 }: {
   value: string;
@@ -275,6 +282,11 @@ export function PasteOrScan({
   // by useFieldLabels.
   const { localize } = useI18n();
   const fieldLabel = useFieldLabels();
+  // The caption, the placeholder and the camera rationale are translated when they are exactly English table
+  // entries. useFieldLabels and the Scan button's spoken label localize the caption again, which leaves it unchanged.
+  const label = localize(englishLabel);
+  const placeholder = localize(englishPlaceholder);
+  const rationale = localize(englishRationale);
   const [scanning, setScanning] = useState(false);
   return (
     <View style={styles.stack}>
@@ -318,7 +330,7 @@ export function WeightProgress({ weight, threshold }: { weight: number; threshol
   return (
     <View style={styles.stack}>
       <Text style={[styles.hint, { color: theme.text }]}>
-        Approvals: weight {weight} of the threshold {threshold}
+        {t('recovery.weightProgress', { weight, threshold })}
       </Text>
       <View style={[styles.barTrack, { backgroundColor: theme.border }]}>
         <View style={[styles.barFill, { width: `${Math.round(pct * 100)}%`, backgroundColor: theme.accent }]} />

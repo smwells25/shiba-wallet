@@ -894,7 +894,7 @@ export function MultisigScreen() {
         </Text>
         <MultisigPayloadQr payload={exported.json} caption={tx('Multisig account record')} />
         <ShareActions text={exported.shareText} shareTitle="Multisig account record" />
-        <MultisigFileExportButton text={exported.json} fileName={multisigExportFileName('account', selected.chain, selected.address)} dialogTitle="Save the multisig record" />
+        <MultisigFileExportButton text={exported.json} fileName={multisigExportFileName('account', selected.chain, selected.address)} dialogTitle={tx('Save the multisig record')} />
         {finished.length > 0 || cosignedHere.length > 0 ? (
           <View style={[styles.card, { borderColor: theme.border }]}>
             <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}><T>History</T></Text>
@@ -907,7 +907,7 @@ export function MultisigScreen() {
               // alone (finding 2).
               <Text key={`${i}:${o.requestId}:${o.status}`} selectable style={[styles.hint, { color: theme.textMuted }]}>
                 {o.status} · nonce {o.nonce} · request {o.requestId.slice(0, 10)}… · approvals{' '}
-                {o.approvalIds.map((a) => `${a.signer.slice(0, 6)}… (${a.approvalId.slice(0, 10)}…)`).join(', ') || 'none'}
+                {o.approvalIds.map((a) => `${a.signer.slice(0, 6)}… (${a.approvalId.slice(0, 10)}…)`).join(', ') || tx('none')}
                 {o.userOpHash ? ` · userOp ${o.userOpHash}` : ''}
                 {o.txHash ? ` · tx ${o.txHash}` : ''}
                 {`\n${o.summary}`}
@@ -1016,7 +1016,7 @@ export function MultisigScreen() {
         <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>1. Send this request to the co-signers</T></Text>
         <MultisigPayloadQr payload={payload} caption={tx('Multisig signing request')} />
         <ShareActions text={multisigRequestShareText(selected, op)} shareTitle="Multisig signing request" />
-        <MultisigFileExportButton text={payload} fileName={multisigExportFileName('request', selected.chain, selected.address)} dialogTitle="Save the signing request" />
+        <MultisigFileExportButton text={payload} fileName={multisigExportFileName('request', selected.chain, selected.address)} dialogTitle={tx('Save the signing request')} />
         <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>2. Add each approval you receive</T></Text>
         {/* Finding 6: the error sits ABOVE the scan / paste / file inputs, so
             it is not pushed off-screen below them when the keyboard is open. */}
@@ -1310,7 +1310,7 @@ export function MultisigScreen() {
         <MultisigFileExportButton
           text={cosignPayload}
           fileName={multisigExportFileName('approval', cosignReview.chain, cosignReview.request.account)}
-          dialogTitle="Save the approval"
+          dialogTitle={tx('Save the approval')}
         />
         {errorBox}
         <Button

@@ -44,7 +44,9 @@ import {
   type GuardianSubmissionQuote,
   type RecoveryProgress,
 } from '../wallet/recovery';
-import { tx } from '../i18n/index';
+import { t, tx } from '../i18n/index';
+import { T } from '../i18n/T';
+import { useI18n } from '../i18n/useI18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ApproveRecovery'>;
 
@@ -66,6 +68,7 @@ type Phase = 'input' | 'reviewing' | 'review' | 'signed' | 'submit-confirm' | 's
  * after an on-chain approval's delay; the account pays the gas.
  */
 export function ApproveRecoveryScreen({ navigation, route }: Props) {
+  useI18n();
   const theme = useTheme();
   const { accounts, activeAccount, accountList, signWith } = useWallet();
   const { evmChain } = usePrefs();
@@ -82,7 +85,7 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
   const heirNote = heir ? (
     <>
       <WarningBox>{INHERITANCE_RISK_STATEMENT}</WarningBox>
-      <Text style={[styles.hint, { color: theme.text }]}>{HEIR_SIDE_NOTE}</Text>
+      <Text style={[styles.hint, { color: theme.text }]}><T>{HEIR_SIDE_NOTE}</T></Text>
     </>
   ) : null;
 
@@ -103,7 +106,7 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
 
   useEffect(() => {
-    navigation.setOptions({ title: heir ? 'Approve a takeover (heir)' : 'Approve a recovery' });
+    navigation.setOptions({ title: heir ? tx('Approve a takeover (heir)') : tx('Approve a recovery') });
   }, [navigation, heir]);
 
   useEffect(() => {
@@ -174,19 +177,18 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
   const onApprove = () => {
     if (!review || !guardianAddress) return;
     Alert.alert(
-      'Hand control of this account to the new owner?',
-      `You are approving that ${review.request.newOwner} becomes the owner of ${review.request.account}. ` +
-        'Only continue if the account holder asked you and you checked the new owner address with them.',
+      tx('Hand control of this account to the new owner?'),
+      t('approveRec.confirm.body', { newOwner: review.request.newOwner, account: review.request.account }),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: tx('Cancel'), style: 'cancel' },
         {
-          text: 'Approve',
+          text: tx('Approve'),
           style: 'destructive',
           onPress: () => {
             void (async () => {
               const auth = await requireLocalAuth('Approve this recovery as a guardian');
               if (!auth.ok) {
-                Alert.alert('Not approved', auth.message);
+                Alert.alert(tx('Not approved'), auth.message);
                 return;
               }
               try {
@@ -194,7 +196,7 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
                 setSigned({ payload: out.payload, signature: toHex(out.signature) });
                 setPhase('signed');
               } catch (e) {
-                Alert.alert('Not approved', e instanceof Error ? e.message : String(e));
+                Alert.alert(tx('Not approved'), e instanceof Error ? e.message : String(e));
               }
             })();
           },
@@ -209,10 +211,10 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
     try {
       const { progress, added } = addApprovalToProgress(p, signed.payload);
       if (added) await saveRecoveryProgress(progress);
-      Alert.alert(added ? 'Added' : 'Already added', 'The recovery in progress on this device has this approval now.');
+      Alert.alert(added ? tx('Added') : tx('Already added'), tx('The recovery in progress on this device has this approval now.'));
       reloadLocal();
     } catch (e) {
-      Alert.alert('Not added', e instanceof Error ? e.message : String(e));
+      Alert.alert(tx('Not added'), e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -318,7 +320,7 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
   const guardianRow = (
     <InfoRow
       label="Signing as guardian"
-      value={activeAccount?.name ?? 'This account'}
+      value={activeAccount?.name ?? tx('This account')}
       sub={guardianAddress}
     />
   );
@@ -326,25 +328,25 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
   if (phase === 'submitted' && submitted) {
     return (
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}>Recovery submitted to the bundler</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}><T>Recovery submitted to the bundler</T></Text>
         <InfoRow label="UserOperation hash (send this to the account holder)" value={submitted.userOpHash} monoValue />
         {/* Pass p28-emu2: one sentence, only when the gas limits came from the estimate checked before approval. */}
         <GasStandInNote userOpHash={submitted.userOpHash} />
         {submitted.state === 'pending' ? (
           <View style={styles.center}>
             <ActivityIndicator color={theme.accent} />
-            <Text style={[styles.hint, { color: theme.textMuted }]}>Bundling… waiting for the receipt.</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}><T>Bundling… waiting for the receipt.</T></Text>
           </View>
         ) : null}
         {submitted.state === 'done' && submitted.receipt ? (
           <Text style={[styles.ok, { color: submitted.receipt.success === false ? theme.danger : theme.success }]}>
             {submitted.receipt.success === false
-              ? 'Included, but the operation reverted.'
-              : 'Included on-chain. The account holder can now attach the account on their new wallet.'}
+              ? tx('Included, but the operation reverted.')
+              : tx('Included on-chain. The account holder can now attach the account on their new wallet.')}
           </Text>
         ) : null}
         {submitted.state === 'timeout' ? (
-          <Text style={[styles.hint, { color: theme.textMuted }]}>Not included within two minutes; it may still be.</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}><T>Not included within two minutes; it may still be.</T></Text>
         ) : null}
         {submitted.receipt?.txHash && evmChain.explorerTxBase ? (
           <Button
@@ -363,7 +365,7 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
     return (
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
         <RecoveryNetworkBadge label={evmChain.label} testnet={evmChain.testnet} />
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Submit the recovery?</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Submit the recovery?</T></Text>
         <WarningBox>{APPROVER_WARNING}</WarningBox>
         {guardianRow}
         <InfoRow label="Account" value={review.request.account} monoValue />
@@ -371,18 +373,18 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
         <InfoRow label="Proposal id" value={review.request.callDataAndNonceHash} monoValue />
         <InfoRow
           label="Operation"
-          value="doRecovery on the account (replaces its owner key), signed by your guardian key"
-          sub={submission.approvals.length > 0 ? `Carries ${submission.approvals.length} other guardian approval(s).` : 'The proposal is already approved on-chain.'}
+          value={tx('doRecovery on the account (replaces its owner key), signed by your guardian key')}
+          sub={submission.approvals.length > 0 ? t('approveRec.carriesOther', { count: submission.approvals.length }) : tx('The proposal is already approved on-chain.')}
         />
         <InfoRow
           label="Max network fee — paid by the ACCOUNT being recovered"
           value={`${formatUnits(submission.fee, 18, 18)} ${symbol}`}
-          sub={`Account balance: ${formatUnits(submission.accountBalance, 18, 18)} ${symbol}. You pay nothing.`}
+          sub={t('approveRec.accountBalance', { amount: formatUnits(submission.accountBalance, 18, 18), symbol })}
         />
-        <Text style={[styles.ok, { color: theme.success }]}>Bundler gas estimate passed.</Text>
+        <Text style={[styles.ok, { color: theme.success }]}><T>Bundler gas estimate passed.</T></Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          The estimate uses a placeholder signature; the bundler checks your real signature only when it accepts the
-          operation, so a rejection then is shown exactly as returned.
+          <T>The estimate uses a placeholder signature; the bundler checks your real signature only when it accepts the
+          operation, so a rejection then is shown exactly as returned.</T>
         </Text>
         {phase === 'sending' ? (
           <ActivityIndicator size="large" color={theme.accent} />
@@ -401,10 +403,9 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
     const p = localProgressFor(review);
     return (
       <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}>Approval signed</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}><T>Approval signed</T></Text>
         <Text style={[styles.hint, { color: theme.text }]}>
-          Give this approval to the account holder (show the QR code, or share the text). It approves only proposal{' '}
-          {review.request.callDataAndNonceHash}.
+          {t('approveRec.giveApproval', { proposal: review.request.callDataAndNonceHash })}
         </Text>
         <PayloadQr value={signed.payload} caption="Guardian approval" />
         <ShareActions text={signed.payload} shareTitle="Guardian approval" />
@@ -436,7 +437,7 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
         {readiness ? <TestNetworksOnlyCard feature={readiness.feature} hint={readiness.hint} style={styles.card} titleStyle={styles.ok} bodyStyle={styles.hint} hintStyle={styles.hint} /> : null}
         {heirNote}
         <RecoveryNetworkBadge label={evmChain.label} testnet={evmChain.testnet} />
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{heir ? 'Takeover request' : 'Recovery request'}</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{heir ? tx('Takeover request') : tx('Recovery request')}</Text>
         <WarningBox>{APPROVER_WARNING}</WarningBox>
         {guardianRow}
         <InfoRow label="Account to be recovered" value={review.request.account} monoValue />
@@ -451,12 +452,12 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
             // This wallet's own accounts by name ("you" for the signing one),
             // other guardians by their position in the on-chain set.
             if (guardianAddress && address.toLowerCase() === guardianAddress.toLowerCase()) {
-              return `You (${activeAccount?.name ?? 'this account'})`;
+              return t('approveRec.you', { name: activeAccount?.name ?? tx('this account') });
             }
             const mine = accountList.find((a) => a.evmAddress?.toLowerCase() === address.toLowerCase());
-            if (mine) return `${mine.name} (this wallet)`;
+            if (mine) return t('recover.ownerThisWallet', { name: mine.name });
             const position = review.set.guardians.findIndex((g) => g.address.toLowerCase() === address.toLowerCase());
-            return `Guardian ${position + 1}`;
+            return t('approveRec.guardianN', { n: position + 1 });
           }}
         />
         <Text style={[styles.ok, { color: theme.text }]}>
@@ -464,33 +465,43 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
         </Text>
         {review.approvals.length > 0 ? (
           <Text style={[styles.hint, { color: theme.text }]}>
-            Carries {review.approvals.length} verified approval(s), weight {approvedWeight}:{' '}
-            {review.approvals.map((a) => a.guardian.address).join(', ')}
+            {t('approveRec.carries', {
+              count: review.approvals.length,
+              weight: approvedWeight,
+              guardians: review.approvals.map((a) => a.guardian.address).join(', '),
+            })}
           </Text>
         ) : null}
         {review.invalidApprovals.length > 0 ? (
-          <WarningBox>Ignored approvals that did not verify: {review.invalidApprovals.join('; ')}</WarningBox>
+          <WarningBox>{t('approveRec.ignored', { problems: review.invalidApprovals.join('; ') })}</WarningBox>
         ) : null}
         {!review.nonceMatches ? (
           <WarningBox>This request is out of date (the account’s guardian nonce moved). Ask for a new one.</WarningBox>
         ) : null}
         {g === null ? (
           <WarningBox>
-            {activeAccount?.name ?? 'This account'} ({guardianAddress}) is not a guardian of this account, so it cannot
-            approve.
-            {otherGuardianAccounts.length > 0
-              ? ` ${otherGuardianAccounts.map((a) => a.name).join(', ')} of this wallet ${otherGuardianAccounts.length === 1 ? 'is' : 'are'} — switch to it first.`
-              : ''}
+            {t(
+              otherGuardianAccounts.length === 0
+                ? 'approveRec.notGuardian'
+                : otherGuardianAccounts.length === 1
+                  ? 'approveRec.notGuardianOtherOne'
+                  : 'approveRec.notGuardianOtherMany',
+              {
+                name: activeAccount?.name ?? tx('This account'),
+                address: guardianAddress ?? '',
+                others: otherGuardianAccounts.map((a) => a.name).join(', '),
+              },
+            )}
           </WarningBox>
         ) : (
-          <Text style={[styles.hint, { color: theme.text }]}>Your guardian weight: {g.weight}</Text>
+          <Text style={[styles.hint, { color: theme.text }]}>{t('approveRec.yourWeight', { weight: g.weight })}</Text>
         )}
         {canApprove ? (
           <Button title="Approve (sign as guardian)" variant="destructive" onPress={onApprove} disabled={readiness !== null} />
         ) : null}
         {canSubmit ? (
           <>
-            <Text style={[styles.hint, { color: theme.textMuted }]}>{GUARDIAN_SUBMITS_NOTE}</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}><T>{GUARDIAN_SUBMITS_NOTE}</T></Text>
             <Button
               title="Submit the recovery"
               variant="secondary"
@@ -501,7 +512,7 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
         ) : null}
         {delay > 0 && review.proposal.status === 'approved' && review.proposal.validAfter > now ? (
           <Text style={[styles.hint, { color: theme.text }]}>
-            Approved on-chain; it can be submitted in {formatDuration(review.proposal.validAfter - now)}.
+            {t('approveRec.submitIn', { delay: formatDuration(review.proposal.validAfter - now) })}
           </Text>
         ) : null}
         <Button title="Back" variant="secondary" onPress={() => setPhase('input')} />
@@ -513,10 +524,10 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
     <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       {readiness ? <TestNetworksOnlyCard feature={readiness.feature} hint={readiness.hint} style={styles.card} titleStyle={styles.ok} bodyStyle={styles.hint} hintStyle={styles.hint} /> : null}
       {heirNote}
-      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{heir ? 'Approve a takeover (as the heir)' : 'Approve a recovery (as a guardian)'}</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{heir ? tx('Approve a takeover (as the heir)') : tx('Approve a recovery (as a guardian)')}</Text>
       <Text style={[styles.hint, { color: theme.text }]}>
-        Someone who named you as a guardian lost access to their account and asks you to make a new key its owner. Paste
-        or scan their request. Nothing is signed until you review it and tap Approve.
+        <T>Someone who named you as a guardian lost access to their account and asks you to make a new key its owner. Paste
+        or scan their request. Nothing is signed until you review it and tap Approve.</T>
       </Text>
       {guardianRow}
       {nodeError ? <WarningBox>{nodeError}</WarningBox> : null}
@@ -539,11 +550,11 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
       )}
       {local.length > 0 ? (
         <>
-          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Recoveries in progress on this device</Text>
+          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>Recoveries in progress on this device</T></Text>
           {local.map((p) => (
             <Button
               key={`${p.chain}|${p.newOwner}`}
-              title={`Review the request for ${p.account}`}
+              title={t('approveRec.reviewFor', { account: String(p.account) })}
               variant="secondary"
               disabled={readiness !== null}
               onPress={() => {

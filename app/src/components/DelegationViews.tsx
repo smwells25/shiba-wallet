@@ -3,6 +3,9 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import { WarningBox } from '../components';
 import { useTheme } from '../theme';
 import { SET_CODE_WARNING, UPGRADE_RECEIVE_NOTE } from '../wallet/delegation';
+import { localize, t } from '../i18n/index';
+import { T } from '../i18n/T';
+import { useI18n } from '../i18n/useI18n';
 
 const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
 
@@ -23,28 +26,28 @@ export function Eip7702QuoteNotice({
   /** "send", "swap" or "operation", for the headline. */
   noun?: string;
 }) {
+  useI18n();
   const theme = useTheme();
   if (!eip7702) return null;
   if (!eip7702.upgrade) {
     return (
       <Text style={[styles.hint, { color: theme.textMuted }]}>
-        Your account is already upgraded (Kernel v3.3 at your own address, EIP-7702). This{' '}
-        {noun} carries no new delegation.
+        {noun === 'send' ? t('delegation.already.send') : noun === 'swap' ? t('delegation.already.swap') : t('delegation.already.other', { noun })}
       </Text>
     );
   }
   return (
     <View style={styles.block}>
       <WarningBox>
-        This {noun} also upgrades your account (EIP-7702 delegation to Kernel v3.3). {SET_CODE_WARNING}
+        {`${noun === 'send' ? t('delegation.upgrades.send') : noun === 'swap' ? t('delegation.upgrades.swap') : t('delegation.upgrades.other', { noun })} ${localize(SET_CODE_WARNING)}`}
       </WarningBox>
-      <Text style={[styles.label, { color: theme.textMuted }]}>Delegate (Kernel v3.3 implementation)</Text>
+      <Text style={[styles.label, { color: theme.textMuted }]}><T>Delegate (Kernel v3.3 implementation)</T></Text>
       <Text selectable style={[styles.mono, { color: theme.text }]}>
         {eip7702.delegate}
       </Text>
       <Text style={[styles.hint, { color: theme.textMuted }]}>
-        Your address stays the same and your recovery phrase still controls it. You can undo the
-        upgrade at any time from Upgrade this account. {UPGRADE_RECEIVE_NOTE}
+        <T>Your address stays the same and your recovery phrase still controls it. You can undo the upgrade at any time from Upgrade this account.</T>{' '}
+        <T>{UPGRADE_RECEIVE_NOTE}</T>
       </Text>
     </View>
   );

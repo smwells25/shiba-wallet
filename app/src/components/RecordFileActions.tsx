@@ -116,7 +116,7 @@ export async function shareRecordFile(meta: KernelRecoveryMetadata): Promise<voi
     contents: () => recordFileContents(meta),
     mimeType: RECORD_FILE_MIME_TYPE,
     UTI: RECORD_FILE_UTI,
-    dialogTitle: 'Save the recovery record',
+    dialogTitle: tx('Save the recovery record'),
     unavailableMessage: tx('Sharing files is not available on this device. Use Share… or Copy instead.'),
   });
 }

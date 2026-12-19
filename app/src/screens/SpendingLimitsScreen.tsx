@@ -119,8 +119,8 @@ export function SpendingLimitsScreen({ navigation }: Props) {
   const chosen = options.find((o) => o.token === tokenChoice) ?? options[0]!;
 
   useEffect(() => {
-    navigation.setOptions({ title: 'Spending limits' });
-  }, [navigation]);
+    navigation.setOptions({ title: tx('Spending limits') });
+  }, [navigation, tx]);
 
   const reload = useCallback(() => {
     if (!scope) return;
@@ -236,7 +236,7 @@ export function SpendingLimitsScreen({ navigation }: Props) {
       if (looser.length > 0) {
         const auth = await requireLocalAuth(SPENDING_LOOSEN_PROMPT);
         if (!auth.ok) {
-          setFormError(`Not saved: this change ${looser.join(', ')}, and the device check did not pass. ${auth.message}`);
+          setFormError(t('limits.notSavedLoosen', { changes: looser.map(localize).join(', '), message: auth.message }));
           return;
         }
       }

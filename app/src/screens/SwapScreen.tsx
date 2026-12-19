@@ -250,7 +250,7 @@ export function SwapScreen({ navigation }: Props) {
   const [sentNetwork, setSentNetwork] = useState<string | null>(null);
 
   useEffect(() => {
-    navigation.setOptions({ title: 'Swap' });
+    navigation.setOptions({ title: tx('Swap') });
   }, [navigation]);
 
   useEffect(() => {
@@ -368,9 +368,7 @@ export function SwapScreen({ navigation }: Props) {
         (e) => {
           if (!cancelled) {
             setAaSender(null);
-            setFormError(
-              `Could not resolve the smart-account address: ${e instanceof Error ? e.message : String(e)}`,
-            );
+            setFormError(t('swap.error.resolveSmart', { error: e instanceof Error ? e.message : String(e) }));
           }
         },
       );
@@ -589,7 +587,7 @@ export function SwapScreen({ navigation }: Props) {
     setFormError(null);
     setNotice(null);
     if (!buyAsset) {
-      setFormError('Pick an asset to receive.');
+      setFormError(tx('Pick an asset to receive.'));
       return;
     }
     let amount: bigint;
@@ -601,7 +599,7 @@ export function SwapScreen({ navigation }: Props) {
       void bps;
       if (sellBalance !== null) assertSellBalance(amount, sellBalance, sellSymbol);
     } catch (e) {
-      setFormError(e instanceof Error ? e.message : 'Invalid input.');
+      setFormError(e instanceof Error ? e.message : tx('Invalid input.'));
       return;
     }
     setPhase('quoting');
@@ -614,7 +612,7 @@ export function SwapScreen({ navigation }: Props) {
       }
       setPhase('review');
     } catch (e) {
-      setFormError(e instanceof Error ? e.message : 'The quote request failed.');
+      setFormError(e instanceof Error ? e.message : tx('The quote request failed.'));
       setPhase('form');
     }
   };
@@ -637,13 +635,10 @@ export function SwapScreen({ navigation }: Props) {
           setPhase('form');
           return;
         }
-        setNotice(
-          'The quote was older than 60 seconds, so it was refreshed with ' +
-            'current prices. Review the updated numbers before continuing.',
-        );
+        setNotice(tx('The quote was older than 60 seconds, so it was refreshed with current prices. Review the updated numbers before continuing.'));
         setPhase('review');
       } catch (e) {
-        setFormError(e instanceof Error ? e.message : 'The quote refresh failed.');
+        setFormError(e instanceof Error ? e.message : tx('The quote refresh failed.'));
         setPhase('form');
       }
       return;
@@ -772,7 +767,7 @@ export function SwapScreen({ navigation }: Props) {
         setFormError(
           view && view.result.ok === false
             ? describeSwapFailure(view.result)
-            : 'The post-approval quote failed.',
+            : tx('The post-approval quote failed.'),
         );
         setPhase('form');
         return;
@@ -781,10 +776,7 @@ export function SwapScreen({ navigation }: Props) {
       if (fresh.transaction.to.toLowerCase() !== quote.transaction.to.toLowerCase()) {
         // The spender the user approved is not the one the new quote pulls
         // through — do not silently chain another approval.
-        setFormError(
-          'The refreshed quote uses a different swap contract than the one ' +
-            'just approved. Start the swap again to review the new approval.',
-        );
+        setFormError(tx('The refreshed quote uses a different swap contract than the one just approved. Start the swap again to review the new approval.'));
         setPhase('form');
         return;
       }
@@ -796,10 +788,7 @@ export function SwapScreen({ navigation }: Props) {
       setQuotedUrl(preparedUrl);
       setSendQuote(prepared);
       setOverrideSimulation(false);
-      setNotice(
-        'Approval confirmed. The quote was refreshed after the approval — ' +
-          'these are the final numbers.',
-      );
+      setNotice(tx('Approval confirmed. The quote was refreshed after the approval — these are the final numbers.'));
       setPhase('confirm');
     } catch (e) {
       const { title, detail } = describeSendError(e, sellSymbol, evmChain.displaySymbol);
@@ -819,7 +808,7 @@ export function SwapScreen({ navigation }: Props) {
           setFormError(
             view && view.result.ok === false
               ? describeSwapFailure(view.result)
-              : 'The quote refresh failed.',
+              : tx('The quote refresh failed.'),
           );
           setPhase('form');
           return;
@@ -833,10 +822,7 @@ export function SwapScreen({ navigation }: Props) {
         setQuotedUrl(preparedUrl);
         setSendQuote(prepared);
         setOverrideSimulation(false);
-        setNotice(
-          'The quote was older than 60 seconds, so it was refreshed and ' +
-            're-checked. Review the updated numbers, then confirm again.',
-        );
+        setNotice(tx('The quote was older than 60 seconds, so it was refreshed and re-checked. Review the updated numbers, then confirm again.'));
         setPhase('confirm');
       } catch (e) {
         const { title, detail } = describeSendError(e, sellSymbol, evmChain.displaySymbol);
@@ -917,7 +903,7 @@ export function SwapScreen({ navigation }: Props) {
           setFormError(
             view && view.result.ok === false
               ? describeSwapFailure(view.result)
-              : 'The quote refresh failed.',
+              : tx('The quote refresh failed.'),
           );
           setPhase('form');
           return;
@@ -932,10 +918,7 @@ export function SwapScreen({ navigation }: Props) {
           view.result.quote,
         );
         setAaQuote(prepared);
-        setNotice(
-          'The quote was older than 60 seconds, so it was refreshed and ' +
-            're-estimated. Review the updated numbers, then confirm again.',
-        );
+        setNotice(tx('The quote was older than 60 seconds, so it was refreshed and re-estimated. Review the updated numbers, then confirm again.'));
         setPhase('aa-confirm');
       } catch (e) {
         const { title, detail } =
@@ -1154,13 +1137,13 @@ export function SwapScreen({ navigation }: Props) {
         ))}
         {aaQuote.tokenSpend ? (
           <Row
-            label={`Smart account ${sellSymbol} balance`}
+            label={t('send.aa.row.smartBalance', { symbol: sellSymbol })}
             value={`${exact(aaQuote.tokenSpend.balance, sellDecimals)} ${sellSymbol}`}
             theme={theme}
           />
         ) : null}
         <Row
-          label={`Smart account ${evmChain.displaySymbol} balance`}
+          label={t('send.aa.row.smartBalance', { symbol: evmChain.displaySymbol })}
           value={`${exact(aaQuote.senderBalance, 18)} ${evmChain.displaySymbol}`}
           theme={theme}
         />
@@ -1174,7 +1157,7 @@ export function SwapScreen({ navigation }: Props) {
           />
         )}
         {!aaQuote.deployed && aaQuote.accountType === 'kernel-v3.3' ? (
-          <Text style={[styles.hint, { color: theme.textMuted }]}>{KERNEL_BUNDLER_NOTE}</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}><T>{KERNEL_BUNDLER_NOTE}</T></Text>
         ) : null}
         <Row
           label={aaQuote.sponsored ? 'Network fee' : 'Max network fee (bundler estimate)'}
@@ -1227,7 +1210,7 @@ export function SwapScreen({ navigation }: Props) {
         ) : (
           <>
             <Button
-              title={`Swap ${sellSymbol} for ${buySymbol} from smart account`}
+              title={t('swap.aa.swapButton', { sell: sellSymbol, buy: buySymbol })}
               onPress={onAaSwapTap}
               disabled={prePrompt.stage !== 'idle'}
             />
@@ -1357,7 +1340,7 @@ export function SwapScreen({ navigation }: Props) {
         ) : (
           <>
             <Button
-              title={`Approve ${sellSymbol}`}
+              title={t('swap.approveButton', { symbol: sellSymbol })}
               onPress={() => void onApprove()}
               disabled={blocked}
             />
@@ -1413,7 +1396,7 @@ export function SwapScreen({ navigation }: Props) {
         </Text>
         <Row label="Swap contract" value={sendQuote.to} mono theme={theme} />
         <Row
-          label={`Max network fee (paid in ${evmChain.displaySymbol})`}
+          label={t('send.row.maxFeePaidIn', { symbol: evmChain.displaySymbol })}
           value={`${exact(sendQuote.fee, 18)} ${evmChain.displaySymbol}`}
           theme={theme}
         />
@@ -1475,7 +1458,7 @@ export function SwapScreen({ navigation }: Props) {
         ) : (
           <>
             <Button
-              title={`Swap ${sellSymbol} for ${buySymbol}`}
+              title={t('swap.swapButton', { sell: sellSymbol, buy: buySymbol })}
               onPress={() => void onSwap()}
               disabled={blocked}
             />
@@ -1532,10 +1515,10 @@ export function SwapScreen({ navigation }: Props) {
         />
         {feeInfo ? (
           <Row
-            label={`Network fee estimate (paid in ${evmChain.displaySymbol})`}
+            label={t('swap.feeEstimate.label', { symbol: evmChain.displaySymbol })}
             value={
               feeInfo.worstCaseFee !== null && feeInfo.zeroExGas !== null
-                ? `~${exact(feeInfo.worstCaseFee, 18)} ${evmChain.displaySymbol} (0x gas estimate ${feeInfo.zeroExGas.toString()} × our current max fee)`
+                ? t('swap.feeEstimate.value', { fee: exact(feeInfo.worstCaseFee, 18), symbol: evmChain.displaySymbol, gas: feeInfo.zeroExGas.toString() })
                 : 'The quote carried no gas estimate; the exact fee is shown at the confirm step.'
             }
             theme={theme}
@@ -1578,7 +1561,7 @@ export function SwapScreen({ navigation }: Props) {
                     }
                   })
                   .catch((e) => {
-                    setFormError(e instanceof Error ? e.message : 'The quote refresh failed.');
+                    setFormError(e instanceof Error ? e.message : tx('The quote refresh failed.'));
                     setPhase('form');
                   });
               }}

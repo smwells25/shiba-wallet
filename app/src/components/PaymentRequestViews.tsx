@@ -17,6 +17,8 @@ import {
 } from '../wallet/payment-request';
 import { listTokens } from '../wallet/tokens';
 import { T } from '../i18n/T';
+import { t, tx } from '../i18n/index';
+import { useI18n } from '../i18n/useI18n';
 
 const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
 
@@ -27,6 +29,7 @@ const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
  * in an editable field below it.
  */
 export function PaymentRequestNotice({ lines }: { lines: readonly string[] }) {
+  useI18n();
   const theme = useTheme();
   return (
     <View
@@ -34,7 +37,7 @@ export function PaymentRequestNotice({ lines }: { lines: readonly string[] }) {
       accessibilityLabel={lines.join(' ')}
       style={[styles.box, { backgroundColor: theme.card, borderColor: theme.border }]}
     >
-      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Payment request</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Payment request</T></Text>
       {lines.map((line, i) => (
         <Text key={i} selectable style={[styles.line, { color: i === 0 ? theme.textMuted : theme.text }]}>
           {line}
@@ -56,11 +59,12 @@ export type EnsNameView =
  * sentence; plus the privacy sentence whenever a lookup goes out.
  */
 export function EnsNameStatus({ view, privacyNote }: { view: EnsNameView; privacyNote: string | null }) {
+  useI18n();
   const theme = useTheme();
   return (
     <View style={styles.nameBlock} accessibilityLiveRegion="polite">
       {view.status === 'resolving' ? (
-        <Text style={[styles.line, { color: theme.textMuted }]}>Looking up {view.name}…</Text>
+        <Text style={[styles.line, { color: theme.textMuted }]}>{t('paymentRequest.lookingUp', { name: view.name })}</Text>
       ) : view.status === 'resolved' ? (
         <View style={[styles.box, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{view.name} {'→'}</Text>
@@ -68,8 +72,7 @@ export function EnsNameStatus({ view, privacyNote }: { view: EnsNameView; privac
             {view.address}
           </Text>
           <Text style={[styles.line, { color: theme.textMuted }]}>
-            Resolved by {view.registryLabel}. The address above, not the name, is what will be
-            checked and used; the name is looked up again when you tap Review.
+            {t('paymentRequest.resolvedBy', { registry: view.registryLabel })}
           </Text>
         </View>
       ) : (
@@ -116,6 +119,7 @@ export function RequestAmountCard({
   evmCaip2?: string;
   qrSize: number;
 }) {
+  useI18n();
   const theme = useTheme();
   const fieldLabel = useFieldLabels();
   const [open, setOpen] = useState(false);
@@ -209,8 +213,7 @@ export function RequestAmountCard({
     <View style={[styles.box, styles.stretch, { backgroundColor: theme.card, borderColor: theme.border }]}>
       <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Request an amount</T></Text>
       <Text style={[styles.line, { color: theme.textMuted }]}>
-        Builds a standard payment request ({STANDARD_BY_FAMILY[family]}) that other wallets can
-        scan. The plain address code above stays available.
+        {t('paymentRequest.builds', { standard: STANDARD_BY_FAMILY[family] })}
       </Text>
       {assets.length > 1 ? (
         <View style={styles.chips}>
@@ -225,9 +228,9 @@ export function RequestAmountCard({
           ))}
         </View>
       ) : null}
-      <Text {...fieldLabel('amount', `Amount (${asset.symbol})`).label} style={[styles.label, { color: theme.textMuted }]}>Amount ({asset.symbol})</Text>
+      <Text {...fieldLabel('amount', t('paymentRequest.amountField', { symbol: asset.symbol })).label} style={[styles.label, { color: theme.textMuted }]}>{t('paymentRequest.amountField', { symbol: asset.symbol })}</Text>
       <TextInput
-        {...fieldLabel('amount', `Amount (${asset.symbol})`).input}
+        {...fieldLabel('amount', t('paymentRequest.amountField', { symbol: asset.symbol })).input}
         value={amountText}
         onChangeText={setAmountText}
         placeholder="0.0"
@@ -248,7 +251,7 @@ export function RequestAmountCard({
             placeholderTextColor={theme.textMuted}
             style={inputStyle}
           />
-          <Text {...fieldLabel('note', 'Note (optional)').label} style={[styles.label, { color: theme.textMuted }]}>Note (optional)</Text>
+          <Text {...fieldLabel('note', 'Note (optional)').label} style={[styles.label, { color: theme.textMuted }]}><T>Note (optional)</T></Text>
           <TextInput
             {...fieldLabel('note', 'Note (optional)').input}
             value={note}
@@ -260,8 +263,7 @@ export function RequestAmountCard({
         </>
       ) : (
         <Text style={[styles.line, { color: theme.textMuted }]}>
-          Ethereum payment requests have no label or note. The request always names the network the
-          wallet is on ({networkLabel}).
+          {t('paymentRequest.evmNoLabel', { network: networkLabel })}
         </Text>
       )}
       {error ? <Text style={[styles.line, { color: theme.danger }]}>{error}</Text> : null}
@@ -272,7 +274,7 @@ export function RequestAmountCard({
             style={styles.qrBox}
             accessible
             accessibilityRole="image"
-            accessibilityLabel="QR code of this payment request"
+            accessibilityLabel={tx('QR code of this payment request')}
           >
             <QRCode value={built.uri} size={qrSize} backgroundColor="#ffffff" color="#000000" />
           </View>
@@ -289,7 +291,7 @@ export function RequestAmountCard({
           />
           {copied ? (
             <Text accessibilityLiveRegion="polite" style={[styles.line, { color: theme.textMuted }]}>
-              Copied {'—'} note that the clipboard can be read by other apps.
+              {tx('Copied — note that the clipboard can be read by other apps.')}
             </Text>
           ) : null}
           <Button
