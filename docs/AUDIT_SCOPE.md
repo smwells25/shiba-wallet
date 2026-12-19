@@ -80,7 +80,7 @@ All are in `docs/` unless stated. They are written in plain English for readers 
 | `docs/DEVICE_BUILDS.md`, `docs/RELEASE.md`, `docs/PRIVACY.md` | Device and release builds, the merged Android manifest, the privacy facts. |
 | `docs/CONTRIBUTING.md` | How to install, run the tests and use the secret scan. |
 | `docs/DEMO.md` | A step-by-step walkthrough of the features on the Android emulator. |
-| `docs/FEATURE_UNIVERSE.md` section 15 | The implementation status of all 99 features (proven live, built, designed, not started). |
+| `docs/FEATURE_UNIVERSE.md` section 15 | The implementation status of all 100 features (proven live, built, designed, not started). |
 | `AGENTS.md` and `docs/HISTORY.md` | The project's running record. Every live transaction, emulator pass and fix is recorded there with hashes; use it to trace a claim, not as an introduction. |
 
 `docs/private/` is git-ignored and is not part of the repository. A private classification of the third-party findings exists and is shared at the Chairperson's discretion (section 9).

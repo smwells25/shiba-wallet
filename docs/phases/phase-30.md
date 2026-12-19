@@ -637,3 +637,172 @@ Chairperson before anything leaves the project.
       with sections 12 and 13 of the threat analysis; four wordings that
       went further than the records were corrected before the commit.
       The recommendations themselves are the CTO's judgement.
+
+## Phase 30 closing status (2026-12-19)
+
+Phase 30 closed on 2026-12-19, the day it opened, when the Chairperson
+answered the six decisions of docs/PERSONAL_AGENT_DECISION.md. The plan
+as approved on 2026-12-18 (section 9 of docs/PERSONAL_AGENT_PROTOCOL.md),
+and what became of each step:
+
+1. Read the rest at source. DONE on 2026-12-18, beside phase 29
+   (sections 2 to 6 and 11 of the document).
+2. The threat analysis of shapes A, B and C. DONE (step p30-2, commit
+   f29d6b0): docs/PERSONAL_AGENT_THREATS.md, eighteen threats, with
+   section 12 added from the simulations and section 13 from the live
+   run.
+3. The prototype. DONE in three slices under
+   scripts/prototypes/personal-agent/, none part of npm test. Shape A
+   against a mock company, read-only (p30-3b, 2dd3510). Shapes B and C by
+   simulation against Sepolia's contracts (p30-3c, c4b93bf). The live-run
+   script (p30-3d, 68adeae) and its one run on Ethereum Sepolia through
+   ZeroDev's bundler with a throwaway account and 0.0024 test ETH
+   (p30-3e, 8e0388b). The community client was read in full and pinned
+   before any run (p30-3a).
+4. The go or no-go document. DONE (p30-4, 4ba79b1):
+   docs/PERSONAL_AGENT_DECISION.md.
+5. The report to the Chairperson. DONE on 2026-12-19. Nothing left the
+   project.
+
+The Chairperson's answers of 2026-12-19 are quoted word for word at the
+head of docs/phases/phase-31.md, with the CTO's reading of each. In
+short: the three recommendations are approved (shape A a go as a
+proposal with no product feature yet, shape B a no-go as a feature now,
+shape C not beyond the prototype with today's policies); requirement 1
+is read as concerning the user's own keys, so a bounded, revocable
+session key may be held by another party; the four fixes the wallet can
+make alone are scheduled in phase 31; feature 100 is approved and was
+added to docs/FEATURE_UNIVERSE.md the same day; phase 30 closes and
+phase 31 is prepared. The answer to "whether anything goes upstream" was
+"optionality for either protocol would be nice to demo flexibilty",
+which the CTO reads as a wish for the demonstration and not as
+permission to post, so nothing has been sent and the reading is put back
+to the Chairperson with the phase 31 plan.
+
+What the phase found, in the order of its weight for the product:
+
+- No policy deployed today adds amounts up, so a session key's holder
+  can take the account's whole balance of a token in one batched
+  operation. Shown in simulation with 1,800 transfers and on the live
+  network with two, which the bundler included.
+- A typed-data request that is an ERC-3009 transfer authorisation gets
+  the app's generic card with no warning, and for a deployed smart
+  account on Ethereum Sepolia such a signature moves USDC.
+- The engine accepts an ERC-7715 request with no recipient rule, no
+  amount rule, no rate limit and no fee budget, and a grant without a fee
+  budget lets its holder spend the account's ETH on fees.
+- A revocation from the app waits behind an earlier pending operation;
+  the owner's direct transaction does not, and worked on the live
+  network.
+- A signed approval works in two forms against a mock company, and the
+  protocol has no format for one. A signature protects the user from a
+  misled agent only when the company checks it against the terms it
+  issued.
+- x402 fits a smart account worse than assumed, and its text on internal
+  native transfers does not hold on a network with EIP-7708.
+
+Counts at the close: engine 1,469, app 13,086 across 71 suites,
+unchanged through the phase, because nothing under app/ or packages/
+changed. The last commit of the phase's work is 4ba79b1; the closing
+commit adds feature 100 and these records.
+
+Not verified, carried into phase 31 where it matters: a real company; the
+app in any run; a real passkey on a device; a batch larger than two
+through a bundler; any bundler other than ZeroDev's and any network other
+than Ethereum Sepolia; a token under a live mandate; the corrected
+EIP-7708 expectation of the live-run script in live mode (the CTO checked
+the real receipt by hand); which rule of the Glamsterdam upgrade makes a
+plain transfer to a new address cost 204,600 gas. The ratings of the
+threats and the recommendations are the CTO's judgement.
+
+Left as it was: the third-party folders under the git-ignored
+.local/p30/third-party/ (the community client at 91b6856 and x402's
+specification at 6025422); the transcripts and results of the live run in
+the git-ignored scripts/prototypes/personal-agent/runs/. The throwaway
+phrase of the live run was deleted; about 0.00035 test ETH stays at its
+addresses.
+
+## The phase 30 plan and its running status, moved verbatim from AGENTS.md at the close (approved 2026-12-18 "section 9 proposed plan is approved")
+
+Phase 30, opened on 2026-12-19 when phase 29 closed (engine 1,469, app
+13,086 across 71 suites; its last code commit is 93fa7f8). The phase is
+an evaluation of the Personal Agent Protocol ("Poppy", Sierra and Meta,
+version 1.0 of 2026-11-14) with the wallet, asked for by the Chairperson
+on 2026-12-18: documents and one prototype on test networks, no feature
+in the app. docs/PERSONAL_AGENT_PROTOCOL.md holds what was read, five
+possible shapes and the plan (its section 9, approved by the Chairperson
+on 2026-12-18, "section 9 proposed plan is approved"). The full record of
+each step goes in docs/phases/phase-30.md; this section keeps the plan
+and at most five lines per completed entry.
+
+The Chairperson's five decisions of 2026-12-18: the wallet is evaluated
+as the user's signer of approvals, as the means of payment for an
+approved operation and with a session key as a mandate (shapes A, B and
+C; the others are described only); no hosted component, local mocks
+only; third-party code may be run for the prototype at a pinned commit,
+in an isolated folder, after its source has been read, never as a
+dependency; nobody posts to the protocol's GitHub repository during the
+evaluation; the reading at source ran beside phase 29.
+
+The plan (the full wording is section 9 of the document):
+
+1. Read the rest at source. DONE on 2026-12-18 (sections 2 to 6 and 11
+   of the document; its summary item 7: a smart account as payer fits
+   x402 worse than assumed, a signed approval has a place but no format,
+   an on-chain mandate is matched nowhere upstream). Section 11 lists
+   what is still unread.
+2. A threat analysis of shapes A, B and C against the non-custodial and
+   no-lock-in requirements and docs/THREAT_MODEL.md: what a misled agent
+   can make the wallet show, what it can do with a session key at worst,
+   what the batching limit of the deployed policies allows. DONE on
+   2026-12-19: docs/PERSONAL_AGENT_THREATS.md.
+3. A prototype with no real company and no real money: a local mock
+   company, the community client (descope/poppy-agent, pinned, in an
+   isolated folder, never added to the app) as the personal agent, the
+   engine signing the approval (shape A) and paying on a test network
+   (shape B), and one run of shape C with a session key in the agent's
+   place. DONE on 2026-12-19 (entries p30-3a to p30-3e below).
+4. The go or no-go document, with a recommendation per shape, the new
+   feature-universe row and, if the result supports it, the outline of a
+   proposal that could be made upstream. DONE on 2026-12-19:
+   docs/PERSONAL_AGENT_DECISION.md.
+5. A report to the Chairperson before anything leaves the project.
+   Reported on 2026-12-19; the answers are awaited (Open decisions).
+
+Completed entries (full records in docs/phases/phase-30.md):
+
+- p30-2, the threat analysis (no code): docs/PERSONAL_AGENT_THREATS.md,
+  eighteen threats. No deployed policy limits the amount per period, so a
+  session key's holder can take the whole token balance in one batched
+  operation; only shape C puts a key off the phone; a revocation waits
+  behind the lane guard. Not verified: its section 11.
+- p30-3a (no code): the community client (descope/poppy-agent) cloned at
+  91b6856 into the git-ignored .local/p30/third-party/ and read in full
+  before any run: no dependency, no file or environment access, every
+  request through a fetch the caller passes. Run it only as the
+  prototype's README says.
+- p30-3b, the prototype's first slice, shape A:
+  scripts/prototypes/personal-agent/approval.mjs (not part of npm test).
+  An approval signed as the smart account (ERC-1271, about 330 ms and a
+  node for the company) and with a P-256 key (7 ms, no chain) was
+  accepted; ten negative controls refused. Read-only; shapes B, C open.
+- p30-3c, the second slice, shapes B and C by simulation against
+  Sepolia's real contracts (payment-and-mandate.mjs; nothing sent): 1,800
+  capped transfers in ONE session operation; the fee drain and a fee of 0
+  observed; Sepolia USDC moves funds on a deployed smart account's
+  ERC-3009 signature; the owner's direct revoke works. THREATS section 12.
+- p30-3d, the third slice, the live-run script for shapes B and C
+  (live-run.mjs; plan is the default, live needs the argument and
+  PERSONAL_AGENT_LIVE=1, a throwaway phrase, Sepolia only, value and fee
+  caps). Dry run 30 of 30, self-test 45; NOTHING SENT in this entry. No
+  keyless node served a trace, which x402's native check needs.
+- p30-3e, the live run on Ethereum Sepolia (throwaway account, 0.0024
+  test ETH, ZeroDev's bundler): the bundler INCLUDED one session
+  operation with two transfers (the batching gap, live); the enforced
+  limits were refused; the owner's direct revoke worked. Receipts carry
+  EIP-7708 logs, which x402's text denies. THREATS section 13.
+- p30-4, the go or no-go document (no code): docs/PERSONAL_AGENT_DECISION.md.
+  Shape A: go as a proposal upstream, no app feature yet. Shape B: no-go
+  now, watch. Shape C: no-go beyond the prototype with today's policies.
+  Four fixes the wallet can make alone are listed; none is built. The
+  feature-universe row is proposed there and NOT added.

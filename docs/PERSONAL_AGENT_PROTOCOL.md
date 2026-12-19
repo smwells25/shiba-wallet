@@ -962,7 +962,8 @@ aside for the same reason as D.
 | A public wallet API | Feature 81 | Not started |
 
 None of the 99 features in docs/FEATURE_UNIVERSE.md concerns AI agents. An
-integration would be a new row.
+integration would be a new row. (Feature 100 was added on 2026-12-19, when
+the evaluation closed.)
 
 ## 9. The plan for the evaluation
 

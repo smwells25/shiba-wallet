@@ -13,6 +13,11 @@ of `docs/phases/phase-30.md`). Where this document says "observed", a
 script run recorded it; where it says "judgement", it is the CTO's
 reading.
 
+**Answered:** the Chairperson answered the six decisions of section 9 on
+2026-12-19. The answers are quoted word for word, with the CTO's reading
+of each, at the head of `docs/phases/phase-31.md`. The three
+recommendations are approved. The text below is left as it was written.
+
 ## 1. The answer in short
 
 The Chairperson asked whether the wallet should integrate with the
@@ -243,8 +248,11 @@ no feature in the app.
 ## 7. The feature-universe row, proposed
 
 `docs/FEATURE_UNIVERSE.md` has 99 features and none concerns AI agents.
-The row below is proposed and has NOT been added: adding it changes the
-count to 100, the summary by tier, and the leadership page.
+The row below was proposed here and not added at first, because adding it
+changes the count to 100, the summary by tier, and the leadership page.
+The Chairperson approved it on 2026-12-19 ("proposed feature #100 makes
+sense"), and it was added the same day with one sentence more, which
+records that approval.
 
 | # | Feature | Tier | Status | Evidence |
 |---|---|---|---|---|

@@ -70,7 +70,7 @@ Non-negotiable requirements (from the Lead Chairperson):
 ```
 docs/                      Plain-English documents for leadership & engineers
   FEATURE_UNIVERSE.md      Feature landscape and the implementation status
-                           of all 99 features (section 15)
+                           of all 100 features (section 15)
   ARCHITECTURE.md          System architecture; ADRs D1–D9 in section 7
   AA_STACK.md              Smart-account stack selection and verification
   AA_FRAMEWORKS.md         Smart-account framework comparison
@@ -78,6 +78,8 @@ docs/                      Plain-English documents for leadership & engineers
   SCHEDULED_PAYMENTS.md    Scheduled and recurring payments design
   THREAT_MODEL.md          Threat model and the mainnet-readiness checklist
   AUDIT_SCOPE.md           The scope handed to outside security auditors (C1, C2)
+  PERSONAL_AGENT_PROTOCOL.md / _THREATS.md / _DECISION.md
+                           The phase 30 evaluation of the Personal Agent Protocol
   DEMO.md                  Presenter's walkthrough on the emulator
   RELEASE.md / STORE_LISTING.md / PRIVACY.md / DEVICE_BUILDS.md /
   CONTRIBUTING.md
@@ -121,6 +123,16 @@ examples/demo.mjs          Offline end-to-end engine demo
   SLIP-44 coin type / CAIP-2 chain id, so thousands of chains can register
   without touching core.
 
+- Requirement 1 and session keys (the Chairperson, 2026-12-19, accepting
+  the CTO's reading): requirement 1 concerns the user's own keys, that
+  is the recovery phrase, every key derived from it and every imported
+  private key; none leaves the device. A session key is outside the seed
+  tree, is accepted by the account only within a grant its contracts
+  enforce, expires and can be revoked, and may be held by another party.
+  Preferred form: the other party makes its own key and the wallet
+  installs a grant for its address. The wallet says on screen what a
+  grant does not limit. docs/ARCHITECTURE.md is brought into line in
+  phase 31 (Part 1, item 4).
 - D4–D9: see docs/ARCHITECTURE.md section 7 (salt = account index, D6 the
   wallet never signs dApp-requested EIP-7702 authorizations, D7 key
   storage, D8 the account-index mapping, D9 imported private keys).
@@ -202,13 +214,14 @@ file its task does not need.
 
 ## Phase history
 
-Phases 1 to 29 are closed. One bullet per phase: docs/HISTORY-INDEX.md.
+Phases 1 to 30 are closed. One bullet per phase: docs/HISTORY-INDEX.md.
 Full records: docs/HISTORY.md (1 to 12), docs/HISTORY-phases-13-27.md
-(13 to 27; grep it, never read it whole), docs/phases/phase-28.md and
-docs/phases/phase-29.md (grep them for the item or pass; in each the
-closing status and the plan are the last two sections).
+(13 to 27; grep it, never read it whole), docs/phases/phase-28.md,
+docs/phases/phase-29.md and docs/phases/phase-30.md (grep them for the
+item or pass; in each the closing status and the plan are the last two
+sections).
 
-## Open decisions and holds (carried from the phase 26 to 29 records)
+## Open decisions and holds (carried from the phase 26 to 30 records)
 
 Waiting on the Chairperson: the
 Bitcoin protect-only slice's two remaining inputs, the index and the test
@@ -232,20 +245,16 @@ scan should stop treating structural lines of the secrets folder's JSON
 files as secrets (three false refusals in phase 29; the scan and its
 allow list are unchanged); whether the six pending-card strings that say
 "nonce" are reworded; whether the unit "test ETH" stays English inside
-Spanish text. Put on 2026-12-19 with the threat analysis of phase 30:
-whether requirement 1 covers a bounded, revocable session key held by
-another party (the subscription hand-over already gives one to a
-merchant; docs/PERSONAL_AGENT_THREATS.md section 7.2), which decides
-whether shape C may go beyond a prototype; and whether to add, outside
-phase 30's plan, a summary and warning for ERC-3009 transfer
-authorisations to the typed-data review (today a generic card with no
-warning; docs/phases/phase-30.md, step p30-3c). Put on 2026-12-19 with
-the go or no-go document (docs/PERSONAL_AGENT_DECISION.md, section 9):
-whether its three recommendations are accepted; whether anything goes
-upstream, to the Personal Agent Protocol or to x402 (nothing is sent
-until this is answered); which of its four wallet-alone fixes to
-schedule; whether its proposed row 100 is added to the feature universe
-and the leadership page; whether phase 30 closes with the report.
+Spanish text. Put on 2026-12-19 with the phase 31 plan
+(docs/phases/phase-31.md, its last section), not answered yet: R1, that
+the Chairperson's answer "optionality for either protocol would be nice
+to demo flexibilty" means showing both protocols in the demonstration
+and that nothing is posted upstream (nothing is, until the Chairperson
+says so in plain words); R2, that the demonstration may add screens to
+the app, on test networks only and labelled as a demonstration; R3, the
+names (proposed: the company "Shiba Supply Co.", the agent "Scout");
+R4, that the agent is scripted, with no AI model; R5, a throwaway key
+with a little test ETH for the company's side.
 On hold by the Chairperson: a native Spanish reviewer, the fiat off-ramp
 provider, the disclosure decision.
 Both ENS names expire on 2026-12-22 and are NOT being renewed (the
@@ -257,7 +266,8 @@ working without the names.
 
 Carried open from phase 29, none needing outside input unless it says so
 (the full list is the closing status in docs/phases/phase-29.md; phase
-30 is an evaluation and takes none of these up):
+30 was an evaluation and took none of these up, and phase 31's plan
+takes none up either):
 
 - Parallel sends (feature row 26): two to four operations waiting at
   once, the refused fifth, Max and the set-aside note beside a waiting
@@ -309,85 +319,55 @@ scratchpad, and with it Metro's worktree and the kept pass evidence.
 
 ## Current phase
 
-Phase 30, opened on 2026-12-19 when phase 29 closed (engine 1,469, app
-13,086 across 71 suites; its last code commit is 93fa7f8). The phase is
-an evaluation of the Personal Agent Protocol ("Poppy", Sierra and Meta,
-version 1.0 of 2026-11-14) with the wallet, asked for by the Chairperson
-on 2026-12-18: documents and one prototype on test networks, no feature
-in the app. docs/PERSONAL_AGENT_PROTOCOL.md holds what was read, five
-possible shapes and the plan (its section 9, approved by the Chairperson
-on 2026-12-18, "section 9 proposed plan is approved"). The full record of
-each step goes in docs/phases/phase-30.md; this section keeps the plan
-and at most five lines per completed entry.
+Phase 31, opened on 2026-12-19 when phase 30 closed (engine 1,469, app
+13,086 across 71 suites; phase 30 changed no code under app/ or
+packages/). It comes from the Chairperson's answers of 2026-12-19 to
+docs/PERSONAL_AGENT_DECISION.md, quoted word for word at the head of
+docs/phases/phase-31.md with the CTO's reading of each. The plan there
+was PROPOSED BY THE CTO on 2026-12-19. Part 1 follows the Chairperson's
+answer "schedule all that you think should be scheduled for now" and may
+start. In Part 2 the design may start; building waits for the
+Chairperson's word on readings R1 and R2 (Open decisions). The full
+record of each step goes in docs/phases/phase-31.md; this section keeps
+the plan and at most five lines per completed entry.
 
-The Chairperson's five decisions of 2026-12-18: the wallet is evaluated
-as the user's signer of approvals, as the means of payment for an
-approved operation and with a session key as a mandate (shapes A, B and
-C; the others are described only); no hosted component, local mocks
-only; third-party code may be run for the prototype at a pinned commit,
-in an isolated folder, after its source has been read, never as a
-dependency; nobody posts to the protocol's GitHub repository during the
-evaluation; the reading at source ran beside phase 29.
+Limits for every step: test networks only; no hosted component (the mock
+company and the agent run on the development Mac); third-party code only
+at a pinned commit, in an isolated folder, after its source has been
+read, never as a dependency; nothing is posted to the Personal Agent
+Protocol's repository, to x402's or anywhere else.
 
-The plan (the full wording is section 9 of the document):
+Part 1, the fixes the phase 30 evaluation found:
 
-1. Read the rest at source. DONE on 2026-12-18 (sections 2 to 6 and 11
-   of the document; its summary item 7: a smart account as payer fits
-   x402 worse than assumed, a signed approval has a place but no format,
-   an on-chain mandate is matched nowhere upstream). Section 11 lists
-   what is still unread.
-2. A threat analysis of shapes A, B and C against the non-custodial and
-   no-lock-in requirements and docs/THREAT_MODEL.md: what a misled agent
-   can make the wallet show, what it can do with a session key at worst,
-   what the batching limit of the deployed policies allows. DONE on
-   2026-12-19: docs/PERSONAL_AGENT_THREATS.md.
-3. A prototype with no real company and no real money: a local mock
-   company, the community client (descope/poppy-agent, pinned, in an
-   isolated folder, never added to the app) as the personal agent, the
-   engine signing the approval (shape A) and paying on a test network
-   (shape B), and one run of shape C with a session key in the agent's
-   place. DONE on 2026-12-19 (entries p30-3a to p30-3e below).
-4. The go or no-go document, with a recommendation per shape, the new
-   feature-universe row and, if the result supports it, the outline of a
-   proposal that could be made upstream. DONE on 2026-12-19:
-   docs/PERSONAL_AGENT_DECISION.md.
-5. A report to the Chairperson before anything leaves the project.
-   Reported on 2026-12-19; the answers are awaited (Open decisions).
+1. A summary and a warning for an ERC-3009 transfer authorisation in the
+   typed-data review (today a generic card with no warning).
+2. Minimum terms for every ERC-7715 grant: a required fee budget, a
+   longest expiry, a refusal or warning for a transfer grant with no rule
+   on the recipient or the amount.
+3. A revoke that cannot be held back by another pending operation:
+   design first (a free lane, or the owner's direct transaction).
+4. The documents that disagree with the code, with the decision on
+   requirement 1 written in (docs/PERSONAL_AGENT_THREATS.md, section 10).
 
-Completed entries (full records in docs/phases/phase-30.md):
+Delayed, with reasons in docs/phases/phase-31.md: a policy contract that
+adds amounts up (needs its own audit); shape C in the app (a no-go); a
+real passkey on a device (needs a development build and a domain); any
+proposal upstream.
 
-- p30-2, the threat analysis (no code): docs/PERSONAL_AGENT_THREATS.md,
-  eighteen threats. No deployed policy limits the amount per period, so a
-  session key's holder can take the whole token balance in one batched
-  operation; only shape C puts a key off the phone; a revocation waits
-  behind the lane guard. Not verified: its section 11.
-- p30-3a (no code): the community client (descope/poppy-agent) cloned at
-  91b6856 into the git-ignored .local/p30/third-party/ and read in full
-  before any run: no dependency, no file or environment access, every
-  request through a fetch the caller passes. Run it only as the
-  prototype's README says.
-- p30-3b, the prototype's first slice, shape A:
-  scripts/prototypes/personal-agent/approval.mjs (not part of npm test).
-  An approval signed as the smart account (ERC-1271, about 330 ms and a
-  node for the company) and with a P-256 key (7 ms, no chain) was
-  accepted; ten negative controls refused. Read-only; shapes B, C open.
-- p30-3c, the second slice, shapes B and C by simulation against
-  Sepolia's real contracts (payment-and-mandate.mjs; nothing sent): 1,800
-  capped transfers in ONE session operation; the fee drain and a fee of 0
-  observed; Sepolia USDC moves funds on a deployed smart account's
-  ERC-3009 signature; the owner's direct revoke works. THREATS section 12.
-- p30-3d, the third slice, the live-run script for shapes B and C
-  (live-run.mjs; plan is the default, live needs the argument and
-  PERSONAL_AGENT_LIVE=1, a throwaway phrase, Sepolia only, value and fee
-  caps). Dry run 30 of 30, self-test 45; NOTHING SENT in this entry. No
-  keyless node served a trace, which x402's native check needs.
-- p30-3e, the live run on Ethereum Sepolia (throwaway account, 0.0024
-  test ETH, ZeroDev's bundler): the bundler INCLUDED one session
-  operation with two transfers (the batching gap, live); the enforced
-  limits were refused; the owner's direct revoke worked. Receipts carry
-  EIP-7708 logs, which x402's text denies. THREATS section 13.
-- p30-4, the go or no-go document (no code): docs/PERSONAL_AGENT_DECISION.md.
-  Shape A: go as a proposal upstream, no app feature yet. Shape B: no-go
-  now, watch. Shape C: no-go beyond the prototype with today's policies.
-  Four fixes the wallet can make alone are listed; none is built. The
-  feature-universe row is proposed there and NOT added.
+Part 2, the demonstration: on the emulator a scripted personal agent buys
+from a Shiba-themed mock company, the user approves the exact terms in
+the wallet, and the purchase completes under either of two protocols (the
+Personal Agent Protocol with a signed approval and a smart-account
+payment; x402). The hand-over goes through WalletConnect; each protocol
+is one module behind one seam in the engine.
+
+5. The design: docs/PERSONAL_AGENT_DEMO.md.
+6. The mock company and the scripted agent, run locally.
+7. Path 1 in the app: the approval card and the payment.
+8. Path 2 in the app: x402.
+9. The rehearsal on the emulator, the walkthrough in docs/DEMO.md and
+   the leadership refresh (feature 100).
+
+Completed entries (full records in docs/phases/phase-31.md):
+
+- None yet.

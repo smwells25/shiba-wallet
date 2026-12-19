@@ -43,7 +43,7 @@ code and accepted by real public networks:
 
 | Path | Contents |
 |---|---|
-| `docs/FEATURE_UNIVERSE.md` | The complete feature landscape (99 features) with an investment-tiered prioritization |
+| `docs/FEATURE_UNIVERSE.md` | The complete feature landscape (100 features) with an investment-tiered prioritization |
 | `docs/ARCHITECTURE.md` | System architecture: layers, key management, Account Abstraction design, chain adapters, threat model, ADRs |
 | `docs/AA_STACK.md` | EntryPoint/account/bundler selection and the on-chain factory verification procedure |
 | `packages/core` | Wallet engine: BIP-39 mnemonics, BIP-32/SLIP-0010 derivation, chain key providers, chain registry, CAIP-19 asset registry, history model |

@@ -101,3 +101,14 @@ anything out (the rule is in AGENTS.md, under the read-first table).
   Spanish sweep of 1,400 strings walked twice on the emulator, three
   emulator passes. Full record and closing status:
   docs/phases/phase-29.md.
+- Phase 30: an evaluation of the Personal Agent Protocol ("Poppy") with
+  the wallet, opened and closed on 2026-12-19: the protocol read at
+  source, a threat analysis of three shapes (eighteen threats), a
+  prototype outside the app in three slices with one live run on
+  Ethereum Sepolia, and the go or no-go document. Approved by the
+  Chairperson: signing approvals is a go as a proposal with no product
+  feature yet, paying for an operation a no-go for now, a session-key
+  mandate not beyond the prototype, because no deployed policy adds
+  amounts up (the bundler included a batch live). Feature 100 added. No
+  code under app/ or packages/ changed. Full record and closing status:
+  docs/phases/phase-30.md.
