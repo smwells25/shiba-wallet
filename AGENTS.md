@@ -230,7 +230,11 @@ scan should stop treating structural lines of the secrets folder's JSON
 files as secrets (three false refusals in phase 29; the scan and its
 allow list are unchanged); whether the six pending-card strings that say
 "nonce" are reworded; whether the unit "test ETH" stays English inside
-Spanish text.
+Spanish text. Put on 2026-12-19 with the threat analysis of phase 30:
+whether requirement 1 covers a bounded, revocable session key held by
+another party (the subscription hand-over already gives one to a
+merchant; docs/PERSONAL_AGENT_THREATS.md section 7.2), which decides
+whether shape C may go beyond a prototype.
 On hold by the Chairperson: a native Spanish reviewer, the fiat off-ramp
 provider, the disclosure decision.
 Both ENS names expire on 2026-12-22 and are NOT being renewed (the
@@ -324,7 +328,8 @@ The plan (the full wording is section 9 of the document):
 2. A threat analysis of shapes A, B and C against the non-custodial and
    no-lock-in requirements and docs/THREAT_MODEL.md: what a misled agent
    can make the wallet show, what it can do with a session key at worst,
-   what the batching limit of the deployed policies allows.
+   what the batching limit of the deployed policies allows. DONE on
+   2026-12-19: docs/PERSONAL_AGENT_THREATS.md.
 3. A prototype with no real company and no real money: a local mock
    company, the community client (descope/poppy-agent, pinned, in an
    isolated folder, never added to the app) as the personal agent, the
@@ -338,4 +343,8 @@ The plan (the full wording is section 9 of the document):
 
 Completed entries (full records in docs/phases/phase-30.md):
 
-- None yet.
+- p30-2, the threat analysis (no code): docs/PERSONAL_AGENT_THREATS.md,
+  eighteen threats. No deployed policy limits the amount per period, so a
+  session key's holder can take the whole token balance in one batched
+  operation; only shape C puts a key off the phone; a revocation waits
+  behind the lane guard. Not verified: its section 11.

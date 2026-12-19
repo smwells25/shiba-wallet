@@ -9,8 +9,12 @@ reading at source, was then done (sections 2 to 6 and 11). Nothing here is
 built, no transaction was sent, and nobody outside the project was
 contacted. The Chairperson approved the plan of section 9 on 2026-12-18
 ("section 9 proposed plan is approved"), so it is the plan of phase 30. Its
-first step is done; by the fifth decision of section 10 the prototype waits
-until phase 29 closes. This document says what the protocol
+first step is done; by the fifth decision of section 10 the prototype waited
+until phase 29 closed, which it did on 2026-12-19. The plan's second step,
+the threat analysis of shapes A, B and C, was done on 2026-12-19 and is
+docs/PERSONAL_AGENT_THREATS.md; three statements of this document that it
+found too strong were corrected the same day (section 1 item 4, shape C in
+section 7, and two rows of section 8). This document says what the protocol
 is, where a non-custodial smart-account wallet could meet it, what is not
 yet known, and what the evaluation phase should establish.
 
@@ -39,7 +43,11 @@ yet known, and what the evaluation phase should establish.
 4. **The wallet already does, on-chain, what those roadmap items describe
    off-chain.** A session key with call, time, gas and rate-limit policies
    is a mandate that the chain enforces instead of a company's server
-   (features 18 and 69, both proven live). The confirm screens already show
+   (features 18 and 69, both proven live), in the dimensions those policies
+   have: which calls, how much per call, how many operations, until when.
+   They do not enforce a total amount per period, which is what a mandate
+   such as "up to $50 a week" means (docs/PERSONAL_AGENT_THREATS.md,
+   section 7.5). The confirm screens already show
    exact terms and sign nothing above them. A smart-account payment leaves a
    public receipt that could serve as evidence that a payment settled.
 5. **The public discussion upstream has reached stablecoins but not smart
@@ -893,7 +901,9 @@ the agent then holds a key that can do only what the chain allows: named
 contracts and functions, a rate limit, an expiry, revocable at any time.
 This is what the wallet's subscription grant already is, with the agent in
 the merchant's place (section 8). It is the one shape in which the limit is
-enforced by neither the agent nor the company. Open questions: the agent
+enforced by neither the agent nor the company, although not every limit a
+mandate needs is among those the chain enforces: no deployed policy adds
+amounts up over a period (docs/PERSONAL_AGENT_THREATS.md, section 7.5). Open questions: the agent
 holds key material, although never the user's own key; the deployed policies
 "cannot stop a dishonest merchant batching several transfers into one pull"
 (feature 69's known limit), which matters more for an AI agent than for a
@@ -939,8 +949,8 @@ aside for the same reason as D.
 |---|---|---|
 | Approval of exact terms, shown before anything is signed | The confirm screens and the pre-prompt guard; `signedFeeGuard` refuses to sign above the fee shown | Proven live |
 | A mandate with limits | Session keys with Kernel call, timestamp, gas and rate-limit policies (`packages/chains-evm/src/kernel-permissions.ts`, feature 18) | Proven live on Sepolia, 2026-10-03 |
-| A mandate handed to another party | The subscription grant: a keeper holding only the session key pulled scheduled payments, and an early pull, an over-cap pull and a pull after revocation were refused on-chain (feature 69) | Proven live on Sepolia, 2026-10-03 and 2026-10-04 |
-| A signature a third party can check | EIP-712 typed data; ERC-1271, ERC-6492 and ERC-7739 smart-account signatures (`packages/chains-evm/src`) | Feature 7: an EIP-712 signature over WalletConnect is proven live; the engine's smart-account signatures were validated live read-only; "smart-account signing in-app not live" |
+| A mandate handed to another party | The subscription grant: a keeper holding only the session key pulled scheduled payments, and an early pull, an over-cap pull and a pull after revocation were refused by the account's own validation, at the bundler's submission or estimate, with no transaction included (feature 69; the phase 12 record in docs/HISTORY.md) | Proven live on Sepolia, 2026-10-03 and 2026-10-04 |
+| A signature a third party can check | EIP-712 typed data; ERC-1271 and ERC-6492 smart-account signatures (`packages/chains-evm/src`). The engine also implements ERC-7739, but Kernel v3.3 does not, so the wallet's own accounts cannot produce a signature a third party could check that way (threat-model finding F-11) | Feature 7: an EIP-712 signature over WalletConnect is proven live; the engine's smart-account signatures were validated live read-only; "smart-account signing in-app not live" |
 | A key on the device that is not the recovery phrase | Passkey signers (P-256, WebAuthn; `kernel-webauthn.ts`, feature 21) | Built, verified offline |
 | A channel from another program to the wallet | WalletConnect v2 (feature 78) and deep links (feature 80) | Proven live; deep links in Expo Go's form only |
 | A spending limit | Feature 19 is "enforced by this app only, not on-chain" | Proven live, with that limit |
@@ -970,7 +980,13 @@ app.
    they press on (non-custodial; no lock-in) and docs/THREAT_MODEL.md: what
    an agent that has been misled by a web page can make the wallet show,
    what it can do with a session key at worst, and what the batching limit
-   of the deployed policies allows.
+   of the deployed policies allows. *Done on 2026-12-19:
+   docs/PERSONAL_AGENT_THREATS.md. Its main results: the deployed policies
+   have no limit on the amount per period, so a session key's holder can
+   take the account's whole balance of the allowed token in one batched
+   operation; shape C is the only shape in which a key leaves the phone;
+   and a misled agent controls almost everything the approval screen
+   shows.*
 3. **A prototype with no real company and no real money.** A local mock
    company that returns an operation with payment terms; the community
    client (`descope/poppy-agent`, pinned, run in an isolated folder, never
