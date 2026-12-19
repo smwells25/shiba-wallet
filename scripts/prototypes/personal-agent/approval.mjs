@@ -1352,7 +1352,14 @@ note(`title: "${twaSummary.title}"`);
 note(`explanation: "${twaSummary.explanation}"`);
 for (const row of twaSummary.rows) note(`   row  ${row.label}: ${row.value}`);
 note(`warnings: ${twaSummary.warnings.length ? twaSummary.warnings.join(' | ') : '(none)'}; spenders: ${twaSummary.spenders.length ? twaSummary.spenders.join(', ') : '(none)'}`);
-expect('7.generic', 'the summary has no ERC-3009 case: the generic card, no warning, the value in base units', twaSummary.kind === 'generic' && twaSummary.warnings.length === 0);
+// Phase 30 found the generic card with no warning here, and recorded it as
+// expectation 7.generic. Phase 31 item 1 (commit fbd1b26) gave the review an
+// ERC-3009 summary, so the expectation now states the corrected behaviour.
+expect(
+  '7.summary',
+  'the summary recognises the ERC-3009 authorization and warns that the signature moves tokens',
+  twaSummary.kind === 'erc3009-transfer' && twaSummary.warnings.some((w) => /MOVES TOKENS/.test(w)),
+);
 results.twaSummary = twaSummary;
 
 // ---------------------------------------------------------------------------
@@ -1475,9 +1482,9 @@ f(
     : 'The separation of the approval from an ERC-3009 authorization did NOT hold as expected: see step 7.',
 );
 f(
-  passed('7.generic')
-    ? 'Today\'s typed-data summary shows an ERC-3009 TransferWithAuthorization only as a generic card with no warning, and parseTypedDataV4 accepts it (the "Missing" of PA-A2 confirmed).'
-    : 'The typed-data summary did not behave as the threat analysis describes for ERC-3009: see step 7.1.',
+  passed('7.summary')
+    ? 'The typed-data summary now recognises an ERC-3009 TransferWithAuthorization and warns that the signature moves tokens (phase 31 item 1; phase 30 found a generic card with no warning here, the "Missing" of PA-A2). parseTypedDataV4 still accepts the request, as it should.'
+    : 'The typed-data summary did not show the ERC-3009 card and its warning: see step 7.1.',
 );
 if (MODE === 'live' && results.probe.ethCall) {
   const p = results.probe;

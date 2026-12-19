@@ -755,6 +755,15 @@ reading, the ERC-7715 pattern (the agent generates its own key, the wallet
 installs a grant for its address) is the variant in which no private key
 the wallet generated ever leaves the phone.
 
+*Decided on 2026-12-19.* The Chairperson accepted the first reading:
+requirement 1 concerns the user's own keys, that is the recovery phrase,
+every key derived from it and every imported private key, and a session
+key may be held by another party. The decision and its conditions are
+recorded in `AGENTS.md` ("Key decisions") and in
+`docs/phases/phase-31.md` (answer 3), and `docs/ARCHITECTURE.md`,
+invariant 1, was amended to say so. Shape C stays a no-go for another
+reason, the batching gap (`docs/PERSONAL_AGENT_DECISION.md`).
+
 ### 7.3 Requirement 4
 
 - **The grant format.** The hand-over payload is wallet-defined (type
@@ -1198,6 +1207,13 @@ prototype depends on the Chairperson's reading of requirement 1 (section
    the phone into a payload handed to a merchant. The invariant was not
    amended when feature 69 was built. Either the invariant should say
    which keys it covers, or the hand-over contradicts it.
+   *Brought into line on 2026-12-19:* invariant 1 in `docs/ARCHITECTURE.md`
+   now covers the user's own keys (the recovery phrase, every key derived
+   from it and every imported private key), says what a session key is and
+   that another party may hold one, names the preferred form and the
+   subscription hand-over, and carries a dated note with its earlier
+   wording and the Chairperson's decision of 2026-12-19 (`AGENTS.md`, "Key
+   decisions"; `docs/phases/phase-31.md`, answer 3).
 2. **Session keys in the architecture.** `docs/ARCHITECTURE.md` section
    3.4 describes a session policy "spending at most X per day" and says
    the session key is "stored under the same hardware-backed encryption"
@@ -1207,6 +1223,16 @@ prototype depends on the Chairperson's reading of requirement 1 (section
    held off the phone. Section 5.3 says a dApp holding a session key "is
    bounded by the signed policy", which is literally true but, without a
    fee budget, the signed policy does not bound fees (section 7.4).
+   *Brought into line on 2026-12-19:* `docs/ARCHITECTURE.md` section 3.4
+   now lists what the deployed policies enforce (allowed calls with a cap
+   per call and argument rules, a time window, and when the grant includes
+   them a count of operations and a fee budget), says that they cannot
+   enforce an amount per day or per period, names what a grant does not
+   bound (the total amount; fees without a fee budget; the number of calls
+   in one operation for a holder that chooses its own fee) and who holds
+   the key for each kind of grant. Section 5.3's sentence was replaced
+   with the same limits. Each passage carries a dated note quoting what it
+   said before.
 3. **Decision D6 and ERC-7715.** `docs/ARCHITECTURE.md` D6: "Module installs
    and 7702 authorizations are wallet-internal, user-confirmed operations,
    never grantable to dApps." Over WalletConnect, a dApp's
@@ -1218,6 +1244,20 @@ prototype depends on the Chairperson's reading of requirement 1 (section
    dApp-requested permission counts as "grantable to dApps" should be
    stated. (THREAT_MODEL section 8, item 8, already records D6's
    "audited modules" against the unaudited policies.)
+   *Brought into line on 2026-12-19:* D6 in `docs/ARCHITECTURE.md` has a
+   dated clarification: a dApp can obtain a session-permission install
+   through ERC-7715, after the user confirms it, but only of the
+   wallet-defined permission type, mapped onto the wallet's own pinned
+   modules; the request has no field for a module address, a hook or the
+   account functions the permission may use. The terms within that type
+   (targets, selectors, caps, argument rules, fee budget, rate limit and
+   expiry) are the dApp's choice. The part of D6 about EIP-7702
+   authorisations was checked against `walletconnect.ts` and
+   `browser-bridge.ts` and is unchanged. Section 5.3 item 3 points to the
+   clarification. Left open there: no check that refuses a dApp's ordinary
+   transaction or call batch calling the account itself (for example a
+   module-install function) was found in `parseWcRequest` or
+   `parseSendCalls`; whether one exists elsewhere was not established.
 4. **THREAT_MODEL T-35 is behind the records.** Its residual risk says
    "GasPolicy, RateLimitPolicy and parameter rules not run live". The
    phase 12 record in `docs/HISTORY.md` shows, live on Sepolia on
@@ -1226,11 +1266,35 @@ prototype depends on the Chairperson's reading of requirement 1 (section
    ("CallViolatesValueRule()"), and feature row 69 records an ERC-20 pull
    with parameter rules made in the app on 2026-10-04. A GasPolicy refusal
    has not been recorded live. The row has not been updated.
+   *Brought into line on 2026-12-19:* T-35's residual risk now states that
+   the total amount is not bounded and that fees are not bounded without
+   a fee budget, and quotes the live records: phase 12 (2026-10-03 and the
+   emulator rehearsal of 2026-10-04), the ERC-20 parameter rule of
+   2026-10-04 (an over-cap ERC-20 pull refused at the estimate with
+   `CallViolatesParamRule()`), and the live run of 2026-12-19 (section 13).
+   One correction to this item: a GasPolicy refusal *has* been recorded
+   live, in the app on Ethereum Sepolia on 2026-10-11
+   (`docs/HISTORY-phases-13-27.md`, phase 19 item 2, app half, finding 1:
+   a recurring swap's first swap "was refused on-chain AA23
+   PolicyFailed(2) "the fee budget is used up""), because the form had set
+   the budget below one swap's fee; the record does not say at which step.
+   T-35 now cites it.
 5. **THREAT_MODEL has no row for the subscription key hand-over.** Asset 4
    says "For ERC-7715 grants the dApp, not the wallet, holds the session
    key", and section 3.2.1 records that recurring-payment keys are never
    exported; no row covers subscription keys, which are exported. T-69 and
    F-63 cover the phone-held recurring key only.
+   *Brought into line on 2026-12-19:* `docs/THREAT_MODEL.md` has a new row,
+   T-98, for the subscription key hand-over, with a proposed rating of
+   Medium / High for the CTO to confirm, mitigations taken from the code
+   (the grant's policies, revocation, the conditions and protections of
+   the hand-over, `SUBSCRIPTION_KEY_WARNING` and the review's caveats) and
+   a residual risk that includes the batching gap and the limits of
+   revocation (sections 7.4 to 7.6). Asset 4 and the session-key row of
+   section 3.2.1 now distinguish the three cases: keys held on the phone
+   and never exported (manual grants, recurring payments and recurring
+   swaps), subscription keys made on the phone and exported to the
+   merchant, and ERC-7715 keys made and held by the dApp.
 6. **`docs/SESSION_KEYS.md` describes a design the code did not adopt.** Its
    interface sketch has `limits?: { valueWeiPerPeriod?: bigint;
    periodSeconds?: number }` and says spending limits map "one-to-one" onto
@@ -1239,6 +1303,14 @@ prototype depends on the Chairperson's reading of requirement 1 (section
    an operation count, no amount per period, and keys held by dApps and
    merchants. The document is dated 2026-09-27 and says to re-verify at
    implementation time; it was not updated.
+   *Brought into line on 2026-12-19:* `docs/SESSION_KEYS.md` has a new
+   section at its top, "Status on 2026-12-19: what was built differs",
+   which describes the grant, the policies and who holds the key as the
+   code does them, with file names; the evaluation itself was not
+   rewritten. Dated notes mark the passages that no longer hold: the
+   "one-to-one" mapping of spending limits, "covers items 18 and 19", the
+   claim that funds safety is unaffected by a restore, and the interface
+   sketch (`limits`, the device-held key, revocation by session key).
 7. **PAP overstated the on-chain mandate in two places** (qualified in PAP
    on 2026-12-19, with this document). Section 1, item 4:
    "A session key with call, time, gas and rate-limit policies is a mandate
@@ -1260,6 +1332,12 @@ prototype depends on the Chairperson's reading of requirement 1 (section
    transaction was included. The refusals come from the account's
    validation as simulated by the bundler, so the substance holds; the
    wording suggests an included, reverted transaction.
+   *Brought into line on 2026-12-19:* both occurrences of "refused
+   on-chain" in feature row 69 of `docs/FEATURE_UNIVERSE.md` now say that
+   the pulls were refused by the account's validation as simulated by the
+   bundler, at submission or at the gas estimate, and that none was
+   included as a transaction. Nothing else in the row or the table
+   changed.
 
 ## 11. Not verified
 
