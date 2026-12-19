@@ -1032,10 +1032,12 @@ console.log('check-browser: live-pass findings — the lock, the notice, the tit
   // Titles and copy.
   const conn = readFileSync(join(SRC, 'screens', 'ConnectionsScreen.tsx'), 'utf8');
   check('the Connections screen is titled "Connected apps", set before the first paint',
-    conn.includes("export const CONNECTIONS_SCREEN_TITLE = 'Connected apps';") && /useLayoutEffect\(\(\) => \{\s*navigation\.setOptions\(\{ title: CONNECTIONS_SCREEN_TITLE \}\);\s*\}, \[navigation\]\);/.test(conn));
+    // Slice p29-N: the title goes through the string accessor (localize), whose English is exactly the constant; the
+    // anchor moved with it.
+    conn.includes("export const CONNECTIONS_SCREEN_TITLE = 'Connected apps';") && /useLayoutEffect\(\(\) => \{\s*navigation\.setOptions\(\{ title: localize\(CONNECTIONS_SCREEN_TITLE\) \}\);\s*\}, \[navigation\]\);/.test(conn));
   check('its sections keep their own headings: "In-app browser connections" and the WalletConnect ones',
-    conn.includes('>In-app browser connections</Text>') && conn.includes('>Connect a dApp with WalletConnect</Text>') &&
-      conn.includes('>WalletConnect connections</Text>') && conn.includes('>WalletConnect is off</Text>') && !conn.includes('>Active connections</Text>'));
+    conn.includes('>In-app browser connections</Text>') && conn.includes('><T>Connect a dApp with WalletConnect</T></Text>') &&
+      conn.includes('><T>WalletConnect connections</T></Text>') && conn.includes('>WalletConnect is off</Text>') && !conn.includes('>Active connections</Text>'));
   const settings = flat(readFileSync(join(SRC, 'screens', 'SettingsScreen.tsx'), 'utf8'));
   check('the Settings Apps blurb names the real buttons and the screen',
     settings.includes('Their connections are listed on the Connected apps screen (open it with the &quot;Connected apps&quot; button in the WalletConnect section above, or with &quot;Manage connections&quot; in Apps), and a site that is open can be disconnected from the Connection button on its browser bar.') &&
@@ -1201,7 +1203,7 @@ console.log('\ncheck-browser: pass p20c finding 10 (the Apps cards and the resid
       spokenSiteName('https://app.ens.dev') === 'app.ens.dev', appSiteCardSpokenLabel('https://app.uniswap.org'));
   const cardOk = (src) =>
     src.includes('<Text accessibilityLabel={spokenSiteName(s.origin)} style={[styles.cardLine, { color: theme.textMuted }]}>') &&
-    src.includes('<Button title={`Open ${s.name}`} accessibilityHint={appSiteCardSpokenLabel(s.origin)} onPress={() => setSite(s)} />');
+    src.includes("<Button title={t('browser.site.openSite', { name: s.name })} accessibilityHint={appSiteCardSpokenLabel(s.origin)} onPress={() => setSite(s)} />");
   check('the origin line is spoken as the host, and the Open button says where it opens (source)', cardOk(SCREEN_SRC));
   check('…mutant caught: the raw origin read out ("https: 2 Slashapp.uniswap.org")',
     !cardOk(SCREEN_SRC.replace('<Text accessibilityLabel={spokenSiteName(s.origin)} style', '<Text style')));

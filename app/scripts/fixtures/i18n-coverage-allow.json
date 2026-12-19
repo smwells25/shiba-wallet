@@ -38,11 +38,6 @@
   ],
   [
    "src/screens/BrowserScreen.tsx",
-   "Open ${s.name}",
-   "pinned by check-browser"
-  ],
-  [
-   "src/screens/BrowserScreen.tsx",
    "Disconnect?",
    "pinned by check-browser"
   ],
@@ -82,16 +77,6 @@
    "pinned by check-browser"
   ],
   [
-   "src/screens/ConnectionsScreen.tsx",
-   "Connect a dApp with WalletConnect",
-   "pinned by check-browser"
-  ],
-  [
-   "src/screens/ConnectionsScreen.tsx",
-   "WalletConnect connections",
-   "pinned by check-browser"
-  ],
-  [
    "src/screens/ColdSignScreen.tsx",
    "Unsigned transaction for the off-line signer",
    "pinned by check-cold-aa"
@@ -105,11 +90,6 @@
    "src/components/Contacts.tsx",
    "Uses this contact's address as the recipient",
    "pinned by check-contacts"
-  ],
-  [
-   "src/screens/BrowserScreen.tsx",
-   "Apps on",
-   "pinned by check-devmode"
   ],
   [
    "src/screens/ContactsScreen.tsx",
@@ -175,21 +155,6 @@
    "src/components/AccountSwitcher.tsx",
    "Multisig",
    "pinned by check-multisig"
-  ],
-  [
-   "src/components/AccountSwitcher.tsx",
-   "More accounts below — scroll the list.",
-   "pinned by check-multisig"
-  ],
-  [
-   "src/components/TransactionNoteField.tsx",
-   "Note (private, this phone only)",
-   "pinned by check-notes"
-  ],
-  [
-   "src/components/TransactionNoteField.tsx",
-   "Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. A records backup (Settings → Records backup) includes them, and your recovery phrase restores them from it. Hide amounts does not hide them.",
-   "pinned by check-notes"
   ],
   [
    "src/components/PaymentRequestViews.tsx",

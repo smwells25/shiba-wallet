@@ -1562,7 +1562,7 @@ console.log('check-multisig: the multisig as an account in the switcher (phase 1
       'Multi-signature accounts have no key of their own: this wallet holds one of their signers, a recovery-phrase account, and every operation also needs the co-signers. On another phone, add one again from its record on the Multisig screen.');
     const switcher = read('src/components/AccountSwitcher.tsx');
     const switcherOk = (src) => src.includes('{accountsBackupHint(anyImported, { watchOnly: anyWatched, multisig: anyMultisig })}') &&
-      src.includes("{anyMultisig ? ` ${MULTISIG_LIST_HINT}` : ''}") && src.includes('const anyMultisig = multisigAccounts.length > 0;');
+      src.includes("{anyMultisig ? ` ${localize(MULTISIG_LIST_HINT)}` : ''}") && src.includes('const anyMultisig = multisigAccounts.length > 0;');
     check('the switcher passes the listed keyless kinds and adds the multisig sentence (source)', switcherOk(switcher));
     check('…the old call (imported only) fails the check', !switcherOk(switcher.replace('{accountsBackupHint(anyImported, { watchOnly: anyWatched, multisig: anyMultisig })}', '{accountsBackupHint(anyImported)}')));
 
@@ -2183,7 +2183,7 @@ console.log('check-multisig: pass p20c (TalkBack and dark mode) findings 5, 9 an
   // Pass p20d finding 8: "More accounts below" was never spoken; it is now
   // announced when it appears, by an always-mounted polite live region.
   const liveOk = (src) =>
-    /<View collapsable=\{false\} accessibilityLiveRegion="polite" style=\{overflows \? null : styles\.liveRegionIdle\}>\s*\{overflows \? \(\s*<Text style=\{\[styles\.scrollHint, \{ color: theme\.textMuted \}\]\}>\{SWITCHER_SCROLL_HINT\}<\/Text>\s*\) : null\}\s*<\/View>/.test(src) &&
+    /<View collapsable=\{false\} accessibilityLiveRegion="polite" style=\{overflows \? null : styles\.liveRegionIdle\}>\s*\{overflows \? \(\s*<Text style=\{\[styles\.scrollHint, \{ color: theme\.textMuted \}\]\}><T>\{SWITCHER_SCROLL_HINT\}<\/T><\/Text>\s*\) : null\}\s*<\/View>/.test(src) &&
     /liveRegionIdle: \{\s*position: 'absolute',\s*width: 0,\s*height: 0,\s*\}/.test(src);
   check('p20d finding 8: the scroll hint sits in an always-mounted polite live region (a real native view; out of the flow while empty), so it is announced when it appears (source)', liveOk(sw));
   check('…mutant caught: the hint mounted on its own again (nothing for Android to announce a change of)',
@@ -2259,7 +2259,7 @@ console.log('check-multisig: pass p20c (TalkBack and dark mode) findings 5, 9 an
     // Android the live region alone, iOS (no live regions) the announcement.
     const wireOk = (src) =>
       src.includes("const announceOnOpen = Platform.OS === 'ios';") &&
-      src.includes('announce: (message) => AccessibilityInfo.announceForAccessibility(message),') &&
+      src.includes('announce: (message) => AccessibilityInfo.announceForAccessibility(localize(message)),') &&
       src.includes('message: SWITCHER_SCROLL_HINT,') &&
       /if \(!announceOnOpen\) return;\s*if \(open\) announcer\.opened\(\);\s*else announcer\.closed\(\);/.test(src) &&
       /if \(!announceOnOpen \|\| !open\) return;\s*announcer\.update\(\{\s*measured: listHeight > 0 && contentHeight > 0,\s*overflows: switcherListOverflows\(\{ listHeight, contentHeight, scrollY \}\),\s*\}\);/.test(src) &&

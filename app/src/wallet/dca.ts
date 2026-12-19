@@ -77,7 +77,7 @@ import type { KeyValueStore } from './tokens.ts';
 import { assertFeatureAllowed } from '../config/readiness.ts';
 import { NO_ANSWER_SENTENCE, sanitizeEndpointMessage } from '../config/endpoint-probe.ts';
 import { isBroadcastOutcomeUnknown } from './broadcast-outcome.ts';
-import { t } from '../i18n/index.ts';
+import { localize, t } from '../i18n/index.ts';
 import { periodText } from './period-text.ts';
 
 /**
@@ -856,9 +856,8 @@ export function dcaSummary(record: SessionRecord): string {
 }
 
 export function dcaKeyStatusText(record: SessionRecord): string {
-  return record.keyHeld
-    ? DCA_KEY_STATUS_TEXT
-    : 'Swap key no longer on this phone, so this wallet cannot send swaps for it.';
+  // DCA_KEY_STATUS_TEXT and recurring.ts DCA_KEY_GONE_TEXT, through the string table (slice p29-N).
+  return record.keyHeld ? t('dca.key.heldHere') : t('dca.key.goneNow');
 }
 
 /** Status lines for a recurring-swap card from its due state (recurring.ts dcaDueState). */
@@ -868,40 +867,53 @@ export function dcaStatusLines(record: SessionRecord, due: RecurringDue, nativeS
     case 'due':
       lines.push(
         due.openSlots > 1
-          ? `${due.openSlots} swaps due now (the first since ${formatUtc(due.since)}). ${due.openSlots - 1} ` +
-              `${due.openSlots - 1 === 1 ? 'was' : 'were'} missed; your account allows them to be sent now, one at a time.`
-          : `Swap due now (since ${formatUtc(due.since)}).`,
+          ? t(due.openSlots - 1 === 1 ? 'dca.card.dueOneMissed' : 'dca.card.dueManyMissed', {
+              count: due.openSlots,
+              date: formatUtc(due.since),
+              missed: due.openSlots - 1,
+            })
+          : t('dca.card.dueSinceDate', { date: formatUtc(due.since) }),
       );
       break;
     case 'later':
-      lines.push(`Next swap: not before ${formatUtc(due.at)}.`);
+      lines.push(t('dca.card.swapNotBefore', { date: formatUtc(due.at) }));
       break;
     case 'completed': {
       if (due.reason === 'all-sent') {
-        lines.push(`Completed: all ${due.total} swap${due.total === 1 ? ' was' : 's were'} sent.`);
+        lines.push(t(due.total === 1 ? 'dca.card.completedOne' : 'dca.card.completedMany', { total: due.total }));
       } else {
         const unsent = Math.max(0, due.total - due.sent);
-        const head =
-          `Ended ${formatUtc(parseSessionKeyGrant(record.grant).validUntil)}: ${due.sent} of ${due.total} ` +
-          `swap${due.total === 1 ? ' was' : 's were'} sent`;
-        lines.push(unsent === 0 ? `${head}.` : `${head}; ${unsent} ${unsent === 1 ? 'was' : 'were'} not sent before the end date.`);
+        const head = t(due.total === 1 ? 'dca.ended.headOne' : 'dca.ended.headMany', {
+          date: formatUtc(parseSessionKeyGrant(record.grant).validUntil),
+          sent: due.sent,
+          total: due.total,
+        });
+        lines.push(
+          unsent === 0
+            ? `${head}.`
+            : t(unsent === 1 ? 'sessions.ended.oneUnsent' : 'sessions.ended.manyUnsent', { head, unsent }),
+        );
       }
       break;
     }
     case 'inactive':
-      lines.push('Not active on-chain (revoked or never installed).');
+      lines.push(t('sessions.card.notActive'));
       return lines;
     case 'unknown': {
-      const line = `Status unknown: ${due.reason}`;
+      // The same entry as sessions.ts sessionStatusText, so the comparison with the shown line holds in Spanish too.
+      const line = t('sessions.status.unknownReason', { reason: due.reason });
       if (line !== shownStatus) lines.push(line);
       return lines;
     }
     case 'not-ready':
-      lines.push(due.reason);
+      // The due state keeps its English reason (other sentences build on it); the card line is localized.
+      lines.push(localize(due.reason));
       return lines;
   }
-  if (due.kind !== 'completed') lines.push(`${due.sent} of ${due.total} swap${due.total === 1 ? '' : 's'} sent.`);
-  lines.push(`Fee budget left: ${formatBaseUnits(due.feeBudgetLeftWei, 18)} ${nativeSymbol}.`);
+  if (due.kind !== 'completed') {
+    lines.push(t(due.total === 1 ? 'dca.card.sentOne' : 'dca.card.sentMany', { sent: due.sent, total: due.total }));
+  }
+  lines.push(t('sessions.card.feeBudgetLeft', { amount: formatBaseUnits(due.feeBudgetLeftWei, 18), symbol: nativeSymbol }));
   return lines;
 }
 

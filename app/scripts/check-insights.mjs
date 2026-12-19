@@ -476,7 +476,9 @@ console.log('check-insights: source pins (the route, the entries, no request of 
   const screen = read('src/screens/InsightsScreen.tsx');
   const mod = read('src/wallet/insights.ts');
   const networks = read('src/config/networks.ts');
-  check('App.tsx registers the route "Insights" titled "Risk overview"', app.includes(`<Stack.Screen name="Insights" component={InsightsScreen} options={{ title: 'Risk overview' }} />`));
+  // Slice p29-N: the title goes through the string accessor (tx), whose English is exactly "Risk overview"; the anchor
+  // moved with it.
+  check('App.tsx registers the route "Insights" titled "Risk overview"', app.includes(`<Stack.Screen name="Insights" component={InsightsScreen} options={{ title: tx('Risk overview') }} />`));
   check('navigation.ts declares Insights with no params', /\n  Insights: undefined;\n/.test(nav));
   check('Portfolio: a "Risk overview" button opens Insights', portfolio.includes(`<Button title={t('insights.open')} variant="secondary" accessibilityHint={t('insights.open.hint')} onPress={() => navigation.navigate('Insights')} />`));
   check('Portfolio hands over only a COMPLETE reading (every read answered), keyed by profile and accounts',

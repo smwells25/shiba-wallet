@@ -143,7 +143,7 @@ export function BrowserScreen({ navigation, route }: Props) {
 
   return (
     <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
-      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Apps on {describeChain(evmChain.caip2)}</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{t('browser.title.appsOnNetwork', { network: describeChain(evmChain.caip2) })}</Text>
       <Text style={[styles.hint, { color: theme.textMuted }]}>
         <T>A short, fixed list of apps that work on test networks. They open inside the wallet and connect through the
         same approval sheet as WalletConnect: nothing is signed or sent without the sheet and your device check. There
@@ -173,7 +173,7 @@ export function BrowserScreen({ navigation, route }: Props) {
                 {t('browser.site.connected', { account: label ? accountLabel(label, served) : served })}
               </Text>
             ) : null}
-            <Button title={`Open ${s.name}`} accessibilityHint={appSiteCardSpokenLabel(s.origin)} onPress={() => setSite(s)} />
+            <Button title={t('browser.site.openSite', { name: s.name })} accessibilityHint={appSiteCardSpokenLabel(s.origin)} onPress={() => setSite(s)} />
           </View>
         );
       })}

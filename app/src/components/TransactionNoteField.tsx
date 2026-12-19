@@ -111,7 +111,7 @@ export function TransactionNoteField({
 
   return (
     <>
-      <Text {...fieldLabel('note', 'Note (private, this phone only)').label} style={[styles.label, { color: theme.textMuted }]}>Note (private, this phone only)</Text>
+      <Text {...fieldLabel('note', 'Note (private, this phone only)').label} style={[styles.label, { color: theme.textMuted }]}><T>Note (private, this phone only)</T></Text>
       <TextInput
         {...fieldLabel('note', 'Note (private, this phone only)').input}
         value={text}
@@ -137,7 +137,7 @@ export function TransactionNoteField({
           {status.message}
         </Text>
       ) : null}
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{NOTE_PRIVACY_LINE}</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{NOTE_PRIVACY_LINE}</T></Text>
     </>
   );
 }

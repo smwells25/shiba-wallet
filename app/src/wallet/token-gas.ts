@@ -444,26 +444,21 @@ export function erc7677PaymasterName(vendor: string = ERC7677_TOKEN_GAS_VENDOR):
 
 /** The form's one-line explanation under the choice. */
 export function erc7677ChoiceHint(vendor: string = ERC7677_TOKEN_GAS_VENDOR): string {
-  return (
-    `${erc7677PaymasterName(vendor)} pays the gas and takes USDC from your smart account instead. It is a ` +
-    `permissioned service: ${vendor} sets the rate, must sign each operation, and can decline. The confirm ` +
-    'screen shows the most it can take before you approve; ETH stays the default.'
-  );
+  // Through the string table (slice p29-N); in English exactly the sentence built here before, which named the
+  // paymaster as erc7677PaymasterName(vendor) does ("<vendor>’s token paymaster").
+  return t('tokenGas.erc7677.choiceHint', { vendor });
 }
 
 /** While the on-chain and bundler checks run. */
 export function erc7677CheckingSentence(vendor: string = ERC7677_TOKEN_GAS_VENDOR): string {
-  return (
-    `Checking ${erc7677PaymasterName(vendor)} on-chain and asking the configured bundler for its terms before ` +
-    'offering to pay the network fee in USDC…'
-  );
+  // Through the string table (slice p29-N); in English exactly the sentence built here before.
+  return t('tokenGas.erc7677.checkingTerms', { vendor });
 }
 
 export function erc7677NeedsBundlerSentence(networkLabel: string, vendor: string = ERC7677_TOKEN_GAS_VENDOR): string {
-  return (
-    `On ${networkLabel}, paying the network fee in USDC goes through ${erc7677PaymasterName(vendor)}, which is ` +
-    'reached through the bundler saved in Settings → Account Abstraction. No bundler is saved for this network.'
-  );
+  // Through the string table (slice p29-N); in English exactly the sentence built here before. Shown on the Send
+  // form as the offer's reason (tokenGasOffer), never sent anywhere.
+  return t('tokenGas.erc7677.needsBundler', { network: networkLabel, vendor });
 }
 
 /** Confirm: the fee line's explanation. `max` is the exact worst case already formatted. */

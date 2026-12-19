@@ -55,7 +55,7 @@ export function ConnectionsScreen({ navigation }: Props) {
   // The route is registered with the older title "WalletConnect" (App.tsx);
   // the screen names itself before the first paint, like other screens do.
   useLayoutEffect(() => {
-    navigation.setOptions({ title: CONNECTIONS_SCREEN_TITLE });
+    navigation.setOptions({ title: localize(CONNECTIONS_SCREEN_TITLE) });
   }, [navigation]);
 
   useEffect(() => {
@@ -188,7 +188,7 @@ export function ConnectionsScreen({ navigation }: Props) {
       {wc.client ? (
         <>
           <View style={styles.section}>
-            <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Connect a dApp with WalletConnect</Text>
+            <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>Connect a dApp with WalletConnect</T></Text>
             <Text style={[styles.hint, { color: theme.textMuted }]}>
               {t('connections.wc.intro', { chain: describeChain(evmChain.caip2) })}
             </Text>
@@ -221,7 +221,7 @@ export function ConnectionsScreen({ navigation }: Props) {
           </View>
 
           <View style={styles.section}>
-            <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>WalletConnect connections</Text>
+            <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>WalletConnect connections</T></Text>
             {wcSessions.length === 0 ? (
               <Text style={[styles.hint, { color: theme.textMuted }]}>
                 <T>No dApps are connected through WalletConnect.</T>

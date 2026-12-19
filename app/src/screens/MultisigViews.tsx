@@ -60,7 +60,7 @@ export function MultisigHonesty({ config, localSigner = null }: { config: Multis
     <View style={styles.card}>
       {exposure ? <WarningBox>{exposure}</WarningBox> : null}
       <Text style={[styles.hint, { color: theme.text }]}>{localize(MULTISIG_FEES_LINE)}</Text>
-      <Text style={[styles.hint, { color: theme.text }]}>{MULTISIG_ERC1271_REFUSAL}</Text>
+      <Text style={[styles.hint, { color: theme.text }]}>{localize(MULTISIG_ERC1271_REFUSAL)}</Text>
       <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(MULTISIG_UNAUDITED_NOTE)}</Text>
     </View>
   );

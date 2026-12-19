@@ -18,7 +18,7 @@ import { fetchErc20Metadata, type Erc20Metadata } from './erc20.ts';
 import { maskAmount } from '../config/prefs.ts';
 import { isEndpointFailure } from '../config/endpoint-probe.ts';
 import { knownStakingTokensForChain, rebasingTokenNote } from './tokens.ts';
-import { t } from '../i18n/index.ts';
+import { localize, t } from '../i18n/index.ts';
 
 /**
  * Balance-change preview (asset-diff simulation) for the EVM confirm
@@ -367,18 +367,31 @@ export const PINNED_LENDING_TOKEN_TAG = '(pinned lending token)';
 function tokenLabel(token: string, meta: TokenMeta | undefined): string {
   const short = shortAddress(token);
   if (meta?.tracked && meta.symbol) return meta.symbol;
-  if (meta?.pinned && meta.symbol) return `${meta.symbol} ${PINNED_STAKING_TOKEN_TAG}`;
-  if (meta?.pinnedLending && meta.symbol) return `${meta.symbol} ${PINNED_LENDING_TOKEN_TAG}`;
-  if (meta?.symbol) return `${meta.symbol} (untracked token ${short})`;
+  // Through the string table (slice p29-N); the English is the two tags above and the untracked-token phrase
+  // below. "token 0x…" reads the same in Spanish and stays as it is.
+  if (meta?.pinned && meta.symbol) return `${meta.symbol} ${t('preview.token.pinnedStaking')}`;
+  if (meta?.pinnedLending && meta.symbol) return `${meta.symbol} ${t('preview.token.pinnedLending')}`;
+  if (meta?.symbol) return t('preview.token.untrackedSymbol', { symbol: meta.symbol, address: short });
   return `token ${short}`;
 }
 
 /** "3,412.18 USDC" / "1000000 raw units of token 0x… (decimals unreadable)". */
 function tokenAmountPhrase(amount: bigint, token: string, meta: TokenMeta | undefined, hidden: boolean): string {
   if (!meta || meta.decimals === null) {
-    return `${maskAmount(amount.toString(), hidden)} raw units of token ${shortAddress(token)} (decimals unreadable)`;
+    return t('preview.token.rawUnits', { amount: maskAmount(amount.toString(), hidden), address: shortAddress(token) });
   }
   return `${maskAmount(exactAmount(amount, meta.decimals), hidden)} ${tokenLabel(token, meta)}`;
+}
+
+/**
+ * The line of one NFT movement in the preview, through the string table (slice p29-N); in English exactly the
+ * three forms describeAssetChanges built before ("You send …", "You receive …", "… moves to yourself (no net
+ * change)"). The NFT phrase (its id and short contract) goes in as it is.
+ */
+function directionText(direction: 'out' | 'in' | 'self', nft: string): string {
+  if (direction === 'out') return t('preview.line.youSend', { what: nft });
+  if (direction === 'in') return t('preview.line.youReceive', { what: nft });
+  return t('preview.line.movesToYourself', { what: nft });
 }
 
 /** How the preview names one ownership token of ENS's .eth registry on Sepolia (describeAssetChanges). */
@@ -446,12 +459,7 @@ export function describeAssetChanges(
       }
       case 'erc721': {
         const nft = `NFT #${change.tokenId.toString()} (${shortAddress(change.token)})`;
-        const text =
-          change.direction === 'out'
-            ? `You send ${nft}`
-            : change.direction === 'in'
-              ? `You receive ${nft}`
-              : `${nft} moves to yourself (no net change)`;
+        const text = directionText(change.direction, nft);
         nftLines.push({
           direction: change.direction,
           line: { text, tone: change.direction === 'self' ? 'neutral' : change.direction },
@@ -468,14 +476,9 @@ export function describeAssetChanges(
           change.token.toLowerCase() === ENS_V2_SEPOLIA.ethRegistry.toLowerCase() &&
           change.amount === 1n;
         const nft = ensName
-          ? `${ENS_NAME_TOKEN_PHRASE} (${shortAddress(change.token)})`
+          ? `${t('preview.ens.ownershipToken')} (${shortAddress(change.token)})`
           : `${maskAmount(change.amount.toString(), hidden)} × NFT #${change.tokenId.toString()} (${shortAddress(change.token)})`;
-        const text =
-          change.direction === 'out'
-            ? `You send ${nft}`
-            : change.direction === 'in'
-              ? `You receive ${nft}`
-              : `${nft} moves to yourself (no net change)`;
+        const text = directionText(change.direction, nft);
         nftLines.push({
           direction: change.direction,
           line: { text, tone: change.direction === 'self' ? 'neutral' : change.direction },
@@ -487,22 +490,22 @@ export function describeAssetChanges(
         const spender = shortAddress(change.spender);
         if (change.amount === 0n) {
           approvalLines.push({
-            text: `Approval revoked: ${spender} may no longer spend ${tokenLabel(change.token, m)}`,
+            text: t('preview.approval.tokenRevoked', { spender, token: tokenLabel(change.token, m) }),
             tone: 'neutral',
           });
         } else if (change.unlimited) {
           approvalLines.push({
-            text: `Approval: ${spender} may spend UNLIMITED ${tokenLabel(change.token, m)}`,
+            text: t('preview.approval.spendUnlimited', { spender, token: tokenLabel(change.token, m) }),
             tone: 'warning',
           });
         } else if (change.amount >= EFFECTIVELY_UNLIMITED) {
           approvalLines.push({
-            text: `Approval: ${spender} may spend up to ${tokenAmountPhrase(change.amount, change.token, m, hidden)} (effectively unlimited)`,
+            text: t('preview.approval.effectivelyUnlimited', { spender, amount: tokenAmountPhrase(change.amount, change.token, m, hidden) }),
             tone: 'warning',
           });
         } else {
           approvalLines.push({
-            text: `Approval: ${spender} may spend up to ${tokenAmountPhrase(change.amount, change.token, m, hidden)}`,
+            text: t('preview.approval.spendUpTo', { spender, amount: tokenAmountPhrase(change.amount, change.token, m, hidden) }),
             tone: 'approval',
           });
         }
@@ -512,8 +515,8 @@ export function describeAssetChanges(
         const nft = `NFT #${change.tokenId.toString()} (${shortAddress(change.token)})`;
         approvalLines.push(
           change.approved.toLowerCase() === ZERO_ADDRESS
-            ? { text: `Approval cleared for your ${nft}`, tone: 'neutral' }
-            : { text: `Approval: ${shortAddress(change.approved)} may transfer your ${nft}`, tone: 'approval' },
+            ? { text: t('preview.approval.nftCleared', { nft }), tone: 'neutral' }
+            : { text: t('preview.approval.nftTransfer', { spender: shortAddress(change.approved), nft }), tone: 'approval' },
         );
         break;
       }
@@ -522,8 +525,8 @@ export function describeAssetChanges(
         const collection = shortAddress(change.token);
         approvalLines.push(
           change.approved
-            ? { text: `Approval: ${operator} may transfer ALL your NFTs in ${collection}`, tone: 'warning' }
-            : { text: `Approval revoked: ${operator} may no longer transfer your NFTs in ${collection}`, tone: 'neutral' },
+            ? { text: t('preview.approval.allNftsGranted', { operator, collection }), tone: 'warning' }
+            : { text: t('preview.approval.allNftsRevoked', { operator, collection }), tone: 'neutral' },
         );
         break;
       }
@@ -536,10 +539,11 @@ export function describeAssetChanges(
         ? `${maskAmount(exactAmount(b.amount, 18), hidden)} ${nativeSymbol}`
         : tokenAmountPhrase(b.amount, b.token!, meta[b.key!], hidden);
     const note = rowNotes && b.type === 'erc20' && chainCaip2 ? rebasingTokenNote(chainCaip2, b.token!) : null;
-    const extra = note ? { note } : {};
-    if (b.direction === 'out') return { text: `You send ${phrase}`, tone: 'out', ...extra };
-    if (b.direction === 'in') return { text: `You receive ${phrase}`, tone: 'in', ...extra };
-    return { text: `You send ${phrase} to yourself (no net change)`, tone: 'neutral', ...extra };
+    // The note is the rebasing-token sentence of the tables (home.rebasing), localized for the screen (slice p29-N).
+    const extra = note ? { note: localize(note) } : {};
+    if (b.direction === 'out') return { text: t('preview.line.youSend', { what: phrase }), tone: 'out', ...extra };
+    if (b.direction === 'in') return { text: t('preview.line.youReceive', { what: phrase }), tone: 'in', ...extra };
+    return { text: t('preview.line.youSendToYourself', { what: phrase }), tone: 'neutral', ...extra };
   };
 
   const lines: PreviewLine[] = [];

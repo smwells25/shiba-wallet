@@ -340,6 +340,14 @@ export const UPGRADE_EXPLANATION =
   'this at any time.';
 
 /**
+ * UPGRADE_EXPLANATION as the Upgrade screen shows it, through the string table (slice p29-N): in English
+ * exactly the constant above, with the delegate's short address put in as it is.
+ */
+export function upgradeExplanationText(): string {
+  return t('upgrade.explanation.addressStays', { contract: shortDelegate(WALLET_7702_DELEGATE) });
+}
+
+/**
  * Receiving caveat. EIP-7702 (Gas Costs): resolving a delegated account's
  * code costs an extra 2,600 gas (cold) or 100 (warm), and a call to the
  * account runs the delegate's code. A plain ETH transfer sent with exactly

@@ -487,8 +487,8 @@ function fieldOk(src) {
     src.includes('saveNote(net, { txid: tx, userOpHash: op }, value)') &&
     src.includes('linkUserOperation(network, userOpHash, txid)') &&
     src.includes('useEffect(() => () => save(), [save]);') &&
-    src.includes('>Note (private, this phone only)</Text>') &&
-    src.includes('{NOTE_PRIVACY_LINE}</Text>')
+    src.includes('><T>Note (private, this phone only)</T></Text>') &&
+    src.includes('<T>{NOTE_PRIVACY_LINE}</T></Text>')
   );
 }
 function sendOk(src) {

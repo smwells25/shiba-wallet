@@ -34,7 +34,7 @@ import {
   REVOKE_NO_SIMULATION_NOTE,
   SET_CODE_NO_SIMULATION_NOTE,
   SET_CODE_WARNING,
-  UPGRADE_EXPLANATION,
+  upgradeExplanationText,
   UPGRADE_RECEIVE_NOTE,
   WALLET_7702_DELEGATE,
   delegationStatusText,
@@ -417,7 +417,7 @@ export function UpgradeAccountScreen({ navigation }: Props) {
       <Row label={tx('Account')} value={accountName} sub={address} theme={theme} />
       <ImportedKeyNotice show={activeAccount?.imported === true} />
       {/* What the upgrade enables is described only where it can be done. */}
-      {upgradeOffered ? <Text style={[styles.body, { color: theme.text }]}>{UPGRADE_EXPLANATION}</Text> : null}
+      {upgradeOffered ? <Text style={[styles.body, { color: theme.text }]}>{upgradeExplanationText()}</Text> : null}
       <Row label={tx('Kernel v3.3 delegate')} value={WALLET_7702_DELEGATE} mono theme={theme} />
       {upgradeOffered ? <Text style={[styles.hint, { color: theme.textMuted }]}><T>{UPGRADE_RECEIVE_NOTE}</T></Text> : null}
 

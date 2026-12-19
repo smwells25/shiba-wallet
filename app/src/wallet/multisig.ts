@@ -359,13 +359,15 @@ export function multisigFeatureRefusal(feature: MultisigRefusedFeature): string 
       return t('multisig.refused.eip7702');
     case 'owner-rotation':
       return t('multisig.refused.ownerRotation');
-    // The engine's refusal sentence stays as the engine wrote it.
+    // The engine's refusal sentence (MULTISIG_ERC1271_REFUSAL) through its own table entry (slice p29-N): in
+    // English exactly the engine's text, so these lines are unchanged there. The engine's constant itself, which
+    // signHashAsSmartAccount throws, is not changed.
     case 'walletconnect':
-      return t('multisig.refused.walletconnect', { refusal: MULTISIG_ERC1271_REFUSAL });
+      return t('multisig.refused.walletconnect', { refusal: t('multisig.refusal.messageSigningOff') });
     case 'browser':
-      return t('multisig.refused.browser', { refusal: MULTISIG_ERC1271_REFUSAL });
+      return t('multisig.refused.browser', { refusal: t('multisig.refusal.messageSigningOff') });
     case 'message-signing':
-      return MULTISIG_ERC1271_REFUSAL;
+      return t('multisig.refusal.messageSigningOff');
   }
 }
 

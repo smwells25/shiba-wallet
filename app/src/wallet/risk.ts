@@ -769,10 +769,8 @@ export function lendingContractAt(chainCaip2: string, address: string): PinnedLe
 /** The card's one line for a pinned lending contract (RiskFacts.lendingContract). */
 export function lendingContractText(contract: PinnedLendingContract): string {
   const network = evmProfileByCaip2(contract.chain)?.label ?? contract.chain;
-  return (
-    `This transaction goes to ${contract.operator}’s ${contract.name} on ${network} (${contract.address}), ` +
-    'pinned by this wallet from Aave’s published address book.'
-  );
+  // Through the string table (slice p29-N); in English exactly the sentence built here before.
+  return t('risk.lending.pinnedPool', { operator: contract.operator, name: contract.name, network, address: contract.address });
 }
 
 /**
@@ -843,16 +841,14 @@ export function pinnedSpenderApprovalTarget(
 /** The card's one line for a pinned bridge contract (RiskFacts.bridgeContract). */
 export function bridgeContractText(contract: PinnedBridgeContract): string {
   const network = evmProfileByCaip2(contract.chain)?.label ?? contract.chain;
-  return (
-    `This transaction goes to ${contract.operator}’s ${contract.name} on ${network} (${contract.address}), ` +
-    `pinned by this wallet from ${contract.operator}’s published test-network addresses.`
-  );
+  // Through the string table (slice p29-N); in English exactly the sentence built here before.
+  return t('risk.bridge.pinnedContract', { operator: contract.operator, name: contract.name, network, address: contract.address });
 }
 
 /** Where the wallet took a pinned spender's address from, for the card. */
 function pinnedSource(s: PinnedSpender): string {
-  if (s.operator === 'Aave v3') return 'Aave’s published address book';
-  return s.operator === 'ENS' ? 'ENS’s published Sepolia deployments' : `${s.operator}’s published test-network addresses`;
+  if (s.operator === 'Aave v3') return t('risk.source.aaveAddressBook');
+  return s.operator === 'ENS' ? t('risk.source.ensSepoliaDeployments') : t('risk.source.operatorTestnetAddresses', { operator: s.operator });
 }
 
 /**
@@ -865,33 +861,20 @@ function pinnedSource(s: PinnedSpender): string {
 export function bridgeApprovalText(approval: { contract: string; symbol: string; spender: PinnedSpender; amount?: bigint }): string {
   const s = approval.spender;
   const network = evmProfileByCaip2(s.chain)?.label ?? s.chain;
+  // Through the string table (slice p29-N); in English exactly the two sentences built here before.
+  const params = { operator: s.operator, name: s.name, network, address: s.address, source: pinnedSource(s), symbol: approval.symbol, contract: approval.contract };
   if (approval.amount === 0n) {
-    return (
-      `This sets to 0 what ${s.operator}’s ${s.name} on ${network} (${s.address}), pinned by this wallet from ` +
-      `${pinnedSource(s)}, may take in ${approval.symbol} from this account through its token contract ${approval.contract}.`
-    );
+    return t('risk.spender.setsToZero', params);
   }
-  return (
-    `This approves ${s.operator}’s ${s.name} on ${network} (${s.address}), pinned by this wallet from ` +
-    `${pinnedSource(s)}, to take ${approval.symbol} from this account through its ` +
-    `token contract ${approval.contract}.`
-  );
+  return t('risk.spender.approvesTaking', params);
 }
 
 /** The card's one line for a pinned staking contract (RiskFacts.stakingContract). */
 export function stakingContractText(contract: PinnedStakingContract): string {
   const network = evmProfileByCaip2(contract.chain)?.label ?? contract.chain;
-  if (contract.resolvedFrom) {
-    return (
-      `This transaction goes to ${contract.protocol}'s ${contract.name} (${contract.address}), resolved just now ` +
-      `from ${contract.protocol}'s pinned RocketStorage contract on ${network}.`
-    );
-  }
-  return (
-    `This transaction goes to ${contract.protocol}'s ${contract.name} contract on ${network} ` +
-    `(${contract.address}), pinned by this wallet from ${contract.protocol}'s published list of ` +
-    'deployed contracts.'
-  );
+  // Through the string table (slice p29-N); in English exactly the two sentences built here before.
+  const params = { protocol: contract.protocol, name: contract.name, network, address: contract.address };
+  return contract.resolvedFrom ? t('risk.staking.resolvedContract', params) : t('risk.staking.pinnedContract', params);
 }
 
 export interface RiskFacts {
@@ -1032,15 +1015,16 @@ export function approxDuration(blocks: bigint, chainCaip2?: string): string {
   const perBlock = chainCaip2 !== undefined ? secondsPerBlockFor(chainCaip2) : SECONDS_PER_BLOCK_ESTIMATE;
   const seconds = Number(blocks) * perBlock;
   const hours = seconds / 3600;
+  // Through the string table (slice p29-N); in English exactly the phrases built here before.
   if (hours < 1) {
     const m = Math.max(1, Math.round(seconds / 60));
-    return `about ${m} minute${m === 1 ? '' : 's'}`;
+    return t(m === 1 ? 'risk.duration.aboutMinute' : 'risk.duration.aboutMinutes', { count: m });
   }
   if (hours < 48) {
     const h = Math.max(1, Math.round(hours));
-    return `about ${h} hour${h === 1 ? '' : 's'}`;
+    return t(h === 1 ? 'risk.duration.aboutHour' : 'risk.duration.aboutHours', { count: h });
   }
-  return `about ${Math.round(hours / 24)} days`;
+  return t('risk.duration.aboutDays', { count: Math.round(hours / 24) });
 }
 
 /** The searched-range sentence appended to the first-interaction notice. */
@@ -1050,19 +1034,24 @@ export function firstInteractionScope(
   chainCaip2?: string,
 ): string {
   const blocks = result.scannedToBlock - result.scannedFromBlock + 1n;
-  const what = symbols.length > 0 ? `${symbols.join(', ')} transfers` : 'token transfers';
-  return (
-    `Searched: ${what} in blocks ${result.scannedFromBlock}–${result.scannedToBlock} ` +
-    `(the last ${groupThousands(blocks.toString())} blocks, ${approxDuration(blocks, chainCaip2)}).`
-  );
+  // Through the string table (slice p29-N); in English exactly the sentence built here before.
+  const params = {
+    from: result.scannedFromBlock.toString(),
+    to: result.scannedToBlock.toString(),
+    count: groupThousands(blocks.toString()),
+    duration: approxDuration(blocks, chainCaip2),
+  };
+  return symbols.length > 0
+    ? t('risk.first.scopeTokens', { ...params, symbols: symbols.join(', ') })
+    : t('risk.first.scopeAnyToken', params);
 }
 
 /** The searched-range sentence for the native-ETH search through the history indexer. */
 export function nativeInteractionScope(result: NativeInteractionResult): string {
+  // Through the string table (slice p29-N); in English exactly the two sentences built here before.
   return result.complete
-    ? 'Searched: every ETH transfer you sent, through your history indexer.'
-    : `Searched: your latest ${groupThousands(String(result.checkedTransfers))} ETH transfers sent, ` +
-        'through your history indexer (older ones were not searched).';
+    ? t('risk.first.nativeComplete')
+    : t('risk.first.nativeLatest', { count: groupThousands(String(result.checkedTransfers)) });
 }
 
 /** The first-interaction notice when a search ran and found nothing. */
@@ -1072,18 +1061,15 @@ export const FIRST_INTERACTION_NONE_FOUND =
 
 /** The recipient-class sentence (always shown when the class is known). */
 export function recipientClassText(to: string, recipientClass: RecipientClass, ownUpgraded: boolean): string {
-  if (recipientClass.kind === 'contract') return `This transaction goes to a contract (${to}).`;
-  if (recipientClass.kind === 'eoa') {
-    return `This transaction goes to a regular account with no contract code on this network (${to}).`;
-  }
-  return ownUpgraded
-    ? `This transaction goes to one of your own accounts, upgraded to this wallet's Kernel v3.3 delegate (${to}).`
-    : `This transaction goes to a regular account that runs delegated contract code (${to}).`;
+  // Through the string table (slice p29-N); in English exactly the sentences built here before.
+  if (recipientClass.kind === 'contract') return t('risk.recipient.toContract', { address: to });
+  if (recipientClass.kind === 'eoa') return t('risk.recipient.toNoCode', { address: to });
+  return ownUpgraded ? t('risk.recipient.toOwnUpgraded', { address: to }) : t('risk.recipient.toDelegatedCode', { address: to });
 }
 
 /** The calm line for a send to one of the wallet's own addresses. */
 export function ownAccountText(own: OwnAddress): string {
-  return `This transaction goes to one of your own accounts in this wallet: ${own.label} (${own.address}).`;
+  return t('risk.recipient.toOwnAccount', { label: own.label, address: own.address });
 }
 
 /**
@@ -1094,21 +1080,18 @@ export function ownAccountText(own: OwnAddress): string {
  */
 export function tokenTransferText(facts: RiskFacts & { tokenTransfer: NonNullable<RiskFacts['tokenTransfer']> }): string {
   const { contract, symbol, recipient } = facts.tokenTransfer;
-  const prefix = `This sends ${symbol} through its token contract ${contract}`;
+  // Through the string table (slice p29-N); in English exactly the sentences built here before.
+  const params = { symbol, contract, recipient };
   if (facts.ownCounterparty) {
-    return `${prefix} to one of your own accounts in this wallet: ${facts.ownCounterparty.label} (${facts.ownCounterparty.address}).`;
+    return t('risk.token.toOwnAccount', { ...params, label: facts.ownCounterparty.label, address: facts.ownCounterparty.address });
   }
   const cls = facts.recipientClass;
-  if (!cls) {
-    return `${prefix} to ${recipient}. Whether ${recipient} is a contract or a regular account could not be checked on this endpoint.`;
-  }
-  if (cls.kind === 'contract') return `${prefix} to a contract (${recipient}).`;
-  if (cls.kind === 'eoa') return `${prefix} to a regular account with no contract code on this network (${recipient}).`;
+  if (!cls) return t('risk.token.classUnchecked', params);
+  if (cls.kind === 'contract') return t('risk.token.toContract', params);
+  if (cls.kind === 'eoa') return t('risk.token.toNoCode', params);
   // A delegated recipient: the engine's delegated-eoa notice explains the
   // code, unless it is one of the wallet's own upgraded accounts.
-  return facts.expectedOwnDelegation
-    ? `${prefix} to one of your own accounts, upgraded to this wallet's Kernel v3.3 delegate (${recipient}).`
-    : `${prefix} to ${recipient}.`;
+  return facts.expectedOwnDelegation ? t('risk.token.toOwnUpgraded', params) : t('risk.token.toRecipient', params);
 }
 
 function firstInteractionLine(facts: RiskFacts): RiskLine | null {
@@ -1117,34 +1100,30 @@ function firstInteractionLine(facts: RiskFacts): RiskLine | null {
   const tokensSearched = facts.firstInteraction !== undefined;
   const nativeSearched = facts.nativeInteraction !== undefined;
   if (!tokensSearched && !nativeSearched) {
+    // Through the string table (slice p29-N); in English exactly the sentence built here before.
     const why: string[] = [];
-    if (facts.tokenSearch === 'no-tokens') why.push('there are no tracked or known tokens on this network to search');
-    if (facts.tokenSearch === 'failed') why.push('the endpoint refused the token-transfer search');
-    if (facts.nativeSearch === 'no-indexer') {
-      why.push('plain ETH transfers need a history indexer (Settings → Ethereum history indexer)');
-    }
-    if (facts.nativeSearch === 'failed') why.push('the history indexer did not answer');
+    if (facts.tokenSearch === 'no-tokens') why.push(t('risk.first.whyNoTokens'));
+    if (facts.tokenSearch === 'failed') why.push(t('risk.first.whyTokenRefused'));
+    if (facts.nativeSearch === 'no-indexer') why.push(t('risk.first.whyNoIndexer'));
+    if (facts.nativeSearch === 'failed') why.push(t('risk.first.whyIndexerSilent'));
     return {
       type: 'first-interaction-unchecked',
       tone: 'notice',
-      text:
-        'Whether you have sent to this address before could not be checked' +
-        (why.length > 0 ? `: ${why.join('; ')}` : '') +
-        '. Double-check every character of the address.',
+      text: why.length > 0 ? t('risk.first.uncheckedBecause', { reasons: why.join('; ') }) : t('risk.first.uncheckedPlain'),
     };
   }
-  const parts = [FIRST_INTERACTION_NONE_FOUND];
+  const parts = [t('risk.first.noneFound')];
   if (facts.firstInteraction) {
     parts.push(firstInteractionScope(facts.firstInteraction, facts.firstInteractionTokens ?? [], facts.chainCaip2));
   } else if (facts.tokenSearch === 'failed') {
-    parts.push('Token transfers could not be searched: the endpoint refused the search.');
+    parts.push(t('risk.first.tokensRefused'));
   }
   if (facts.nativeInteraction) {
     parts.push(nativeInteractionScope(facts.nativeInteraction));
   } else if (facts.nativeSearch === 'failed') {
-    parts.push('ETH transfers could not be searched: the history indexer did not answer.');
+    parts.push(t('risk.first.nativeSilent'));
   } else {
-    parts.push('(Plain ETH transfers cannot be checked without a history indexer.)');
+    parts.push(t('risk.first.nativeNeedsIndexer'));
   }
   return { type: 'first-interaction-unknown', tone: 'notice', text: parts.join(' ') };
 }
@@ -1265,7 +1244,7 @@ export function computeRiskLines(facts: RiskFacts): RiskLine[] {
     lines.push({
       type: 'recipient-class',
       tone: 'notice',
-      text: `Whether ${facts.to} is a contract or a regular account could not be checked on this endpoint.`,
+      text: t('risk.recipient.classUnchecked', { address: facts.to }),
       subject: facts.to,
     });
   }
@@ -1275,12 +1254,11 @@ export function computeRiskLines(facts: RiskFacts): RiskLine[] {
     lines.push({
       type: 'contract-age-unknown',
       tone: 'notice',
+      // Through the string table (slice p29-N); in English exactly the sentences built here before.
       text:
         atLeast !== undefined
-          ? `${CONTRACT_AGE_UNKNOWN_LINE} It has had code for at least the last ` +
-            `${groupThousands(atLeast.toString())} blocks (${approxDuration(atLeast, facts.chainCaip2)}), ` +
-            'the oldest state this endpoint serves.'
-          : CONTRACT_AGE_UNKNOWN_LINE,
+          ? t('risk.age.uncheckedAtLeast', { count: groupThousands(atLeast.toString()), duration: approxDuration(atLeast, facts.chainCaip2) })
+          : t('risk.age.uncheckedLine'),
       subject,
     });
   }
@@ -1290,7 +1268,7 @@ export function computeRiskLines(facts: RiskFacts): RiskLine[] {
     lines.push({
       type: 'recipient-class',
       tone: 'notice',
-      text: `The recipient is ${ownAccountText(facts.ownCounterparty).replace(/^This transaction goes to /, '')}`,
+      text: t('risk.recipient.isOwnAccount', { label: facts.ownCounterparty.label, address: facts.ownCounterparty.address }),
       subject: facts.ownCounterparty.address,
     });
   }

@@ -72,6 +72,7 @@ import {
   subscribeDelegation,
   upgradeActionsOffered,
   upgradeAvailabilityUnknownText,
+  upgradeExplanationText,
   upgradeLinkShown,
   upgradeNotAvailableText,
   waitForSetCode,
@@ -619,7 +620,10 @@ const HOODI_ID = 560048n;
   check('Upgrade screen: the not-available status and the unknown sentence are shown; the explanation (batching, sponsored gas) only where offered',
     screen.includes('{delegateDeployed === false ? (\n        <WarningBox>{upgradeNotAvailableText(evmChain.label)}</WarningBox>') &&
       screen.includes('upgradeAvailabilityUnknownText(evmChain.label)') &&
-      screen.includes('{upgradeOffered ? <Text style={[styles.body, { color: theme.text }]}>{UPGRADE_EXPLANATION}</Text> : null}'));
+      // Slice p29-N: the screen shows UPGRADE_EXPLANATION through upgradeExplanationText(), which is that constant in
+      // English (scripts/check-i18n.mjs proves the equality); the anchor moved with it.
+      screen.includes('{upgradeOffered ? <Text style={[styles.body, { color: theme.text }]}>{upgradeExplanationText()}</Text> : null}') &&
+      upgradeExplanationText() === UPGRADE_EXPLANATION);
   check('Upgrade screen: "Use this upgraded account" needs upgradeOffered; Revoke does not',
     screen.includes("{status?.kind === 'kernel-v3.3' && !optedIn && upgradeOffered ? (") &&
       screen.includes("{status?.kind === 'kernel-v3.3' || status?.kind === 'other' ? ("));

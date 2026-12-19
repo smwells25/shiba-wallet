@@ -2248,7 +2248,7 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
   check('…the titles the pass named are headings (lock screen, switcher, Apps, Staking, Settings Privacy / Swaps / Developer)',
     named('components/LockGate.tsx', '<Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Shiba Wallet is locked</Text>') &&
       named('components/AccountSwitcher.tsx', '<Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>Accounts</Text>') &&
-      named('screens/BrowserScreen.tsx', '<Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Apps on {describeChain(evmChain.caip2)}</Text>') &&
+      named('screens/BrowserScreen.tsx', '<Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{t(\'browser.title.appsOnNetwork\', { network: describeChain(evmChain.caip2) })}</Text>') &&
       named('screens/StakingScreen.tsx', '<Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}>Lido</Text>') &&
       named('screens/StakingScreen.tsx', '<Text accessibilityRole="header" style={[styles.label, { color: theme.textMuted }]}>What to do</Text>') &&
       named('screens/StakingViews.tsx', '<Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>Your staking balances</Text>') &&

@@ -8,6 +8,7 @@ import { formatUnits } from './balances.ts';
 import { isSmartAccountEntry } from './smart-account-history.ts';
 import { PNL_ESTIMATE_NOTE, pnlFigureLines, pnlHistoryLoadedLine, pnlMethodNote, toleranceText, type PnlAsset, type PnlPriceHistory, type PnlResult, type PnlTokenAsset } from './pnl.ts';
 import { moneyCents, type Money } from './portfolio.ts';
+import { t } from '../i18n/index.ts';
 
 /**
  * Transaction notes and receipts (feature 87).
@@ -530,14 +531,9 @@ export const ACTIVITY_EXPORT_DIRECTORY = 'activity-export';
 
 /** Under the Export button on the Activity screen. */
 export function activityExportNote(loadedCount: number): string {
-  const entries = loadedCount === 1 ? '1 entry' : `${loadedCount} entries`;
-  return (
-    `Exports the ${entries} loaded on this screen as a .csv file through the share sheet — ` +
-    'not the whole history of the address; use Load more first to include older ones. ' +
-    'The file contains addresses, exact amounts and your notes in clear text, even while ' +
-    'Hide amounts is on. The temporary copy on this phone is deleted a minute after the share ' +
-    'sheet closes.'
-  );
+  // Through the string table (slice p29-N); in English exactly the sentence built before. It is shown above the
+  // Export button only; the exported file itself stays English.
+  return loadedCount === 1 ? t('activity.export.noteOne') : t('activity.export.noteMany', { count: loadedCount });
 }
 
 /** Characters that make a spreadsheet read a cell as a formula (OWASP CSV Injection). */

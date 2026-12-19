@@ -1155,21 +1155,22 @@ export function pendingSessionOperation(record: SessionRecord): { kind: 'install
   return null;
 }
 
-/** The record's local lifecycle in plain words (shown with its operation hashes). */
+/**
+ * The record's local lifecycle in plain words (shown with its operation hashes), through the string table
+ * (slice p29-N); in English exactly the sentences this function returned before.
+ */
 export function sessionLocalStatusText(record: SessionRecord): string {
   switch (record.localStatus) {
     case 'installing':
-      return record.installUserOpHash
-        ? 'Install sent to the bundler; waiting for the receipt.'
-        : 'Install not sent yet (or the app stopped before the bundler answered).';
+      return record.installUserOpHash ? t('sessions.local.installSent') : t('sessions.local.installNotSent');
     case 'installed':
-      return 'Install included and read back from the chain.';
+      return t('sessions.local.installIncluded');
     case 'failed':
-      return 'Install refused or reverted.';
+      return t('sessions.local.installRefused');
     case 'revoking':
-      return 'Revocation sent to the bundler; waiting for the receipt.';
+      return t('sessions.local.revocationSent');
     case 'revoked':
-      return 'Revocation included and read back from the chain.';
+      return t('sessions.local.revocationIncluded');
   }
 }
 
@@ -1463,11 +1464,16 @@ async function definiteSessionStatus(node: JsonRpcTransport, record: SessionReco
   return status;
 }
 
+/**
+ * The status line of a session card, through the string table (slice p29-N); in English exactly the line this
+ * function built before. recurring.ts and dca.ts build their "Status unknown" line from the same entry, so the
+ * card's check that it is not repeated still holds in either language.
+ */
 export function sessionStatusText(status: SessionChainStatus): string {
-  if (status.kind === 'active') return status.expired ? 'Active on-chain, but expired (revoke to clean up)' : 'Active';
-  if (status.kind === 'revoked') return 'Revoked';
-  if (status.kind === 'not-installed') return 'Not installed on-chain';
-  return `Status unknown: ${status.reason}`;
+  if (status.kind === 'active') return status.expired ? t('sessions.status.activeExpired') : t('accounts.tag.active');
+  if (status.kind === 'revoked') return t('sessions.status.revokedOnChain');
+  if (status.kind === 'not-installed') return t('sessions.status.notInstalled');
+  return t('sessions.status.unknownReason', { reason: status.reason });
 }
 
 // ---------------------------------------------------------------------------

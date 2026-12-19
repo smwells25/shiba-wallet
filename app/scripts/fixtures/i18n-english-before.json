@@ -1,6 +1,6 @@
 {
  "base": "c5baff6",
- "about": "The English each migrated string-table entry had in the app at commit c5baff6, before the localisation groundwork (phase 22 item 6). Generated from that checkout: \"literal\" entries were found as a string literal, a folded string concatenation or a JSX text (whitespace collapsed as JSX does) at the places listed; \"template\" entries have their static parts (the text between placeholders) found in that order in a template literal, a string concatenation or a JSX element; \"composite\" entries were assembled from several pieces, described with their place; \"new\" entries did not exist (Settings → Language). scripts/check-i18n.mjs compares app/src/i18n/en.ts with this file. \"changed\" entries are migrated entries whose English was reworded on purpose after the migration: \"before\" is the text at c5baff6 (equal to the entry's own record above), \"en\" the text now, \"why\" the reason; the \"new\" list also holds the ids added since (the Settings → Language note on shared texts and the passphrase forms of the app-lock notes, phase 22 polish). Phase 23 item 8 (the second localisation pass): entries carrying \"base\": \"5cb4601\" were located the same way in the checkout of commit 5cb4601, where the screens they come from stood when they were migrated (the base above applies to every entry without one). Phase 23 item 8 (the third localisation pass): entries carrying \"base\": \"6a1d2bb\" were located the same way in the checkout of commit 6a1d2bb (Bridge, Multisig and the rest of Home). Phase 23 item 8 (the fourth localisation pass): entries carrying \"base\": \"a9998cc\" were located the same way in the checkout of commit a9998cc (the sentences built inside the wallet modules). Phase 23 item 8 (the fifth localisation pass): entries carrying \"base\": \"337c60c\" were located the same way in the checkout of commit 337c60c (the Settings endpoint tag and its fallback note, which the fourth pass had left for the log-window fix). Phase 28 item 5 (the Spanish gaps of passes p27-emu1 and p27-emu2): entries carrying \"base\": \"df6926b\" were located the same way in the checkout of commit df6926b (the spending limits, the device check's cancel text, the preview's and the risk card's own lines, the Solana token layer's app-built sentences, Home's Solana lines, the coin form of the Send recipient placeholder and the Solana devnet switch). Phase 29 item 5 (slice p29-K, the Spanish sweep): entries carrying \"base\": \"c6e0446\" were located the same way in the checkout of commit c6e0446 (the user-facing texts of the screens and components that had not gone through the accessor yet). Phase 29 item 5 (slice p29-L, the Spanish sweep, second part): entries carrying \"base\": \"44c7e43\" were located the same way in the checkout of commit 44c7e43 (the user-facing texts of the screens and components that slice p29-K had left). Phase 29 item 5 (slice p29-M, the Spanish sweep, third part): entries carrying \"base\": \"2598fe4\" were located the same way in the checkout of commit 2598fe4 (the sentences built inside the wallet modules, and the notes built on the Approvals screen, that are shown on screen only; their English is also proven call by call by scripts/fixtures/i18n-p29m-golden.json).",
+ "about": "The English each migrated string-table entry had in the app at commit c5baff6, before the localisation groundwork (phase 22 item 6). Generated from that checkout: \"literal\" entries were found as a string literal, a folded string concatenation or a JSX text (whitespace collapsed as JSX does) at the places listed; \"template\" entries have their static parts (the text between placeholders) found in that order in a template literal, a string concatenation or a JSX element; \"composite\" entries were assembled from several pieces, described with their place; \"new\" entries did not exist (Settings → Language). scripts/check-i18n.mjs compares app/src/i18n/en.ts with this file. \"changed\" entries are migrated entries whose English was reworded on purpose after the migration: \"before\" is the text at c5baff6 (equal to the entry's own record above), \"en\" the text now, \"why\" the reason; the \"new\" list also holds the ids added since (the Settings → Language note on shared texts and the passphrase forms of the app-lock notes, phase 22 polish). Phase 23 item 8 (the second localisation pass): entries carrying \"base\": \"5cb4601\" were located the same way in the checkout of commit 5cb4601, where the screens they come from stood when they were migrated (the base above applies to every entry without one). Phase 23 item 8 (the third localisation pass): entries carrying \"base\": \"6a1d2bb\" were located the same way in the checkout of commit 6a1d2bb (Bridge, Multisig and the rest of Home). Phase 23 item 8 (the fourth localisation pass): entries carrying \"base\": \"a9998cc\" were located the same way in the checkout of commit a9998cc (the sentences built inside the wallet modules). Phase 23 item 8 (the fifth localisation pass): entries carrying \"base\": \"337c60c\" were located the same way in the checkout of commit 337c60c (the Settings endpoint tag and its fallback note, which the fourth pass had left for the log-window fix). Phase 28 item 5 (the Spanish gaps of passes p27-emu1 and p27-emu2): entries carrying \"base\": \"df6926b\" were located the same way in the checkout of commit df6926b (the spending limits, the device check's cancel text, the preview's and the risk card's own lines, the Solana token layer's app-built sentences, Home's Solana lines, the coin form of the Send recipient placeholder and the Solana devnet switch). Phase 29 item 5 (slice p29-K, the Spanish sweep): entries carrying \"base\": \"c6e0446\" were located the same way in the checkout of commit c6e0446 (the user-facing texts of the screens and components that had not gone through the accessor yet). Phase 29 item 5 (slice p29-L, the Spanish sweep, second part): entries carrying \"base\": \"44c7e43\" were located the same way in the checkout of commit 44c7e43 (the user-facing texts of the screens and components that slice p29-K had left). Phase 29 item 5 (slice p29-M, the Spanish sweep, third part): entries carrying \"base\": \"2598fe4\" were located the same way in the checkout of commit 2598fe4 (the sentences built inside the wallet modules, and the notes built on the Approvals screen, that are shown on screen only; their English is also proven call by call by scripts/fixtures/i18n-p29m-golden.json). Phase 29 item 5 (slice p29-N, the Spanish sweep, fourth part): entries carrying \"base\": \"15500d2\" were located the same way in the checkout of commit 15500d2 (the header titles, the sentences built inside wallet modules and the constant maps that the device pass p29-emu2 found in English; the English of the module-built ones is also proven call by call by scripts/fixtures/i18n-p29n-golden.json).",
  "literal": {
   "common.cancel": {
    "en": "Cancel",
@@ -14975,6 +14975,538 @@
     "src/config/endpoint-probe.ts:1034 literal (describeNetworkFailure)"
    ],
    "base": "2598fe4"
+  },
+  "approvals.scope.testnetChecked": {
+   "en": "On a test network the wallet checks the tokens you track on it (Manage tokens), the test-network tokens it knows, and NFT collections in your NFT gallery. Approvals held inside other contracts (for example the allowances Permit2 keeps for each app) do not appear here; the approval that lets Permit2 itself spend a token does.",
+   "where": [
+    "src/wallet/approvals.ts:127 literal (TESTNET_APPROVALS_SCOPE_NOTE)"
+   ],
+   "base": "15500d2"
+  },
+  "approvals.scope.trackedOnly": {
+   "en": "Only tokens you track (Manage tokens) and NFT collections in your NFT gallery are checked. Approvals held inside other contracts (for example Permit2-style allowance managers) do not appear here.",
+   "where": [
+    "src/wallet/approvals.ts:122 literal (APPROVALS_SCOPE_NOTE)"
+   ],
+   "base": "15500d2"
+  },
+  "approvals.empty.testnetWithIndexer": {
+   "en": "There is nothing to check yet: you track no tokens on this test network, the wallet knows none here, and your NFT gallery lists no collections. Add tokens in Manage tokens and the approvals you granted on them will be listed here.",
+   "where": [
+    "src/wallet/approvals.ts:172 literal (nothingToCheckNote)"
+   ],
+   "base": "15500d2"
+  },
+  "approvals.empty.testnetNoIndexer": {
+   "en": "There is nothing to check yet: you track no tokens on this test network and the wallet knows none here. Add tokens in Manage tokens, or configure an NFT indexer (Settings → NFT indexer) to include NFT collections.",
+   "where": [
+    "src/wallet/approvals.ts:175 literal (nothingToCheckNote)"
+   ],
+   "base": "15500d2"
+  },
+  "approvals.empty.mainnetWithIndexer": {
+   "en": "There is nothing to check yet: you track no tokens on this network and your NFT gallery lists no collections. Add tokens in Manage tokens and the approvals you granted on them will be listed here.",
+   "where": [
+    "src/wallet/approvals.ts:180 literal (nothingToCheckNote)"
+   ],
+   "base": "15500d2"
+  },
+  "approvals.empty.mainnetNoIndexer": {
+   "en": "There is nothing to check yet: add tokens in Manage tokens, or configure an NFT indexer (Settings → NFT indexer), and the approvals you granted on them will be listed here.",
+   "where": [
+    "src/wallet/approvals.ts:183 literal (nothingToCheckNote)"
+   ],
+   "base": "15500d2"
+  },
+  "approvals.range.noneSearched": {
+   "en": "No blocks could be searched yet.",
+   "where": [
+    "src/wallet/approvals.ts:485 literal (scannedRangeNote)"
+   ],
+   "base": "15500d2"
+  },
+  "approvals.refused.adviceAlternate": {
+   "en": "you can try the search with another built-in endpoint below, or set an archive-capable endpoint (Settings → Network endpoints) to search further back.",
+   "where": [
+    "src/wallet/approvals.ts:510 literal (refusedNote)"
+   ],
+   "base": "15500d2"
+  },
+  "approvals.refused.adviceArchive": {
+   "en": "an archive-capable endpoint (Settings → Network endpoints) can search further back.",
+   "where": [
+    "src/wallet/approvals.ts:512 literal (refusedNote)"
+   ],
+   "base": "15500d2"
+  },
+  "risk.age.uncheckedLine": {
+   "en": "Contract age could not be checked on this endpoint.",
+   "where": [
+    "src/wallet/risk.ts:328 literal (CONTRACT_AGE_UNKNOWN_LINE)"
+   ],
+   "base": "15500d2"
+  },
+  "risk.first.whyNoTokens": {
+   "en": "there are no tracked or known tokens on this network to search",
+   "where": [
+    "src/wallet/risk.ts:1121 literal (firstInteractionLine)"
+   ],
+   "base": "15500d2"
+  },
+  "risk.first.whyTokenRefused": {
+   "en": "the endpoint refused the token-transfer search",
+   "where": [
+    "src/wallet/risk.ts:1122 literal (firstInteractionLine)"
+   ],
+   "base": "15500d2"
+  },
+  "risk.first.whyNoIndexer": {
+   "en": "plain ETH transfers need a history indexer (Settings → Ethereum history indexer)",
+   "where": [
+    "src/wallet/risk.ts:1124 literal (firstInteractionLine)"
+   ],
+   "base": "15500d2"
+  },
+  "risk.first.whyIndexerSilent": {
+   "en": "the history indexer did not answer",
+   "where": [
+    "src/wallet/risk.ts:1126 literal (firstInteractionLine)"
+   ],
+   "base": "15500d2"
+  },
+  "risk.first.noneFound": {
+   "en": "No earlier transfers from you to this address were found. This may be your first time sending to it, so double-check every character of the address.",
+   "where": [
+    "src/wallet/risk.ts:1070 literal (FIRST_INTERACTION_NONE_FOUND)"
+   ],
+   "base": "15500d2"
+  },
+  "risk.first.tokensRefused": {
+   "en": "Token transfers could not be searched: the endpoint refused the search.",
+   "where": [
+    "src/wallet/risk.ts:1140 literal (firstInteractionLine)"
+   ],
+   "base": "15500d2"
+  },
+  "risk.first.nativeSilent": {
+   "en": "ETH transfers could not be searched: the history indexer did not answer.",
+   "where": [
+    "src/wallet/risk.ts:1145 literal (firstInteractionLine)"
+   ],
+   "base": "15500d2"
+  },
+  "risk.first.nativeNeedsIndexer": {
+   "en": "(Plain ETH transfers cannot be checked without a history indexer.)",
+   "where": [
+    "src/wallet/risk.ts:1147 literal (firstInteractionLine)"
+   ],
+   "base": "15500d2"
+  },
+  "risk.first.nativeComplete": {
+   "en": "Searched: every ETH transfer you sent, through your history indexer.",
+   "where": [
+    "src/wallet/risk.ts:1063 literal (nativeInteractionScope)"
+   ],
+   "base": "15500d2"
+  },
+  "risk.source.aaveAddressBook": {
+   "en": "Aave’s published address book",
+   "where": [
+    "src/wallet/risk.ts:854 literal (pinnedSource)"
+   ],
+   "base": "15500d2"
+  },
+  "risk.source.ensSepoliaDeployments": {
+   "en": "ENS’s published Sepolia deployments",
+   "where": [
+    "src/wallet/risk.ts:855 literal (pinnedSource)"
+   ],
+   "base": "15500d2"
+  },
+  "multisig.refusal.messageSigningOff": {
+   "en": "A multi-signature account cannot sign messages, logins or token permits in this wallet. The signer module it is built on checks the signature threshold before it checks the signer order, so one signer could satisfy the account's message check by repeating a signature. Message signing is therefore not offered for multi-signature accounts; use a regular account for logins and permits.",
+   "where": [
+    "../packages/chains-evm/src/kernel-multisig.ts:128 literal (MULTISIG_ERC1271_REFUSAL)"
+   ],
+   "base": "15500d2"
+  },
+  "inherit.how.heirStartsClock": {
+   "en": "Your heir does not wait for your silence: the heir starts the clock by approving a takeover on-chain, whenever they choose. When the delay has passed, the heir can make any key the owner of this account unless you veto that takeover first. You can veto it at any time before it executes, even after the delay has passed.",
+   "where": [
+    "src/wallet/inheritance.ts:107 literal (INHERITANCE_HOW_IT_WORKS[0])"
+   ],
+   "base": "15500d2"
+  },
+  "inherit.how.approvalsUnannounced": {
+   "en": "The guardian contract does not announce approvals. This wallet finds takeover attempts in two ways only: requests shared with it, and a scan of blocks for approval transactions sent directly to the guardian contract. An approval sent through another contract, or in blocks this wallet has not scanned yet, is not found.",
+   "where": [
+    "src/wallet/inheritance.ts:111 literal (INHERITANCE_HOW_IT_WORKS[1])"
+   ],
+   "base": "15500d2"
+  },
+  "inherit.how.noProofOfLife": {
+   "en": "There is no “I am still here” button, because nothing the account can do cancels a takeover it does not know about: changing the heir list keeps earlier approvals, and removing the heirs only pauses them — adding the same heir again revives them. Only a veto of a specific takeover stops it.",
+   "where": [
+    "src/wallet/inheritance.ts:115 literal (INHERITANCE_HOW_IT_WORKS[2])"
+   ],
+   "base": "15500d2"
+  },
+  "inherit.how.oneGuardianSet": {
+   "en": "An account has one guardian set: it holds either guardians or heirs, not both.",
+   "where": [
+    "src/wallet/inheritance.ts:118 literal (INHERITANCE_HOW_IT_WORKS[3])"
+   ],
+   "base": "15500d2"
+  },
+  "browser.residuals.cannotPrevent": {
+   "en": "What this test build cannot yet prevent. On Android, a page opened here can use the camera without asking, because the wallet already holds the camera permission for QR scanning. Files a page downloads on Android are saved by the system download manager, which sends the site’s cookies with the download. A page can open the file or photo picker. Cookies and the cache are cleared each time a site opens, but on Android a site’s own saved data (local storage) stays between visits. Fixing these needs a native build of the wallet.",
+   "where": [
+    "src/screens/BrowserScreen.tsx:191 literal (BROWSER_RESIDUALS)"
+   ],
+   "base": "15500d2"
+  },
+  "passkey.gate.expoGoNoModule": {
+   "en": "Passkeys need a development build with a configured rpId. This app was opened in Expo Go, which does not contain the native passkey module. The project’s device-build instructions (the Passkeys section) explain how to set both up.",
+   "where": [
+    "src/wallet/passkeys.ts:152 literal (PASSKEY_GATE_NOTE_NO_MODULE)"
+   ],
+   "base": "15500d2"
+  },
+  "passkey.gate.rpIdUnset": {
+   "en": "Passkeys need a development build with a configured rpId. This build contains the native passkey module, but the passkey domain (rpId) is still the unconfigured placeholder. The project’s device-build instructions (the Passkeys section) explain how to set it up.",
+   "where": [
+    "src/wallet/passkeys.ts:156 literal (PASSKEY_GATE_NOTE_NO_RP_ID)"
+   ],
+   "base": "15500d2"
+  },
+  "passkey.gate.deviceUnsupported": {
+   "en": "This device does not support passkeys (react-native-passkeys reports no support: Android needs API level 28 or later, iOS 15 or later).",
+   "where": [
+    "src/wallet/passkeys.ts:251 literal (passkeyGate)"
+   ],
+   "base": "15500d2"
+  },
+  "settings.endpoint.dogecoinNoKeyless": {
+   "en": "No public keyless Dogecoin API is known. Configure a Blockbook endpoint (base URL plus an API key if your provider requires one, e.g. a NOWNodes Dogecoin Blockbook) in Settings to use DOGE.",
+   "where": [
+    "src/config/defaults.ts:171 literal (DOGECOIN note)"
+   ],
+   "base": "15500d2"
+  },
+  "staking.lido.deprecatedDeployment": {
+   "en": "Lido calls its deployment on this network deprecated.",
+   "where": [
+    "src/wallet/staking.ts:232 literal (lidoHonestyLine)"
+   ],
+   "base": "15500d2"
+  },
+  "staking.month.januaryFull": {
+   "en": "January",
+   "where": [
+    "src/wallet/staking.ts:219 literal (MONTHS)"
+   ],
+   "base": "15500d2"
+  },
+  "staking.month.februaryFull": {
+   "en": "February",
+   "where": [
+    "src/wallet/staking.ts:219 literal (MONTHS)"
+   ],
+   "base": "15500d2"
+  },
+  "staking.month.marchFull": {
+   "en": "March",
+   "where": [
+    "src/wallet/staking.ts:219 literal (MONTHS)"
+   ],
+   "base": "15500d2"
+  },
+  "staking.month.aprilFull": {
+   "en": "April",
+   "where": [
+    "src/wallet/staking.ts:219 literal (MONTHS)"
+   ],
+   "base": "15500d2"
+  },
+  "staking.month.mayFull": {
+   "en": "May",
+   "where": [
+    "src/wallet/staking.ts:219 literal (MONTHS)"
+   ],
+   "base": "15500d2"
+  },
+  "staking.month.juneFull": {
+   "en": "June",
+   "where": [
+    "src/wallet/staking.ts:219 literal (MONTHS)"
+   ],
+   "base": "15500d2"
+  },
+  "staking.month.julyFull": {
+   "en": "July",
+   "where": [
+    "src/wallet/staking.ts:219 literal (MONTHS)"
+   ],
+   "base": "15500d2"
+  },
+  "staking.month.augustFull": {
+   "en": "August",
+   "where": [
+    "src/wallet/staking.ts:219 literal (MONTHS)"
+   ],
+   "base": "15500d2"
+  },
+  "staking.month.septemberFull": {
+   "en": "September",
+   "where": [
+    "src/wallet/staking.ts:219 literal (MONTHS)"
+   ],
+   "base": "15500d2"
+  },
+  "staking.month.octoberFull": {
+   "en": "October",
+   "where": [
+    "src/wallet/staking.ts:219 literal (MONTHS)"
+   ],
+   "base": "15500d2"
+  },
+  "staking.month.novemberFull": {
+   "en": "November",
+   "where": [
+    "src/wallet/staking.ts:219 literal (MONTHS)"
+   ],
+   "base": "15500d2"
+  },
+  "staking.month.decemberFull": {
+   "en": "December",
+   "where": [
+    "src/wallet/staking.ts:219 literal (MONTHS)"
+   ],
+   "base": "15500d2"
+  },
+  "nav.title.backUp": {
+   "en": "Back up",
+   "where": [
+    "App.tsx:321 literal (Stack.Screen options)"
+   ],
+   "base": "15500d2"
+  },
+  "nav.title.appsTestNetworks": {
+   "en": "Apps (test networks)",
+   "where": [
+    "App.tsx:400 literal (Stack.Screen options)"
+   ],
+   "base": "15500d2"
+  },
+  "nav.title.stakingTestNetworks": {
+   "en": "Staking (test networks)",
+   "where": [
+    "App.tsx:402 literal (Stack.Screen options)"
+   ],
+   "base": "15500d2"
+  },
+  "nav.title.solanaTokens": {
+   "en": "Solana tokens",
+   "where": [
+    "App.tsx:410 literal (Stack.Screen options)"
+   ],
+   "base": "15500d2"
+  },
+  "preview.ens.ownershipToken": {
+   "en": "the name’s ownership token (ERC-1155) from ENS’s .eth registry",
+   "where": [
+    "src/wallet/simulation.ts:385 literal (ENS_NAME_TOKEN_PHRASE)"
+   ],
+   "base": "15500d2"
+  },
+  "preview.token.pinnedStaking": {
+   "en": "(pinned staking token)",
+   "where": [
+    "src/wallet/simulation.ts:361 literal (PINNED_STAKING_TOKEN_TAG)"
+   ],
+   "base": "15500d2"
+  },
+  "preview.token.pinnedLending": {
+   "en": "(pinned lending token)",
+   "where": [
+    "src/wallet/simulation.ts:364 literal (PINNED_LENDING_TOKEN_TAG)"
+   ],
+   "base": "15500d2"
+  },
+  "sessions.status.activeExpired": {
+   "en": "Active on-chain, but expired (revoke to clean up)",
+   "where": [
+    "src/wallet/sessions.ts:1467 literal (sessionStatusText)"
+   ],
+   "base": "15500d2"
+  },
+  "sessions.status.revokedOnChain": {
+   "en": "Revoked",
+   "where": [
+    "src/wallet/sessions.ts:1468 literal (sessionStatusText)"
+   ],
+   "base": "15500d2"
+  },
+  "sessions.status.notInstalled": {
+   "en": "Not installed on-chain",
+   "where": [
+    "src/wallet/sessions.ts:1469 literal (sessionStatusText)"
+   ],
+   "base": "15500d2"
+  },
+  "sessions.local.installSent": {
+   "en": "Install sent to the bundler; waiting for the receipt.",
+   "where": [
+    "src/wallet/sessions.ts:1163 literal (sessionLocalStatusText)"
+   ],
+   "base": "15500d2"
+  },
+  "sessions.local.installNotSent": {
+   "en": "Install not sent yet (or the app stopped before the bundler answered).",
+   "where": [
+    "src/wallet/sessions.ts:1164 literal (sessionLocalStatusText)"
+   ],
+   "base": "15500d2"
+  },
+  "sessions.local.installIncluded": {
+   "en": "Install included and read back from the chain.",
+   "where": [
+    "src/wallet/sessions.ts:1166 literal (sessionLocalStatusText)"
+   ],
+   "base": "15500d2"
+  },
+  "sessions.local.installRefused": {
+   "en": "Install refused or reverted.",
+   "where": [
+    "src/wallet/sessions.ts:1168 literal (sessionLocalStatusText)"
+   ],
+   "base": "15500d2"
+  },
+  "sessions.local.revocationSent": {
+   "en": "Revocation sent to the bundler; waiting for the receipt.",
+   "where": [
+    "src/wallet/sessions.ts:1170 literal (sessionLocalStatusText)"
+   ],
+   "base": "15500d2"
+  },
+  "sessions.local.revocationIncluded": {
+   "en": "Revocation included and read back from the chain.",
+   "where": [
+    "src/wallet/sessions.ts:1172 literal (sessionLocalStatusText)"
+   ],
+   "base": "15500d2"
+  },
+  "subscriptionKey.status.expiredStillHere": {
+   "en": "Key still on this device. It can no longer be used for payments; it is deleted from this device when you revoke.",
+   "where": [
+    "src/wallet/subscriptions.ts:1490 literal (SUBSCRIPTION_KEY_EXPIRED_STATUS_TEXT)"
+   ],
+   "base": "15500d2"
+  },
+  "subscriptionKey.status.stillHere": {
+   "en": "Key still on this device: hand it to the merchant (shown once).",
+   "where": [
+    "src/wallet/subscriptions.ts:1504 literal (subscriptionKeyStatusText)"
+   ],
+   "base": "15500d2"
+  },
+  "subscriptionKey.status.noLongerHere": {
+   "en": "Key no longer on this device.",
+   "where": [
+    "src/wallet/subscriptions.ts:1505 literal (subscriptionKeyStatusText)"
+   ],
+   "base": "15500d2"
+  },
+  "subscriptions.card.allTaken": {
+   "en": "All payments taken.",
+   "where": [
+    "src/wallet/subscriptions.ts:1561 literal (subscriptionStatusLines)"
+   ],
+   "base": "15500d2"
+  },
+  "sessions.card.notActive": {
+   "en": "Not active on-chain (revoked or never installed).",
+   "where": [
+    "src/wallet/subscriptions.ts:1567 literal (subscriptionStatusLines)"
+   ],
+   "base": "15500d2"
+  },
+  "recurring.key.heldHere": {
+   "en": "Payment key on this phone only (never shown or exported); deleted from this phone when you revoke.",
+   "where": [
+    "src/wallet/recurring.ts:174 literal (RECURRING_KEY_STATUS_TEXT)"
+   ],
+   "base": "15500d2"
+  },
+  "recurring.key.goneNow": {
+   "en": "Payment key no longer on this phone, so this wallet cannot send payments for it.",
+   "where": [
+    "src/wallet/recurring.ts:175 literal (RECURRING_KEY_GONE_TEXT)"
+   ],
+   "base": "15500d2"
+  },
+  "recurring.notReady.setupUnconfirmed": {
+   "en": "The set-up is not confirmed on-chain yet.",
+   "where": [
+    "src/wallet/recurring.ts:437 literal (recurringDueState)"
+   ],
+   "base": "15500d2"
+  },
+  "recurring.notReady.setupRefused": {
+   "en": "The set-up was refused or reverted.",
+   "where": [
+    "src/wallet/recurring.ts:438 literal (recurringDueState)"
+   ],
+   "base": "15500d2"
+  },
+  "recurring.notReady.paymentRevoked": {
+   "en": "This recurring payment was revoked.",
+   "where": [
+    "src/wallet/recurring.ts:440 literal (recurringDueState)"
+   ],
+   "base": "15500d2"
+  },
+  "recurring.notReady.swapRevoked": {
+   "en": "This recurring swap was revoked.",
+   "where": [
+    "src/wallet/recurring.ts:460 literal (dcaDueState)"
+   ],
+   "base": "15500d2"
+  },
+  "dca.key.goneNow": {
+   "en": "Swap key no longer on this phone, so this wallet cannot send swaps for it.",
+   "where": [
+    "src/wallet/recurring.ts:448 literal (DCA_KEY_GONE_TEXT)"
+   ],
+   "base": "15500d2"
+  },
+  "dca.key.heldHere": {
+   "en": "Swap key on this phone only (never shown or exported); deleted from this phone when you revoke.",
+   "where": [
+    "src/wallet/dca.ts:237 literal (DCA_KEY_STATUS_TEXT)"
+   ],
+   "base": "15500d2"
+  },
+  "switcher.scroll.moreBelow": {
+   "en": "More accounts below — scroll the list.",
+   "where": [
+    "src/wallet/watch-only.ts:460 literal (SWITCHER_SCROLL_HINT)"
+   ],
+   "base": "15500d2"
+  },
+  "connections.wc.connectDapp": {
+   "en": "Connect a dApp with WalletConnect",
+   "where": [
+    "src/screens/ConnectionsScreen.tsx:191 literal (ConnectionsScreen)"
+   ],
+   "base": "15500d2"
+  },
+  "connections.wc.connectionsTitle": {
+   "en": "WalletConnect connections",
+   "where": [
+    "src/screens/ConnectionsScreen.tsx:224 literal (ConnectionsScreen)"
+   ],
+   "base": "15500d2"
   }
  },
  "template": {
@@ -22203,6 +22735,411 @@
     ")."
    ],
    "base": "2598fe4"
+  },
+  "approvals.range.searchedBlocks": {
+   "en": "Searched approval events in blocks {from}–{to} (the last {count} blocks, {duration}).",
+   "where": "src/wallet/approvals.ts:487 expr (scannedRangeNote)",
+   "old": [
+    "Searched approval events in blocks ",
+    "–",
+    " (the last ",
+    " blocks, ",
+    ").",
+    ""
+   ],
+   "base": "15500d2"
+  },
+  "approvals.alternate.refusedAgain": {
+   "en": "The other built-in endpoint ({host}) also refused to search further back.",
+   "where": "src/wallet/approvals.ts:522 expr (alternateSearchNote)",
+   "old": [
+    "The other built-in endpoint (",
+    ") also refused to search further back."
+   ],
+   "base": "15500d2"
+  },
+  "approvals.alternate.searchedOlder": {
+   "en": "Older blocks were searched through another built-in endpoint ({host}). Current allowances are still read live.",
+   "where": "src/wallet/approvals.ts:523 expr (alternateSearchNote)",
+   "old": [
+    "Older blocks were searched through another built-in endpoint (",
+    "). Current allowances are still read live."
+   ],
+   "base": "15500d2"
+  },
+  "risk.duration.aboutDays": {
+   "en": "about {count} days",
+   "where": "src/wallet/risk.ts:1043 expr (approxDuration)",
+   "old": [
+    "about ",
+    " days"
+   ],
+   "base": "15500d2"
+  },
+  "risk.recipient.toContract": {
+   "en": "This transaction goes to a contract ({address}).",
+   "where": "src/wallet/risk.ts:1075 expr (recipientClassText)",
+   "old": [
+    "This transaction goes to a contract (",
+    ")."
+   ],
+   "base": "15500d2"
+  },
+  "risk.recipient.toNoCode": {
+   "en": "This transaction goes to a regular account with no contract code on this network ({address}).",
+   "where": "src/wallet/risk.ts:1077 expr (recipientClassText)",
+   "old": [
+    "This transaction goes to a regular account with no contract code on this network (",
+    ")."
+   ],
+   "base": "15500d2"
+  },
+  "risk.recipient.toOwnUpgraded": {
+   "en": "This transaction goes to one of your own accounts, upgraded to this wallet's Kernel v3.3 delegate ({address}).",
+   "where": "src/wallet/risk.ts:1080 expr (recipientClassText)",
+   "old": [
+    "This transaction goes to one of your own accounts, upgraded to this wallet's Kernel v3.3 delegate (",
+    ")."
+   ],
+   "base": "15500d2"
+  },
+  "risk.recipient.toDelegatedCode": {
+   "en": "This transaction goes to a regular account that runs delegated contract code ({address}).",
+   "where": "src/wallet/risk.ts:1081 expr (recipientClassText)",
+   "old": [
+    "This transaction goes to a regular account that runs delegated contract code (",
+    ")."
+   ],
+   "base": "15500d2"
+  },
+  "risk.recipient.toOwnAccount": {
+   "en": "This transaction goes to one of your own accounts in this wallet: {label} ({address}).",
+   "where": "src/wallet/risk.ts:1086 expr (ownAccountText)",
+   "old": [
+    "This transaction goes to one of your own accounts in this wallet: ",
+    " (",
+    ")."
+   ],
+   "base": "15500d2"
+  },
+  "risk.first.nativeLatest": {
+   "en": "Searched: your latest {count} ETH transfers sent, through your history indexer (older ones were not searched).",
+   "where": "src/wallet/risk.ts:1064 expr (nativeInteractionScope)",
+   "old": [
+    "Searched: your latest ",
+    " ETH transfers sent, through your history indexer (older ones were not searched)."
+   ],
+   "base": "15500d2"
+  },
+  "risk.staking.resolvedContract": {
+   "en": "This transaction goes to {protocol}'s {name} ({address}), resolved just now from {protocol}'s pinned RocketStorage contract on {network}.",
+   "where": "src/wallet/risk.ts:886 expr (stakingContractText)",
+   "old": [
+    "This transaction goes to ",
+    "'s ",
+    " (",
+    "), resolved just now from ",
+    "'s pinned RocketStorage contract on ",
+    "."
+   ],
+   "base": "15500d2"
+  },
+  "risk.staking.pinnedContract": {
+   "en": "This transaction goes to {protocol}'s {name} contract on {network} ({address}), pinned by this wallet from {protocol}'s published list of deployed contracts.",
+   "where": "src/wallet/risk.ts:891 expr (stakingContractText)",
+   "old": [
+    "This transaction goes to ",
+    "'s ",
+    " contract on ",
+    " (",
+    "), pinned by this wallet from ",
+    "'s published list of deployed contracts."
+   ],
+   "base": "15500d2"
+  },
+  "risk.bridge.pinnedContract": {
+   "en": "This transaction goes to {operator}’s {name} on {network} ({address}), pinned by this wallet from {operator}’s published test-network addresses.",
+   "where": "src/wallet/risk.ts:847 expr (bridgeContractText)",
+   "old": [
+    "This transaction goes to ",
+    "’s ",
+    " on ",
+    " (",
+    "), pinned by this wallet from ",
+    "’s published test-network addresses."
+   ],
+   "base": "15500d2"
+  },
+  "risk.lending.pinnedPool": {
+   "en": "This transaction goes to {operator}’s {name} on {network} ({address}), pinned by this wallet from Aave’s published address book.",
+   "where": "src/wallet/risk.ts:773 expr (lendingContractText)",
+   "old": [
+    "This transaction goes to ",
+    "’s ",
+    " on ",
+    " (",
+    "), pinned by this wallet from Aave’s published address book."
+   ],
+   "base": "15500d2"
+  },
+  "risk.source.operatorTestnetAddresses": {
+   "en": "{operator}’s published test-network addresses",
+   "where": "src/wallet/risk.ts:847 expr (pinnedSource)",
+   "old": [
+    "This transaction goes to ",
+    "’s ",
+    " on ",
+    " (",
+    "), pinned by this wallet from ",
+    "’s published test-network addresses."
+   ],
+   "base": "15500d2"
+  },
+  "staking.lido.noRewardsSince": {
+   "en": "Test stETH here does not earn rewards: Lido’s oracle has not reported since {date}.",
+   "where": "src/wallet/staking.ts:236 expr (lidoHonestyLine)",
+   "old": [
+    "Test stETH here does not earn rewards: Lido’s oracle has not reported since ",
+    "."
+   ],
+   "base": "15500d2"
+  },
+  "staking.date.dayMonthYear": {
+   "en": "{day} {month} {year}",
+   "where": "src/wallet/staking.ts:224 expr (utcDate)",
+   "old": [
+    "",
+    " ",
+    " ",
+    ""
+   ],
+   "base": "15500d2"
+  },
+  "preview.line.youSend": {
+   "en": "You send {what}",
+   "where": "src/wallet/simulation.ts:451 expr (describeAssetChanges)",
+   "old": [
+    "You send ",
+    ""
+   ],
+   "base": "15500d2"
+  },
+  "preview.line.youReceive": {
+   "en": "You receive {what}",
+   "where": "src/wallet/simulation.ts:453 expr (describeAssetChanges)",
+   "old": [
+    "You receive ",
+    ""
+   ],
+   "base": "15500d2"
+  },
+  "preview.line.youSendToYourself": {
+   "en": "You send {what} to yourself (no net change)",
+   "where": "src/wallet/simulation.ts:542 expr (describeAssetChanges)",
+   "old": [
+    "You send ",
+    " to yourself (no net change)"
+   ],
+   "base": "15500d2"
+  },
+  "preview.line.movesToYourself": {
+   "en": "{what} moves to yourself (no net change)",
+   "where": "src/wallet/simulation.ts:454 expr (describeAssetChanges)",
+   "old": [
+    "",
+    " moves to yourself (no net change)"
+   ],
+   "base": "15500d2"
+  },
+  "preview.approval.tokenRevoked": {
+   "en": "Approval revoked: {spender} may no longer spend {token}",
+   "where": "src/wallet/simulation.ts:490 expr (describeAssetChanges)",
+   "old": [
+    "Approval revoked: ",
+    " may no longer spend ",
+    ""
+   ],
+   "base": "15500d2"
+  },
+  "preview.approval.spendUnlimited": {
+   "en": "Approval: {spender} may spend UNLIMITED {token}",
+   "where": "src/wallet/simulation.ts:495 expr (describeAssetChanges)",
+   "old": [
+    "Approval: ",
+    " may spend UNLIMITED ",
+    ""
+   ],
+   "base": "15500d2"
+  },
+  "preview.approval.effectivelyUnlimited": {
+   "en": "Approval: {spender} may spend up to {amount} (effectively unlimited)",
+   "where": "src/wallet/simulation.ts:500 expr (describeAssetChanges)",
+   "old": [
+    "Approval: ",
+    " may spend up to ",
+    " (effectively unlimited)"
+   ],
+   "base": "15500d2"
+  },
+  "preview.approval.spendUpTo": {
+   "en": "Approval: {spender} may spend up to {amount}",
+   "where": "src/wallet/simulation.ts:500 expr (describeAssetChanges)",
+   "old": [
+    "Approval: ",
+    " may spend up to ",
+    " (effectively unlimited)"
+   ],
+   "base": "15500d2"
+  },
+  "preview.approval.nftCleared": {
+   "en": "Approval cleared for your {nft}",
+   "where": "src/wallet/simulation.ts:515 expr (describeAssetChanges)",
+   "old": [
+    "Approval cleared for your ",
+    ""
+   ],
+   "base": "15500d2"
+  },
+  "preview.approval.nftTransfer": {
+   "en": "Approval: {spender} may transfer your {nft}",
+   "where": "src/wallet/simulation.ts:516 expr (describeAssetChanges)",
+   "old": [
+    "Approval: ",
+    " may transfer your ",
+    ""
+   ],
+   "base": "15500d2"
+  },
+  "preview.approval.allNftsGranted": {
+   "en": "Approval: {operator} may transfer ALL your NFTs in {collection}",
+   "where": "src/wallet/simulation.ts:525 expr (describeAssetChanges)",
+   "old": [
+    "Approval: ",
+    " may transfer ALL your NFTs in ",
+    ""
+   ],
+   "base": "15500d2"
+  },
+  "preview.approval.allNftsRevoked": {
+   "en": "Approval revoked: {operator} may no longer transfer your NFTs in {collection}",
+   "where": "src/wallet/simulation.ts:526 expr (describeAssetChanges)",
+   "old": [
+    "Approval revoked: ",
+    " may no longer transfer your NFTs in ",
+    ""
+   ],
+   "base": "15500d2"
+  },
+  "preview.token.untrackedSymbol": {
+   "en": "{symbol} (untracked token {address})",
+   "where": "src/wallet/simulation.ts:372 expr (tokenLabel)",
+   "old": [
+    "",
+    " (untracked token ",
+    ")"
+   ],
+   "base": "15500d2"
+  },
+  "preview.token.rawUnits": {
+   "en": "{amount} raw units of token {address} (decimals unreadable)",
+   "where": "src/wallet/simulation.ts:379 expr (tokenAmountPhrase)",
+   "old": [
+    "",
+    " raw units of token ",
+    " (decimals unreadable)"
+   ],
+   "base": "15500d2"
+  },
+  "sessions.status.unknownReason": {
+   "en": "Status unknown: {reason}",
+   "where": "src/wallet/sessions.ts:1470 expr (sessionStatusText)",
+   "old": [
+    "Status unknown: ",
+    ""
+   ],
+   "base": "15500d2"
+  },
+  "subscriptionKey.status.handedOver": {
+   "en": "Key handed to the merchant {date} and deleted from this device.",
+   "where": "src/wallet/subscriptions.ts:1501 expr (subscriptionKeyStatusText)",
+   "old": [
+    "Key handed to the merchant ",
+    " and deleted from this device."
+   ],
+   "base": "15500d2"
+  },
+  "subscriptions.card.dueOpenSince": {
+   "en": "Next payment: due now (open since {date}).",
+   "where": "src/wallet/subscriptions.ts:1555 expr (subscriptionStatusLines)",
+   "old": [
+    "Next payment: due now (open since ",
+    ")."
+   ],
+   "base": "15500d2"
+  },
+  "sessions.card.paymentNotBefore": {
+   "en": "Next payment: not before {date}.",
+   "where": "src/wallet/subscriptions.ts:1558 expr (subscriptionStatusLines)",
+   "old": [
+    "Next payment: not before ",
+    "."
+   ],
+   "base": "15500d2"
+  },
+  "subscriptions.card.endedOn": {
+   "en": "Ended {date}.",
+   "where": "src/wallet/subscriptions.ts:1564 expr (subscriptionStatusLines)",
+   "old": [
+    "Ended ",
+    "."
+   ],
+   "base": "15500d2"
+  },
+  "sessions.card.feeBudgetLeft": {
+   "en": "Fee budget left: {amount} {symbol}.",
+   "where": "src/wallet/subscriptions.ts:1572 expr (subscriptionStatusLines)",
+   "old": [
+    "Fee budget left: ",
+    " ",
+    "."
+   ],
+   "base": "15500d2"
+  },
+  "recurring.card.dueSinceDate": {
+   "en": "Payment due now (since {date}).",
+   "where": "src/wallet/recurring.ts:521 expr (recurringStatusLines)",
+   "old": [
+    "Payment due now (since ",
+    ")."
+   ],
+   "base": "15500d2"
+  },
+  "dca.card.dueSinceDate": {
+   "en": "Swap due now (since {date}).",
+   "where": "src/wallet/dca.ts:873 expr (dcaStatusLines)",
+   "old": [
+    "Swap due now (since ",
+    ")."
+   ],
+   "base": "15500d2"
+  },
+  "dca.card.swapNotBefore": {
+   "en": "Next swap: not before {date}.",
+   "where": "src/wallet/dca.ts:877 expr (dcaStatusLines)",
+   "old": [
+    "Next swap: not before ",
+    "."
+   ],
+   "base": "15500d2"
+  },
+  "browser.site.openSite": {
+   "en": "Open {name}",
+   "where": "src/screens/BrowserScreen.tsx:176 expr (BrowserScreen)",
+   "old": [
+    "Open ",
+    ""
+   ],
+   "base": "15500d2"
   }
  },
  "composite": {
@@ -23023,6 +23960,300 @@
    "where": "src/wallet/price-alerts.ts composite",
    "old": "alertStateText: `The price was already past this alert when you set it; it fires ${next}.` (line 679) with next = `the next time ${symbol} crosses ${thresholdText(alert.threshold)} after first moving back ` + `${PRICE_ALERT_REARM_PERCENT.toString()}% to the other side` (line 674)",
    "base": "2598fe4"
+  },
+  "approvals.range.wholeHistory": {
+   "en": "That is the whole history of this network.",
+   "where": "src/wallet/approvals.ts composite",
+   "old": "scannedRangeNote: (scan.exhausted ? ' That is the whole history of this network.' : '') (line 490), without its leading space (it follows the searched-range sentence after one space)",
+   "base": "15500d2"
+  },
+  "approvals.refused.olderWithReason": {
+   "en": "This RPC endpoint refused to search older blocks ({from}–{to}) ({reason}). Approvals granted before the searched range are NOT shown. Free public endpoints keep only recent logs; {advice}",
+   "where": "src/wallet/approvals.ts composite",
+   "old": "refusedNote: `This RPC endpoint refused to search older blocks (${scan.refused.fromBlock}–` + `${scan.refused.toBlock})${reason ? ` (${reason.replace(/\\.$/, '')})` : ''}. Approvals ` + 'granted before the searched range are NOT shown. Free public endpoints keep only recent ' + 'logs; ' + (alternate or archive advice) (lines 505-514), with a reason from sanitizeEndpointMessage",
+   "base": "15500d2"
+  },
+  "approvals.refused.olderBlocks": {
+   "en": "This RPC endpoint refused to search older blocks ({from}–{to}). Approvals granted before the searched range are NOT shown. Free public endpoints keep only recent logs; {advice}",
+   "where": "src/wallet/approvals.ts composite",
+   "old": "refusedNote: the same expression (lines 505-514) when sanitizeEndpointMessage returns no reason, so the parenthesised reason is the empty string",
+   "base": "15500d2"
+  },
+  "risk.duration.aboutMinute": {
+   "en": "about {count} minute",
+   "where": "src/wallet/risk.ts composite",
+   "old": "approxDuration: `about ${m} minute${m === 1 ? '' : 's'}` (line 1037) with m = 1",
+   "base": "15500d2"
+  },
+  "risk.duration.aboutMinutes": {
+   "en": "about {count} minutes",
+   "where": "src/wallet/risk.ts composite",
+   "old": "approxDuration: `about ${m} minute${m === 1 ? '' : 's'}` (line 1037) with m of 2 or more",
+   "base": "15500d2"
+  },
+  "risk.duration.aboutHour": {
+   "en": "about {count} hour",
+   "where": "src/wallet/risk.ts composite",
+   "old": "approxDuration: `about ${h} hour${h === 1 ? '' : 's'}` (line 1041) with h = 1",
+   "base": "15500d2"
+  },
+  "risk.duration.aboutHours": {
+   "en": "about {count} hours",
+   "where": "src/wallet/risk.ts composite",
+   "old": "approxDuration: `about ${h} hour${h === 1 ? '' : 's'}` (line 1041) with h of 2 or more",
+   "base": "15500d2"
+  },
+  "risk.recipient.isOwnAccount": {
+   "en": "The recipient is one of your own accounts in this wallet: {label} ({address}).",
+   "where": "src/wallet/risk.ts composite",
+   "old": "computeRiskLines: `The recipient is ${ownAccountText(facts.ownCounterparty).replace(/^This transaction goes to /, '')}` (line 1308), where ownAccountText is `This transaction goes to one of your own accounts in this wallet: ${own.label} (${own.address}).` (line 1086)",
+   "base": "15500d2"
+  },
+  "risk.recipient.classUnchecked": {
+   "en": "Whether {address} is a contract or a regular account could not be checked on this endpoint.",
+   "where": "src/wallet/risk.ts composite",
+   "old": "computeRiskLines: `Whether ${facts.to} is a contract or a regular account could not be checked on this endpoint.` (line 1287)",
+   "base": "15500d2"
+  },
+  "risk.token.toOwnAccount": {
+   "en": "This sends {symbol} through its token contract {contract} to one of your own accounts in this wallet: {label} ({address}).",
+   "where": "src/wallet/risk.ts composite",
+   "old": "tokenTransferText: `${prefix} to one of your own accounts in this wallet: ${facts.ownCounterparty.label} (${facts.ownCounterparty.address}).` (line 1099) with prefix = `This sends ${symbol} through its token contract ${contract}` (line 1097)",
+   "base": "15500d2"
+  },
+  "risk.token.classUnchecked": {
+   "en": "This sends {symbol} through its token contract {contract} to {recipient}. Whether {recipient} is a contract or a regular account could not be checked on this endpoint.",
+   "where": "src/wallet/risk.ts composite",
+   "old": "tokenTransferText: `${prefix} to ${recipient}. Whether ${recipient} is a contract or a regular account could not be checked on this endpoint.` (line 1103), prefix as above",
+   "base": "15500d2"
+  },
+  "risk.token.toContract": {
+   "en": "This sends {symbol} through its token contract {contract} to a contract ({recipient}).",
+   "where": "src/wallet/risk.ts composite",
+   "old": "tokenTransferText: `${prefix} to a contract (${recipient}).` (line 1105), prefix as above",
+   "base": "15500d2"
+  },
+  "risk.token.toNoCode": {
+   "en": "This sends {symbol} through its token contract {contract} to a regular account with no contract code on this network ({recipient}).",
+   "where": "src/wallet/risk.ts composite",
+   "old": "tokenTransferText: `${prefix} to a regular account with no contract code on this network (${recipient}).` (line 1106), prefix as above",
+   "base": "15500d2"
+  },
+  "risk.token.toOwnUpgraded": {
+   "en": "This sends {symbol} through its token contract {contract} to one of your own accounts, upgraded to this wallet's Kernel v3.3 delegate ({recipient}).",
+   "where": "src/wallet/risk.ts composite",
+   "old": "tokenTransferText: `${prefix} to one of your own accounts, upgraded to this wallet's Kernel v3.3 delegate (${recipient}).` (line 1110), prefix as above",
+   "base": "15500d2"
+  },
+  "risk.token.toRecipient": {
+   "en": "This sends {symbol} through its token contract {contract} to {recipient}.",
+   "where": "src/wallet/risk.ts composite",
+   "old": "tokenTransferText: `${prefix} to ${recipient}.` (line 1111), prefix as above",
+   "base": "15500d2"
+  },
+  "risk.age.uncheckedAtLeast": {
+   "en": "Contract age could not be checked on this endpoint. It has had code for at least the last {count} blocks ({duration}), the oldest state this endpoint serves.",
+   "where": "src/wallet/risk.ts composite",
+   "old": "computeRiskLines: `${CONTRACT_AGE_UNKNOWN_LINE} It has had code for at least the last ` + `${groupThousands(atLeast.toString())} blocks (${approxDuration(atLeast, facts.chainCaip2)}), ` + 'the oldest state this endpoint serves.' (lines 1298-1300)",
+   "base": "15500d2"
+  },
+  "risk.first.uncheckedBecause": {
+   "en": "Whether you have sent to this address before could not be checked: {reasons}. Double-check every character of the address.",
+   "where": "src/wallet/risk.ts composite",
+   "old": "firstInteractionLine: 'Whether you have sent to this address before could not be checked' + (why.length > 0 ? `: ${why.join('; ')}` : '') + '. Double-check every character of the address.' (lines 1130-1132) with at least one reason",
+   "base": "15500d2"
+  },
+  "risk.first.uncheckedPlain": {
+   "en": "Whether you have sent to this address before could not be checked. Double-check every character of the address.",
+   "where": "src/wallet/risk.ts composite",
+   "old": "firstInteractionLine: the same expression (lines 1130-1132) with no reason",
+   "base": "15500d2"
+  },
+  "risk.first.scopeTokens": {
+   "en": "Searched: {symbols} transfers in blocks {from}–{to} (the last {count} blocks, {duration}).",
+   "where": "src/wallet/risk.ts composite",
+   "old": "firstInteractionScope: `Searched: ${what} in blocks ${result.scannedFromBlock}–${result.scannedToBlock} ` + `(the last ${groupThousands(blocks.toString())} blocks, ${approxDuration(blocks, chainCaip2)}).` (lines 1055-1056) with what = `${symbols.join(', ')} transfers` (line 1053)",
+   "base": "15500d2"
+  },
+  "risk.first.scopeAnyToken": {
+   "en": "Searched: token transfers in blocks {from}–{to} (the last {count} blocks, {duration}).",
+   "where": "src/wallet/risk.ts composite",
+   "old": "firstInteractionScope: the same expression (lines 1055-1056) with what = 'token transfers' (line 1053)",
+   "base": "15500d2"
+  },
+  "risk.spender.setsToZero": {
+   "en": "This sets to 0 what {operator}’s {name} on {network} ({address}), pinned by this wallet from {source}, may take in {symbol} from this account through its token contract {contract}.",
+   "where": "src/wallet/risk.ts composite",
+   "old": "`This sets to 0 what ${s.operator}’s ${s.name} on ${network} (${s.address}), pinned by this wallet from ` + `${pinnedSource(s)}, may take in ${approval.symbol} from this account through its token contract ${approval.contract}.` (lines 869-870)",
+   "base": "15500d2"
+  },
+  "risk.spender.approvesTaking": {
+   "en": "This approves {operator}’s {name} on {network} ({address}), pinned by this wallet from {source}, to take {symbol} from this account through its token contract {contract}.",
+   "where": "src/wallet/risk.ts composite",
+   "old": "`This approves ${s.operator}’s ${s.name} on ${network} (${s.address}), pinned by this wallet from ` + `${pinnedSource(s)}, to take ${approval.symbol} from this account through its ` + `token contract ${approval.contract}.` (lines 874-876)",
+   "base": "15500d2"
+  },
+  "upgrade.explanation.addressStays": {
+   "en": "Your address stays the same. Your account will run ZeroDev Kernel v3.3 code (contract {contract}), which enables batching, sponsored gas and, later, session keys. Your recovery phrase still controls everything. You can undo this at any time.",
+   "where": "src/wallet/delegation.ts composite",
+   "old": "UPGRADE_EXPLANATION: 'Your address stays the same. Your account will run ZeroDev Kernel v3.3 code ' + `(contract ${WALLET_7702_DELEGATE.slice(0, 6)}…${WALLET_7702_DELEGATE.slice(-4)}), which enables batching, sponsored gas ` + 'and, later, session keys. Your recovery phrase still controls everything. You can undo ' + 'this at any time.' (lines 336-340), the contract being shortDelegate(WALLET_7702_DELEGATE)",
+   "base": "15500d2"
+  },
+  "tokenGas.erc7677.choiceHint": {
+   "en": "{vendor}’s token paymaster pays the gas and takes USDC from your smart account instead. It is a permissioned service: {vendor} sets the rate, must sign each operation, and can decline. The confirm screen shows the most it can take before you approve; ETH stays the default.",
+   "where": "src/wallet/token-gas.ts composite",
+   "old": "erc7677ChoiceHint: `${erc7677PaymasterName(vendor)} pays the gas and takes USDC from your smart account instead. It is a ` + `permissioned service: ${vendor} sets the rate, must sign each operation, and can decline. The confirm ` + 'screen shows the most it can take before you approve; ETH stays the default.' (lines 447-449), with erc7677PaymasterName(vendor) = `${vendor}’s token paymaster` (line 442)",
+   "base": "15500d2"
+  },
+  "tokenGas.erc7677.checkingTerms": {
+   "en": "Checking {vendor}’s token paymaster on-chain and asking the configured bundler for its terms before offering to pay the network fee in USDC…",
+   "where": "src/wallet/token-gas.ts composite",
+   "old": "erc7677CheckingSentence: `Checking ${erc7677PaymasterName(vendor)} on-chain and asking the configured bundler for its terms before ` + 'offering to pay the network fee in USDC…' (lines 456-457), erc7677PaymasterName as above",
+   "base": "15500d2"
+  },
+  "tokenGas.erc7677.needsBundler": {
+   "en": "On {network}, paying the network fee in USDC goes through {vendor}’s token paymaster, which is reached through the bundler saved in Settings → Account Abstraction. No bundler is saved for this network.",
+   "where": "src/wallet/token-gas.ts composite",
+   "old": "erc7677NeedsBundlerSentence: `On ${networkLabel}, paying the network fee in USDC goes through ${erc7677PaymasterName(vendor)}, which is ` + 'reached through the bundler saved in Settings → Account Abstraction. No bundler is saved for this network.' (lines 464-465), erc7677PaymasterName as above",
+   "base": "15500d2"
+  },
+  "subscriptions.card.takenOne": {
+   "en": "{used} of {total} payment taken.",
+   "where": "src/wallet/subscriptions.ts composite",
+   "old": "subscriptionStatusLines: `${used} of ${total} payment${total === 1 ? '' : 's'} taken.` (line 1571) with total 1",
+   "base": "15500d2"
+  },
+  "subscriptions.card.takenMany": {
+   "en": "{used} of {total} payments taken.",
+   "where": "src/wallet/subscriptions.ts composite",
+   "old": "subscriptionStatusLines: `${used} of ${total} payment${total === 1 ? '' : 's'} taken.` (line 1571) with any other total",
+   "base": "15500d2"
+  },
+  "recurring.card.dueOneMissed": {
+   "en": "{count} payments due now (the first since {date}). {missed} was missed; your account allows them to be sent now, one at a time.",
+   "where": "src/wallet/recurring.ts composite",
+   "old": "recurringStatusLines: `${due.openSlots} payments due now (the first since ${formatUtc(due.since)}). ${due.openSlots - 1} ` + `${due.openSlots - 1 === 1 ? 'was' : 'were'} missed; your account allows them to be sent now, one at a time.` (lines 518-519) with one missed",
+   "base": "15500d2"
+  },
+  "recurring.card.dueManyMissed": {
+   "en": "{count} payments due now (the first since {date}). {missed} were missed; your account allows them to be sent now, one at a time.",
+   "where": "src/wallet/recurring.ts composite",
+   "old": "recurringStatusLines: the same template (lines 518-519) with more than one missed",
+   "base": "15500d2"
+  },
+  "recurring.card.completedOne": {
+   "en": "Completed: all {total} payment was sent.",
+   "where": "src/wallet/recurring.ts composite",
+   "old": "recurringStatusLines: `Completed: all ${due.total} payment${due.total === 1 ? ' was' : 's were'} sent.` (line 529) with total 1",
+   "base": "15500d2"
+  },
+  "recurring.card.completedMany": {
+   "en": "Completed: all {total} payments were sent.",
+   "where": "src/wallet/recurring.ts composite",
+   "old": "recurringStatusLines: `Completed: all ${due.total} payment${due.total === 1 ? ' was' : 's were'} sent.` (line 529) with any other total",
+   "base": "15500d2"
+  },
+  "recurring.card.sentOne": {
+   "en": "{sent} of {total} payment sent.",
+   "where": "src/wallet/recurring.ts composite",
+   "old": "recurringStatusLines: `${due.sent} of ${due.total} payment${due.total === 1 ? '' : 's'} sent.` (line 545) with total 1",
+   "base": "15500d2"
+  },
+  "recurring.card.sentMany": {
+   "en": "{sent} of {total} payments sent.",
+   "where": "src/wallet/recurring.ts composite",
+   "old": "recurringStatusLines: `${due.sent} of ${due.total} payment${due.total === 1 ? '' : 's'} sent.` (line 545) with any other total",
+   "base": "15500d2"
+  },
+  "recurring.ended.headOne": {
+   "en": "Ended {date}: {sent} of {total} payment was sent",
+   "where": "src/wallet/recurring.ts composite",
+   "old": "recurringEndedLine: `Ended ${formatUtc(recurringEndsAt(record))}: ${due.sent} of ${due.total} ` + `payment${due.total === 1 ? ' was' : 's were'} sent` (lines 561-562) with total 1",
+   "base": "15500d2"
+  },
+  "recurring.ended.headMany": {
+   "en": "Ended {date}: {sent} of {total} payments were sent",
+   "where": "src/wallet/recurring.ts composite",
+   "old": "recurringEndedLine: the same head (lines 561-562) with any other total",
+   "base": "15500d2"
+  },
+  "sessions.ended.oneUnsent": {
+   "en": "{head}; {unsent} was not sent before the end date.",
+   "where": "src/wallet/recurring.ts composite",
+   "old": "recurringEndedLine and dcaStatusLines: `${head}; ${unsent} ${unsent === 1 ? 'was' : 'were'} not sent before the end date.` (recurring.ts line 563, dca.ts line 887) with one unsent",
+   "base": "15500d2"
+  },
+  "sessions.ended.manyUnsent": {
+   "en": "{head}; {unsent} were not sent before the end date.",
+   "where": "src/wallet/recurring.ts composite",
+   "old": "recurringEndedLine and dcaStatusLines: the same tail with more than one unsent",
+   "base": "15500d2"
+  },
+  "dca.card.dueOneMissed": {
+   "en": "{count} swaps due now (the first since {date}). {missed} was missed; your account allows them to be sent now, one at a time.",
+   "where": "src/wallet/dca.ts composite",
+   "old": "dcaStatusLines: `${due.openSlots} swaps due now (the first since ${formatUtc(due.since)}). ${due.openSlots - 1} ` + `${due.openSlots - 1 === 1 ? 'was' : 'were'} missed; your account allows them to be sent now, one at a time.` (lines 871-872) with one missed",
+   "base": "15500d2"
+  },
+  "dca.card.dueManyMissed": {
+   "en": "{count} swaps due now (the first since {date}). {missed} were missed; your account allows them to be sent now, one at a time.",
+   "where": "src/wallet/dca.ts composite",
+   "old": "dcaStatusLines: the same template (lines 871-872) with more than one missed",
+   "base": "15500d2"
+  },
+  "dca.card.completedOne": {
+   "en": "Completed: all {total} swap was sent.",
+   "where": "src/wallet/dca.ts composite",
+   "old": "dcaStatusLines: `Completed: all ${due.total} swap${due.total === 1 ? ' was' : 's were'} sent.` (line 881) with total 1",
+   "base": "15500d2"
+  },
+  "dca.card.completedMany": {
+   "en": "Completed: all {total} swaps were sent.",
+   "where": "src/wallet/dca.ts composite",
+   "old": "dcaStatusLines: the same line (line 881) with any other total",
+   "base": "15500d2"
+  },
+  "dca.ended.headOne": {
+   "en": "Ended {date}: {sent} of {total} swap was sent",
+   "where": "src/wallet/dca.ts composite",
+   "old": "dcaStatusLines: `Ended ${formatUtc(parseSessionKeyGrant(record.grant).validUntil)}: ${due.sent} of ${due.total} ` + `swap${due.total === 1 ? ' was' : 's were'} sent` (lines 885-886) with total 1",
+   "base": "15500d2"
+  },
+  "dca.ended.headMany": {
+   "en": "Ended {date}: {sent} of {total} swaps were sent",
+   "where": "src/wallet/dca.ts composite",
+   "old": "dcaStatusLines: the same head (lines 885-886) with any other total",
+   "base": "15500d2"
+  },
+  "dca.card.sentOne": {
+   "en": "{sent} of {total} swap sent.",
+   "where": "src/wallet/dca.ts composite",
+   "old": "dcaStatusLines: `${due.sent} of ${due.total} swap${due.total === 1 ? '' : 's'} sent.` (line 902) with total 1",
+   "base": "15500d2"
+  },
+  "dca.card.sentMany": {
+   "en": "{sent} of {total} swaps sent.",
+   "where": "src/wallet/dca.ts composite",
+   "old": "dcaStatusLines: the same line (line 902) with any other total",
+   "base": "15500d2"
+  },
+  "activity.export.noteOne": {
+   "en": "Exports the 1 entry loaded on this screen as a .csv file through the share sheet — not the whole history of the address; use Load more first to include older ones. The file contains addresses, exact amounts and your notes in clear text, even while Hide amounts is on. The temporary copy on this phone is deleted a minute after the share sheet closes.",
+   "where": "src/wallet/notes.ts composite",
+   "old": "activityExportNote: `Exports the ${entries} loaded on this screen as a .csv file through the share sheet — ` + … 'sheet closes.' (lines 533-540) with entries = '1 entry'",
+   "base": "15500d2"
+  },
+  "activity.export.noteMany": {
+   "en": "Exports the {count} entries loaded on this screen as a .csv file through the share sheet — not the whole history of the address; use Load more first to include older ones. The file contains addresses, exact amounts and your notes in clear text, even while Hide amounts is on. The temporary copy on this phone is deleted a minute after the share sheet closes.",
+   "where": "src/wallet/notes.ts composite",
+   "old": "activityExportNote: the same sentence (lines 533-540) with entries = `${loadedCount} entries`",
+   "base": "15500d2"
+  },
+  "browser.title.appsOnNetwork": {
+   "en": "Apps on {network}",
+   "where": "src/screens/BrowserScreen.tsx composite",
+   "old": "BrowserScreen: the header <Text …>Apps on {describeChain(evmChain.caip2)}</Text> (line 146), JSX text followed by the network name",
+   "base": "15500d2"
   }
  },
  "new": [

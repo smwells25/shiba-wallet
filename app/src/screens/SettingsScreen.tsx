@@ -339,7 +339,7 @@ function EndpointRow({
             {url ?? tx('Not configured')}
           </Text>
           {!url && network.note ? (
-            <Text style={[styles.endpointNote, { color: theme.textMuted }]}>{network.note}</Text>
+            <Text style={[styles.endpointNote, { color: theme.textMuted }]}>{localize(network.note)}</Text>
           ) : null}
           {endpoint.ignoredReason ? (
             <Text style={[styles.endpointNote, { color: theme.warningText }]}>
@@ -501,7 +501,7 @@ function BlockbookRow({
               {ignoredUrlStatus(config.ignoredUrlReason, tx('Clear removes it.'))}
             </Text>
           ) : network.note ? (
-            <Text style={[styles.endpointNote, { color: theme.textMuted }]}>{network.note}</Text>
+            <Text style={[styles.endpointNote, { color: theme.textMuted }]}>{localize(network.note)}</Text>
           ) : null}
           <View style={styles.endpointButtons}>
             <Button title="Edit" variant="secondary" accessibilityLabel={t('settings.blockbook.editLabel', { network: network.label })} onPress={beginEdit} style={styles.endpointButton} />

@@ -146,7 +146,7 @@ export function InheritanceScreen({ navigation }: Props) {
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
 
   useEffect(() => {
-    navigation.setOptions({ title: INHERITANCE_TITLE });
+    navigation.setOptions({ title: localize(INHERITANCE_TITLE) });
   }, [navigation]);
 
   useEffect(() => {
@@ -482,7 +482,7 @@ export function InheritanceScreen({ navigation }: Props) {
             <WarningBox>{describeHeirExposure(operation.set, (a) => operation.labels[a.toLowerCase()] ?? labelFor(a))}</WarningBox>
             {INHERITANCE_HOW_IT_WORKS.map((line) => (
               <Text key={line} style={[styles.hint, { color: theme.textMuted }]}>
-                • {line}
+                • {localize(line)}
               </Text>
             ))}
             <Text style={[styles.hint, { color: theme.textMuted }]}><T>{GUARDIANS_AUDIT_NOTE}</T></Text>
@@ -614,7 +614,7 @@ export function InheritanceScreen({ navigation }: Props) {
         )}
         {INHERITANCE_HOW_IT_WORKS.map((line) => (
           <Text key={line} style={[styles.hint, { color: theme.textMuted }]}>
-            • {line}
+            • {localize(line)}
           </Text>
         ))}
         <Text style={[styles.hint, { color: theme.textMuted }]}><T>{GUARDIANS_AUDIT_NOTE}</T></Text>
@@ -748,7 +748,7 @@ export function InheritanceScreen({ navigation }: Props) {
       <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>How this works</T></Text>
       {INHERITANCE_HOW_IT_WORKS.map((line) => (
         <Text key={line} style={[styles.hint, { color: theme.textMuted }]}>
-          • {line}
+          • {localize(line)}
         </Text>
       ))}
       <Text style={[styles.hint, { color: theme.textMuted }]}><T>{INHERITANCE_PRODUCTION_NEEDS}</T></Text>

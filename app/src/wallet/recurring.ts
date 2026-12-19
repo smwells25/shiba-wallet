@@ -57,7 +57,7 @@ import { assertFeatureAllowed, isFeatureAllowed } from '../config/readiness.ts';
 import { NO_ANSWER_SENTENCE, sanitizeEndpointMessage } from '../config/endpoint-probe.ts';
 import { broadcastOutcomeReasonOf, isBroadcastOutcomeUnknown } from './broadcast-outcome.ts';
 import { BROADCAST_TIMEOUT_MS } from '@shiba-wallet/chains-evm';
-import { t } from '../i18n/index.ts';
+import { localize, t } from '../i18n/index.ts';
 import { periodText } from './period-text.ts';
 
 /**
@@ -397,7 +397,8 @@ export function recurringSummary(record: SessionRecord, payeeName?: string | nul
 }
 
 export function recurringKeyStatusText(record: SessionRecord): string {
-  return record.keyHeld ? RECURRING_KEY_STATUS_TEXT : RECURRING_KEY_GONE_TEXT;
+  // The two constants above, through the string table (slice p29-N).
+  return record.keyHeld ? t('recurring.key.heldHere') : t('recurring.key.goneNow');
 }
 
 // ---------------------------------------------------------------------------
@@ -516,35 +517,42 @@ export function recurringStatusLines(
     case 'due':
       lines.push(
         due.openSlots > 1
-          ? `${due.openSlots} payments due now (the first since ${formatUtc(due.since)}). ${due.openSlots - 1} ` +
-              `${due.openSlots - 1 === 1 ? 'was' : 'were'} missed; your account allows them to be sent now, one at a time.`
-          : `Payment due now (since ${formatUtc(due.since)}).`,
+          ? t(due.openSlots - 1 === 1 ? 'recurring.card.dueOneMissed' : 'recurring.card.dueManyMissed', {
+              count: due.openSlots,
+              date: formatUtc(due.since),
+              missed: due.openSlots - 1,
+            })
+          : t('recurring.card.dueSinceDate', { date: formatUtc(due.since) }),
       );
       break;
     case 'later':
-      lines.push(`Next payment: not before ${formatUtc(due.at)}.`);
+      lines.push(t('sessions.card.paymentNotBefore', { date: formatUtc(due.at) }));
       break;
     case 'completed':
       lines.push(
         due.reason === 'all-sent'
-          ? `Completed: all ${due.total} payment${due.total === 1 ? ' was' : 's were'} sent.`
+          ? t(due.total === 1 ? 'recurring.card.completedOne' : 'recurring.card.completedMany', { total: due.total })
           : recurringEndedLine(record, due),
       );
       break;
     case 'inactive':
-      lines.push('Not active on-chain (revoked or never installed).');
+      lines.push(t('sessions.card.notActive'));
       return lines;
     case 'unknown': {
-      const line = `Status unknown: ${due.reason}`;
+      // The same entry as sessions.ts sessionStatusText, so the comparison with the shown line holds in Spanish too.
+      const line = t('sessions.status.unknownReason', { reason: due.reason });
       if (line !== shownStatus) lines.push(line);
       return lines;
     }
     case 'not-ready':
-      lines.push(due.reason);
+      // The due state keeps its English reason (other sentences build on it); the card line is localized.
+      lines.push(localize(due.reason));
       return lines;
   }
-  if (due.kind !== 'completed') lines.push(`${due.sent} of ${due.total} payment${due.total === 1 ? '' : 's'} sent.`);
-  lines.push(`Fee budget left: ${formatBaseUnits(due.feeBudgetLeftWei, 18)} ${nativeSymbol}.`);
+  if (due.kind !== 'completed') {
+    lines.push(t(due.total === 1 ? 'recurring.card.sentOne' : 'recurring.card.sentMany', { sent: due.sent, total: due.total }));
+  }
+  lines.push(t('sessions.card.feeBudgetLeft', { amount: formatBaseUnits(due.feeBudgetLeftWei, 18), symbol: nativeSymbol }));
   return lines;
 }
 
@@ -555,11 +563,15 @@ export function recurringStatusLines(
  * one). The date is the installed grant's end (recurringEndsAt).
  */
 export function recurringEndedLine(record: SessionRecord, due: { sent: number; total: number }): string {
+  // Through the string table (slice p29-N); in English exactly the line built before.
   const unsent = Math.max(0, due.total - due.sent);
-  const head =
-    `Ended ${formatUtc(recurringEndsAt(record))}: ${due.sent} of ${due.total} ` +
-    `payment${due.total === 1 ? ' was' : 's were'} sent`;
-  return unsent === 0 ? `${head}.` : `${head}; ${unsent} ${unsent === 1 ? 'was' : 'were'} not sent before the end date.`;
+  const head = t(due.total === 1 ? 'recurring.ended.headOne' : 'recurring.ended.headMany', {
+    date: formatUtc(recurringEndsAt(record)),
+    sent: due.sent,
+    total: due.total,
+  });
+  if (unsent === 0) return `${head}.`;
+  return t(unsent === 1 ? 'sessions.ended.oneUnsent' : 'sessions.ended.manyUnsent', { head, unsent });
 }
 
 /** The headline above the list (and the banner's sentence) for `count` due payments, or null. */

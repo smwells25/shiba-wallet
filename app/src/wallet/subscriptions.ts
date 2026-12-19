@@ -1497,12 +1497,15 @@ export const SUBSCRIPTION_KEY_EXPIRED_STATUS_TEXT =
  */
 export function subscriptionKeyStatusText(record: SessionRecord, handover?: 'offer' | 'expired' | 'none'): string {
   if (!record.subscription || record.source !== 'subscription') return '';
+  // Through the string table (slice p29-N); in English exactly the sentences returned before.
   if (record.subscription.keyExportedAt !== null) {
-    return `Key handed to the merchant ${new Date(record.subscription.keyExportedAt).toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC')} and deleted from this device.`;
+    return t('subscriptionKey.status.handedOver', {
+      date: new Date(record.subscription.keyExportedAt).toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC'),
+    });
   }
-  if (record.keyHeld && handover === 'expired') return SUBSCRIPTION_KEY_EXPIRED_STATUS_TEXT;
-  if (record.keyHeld) return 'Key still on this device: hand it to the merchant (shown once).';
-  return 'Key no longer on this device.';
+  if (record.keyHeld && handover === 'expired') return t('subscriptionKey.status.expiredStillHere');
+  if (record.keyHeld) return t('subscriptionKey.status.stillHere');
+  return t('subscriptionKey.status.noLongerHere');
 }
 
 // ---------------------------------------------------------------------------
@@ -1543,33 +1546,36 @@ function utc(unixSeconds: number): string {
   return new Date(unixSeconds * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 }
 
-/** Status lines for the Subscriptions list. */
+/**
+ * Status lines for the Subscriptions list, through the string table (slice p29-N); in English exactly the lines
+ * built before. Dates, counts, the amount and the symbol go in as they are.
+ */
 export function subscriptionStatusLines(record: SessionRecord, status: SubscriptionStatus, nativeSymbol: string): string[] {
-  if (status.kind === 'unknown') return [`Status unknown: ${status.reason}`];
+  if (status.kind === 'unknown') return [t('sessions.status.unknownReason', { reason: status.reason })];
   const terms = termsOf(record);
   const total = subscriptionPeriodCount(terms);
   const used = total - status.state.remainingPulls;
   const lines: string[] = [];
   switch (status.next.kind) {
     case 'now':
-      lines.push(`Next payment: due now (open since ${utc(status.next.at)}).`);
+      lines.push(t('subscriptions.card.dueOpenSince', { date: utc(status.next.at) }));
       break;
     case 'later':
-      lines.push(`Next payment: not before ${utc(status.next.at)}.`);
+      lines.push(t('sessions.card.paymentNotBefore', { date: utc(status.next.at) }));
       break;
     case 'used-up':
-      lines.push('All payments taken.');
+      lines.push(t('subscriptions.card.allTaken'));
       break;
     case 'ended':
-      lines.push(`Ended ${utc(terms.validUntil)}.`);
+      lines.push(t('subscriptions.card.endedOn', { date: utc(terms.validUntil) }));
       break;
     case 'inactive':
-      lines.push('Not active on-chain (revoked or never installed).');
+      lines.push(t('sessions.card.notActive'));
       break;
   }
   if (status.next.kind !== 'inactive') {
-    lines.push(`${used} of ${total} payment${total === 1 ? '' : 's'} taken.`);
-    lines.push(`Fee budget left: ${formatUnits(status.state.feeBudgetLeftWei, 18, 18)} ${nativeSymbol}.`);
+    lines.push(t(total === 1 ? 'subscriptions.card.takenOne' : 'subscriptions.card.takenMany', { used, total }));
+    lines.push(t('sessions.card.feeBudgetLeft', { amount: formatUnits(status.state.feeBudgetLeftWei, 18, 18), symbol: nativeSymbol }));
   }
   return lines;
 }

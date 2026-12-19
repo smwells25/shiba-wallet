@@ -124,6 +124,10 @@ import * as M_PROOF from '../src/wallet/proof.ts';
 import * as M_PK from '../src/wallet/passkeys.ts';
 import * as M_CS from '../src/wallet/cold-signing.ts';
 import * as M_CA from '../src/wallet/cold-aa.ts';
+// Phase 29 item 5, slice p29-N: the modules whose screen-only sentences, constant maps and header titles now go
+// through the table.
+import * as P29N_DEL from '../src/wallet/delegation.ts';
+import * as P29N_WC from '../src/wallet/walletconnect.ts';
 
 // The golden cases below replay dates through config/dates.ts
 // localDateLabel, which labels a timestamp in the LOCAL calendar by design, so
@@ -395,6 +399,9 @@ const P29K_T_EXPRS = new Set([
 // Phase 29 item 5, slice p29-L (the Spanish sweep, second part): the <T>{…}</T> expressions that slice added, on the
 // same terms as the p29-K ones above (an exported constant rendered as <T>{CONSTANT}</T>, so the constant that older
 // suites read stays as it is; scripts/check-i18n-coverage.mjs proves that each one renders an English entry).
+// Slice p29-N: the <T>{…}</T> expressions that slice added, on the same terms (the note field's privacy line and the
+// switcher's scroll hint, exported constants older suites read).
+const P29N_T_EXPRS = new Set(['NOTE_PRIVACY_LINE', 'SWITCHER_SCROLL_HINT']);
 const P29L_T_EXPRS = new Set([
   'WC_SENT_PENDING_LINE', 'WC_SENT_TIMEOUT_LINE', 'KERNEL_BUNDLER_NOTE', 'SESSIONS_INSTALL_MODE_NOTE', 'IDENTITY_RISK_SWITCH_LABEL',
   'APPROVALS_EXPLAINER', 'NO_ENDPOINT_NOTE',
@@ -1164,6 +1171,7 @@ function oldSpoken(visible) {
         'priceAlerts.state.alreadyPastWhenSet': [oldState(tripped({}), 'ETH', NOW), M_PA.alertStateText(tripped({}), 'ETH', NOW)],
       };
     })(),
+    ...p29nCompositeOld(),
   };
   const bad = Object.entries(old).filter(([, [a, b]]) => a !== b).map(([id, [a, b]]) => `${id}: ${a} ≠ ${b}`);
   check(`the ${Object.keys(old).length} composites assemble to exactly the old text`, bad.length === 0, bad.join('; '));
@@ -1276,6 +1284,98 @@ const P29M_CONSTANT_SOURCES = [
 ];
 const P29M_CONSTANTS = {};
 for (const [id, mod, name] of P29M_CONSTANT_SOURCES) P29M_CONSTANTS[id] = (await import(`../src/${mod}`))[name];
+
+// Slice p29-N: the entries whose English a screen shows from an exported constant of a wallet, config or screen module
+// (a name of the form NAME.N is element N of an exported array). A screen file cannot be imported under Node, so its
+// constant is read from the source: the string literals of its `export const` joined as the source joins them.
+const P29N_CONSTANT_SOURCES = [
+  ['approvals.scope.testnetChecked', 'wallet/approvals.ts', 'TESTNET_APPROVALS_SCOPE_NOTE'],
+  ['approvals.scope.trackedOnly', 'wallet/approvals.ts', 'APPROVALS_SCOPE_NOTE'],
+  ['risk.age.uncheckedLine', 'wallet/risk.ts', 'CONTRACT_AGE_UNKNOWN_LINE'],
+  ['risk.first.noneFound', 'wallet/risk.ts', 'FIRST_INTERACTION_NONE_FOUND'],
+  ['multisig.refusal.messageSigningOff', 'wallet/multisig.ts', 'MULTISIG_ERC1271_REFUSAL'],
+  ['inherit.how.heirStartsClock', 'wallet/inheritance.ts', 'INHERITANCE_HOW_IT_WORKS.0'],
+  ['inherit.how.approvalsUnannounced', 'wallet/inheritance.ts', 'INHERITANCE_HOW_IT_WORKS.1'],
+  ['inherit.how.noProofOfLife', 'wallet/inheritance.ts', 'INHERITANCE_HOW_IT_WORKS.2'],
+  ['inherit.how.oneGuardianSet', 'wallet/inheritance.ts', 'INHERITANCE_HOW_IT_WORKS.3'],
+  ['passkey.gate.expoGoNoModule', 'wallet/passkeys.ts', 'PASSKEY_GATE_NOTE_NO_MODULE'],
+  ['passkey.gate.rpIdUnset', 'wallet/passkeys.ts', 'PASSKEY_GATE_NOTE_NO_RP_ID'],
+  ['browser.residuals.cannotPrevent', 'screens/BrowserScreen.tsx', 'BROWSER_RESIDUALS'],
+];
+/** The value of `export const NAME = '…' + '…'` in a source file (string literals and `+` only), or undefined. */
+function exportedStringFromSource(rel, name) {
+  const sf = ts.createSourceFile(rel, read(`src/${rel}`), ts.ScriptTarget.Latest, true, rel.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const fold = (e) => {
+    if (ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e)) return e.text;
+    if (ts.isParenthesizedExpression(e)) return fold(e.expression);
+    if (ts.isBinaryExpression(e) && e.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+      const a = fold(e.left);
+      const b = fold(e.right);
+      return a === undefined || b === undefined ? undefined : a + b;
+    }
+    return undefined;
+  };
+  for (const st of sf.statements) {
+    if (!ts.isVariableStatement(st) || !st.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) continue;
+    for (const d of st.declarationList.declarations) if (ts.isIdentifier(d.name) && d.name.text === name && d.initializer) return fold(d.initializer);
+  }
+  return undefined;
+}
+const P29N_CONSTANTS = {};
+for (const [id, mod, name] of P29N_CONSTANT_SOURCES) {
+  const [exported, index] = name.split('.');
+  if (mod.startsWith('screens/') || mod.startsWith('components/')) {
+    P29N_CONSTANTS[id] = exportedStringFromSource(mod, exported);
+    continue;
+  }
+  const value = (await import(`../src/${mod}`))[exported];
+  P29N_CONSTANTS[id] = index === undefined ? value : value?.[Number(index)];
+}
+{
+  // Two texts held inside a module's data rather than in a constant of their own.
+  const PKM = await import('../src/wallet/passkeys.ts');
+  const unsupported = PKM.passkeyGate({ rpId: 'wallet.example.com', nativePresent: true, platformSupported: false });
+  P29N_CONSTANTS['passkey.gate.deviceUnsupported'] = unsupported.ok ? undefined : unsupported.reason;
+  const DEF = await import('../src/config/defaults.ts');
+  P29N_CONSTANTS['settings.endpoint.dogecoinNoKeyless'] = DEF.DEFAULT_NETWORKS.find((n) => n.chainId === 'bip122:1a91e3dace36e2be3bf030a65679fe82')?.note;
+}
+/**
+ * Slice p29-N's composites, assembled from the English the 15500d2 modules gave: for each composite entry, the
+ * first golden output (or listed constant) in which the entry's template, with its placeholders as wildcards,
+ * stands as a whole stretch of text; the template filled with the values found there must give that stretch back.
+ */
+function p29nCompositeOld() {
+  const texts = [];
+  const collect = (v) => {
+    if (typeof v === 'string') texts.push(v);
+    else if (Array.isArray(v)) v.forEach(collect);
+    else if (v && typeof v === 'object') Object.values(v).forEach(collect);
+  };
+  // The golden cases of slice p29-N (recorded from the 15500d2 modules), and the composites whose English is an
+  // exported constant rather than a function's output.
+  for (const c of JSON.parse(read('scripts/fixtures/i18n-p29n-golden.json')).cases) collect(c.out);
+  texts.push(P29N_DEL.UPGRADE_EXPLANATION);
+  // The Apps header of 15500d2 was the JSX text "Apps on " followed by {describeChain(evmChain.caip2)}, which React
+  // renders as one string; the fixture's record locates the JSX text in that checkout.
+  texts.push(`Apps on ${P29N_WC.describeChain('eip155:11155111')}`);
+  const out = {};
+  for (const [id, f] of Object.entries(FIXTURE.composite)) {
+    if (f.base !== '15500d2') continue;
+    const names = [];
+    const pattern = en[id].split(/(\{[A-Za-z][A-Za-z0-9]*\})/).map((part) => {
+      const m = /^\{([A-Za-z][A-Za-z0-9]*)\}$/.exec(part);
+      if (!m) return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (names.includes(m[1])) return `\\k<${m[1]}>`;
+      names.push(m[1]);
+      return `(?<${m[1]}>.+?)`;
+    }).join('');
+    const re = new RegExp(`(?:^|(?<= ))${pattern}(?=$| |\\.)`);
+    let hit = null;
+    for (const x of texts) { hit = re.exec(x); if (hit) break; }
+    out[id] = hit ? [hit[0], I.fill(en[id], hit.groups ?? {})] : [`(no 15500d2 text matches ${id})`, en[id]];
+  }
+  return out;
+}
 
 // The pinned constants of the wallet modules (the older suites read these).
 const CONSTANTS = {
@@ -1482,6 +1582,7 @@ const CONSTANTS = {
   ...P29K_CONSTANTS,
   ...P29L_CONSTANTS,
   ...P29M_CONSTANTS,
+  ...P29N_CONSTANTS,
 };
 {
   const bad = Object.entries(CONSTANTS).filter(([id, v]) => en[id] !== v).map(([id, v]) => `${id}: ${JSON.stringify(en[id])} ≠ ${JSON.stringify(v)}`);
@@ -1689,8 +1790,8 @@ const isEntryOrDecorated = (text) => I.idOfEnglish(text) !== null || I.localizeI
     const m = /^(settingsLockKind|inboxLockKind) === 'phr' \? ([A-Z_]+) : ([A-Z_]+)$/.exec(v);
     return m !== null && exportedNames.has(m[2]) && exportedNames.has(m[3]) && m[2].includes('PASSPHRASE') && m[3].includes('PIN');
   };
-  const tExprBad = tExpr.filter(([, v]) => !(v === 'text' || allowedCalls.test(v) || exportedNames.has(v) || lockKindPick(v) || P29K_T_EXPRS.has(v) || P29L_T_EXPRS.has(v)));
-  check(`every <T>{…}</T> is a known constant, a PIN / passphrase pair picked by the lock's kind, lockScreenHint(…), Home's link text or one of the slice p29-K and p29-L expressions (${tExpr.length} uses)`, tExprBad.length === 0, tExprBad.map((x) => x.join(': ')).join('; '));
+  const tExprBad = tExpr.filter(([, v]) => !(v === 'text' || allowedCalls.test(v) || exportedNames.has(v) || lockKindPick(v) || P29K_T_EXPRS.has(v) || P29L_T_EXPRS.has(v) || P29N_T_EXPRS.has(v)));
+  check(`every <T>{…}</T> is a known constant, a PIN / passphrase pair picked by the lock's kind, lockScreenHint(…), Home's link text or one of the slice p29-K, p29-L and p29-N expressions (${tExpr.length} uses)`, tExprBad.length === 0, tExprBad.map((x) => x.join(': ')).join('; '));
   const picks = tExpr.filter(([, v]) => lockKindPick(v));
   check(`…the kind-picked app-lock notes: Settings' auto-lock hint and note, screen protection and notifications, and the inbox note (${picks.length})`,
     picks.length === 5 && ['AUTO_LOCK_HINT_WITH_PASSPHRASE', 'AUTO_LOCK_WITH_PASSPHRASE_NOTE', 'SCREEN_PROTECTION_WITH_PASSPHRASE_NOTE', 'NOTIFICATIONS_OFF_WITH_PASSPHRASE', 'INBOX_PASSPHRASE_NOTE']
@@ -1717,7 +1818,8 @@ const isEntryOrDecorated = (text) => I.idOfEnglish(text) !== null || I.localizeI
     'settings.section.appPin': 'PIN de la aplicación',
     'settings.appLock.switch': 'Usar un PIN o una contraseña para desbloquear',
     'settings.customNetworks.add': 'Añadir una red personalizada',
-    'send.recipient.placeholder.names': '0x… o nombre ENS',
+    // Slice p29-N replaced the Spanish draft "0x… o nombre ENS" with a shorter one; the English is unchanged.
+    'send.recipient.placeholder.names': '0x… o ENS',
     'send.recipient.namesHint': 'Introduce una dirección de Ethereum (0x…) o un nombre ENS como nick.eth.',
     'receive.request.title': 'Solicitar un importe',
   };
@@ -3270,6 +3372,187 @@ const sameInSpanishM = (c) => c.fn === 'firedAlertText' || (c.fn === 'takeoverSt
 }
 check(`slice p29-M: at least five mutants of its own, all caught (${P29M_CAUGHT} of ${P29M_MUTANTS})`, P29M_MUTANTS >= 5 && P29M_CAUGHT === P29M_MUTANTS);
 
+// ---------------------------------------------------------------------------
+console.log('check-i18n: slice p29-N (phase 29 item 5, the Spanish sweep, fourth part)');
+// ---------------------------------------------------------------------------
+// Slice p29-N moved through the tables the English that the device pass p29-emu2 still saw: the App.tsx header titles
+// and three screens' own titles, the warnings and notes built inside wallet modules (Approvals and Risk overview, the
+// risk card, the multisig message-signing refusal, the Pimlico choice, the Lido line, the Upgrade explanation, the
+// Inheritance bullets, the passkey gate, the Dogecoin endpoint note, the in-app browser's residual risks), the Review's
+// balance-change lines, the session cards' status lines, the Activity export note, the note field, and the pinned
+// literals the pass saw in English. Each English is recorded from 15500d2 in the fixture (base "15500d2") and proven
+// there; the module-built ones are also proven call by call by scripts/fixtures/i18n-p29n-golden.json, recorded from
+// the 15500d2 modules and replayed here. What leaves the screen stays English: the stored one-line summaries and
+// record labels of subscriptions, recurring payments and swaps, the due state's reasons (other English sentences
+// build on them), the engine's multisig refusal that aa.ts throws, the UPGRADE_EXPLANATION constant, and the
+// multisig shape label (it is part of shared texts).
+let P29N_MUTANTS = 0;
+let P29N_CAUGHT = 0;
+function caughtN(name, wasCaught) {
+  P29N_MUTANTS += 1;
+  if (wasCaught) P29N_CAUGHT += 1;
+  check(`mutant caught (slice p29-N): ${name}`, wasCaught);
+}
+const P29N_COUNT = 166;
+const P29N_KINDS = '76,41,49';
+const GOLDEN_N = JSON.parse(read('scripts/fixtures/i18n-p29n-golden.json'));
+const P29N_MODULES = {
+  'wallet/approvals.ts': M_APR, 'wallet/risk.ts': RISKM, 'wallet/multisig.ts': MS, 'wallet/token-gas.ts': TGM, 'wallet/staking.ts': STK,
+  'wallet/simulation.ts': SIMM, 'wallet/sessions.ts': sessionsMod, 'wallet/subscriptions.ts': subsMod, 'wallet/recurring.ts': recMod,
+  'wallet/dca.ts': dcaMod, 'wallet/notes.ts': await import('../src/wallet/notes.ts'),
+};
+// Golden cases whose answer has no text in either language: no refusal to report, no Lido line off Lido's networks,
+// and no key line for a record that is not a subscription.
+const sameInSpanishN = (c) => (c.fn === 'refusedNote' || c.fn === 'lidoHonestyLine' || c.fn === 'subscriptionKeyStatusText') && (c.out === null || c.out === '');
+{
+  const P29N = ['literal', 'template', 'composite'].flatMap((s) => Object.entries(FIXTURE[s]).filter(([, f]) => f.base === '15500d2').map(([id]) => id));
+  const kinds = ['literal', 'template', 'composite'].map((s) => P29N.filter((id) => FIXTURE[s][id]).length);
+  const ph = (x) => (String(x).match(/\{[A-Za-z][A-Za-z0-9]*\}/g) ?? []).sort().join(',');
+  const draftOk = (e, sp, id) => typeof e[id] === 'string' && typeof sp[id] === 'string' && sp[id].trim() !== '' && sp[id] !== e[id] && ph(sp[id]) === ph(e[id]);
+  check(`slice p29-N: ${P29N.length} ids recorded from 15500d2 (${kinds[0]} literals, ${kinds[1]} templates, ${kinds[2]} composites), each with a Spanish draft that differs from the English and keeps its placeholders`,
+    P29N.length === P29N_COUNT && kinds.join() === P29N_KINDS && P29N.every((id) => draftOk(en, es, id)), P29N.filter((id) => !draftOk(en, es, id)).join(', '));
+  check('slice p29-N: none of them is listed as new or as changed (each English is the text the app showed at 15500d2)',
+    !P29N.some((id) => FIXTURE.new.includes(id) || id in (FIXTURE.changed ?? {})));
+  const twoWords = (id) => /^[a-z]+[A-Z][A-Za-z0-9]*$/.test(id.split('.').pop());
+  check('slice p29-N: the last segment of every id is at least two camelCase words', P29N.every(twoWords), P29N.filter((id) => !twoWords(id)).join(', '));
+  const constantsOk = (table) => P29N_CONSTANT_SOURCES.every(([id]) => P29N.includes(id) && typeof P29N_CONSTANTS[id] === 'string' && P29N_CONSTANTS[id] === table[id]) &&
+    ['passkey.gate.deviceUnsupported', 'settings.endpoint.dogecoinNoKeyless'].every((id) => P29N_CONSTANTS[id] === table[id]);
+  check(`slice p29-N: the ${P29N_CONSTANT_SOURCES.length + 2} entries shown from an exported constant (or a module's fixed answer) equal it`, constantsOk(en));
+  const enSrcN = read('src/i18n/en.ts');
+  const esSrcN = read('src/i18n/es.ts');
+  const blockN = (src) => {
+    const b = src.lastIndexOf('// ---- BEGIN slice p29-N');
+    const e = src.lastIndexOf('// ---- END slice p29-N ----');
+    return b > 0 && e > b && b > src.lastIndexOf('// ---- END slice p29-M ----') &&
+      P29N.every((id) => { const at = src.indexOf(`  '${id}':`); return at > b && at < e; }) &&
+      ONLY_BLOCKS_THEN_CLOSE.test(src.slice(src.indexOf('\n', e) + 1));
+  };
+  check('slice p29-N: all of them in one delimited block at the end of each table, after the p29-M block', blockN(enSrcN) && blockN(esSrcN));
+
+  // The golden cases, replayed in English.
+  const goldenBad = await goldenProblems(GOLDEN_N.cases, P29N_MODULES);
+  const fnsN = new Set(GOLDEN_N.cases.map((c) => `${c.module} ${c.fn}`));
+  check(`slice p29-N: the golden cases (${GOLDEN_N.cases.length}, recorded from the 15500d2 modules): ${fnsN.size} functions give exactly the English they gave there`,
+    GOLDEN_N.base === '15500d2' && GOLDEN_N.cases.length === 185 && fnsN.size === 33 && goldenBad.length === 0, goldenBad.slice(0, 3).join('; '));
+  // The same cases with Spanish active: every line comes out in Spanish and keeps every address, amount and number.
+  const spanishCases = (() => {
+    I.setActiveLanguage('es');
+    try {
+      return GOLDEN_N.cases.map((c) => ({ c, out: P29N_MODULES[c.module][c.fn](...goldenArg(c.args)) }));
+    } finally {
+      I.setActiveLanguage('en');
+    }
+  })();
+  const flat = (v) => (typeof v === 'string' ? v : Array.isArray(v) ? v.map(flat).join(' | ') : v && typeof v === 'object' ? [v.text, v.note].filter((x) => typeof x === 'string').join(' ') : '');
+  const kept = (english) => (english.match(/0x[0-9a-fA-F]{8,}|0x[0-9a-fA-F]{4}…[0-9a-fA-F]{4}|\b(?:ETH|USDC|stETH|PEPE|Pimlico|Lido|Sepolia|Hoodi|Base Sepolia|Arbitrum Sepolia|OP Sepolia)\b|[0-9][0-9,.]*/g) ?? []);
+  const spanishBad = spanishCases.filter(({ c, out }) => {
+    const e = flat(c.out);
+    const s = flat(out);
+    if (sameInSpanishN(c)) return s !== e;
+    return s === e || !kept(e).every((k) => s.includes(k));
+  });
+  check('slice p29-N: with Spanish active every golden case comes out in Spanish and keeps every address, amount, symbol and number (the empty answers stay empty)',
+    spanishBad.length === 0 && spanishCases.length === GOLDEN_N.cases.length, spanishBad.slice(0, 2).map(({ c, out }) => `${c.fn}: ${goldenSer(out).slice(0, 160)}`).join('; '));
+
+  // Warnings, exact in Spanish (the drafts the report lists beside the English).
+  const ME = '0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F';
+  const SPENDER = '0x1111111111111111111111111111111111111111';
+  const USDC_SEP = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238';
+  const exN = (() => {
+    I.setActiveLanguage('es');
+    try {
+      return {
+        refusal: MS.multisigFeatureRefusal('message-signing'),
+        upgrade: P29N_DEL.upgradeExplanationText(),
+        refused: M_APR.refusedNote({ refused: { fromBlock: 100n, toBlock: 200n } }),
+        choice: TGM.erc7677ChoiceHint('Pimlico'),
+        preview: SIMM.describeAssetChanges([
+          { type: 'erc20-approval', callIndex: 0, token: USDC_SEP, owner: ME, spender: SPENDER, amount: 1n, unlimited: true },
+          { type: 'approval-for-all', callIndex: 0, token: '0x9999999999999999999999999999999999999999', owner: ME, operator: SPENDER, approved: true },
+        ], { [USDC_SEP.toLowerCase()]: { symbol: 'USDC', decimals: 6, tracked: true } }, { nativeSymbol: 'test ETH', hidden: false }).map((l) => l.text),
+      };
+    } finally {
+      I.setActiveLanguage('en');
+    }
+  })();
+  check('slice p29-N: in Spanish the multisig refusal keeps "no puede firmar mensajes, inicios de sesión ni permisos de tokens" and why (one signer repeating a signature)',
+    exN.refusal === 'Una cuenta de firma múltiple no puede firmar mensajes, inicios de sesión ni permisos de tokens en esta billetera. El módulo de firmantes en el que se basa comprueba el umbral de firmas antes de comprobar el orden de los firmantes, así que un solo firmante podría superar la comprobación de mensajes de la cuenta repitiendo una firma. Por eso no se ofrece la firma de mensajes para las cuentas de firma múltiple; usa una cuenta normal para los inicios de sesión y los permisos.', exN.refusal);
+  check('slice p29-N: in Spanish the Approvals refusal keeps the block range and "NO se muestran", the Pimlico choice keeps who sets the rate, signs and can decline, and the Upgrade explanation keeps the contract and "en cualquier momento"',
+    exN.refused === 'Este punto de conexión RPC se negó a buscar en bloques más antiguos (100–200). Las aprobaciones concedidas antes del rango buscado NO se muestran. Los puntos de conexión públicos gratuitos solo guardan los registros recientes; un punto de conexión con historial completo (Ajustes → Puntos de conexión de red) puede buscar más atrás.' &&
+      exN.choice === 'El paymaster de tokens de Pimlico paga el gas y, a cambio, toma USDC de tu cuenta inteligente. Es un servicio con permisos: Pimlico fija la tasa, debe firmar cada operación y puede rechazarla. La pantalla de confirmación muestra lo máximo que puede tomar antes de que apruebes; ETH sigue siendo la opción predeterminada.' &&
+      exN.upgrade === `Tu dirección sigue siendo la misma. Tu cuenta ejecutará el código de ZeroDev Kernel v3.3 (contrato ${P29N_DEL.WALLET_7702_DELEGATE.slice(0, 6)}…${P29N_DEL.WALLET_7702_DELEGATE.slice(-4)}), que permite agrupar llamadas, el gas patrocinado y, más adelante, las claves de sesión. Tu frase de recuperación lo sigue controlando todo. Puedes deshacerlo en cualquier momento.`,
+    JSON.stringify([exN.refused, exN.upgrade]));
+  check('slice p29-N: in Spanish the Review keeps an unlimited approval and an all-NFTs approval in capitals ("ILIMITADA", "TODOS")',
+    exN.preview.join(' | ') === 'Aprobación: 0x1111…1111 puede gastar una cantidad ILIMITADA de USDC | Aprobación: 0x1111…1111 puede transferir TODOS tus NFT de 0x9999…9999', exN.preview.join(' | '));
+
+  // What leaves the screen stays English with Spanish active.
+  const leaving = () => [
+    subsMod.subscriptionNames('', '0x000000000000000000000000000000000000bEEF', null).recordLabel, recMod.recurringNames('', '0x000000000000000000000000000000000000bEEF', null).recordLabel,
+    P29N_DEL.UPGRADE_EXPLANATION, TGM.erc7677PaymasterName('Pimlico'), MS.multisigShapeLabel({ signers: [{ weight: 1 }, { weight: 1 }, { weight: 1 }], threshold: 2 }), SIMM.ENS_NAME_TOKEN_PHRASE,
+  ];
+  const leavingEn = leaving();
+  const leavingEs = (() => { I.setActiveLanguage('es'); try { return leaving(); } finally { I.setActiveLanguage('en'); } })();
+  check('slice p29-N: the stored record labels, the UPGRADE_EXPLANATION constant, the paymaster name, the shared multisig shape label and the ENS phrase constant stay English with Spanish active',
+    leavingEs.join('\n') === leavingEn.join('\n') && leavingEn[0] === 'Subscription to 0x0000…bEEF' && leavingEn[4] === '2-of-3', leavingEn.join(' | '));
+  const recSrcN = read('src/wallet/recurring.ts');
+  const dcaSrcN = read('src/wallet/dca.ts');
+  const reasonsPlain = (src) => !/kind: 'not-ready', reason: (?:t|tx|localize)\(/.test(src) && src.includes("    case 'not-ready':\n      // The due state keeps its English reason (other sentences build on it); the card line is localized.\n      lines.push(localize(due.reason));");
+  check('slice p29-N: the due state keeps its English reasons, and only the card line localizes them (recurring payments and swaps)', reasonsPlain(recSrcN) && reasonsPlain(dcaSrcN));
+  const unknownShared = (src) => src.includes("const line = t('sessions.status.unknownReason', { reason: due.reason });") && src.includes('if (line !== shownStatus) lines.push(line);');
+  check('slice p29-N: the card\'s "Status unknown" line comes from the same entry as sessionStatusText, so it is still not repeated in Spanish',
+    unknownShared(recSrcN) && unknownShared(dcaSrcN) && (() => {
+      I.setActiveLanguage('es');
+      try {
+        const shown = sessionsMod.sessionStatusText({ kind: 'unknown', reason: 'x' });
+        return recMod.recurringStatusLines({}, { kind: 'unknown', reason: 'x' }, 'ETH', shown).length === 0 && dcaMod.dcaStatusLines({}, { kind: 'unknown', reason: 'x' }, 'ETH', shown).length === 0 && shown === 'Estado desconocido: x';
+      } finally {
+        I.setActiveLanguage('en');
+      }
+    })());
+
+  // The screens that render the moved texts.
+  const screens = {
+    app: read('App.tsx'), sw: read('src/components/AccountSwitcher.tsx'), note: read('src/components/TransactionNoteField.tsx'), mv: read('src/screens/MultisigViews.tsx'),
+    inh: read('src/screens/InheritanceScreen.tsx'), set: read('src/screens/SettingsScreen.tsx'), up: read('src/screens/UpgradeAccountScreen.tsx'),
+    conn: read('src/screens/ConnectionsScreen.tsx'), cold: read('src/screens/ColdSignScreen.tsx'), br: read('src/screens/BrowserScreen.tsx'), sim: read('src/wallet/simulation.ts'),
+  };
+  const screensOk = (s) => (s.app.match(/options=\{\{ title: tx\('/g) ?? []).length === 26 &&
+    s.sw.includes("{anyMultisig ? ` ${localize(MULTISIG_LIST_HINT)}` : ''}") && s.sw.includes('<T>{SWITCHER_SCROLL_HINT}</T>') &&
+    s.note.includes('<T>Note (private, this phone only)</T>') && s.note.includes('<T>{NOTE_PRIVACY_LINE}</T>') &&
+    s.mv.includes('{localize(MULTISIG_ERC1271_REFUSAL)}') && (s.inh.match(/• \{localize\(line\)\}/g) ?? []).length === 3 && s.inh.includes('setOptions({ title: localize(INHERITANCE_TITLE) })') &&
+    (s.set.match(/\{localize\(network\.note\)\}/g) ?? []).length === 2 && s.up.includes('{upgradeExplanationText()}') &&
+    s.conn.includes('setOptions({ title: localize(CONNECTIONS_SCREEN_TITLE) })') && s.conn.includes('<T>Connect a dApp with WalletConnect</T>') && s.conn.includes('<T>WalletConnect connections</T>') &&
+    s.cold.includes('setOptions({ title: localize(COLD_SIGN_SCREEN_TITLE) })') &&
+    s.br.includes("t('browser.title.appsOnNetwork', { network: describeChain(evmChain.caip2) })") && s.br.includes("t('browser.site.openSite', { name: s.name })") &&
+    s.sim.includes('const extra = note ? { note: localize(note) } : {};');
+  check('slice p29-N: the screens render the moved texts through the accessor (26 App.tsx titles, three screen titles, the switcher\'s two hints, the note field, the multisig refusal, the Inheritance bullets, the Dogecoin note, the Upgrade explanation, the Apps header and site buttons, the rebasing note)',
+    screensOk(screens));
+
+  // Mutants.
+  caughtN('a p29-N English entry changed by one character (the unlimited approval in lower case)',
+    fixtureProblems({ ...en, 'preview.approval.spendUnlimited': en['preview.approval.spendUnlimited'].replace('UNLIMITED', 'unlimited') }, FIXTURE).some((x) => x.startsWith('preview.approval.spendUnlimited:')));
+  const esMissingN = { ...es };
+  delete esMissingN['multisig.refusal.messageSigningOff'];
+  caughtN('a p29-N Spanish draft missing (the multisig refusal)', !P29N.every((id) => draftOk(en, esMissingN, id)));
+  caughtN('a p29-N Spanish template that dropped its placeholder (the spender of an unlimited approval)',
+    !P29N.every((id) => draftOk(en, { ...es, 'preview.approval.spendUnlimited': es['preview.approval.spendUnlimited'].replace('{spender}', 'alguien') }, id)));
+  caughtN('a loose entry after the p29-N block', !blockN(enSrcN.replace('  // ---- END slice p29-N ----\n', "  // ---- END slice p29-N ----\n  'x.loose': 'Loose',\n")));
+  const drifted = GOLDEN_N.cases.find((c) => c.fn === 'activityExportNote');
+  caughtN('a module whose English drifted from 15500d2 (a golden case one character off)', (await goldenProblems([{ ...drifted, out: `${drifted.out}x` }], P29N_MODULES)).length === 1);
+  caughtN('a Spanish case that lost an address (the spender of an approval)', (() => {
+    const c = GOLDEN_N.cases.find((x) => x.fn === 'describeAssetChanges');
+    const line = c.out.find((l) => l.text.startsWith('Approval: ') && l.text.includes('UNLIMITED'));
+    return !kept(line.text).every((k) => I.fill(es['preview.approval.spendUnlimited'], { spender: 'alguien', token: 'USDC' }).includes(k));
+  })());
+  caughtN('a due-state reason built through the accessor (other English sentences build on it)',
+    !reasonsPlain(recSrcN.replace("return { kind: 'not-ready', reason: 'The set-up was refused or reverted.' };", "return { kind: 'not-ready', reason: t('recurring.notReady.setupRefused') };")));
+  caughtN('the card\'s "Status unknown" line built from its own English again (it would repeat the shown status in Spanish)',
+    !unknownShared(dcaSrcN.replace("const line = t('sessions.status.unknownReason', { reason: due.reason });", 'const line = `Status unknown: ${due.reason}`;')));
+  caughtN('an App.tsx title restored as a bare literal', !screensOk({ ...screens, app: screens.app.replace("options={{ title: tx('Price alerts') }}", "options={{ title: 'Price alerts' }}") }));
+  caughtN('an exported constant changed while its entry stayed', !constantsOk({ ...en, [P29N_CONSTANT_SOURCES[0][0]]: `${en[P29N_CONSTANT_SOURCES[0][0]]} ` }));
+}
+check(`slice p29-N: at least five mutants of its own, all caught (${P29N_CAUGHT} of ${P29N_MUTANTS})`, P29N_MUTANTS >= 5 && P29N_CAUGHT === P29N_MUTANTS);
+
 // Table mutants: the same checks, run on broken copies of the tables.
 {
   const esBroken = { ...es, 'home.token.send': 'Enviar' };
@@ -3287,5 +3570,5 @@ check(`slice p29-M: at least five mutants of its own, all caught (${P29M_CAUGHT}
 check(`at least six mutants, all caught (${mutantsCaught} of ${mutants + 5} including the table mutants)`, mutants + 5 >= 6 && mutantsCaught === mutants + 5);
 check(`phase 23 item 8: at least three mutants of its own, all caught (${ITEM8_CAUGHT} of ${ITEM8_MUTANTS})`, ITEM8_MUTANTS >= 3 && ITEM8_CAUGHT === ITEM8_MUTANTS);
 
-console.log(`\ncheck-i18n: ${passed} passed, ${failed} failed (${mutants + 5 + ITEM8_MUTANTS + THIRD_MUTANTS + FOURTH_MUTANTS + FIFTH_MUTANTS + PERIOD_MUTANTS + SIXTH_MUTANTS + P29K_MUTANTS + P29L_MUTANTS + P29M_MUTANTS} mutants)`);
+console.log(`\ncheck-i18n: ${passed} passed, ${failed} failed (${mutants + 5 + ITEM8_MUTANTS + THIRD_MUTANTS + FOURTH_MUTANTS + FIFTH_MUTANTS + PERIOD_MUTANTS + SIXTH_MUTANTS + P29K_MUTANTS + P29L_MUTANTS + P29M_MUTANTS + P29N_MUTANTS} mutants)`);
 if (failed > 0) process.exit(1);

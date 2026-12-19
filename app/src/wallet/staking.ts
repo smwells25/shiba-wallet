@@ -216,25 +216,29 @@ export const LIDO_REQUEST_NOTE =
 /** Oracle silence after which the screen says rewards have stopped (judgement: Lido's report frame is 24 hours on Hoodi). */
 export const LIDO_STALE_REPORT_SECONDS = 7n * 24n * 60n * 60n;
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+// The month names through the string table (slice p29-N); in English exactly the names this list held before.
+const MONTHS: readonly StringId[] = [
+  'staking.month.januaryFull', 'staking.month.februaryFull', 'staking.month.marchFull', 'staking.month.aprilFull',
+  'staking.month.mayFull', 'staking.month.juneFull', 'staking.month.julyFull', 'staking.month.augustFull',
+  'staking.month.septemberFull', 'staking.month.octoberFull', 'staking.month.novemberFull', 'staking.month.decemberFull',
+];
 
-/** "2 July 2025" (UTC) for a timestamp in seconds. */
+/** "2 July 2025" (UTC) for a timestamp in seconds; in Spanish "2 de julio de 2025". Shown on the Staking screen only. */
 export function utcDate(seconds: bigint): string {
   const d = new Date(Number(seconds) * 1000);
-  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  return t('staking.date.dayMonthYear', { day: d.getUTCDate(), month: t(MONTHS[d.getUTCMonth()]), year: d.getUTCFullYear() });
 }
 
 /** The "deprecated, no rewards" line for a Lido deployment, or null when neither applies. */
 export function lidoHonestyLine(deployment: LidoDeployment, lastReportTime: bigint, nowSeconds: bigint): string | null {
   const stale = nowSeconds - lastReportTime > LIDO_STALE_REPORT_SECONDS;
   const parts: string[] = [];
+  // Through the string table (slice p29-N); in English exactly the sentences built here before.
   if (deployment.status === 'deprecated') {
-    parts.push('Lido calls its deployment on this network deprecated.');
+    parts.push(t('staking.lido.deprecatedDeployment'));
   }
   if (stale) {
-    parts.push(
-      `Test stETH here does not earn rewards: Lido’s oracle has not reported since ${utcDate(lastReportTime)}.`,
-    );
+    parts.push(t('staking.lido.noRewardsSince', { date: utcDate(lastReportTime) }));
   }
   return parts.length > 0 ? parts.join(' ') : null;
 }

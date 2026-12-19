@@ -284,7 +284,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
   }, []);
 
   useEffect(() => {
-    navigation.setOptions({ title: COLD_SIGN_SCREEN_TITLE });
+    navigation.setOptions({ title: localize(COLD_SIGN_SCREEN_TITLE) });
   }, [navigation]);
 
   // The active network's tracked tokens (the same list the Send screen reads).

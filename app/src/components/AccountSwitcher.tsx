@@ -93,7 +93,8 @@ export function AccountSwitcher({ onManage, onImportKey }: { onManage: () => voi
   const [announcer] = useState<OverflowAnnouncer>(() =>
     createOverflowAnnouncer({
       message: SWITCHER_SCROLL_HINT,
-      announce: (message) => AccessibilityInfo.announceForAccessibility(message),
+      // The hint is announced in the active language (slice p29-N); the announcer keeps the English constant.
+      announce: (message) => AccessibilityInfo.announceForAccessibility(localize(message)),
       schedule: (run, ms) => setTimeout(run, ms),
       cancel: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
     }),
@@ -258,7 +259,7 @@ export function AccountSwitcher({ onManage, onImportKey }: { onManage: () => voi
                   <Text style={[styles.hint, { color: theme.textMuted }]}>
                     {accountsBackupHint(anyImported, { watchOnly: anyWatched, multisig: anyMultisig })}
                     {anyWatched ? ` ${localize(WATCH_ONLY_LIST_HINT)}` : ''}
-                    {anyMultisig ? ` ${MULTISIG_LIST_HINT}` : ''} <T>To watch an address, use Manage accounts.</T>
+                    {anyMultisig ? ` ${localize(MULTISIG_LIST_HINT)}` : ''} <T>To watch an address, use Manage accounts.</T>
                   </Text>
                 ) : null}
               </View>
@@ -348,7 +349,7 @@ export function AccountSwitcher({ onManage, onImportKey }: { onManage: () => voi
             return (
               <View collapsable={false} accessibilityLiveRegion="polite" style={overflows ? null : styles.liveRegionIdle}>
                 {overflows ? (
-                  <Text style={[styles.scrollHint, { color: theme.textMuted }]}>{SWITCHER_SCROLL_HINT}</Text>
+                  <Text style={[styles.scrollHint, { color: theme.textMuted }]}><T>{SWITCHER_SCROLL_HINT}</T></Text>
                 ) : null}
               </View>
             );

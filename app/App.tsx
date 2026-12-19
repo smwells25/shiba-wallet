@@ -318,17 +318,17 @@ function Root() {
             <Stack.Screen
               name="Backup"
               component={BackupScreen}
-              options={{ title: 'Back up' }}
+              options={{ title: tx('Back up') }}
             />
             <Stack.Screen
               name="ConfirmBackup"
               component={ConfirmBackupScreen}
-              options={{ title: 'Confirm' }}
+              options={{ title: tx('Confirm') }}
             />
             <Stack.Screen
               name="Import"
               component={ImportScreen}
-              options={{ title: 'Import' }}
+              options={{ title: tx('Import') }}
             />
           </>
         ) : (
@@ -359,56 +359,56 @@ function Root() {
             <Stack.Screen
               name="Connections"
               component={ConnectionsScreen}
-              options={{ title: 'Connected apps' }}
+              options={{ title: tx('Connected apps') }}
             />
             <Stack.Screen name="Contacts" component={ContactsScreen} />
-            <Stack.Screen name="Nfts" component={NftsScreen} options={{ title: 'NFTs' }} />
+            <Stack.Screen name="Nfts" component={NftsScreen} options={{ title: tx('NFTs') }} />
             <Stack.Screen name="NftDetail" component={NftDetailScreen} options={{ title: 'NFT' }} />
             <Stack.Screen
               name="Approvals"
               component={ApprovalsScreen}
-              options={{ title: 'Token approvals' }}
+              options={{ title: tx('Token approvals') }}
             />
             <Stack.Screen
               name="UpgradeAccount"
               component={UpgradeAccountScreen}
-              options={{ title: 'Upgrade this account' }}
+              options={{ title: tx('Upgrade this account') }}
             />
-            <Stack.Screen name="Sessions" component={SessionsScreen} options={{ title: 'Sessions' }} />
-            <Stack.Screen name="Guardians" component={GuardiansScreen} options={{ title: 'Guardians' }} />
+            <Stack.Screen name="Sessions" component={SessionsScreen} options={{ title: tx('Sessions') }} />
+            <Stack.Screen name="Guardians" component={GuardiansScreen} options={{ title: tx('Guardians') }} />
             <Stack.Screen
               name="RecoverAccount"
               component={RecoverAccountScreen}
-              options={{ title: 'Recover an account' }}
+              options={{ title: tx('Recover an account') }}
             />
             <Stack.Screen
               name="ApproveRecovery"
               component={ApproveRecoveryScreen}
-              options={{ title: 'Approve a recovery' }}
+              options={{ title: tx('Approve a recovery') }}
             />
-            <Stack.Screen name="Passkey" component={PasskeyScreen} options={{ title: 'Passkey' }} />
-            <Stack.Screen name="OwnerRotation" component={OwnerRotationScreen} options={{ title: 'Change owner' }} />
-            <Stack.Screen name="Inheritance" component={InheritanceScreen} options={{ title: 'Inheritance (demonstration)' }} />
-            <Stack.Screen name="ProveOwnership" component={ProveOwnershipScreen} options={{ title: 'Prove ownership' }} />
+            <Stack.Screen name="Passkey" component={PasskeyScreen} options={{ title: tx('Passkey') }} />
+            <Stack.Screen name="OwnerRotation" component={OwnerRotationScreen} options={{ title: tx('Change owner') }} />
+            <Stack.Screen name="Inheritance" component={InheritanceScreen} options={{ title: tx('Inheritance (demonstration)') }} />
+            <Stack.Screen name="ProveOwnership" component={ProveOwnershipScreen} options={{ title: tx('Prove ownership') }} />
             <Stack.Screen
               name="SpendingLimits"
               component={SpendingLimitsScreen}
-              options={{ title: 'Spending limits' }}
+              options={{ title: tx('Spending limits') }}
             />
-            <Stack.Screen name="ImportKey" component={ImportKeyScreen} options={{ title: 'Import a private key' }} />
+            <Stack.Screen name="ImportKey" component={ImportKeyScreen} options={{ title: tx('Import a private key') }} />
             {/* The in-app browser (feature 79): outside the watch-only allow list. */}
-            <Stack.Screen name="Apps" component={BrowserScreen} options={{ title: 'Apps (test networks)' }} />
-            <Stack.Screen name="Multisig" component={MultisigScreen} options={{ title: 'Multi-signature accounts' }} />
-            <Stack.Screen name="Staking" component={StakingScreen} options={{ title: 'Staking (test networks)' }} />
+            <Stack.Screen name="Apps" component={BrowserScreen} options={{ title: tx('Apps (test networks)') }} />
+            <Stack.Screen name="Multisig" component={MultisigScreen} options={{ title: tx('Multi-signature accounts') }} />
+            <Stack.Screen name="Staking" component={StakingScreen} options={{ title: tx('Staking (test networks)') }} />
             <Stack.Screen name="Bridge" component={BridgeScreen} options={{ title: 'Bridge (test networks)' }} />
-            <Stack.Screen name="Portfolio" component={PortfolioScreen} options={{ title: 'Portfolio' }} />
-            <Stack.Screen name="Insights" component={InsightsScreen} options={{ title: 'Risk overview' }} />
-            <Stack.Screen name="PriceAlerts" component={PriceAlertsScreen} options={{ title: 'Price alerts' }} />
+            <Stack.Screen name="Portfolio" component={PortfolioScreen} options={{ title: tx('Portfolio') }} />
+            <Stack.Screen name="Insights" component={InsightsScreen} options={{ title: tx('Risk overview') }} />
+            <Stack.Screen name="PriceAlerts" component={PriceAlertsScreen} options={{ title: tx('Price alerts') }} />
             <Stack.Screen name="ColdSign" component={ColdSignScreen} options={{ title: 'Send with an off-line signer' }} />
-            <Stack.Screen name="Handle" component={HandleScreen} options={{ title: 'Wallet handle (ENS)' }} />
+            <Stack.Screen name="Handle" component={HandleScreen} options={{ title: tx('Wallet handle (ENS)') }} />
             <Stack.Screen name="Lend" component={LendScreen} options={{ title: 'Lend (test networks)' }} />
-            <Stack.Screen name="SolanaTokens" component={SolanaTokensScreen} options={{ title: 'Solana tokens' }} />
-            <Stack.Screen name="SolanaTokenSend" component={SolanaTokenSendScreen} options={{ title: 'Send token' }} />
+            <Stack.Screen name="SolanaTokens" component={SolanaTokensScreen} options={{ title: tx('Solana tokens') }} />
+            <Stack.Screen name="SolanaTokenSend" component={SolanaTokenSendScreen} options={{ title: tx('Send token') }} />
             <Stack.Screen name="Inbox" component={InboxScreen} options={{ title: 'Inbox' }} />
           </>
         )}

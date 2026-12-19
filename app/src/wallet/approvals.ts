@@ -136,7 +136,8 @@ export const NFT_UNCONFIGURED_NOTE =
 
 /** The scope sentence for the active network. */
 export function approvalsScopeNote(testnet: boolean): string {
-  return testnet ? TESTNET_APPROVALS_SCOPE_NOTE : APPROVALS_SCOPE_NOTE;
+  // Through the string table (slice p29-N); in English exactly the two constants above.
+  return testnet ? t('approvals.scope.testnetChecked') : t('approvals.scope.trackedOnly');
 }
 
 /**
@@ -167,21 +168,11 @@ export function testnetTokensNote(networkLabel: string, known: readonly Approval
  */
 export function nothingToCheckNote(options: { testnet: boolean; nftIndexerConfigured: boolean }): string {
   const { testnet, nftIndexerConfigured } = options;
+  // Through the string table (slice p29-N); in English exactly the four sentences this function built before.
   if (testnet) {
-    return nftIndexerConfigured
-      ? 'There is nothing to check yet: you track no tokens on this test network, the wallet knows ' +
-          'none here, and your NFT gallery lists no collections. Add tokens in Manage tokens and the ' +
-          'approvals you granted on them will be listed here.'
-      : 'There is nothing to check yet: you track no tokens on this test network and the wallet ' +
-          'knows none here. Add tokens in Manage tokens, or configure an NFT indexer (Settings → NFT ' +
-          'indexer) to include NFT collections.';
+    return nftIndexerConfigured ? t('approvals.empty.testnetWithIndexer') : t('approvals.empty.testnetNoIndexer');
   }
-  return nftIndexerConfigured
-    ? 'There is nothing to check yet: you track no tokens on this network and your NFT gallery ' +
-        'lists no collections. Add tokens in Manage tokens and the approvals you granted on them ' +
-        'will be listed here.'
-    : 'There is nothing to check yet: add tokens in Manage tokens, or configure an NFT indexer ' +
-        '(Settings → NFT indexer), and the approvals you granted on them will be listed here.';
+  return nftIndexerConfigured ? t('approvals.empty.mainnetWithIndexer') : t('approvals.empty.mainnetNoIndexer');
 }
 export const ZERO_FIRST_NOTE =
   'Tether USD only lets an allowance change from one non-zero amount to another after it has ' +
@@ -482,12 +473,16 @@ export function scannedBlockCount(scan: ApprovalScan): bigint {
 /** "Searched blocks A–B (the last N blocks, about D days)." or the nothing-scanned sentence. */
 export function scannedRangeNote(scan: ApprovalScan): string {
   const count = scannedBlockCount(scan);
-  if (count <= 0n) return 'No blocks could be searched yet.';
-  return (
-    `Searched approval events in blocks ${scan.scannedFromBlock}–${scan.headBlock} ` +
-    `(the last ${groupThousands(count.toString())} blocks, ${approxDuration(count, scan.chainCaip2)}).` +
-    (scan.exhausted ? ' That is the whole history of this network.' : '')
-  );
+  // Through the string table (slice p29-N); in English exactly the sentences built here before. The block
+  // numbers and the count go in as they are.
+  if (count <= 0n) return t('approvals.range.noneSearched');
+  const searched = t('approvals.range.searchedBlocks', {
+    from: scan.scannedFromBlock.toString(),
+    to: scan.headBlock.toString(),
+    count: groupThousands(count.toString()),
+    duration: approxDuration(count, scan.chainCaip2),
+  });
+  return scan.exhausted ? `${searched} ${t('approvals.range.wholeHistory')}` : searched;
 }
 
 /**
@@ -501,16 +496,16 @@ export function scannedRangeNote(scan: ApprovalScan): string {
 export function refusedNote(scan: ApprovalScan, options: { alternateAvailable?: boolean } = {}): string | null {
   if (!scan.refused) return null;
   const reason = sanitizeEndpointMessage(scan.refused.message);
-  return (
-    `This RPC endpoint refused to search older blocks (${scan.refused.fromBlock}–` +
-    `${scan.refused.toBlock})${reason ? ` (${reason.replace(/\.$/, '')})` : ''}. Approvals ` +
-    'granted before the searched range are NOT shown. Free public endpoints keep only recent ' +
-    'logs; ' +
-    (options.alternateAvailable
-      ? 'you can try the search with another built-in endpoint below, or set an archive-capable ' +
-        'endpoint (Settings → Network endpoints) to search further back.'
-      : 'an archive-capable endpoint (Settings → Network endpoints) can search further back.')
-  );
+  // Through the string table (slice p29-N); in English exactly the warning built here before. The endpoint's
+  // own reason is shown as sanitizeEndpointMessage returns it, without its final full stop.
+  const params = {
+    from: scan.refused.fromBlock.toString(),
+    to: scan.refused.toBlock.toString(),
+    advice: options.alternateAvailable ? t('approvals.refused.adviceAlternate') : t('approvals.refused.adviceArchive'),
+  };
+  return reason
+    ? t('approvals.refused.olderWithReason', { ...params, reason: reason.replace(/\.$/, '') })
+    : t('approvals.refused.olderBlocks', params);
 }
 
 /** Button title for the alternate-endpoint search. */
@@ -518,10 +513,8 @@ export const SEARCH_OLDER_ELSEWHERE_TITLE = 'Search older with another endpoint'
 
 /** Note after the alternate endpoint answered (or refused) the older search. */
 export function alternateSearchNote(host: string, refusedAgain: boolean): string {
-  return refusedAgain
-    ? `The other built-in endpoint (${host}) also refused to search further back.`
-    : `Older blocks were searched through another built-in endpoint (${host}). Current allowances ` +
-        'are still read live.';
+  // Through the string table (slice p29-N); in English exactly the two sentences built here before.
+  return refusedAgain ? t('approvals.alternate.refusedAgain', { host }) : t('approvals.alternate.searchedOlder', { host });
 }
 
 // ---------------------------------------------------------------------------

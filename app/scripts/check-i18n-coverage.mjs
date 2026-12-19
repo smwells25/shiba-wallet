@@ -10,9 +10,17 @@
 //     and reads that file (which text it pins was found by migrating the text and watching that suite fail);
 //   - every text a `<T>{…}</T>` expression can render — a string literal, or a string constant exported by another
 //     module, in any branch of a conditional — is an English table entry, so <T> really translates it;
+//   - every header title App.tsx gives a route (options={{ title: … }}) is tx('…') of an English entry, or one of the
+//     few literals listed in APP_TITLE_LITERALS below with its reason; a literal pinned by an older suite is listed
+//     only when that suite pins it in App.tsx and the route's own screen sets its title through the accessor, so the
+//     header the user sees is translated anyway (slice p29-N);
+//   - no screen sets its header title to a bare constant (navigation.setOptions({ title: SOME_CONSTANT })): the three
+//     screens that did (Connections, Inheritance, Cold signing) were the English headers the device pass p29-emu2
+//     found, and they now pass the constant through localize (slice p29-N);
 //   - the mutants below are caught: a planted JSX text, a planted text attribute, a planted Alert, a planted template,
-//     a <T>{CONSTANT}</T> whose constant is not an entry, a removed allow-list entry and a stale one; and a planted
-//     text wrapped in <T> (the negative control) is not reported.
+//     a <T>{CONSTANT}</T> whose constant is not an entry, a removed allow-list entry and a stale one, an App.tsx title
+//     left as a bare literal, and a screen title set to a bare constant; and a planted text wrapped in <T> (the
+//     negative control) is not reported.
 //
 // What it cannot see (so a clean run is not proof that every screen is in Spanish):
 //   - sentences built inside functions and returned (a helper in the screen file, or a wallet or config module that
@@ -22,7 +30,8 @@
 //     inside a template literal;
 //   - the message of an error thrown with `new Error('…')` and later shown through `e.message`;
 //   - text that reaches a screen through a prop of an unusual name, or through navigation params;
-//   - files outside app/src/screens and app/src/components (App.tsx's header titles, src/components.tsx);
+//   - files outside app/src/screens and app/src/components (src/components.tsx; of App.tsx only the route titles are
+//     read), and header titles a screen builds in a variable or a function (SendScreen's, Solana token send's);
 //   - whether the Spanish is right: every Spanish string is an unreviewed draft.
 import { readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -171,6 +180,73 @@ async function tExpressionProblems(override = {}) {
     resolved > 20 && bad.length === 0, bad.slice(0, 5).join('; '));
 }
 
+// Slice p29-N: the header titles. The device pass p29-emu2 saw most App.tsx titles in English: App.tsx is outside the
+// scan, and its literal titles never went through the accessor (the headers that did show Spanish were the routes
+// whose screen sets its own title through it).
+console.log('check-i18n-coverage: header titles (App.tsx and navigation.setOptions)');
+// The App.tsx route titles that stay literals, by route: the reason, and for "pinned by check-X" the screen file that
+// sets the title the user sees through the accessor.
+const APP_TITLE_LITERALS = {
+  'Shiba Wallet': { reason: 'brand' },
+  NFT: { reason: 'same in Spanish' },
+  'Bridge (test networks)': { reason: 'pinned by check-bridge', screen: 'src/screens/BridgeScreen.tsx' },
+  'Send with an off-line signer': { reason: 'pinned by check-cold-signing', screen: 'src/screens/ColdSignScreen.tsx' },
+  'Lend (test networks)': { reason: 'pinned by check-lending', screen: 'src/screens/LendScreen.tsx' },
+  Inbox: { reason: 'pinned by check-inbox', screen: 'src/screens/InboxScreen.tsx' },
+};
+/** Every `title:` of an object literal in App.tsx: [kind, text] where kind is 'tx', 'literal' or 'other'. */
+function appTitles(src) {
+  const sf = ts.createSourceFile('App.tsx', src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const out = [];
+  (function visit(n) {
+    if (ts.isPropertyAssignment(n) && n.name.getText(sf) === 'title' && ts.isObjectLiteralExpression(n.parent)) {
+      const v = n.initializer;
+      if (ts.isStringLiteral(v) || ts.isNoSubstitutionTemplateLiteral(v)) out.push(['literal', v.text]);
+      else if (ts.isCallExpression(v) && v.expression.getText(sf) === 'tx' && v.arguments.length === 1 && ts.isStringLiteral(v.arguments[0])) out.push(['tx', v.arguments[0].text]);
+      else out.push(['other', v.getText(sf)]);
+    }
+    ts.forEachChild(n, visit);
+  })(sf);
+  return out;
+}
+const SET_TITLE_ACCESSOR = /navigation\.setOptions\(\{ title: [^\n]*\b(?:t|tx|localize)\(/;
+function appTitleProblems(src, read = (f) => readFileSync(join(APP, f), 'utf8')) {
+  const bad = [];
+  for (const [kind, text] of appTitles(src)) {
+    if (kind === 'tx') {
+      if (!isEntry(text)) bad.push(`tx('${text}') is not an English entry`);
+    } else if (kind === 'literal') {
+      const listed = APP_TITLE_LITERALS[text];
+      if (!listed) bad.push(`'${text}' is a bare literal`);
+      else if (listed.screen) {
+        const suite = listed.reason.replace('pinned by ', '');
+        if (!read(`scripts/${suite}.mjs`).includes(`title: '${text}'`) && !read(`scripts/${suite}.mjs`).includes(`title: \\'${text}\\'`)) bad.push(`'${text}': ${suite} does not pin it`);
+        if (!SET_TITLE_ACCESSOR.test(read(listed.screen))) bad.push(`'${text}': ${listed.screen} does not set its title through the accessor`);
+      }
+    } else bad.push(`title: ${text}`);
+  }
+  return bad;
+}
+/** Screens that set their header title to a bare constant (an upper-case name, not passed through the accessor). */
+function bareTitleConstants(overrides = {}) {
+  const bad = [];
+  for (const file of coverageFiles(APP)) {
+    const src = overrides[file] ?? readFileSync(join(APP, file), 'utf8');
+    for (const m of src.matchAll(/navigation\.setOptions\(\{ title: ([A-Z][A-Z0-9_]*) \}\)/g)) bad.push(`${file}: ${m[1]}`);
+  }
+  return bad;
+}
+const appSrc = readFileSync(join(APP, 'App.tsx'), 'utf8');
+{
+  const titles = appTitles(appSrc);
+  const bad = appTitleProblems(appSrc);
+  check(`every App.tsx route title is tx() of an English entry or a listed literal (${titles.filter(([k]) => k === 'tx').length} through tx, ${titles.filter(([k]) => k === 'literal').length} listed literals)`,
+    titles.length >= 30 && bad.length === 0 && Object.values(APP_TITLE_LITERALS).every((l) => REASON.test(l.reason)), bad.join('; '));
+  check('…every listed literal is still an App.tsx title (none is stale)', Object.keys(APP_TITLE_LITERALS).every((x) => titles.some(([k, t]) => k === 'literal' && t === x)));
+  const bare = bareTitleConstants();
+  check('no screen sets its header title to a bare constant (each goes through t, tx or localize)', bare.length === 0, bare.join('; '));
+}
+
 // Mutants: the same checks, run on planted copies of one screen and on broken copies of the allow-list.
 console.log('check-i18n-coverage: mutants');
 {
@@ -193,6 +269,21 @@ console.log('check-i18n-coverage: mutants');
     problems(findings, ALLOW.entries.filter((e) => e !== someEntry)).unlisted.some((f) => f.file === someEntry[0] && f.text === someEntry[1]));
   caught('a stale allow-list entry (a text the scan does not find) is refused',
     problems(findings, [...ALLOW.entries, [FILE, 'A text that is not in this file', 'not migrated in p29-K']]).stale.length === 1);
+}
+// Slice p29-N: the header-title mutants.
+{
+  caught('an App.tsx title left as a bare literal is reported (Portfolio)',
+    appTitleProblems(appSrc.replace("options={{ title: tx('Portfolio') }}", "options={{ title: 'Portfolio' }}")).some((x) => x.includes("'Portfolio' is a bare literal")));
+  caught('an App.tsx title through tx() of a text that is not an entry is reported',
+    appTitleProblems(appSrc.replace("tx('Portfolio')", "tx('Portfolio overview')")).some((x) => x.includes('Portfolio overview')));
+  caught('a pinned App.tsx literal whose screen sets its title without the accessor is reported (Bridge)',
+    appTitleProblems(appSrc, (f) => {
+      const s = readFileSync(join(APP, f), 'utf8');
+      return f === 'src/screens/BridgeScreen.tsx' ? s.replace("navigation.setOptions({ title: tx('Bridge (test networks)') });", "navigation.setOptions({ title: 'Bridge (test networks)' });") : s;
+    }).some((x) => x.includes('BridgeScreen.tsx does not set')));
+  const conn = 'src/screens/ConnectionsScreen.tsx';
+  caught('a screen title set to a bare constant again is reported (Connections)',
+    bareTitleConstants({ [conn]: readFileSync(join(APP, conn), 'utf8').replace('setOptions({ title: localize(CONNECTIONS_SCREEN_TITLE) })', 'setOptions({ title: CONNECTIONS_SCREEN_TITLE })') }).includes(`${conn}: CONNECTIONS_SCREEN_TITLE`));
 }
 check(`at least six mutants, all caught (${mutantsCaught} of ${mutants})`, mutants >= 6 && mutantsCaught === mutants);
 
