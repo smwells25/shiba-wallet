@@ -14,7 +14,9 @@ until phase 29 closed, which it did on 2026-12-19. The plan's second step,
 the threat analysis of shapes A, B and C, was done on 2026-12-19 and is
 docs/PERSONAL_AGENT_THREATS.md; three statements of this document that it
 found too strong were corrected the same day (section 1 item 4, shape C in
-section 7, and two rows of section 8). This document says what the protocol
+section 7, and two rows of section 8). The plan's third step, the
+prototype, was done on 2026-12-19 in three slices, the last of which sent
+test-network transactions (section 9, step 3). This document says what the protocol
 is, where a non-custodial smart-account wallet could meet it, what is not
 yet known, and what the evaluation phase should establish.
 
@@ -1002,15 +1004,18 @@ app.
    x402's transaction-proof method, the one its specification says covers
    ERC-4337 accounts, and separately whether the test networks' USDC accepts
    a smart account's signature on the default method, which was not
-   checked. *In progress. Done on 2026-12-19: the community client read at
+   checked. *Done on 2026-12-19: the community client read at
    source and pinned (section 2), and the first slice, shape A, in
    scripts/prototypes/personal-agent/ (the record and its findings are steps
    p30-3a and p30-3b of docs/phases/phase-30.md); and the second slice,
    shapes B and C by read-only simulation against Sepolia's real contracts
    (step p30-3c; its results are section 12 of
    docs/PERSONAL_AGENT_THREATS.md); and the third slice, the script for the
-   live run of shapes B and C, checked in its dry run (step p30-3d). No
-   transaction has been sent.*
+   live run of shapes B and C, checked in its dry run (step p30-3d); and
+   the live run itself on Ethereum Sepolia through ZeroDev's bundler, with
+   a throwaway account and 0.0024 test ETH (step p30-3e; its results are
+   section 13 of docs/PERSONAL_AGENT_THREATS.md). No company, no hosted
+   component and no real money were involved.*
 4. **The go or no-go document**, with a recommendation per shape, the new
    feature-universe row and, if the result supports it, the outline of a
    proposal that could be made upstream.

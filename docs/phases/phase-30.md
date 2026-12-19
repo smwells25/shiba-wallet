@@ -500,9 +500,109 @@ Chairperson before anything leaves the project.
       a space that garbled on a second pass; stand-in estimates large
       enough to trip the fee budget; a simulated eth_estimateGas that
       returned gas used, so the revoke ran out of gas; eth_simulateV1's
-      synthetic transfer logs counted as receipt logs; a README claim of
+      synthetic transfer logs counted as receipt logs (this one was not
+      a slip but the mistake: the logs are real, see step p30-3e); a
+      README claim of
       "about ten minutes" with nothing measured. One was a design flaw:
       the session operation after the revoke was attempted before the
       rate limit's next slot, so its refusal was the rate limit's and
       proved nothing about the revoke; it now waits for the slot and the
       run expects a refusal that is not AA22.
+
+- [x] Step p30-3e — THE PROTOTYPE, THE LIVE RUN OF SHAPES B AND C (plan
+      step 3; 2026-12-19; Ethereum Sepolia only; run by the CTO from the
+      main checkout at 68adeae with the engine built there; ZeroDev's
+      bundler; a throwaway phrase made by the script's new-phrase mode in
+      the session scratchpad and deleted after the run; the dev phrase
+      was used only by scripts/testnet/fund.mjs to fund it).
+      FUNDS: fund.mjs sent 0.0023 test ETH to the throwaway account
+      0x941c77dEA70bBa874dc5d50f27Bc81a588A0D639 and 0.0001 to its owner
+      address 0x260d842fE80dE293a967534380E317751a287674 from the dev
+      address (both first priced with FUND_DRY_RUN=1; blocks 12370587 and
+      12370588; balance deltas exact). The sweep returned
+      0.002049999181009686 test ETH to the dev address. Not returned, and
+      not recoverable now that the phrase is deleted: 0.00025 at the
+      throwaway payee, about 0.0001 at the throwaway owner, dust at the
+      account. Fees of the run itself: 151,648,230 wei.
+      RESULT, steps 1 to 9 all completed; 29 of 30 expectations met, and
+      the one not met was the script's mistake (below).
+      (2) Shape B: one owner-signed operation deployed the account and
+      paid 0.0001 test ETH to the payee (transaction 0x23daf30a…1ff216,
+      block 12370592, 1,120,859 gas, included 25 s after submission). The
+      approval signed before deployment verified through ERC-1271 after
+      it. x402's transaction-proof binding over the real hash: ecrecover
+      fails (the signature is 86 bytes), isValidSignature returns
+      0x1626ba7e, a binding with ten times the amount returns 0xffffffff.
+      The top-level check cannot match (the transaction is from the
+      bundler 0x21196f1d…546ad7 to the EntryPoint with value 0). Trace
+      methods: ethereum-sepolia-rpc.publicnode.com answers -32601 to
+      debug_traceTransaction and trace_transaction,
+      sepolia.gateway.tenderly.co answers -32005 "rate limit exceeded".
+      (3) Install of the mandate (permission 0x1f7741d6, four policies,
+      the agent's in-memory key as signer): 2,982,344 gas, block 12370596,
+      38 s; read back correct.
+      (4) The agent's payment of 0.00005: included in block 12370604 in
+      10 s; the rate limit counted one and moved its slot; the gas policy
+      charged 32,771,566 wei (declared gas times declared fee) where the
+      account paid 12,000,879.
+      (5) Forbidden attempts, none included: a second operation in the
+      same period PASSED the bundler's estimate, was signed by the
+      agent's key and was refused at eth_sendUserOperation with
+      "UserOperation reverted with reason: AA22 expired or not due"; over
+      the cap, refused at the estimate, "AA23 reverted 0x7b5812d4"
+      (CallViolatesValueRule); another address, refused at the estimate,
+      "AA23 reverted 0x1c49f4d1" (InvalidCallData).
+      (6) THE BATCH: one session operation with two transfers of 0.00005
+      was accepted by the bundler and included (transaction
+      0xde2ee9c9…cbeafb, block 12370609, 10 s); the payee received
+      0.0001 and the rate limit counted ONE operation. The batching gap
+      (PA-C1) is confirmed with a real bundler.
+      (7) The direct revoke: an ordinary transaction from the owner
+      address (0xfc211022…2f39f1, block 12370610, status 1, 229,270 gas,
+      fee 5,731,750 wei); the permission read back as not installed; a
+      session operation made once the next slot was open was refused at
+      the estimate with "AA23 reverted 0x", not AA22.
+      (8) Sweep: block 12370615, 16 s.
+      The bundler's fee answer (pimlico_getUserOperationGasPrice) was 33
+      wei per gas, later 29, with a priority fee of 2; it does not serve
+      eth_maxPriorityFeePerGas. Operations were quoted at 66 and 58 wei.
+      Every receipt was re-read on the second node and agreed.
+      THE EXPECTATION NOT MET, AND WHAT IT SHOWED: the script expected no
+      Transfer log in the payment's receipt. The receipt holds three,
+      all emitted by the system address 0xff…fe: the prefund to the
+      EntryPoint, the payment (account to payee, exactly 0.0001) and the
+      EntryPoint's payment to the bundler. They are EIP-7708 logs. The
+      project already knew that Ethereum Sepolia has them since the
+      Glamsterdam upgrade of 2026-10-06 (app/scripts/check-activity.mjs,
+      packages/chains-evm/src/asset-diff.ts); the builder took them for
+      an artefact of eth_simulateV1 and dropped them from the simulated
+      receipts (listed as a fixed slip in step p30-3d, wrongly), and the
+      CTO's review did not catch it. The CTO checked the three receipts
+      by hand on both nodes, and read EIP-7708 at eips.ethereum.org: the
+      emitting address, the topic and the data layout are as observed.
+      Consequence for the evaluation: x402's sentence "Internal ETH
+      transfers leave no log in eth_getTransactionReceipt" does not hold
+      on this network, a facilitator following the specification still
+      needs a trace that neither keyless node serves, and a rule that
+      accepted the EIP-7708 log would need no trace
+      (docs/PERSONAL_AGENT_THREATS.md, section 13 item 6).
+      THE CORRECTION (in the same commit as this entry): the script keeps
+      the 0xff…fe logs in its simulated receipts and expects exactly one
+      EIP-7708 log for the payment and no token Transfer log; the README
+      says so. Checked after the change: self-test 45, dry run 31 of 31.
+      The corrected expectation has not run in live mode; the CTO's hand
+      check of the real receipt found exactly the one log it expects.
+      ALSO OBSERVED: each funding transfer, a plain transfer to an
+      address that did not exist yet, used 204,600 gas. Which rule of the
+      upgrade sets that figure was not looked up.
+      KEPT: the transcript, the funding transcript and the results file,
+      in the git-ignored scripts/prototypes/personal-agent/runs/. The
+      transcript and the results file were searched for uuid-shaped
+      strings and for an unmasked bundler path before anything was
+      printed: none.
+      NOT VERIFIED: a batch larger than two through a bundler; any other
+      bundler or network; a token under a live mandate; the app (the run
+      used the engine and the app's subscription helpers from a script);
+      the sweep's withdrawTo branch; the modes revoke-only and sweep-only
+      and the stop for a forbidden operation that is accepted, none of
+      which was needed.

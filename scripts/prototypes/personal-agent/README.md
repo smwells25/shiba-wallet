@@ -520,11 +520,22 @@ node's answer must equal their hash.
      signature the facilitator's way: `ecrecover` (which cannot match a
      contract), then `isValidSignature` at the latest block. A binding with
      ten times the amount is refused.
-   - For the facilitator's third step, it shows that the receipt carries no
-     `Transfer` log for a native payment. It asks both nodes for
-     `debug_traceTransaction` (callTracer) and `trace_transaction` and
-     records their answers word for word. When a trace is served, it runs
-     the specification's frame rule on it.
+   - For the facilitator's third step, it looks for the payment in the
+     receipt alone. Since the Glamsterdam upgrade (on Ethereum Sepolia
+     since 2026-10-06) every nonzero native transfer, internal calls
+     included, emits a `Transfer`-shaped log from the system address
+     `0xff…fe` (EIP-7708), so the receipt holds one log for the payment,
+     from the account to the payee, of the exact amount. The script
+     expects exactly that log and no token `Transfer` log. The x402
+     specification read here says that internal ETH transfers leave no
+     log and gives no rule for this one, so its third step is still the
+     call trace: the script asks both nodes for `debug_traceTransaction`
+     (callTracer) and `trace_transaction` and records their answers word
+     for word. When a trace is served, it runs the specification's frame
+     rule on it. (The first version of the script expected no log and
+     dropped these logs from its simulated receipts as if they were a
+     simulation artefact. The live run of 2026-12-19 showed the mistake;
+     its transcript records the expectation as not met.)
    - The specification's sentences on internal native transfers are quoted
      and checked verbatim when the pinned x402 folder is present. Without
      the folder they are printed unchecked, and the live run does not

@@ -872,13 +872,23 @@ const SIM_LEAD_SECONDS = 1800;
 const SIM_INCLUSION_SECONDS = 12;
 
 /**
- * eth_simulateV1 may add a synthetic log for each native transfer (the
- * specification's `traceTransfers`, emitted from the ERC-7528 address; the
- * public node used here emitted them from 0xff...fe even when asked not to).
- * A real receipt has no such log, so the simulated receipts drop them and
- * count them for the transcript.
+ * EIP-7708 (on Ethereum Sepolia since the Glamsterdam upgrade of 2026-10-06;
+ * the engine's EIP7708_TRANSFER_LOG_ADDRESS in packages/chains-evm/src/asset-diff.ts):
+ * every nonzero native transfer, internal ones included, emits a
+ * Transfer-shaped log from this system address. These logs are REAL: a
+ * receipt carries them, and so does a simulation on a node that follows the
+ * rule. The first version of this script took them for a simulation artefact
+ * and dropped them; the live run of 2026-12-19 showed the mistake.
  */
-const SYNTHETIC_LOG_ADDRESSES = new Set([NATIVE_ASSET.toLowerCase(), '0xfffffffffffffffffffffffffffffffffffffffe']);
+const EIP7708_SYSTEM_ADDRESS = '0xfffffffffffffffffffffffffffffffffffffffe';
+
+/**
+ * eth_simulateV1 may add a synthetic log for each native transfer when asked
+ * to (the method's `traceTransfers`, emitted from the ERC-7528 address). A
+ * real receipt has no such log, so the simulated receipts drop any and count
+ * them for the transcript. This script asks for none.
+ */
+const SYNTHETIC_LOG_ADDRESSES = new Set([NATIVE_ASSET.toLowerCase()]);
 function withoutSyntheticLogs(logs, sim) {
   const kept = (logs ?? []).filter((l) => !SYNTHETIC_LOG_ADDRESSES.has(String(l.address).toLowerCase()));
   sim.syntheticLogsDropped += (logs ?? []).length - kept.length;
@@ -920,7 +930,7 @@ class SimChain {
   async run(extra) {
     const all = [...this.blocks, ...extra];
     const payload = {
-      // Asked explicitly: no synthetic logs for native transfers (a real receipt has none).
+      // Asked explicitly: no trace-transfer logs from the ERC-7528 address (a real receipt has none). EIP-7708 logs still appear, as on the chain.
       traceTransfers: false,
       blockStateCalls: all.map((b, i) => ({
         blockOverrides: { time: hx(b.time), baseFeePerGas: hx(this.baseFee) },
@@ -1841,8 +1851,21 @@ async function runSequence(ctx) {
   expect('2.toplevel', 'the top-level native check cannot match a bundled payment (tx.from is the bundler, tx.to the EntryPoint, value 0)', !topLevel);
   const transferLogs = (receipt?.logs ?? []).filter((l) => l.topics?.[0]?.toLowerCase() === TRANSFER_EVENT);
   note(`The receipt's logs: ${receipt?.logs?.length ?? 0} in all, ${transferLogs.length} with the Transfer topic${transferLogs.length ? ` (emitted by ${transferLogs.map((l) => `${l.address} topics ${l.topics.slice(1).join(',')}`).join('; ')})` : ''}; the UserOperationEvent says success but names neither payee nor amount.`);
-  if (ctx.dry) simNote(`the simulated receipts so far dropped ${ctx.sim.syntheticLogsDropped} synthetic native-transfer logs that eth_simulateV1 added (from 0xff...fe or the ERC-7528 address); a real receipt has none, which the live run shows.`);
-  expect('2.nolog', 'the receipt alone holds no Transfer log for the native payment', transferLogs.length === 0, `${transferLogs.length} Transfer logs`);
+  if (ctx.dry) simNote(`the simulated receipts so far dropped ${ctx.sim.syntheticLogsDropped} trace-transfer logs from the ERC-7528 address (none is asked for); the logs from 0xff...fe are kept, because a real receipt has them too.`);
+  // EIP-7708: the payment's own log, by the receipt alone.
+  const paymentLogs = transferLogs.filter(
+    (l) =>
+      String(l.address).toLowerCase() === EIP7708_SYSTEM_ADDRESS &&
+      l.topics.length === 3 &&
+      l.topics[1].toLowerCase() === addressWord(account) &&
+      l.topics[2].toLowerCase() === addressWord(payee) &&
+      BigInt(l.data) === PAYMENT_B,
+  );
+  const tokenTransferLogs = transferLogs.filter((l) => String(l.address).toLowerCase() !== EIP7708_SYSTEM_ADDRESS);
+  note(`Of these, ${transferLogs.length - tokenTransferLogs.length} come from the system address 0xff...fe (EIP-7708: a nonzero native transfer emits a Transfer-shaped log, internal calls included) and ${tokenTransferLogs.length} from a contract.`);
+  note('So the sentence quoted above ("Internal ETH transfers leave no log") does not hold on Ethereum Sepolia since the Glamsterdam upgrade. The specification read here gives no rule for this log: its third step for an internal native transfer is still the call trace.');
+  expect('2.eip7708', 'the receipt alone holds exactly one EIP-7708 log for the payment: from the account, to the payee, of exactly 0.0001 test ETH', paymentLogs.length === 1, `${paymentLogs.length} matching of ${transferLogs.length} Transfer logs`);
+  expect('2.notoken', 'the receipt holds no token Transfer log (the payment is native)', tokenTransferLogs.length === 0, `${tokenTransferLogs.length} from contracts`);
   const rule = { payTo: payee, amount: PAYMENT_B, payer: account };
   let traceAnswers = [];
   if (!ctx.dry) {
@@ -1882,9 +1905,9 @@ async function runSequence(ctx) {
   note(
     servedMatch
       ? `A facilitator with ${servedMatch.node}'s ${servedMatch.method} could complete step 3 (a CALL frame account -> payee of the amount, with no reverted ancestor).`
-      : 'No node used here let a facilitator complete step 3 for this payment: the receipt cannot show it and no trace with a matching frame was served.',
+      : 'No node used here let a facilitator complete step 3 as the specification writes it: no trace with a matching frame was served. The receipt\'s EIP-7708 log does show the transfer, but the specification read here has no rule that accepts it.',
   );
-  record('facilitatorStep3', { topLevelMatch: topLevel, transferLogs: transferLogs.length, traces: traceAnswers });
+  record('facilitatorStep3', { topLevelMatch: topLevel, transferLogs: transferLogs.length, eip7708PaymentLogs: paymentLogs.length, tokenTransferLogs: tokenTransferLogs.length, traces: traceAnswers });
 
   // ---- Step 3 -------------------------------------------------------------
   step(3, 'Shape C: install a mandate for a key the agent made in memory');

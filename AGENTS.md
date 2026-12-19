@@ -340,7 +340,7 @@ The plan (the full wording is section 9 of the document):
    isolated folder, never added to the app) as the personal agent, the
    engine signing the approval (shape A) and paying on a test network
    (shape B), and one run of shape C with a session key in the agent's
-   place.
+   place. DONE on 2026-12-19 (entries p30-3a to p30-3e below).
 4. The go or no-go document, with a recommendation per shape, the new
    feature-universe row and, if the result supports it, the outline of a
    proposal that could be made upstream.
@@ -373,3 +373,8 @@ Completed entries (full records in docs/phases/phase-30.md):
   PERSONAL_AGENT_LIVE=1, a throwaway phrase, Sepolia only, value and fee
   caps). Dry run 30 of 30, self-test 45; NOTHING SENT in this entry. No
   keyless node served a trace, which x402's native check needs.
+- p30-3e, the live run on Ethereum Sepolia (throwaway account, 0.0024
+  test ETH, ZeroDev's bundler): the bundler INCLUDED one session
+  operation with two transfers (the batching gap, live); the enforced
+  limits were refused; the owner's direct revoke worked. Receipts carry
+  EIP-7708 logs, which x402's text denies. THREATS section 13.

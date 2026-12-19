@@ -1422,6 +1422,98 @@ bundler does; every statement about AP2, UCP, ERC-7715 and ERC-7710, which
 still rests on PAP (the statements about x402's transaction-proof method
 were checked against the pinned specification files by the prototype).
 
+## 13. What the live run settled (added 2026-12-19)
+
+The third slice of the prototype
+(`scripts/prototypes/personal-agent/live-run.mjs`; the records are steps
+p30-3d and p30-3e of `docs/phases/phase-30.md`) ran the sequence of
+section 12 with real operations on Ethereum Sepolia on 2026-12-19, through
+ZeroDev's bundler, for a throwaway account funded with 0.0023 test ETH.
+Section 12 could say nothing about a bundler or about real inclusion; this
+section does, for this one bundler, this one network and these small
+figures. The mandate was: a native transfer to one payee, at most 0.0001
+test ETH per transfer, three operations, one per 60 seconds, an expiry
+after two hours, the subscription template's default fee budget. The agent
+made its key in memory and signed without the wallet's local checks, so
+only the account and the bundler stood between the key and the funds.
+
+1. **The batch (PA-C1): confirmed with a real bundler.** One session-key
+   operation carrying two in-cap transfers was accepted by the bundler and
+   included (transaction
+   `0xde2ee9c9323cb96049344e319d8f83df47d3058063fdcb9e8a96e17836cbeafb`,
+   block 12370609). The payee received 0.0001 test ETH in an operation
+   that the rate limit counted once, under a rule of one operation per
+   period. So the bundler adds no rule of its own against a batch of two.
+   Not shown: a larger batch through a bundler (section 12 item 1 measured
+   the contracts alone).
+2. **The limits the account enforces were each refused by the bundler,
+   and none was included.** A second operation in the same period passed
+   the bundler's estimate, was signed by the agent's key and was refused
+   at submission with "AA22 expired or not due", the order phase 12
+   recorded. A transfer one wei over the cap and a transfer to another
+   address were refused at the estimate (AA23 with `CallViolatesValueRule`
+   and with `InvalidCallData`). The session nonce and both balances were
+   unchanged afterwards.
+3. **The owner's direct revoke works on the chain, with no bundler.** An
+   ordinary transaction from the owner address to the account
+   (`uninstallValidation`, 229,270 gas,
+   `0xfc21102260df6294da1c1339af80fdaecdf1b2cc30536a922cbdad992a2f39f1`,
+   block 12370610) removed the permission; it read back as not installed.
+   A session operation made after it, once the rate limit's next slot was
+   open so that timing could not be the cause, was refused with "AA23
+   reverted". This is the path that does not wait behind the lane guard
+   (PA-C4 and section 7.4). Its cost is that the owner address needs
+   test ETH of its own. The app does not offer this path.
+4. **The fee budget is charged as section 12 item 2 describes.** For the
+   first session operation the gas policy charged 32,771,566 wei, which is
+   the declared limits (565,027 gas) times the declared fee (58 wei), and
+   not the 12,000,879 wei the account paid.
+5. **Shape B: a payment and its proof.** One owner-signed operation
+   deployed the account and paid 0.0001 test ETH
+   (`0x23daf30a48c8367fdbe9d13fa637367a46d4778ddfe5322b05b4a64f601ff216`,
+   block 12370592). The approval that the account had signed before it
+   existed (an ERC-6492 envelope) verified through ERC-1271 afterwards.
+   x402's `transaction-proof` binding over the real transaction hash,
+   signed as the account, failed `ecrecover` and passed
+   `isValidSignature`; the same signature over a binding with ten times
+   the amount was refused. The top-level check cannot match: the
+   transaction is the bundler's, to the EntryPoint, with value 0.
+6. **The receipt does show an internal native transfer on this network,
+   which the x402 specification read here says it cannot.** Since the
+   Glamsterdam upgrade (on Ethereum Sepolia since 2026-10-06; the app
+   already handles it, `app/scripts/check-activity.mjs`), EIP-7708 makes
+   every nonzero native transfer, internal calls included, emit a
+   `Transfer`-shaped log from the system address `0xff…fe`. The payment's
+   receipt holds one such log, from the account to the payee, of exactly
+   the amount; both nodes return it. The specification's sentence
+   "Internal ETH transfers leave no log in `eth_getTransactionReceipt`"
+   therefore does not hold there, and its rule for such a payment, a call
+   trace, could not be met on either keyless node used: one answers that
+   the trace methods do not exist, the other "rate limit exceeded". A
+   rule that accepted the EIP-7708 log would let any node's receipt
+   settle the third step on networks that have the upgrade. The
+   specification has no such rule. It would also have to say what a
+   receipt with several matching logs means: the batch of item 1 shows
+   two logs of 0.00005 test ETH to the same payee in one transaction.
+   This is a candidate remark for x402, not for the Personal Agent
+   Protocol, and nothing is sent anywhere without the Chairperson. The
+   prototype first had this wrong: it took these logs for a simulation
+   artefact, dropped them from the dry run and expected none. The live
+   run showed the mistake, and the script and its README were corrected.
+7. **Figures.** Five operations and one transaction cost 151,648,230 wei
+   in fees in all, about 0.00000000015 test ETH. The bundler's own fee
+   answer was 33 wei per gas, later 29; the operations were quoted at 66
+   and 58. Inclusion took between 10 and 38 seconds from submission to
+   the bundler's receipt. Every receipt was re-read on a second node and
+   agreed.
+
+Not shown by the live run: any bundler other than ZeroDev's, any network
+other than Ethereum Sepolia, a token (the mandate was for native test
+ETH; the USDC and ERC-3009 results of section 12 remain simulations), a
+batch larger than two through a bundler, and the wallet app itself (the
+run used the engine and the app's subscription helpers from a script).
+The conclusions of sections 7 and 8 stand.
+
 ## Appendix A. Terms
 
 - **Account (smart account):** the user's Kernel v3.3 contract account,
