@@ -1275,7 +1275,7 @@ export function SendScreen({ route, navigation }: Props) {
     if (nftMode) {
       setRequestLines(null);
       setRequestError(
-        'This is a payment request, which cannot fill in an NFT send. Open Send from the Home screen to pay it.',
+        tx('This is a payment request, which cannot fill in an NFT send. Open Send from the Home screen to pay it.'),
       );
       return true;
     }
@@ -1332,7 +1332,7 @@ export function SendScreen({ route, navigation }: Props) {
         setFormError(
           nameView?.status === 'refused'
             ? NAME_NOT_USABLE_SENTENCE
-            : 'Wait until the name has been looked up and its address is shown.',
+            : tx('Wait until the name has been looked up and its address is shown.'),
         );
         return;
       }
@@ -1375,7 +1375,7 @@ export function SendScreen({ route, navigation }: Props) {
       reviewedName = { name: shown.name, address: shown.address, registryLabel: shown.registryLabel };
     }
     if (!validation?.ok) {
-      setFormError(validation ? validation.error : 'Enter a recipient address.');
+      setFormError(validation ? validation.error : tx('Enter a recipient address.'));
       return;
     }
     let amount: bigint;
@@ -1384,7 +1384,7 @@ export function SendScreen({ route, navigation }: Props) {
         ? parseNftAmount(amountText, nft.standard, nft.indexedBalance)
         : parseAmount();
     } catch (e) {
-      setFormError(e instanceof Error ? e.message : 'Invalid amount.');
+      setFormError(e instanceof Error ? e.message : tx('Invalid amount.'));
       return;
     }
     setPhase('quoting');
@@ -2702,8 +2702,8 @@ export function SendScreen({ route, navigation }: Props) {
         >
           <Text style={[styles.overrideLabel, { color: theme.text }]}>{nftParams.name}</Text>
           <Text style={[styles.hint, { color: theme.textMuted }]}>
-            {nftParams.collection} · {standardLabel(nft.standard)} · contract{' '}
-            {nft.contract.slice(0, 10)}…{nft.contract.slice(-8)} · token ID{' '}
+            {nftParams.collection} · {standardLabel(nft.standard)} · {tx('contract')}{' '}
+            {nft.contract.slice(0, 10)}…{nft.contract.slice(-8)} · {tx('token ID')}{' '}
             {nft.tokenId.toString()}
           </Text>
           <Text style={[styles.hint, { color: theme.textMuted }]}>

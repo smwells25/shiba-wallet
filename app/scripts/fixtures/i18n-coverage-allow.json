@@ -1,0 +1,5615 @@
+{
+ "about": "The one allow-list of scripts/check-i18n-coverage.mjs (phase 29 item 5, slice p29-K). Each entry is [file, exact text, reason]: a user-facing English text that the source scan (scripts/i18n-coverage-scan.mjs) finds outside the string accessor in that file, and why it stays as it is. The reasons are explained under \"reasons\". An entry covers every place in that file where the scan finds that exact text; an entry that matches nothing is refused as stale, so the list can only shrink as screens are migrated.",
+ "reasons": {
+  "prompt title": "The title of the device (biometric or PIN) prompt, which stays English with the prompt's own Cancel, as the i18n rules of the earlier passes decided.",
+  "shared or stored text": "Text that leaves the screen: the title of a shared file or a record kept in the wallet's inbox, which is kept in English like the other shared and stored texts.",
+  "brand": "The product name.",
+  "symbol": "A token or coin symbol.",
+  "same in Spanish": "A term written the same way in Spanish (NFT).",
+  "technical": "A technical placeholder or identifier (an URL pattern, a JSON shape, a URI scheme, a protocol name).",
+  "pinned by check-…": "An older suite pins this exact source text; migrating it would mean weakening that suite, so it stays English until that pin is revisited.",
+  "not migrated in p29-K": "Not yet migrated: slice p29-K took the carried leftovers and the first-run and everyday screens first; these files are left for a later sweep."
+ },
+ "entries": [
+  [
+   "src/screens/WelcomeScreen.tsx",
+   "Shiba Wallet",
+   "brand"
+  ],
+  [
+   "src/components/DelegationViews.tsx",
+   "Your account is already upgraded (Kernel v3.3 at your own address, EIP-7702). This",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/DelegationViews.tsx",
+   "carries no new delegation.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/DelegationViews.tsx",
+   "This",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/DelegationViews.tsx",
+   "also upgrades your account (EIP-7702 delegation to Kernel v3.3).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/DelegationViews.tsx",
+   "This changes what code runs at your address. Until you undo it, every call to your address runs Kernel v3.3.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/DelegationViews.tsx",
+   "Delegate (Kernel v3.3 implementation)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/DelegationViews.tsx",
+   "Your address stays the same and your recovery phrase still controls it. You can undo the upgrade at any time from Upgrade this account.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/DelegationViews.tsx",
+   "After the upgrade, a plain ETH transfer to your address runs the account code. Senders that use a fixed 21,000-gas limit (some exchanges do) may fail to send to it until you undo the upgrade; wallets that estimate gas are not affected.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/PaymentRequestViews.tsx",
+   "Payment request",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/PaymentRequestViews.tsx",
+   "Looking up",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/PaymentRequestViews.tsx",
+   "Resolved by",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/PaymentRequestViews.tsx",
+   ". The address above, not the name, is what will be checked and used; the name is looked up again when you tap Review.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/PaymentRequestViews.tsx",
+   "Builds a payment request with an amount, shown as a QR code and as a link",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/PaymentRequestViews.tsx",
+   "Builds a standard payment request (",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/PaymentRequestViews.tsx",
+   ") that other wallets can scan. The plain address code above stays available.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/PaymentRequestViews.tsx",
+   "Amount (${asset.symbol})",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/PaymentRequestViews.tsx",
+   "Amount (",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/PaymentRequestViews.tsx",
+   "Label (optional, for example your name)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/PaymentRequestViews.tsx",
+   "Note (optional)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/PaymentRequestViews.tsx",
+   "Ethereum payment requests have no label or note. The request always names the network the wallet is on (",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/PaymentRequestViews.tsx",
+   "QR code of this payment request",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/PaymentRequestViews.tsx",
+   "Copy request link",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/PaymentRequestViews.tsx",
+   "Copied",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/PaymentRequestViews.tsx",
+   "note that the clipboard can be read by other apps.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/PaymentRequestViews.tsx",
+   "Share request link",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/RecordFileActions.tsx",
+   "Save the recovery record",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/RecoveryViews.tsx",
+   "TESTNET — test funds only",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/RecoveryViews.tsx",
+   "Mainnet — real funds",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/RecoveryViews.tsx",
+   "Guardians are a trade-off, not a safety guarantee. They let people you choose replace the key that controls this account if you lose your recovery phrase — which also means that, together, they could take the account without you.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/RecoveryViews.tsx",
+   "· weight",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/RecoveryViews.tsx",
+   "Threshold",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/RecoveryViews.tsx",
+   "of total weight",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/RecoveryViews.tsx",
+   "delay ${formatDuration(set.delaySeconds)} (you can veto)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/RecoveryViews.tsx",
+   "no delay (no veto)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/RecoveryViews.tsx",
+   "Too large for a single QR code — use Share or Copy below instead.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/RecoveryViews.tsx",
+   "Share…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/RecoveryViews.tsx",
+   "Copied — note that the clipboard can be read by other apps. This text contains no secrets.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/RecoveryViews.tsx",
+   "Approvals: weight",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/RecoveryViews.tsx",
+   "of the threshold",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/SubscriptionKeyHandover.tsx",
+   "Send the subscription key to the merchant",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/TransactionNoteField.tsx",
+   "Note (private, this phone only)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/TransactionNoteField.tsx",
+   "For example: rent for October",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/TransactionNoteField.tsx",
+   "Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. A records backup (Settings → Records backup) includes them, and your recovery phrase restores them from it. Hide amounts does not hide them.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Permission requests are served only on Kernel smart-account connections.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Wallet account unavailable.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Batches are only served on smart-account connections.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "The bundler could not estimate this operation (it would fail or cannot be sent).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "The network endpoint changed and a fresh quote could not be prepared.\\n${title}\\n${detail}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Sent for",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Transaction",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "UserOperation hash",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Waiting for the UserOperation receipt. The bundle transaction appears here once the operation is included.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "No receipt yet. The operation may still be included — keep the UserOperation hash above to look it up later.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Included on-chain",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   " — succeeded.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Connection request",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "dApp",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "URL",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Description",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Requested chains",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "none specified",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Requested methods",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Checking for a smart account…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Connect as",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "✓ Regular account (EOA)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Regular account (EOA)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "✓ Smart account (${aaAccountTypeLabel(smart.accountType)})",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Smart account (${aaAccountTypeLabel(smart.accountType)})",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Smart account address",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "The dApp sees the smart account (it may not be deployed yet — that is fine; it deploys with its first transaction). Transactions and batches (ERC-5792) run as UserOperations paid from the smart account.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Messages and logins are signed with ERC-1271 by the smart account ",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "(ERC-6492-wrapped while it is not deployed); dApps that only accept ",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "plain account signatures will reject them.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "This smart account type (SimpleAccount) cannot sign messages: it has no ERC-1271 support. Logins (sign-in with Ethereum) and every message or typed-data signature request from this dApp will be refused. Connect with the regular account if the dApp needs signatures.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Smart account unavailable for this connection:",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Will connect on",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Will connect",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Smart account ${smart.address}${accountLabel ? ` (owner: ${accountLabel})` : ''}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   " (owner: ${accountLabel})",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Will connect account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "The dApp also offered",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   ". The wallet connects only on its active chain, so those are not included.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Approving shares this account's Ethereum address with this dApp and lets it send signature and transaction requests. The connection stays bound to this account: while another account is active, its requests are declined. Every request still needs your explicit approval here — nothing is ever signed automatically.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Approve connection",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Reject",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Decline",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Sign typed data",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "From dApp",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Signing account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Exactly what is signed",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Signing domain",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Verifying contract",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Type",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Message",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Typed-data signatures can authorize on-chain actions later (token permits, orders). Only approve if you understand what this dApp does with it.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Sign",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Transaction request",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "TESTNET — test funds only",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Ethereum Mainnet — real funds",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Sending account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Fetching fee quote and simulating…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Max network fee",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Total (worst case)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Pre-flight simulation passed (eth_call).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Pre-flight simulation failed:",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   ". This transaction would very likely fail on-chain and still cost the fee.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Send anyway (I understand it will probably fail)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Approve & send",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "${prefix}To",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "${prefix}Amount",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "${prefix}Calldata (${tx.data.length} bytes)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Sign with",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "✓ Account key (default)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Account key (default)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "✓ This phone’s passkey",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "This phone’s passkey",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "The passkey signs as the smart account (ERC-1271 through the WebAuthn validator). A passkey prompt follows the approval.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Sign message",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Message (exactly what is signed)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Message (hex — not printable text)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Signing proves account ownership to the dApp (EIP-191). It costs nothing and moves no funds, but only sign messages from dApps you trust.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Sign-In with Ethereum (EIP-4361)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Resources (${summary.resources.length})",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Resources (",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Signed by your smart account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "through its validator (ERC-1271",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "; ERC-6492-wrapped if the account is not deployed yet",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "). Your account key signs Kernel's wrapper — a hash of this exact request bound to the smart account and this chain — so a hardware or external signer would show only that hash. What you are approving is the content shown above.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Batch request (${txs.length} call${txs.length === 1 ? '' : 's'})",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Sending smart account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Owner (signs)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "The dApp asked for",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "call",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "(ERC-5792 wallet_sendCalls",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   ", atomic required",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "). They run in this order as ONE smart-account operation: all succeed, or none take effect.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   " Optional capabilities this wallet does not support were ignored: ${parsed.batch.ignoredCapabilities.join(', ')}.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Asking the bundler to estimate the operation…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Deployment",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Already deployed",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Will deploy with this operation",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Alchemy's bundler currently rejects Kernel DEPLOYMENT operations (ERC-7562 rules on CREATE2 use and unstaked factories) while accepting operations from Kernel accounts that are already deployed. With that bundler, the first operation of a new Kernel account (the one that deploys it) may fail until a bundler that accepts Kernel deployments is configured. The bundler’s error is shown exactly as it was returned.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Network fee",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Max network fee (bundler estimate)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Sponsored — the smart account pays 0",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Total from the smart account (worst case)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Smart account balance",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "The dApp expects a transaction hash, so after approving the wallet waits (up to two minutes) for the bundler to include the operation.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Approve & send batch",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Session permission request",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "asks for a session key it holds (",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   ") to act for your smart account without asking you again, within the limits below, until the session expires (ERC-7715 wallet_requestExecutionPermissions).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Smart account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Owner (signs the install)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Only dApps that understand Kernel session keys can use this. ERC-7715 expects an ERC-7710 \"delegation manager\" in the answer; this wallet’s sessions are Kernel permissions instead (the dApp’s key signs operations for your account), so that field is left out and the dApp receives the Kernel permission details instead.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Narrow this grant (optional)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "${keep[i] ? '✓ Keep' : '✗ Drop'} allowed call ${i + 1} (${c.target.slice(0, 6)}…${c.target.slice(-4)})",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "✓ Keep",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "✗ Drop",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "✓ Expiry as requested",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Expiry as requested",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Expire in ${p.label} instead",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "The dApp does not allow changes (isAdjustmentAllowed is false): grant exactly what is shown, or decline.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Installed with an ordinary operation signed by your account key, so the permission is live on-chain before the session key signs anything. (The alternative \"enable mode\" signature is not used: an unused enable signature cannot be cancelled before it expires.)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "You can revoke this session at any time in Settings → Session keys. The wallet answers the dApp only after the install is included on-chain (up to two minutes).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Reading the account and asking the bundler…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Bundler gas estimate passed (eth_estimateUserOperationGas simulated the install).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "Grant & install",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/WcApprovalSheet.tsx",
+   "I understand the risk — let me approve anyway",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Search failed",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "No other built-in endpoint answered for this network right now.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Revoke sent ✓",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Transaction id",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "The approval disappears from the active list once the transaction is included in a block. Pull down on the list to re-check.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "From account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Action",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Revoke ${item.symbol} allowance",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Revoke collection-wide approval",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Token contract",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Collection",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Spender",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Operator",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Current approval",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Revoking sets this allowance to zero with approve(spender, 0). That works even on tokens that require an allowance to be zeroed before it can be changed.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Revoking calls setApprovalForAll(operator, false): the operator can no longer move any item in this collection.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Max network fee (paid in ${evmChain.displaySymbol})",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Worst case at",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "gwei max fee ×",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "gas; the actual fee is usually lower. Revoking is a normal transaction and costs this fee even though no tokens move.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "${evmChain.displaySymbol} balance",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Pre-flight simulation passed (eth_call).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Pre-flight simulation failed: ${\n                    quote.simulation.ok ? '' : quote.simulation.reason\n                  }. This transaction would very likely fail on-chain and still cost the fee.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "The token contract reports the revoke would not go through: approve() ",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "returned false instead of reverting. Sending anyway would cost the fee ",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "and leave the allowance unchanged.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Send anyway, although the pre-flight simulation failed",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Send anyway (I understand it will probably fail)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Signing and broadcasting…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "TESTNET",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Mainnet",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "An approval lets a contract (or another address) move your tokens without asking you again — every later transfer it makes happens without a confirmation from you. Revoking an approval is an ordinary transaction and costs a normal network fee.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Preparing the revoke…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Searching approval events…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Approvals cannot be checked: no RPC endpoint is configured for this network.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Open network endpoint settings",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "  ERC-20 allowance",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "  NFT operator (whole collection)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Last approval event in block",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Searching…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Search older with another endpoint",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Searches the refused older blocks through another built-in endpoint for this network",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "approval event",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "had a non-standard format and",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "was",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "were",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "not used, so this list may be incomplete.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Active approvals",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "No active approvals found in the searched range.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Could not confirm",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "The current state of these approvals could not be read, so they are shown neither as active nor as revoked. You can still revoke them.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Search older blocks",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Show revoked or used-up approvals",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Show",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "revoked or used-up approval",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "TESTNET — test funds only",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Mainnet — real funds",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "not available",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   " · saved contact",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Read this first: your heir can sign messages AS THIS ACCOUNT from the moment you add them — not after the delay. Those signatures can move your tokens: with one signature the heir can give itself an allowance on this account’s USDC (USDC’s permit accepts the account’s signatures) or move any token you have approved to Permit2, and then take it. They also work for sign-in requests and off-chain orders. The delay and your veto protect only the change of owner, never these signatures. Add as heir only someone you would trust with everything in this account today.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Inheritance (demonstration): you are the heir. The takeover uses the guardian recovery steps: start the request from the account that should become the new owner, approve it with your heir address, wait out the delay, then submit it with your heir address. The current owner can veto it until it executes.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Approve a takeover (heir)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Approve a recovery",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Hand control of this account to the new owner?",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "You are approving that ${review.request.newOwner} becomes the owner of ${review.request.account}. ",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Only continue if the account holder asked you and you checked the new owner address with them.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Cancel",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Approve",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Not approved",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Added",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Already added",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "The recovery in progress on this device has this approval now.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Not added",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Signing as guardian",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "This account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Recovery submitted to the bundler",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "UserOperation hash (send this to the account holder)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Bundling… waiting for the receipt.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Included, but the operation reverted.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Included on-chain. The account holder can now attach the account on their new wallet.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Not included within two minutes; it may still be.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Recovery submitted. UserOperation hash: ${submitted.userOpHash}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Recovery submitted",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Submit the recovery?",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Approving hands control of this account to the new owner shown below. Only approve if the account holder asked you in person or on a channel you trust, and you have checked the new owner address with them character by character. Never approve a request you did not expect.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "NEW OWNER after this operation",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Proposal id",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Operation",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "doRecovery on the account (replaces its owner key), signed by your guardian key",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Carries ${submission.approvals.length} other guardian approval(s).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "The proposal is already approved on-chain.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Max network fee — paid by the ACCOUNT being recovered",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Account balance: ${formatUnits(submission.accountBalance, 18, 18)} ${symbol}. You pay nothing.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Bundler gas estimate passed.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "The estimate uses a placeholder signature; the bundler checks your real signature only when it accepts the operation, so a rejection then is shown exactly as returned.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Submit recovery",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Approval signed",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Give this approval to the account holder (show the QR code, or share the text). It approves only proposal",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Guardian approval",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Add it to the recovery in progress on this device",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Takeover request",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Recovery request",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Account to be recovered",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Its owner now",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "PROPOSED NEW OWNER",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Chain id · guardian nonce",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Carries",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "verified approval(s), weight",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Ignored approvals that did not verify:",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "This request is out of date (the account’s guardian nonce moved). Ask for a new one.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   ") is not a guardian of this account, so it cannot approve.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   " ${otherGuardianAccounts.map((a) => a.name).join(', ')} of this wallet ${otherGuardianAccounts.length === 1 ? 'is' : 'are'} — switch to it first.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "is",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "are",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Your guardian weight:",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Approve (sign as guardian)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "The final recovery operation must be signed by one of the guardians (the guardian contract accepts it only with a guardian’s signature), so a guardian submits it from their wallet: “Approve a recovery” → scan the request → Submit. The account pays that operation’s gas from its own balance.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Submit the recovery",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Approved on-chain; it can be submitted in",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Approve a takeover (as the heir)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Approve a recovery (as a guardian)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Someone who named you as a guardian lost access to their account and asks you to make a new key its owner. Paste or scan their request. Nothing is signed until you review it and tap Approve.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Paste the recovery request",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Request text",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Scan the recovery request QR code on the account holder's new phone.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Review request",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Recoveries in progress on this device",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Review the request for ${p.account}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Not replaced",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "This account has no Ethereum address.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Amount (${token ? token.symbol : symbol})",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Check the recipient",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Check the amount",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Invalid amount.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Spending limits could not be checked",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Nothing was prepared. ${e instanceof Error ? e.message : String(e)}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "The request could not be prepared",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Sent ✓",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "The signed transaction was accepted by the network endpoint.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Transaction id",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Sent to bundler ✓",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "UserOperation hash",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Bundling… waiting for the UserOperation receipt.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "No receipt yet. The operation may still be included — keep the UserOperation hash above to look it up later.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Included on-chain",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   " — succeeded.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Transaction",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "The bundler's receipt did not include a recognizable transaction hash; look the UserOperation hash up in an ERC-4337 explorer you trust.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "For the off-line signer",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Smart-account signing request",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Worst-case network fee in the signed operation",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Request",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "· userOpHash",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "· digest to sign",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "The signature",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Scan the signature",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Paste the signature JSON",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Check the pasted signature",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Submitting the signed operation to the bundler",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Review",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Preparing the request for the off-line signer",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Show for the off-line signer",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "These QR codes contain only the unsigned transaction (the network, the sending address, the nonce, the fees, the recipient, the amount and the call data), a plain summary and a request number. They contain no key and no secret: anyone who sees them learns what you plan to send, but cannot send it.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Before signing, check on the off-line signer that it shows the same recipient, amount, network and fee as this screen. Sign only if they match.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Unsigned transaction for the off-line signer",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "This is Shiba Wallet’s own request format (shiba-wallet/cold-sign-request, version 1), not the EIP-4527 format some hardware signers read, so the off-line signer must understand this format.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Unsigned transaction",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "· signing hash",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Scan the signature the off-line signer shows. A signature for a different request, from a different key or over changed transaction details is refused. The wallet broadcasts only after it has checked that the watched address signed exactly the transaction shown above.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "The camera reads the signature QR code the off-line signer shows. Nothing is sent until the wallet has checked it.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Transaction id once broadcast:",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Broadcasting the signed transaction",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Broadcast the signed transaction",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "The request is kept only while this screen is open. If you leave, review the send again and have the new request signed; an old signature is refused for a new request.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Cancel the transaction",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Speed up",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Cancelling sends 0 to your own address with the same nonce and a higher fee. If a block includes the cancellation first, the original transaction can never be included. You pay the network fee of whichever one is included. It can fail: if the original is included first, the cancellation is rejected.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Speeding up signs the same transaction again — same nonce, recipient, amount, data and gas limit — with higher fees. Only one of the two can be included; you pay the network fee of that one.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Replaces",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "(nonce",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "). New fees:",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "(was",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Network",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "${evmChain.label} (chain id ${quote.chainId.toString()})",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "From (watched address)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "To",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Amount",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Token contract",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Nonce",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Network fee (worst case)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Worst case at",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "gwei max fee ×",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "gas",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   ", plus the layer 1 data fee",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "; the actual fee is usually lower.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Pre-flight simulation passed (eth_call).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "The token contract reports the transfer would not go through: it returned false instead of reverting.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Pre-flight simulation failed: ${quote.simulation.reason}. This transaction would very likely fail on-chain and still cost the fee.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Prepare it anyway, although the pre-flight simulation failed",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Prepare it anyway (I understand it will probably fail)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Preparing the quote",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "This address is watched: this wallet holds no key for it. You can still prepare a send here and have it signed by an off-line signer that holds the key, such as another device kept away from the internet. The wallet shows the unsigned transaction as QR codes, the signer signs it, and you scan its signature back. Nothing is sent until the wallet has checked that signature.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "· from",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Smart account:",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "What to send",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Sending",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "(token contract",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "); the network fee is paid in",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "Scan an address",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignScreen.tsx",
+   "The camera reads the recipient's address from a QR code.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignViews.tsx",
+   "Too large for QR codes — use Share or Copy instead.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignViews.tsx",
+   "Scan the next part: ${title}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignViews.tsx",
+   "Smart account (Kernel v3.3)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignViews.tsx",
+   "Smart account ${symbol} balance",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignViews.tsx",
+   "EntryPoint deposit (pays fees first)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignViews.tsx",
+   "EXPERIMENTAL · ERC-4337 smart account ·",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignViews.tsx",
+   "Network",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignViews.tsx",
+   "To",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignViews.tsx",
+   "Amount",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignViews.tsx",
+   "Token contract",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignViews.tsx",
+   "Smart account ${quote.token.symbol} balance",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignViews.tsx",
+   "Deployment",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignViews.tsx",
+   "Already deployed",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignViews.tsx",
+   "Will deploy with this send",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignViews.tsx",
+   "Max network fee (bundler estimate)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignViews.tsx",
+   "Total ${symbol} (worst case)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ColdSignViews.tsx",
+   "Total (worst case)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/DcaViews.tsx",
+   "${props.symbol} to swap each period",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/DcaViews.tsx",
+   "Minimum to receive per swap (% of the quote at review)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/DcaViews.tsx",
+   "Number of swaps (1–${SUBSCRIPTION_MAX_PAYMENTS}; sets the end date)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/DcaViews.tsx",
+   "Fee budget (${props.symbol}, all swaps together)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/DcaViews.tsx",
+   "Swaps a fixed amount of test ETH from your smart account for USDC once per period, always through the same Uniswap pool, until the swaps run out or you revoke. A new swap key is created on this phone and never leaves it; your account enforces the limits on-chain.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/DcaViews.tsx",
+   "Swaps are sent only while this wallet is open. When one is due, the wallet shows it on this screen (and in a banner when you open the app) and sends it only after you confirm. Nothing is swapped in the background or while the wallet is closed. A swap missed while the wallet was closed is not lost: your account allows it to be sent later, until the end date.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/DcaViews.tsx",
+   "Your spending limits (this app only) are checked before each swap, by the test ETH it sells: a swap that would go over a limit is not sent. The network fee of a swap is not counted against limits; the fee budget caps it on-chain.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/DcaViews.tsx",
+   "Amount in ${props.symbol}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/DcaViews.tsx",
+   "Custom period length",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/DcaViews.tsx",
+   "The schedule starts when you tap Start recurring swap, not when this screen opened: the dates above move forward by the time you spend here, and the final dates are shown once the bundler accepts the set-up. The first swap is due right away. The minimum to receive stays exactly as shown.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/DcaViews.tsx",
+   "You confirm each swap in the wallet. The swap key signs it, not your account key, so your recovery phrase is never opened for it. If the swap key is protected by biometrics (it is when your recovery phrase was protected at set-up), the phone also asks once: \"Use the session key\".",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/DcaViews.tsx",
+   "Recurring swaps use ZeroDev’s ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, GasPolicy and RateLimitPolicy, and Uniswap’s SwapRouter02 and pool contracts. No published security audit names these permission modules, and the pool’s code is not verified against published source (this wallet checks the pool against Uniswap’s factory on every read), so treat recurring swaps as experimental.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/DcaViews.tsx",
+   "Installed with an ordinary operation signed by your account key, so the permission is live on-chain before the session key signs anything. (The alternative \"enable mode\" signature is not used: an unused enable signature cannot be cancelled before it expires.)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/DcaViews.tsx",
+   "The set-up is signed at the bundler’s own gas estimate; this wallet adds no extra call-gas margin for it. The fee shown is that estimate plus up to 20% for the new quote taken when you tap Start recurring swap.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/DcaViews.tsx",
+   "Refresh the status of ${r.label}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Guardians",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "The recovery record matches the chain.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "The recovery record does not match the chain as of the including block; use “Update record from chain” in the Recovery record section.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Not added",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   " · TESTNET",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "· chain id",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Owner account (signs setup, changes and vetoes)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Recovered Kernel account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Kernel smart account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Recovered account: the wallet cannot compute its address from your recovery phrase, so keep its recovery record backed up — a wallet restored from your phrase needs the record (or the address) to find it again.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Back up the recovery record",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "This record contains no secrets. It lists the account address, how it was created, every owner it has had and its guardians. Once an owner has changed, the address cannot be computed from any recovery phrase, so keep this record somewhere other than this phone (a file in your cloud storage, a printout of the QR code, or with your guardians).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Recovery record for ${entry.metadata.account} (${exp.bytes} bytes)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Recovery record",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "I saved it somewhere other than this phone",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Not saved",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Later",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "sent to the bundler",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "UserOperation hash",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Bundling… waiting for the receipt.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Included on-chain — succeeded.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Not included within two minutes. It may still be included; the Guardians screen reads the chain.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Back up the updated recovery record now. It lists your guardians and every owner this account has had; a restored wallet needs it once an owner has changed.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "The guardian modules (ZeroDev WeightedECDSAValidator 0.0.3 and RecoveryAction for Kernel v3) have no published audit of the deployed versions: the published Kalos reports cover the Kernel v2 plugins, and the v3.1 incremental audit covers a different contract. ZeroDev’s own npm package lists the validator for Kernel 0.3.0–0.3.1, while its repository says 0.3.0–0.3.3.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Mainnet: real funds. The project has not cleared Kernel for mainnet funds yet (conditions C1–C3: an audit of the shipped version, bug-bounty coverage, a support horizon), and these guardian modules are unaudited. Use guardians on mainnet only if you accept that.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "After this, nobody can recover the account with guardians, and guardians can no longer sign messages as the account. Your recovery phrase still controls it.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "The proposal is marked rejected and can never execute. A veto stops only this proposal: the guardians can propose again. Ask them what happened, and if you no longer trust them, remove or replace them.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Operation",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Signed by your account key as the account's root validator.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Network fee",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Max network fee (bundler estimate)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Sponsored — the account pays 0",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Account balance",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Signing and sending…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Install guardians",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Replace guardians",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Remove guardians",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Veto",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Change guardians",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Set up guardians",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Guardians are a trade-off, not a safety guarantee. They let people you choose replace the key that controls this account if you lose your recovery phrase — which also means that, together, they could take the account without you.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Each guardian is an Ethereum address (a key held by someone you trust). Recovery needs guardians whose weights add up to the threshold.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Guardian ${i + 1} address",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Guardian",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Guardian address (0x…)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Pick guardian ${i + 1} from contacts",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Guardian ${i + 1} label (optional)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Stored in the recovery record",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Guardian ${i + 1} weight",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "1 or more",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Remove this guardian",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Remove guardian ${i + 1}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Add another guardian",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Threshold (total weight needed to recover)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Delay between the guardians’ on-chain approval and the change of owner. During the delay you can veto from this wallet.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Delay ${p.label}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "No delay means enough guardians can replace your key in a single operation, and you cannot veto it. I understand there will be no veto.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "The warning about what these guardians could do appears here once the list is complete.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "I understand the guardian modules are unaudited and that mainnet use is at my own risk.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Reading the account and asking the bundler…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "No Ethereum address for this account.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Reset recovery records",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Reset recovery records?",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "The unreadable records on this device are cleared. Nothing on-chain changes: guardians stay ",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "installed and owners stay as they are. Records you backed up off-device can be imported again.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Cancel",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Reset",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "No guardians are set up for this account.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Guardians are installed and can recover this account.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Guardians are only partly installed on-chain (recovery would not work). Remove them and set them up again.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Read this first: your heir can sign messages AS THIS ACCOUNT from the moment you add them — not after the delay. Those signatures can move your tokens: with one signature the heir can give itself an allowance on this account’s USDC (USDC’s permit accepts the account’s signatures) or move any token you have approved to Permit2, and then take it. They also work for sign-in requests and off-chain orders. The delay and your veto protect only the change of owner, never these signatures. Add as heir only someone you would trust with everything in this account today.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "These are heirs, set up on the Inheritance (demonstration) screen. Manage them there.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Heirs",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Heir",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Open Inheritance (demonstration)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Change guardians (renew)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Recovery proposals (veto)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "The guardian contract does not announce approvals on-chain, so this wallet cannot find recovery proposals by itself. Ask your guardians to tell you whenever someone asks them to approve a recovery, and add the request (or its proposal id) here: the wallet then shows its status, the time left before it can execute, and a Veto button.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "None watched.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Proposal id",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Proposed new owner",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Time left before it can execute:",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Veto proposal ${p.hash.slice(0, 10)}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Stop watching proposal ${p.hash.slice(0, 10)}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Paste a recovery request or a proposal id (0x…)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Request text or a 0x… id",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Scan the recovery request your guardian showed you.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Watch this proposal",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Backed up off-device ${localDateLabel(entry.exportedAt)}.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Not backed up since its last change.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Matches the chain ✓",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Differs from the chain:",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Update record from chain",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Not updated",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "No record for this account on this device. Import it on the Recover screen (Settings → Guardians (social recovery) → Recover an account with guardians).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Refresh",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Owner key",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Changing the owner is not offered for a smart account owned by an imported private key in this version.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "This recovered account is controlled by this account’s key. You can hand it to another of your accounts (for example the one you normally use); the address stays the same.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Hand this Kernel account to the key of another of your accounts. The address stays the same; the current key stops working for it. Unfinished owner changes are also finished there.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/GuardiansScreen.tsx",
+   "Change owner…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/HandleScreen.tsx",
+   "${row.label}.eth",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Not added",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Read this first: your heir can sign messages AS THIS ACCOUNT from the moment you add them — not after the delay. Those signatures can move your tokens: with one signature the heir can give itself an allowance on this account’s USDC (USDC’s permit accepts the account’s signatures) or move any token you have approved to Permit2, and then take it. They also work for sign-in requests and off-chain orders. The delay and your veto protect only the change of owner, never these signatures. Add as heir only someone you would trust with everything in this account today.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   " · TESTNET",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "· chain id",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Owner account (signs setup, vetoes and removal)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Recovered Kernel account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Kernel smart account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Recovered account: the wallet cannot compute its address from your recovery phrase, so keep its recovery record backed up — a wallet restored from your phrase needs the record (or the address) to find it again.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "sent to the bundler",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "UserOperation hash",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Bundling… waiting for the receipt.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Included on-chain — succeeded.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Not included within two minutes. It may still be included; this screen reads the chain.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Back up the updated recovery record from the Guardians screen: it now lists your heirs (role “heirs”).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Heirs",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Heir",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "The guardian modules (ZeroDev WeightedECDSAValidator 0.0.3 and RecoveryAction for Kernel v3) have no published audit of the deployed versions: the published Kalos reports cover the Kernel v2 plugins, and the v3.1 incremental audit covers a different contract. ZeroDev’s own npm package lists the validator for Kernel 0.3.0–0.3.1, while its repository says 0.3.0–0.3.3.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Removing the heirs also vetoes every takeover this wallet knows about that is still pending, in the same operation. A takeover this wallet has not found stays approved: if you ever add the same heir again, it comes back to life.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "The takeover is marked rejected and can never execute. A veto stops only this takeover: the heir can start another one. If you no longer trust the heir, remove them.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Operation",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Signed by your account key as the account's root validator.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Network fee",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Max network fee (bundler estimate)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Sponsored — the account pays 0",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Account balance",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Signing and sending…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Add heirs",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Remove heirs",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Veto",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Each heir is an Ethereum address held by the person you choose. A takeover needs heirs whose weights add up to the threshold (one heir with threshold 1 is the usual will).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Heir ${i + 1} address",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Heir address (0x…)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Pick heir ${i + 1} from contacts",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Heir ${i + 1} label (optional)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Stored in the recovery record",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Heir ${i + 1} weight",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "1 or more",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Remove this heir",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Remove heir ${i + 1}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Add another heir",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Threshold (total weight a takeover needs)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Delay between the heir’s on-chain approval and the takeover. During it, and until the takeover executes, you can veto from this wallet — if you know about it.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Delay ${p.label}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "What these heirs could do appears here once the list is complete.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "I understand that my heir can sign as this account from today, including token permits, and that a takeover I do not see in time cannot be stopped.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Reading the account and asking the bundler…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Inheritance is a test-network demonstration only: the deployed modules let an heir sign as the account immediately and give the owner no reliable way to see a takeover coming, so it is not offered with real funds. Nothing was signed.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "No Ethereum address for this account.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Open Guardians",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "No heirs are set up for this account.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Heirs are installed. Delay ${formatDuration(set.delaySeconds)}.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "The heir modules are only partly installed (a takeover would not work). Remove them and add them again.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Takeover attempts",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "${pending.length} takeover attempt${pending.length === 1 ? '' : 's'} found — see below.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "No pending takeover attempts found.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Last check:",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Not checked yet.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "The check failed:",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Check for takeover attempts",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Takeover id (proposal)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Proposed new owner",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Veto takeover ${p.hash.slice(0, 10)}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Stop watching takeover ${p.hash.slice(0, 10)}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Paste a takeover request or its id (0x…)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Request text or a 0x… id",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Scan the takeover request your heir showed you.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Watch this takeover",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "How this works",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "A production inheritance switch would need modules that do not exist in audited, deployed form for this account today: an heir validator that refuses every message signature (so the heir has no power before the takeover), approvals that emit events (so the owner’s wallet can always see a takeover coming), and a claim that expires whenever the owner uses the account (a real proof of life).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "If you are an heir",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Start a takeover from the account that should become the owner, then approve and submit it with your heir address.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Start a takeover (new owner = this account)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Approve or submit a takeover (as the heir)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/InheritanceScreen.tsx",
+   "Refresh",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/LendScreen.tsx",
+   "Smart account ${symbol} balance",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/MultisigScreen.tsx",
+   "Ethereum address",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/MultisigScreen.tsx",
+   "Multisig address",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/MultisigScreen.tsx",
+   "Multisig account record",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/MultisigScreen.tsx",
+   "Save the multisig record",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/MultisigScreen.tsx",
+   "· nonce",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/MultisigScreen.tsx",
+   "· request",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/MultisigScreen.tsx",
+   "… · approvals",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/MultisigScreen.tsx",
+   "none",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/MultisigScreen.tsx",
+   " · userOp ${o.userOpHash}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/MultisigScreen.tsx",
+   " · tx ${o.txHash}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/MultisigScreen.tsx",
+   "Multisig signing request",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/MultisigScreen.tsx",
+   "Save the signing request",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/MultisigScreen.tsx",
+   "Multisig approval",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/MultisigScreen.tsx",
+   "Save the approval",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Change owner",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Not checked",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   " · TESTNET",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "· chain id",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Current owner (signs this change)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Recovered Kernel account (address stays the same)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Kernel smart account (address stays the same)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Recovered account: the wallet cannot compute its address from your recovery phrase, so keep its recovery record backed up — a wallet restored from your phrase needs the record (or the address) to find it again.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Back up the updated recovery record",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "This record contains no secrets. It lists the account address, how it was created, every owner it has had and its guardians. Once an owner has changed, the address cannot be computed from any recovery phrase, so keep this record somewhere other than this phone (a file in your cloud storage, a printout of the QR code, or with your guardians).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Recovery record for ${backupMeta.account} (${exp.bytes} bytes)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Recovery record",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "I saved it somewhere other than this phone",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Not saved",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Later",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Owner change sent to the bundler",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "UserOperation hash",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "The operation was accepted, but the recovery record could not be updated yet:",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   ". The wallet retries when the change is confirmed below.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Bundling… waiting for the receipt, then reading the owner on-chain.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "The recovery record differs from the chain:",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Check again",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Back up the updated recovery record now: it lists the new owner, and a wallet restored from your phrase may need it to find this account.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Back up the recovery record",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "No record",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "There is no recovery record for this account on this device.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Not read",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Switch to ${newName}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Change the owner key?",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Current owner (stops working for this account)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "New owner (one of your accounts)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "The current owner key stops working for this account immediately: once the change is included, operations signed by it are refused. Nobody can undo this except the new owner (by changing the owner again) or enough guardians (by a recovery).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "The guardians are removed in the same operation: afterwards nobody can recover this account with guardians, and they can no longer sign messages as the account.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "The guardians stay as they are. Together they can still replace the owner — including the new one.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "After the change, smart-account sends from",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "on this network use this account. Its address cannot be computed from",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "’s key, so the wallet keeps it attached and the recovery record lists it.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   " While it is attached, ${rotation.newOwner.name}’s own smart account (${rotation.newOwnerOwnSmartAccount}) is not used for its smart-account sends; funds there stay where they are.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "This account is",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "’s own smart account on this network (derived from its key), so it needs no attachment after the change.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Operation",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "${callCount} calls from your account: the owner validator’s onUninstall and onInstall(new owner), then uninstallValidation, revoke doRecovery access and uninstallModule (RecoveryAction)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "2 calls from your account to the owner validator: onUninstall, then onInstall(new owner)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Signed by the current owner key as the account's root validator.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Network fee",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Max network fee (bundler estimate)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Sponsored — the account pays 0",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Account balance",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Signing and sending…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Change the owner key",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "No Ethereum address for this account.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Unfinished owner changes",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "The app was closed before these were confirmed. Check reads the owner on-chain and finishes the change (or tells you it is still pending).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "From",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "To",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Check and finish",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Forget (only if it never went through)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Forget this owner change?",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Only allowed while the chain still shows the previous owner. The recovery record goes back to the previous owner.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Keep",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Forget",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "New owner",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Choose which of your accounts’ keys will own this account.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   " (current owner)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Chosen",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Make this the new owner",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Make ${w.name} the new owner",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "This wallet has only one account. Add another account (Settings → Accounts) to hand this account to it.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Also remove the guardians in the same operation (otherwise they stay unchanged and can still replace the new owner)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Also remove the guardians in the same operation",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Reading the account and asking the bundler…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Refresh",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Passkey",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Not added",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Passkey test not sent",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Not removed",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Removed; the passkey details were deleted from this device. ${PASSKEY_OS_CLEANUP_NOTE}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Reset the saved passkey details?",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "This only clears what this device remembers. Passkeys installed in your smart accounts stay installed; ",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "remove them on this screen first if you no longer want them.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Cancel",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Reset",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   " · TESTNET",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "· chain id",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Owner account (adds and removes the passkey)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Kernel smart account (address unchanged)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "sent to the bundler",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "UserOperation hash",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Signed by the passkey only; your recovery phrase was not used.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Bundling… waiting for the receipt.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Included on-chain — succeeded.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Not included within two minutes. It may still be included; this screen reads the status from the chain.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Network fee",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Max network fee (bundler estimate)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Sponsored — the account pays 0",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Smart account balance",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Bundler gas estimate passed (eth_estimateUserOperationGas).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Signing and sending…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Add this passkey to your smart account?",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "A passkey becomes an ADDITIONAL signer on your smart account, protected by this phone’s biometrics. Your recovery phrase stays in control: it can remove the passkey at any time, and your smart-account address does not change. One passkey per account.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Passkey public key (P-256)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Credential id",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Validator module",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "ZeroDev WebAuthnValidator v${KERNEL_WEBAUTHN_VALIDATOR.version} (code verified on this chain)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Signature check",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "P-256 precompile (0x100) on this chain",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Daimo P-256 verifier contract (no precompile here)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Each passkey operation then costs roughly 315,000 more gas.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Your phone may sync this passkey to your other devices (iCloud Keychain / Google Password Manager); any device that has it can sign for the smart account.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Install operation",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "1 call to your own account (installModule), 0 ${symbol}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Signed by your account key (recovery phrase) as the account's root validator.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Add passkey",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Test the passkey",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Test operation",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "A call with 0 ${symbol} and no data to your owner address",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "${q.to} — a call to the smart account itself is refused by design.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Signer",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "This phone's passkey (platform prompt follows)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Your recovery phrase is not used.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Sign with passkey and send",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Remove the passkey",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Operation",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "2 calls to your own account: uninstallValidation for the passkey validator, then revoke its access",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Signed by your account key (recovery phrase). Afterwards the passkey can no longer sign for this account.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Remove passkey",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Passkey (device biometrics signer)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "The WebAuthn validator version this wallet uses (ZeroDev WebAuthnValidator v0.0.3) has no published audit; the audited version had a flaw that this version fixes. Treat passkeys as experimental with real funds.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "No Ethereum address for this account.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Waiting for the passkey prompt…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Reading the account and asking the bundler…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Status",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Reading status…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Relying party (rpId)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Added",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Local state: ${record.localStatus}${record.usePrecompiled ? ' · P-256 precompile' : ' · Daimo verifier'}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   " · P-256 precompile",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   " · Daimo verifier",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Test passkey",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Wiping this wallet forgets the passkey details on this device, but the passkey stays installed in your smart account and stays in your phone’s passkey list. Remove it here first if you no longer want it. A restored wallet can still remove an installed passkey (the recovery phrase controls the account).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Reset saved passkey details",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "TESTNET — test funds only",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Mainnet — real funds",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "Prove ownership",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "No Ethereum account is available.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "Your proof",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "Address",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "Network",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "${proof.network.name} (chain ID ${proof.network.chainId})",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "Signed as",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "${activeAccount?.name ?? 'Your account'} (EIP-191 message signature)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "Your account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "Smart account — ${aaAccountTypeLabel((proof.accountType ?? 'kernel-v3.3') as AaAccountType)}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   ", not deployed yet (ERC-6492-wrapped)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   " (ERC-1271)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "Message",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "Signature",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "Copy proof",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "Share proof",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "The proof contains no secret: only the message, your address and the signature. Copied text can be read by other apps.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "Sign another",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "Prove you own an address",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "Sign a challenge that someone gave you — a code from a support desk, an exchange or a verifier — or write your own statement. Anyone can then check the signature against your address. Signing costs nothing and moves no funds.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "Only sign challenges you hold yourself. Never paste something a stranger sends you. Logins to websites go through WalletConnect, where the wallet checks which site is asking; this screen refuses them unless you type the site yourself.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "Prove ownership of",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "✓ This account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "This account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "On ${evmChain.label}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "Checking for a smart account…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "Signed by your smart account (",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   ") with ERC-1271, and ERC-6492-wrapped if it is not deployed yet. Your account key signs on its behalf. The proof is checked on",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "Challenge",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "Paste or type the challenge",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "Write one for me",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "Site (only for a website sign-in message)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "example.com",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "Sign proof",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "What is signed is exactly the text above (EIP-191 personal message). You confirm with your fingerprint, face or device passcode first.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Read this first: your heir can sign messages AS THIS ACCOUNT from the moment you add them — not after the delay. Those signatures can move your tokens: with one signature the heir can give itself an allowance on this account’s USDC (USDC’s permit accepts the account’s signatures) or move any token you have approved to Permit2, and then take it. They also work for sign-in requests and off-chain orders. The delay and your veto protect only the change of owner, never these signatures. Add as heir only someone you would trust with everything in this account today.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Inheritance (demonstration): you are the heir. The takeover uses the guardian recovery steps: start the request from the account that should become the new owner, approve it with your heir address, wait out the delay, then submit it with your heir address. The current owner can veto it until it executes.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "The new owner must be an account other than your heir address: the wallet refuses a guardian or heir as the new owner.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Take over as heir",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Recover an account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Use a fresh account?",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "A new account named “Recovered account” is added to this wallet and made active. Its key will become ",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "the owner of the recovered account. The app returns to Home; open “Recover an account with guardians” ",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "again to continue.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Cancel",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Add account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Not added",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "The file was not imported: ${e instanceof Error ? e.message : String(e)}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Not saved",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Already added",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "${guardian.address} has already approved.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Approval not accepted",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Approvals sent: ${txid}. Waiting for inclusion…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Approvals included on-chain (${txid}).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "The approval transaction reverted (${txid}).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Not included within two minutes (${txid}); it may still be. Refresh later.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Attached; record not updated",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "The account is attached, but its recovery record could not be extended: the recovery transaction was not ",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "found in recent blocks and no hash was pasted. The record still shows the previous owner.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Not attached",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Recovered account attached",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Record saved",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "${importReview.metadata.account} is now used for smart-account sends by ${\n              accountList.find((a) => a.index === importReview.ownerAccount?.index)?.name ?? 'its owner account'\n            } on this network.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "its owner account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "This account is derivable from your recovery phrase; the record is kept for its history and guardians.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Not imported",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Forget this recovery?",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Only this device forgets it. Approvals already sent on-chain stay there; nothing else changes.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Keep",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Forget",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Searching the last ~9,000 blocks…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Accounts owned by ${owner} (verified on-chain): ${verified.join(', ')}. Paste one above to attach it.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "No verified accounts in recent blocks${rejected.length ? ` (${rejected.length} candidates failed verification)` : ''}. ",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   " (${rejected.length} candidates failed verification)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Older recoveries need the recovery record or the address.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Search failed: ${e instanceof Error ? e.message : String(e)}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "New owner (this wallet's account)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "${owner ?? ''}\\nThe recovered account will be controlled by this account's key.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Back up the updated recovery record now (it lists the new owner):",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Recovery record",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "No recovery record exists for this account on this device. Write down its address somewhere safe.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "To hand this account to another of your accounts (for example the one you normally use), use Change owner. The address stays the same.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Change owner…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Send the guardians’ approvals on-chain?",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Anyone may send the guardians’ approvals to the guardian contract; the wallet sends them from this account’s own address, so this account pays the network fee in ETH (it needs a little ETH first). No key of the recovered account is involved.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "From (pays the fee)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "To (guardian contract)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Call",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "approveWithSig for proposal ${progress?.request?.callDataAndNonceHash ?? ''}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "${approveQuote.approvals} approval(s), weight ${approveQuote.weight}. 0 ${symbol} sent.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Max network fee",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Your balance",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Gas estimate passed (eth_estimateGas simulated the call).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "After inclusion the change can execute",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "later; the current owner can veto it until then.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Send approvals",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Recovering",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Proposal id",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "The account’s owner is now this wallet’s account. Attach it to use it here. The wallet looks up the recovery transaction in recent blocks; if it is older, paste the transaction or UserOperation hash the guardian showed you (optional).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "UserOperation or transaction hash, optional",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Use this recovered account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "(weight",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "1. Send this request to your guardians",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Show the QR code in person, or share the text on a channel your guardians trust. They check the new owner address with you and approve in their wallet.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Recovery request (with the approvals so far)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Recovery request",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "2. Add each approval you receive",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Paste a guardian's approval (or a 65-byte signature from another wallet)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Approval text or a 0x… signature",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Scan the approval QR code your guardian shows you.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "3. Send the approvals on-chain",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Review the approval transaction",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "A guardian submits the recovery",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "The final recovery operation must be signed by one of the guardians (the guardian contract accepts it only with a guardian’s signature), so a guardian submits it from their wallet: “Approve a recovery” → scan the request → Submit. The account pays that operation’s gas from its own balance.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Guardians who can submit now (with the approvals in the QR code above):",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "of THIS wallet",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "is a guardian",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "are guardians",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   ". Switch to it and open Settings → Guardians → Approve a recovery to sign as that guardian.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Forget this recovery",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Restore from a recovery record",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Owner on-chain",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "${ownerAccount.name} (this wallet)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "unknown",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Owners recorded",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "The record matches the chain ✓",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "The record differs from the chain:",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Save the record",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "This account is already yours",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "already owns",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "on-chain (checked: Kernel v3.3 proxy, owner validator, owner). No recovery is needed; attach it to use it in this wallet.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Recover this account?",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Account to recover",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Steps: your guardians approve; this wallet sends their approvals on-chain (it pays a small fee); after ${formatDuration(candidate.set.delaySeconds)} a guardian submits the change. The current owner can veto during the delay.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Steps: your guardians approve; then a guardian submits the change. With no delay it takes effect at once.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "No recovery record was given, so the account’s history cannot be recorded. If you have its record (or the original owner address), go back and add it.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Create the recovery request",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Recover an account with guardians",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "For a Kernel smart account whose recovery phrase is lost: its guardians can make a key of THIS wallet the new owner. (If you still have the old phrase, import it instead — no guardians needed.)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "This account was added for the recovery. Continue below.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Use a fresh account for this (recommended)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "The lost account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Lost account address",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Account address (0x…)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Or its recovery record (recommended — it keeps the history):",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Paste or scan the recovery record",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Record text (JSON)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Scan the recovery record QR code you saved.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Import from file (.json)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "No record? Optional: the account’s ORIGINAL owner address, so the wallet can rebuild its record.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Original owner address, optional",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Checking the account on-chain…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Check the account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Already recovered elsewhere?",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Search recent blocks for Kernel accounts whose owner is",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "(each result is verified on-chain).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Search recent blocks",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "Sessions",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "Manual",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "Payee",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "Merchant",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "The fee budget could not be suggested: the network fee is not known yet. Enter a budget by hand.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "Enter the amount of ${symbol} to swap each period first.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "Revoked and forgotten",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "2 calls to your own account (installValidations, grantAccess), 0 ${symbol}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "Subscription",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "Subscription key and terms (JSON) for the merchant's keeper.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "The schedule starts when you tap Start recurring payment, not when this screen opened: the dates above move forward by the time you spend here, and the final dates are shown once the bundler accepts the set-up. The first payment is due right away.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "The subscription starts when you tap Start subscription, not when this screen opened: the dates above move forward by the time you spend here, and the final dates are shown once the bundler accepts the install.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "Recurring payments use ZeroDev’s ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, GasPolicy and RateLimitPolicy. No published security audit names these modules, so treat recurring payments as experimental with real funds.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "Subscriptions use ZeroDev’s ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, GasPolicy and RateLimitPolicy. No published security audit names these modules, so treat subscriptions as experimental with real funds.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "The bundler's estimate (${formatUnits(q.fee, 18, 18)} ${symbol}) plus up to ",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "${SUBSCRIPTION_REQUOTE_FEE_TOLERANCE_PERCENT}% for the new quote taken when you tap ${startButton} ",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "(the clock restarts then). Nothing above this is ever signed; a higher fee brings you back here.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "Amount in ${choice?.symbol ?? ''}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "Custom period length",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "0xa9059cbb or transfer(address,uint256)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "Refresh the status of ${r.label}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "Refresh the status of ${title}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SpendingLimitsScreen.tsx",
+   "Spending limits",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SpendingLimitsScreen.tsx",
+   "Not saved: this change ${looser.join(', ')}, and the device check did not pass. ${auth.message}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/StakingScreen.tsx",
+   "Staking",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/StakingScreen.tsx",
+   "Approval confirmed. The action was quoted again after the approval; these are the final numbers.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/StakingScreen.tsx",
+   "Approve ${plan.approval.symbol}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/StakingScreen.tsx",
+   "Smart account ${symbol} balance",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/StakingScreen.tsx",
+   "Alchemy's bundler currently rejects Kernel DEPLOYMENT operations (ERC-7562 rules on CREATE2 use and unstaked factories) while accepting operations from Kernel accounts that are already deployed. With that bundler, the first operation of a new Kernel account (the one that deploys it) may fail until a bundler that accepts Kernel deployments is configured. The bundler’s error is shown exactly as it was returned.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/StakingScreen.tsx",
+   "Lido",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/StakingScreen.tsx",
+   "Rocket Pool",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/StakingViews.tsx",
+   "Request ${String(r.requestId)}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/StakingViews.tsx",
+   "•••• stETH",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/StakingViews.tsx",
+   "${exact18(r.amountOfStETH)} stETH",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/StakingViews.tsx",
+   "Finalized: ready to claim.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/StakingViews.tsx",
+   "Waiting in Lido’s queue.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/StakingViews.tsx",
+   "stETH is a rebasing token: its balance changes when Lido’s oracle reports, without any transfer. Because stETH is accounted in shares, a stake or a transfer often arrives 1 or 2 wei below the amount, and the figure shown here comes from the token’s own event, so it can be 1 or 2 wei above what really arrives.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "Swap",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "Could not resolve the smart-account address: ${e instanceof Error ? e.message : String(e)}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "Pick an asset to receive.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "Invalid input.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "The quote request failed.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "The quote was older than 60 seconds, so it was refreshed with ",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "current prices. Review the updated numbers before continuing.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "The quote refresh failed.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "The post-approval quote failed.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "The refreshed quote uses a different swap contract than the one ",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "just approved. Start the swap again to review the new approval.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "Approval confirmed. The quote was refreshed after the approval — ",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "these are the final numbers.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "The quote was older than 60 seconds, so it was refreshed and ",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "re-checked. Review the updated numbers, then confirm again.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "re-estimated. Review the updated numbers, then confirm again.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "Smart account ${sellSymbol} balance",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "Smart account ${evmChain.displaySymbol} balance",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "Alchemy's bundler currently rejects Kernel DEPLOYMENT operations (ERC-7562 rules on CREATE2 use and unstaked factories) while accepting operations from Kernel accounts that are already deployed. With that bundler, the first operation of a new Kernel account (the one that deploys it) may fail until a bundler that accepts Kernel deployments is configured. The bundler’s error is shown exactly as it was returned.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "Swap ${sellSymbol} for ${buySymbol} from smart account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "Approve ${sellSymbol}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "Max network fee (paid in ${evmChain.displaySymbol})",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "Swap ${sellSymbol} for ${buySymbol}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "Network fee estimate (paid in ${evmChain.displaySymbol})",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "~${exact(feeInfo.worstCaseFee, 18)} ${evmChain.displaySymbol} (0x gas estimate ${feeInfo.zeroExGas.toString()} × our current max fee)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "Custom maximum slippage in basis points",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Upgrade this account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Upgrade with the next smart-account send?",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Nothing is signed now. Your next send with \"Send from smart account\" turned on will ",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "carry the EIP-7702 authorization, and its confirm screen will say so. You can cancel ",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "before then.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Not now",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Continue",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Not saved",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "No Ethereum address for this account.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Sent ✓",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Upgrade transaction broadcast. Smart-account sends from this account now use it at its own address.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Revocation broadcast. Smart-account sends from this account use the network’s smart-account type again.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Transaction id",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Waiting for inclusion…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Included — status:",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "re-reading…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "The transaction was included but failed. Check the status below before trying again.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Not included within two minutes. It may still be included; the status on the previous screen is read from the chain.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Upgrade now with a transaction",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Revoke upgrade",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "This changes what code runs at your address. Until you undo it, every call to your address runs Kernel v3.3.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Account (sends and signs)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "New code at your address (delegate)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "New code at your address",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "None — the delegation is removed (zero address)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Current status",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Transaction",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "EIP-7702 set-code (type 0x04) to yourself, 0 ${evmChain.displaySymbol}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Transaction nonce ${quote.nonce}; authorization nonce ${quote.authorizationNonce} (transaction nonce + 1, because you send it yourself); chain id ${quote.chainId}",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Max network fee",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "${setCodeWorstCaseGasText(quote)} × ${exact(quote.maxFeePerGas, 9)} gwei${quote.opStack ? ', plus the layer 1 data fee below' : ''}. Unused gas is refunded.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   ", plus the layer 1 data fee below",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Layer 1 data fee (estimate)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Operator fee (worst case)",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "This is a layer-2 network: every transaction also pays for publishing its data on Ethereum. The ",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "network's fee oracle estimates ${exact(quote.opStack.l1DataFeeEstimate, 18)} ${evmChain.displaySymbol} ",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "for this transaction (priced before the authorization is signed, with a stand-in signature of the ",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "same size); ${L1_DATA_FEE_HEADROOM_PERCENT.toString()}% more is reserved because this fee follows ",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Ethereum's fees and cannot be capped. It is included in the max network fee.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Your ${evmChain.displaySymbol} balance",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "No pre-flight simulation: this transaction installs code at your address, and a simulation would run against the code that is there now, so it could not show what the upgrade does. The transaction sends 0 ETH to yourself; only the network fee is spent.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "No pre-flight simulation: this transaction removes the code at your address before its call runs, and a simulation would run against the code that is there now, so it could not show what removing it does. The transaction sends 0 ETH to yourself; only the network fee is spent.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "After the upgrade, a plain ETH transfer to your address runs the account code. Senders that use a fixed 21,000-gas limit (some exchanges do) may fail to send to it until you undo the upgrade; wallets that estimate gas are not affected.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Undoing the upgrade is a transaction from this account that sets its code back to none (an EIP-7702 authorization for the zero address). It costs a normal network fee in ETH (about 37,000 gas on Sepolia) and cannot be sponsored, because the account itself must send it.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Signing and broadcasting…",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Upgrade account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   " · TESTNET",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "· chain id",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Account",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Kernel v3.3 delegate",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Status unknown:",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "not read yet",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Delegated elsewhere:",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   ". The wallet cannot upgrade or revoke it.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "An upgrade is pending for this account on this network, but the Kernel v3.3 code it points to is not deployed here. Cancel it so no smart-account send carries it.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Cancel pending upgrade",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Pending: your next send with \"Send from smart account\" on will carry the upgrade. Its confirm screen says so before anything is signed.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Upgrade with the next smart-account send",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "No transaction now: the authorization rides on your next smart-account send ",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "and the bundler includes it. Gas is paid from this account (or a configured ",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "paymaster).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Needs a verified bundler for this network (Settings → Account Abstraction).",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Sends one transaction from this account; it needs a little",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "for gas.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "This account is upgraded on-chain, but smart-account sends do not use it yet on this device.",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Use this upgraded account for smart-account sends",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "TESTNET — test funds only",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Mainnet — real funds",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/screens/SendScreen.tsx",
+   "This is one of your own accounts in this wallet: ${own.label}.",
+   "pinned by check-approvals"
+  ],
+  [
+   "src/screens/BrowserScreen.tsx",
+   "Open ${s.name}",
+   "pinned by check-browser"
+  ],
+  [
+   "src/screens/BrowserScreen.tsx",
+   "Disconnect?",
+   "pinned by check-browser"
+  ],
+  [
+   "src/screens/BrowserScreen.tsx",
+   "End the connection with ${host}?",
+   "pinned by check-browser"
+  ],
+  [
+   "src/screens/BrowserScreen.tsx",
+   "Cancel",
+   "pinned by check-browser"
+  ],
+  [
+   "src/screens/BrowserScreen.tsx",
+   "Disconnect",
+   "pinned by check-browser"
+  ],
+  [
+   "src/screens/BrowserScreen.tsx",
+   "Open outside the wallet?",
+   "pinned by check-browser"
+  ],
+  [
+   "src/screens/BrowserScreen.tsx",
+   "Open in browser",
+   "pinned by check-browser"
+  ],
+  [
+   "src/screens/ConnectionsScreen.tsx",
+   "In-app browser connections",
+   "pinned by check-browser"
+  ],
+  [
+   "src/screens/ConnectionsScreen.tsx",
+   "WalletConnect is off",
+   "pinned by check-browser"
+  ],
+  [
+   "src/screens/ConnectionsScreen.tsx",
+   "Connect a dApp with WalletConnect",
+   "pinned by check-browser"
+  ],
+  [
+   "src/screens/ConnectionsScreen.tsx",
+   "WalletConnect connections",
+   "pinned by check-browser"
+  ],
+  [
+   "src/components/Contacts.tsx",
+   "Uses this contact's address as the recipient",
+   "pinned by check-contacts"
+  ],
+  [
+   "src/screens/BrowserScreen.tsx",
+   "Apps on",
+   "pinned by check-devmode"
+  ],
+  [
+   "src/screens/ContactsScreen.tsx",
+   "New name for ${contact.name}",
+   "pinned by check-devmode"
+  ],
+  [
+   "src/screens/ContactsScreen.tsx",
+   "For example Alice",
+   "pinned by check-devmode"
+  ],
+  [
+   "src/screens/ContactsScreen.tsx",
+   "${addNetwork?.network.label ?? ''} address",
+   "pinned by check-devmode"
+  ],
+  [
+   "src/screens/ContactsScreen.tsx",
+   "Paste or type the address",
+   "pinned by check-devmode"
+  ],
+  [
+   "src/screens/ContactsScreen.tsx",
+   "Point the camera at ${englishIndefiniteArticle(addNetwork?.network.label ?? '')} ${addNetwork?.network.label ?? ''} address QR code. The camera is only used to read the code.",
+   "pinned by check-i18n"
+  ],
+  [
+   "src/components/AccountSwitcher.tsx",
+   "${item.name}, watch-only, ${item.evmAddress ? spokenShortAddress(item.evmAddress) : 'unknown address'}",
+   "pinned by check-multisig"
+  ],
+  [
+   "src/components/AccountSwitcher.tsx",
+   "unknown address",
+   "pinned by check-multisig"
+  ],
+  [
+   "src/components/AccountSwitcher.tsx",
+   "Multisig",
+   "pinned by check-multisig"
+  ],
+  [
+   "src/components/AccountSwitcher.tsx",
+   "More accounts below — scroll the list.",
+   "pinned by check-multisig"
+  ],
+  [
+   "src/components/PendingTransactions.tsx",
+   "A smart-account operation cannot be sped up or cancelled from this wallet. Once the bundler accepted it, the bundler holds it and the account’s EntryPoint nonce decides what runs; replacing it would mean asking the same bundler to accept a new operation with the same nonce and fees at least 10% higher, which this wallet does not attempt.",
+   "pinned by check-pending"
+  ],
+  [
+   "src/screens/PortfolioViews.tsx",
+   "The history could not be loaded:",
+   "pinned by check-pnl"
+  ],
+  [
+   "src/screens/PortfolioViews.tsx",
+   "Pull down or choose it again to retry.",
+   "pinned by check-pnl"
+  ],
+  [
+   "src/screens/PortfolioViews.tsx",
+   "hidden",
+   "pinned by check-pnl"
+  ],
+  [
+   "src/screens/PortfolioScreen.tsx",
+   "Net worth: ${spokenMoney(summary.netWorth, { hidden: hideAmounts })}${summary.complete && pending === 0 ? '' : ', not complete'}",
+   "pinned by check-portfolio"
+  ],
+  [
+   "src/screens/PortfolioScreen.tsx",
+   ", not complete",
+   "pinned by check-portfolio"
+  ],
+  [
+   "src/screens/PortfolioScreen.tsx",
+   "Net worth: loading",
+   "pinned by check-portfolio"
+  ],
+  [
+   "src/screens/PortfolioScreen.tsx",
+   "Watched total, not your funds: ${spokenMoney(summary.watchedTotal, { hidden: hideAmounts })}",
+   "pinned by check-portfolio"
+  ],
+  [
+   "src/screens/PriceAlertsScreen.tsx",
+   "Alert price for ${asset.symbol} (US dollars)",
+   "pinned by check-price-alerts"
+  ],
+  [
+   "src/screens/PriceAlertsScreen.tsx",
+   "For example 3000",
+   "pinned by check-price-alerts"
+  ],
+  [
+   "src/screens/SolanaTokensScreen.tsx",
+   "SPL Token and Token-2022 balances shown on Home under the Solana row. Solana mainnet and Solana devnet keep separate lists. The balance shown is the one in your associated token account, the account a send uses.",
+   "pinned by check-spl-tokens"
+  ],
+  [
+   "src/screens/SolanaTokensScreen.tsx",
+   " This is Solana devnet: its tokens have no value.",
+   "pinned by check-spl-tokens"
+  ],
+  [
+   "src/screens/SolanaTokensScreen.tsx",
+   "Mint",
+   "pinned by check-spl-tokens"
+  ],
+  [
+   "src/screens/SendScreen.tsx",
+   "Checking Circle’s token paymaster on-chain before offering to pay the network fee in USDC…",
+   "pinned by check-token-gas"
+  ],
+  [
+   "src/screens/SendScreen.tsx",
+   "Circle’s token paymaster pays the gas and takes USDC from your smart account instead. The confirm screen shows the most it can take before you approve; ETH stays the default.",
+   "pinned by check-token-gas"
+  ],
+  [
+   "src/screens/TokensScreen.tsx",
+   "Tokens · ${evmChain.label}",
+   "pinned by check-tokens"
+  ],
+  [
+   "src/components/SpendingPolicyViews.tsx",
+   "Send over your spending limit",
+   "prompt title"
+  ],
+  [
+   "src/screens/ApprovalsScreen.tsx",
+   "Approve revoking the ${what}",
+   "prompt title"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Approve this recovery as a guardian",
+   "prompt title"
+  ],
+  [
+   "src/screens/ApproveRecoveryScreen.tsx",
+   "Approve submitting this recovery as a guardian",
+   "prompt title"
+  ],
+  [
+   "src/screens/LendScreen.tsx",
+   "${lendingActionTitle(plan)} from your smart account",
+   "prompt title"
+  ],
+  [
+   "src/screens/OwnerRotationScreen.tsx",
+   "Approve changing the owner key",
+   "prompt title"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Approve adding this passkey to your smart account",
+   "prompt title"
+  ],
+  [
+   "src/screens/PasskeyScreen.tsx",
+   "Approve removing the passkey from your smart account",
+   "prompt title"
+  ],
+  [
+   "src/screens/ProveOwnershipScreen.tsx",
+   "Sign an ownership proof",
+   "prompt title"
+  ],
+  [
+   "src/screens/RecoverAccountScreen.tsx",
+   "Approve sending the guardians’ approvals",
+   "prompt title"
+  ],
+  [
+   "src/screens/SendScreen.tsx",
+   "Approve sending ${quote.standard === 'erc1155' ? `${quote.amount.toString()} × ` : ''}${nftParams?.name ?? `token ${quote.tokenId.toString()} of ${quote.contract}`}",
+   "prompt title"
+  ],
+  [
+   "src/screens/SendScreen.tsx",
+   "token ${quote.tokenId.toString()} of ${quote.contract}",
+   "prompt title"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "Approve granting this session",
+   "prompt title"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "Approve this recurring payment",
+   "prompt title"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "Approve this subscription",
+   "prompt title"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "Approve this recurring swap",
+   "prompt title"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "Show the subscription key for the merchant",
+   "prompt title"
+  ],
+  [
+   "src/screens/SessionsScreen.tsx",
+   "Approve a session-key test operation",
+   "prompt title"
+  ],
+  [
+   "src/screens/SettingsScreen.tsx",
+   "Remove the network and its spending limits",
+   "prompt title"
+  ],
+  [
+   "src/screens/SettingsScreen.tsx",
+   "Reveal recovery phrase",
+   "prompt title"
+  ],
+  [
+   "src/screens/StakingScreen.tsx",
+   "Approve exactly ${exact18(approval.amount)} ${approval.symbol} for ${plan.contractLabel}",
+   "prompt title"
+  ],
+  [
+   "src/screens/StakingScreen.tsx",
+   "${stakingActionTitle(plan.action, symbol)} from your smart account",
+   "prompt title"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "Approve ${exact(quote.sellAmount, sellDecimals)} ${sellSymbol} for the swap contract",
+   "prompt title"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "Swap ${exact(quote.sellAmount, sellDecimals)} ${sellSymbol} for ${buySymbol}",
+   "prompt title"
+  ],
+  [
+   "src/screens/SwapScreen.tsx",
+   "Swap ${exact(quote.sellAmount, sellDecimals)} ${sellSymbol} for ${buySymbol} from your smart account",
+   "prompt title"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Approve upgrading this account",
+   "prompt title"
+  ],
+  [
+   "src/screens/UpgradeAccountScreen.tsx",
+   "Approve undoing the upgrade",
+   "prompt title"
+  ],
+  [
+   "src/screens/NftDetailScreen.tsx",
+   "NFT",
+   "same in Spanish"
+  ],
+  [
+   "src/screens/SendScreen.tsx",
+   "NFT",
+   "same in Spanish"
+  ],
+  [
+   "src/components/PriceAlertMonitor.tsx",
+   "Price alert",
+   "shared or stored text"
+  ],
+  [
+   "src/screens/SettingsScreen.tsx",
+   "Recovery records",
+   "shared or stored text"
+  ],
+  [
+   "src/screens/HomeScreen.tsx",
+   "BTC",
+   "symbol"
+  ],
+  [
+   "src/screens/ConnectionsScreen.tsx",
+   "wc:…",
+   "technical"
+  ],
+  [
+   "src/screens/SettingsScreen.tsx",
+   "https://…",
+   "technical"
+  ],
+  [
+   "src/screens/SettingsScreen.tsx",
+   "blockbook",
+   "technical"
+  ],
+  [
+   "src/screens/SettingsScreen.tsx",
+   "{\"policyId\":\"…\"}",
+   "technical"
+  ],
+  [
+   "src/screens/SettingsScreen.tsx",
+   "https://…/nft/v3/…",
+   "technical"
+  ]
+ ]
+}

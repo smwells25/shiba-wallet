@@ -48,6 +48,8 @@ import { PnlSection } from './PortfolioViews';
 import { useI18n } from '../i18n/useI18n';
 import { activeStoreProfile } from '../wallet/store-keys';
 import { portfolioSnapshotKey, recordPortfolioSnapshot } from '../wallet/insights';
+import { localize, t, tx } from '../i18n/index';
+import { T } from '../i18n/T';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Portfolio'>;
 
@@ -268,7 +270,7 @@ export function PortfolioScreen({ navigation }: Props) {
             : 'Net worth: loading'
         }
       >
-        <Text style={[styles.totalLabel, { color: theme.textMuted }]}>Net worth (US dollars)</Text>
+        <Text style={[styles.totalLabel, { color: theme.textMuted }]}><T>Net worth (US dollars)</T></Text>
         {summary ? (
           <Text style={[styles.total, { color: theme.text }]}>{showFiat ? `≈ ${money(summary.netWorth)}` : '—'}</Text>
         ) : (
@@ -276,10 +278,10 @@ export function PortfolioScreen({ navigation }: Props) {
         )}
         {pending > 0 ? (
           <Text style={[styles.hint, { color: theme.textMuted }]}>
-            Reading {pending} more {pending === 1 ? 'balance' : 'balances'}…
+            {pending === 1 ? t('portfolio.reading.one', { count: pending }) : t('portfolio.reading.many', { count: pending })}
           </Text>
         ) : summary && !summary.complete ? (
-          <Text style={[styles.hint, { color: theme.warningText }]}>Not complete: see what is not counted below.</Text>
+          <Text style={[styles.hint, { color: theme.warningText }]}><T>Not complete: see what is not counted below.</T></Text>
         ) : null}
         {sourceLine ? <Text style={[styles.hint, { color: theme.textMuted }]}>{sourceLine}</Text> : null}
       </View>
@@ -298,16 +300,16 @@ export function PortfolioScreen({ navigation }: Props) {
             </View>
           ) : null}
 
-          <Section title="By asset">
-            {summary.byAsset.length === 0 ? <Empty text="No balances found yet." /> : null}
+          <Section title={tx('By asset')}>
+            {summary.byAsset.length === 0 ? <Empty text={tx('No balances found yet.')} /> : null}
             {summary.byAsset.map((a) => (
               <Row
                 key={a.asset.id}
-                label={`${a.asset.symbol} on ${a.asset.networkLabel}`}
+                label={t('portfolio.assetOn', { symbol: a.asset.symbol, network: a.asset.networkLabel })}
                 amount={amountText(a.amount, a.asset.decimals, a.asset.symbol, hideAmounts)}
                 value={valueText(a.status, a.value, hideAmounts)}
                 spoken={holdingSpokenLabel({
-                  label: `${a.asset.symbol} on ${a.asset.networkLabel}`,
+                  label: t('portfolio.assetOn', { symbol: a.asset.symbol, network: a.asset.networkLabel }),
                   amount: a.amount,
                   decimals: a.asset.decimals,
                   symbol: a.asset.symbol,
@@ -321,27 +323,27 @@ export function PortfolioScreen({ navigation }: Props) {
             ))}
           </Section>
 
-          <Section title="By network">
+          <Section title={tx('By network')}>
             {summary.byNetwork.map((g) => (
               <GroupRow key={g.key} group={g} hidden={hideAmounts} />
             ))}
           </Section>
 
-          <Section title="By account">
+          <Section title={tx('By account')}>
             {summary.byAccount.map((g) => (
               <AccountGroup key={g.key} group={g} hidden={hideAmounts} now={now} />
             ))}
           </Section>
 
           {summary.watchedByAccount.length > 0 || watchOnlyAccounts.length > 0 ? (
-            <Section title={PORTFOLIO_WATCHED_HEADING}>
-              <Text style={[styles.hint, { color: theme.textMuted }]}>{PORTFOLIO_WATCHED_NOTE}</Text>
+            <Section title={localize(PORTFOLIO_WATCHED_HEADING)}>
+              <Text style={[styles.hint, { color: theme.textMuted }]}><T>{PORTFOLIO_WATCHED_NOTE}</T></Text>
               <View
                 accessible
                 accessibilityLabel={`Watched total, not your funds: ${spokenMoney(summary.watchedTotal, { hidden: hideAmounts })}`}
               >
                 <Text style={[styles.rowLabel, { color: theme.text }]}>
-                  Watched total (not counted in your net worth): {showFiat ? `≈ ${money(summary.watchedTotal)}` : '—'}
+                  {tx('Watched total (not counted in your net worth):')} {showFiat ? `≈ ${money(summary.watchedTotal)}` : '—'}
                 </Text>
               </View>
               {summary.watchedByAccount.map((g) => (
@@ -352,10 +354,10 @@ export function PortfolioScreen({ navigation }: Props) {
         </>
       ) : null}
 
-      <Section title="What is counted">
+      <Section title={tx('What is counted')}>
         <Text style={[styles.hint, { color: theme.textMuted }]}>{portfolioCountedNote(evmChain.label)}</Text>
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{PORTFOLIO_NOT_COUNTED_NOTE}</Text>
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{PORTFOLIO_ROUNDING_NOTE}</Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{PORTFOLIO_NOT_COUNTED_NOTE}</T></Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{PORTFOLIO_ROUNDING_NOTE}</T></Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>{PORTFOLIO_READS_NOTE}</Text>
       </Section>
 
@@ -438,7 +440,7 @@ function AccountGroup({ group, hidden, now }: { group: GroupTotal; hidden: boole
             style={styles.holding}
             accessible
             accessibilityLabel={holdingSpokenLabel({
-              label: `${h.task.holder.label}, ${h.task.asset.symbol} on ${h.task.asset.networkLabel}`,
+              label: `${h.task.holder.label}, ${t('portfolio.assetOn', { symbol: h.task.asset.symbol, network: h.task.asset.networkLabel })}`,
               amount: h.amount,
               decimals: h.decimals,
               symbol: h.task.asset.symbol,

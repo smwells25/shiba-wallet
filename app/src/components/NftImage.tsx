@@ -3,6 +3,8 @@ import { ActivityIndicator, Image, StyleSheet, Text, View, type ViewStyle } from
 import type { OwnedNft } from '@shiba-wallet/chains-evm';
 import { useTheme } from '../theme';
 import { imageCandidates, loadNftImage, type ImageLoad } from '../wallet/nfts';
+import { tx } from '../i18n/index';
+import { useI18n } from '../i18n/useI18n';
 
 /**
  * One NFT image, raster only. Every byte is fetched by wallet/nfts.ts
@@ -42,6 +44,7 @@ export function NftImage({
   /** Additional URIs to try last (e.g. the image from fetched metadata). */
   extraCandidates?: string[];
 }) {
+  useI18n();
   const theme = useTheme();
   const key = cacheKey(chainId, nft);
   const cached = variant === 'thumb' ? thumbCache.get(key) : undefined;
@@ -93,7 +96,7 @@ export function NftImage({
         setState(result);
       },
       () => {
-        if (!cancelled) setState({ ok: false, reason: 'unavailable', detail: 'Image unavailable.' });
+        if (!cancelled) setState({ ok: false, reason: 'unavailable', detail: tx('Image unavailable.') });
       },
     );
     return () => {

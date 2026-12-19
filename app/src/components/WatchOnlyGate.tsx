@@ -10,6 +10,9 @@ import {
   multisigSignerHint,
   watchOnlyRouteRefusal,
 } from '../wallet/watch-only';
+import { t } from '../i18n/index';
+import { T } from '../i18n/T';
+import { useI18n } from '../i18n/useI18n';
 
 /**
  * The route gate for accounts no key of this wallet can sign for alone:
@@ -38,6 +41,7 @@ export function WatchOnlyRouteGate({
   /** Opens the Multisig screen (from the navigator); the button is shown only when given. */
   onOpenMultisig?: () => void;
 }) {
+  useI18n();
   const theme = useTheme();
   const { activeAccount, accountForEvmAddress } = useWallet();
   const multisig = activeAccount?.multisig === true;
@@ -62,8 +66,8 @@ export function WatchOnlyRouteGate({
         ) : null}
         {multisig && onOpenMultisig ? <Button title={MULTISIG_OPEN_SCREEN_BUTTON} onPress={onOpenMultisig} /> : null}
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          {activeAccount ? `Active account: ${activeAccount.name}.` : ''} Use the account switcher on Home to
-          change accounts.
+          {activeAccount ? t('watchOnlyGate.activeAccount', { name: activeAccount.name }) : ''}{' '}
+          <T>Use the account switcher on Home to change accounts.</T>
         </Text>
       </ScrollView>
     </View>

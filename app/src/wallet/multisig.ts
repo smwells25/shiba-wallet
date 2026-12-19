@@ -190,7 +190,8 @@ export function multisigNetworkName(info: { chain: string } | null): string {
  * looked like duplicates. "On Ethereum Sepolia".
  */
 export function multisigSwitcherNetworkLine(info: { chain: string } | null): string {
-  return `On ${multisigNetworkName(info)}`;
+  // Through the string table (slice p29-K); in English exactly the line this function built before.
+  return t('multisig.switcher.onNetwork', { network: multisigNetworkName(info) });
 }
 
 /** The switcher row's accessibility label for a multisig, naming its network. */

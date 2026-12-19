@@ -3,6 +3,8 @@ import { Keyboard, StyleSheet, Text, TextInput } from 'react-native';
 import { useFieldLabels } from '../components';
 import { useTheme } from '../theme';
 import { closeNoteView, linkUserOperation, NOTE_PRIVACY_LINE, sanitizeNote, saveNote } from '../wallet/notes';
+import { T } from '../i18n/T';
+import { useI18n } from '../i18n/useI18n';
 
 /**
  * Props for the ScrollView of every view that shows a TransactionNoteField
@@ -55,6 +57,7 @@ export function TransactionNoteField({
   txid: string | null;
   userOpHash: string | null;
 }) {
+  useI18n();
   const theme = useTheme();
   const fieldLabel = useFieldLabels();
   const [text, setText] = useState('');
@@ -125,7 +128,7 @@ export function TransactionNoteField({
       />
       {status.kind === 'saved' ? (
         <Text accessibilityLiveRegion="polite" style={[styles.hint, { color: theme.success }]}>
-          Note saved.
+          <T>Note saved.</T>
         </Text>
       ) : null}
       {status.kind === 'error' ? (

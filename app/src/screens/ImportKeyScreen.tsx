@@ -26,6 +26,9 @@ import {
   importKeySavedMessage,
   parsePrivateKeyInput,
 } from '../wallet/imported-keys';
+import { t, tx } from '../i18n/index';
+import { T } from '../i18n/T';
+import { useI18n } from '../i18n/useI18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ImportKey'>;
 
@@ -47,6 +50,7 @@ const CAPTURE_KEY = 'import-private-key';
  * never accepted from WalletConnect or any other app.
  */
 export function ImportKeyScreen({ navigation }: Props) {
+  useI18n();
   const theme = useTheme();
   const fieldLabel = useFieldLabels();
   const { importPrivateKey } = useWallet();
@@ -71,8 +75,8 @@ export function ImportKeyScreen({ navigation }: Props) {
 
   const clearClipboard = () => {
     Clipboard.setStringAsync('').then(
-      () => Alert.alert('Clipboard emptied', 'The wallet overwrote the clipboard with nothing.'),
-      () => Alert.alert('Clipboard not emptied', 'The clipboard could not be overwritten. Copy something else to replace it.'),
+      () => Alert.alert(tx('Clipboard emptied'), tx('The wallet overwrote the clipboard with nothing.')),
+      () => Alert.alert(tx('Clipboard not emptied'), tx('The clipboard could not be overwritten. Copy something else to replace it.')),
     );
   };
 
@@ -82,7 +86,7 @@ export function ImportKeyScreen({ navigation }: Props) {
       setInput(text.trim());
       setError(null);
     } catch {
-      setError('The clipboard could not be read.');
+      setError(tx('The clipboard could not be read.'));
     }
   };
 
@@ -99,8 +103,8 @@ export function ImportKeyScreen({ navigation }: Props) {
         IMPORT_KEY_SAVED_TITLE,
         importKeySavedMessage(result.account.name, result.account.evmAddress ?? '', result.protectionDetail),
         [
-          { text: 'Clear clipboard', onPress: clearClipboard },
-          { text: 'Done', onPress: () => navigation.goBack() },
+          { text: tx('Clear clipboard'), onPress: clearClipboard },
+          { text: tx('Done'), onPress: () => navigation.goBack() },
         ],
       );
     } catch (e) {
@@ -113,12 +117,11 @@ export function ImportKeyScreen({ navigation }: Props) {
   const onImport = () => {
     if (!parsed?.ok) return;
     Alert.alert(
-      'Import this key?',
-      `It controls ${parsed.address}. The new account is NOT backed up by your recovery phrase: keep the ` +
-        'private key safe yourself, or the account is lost with this phone.',
+      tx('Import this key?'),
+      t('importKey.confirm.body', { address: parsed.address }),
       [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Import', onPress: () => void doImport() },
+        { text: tx('Cancel'), style: 'cancel' },
+        { text: tx('Import'), onPress: () => void doImport() },
       ],
     );
   };
@@ -142,12 +145,12 @@ export function ImportKeyScreen({ navigation }: Props) {
           ScrollViewNativeComponent.js) and the KeyboardAvoidingView has no
           behavior there, so Android is unchanged. */}
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-        <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>Import a private key</Text>
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{IMPORT_KEY_INTRO}</Text>
+        <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}><T>Import a private key</T></Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{IMPORT_KEY_INTRO}</T></Text>
         <ImportedKeyNotice />
         <WarningBox>{IMPORT_KEY_TRUST_WARNING}</WarningBox>
 
-        <Text {...fieldLabel('name', 'Account name (optional)').label} style={[styles.label, { color: theme.text }]}>Account name (optional)</Text>
+        <Text {...fieldLabel('name', 'Account name (optional)').label} style={[styles.label, { color: theme.text }]}><T>Account name (optional)</T></Text>
         {/* Keeping this form out of iOS Password AutoFill. Pass p24-ioskey
             found iOS's "Passwords" bar above this field (iOS 26.5 Simulator),
             and pass p28-ios3 found it still there after the field was tagged
@@ -174,12 +177,12 @@ export function ImportKeyScreen({ navigation }: Props) {
           onChangeText={setName}
           textContentType="oneTimeCode"
           maxLength={MAX_ACCOUNT_NAME_LENGTH * 2}
-          placeholder="Imported N"
+          placeholder={tx('Imported N')}
           placeholderTextColor={theme.textMuted}
           style={[styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }]}
         />
 
-        <Text {...fieldLabel('key', 'Ethereum private key').label} style={[styles.label, { color: theme.text }]}>Ethereum private key</Text>
+        <Text {...fieldLabel('key', 'Ethereum private key').label} style={[styles.label, { color: theme.text }]}><T>Ethereum private key</T></Text>
         {/* Keeping this field out of iOS Password AutoFill (the follow-up of
             pass p24-iosfix2, commit 84deacd; seen in the iOS 26.5 Simulator
             only, not on a real iPhone). React Native 0.86.3 maps
@@ -212,9 +215,9 @@ export function ImportKeyScreen({ navigation }: Props) {
           importantForAutofill="no"
           spellCheck={false}
           textContentType="oneTimeCode"
-          placeholder="64 hexadecimal characters, with or without 0x"
+          placeholder={tx('64 hexadecimal characters, with or without 0x')}
           placeholderTextColor={theme.textMuted}
-          accessibilityHint="Hidden while typing. Paste or scan the key; the address it controls appears below."
+          accessibilityHint={tx('Hidden while typing. Paste or scan the key; the address it controls appears below.')}
           style={[styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }]}
         />
         <View style={styles.row}>
@@ -234,12 +237,12 @@ export function ImportKeyScreen({ navigation }: Props) {
 
         {parsed?.ok ? (
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            <Text style={[styles.label, { color: theme.text }]}>This key controls the Ethereum address</Text>
+            <Text style={[styles.label, { color: theme.text }]}><T>This key controls the Ethereum address</T></Text>
             <Text selectable style={[styles.address, { color: theme.text }]}>
               {parsed.address}
             </Text>
             <Text style={[styles.hint, { color: theme.textMuted }]}>
-              Check that this is the address you expect before importing.
+              <T>Check that this is the address you expect before importing.</T>
             </Text>
           </View>
         ) : parsed && !parsed.ok ? (
@@ -248,12 +251,12 @@ export function ImportKeyScreen({ navigation }: Props) {
         {error ? <Text style={[styles.error, { color: theme.danger }]}>{error}</Text> : null}
 
         <Button title={busy ? 'Importing…' : 'Import key'} disabled={busy || !parsed?.ok} onPress={onImport} />
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{IMPORT_KEY_CLIPBOARD_WARNING}</Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{IMPORT_KEY_CLIPBOARD_WARNING}</T></Text>
         <Button title="Clear clipboard" variant="secondary" onPress={clearClipboard} />
       </ScrollView>
       <QrScanner
         visible={scanning}
-        rationale="Point the camera at a QR code of an Ethereum private key. The camera is only used to read the code, and the key is checked exactly like a pasted one."
+        rationale={tx('Point the camera at a QR code of an Ethereum private key. The camera is only used to read the code, and the key is checked exactly like a pasted one.')}
         onScanned={(data) => {
           setScanning(false);
           setInput(data.trim());

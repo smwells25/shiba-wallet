@@ -32,6 +32,7 @@ import {
 } from '../wallet/pnl';
 import type { PortfolioSlot } from '../wallet/portfolio';
 import { ACTIVITY_CSV_MIME_TYPE, ACTIVITY_CSV_UTI, GAINS_EXPORT_DIRECTORY, gainsCsv, gainsExportFileName } from '../wallet/notes';
+import { T } from '../i18n/T';
 
 /** The intro of the profit-and-loss section. */
 export const PNL_INTRO =
@@ -109,7 +110,7 @@ export function PnlSection({
   return (
     <View style={styles.section}>
       <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>
-        Profit and loss
+        <T>Profit and loss</T>
       </Text>
       <Text style={[styles.hint, { color: theme.textMuted }]}>{PNL_INTRO}</Text>
       {usable.length === 0 ? <Text style={[styles.hint, { color: theme.textMuted }]}>{PNL_NO_SLOTS}</Text> : null}
@@ -130,8 +131,8 @@ export function PnlSection({
               selected={chosen === key}
               accessibilityHint={
                 x.kind === 'native'
-                  ? `Works out profit and loss for ${x.slot.symbol}; loads the history and a price history`
-                  : `Works out profit and loss for the tracked ${x.asset.symbol} token, contract ${x.asset.contract}; loads the history and a price history`
+                  ? t('pnl.choice.nativeHint', { symbol: x.slot.symbol })
+                  : t('pnl.choice.tokenHint', { symbol: x.asset.symbol, contract: x.asset.contract })
               }
               onPress={() => setChosen(key)}
               style={styles.chip}
@@ -261,10 +262,10 @@ function PnlPanel({
   }, [rangeKey, priceId, showFiat]);
 
   if (state.status === 'loading' || smart === null) {
-    return <ActivityIndicator color={theme.textMuted} accessibilityLabel="Loading the history" />;
+    return <ActivityIndicator color={theme.textMuted} accessibilityLabel={tx('Loading the history')} />;
   }
   if (state.status === 'unavailable') {
-    return <Text style={[styles.hint, { color: theme.warningText }]}>Profit and loss needs the transaction history, which is not available: {state.note}</Text>;
+    return <Text style={[styles.hint, { color: theme.warningText }]}>{t('pnl.historyUnavailable', { note: state.note })}</Text>;
   }
   if (state.status === 'error') {
     return <Text style={[styles.hint, { color: theme.danger }]}>The history could not be loaded: {state.message} Pull down or choose it again to retry.</Text>;
@@ -337,7 +338,7 @@ function PnlPanel({
       <Text style={[styles.hint, { color: theme.textMuted }]}>
         {pnlHistoryLoadedLine(entries.length, hasMore)}
       </Text>
-      {result === null ? <ActivityIndicator color={theme.textMuted} accessibilityLabel="Working out profit and loss" /> : null}
+      {result === null ? <ActivityIndicator color={theme.textMuted} accessibilityLabel={tx('Working out profit and loss')} /> : null}
       {result?.kind === 'gap'
         ? result.reasons.map((r) => (
             <Text key={r} accessibilityLiveRegion="polite" style={[styles.hint, { color: theme.warningText }]}>

@@ -21,6 +21,7 @@ import {
   shareSubscriptionKeyFile,
   type SecretFileShareDeps,
 } from '../wallet/subscriptions';
+import { useI18n } from '../i18n/useI18n';
 
 function deleteQuietly(item: { delete: () => void }): void {
   try {
@@ -77,6 +78,7 @@ const keyClipboard = createClipboardAutoClear({ setString: (text) => Clipboard.s
  * any leftover file. The screen itself blocks screenshots (SessionsScreen).
  */
 export function SubscriptionKeyHandoverActions({ text, fileName }: { text: string; fileName: string }) {
+  useI18n();
   const theme = useTheme();
   const [busy, setBusy] = useState(false);
   // "Copied ✓" follows the helper's pending state, so the mark clears as soon
@@ -122,7 +124,7 @@ export function SubscriptionKeyHandoverActions({ text, fileName }: { text: strin
           );
         }}
       />
-      <Text style={[styles.hint, { color: theme.warningText }]}>{SUBSCRIPTION_KEY_CLIPBOARD_WARNING}</Text>
+      <Text style={[styles.hint, { color: theme.warningText }]}><T>{SUBSCRIPTION_KEY_CLIPBOARD_WARNING}</T></Text>
     </View>
   );
 }

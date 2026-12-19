@@ -40,6 +40,9 @@ import {
   standardLabel,
   type NftCollectionGroup,
 } from '../wallet/nfts';
+import { t, tx } from '../i18n/index';
+import { T } from '../i18n/T';
+import { useI18n } from '../i18n/useI18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Nfts'>;
 
@@ -70,6 +73,7 @@ function lowerFirst(text: string): string {
  * carry phishing text). Tapping a tile opens the detail screen.
  */
 export function NftsScreen({ navigation }: Props) {
+  useI18n();
   const theme = useTheme();
   const { accounts, activeAccount } = useWallet();
   const { evmChain, hideAmounts } = usePrefs();
@@ -228,36 +232,32 @@ export function NftsScreen({ navigation }: Props) {
   const header = (
     <View style={styles.headerBlock}>
       <Text style={[styles.networkLine, { color: evmChain.testnet ? theme.testnetFill : theme.textMuted }]}>
-        {evmChain.label} · {evmChain.testnet ? 'TESTNET' : 'Mainnet'}
+        {evmChain.label} · {evmChain.testnet ? tx('TESTNET') : tx('Mainnet')}
         {activeAccount ? ` · ${activeAccount.name}` : ''}
       </Text>
       {owner ? (
         <Text selectable style={[styles.hint, { color: theme.textMuted }]}>
           {nftsOwnerSentence({ watchOnly, multisig }, owner)}
           {smartInfo
-            ? ` Your ${lowerFirst(smartAccountAddressLabel(smartInfo))}, ` +
-              `${smartInfo.address}, is not included: NFTs held there do not appear in this gallery.`
+            ? ` ${t('nfts.smartNotIncluded', { label: lowerFirst(smartAccountAddressLabel(smartInfo)), address: smartInfo.address })}`
             : ''}
         </Text>
       ) : null}
       <OfflineNotice />
       {state.status === 'ok' && state.skipped > 0 ? (
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          {state.skipped} item{state.skipped === 1 ? '' : 's'} from the indexer{' '}
-          {state.skipped === 1 ? 'was' : 'were'} left out because the data was inconsistent or
-          unsupported (for example an ERC-721 token reported with a balance above one, which
-          spam contracts produce, or a token standard the wallet cannot send).
+          {state.skipped === 1 ? t('nfts.skipped.one', { count: state.skipped }) : t('nfts.skipped.many', { count: state.skipped })}
         </Text>
       ) : null}
       {state.status === 'ok' && spamItems > 0 ? (
         <View style={styles.spamToggle}>
           <Switch {...switchColors(theme)}
-            accessibilityLabel="Show items flagged as spam"
+            accessibilityLabel={tx('Show items flagged as spam')}
             value={showSpam}
             onValueChange={setShowSpam}
           />
           <Text style={[styles.spamLabel, { color: theme.text }]}>
-            Show {spamItems} item{spamItems === 1 ? '' : 's'} flagged as spam
+            {spamItems === 1 ? t('nfts.showSpam.one', { count: spamItems }) : t('nfts.showSpam.many', { count: spamItems })}
           </Text>
         </View>
       ) : null}
@@ -277,9 +277,7 @@ export function NftsScreen({ navigation }: Props) {
       <View style={[screenStyle(theme), styles.padded]}>
         {header}
         <Text style={[styles.body, { color: theme.text }]}>
-          NFTs need an indexer: a standard RPC node cannot list the NFTs an
-          address owns. Add an NFT indexer URL for {evmChain.label} in
-          Settings → NFT indexer to see your collection here.
+          {t('nfts.needIndexer', { network: evmChain.label })}
         </Text>
         <Button
           title="Open NFT indexer settings"
@@ -294,8 +292,8 @@ export function NftsScreen({ navigation }: Props) {
       <View style={[screenStyle(theme), styles.padded]}>
         {header}
         <Text style={[styles.body, { color: theme.text }]}>
-          Your NFTs could not be loaded right now. Check your connection and
-          try again.
+          <T>Your NFTs could not be loaded right now. Check your connection and
+          try again.</T>
         </Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>{state.detail}</Text>
         <TechnicalDetail text={state.technical} />
@@ -313,13 +311,12 @@ export function NftsScreen({ navigation }: Props) {
             {g.title}
           </Text>
           <Text style={[styles.groupMeta, { color: theme.textMuted }]}>
-            {standardLabel(g.items[0]!.standard)} · {shortContract(g.contract)} · {g.items.length}{' '}
-            item{g.items.length === 1 ? '' : 's'}
+            {standardLabel(g.items[0]!.standard)} · {shortContract(g.contract)} · {g.items.length === 1 ? t('nfts.items.one', { count: g.items.length }) : t('nfts.items.many', { count: g.items.length })}
           </Text>
           {g.spam ? (
             <Text style={[styles.spamNote, { color: theme.danger }]}>
-              Flagged as spam by the indexer. Spam NFTs often advertise
-              scam websites in their names — do not visit them.
+              <T>Flagged as spam by the indexer. Spam NFTs often advertise
+              scam websites in their names — do not visit them.</T>
             </Text>
           ) : null}
         </View>
@@ -334,7 +331,7 @@ export function NftsScreen({ navigation }: Props) {
               key={assetId}
               accessibilityRole="button"
               accessibilityLabel={nftTileSpokenLabel(nft, evmChain.caip2, hideAmounts)}
-              accessibilityHint="Opens the NFT details"
+              accessibilityHint={tx('Opens the NFT details')}
               onPress={() => navigation.navigate('NftDetail', { assetId })}
               style={({ pressed }) => [styles.tile, { opacity: pressed ? 0.75 : 1 }]}
             >
@@ -368,8 +365,8 @@ export function NftsScreen({ navigation }: Props) {
       ListEmptyComponent={
         <Text style={[styles.body, { color: theme.textMuted }]}>
           {groups.length > 0
-            ? 'Only spam-flagged items were found; use the switch above to show them.'
-            : `No NFTs found for this account on ${evmChain.label}.`}
+            ? tx('Only spam-flagged items were found; use the switch above to show them.')
+            : t('nfts.none', { network: evmChain.label })}
         </Text>
       }
       ListFooterComponent={
@@ -377,7 +374,7 @@ export function NftsScreen({ navigation }: Props) {
           {loadMoreError ? (
             <>
               <Text style={[styles.hint, { color: theme.text }]}>
-                More NFTs could not be loaded. The items above are unchanged.
+                <T>More NFTs could not be loaded. The items above are unchanged.</T>
               </Text>
               <Text style={[styles.hint, { color: theme.textMuted }]}>{loadMoreError.detail}</Text>
               <TechnicalDetail text={loadMoreError.technical} />
@@ -395,11 +392,11 @@ export function NftsScreen({ navigation }: Props) {
             )
           ) : null}
           <Text style={[styles.hint, { color: theme.textMuted }]}>
-            Ownership comes from your NFT indexer and can lag the chain by a
+            <T>Ownership comes from your NFT indexer and can lag the chain by a
             few blocks; sends re-check ownership on-chain. Images load from
             the indexer&apos;s image cache when possible, otherwise from the
             NFT&apos;s own host or an IPFS gateway, which can see your IP
-            address. SVG images are never rendered.
+            address. SVG images are never rendered.</T>
           </Text>
         </View>
       }

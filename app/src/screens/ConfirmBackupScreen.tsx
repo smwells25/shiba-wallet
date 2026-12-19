@@ -5,6 +5,9 @@ import { wordlist } from '@scure/bip39/wordlists/english.js';
 import { Button, screenStyle } from '../components';
 import { useTheme } from '../theme';
 import { useWallet } from '../wallet/WalletContext';
+import { t, tx } from '../i18n/index';
+import { T } from '../i18n/T';
+import { useI18n } from '../i18n/useI18n';
 
 interface Question {
   /** Zero-based position of the word being asked about. */
@@ -41,6 +44,7 @@ function makeQuiz(words: string[]): Question[] {
 }
 
 export function ConfirmBackupScreen() {
+  useI18n();
   // The phrase (or words of it) is on screen here, so this screen holds its
   // own capture key like the Backup screen, independent of the app-wide
   // Privacy setting (expo-screen-capture keeps a set of keys; see
@@ -61,8 +65,8 @@ export function ConfirmBackupScreen() {
     const allCorrect = quiz.every((q, i) => selected[i] === q.correct);
     if (!allCorrect) {
       Alert.alert(
-        'Not quite',
-        'One of the words is wrong. Check your written backup against the previous screen and try again.',
+        tx('Not quite'),
+        tx('One of the words is wrong. Check your written backup against the previous screen and try again.'),
       );
       setQuiz(makeQuiz(words));
       setSelected([null, null]);
@@ -75,21 +79,21 @@ export function ConfirmBackupScreen() {
       await confirmCreate();
     } catch (e) {
       setSaving(false);
-      Alert.alert('Could not save', e instanceof Error ? e.message : String(e));
+      Alert.alert(tx('Could not save'), e instanceof Error ? e.message : String(e));
     }
   }, [quiz, selected, words, confirmCreate]);
 
   return (
     <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
-      <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>Confirm your backup</Text>
+      <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}><T>Confirm your backup</T></Text>
       <Text style={[styles.subtitle, { color: theme.textMuted }]}>
-        Pick the correct word for each position to prove the backup was
-        written down.
+        <T>Pick the correct word for each position to prove the backup was
+        written down.</T>
       </Text>
       {quiz.map((q, qi) => (
         <View key={q.index} style={styles.question}>
           <Text style={[styles.questionLabel, { color: theme.text }]}>
-            Word #{q.index + 1}
+            {t('backup.confirm.word', { n: q.index + 1 })}
           </Text>
           <View style={styles.choices}>
             {q.choices.map((choice) => {

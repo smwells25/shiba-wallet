@@ -31,6 +31,9 @@ import {
 } from '../wallet/browser-sites';
 import { buildProviderScript, deliverToPageScript, uuidV4FromBytes } from '../wallet/browser-provider-script';
 import { browserBarConnection, browserTopicFor } from '../wallet/browser-bridge';
+import { t, tx } from '../i18n/index';
+import { T } from '../i18n/T';
+import { useI18n } from '../i18n/useI18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Apps'>;
 
@@ -109,6 +112,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Apps'>;
  * meant to keep for after the unlock.
  */
 export function BrowserScreen({ navigation, route }: Props) {
+  useI18n();
   const theme = useTheme();
   const { evmChain } = usePrefs();
   const { accountForEvmAddress } = useWallet();
@@ -140,9 +144,9 @@ export function BrowserScreen({ navigation, route }: Props) {
     <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
       <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Apps on {describeChain(evmChain.caip2)}</Text>
       <Text style={[styles.hint, { color: theme.textMuted }]}>
-        A short, fixed list of apps that work on test networks. They open inside the wallet and connect through the
+        <T>A short, fixed list of apps that work on test networks. They open inside the wallet and connect through the
         same approval sheet as WalletConnect: nothing is signed or sent without the sheet and your device check. There
-        is no address field: only the sites below can be opened here.
+        is no address field: only the sites below can be opened here.</T>
       </Text>
       {/* The residuals come before the sites (pass p20c finding 10): it was
           one long item at the very end, after every Open button, so a screen
@@ -162,10 +166,10 @@ export function BrowserScreen({ navigation, route }: Props) {
               {s.origin}
             </Text>
             <Text style={[styles.cardLine, { color: theme.text }]}>{s.description}</Text>
-            <Text style={[styles.cardLine, { color: theme.textMuted }]}>Why it is listed: {s.reason}</Text>
+            <Text style={[styles.cardLine, { color: theme.textMuted }]}>{t('browser.site.reason', { reason: s.reason })}</Text>
             {served ? (
               <Text style={[styles.cardLine, { color: theme.text }]}>
-                Connected: {label ? accountLabel(label, served) : served}
+                {t('browser.site.connected', { account: label ? accountLabel(label, served) : served })}
               </Text>
             ) : null}
             <Button title={`Open ${s.name}`} accessibilityHint={appSiteCardSpokenLabel(s.origin)} onPress={() => setSite(s)} />
@@ -280,8 +284,8 @@ function SiteView({
           if (Platform.OS !== 'android') return;
           setBridgeNote(
             hasListener
-              ? 'This phone’s web view uses the newer message channel, which tells the wallet which frame of the page sent each request.'
-              : 'This phone’s web view uses the older message channel: the wallet cannot tell a request from an embedded frame apart from the page’s own here.',
+              ? tx('This phone’s web view uses the newer message channel, which tells the wallet which frame of the page sent each request.')
+              : tx('This phone’s web view uses the older message channel: the wallet cannot tell a request from an embedded frame apart from the page’s own here.'),
           );
         },
       });
@@ -424,8 +428,9 @@ function SiteView({
       detach();
       webView.current?.stopLoading();
       setBlocked(
-        `The page tried to load ${parsed ? parsed.origin : 'an address that could not be read'}, which is not on ` +
-          'this wallet’s list, so it was stopped and is not connected to the wallet.',
+        parsed
+          ? t('browser.blocked', { origin: parsed.origin })
+          : tx('The page tried to load an address that could not be read, which is not on this wallet’s list, so it was stopped and is not connected to the wallet.'),
       );
     },
     [attach, detach],
@@ -486,11 +491,11 @@ function SiteView({
     // this page is reported to accessibility at all; the page stays mounted.
     <View style={[locked ? styles.hiddenWhileLocked : styles.fill, { backgroundColor: theme.background }]}>
       <View style={[styles.bar, { borderColor: theme.border, backgroundColor: theme.card }]}>
-        <Text style={[styles.barOrigin, { color: theme.text }]} numberOfLines={1} accessibilityLabel={`Site ${shownOrigin}`}>
-          {loading && !topOrigin ? `Loading ${parseWebOrigin(shownOrigin)?.host ?? shownOrigin}…` : shownOrigin}
+        <Text style={[styles.barOrigin, { color: theme.text }]} numberOfLines={1} accessibilityLabel={t('browser.bar.site', { origin: shownOrigin })}>
+          {loading && !topOrigin ? t('browser.bar.loading', { host: parseWebOrigin(shownOrigin)?.host ?? shownOrigin }) : shownOrigin}
         </Text>
         <Text style={[styles.barLine, { color: theme.textMuted }]}>
-          {served ? `Connected as ${labelOf(served)}` : 'Not connected'} · {describeChain(evmChain.caip2)}
+          {served ? t('browser.bar.connectedAs', { account: labelOf(served) }) : tx('Not connected')} · {describeChain(evmChain.caip2)}
         </Text>
         <View style={styles.barButtons}>
           <Button title="Back" variant="secondary" onPress={() => webView.current?.goBack()} />
@@ -506,7 +511,7 @@ function SiteView({
         </View>
         {note ? (
           <Text style={[styles.barLine, { color: theme.warningText }]} onPress={() => setNote(null)}>
-            {note} (tap to hide)
+            {note} {tx('(tap to hide)')}
           </Text>
         ) : null}
         {bridgeNote ? <Text style={[styles.barLine, { color: theme.textMuted }]}>{bridgeNote}</Text> : null}
@@ -515,18 +520,14 @@ function SiteView({
         <View style={[styles.panel, { borderColor: theme.border, backgroundColor: theme.card }]}>
           <Text style={[styles.barLine, { color: theme.text }]}>
             {connection.kind === 'served'
-              ? `Connected as ${labelOf(connection.address)} on ${describeChain(connection.chain)}. Disconnecting ` +
-                'ends this site’s access to your address now: the open page is told at once and has to ask again, ' +
-                'through the approval sheet, to reconnect.'
+              ? t('browser.panel.served', { account: labelOf(connection.address), network: describeChain(connection.chain) })
               : connection.kind === 'elsewhere'
-                ? `This site has a stored connection for ${labelOf(connection.address)} on ` +
-                  `${describeChain(connection.chain)}. It is not used here, because another account or network is ` +
-                  'active. Disconnecting deletes it.'
-                : 'Not connected. If the site asks to connect, the approval sheet opens; nothing is shared before you approve.'}
+                ? t('browser.panel.elsewhere', { account: labelOf(connection.address), network: describeChain(connection.chain) })
+                : tx('Not connected. If the site asks to connect, the approval sheet opens; nothing is shared before you approve.')}
           </Text>
           {connection.kind !== 'none' && topOrigin ? (
             <Button
-              title={`Disconnect ${parseWebOrigin(topOrigin)?.host ?? topOrigin}`}
+              title={t('browser.panel.disconnect', { host: parseWebOrigin(topOrigin)?.host ?? topOrigin })}
               variant="secondary"
               onPress={() => confirmDisconnect(topOrigin)}
             />

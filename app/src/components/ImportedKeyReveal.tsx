@@ -6,6 +6,9 @@ import { Button, ImportedKeyNotice, WarningBox } from '../components';
 import { useTheme } from '../theme';
 import { createClipboardAutoClear } from '../wallet/subscriptions';
 import { REVEAL_IMPORTED_COPY_NOTE } from '../wallet/imported-keys';
+import { tx } from '../i18n/index';
+import { T } from '../i18n/T';
+import { useI18n } from '../i18n/useI18n';
 
 /** Screen-capture guard key, distinct from the phrase reveal's ('seed-reveal'). */
 const CAPTURE_KEY = 'imported-key-reveal';
@@ -38,6 +41,7 @@ export function ImportedKeyReveal({
   privateKey: string;
   onClose: () => void;
 }) {
+  useI18n();
   const theme = useTheme();
   const copied = useSyncExternalStore(keyClipboard.subscribe, keyClipboard.pending, keyClipboard.pending);
   const closing = useRef(false);
@@ -70,7 +74,7 @@ export function ImportedKeyReveal({
           ask for it. Hide it again as soon as you are done.
         </WarningBox>
         <View style={[styles.keyBox, { backgroundColor: theme.card, borderColor: theme.border }]}>
-          <Text style={[styles.key, { color: theme.text }]} accessibilityLabel="Private key">
+          <Text style={[styles.key, { color: theme.text }]} accessibilityLabel={tx('Private key')}>
             {privateKey}
           </Text>
         </View>
@@ -79,11 +83,11 @@ export function ImportedKeyReveal({
           variant="secondary"
           onPress={() => {
             setCopyError(null);
-            keyClipboard.copy(privateKey).catch(() => setCopyError('The key could not be copied.'));
+            keyClipboard.copy(privateKey).catch(() => setCopyError(tx('The key could not be copied.')));
           }}
         />
         {copyError ? <Text style={[styles.note, { color: theme.danger }]}>{copyError}</Text> : null}
-        <Text style={[styles.note, { color: theme.textMuted }]}>{REVEAL_IMPORTED_COPY_NOTE}</Text>
+        <Text style={[styles.note, { color: theme.textMuted }]}><T>{REVEAL_IMPORTED_COPY_NOTE}</T></Text>
         <Button title="Hide private key" onPress={close} />
       </ScrollView>
     </Modal>

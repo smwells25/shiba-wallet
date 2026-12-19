@@ -20,6 +20,7 @@ import {
   type FiredAlert,
 } from '../wallet/price-alerts';
 import { useOnAppActive } from './RecurringDueBanner';
+import { useI18n } from '../i18n/useI18n';
 
 /**
  * Price alerts (phase 20 item 1, feature 98; ../wallet/price-alerts.ts).
@@ -41,6 +42,7 @@ import { useOnAppActive } from './RecurringDueBanner';
  * every screen.
  */
 export function PriceAlertMonitor() {
+  useI18n();
   const theme = useTheme();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const { status } = useWallet();

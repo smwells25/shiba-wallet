@@ -23,6 +23,9 @@ import {
   type MetadataLoad,
 } from '../wallet/nfts';
 import type { NftSendParams } from '../wallet/send-nft';
+import { t, tx } from '../i18n/index';
+import { T } from '../i18n/T';
+import { useI18n } from '../i18n/useI18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NftDetail'>;
 
@@ -38,6 +41,7 @@ const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
  * images); an unreachable or invalid document gives an honest note.
  */
 export function NftDetailScreen({ route, navigation }: Props) {
+  useI18n();
   const theme = useTheme();
   const { accounts, activeAccount } = useWallet();
   const { evmChain, hideAmounts } = usePrefs();
@@ -86,8 +90,8 @@ export function NftDetailScreen({ route, navigation }: Props) {
       <View style={[screenStyle(theme), styles.padded]}>
         <Text style={[styles.body, { color: theme.textMuted }]}>
           {assetChain !== null && assetChain !== evmChain.caip2
-            ? 'This NFT belongs to the other network mode. Switch Sepolia test mode in Settings → Developer to view it.'
-            : 'This NFT is no longer in the loaded list. Go back and pull to refresh.'}
+            ? tx('This NFT belongs to the other network mode. Switch Sepolia test mode in Settings → Developer to view it.')
+            : tx('This NFT is no longer in the loaded list. Go back and pull to refresh.')}
         </Text>
       </View>
     );
@@ -125,31 +129,31 @@ export function NftDetailScreen({ route, navigation }: Props) {
       {/* A token of ENS's pinned .eth registry IS a .eth name (pass p25-emu1). */}
       <EnsNameTokenNotice chainCaip2={evmChain.caip2} contract={nft.contract} tokenId={nft.tokenId} indexerName={nft.name} />
 
-      <Row label="Collection" value={nftCollectionTitle(nft, evmChain.caip2)} theme={theme} />
-      <Row label="Token ID" value={formatTokenId(nft.tokenId)} mono theme={theme} />
-      <Row label="Contract" value={nft.contract} mono theme={theme} />
-      <Row label="Standard" value={standardLabel(nft.standard)} theme={theme} />
+      <Row label={tx('Collection')} value={nftCollectionTitle(nft, evmChain.caip2)} theme={theme} />
+      <Row label={tx('Token ID')} value={formatTokenId(nft.tokenId)} mono theme={theme} />
+      <Row label={tx('Contract')} value={nft.contract} mono theme={theme} />
+      <Row label={tx('Standard')} value={standardLabel(nft.standard)} theme={theme} />
       {nft.standard === 'erc1155' ? (
         <Row
-          label="You hold"
+          label={tx('You hold')}
           value={hideAmounts ? '••••' : nft.balance.toString()}
           theme={theme}
         />
       ) : null}
-      <Row label="Network" value={`${evmChain.label}${evmChain.testnet ? ' (TESTNET)' : ''}`} theme={theme} />
+      <Row label={tx('Network')} value={`${evmChain.label}${evmChain.testnet ? tx(' (TESTNET)') : ''}`} theme={theme} />
       {description ? (
         <View style={[styles.row, { borderColor: theme.border }]}>
-          <Text accessibilityLabel="Description" style={[styles.rowLabel, { color: theme.textMuted }]}>Description</Text>
+          <Text accessibilityLabel={tx('Description')} style={[styles.rowLabel, { color: theme.textMuted }]}><T>Description</T></Text>
           <Text style={[styles.description, { color: theme.text }]}>{description}</Text>
         </View>
       ) : null}
       {nft.metadataMissing && nft.tokenUri && metadata === null ? (
-        <Text style={[styles.hint, { color: theme.textMuted }]}>Reading the token&apos;s metadata…</Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}><T>Reading the token&apos;s metadata…</T></Text>
       ) : null}
       {metadata && !metadata.ok ? (
         <>
           <Text style={[styles.hint, { color: theme.textMuted }]}>
-            Metadata unavailable — {metadata.detail}
+            {t('nftDetail.metadataUnavailable', { detail: metadata.detail })}
           </Text>
           <Button
             title="Try again"
@@ -164,13 +168,13 @@ export function NftDetailScreen({ route, navigation }: Props) {
       ) : null}
       {nft.metadataMissing && !nft.tokenUri ? (
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          The indexer has no metadata for this token and it lists no metadata URI.
+          <T>The indexer has no metadata for this token and it lists no metadata URI.</T>
         </Text>
       ) : null}
 
       <Button
         title="Send"
-        accessibilityLabel={`Send ${name}`}
+        accessibilityLabel={t('nftDetail.sendLabel', { name })}
         onPress={() => navigation.navigate('Send', { chainId: EVM_CHAIN_ID, nft: sendParams })}
       />
       {explorer ? (
@@ -181,8 +185,8 @@ export function NftDetailScreen({ route, navigation }: Props) {
         />
       ) : null}
       <Text style={[styles.hint, { color: theme.textMuted }]}>
-        Names, descriptions and images are set by the NFT&apos;s creator and
-        are shown as plain text; nothing in them is opened or run.
+        <T>Names, descriptions and images are set by the NFT&apos;s creator and
+        are shown as plain text; nothing in them is opened or run.</T>
       </Text>
     </ScrollView>
   );

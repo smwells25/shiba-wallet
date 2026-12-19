@@ -11,6 +11,9 @@ import { useWalletConnect, type WcSessionView } from '../wallet/WalletConnectCon
 import { OfflineNotice, TechnicalDetail, describeNetworkError } from '../wallet/connectivity';
 import { sanitizeEndpointMessage } from '../config/endpoint-probe';
 import { isBrowserTopic } from '../wallet/browser-bridge';
+import { localize, t, tx } from '../i18n/index';
+import { T } from '../i18n/T';
+import { useI18n } from '../i18n/useI18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Connections'>;
 
@@ -38,6 +41,7 @@ export const CONNECTIONS_SCREEN_TITLE = 'Connected apps';
  * not WalletConnect is configured or running (they do not use the relay).
  */
 export function ConnectionsScreen({ navigation }: Props) {
+  useI18n();
   const theme = useTheme();
   const fieldLabel = useFieldLabels();
   const { evmChain } = usePrefs();
@@ -64,7 +68,7 @@ export function ConnectionsScreen({ navigation }: Props) {
     if (!wc.client) return;
     const checked = validatePairingUri(candidate);
     if (!checked.ok) {
-      Alert.alert('Invalid pairing URI', checked.error);
+      Alert.alert(tx('Invalid pairing URI'), checked.error);
       return;
     }
     setPairBusy(true);
@@ -78,8 +82,8 @@ export function ConnectionsScreen({ navigation }: Props) {
       // TechnicalDetail component, so it is appended as a labelled line).
       const { detail, technical } = describeNetworkError(e, 'the pairing');
       Alert.alert(
-        'Pairing failed',
-        technical ? `${detail}\n\nTechnical detail: ${technical}` : detail,
+        tx('Pairing failed'),
+        technical ? t('broadcast.detail', { sentence: localize(detail), technical }) : localize(detail),
       );
     } finally {
       setPairBusy(false);
@@ -90,10 +94,10 @@ export function ConnectionsScreen({ navigation }: Props) {
   const browserSessions = wc.sessions.filter((session) => isBrowserTopic(session.topic));
 
   const onDisconnect = (session: WcSessionView) => {
-    Alert.alert('Disconnect?', `End the connection with ${session.name}?`, [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(tx('Disconnect?'), t('connections.disconnect.body', { name: session.name }), [
+      { text: tx('Cancel'), style: 'cancel' },
       {
-        text: 'Disconnect',
+        text: tx('Disconnect'),
         style: 'destructive',
         onPress: () => void wc.disconnect(session.topic),
       },
@@ -114,9 +118,9 @@ export function ConnectionsScreen({ navigation }: Props) {
       <View style={styles.section}>
         <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>In-app browser connections</Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          Sites opened from Apps (test networks only). Each is connected for one account on one network; disconnecting
+          <T>Sites opened from Apps (test networks only). Each is connected for one account on one network; disconnecting
           stops it from seeing your address until you connect again. A site that is open in Apps can also be
-          disconnected from the Connection button on its browser bar.
+          disconnected from the Connection button on its browser bar.</T>
         </Text>
         {browserSessions.map((session) => (
           <SessionCard key={session.topic} session={session} onDisconnect={onDisconnect} />
@@ -130,11 +134,11 @@ export function ConnectionsScreen({ navigation }: Props) {
         {browserSection}
         <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>WalletConnect is off</Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          Connecting to dApps uses the WalletConnect relay network, which
+          <T>Connecting to dApps uses the WalletConnect relay network, which
           requires a project id. Create one for free at dashboard.reown.com
           (no personal data from this wallet is involved — the id only
           identifies the app to the relay), then save it in Settings under
-          &quot;WalletConnect&quot;.
+          &quot;WalletConnect&quot;.</T>
         </Text>
         <Button title="Open Settings" onPress={() => navigation.navigate('Settings')} />
       </ScrollView>
@@ -151,7 +155,7 @@ export function ConnectionsScreen({ navigation }: Props) {
         <View style={styles.center}>
           <ActivityIndicator size="large" color={theme.accent} />
           <Text style={[styles.hint, { color: theme.textMuted }]}>
-            Connecting to the WalletConnect relay…
+            <T>Connecting to the WalletConnect relay…</T>
           </Text>
         </View>
       ) : null}
@@ -185,14 +189,7 @@ export function ConnectionsScreen({ navigation }: Props) {
           <View style={styles.section}>
             <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Connect a dApp with WalletConnect</Text>
             <Text style={[styles.hint, { color: theme.textMuted }]}>
-              In the dApp, choose WalletConnect, then scan its QR code — or
-              copy the pairing link (wc:…) and paste it here. The wallet
-              connects on {describeChain(evmChain.caip2)} (the active chain;
-              change it in Settings → Developer). Requests from connected
-              dApps appear on whatever screen you are on. When a smart
-              account is set up for this chain (Settings → Account
-              Abstraction), the connection request lets you connect the
-              smart account instead of the regular account.
+              {t('connections.wc.intro', { chain: describeChain(evmChain.caip2) })}
             </Text>
             <Button
               title="Scan QR code"
@@ -226,7 +223,7 @@ export function ConnectionsScreen({ navigation }: Props) {
             <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>WalletConnect connections</Text>
             {wcSessions.length === 0 ? (
               <Text style={[styles.hint, { color: theme.textMuted }]}>
-                No dApps are connected through WalletConnect.
+                <T>No dApps are connected through WalletConnect.</T>
               </Text>
             ) : (
               wcSessions.map((session) => (
@@ -237,7 +234,7 @@ export function ConnectionsScreen({ navigation }: Props) {
 
           {wc.notices.length > 0 ? (
             <View style={styles.section}>
-              <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Recent activity</Text>
+              <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>Recent activity</T></Text>
               {wc.notices.map((n) => (
                 <Text key={n.id} style={[styles.hint, { color: theme.textMuted }]}>
                   {n.text}
@@ -250,7 +247,7 @@ export function ConnectionsScreen({ navigation }: Props) {
 
       <QrScanner
         visible={scannerOpen}
-        rationale="Point the camera at the dApp's WalletConnect QR code. The camera is only used to read the code."
+        rationale={tx('Point the camera at the dApp\'s WalletConnect QR code. The camera is only used to read the code.')}
         onScanned={(data) => {
           setScannerOpen(false);
           // Show what was scanned in the field, then run the same
@@ -282,12 +279,12 @@ function SessionCard({
         </Text>
       ) : null}
       <Text style={[styles.cardLine, { color: theme.textMuted }]}>
-        {session.chains.join(', ') || 'no chains'} ·{' '}
-        {session.methods.length} method{session.methods.length === 1 ? '' : 's'}
+        {session.chains.join(', ') || tx('no chains')} ·{' '}
+        {session.methods.length === 1 ? tx('1 method') : t('connections.session.methods', { count: session.methods.length })}
       </Text>
       {session.accountLabel || session.addresses[0] ? (
         <Text style={[styles.cardLine, { color: theme.textMuted }]}>
-          Account: {session.accountLabel ?? session.addresses[0]}
+          {t('connections.session.account', { account: session.accountLabel ?? session.addresses[0] })}
         </Text>
       ) : null}
       {session.modeNote ? (
@@ -298,7 +295,7 @@ function SessionCard({
       ) : null}
       <Button
         title="Disconnect"
-        accessibilityLabel={`Disconnect ${session.name}`}
+        accessibilityLabel={t('connections.session.disconnectLabel', { name: session.name })}
         variant="secondary"
         onPress={() => onDisconnect(session)}
       />

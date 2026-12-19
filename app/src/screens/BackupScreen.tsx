@@ -6,6 +6,8 @@ import type { RootStackParamList } from '../navigation';
 import { Button, WarningBox, WordGrid, screenStyle } from '../components';
 import { useTheme } from '../theme';
 import { useWallet } from '../wallet/WalletContext';
+import { T } from '../i18n/T';
+import { useI18n } from '../i18n/useI18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Backup'>;
 
@@ -14,6 +16,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Backup'>;
  * passes the confirmation quiz) with the backup warning.
  */
 export function BackupScreen({ navigation }: Props) {
+  useI18n();
   // The recovery phrase is on screen: block screenshots and screen
   // recording while this screen is mounted (Android FLAG_SECURE; iOS
   // best-effort per expo-screen-capture). Emulator-validation finding #3.
@@ -31,7 +34,7 @@ export function BackupScreen({ navigation }: Props) {
       contentContainerStyle={styles.content}
     >
       <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>
-        Your recovery phrase
+        <T>Your recovery phrase</T>
       </Text>
       <WarningBox>
         These 12 words are the only backup of your wallet. Anyone who sees
@@ -43,9 +46,9 @@ export function BackupScreen({ navigation }: Props) {
       </WarningBox>
       {/* Feature 12 (ADR D9): the one kind of account these words do not cover. */}
       <Text style={[styles.note, { color: theme.textMuted }]}>
-        They do not back up private keys you import later (Settings → Accounts →
+        <T>They do not back up private keys you import later (Settings → Accounts →
         Import a private key): an imported account is lost with this phone
-        unless you keep its private key yourself.
+        unless you keep its private key yourself.</T>
       </Text>
       <WordGrid words={words} />
       <Button

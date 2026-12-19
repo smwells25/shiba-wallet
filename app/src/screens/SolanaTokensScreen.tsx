@@ -32,6 +32,9 @@ import {
   trackedAssetFor,
   type MintPreview,
 } from '../wallet/spl-tokens';
+import { localize, t, tx } from '../i18n/index';
+import { T } from '../i18n/T';
+import { useI18n } from '../i18n/useI18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SolanaTokens'>;
 
@@ -49,6 +52,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'SolanaTokens'>;
  * without the Track confirmation naming the full mint.
  */
 export function SolanaTokensScreen({ navigation }: Props) {
+  useI18n();
   const theme = useTheme();
   const fieldLabel = useFieldLabels();
   const { solanaDevnet, hideAmounts } = usePrefs();
@@ -108,7 +112,7 @@ export function SolanaTokensScreen({ navigation }: Props) {
 
   const label = network ? solanaNetworkLabel(network) : 'Solana';
   useEffect(() => {
-    navigation.setOptions({ title: `Solana tokens · ${label}` });
+    navigation.setOptions({ title: t('splTokens.title', { network: label }) });
   }, [navigation, label]);
 
   const resetForm = () => {
@@ -128,13 +132,13 @@ export function SolanaTokensScreen({ navigation }: Props) {
         previewMint(solanaClient(ep.url), ep.network.chainId, mintText, tokens),
       );
       if (endpoint.network.chainId !== network) {
-        setError({ message: 'The Solana network changed while the mint was read. Read it again.', technical: null });
+        setError({ message: tx('The Solana network changed while the mint was read. Read it again.'), technical: null });
         return;
       }
       setPreview(value);
     } catch (e) {
       if (e instanceof NoEndpointError) {
-        setError({ message: 'No Solana endpoint is configured. Set one in Settings first.', technical: null });
+        setError({ message: tx('No Solana endpoint is configured. Set one in Settings first.'), technical: null });
       } else if (e instanceof Error && e.name === 'SplTokenRefusal') {
         setError({ message: e.message, technical: null });
       } else {
@@ -153,7 +157,7 @@ export function SolanaTokensScreen({ navigation }: Props) {
     if (!preview || symbol === '' || preview.caip2 !== network) return;
     const prompt = trackPrompt(preview, symbol);
     Alert.alert(prompt.title, prompt.message, [
-      { text: 'Cancel', style: 'cancel' },
+      { text: tx('Cancel'), style: 'cancel' },
       {
         text: prompt.confirm,
         onPress: () => {
@@ -163,7 +167,7 @@ export function SolanaTokensScreen({ navigation }: Props) {
               resetForm();
               reload();
             } catch (e) {
-              Alert.alert('Not added', e instanceof Error ? e.message : 'Could not add this token.');
+              Alert.alert(tx('Not added'), e instanceof Error ? e.message : tx('Could not add this token.'));
             }
           })();
         },
@@ -173,12 +177,12 @@ export function SolanaTokensScreen({ navigation }: Props) {
 
   const onRemove = (token: FungibleAsset) => {
     Alert.alert(
-      `Remove ${token.symbol}?`,
-      'This only stops tracking the token in this app. Your balance on the blockchain is not affected, and you can track the token again any time.',
+      t('tokens.remove.title', { symbol: token.symbol }),
+      tx('This only stops tracking the token in this app. Your balance on the blockchain is not affected, and you can track the token again any time.'),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: tx('Cancel'), style: 'cancel' },
         {
-          text: 'Remove',
+          text: tx('Remove'),
           style: 'destructive',
           onPress: () => {
             void removeSolanaToken(formatAssetId(token.assetId)).then(reload);
@@ -199,7 +203,7 @@ export function SolanaTokensScreen({ navigation }: Props) {
       <SolanaDevnetBanner chainId={SOLANA_SLOT_CHAIN_ID} />
       <View style={styles.section}>
         <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>
-          Tracked tokens on {label}
+          {t('tokens.trackedOn', { network: label })}
         </Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>
           SPL Token and Token-2022 balances shown on Home under the Solana row. Solana mainnet and Solana devnet
@@ -209,7 +213,7 @@ export function SolanaTokensScreen({ navigation }: Props) {
         </Text>
         {sendRefusal ? <WarningBox>{sendRefusal}</WarningBox> : null}
         {tokens.length === 0 ? (
-          <Text style={[styles.hint, { color: theme.textMuted }]}>No tokens tracked. Add one below.</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}><T>No tokens tracked. Add one below.</T></Text>
         ) : (
           tokens.map((token) => {
             // The balance as Home reads it (useSplTokens), only once it belongs to the network listed here.
@@ -232,7 +236,7 @@ export function SolanaTokensScreen({ navigation }: Props) {
               >
                 <Text style={[styles.tokenSymbol, { color: theme.text }]}>{token.symbol}</Text>
                 <Text style={[styles.tokenName, { color: theme.textMuted }]} numberOfLines={1}>
-                  {token.name} · {token.decimals} decimals
+                  {token.name} · {t('tokens.row.decimals', { count: token.decimals })}
                 </Text>
                 {/* The mint stays visible and selectable for copying, but a
                     selectable Text is its own clickable, long-clickable node
@@ -250,7 +254,7 @@ export function SolanaTokensScreen({ navigation }: Props) {
                   Mint {token.assetId.reference}
                 </Text>
                 {balanceLine !== null ? (
-                  <Text style={[styles.tokenName, { color: theme.text }]} accessibilityLabel={hideAmounts && rowState?.status === 'ok' ? 'Balance hidden' : undefined}>
+                  <Text style={[styles.tokenName, { color: theme.text }]} accessibilityLabel={hideAmounts && rowState?.status === 'ok' ? tx('Balance hidden') : undefined}>
                     {balanceLine}
                   </Text>
                 ) : null}
@@ -267,7 +271,7 @@ export function SolanaTokensScreen({ navigation }: Props) {
                 ) : null}
                 <Button
                   title="Remove"
-                  accessibilityLabel={`Remove ${token.symbol} from tracked tokens`}
+                  accessibilityLabel={t('tokens.row.removeLabel', { symbol: token.symbol })}
                   variant="destructive"
                   onPress={() => onRemove(token)}
                   style={styles.rowButton}
@@ -280,11 +284,9 @@ export function SolanaTokensScreen({ navigation }: Props) {
       </View>
 
       <View style={styles.section}>
-        <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Add a token</Text>
+        <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>Add a token</T></Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          Paste the token&apos;s mint address on {label}. The wallet reads the mint itself: its decimals, which token
-          program it belongs to, its Token-2022 extensions and its on-chain name and symbol. Anyone can create a token
-          with any name; verify the mint address from a source you trust.
+          {t('splTokens.add.intro', { network: label })}
         </Text>
         <OfflineNotice />
         <Text {...fieldLabel('spl-mint', 'Mint address').label} style={[styles.hint, { color: theme.textMuted }]}>
@@ -298,7 +300,7 @@ export function SolanaTokensScreen({ navigation }: Props) {
             setPreview(null);
             setError(null);
           }}
-          placeholder="Base58 text"
+          placeholder={tx('Base58 text')}
           placeholderTextColor={theme.textMuted}
           autoCapitalize="none"
           autoCorrect={false}
@@ -319,28 +321,28 @@ export function SolanaTokensScreen({ navigation }: Props) {
         {preview && preview.caip2 === network ? (
           <View style={[styles.previewCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <Text accessibilityRole="header" style={[styles.previewTitle, { color: theme.text }]}>
-              {preview.symbol ?? 'Symbol unavailable'}
+              {preview.symbol ?? tx('Symbol unavailable')}
               {preview.name && preview.name !== preview.symbol ? ` — ${preview.name}` : ''}
             </Text>
-            <Text selectable style={[styles.tokenAddress, { color: theme.textMuted }]}>Mint {preview.mint}</Text>
+            <Text selectable style={[styles.tokenAddress, { color: theme.textMuted }]}>{tx('Mint')} {preview.mint}</Text>
             <Text style={[styles.hint, { color: theme.textMuted }]}>
-              {tokenProgramLabel(preview.profile.program)} · {preview.decimals} decimals (from the mint)
+              {tokenProgramLabel(preview.profile.program)} · {t('splTokens.preview.decimals', { count: preview.decimals })}
             </Text>
             <Text style={[styles.hint, { color: theme.textMuted }]}>
               {preview.symbolSource === 'metadata'
-                ? 'Name and symbol: from the mint’s on-chain metadata.'
+                ? tx('Name and symbol: from the mint’s on-chain metadata.')
                 : preview.symbolSource === 'known'
-                  ? 'Name and symbol: from this wallet’s list of issuer-documented tokens (no on-chain record names this mint).'
-                  : (preview.profile.metadataNote ?? 'No on-chain name or symbol was found for this mint.')}
+                  ? tx('Name and symbol: from this wallet’s list of issuer-documented tokens (no on-chain record names this mint).')
+                  : localize(preview.profile.metadataNote ?? 'No on-chain name or symbol was found for this mint.')}
             </Text>
             {preview.transferFee ? (
               <Text style={[styles.hint, { color: theme.text }]}>
                 {splTransferFeeLine(preview.transferFee, preview.decimals, preview.symbol)}
               </Text>
             ) : null}
-            {preview.lookAlike ? <WarningBox>{`Warning: ${preview.lookAlike}`}</WarningBox> : null}
+            {preview.lookAlike ? <WarningBox>{t('splTokens.preview.lookAlike', { warning: preview.lookAlike })}</WarningBox> : null}
             {preview.sendRefusal ? (
-              <WarningBox>{`This token can be tracked and shown, but this wallet will not send it: ${preview.sendRefusal}`}</WarningBox>
+              <WarningBox>{t('splTokens.preview.sendRefusal', { reason: preview.sendRefusal })}</WarningBox>
             ) : null}
             {preview.profile.classification.notes.map((note) => (
               <Text key={note} style={[styles.hint, { color: theme.text }]}>
@@ -356,7 +358,7 @@ export function SolanaTokensScreen({ navigation }: Props) {
                   {...fieldLabel('spl-symbol', 'Token symbol').input}
                   value={manualSymbol}
                   onChangeText={setManualSymbol}
-                  placeholder="For example ABC"
+                  placeholder={tx('For example ABC')}
                   placeholderTextColor={theme.textMuted}
                   autoCapitalize="characters"
                   autoCorrect={false}
@@ -370,7 +372,7 @@ export function SolanaTokensScreen({ navigation }: Props) {
                   {...fieldLabel('spl-name', 'Token name (optional)').input}
                   value={manualName}
                   onChangeText={setManualName}
-                  placeholder="For example Example Coin"
+                  placeholder={tx('For example Example Coin')}
                   placeholderTextColor={theme.textMuted}
                   autoCorrect={false}
                   maxLength={TOKEN_NAME_MAX}

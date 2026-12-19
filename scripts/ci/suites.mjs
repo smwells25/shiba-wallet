@@ -85,6 +85,10 @@ export const APP_SCRIPTS = {
   'check-lanes.mjs': { kind: 'offline', summary: 'counts' },
   'check-inbox.mjs': { kind: 'offline', summary: 'counts' }, // Phase 22 item 5: the notifications inbox and deep links (features 83 and 80; fakes only).
   'check-i18n.mjs': { kind: 'offline', summary: 'counts' }, // Phase 22 item 6: localisation groundwork (feature 91): the tables, the accessor, byte identity, the language choice (fakes only).
+  // Phase 29 item 5, slice p29-K: the standing source scan for user-facing English
+  // literals in app/src/screens and app/src/components that do not go through the
+  // string accessor, with its one allow-list and mutants (no network).
+  'check-i18n-coverage.mjs': { kind: 'offline', summary: 'counts' },
   'check-cold-signing.mjs': { kind: 'offline', summary: 'counts' }, // Phase 22 item 3: cold signing for a watch-only account, the QR half (feature 11; fakes only).
   'check-cold-aa.mjs': { kind: 'offline', summary: 'counts' }, // Phase 23 item 5: cold signing for a watched owner's smart account, the app half (feature 11; fakes only).
   'check-handle.mjs': { kind: 'offline', summary: 'counts' }, // Phase 23 item 6: the wallet handle (ENSv2 on Sepolia; fakes and the engine's recorded Sepolia answers).
@@ -161,6 +165,7 @@ export const APP_SCRIPTS = {
 
   'fakes-kernel.mjs': { kind: 'helper' },
   'wipe-harness.mjs': { kind: 'helper' },
+  'i18n-coverage-scan.mjs': { kind: 'helper' }, // Slice p29-K: the scan imported by check-i18n-coverage.mjs.
   // Phase 18 item 0: draws app/assets/notification-icon.png; imported by
   // check-notifications.mjs, which compares the checked-in file with it.
   'make-notification-icon.mjs': { kind: 'helper' },

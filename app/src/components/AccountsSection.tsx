@@ -383,7 +383,7 @@ export function AccountsSection({ onImportKey }: { onImportKey: () => void }) {
             {account.watchOnly && !active ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Stop watching ${account.name}`}
+                accessibilityLabel={t('accounts.stopWatching.label', { name: account.name })}
                 onPress={() => onRemoveWatchOnly(account)}
                 hitSlop={8}
               >
@@ -525,7 +525,7 @@ export function AccountsSection({ onImportKey }: { onImportKey: () => void }) {
       )}
       <QrScanner
         visible={watchScanning}
-        rationale="Point the camera at a QR code of an Ethereum address. The camera is only used to read the code, and the address is checked exactly like a typed one."
+        rationale={tx('Point the camera at a QR code of an Ethereum address. The camera is only used to read the code, and the address is checked exactly like a typed one.')}
         onScanned={(data) => {
           setWatchScanning(false);
           setWatchAddress(watchAddressFromScan(data));

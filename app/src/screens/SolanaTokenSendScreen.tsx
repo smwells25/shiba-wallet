@@ -101,8 +101,8 @@ export function SolanaTokenSendScreen({ navigation, route }: Props) {
   }, [route.params.assetId]);
 
   useEffect(() => {
-    navigation.setOptions({ title: token ? splSendScreenTitle(token.symbol, token.assetId.chainId) : 'Send token' });
-  }, [navigation, token]);
+    navigation.setOptions({ title: token ? splSendScreenTitle(token.symbol, token.assetId.chainId) : tx('Send token') });
+  }, [navigation, token, tx]);
 
   if (endpoint === undefined || token === undefined) {
     return (

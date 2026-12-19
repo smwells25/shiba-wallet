@@ -1,6 +1,6 @@
 {
  "base": "c5baff6",
- "about": "The English each migrated string-table entry had in the app at commit c5baff6, before the localisation groundwork (phase 22 item 6). Generated from that checkout: \"literal\" entries were found as a string literal, a folded string concatenation or a JSX text (whitespace collapsed as JSX does) at the places listed; \"template\" entries have their static parts (the text between placeholders) found in that order in a template literal, a string concatenation or a JSX element; \"composite\" entries were assembled from several pieces, described with their place; \"new\" entries did not exist (Settings → Language). scripts/check-i18n.mjs compares app/src/i18n/en.ts with this file. \"changed\" entries are migrated entries whose English was reworded on purpose after the migration: \"before\" is the text at c5baff6 (equal to the entry's own record above), \"en\" the text now, \"why\" the reason; the \"new\" list also holds the ids added since (the Settings → Language note on shared texts and the passphrase forms of the app-lock notes, phase 22 polish). Phase 23 item 8 (the second localisation pass): entries carrying \"base\": \"5cb4601\" were located the same way in the checkout of commit 5cb4601, where the screens they come from stood when they were migrated (the base above applies to every entry without one). Phase 23 item 8 (the third localisation pass): entries carrying \"base\": \"6a1d2bb\" were located the same way in the checkout of commit 6a1d2bb (Bridge, Multisig and the rest of Home). Phase 23 item 8 (the fourth localisation pass): entries carrying \"base\": \"a9998cc\" were located the same way in the checkout of commit a9998cc (the sentences built inside the wallet modules). Phase 23 item 8 (the fifth localisation pass): entries carrying \"base\": \"337c60c\" were located the same way in the checkout of commit 337c60c (the Settings endpoint tag and its fallback note, which the fourth pass had left for the log-window fix). Phase 28 item 5 (the Spanish gaps of passes p27-emu1 and p27-emu2): entries carrying \"base\": \"df6926b\" were located the same way in the checkout of commit df6926b (the spending limits, the device check's cancel text, the preview's and the risk card's own lines, the Solana token layer's app-built sentences, Home's Solana lines, the coin form of the Send recipient placeholder and the Solana devnet switch).",
+ "about": "The English each migrated string-table entry had in the app at commit c5baff6, before the localisation groundwork (phase 22 item 6). Generated from that checkout: \"literal\" entries were found as a string literal, a folded string concatenation or a JSX text (whitespace collapsed as JSX does) at the places listed; \"template\" entries have their static parts (the text between placeholders) found in that order in a template literal, a string concatenation or a JSX element; \"composite\" entries were assembled from several pieces, described with their place; \"new\" entries did not exist (Settings → Language). scripts/check-i18n.mjs compares app/src/i18n/en.ts with this file. \"changed\" entries are migrated entries whose English was reworded on purpose after the migration: \"before\" is the text at c5baff6 (equal to the entry's own record above), \"en\" the text now, \"why\" the reason; the \"new\" list also holds the ids added since (the Settings → Language note on shared texts and the passphrase forms of the app-lock notes, phase 22 polish). Phase 23 item 8 (the second localisation pass): entries carrying \"base\": \"5cb4601\" were located the same way in the checkout of commit 5cb4601, where the screens they come from stood when they were migrated (the base above applies to every entry without one). Phase 23 item 8 (the third localisation pass): entries carrying \"base\": \"6a1d2bb\" were located the same way in the checkout of commit 6a1d2bb (Bridge, Multisig and the rest of Home). Phase 23 item 8 (the fourth localisation pass): entries carrying \"base\": \"a9998cc\" were located the same way in the checkout of commit a9998cc (the sentences built inside the wallet modules). Phase 23 item 8 (the fifth localisation pass): entries carrying \"base\": \"337c60c\" were located the same way in the checkout of commit 337c60c (the Settings endpoint tag and its fallback note, which the fourth pass had left for the log-window fix). Phase 28 item 5 (the Spanish gaps of passes p27-emu1 and p27-emu2): entries carrying \"base\": \"df6926b\" were located the same way in the checkout of commit df6926b (the spending limits, the device check's cancel text, the preview's and the risk card's own lines, the Solana token layer's app-built sentences, Home's Solana lines, the coin form of the Send recipient placeholder and the Solana devnet switch). Phase 29 item 5 (slice p29-K, the Spanish sweep): entries carrying \"base\": \"c6e0446\" were located the same way in the checkout of commit c6e0446 (the user-facing texts of the screens and components that had not gone through the accessor yet).",
  "literal": {
   "common.cancel": {
    "en": "Cancel",
@@ -8828,6 +8828,1935 @@
     "src/components/Contacts.tsx:53 jsx"
    ],
    "base": "41b489d"
+  },
+  "accounts.switcher.watchOnlyShort": {
+   "en": "Watch-only — no key in this wallet",
+   "where": [
+    "src/components/AccountSwitcher.tsx:187 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "accounts.switcher.multisigLine": {
+   "en": "Multisig — operations need co-signers; Ethereum networks only",
+   "where": [
+    "src/components/AccountSwitcher.tsx:190 constant",
+    "src/components/AccountSwitcher.tsx:311 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "accounts.switcher.switch": {
+   "en": "Switch ▾",
+   "where": [
+    "src/components/AccountSwitcher.tsx:196 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "accounts.switcher.whatIsBackedUp": {
+   "en": "What is backed up?",
+   "where": [
+    "src/components/AccountSwitcher.tsx:246 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "accounts.switcher.whatIsBackedUp.hint": {
+   "en": "Shows which accounts your recovery phrase backs up",
+   "where": [
+    "src/components/AccountSwitcher.tsx:248 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "accounts.switcher.watchHowTo": {
+   "en": "To watch an address, use Manage accounts.",
+   "where": [
+    "src/components/AccountSwitcher.tsx:260 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "accounts.switcher.importedLine": {
+   "en": "Imported key, Ethereum only — not backed up by your recovery phrase",
+   "where": [
+    "src/components/AccountSwitcher.tsx:305 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "accounts.switcher.watchOnlyLine": {
+   "en": "Watch-only — the wallet holds no key; it cannot sign, but a send can be prepared for an off-line signer",
+   "where": [
+    "src/components/AccountSwitcher.tsx:308 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "accounts.switcher.importKey": {
+   "en": "Import a private key",
+   "where": [
+    "src/screens/ImportKeyScreen.tsx:145 jsx",
+    "src/components/AccountSwitcher.tsx:357 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "accounts.switcher.manage": {
+   "en": "Manage accounts",
+   "where": [
+    "src/components/AccountSwitcher.tsx:365 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "common.close": {
+   "en": "Close",
+   "where": [
+    "src/screens/BrowserScreen.tsx:505 literal",
+    "src/screens/BrowserScreen.tsx:553 literal",
+    "src/components/AccountSwitcher.tsx:372 literal",
+    "src/components/Contacts.tsx:125 literal",
+    "src/components/PaymentRequestViews.tsx:305 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.lookup.networkChanged": {
+   "en": "The network changed while the token was looked up. Look it up again.",
+   "where": [
+    "src/screens/TokensScreen.tsx:153 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.lookup.noEndpoint": {
+   "en": "No Ethereum RPC endpoint configured. Set one in Settings first.",
+   "where": [
+    "src/screens/TokensScreen.tsx:162 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.notAdded": {
+   "en": "Not added",
+   "where": [
+    "src/screens/ApproveRecoveryScreen.tsx:215 literal",
+    "src/screens/GuardiansScreen.tsx:422 literal",
+    "src/screens/InheritanceScreen.tsx:381 literal",
+    "src/screens/PasskeyScreen.tsx:247 literal",
+    "src/screens/PasskeyScreen.tsx:263 literal",
+    "src/screens/PasskeyScreen.tsx:295 literal",
+    "src/screens/RecoverAccountScreen.tsx:212 literal",
+    "src/screens/SolanaTokensScreen.tsx:166 literal",
+    "src/screens/TokensScreen.tsx:201 literal",
+    "src/screens/TokensScreen.tsx:262 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.notAdded.detail": {
+   "en": "Could not add this token.",
+   "where": [
+    "src/screens/SolanaTokensScreen.tsx:166 literal",
+    "src/screens/TokensScreen.tsx:201 literal",
+    "src/screens/TokensScreen.tsx:262 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.remove.body": {
+   "en": "This only stops tracking the token in this app. Your balance on the blockchain is not affected, and you can re-add the token any time.",
+   "where": [
+    "src/screens/TokensScreen.tsx:274 literal (a folded string concatenation)"
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.intro.sendEnd": {
+   "en": ", and Send starts a token transfer.",
+   "where": [
+    "src/screens/TokensScreen.tsx:306 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.none": {
+   "en": "No tokens tracked. Add one below.",
+   "where": [
+    "src/screens/SolanaTokensScreen.tsx:212 jsx",
+    "src/screens/TokensScreen.tsx:316 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.find.warning": {
+   "en": "Anyone can send any token to your address, including fakes that copy the name of a real token. A token in this list is not a sign that it is genuine or has any value. Nothing is added until you pick it — check the contract address against a source you trust first.",
+   "where": [
+    "src/screens/TokensScreen.tsx:367 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.found.tagStaking": {
+   "en": "KNOWN STAKING TOKEN",
+   "where": [
+    "src/screens/TokensScreen.tsx:403 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.found.tagUntracked": {
+   "en": "UNTRACKED TOKEN",
+   "where": [
+    "src/screens/TokensScreen.tsx:403 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.symbolUnavailable": {
+   "en": "Symbol unavailable",
+   "where": [
+    "src/screens/SolanaTokensScreen.tsx:322 literal",
+    "src/screens/TokensScreen.tsx:406 literal",
+    "src/screens/TokensScreen.tsx:500 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.found.noSymbol": {
+   "en": "The contract did not return a readable symbol.",
+   "where": [
+    "src/screens/TokensScreen.tsx:438 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.found.addBelow": {
+   "en": "Add it through the address form below to enter a symbol yourself.",
+   "where": [
+    "src/screens/TokensScreen.tsx:438 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.found.useAddress": {
+   "en": "Use this address below",
+   "where": [
+    "src/screens/TokensScreen.tsx:442 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.add.title": {
+   "en": "Add a token",
+   "where": [
+    "src/screens/SolanaTokensScreen.tsx:283 jsx",
+    "src/screens/TokensScreen.tsx:458 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.field.contract": {
+   "en": "Token contract address",
+   "where": [
+    "src/screens/TokensScreen.tsx:466 literal",
+    "src/screens/TokensScreen.tsx:468 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.lookUp": {
+   "en": "Look up token",
+   "where": [
+    "src/screens/TokensScreen.tsx:494 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.preview.noMetadata": {
+   "en": "The contract did not return readable text metadata.",
+   "where": [
+    "src/screens/TokensScreen.tsx:511 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.field.symbol": {
+   "en": "Token symbol",
+   "where": [
+    "src/screens/SolanaTokensScreen.tsx:352 literal",
+    "src/screens/SolanaTokensScreen.tsx:353 literal",
+    "src/screens/SolanaTokensScreen.tsx:356 literal",
+    "src/screens/TokensScreen.tsx:513 literal",
+    "src/screens/TokensScreen.tsx:515 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.field.symbol.placeholder": {
+   "en": "Symbol (e.g. MKR)",
+   "where": [
+    "src/screens/TokensScreen.tsx:518 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.field.name": {
+   "en": "Token name (optional)",
+   "where": [
+    "src/screens/SolanaTokensScreen.tsx:366 literal",
+    "src/screens/SolanaTokensScreen.tsx:367 literal",
+    "src/screens/SolanaTokensScreen.tsx:370 literal",
+    "src/screens/TokensScreen.tsx:528 literal",
+    "src/screens/TokensScreen.tsx:530 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.field.name.placeholder": {
+   "en": "For example Maker",
+   "where": [
+    "src/screens/TokensScreen.tsx:533 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.add.button": {
+   "en": "Add token",
+   "where": [
+    "src/screens/TokensScreen.tsx:546 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.picker.checked": {
+   "en": "The picked address is checked exactly like a typed one. Compare the full address on the next screens before you send.",
+   "where": [
+    "src/components/Contacts.tsx:121 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.lookalike.title": {
+   "en": "Similar to an existing contact",
+   "where": [
+    "src/screens/ContactsScreen.tsx:132 literal",
+    "src/components/Contacts.tsx:163 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.saveAnyway": {
+   "en": "Save anyway",
+   "where": [
+    "src/screens/ContactsScreen.tsx:134 literal",
+    "src/components/Contacts.tsx:165 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.saveFailed": {
+   "en": "Could not save this contact.",
+   "where": [
+    "src/screens/ContactsScreen.tsx:137 literal",
+    "src/components/Contacts.tsx:168 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.saveAs": {
+   "en": "Save as contact",
+   "where": [
+    "src/components/Contacts.tsx:178 jsx",
+    "src/components/Contacts.tsx:184 literal",
+    "src/components/Contacts.tsx:184 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.field.name": {
+   "en": "Contact name",
+   "where": [
+    "src/screens/ContactsScreen.tsx:357 literal",
+    "src/screens/ContactsScreen.tsx:359 literal",
+    "src/components/Contacts.tsx:188 literal",
+    "src/components/Contacts.tsx:190 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.field.name.placeholder": {
+   "en": "For example Alice",
+   "where": [
+    "src/screens/ContactsScreen.tsx:365 literal",
+    "src/components/Contacts.tsx:196 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.renameFailed": {
+   "en": "Could not rename this contact.",
+   "where": [
+    "src/screens/ContactsScreen.tsx:153 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.delete.body": {
+   "en": "This only removes the saved name from this app. Nothing on the blockchain changes.",
+   "where": [
+    "src/screens/ContactsScreen.tsx:160 the static end of a template folded with the string literal after it (the address and the blank line before it stay outside the entry)"
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.delete": {
+   "en": "Delete",
+   "where": [
+    "src/screens/ContactsScreen.tsx:165 literal",
+    "src/screens/ContactsScreen.tsx:323 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.notDeleted": {
+   "en": "Not deleted",
+   "where": [
+    "src/screens/ContactsScreen.tsx:171 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.notDeleted.detail": {
+   "en": "Could not delete.",
+   "where": [
+    "src/screens/ContactsScreen.tsx:171 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.reset.title": {
+   "en": "Reset contacts?",
+   "where": [
+    "src/screens/ContactsScreen.tsx:182 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.reset.body": {
+   "en": "The saved contacts could not be read. Resetting replaces them with an empty list on every network. This cannot be undone.",
+   "where": [
+    "src/screens/ContactsScreen.tsx:183 literal (a folded string concatenation)"
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.intro": {
+   "en": "Named addresses for sending. A contact name is shown only when a recipient matches a saved address exactly, and always together with the full address. Addresses that merely look similar to a contact get a warning instead — a common scam sends you tiny amounts from a look-alike address, hoping you copy it later.",
+   "where": [
+    "src/screens/ContactsScreen.tsx:215 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.unreadable": {
+   "en": "Your saved contacts could not be read (the stored data is damaged or from a newer app version). Nothing is shown and nothing will be overwritten until you reset the list.",
+   "where": [
+    "src/screens/ContactsScreen.tsx:226 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.reset.button": {
+   "en": "Reset contacts",
+   "where": [
+    "src/screens/ContactsScreen.tsx:230 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.hiddenInvalid": {
+   "en": "Some saved contacts failed validation and are hidden. They will not be used to label any address.",
+   "where": [
+    "src/screens/ContactsScreen.tsx:234 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.none": {
+   "en": "No contacts.",
+   "where": [
+    "src/screens/ContactsScreen.tsx:243 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.add.title": {
+   "en": "Add a contact",
+   "where": [
+    "src/screens/ContactsScreen.tsx:341 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.add.save": {
+   "en": "Save contact",
+   "where": [
+    "src/screens/ContactsScreen.tsx:419 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "accounts.watch.scanRationale": {
+   "en": "Point the camera at a QR code of an Ethereum address. The camera is only used to read the code, and the address is checked exactly like a typed one.",
+   "where": [
+    "src/components/AccountsSection.tsx:528 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "welcome.intro": {
+   "en": "A non-custodial multi-chain wallet. One seed phrase, generated and stored only on this device, controls Ethereum, Bitcoin, Dogecoin and Solana accounts.",
+   "where": [
+    "src/screens/WelcomeScreen.tsx:21 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "welcome.create": {
+   "en": "Create a new wallet",
+   "where": [
+    "src/screens/WelcomeScreen.tsx:28 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "welcome.import": {
+   "en": "Import an existing wallet",
+   "where": [
+    "src/screens/WelcomeScreen.tsx:35 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "import.invalid": {
+   "en": "That is not a valid BIP-39 phrase. Check for a mistyped word — the last word also acts as a checksum over the others.",
+   "where": [
+    "src/screens/ImportScreen.tsx:49 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "import.title": {
+   "en": "Import a wallet",
+   "where": [
+    "src/screens/ImportScreen.tsx:70 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "import.warning": {
+   "en": "Only enter a recovery phrase on a device you trust. Shiba Wallet stores it in the device keychain and never sends it anywhere.",
+   "where": [
+    "src/screens/ImportScreen.tsx:72 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "import.field.phrase": {
+   "en": "Recovery phrase",
+   "where": [
+    "src/screens/ImportScreen.tsx:75 literal",
+    "src/screens/ImportScreen.tsx:77 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "import.field.phrase.hint": {
+   "en": "Enter your 12 to 24 word recovery phrase, separated by spaces.",
+   "where": [
+    "src/screens/ImportScreen.tsx:77 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "import.field.phrase.placeholder": {
+   "en": "Enter your 12–24 word recovery phrase, separated by spaces",
+   "where": [
+    "src/screens/ImportScreen.tsx:93 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "import.importing": {
+   "en": "Importing…",
+   "where": [
+    "src/screens/ImportKeyScreen.tsx:250 literal",
+    "src/screens/ImportScreen.tsx:106 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "import.button": {
+   "en": "Import wallet",
+   "where": [
+    "src/screens/ImportScreen.tsx:106 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "backup.title": {
+   "en": "Your recovery phrase",
+   "where": [
+    "src/screens/BackupScreen.tsx:34 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "backup.warning": {
+   "en": "These 12 words are the only backup of your wallet. Anyone who sees them can steal everything, and no one — including us — can recover them for you if they are lost. Write them down on paper, in order, and keep the paper offline. Do not screenshot them, do not store them in notes or cloud storage, and never type them into a website. The same words also back up every additional account you create later.",
+   "where": [
+    "src/screens/BackupScreen.tsx:37 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "backup.importedNote": {
+   "en": "They do not back up private keys you import later (Settings → Accounts → Import a private key): an imported account is lost with this phone unless you keep its private key yourself.",
+   "where": [
+    "src/screens/BackupScreen.tsx:46 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "backup.wroteDown": {
+   "en": "I wrote the words down",
+   "where": [
+    "src/screens/BackupScreen.tsx:52 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "backup.confirm.wrongTitle": {
+   "en": "Not quite",
+   "where": [
+    "src/screens/ConfirmBackupScreen.tsx:64 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "backup.confirm.wrong": {
+   "en": "One of the words is wrong. Check your written backup against the previous screen and try again.",
+   "where": [
+    "src/screens/ConfirmBackupScreen.tsx:65 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "backup.confirm.saveFailed": {
+   "en": "Could not save",
+   "where": [
+    "src/screens/ConfirmBackupScreen.tsx:78 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "backup.confirm.title": {
+   "en": "Confirm your backup",
+   "where": [
+    "src/screens/ConfirmBackupScreen.tsx:84 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "backup.confirm.intro": {
+   "en": "Pick the correct word for each position to prove the backup was written down.",
+   "where": [
+    "src/screens/ConfirmBackupScreen.tsx:86 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "backup.confirm.button": {
+   "en": "Confirm",
+   "where": [
+    "src/screens/ConfirmBackupScreen.tsx:124 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "importKey.clipboard.emptied": {
+   "en": "Clipboard emptied",
+   "where": [
+    "src/screens/ImportKeyScreen.tsx:74 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "importKey.clipboard.emptied.detail": {
+   "en": "The wallet overwrote the clipboard with nothing.",
+   "where": [
+    "src/screens/ImportKeyScreen.tsx:74 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "importKey.clipboard.notEmptied": {
+   "en": "Clipboard not emptied",
+   "where": [
+    "src/screens/ImportKeyScreen.tsx:75 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "importKey.clipboard.notEmptied.detail": {
+   "en": "The clipboard could not be overwritten. Copy something else to replace it.",
+   "where": [
+    "src/screens/ImportKeyScreen.tsx:75 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "importKey.clipboard.unreadable": {
+   "en": "The clipboard could not be read.",
+   "where": [
+    "src/screens/ImportKeyScreen.tsx:85 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "importKey.clipboard.clear": {
+   "en": "Clear clipboard",
+   "where": [
+    "src/screens/ImportKeyScreen.tsx:102 literal",
+    "src/screens/ImportKeyScreen.tsx:252 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "importKey.confirm.title": {
+   "en": "Import this key?",
+   "where": [
+    "src/screens/ImportKeyScreen.tsx:116 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "importKey.import": {
+   "en": "Import",
+   "where": [
+    "src/screens/ImportKeyScreen.tsx:121 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "importKey.intro": {
+   "en": "Add an Ethereum account from a single private key, for example one exported from another wallet. Only Ethereum-network private keys (64 hexadecimal characters) can be imported; Bitcoin, Dogecoin and Solana keys are not supported, and an imported account has no address on those networks.",
+   "where": [
+    "src/screens/ImportKeyScreen.tsx:146 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "importKey.warning": {
+   "en": "Only import a key on a phone you trust. Anyone who has this key controls the account, and it is stored only in this phone’s secure storage.",
+   "where": [
+    "src/screens/ImportKeyScreen.tsx:148 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "importKey.field.name": {
+   "en": "Account name (optional)",
+   "where": [
+    "src/screens/ImportKeyScreen.tsx:150 literal",
+    "src/screens/ImportKeyScreen.tsx:150 jsx",
+    "src/screens/ImportKeyScreen.tsx:172 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "importKey.field.name.placeholder": {
+   "en": "Imported N",
+   "where": [
+    "src/screens/ImportKeyScreen.tsx:177 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "importKey.field.key": {
+   "en": "Ethereum private key",
+   "where": [
+    "src/screens/ImportKeyScreen.tsx:182 literal",
+    "src/screens/ImportKeyScreen.tsx:182 jsx",
+    "src/screens/ImportKeyScreen.tsx:202 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "importKey.field.key.placeholder": {
+   "en": "64 hexadecimal characters, with or without 0x",
+   "where": [
+    "src/screens/ImportKeyScreen.tsx:215 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "importKey.field.key.hint": {
+   "en": "Hidden while typing. Paste or scan the key; the address it controls appears below.",
+   "where": [
+    "src/screens/ImportKeyScreen.tsx:217 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "importKey.controls": {
+   "en": "This key controls the Ethereum address",
+   "where": [
+    "src/screens/ImportKeyScreen.tsx:237 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "importKey.checkAddress": {
+   "en": "Check that this is the address you expect before importing.",
+   "where": [
+    "src/screens/ImportKeyScreen.tsx:242 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "importKey.button": {
+   "en": "Import key",
+   "where": [
+    "src/screens/ImportKeyScreen.tsx:250 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "importKey.clipboardNote": {
+   "en": "If you copied the key, it may still be on the clipboard, where other apps can read it. Use Clear clipboard below, and check that a keyboard clipboard history did not keep a copy.",
+   "where": [
+    "src/screens/ImportKeyScreen.tsx:251 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "importKey.scanRationale": {
+   "en": "Point the camera at a QR code of an Ethereum private key. The camera is only used to read the code, and the key is checked exactly like a pasted one.",
+   "where": [
+    "src/screens/ImportKeyScreen.tsx:256 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "qr.noCamera": {
+   "en": "This device has no camera that this app can use, so a QR code cannot be scanned here; paste the text instead.",
+   "where": [
+    "src/components/QrScanner.tsx:101 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "qr.viewfinder": {
+   "en": "Camera viewfinder. Point the camera at a QR code; it is read automatically.",
+   "where": [
+    "src/components/QrScanner.tsx:109 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "qr.privacy": {
+   "en": "The camera is used only while this scanner is open, and only to read the QR code — no photos are taken or stored.",
+   "where": [
+    "src/components/QrScanner.tsx:126 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "qr.allow": {
+   "en": "Allow camera access",
+   "where": [
+    "src/components/QrScanner.tsx:129 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "qr.denied": {
+   "en": "Camera access is turned off for this app in the system settings. That's fine — scanning is only a convenience. Close this and paste the text instead, or enable the camera in your device settings and come back.",
+   "where": [
+    "src/components/QrScanner.tsx:134 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "recurring.banner.openHint": {
+   "en": "Opens the Sessions screen, where each due payment or swap is sent only after you confirm it.",
+   "where": [
+    "src/components/RecurringDueBanner.tsx:197 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "recurring.banner.notNow": {
+   "en": "Not now",
+   "where": [
+    "src/screens/UpgradeAccountScreen.tsx:133 literal",
+    "src/components/RecurringDueBanner.tsx:204 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "importedKey.reveal.warning": {
+   "en": "Never share this key. Anyone who has it controls this account. Shiba Wallet support will never ask for it. Hide it again as soon as you are done.",
+   "where": [
+    "src/components/ImportedKeyReveal.tsx:69 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "importedKey.reveal.label": {
+   "en": "Private key",
+   "where": [
+    "src/components/ImportedKeyReveal.tsx:73 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "importedKey.reveal.copied": {
+   "en": "Copied ✓ (emptied after 60 seconds)",
+   "where": [
+    "src/components/ImportedKeyReveal.tsx:78 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "importedKey.reveal.copy": {
+   "en": "Copy private key",
+   "where": [
+    "src/components/ImportedKeyReveal.tsx:78 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "importedKey.reveal.copyFailed": {
+   "en": "The key could not be copied.",
+   "where": [
+    "src/components/ImportedKeyReveal.tsx:82 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "importedKey.reveal.clipboardNote": {
+   "en": "Copy places the key on the clipboard, which other apps can read; the wallet empties the clipboard 60 seconds after you copy (or when you return to the wallet after that) and when you close this view. Keyboards that keep a clipboard history of their own may still hold a copy.",
+   "where": [
+    "src/components/ImportedKeyReveal.tsx:86 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "importedKey.reveal.hide": {
+   "en": "Hide private key",
+   "where": [
+    "src/components/ImportedKeyReveal.tsx:87 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "send.request.nftRefused": {
+   "en": "This is a payment request, which cannot fill in an NFT send. Open Send from the Home screen to pay it.",
+   "where": [
+    "src/screens/SendScreen.tsx:1278 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "send.form.waitForName": {
+   "en": "Wait until the name has been looked up and its address is shown.",
+   "where": [
+    "src/screens/SendScreen.tsx:1335 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "send.form.enterRecipient": {
+   "en": "Enter a recipient address.",
+   "where": [
+    "src/screens/SendScreen.tsx:1378 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "send.form.invalidAmount": {
+   "en": "Invalid amount.",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:441 literal",
+    "src/screens/ColdSignScreen.tsx:667 literal",
+    "src/screens/SendScreen.tsx:1387 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "send.minimumFeeRehearsal.warning": {
+   "en": "Minimum-fee rehearsal: this transaction offers a max fee of only 1 wei per gas, so while the network’s base fee is above that it stays pending until you speed it up or cancel it from Activity. The node may also refuse it outright.",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:1188 constant",
+    "src/screens/SendScreen.tsx:2333 constant",
+    "src/screens/SendScreen.tsx:2573 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "send.nft.contractWord": {
+   "en": "contract",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "c6e0446"
+  },
+  "send.nft.tokenIdWord": {
+   "en": "token ID",
+   "where": [
+    "(see the slice record)"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.notReplaced": {
+   "en": "Not replaced",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:175 literal",
+    "src/components/PendingTransactions.tsx:128 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.notOpened": {
+   "en": "Not opened",
+   "where": [
+    "src/components/PendingTransactions.tsx:401 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.bundlerUnreachable": {
+   "en": "The bundler could not be asked about the operation just now, so it was not sent again. Try again in a moment.",
+   "where": [
+    "src/components/PendingTransactions.tsx:401 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.title": {
+   "en": "Pending on this phone",
+   "where": [
+    "src/components/PendingTransactions.tsx:448 jsx",
+    "src/components/PendingTransactions.tsx:655 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.unreadable": {
+   "en": "The list of pending transactions on this phone could not be read, so it was not changed. Reset the pending list on the Activity screen to start a new one; nothing on the network changes.",
+   "where": [
+    "src/components/PendingTransactions.tsx:453 constant",
+    "src/components/PendingTransactions.tsx:660 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.reset.button": {
+   "en": "Reset the pending list",
+   "where": [
+    "src/components/PendingTransactions.tsx:455 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.reset.title": {
+   "en": "Reset the pending list?",
+   "where": [
+    "src/components/PendingTransactions.tsx:459 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.reset.body": {
+   "en": "This forgets every pending transaction this phone remembers, on every network. Nothing on the network changes; you can no longer speed them up from here.",
+   "where": [
+    "src/components/PendingTransactions.tsx:460 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.aCancellation": {
+   "en": " (a cancellation)",
+   "where": [
+    "src/components/PendingTransactions.tsx:483 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.checking": {
+   "en": "Checking with the network endpoint…",
+   "where": [
+    "src/components/PendingTransactions.tsx:489 jsx",
+    "src/components/PendingTransactions.tsx:670 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.removeFromList": {
+   "en": "Remove from this list",
+   "where": [
+    "src/components/PendingTransactions.tsx:501 literal",
+    "src/components/PendingTransactions.tsx:677 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.statusUnreadable": {
+   "en": "Its status could not be read right now. Pull down to refresh.",
+   "where": [
+    "src/components/PendingTransactions.tsx:509 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.speedUpCancellation": {
+   "en": "Speed up the cancellation",
+   "where": [
+    "src/components/PendingTransactions.tsx:517 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.speedUp": {
+   "en": "Speed up",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:1151 literal",
+    "src/components/PendingTransactions.tsx:517 literal",
+    "src/components/PendingTransactions.tsx:728 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.speedUp.hint": {
+   "en": "Prices the same transaction again with higher fees; nothing is signed until you approve",
+   "where": [
+    "src/components/PendingTransactions.tsx:519 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.cancel.label": {
+   "en": "Cancel this transaction",
+   "where": [
+    "src/components/PendingTransactions.tsx:530 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.cancel.hint": {
+   "en": "Prices a zero-value transfer to yourself with the same nonce; nothing is signed until you approve",
+   "where": [
+    "src/components/PendingTransactions.tsx:531 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.userop.checking": {
+   "en": "Checking the operation's status",
+   "where": [
+    "src/components/PendingTransactions.tsx:573 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.userop.checkStatus": {
+   "en": "Check status",
+   "where": [
+    "src/components/PendingTransactions.tsx:575 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.userop.sendAgain": {
+   "en": "Send again",
+   "where": [
+    "src/components/PendingTransactions.tsx:578 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.solana.cannotReplace": {
+   "en": "A Solana transaction cannot be sped up or cancelled: Solana has no account nonce to send a replacement under, and once its recent blockhash expires (after 150 slots) it can no longer be included.",
+   "where": [
+    "src/components/PendingTransactions.tsx:667 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.replace.pricing": {
+   "en": "Pricing the replacement",
+   "where": [
+    "src/components/PendingTransactions.tsx:708 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.replace.cancelHeading": {
+   "en": "Cancel the transaction",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:1151 literal",
+    "src/components/PendingTransactions.tsx:728 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.replace.cancelExplainer": {
+   "en": "Cancelling sends 0 to your own address with the same nonce and a higher fee. If a block includes the cancellation first, the original transaction can never be included. You pay the network fee of whichever one is included. It can fail: if the original is included first, the cancellation is rejected.",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:1155 constant",
+    "src/components/PendingTransactions.tsx:729 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.replace.speedUpExplainer": {
+   "en": "Speeding up signs the same transaction again — same nonce, recipient, amount, data and gas limit — with higher fees. Only one of the two can be included; you pay the network fee of that one.",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:1155 constant",
+    "src/components/PendingTransactions.tsx:729 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.replace.layer1": {
+   "en": " (including the layer 1 data fee)",
+   "where": [
+    "src/components/PendingTransactions.tsx:743 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.replace.spendingNote": {
+   "en": "Spending limits: the amount is not counted again (it was counted when the original was sent); this replacement's network fee is counted like any send.",
+   "where": [
+    "src/components/PendingTransactions.tsx:757 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.replace.sending": {
+   "en": "Sending the replacement",
+   "where": [
+    "src/components/PendingTransactions.tsx:759 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.replace.approveSpeedUp": {
+   "en": "Approve speed-up",
+   "where": [
+    "src/components/PendingTransactions.tsx:763 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.replace.approveCancel": {
+   "en": "Approve cancellation",
+   "where": [
+    "src/components/PendingTransactions.tsx:763 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "portfolio.fiatOff": {
+   "en": "Show fiat values is off (Settings → Prices), so no prices are requested and no net worth can be shown. The balances below are still read.",
+   "where": [
+    "src/screens/PortfolioScreen.tsx:260 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "portfolio.netWorth.label": {
+   "en": "Net worth (US dollars)",
+   "where": [
+    "src/screens/PortfolioScreen.tsx:271 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "portfolio.notCompleteLine": {
+   "en": "Not complete: see what is not counted below.",
+   "where": [
+    "src/screens/PortfolioScreen.tsx:282 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "portfolio.byAsset": {
+   "en": "By asset",
+   "where": [
+    "src/screens/PortfolioScreen.tsx:301 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "portfolio.noBalances": {
+   "en": "No balances found yet.",
+   "where": [
+    "src/screens/PortfolioScreen.tsx:302 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "portfolio.byNetwork": {
+   "en": "By network",
+   "where": [
+    "src/screens/PortfolioScreen.tsx:324 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "portfolio.byAccount": {
+   "en": "By account",
+   "where": [
+    "src/screens/PortfolioScreen.tsx:330 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "portfolio.watched.title": {
+   "en": "Watched addresses (not your funds)",
+   "where": [
+    "src/screens/PortfolioScreen.tsx:337 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "portfolio.watched.note": {
+   "en": "Watched addresses are other people’s or your own addresses this wallet holds no key for. Their total is shown only here and is never added to your net worth.",
+   "where": [
+    "src/screens/PortfolioScreen.tsx:338 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "portfolio.watchedTotal.label": {
+   "en": "Watched total (not counted in your net worth):",
+   "where": [
+    "src/screens/PortfolioScreen.tsx:344 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "portfolio.whatCounted": {
+   "en": "What is counted",
+   "where": [
+    "src/screens/PortfolioScreen.tsx:355 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "portfolio.notCounted": {
+   "en": "Not counted: watched addresses (shown separately, because they are not your funds), test-network assets (they have no value), tokens you do not track, NFTs, EntryPoint deposits, assets on networks other than the active ones, assets CoinGecko has no price for, and balances that could not be read. Bitcoin, Dogecoin and Solana are read only for accounts from your recovery phrase whose addresses this phone already knows.",
+   "where": [
+    "src/screens/PortfolioScreen.tsx:357 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "portfolio.rounding": {
+   "en": "Each figure is rounded to the cent on its own, so the parts can differ from the total by a cent or two.",
+   "where": [
+    "src/screens/PortfolioScreen.tsx:358 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "pnl.title": {
+   "en": "Profit and loss",
+   "where": [
+    "src/screens/PortfolioViews.tsx:112 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "pnl.loadingHistory": {
+   "en": "Loading the history",
+   "where": [
+    "src/screens/PortfolioViews.tsx:264 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "pnl.working": {
+   "en": "Working out profit and loss",
+   "where": [
+    "src/screens/PortfolioViews.tsx:340 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "pnl.loadingOlder": {
+   "en": "Loading older history…",
+   "where": [
+    "src/screens/PortfolioViews.tsx:358 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "pnl.loadOlder": {
+   "en": "Load older history",
+   "where": [
+    "src/screens/PortfolioViews.tsx:358 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "nfts.showSpam.label": {
+   "en": "Show items flagged as spam",
+   "where": [
+    "src/screens/NftsScreen.tsx:255 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "nfts.openIndexerSettings": {
+   "en": "Open NFT indexer settings",
+   "where": [
+    "src/screens/NftsScreen.tsx:285 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "nfts.loadFailed": {
+   "en": "Your NFTs could not be loaded right now. Check your connection and try again.",
+   "where": [
+    "src/screens/NftsScreen.tsx:297 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "nfts.spamNote": {
+   "en": "Flagged as spam by the indexer. Spam NFTs often advertise scam websites in their names — do not visit them.",
+   "where": [
+    "src/screens/NftsScreen.tsx:321 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "nfts.openHint": {
+   "en": "Opens the NFT details",
+   "where": [
+    "src/screens/NftsScreen.tsx:337 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "nfts.onlySpam": {
+   "en": "Only spam-flagged items were found; use the switch above to show them.",
+   "where": [
+    "src/screens/NftsScreen.tsx:371 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "nfts.moreFailed": {
+   "en": "More NFTs could not be loaded. The items above are unchanged.",
+   "where": [
+    "src/screens/NftsScreen.tsx:380 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "nfts.footer": {
+   "en": "Ownership comes from your NFT indexer and can lag the chain by a few blocks; sends re-check ownership on-chain. Images load from the indexer's image cache when possible, otherwise from the NFT's own host or an IPFS gateway, which can see your IP address. SVG images are never rendered.",
+   "where": [
+    "src/screens/NftsScreen.tsx:398 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "nftDetail.otherMode": {
+   "en": "This NFT belongs to the other network mode. Switch Sepolia test mode in Settings → Developer to view it.",
+   "where": [
+    "src/screens/NftDetailScreen.tsx:89 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "nftDetail.gone": {
+   "en": "This NFT is no longer in the loaded list. Go back and pull to refresh.",
+   "where": [
+    "src/screens/NftDetailScreen.tsx:90 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "nftDetail.spam": {
+   "en": "The indexer flags this collection as spam. Spam NFTs are sent unsolicited and often advertise scam websites; do not visit links or addresses mentioned in them.",
+   "where": [
+    "src/screens/NftDetailScreen.tsx:120 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "nftDetail.collection": {
+   "en": "Collection",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:517 literal",
+    "src/screens/NftDetailScreen.tsx:128 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "nftDetail.youHold": {
+   "en": "You hold",
+   "where": [
+    "src/screens/NftDetailScreen.tsx:134 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "nftDetail.testnetSuffix": {
+   "en": " (TESTNET)",
+   "where": [
+    "src/screens/NftDetailScreen.tsx:139 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "nftDetail.description": {
+   "en": "Description",
+   "where": [
+    "src/screens/NftDetailScreen.tsx:142 literal",
+    "src/screens/NftDetailScreen.tsx:142 jsx",
+    "src/components/WcApprovalSheet.tsx:731 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "nftDetail.reading": {
+   "en": "Reading the token's metadata…",
+   "where": [
+    "src/screens/NftDetailScreen.tsx:147 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "nftDetail.retryLabel": {
+   "en": "Try reading the metadata again",
+   "where": [
+    "src/screens/NftDetailScreen.tsx:156 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "nftDetail.noMetadata": {
+   "en": "The indexer has no metadata for this token and it lists no metadata URI.",
+   "where": [
+    "src/screens/NftDetailScreen.tsx:167 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "nftDetail.plainText": {
+   "en": "Names, descriptions and images are set by the NFT's creator and are shown as plain text; nothing in them is opened or run.",
+   "where": [
+    "src/screens/NftDetailScreen.tsx:184 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "splTokens.networkChanged": {
+   "en": "The Solana network changed while the mint was read. Read it again.",
+   "where": [
+    "src/screens/SolanaTokensScreen.tsx:131 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "splTokens.remove.body": {
+   "en": "This only stops tracking the token in this app. Your balance on the blockchain is not affected, and you can track the token again any time.",
+   "where": [
+    "src/screens/SolanaTokensScreen.tsx:177 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "splTokens.field.mint": {
+   "en": "Mint address",
+   "where": [
+    "src/screens/SolanaTokensScreen.tsx:290 literal",
+    "src/screens/SolanaTokensScreen.tsx:291 literal",
+    "src/screens/SolanaTokensScreen.tsx:294 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "splTokens.readMint": {
+   "en": "Read the mint",
+   "where": [
+    "src/screens/SolanaTokensScreen.tsx:316 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "splTokens.source.metadata": {
+   "en": "Name and symbol: from the mint’s on-chain metadata.",
+   "where": [
+    "src/screens/SolanaTokensScreen.tsx:331 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "splTokens.source.known": {
+   "en": "Name and symbol: from this wallet’s list of issuer-documented tokens (no on-chain record names this mint).",
+   "where": [
+    "src/screens/SolanaTokensScreen.tsx:333 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "splTokens.source.none": {
+   "en": "No on-chain name or symbol was found for this mint.",
+   "where": [
+    "src/screens/SolanaTokensScreen.tsx:334 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "splTokens.field.symbol.placeholder": {
+   "en": "For example ABC",
+   "where": [
+    "src/screens/SolanaTokensScreen.tsx:359 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "splTokens.field.name.placeholder": {
+   "en": "For example Example Coin",
+   "where": [
+    "src/screens/SolanaTokensScreen.tsx:373 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "splTokens.track": {
+   "en": "Track",
+   "where": [
+    "src/screens/SolanaTokensScreen.tsx:382 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.err.read": {
+   "en": "The watchlist could not be read.",
+   "where": [
+    "src/screens/PriceAlertsScreen.tsx:72 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.err.save": {
+   "en": "The change could not be saved.",
+   "where": [
+    "src/screens/PriceAlertsScreen.tsx:116 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.reset.title": {
+   "en": "Reset the watchlist?",
+   "where": [
+    "src/screens/PriceAlertsScreen.tsx:122 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.reset.body": {
+   "en": "This deletes the stored watchlist and every price alert on this phone.",
+   "where": [
+    "src/screens/PriceAlertsScreen.tsx:122 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.err.reset": {
+   "en": "The watchlist could not be reset.",
+   "where": [
+    "src/screens/PriceAlertsScreen.tsx:127 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.intro": {
+   "en": "Follow the price of a coin and, if you like, set an alert for when it goes above or below a price you choose. Prices come from CoinGecko in US dollars, the same source as the rest of the wallet; nothing else leaves this phone. Alerts are advisory: the wallet never buys, sells or sends anything because of one.",
+   "where": [
+    "src/wallet/price-alerts.ts:621 constant PRICE_ALERTS_INTRO (a folded string concatenation), shown at src/screens/PriceAlertsScreen.tsx:150"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.fiatOff": {
+   "en": "Show fiat values is off (Settings → Prices), so no prices are requested and no alert is checked.",
+   "where": [
+    "src/screens/PriceAlertsScreen.tsx:151 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.damaged": {
+   "en": "The stored watchlist could not be read, so it is shown as empty and cannot be changed. Nothing was deleted. Reset the watchlist to start again (this deletes the stored list and its alerts).",
+   "where": [
+    "src/wallet/price-alerts.ts:115 constant PRICE_ALERTS_DAMAGED_MESSAGE (a folded string concatenation), shown at src/screens/PriceAlertsScreen.tsx:154"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.reset": {
+   "en": "Reset the watchlist",
+   "where": [
+    "src/screens/PriceAlertsScreen.tsx:155 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.watchlist": {
+   "en": "Watchlist",
+   "where": [
+    "src/screens/PriceAlertsScreen.tsx:171 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.watchlist.empty": {
+   "en": "Nothing is followed yet. Choose a coin below.",
+   "where": [
+    "src/screens/PriceAlertsScreen.tsx:174 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.unfollow.bodyOne": {
+   "en": "This also removes its alert.",
+   "where": [
+    "src/screens/PriceAlertsScreen.tsx:209 expr (the singular branch of the template, flattened)"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.follow.title": {
+   "en": "Follow a coin",
+   "where": [
+    "src/screens/PriceAlertsScreen.tsx:222 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.follow.note": {
+   "en": "Only main-network coins with a CoinGecko price can be followed: test-network coins have no price.",
+   "where": [
+    "src/screens/PriceAlertsScreen.tsx:225 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.how.title": {
+   "en": "How alerts work",
+   "where": [
+    "src/screens/PriceAlertsScreen.tsx:244 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.how.check": {
+   "en": "Alerts are checked only while the wallet is open: when it starts, when you return to it, and every 5 minutes while it stays open. Nothing checks prices while the wallet is closed, so a price can cross your alert and come back without the wallet noticing. With no alert set, no price is checked.",
+   "where": [
+    "src/wallet/price-alerts.ts:626 constant PRICE_ALERTS_CHECK_NOTE (a folded string concatenation), shown at src/screens/PriceAlertsScreen.tsx:246"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.how.rearm": {
+   "en": "Each alert fires once when the price crosses it. It can fire again only after the price has moved back at least 1% to the other side of your price, so a price that hovers around it does not fire again and again. Only a fresh price is used (no older than 10 minutes); an old or failed price never fires an alert.",
+   "where": [
+    "src/wallet/price-alerts.ts:631 constant PRICE_ALERTS_HYSTERESIS_NOTE (a template of PRICE_ALERT_REARM_PERCENT = 1 and PRICE_OLD_AFTER_MS = 10 minutes, folded), shown at src/screens/PriceAlertsScreen.tsx:247"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.how.notifyOn": {
+   "en": "With reminders on, an alert that fires is also put in this phone’s notification list, so it is still there after you leave the wallet. The notification says only that a price alert was reached, never which coin or price, because notifications can appear on the lock screen.",
+   "where": [
+    "src/wallet/price-alerts.ts:643 constant PRICE_ALERTS_NOTIFY_ON_NOTE (a folded string concatenation), shown at src/screens/PriceAlertsScreen.tsx:248"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.how.notifyOff": {
+   "en": "Reminders (Settings → Privacy → Notifications) are off, so an alert that fires shows only inside the wallet, as a banner.",
+   "where": [
+    "src/screens/PriceAlertsScreen.tsx:248 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.how.expoGo": {
+   "en": "Inside Expo Go on Android, notifications are not available at all: Expo Go cannot create the notification channels Android needs. They need the wallet’s own development build; the in-wallet banner works everywhere.",
+   "where": [
+    "src/wallet/price-alerts.ts:653 constant PRICE_ALERTS_EXPO_GO_NOTE (a folded string concatenation), shown at src/screens/PriceAlertsScreen.tsx:249"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.how.storage": {
+   "en": "The watchlist and the alerts are kept only on this phone. They are not backed up by your recovery phrase.",
+   "where": [
+    "src/screens/PriceAlertsScreen.tsx:251 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.card.noPrice": {
+   "en": "No price right now",
+   "where": [
+    "src/screens/PriceAlertsScreen.tsx:294 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.card.source": {
+   "en": "CoinGecko, US dollars",
+   "where": [
+    "src/screens/PriceAlertsScreen.tsx:296 expr (the static head of the template)"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.card.noAnswer": {
+   "en": "CoinGecko did not answer with a price; pull down to try again.",
+   "where": [
+    "src/screens/PriceAlertsScreen.tsx:296 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.above": {
+   "en": "Above",
+   "where": [
+    "src/screens/PriceAlertsScreen.tsx:319 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.below": {
+   "en": "Below",
+   "where": [
+    "src/screens/PriceAlertsScreen.tsx:319 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "connections.invalidUri": {
+   "en": "Invalid pairing URI",
+   "where": [
+    "src/screens/ConnectionsScreen.tsx:67 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "connections.pairingFailed": {
+   "en": "Pairing failed",
+   "where": [
+    "src/screens/ConnectionsScreen.tsx:81 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "connections.disconnect.title": {
+   "en": "Disconnect?",
+   "where": [
+    "src/screens/BrowserScreen.tsx:344 literal",
+    "src/screens/ConnectionsScreen.tsx:93 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "connections.disconnect": {
+   "en": "Disconnect",
+   "where": [
+    "src/screens/BrowserScreen.tsx:347 literal",
+    "src/screens/ConnectionsScreen.tsx:96 literal",
+    "src/screens/ConnectionsScreen.tsx:300 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "connections.browser.intro": {
+   "en": "Sites opened from Apps (test networks only). Each is connected for one account on one network; disconnecting stops it from seeing your address until you connect again. A site that is open in Apps can also be disconnected from the Connection button on its browser bar.",
+   "where": [
+    "src/screens/ConnectionsScreen.tsx:117 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "connections.wc.offBody": {
+   "en": "Connecting to dApps uses the WalletConnect relay network, which requires a project id. Create one for free at dashboard.reown.com (no personal data from this wallet is involved — the id only identifies the app to the relay), then save it in Settings under \"WalletConnect\".",
+   "where": [
+    "src/screens/ConnectionsScreen.tsx:133 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "connections.wc.connecting": {
+   "en": "Connecting to the WalletConnect relay…",
+   "where": [
+    "src/screens/ConnectionsScreen.tsx:154 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "connections.wc.failed": {
+   "en": "WalletConnect could not start. Check the project id in Settings and the network connection, then try again. If you changed the project id, restart the app.",
+   "where": [
+    "src/screens/ConnectionsScreen.tsx:166 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "connections.scanLabel": {
+   "en": "Scan a WalletConnect QR code",
+   "where": [
+    "src/screens/ConnectionsScreen.tsx:199 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "connections.field.link": {
+   "en": "WalletConnect pairing link",
+   "where": [
+    "src/screens/ConnectionsScreen.tsx:204 literal",
+    "src/screens/ConnectionsScreen.tsx:206 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "connections.connecting": {
+   "en": "Connecting…",
+   "where": [
+    "src/screens/ConnectionsScreen.tsx:219 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "connections.connect": {
+   "en": "Connect",
+   "where": [
+    "src/screens/ConnectionsScreen.tsx:219 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "connections.wc.none": {
+   "en": "No dApps are connected through WalletConnect.",
+   "where": [
+    "src/screens/ConnectionsScreen.tsx:229 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "connections.recent": {
+   "en": "Recent activity",
+   "where": [
+    "src/screens/ConnectionsScreen.tsx:240 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "connections.scan.rationale": {
+   "en": "Point the camera at the dApp's WalletConnect QR code. The camera is only used to read the code.",
+   "where": [
+    "src/screens/ConnectionsScreen.tsx:253 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "connections.session.noChains": {
+   "en": "no chains",
+   "where": [
+    "src/screens/ConnectionsScreen.tsx:285 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "connections.session.oneMethod": {
+   "en": "1 method",
+   "where": [
+    "src/screens/ConnectionsScreen.tsx:286 jsx (the singular branch, flattened)"
+   ],
+   "base": "c6e0446"
+  },
+  "browser.intro": {
+   "en": "A short, fixed list of apps that work on test networks. They open inside the wallet and connect through the same approval sheet as WalletConnect: nothing is signed or sent without the sheet and your device check. There is no address field: only the sites below can be opened here.",
+   "where": [
+    "src/screens/BrowserScreen.tsx:143 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "browser.manageConnections": {
+   "en": "Manage connections",
+   "where": [
+    "src/screens/BrowserScreen.tsx:175 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "browser.bridge.newer": {
+   "en": "This phone’s web view uses the newer message channel, which tells the wallet which frame of the page sent each request.",
+   "where": [
+    "src/screens/BrowserScreen.tsx:283 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "browser.bridge.older": {
+   "en": "This phone’s web view uses the older message channel: the wallet cannot tell a request from an embedded frame apart from the page’s own here.",
+   "where": [
+    "src/screens/BrowserScreen.tsx:284 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "browser.notConnected": {
+   "en": "Not connected",
+   "where": [
+    "src/screens/BrowserScreen.tsx:493 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "browser.reload": {
+   "en": "Reload",
+   "where": [
+    "src/screens/BrowserScreen.tsx:497 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "browser.connection": {
+   "en": "Connection",
+   "where": [
+    "src/screens/BrowserScreen.tsx:499 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "browser.connection.hint": {
+   "en": "Shows or hides this site's connection and the network",
+   "where": [
+    "src/screens/BrowserScreen.tsx:502 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "browser.notConnected.detail": {
+   "en": "Not connected. If the site asks to connect, the approval sheet opens; nothing is shared before you approve.",
+   "where": [
+    "src/screens/BrowserScreen.tsx:525 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "browser.allConnected": {
+   "en": "All connected apps",
+   "where": [
+    "src/screens/BrowserScreen.tsx:537 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "browser.notListed": {
+   "en": "This site is not on the list.",
+   "where": [
+    "src/screens/BrowserScreen.tsx:548 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.banner.open": {
+   "en": "Open price alerts",
+   "where": [
+    "src/components/PriceAlertMonitor.tsx:148 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.banner.openHint": {
+   "en": "Opens the watchlist and price alerts",
+   "where": [
+    "src/components/PriceAlertMonitor.tsx:149 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "multisig.openScreen": {
+   "en": "Open the Multisig screen",
+   "where": [
+    "src/components/WatchOnlyGate.tsx:63 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "watchOnlyGate.switchHint": {
+   "en": "Use the account switcher on Home to change accounts.",
+   "where": [
+    "src/components/WatchOnlyGate.tsx:65 jsx (the line break folded)"
+   ],
+   "base": "c6e0446"
+  },
+  "browser.blocked.unreadable": {
+   "en": "The page tried to load an address that could not be read, which is not on this wallet’s list, so it was stopped and is not connected to the wallet.",
+   "where": [
+    "src/screens/BrowserScreen.tsx:431 expr (the branch without a readable origin, folded)"
+   ],
+   "base": "c6e0446"
+  },
+  "browser.bar.tapToHide": {
+   "en": "(tap to hide)",
+   "where": [
+    "src/screens/BrowserScreen.tsx:509 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "splSend.title": {
+   "en": "Send token",
+   "where": [
+    "src/screens/SolanaTokenSendScreen.tsx:104 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "nft.image.unavailable": {
+   "en": "Image unavailable.",
+   "where": [
+    "src/components/NftImage.tsx:96 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "inbox.unreadable": {
+   "en": "The inbox stored on this phone could not be read just now, so its entries are not shown. Nothing was deleted. Pull down to try again.",
+   "where": [
+    "src/screens/InboxScreen.tsx:135 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "inbox.recordFailed": {
+   "en": "A message could not be added to the inbox on this phone, so this list may be missing it.",
+   "where": [
+    "src/screens/InboxScreen.tsx:142 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "preview.aaBatch.note": {
+   "en": "Simulated as direct calls from your smart account, one after another in a single simulated block (eth_simulateV1). The smart account executes them as one atomic operation: if any call fails, none of them take effect. The gas the smart account pays through the EntryPoint is shown separately above and is not part of this list.",
+   "where": [
+    "src/screens/LendScreen.tsx:763 constant",
+    "src/screens/StakingScreen.tsx:917 constant",
+    "src/screens/SwapScreen.tsx:1208 constant",
+    "src/components/WcApprovalSheet.tsx:1505 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "handle.payerNotActive": {
+   "en": "the payer is not the active account",
+   "where": [
+    "src/screens/HandleScreen.tsx:636 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "subscriptions.handover.clipboard": {
+   "en": "The clipboard can be read by other apps on this phone. The wallet empties it 60 seconds after you copy (or when you come back to the wallet after that), and when you leave this screen. Keyboards that keep a clipboard history of their own may still hold a copy; prefer the file or the QR code.",
+   "where": [
+    "src/components/SubscriptionKeyHandover.tsx:125 constant"
+   ],
+   "base": "c6e0446"
+  },
+  "activity.note.saved": {
+   "en": "Note saved.",
+   "where": [
+    "src/components/TransactionNoteField.tsx:128 jsx"
+   ],
+   "base": "c6e0446"
+  },
+  "records.file.export": {
+   "en": "Export as file (.json)",
+   "where": [
+    "src/components/RecordFileActions.tsx:200 literal"
+   ],
+   "base": "c6e0446"
+  },
+  "records.file.exportNote": {
+   "en": "Saves the record as a .json file through the share sheet (for example to your cloud drive). The temporary copy on this phone is deleted a minute after the share sheet closes.",
+   "where": [
+    "src/components/RecordFileActions.tsx:215 jsx"
+   ],
+   "base": "c6e0446"
   }
  },
  "template": {
@@ -13124,6 +15053,829 @@
     " (network coin)"
    ],
    "base": "41b489d"
+  },
+  "multisig.switcher.onNetwork": {
+   "en": "On {network}",
+   "where": "src/wallet/multisig.ts:193 expr",
+   "old": [
+    "On ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.noEndpoint": {
+   "en": "No RPC endpoint is configured for {network}.",
+   "where": "src/screens/TokensScreen.tsx:222 expr",
+   "old": [
+    "No RPC endpoint is configured for ",
+    "."
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.remove.title": {
+   "en": "Remove {symbol}?",
+   "where": "src/screens/TokensScreen.tsx:273 expr",
+   "old": [
+    "Remove ",
+    "?"
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.trackedOn": {
+   "en": "Tracked tokens on {network}",
+   "where": "src/screens/TokensScreen.tsx:302 jsx",
+   "old": [
+    "Tracked tokens on ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.intro": {
+   "en": "ERC-20 balances shown on Home under {network}. Each network keeps its own list. Tokens arrive at your address",
+   "where": "src/screens/TokensScreen.tsx:304 jsx",
+   "old": [
+    "ERC-20 balances shown on Home under ",
+    ". Each network keeps its own list. Tokens arrive at your address"
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.row.decimals": {
+   "en": "{count} decimals",
+   "where": "src/screens/TokensScreen.tsx:327 jsx",
+   "old": [
+    " · ",
+    " decimals"
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.row.removeLabel": {
+   "en": "Remove {symbol} from tracked tokens",
+   "where": "src/screens/TokensScreen.tsx:349 expr",
+   "old": [
+    "Remove ",
+    " from tracked tokens"
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.find.intro": {
+   "en": "Lists tokens your address holds on {network} that you do not track yet, using the history indexer in Settings. Their details are read from each token contract.",
+   "where": "src/screens/TokensScreen.tsx:363 jsx",
+   "old": [
+    "Lists tokens your address holds on ",
+    " that you do not track yet, using the history indexer in Settings. Their details are read from each token contract."
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.found.balanceSpoken": {
+   "en": "Balance {amount}",
+   "where": "src/screens/TokensScreen.tsx:410 expr",
+   "old": [
+    "Balance ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.found.lookalike": {
+   "en": "Warning: this token uses the symbol {symbol} but its contract is DIFFERENT from the {symbol} you track or the wallet knows on {network}. It may be a fake.",
+   "where": "src/screens/TokensScreen.tsx:423 jsx ({' '} folded)",
+   "old": [
+    "Warning: this token uses the symbol ",
+    " but its contract is DIFFERENT from the ",
+    " you track or the wallet knows on ",
+    ". It may be a fake."
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.found.track": {
+   "en": "Track {symbol}",
+   "where": "src/screens/TokensScreen.tsx:430 expr",
+   "old": [
+    "Track ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.found.trackLabel": {
+   "en": "Track {symbol}, contract {contract}",
+   "where": "src/screens/TokensScreen.tsx:431 expr",
+   "old": [
+    "Track ",
+    ", contract ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.add.intro": {
+   "en": "Paste the token's contract address on {network}. Its symbol, name and decimals are read from the contract itself; confirm before it is added. Anyone can deploy a token with any name — verify the contract address from a source you trust.",
+   "where": "src/screens/TokensScreen.tsx:460 jsx (&apos; decoded)",
+   "old": [
+    "Paste the token's contract address on ",
+    ". Its symbol, name and decimals are read from the contract itself; confirm before it is added. Anyone can deploy a token with any name — verify the contract address from a source you trust."
+   ],
+   "base": "c6e0446"
+  },
+  "tokens.preview.decimals": {
+   "en": "Decimals (from the contract): {count}",
+   "where": "src/screens/TokensScreen.tsx:505 jsx",
+   "old": [
+    "Decimals (from the contract): ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.picker.title": {
+   "en": "{network} contacts",
+   "where": "src/components/Contacts.tsx:86 jsx",
+   "old": [
+    "",
+    " contacts"
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.picker.none": {
+   "en": "No saved {network} contacts yet. Add them in Settings → Contacts.",
+   "where": "src/components/Contacts.tsx:90 jsx",
+   "old": [
+    "No saved ",
+    " contacts yet. Add them in Settings → Contacts."
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.delete.title": {
+   "en": "Delete “{name}”?",
+   "where": "src/screens/ContactsScreen.tsx:159 expr",
+   "old": [
+    "Delete “",
+    "”?"
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.intro.testMode": {
+   "en": "{mode} is on: the Ethereum list below is your {network} contacts.",
+   "where": "src/screens/ContactsScreen.tsx:220 expr",
+   "old": [
+    " ",
+    " is on: the Ethereum list below is your ",
+    " contacts."
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.rename.saveLabel": {
+   "en": "Save the new name for {name}",
+   "where": "src/screens/ContactsScreen.tsx:293 expr",
+   "old": [
+    "Save the new name for ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.rename.cancelLabel": {
+   "en": "Cancel renaming {name}",
+   "where": "src/screens/ContactsScreen.tsx:299 expr",
+   "old": [
+    "Cancel renaming ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.rename.buttonLabel": {
+   "en": "Rename {name}",
+   "where": "src/screens/ContactsScreen.tsx:312 expr",
+   "old": [
+    "Rename ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.delete.buttonLabel": {
+   "en": "Delete {name}",
+   "where": "src/screens/ContactsScreen.tsx:324 expr",
+   "old": [
+    "Delete ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.scan.label": {
+   "en": "Scan a QR code for the {network} address",
+   "where": "src/screens/ContactsScreen.tsx:390 expr",
+   "old": [
+    "Scan a QR code for the ",
+    " address"
+   ],
+   "base": "c6e0446"
+  },
+  "contacts.add.savedAs": {
+   "en": "Will be saved as {address}",
+   "where": "src/screens/ContactsScreen.tsx:414 jsx",
+   "old": [
+    "Will be saved as ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "accounts.stopWatching.label": {
+   "en": "Stop watching {name}",
+   "where": "src/components/AccountsSection.tsx:386 expr",
+   "old": [
+    "Stop watching ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "import.wordCount": {
+   "en": "A recovery phrase has 12, 15, 18, 21 or 24 words — you entered {count}.",
+   "where": "src/screens/ImportScreen.tsx:42 expr",
+   "old": [
+    "A recovery phrase has 12, 15, 18, 21 or 24 words — you entered ",
+    "."
+   ],
+   "base": "c6e0446"
+  },
+  "import.words.one": {
+   "en": "{count} word",
+   "where": "src/screens/ImportScreen.tsx:102 jsx (count 1)",
+   "old": [
+    "",
+    " word"
+   ],
+   "base": "c6e0446"
+  },
+  "import.words.many": {
+   "en": "{count} words",
+   "where": "src/screens/ImportScreen.tsx:102 jsx (the plural 's' from the expression after it, folded)",
+   "old": [
+    "",
+    " words"
+   ],
+   "base": "c6e0446"
+  },
+  "backup.confirm.word": {
+   "en": "Word #{n}",
+   "where": "src/screens/ConfirmBackupScreen.tsx:92 jsx",
+   "old": [
+    "Word #",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "importKey.confirm.body": {
+   "en": "It controls {address}. The new account is NOT backed up by your recovery phrase: keep the private key safe yourself, or the account is lost with this phone.",
+   "where": "src/screens/ImportKeyScreen.tsx:117 expr (a template folded with the string literal after it)",
+   "old": [
+    "It controls ",
+    ". The new account is NOT backed up by your recovery phrase: keep the private key safe yourself, or the account is lost with this phone."
+   ],
+   "base": "c6e0446"
+  },
+  "pending.newestVersion": {
+   "en": "Newest version {hash}",
+   "where": "src/components/PendingTransactions.tsx:482 jsx",
+   "old": [
+    "Newest version ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "pending.nonceUsed": {
+   "en": "No longer pending: this account has already used nonce {nonce}, but the endpoint returned no receipt for any version this wallet sent. It may have been replaced outside this wallet.",
+   "where": "src/components/PendingTransactions.tsx:497 jsx",
+   "old": [
+    "No longer pending: this account has already used nonce ",
+    ", but the endpoint returned no receipt for any version this wallet sent. It may have been replaced outside this wallet."
+   ],
+   "base": "c6e0446"
+  },
+  "pending.replace.replaces": {
+   "en": "Replaces {hash} (nonce {nonce}).",
+   "where": "src/components/PendingTransactions.tsx:731 jsx",
+   "old": [
+    "Replaces ",
+    " (nonce ",
+    ")."
+   ],
+   "base": "c6e0446"
+  },
+  "pending.replace.sendsZero": {
+   "en": "Sends 0 {symbol} to {to}",
+   "where": "src/components/PendingTransactions.tsx:734 expr",
+   "old": [
+    "Sends 0 ",
+    " to ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "pending.replace.sends": {
+   "en": "Sends {amount} {symbol} to {to}",
+   "where": "src/components/PendingTransactions.tsx:734 expr",
+   "old": [
+    "Sends ",
+    " ",
+    " to ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "pending.replace.calldata": {
+   "en": " with {count} bytes of calldata (unchanged)",
+   "where": "src/components/PendingTransactions.tsx:735 expr",
+   "old": [
+    " with ",
+    " bytes of calldata (unchanged)"
+   ],
+   "base": "c6e0446"
+  },
+  "pending.replace.gasLimit": {
+   "en": "; gas limit {limit}.",
+   "where": "src/components/PendingTransactions.tsx:735 jsx",
+   "old": [
+    "; gas limit ",
+    "."
+   ],
+   "base": "c6e0446"
+  },
+  "pending.replace.newFees": {
+   "en": "New fees: {fees} (was {was}; the network requires at least {minimum}).",
+   "where": "src/components/PendingTransactions.tsx:738 jsx",
+   "old": [
+    "New fees: ",
+    " (was ",
+    "; the network requires at least ",
+    ")."
+   ],
+   "base": "c6e0446"
+  },
+  "pending.replace.fee": {
+   "en": "Network fee (worst case): {fee} {symbol}",
+   "where": "src/components/PendingTransactions.tsx:742 jsx",
+   "old": [
+    "Network fee (worst case): ",
+    " ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "pending.replace.total": {
+   "en": ". Total (worst case): {total} {symbol}.",
+   "where": "src/components/PendingTransactions.tsx:743 jsx",
+   "old": [
+    ". Total (worst case): ",
+    " ",
+    "."
+   ],
+   "base": "c6e0446"
+  },
+  "pending.replace.simFailed": {
+   "en": "Pre-flight simulation failed: {reason}. A speed-up is not offered while it fails; cancelling is.",
+   "where": "src/components/PendingTransactions.tsx:754 jsx",
+   "old": [
+    "Pre-flight simulation failed: ",
+    ". A speed-up is not offered while it fails; cancelling is."
+   ],
+   "base": "c6e0446"
+  },
+  "portfolio.reading.one": {
+   "en": "Reading {count} more balance…",
+   "where": "src/screens/PortfolioScreen.tsx:279 jsx (the word 'balance' from the expression, folded)",
+   "old": [
+    "Reading ",
+    " more balance…"
+   ],
+   "base": "c6e0446"
+  },
+  "portfolio.reading.many": {
+   "en": "Reading {count} more balances…",
+   "where": "src/screens/PortfolioScreen.tsx:279 jsx (the word 'balances' from the expression and the ellipsis after it, folded)",
+   "old": [
+    "Reading ",
+    " more balances…"
+   ],
+   "base": "c6e0446"
+  },
+  "portfolio.assetOn": {
+   "en": "{symbol} on {network}",
+   "where": "src/screens/PortfolioScreen.tsx:306 expr",
+   "old": [
+    "",
+    " on ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "pnl.choice.nativeHint": {
+   "en": "Works out profit and loss for {symbol}; loads the history and a price history",
+   "where": "src/screens/PortfolioViews.tsx:133 expr",
+   "old": [
+    "Works out profit and loss for ",
+    "; loads the history and a price history"
+   ],
+   "base": "c6e0446"
+  },
+  "pnl.choice.tokenHint": {
+   "en": "Works out profit and loss for the tracked {symbol} token, contract {contract}; loads the history and a price history",
+   "where": "src/screens/PortfolioViews.tsx:134 expr",
+   "old": [
+    "Works out profit and loss for the tracked ",
+    " token, contract ",
+    "; loads the history and a price history"
+   ],
+   "base": "c6e0446"
+  },
+  "pnl.historyUnavailable": {
+   "en": "Profit and loss needs the transaction history, which is not available: {note}",
+   "where": "src/screens/PortfolioViews.tsx:267 jsx",
+   "old": [
+    "Profit and loss needs the transaction history, which is not available: ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "nfts.smartNotIncluded": {
+   "en": "Your {label}, {address}, is not included: NFTs held there do not appear in this gallery.",
+   "where": "src/screens/NftsScreen.tsx:238 expr (two template literals folded)",
+   "old": [
+    " Your ",
+    ", ",
+    ", is not included: NFTs held there do not appear in this gallery."
+   ],
+   "base": "c6e0446"
+  },
+  "nfts.skipped.one": {
+   "en": "{count} item from the indexer was left out because the data was inconsistent or unsupported (for example an ERC-721 token reported with a balance above one, which spam contracts produce, or a token standard the wallet cannot send).",
+   "where": "src/screens/NftsScreen.tsx:246 jsx (the count 1 forms of the expressions folded)",
+   "old": [
+    "",
+    " item from the indexer was left out because the data was inconsistent or unsupported (for example an ERC-721 token reported with a balance above one, which spam contracts produce, or a token standard the wallet cannot send)."
+   ],
+   "base": "c6e0446"
+  },
+  "nfts.skipped.many": {
+   "en": "{count} items from the indexer were left out because the data was inconsistent or unsupported (for example an ERC-721 token reported with a balance above one, which spam contracts produce, or a token standard the wallet cannot send).",
+   "where": "src/screens/NftsScreen.tsx:246 jsx (the plural forms of the expressions folded)",
+   "old": [
+    "",
+    " items from the indexer were left out because the data was inconsistent or unsupported (for example an ERC-721 token reported with a balance above one, which spam contracts produce, or a token standard the wallet cannot send)."
+   ],
+   "base": "c6e0446"
+  },
+  "nfts.showSpam.one": {
+   "en": "Show {count} item flagged as spam",
+   "where": "src/screens/NftsScreen.tsx:260 jsx (count 1 folded)",
+   "old": [
+    "Show ",
+    " item flagged as spam"
+   ],
+   "base": "c6e0446"
+  },
+  "nfts.showSpam.many": {
+   "en": "Show {count} items flagged as spam",
+   "where": "src/screens/NftsScreen.tsx:260 jsx (the plural 's' folded)",
+   "old": [
+    "Show ",
+    " items flagged as spam"
+   ],
+   "base": "c6e0446"
+  },
+  "nfts.needIndexer": {
+   "en": "NFTs need an indexer: a standard RPC node cannot list the NFTs an address owns. Add an NFT indexer URL for {network} in Settings → NFT indexer to see your collection here.",
+   "where": "src/screens/NftsScreen.tsx:280 jsx",
+   "old": [
+    "NFTs need an indexer: a standard RPC node cannot list the NFTs an address owns. Add an NFT indexer URL for ",
+    " in Settings → NFT indexer to see your collection here."
+   ],
+   "base": "c6e0446"
+  },
+  "nfts.items.one": {
+   "en": "{count} item",
+   "where": "src/screens/NftsScreen.tsx:317 jsx ({' '} folded)",
+   "old": [
+    " · ",
+    " item"
+   ],
+   "base": "c6e0446"
+  },
+  "nfts.items.many": {
+   "en": "{count} items",
+   "where": "src/screens/NftsScreen.tsx:317 jsx ({' '} and the plural 's' folded)",
+   "old": [
+    " · ",
+    " items"
+   ],
+   "base": "c6e0446"
+  },
+  "nfts.none": {
+   "en": "No NFTs found for this account on {network}.",
+   "where": "src/screens/NftsScreen.tsx:372 expr",
+   "old": [
+    "No NFTs found for this account on ",
+    "."
+   ],
+   "base": "c6e0446"
+  },
+  "nftDetail.metadataUnavailable": {
+   "en": "Metadata unavailable — {detail}",
+   "where": "src/screens/NftDetailScreen.tsx:152 jsx",
+   "old": [
+    "Metadata unavailable — ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "nftDetail.sendLabel": {
+   "en": "Send {name}",
+   "where": "src/screens/NftDetailScreen.tsx:173 expr",
+   "old": [
+    "Send ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "splTokens.title": {
+   "en": "Solana tokens · {network}",
+   "where": "src/screens/SolanaTokensScreen.tsx:111 expr",
+   "old": [
+    "Solana tokens · ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "splTokens.add.intro": {
+   "en": "Paste the token's mint address on {network}. The wallet reads the mint itself: its decimals, which token program it belongs to, its Token-2022 extensions and its on-chain name and symbol. Anyone can create a token with any name; verify the mint address from a source you trust.",
+   "where": "src/screens/SolanaTokensScreen.tsx:284 jsx (&apos; decoded)",
+   "old": [
+    "Paste the token's mint address on ",
+    ". The wallet reads the mint itself: its decimals, which token program it belongs to, its Token-2022 extensions and its on-chain name and symbol. Anyone can create a token with any name; verify the mint address from a source you trust."
+   ],
+   "base": "c6e0446"
+  },
+  "splTokens.preview.decimals": {
+   "en": "{count} decimals (from the mint)",
+   "where": "src/screens/SolanaTokensScreen.tsx:326 jsx",
+   "old": [
+    " · ",
+    " decimals (from the mint)"
+   ],
+   "base": "c6e0446"
+  },
+  "splTokens.preview.lookAlike": {
+   "en": "Warning: {warning}",
+   "where": "src/screens/SolanaTokensScreen.tsx:335 expr",
+   "old": [
+    "Warning: ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "splTokens.preview.sendRefusal": {
+   "en": "This token can be tracked and shown, but this wallet will not send it: {reason}",
+   "where": "src/screens/SolanaTokensScreen.tsx:340 expr",
+   "old": [
+    "This token can be tracked and shown, but this wallet will not send it: ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.set.notice": {
+   "en": "Alert set: {rule}.",
+   "where": "src/screens/PriceAlertsScreen.tsx:191 expr",
+   "old": [
+    "Alert set: ",
+    "."
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.unfollow.title": {
+   "en": "Stop following {symbol}?",
+   "where": "src/screens/PriceAlertsScreen.tsx:209 expr",
+   "old": [
+    "Stop following ",
+    "?"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.unfollow.bodyMany": {
+   "en": "This also removes its {count} alerts.",
+   "where": "src/screens/PriceAlertsScreen.tsx:209 expr (the plural branch of the template, flattened)",
+   "old": [
+    "This also removes its ",
+    " alerts."
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.follow.label": {
+   "en": "Follow {name} ({symbol})",
+   "where": "src/screens/PriceAlertsScreen.tsx:233 expr",
+   "old": [
+    "Follow ",
+    " (",
+    ")"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.card.spokenPrice": {
+   "en": "{name} ({symbol}): price {price}, from CoinGecko",
+   "where": "src/screens/PriceAlertsScreen.tsx:289 expr (the priced branch of the nested template, flattened)",
+   "old": [
+    "",
+    " (",
+    "): price ",
+    ", from CoinGecko"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.card.spokenNoPrice": {
+   "en": "{name} ({symbol}): no price right now",
+   "where": "src/screens/PriceAlertsScreen.tsx:289 expr (the unpriced branch of the nested template, flattened)",
+   "old": [
+    "",
+    " (",
+    "): no price right now"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.alert.spoken": {
+   "en": "Alert: {rule}. {state}",
+   "where": "src/screens/PriceAlertsScreen.tsx:301 expr",
+   "old": [
+    "Alert: ",
+    ". ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.alert.removeLabel": {
+   "en": "Remove the alert {rule}",
+   "where": "src/screens/PriceAlertsScreen.tsx:309 expr",
+   "old": [
+    "Remove the alert ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.set.above": {
+   "en": "Set alert: {symbol} above this price",
+   "where": "src/screens/PriceAlertsScreen.tsx:347 expr (direction 'above', flattened)",
+   "old": [
+    "Set alert: ",
+    " above this price"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.set.below": {
+   "en": "Set alert: {symbol} below this price",
+   "where": "src/screens/PriceAlertsScreen.tsx:347 expr (direction 'below', flattened)",
+   "old": [
+    "Set alert: ",
+    " below this price"
+   ],
+   "base": "c6e0446"
+  },
+  "priceAlerts.unfollow": {
+   "en": "Stop following {symbol}",
+   "where": "src/screens/PriceAlertsScreen.tsx:360 expr",
+   "old": [
+    "Stop following ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "connections.disconnect.body": {
+   "en": "End the connection with {name}?",
+   "where": "src/screens/ConnectionsScreen.tsx:93 expr",
+   "old": [
+    "End the connection with ",
+    "?"
+   ],
+   "base": "c6e0446"
+  },
+  "connections.wc.intro": {
+   "en": "In the dApp, choose WalletConnect, then scan its QR code — or copy the pairing link (wc:…) and paste it here. The wallet connects on {chain} (the active chain; change it in Settings → Developer). Requests from connected dApps appear on whatever screen you are on. When a smart account is set up for this chain (Settings → Account Abstraction), the connection request lets you connect the smart account instead of the regular account.",
+   "where": "src/screens/ConnectionsScreen.tsx:188 jsx (the line breaks folded)",
+   "old": [
+    "In the dApp, choose WalletConnect, then scan its QR code — or copy the pairing link (wc:…) and paste it here. The wallet connects on ",
+    " (the active chain; change it in Settings → Developer). Requests from connected dApps appear on whatever screen you are on. When a smart account is set up for this chain (Settings → Account Abstraction), the connection request lets you connect the smart account instead of the regular account."
+   ],
+   "base": "c6e0446"
+  },
+  "connections.session.methods": {
+   "en": "{count} methods",
+   "where": "src/screens/ConnectionsScreen.tsx:286 jsx (the plural branch, flattened)",
+   "old": [
+    "",
+    " methods"
+   ],
+   "base": "c6e0446"
+  },
+  "connections.session.account": {
+   "en": "Account: {account}",
+   "where": "src/screens/ConnectionsScreen.tsx:290 jsx",
+   "old": [
+    "Account: ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "connections.session.disconnectLabel": {
+   "en": "Disconnect {name}",
+   "where": "src/screens/ConnectionsScreen.tsx:301 expr",
+   "old": [
+    "Disconnect ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "watchOnlyGate.activeAccount": {
+   "en": "Active account: {name}.",
+   "where": "src/components/WatchOnlyGate.tsx:65 jsx",
+   "old": [
+    "Active account: ",
+    "."
+   ],
+   "base": "c6e0446"
+  },
+  "browser.site.reason": {
+   "en": "Why it is listed: {reason}",
+   "where": "src/screens/BrowserScreen.tsx:169 jsx",
+   "old": [
+    "Why it is listed: ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "browser.site.connected": {
+   "en": "Connected: {account}",
+   "where": "src/screens/BrowserScreen.tsx:172 jsx",
+   "old": [
+    "Connected: ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "browser.blocked": {
+   "en": "The page tried to load {origin}, which is not on this wallet’s list, so it was stopped and is not connected to the wallet.",
+   "where": "src/screens/BrowserScreen.tsx:431 expr (a template and a string concatenated, folded)",
+   "old": [
+    "The page tried to load ",
+    ", which is not on this wallet’s list, so it was stopped and is not connected to the wallet."
+   ],
+   "base": "c6e0446"
+  },
+  "browser.bar.site": {
+   "en": "Site {origin}",
+   "where": "src/screens/BrowserScreen.tsx:493 expr",
+   "old": [
+    "Site ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "browser.bar.loading": {
+   "en": "Loading {host}…",
+   "where": "src/screens/BrowserScreen.tsx:494 expr",
+   "old": [
+    "Loading ",
+    "…"
+   ],
+   "base": "c6e0446"
+  },
+  "browser.bar.connectedAs": {
+   "en": "Connected as {account}",
+   "where": "src/screens/BrowserScreen.tsx:497 expr",
+   "old": [
+    "Connected as ",
+    ""
+   ],
+   "base": "c6e0446"
+  },
+  "browser.panel.served": {
+   "en": "Connected as {account} on {network}. Disconnecting ends this site’s access to your address now: the open page is told at once and has to ask again, through the approval sheet, to reconnect.",
+   "where": "src/screens/BrowserScreen.tsx:522 expr (a template and strings concatenated, folded)",
+   "old": [
+    "Connected as ",
+    " on ",
+    ". Disconnecting ends this site’s access to your address now: the open page is told at once and has to ask again, through the approval sheet, to reconnect."
+   ],
+   "base": "c6e0446"
+  },
+  "browser.panel.elsewhere": {
+   "en": "This site has a stored connection for {account} on {network}. It is not used here, because another account or network is active. Disconnecting deletes it.",
+   "where": "src/screens/BrowserScreen.tsx:526 expr (templates and a string concatenated, folded)",
+   "old": [
+    "This site has a stored connection for ",
+    " on ",
+    ". It is not used here, because another account or network is active. Disconnecting deletes it."
+   ],
+   "base": "c6e0446"
+  },
+  "browser.panel.disconnect": {
+   "en": "Disconnect {host}",
+   "where": "src/screens/BrowserScreen.tsx:533 expr",
+   "old": [
+    "Disconnect ",
+    ""
+   ],
+   "base": "c6e0446"
   }
  },
  "composite": {

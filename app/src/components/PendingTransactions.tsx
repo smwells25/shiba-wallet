@@ -84,7 +84,9 @@ import {
   type SolanaTransferStatus,
 } from '../wallet/pending-transactions';
 import { SOLANA_SLOT_CHAIN_ID, solanaClient } from '../wallet/spl-tokens';
-import { tx } from '../i18n/index';
+import { localize, t, tx } from '../i18n/index';
+import { T } from '../i18n/T';
+import { useI18n } from '../i18n/useI18n';
 
 /**
  * Pending transactions on this phone (feature 95, wallet/pending-transactions.ts):
@@ -125,7 +127,7 @@ interface ReplacementDraft {
 function describeReplacementError(e: unknown, symbol: string): { title: string; detail: string; technical: string | null } {
   if (e instanceof ReplacementRefusedError || (e as { name?: unknown } | null)?.name === 'ReplacementRefusedError') {
     const err = e as ReplacementRefusedError;
-    return { title: 'Not replaced', detail: err.message, technical: err.technical ?? null };
+    return { title: tx('Not replaced'), detail: err.message, technical: err.technical ?? null };
   }
   const d = describeSendError(e, symbol, symbol);
   return { title: d.title, detail: d.detail, technical: d.technical ?? null };
@@ -162,6 +164,7 @@ export function PendingTransactionsSection({
   /** Opens Send pre-filled for a dropped smart-account operation (Activity only). */
   onSendAgain?: (record: PendingUserOpRecord) => void;
 }) {
+  useI18n();
   const theme = useTheme();
   const { evmChain } = usePrefs();
   const { signWith, activeAccount } = useWallet();
@@ -320,7 +323,7 @@ export function PendingTransactionsSection({
       });
       allowed = await confirmSpendingCheck(check);
     } catch (e) {
-      Alert.alert('Spending limits could not be checked', `Nothing was signed. ${e instanceof Error ? e.message : String(e)}`);
+      Alert.alert(tx('Spending limits could not be checked'), `${tx('Nothing was signed.')} ${e instanceof Error ? e.message : String(e)}`);
       return;
     }
     if (!allowed) return;
@@ -398,7 +401,7 @@ export function PendingTransactionsSection({
         }
       }
     } catch {
-      Alert.alert('Not opened', 'The bundler could not be asked about the operation just now, so it was not sent again. Try again in a moment.');
+      Alert.alert(tx('Not opened'), tx('The bundler could not be asked about the operation just now, so it was not sent again. Try again in a moment.'));
       return;
     }
     // Slice p29-H: a dropped operation on a root lane above 0 stays listed,
@@ -445,22 +448,22 @@ export function PendingTransactionsSection({
     <View style={styles.section}>
       {onlyHash ? null : (
         <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>
-          Pending on this phone
+          <T>Pending on this phone</T>
         </Text>
       )}
       {registry.readOnly && !onlyHash ? (
         <View style={card}>
-          <Text style={[styles.text, { color: theme.warningText }]}>{PENDING_READ_ONLY_MESSAGE}</Text>
+          <Text style={[styles.text, { color: theme.warningText }]}><T>{PENDING_READ_ONLY_MESSAGE}</T></Text>
           <Button
             title="Reset the pending list"
             variant="secondary"
             onPress={() =>
               Alert.alert(
-                'Reset the pending list?',
-                'This forgets every pending transaction this phone remembers, on every network. Nothing on the network changes; you can no longer speed them up from here.',
+                tx('Reset the pending list?'),
+                tx('This forgets every pending transaction this phone remembers, on every network. Nothing on the network changes; you can no longer speed them up from here.'),
                 [
-                  { text: 'Cancel', style: 'cancel' },
-                  { text: 'Reset', style: 'destructive', onPress: () => void resetPendingRegistry().then(refresh) },
+                  { text: tx('Cancel'), style: 'cancel' },
+                  { text: tx('Reset'), style: 'destructive', onPress: () => void resetPendingRegistry().then(refresh) },
                 ],
               )
             }
@@ -479,14 +482,14 @@ export function PendingTransactionsSection({
               {pendingGroupSentence(group, { nativeSymbol: symbol, nowMs, tokens: lineTokens })}
             </Text>
             <Text style={[styles.muted, { color: theme.textMuted }]}>
-              Newest version {shortHash(group.latest.hash)}
-              {latestIsCancel ? ' (a cancellation)' : ''}: {feeLine(BigInt(group.latest.maxFeePerGas), BigInt(group.latest.maxPriorityFeePerGas))}.
+              {t('pending.newestVersion', { hash: shortHash(group.latest.hash) })}
+              {latestIsCancel ? tx(' (a cancellation)') : ''}: {feeLine(BigInt(group.latest.maxFeePerGas), BigInt(group.latest.maxPriorityFeePerGas))}.
             </Text>
             {replacementWaitingSentence(group) && status?.state !== 'mined' ? (
               <Text style={[styles.text, { color: theme.text }]}>{replacementWaitingSentence(group)}</Text>
             ) : null}
             {status === null ? (
-              <Text style={[styles.muted, { color: theme.textMuted }]}>Checking with the network endpoint…</Text>
+              <Text style={[styles.muted, { color: theme.textMuted }]}><T>Checking with the network endpoint…</T></Text>
             ) : status.state === 'mined' ? (
               <Text style={[styles.muted, { color: theme.textMuted }]}>{minedNotRecordedSentence(status)}</Text>
             ) : status.state === 'pending' ? (
@@ -494,8 +497,7 @@ export function PendingTransactionsSection({
             ) : status.state === 'nonce-used' ? (
               <>
                 <Text style={[styles.text, { color: theme.warningText }]}>
-                  No longer pending: this account has already used nonce {group.nonce}, but the endpoint returned no receipt
-                  for any version this wallet sent. It may have been replaced outside this wallet.
+                  {t('pending.nonceUsed', { nonce: group.nonce })}
                 </Text>
                 <Button
                   title="Remove from this list"
@@ -506,7 +508,7 @@ export function PendingTransactionsSection({
             ) : status.state === 'error' ? (
               <>
                 <Text style={[styles.muted, { color: theme.textMuted }]}>
-                  Its status could not be read right now. Pull down to refresh.
+                  <T>Its status could not be read right now. Pull down to refresh.</T>
                 </Text>
                 <TechnicalDetail text={status.message} />
               </>
@@ -570,7 +572,7 @@ export function PendingTransactionsSection({
           <TechnicalDetail text={error} />
           <View style={styles.actions}>
             {checking ? (
-              <ActivityIndicator color={theme.accent} accessibilityLabel="Checking the operation's status" />
+              <ActivityIndicator color={theme.accent} accessibilityLabel={tx('Checking the operation\'s status')} />
             ) : (
               <Button title="Check status" variant="secondary" onPress={() => void checkOp(record)} />
             )}
@@ -608,6 +610,7 @@ export function SolanaPendingTransactionsSection({
   /** Show only this transfer (the send screen). */
   onlySignature?: string | null;
 }) {
+  useI18n();
   const theme = useTheme();
   const [view, setView] = useState<SolanaPendingView | null>(null);
   // The focused refresher's re-read, for "Remove from this list".
@@ -652,22 +655,22 @@ export function SolanaPendingTransactionsSection({
     <View style={styles.section}>
       {onlySignature ? null : (
         <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>
-          Pending on this phone
+          <T>Pending on this phone</T>
         </Text>
       )}
       {view.registry.readOnly && !onlySignature ? (
         <View style={card}>
-          <Text style={[styles.text, { color: theme.warningText }]}>{PENDING_READ_ONLY_MESSAGE}</Text>
+          <Text style={[styles.text, { color: theme.warningText }]}><T>{PENDING_READ_ONLY_MESSAGE}</T></Text>
         </View>
       ) : null}
       {shown.map(({ record, status }) => (
         <View key={record.signature} style={card}>
           <Text style={[styles.text, { color: theme.text }]}>{solanaCardTitle(record, view.nowMs)}</Text>
           {solanaShowsNoReplacementSentence(status) ? (
-            <Text style={[styles.muted, { color: theme.textMuted }]}>{SOLANA_NO_REPLACEMENT_SENTENCE}</Text>
+            <Text style={[styles.muted, { color: theme.textMuted }]}><T>{SOLANA_NO_REPLACEMENT_SENTENCE}</T></Text>
           ) : null}
           {status === null ? (
-            <Text style={[styles.muted, { color: theme.textMuted }]}>Checking with the network endpoint…</Text>
+            <Text style={[styles.muted, { color: theme.textMuted }]}><T>Checking with the network endpoint…</T></Text>
           ) : (
             <Text style={[styles.text, { color: theme.text }]}>{solanaStatusSentence(status)}</Text>
           )}
@@ -705,7 +708,7 @@ function ReplacementConfirm({
   const symbol = evmChain.displaySymbol;
   const s = draft.state;
   if (s.kind === 'quoting') {
-    return <ActivityIndicator color={theme.accent} accessibilityLabel="Pricing the replacement" />;
+    return <ActivityIndicator color={theme.accent} accessibilityLabel={tx('Pricing the replacement')} />;
   }
   if (s.kind === 'failed') {
     return (
@@ -725,22 +728,21 @@ function ReplacementConfirm({
   const fmt = (wei: bigint) => formatUnits(wei, 18, 18);
   return (
     <View style={styles.confirm}>
-      <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>{draft.action === 'speed-up' ? 'Speed up' : 'Cancel the transaction'}</Text>
-      <Text style={[styles.muted, { color: theme.textMuted }]}>{cancel ? CANCEL_EXPLAINER : SPEED_UP_EXPLAINER}</Text>
+      <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>{draft.action === 'speed-up' ? tx('Speed up') : tx('Cancel the transaction')}</Text>
+      <Text style={[styles.muted, { color: theme.textMuted }]}>{cancel ? localize(CANCEL_EXPLAINER) : localize(SPEED_UP_EXPLAINER)}</Text>
       <Text style={[styles.text, { color: theme.text }]}>
-        Replaces {shortHash(r.replaces)} (nonce {q.nonce.toString()}).
+        {t('pending.replace.replaces', { hash: shortHash(r.replaces), nonce: q.nonce.toString() })}
       </Text>
       <Text style={[styles.text, { color: theme.text }]}>
-        {cancel ? `Sends 0 ${symbol} to ${q.to}` : `Sends ${fmt(q.amount)} ${symbol} to ${q.to}`}
-        {q.data && q.data.length > 0 ? ` with ${q.data.length} bytes of calldata (unchanged)` : ''}; gas limit {q.gasLimit.toString()}.
+        {cancel ? t('pending.replace.sendsZero', { symbol, to: q.to }) : t('pending.replace.sends', { amount: fmt(q.amount), symbol, to: q.to })}
+        {q.data && q.data.length > 0 ? t('pending.replace.calldata', { count: q.data.length }) : ''}{t('pending.replace.gasLimit', { limit: q.gasLimit.toString() })}
       </Text>
       <Text style={[styles.text, { color: theme.text }]}>
-        New fees: {feeLine(q.maxFeePerGas, q.maxPriorityFeePerGas)} (was {feeLine(r.pooled.maxFeePerGas, r.pooled.maxPriorityFeePerGas)};
-        the network requires at least {feeLine(r.fees.minimum.maxFeePerGas, r.fees.minimum.maxPriorityFeePerGas)}).
+        {t('pending.replace.newFees', { fees: feeLine(q.maxFeePerGas, q.maxPriorityFeePerGas), was: feeLine(r.pooled.maxFeePerGas, r.pooled.maxPriorityFeePerGas), minimum: feeLine(r.fees.minimum.maxFeePerGas, r.fees.minimum.maxPriorityFeePerGas) })}
       </Text>
       <Text style={[styles.text, { color: theme.text }]}>
-        Network fee (worst case): {fmt(q.fee)} {symbol}
-        {q.opStack ? ' (including the layer 1 data fee)' : ''}. Total (worst case): {fmt(q.total)} {symbol}.
+        {t('pending.replace.fee', { fee: fmt(q.fee), symbol })}
+        {q.opStack ? tx(' (including the layer 1 data fee)') : ''}{t('pending.replace.total', { total: fmt(q.total), symbol })}
       </Text>
       {cancel ? (
         <Text style={[styles.text, { color: theme.text }]}>{cancelRiskLine(from)}</Text>
@@ -748,15 +750,15 @@ function ReplacementConfirm({
         <RiskWarnings url={s.url} wallet={from} to={q.to} data={q.data} />
       )}
       {q.simulation.ok ? (
-        <Text style={[styles.text, { color: theme.success }]}>Pre-flight simulation passed (eth_call).</Text>
+        <Text style={[styles.text, { color: theme.success }]}><T>Pre-flight simulation passed (eth_call).</T></Text>
       ) : (
         <Text style={[styles.text, { color: theme.danger }]}>
-          Pre-flight simulation failed: {q.simulation.reason}. A speed-up is not offered while it fails; cancelling is.
+          {t('pending.replace.simFailed', { reason: q.simulation.reason })}
         </Text>
       )}
-      <Text style={[styles.muted, { color: theme.textMuted }]}>{REPLACEMENT_SPENDING_NOTE}</Text>
+      <Text style={[styles.muted, { color: theme.textMuted }]}><T>{REPLACEMENT_SPENDING_NOTE}</T></Text>
       {s.kind === 'sending' ? (
-        <ActivityIndicator color={theme.accent} accessibilityLabel="Sending the replacement" />
+        <ActivityIndicator color={theme.accent} accessibilityLabel={tx('Sending the replacement')} />
       ) : (
         <View style={styles.actions}>
           <Button

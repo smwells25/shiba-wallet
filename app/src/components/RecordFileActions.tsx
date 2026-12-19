@@ -33,6 +33,9 @@ import {
   recordFileContents,
 } from '../wallet/recovery';
 import { recoveryLayout as styles } from './RecoveryViews';
+import { tx } from '../i18n/index';
+import { T } from '../i18n/T';
+import { useI18n } from '../i18n/useI18n';
 
 /**
  * How long the exported file stays after the share sheet closes. On Android
@@ -114,7 +117,7 @@ export async function shareRecordFile(meta: KernelRecoveryMetadata): Promise<voi
     mimeType: RECORD_FILE_MIME_TYPE,
     UTI: RECORD_FILE_UTI,
     dialogTitle: 'Save the recovery record',
-    unavailableMessage: 'Sharing files is not available on this device. Use Share… or Copy instead.',
+    unavailableMessage: tx('Sharing files is not available on this device. Use Share… or Copy instead.'),
   });
 }
 
@@ -192,6 +195,7 @@ export async function pickRecordFile(): Promise<{
 
 /** "Export as file" button with a one-line note; errors are shown plainly. */
 export function RecordFileExportButton({ metadata }: { metadata: KernelRecoveryMetadata }) {
+  useI18n();
   const theme = useTheme();
   const [busy, setBusy] = useState(false);
   return (
@@ -206,14 +210,14 @@ export function RecordFileExportButton({ metadata }: { metadata: KernelRecoveryM
             () => setBusy(false),
             (e: unknown) => {
               setBusy(false);
-              Alert.alert('File not shared', e instanceof Error ? e.message : String(e));
+              Alert.alert(tx('File not shared'), e instanceof Error ? e.message : String(e));
             },
           );
         }}
       />
       <Text style={[styles.hint, { color: theme.textMuted }]}>
-        Saves the record as a .json file through the share sheet (for example to your cloud drive). The temporary
-        copy on this phone is deleted a minute after the share sheet closes.
+        <T>Saves the record as a .json file through the share sheet (for example to your cloud drive). The temporary
+        copy on this phone is deleted a minute after the share sheet closes.</T>
       </Text>
     </>
   );

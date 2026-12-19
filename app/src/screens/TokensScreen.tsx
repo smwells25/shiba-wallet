@@ -30,6 +30,8 @@ import { addToken, listTokens, removeToken, testNetworkTokenValueSentence } from
 import { tokenSendFeeSentence } from '../wallet/token-gas';
 import { tokensSendNote } from '../wallet/watch-only';
 import { T } from '../i18n/T';
+import { t, tx } from '../i18n/index';
+import { useI18n } from '../i18n/useI18n';
 import {
   FIND_TOKENS_WARNING,
   KNOWN_STAKING_TOKEN_TAG,
@@ -87,6 +89,7 @@ interface Preview {
  */
 export function TokensScreen({ navigation }: Props) {
   const theme = useTheme();
+  useI18n();
   const fieldLabel = useFieldLabels();
   const { evmChain, hideAmounts } = usePrefs();
   const { accounts, activeAccount } = useWallet();
@@ -150,7 +153,7 @@ export function TokensScreen({ navigation }: Props) {
       // The token is stored under the chain that answered, and only when
       // that is the network on screen (a mode flip mid-lookup is refused).
       if (used.network.chainId !== evmChain.caip2) {
-        setLookupError('The network changed while the token was looked up. Look it up again.');
+        setLookupError(tx('The network changed while the token was looked up. Look it up again.'));
         return;
       }
       setPreviewChain(used.network.chainId);
@@ -159,7 +162,7 @@ export function TokensScreen({ navigation }: Props) {
       setManualName('');
     } catch (e) {
       if (e instanceof NoEndpointError) {
-        setLookupError('No Ethereum RPC endpoint configured. Set one in Settings first.');
+        setLookupError(tx('No Ethereum RPC endpoint configured. Set one in Settings first.'));
       } else {
         const { title, detail, technical } = describeNetworkError(e, 'the token details');
         setLookupError(`${title}\n${detail}`);
@@ -198,7 +201,7 @@ export function TokensScreen({ navigation }: Props) {
       resetForm();
       reload();
     } catch (e) {
-      Alert.alert('Not added', e instanceof Error ? e.message : 'Could not add this token.');
+      Alert.alert(tx('Not added'), e instanceof Error ? e.message : tx('Could not add this token.'));
     }
   };
 
@@ -219,7 +222,7 @@ export function TokensScreen({ navigation }: Props) {
       setDiscovery({ chain, outcome });
     } catch (e) {
       if (e instanceof NoEndpointError) {
-        setDiscoveryError({ message: `No RPC endpoint is configured for ${evmChain.label}.`, technical: null });
+        setDiscoveryError({ message: t('tokens.noEndpoint', { network: evmChain.label }), technical: null });
       } else {
         const { title, detail, technical } = describeNetworkError(e, 'your token list');
         setDiscoveryError({ message: `${title}\n${detail}`, technical });
@@ -235,7 +238,7 @@ export function TokensScreen({ navigation }: Props) {
     if (!asset) return;
     const prompt = trackDiscoveredPrompt({ ...found, asset }, evmChain.label);
     Alert.alert(prompt.title, prompt.message, [
-      { text: 'Cancel', style: 'cancel' },
+      { text: tx('Cancel'), style: 'cancel' },
       { text: prompt.confirm, onPress: () => void trackDiscovered(found) },
     ]);
   };
@@ -259,7 +262,7 @@ export function TokensScreen({ navigation }: Props) {
       );
       reload();
     } catch (e) {
-      Alert.alert('Not added', e instanceof Error ? e.message : 'Could not add this token.');
+      Alert.alert(tx('Not added'), e instanceof Error ? e.message : tx('Could not add this token.'));
     }
   };
 
@@ -270,13 +273,12 @@ export function TokensScreen({ navigation }: Props) {
   const onRemove = (token: FungibleAsset) => {
     const id = formatAssetId(token.assetId);
     Alert.alert(
-      `Remove ${token.symbol}?`,
-      'This only stops tracking the token in this app. Your balance on the ' +
-        'blockchain is not affected, and you can re-add the token any time.',
+      t('tokens.remove.title', { symbol: token.symbol }),
+      tx('This only stops tracking the token in this app. Your balance on the blockchain is not affected, and you can re-add the token any time.'),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: tx('Cancel'), style: 'cancel' },
         {
-          text: 'Remove',
+          text: tx('Remove'),
           style: 'destructive',
           onPress: async () => {
             await removeToken(id);
@@ -299,11 +301,10 @@ export function TokensScreen({ navigation }: Props) {
   return (
     <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <View style={styles.section}>
-        <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Tracked tokens on {evmChain.label}</Text>
+        <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>{t('tokens.trackedOn', { network: evmChain.label })}</Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          ERC-20 balances shown on Home under {evmChain.label}. Each network
-          keeps its own list. Tokens arrive at your address
-          {sendNote ? '.' : ', and Send starts a token transfer.'} {tokenSendFeeSentence(evmChain.caip2, {
+          {t('tokens.intro', { network: evmChain.label })}
+          <T>{sendNote ? '.' : ', and Send starts a token transfer.'}</T> {tokenSendFeeSentence(evmChain.caip2, {
             keyless: activeAccount?.watchOnly === true || activeAccount?.multisig === true,
           })}
           {evmChain.testnet
@@ -313,7 +314,7 @@ export function TokensScreen({ navigation }: Props) {
         {sendNote ? <Text style={[styles.hint, { color: theme.text }]}>{sendNote}</Text> : null}
         {tokens.length === 0 ? (
           <Text style={[styles.hint, { color: theme.textMuted }]}>
-            No tokens tracked. Add one below.
+            <T>No tokens tracked. Add one below.</T>
           </Text>
         ) : (
           tokens.map((token) => (
@@ -324,7 +325,7 @@ export function TokensScreen({ navigation }: Props) {
               <View style={styles.tokenInfo}>
                 <Text style={[styles.tokenSymbol, { color: theme.text }]}>{token.symbol}</Text>
                 <Text style={[styles.tokenName, { color: theme.textMuted }]} numberOfLines={1}>
-                  {token.name} · {token.decimals} decimals
+                  {token.name} · {t('tokens.row.decimals', { count: token.decimals })}
                 </Text>
                 <Text style={[styles.tokenAddress, { color: theme.textMuted }]}>
                   {shortAddress(token.assetId.reference)}
@@ -334,7 +335,7 @@ export function TokensScreen({ navigation }: Props) {
                 {sendNote === null ? (
                   <Button
                     title="Send"
-                    accessibilityLabel={`Send ${token.symbol}`}
+                    accessibilityLabel={t('home.token.send', { symbol: token.symbol })}
                     onPress={() =>
                       navigation.navigate('Send', {
                         chainId: EVM_CHAIN_ID,
@@ -346,7 +347,7 @@ export function TokensScreen({ navigation }: Props) {
                 ) : null}
                 <Button
                   title="Remove"
-                  accessibilityLabel={`Remove ${token.symbol} from tracked tokens`}
+                  accessibilityLabel={t('tokens.row.removeLabel', { symbol: token.symbol })}
                   variant="destructive"
                   onPress={() => onRemove(token)}
                   style={styles.removeButton}
@@ -360,9 +361,7 @@ export function TokensScreen({ navigation }: Props) {
       <View style={styles.section}>
         <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>Find my tokens</T></Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          Lists tokens your address holds on {evmChain.label} that you do not
-          track yet, using the history indexer in Settings. Their details are
-          read from each token contract.
+          {t('tokens.find.intro', { network: evmChain.label })}
         </Text>
         <WarningBox>{FIND_TOKENS_WARNING}</WarningBox>
         {discovering ? (
@@ -400,43 +399,41 @@ export function TokensScreen({ navigation }: Props) {
                 style={[styles.previewCard, { backgroundColor: theme.card, borderColor: theme.border }]}
               >
                 <Text style={[styles.untrackedTag, { color: theme.textMuted }]}>
-                  {found.knownStaking ? KNOWN_STAKING_TOKEN_TAG : UNTRACKED_TOKEN_TAG}
+                  <T>{found.knownStaking ? KNOWN_STAKING_TOKEN_TAG : UNTRACKED_TOKEN_TAG}</T>
                 </Text>
                 <Text accessibilityRole="header" style={[styles.previewTitle, { color: theme.text }]}>
-                  {found.symbol ?? 'Symbol unavailable'}
+                  {found.symbol ?? tx('Symbol unavailable')}
                   {found.name && found.name !== found.symbol ? ` — ${found.name}` : ''}
                 </Text>
                 <Text
-                  accessibilityLabel={`Balance ${hideAmounts ? 'hidden' : spokenAmount(found.display)}`}
+                  accessibilityLabel={t('tokens.found.balanceSpoken', { amount: hideAmounts ? tx('hidden') : spokenAmount(found.display) })}
                   style={[styles.previewMeta, { color: theme.text }]}
                 >
-                  Balance: {maskAmount(found.display, hideAmounts)}
+                  {tx('Balance:')} {maskAmount(found.display, hideAmounts)}
                 </Text>
                 <Text style={[styles.tokenAddress, { color: theme.textMuted }]}>
-                  Contract {found.contract}
+                  {tx('Contract')} {found.contract}
                 </Text>
                 {found.knownStaking ? (
                   <Text style={[styles.hint, { color: theme.text }]}>{knownStakingTokenSentence(found.knownStaking)}</Text>
                 ) : null}
                 {found.lookalikeOf ? (
                   <Text style={[styles.error, { color: theme.danger }]}>
-                    Warning: this token uses the symbol {found.lookalikeOf} but its contract is
-                    DIFFERENT from the {found.lookalikeOf} you track or the wallet knows on{' '}
-                    {evmChain.label}. It may be a fake.
+                    {t('tokens.found.lookalike', { symbol: found.lookalikeOf, network: evmChain.label })}
                   </Text>
                 ) : null}
                 {found.asset ? (
                   <Button
-                    title={`Track ${found.asset.symbol}`}
-                    accessibilityLabel={`Track ${found.asset.symbol}, contract ${found.contract}`}
+                    title={t('tokens.found.track', { symbol: found.asset.symbol })}
+                    accessibilityLabel={t('tokens.found.trackLabel', { symbol: found.asset.symbol, contract: found.contract })}
                     variant="secondary"
                     onPress={() => confirmTrackDiscovered(found)}
                   />
                 ) : (
                   <>
                     <Text style={[styles.hint, { color: theme.textMuted }]}>
-                      {found.note ?? 'The contract did not return a readable symbol.'} Add it
-                      through the address form below to enter a symbol yourself.
+                      {found.note ?? tx('The contract did not return a readable symbol.')} <T>Add it
+                      through the address form below to enter a symbol yourself.</T>
                     </Text>
                     <Button
                       title="Use this address below"
@@ -455,12 +452,9 @@ export function TokensScreen({ navigation }: Props) {
       </View>
 
       <View style={styles.section}>
-        <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Add a token</Text>
+        <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>Add a token</T></Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          Paste the token&apos;s contract address on {evmChain.label}. Its symbol, name
-          and decimals are read from the contract itself; confirm before it
-          is added. Anyone can deploy a token with any name — verify the
-          contract address from a source you trust.
+          {t('tokens.add.intro', { network: evmChain.label })}
         </Text>
         <OfflineNotice />
         <Text {...fieldLabel('token-contract', 'Token contract address').label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel('token-contract', 'Token contract address').text}</Text>
@@ -497,25 +491,25 @@ export function TokensScreen({ navigation }: Props) {
         {preview && previewChain === evmChain.caip2 ? (
           <View style={[styles.previewCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <Text accessibilityRole="header" style={[styles.previewTitle, { color: theme.text }]}>
-              {fetchedSymbol !== '' ? fetchedSymbol : 'Symbol unavailable'}
+              {fetchedSymbol !== '' ? fetchedSymbol : tx('Symbol unavailable')}
               {fetchedName !== '' ? ` — ${fetchedName}` : ''}
             </Text>
             <Text style={[styles.tokenAddress, { color: theme.textMuted }]}>{preview.address}</Text>
             <Text style={[styles.previewMeta, { color: theme.textMuted }]}>
-              Decimals (from the contract): {preview.metadata.decimals}
+              {t('tokens.preview.decimals', { count: preview.metadata.decimals })}
             </Text>
             {needsManualEntry ? (
               <View style={styles.manualBlock}>
                 <Text style={[styles.hint, { color: theme.textMuted }]}>
                   {preview.metadata.note ??
-                    'The contract did not return readable text metadata.'}
+                    tx('The contract did not return readable text metadata.')}
                 </Text>
                 <Text {...fieldLabel('token-symbol', 'Token symbol').label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel('token-symbol', 'Token symbol').text}</Text>
                 <TextInput
                   {...fieldLabel('token-symbol', 'Token symbol').input}
                   value={manualSymbol}
                   onChangeText={setManualSymbol}
-                  placeholder="Symbol (e.g. MKR)"
+                  placeholder={tx('Symbol (e.g. MKR)')}
                   placeholderTextColor={theme.textMuted}
                   autoCapitalize="characters"
                   autoCorrect={false}
@@ -530,7 +524,7 @@ export function TokensScreen({ navigation }: Props) {
                   {...fieldLabel('token-name', 'Token name (optional)').input}
                   value={manualName}
                   onChangeText={setManualName}
-                  placeholder="For example Maker"
+                  placeholder={tx('For example Maker')}
                   placeholderTextColor={theme.textMuted}
                   autoCorrect={false}
                   maxLength={MAX_NAME_LENGTH}

@@ -13,11 +13,15 @@ import { Button, WarningBox, screenStyle, useFieldLabels } from '../components';
 import { useTheme } from '../theme';
 import { useWallet } from '../wallet/WalletContext';
 import { recoveryPhraseWords } from '../wallet/phrase-input';
+import { t, tx } from '../i18n/index';
+import { T } from '../i18n/T';
+import { useI18n } from '../i18n/useI18n';
 
 const VALID_WORD_COUNTS = [12, 15, 18, 21, 24];
 
 /** Import an existing wallet from a BIP-39 mnemonic, with validation. */
 export function ImportScreen() {
+  useI18n();
   // The phrase (or words of it) is on screen here, so this screen holds its
   // own capture key like the Backup screen, independent of the app-wide
   // Privacy setting (expo-screen-capture keeps a set of keys; see
@@ -39,14 +43,14 @@ export function ImportScreen() {
     setError(null);
     if (!VALID_WORD_COUNTS.includes(normalized.length)) {
       setError(
-        `A recovery phrase has 12, 15, 18, 21 or 24 words — you entered ${normalized.length}.`,
+        t('import.wordCount', { count: normalized.length }),
       );
       return;
     }
     const mnemonic = normalized.join(' ');
     if (!isValidMnemonic(mnemonic)) {
       setError(
-        'That is not a valid BIP-39 phrase. Check for a mistyped word — the last word also acts as a checksum over the others.',
+        tx('That is not a valid BIP-39 phrase. Check for a mistyped word — the last word also acts as a checksum over the others.'),
       );
       return;
     }
@@ -67,7 +71,7 @@ export function ImportScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>Import a wallet</Text>
+        <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}><T>Import a wallet</T></Text>
         <WarningBox>
           Only enter a recovery phrase on a device you trust. Shiba Wallet
           stores it in the device keychain and never sends it anywhere.
@@ -90,7 +94,7 @@ export function ImportScreen() {
           // spellCheck={false} (TextInput.d.ts 211; iOS only) it offered
           // none. Not checked on a real iPhone.
           spellCheck={false}
-          placeholder="Enter your 12–24 word recovery phrase, separated by spaces"
+          placeholder={tx('Enter your 12–24 word recovery phrase, separated by spaces')}
           placeholderTextColor={theme.textMuted}
           value={input}
           onChangeText={(text) => {
@@ -99,7 +103,7 @@ export function ImportScreen() {
           }}
         />
         <Text style={[styles.count, { color: theme.textMuted }]}>
-          {normalized.length} word{normalized.length === 1 ? '' : 's'}
+          {normalized.length === 1 ? t('import.words.one', { count: normalized.length }) : t('import.words.many', { count: normalized.length })}
         </Text>
         {error ? <Text style={[styles.error, { color: theme.danger }]}>{error}</Text> : null}
         <Button

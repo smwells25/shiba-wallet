@@ -633,7 +633,7 @@ export function HandleScreen({ navigation }: Props) {
       return;
     }
     if (plan.plan.payer.toLowerCase() !== address.toLowerCase()) {
-      backToMain(t('handle.renew.refusal.other', { name: o.name, detail: 'the payer is not the active account' }), 'names');
+      backToMain(t('handle.renew.refusal.other', { name: o.name, detail: tx('the payer is not the active account') }), 'names');
       return;
     }
     await openJob({

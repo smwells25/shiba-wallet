@@ -22,6 +22,8 @@ import {
   type Contact,
   type RecipientContactMatch,
 } from '../wallet/contacts';
+import { tx } from '../i18n/index';
+import { T } from '../i18n/T';
 
 /**
  * Shared contact UI for the send flow (phase 6 item 4). The anti-poisoning
@@ -80,14 +82,15 @@ export function ContactPicker({
   onManage?: () => void;
 }) {
   const theme = useTheme();
+  const { t } = useI18n();
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={[styles.modal, { backgroundColor: theme.background }]}>
-        <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>{networkLabel} contacts</Text>
+        <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>{t('contacts.picker.title', { network: networkLabel })}</Text>
         <ScrollView contentContainerStyle={styles.list}>
           {contacts.length === 0 ? (
             <Text style={[styles.hint, { color: theme.textMuted }]}>
-              No saved {networkLabel} contacts yet. Add them in Settings → Contacts.
+              {t('contacts.picker.none', { network: networkLabel })}
             </Text>
           ) : (
             contacts.map((contact) => (
@@ -118,8 +121,8 @@ export function ContactPicker({
           )}
         </ScrollView>
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          The picked address is checked exactly like a typed one. Compare the
-          full address on the next screens before you send.
+          <T>The picked address is checked exactly like a typed one. Compare the
+          full address on the next screens before you send.</T>
         </Text>
         {onManage ? <Button title="Manage contacts" variant="secondary" onPress={onManage} /> : null}
         <Button title="Close" variant="secondary" onPress={onClose} />
@@ -144,6 +147,7 @@ export function SaveContactInline({
   onSaved: (contact: Contact) => void;
 }) {
   const theme = useTheme();
+  useI18n();
   const fieldLabel = useFieldLabels();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
@@ -160,12 +164,12 @@ export function SaveContactInline({
       onSaved(contact);
     } catch (e) {
       if (e instanceof LookalikeContactError) {
-        Alert.alert('Similar to an existing contact', e.message, [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Save anyway', style: 'destructive', onPress: () => void save(true) },
+        Alert.alert(tx('Similar to an existing contact'), e.message, [
+          { text: tx('Cancel'), style: 'cancel' },
+          { text: tx('Save anyway'), style: 'destructive', onPress: () => void save(true) },
         ]);
       } else {
-        setError(e instanceof Error ? e.message : 'Could not save this contact.');
+        setError(e instanceof Error ? e.message : tx('Could not save this contact.'));
       }
     } finally {
       setBusy(false);
@@ -175,13 +179,13 @@ export function SaveContactInline({
   if (!open) {
     return (
       <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={styles.link}>
-        <Text style={[styles.linkText, { color: theme.accent }]}>Save as contact</Text>
+        <Text style={[styles.linkText, { color: theme.accent }]}><T>Save as contact</T></Text>
       </Pressable>
     );
   }
   return (
     <View style={[styles.contactBox, { backgroundColor: theme.card, borderColor: theme.border }]}>
-      <Text accessibilityLabel="Save as contact" style={[styles.contactLabel, { color: theme.textMuted }]}>Save as contact</Text>
+      <Text accessibilityLabel={tx('Save as contact')} style={[styles.contactLabel, { color: theme.textMuted }]}><T>Save as contact</T></Text>
       <Text selectable style={[styles.address, { color: theme.text }]}>
         {address}
       </Text>
@@ -193,7 +197,7 @@ export function SaveContactInline({
           setName(t);
           setError(null);
         }}
-        placeholder="For example Alice"
+        placeholder={tx('For example Alice')}
         placeholderTextColor={theme.textMuted}
         autoCorrect={false}
         maxLength={MAX_CONTACT_NAME_LENGTH * 2}

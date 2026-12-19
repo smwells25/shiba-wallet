@@ -369,6 +369,19 @@ const P29H_NEW = ['aa.lanes.fullTitle', 'aa.lanes.full', 'aa.lanes.alongside', '
 // aaQuoteDroppedNotice) and the base-unit form of a reserved token amount (reservedTokenAmountText); one delimited
 // block at the end of en.ts / es.ts.
 const P29J_NEW = ['aa.lanes.takesDroppedPlace', 'aa.lanes.baseUnits'];
+// Phase 29 item 5, slice p29-K (the Spanish sweep): the <T>{…}</T> expressions the slice added. Each is an exported
+// constant of a wallet or component module that a screen renders as <T>{CONSTANT}</T> (so the constant itself, which
+// older suites read, stays as it is), or a choice between two literals or constants that keeps a source text an older
+// suite pins. scripts/check-i18n-coverage.mjs proves that every text such an expression can render is an English entry.
+const P29K_T_EXPRS = new Set([
+  'MULTISIG_SWITCHER_LINE', 'SWITCHER_IMPORTED_LINE', 'WATCH_ONLY_SWITCHER_LINE',
+  "sendNote ? '.' : ', and Send starts a token transfer.'", 'found.knownStaking ? KNOWN_STAKING_TOKEN_TAG : UNTRACKED_TOKEN_TAG',
+  'IMPORT_KEY_INTRO', 'IMPORT_KEY_CLIPBOARD_WARNING', 'REVEAL_IMPORTED_COPY_NOTE', 'QR_NO_CAMERA_MESSAGE',
+  'PENDING_READ_ONLY_MESSAGE', 'SOLANA_NO_REPLACEMENT_SENTENCE', 'REPLACEMENT_SPENDING_NOTE',
+  'PORTFOLIO_WATCHED_NOTE', 'PORTFOLIO_NOT_COUNTED_NOTE', 'PORTFOLIO_ROUNDING_NOTE',
+  'PRICE_ALERTS_INTRO', 'PRICE_ALERTS_CHECK_NOTE', 'PRICE_ALERTS_HYSTERESIS_NOTE', 'PRICE_ALERTS_EXPO_GO_NOTE', 'PRICE_ALERTS_STORAGE_NOTE',
+  'notifications ? PRICE_ALERTS_NOTIFY_ON_NOTE : PRICE_ALERTS_NOTIFY_OFF_NOTE', 'SUBSCRIPTION_KEY_CLIPBOARD_WARNING',
+]);
 const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 'nft.ens.handover', 'nft.ens.resolver', 'nft.ens.expiry',
   'nft.ens.expired', 'nft.ens.stale', 'nft.ens.reading', 'nft.ens.unread'];
 {
@@ -1063,6 +1076,40 @@ function oldSpoken(visible) {
     Object.keys(FIXTURE.composite).every((id) => id in old || id === 'banner.testnet'));
 }
 
+// Slice p29-K: the entries whose English a screen shows from an exported constant of a wallet module that is built
+// by string concatenation (so its English stands at no single call site): [id, module under src, export name].
+const P29K_CONSTANT_SOURCES = [
+  ['tokens.find.warning', 'wallet/token-discovery.ts', 'FIND_TOKENS_WARNING'],
+  ['importKey.intro', 'wallet/imported-keys.ts', 'IMPORT_KEY_INTRO'],
+  ['importKey.warning', 'wallet/imported-keys.ts', 'IMPORT_KEY_TRUST_WARNING'],
+  ['importKey.clipboardNote', 'wallet/imported-keys.ts', 'IMPORT_KEY_CLIPBOARD_WARNING'],
+  ['importedKey.reveal.clipboardNote', 'wallet/imported-keys.ts', 'REVEAL_IMPORTED_COPY_NOTE'],
+  ['send.minimumFeeRehearsal.warning', 'wallet/send.ts', 'MINIMUM_FEE_REHEARSAL_WARNING'],
+  ['pending.unreadable', 'wallet/pending-transactions.ts', 'PENDING_READ_ONLY_MESSAGE'],
+  ['pending.solana.cannotReplace', 'wallet/pending-transactions.ts', 'SOLANA_NO_REPLACEMENT_SENTENCE'],
+  ['pending.replace.cancelExplainer', 'wallet/pending-transactions.ts', 'CANCEL_EXPLAINER'],
+  ['pending.replace.speedUpExplainer', 'wallet/pending-transactions.ts', 'SPEED_UP_EXPLAINER'],
+  ['pending.replace.spendingNote', 'wallet/pending-transactions.ts', 'REPLACEMENT_SPENDING_NOTE'],
+  ['portfolio.fiatOff', 'wallet/portfolio.ts', 'PORTFOLIO_FIAT_OFF_NOTE'],
+  ['portfolio.watched.note', 'wallet/portfolio.ts', 'PORTFOLIO_WATCHED_NOTE'],
+  ['portfolio.notCounted', 'wallet/portfolio.ts', 'PORTFOLIO_NOT_COUNTED_NOTE'],
+  ['priceAlerts.intro', 'wallet/price-alerts.ts', 'PRICE_ALERTS_INTRO'],
+  ['priceAlerts.damaged', 'wallet/price-alerts.ts', 'PRICE_ALERTS_DAMAGED_MESSAGE'],
+  ['priceAlerts.how.check', 'wallet/price-alerts.ts', 'PRICE_ALERTS_CHECK_NOTE'],
+  ['priceAlerts.how.rearm', 'wallet/price-alerts.ts', 'PRICE_ALERTS_HYSTERESIS_NOTE'],
+  ['priceAlerts.how.notifyOn', 'wallet/price-alerts.ts', 'PRICE_ALERTS_NOTIFY_ON_NOTE'],
+  ['priceAlerts.how.notifyOff', 'wallet/price-alerts.ts', 'PRICE_ALERTS_NOTIFY_OFF_NOTE'],
+  ['priceAlerts.how.expoGo', 'wallet/price-alerts.ts', 'PRICE_ALERTS_EXPO_GO_NOTE'],
+  ['inbox.unreadable', 'wallet/inbox.ts', 'INBOX_LOAD_FAILED_MESSAGE'],
+  ['preview.aaBatch.note', 'wallet/aa.ts', 'PREVIEW_AA_BATCH_NOTE'],
+  ['subscriptions.handover.clipboard', 'wallet/subscriptions.ts', 'SUBSCRIPTION_KEY_CLIPBOARD_WARNING'],
+];
+// The size of slice p29-K's block: the ids recorded from c6e0446, and how many are literals, templates and composites.
+const P29K_COUNT = 354;
+const P29K_KINDS = '265,89,0';
+const P29K_CONSTANTS = {};
+for (const [id, mod, name] of P29K_CONSTANT_SOURCES) P29K_CONSTANTS[id] = (await import(`../src/${mod}`))[name];
+
 // The pinned constants of the wallet modules (the older suites read these).
 const CONSTANTS = {
   'inbox.title': inbox.INBOX_TITLE, 'inbox.intro': inbox.INBOX_INTRO, 'inbox.pinNote': inbox.INBOX_PIN_NOTE,
@@ -1265,6 +1312,7 @@ const CONSTANTS = {
   'preview.noEndpoint': SIMM.PREVIEW_NO_ENDPOINT_NOTE, 'preview.noChanges': SIMM.PREVIEW_NO_CHANGES, 'preview.footnote': SIMM.PREVIEW_FOOTNOTE,
   'preview.aaNote': SIMM.PREVIEW_AA_NOTE, 'preview.unreachable': SIMM.PREVIEW_UNREACHABLE_NOTE,
   'spl.devnetHint': SPLT.SPL_DEVNET_HINT, 'spl.mintInvalid': SPLT.SPL_MINT_ADDRESS_INVALID,
+  ...P29K_CONSTANTS,
 };
 {
   const bad = Object.entries(CONSTANTS).filter(([id, v]) => en[id] !== v).map(([id, v]) => `${id}: ${JSON.stringify(en[id])} ≠ ${JSON.stringify(v)}`);
@@ -1472,8 +1520,8 @@ const isEntryOrDecorated = (text) => I.idOfEnglish(text) !== null || I.localizeI
     const m = /^(settingsLockKind|inboxLockKind) === 'phr' \? ([A-Z_]+) : ([A-Z_]+)$/.exec(v);
     return m !== null && exportedNames.has(m[2]) && exportedNames.has(m[3]) && m[2].includes('PASSPHRASE') && m[3].includes('PIN');
   };
-  const tExprBad = tExpr.filter(([, v]) => !(v === 'text' || allowedCalls.test(v) || exportedNames.has(v) || lockKindPick(v)));
-  check(`every <T>{…}</T> is a known constant, a PIN / passphrase pair picked by the lock's kind, lockScreenHint(…) or Home's link text (${tExpr.length} uses)`, tExprBad.length === 0, tExprBad.map((x) => x.join(': ')).join('; '));
+  const tExprBad = tExpr.filter(([, v]) => !(v === 'text' || allowedCalls.test(v) || exportedNames.has(v) || lockKindPick(v) || P29K_T_EXPRS.has(v)));
+  check(`every <T>{…}</T> is a known constant, a PIN / passphrase pair picked by the lock's kind, lockScreenHint(…), Home's link text or one of the slice p29-K expressions (${tExpr.length} uses)`, tExprBad.length === 0, tExprBad.map((x) => x.join(': ')).join('; '));
   const picks = tExpr.filter(([, v]) => lockKindPick(v));
   check(`…the kind-picked app-lock notes: Settings' auto-lock hint and note, screen protection and notifications, and the inbox note (${picks.length})`,
     picks.length === 5 && ['AUTO_LOCK_HINT_WITH_PASSPHRASE', 'AUTO_LOCK_WITH_PASSPHRASE_NOTE', 'SCREEN_PROTECTION_WITH_PASSPHRASE_NOTE', 'NOTIFICATIONS_OFF_WITH_PASSPHRASE', 'INBOX_PASSPHRASE_NOTE']
@@ -2672,6 +2720,79 @@ function caught(name, wasCaught) {
   check('p24-solfix2 finding E: a native row\'s sentence is the token sentence with the network\'s coin (exact)',
     I.t('activity.solana.received', { amount: '0.05', asset: 'test SOL', from: '6TgS…455t' }) === 'Received 0.05 test SOL from 6TgS…455t');
 }
+// ---------------------------------------------------------------------------
+console.log('check-i18n: phase 29 item 5, slice p29-K — the Spanish sweep');
+// ---------------------------------------------------------------------------
+// The user-facing texts of screens and components that did not go through the accessor at c6e0446, recorded from
+// that commit in the fixture (base "c6e0446"): their English is proven byte for byte by the fixture checks above
+// (literals whole, templates by their static parts), each has a Spanish draft keeping the placeholders, all of them
+// sit in one delimited block at the end of each table, and none of the new wording names a nonce or a lane. The
+// entries whose English a screen shows from an exported constant of a wallet module (P29K_CONSTANT_SOURCES) must
+// still equal that constant, so a later change to the constant cannot leave a stale entry behind.
+let P29K_MUTANTS = 0;
+let P29K_CAUGHT = 0;
+function caughtK(name, wasCaught) {
+  P29K_MUTANTS += 1;
+  if (wasCaught) P29K_CAUGHT += 1;
+  check(`mutant caught (slice p29-K): ${name}`, wasCaught);
+}
+{
+  const P29K = ['literal', 'template', 'composite'].flatMap((s) => Object.entries(FIXTURE[s]).filter(([, f]) => f.base === 'c6e0446').map(([id]) => id));
+  const kinds = ['literal', 'template', 'composite'].map((s) => P29K.filter((id) => FIXTURE[s][id]).length);
+  const ph = (x) => (String(x).match(/\{[A-Za-z][A-Za-z0-9]*\}/g) ?? []).sort().join(',');
+  const draftOk = (e, sp, id) => typeof e[id] === 'string' && typeof sp[id] === 'string' && sp[id].trim() !== '' && sp[id] !== e[id] && ph(sp[id]) === ph(e[id]);
+  check(`slice p29-K: ${P29K.length} ids recorded from c6e0446 (${kinds[0]} literals, ${kinds[1]} templates, no composites), each with a Spanish draft that differs from the English and keeps its placeholders`,
+    P29K.length === P29K_COUNT && kinds.join() === P29K_KINDS && P29K.every((id) => draftOk(en, es, id)), P29K.filter((id) => !draftOk(en, es, id)).join(', '));
+  check('slice p29-K: none of them is listed as new or as changed (each English is the text the app showed at c6e0446)',
+    !P29K.some((id) => FIXTURE.new.includes(id) || id in (FIXTURE.changed ?? {})));
+  // Six entries carry "nonce" in English because the app said so before the slice (the regular transactions'
+  // speed-up and cancel texts and Solana's no-replacement sentence); their English is kept byte for byte and the
+  // Spanish keeps the same technical word. Every other p29-K entry names neither a nonce nor a lane.
+  const NONCE_BEFORE = ['pending.cancel.hint', 'pending.solana.cannotReplace', 'pending.replace.cancelExplainer', 'pending.replace.speedUpExplainer', 'pending.nonceUsed', 'pending.replace.replaces'];
+  const laneIds = (e, sp) => P29K.filter((id) => /\bnonce|\blane|\bcarril/i.test(`${e[id]} ${sp[id]}`));
+  const laneOk = (e, sp) => laneIds(e, sp).sort().join() === [...NONCE_BEFORE].sort().join();
+  check('slice p29-K: no entry names a nonce or a lane, except the six whose English said "nonce" at c6e0446',
+    laneOk(en, es) && NONCE_BEFORE.every((id) => /\bnonce/.test(FIXTURE.literal[id]?.en ?? FIXTURE.template[id]?.en ?? '')), laneIds(en, es).join(', '));
+  const constantsOk = (table) => P29K_CONSTANT_SOURCES.every(([id]) => P29K.includes(id) && typeof P29K_CONSTANTS[id] === 'string' && P29K_CONSTANTS[id] === table[id]);
+  check(`slice p29-K: the ${P29K_CONSTANT_SOURCES.length} entries shown from an exported wallet constant equal that constant`, constantsOk(en));
+  const enSrcK = read('src/i18n/en.ts');
+  const esSrcK = read('src/i18n/es.ts');
+  const blockK = (src) => {
+    const b = src.lastIndexOf('// ---- BEGIN slice p29-K');
+    const e = src.lastIndexOf('// ---- END slice p29-K ----');
+    return b > 0 && e > b && P29K.every((id) => { const at = src.indexOf(`  '${id}':`); return at > b && at < e; }) &&
+      ONLY_BLOCKS_THEN_CLOSE.test(src.slice(src.indexOf('\n', e) + 1));
+  };
+  check('slice p29-K: all of them in one delimited block at the end of each table', blockK(enSrcK) && blockK(esSrcK));
+  // In Spanish, a sample of the migrated lines reads in Spanish through the accessor (t, tx and localize).
+  const spanishK = (() => {
+    I.setActiveLanguage('es');
+    try {
+      return I.tx('Manage accounts') === 'Gestionar cuentas' && I.t('splTokens.title', { network: 'Solana devnet' }) === 'Tokens de Solana · Solana devnet' &&
+        I.localize('Reload') === 'Recargar' && I.t('connections.session.account', { account: 'Account 1' }) === 'Cuenta: Account 1';
+    } finally {
+      I.setActiveLanguage('en');
+    }
+  })();
+  check('slice p29-K: in Spanish the accessor gives the drafts (a literal by its English, a template by its id, a Button-style localize)', spanishK);
+  // Mutants.
+  const someLiteral = P29K.find((id) => FIXTURE.literal[id]);
+  const someTemplate = P29K.find((id) => FIXTURE.template[id]);
+  caughtK('a p29-K English entry changed by one character', fixtureProblems({ ...en, [someLiteral]: `${en[someLiteral]}.` }, FIXTURE).length === 1);
+  const fixtureBadOld = { ...FIXTURE, template: { ...FIXTURE.template, [someTemplate]: { ...FIXTURE.template[someTemplate], old: FIXTURE.template[someTemplate].old.map((x) => `${x}Z`) } } };
+  caughtK('a p29-K template recorded with static parts the old source did not have', fixtureProblems(en, fixtureBadOld).length === 1 && /static parts/.test(fixtureProblems(en, fixtureBadOld)[0]));
+  const esMissingK = { ...es };
+  delete esMissingK[someLiteral];
+  caughtK('a p29-K Spanish draft missing', !P29K.every((id) => draftOk(en, esMissingK, id)));
+  caughtK('a p29-K Spanish draft left as the English text', !P29K.every((id) => draftOk(en, { ...es, [someLiteral]: en[someLiteral] }, id)));
+  caughtK('a p29-K Spanish template that dropped its placeholder', !P29K.every((id) => draftOk(en, { ...es, [someTemplate]: es[someTemplate].replace(/\{[A-Za-z][A-Za-z0-9]*\}/, '') }, id)));
+  caughtK('a loose entry after the p29-K block', !blockK(enSrcK.replace('  // ---- END slice p29-K ----\n', "  // ---- END slice p29-K ----\n  'x.loose': 'Loose',\n")));
+  caughtK('a p29-K id taken out of the block', !blockK(esSrcK.replace(`  '${someLiteral}':`, `  '${someLiteral}X':`)));
+  caughtK('an exported wallet constant changed while its entry stayed', !constantsOk({ ...en, [P29K_CONSTANT_SOURCES[0][0]]: `${en[P29K_CONSTANT_SOURCES[0][0]]} ` }));
+  caughtK('a p29-K Spanish line that names a lane', !laneOk(en, { ...es, [someLiteral]: `${es[someLiteral]} (carril 2)` }));
+}
+check(`slice p29-K: at least five mutants of its own, all caught (${P29K_CAUGHT} of ${P29K_MUTANTS})`, P29K_MUTANTS >= 5 && P29K_CAUGHT === P29K_MUTANTS);
+
 // Table mutants: the same checks, run on broken copies of the tables.
 {
   const esBroken = { ...es, 'home.token.send': 'Enviar' };
@@ -2689,5 +2810,5 @@ function caught(name, wasCaught) {
 check(`at least six mutants, all caught (${mutantsCaught} of ${mutants + 5} including the table mutants)`, mutants + 5 >= 6 && mutantsCaught === mutants + 5);
 check(`phase 23 item 8: at least three mutants of its own, all caught (${ITEM8_CAUGHT} of ${ITEM8_MUTANTS})`, ITEM8_MUTANTS >= 3 && ITEM8_CAUGHT === ITEM8_MUTANTS);
 
-console.log(`\ncheck-i18n: ${passed} passed, ${failed} failed (${mutants + 5 + ITEM8_MUTANTS + THIRD_MUTANTS + FOURTH_MUTANTS + FIFTH_MUTANTS + PERIOD_MUTANTS + SIXTH_MUTANTS} mutants)`);
+console.log(`\ncheck-i18n: ${passed} passed, ${failed} failed (${mutants + 5 + ITEM8_MUTANTS + THIRD_MUTANTS + FOURTH_MUTANTS + FIFTH_MUTANTS + PERIOD_MUTANTS + SIXTH_MUTANTS + P29K_MUTANTS} mutants)`);
 if (failed > 0) process.exit(1);

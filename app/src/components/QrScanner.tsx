@@ -21,6 +21,9 @@ import {
   availabilityAfterReady,
   type CameraAvailability,
 } from './qr-camera';
+import { tx } from '../i18n/index';
+import { T } from '../i18n/T';
+import { useI18n } from '../i18n/useI18n';
 
 /**
  * Full-screen QR scanning modal. Purely a convenience layer: every caller
@@ -45,6 +48,7 @@ export function QrScanner({
   onScanned: (data: string) => void;
   onClose: () => void;
 }) {
+  useI18n();
   const theme = useTheme();
   const [permission, requestPermission] = useCameraPermissions();
   // onBarcodeScanned fires repeatedly while a code stays in view; deliver
@@ -98,7 +102,7 @@ export function QrScanner({
         ) : permission.granted && camera.availability === 'none' ? (
           <View style={styles.messageBox}>
             <Text accessibilityLiveRegion="polite" style={[styles.message, { color: theme.textMuted }]}>
-              {QR_NO_CAMERA_MESSAGE}
+              <T>{QR_NO_CAMERA_MESSAGE}</T>
             </Text>
             {camera.detail ? <TechnicalDetail text={camera.detail} /> : null}
           </View>
@@ -106,7 +110,7 @@ export function QrScanner({
           <View
             style={styles.cameraBox}
             accessible
-            accessibilityLabel="Camera viewfinder. Point the camera at a QR code; it is read automatically."
+            accessibilityLabel={tx('Camera viewfinder. Point the camera at a QR code; it is read automatically.')}
           >
             <CameraView
               ref={cameraRef}
@@ -123,18 +127,18 @@ export function QrScanner({
         ) : permission.canAskAgain ? (
           <View style={styles.messageBox}>
             <Text style={[styles.message, { color: theme.textMuted }]}>
-              The camera is used only while this scanner is open, and only to
-              read the QR code — no photos are taken or stored.
+              <T>The camera is used only while this scanner is open, and only to
+              read the QR code — no photos are taken or stored.</T>
             </Text>
             <Button title="Allow camera access" onPress={() => void requestPermission()} />
           </View>
         ) : (
           <View style={styles.messageBox}>
             <Text style={[styles.message, { color: theme.textMuted }]}>
-              Camera access is turned off for this app in the system
+              <T>Camera access is turned off for this app in the system
               settings. That&apos;s fine — scanning is only a convenience. Close
               this and paste the text instead, or enable the camera in your
-              device settings and come back.
+              device settings and come back.</T>
             </Text>
           </View>
         )}

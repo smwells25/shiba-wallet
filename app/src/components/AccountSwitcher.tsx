@@ -41,6 +41,7 @@ import {
   switcherListOverflows,
 } from '../wallet/watch-only';
 import { T } from '../i18n/T';
+import { localize, tx } from '../i18n/index';
 
 /**
  * Home-screen account switcher (phase 6 item 3): a header row showing the
@@ -131,7 +132,7 @@ export function AccountSwitcher({ onManage, onImportKey }: { onManage: () => voi
       setOpen(false);
       await switchAccount(account.index);
     } catch (e) {
-      Alert.alert('Could not switch account', e instanceof Error ? e.message : 'Unknown error.');
+      Alert.alert(tx('Could not switch account'), e instanceof Error ? e.message : tx('Unknown error.'));
     } finally {
       setBusy(false);
     }
@@ -148,7 +149,7 @@ export function AccountSwitcher({ onManage, onImportKey }: { onManage: () => voi
       const watched = phraseAccountSameAsWatchedNote(created, watchOnlyAccounts);
       if (watched) Alert.alert(PHRASE_ACCOUNT_WAS_WATCHED_TITLE, watched);
     } catch (e) {
-      Alert.alert('Could not add account', e instanceof Error ? e.message : 'Unknown error.');
+      Alert.alert(tx('Could not add account'), e instanceof Error ? e.message : tx('Unknown error.'));
     } finally {
       setBusy(false);
     }
@@ -184,16 +185,16 @@ export function AccountSwitcher({ onManage, onImportKey }: { onManage: () => voi
             </Text>
           ) : null}
           {activeAccount.watchOnly ? (
-            <Text style={[styles.headerAddress, { color: theme.warningText }]}>Watch-only — no key in this wallet</Text>
+            <Text style={[styles.headerAddress, { color: theme.warningText }]}><T>Watch-only — no key in this wallet</T></Text>
           ) : null}
           {activeAccount.multisig ? (
-            <Text style={[styles.headerAddress, { color: theme.warningText }]}>{MULTISIG_SWITCHER_LINE}</Text>
+            <Text style={[styles.headerAddress, { color: theme.warningText }]}><T>{MULTISIG_SWITCHER_LINE}</T></Text>
           ) : null}
         </View>
         {busy ? (
           <ActivityIndicator size="small" color={theme.textMuted} />
         ) : (
-          <Text style={[styles.chevron, { color: theme.accent }]}>Switch ▾</Text>
+          <Text style={[styles.chevron, { color: theme.accent }]}><T>Switch ▾</T></Text>
         )}
       </Pressable>
 
@@ -243,21 +244,21 @@ export function AccountSwitcher({ onManage, onImportKey }: { onManage: () => voi
               <View style={styles.introBlock}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={SWITCHER_INTRO_TOGGLE}
+                  accessibilityLabel={localize(SWITCHER_INTRO_TOGGLE)}
                   accessibilityState={{ expanded: introOpen }}
-                  accessibilityHint="Shows which accounts your recovery phrase backs up"
+                  accessibilityHint={tx('Shows which accounts your recovery phrase backs up')}
                   onPress={() => setIntroOpen((v) => !v)}
                   hitSlop={8}
                 >
                   <Text style={[styles.introToggle, { color: theme.accent }]} numberOfLines={1}>
-                    {introOpen ? `${SWITCHER_INTRO_TOGGLE} ▾` : `${SWITCHER_INTRO_TOGGLE} ▸`}
+                    {introOpen ? `${localize(SWITCHER_INTRO_TOGGLE)} ▾` : `${localize(SWITCHER_INTRO_TOGGLE)} ▸`}
                   </Text>
                 </Pressable>
                 {introOpen ? (
                   <Text style={[styles.hint, { color: theme.textMuted }]}>
                     {accountsBackupHint(anyImported, { watchOnly: anyWatched, multisig: anyMultisig })}
-                    {anyWatched ? ` ${WATCH_ONLY_LIST_HINT}` : ''}
-                    {anyMultisig ? ` ${MULTISIG_LIST_HINT}` : ''} To watch an address, use Manage accounts.
+                    {anyWatched ? ` ${localize(WATCH_ONLY_LIST_HINT)}` : ''}
+                    {anyMultisig ? ` ${MULTISIG_LIST_HINT}` : ''} <T>To watch an address, use Manage accounts.</T>
                   </Text>
                 ) : null}
               </View>
@@ -302,13 +303,13 @@ export function AccountSwitcher({ onManage, onImportKey }: { onManage: () => voi
                       </Text>
                     ) : null}
                     {item.imported ? (
-                      <Text style={[styles.headerAddress, { color: theme.warningText }]}>{SWITCHER_IMPORTED_LINE}</Text>
+                      <Text style={[styles.headerAddress, { color: theme.warningText }]}><T>{SWITCHER_IMPORTED_LINE}</T></Text>
                     ) : null}
                     {item.watchOnly ? (
-                      <Text style={[styles.headerAddress, { color: theme.warningText }]}>{WATCH_ONLY_SWITCHER_LINE}</Text>
+                      <Text style={[styles.headerAddress, { color: theme.warningText }]}><T>{WATCH_ONLY_SWITCHER_LINE}</T></Text>
                     ) : null}
                     {item.multisig ? (
-                      <Text style={[styles.headerAddress, { color: theme.warningText }]}>{MULTISIG_SWITCHER_LINE}</Text>
+                      <Text style={[styles.headerAddress, { color: theme.warningText }]}><T>{MULTISIG_SWITCHER_LINE}</T></Text>
                     ) : null}
                     {item.multisig ? (
                       // The same signer set has the same address on every

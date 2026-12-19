@@ -44,6 +44,9 @@ import {
   type PriceAlertBook,
   type WatchAsset,
 } from '../wallet/price-alerts';
+import { t, tx } from '../i18n/index';
+import { T } from '../i18n/T';
+import { useI18n } from '../i18n/useI18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PriceAlerts'>;
 
@@ -54,6 +57,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'PriceAlerts'>;
  * are about prices, not about an account, and nothing here signs.
  */
 export function PriceAlertsScreen(_props: Props) {
+  useI18n();
   const theme = useTheme();
   const { showFiat, notifications } = usePrefs();
   const [book, setBook] = useState<PriceAlertBook>(EMPTY_BOOK);
@@ -69,7 +73,7 @@ export function PriceAlertsScreen(_props: Props) {
         setLoaded(true);
       },
       (e: unknown) => {
-        setError(e instanceof Error ? e.message : 'The watchlist could not be read.');
+        setError(e instanceof Error ? e.message : tx('The watchlist could not be read.'));
         setLoaded(true);
       },
     );
@@ -113,18 +117,18 @@ export function PriceAlertsScreen(_props: Props) {
     try {
       return await updatePriceAlerts(change);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'The change could not be saved.');
+      setError(e instanceof Error ? e.message : tx('The change could not be saved.'));
       return null;
     }
   };
 
   const confirmReset = () =>
-    Alert.alert('Reset the watchlist?', 'This deletes the stored watchlist and every price alert on this phone.', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(tx('Reset the watchlist?'), tx('This deletes the stored watchlist and every price alert on this phone.'), [
+      { text: tx('Cancel'), style: 'cancel' },
       {
-        text: 'Reset',
+        text: tx('Reset'),
         style: 'destructive',
-        onPress: () => void resetPriceAlerts().then(reload, () => setError('The watchlist could not be reset.')),
+        onPress: () => void resetPriceAlerts().then(reload, () => setError(tx('The watchlist could not be reset.'))),
       },
     ]);
 
@@ -147,7 +151,7 @@ export function PriceAlertsScreen(_props: Props) {
         />
       }
     >
-      <Text style={[styles.body, { color: theme.text }]}>{PRICE_ALERTS_INTRO}</Text>
+      <Text style={[styles.body, { color: theme.text }]}><T>{PRICE_ALERTS_INTRO}</T></Text>
       {!showFiat ? <WarningBox>{PRICE_ALERTS_FIAT_OFF_NOTE}</WarningBox> : null}
       {book.damaged ? (
         <View style={styles.section}>
@@ -168,10 +172,10 @@ export function PriceAlertsScreen(_props: Props) {
 
       <View style={styles.section}>
         <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>
-          Watchlist
+          <T>Watchlist</T>
         </Text>
         {loaded && book.watchlist.length === 0 && !book.damaged ? (
-          <Text style={[styles.hint, { color: theme.textMuted }]}>Nothing is followed yet. Choose a coin below.</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}><T>Nothing is followed yet. Choose a coin below.</T></Text>
         ) : null}
         {book.watchlist.map((id) => {
           const asset = watchAssetFor(id);
@@ -188,7 +192,7 @@ export function PriceAlertsScreen(_props: Props) {
                 const created = await apply((b) =>
                   addAlert(b, { assetId: id, direction, threshold, quote: quoteFor(id), nowMs: Date.now() }),
                 );
-                if (created) setNotice(created.note ?? `Alert set: ${alertRuleText(created.alert, asset.symbol)}.`);
+                if (created) setNotice(created.note ?? t('priceAlerts.set.notice', { rule: alertRuleText(created.alert, asset.symbol) }));
                 return created !== null;
               }}
               onRemoveAlert={(alertId, rule) =>
@@ -206,9 +210,9 @@ export function PriceAlertsScreen(_props: Props) {
                 };
                 if (count === 0) go();
                 else
-                  Alert.alert(`Stop following ${asset.symbol}?`, `This also removes its ${count === 1 ? 'alert' : `${count} alerts`}.`, [
-                    { text: 'Cancel', style: 'cancel' },
-                    { text: 'Remove', style: 'destructive', onPress: go },
+                  Alert.alert(t('priceAlerts.unfollow.title', { symbol: asset.symbol }), count === 1 ? tx('This also removes its alert.') : t('priceAlerts.unfollow.bodyMany', { count }), [
+                    { text: tx('Cancel'), style: 'cancel' },
+                    { text: tx('Remove'), style: 'destructive', onPress: go },
                   ]);
               }}
             />
@@ -219,10 +223,10 @@ export function PriceAlertsScreen(_props: Props) {
       {unwatched.length > 0 && !book.damaged ? (
         <View style={styles.section}>
           <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>
-            Follow a coin
+            <T>Follow a coin</T>
           </Text>
           <Text style={[styles.hint, { color: theme.textMuted }]}>
-            Only main-network coins with a CoinGecko price can be followed: test-network coins have no price.
+            <T>Only main-network coins with a CoinGecko price can be followed: test-network coins have no price.</T>
           </Text>
           <View style={styles.chips}>
             {unwatched.map((a) => (
@@ -230,7 +234,7 @@ export function PriceAlertsScreen(_props: Props) {
                 key={a.id}
                 title={`+ ${a.symbol}`}
                 variant="secondary"
-                accessibilityLabel={`Follow ${a.name} (${a.symbol})`}
+                accessibilityLabel={t('priceAlerts.follow.label', { name: a.name, symbol: a.symbol })}
                 onPress={() => void apply((b) => ({ book: addToWatchlist(b, a.id), result: null }))}
                 style={styles.chip}
               />
@@ -241,14 +245,14 @@ export function PriceAlertsScreen(_props: Props) {
 
       <View style={styles.section}>
         <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>
-          How alerts work
+          <T>How alerts work</T>
         </Text>
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{PRICE_ALERTS_CHECK_NOTE}</Text>
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{PRICE_ALERTS_HYSTERESIS_NOTE}</Text>
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{notifications ? PRICE_ALERTS_NOTIFY_ON_NOTE : PRICE_ALERTS_NOTIFY_OFF_NOTE}</Text>
-        {Platform.OS === 'android' ? <Text style={[styles.hint, { color: theme.textMuted }]}>{PRICE_ALERTS_EXPO_GO_NOTE}</Text> : null}
+        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{PRICE_ALERTS_CHECK_NOTE}</T></Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{PRICE_ALERTS_HYSTERESIS_NOTE}</T></Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{notifications ? PRICE_ALERTS_NOTIFY_ON_NOTE : PRICE_ALERTS_NOTIFY_OFF_NOTE}</T></Text>
+        {Platform.OS === 'android' ? <Text style={[styles.hint, { color: theme.textMuted }]}><T>{PRICE_ALERTS_EXPO_GO_NOTE}</T></Text> : null}
         {badStatus ? <Text style={[styles.hint, { color: theme.danger }]}>{describeNotificationsStatus(badStatus)}</Text> : null}
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{PRICE_ALERTS_STORAGE_NOTE}</Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{PRICE_ALERTS_STORAGE_NOTE}</T></Text>
       </View>
     </ScrollView>
   );
@@ -286,19 +290,23 @@ function WatchRow({
     <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
       <View
         accessible
-        accessibilityLabel={`${asset.name} (${asset.symbol}): ${price ? `price ${price}${stale ? `, ${stale}` : ''}, from CoinGecko` : 'no price right now'}`}
+        accessibilityLabel={
+          price
+            ? t('priceAlerts.card.spokenPrice', { name: asset.name, symbol: asset.symbol, price: `${price}${stale ? `, ${stale}` : ''}` })
+            : t('priceAlerts.card.spokenNoPrice', { name: asset.name, symbol: asset.symbol })
+        }
       >
         <Text style={[styles.symbol, { color: theme.text }]}>
           {asset.symbol} · {asset.name}
         </Text>
-        <Text style={[styles.price, { color: theme.text }]}>{price ?? 'No price right now'}</Text>
+        <Text style={[styles.price, { color: theme.text }]}>{price ?? tx('No price right now')}</Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          {price ? `CoinGecko, US dollars${stale ? ` · ${stale}` : ''}` : 'CoinGecko did not answer with a price; pull down to try again.'}
+          {price ? `${tx('CoinGecko, US dollars')}${stale ? ` · ${stale}` : ''}` : tx('CoinGecko did not answer with a price; pull down to try again.')}
         </Text>
       </View>
       {alerts.map((a) => (
         <View key={a.id} style={styles.alertRow}>
-          <View style={styles.alertText} accessible accessibilityLabel={`Alert: ${alertRuleText(a, asset.symbol)}. ${alertStateText(a, asset.symbol, now)}`}>
+          <View style={styles.alertText} accessible accessibilityLabel={t('priceAlerts.alert.spoken', { rule: alertRuleText(a, asset.symbol), state: alertStateText(a, asset.symbol, now) })}>
             <Text style={[styles.alertRule, { color: theme.text }]}>{alertRuleText(a, asset.symbol)}</Text>
             <Text style={[styles.hint, { color: theme.textMuted }]}>{alertStateText(a, asset.symbol, now)}</Text>
           </View>
@@ -306,7 +314,7 @@ function WatchRow({
             title="Remove"
             variant="secondary"
             disabled={disabled}
-            accessibilityLabel={`Remove the alert ${alertRuleText(a, asset.symbol)}`}
+            accessibilityLabel={t('priceAlerts.alert.removeLabel', { rule: alertRuleText(a, asset.symbol) })}
             onPress={() => onRemoveAlert(a.id, alertRuleText(a, asset.symbol))}
             style={styles.smallButton}
           />
@@ -344,7 +352,7 @@ function WatchRow({
       />
       {formError ? <Text style={[styles.hint, { color: theme.danger }]}>{formError}</Text> : null}
       <Button
-        title={`Set alert: ${asset.symbol} ${direction} this price`}
+        title={direction === 'above' ? t('priceAlerts.set.above', { symbol: asset.symbol }) : t('priceAlerts.set.below', { symbol: asset.symbol })}
         disabled={disabled}
         onPress={() => {
           const parsed = parseThreshold(text);
@@ -357,7 +365,7 @@ function WatchRow({
           });
         }}
       />
-      <Button title={`Stop following ${asset.symbol}`} variant="secondary" disabled={disabled} onPress={onUnwatch} />
+      <Button title={t('priceAlerts.unfollow', { symbol: asset.symbol })} variant="secondary" disabled={disabled} onPress={onUnwatch} />
     </View>
   );
 }

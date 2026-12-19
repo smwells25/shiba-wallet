@@ -18,6 +18,9 @@ import { useTheme } from '../theme';
 import { usePrefs } from '../wallet/PrefsContext';
 import { extractScannedAddress } from '../wallet/scan';
 import { englishIndefiniteArticle } from '../i18n/article';
+import { T } from '../i18n/T';
+import { t, tx } from '../i18n/index';
+import { useI18n } from '../i18n/useI18n';
 import {
   LookalikeContactError,
   MAX_CONTACT_NAME_LENGTH,
@@ -53,6 +56,7 @@ interface NetworkSection {
  * address poisoning relies on.
  */
 export function ContactsScreen(_props: Props) {
+  useI18n();
   const theme = useTheme();
   const fieldLabel = useFieldLabels();
   const { sepolia, testNetwork, evmChain } = usePrefs();
@@ -129,12 +133,12 @@ export function ContactsScreen(_props: Props) {
       reload();
     } catch (e) {
       if (e instanceof LookalikeContactError) {
-        Alert.alert('Similar to an existing contact', e.message, [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Save anyway', style: 'destructive', onPress: () => void onAdd(true) },
+        Alert.alert(tx('Similar to an existing contact'), e.message, [
+          { text: tx('Cancel'), style: 'cancel' },
+          { text: tx('Save anyway'), style: 'destructive', onPress: () => void onAdd(true) },
         ]);
       } else {
-        setAddError(e instanceof Error ? e.message : 'Could not save this contact.');
+        setAddError(e instanceof Error ? e.message : tx('Could not save this contact.'));
       }
     } finally {
       setBusy(false);
@@ -150,25 +154,24 @@ export function ContactsScreen(_props: Props) {
       setRenameText('');
       reload();
     } catch (e) {
-      setRenameError(e instanceof Error ? e.message : 'Could not rename this contact.');
+      setRenameError(e instanceof Error ? e.message : tx('Could not rename this contact.'));
     }
   };
 
   const onDelete = (contact: Contact) => {
     Alert.alert(
-      `Delete “${contact.name}”?`,
-      `${contact.address}\n\nThis only removes the saved name from this app. ` +
-        'Nothing on the blockchain changes.',
+      t('contacts.delete.title', { name: contact.name }),
+      `${contact.address}\n\n${tx('This only removes the saved name from this app. Nothing on the blockchain changes.')}`,
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: tx('Cancel'), style: 'cancel' },
         {
-          text: 'Delete',
+          text: tx('Delete'),
           style: 'destructive',
           onPress: async () => {
             try {
               await deleteContact(contact.networkId, contact.address);
             } catch (e) {
-              Alert.alert('Not deleted', e instanceof Error ? e.message : 'Could not delete.');
+              Alert.alert(tx('Not deleted'), e instanceof Error ? e.message : tx('Could not delete.'));
             }
             reload();
           },
@@ -179,13 +182,12 @@ export function ContactsScreen(_props: Props) {
 
   const onReset = () => {
     Alert.alert(
-      'Reset contacts?',
-      'The saved contacts could not be read. Resetting replaces them with an ' +
-        'empty list on every network. This cannot be undone.',
+      tx('Reset contacts?'),
+      tx('The saved contacts could not be read. Resetting replaces them with an empty list on every network. This cannot be undone.'),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: tx('Cancel'), style: 'cancel' },
         {
-          text: 'Reset',
+          text: tx('Reset'),
           style: 'destructive',
           onPress: async () => {
             await resetContacts();
@@ -212,12 +214,12 @@ export function ContactsScreen(_props: Props) {
       automaticallyAdjustKeyboardInsets
     >
       <Text style={[styles.hint, { color: theme.textMuted }]}>
-        Named addresses for sending. A contact name is shown only when a
+        <T>Named addresses for sending. A contact name is shown only when a
         recipient matches a saved address exactly, and always together with
         the full address. Addresses that merely look similar to a contact
         get a warning instead — a common scam sends you tiny amounts from a
-        look-alike address, hoping you copy it later.
-        {sepolia ? ` ${evmChain.modeLabel} is on: the Ethereum list below is your ${evmChain.label} contacts.` : ''}
+        look-alike address, hoping you copy it later.</T>
+        {sepolia ? ` ${t('contacts.intro.testMode', { mode: evmChain.modeLabel, network: evmChain.label })}` : ''}
       </Text>
 
       {unreadable ? (
@@ -240,7 +242,7 @@ export function ContactsScreen(_props: Props) {
         <View key={section.networkId} style={styles.section}>
           <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>{section.label}</Text>
           {section.contacts.length === 0 ? (
-            <Text style={[styles.hint, { color: theme.textMuted }]}>No contacts.</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}><T>No contacts.</T></Text>
           ) : (
             section.contacts.map((contact) => {
               const isRenaming =
@@ -290,13 +292,13 @@ export function ContactsScreen(_props: Props) {
                       <>
                         <Button
                           title="Save"
-                          accessibilityLabel={`Save the new name for ${contact.name}`}
+                          accessibilityLabel={t('contacts.rename.saveLabel', { name: contact.name })}
                           onPress={() => void onRenameSave()}
                           style={styles.smallButton}
                         />
                         <Button
                           title="Cancel"
-                          accessibilityLabel={`Cancel renaming ${contact.name}`}
+                          accessibilityLabel={t('contacts.rename.cancelLabel', { name: contact.name })}
                           variant="secondary"
                           onPress={() => {
                             setRenaming(null);
@@ -309,7 +311,7 @@ export function ContactsScreen(_props: Props) {
                       <>
                         <Button
                           title="Rename"
-                          accessibilityLabel={`Rename ${contact.name}`}
+                          accessibilityLabel={t('contacts.rename.buttonLabel', { name: contact.name })}
                           variant="secondary"
                           disabled={unreadable}
                           onPress={() => {
@@ -321,7 +323,7 @@ export function ContactsScreen(_props: Props) {
                         />
                         <Button
                           title="Delete"
-                          accessibilityLabel={`Delete ${contact.name}`}
+                          accessibilityLabel={t('contacts.delete.buttonLabel', { name: contact.name })}
                           variant="destructive"
                           disabled={unreadable}
                           onPress={() => onDelete(contact)}
@@ -338,7 +340,7 @@ export function ContactsScreen(_props: Props) {
       ))}
 
       <View style={styles.section}>
-        <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Add a contact</Text>
+        <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>Add a contact</T></Text>
         <View style={styles.chainRow}>
           {networks.map(({ slot, network }) => (
             <Button
@@ -387,7 +389,7 @@ export function ContactsScreen(_props: Props) {
           />
           <Button
             title="Scan"
-            accessibilityLabel={`Scan a QR code for the ${addNetwork?.network.label ?? ''} address`}
+            accessibilityLabel={t('contacts.scan.label', { network: addNetwork?.network.label ?? '' })}
             variant="secondary"
             onPress={() => setScannerOpen(true)}
             style={styles.smallButton}
@@ -411,7 +413,7 @@ export function ContactsScreen(_props: Props) {
         ) : null}
         {addressCheck?.ok && addressCheck.address !== address.trim() ? (
           <Text style={[styles.hint, { color: theme.textMuted }]}>
-            Will be saved as {addressCheck.address}
+            {t('contacts.add.savedAs', { address: addressCheck.address })}
           </Text>
         ) : null}
         {addError ? <Text style={[styles.error, { color: theme.danger }]}>{addError}</Text> : null}
