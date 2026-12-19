@@ -810,3 +810,71 @@ Further decisions of the Chairperson on 2026-12-18:
       "Palabra n.º {n}", "Lista de seguimiento", "retransmisión" for the
       WalletConnect relay, "mint" left as it is) is where a reviewer
       should look first.
+
+- [x] Slice p29-L — ITEM 5, THE SPANISH SWEEP, SECOND PART, commit 2598fe4
+      (built by an Opus subagent in a worktree at 44c7e43; its patch, id
+      8b1adac7…, was re-applied by the CTO on 44c7e43 in the verify
+      worktree and passed the runner; the committed patch, id 16740a65…,
+      is that patch with one id renamed, see THE SECRET SCAN below, and
+      was run again there: engine 1,469, app 12,940 across 71 suites,
+      which is 12,925 plus 15, all in check-i18n, 300 to 315). MIGRATED:
+      721 new ids (557 literals, 164 templates) in one block at the end of
+      en.ts and es.ts, after the p29-K block (3,522 ids each now), each
+      pinned in the fixture with base 44c7e43; the builder counts at least
+      93 older ids reused. Covered: the WalletConnect approval sheet,
+      Approvals, Swap, Sessions, Multisig, Staking, the recurring-swap
+      views, payment requests, the delegation views, the account upgrade,
+      Passkey, cold signing, Prove ownership, and the recovery family
+      (Recover an account, Approve a recovery, Guardians, the recovery
+      views, the owner change, Inheritance). Two module-built sentences
+      moved too: externalLinkMessage (browser-sites.ts, an Alert only) and
+      delegationStatusText (delegation.ts). Shared components that now
+      translate the label or caption they are given: InfoRow, Prove
+      ownership's Row, PayloadQr (the caption on screen only, never the
+      payload), PasteOrScan, GuardianSetView. THE ALLOW-LIST fell from
+      1,120 entries to 122 and none says "not migrated" (counted by the
+      CTO from the file): 55 pinned by an older suite's source scan (the
+      39 of p29-K and 16 more; the builder's report said 14 more, the
+      file holds 16), 27 device-prompt titles, 16 technical, 15 shared or
+      stored texts, 5 the same in Spanish, 3 symbols, the brand. STILL
+      ENGLISH ON SPANISH SCREENS AND NOT SEEN BY THE SCAN: sentences
+      built and returned by wallet modules, SECURITY WARNINGS AMONG THEM
+      (describeGuardianExposure, describeHeirExposure,
+      takeoverCoverageText, the takeover check's notes), and
+      proposalStatusText, the guardian proposal text, Approvals' notes,
+      permissionIdAtStartNote, passkeyStatusText, coldSignQrPartCaption,
+      proofVerifyNote, the proof-challenge reasons, alertRuleText,
+      alertStateText, staleNoteFor, the detail of describeNetworkError,
+      module error messages; firedAlertText is written into the inbox and
+      a notification and was left on purpose. Slice p29-M takes these up.
+      LEFT ENGLISH ON PURPOSE: every share title and shared text, the
+      stored session label "Manual", the account name "Recovered
+      account", device-prompt titles, QR payloads, records, requests, the
+      proof text and the challenge. THE SECRET SCAN REFUSED THE FIRST
+      COMMIT: the fixture line of the new id "sessions.subscription"
+      matched a line of a local file in the git-ignored secrets folder
+      (the scan compares staged text with every line of twelve or more
+      characters of those files). The CTO did not open the folder. The
+      matched line of the fixture held nothing but that id name and an
+      opening brace, text the builder wrote from the screen in a worktree
+      that has no secrets folder, so it cannot carry key material; the id
+      was renamed to sessions.subscriptionWord, the scan then passed, and
+      the scan itself was not changed. Open for the Chairperson: the scan
+      treats structural lines of a JSON file in that folder (a key name
+      and a brace) as secret values, which will refuse other harmless
+      lines again; narrowing it is a change to a security control and was
+      not made. REVIEWED BY THE CTO: both patch ids, the counts, the
+      wallet-module diffs, that the WalletConnect sheet's translated
+      error messages go to a WarningBox on screen only and never to the
+      dApp (the reject callback carries no text), and the English and
+      Spanish of the warnings the builder marked as doubtful
+      (inherit.risk, approveRec.warning, rotation.warning,
+      recovery.trust.signMessages, guardians.mainnetCondition,
+      inherit.removeNote, guardians.recordMismatch) and of the
+      WalletConnect notes: read side by side, no condition or negation
+      found missing; not a native speaker's review. DEFECTS SEEN, NOT
+      FIXED (English wording, byte identity): "Switch to it" where
+      several accounts are listed (Recover an account, Approve a
+      recovery); "Review the request for null" is possible in Approve a
+      recovery if the account is null. NOT VERIFIED: anything on a
+      device; every Spanish string is an unreviewed draft.

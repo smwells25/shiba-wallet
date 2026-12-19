@@ -385,13 +385,19 @@ Completed entries (full records in docs/phases/phase-29.md):
   one allow-list. App 12,925 across 71 suites. Not done: 1,043 literals
   in the recovery, guardian, cold-signing and WalletConnect screens.
 
+- p29-L, item 5, second part, commit 2598fe4: those 1,043 literals
+  migrated or classed (721 more ids, 3,522 in all; the allow-list holds
+  122 entries, none "not migrated"). App 12,940 across 71 suites. Open:
+  sentences built in wallet modules, security warnings among them, are
+  still English (slice p29-M). Unverified: on a device; all Spanish.
+
 Decided by the Chairperson on 2026-12-18 for item 2: the "earlier
 operation still waiting" guard first and on its own; parallel sends on
 the Send screen only; a cap of four waiting operations per account; no
 on-phone queue and no paid cancel in the first version.
 
-Still to do in this phase: the rest of item 5 (slice p29-L, the 1,043
-literals on the allow-list as "not migrated in p29-K"); one
+Still to do in this phase: the last part of item 5 (slice p29-M, the
+sentences built in wallet modules); one
 Android emulator pass for everything not yet seen on a device; item 6.
 Open for the CTO's proposal to the Chairperson: a notice on every
 smart-account confirm, not only Send, when the operation takes a dropped
