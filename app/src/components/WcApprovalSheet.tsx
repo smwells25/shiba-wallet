@@ -1740,11 +1740,12 @@ function IdentityBanner({
 /**
  * Decoded summary of an EIP-712 request (threat-model N-07; logic in
  * wallet/typed-data-summary.ts). Informational only: it never blocks or
- * unblocks signing, and the full raw message stays below it. Spenders are
- * shown with the contacts exact-match rule (RecipientContactNotice: name
- * plus full address for an exact match, the look-alike warning otherwise)
- * and checked with the engine's classifyRecipient on the active chain's
- * endpoint; a failed lookup raises nothing.
+ * unblocks signing, and the full raw message stays below it. Spenders (and
+ * the recipient of an ERC-3009 transfer authorization) are shown with the
+ * contacts exact-match rule (RecipientContactNotice: name plus full address
+ * for an exact match, the look-alike warning otherwise) and checked with
+ * the engine's classifyRecipient on the active chain's endpoint; a failed
+ * lookup raises nothing.
  */
 function TypedDataSummaryCard({
   typedData,
@@ -1823,7 +1824,8 @@ function TypedDataSummaryCard({
     };
   }, [spenderKey, evmChain.caip2]);
 
-  const networkWarnings = spenderRiskWarnings(summary.spenders, classes);
+  // An ERC-3009 summary lists its recipient here, worded as a recipient.
+  const networkWarnings = spenderRiskWarnings(summary.spenders, classes, summary.spenderRole);
   return (
     <View style={[styles.box, { backgroundColor: theme.card, borderColor: theme.border, gap: 10 }]}>
       <Text accessibilityRole="header" style={[styles.summaryTitle, { color: theme.text }]}>{summary.title}</Text>

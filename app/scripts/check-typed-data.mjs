@@ -10,8 +10,10 @@
 // permit (makerdao/dss dai.sol), Uniswap Permit2 PermitSingle /
 // PermitBatch / PermitTransferFrom / PermitBatchTransferFrom /
 // PermitWitnessTransferFrom (Uniswap/permit2 PermitHash.sol), the Permit2
-// domain rule (canonical 0x000000000022D473030F116dDEE9F6B43aC78BA3), and
-// the generic fallback. Also: Unlimited exactly at max uint256 / uint160,
+// domain rule (canonical 0x000000000022D473030F116dDEE9F6B43aC78BA3), the
+// ERC-3009 TransferWithAuthorization / ReceiveWithAuthorization /
+// CancelAuthorization summaries (ethereum/ERCs erc-3009.md), and the
+// generic fallback. Also: Unlimited exactly at max uint256 / uint160,
 // far-future expiry warnings, tracked-token decimals with the CAIP-2 rule,
 // Hide amounts, owner mismatch, look-alike schemas, unreadable values, and
 // the spender code-class warnings.
@@ -23,12 +25,14 @@ import { readFileSync } from 'node:fs';
 import { ethers } from 'ethers';
 import { parseTypedDataV4 } from '../src/wallet/walletconnect.ts';
 import {
+  ERC3009_MOVES_TOKENS_WARNING,
   FAR_FUTURE_SECONDS,
   MAX_UINT160,
   MAX_UINT256,
   MAX_UINT48,
   PERMIT2_ADDRESS,
   formatUtc,
+  shortAddr,
   spenderRiskWarnings,
   summarizeTypedData,
 } from '../src/wallet/typed-data-summary.ts';
@@ -395,6 +399,182 @@ const TOKEN_PERMISSIONS = [
 }
 
 // ---------------------------------------------------------------------------
+// ERC-3009 (ethereum/ERCs ERCS/erc-3009.md at 7c9338fe, cited in
+// typed-data-summary.ts). Every address below is made up except the public
+// USDC contract and the standard test-mnemonic account used above.
+console.log('check-typed-data: ERC-3009 transfer authorizations');
+const AUTH_FIELDS = [
+  { name: 'from', type: 'address' },
+  { name: 'to', type: 'address' },
+  { name: 'value', type: 'uint256' },
+  { name: 'validAfter', type: 'uint256' },
+  { name: 'validBefore', type: 'uint256' },
+  { name: 'nonce', type: 'bytes32' },
+];
+const TWA_TYPES = { TransferWithAuthorization: AUTH_FIELDS };
+const RWA_TYPES = { ReceiveWithAuthorization: AUTH_FIELDS };
+const CANCEL_TYPES = {
+  CancelAuthorization: [
+    { name: 'authorizer', type: 'address' },
+    { name: 'nonce', type: 'bytes32' },
+  ],
+};
+const PAYEE = ethers.getAddress('0x5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a');
+const AUTH_NONCE = '0x' + '1f'.repeat(32);
+const auth = (over = {}) => ({
+  from: SIGNER,
+  to: PAYEE,
+  value: 2_500_000n,
+  validAfter: 0n,
+  validBefore: BigInt(NOW + 3600),
+  nonce: AUTH_NONCE,
+  ...over,
+});
+{
+  // The fixtures' definitions are the standard's: their encodeType strings
+  // hash to the TYPEHASH constants the standard publishes.
+  const encodeType = (name, fields) => `${name}(${fields.map((f) => `${f.type} ${f.name}`).join(',')})`;
+  check('TransferWithAuthorization fixture hashes to the standard’s TYPEHASH 0x7c7c6cdb…',
+    ethers.id(encodeType('TransferWithAuthorization', AUTH_FIELDS)) === '0x7c7c6cdb67a18743f49ec6fa9b35f50d52ed05cbed4cc592e13b44501c1a2267');
+  check('ReceiveWithAuthorization fixture hashes to the standard’s TYPEHASH 0xd099cc98…',
+    ethers.id(encodeType('ReceiveWithAuthorization', AUTH_FIELDS)) === '0xd099cc98ef71107a616c4f0f941f04c322d8e254fe26b3c6668db87aae413de8');
+  check('CancelAuthorization fixture hashes to the standard’s TYPEHASH 0x158b0a9e…',
+    ethers.id(encodeType('CancelAuthorization', CANCEL_TYPES.CancelAuthorization)) === '0x158b0a9edf7a828aad02f63cd515c68ef2f50ba807396f6d12842833a1597429');
+}
+{
+  const p = fixture('TransferWithAuthorization 2.5 USDC, one hour', USDC_DOMAIN, TWA_TYPES, 'TransferWithAuthorization', auth());
+  digestUnchangedBy('TransferWithAuthorization', p, opts());
+  const s = summarizeTypedData(p, opts());
+  check('kind erc3009-transfer, with its title', s.kind === 'erc3009-transfer' && s.title === 'Token transfer authorization (ERC-3009)', `${s.kind} / ${s.title}`);
+  check('token = verifyingContract, in full', row(s, 'Token') === USDC);
+  check('from and recipient in full (checksummed)', row(s, 'From') === SIGNER && row(s, 'To (recipient)') === PAYEE);
+  check('amount in the tracked token’s units', row(s, 'Amount') === '2.5 USDC', row(s, 'Amount'));
+  check('validAfter 0 → usable at any time', row(s, 'Usable after') === 'any time (validAfter 0)', row(s, 'Usable after'));
+  check('validBefore absolute + relative', row(s, 'Usable before') === `${formatUtc(BigInt(NOW + 3600))} (in 1 h)`, row(s, 'Usable before'));
+  check('bytes32 nonce shown in full, monospace', row(s, 'Nonce') === AUTH_NONCE && s.rows.find((r) => r.label === 'Nonce').mono === true);
+  check('the recipient is in spenders, with the recipient role', JSON.stringify(s.spenders) === JSON.stringify([PAYEE]) && s.spenderRole === 'recipient');
+  check('always-on warning: it moves tokens, not a sign-in, not an approval of terms',
+    s.warnings[0] === ERC3009_MOVES_TOKENS_WARNING && /MOVES TOKENS/.test(ERC3009_MOVES_TOKENS_WARNING) && /not a sign-in/.test(ERC3009_MOVES_TOKENS_WARNING) && /not an approval of terms/.test(ERC3009_MOVES_TOKENS_WARNING));
+  check('an ordinary one-hour window raises no window warning (only the always-on one)', s.warnings.length === 1, JSON.stringify(s.warnings));
+  check('explanation: exact amount, from this account to this recipient, once, inside the window, no further confirmation',
+    s.explanation.includes(`move exactly the amount of USDC shown below from ${shortAddr(SIGNER)} to ${shortAddr(PAYEE)}, once, at any time inside the window below, with no further confirmation from you`), s.explanation);
+  check('explanation: anyone can submit a transferWithAuthorization', /Anyone can submit it/.test(s.explanation) && /transferWithAuthorization/.test(s.explanation));
+  const hidden = summarizeTypedData(p, opts({ hidden: true }));
+  check('Hide amounts masks the amount', row(hidden, 'Amount') === '•••• USDC', row(hidden, 'Amount'));
+  const a11y = await import('../src/a11y.ts');
+  check('…spoken "(amount hidden) USDC", and only the Amount row is masked',
+    a11y.maskedSpokenProps(row(hidden, 'Amount')).accessibilityLabel === '(amount hidden) USDC' &&
+      hidden.rows.filter((r) => Object.keys(a11y.maskedSpokenProps(r.value)).length > 0).map((r) => r.label).join(',') === 'Amount');
+  check('…and no masked text leaks into the explanation or the warnings', !/••••|2\.5/.test(hidden.explanation + hidden.warnings.join(' ')));
+  const big = fixture('TransferWithAuthorization of max uint256', USDC_DOMAIN, TWA_TYPES, 'TransferWithAuthorization', auth({ value: MAX_UINT256 }));
+  const sb = summarizeTypedData(big, opts());
+  check('max uint256 is an exact amount, never "Unlimited" (ERC-3009 moves exactly value)', row(sb, 'Amount') !== 'Unlimited' && !sb.rows.some((r) => r.emphasis) && !sb.warnings.some((w) => /UNLIMITED/.test(w)));
+}
+{
+  const UNTRACKED = '0x1111111111111111111111111111111111111111';
+  const p = fixture('TransferWithAuthorization, untracked token', { name: 'Shady', version: '1', chainId: 1, verifyingContract: UNTRACKED }, TWA_TYPES, 'TransferWithAuthorization', auth({ value: 123456789n }));
+  const s = summarizeTypedData(p, opts());
+  check('untracked token → raw base units, labelled as such', row(s, 'Amount') === '123456789 base units (raw — this token is not tracked, so its decimals are unknown)', row(s, 'Amount'));
+  check('untracked token named in the module’s untracked form', /of token 0x1111…1111 \(untracked\) shown below/.test(s.explanation), s.explanation);
+  check('untracked token, Hide amounts → masked base units', row(summarizeTypedData(p, opts({ hidden: true })), 'Amount') === '•••• base units (raw — this token is not tracked, so its decimals are unknown)');
+  const ps = fixture('TransferWithAuthorization on Sepolia at the MAINNET USDC address', { ...USDC_DOMAIN, chainId: 11155111 }, TWA_TYPES, 'TransferWithAuthorization', auth(), 'eip155:11155111');
+  const ss = summarizeTypedData(ps, opts({ chainCaip2: 'eip155:11155111' }));
+  check('CAIP-2 rule: a mainnet tracked entry never labels a Sepolia contract', /^2500000 base units/.test(row(ss, 'Amount')), row(ss, 'Amount'));
+  const noVc = summarizeTypedData({ domain: { name: 'USD Coin', version: '2', chainId: 1n }, types: TWA_TYPES, primaryType: 'TransferWithAuthorization', message: auth() }, opts());
+  check('no verifyingContract → summarised, token "not stated", with a warning', noVc.kind === 'erc3009-transfer' && row(noVc, 'Token') === 'not stated' && noVc.warnings.some((w) => /names no token contract/.test(w)) && /^2500000 base units/.test(row(noVc, 'Amount')));
+}
+{
+  const p = fixture('TransferWithAuthorization from another account', USDC_DOMAIN, TWA_TYPES, 'TransferWithAuthorization', auth({ from: OTHER }));
+  const s = summarizeTypedData(p, opts());
+  check('from ≠ signing account → mismatch warning naming both',
+    s.warnings.some((w) => w.includes(`names ${OTHER} as the account the tokens leave, but the signing account is ${SIGNER}`) && /A transfer authorization for someone else's account is unusual/.test(w)), JSON.stringify(s.warnings));
+  const lower = fixture('TransferWithAuthorization, from in lower case', USDC_DOMAIN, TWA_TYPES, 'TransferWithAuthorization', auth({ from: SIGNER.toLowerCase() }));
+  check('from equal to the signer in another case → no mismatch warning', summarizeTypedData(lower, opts()).warnings.length === 1);
+}
+{
+  const w = (over) => summarizeTypedData(fixture(`window ${JSON.stringify(over, (_k, x) => (typeof x === 'bigint' ? x.toString() : x))}`, USDC_DOMAIN, TWA_TYPES, 'TransferWithAuthorization', auth(over)), opts());
+  const past = w({ validBefore: BigInt(NOW - 10) });
+  check('validBefore passed → row "already passed" and a warning', /already passed/.test(row(past, 'Usable before')) && past.warnings.some((x) => /has already passed: the token contract will refuse this signature/.test(x)), JSON.stringify(past.warnings));
+  const atNow = w({ validBefore: BigInt(NOW) });
+  check('validBefore equal to now → already expired (the contract needs now < validBefore)', atNow.warnings.some((x) => /has already passed/.test(x)));
+  const far = w({ validBefore: BigInt(NOW + FAR_FUTURE_SECONDS + 86_400) });
+  check('validBefore > 30 days → far-future warning', far.warnings.some((x) => /can be submitted for more than 30 days: whoever holds the signature/.test(x)) && far.warnings.length === 2, JSON.stringify(far.warnings));
+  const near = w({ validBefore: BigInt(NOW + FAR_FUTURE_SECONDS - 86_400) });
+  check('validBefore < 30 days → no window warning', near.warnings.length === 1, JSON.stringify(near.warnings));
+  const never = w({ validBefore: MAX_UINT256 });
+  check('validBefore max uint256 → "never" row and the never-expires warning', /^never/.test(row(never, 'Usable before')) && never.warnings.some((x) => /never expires in practice: whoever holds the signature can submit it at any time/.test(x)));
+  const later = w({ validAfter: BigInt(NOW + 7200), validBefore: BigInt(NOW + 10_800) });
+  check('validAfter in the future → row and warning say from when it can be used',
+    row(later, 'Usable after') === `${formatUtc(BigInt(NOW + 7200))} (in 2 h)` &&
+      later.warnings.some((x) => x.startsWith(`This authorization cannot be used until after ${formatUtc(BigInt(NOW + 7200))} (in 2 h)`)), JSON.stringify(later.warnings));
+  const startNow = w({ validAfter: BigInt(NOW), validBefore: BigInt(NOW + 600) });
+  check('validAfter equal to now → not yet usable (the contract needs now > validAfter)', startNow.warnings.some((x) => /cannot be used until after/.test(x)));
+  const started = w({ validAfter: BigInt(NOW - 60), validBefore: BigInt(NOW + 600) });
+  check('validAfter already passed → shown as passed, no start warning', /already passed/.test(row(started, 'Usable after')) && started.warnings.length === 1, JSON.stringify(started.warnings));
+  const empty = w({ validAfter: BigInt(NOW + 100), validBefore: BigInt(NOW + 101) });
+  check('empty window (no second strictly between) → "can never be used", no start warning', empty.warnings.some((x) => /can never be used/.test(x)) && !empty.warnings.some((x) => /cannot be used until after/.test(x)), JSON.stringify(empty.warnings));
+  const unreachable = w({ validAfter: 10n ** 13n, validBefore: MAX_UINT256 });
+  check('start beyond any real date → "can never be used", no never-expires warning', unreachable.warnings.some((x) => /start of this window is beyond any real date/.test(x)) && !unreachable.warnings.some((x) => /never expires/.test(x)), JSON.stringify(unreachable.warnings));
+}
+{
+  const lookalike = (name, types, primaryType, message) => summarizeTypedData(fixture(name, USDC_DOMAIN, types, primaryType, message), opts());
+  const extra = lookalike('TransferWithAuthorization look-alike (extra field)', { TransferWithAuthorization: [...AUTH_FIELDS, { name: 'memo', type: 'string' }] }, 'TransferWithAuthorization', { ...auth(), memo: 'hi' });
+  check('look-alike with an extra field → generic, no ERC-3009 warning', extra.kind === 'generic' && extra.warnings.length === 0 && extra.rows.some((r) => r.label === 'memo'));
+  const renamed = lookalike('TransferWithAuthorization look-alike (renamed field)', { TransferWithAuthorization: AUTH_FIELDS.map((f) => (f.name === 'validBefore' ? { ...f, name: 'deadline' } : f)) }, 'TransferWithAuthorization', (({ validBefore, ...rest }) => ({ ...rest, deadline: validBefore }))(auth()));
+  check('look-alike with a renamed field → generic', renamed.kind === 'generic');
+  const reordered = lookalike('TransferWithAuthorization look-alike (reordered fields)', { TransferWithAuthorization: [AUTH_FIELDS[1], AUTH_FIELDS[0], ...AUTH_FIELDS.slice(2)] }, 'TransferWithAuthorization', auth());
+  check('look-alike with reordered fields → generic (order is part of the digest)', reordered.kind === 'generic');
+  const retyped = lookalike('TransferWithAuthorization look-alike (uint256 nonce)', { TransferWithAuthorization: AUTH_FIELDS.map((f) => (f.name === 'nonce' ? { ...f, type: 'uint256' } : f)) }, 'TransferWithAuthorization', auth({ nonce: 5n }));
+  check('look-alike with a changed field type → generic', retyped.kind === 'generic');
+  const otherName = lookalike('same fields under another type name', { TransferWithAuthorisation: AUTH_FIELDS }, 'TransferWithAuthorisation', auth());
+  check('the canonical fields under another type name → generic', otherName.kind === 'generic');
+  const receiveExtra = lookalike('ReceiveWithAuthorization look-alike (extra field)', { ReceiveWithAuthorization: [...AUTH_FIELDS, { name: 'x', type: 'uint256' }] }, 'ReceiveWithAuthorization', { ...auth(), x: 1n });
+  check('ReceiveWithAuthorization look-alike → generic', receiveExtra.kind === 'generic');
+  const cancelExtra = lookalike('CancelAuthorization look-alike (extra field)', { CancelAuthorization: [...CANCEL_TYPES.CancelAuthorization, { name: 'x', type: 'uint256' }] }, 'CancelAuthorization', { authorizer: SIGNER, nonce: AUTH_NONCE, x: 1n });
+  const cancelReordered = lookalike('CancelAuthorization look-alike (reordered)', { CancelAuthorization: [CANCEL_TYPES.CancelAuthorization[1], CANCEL_TYPES.CancelAuthorization[0]] }, 'CancelAuthorization', { authorizer: SIGNER, nonce: AUTH_NONCE });
+  check('CancelAuthorization look-alikes (extra field, reordered) → generic', cancelExtra.kind === 'generic' && cancelReordered.kind === 'generic');
+  let s;
+  try {
+    s = summarizeTypedData({ domain: USDC_DOMAIN, types: TWA_TYPES, primaryType: 'TransferWithAuthorization', message: auth({ nonce: '0x1234' }) }, opts());
+  } catch (e) {
+    s = e;
+  }
+  check('canonical schema with an unreadable nonce → generic summary, no exception', s?.kind === 'generic');
+}
+{
+  const p = fixture('ReceiveWithAuthorization 2.5 USDC', USDC_DOMAIN, RWA_TYPES, 'ReceiveWithAuthorization', auth({ validBefore: BigInt(NOW + FAR_FUTURE_SECONDS + 86_400) }));
+  digestUnchangedBy('ReceiveWithAuthorization', p, opts());
+  const s = summarizeTypedData(p, opts());
+  check('kind erc3009-receive, with its title', s.kind === 'erc3009-receive' && s.title === 'Token transfer authorization, submitted by the recipient (ERC-3009)');
+  check('receive: same rows, recipient in spenders', row(s, 'Amount') === '2.5 USDC' && row(s, 'To (recipient)') === PAYEE && JSON.stringify(s.spenders) === JSON.stringify([PAYEE]) && s.spenderRole === 'recipient');
+  check('receive: explanation says only the recipient can submit it, citing the payee check',
+    s.explanation.includes(`Signing lets the recipient, ${shortAddr(PAYEE)}, move exactly the amount of USDC shown below from ${shortAddr(SIGNER)} to itself, once`) &&
+      /Only the recipient can submit it: ERC-3009 receiveWithAuthorization requires the caller to be the payee/.test(s.explanation), s.explanation);
+  check('receive: always-on warning, and the window warning names the recipient', s.warnings[0] === ERC3009_MOVES_TOKENS_WARNING && s.warnings.some((w) => /more than 30 days: the recipient can use it/.test(w)), JSON.stringify(s.warnings));
+}
+{
+  const p = fixture('CancelAuthorization', USDC_DOMAIN, CANCEL_TYPES, 'CancelAuthorization', { authorizer: SIGNER, nonce: AUTH_NONCE });
+  digestUnchangedBy('CancelAuthorization', p, opts());
+  const s = summarizeTypedData(p, opts());
+  check('kind erc3009-cancel, with its title', s.kind === 'erc3009-cancel' && s.title === 'Cancel a transfer authorization (ERC-3009)');
+  check('cancel: token, authorizer and nonce in full', row(s, 'Token') === USDC && row(s, 'Authorizer') === SIGNER && row(s, 'Nonce') === AUTH_NONCE);
+  check('cancel: moves no tokens, gives no address any rights, no warnings', /moves no tokens itself/.test(s.explanation) && s.spenders.length === 0 && s.warnings.length === 0, JSON.stringify(s.warnings));
+  const o = summarizeTypedData(fixture('CancelAuthorization for another account', USDC_DOMAIN, CANCEL_TYPES, 'CancelAuthorization', { authorizer: OTHER, nonce: AUTH_NONCE }), opts());
+  check('cancel: authorizer ≠ signing account → mismatch warning', o.warnings.some((w) => w.includes(OTHER) && /A cancellation for someone else's account is unusual/.test(w)));
+}
+{
+  const rec = (cls) => spenderRiskWarnings([PAYEE], { [PAYEE.toLowerCase()]: cls }, 'recipient');
+  const eoa = rec({ kind: 'eoa' });
+  check('recipient role, no code → plain class line, not the drain wording', eoa.length === 1 && eoa[0] === `The recipient ${PAYEE} is a regular account with no contract code on this network.`);
+  check('recipient role, contract → plain class line', JSON.stringify(rec({ kind: 'contract', codeSize: 100 })) === JSON.stringify([`The recipient ${PAYEE} is a contract on this network.`]));
+  const del = rec({ kind: 'delegated-eoa', delegate: OTHER });
+  check('recipient role, delegated code → names the delegate', del.length === 1 && del[0].includes(OTHER) && /EIP-7702/.test(del[0]) && !/spender/i.test(del[0]));
+  check('recipient role, failed lookup → nothing', rec(null).length === 0);
+  const permit = summarizeTypedData(fixture('permit role', USDC_DOMAIN, PERMIT_TYPES, 'Permit', { owner: SIGNER, spender: ROUTER, value: 1n, nonce: 0n, deadline: BigInt(NOW + 60) }), opts());
+  check('permits keep the spender role (and so the drain wording)', permit.spenderRole === 'spender' && /approvals are normally given to contracts|Approvals are normally given to contracts/.test(spenderRiskWarnings(permit.spenders, { [ROUTER.toLowerCase()]: { kind: 'eoa' } }, permit.spenderRole)[0]));
+}
+
+// ---------------------------------------------------------------------------
 console.log('check-typed-data: generic fallback');
 {
   const types = {
@@ -454,6 +634,7 @@ console.log('check-typed-data: wiring (sources)');
   check('sheet: the existing generic typed-data warning is kept', /Typed-data signatures can authorize on-chain actions later/.test(sheet));
   check('sheet: spenders shown with the contacts exact-match notice', /<RecipientContactNotice[\s\S]{0,80}match=\{matchRecipient\(evmChain\.caip2, spender, contacts\)\}/.test(sheet));
   check('sheet: spender classes come from the engine classifyRecipient', /await classifyRecipient\(transport, spender\)/.test(sheet));
+  check('sheet: the class warnings are worded by the summary’s role (an ERC-3009 recipient is not a spender)', /spenderRiskWarnings\(summary\.spenders, classes, summary\.spenderRole\)/.test(sheet));
   check('summary never declines: typed-data-summary has no rejection/error-code path', !/WcRequestRejection|respondRejected|decline/i.test(summarySrc.replace(/never declined for that reason/g, '')));
   check('parseTypedDataV4 still owns the digest (summary imports no hashing)', !/import[^;]*(typedDataDigest|keccak)/.test(summarySrc) && /const digest = typedDataDigest\(domain, types, td\.primaryType, message\);/.test(wc));
   {

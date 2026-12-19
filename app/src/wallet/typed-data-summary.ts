@@ -53,6 +53,45 @@ import { maskAmount } from '../config/prefs.ts';
  *    and test/utils/DeployPermit2.sol: the canonical address
  *    0x000000000022D473030F116dDEE9F6B43aC78BA3 (eth_getCode returned the
  *    same 9,152 bytes on mainnet and Sepolia, 2026-10-02).
+ *
+ * Canonical sources for ERC-3009 (fetched 2026-12-19):
+ *  - ERC-3009 "Transfer With Authorization" (status Draft), ethereum/ERCs
+ *    ERCS/erc-3009.md at commit 7c9338fe (the latest commit to touch the
+ *    file; identical to master on the fetch date), with its reference
+ *    contract assets/erc-3009/ERC3009.sol at the same commit. Type strings,
+ *    exactly as the standard gives them:
+ *      "TransferWithAuthorization(address from,address to,uint256 value,
+ *      uint256 validAfter,uint256 validBefore,bytes32 nonce)"
+ *      "ReceiveWithAuthorization(address from,address to,uint256 value,
+ *      uint256 validAfter,uint256 validBefore,bytes32 nonce)"
+ *      "CancelAuthorization(address authorizer,bytes32 nonce)" (marked
+ *      "Optional" in the standard)
+ *    (written here across lines; each is one string with no spaces after
+ *    the commas, and their keccak256 values equal the standard's
+ *    TYPEHASH constants 0x7c7c6cdb…, 0xd099cc98… and 0x158b0a9e…).
+ *    Field meanings from the standard: `from` is the payer (the
+ *    authorizer), `to` the payee, `value` the amount to be transferred,
+ *    `validAfter` "the time after which this is valid (unix time)",
+ *    `validBefore` "the time before which this is valid (unix time)",
+ *    `nonce` a unique, randomly generated 32-byte value per authorizer.
+ *    The reference contract requires `now > validAfter` and
+ *    `now < validBefore` (both strict), marks the nonce used, and then
+ *    transfers; anyone may call transferWithAuthorization, while
+ *    receiveWithAuthorization adds `require(to == msg.sender, "ERC3009:
+ *    caller must be the payee")` (the standard: "an additional check to
+ *    ensure that the payee's address matches the caller of this
+ *    function"). cancelAuthorization marks an unused nonce as used, so
+ *    the authorization with that nonce can no longer be used; it moves
+ *    no tokens. The token is the domain's verifyingContract (the
+ *    standard's example domain is USDC's: name "USD Coin", version "2").
+ *  - Circle's FiatToken, circlefin/stablecoin-evm contracts/v2/EIP3009.sol
+ *    at commit 574b947d: the same three typehashes, the same strict window
+ *    checks and the same payee check ("FiatTokenV2: caller must be the
+ *    payee"), and signatures checked with SignatureChecker
+ *    .isValidSignatureNow, which accepts an ERC-1271 smart-account
+ *    signature. The standard itself says it "does not apply to smart
+ *    contract accounts"; USDC nevertheless accepts one, so a smart
+ *    account's authorization moves its tokens too.
  */
 
 export const PERMIT2_ADDRESS = '0x000000000022D473030F116dDEE9F6B43aC78BA3';
@@ -70,7 +109,18 @@ export type TypedDataSummaryKind =
   | 'dai-permit'
   | 'permit2-allowance'
   | 'permit2-transfer'
+  | 'erc3009-transfer'
+  | 'erc3009-receive'
+  | 'erc3009-cancel'
   | 'generic';
+
+/**
+ * What the addresses in `spenders` are: accounts the signature gives
+ * rights to (a permit's spender), or the payee of a fixed-amount transfer
+ * (an ERC-3009 authorization's `to`). It only changes the wording of
+ * spenderRiskWarnings.
+ */
+export type SpenderRole = 'spender' | 'recipient';
 
 export interface SummaryRow {
   label: string;
@@ -89,11 +139,14 @@ export interface TypedDataSummary {
   explanation: string;
   rows: SummaryRow[];
   /**
-   * Every address the signature gives rights to (spenders), in full. The
-   * sheet shows each with the contacts exact-match rule and checks it with
-   * classifyRecipient (spenderRiskWarnings).
+   * Every address the signature gives rights to (spenders), or, for an
+   * ERC-3009 transfer authorization, the recipient, in full. The sheet
+   * shows each with the contacts exact-match rule and checks it with
+   * classifyRecipient (spenderRiskWarnings, worded by `spenderRole`).
    */
   spenders: string[];
+  /** Whether `spenders` holds spenders or a transfer's recipient. */
+  spenderRole: SpenderRole;
   /** Warning lines known without any network lookup. */
   warnings: string[];
 }
@@ -138,6 +191,12 @@ function toBig(v: unknown): bigint {
 function toAddress(v: unknown): string {
   if (typeof v !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(v)) throw new Error('not an address');
   return toChecksumAddress(toBytes(v));
+}
+
+/** A bytes32 value as 0x plus 64 hex digits, lower-cased. */
+function toBytes32(v: unknown): string {
+  if (typeof v !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(v)) throw new Error('not a bytes32');
+  return v.toLowerCase();
 }
 
 function toBool(v: unknown): boolean {
@@ -299,6 +358,20 @@ const PERMIT_BATCH_TRANSFER_FROM: FieldSig = [
   ['uint256', 'nonce'],
   ['uint256', 'deadline'],
 ];
+/** ERC-3009 TransferWithAuthorization and ReceiveWithAuthorization (the same fields). */
+const ERC3009_AUTHORIZATION: FieldSig = [
+  ['address', 'from'],
+  ['address', 'to'],
+  ['uint256', 'value'],
+  ['uint256', 'validAfter'],
+  ['uint256', 'validBefore'],
+  ['bytes32', 'nonce'],
+];
+/** ERC-3009 CancelAuthorization (optional in the standard). */
+const ERC3009_CANCEL: FieldSig = [
+  ['address', 'authorizer'],
+  ['bytes32', 'nonce'],
+];
 
 /** The Witness variants: the four transfer fields plus exactly one witness field. */
 function witnessStruct(types: TypedDataTypes, name: string, base: FieldSig): { type: string; name: string } | null {
@@ -328,11 +401,18 @@ const UNLIMITED_WARNING = (token: string, spender: string): string =>
   `UNLIMITED: this lets ${shortAddr(spender)} take ALL of your ${token} — now and in the ` +
   'future — until the approval is revoked. Only sign this for an app you fully trust.';
 
-function signerRows(owner: string, opts: SummarizeOptions, label: string, warnings: string[]): SummaryRow {
+function signerRows(
+  owner: string,
+  opts: SummarizeOptions,
+  label: string,
+  warnings: string[],
+  what = 'A permit',
+  noun = label.toLowerCase(),
+): SummaryRow {
   if (!sameAddress(owner, opts.signer)) {
     warnings.push(
-      `The message names ${owner} as the ${label.toLowerCase()}, but the signing account is ` +
-        `${opts.signer}. A permit for someone else's account is unusual — check what this dApp is doing.`,
+      `The message names ${owner} as the ${noun}, but the signing account is ` +
+        `${opts.signer}. ${what} for someone else's account is unusual — check what this dApp is doing.`,
     );
   }
   return { label, value: owner, mono: true };
@@ -380,6 +460,7 @@ function summarizeErc2612(td: TypedDataInput, opts: SummarizeOptions): TypedData
       'can submit it, and the approval then stays until it is used up or revoked.',
     rows,
     spenders: [spender],
+    spenderRole: 'spender',
     warnings,
   };
 }
@@ -424,6 +505,7 @@ function summarizeDai(td: TypedDataInput, opts: SummarizeOptions): TypedDataSumm
       : `Signing sets ${shortAddr(spender)}’s allowance for ${tokenLabel} to zero.`,
     rows,
     spenders: [spender],
+    spenderRole: 'spender',
     warnings,
   };
 }
@@ -507,6 +589,7 @@ function summarizePermit2Allowance(
       'No transaction is needed: anyone holding this signature can submit it.',
     rows,
     spenders: [spender],
+    spenderRole: 'spender',
     warnings,
   };
 }
@@ -566,6 +649,138 @@ function summarizePermit2Transfer(
       (witness ? ' The transfer is tied to the attached order, which the dApp’s contract checks.' : ''),
     rows,
     spenders: [spender],
+    spenderRole: 'spender',
+    warnings,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// ERC-3009 transfer authorizations
+// ---------------------------------------------------------------------------
+
+/** Always shown for a transfer or receive authorization. */
+export const ERC3009_MOVES_TOKENS_WARNING =
+  'This signature MOVES TOKENS out of your account: it is a payment, not a sign-in and ' +
+  'not an approval of terms. Sign it only if you mean to send the amount above ' +
+  'to the recipient above.';
+
+/** The token of an ERC-3009 request: the domain's verifyingContract (null, with a warning, when absent). */
+function erc3009Token(td: TypedDataInput, warnings: string[], what: string): string | null {
+  const token = td.domain.verifyingContract ? toAddress(td.domain.verifyingContract) : null;
+  if (!token) {
+    warnings.push(
+      `This ${what} names no token contract (the domain has no verifyingContract), so it is ` +
+        'impossible to tell which token it is for.',
+    );
+  }
+  return token;
+}
+
+function summarizeErc3009Transfer(td: TypedDataInput, receive: boolean, opts: SummarizeOptions): TypedDataSummary {
+  const m = td.message;
+  const from = toAddress(m.from);
+  const to = toAddress(m.to);
+  const value = toBig(m.value);
+  const validAfter = toBig(m.validAfter);
+  const validBefore = toBig(m.validBefore);
+  const nonce = toBytes32(m.nonce);
+  const warnings: string[] = [ERC3009_MOVES_TOKENS_WARNING];
+  const token = erc3009Token(td, warnings, 'authorization');
+  const tokenLabel = token ? tokenName(token, opts) : 'an unnamed token';
+  const rows: SummaryRow[] = [{ label: 'Token', value: token ?? 'not stated', mono: true }];
+  rows.push(signerRows(from, opts, 'From', warnings, 'A transfer authorization', 'account the tokens leave'));
+  rows.push({ label: 'To (recipient)', value: to, mono: true });
+  // ERC-3009 moves exactly `value`: there is no "Unlimited" (-1n never matches).
+  const amount = token
+    ? amountView(value, token, -1n, opts).text
+    : `${maskAmount(value.toString(), opts.hidden)} base units (raw — no token contract is named)`;
+  rows.push({ label: 'Amount', value: amount });
+  // The reference contract and FiatToken: require(now > validAfter) and
+  // require(now < validBefore), both strict.
+  const now = BigInt(opts.nowSec);
+  const start = validAfter === 0n ? null : timeView(validAfter, opts.nowSec);
+  rows.push({ label: 'Usable after', value: start ? start.text : 'any time (validAfter 0)' });
+  const end = timeView(validBefore, opts.nowSec);
+  rows.push({ label: 'Usable before', value: end.text });
+  rows.push({ label: 'Nonce', value: nonce, mono: true });
+
+  const who = receive ? 'the recipient' : 'whoever holds the signature';
+  const emptyWindow = validBefore - validAfter < 2n;
+  if (validBefore <= now) {
+    warnings.push(
+      `The end of this window (${formatUtc(validBefore)}) has already passed: the token contract ` +
+        'will refuse this signature. A request for an authorization that has already expired ' +
+        'is unusual — check what this dApp is doing.',
+    );
+  } else if (emptyWindow) {
+    warnings.push('The window ends before it starts, so this signature can never be used.');
+  } else if (start?.never) {
+    warnings.push('The start of this window is beyond any real date, so in practice this signature can never be used.');
+  } else {
+    if (end.farFuture) {
+      warnings.push(
+        end.never
+          ? `This authorization never expires in practice: ${who} can submit it at any time.`
+          : `This authorization can be submitted for more than 30 days: ${who} can use it ` +
+              'until the date above.',
+      );
+    }
+    // Usable only once the current time is strictly after validAfter.
+    if (start && validAfter >= now) {
+      warnings.push(
+        `This authorization cannot be used until after ${start.text}; from then until the ` +
+          `end of the window, ${who} can submit it.`,
+      );
+    }
+  }
+
+  const explanation = receive
+    ? `Signing lets the recipient, ${shortAddr(to)}, move exactly the amount of ${tokenLabel} ` +
+      `shown below from ${shortAddr(from)} to itself, once, at any time inside the window ` +
+      'below, with no further confirmation from you. Only the recipient can submit it: ' +
+      'ERC-3009 receiveWithAuthorization requires the caller to be the payee. The transfer ' +
+      'cannot be undone.'
+    : `Signing lets whoever holds this signature move exactly the amount of ${tokenLabel} ` +
+      `shown below from ${shortAddr(from)} to ${shortAddr(to)}, once, at any time inside ` +
+      'the window below, with no further confirmation from you. Anyone can submit it to ' +
+      'the token contract (ERC-3009 transferWithAuthorization), and the transfer cannot ' +
+      'be undone.';
+  return {
+    kind: receive ? 'erc3009-receive' : 'erc3009-transfer',
+    title: receive
+      ? 'Token transfer authorization, submitted by the recipient (ERC-3009)'
+      : 'Token transfer authorization (ERC-3009)',
+    explanation,
+    rows,
+    spenders: [to],
+    spenderRole: 'recipient',
+    warnings,
+  };
+}
+
+function summarizeErc3009Cancel(td: TypedDataInput, opts: SummarizeOptions): TypedDataSummary {
+  const m = td.message;
+  const authorizer = toAddress(m.authorizer);
+  const nonce = toBytes32(m.nonce);
+  const warnings: string[] = [];
+  const token = erc3009Token(td, warnings, 'cancellation');
+  const tokenLabel = token ? tokenName(token, opts) : 'an unnamed token';
+  const rows: SummaryRow[] = [
+    { label: 'Token', value: token ?? 'not stated', mono: true },
+    signerRows(authorizer, opts, 'Authorizer', warnings, 'A cancellation'),
+    { label: 'Nonce', value: nonce, mono: true },
+  ];
+  return {
+    kind: 'erc3009-cancel',
+    title: 'Cancel a transfer authorization (ERC-3009)',
+    explanation:
+      `Signing cancels the ERC-3009 transfer authorization with the nonce below, given by ` +
+      `${shortAddr(authorizer)} for ${tokenLabel}, if it has not been used yet: once anyone ` +
+      'submits this cancellation, that authorization can no longer move tokens. This ' +
+      'signature moves no tokens itself.',
+    rows,
+    spenders: [],
+    spenderRole: 'spender',
     warnings,
   };
 }
@@ -658,6 +873,7 @@ function summarizeGeneric(td: TypedDataInput): TypedDataSummary {
       'signatures can authorize actions later (token permits, orders, logins).',
     rows,
     spenders: [],
+    spenderRole: 'spender',
     warnings: [],
   };
 }
@@ -673,6 +889,15 @@ function summarizeGeneric(td: TypedDataInput): TypedDataSummary {
 export function summarizeTypedData(td: TypedDataInput, opts: SummarizeOptions): TypedDataSummary {
   try {
     const { types, primaryType } = td;
+    if (primaryType === 'TransferWithAuthorization' && structIs(types, primaryType, ERC3009_AUTHORIZATION)) {
+      return summarizeErc3009Transfer(td, false, opts);
+    }
+    if (primaryType === 'ReceiveWithAuthorization' && structIs(types, primaryType, ERC3009_AUTHORIZATION)) {
+      return summarizeErc3009Transfer(td, true, opts);
+    }
+    if (primaryType === 'CancelAuthorization' && structIs(types, primaryType, ERC3009_CANCEL)) {
+      return summarizeErc3009Cancel(td, opts);
+    }
     if (primaryType === 'Permit' && structIs(types, 'Permit', ERC2612_PERMIT)) return summarizeErc2612(td, opts);
     if (primaryType === 'Permit' && structIs(types, 'Permit', DAI_PERMIT)) return summarizeDai(td, opts);
     if (structIs(types, 'PermitDetails', PERMIT_DETAILS)) {
@@ -709,15 +934,35 @@ export function summarizeTypedData(td: TypedDataInput, opts: SummarizeOptions): 
  * Warnings from on-chain facts about the spenders (classifyRecipient,
  * fetched by the sheet). A failed lookup (null) raises nothing — unknown is
  * never shown as a warning.
+ *
+ * For the recipient of an ERC-3009 transfer authorization (role
+ * "recipient") the drain-pattern wording does not apply: an ordinary
+ * account is a normal payee, and the recipient receives a fixed amount
+ * rather than a right to move tokens. Its code class is stated plainly
+ * instead, as the Send screen states a recipient's class.
  */
 export function spenderRiskWarnings(
   spenders: readonly string[],
   classes: Readonly<Record<string, RecipientClass | null | undefined>>,
+  role: SpenderRole = 'spender',
 ): string[] {
   const out: string[] = [];
   for (const spender of spenders) {
     const c = classes[spender.toLowerCase()];
     if (!c) continue;
+    if (role === 'recipient') {
+      if (c.kind === 'eoa') {
+        out.push(`The recipient ${spender} is a regular account with no contract code on this network.`);
+      } else if (c.kind === 'contract') {
+        out.push(`The recipient ${spender} is a contract on this network.`);
+      } else {
+        out.push(
+          `The recipient ${spender} is a regular account that runs delegated contract code ` +
+            `(EIP-7702, delegate ${c.delegate}).`,
+        );
+      }
+      continue;
+    }
     if (c.kind === 'eoa') {
       out.push(
         `The spender ${spender} is an ordinary account with no contract code. Approvals are ` +
