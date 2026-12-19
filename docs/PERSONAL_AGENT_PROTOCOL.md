@@ -1008,7 +1008,9 @@ app.
    p30-3a and p30-3b of docs/phases/phase-30.md); and the second slice,
    shapes B and C by read-only simulation against Sepolia's real contracts
    (step p30-3c; its results are section 12 of
-   docs/PERSONAL_AGENT_THREATS.md). No transaction has been sent.*
+   docs/PERSONAL_AGENT_THREATS.md); and the third slice, the script for the
+   live run of shapes B and C, checked in its dry run (step p30-3d). No
+   transaction has been sent.*
 4. **The go or no-go document**, with a recommendation per shape, the new
    feature-universe row and, if the result supports it, the outline of a
    proposal that could be made upstream.

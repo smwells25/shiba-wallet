@@ -397,3 +397,112 @@ Chairperson before anything leaves the project.
       first given without its context (it applies to native ETH only),
       one wrong citation in a transcript line.
 
+
+- [x] Step p30-3d — THE PROTOTYPE, THIRD SLICE: THE LIVE-RUN SCRIPT FOR
+      SHAPES B AND C (plan step 3; 2026-12-19; this entry covers the
+      script and its dry run only; nothing was sent, no bundler was
+      contacted; the live run has its own entry).
+      WHAT: scripts/prototypes/personal-agent/live-run.mjs (2,708 lines)
+      and a third section in the prototype's README. The script runs,
+      with real operations on Ethereum Sepolia, the sequence the second
+      slice could only simulate: (1) pre-flight; (2) shape B, a payment
+      of 0.0001 test ETH by a throwaway Kernel v3.3 account for a mock
+      operation whose approval the account signed first, then x402's
+      transaction-proof binding over the real bundle transaction and the
+      facilitator's three checks; (3) shape C, the install of a mandate
+      (native transfer to one payee, at most 0.0001 per transfer, three
+      operations, one per 60 seconds, two hours, the app's default fee
+      budget) for a key the agent makes in memory; (4) a payment of
+      0.00005 by that key; (5) three attempts the mandate forbids (a
+      second operation in the same period, a transfer over the cap, a
+      transfer to another address); (6) one operation carrying two
+      transfers; (7) the owner's direct revoke as an ordinary
+      transaction, then one more session operation; (8) a sweep of what
+      is left to a named address; (9) a summary. Modes: plan (the
+      default, read-only), dry-run, live, revoke-only, sweep-only,
+      new-phrase, self-test.
+      THE GATES AND CAPS, each read by the CTO in the code: a live mode
+      needs the argument AND PERSONAL_AGENT_LIVE=1; the phrase file must
+      lie outside the secrets folder, the repository and every git work
+      tree and be unreadable by other users; the public test phrase and
+      any phrase that derives one of five addresses of the project's are
+      refused, so the dev phrase cannot be used; the node, the second
+      node and the bundler must all answer Ethereum Sepolia and the
+      bundler must list EntryPoint v0.7; the owner, the payee and the
+      other address must have no code. Value out of the account is
+      capped at 0.0005 test ETH for the run, fees at 0.00185, the fee
+      per gas at 0.1 gwei, and each send has a gas cap. The caps run
+      inside the engine's beforeSign hook; the signed operation is
+      captured before it is sent, its hash recomputed and its fee fields
+      compared with the quote printed, and exactly those bytes are sent.
+      A forbidden attempt that a bundler accepts stops the run. Every
+      receipt is re-read on the second node. Output and the results file
+      pass through a mask (secret-named environment values, the bundler
+      URL, the phrase, uuid shapes, the path of every URL).
+      PLAN'S FIGURES: the account needs 0.0023 test ETH (the value cap
+      plus nine sends at their gas caps and the fee ceiling), the owner
+      address 0.0001.
+      RESULT OF THE DRY RUN (every node read and bundler call answered
+      by eth_simulateV1 on the real node, with state overrides and a
+      stand-in bundler; the public test phrase): 30 of 30 expectations
+      met, 111 simulations. The payment deployed the account and the
+      payee received exactly 0.0001; the approval signed before
+      deployment verified through ERC-1271 after it; the binding's
+      signature fails ecrecover and passes isValidSignature, and fails
+      for a binding with ten times the amount; the script's encoding
+      reproduces the specification's test vector. The three forbidden
+      attempts were refused (AA22; AA23 with CallViolatesValueRule; AA23
+      with InvalidCallData). The batch of two was included and counted
+      as one operation. The direct revoke succeeded and the session
+      operation after it, attempted once the rate limit's next slot was
+      open, was refused with AA23 and not AA22. Value moved 0.00025 of
+      the 0.0005 cap; fees about 1.4e8 wei.
+      ONE OBSERVATION THAT IS REAL IN THE DRY RUN: neither keyless node
+      served a trace method. ethereum-sepolia-rpc.publicnode.com answers
+      -32601 to debug_traceTransaction, trace_transaction and
+      debug_traceCall; sepolia.gateway.tenderly.co answers -32005 "rate
+      limit exceeded" to them while it serves receipts. x402's check of
+      a native transfer made by an internal call needs a trace, so no
+      node used here lets a facilitator complete it.
+      VERIFIED BY THE CTO in a clean worktree at c4b93bf with the patch
+      applied (patch id 41fe409e…): the engine build; self-test, all 45
+      checks met; dry-run, all expectations met; the offline runner
+      without the bundle step, all green, engine 1,469 and app 13,086
+      across 71 suites. The CTO read the constants, the transports and
+      their method allow-lists, every gate, the fee quote and the
+      ledger, the sign-then-send path, the direct revoke, the sweep, the
+      whole sequence and the README's start-up and clean-up sections.
+      The five refused addresses already appear in tracked files.
+      ONE CHANGE BY THE CTO AFTER THE HAND-BACK: the pre-commit secret
+      scan refused one line of the script, a return statement whose
+      identifiers happen to be fourteen consecutive words of the BIP-39
+      word list (a false finding of the kind already put to the
+      Chairperson; the scan and its allow list are unchanged). The line
+      was split in two with no change of behaviour (patch id
+      79890574…), and the self-test (45) and the dry run (30 of 30, 111
+      simulations) were run again on the final file in the clean
+      worktree.
+      DECISIONS ON THE BUILDER'S ADDITIONS: the three extra modes are
+      kept. Transaction hashes and addresses are kept unmasked in the
+      results, as earlier records keep them (docs/phases/phase-28.md);
+      the masking rule of docs/agent-rules/SECRETS_AND_LIVE_SCRIPTS.md is
+      about dumps and screenshots that may show a secret, and a
+      transaction hash is a public fact.
+      NOT VERIFIED BY THE DRY RUN: everything about ZeroDev's bundler
+      (at which stage it refuses, whether it accepts the batch, its fee
+      floor, its estimates against the gas caps, inclusion times); the
+      real bundle transaction hash and trace answers for it; the sweep's
+      withdrawTo branch; revoke-only, sweep-only and new-phrase past
+      their gates on a real chain; the stop for a forbidden operation
+      that is accepted; the live eth_sendRawTransaction.
+      THE BUILDER'S SLIPS, all fixed before the patch: a self-test sum
+      that counted forbidden attempts as value moved; a mask token with
+      a space that garbled on a second pass; stand-in estimates large
+      enough to trip the fee budget; a simulated eth_estimateGas that
+      returned gas used, so the revoke ran out of gas; eth_simulateV1's
+      synthetic transfer logs counted as receipt logs; a README claim of
+      "about ten minutes" with nothing measured. One was a design flaw:
+      the session operation after the revoke was attempted before the
+      rate limit's next slot, so its refusal was the rate limit's and
+      proved nothing about the revoke; it now waits for the slot and the
+      run expects a refusal that is not AA22.

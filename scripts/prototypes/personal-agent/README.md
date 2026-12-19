@@ -342,3 +342,344 @@ first slice. Results go to `runs/` as with the first slice.
   simulated is well below what the block gas limit would allow.
 - Any facilitator implementation, any network other than Ethereum
   Sepolia, and any endpoint other than the one used.
+
+## The third slice: `live-run.mjs`
+
+The third slice runs shapes B and C for real, on Ethereum Sepolia, with a
+throwaway wallet and small amounts of native test ETH. It shows what the
+second slice's simulations could not: what ZeroDev's bundler accepts and
+refuses, its fee floor, real inclusion and real transaction hashes, and
+whether a public node serves the call traces that x402 needs for a payment
+made by a smart account.
+
+### The parties
+
+- The user's account is the Kernel v3.3 smart account at index 0 of a
+  throwaway BIP-39 phrase.
+- The owner is the regular address at index 0 of the same phrase. It signs
+  the account's own operations and sends the direct revoke of step 7.
+- The company's payee is the regular address at index 1 of the same phrase,
+  so every payment stays inside the throwaway wallet.
+- The "other address" of step 5 is the regular address at index 2. It must
+  receive nothing.
+- The agent's session key is generated in memory when step 3 starts. Only
+  its address reaches the wallet's functions. The key is never written to
+  any file, the results or the transcript, so it ends with the process.
+  Nobody can use the grant after the process ends, even though it stays
+  installed until it is revoked or expires.
+
+### The modes
+
+The first argument chooses the mode. Without one, the mode is `plan`.
+
+- `plan` reads the phrase file named by `MNEMONIC_FILE`. It prints the
+  addresses, what the account and the owner must hold and why, what they
+  hold now, and the funding commands for any shortfall. It reads the node's
+  current fee. It contacts no bundler, signs nothing and sends nothing. With
+  the public test phrase it prints a warning not to fund those addresses.
+- `dry-run` runs the whole sequence of the live mode for the public test
+  phrase, through the same code, against a simulated chain. Every node read
+  and every bundler call is answered by `eth_simulateV1` on the public
+  Sepolia node, with state overrides that give the account and the owner
+  exactly what `plan` says they need. The bundler is a stand-in: its
+  estimate and its inclusion are `handleOps` simulations, and the transcript
+  marks each such replacement with `[SIMULATED IN THE DRY RUN]`. The public
+  phrase's addresses at index 0 to 2 carry an EIP-7702 delegation on Sepolia,
+  set by someone else, so the dry run removes their code by override. The
+  dry run takes several minutes, because each read replays every simulated
+  block so far.
+- `live` runs the real sequence. It sends real operations.
+- `revoke-only <permission id>` sends only the owner's direct revoke of
+  step 7, for clean-up after an interrupted run. It needs no bundler.
+- `sweep-only` runs only the sweep of step 8, for clean-up after an
+  interrupted run. It needs the bundler and `SWEEP_TO`, and refuses an
+  undeployed account.
+- `new-phrase` writes a fresh random 12-word phrase to `MNEMONIC_FILE` with
+  mode 0600. It refuses an existing file, and it never prints the phrase.
+- `self-test` runs offline checks of the gates, the caps, the masking and
+  the classification of bundler refusals, with stub transports. It uses no
+  network, and the only files it writes are temporary ones that it deletes.
+
+### The gates
+
+`live`, `revoke-only` and `sweep-only` run only when both of these hold:
+the mode is given as the first argument, and `PERSONAL_AGENT_LIVE=1` is set.
+Any other value of `PERSONAL_AGENT_LIVE` except `0` is refused. Before
+anything is signed, these modes also refuse:
+
+- a `MNEMONIC_FILE` that is unset or missing; that lies in a folder named
+  `.dev-wallet`, before or after links are resolved; that lies inside this
+  repository or any other git work tree; that is not a regular file; or that
+  other users can read (it must be 0600);
+- a phrase that is not valid BIP-39 (its words are never printed);
+- the public test phrase (`abandon ... about`);
+- a phrase that derives one of the project's own wallets (the dev EOA, the
+  dev Kernel account, the subscriber, the emulator's Account 1 Kernel and
+  Account 4), so the dev phrase can never be used here;
+- an owner, payee or other address that has code;
+- a node, a second node or a bundler whose `eth_chainId` is not 11155111,
+  and a bundler that does not list EntryPoint v0.7;
+- a missing or malformed `SWEEP_TO`, the zero address, or the account
+  itself as `SWEEP_TO` (live and sweep-only);
+- a missing bundler (live and sweep-only).
+
+`plan` applies the same file checks. It allows the public test phrase, with
+the warning above.
+
+### The caps
+
+The script enforces these with its own arithmetic before every send. It
+refuses to sign anything that would break them.
+
+- **Value.** At most 0.0005 test ETH may leave the account other than to
+  `SWEEP_TO`. Only executed operations count. The run plans to move 0.00025:
+  0.0001 in step 2, 0.00005 in step 4, and 0.0001 in step 6 if the batch is
+  accepted. A forbidden operation that the bundler accepts stops the run, so
+  the most any path can move is 0.0003.
+- **Fee per gas.** No operation or transaction is signed with a
+  `maxFeePerGas` above 0.1 gwei.
+- **Gas per send.** The sum of an operation's signed gas limits may not
+  exceed: 2,000,000 for the payment that deploys the account, 6,000,000 for
+  the install, 1,500,000 for a session-key operation, 1,000,000 for the
+  sweep. The owner's revoke transaction may not exceed a gas limit of
+  500,000.
+- **Fee allowance.** Fees paid so far plus the new send's worst case (the
+  EntryPoint v0.7 required prefund for an operation; gas limit times
+  `maxFeePerGas` for a transaction) may not exceed 0.00185 test ETH. That
+  is every planned send at its gas cap and the fee ceiling.
+- **Funding.** From these, `plan` asks for 0.0023 test ETH in the account
+  (balance plus EntryPoint deposit) and 0.0001 in the owner address (two
+  revokes, one of them spare for `revoke-only`). Step 1 refuses to start
+  with less.
+
+### How the fee of a signed operation is held to the printed quote
+
+Each operation is built, estimated and signed in memory by the engine's
+`SmartAccountClient.sendCalls`. The caps run in its `beforeSign` hook, on
+the complete operation, before the signature. Its `beforeSend` hook
+captures the signed operation and stops the engine before submission, and
+the transport the engine is given refuses `eth_sendUserOperation` as a
+second guard. The script then:
+
+1. prints the operation's gas limits, its fee fields and its worst case;
+2. recomputes its userOpHash and checks that the signed fee fields equal
+   the quote;
+3. submits exactly that signed operation with `eth_sendUserOperation`;
+4. checks that the bundler answers the same userOpHash.
+
+Any change to a fee field would change the hash, so the fee fields of what
+is sent are the printed ones. The fee quote is the app's: the node's
+suggestion raised to twice the bundler's standard tier
+(`pimlico_getUserOperationGasPrice`), as `quoteFeesOverFloor` in
+`app/src/wallet/aa.ts` does. The owner's revoke is an EIP-1559 transaction
+at the node's suggestion. Its signed bytes are the bytes sent, and the
+node's answer must equal their hash.
+
+### Refusals, stops and records
+
+- A bundler's refusal is recorded word for word (masked), with its stage:
+  `estimate` for `eth_estimateUserOperationGas` and `send` for
+  `eth_sendUserOperation`. It is never retried with other parameters.
+- A node's "rate limit exceeded" answer to a read is retried with the same
+  parameters, up to five times with a growing wait. Sends and bundler calls
+  are never retried.
+- Anything unexpected stops the run and prints its state: what was sent,
+  whether the permission is installed, the account's and the owner's
+  balances, and the exact revoke and sweep commands. Examples: an operation
+  that does not execute; a forbidden operation that the bundler accepts; a
+  receipt that the second node does not confirm; a submission that gets no
+  answer, whose outcome is then unknown.
+- The nonce is read fresh for each operation, and each receipt is awaited
+  and re-read on the second node before the next step.
+- The results file in `runs/` is written after every step. It holds only
+  public facts: addresses, hashes, amounts, gas and the bundler's answers.
+  It never holds the phrase, a private key, the project id or the bundler's
+  address. Every printed and recorded text is masked: the project id, the
+  bundler URL, uuid-shaped strings and the path of every URL. Hashes and
+  addresses are kept, because the slice exists to record them.
+
+### The live sequence
+
+1. **Pre-flight.** Checks the chain ids of both nodes and the bundler, and
+   the Kernel v3.3 deployment. Checks that the factory's address for the
+   owner equals the local prediction and that no party address has code.
+   Reads the balances and checks them against what `plan` said. Records the
+   bundler's answers to `pimlico_getUserOperationGasPrice` and
+   `eth_maxPriorityFeePerGas`.
+2. **Shape B.**
+   - The step makes a mock operation with the first slice's schema
+     (operation id, revision, terms, summary) and the EIP-712 approval
+     digest. It signs the approval as the account (ERC-6492-wrapped,
+     because the account is not deployed yet).
+   - It checks that the payment matches the terms. One owner-signed
+     operation then deploys the account and pays 0.0001 test ETH to the
+     payee.
+   - After the payment, it checks the approval through ERC-1271.
+   - It builds x402's `transaction-proof` binding with the real bundle
+     transaction hash and signs it as the account. It verifies the
+     signature the facilitator's way: `ecrecover` (which cannot match a
+     contract), then `isValidSignature` at the latest block. A binding with
+     ten times the amount is refused.
+   - For the facilitator's third step, it shows that the receipt carries no
+     `Transfer` log for a native payment. It asks both nodes for
+     `debug_traceTransaction` (callTracer) and `trace_transaction` and
+     records their answers word for word. When a trace is served, it runs
+     the specification's frame rule on it.
+   - The specification's sentences on internal native transfers are quoted
+     and checked verbatim when the pinned x402 folder is present. Without
+     the folder they are printed unchecked, and the live run does not
+     depend on it.
+3. **Shape C.**
+   - The agent's key is made in memory. The agent's ERC-7715 request goes
+     through `grantToErc7715Request`, and the wallet maps it with
+     `grantFromErc7715Request`.
+   - The grant allows a plain native transfer to the payee only, at most
+     0.0001 test ETH per transfer. It allows one operation per 60 seconds,
+     three operations, and expires two hours after the install. Its fee
+     budget is `defaultFeeBudgetWei(3, fee)` of
+     `app/src/wallet/subscriptions.ts`, at the quoted fee.
+   - The first slot opens 120 seconds after the install is quoted. One
+     owner-signed operation installs the grant, and the step reads it back:
+     the four policies, the signer, the count, the next slot and the
+     budget.
+   - The step prints the `revoke-only` command for this permission before
+     the install is sent.
+4. **The agent pays 0.00005 test ETH** with a session-key operation, signed
+   without the wallet's local grant checks, so only the account enforces
+   the mandate. The step checks the payee's balance and the rate limit's
+   count.
+5. **Three forbidden attempts through the real bundler.**
+   - A second operation in the same period. It is attempted only when the
+     next slot is more than 25 seconds away; otherwise it is skipped with a
+     note.
+   - A transfer of 0.0001 test ETH plus 1 wei.
+   - A transfer to the other address.
+
+   Each must be refused at the estimate or at submission, and the answer is
+   recorded. The session nonce and the payee's and the other address's
+   balances must be unchanged afterwards.
+6. **After the period, one session operation with two transfers of 0.00005
+   test ETH.** The outcome is recorded either way. If it is included, the
+   transcript says that two transfers left in one operation under a
+   one-operation-per-period rule.
+7. **The direct revoke.** An ordinary transaction from the owner address
+   calls `uninstallValidation` on the account. The permission is read back
+   as not installed. One more session-key operation must then be refused.
+   It is attempted only after the slot that the rate limit would have
+   opened next, so that the rate limit's timing ("AA22 expired or not
+   due") cannot be the reason for the refusal.
+8. **The sweep.**
+   - One owner-signed operation withdraws the EntryPoint deposit (less a
+     bound on this operation's prefund and a margin) to `SWEEP_TO`, and
+     sends the balance (less the same) to `SWEEP_TO`.
+   - The margin is 10,000,000 gas at the quoted fee, so the bundler's
+     estimate still passes. The step prints what is left in the account
+     and in its deposit.
+   - If the sweep cannot be quoted, the step says how much is left and
+     where.
+9. **Summary.** Totals against the caps, and what was observed: the
+   bundler's answer to the batch, its fee floor, its refusals and their
+   stage, inclusion times, and trace support.
+
+The owner address keeps what it was funded with, less the revoke's fee.
+The script does not sweep the owner address. Its remainder is at most
+0.0001 test ETH.
+
+### How the CTO starts a live run
+
+The live run needs the bundler, which comes from `ZERODEV_PROJECT_ID` in
+`.dev-wallet/env`. So it runs from the main checkout's root, with the
+engine built at HEAD and `app/src` unedited, in the subshell of way 3 of
+`docs/agent-rules/SECRETS_AND_LIVE_SCRIPTS.md`.
+
+The phrase is NOT the dev phrase and needs no copy of it, so way 4's copy
+is not used. The script refuses the dev phrase in any case. The phrase is a
+throwaway made by `new-phrase` in the session scratchpad, deleted after the
+run like way 4's copy.
+
+Replace `<scratchpad>` with the session scratchpad's absolute path. First
+prefix `PATH` as AGENTS.md says. Then:
+
+```
+mkdir -m 700 <scratchpad>/p30-live
+MNEMONIC_FILE=<scratchpad>/p30-live/phrase node scripts/prototypes/personal-agent/live-run.mjs new-phrase
+node scripts/prototypes/personal-agent/live-run.mjs self-test
+node scripts/prototypes/personal-agent/live-run.mjs dry-run
+MNEMONIC_FILE=<scratchpad>/p30-live/phrase node scripts/prototypes/personal-agent/live-run.mjs plan
+```
+
+`plan` prints the two funding commands. Each one uses
+`scripts/testnet/fund.mjs`, which reads the dev phrase itself (way 2). Run
+each first with `FUND_DRY_RUN=1`, then without it, and run `plan` again
+until both shortfalls are 0:
+
+```
+TO=<the account> ETH=0.0023 FUND_DRY_RUN=1 node scripts/testnet/fund.mjs
+TO=<the account> ETH=0.0023 node scripts/testnet/fund.mjs
+TO=<the owner> ETH=0.0001 node scripts/testnet/fund.mjs
+```
+
+Then start the live run in ONE subshell that runs only this script and
+echoes no variable:
+
+```
+( set -a; . .dev-wallet/env; set +a; NODE_URL=https://ethereum-sepolia-rpc.publicnode.com NODE_URL_2=https://sepolia.gateway.tenderly.co PERSONAL_AGENT_LIVE=1 MNEMONIC_FILE=<scratchpad>/p30-live/phrase SWEEP_TO=<the dev EOA or another address of the project's> node scripts/prototypes/personal-agent/live-run.mjs live )
+```
+
+The node URLs are set after the environment file is read on purpose, so a
+keyed endpoint from that file cannot become a node here. `NODE_URL_2` must
+be a keyless public endpoint: the script prints its host and records it in
+the results. The bundler is taken exactly as `subscription-keeper.mjs`
+takes it: `BUNDLER_URL` if set, otherwise ZeroDev's Sepolia URL for
+`ZERODEV_PROJECT_ID`. A `BUNDLER_URL` for another chain is refused at
+step 1.
+
+The run waits about four minutes in all for rate-limit slots (120 seconds
+before the first, and one period of 60 seconds before each of steps 6 and
+7). On top of that comes the inclusion of seven user operations and one
+transaction. The dry run could not measure how long inclusion takes. When it ends, delete the phrase file:
+
+```
+rm <scratchpad>/p30-live/phrase
+```
+
+Keep the results file from `runs/`. It is git-ignored, and it holds only
+public facts.
+
+### How to clean up after an interrupted run
+
+The stop message prints the state and the exact commands.
+
+1. If the permission is installed, revoke it. The permission id is printed
+   in step 3, in the stop message and in the results file. This needs no
+   bundler, so no subshell:
+
+   ```
+   PERSONAL_AGENT_LIVE=1 MNEMONIC_FILE=<scratchpad>/p30-live/phrase node scripts/prototypes/personal-agent/live-run.mjs revoke-only <permission id>
+   ```
+
+   The agent's key ended with the interrupted process, so nobody can use
+   the grant meanwhile. It also expires by itself two hours after the
+   install. The revoke is tidiness, not a rescue.
+2. Sweep the account in the way-3 subshell:
+
+   ```
+   ( set -a; . .dev-wallet/env; set +a; NODE_URL=https://ethereum-sepolia-rpc.publicnode.com NODE_URL_2=https://sepolia.gateway.tenderly.co PERSONAL_AGENT_LIVE=1 MNEMONIC_FILE=<scratchpad>/p30-live/phrase SWEEP_TO=<address> node scripts/prototypes/personal-agent/live-run.mjs sweep-only )
+   ```
+
+3. If a submission got no answer, its outcome is unknown. Look up the
+   printed userOpHash or transaction hash on a block explorer before
+   anything else is sent.
+4. Delete the phrase file only when nothing is left to revoke or sweep.
+   Until then, it is the only key to the account.
+
+### Not verified by the third slice before its first live run
+
+The dry run exercises the script's own code paths, the engine, and the real
+contracts through simulation. It cannot show anything about the bundler:
+its estimate and submission rules, its fee floor, whether it accepts the
+batch of step 6, at which stage it refuses each forbidden operation, its
+inclusion times, and the real bundle transaction hash. It also cannot show
+whether a public node serves call traces for that real transaction: the dry
+run asks each node with someone else's recent transaction, and only learns
+whether each method is served at all. These are what the live run is for.

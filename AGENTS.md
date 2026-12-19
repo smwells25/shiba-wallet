@@ -368,3 +368,8 @@ Completed entries (full records in docs/phases/phase-30.md):
   capped transfers in ONE session operation; the fee drain and a fee of 0
   observed; Sepolia USDC moves funds on a deployed smart account's
   ERC-3009 signature; the owner's direct revoke works. THREATS section 12.
+- p30-3d, the third slice, the live-run script for shapes B and C
+  (live-run.mjs; plan is the default, live needs the argument and
+  PERSONAL_AGENT_LIVE=1, a throwaway phrase, Sepolia only, value and fee
+  caps). Dry run 30 of 30, self-test 45; NOTHING SENT in this entry. No
+  keyless node served a trace, which x402's native check needs.
