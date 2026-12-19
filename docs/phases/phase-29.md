@@ -1253,3 +1253,88 @@ Further decisions of the Chairperson on 2026-12-18:
       module sentences, header titles or constant maps; slice p29-N takes
       up the list above. The keyboard defect on Android is new and is
       taken up as slice p29-O.
+
+- [x] Slice p29-O — THE FOCUSED FIELD STAYS VISIBLE WHEN THE ANDROID
+      KEYBOARD OPENS (commit 15500d2; 43 files, +340 / −40: two new files,
+      app/src/components/ScrollView.tsx and keyboard-reveal.ts, a one- or
+      two-line import change in 40 screens and components, check-notes.mjs
+      246 → 260; no new dependency, no string, no app.json change; built
+      by one Opus agent on the emulator with the fix hot-loaded from
+      Metro's worktree, then verified by the CTO in the clean worktree on
+      5e889cd with --skip-bundle: apply 0 / 43 files, the staged patch id
+      86a75ae55fa2 equal to the agent's and to the one committed, engine
+      1,469, app 12,990 across 71 suites, lint 0/0, tsc clean, ALL GREEN;
+      the pre-commit scan clean; five hand mutants and ten in-suite
+      mutants caught by the agent; the CTO read both new files whole, the
+      Send import hunk and the start of the new checks, and found Metro's
+      worktree holding exactly the patch and no instrumentation left).
+      THE CAUSE IS NOT THE BANNER. Pass p29-emu2 guessed that the scroll
+      to the focused field leaves out the TESTNET banner's height. The
+      builder measured it: the banner is laid out below the navigator, so
+      a scroll view's frame already ends at the banner's top. When the
+      window resizes for the keyboard, a scroll view inside a native-stack
+      screen gets its new height in two steps, first 1,251 px (the whole
+      stack, the header still counted) and a moment later 1,104 px (the
+      real height under the 147 px header); both were logged on the
+      device. Android's own ScrollView.onSizeChanged (AOSP
+      android14-release, ScrollView.java 1794 to 1810, read at source)
+      starts a 250 ms smooth scroll that brings the focused field into the
+      first height, and at the second size change it acts only if the
+      field was visible at the old height, which part-way through the
+      animation it is not. The scroll ends with the field 147 px below the
+      visible area. The figures match exactly (start 320 px, target 793
+      px, the logged final offset). It is a race: the same form was
+      sometimes fine and sometimes covered. That the two-step height comes
+      from react-native-screens 4.26.2 sizing the screen from a state
+      update (Screen.kt onLayout, updateState) is the builder's inference
+      from the sources; the two heights are measured. THE FIX. The app has
+      its own ScrollView. On iOS and web the export is React Native's
+      ScrollView itself (Platform.OS), so nothing changes there and the
+      props of slice p29-B pass through. On Android it chains onLayout:
+      when the scroll view's layout changes while a text field has focus
+      it waits 350 ms, measures the field against the scroll view
+      (measureLayout, which fails, and so skips, a field in another scroll
+      view) and both in the window, and calls scrollTo only if the pure
+      function keyboardRevealOffset says the field is not fully visible (8
+      dp margin, half a dp of tolerance). It adds no style or padding. THE
+      CHECKS (check-notes.mjs): the rule on the measured Settings values
+      and five other cases, the bounds of the wait and the margin, a pin
+      of the component, and a sweep that fails if any file under App.tsx,
+      src, src/screens or src/components takes ScrollView from
+      react-native or renders one without the app's import. SEEN ON THE
+      EMULATOR (Expo Go, Gboard, no value typed, nothing saved): the field
+      fully visible, and the action button reachable by dragging, in
+      Settings "New account name", the account rename, Import a private
+      key, Tokens, Solana tokens, Price alerts, Contacts, Wallet handle,
+      Prove ownership, Recover an account, Spending limits, the Guardians
+      request field, Send's amount, the session grant, Staking and the
+      WalletConnect pairing field; Send's recipient and Bridge's amount
+      still fine; with the keyboard closed, the ends of Home and Price
+      alerts and Settings' frame and content height unchanged. Four of the
+      "before" measurements used a temporary switch back to React Native's
+      ScrollView, not the literal old commit. NOT VERIFIED, AND THE FIRST
+      MATTERS: 1. A development or release build. Expo's keyboard guide
+      says "On Android, Expo apps are edge-to-edge, so the window no
+      longer resizes for the keyboard"; Expo Go here does resize. In a
+      build the defect may look different (the keyboard over the field and
+      the banner), and a fix that waits for a layout change would then do
+      nothing. Nothing was built. 2. A real phone, a keyboard other than
+      Gboard, TalkBack. 3. iOS after the change (argued from the Platform
+      branch and its pin, not run). 4. A field inside nested vertical
+      scroll views. 5. Watch an address, the multisig record field, Swap,
+      Lend, cold signing, the Browser's address field, ApproveRecovery,
+      OwnerRotation, the Guardians set-up form and SolanaTokenSend were
+      not measured; they use the same component. A DEFECT FOUND AND NOT
+      FIXED, there before this slice: Home → Apps → Manage connections →
+      focus the pairing field → close the keyboard → back to Home leaves
+      Home's screen frame 136 px short, a white strip above the banner,
+      until a reload (this is probably the blank band pass p29-emu2 saw on
+      Home; Home is a FlatList, which this slice does not touch). BUILDER
+      SLIPS: temporary logging in three files, removed; four reloads of
+      the app, each followed by a keyguard read and an unlock; a
+      background scroll loop in Settings whose stop pattern never matched,
+      after which every kept dump was checked and none shows the Danger
+      zone or an endpoint field open for editing. END STATE: the input
+      method restored, Home, Account 1, Ethereum Sepolia, nothing saved;
+      the emulator, caffeinate and Metro running, Metro's worktree at
+      cd6f99f with this slice's patch staged.

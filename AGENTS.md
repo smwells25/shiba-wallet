@@ -409,14 +409,19 @@ Completed entries (full records in docs/phases/phase-29.md):
   "Aprobado" lines seen; 22 groups of English the scan cannot see (header
   titles, module sentences, constant maps). Slices p29-N and p29-O follow.
 
+- p29-O, the Android keyboard, commit 15500d2: the app's own ScrollView
+  (app/src/components/ScrollView.tsx) brings the focused field back into
+  view on Android; the cause was a two-step resize, not the banner. Seen
+  in Expo Go in 16 forms. App 12,990 across 71 suites. Unverified: a
+  development or release build, where the window may not resize at all.
+
 Decided by the Chairperson on 2026-12-18 for item 2: the "earlier
 operation still waiting" guard first and on its own; parallel sends on
 the Send screen only; a cap of four waiting operations per account; no
 on-phone queue and no paid cancel in the first version.
 
-Still to do in this phase: slice p29-O (the Android keyboard covering the
-focused field), slice p29-N (the English that pass p29-emu2 found), one
-short emulator pass to see both; item 6.
+Still to do in this phase: slice p29-N (the English that pass p29-emu2
+found), one short emulator pass to see it; item 6.
 Open for the CTO's proposal to the Chairperson: a notice on every
 smart-account confirm, not only Send, when the operation takes a dropped
 one's place.
