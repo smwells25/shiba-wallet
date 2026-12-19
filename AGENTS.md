@@ -397,13 +397,19 @@ Completed entries (full records in docs/phases/phase-29.md):
   3,585 in all). App 12,976 across 71 suites. Open: a short list of
   module sentences and the 55 pinned literals are still English.
 
+- p29-emu1, the money paths on the emulator, 2026-12-19, 12 live Sepolia
+  operations, no code: seen, the margin and ten sends not refused, the
+  "Approved" stage, the first app send on lane 1, the revoke sentence, no
+  stale cards, the switcher hint. Not seen: two operations waiting at
+  once. Found: the USDC-fee Review fails when the charge rounds to 0.
+
 Decided by the Chairperson on 2026-12-18 for item 2: the "earlier
 operation still waiting" guard first and on its own; parallel sends on
 the Send screen only; a cap of four waiting operations per account; no
 on-phone queue and no paid cancel in the first version.
 
-Still to do in this phase: one
-Android emulator pass for everything not yet seen on a device; item 6.
+Still to do in this phase: a second Android emulator pass (the forms and
+the Spanish screens; pass p29-emu1 covered the money paths); item 6.
 Open for the CTO's proposal to the Chairperson: a notice on every
 smart-account confirm, not only Send, when the operation takes a dropped
 one's place.

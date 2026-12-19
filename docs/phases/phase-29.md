@@ -944,3 +944,133 @@ Further decisions of the Chairperson on 2026-12-18:
       runner on a new unmigrated literal in app/src/screens or
       app/src/components. The scan does not see module-built sentences,
       so the list of those above is kept by hand.
+
+- [x] Pass p29-emu1 — THE MONEY PATHS OF PHASE 29 ON THE ANDROID EMULATOR
+      (2026-12-19, about 00:35 to 02:05 local time; one Opus driver; the
+      app at cd6f99f in Expo Go on the AVD "shiba", the real wallet,
+      Ethereum Sepolia; no code change; 12 live operations, all
+      succeeded; evidence in the scratchpad folder p29-emu1, 295 files,
+      the dumps and logs masked). WHAT THE CTO CHECKED ITSELF: the quoted
+      sentences below against the kept screen dumps (the margin sentence,
+      the "alongside" line, both delegation sentences, the USDC refusal);
+      the fee arithmetic; and, from a public Sepolia RPC with no key, the
+      EntryPoint's getNonce for the Kernel account 0xD31c…D8FA (key 0:
+      next sequence 52; key 1: next sequence 1; keys 2 and 3: 0) and
+      Account 2 (no code, transaction count 9). The rest is the driver's
+      report.
+
+      ITEM 1 (a), THE FEE MARGIN: SEEN. The Review of a self-paid send
+      of 0.00001 test ETH to Burn showed "MAX NETWORK FEE (BUNDLER
+      ESTIMATE)" 0.000000000017298198 test ETH and, below it, "Worst
+      case at 0.000000054 gwei max fee × 320337 gas: the gas limits from
+      the bundler’s estimate (317165 gas) plus a 1% margin (3172 gas) in
+      case the estimate moves slightly before signing. Nothing above this
+      amount is ever signed. The margin is not part of the signed
+      operation, so it is never charged." The figures agree (317,165 + 1
+      per cent rounded up = 320,337; × 54 wei = 17,298,198 wei). The send
+      went through after the fingerprint (actual cost 5,690,432 wei), and
+      so did the nine later smart-account sends: none was refused for fee
+      growth, which is finding 1 of p28-emu5 not recurring in ten sends.
+      NOT VERIFIED: the signed limits against the displayed fee (the
+      handleOps calldata was not decoded); the cold-signing summary.
+
+      ITEM 1 (b), THE BUSY LINES: SEEN on two recorded sends (screen
+      recording, scene-change frames; each duration is an upper bound).
+      "Checking the bundler’s gas estimate before asking you to approve…"
+      about 1.8 s; "Running the last checks, then waiting for your
+      approval on this device; nothing has been signed." about 0.15 s,
+      then the fingerprint prompt; after the prompt that line stayed at
+      most 0.42 s and 0.25 s (it was about 15 s in p28-emu5); then
+      "Approved. Preparing your signing key; this can take several
+      seconds. Nothing has been signed yet." about 20.0 s and 18.6 s;
+      then "Signing and submitting to the bundler…" about 3.7 s; then
+      the result view. The EIP-7702 upgrade and revoke have no "Approved"
+      stage, as designed (delegation is not among p29-A's 18 sites). NOT
+      SEEN: the line on Lend, subscriptions, the multisig, WalletConnect;
+      TalkBack.
+
+      ITEM 2, THE GUARD AND PARALLEL SENDS: PARTLY SEEN. ZeroDev's bundler
+      included each operation 1 to 9 s after submission and a Review takes
+      2 to 5 s to load, so the driver staged a second Send form through
+      the documented payment deep link (a deviation from the brief, which
+      said to open Send again) and reached it as the first send's signing
+      began. On the fifth attempt the second Review showed "An earlier
+      operation from this account is still waiting to be included. This
+      one goes out alongside it, and either of them may be included
+      first.", with the higher gas of the self-funded case (490,466 gas
+      plus the margin; "The smart account pays its own gas from its own
+      balance.") and no EntryPoint-deposit row. Approved about 70 s later,
+      it went out on NONCE KEY 1, sequence 0, and succeeded (operation
+      0xb80702cb…, transaction 0x374f4bdc…, block 12367878): the first
+      send from the app on root lane 1, and the CTO's getNonce reading
+      agrees. The first operation had been included long before, so two
+      operations were never waiting at once. The next send went back to
+      key 0. Every send made after the previous one was included behaved
+      as a first send (no "alongside" line, the deposit row present, key
+      0, sequences 43 to 51 in order). NOT SEEN: two to four operations
+      waiting at once, the refused fifth, two pending cards side by side,
+      Max and the set-aside note beside a waiting operation, the guard's
+      refusal on a path that takes no lane, a dropped operation. The
+      driver could not reach these by hand on Sepolia.
+
+      ITEM 1 (c), THE REVOKE CONFIRM: SEEN. Account 2 was upgraded with
+      "Upgrade now with a transaction" (transaction 0xa5a56c14…, type
+      0x04, 59,393 gas, "Included — status: Upgraded to Kernel v3.3") and
+      revoked (0x4268b781…, 19,816 gas, "Included — status: Regular
+      account (no code)"). The upgrade confirm still says "…this
+      transaction installs code at your address…"; the revoke confirm now
+      says "No pre-flight simulation: this transaction removes the code
+      at your address before its call runs, and a simulation would run
+      against the code that is there now, so it could not show what
+      removing it does. The transaction sends 0 ETH to yourself; only the
+      network fee is spent." Account 2 ends as it started.
+
+      ITEM 1 (d): SEEN. No "Pending on this phone" card on Home or
+      Activity on Ethereum Sepolia after the sends, including the eight
+      whose screens were left before their receipt, and none on Arbitrum
+      Sepolia (looked at only; nothing was sent there, so the
+      settle-on-receipt path is not tested there). The account switcher's
+      "More accounts below — scroll the list." shows before scrolling and
+      is gone once the list is at its end, by a slow drag and by a fling.
+
+      FINDINGS. 1. On Ethereum Sepolia the "Pay the network fee in USDC"
+      Review always fails with "The quote could not be prepared. The
+      paymaster approval must be a positive amount", with or without a
+      waiting operation. The cause as read in the source by the CTO, not
+      shown by a run: at a max fee of 54 to 76 wei per gas the bound of
+      erc7677MaxTokenCharge is less than one unit of USDC and comes out
+      as 0, token-gas.ts keeps 0 after the headroom, and
+      erc7677TokenApproveCall (packages/chains-evm/src/
+      erc7677-token-paymaster.ts) refuses an approval of 0. It needs a
+      near-zero gas price, so a main network would not show it; the
+      message is not one a user can act on. Open. 2. The waiting state
+      of parallel sends is almost unreachable by hand on Sepolia with
+      this bundler; seeing four at once needs a scripted or slowed
+      bundler. Open. 3. Max with nothing waiting leaves about one
+      worst-case fee out although the Review says the deposit covers the
+      fee. This is as designed (the comment on maxAaSend in
+      app/src/wallet/aa.ts: the deposit is deliberately not added, it
+      stays as the reserve). No change. 4. The "alongside" line is fixed
+      when the quote is made: it was still shown, and the send still
+      took lane 1, 70 s after the first operation had been included.
+      That matches the design (a quote's lane is never switched) but the
+      sentence is out of date on screen. Open, small. 5. During the 18
+      to 20 s "Approved. Preparing your signing key…" stage the
+      JavaScript thread does not answer: taps and a deep link sent then
+      were handled only afterwards. Known cost of deriving the key in
+      Expo Go; whether a release build is as slow was not measured.
+
+      THE DRIVER'S SLIPS AND DEVIATIONS: Expo Go showed a stale "Failed
+      to compile" screen at the start and was force-stopped once (Metro
+      was serving the bundle; it was not restarted); taps queued during
+      the frozen stage landed on the wrong screen twice, harmlessly; an
+      Activity row opened Chrome, the wallet auto-locked in the
+      background and was unlocked after a keyguard read; Settings was
+      scrolled once into the App PIN text (read only) and to Developer →
+      Test network for the look at Arbitrum Sepolia; a public RPC was
+      queried from the Mac. SPENT: 0.0001 test ETH to Burn plus fees; 12
+      of the 16 allowed operations; 14 fingerprint prompts, none
+      cancelled. END STATE: Home, Account 1, Ethereum Sepolia, language
+      System (English), auto-lock 1 min, screen protection off, Account 2
+      a regular account with no code; the emulator, caffeinate and Metro
+      left running.
