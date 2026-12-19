@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // One command for every automated check in the repository: the engine build
-// and its vitest suites, every app script suite, the app's lint and
+// and its vitest suites, every app and repository suite, the app's lint and
 // typecheck, and an Android bundle export as a smoke test. Used by
 // `npm test` at the repository root and by .github/workflows/ci.yml.
 //
@@ -17,9 +17,9 @@
 //   --mode live     For a developer machine: also runs the live-only suites,
 //                   passes --live to the suites that support it, and leaves
 //                   .dev-wallet visible so keyed live sections run.
-//   --only          Comma-separated subset of: engine, app, lint, typecheck,
-//                   bundle. The engine build always runs first because every
-//                   app step consumes the built packages.
+//   --only          Comma-separated subset of: engine, app, repo, lint,
+//                   typecheck, bundle. The engine build always runs first
+//                   because every app and repo step consumes the built packages.
 //   --skip-bundle   Skip the `expo export` smoke test (same as setting
 //                   SHIBA_CI_SKIP_BUNDLE=1).
 //   --verbose       Stream every step's output instead of only showing the
@@ -43,13 +43,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { APP_SCRIPTS } from './suites.mjs';
+import { APP_SCRIPTS, REPO_SCRIPTS } from './suites.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const APP = path.join(ROOT, 'app');
 const GUARD = path.join(ROOT, 'scripts', 'ci', 'offline-guard.mjs');
 const ENGINE_PACKAGES = ['core', 'chains-evm', 'chains-utxo', 'chains-solana', 'prices'];
-const GROUPS = ['engine', 'app', 'lint', 'typecheck', 'bundle'];
+const GROUPS = ['engine', 'app', 'repo', 'lint', 'typecheck', 'bundle'];
 
 // Per-step timeouts. They are generous (a full local run takes under two
 // minutes); SHIBA_CI_TIMEOUT_SCALE multiplies all of them, e.g. 2 for a slow
@@ -264,6 +264,13 @@ function checkSuiteTable() {
     if (missing.length) console.error(`scripts/ci/suites.mjs lists scripts that do not exist: ${missing.join(', ')}`);
     process.exit(2);
   }
+  const absent = Object.keys(REPO_SCRIPTS).filter((f) => !fs.existsSync(path.join(ROOT, f)));
+  const unknownKind = Object.entries(REPO_SCRIPTS).filter(([, info]) => !['offline', 'live'].includes(info.kind) || info.summary !== 'counts');
+  if (absent.length || unknownKind.length) {
+    if (absent.length) console.error(`scripts/ci/suites.mjs lists repository suites that do not exist: ${absent.join(', ')}`);
+    if (unknownKind.length) console.error(`Repository suites must be kind offline or live with summary counts: ${unknownKind.map(([f]) => f).join(', ')}`);
+    process.exit(2);
+  }
 }
 
 function buildPlan(options) {
@@ -315,6 +322,26 @@ function buildPlan(options) {
         cwd: APP,
         timeoutMs: TIMEOUTS.suite,
         parse: info.summary === 'counts' ? 'counts' : 'exit',
+        guarded: offline,
+      });
+    }
+  }
+
+  if (want('repo')) {
+    for (const [file, info] of Object.entries(REPO_SCRIPTS)) {
+      const name = `repo: ${file.replace(/\.mjs$/, '')}`;
+      if (info.kind === 'live' && offline) {
+        steps.push({ name, group: 'repo', skip: 'live-only suite (run with --mode live)' });
+        continue;
+      }
+      steps.push({
+        name,
+        group: 'repo',
+        command: process.execPath,
+        args: [file],
+        cwd: ROOT,
+        timeoutMs: TIMEOUTS.suite,
+        parse: 'counts',
         guarded: offline,
       });
     }
@@ -450,7 +477,7 @@ console.log(`Shiba Wallet CI runner — mode: ${options.mode.toUpperCase()}, Nod
 console.log(`Repository: ${ROOT}`);
 console.log(`Step logs:  ${logsDir}`);
 if (options.mode === 'offline') {
-  console.log('Offline guard: network (non-loopback) and .dev-wallet are blocked for engine tests and app suites.');
+  console.log('Offline guard: network (non-loopback) and .dev-wallet are blocked for engine tests, app suites and repo suites.');
 }
 console.log('');
 
@@ -538,6 +565,9 @@ if (results.some((r) => r.step.group === 'app')) console.log(
   `  app suites:    ${sum('app', 'passed')} passed, ${sum('app', 'failed')} failed across ${ran('app')} suites` +
     `${skipped.some((r) => r.step.group === 'app') ? ` (${skipped.filter((r) => r.step.group === 'app').length} live-only skipped)` : ''}`,
 );
+if (results.some((r) => r.step.group === 'repo')) {
+  console.log(`  repo suites:   ${sum('repo', 'passed')} passed, ${sum('repo', 'failed')} failed across ${ran('repo')} suites`);
+}
 console.log(`  steps:         ${results.length - failed.length - skipped.length} passed, ${failed.length} failed, ${skipped.length} skipped`);
 console.log(`  wall time:     ${fmtSeconds(Date.now() - runStarted)}`);
 console.log(`  logs:          ${logsDir}`);

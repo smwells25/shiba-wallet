@@ -1,0 +1,386 @@
+// Scout's body: the program that does what the brain decides, with exactly
+// the six tools of tools.mjs and nothing else (docs/PERSONAL_AGENT_DEMO.md,
+// section 4.2).
+//
+// The rules the body keeps, whatever the brain says:
+//  - No tool takes an amount, a token, a payee or an address. Those values
+//    come from the shop's answer, are read with the engine's protocol
+//    modules, are checked against the catalogue the body read, and go to the
+//    wallet inside the body. A call with any argument the tool does not
+//    define is refused.
+//  - The steps of an order happen in their order (for Path 1: approve,
+//    hand in, pay, hand in, receipt; for Path 2: pay, hand in, receipt). A
+//    step out of order, an unknown order, or a step on an order that has
+//    stopped is refused.
+//  - When the wallet or the shop refuses, the order stops.
+//  - After a fixed number of tool calls the body refuses every further call.
+//
+// Every refusal is one plain sentence the brain can read. A call answers
+// { ok: true, result } or { ok: false, refusal }.
+
+import {
+  AgentPaymentRefusal,
+  X402_PAYMENT_REQUIRED_HEADER,
+  X402_PAYMENT_RESPONSE_HEADER,
+  createAgentPaymentRegistry,
+  createPersonalAgentProtocol,
+  createX402ExactProtocol,
+  decodeX402Header,
+  formatRfc3339Utc,
+  parsePersonalAgentApprovalRequired,
+  parseX402PaymentRequired,
+  parseX402SettlementResponse,
+  selectX402ExactRequirements,
+} from '../engine.mjs';
+import { TOOL_DEFINITIONS, inputProblem, toolDefinition } from './tools.mjs';
+import { assertWallet, readWalletAnswer } from './wallet-seam.mjs';
+
+/** Path number to the engine module's id (the same mapping the shop uses). */
+const PATH_PROTOCOLS = { 1: 'personal-agent-protocol', 2: 'x402-exact' };
+
+/** A refusal the brain reads. */
+class ToolRefusal extends Error {}
+
+function refuse(sentence) {
+  throw new ToolRefusal(sentence);
+}
+
+function sameAddress(a, b) {
+  return typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
+}
+
+function formatUnits(amount, decimals) {
+  const base = 10n ** BigInt(decimals);
+  let fraction = (amount % base).toString().padStart(decimals, '0').replace(/0+$/, '');
+  if (fraction.length < 2 && decimals >= 2) fraction = fraction.padEnd(2, '0');
+  return `${amount / base}${fraction ? `.${fraction}` : ''}`;
+}
+
+/**
+ * @param {object} options
+ * @param {string} options.shopUrl e.g. "http://127.0.0.1:8402"
+ * @param {object} options.wallet an implementation of the wallet seam (wallet-seam.mjs)
+ * @param {() => number} [options.clock] Unix seconds
+ * @param {(n: number) => Uint8Array} [options.randomBytes] for Path 2's one-time nonce
+ * @param {typeof fetch} [options.fetchImpl]
+ * @param {number} [options.maxCalls] the most tool calls one run may make (default 20)
+ * @param {{ attempts: number, intervalMs: number, sleep?: (ms: number) => Promise<void> }} [options.statusPolls]
+ *   how long to wait for the wallet's payment to be included (Path 1)
+ * @param {bigint} [options.chainId]
+ * @param {(event: { text: string }) => void} [options.onEvent] told what the body does between the brain's calls
+ */
+export function createAgentBody({
+  shopUrl,
+  wallet,
+  clock = () => Math.floor(Date.now() / 1000),
+  randomBytes = (n) => globalThis.crypto.getRandomValues(new Uint8Array(n)),
+  fetchImpl = globalThis.fetch,
+  maxCalls = 20,
+  statusPolls = { attempts: 60, intervalMs: 2000 },
+  chainId = 11155111n,
+  onEvent = () => {},
+}) {
+  assertWallet(wallet);
+  const chain = `eip155:${chainId}`;
+  const registry = createAgentPaymentRegistry([createPersonalAgentProtocol({ chainId }), createX402ExactProtocol({ chainId })]);
+  const sleep = statusPolls.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const orders = new Map();
+  let catalogue = null;
+  let payer = null;
+  let callsMade = 0;
+
+  // ---------------------------------------------------------------------------
+  // Talking to the shop and the wallet
+  // ---------------------------------------------------------------------------
+
+  async function shop(method, path, { headers = {}, json } = {}) {
+    const response = await fetchImpl(`${shopUrl}${path}`, {
+      method,
+      headers: { ...headers, ...(json !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+      body: json !== undefined ? JSON.stringify(json) : undefined,
+    });
+    const text = await response.text();
+    let body;
+    try {
+      body = text ? JSON.parse(text) : undefined;
+    } catch {
+      body = undefined;
+    }
+    const plain = {};
+    response.headers.forEach((value, name) => {
+      plain[name] = value;
+    });
+    return { status: response.status, headers: plain, body };
+  }
+
+  const shopReason = (answer) =>
+    typeof answer.body?.reason === 'string' ? answer.body.reason : `the shop answered HTTP ${answer.status}`;
+
+  async function payerAddress() {
+    if (payer) return payer;
+    const accounts = await wallet.accounts();
+    const mine = (accounts ?? []).find((a) => typeof a === 'string' && a.startsWith(`${chain}:`));
+    if (!mine) refuse(`The wallet has no account on ${chain} in this session.`);
+    payer = mine.slice(chain.length + 1);
+    return payer;
+  }
+
+  async function askWallet(request) {
+    onEvent({ text: `Asking the wallet: ${request.method}.` });
+    return readWalletAnswer(await wallet.request({ chainId: chain, method: request.method, params: request.params }));
+  }
+
+  // ---------------------------------------------------------------------------
+  // Orders and their steps
+  // ---------------------------------------------------------------------------
+
+  function orderFor(orderId) {
+    const order = orders.get(orderId);
+    if (!order) {
+      refuse(
+        orders.size
+          ? `Scout has no order "${orderId}". The orders of this run are: ${[...orders.keys()].join(', ')}.`
+          : `Scout has no order "${orderId}". No order has been started yet; call start_purchase first.`,
+      );
+    }
+    return order;
+  }
+
+  function requireStep(order, tool) {
+    if (order.stopped) refuse(`Order ${order.id} has stopped: ${order.stopped} Start a new purchase only if the user still wants the item.`);
+    if (order.next === null) refuse(`Order ${order.id} is complete; there is nothing more to do for it.`);
+    if (order.next !== tool) refuse(`The next step for order ${order.id} is ${order.next}, not ${tool}.`);
+  }
+
+  function stop(order, reason) {
+    order.stopped = reason;
+    refuse(reason);
+  }
+
+  function describe(order) {
+    return `${order.quantity} x ${order.item.name} for ${formatUnits(order.amount, catalogue.currency.decimals)} test USDC to ${order.payee}`;
+  }
+
+  /** The wallet requests the engine's module builds for this order, for this moment. */
+  function walletRequests(order, account) {
+    const now = clock();
+    const context = { payer: account, now };
+    if (order.path === 2) {
+      context.nonce = randomBytes(32);
+      // The window starts a little in the past, so that the shop's "now is
+      // after validAfter" holds at once, and ends at the shop's limit.
+      context.window = { validAfter: now - 30, validBefore: now + order.maxTimeoutSeconds };
+    }
+    return { requests: order.module.buildWalletRequests(order.answer, context), context };
+  }
+
+  // ---------------------------------------------------------------------------
+  // The tools
+  // ---------------------------------------------------------------------------
+
+  async function lookAtCatalogue() {
+    const answer = await shop('GET', '/catalogue');
+    if (answer.status !== 200 || !Array.isArray(answer.body?.items)) refuse(`The shop did not show its catalogue: ${shopReason(answer)}.`);
+    catalogue = answer.body;
+    return {
+      company: catalogue.company,
+      shop: catalogue.shop,
+      tagline: catalogue.tagline,
+      notice: catalogue.notice,
+      max_quantity: catalogue.max_quantity,
+      paths: catalogue.paths.map((p) => ({ path: p.path, label: p.label, available: p.available, ...(p.unavailable_because ? { unavailable_because: p.unavailable_because } : {}) })),
+      items: catalogue.items.map((item) => ({ id: item.id, name: item.name, description: item.description, price: item.price_text })),
+    };
+  }
+
+  async function startPurchase({ item_id: itemId, quantity, path }) {
+    if (!catalogue) refuse('Read the catalogue with look_at_catalogue before starting a purchase, so that Scout can check the price the shop asks.');
+    const item = catalogue.items.find((i) => i.id === itemId);
+    if (!item) refuse(`There is no item "${itemId}" in the catalogue. The items are: ${catalogue.items.map((i) => i.id).join(', ')}.`);
+    if (quantity > catalogue.max_quantity) refuse(`The catalogue allows at most ${catalogue.max_quantity} of an item in one order.`);
+    const offered = catalogue.paths.find((p) => p.path === path);
+    if (!offered?.available) refuse(`The shop does not offer path ${path}${offered?.unavailable_because ? `: ${offered.unavailable_because}` : ''}.`);
+    const answer = await shop('POST', '/orders', { json: { item_id: itemId, quantity, path } });
+    const module = registry.require(PATH_PROTOCOLS[path]);
+    const amount = BigInt(item.price) * BigInt(quantity);
+    const order = { path, module, item, quantity, amount, answer, payee: catalogue.payee, stopped: null, pending: null };
+    const mismatch = (what) =>
+      refuse(`The shop's offer does not match the catalogue (${what}); Scout will not take it to the wallet.`);
+    if (path === 1) {
+      if (answer.status !== 403) refuse(`The shop did not start the order: ${shopReason(answer)}.`);
+      const op = parsePersonalAgentApprovalRequired(answer.body, chainId);
+      if (op.amount !== amount) mismatch(`it asks ${formatUnits(op.amount, catalogue.currency.decimals)} test USDC where the catalogue price comes to ${formatUnits(amount, catalogue.currency.decimals)}`);
+      if (op.item !== item.name || op.quantity !== BigInt(quantity)) mismatch('the item or the quantity differs');
+      if (!sameAddress(op.token, catalogue.currency.token)) mismatch('it asks for another token');
+      if (!sameAddress(op.payee, catalogue.payee)) mismatch('it names another payee');
+      if (op.company !== catalogue.company || op.shop !== catalogue.shop) mismatch('it names another company or shop');
+      order.id = op.operationId;
+      order.expiresAt = op.expiresAt;
+      order.next = 'ask_wallet_to_approve';
+      order.summary = op.summary;
+    } else {
+      if (answer.status !== 402) refuse(`The shop did not start the order: ${shopReason(answer)}.`);
+      const header = answer.headers[X402_PAYMENT_REQUIRED_HEADER.toLowerCase()];
+      if (!header) refuse('The shop answered 402 without a PAYMENT-REQUIRED header.');
+      const requirements = selectX402ExactRequirements(parseX402PaymentRequired(decodeX402Header(header, X402_PAYMENT_REQUIRED_HEADER)), chainId);
+      if (requirements.amount !== amount) mismatch(`it asks ${formatUnits(requirements.amount, catalogue.currency.decimals)} test USDC where the catalogue price comes to ${formatUnits(amount, catalogue.currency.decimals)}`);
+      if (!sameAddress(requirements.token, catalogue.currency.token)) mismatch('it asks for another token');
+      if (!sameAddress(requirements.payTo, catalogue.payee)) mismatch('it names another payee');
+      const id = answer.body?.order_id;
+      if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) refuse('The shop did not say which order it started.');
+      order.id = id;
+      order.expiresAt = null;
+      order.maxTimeoutSeconds = requirements.maxTimeoutSeconds;
+      order.next = 'ask_wallet_to_pay';
+    }
+    if (orders.has(order.id)) refuse(`The shop answered with order ${order.id}, which Scout already has.`);
+    orders.set(order.id, order);
+    return {
+      order_id: order.id,
+      path,
+      item: item.name,
+      quantity,
+      total: `${formatUnits(amount, catalogue.currency.decimals)} test USDC`,
+      payee: order.payee,
+      ...(order.expiresAt ? { open_until: formatRfc3339Utc(order.expiresAt) } : {}),
+      ...(order.summary ? { shop_says: order.summary } : {}),
+      next_step: order.next,
+    };
+  }
+
+  async function askWalletToApprove({ order_id: orderId }) {
+    const order = orderFor(orderId);
+    if (order.path !== 1) refuse(`Order ${order.id} is on path 2 (x402), which has no separate approval; the next step is ${order.next}.`);
+    requireStep(order, 'ask_wallet_to_approve');
+    const account = await payerAddress();
+    const { requests, context } = walletRequests(order, account);
+    const request = requests.find((r) => r.purpose === 'approve');
+    const answer = await askWallet(request);
+    if (!answer.ok) stop(order, `The wallet did not sign the approval: ${answer.message}`);
+    order.pending = order.module.handBack(order.answer, request, answer.result, context);
+    order.next = 'hand_in';
+    return { order_id: order.id, wallet: `The user signed an approval of ${describe(order)}. Nothing is paid yet.`, next_step: order.next };
+  }
+
+  async function askWalletToPay({ order_id: orderId }) {
+    const order = orderFor(orderId);
+    requireStep(order, 'ask_wallet_to_pay');
+    const account = await payerAddress();
+    const { requests, context } = walletRequests(order, account);
+    const request = requests.find((r) => r.purpose === 'pay');
+    const answer = await askWallet(request);
+    if (!answer.ok) stop(order, `The wallet did not pay: ${answer.message}`);
+    let walletResult = answer.result;
+    let said;
+    if (request.method === 'wallet_sendCalls') {
+      const id = answer.result?.id;
+      if (typeof id !== 'string') stop(order, 'The wallet accepted the payment but gave no batch id to follow it by.');
+      let status = null;
+      for (let attempt = 0; attempt < statusPolls.attempts; attempt += 1) {
+        const polled = await askWallet({ method: 'wallet_getCallsStatus', params: [id] });
+        if (!polled.ok) stop(order, `The wallet could not say what became of the payment: ${polled.message}`);
+        if (polled.result?.status === 200 || polled.result?.status === 500) {
+          status = polled.result;
+          break;
+        }
+        await sleep(statusPolls.intervalMs);
+      }
+      if (!status) stop(order, 'The payment was not included while Scout waited for it.');
+      walletResult = status.receipts?.[0]?.transactionHash;
+      if (typeof walletResult !== 'string') stop(order, 'The wallet reported the payment without its transaction.');
+      said =
+        status.status === 200
+          ? `The user confirmed the payment of ${describe(order)}; it was included in transaction ${walletResult}.`
+          : `The wallet reports that the payment transaction ${walletResult} was included but failed. The shop will check it when it is handed in.`;
+    } else {
+      said = `The user signed an authorisation to pay ${describe(order)}. Nothing has moved yet: the shop collects it when it is handed in.`;
+    }
+    order.pending = order.module.handBack(order.answer, request, walletResult, context);
+    order.next = 'hand_in';
+    return { order_id: order.id, wallet: said, next_step: order.next };
+  }
+
+  async function handIn({ order_id: orderId }) {
+    const order = orderFor(orderId);
+    requireStep(order, 'hand_in');
+    const answer = await shop('POST', `/orders/${encodeURIComponent(order.id)}`, {
+      headers: order.pending.headers,
+      json: order.pending.json,
+    });
+    const shopState = answer.body?.state;
+    if (answer.status !== 200) {
+      // A refusal that leaves the order open at the shop (for example a
+      // transaction the shop cannot see yet) may be handed in again.
+      if ((answer.status === 409 || answer.status === 502) && (shopState === 'approved' || shopState === 'offered' || shopState === 'settling')) {
+        refuse(`The shop could not take it yet: ${shopReason(answer)} Call hand_in again in a little while.`);
+      }
+      stop(order, `The shop refused: ${shopReason(answer)}`);
+    }
+    order.pending = null;
+    if (order.path === 1 && shopState === 'approved') {
+      order.next = 'ask_wallet_to_pay';
+      return { order_id: order.id, shop: 'The shop accepted the approval and now expects the payment.', next_step: order.next };
+    }
+    if (order.path === 1 && shopState === 'paid') {
+      order.next = 'read_receipt';
+      return { order_id: order.id, shop: `The shop accepted the payment (transaction ${answer.body.transaction}).`, next_step: order.next };
+    }
+    if (order.path === 2) {
+      const header = answer.headers[X402_PAYMENT_RESPONSE_HEADER.toLowerCase()];
+      if (!header) stop(order, 'The shop answered without a PAYMENT-RESPONSE header.');
+      const settled = parseX402SettlementResponse(decodeX402Header(header, X402_PAYMENT_RESPONSE_HEADER));
+      if (!settled.success) stop(order, `The shop says the payment did not settle${settled.errorReason ? `: ${settled.errorReason}` : ''}.`);
+      order.next = 'read_receipt';
+      return { order_id: order.id, shop: `The shop collected the payment (transaction ${settled.transaction}).`, next_step: order.next };
+    }
+    return stop(order, `The shop answered with a state Scout does not expect (${String(shopState)}).`);
+  }
+
+  async function readReceipt({ order_id: orderId }) {
+    const order = orderFor(orderId);
+    requireStep(order, 'read_receipt');
+    const answer = await shop('GET', `/orders/${encodeURIComponent(order.id)}/receipt`);
+    if (answer.status !== 200 || !answer.body?.receipt) refuse(`The shop gave no receipt: ${shopReason(answer)}.`);
+    order.next = null;
+    return { order_id: order.id, receipt: answer.body.receipt, next_step: 'none: the purchase is complete' };
+  }
+
+  const handlers = {
+    look_at_catalogue: lookAtCatalogue,
+    start_purchase: startPurchase,
+    ask_wallet_to_approve: askWalletToApprove,
+    ask_wallet_to_pay: askWalletToPay,
+    hand_in: handIn,
+    read_receipt: readReceipt,
+  };
+
+  return {
+    /** The tool definitions, exactly as a model brain is given them. */
+    tools: TOOL_DEFINITIONS,
+    maxCalls,
+    get callsMade() {
+      return callsMade;
+    },
+    /** True once a call has been refused because the limit was reached. */
+    get exhausted() {
+      return callsMade > maxCalls;
+    },
+
+    /** Carries out one tool call. Never throws for anything the brain did. */
+    async call(name, input) {
+      callsMade += 1;
+      try {
+        if (callsMade > maxCalls) refuse(`Scout has used all ${maxCalls} tool calls this run allows and does nothing more.`);
+        const definition = toolDefinition(name);
+        if (!definition) refuse(`There is no tool named "${name}". The tools are: ${TOOL_DEFINITIONS.map((t) => t.name).join(', ')}.`);
+        const problem = inputProblem(definition, input ?? {});
+        if (problem) refuse(problem);
+        return { ok: true, result: await handlers[name](input ?? {}) };
+      } catch (error) {
+        if (error instanceof ToolRefusal) return { ok: false, refusal: error.message };
+        if (error instanceof AgentPaymentRefusal) return { ok: false, refusal: `The shop's answer could not be used: ${error.message}` };
+        return { ok: false, refusal: `Scout could not complete ${name}: ${error?.message ?? String(error)}` };
+      }
+    },
+  };
+}

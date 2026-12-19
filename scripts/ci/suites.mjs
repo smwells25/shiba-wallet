@@ -170,3 +170,21 @@ export const APP_SCRIPTS = {
   // check-notifications.mjs, which compares the checked-in file with it.
   'make-notification-icon.mjs': { kind: 'helper' },
 };
+
+// Suites outside app/scripts, run by the runner's "repo" group: each path is
+// relative to the repository root and runs with the root as its working
+// directory, under the offline guard in offline mode. The runner refuses to
+// start when a listed file does not exist. Only the kinds 'offline' and
+// 'live' are understood here, and only summary 'counts'.
+export const REPO_SCRIPTS = {
+  // Phase 31 step 6b: the static check that every removable module can be
+  // removed (its places imported or named only inside its marked blocks).
+  // Not part of any module: it stays, and must pass, after a removal.
+  'scripts/ci/check-removable-modules.mjs': { kind: 'offline', summary: 'counts' },
+  // demo:agent-purchase begin
+  // Phase 31 step 6b: the shop and Scout with the stand-in wallet and chain,
+  // over HTTP on 127.0.0.1 (no other network), and Scout's body and tools.
+  'demo/agent-purchase/checks/check-agent-purchase.mjs': { kind: 'offline', summary: 'counts' },
+  'demo/agent-purchase/checks/check-agent-body.mjs': { kind: 'offline', summary: 'counts' },
+  // demo:agent-purchase end
+};

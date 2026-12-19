@@ -88,7 +88,7 @@ is missing it refuses the commit instead of skipping the scan.
 
 | Command | What it runs |
 |---|---|
-| `npm test` | Everything, offline: engine build and vitest (five packages), every offline app suite, `expo lint` with zero warnings allowed, the app's `tsc --noEmit`, and `expo export --platform android` as a bundle smoke test. This is what CI runs. |
+| `npm test` | Everything, offline: engine build and vitest (five packages), every offline app suite, the repository suites (listed in `REPO_SCRIPTS` in `scripts/ci/suites.mjs` and run from the repository root), `expo lint` with zero warnings allowed, the app's `tsc --noEmit`, and `expo export --platform android` as a bundle smoke test. This is what CI runs. |
 | `npm run test:live` | The same plus the live suites and live sections (read-only requests to public endpoints, and to keyed endpoints when `.dev-wallet/env` provides the keys). Developer machines only. |
 | `npm run test:engine` | Engine build and vitest only. |
 | `npm run test:app` | Engine build and the app script suites only. |
@@ -100,8 +100,8 @@ All of these call `scripts/ci/run.mjs`; pass extra options after `--`, for
 example `npm test -- --skip-bundle --verbose`. Options:
 
 - `--mode offline|live` (default offline)
-- `--only engine,app,lint,typecheck,bundle` (the engine build always runs
-  first)
+- `--only engine,app,repo,lint,typecheck,bundle` (the engine build always
+  runs first)
 - `--skip-bundle`, or `SHIBA_CI_SKIP_BUNDLE=1`, to leave out the export
 - `--verbose` to stream every step's output
 - `--logs-dir <dir>` to keep each step's full output somewhere specific
