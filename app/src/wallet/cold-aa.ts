@@ -87,6 +87,8 @@ import {
 import { formatUnits } from './balances.ts';
 import { createQrPartCodec, type QrPartScan, type QrPartScanResult } from './qr-parts.ts';
 import { COLD_SIGN_QR_MAX_PARTS, COLD_SIGN_QR_PART_MAX_BYTES } from './cold-signing.ts';
+// The string accessor (phase 29 item 5, slice p29-M): only the caption shown under a code goes through it.
+import { t } from '../i18n/index.ts';
 // Pure data with no imports (see its file comment).
 import { evmProfileByCaip2 } from '../config/evm-chain.ts';
 import {
@@ -136,7 +138,9 @@ export const COLD_AA_REQUEST_CAPTION = 'Smart-account signing request';
 
 /** "Smart-account signing request — part i of N" (the caption alone for one code). */
 export function coldAaQrPartCaption(index: number, total: number): string {
-  return total > 1 ? `${COLD_AA_REQUEST_CAPTION} — part ${index + 1} of ${total}` : COLD_AA_REQUEST_CAPTION;
+  // A part caption through the string table (slice p29-M; in English exactly the caption built here before); a
+  // single caption is the constant, which the screen translates itself.
+  return total > 1 ? t('multisig.qr.partCaption', { caption: t('coldAa.requestCaption'), n: index + 1, total }) : COLD_AA_REQUEST_CAPTION;
 }
 
 function refusePastedPart(text: string): void {

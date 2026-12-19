@@ -114,6 +114,16 @@ import * as PTX from '../src/wallet/period-text.ts';
 import * as BRM from '../src/wallet/bridge.ts';
 // Pass p28-emu2: the account switcher's spoken label (wallet/accounts.ts) and the stand-in sentence (wallet/aa.ts).
 import * as ACC from '../src/wallet/accounts.ts';
+// Phase 29 item 5, slice p29-M: the wallet modules whose screen-only sentences now go through the table.
+import * as M_REC from '../src/wallet/recovery.ts';
+import * as M_INH from '../src/wallet/inheritance.ts';
+import * as M_APR from '../src/wallet/approvals.ts';
+import * as M_PA from '../src/wallet/price-alerts.ts';
+import * as M_PRICES from '../src/wallet/prices.ts';
+import * as M_PROOF from '../src/wallet/proof.ts';
+import * as M_PK from '../src/wallet/passkeys.ts';
+import * as M_CS from '../src/wallet/cold-signing.ts';
+import * as M_CA from '../src/wallet/cold-aa.ts';
 
 // The golden cases below replay dates through config/dates.ts
 // localDateLabel, which labels a timestamp in the LOCAL calendar by design, so
@@ -1084,6 +1094,76 @@ function oldSpoken(visible) {
         'accounts.switcher.labelWatchOnlyMultisig': [oldSwitcher(acct(true, true)), ACC.accountSwitcherLabel(acct(true, true))],
       };
     })(),
+    // Slice p29-M (base 2598fe4): the sentences of the wallet modules (and two notes of the Approvals screen) that
+    // were assembled from parts, each built exactly as the 2598fe4 code built it, beside the migrated function's
+    // answer (English).
+    ...(() => {
+      const addr = ['0x1111111111111111111111111111111111111111', '0x2222222222222222222222222222222222222222', '0x3333333333333333333333333333333333333333'];
+      const set = (weights, threshold, delaySeconds) => ({ guardians: weights.map((w, i) => ({ address: addr[i], weight: w })), threshold, delaySeconds });
+      const oldWeaker = (r) => `That is fewer than the ${r} guardian${r === 1 ? '' : 's'} your threshold needs for a recovery: the ` +
+        'deployed guardian contract lets the last signature repeat an earlier signer, so the heaviest ' +
+        'member of a group counts twice. No wallet setting can change this.';
+      const oldRecovery = (s) => {
+        const r = M_REC.describeGuardianExposure(s).exposure.recoveryMinimumGuardians;
+        const total = s.guardians.reduce((sum, g) => sum + g.weight, 0);
+        return `Replacing your key needs ${r} guardian${r === 1 ? '' : 's'} (threshold ${s.threshold} of total ` +
+          `weight ${total}). ` +
+          (s.delaySeconds > 0
+            ? `They approve on-chain first; the change can execute ${M_REC.formatDuration(s.delaySeconds)} later, ` +
+              'and until it executes you can veto it from this wallet.'
+            : 'With no delay this happens in one operation and you cannot veto it.');
+      };
+      const oldPending = (approvedWeight, threshold) => {
+        const weight = threshold !== null ? `approved weight ${approvedWeight} of ${threshold}` : `approved weight ${approvedWeight}`;
+        return `Pending: not approved on-chain yet (${weight}). You can veto it.`;
+      };
+      const ongoing = { status: 'ongoing', approvedWeight: 1, validAfter: 0, passed: false };
+      const oldCoverage = (result) => {
+        const start = result.startsAtInstall
+          ? `from block ${result.startBlock} (when the heirs were installed)`
+          : `from block ${result.startBlock} (the first check; earlier blocks were not scanned)`;
+        const last = result.scannedTo !== null ? ` This check read blocks ${result.scannedFrom}–${result.scannedTo}.` : '';
+        const left =
+          result.remainingBlocks > 0n
+            ? ` ${result.remainingBlocks} newer block${result.remainingBlocks === 1n ? ' is' : 's are'} not scanned yet: check again to continue.`
+            : ' Every block up to the latest one has been scanned.';
+        return `Scanning ${start}.${last}${left} Only approvals sent directly to the guardian contract are found.`;
+      };
+      const cov = (startsAtInstall, read, remainingBlocks) => ({ startBlock: 9000100n, startsAtInstall, remainingBlocks,
+        scannedFrom: read ? 9000100n : null, scannedTo: read ? 9000159n : null });
+      const coverage = (c) => [oldCoverage(c), M_INH.takeoverCoverageText(c)];
+      const oldSpam = (n) => `${n} collection${n === 1 ? '' : 's'} flagged as spam ` + 'by the NFT indexer were not checked.';
+      const oldRule = (alert, symbol) => `${symbol} ${alert.direction} ${M_PA.thresholdText(alert.threshold)}`;
+      const NOW = 1_790_000_000_000;
+      const oldState = (alert, symbol, nowMs) => {
+        const next =
+          `the next time ${symbol} crosses ${M_PA.thresholdText(alert.threshold)} after first moving back ` +
+          `${M_PA.PRICE_ALERT_REARM_PERCENT.toString()}% to the other side`;
+        return alert.firedAt !== undefined
+          ? `Fired ${M_PRICES.describeAge(Math.max(60_000, nowMs - alert.firedAt))} at ${M_PA.priceText(alert.firedPrice)}; it fires again ${next}.`
+          : `The price was already past this alert when you set it; it fires ${next}.`;
+      };
+      const tripped = (o) => ({ id: 'a1', assetId: 'x', direction: 'above', threshold: '2500', state: 'tripped', createdAt: 0, ...o });
+      return {
+        'recovery.exposure.weakerThanRecovery': [oldWeaker(3), M_REC.describeGuardianExposure(set([1, 1, 1], 3, 3600)).weaker],
+        'recovery.exposure.needsOneGuardian': [oldRecovery(set([1], 1, 86_400)), M_REC.describeGuardianExposure(set([1], 1, 86_400)).recovery],
+        'recovery.exposure.needsGuardians': [oldRecovery(set([1, 1, 1], 3, 0)), M_REC.describeGuardianExposure(set([1, 1, 1], 3, 0)).recovery],
+        'recovery.proposal.pendingOfThreshold': [oldPending(1, 3), M_REC.proposalStatusText(ongoing, 3, 1_800_000_000)],
+        'recovery.proposal.pendingWeightOnly': [oldPending(1, null), M_REC.proposalStatusText(ongoing, null, 1_800_000_000)],
+        'inherit.coverage.fromInstallBlock': coverage(cov(true, false, 0n)),
+        'inherit.coverage.fromFirstCheckBlock': coverage(cov(false, true, 1n)),
+        'inherit.coverage.newerBlockUnscanned': coverage(cov(true, true, 1n)),
+        'inherit.coverage.newerBlocksUnscanned': coverage(cov(false, false, 1234n)),
+        'inherit.coverage.everyBlockScanned': coverage(cov(false, true, 0n)),
+        'inherit.coverage.directApprovalsOnly': coverage(cov(true, true, 1234n)),
+        'approvals.note.spamCollectionSkipped': [oldSpam(1), I.t('approvals.note.spamCollectionSkipped', { count: 1 })],
+        'approvals.note.spamCollectionsSkipped': [oldSpam(4), I.t('approvals.note.spamCollectionsSkipped', { count: 4 })],
+        'priceAlerts.rule.aboveThreshold': [oldRule({ direction: 'above', threshold: '3000' }, 'ETH'), M_PA.alertRuleText({ direction: 'above', threshold: '3000' }, 'ETH')],
+        'priceAlerts.rule.belowThreshold': [oldRule({ direction: 'below', threshold: '0.5' }, 'ETH'), M_PA.alertRuleText({ direction: 'below', threshold: '0.5' }, 'ETH')],
+        'priceAlerts.state.firedWillFireAgain': [oldState(tripped({ firedAt: NOW - 3_600_000, firedPrice: '2505.97' }), 'ETH', NOW), M_PA.alertStateText(tripped({ firedAt: NOW - 3_600_000, firedPrice: '2505.97' }), 'ETH', NOW)],
+        'priceAlerts.state.alreadyPastWhenSet': [oldState(tripped({}), 'ETH', NOW), M_PA.alertStateText(tripped({}), 'ETH', NOW)],
+      };
+    })(),
   };
   const bad = Object.entries(old).filter(([, [a, b]]) => a !== b).map(([id, [a, b]]) => `${id}: ${a} ≠ ${b}`);
   check(`the ${Object.keys(old).length} composites assemble to exactly the old text`, bad.length === 0, bad.join('; '));
@@ -1187,6 +1267,15 @@ for (const [id, mod, name] of P29L_CONSTANT_SOURCES) {
   const value = (await import(`../src/${mod}`))[exported];
   P29L_CONSTANTS[id] = index === undefined ? value : value?.[Number(index)];
 }
+
+// Slice p29-M: the entries whose English a screen shows from an exported constant of a wallet or config module.
+const P29M_CONSTANT_SOURCES = [
+  ['approvals.note.nftIndexerMissing', 'wallet/approvals.ts', 'NFT_UNCONFIGURED_NOTE'],
+  ['network.failure.noAnswerSentence', 'config/endpoint-probe.ts', 'NO_ANSWER_SENTENCE'],
+  ['network.failure.endpointErrorAnswer', 'config/endpoint-probe.ts', 'ENDPOINT_ERROR_ANSWER_SENTENCE'],
+];
+const P29M_CONSTANTS = {};
+for (const [id, mod, name] of P29M_CONSTANT_SOURCES) P29M_CONSTANTS[id] = (await import(`../src/${mod}`))[name];
 
 // The pinned constants of the wallet modules (the older suites read these).
 const CONSTANTS = {
@@ -1392,6 +1481,7 @@ const CONSTANTS = {
   'spl.devnetHint': SPLT.SPL_DEVNET_HINT, 'spl.mintInvalid': SPLT.SPL_MINT_ADDRESS_INVALID,
   ...P29K_CONSTANTS,
   ...P29L_CONSTANTS,
+  ...P29M_CONSTANTS,
 };
 {
   const bad = Object.entries(CONSTANTS).filter(([id, v]) => en[id] !== v).map(([id, v]) => `${id}: ${JSON.stringify(en[id])} ≠ ${JSON.stringify(v)}`);
@@ -1876,7 +1966,13 @@ function caught4(name, wasCaught) {
   check(`mutant caught: ${name}`, wasCaught);
 }
 const GOLDEN = JSON.parse(read('scripts/fixtures/i18n-fourth-pass-golden.json'));
-const GOLDEN_FNS = { wei: (x) => `${x} wei`, payee: (a) => (a.startsWith('0x69') ? 'Payee' : null) };
+const GOLDEN_FNS = {
+  wei: (x) => `${x} wei`,
+  payee: (a) => (a.startsWith('0x69') ? 'Payee' : null),
+  // Slice p29-M: the labels a guardian or heir set is shown with (a label the user typed, or none).
+  labelAlice: (a) => (a.toLowerCase().startsWith('0x1111') ? 'Alice' : null),
+  labelAll: (a) => ({ '0x11': 'Alice', '0x22': 'Bob', '0x33': 'Carol' })[a.toLowerCase().slice(0, 4)] ?? null,
+};
 function goldenArg(v) {
   if (Array.isArray(v)) return v.map(goldenArg);
   if (v && typeof v === 'object') {
@@ -2939,6 +3035,241 @@ function caughtL(name, wasCaught) {
 }
 check(`slice p29-L: at least five mutants of its own, all caught (${P29L_CAUGHT} of ${P29L_MUTANTS})`, P29L_MUTANTS >= 5 && P29L_CAUGHT === P29L_MUTANTS);
 
+// ---------------------------------------------------------------------------
+console.log('check-i18n: phase 29 item 5, slice p29-M — the Spanish sweep, third part (the sentences built inside the wallet modules)');
+// ---------------------------------------------------------------------------
+// The sentences that wallet modules build and return, and that a screen only shows (the guardian and heir exposure
+// warnings, the proposal and takeover status lines, the takeover check's coverage sentence and notes, the Approvals
+// screen's notes, the passkey status, the subscription's permission-id line, the cold-signing part captions, the
+// ownership-proof refusals, the price-alert rule and status lines, and the wallet's own two network-failure
+// details), recorded from 2598fe4 in the fixture (base "2598fe4"). Their English is proven byte for byte by the
+// fixture checks above (literals whole, templates by their static parts, composites assembled the old way) and,
+// call by call, by scripts/fixtures/i18n-p29m-golden.json, recorded from the 2598fe4 modules and replayed here.
+// The texts these modules store, share or notify stay English in every language: the fired price alert (the inbox
+// stores it), the proof's shareable text and its verify note, the stale-price marker (the gains report exports
+// it), the plain network-failure description, and everything wallet/recovery.ts builds (it does not import the
+// accessor; its screen-only sentences moved to wallet/recovery-text.ts).
+let P29M_MUTANTS = 0;
+let P29M_CAUGHT = 0;
+function caughtM(name, wasCaught) {
+  P29M_MUTANTS += 1;
+  if (wasCaught) P29M_CAUGHT += 1;
+  check(`mutant caught (slice p29-M): ${name}`, wasCaught);
+}
+// The size of slice p29-M's block: the ids recorded from 2598fe4, and how many are literals, templates and composites.
+const P29M_COUNT = 63;
+const P29M_KINDS = '24,22,17';
+// Existing entries the slice reuses (their English is unchanged and proven by their own records).
+const P29M_REUSED = ['upgrade.statusUnknown', 'multisig.qr.partCaption', 'activity.time.minAgo', 'activity.time.hoursAgo', 'coldAa.requestCaption'];
+const GOLDEN_M = JSON.parse(read('scripts/fixtures/i18n-p29m-golden.json'));
+const P29M_MODULES = {
+  'wallet/recovery.ts': M_REC, 'wallet/inheritance.ts': M_INH, 'wallet/approvals.ts': M_APR, 'wallet/subscriptions.ts': subsMod,
+  'wallet/passkeys.ts': M_PK, 'wallet/cold-signing.ts': M_CS, 'wallet/cold-aa.ts': M_CA, 'wallet/proof.ts': M_PROOF, 'wallet/price-alerts.ts': M_PA,
+};
+// Golden cases whose text is the same in both languages: the stored fired-alert text, the status of a view without a
+// state (it repeats the view's own text), and a single cold-signing caption (the screen translates it itself).
+const sameInSpanishM = (c) => c.fn === 'firedAlertText' || (c.fn === 'takeoverStatusText' && c.args[0].state === null) ||
+  ((c.fn === 'coldSignQrPartCaption' || c.fn === 'coldAaQrPartCaption') && c.args[c.args.length - 1] === 1);
+{
+  const P29M = ['literal', 'template', 'composite'].flatMap((s) => Object.entries(FIXTURE[s]).filter(([, f]) => f.base === '2598fe4').map(([id]) => id));
+  const kinds = ['literal', 'template', 'composite'].map((s) => P29M.filter((id) => FIXTURE[s][id]).length);
+  const ph = (x) => (String(x).match(/\{[A-Za-z][A-Za-z0-9]*\}/g) ?? []).sort().join(',');
+  const draftOk = (e, sp, id) => typeof e[id] === 'string' && typeof sp[id] === 'string' && sp[id].trim() !== '' && sp[id] !== e[id] && ph(sp[id]) === ph(e[id]);
+  check(`slice p29-M: ${P29M.length} ids recorded from 2598fe4 (${kinds[0]} literals, ${kinds[1]} templates, ${kinds[2]} composites), each with a Spanish draft that differs from the English and keeps its placeholders`,
+    P29M.length === P29M_COUNT && kinds.join() === P29M_KINDS && P29M.every((id) => draftOk(en, es, id)), P29M.filter((id) => !draftOk(en, es, id)).join(', '));
+  check('slice p29-M: none of them is listed as new or as changed (each English is the text the app showed at 2598fe4), and the reused entries are older records',
+    !P29M.some((id) => FIXTURE.new.includes(id) || id in (FIXTURE.changed ?? {})) &&
+      P29M_REUSED.every((id) => id in en && !P29M.includes(id) && ['literal', 'template', 'composite'].some((s) => FIXTURE[s][id] && FIXTURE[s][id].base !== '2598fe4')));
+  // No id ends in a single common word (the pre-commit secret scan matched such a fixture line in slice p29-L).
+  const COMMON_LAST = /^(subscription|permissions|policies|signer|account|grant|session|chain|owner|status|note|text|title|body|label)$/;
+  check('slice p29-M: every id ends in a specific name, never a single common word', P29M.every((id) => !COMMON_LAST.test(id.split('.').pop())),
+    P29M.filter((id) => COMMON_LAST.test(id.split('.').pop())).join(', '));
+  const constantsOk = (table) => P29M_CONSTANT_SOURCES.every(([id]) => P29M.includes(id) && typeof P29M_CONSTANTS[id] === 'string' && P29M_CONSTANTS[id] === table[id]);
+  check(`slice p29-M: the ${P29M_CONSTANT_SOURCES.length} entries shown from an exported constant equal that constant`, constantsOk(en));
+  const enSrcM = read('src/i18n/en.ts');
+  const esSrcM = read('src/i18n/es.ts');
+  const blockM = (src) => {
+    const b = src.lastIndexOf('// ---- BEGIN slice p29-M');
+    const e = src.lastIndexOf('// ---- END slice p29-M ----');
+    return b > 0 && e > b && b > src.lastIndexOf('// ---- END slice p29-L ----') &&
+      P29M.every((id) => { const at = src.indexOf(`  '${id}':`); return at > b && at < e; }) &&
+      ONLY_BLOCKS_THEN_CLOSE.test(src.slice(src.indexOf('\n', e) + 1));
+  };
+  check('slice p29-M: all of them in one delimited block at the end of each table, after the p29-L block', blockM(enSrcM) && blockM(esSrcM));
+
+  // The golden cases: the 2598fe4 English of every migrated function, call by call (and of firedAlertText, which
+  // is not migrated), replayed in English.
+  const goldenBad = await goldenProblems(GOLDEN_M.cases, P29M_MODULES);
+  const fnsM = new Set(GOLDEN_M.cases.map((c) => `${c.module} ${c.fn}`));
+  check(`slice p29-M: the golden cases (${GOLDEN_M.cases.length}, recorded from the 2598fe4 modules): 14 functions give exactly the English they gave there`,
+    GOLDEN_M.base === '2598fe4' && GOLDEN_M.cases.length === 97 && fnsM.size === 14 && goldenBad.length === 0, goldenBad.slice(0, 3).join('; '));
+  // The same cases with Spanish active: every screen-only line comes out in Spanish (it differs from the English
+  // and keeps every address, amount, name and number of the English), and the stored fired-alert text stays English.
+  const spanishCases = await (async () => {
+    I.setActiveLanguage('es');
+    try {
+      return GOLDEN_M.cases.map((c) => ({ c, out: P29M_MODULES[c.module][c.fn](...goldenArg(c.args)) }));
+    } finally {
+      I.setActiveLanguage('en');
+    }
+  })();
+  const flat = (v) => (typeof v === 'string' ? v : v && typeof v === 'object' ? [v.reason, v.signing, v.weaker, v.recovery].filter((x) => typeof x === 'string').join(' ') : '');
+  // The parts that must survive translation: addresses, labels, amounts and every number of the English line.
+  const kept = (english) => (english.match(/0x[0-9a-fA-F]{8,}|\$[0-9][0-9,.]*|\b(?:Alice|Bob|Carol|ETH|USDC|WETH|Base Sepolia|Ethereum Sepolia|app\.example(?::8443)?)\b|[0-9][0-9,.]*/g) ?? []);
+  const spanishBad = spanishCases.filter(({ c, out }) => {
+    const e = flat(c.out);
+    const s = flat(out);
+    if (sameInSpanishM(c)) return s !== e;
+    return s === e || !kept(e).every((k) => s.includes(k));
+  });
+  check('slice p29-M: with Spanish active every screen-only case comes out in Spanish and keeps every address, label, amount and number, while the stored fired-alert text and the untranslated captions stay as they were',
+    spanishBad.length === 0 && spanishCases.length === GOLDEN_M.cases.length, spanishBad.slice(0, 2).map(({ c, out }) => `${c.fn}: ${goldenSer(out).slice(0, 160)}`).join('; '));
+  // The security warnings, exact in Spanish (the drafts the report lists side by side with the English).
+  const ex = (() => {
+    I.setActiveLanguage('es');
+    try {
+      const pair = { guardians: [{ address: '0x1111111111111111111111111111111111111111', weight: 1 }, { address: '0x2222222222222222222222222222222222222222', weight: 1 }], threshold: 2, delaySeconds: 3600 };
+      const g = M_REC.describeGuardianExposure(pair, GOLDEN_FNS.labelAll);
+      return {
+        g,
+        heir: M_INH.describeHeirExposure({ guardians: [{ address: '0x1111111111111111111111111111111111111111', weight: 1 }], threshold: 1, delaySeconds: 600 }, GOLDEN_FNS.labelAll),
+        takeover: M_INH.takeoverStatusText({ hash: '0x', newOwner: null, state: { status: 'approved', approvedWeight: 1, validAfter: 1_000_600, passed: true }, error: null, secondsUntilValid: null, canVeto: true, text: '' }, 1_000_000),
+        proposal: M_REC.proposalStatusText({ status: 'approved', approvedWeight: 2, validAfter: 1_003_600, passed: true }, 2, 1_000_000),
+      };
+    } finally {
+      I.setActiveLanguage('en');
+    }
+  })();
+  check('slice p29-M: in Spanish the guardian exposure warning keeps every condition ("UN SOLO guardián", "sin demora y sin veto", the names; "Son menos que los 2 guardianes", "cuenta dos veces", "Ningún ajuste"; the threshold and the veto during the delay)',
+    ex.g.signing === 'UN SOLO guardián puede firmar mensajes como esta cuenta de inmediato, sin demora y sin veto: puede hacerlo cualquier guardián que tenga al menos la mitad del peso del umbral; aquí, Alice (0x1111111111111111111111111111111111111111), Bob (0x2222222222222222222222222222222222222222).' &&
+      ex.g.weaker === 'Son menos que los 2 guardianes que tu umbral exige para una recuperación: el contrato de guardianes desplegado permite que la última firma repita a un firmante anterior, así que el miembro de mayor peso de un grupo cuenta dos veces. Ningún ajuste de la billetera puede cambiar esto.' &&
+      ex.g.recovery === 'Reemplazar tu clave requiere 2 guardianes (umbral 2 de un peso total de 2). Primero los guardianes lo aprueban en la cadena; el cambio puede ejecutarse 1 h después y, hasta que se ejecute, puedes vetarlo desde esta billetera.',
+    JSON.stringify(ex.g));
+  check('slice p29-M: in Spanish the heir warning, the takeover status and the proposal status keep their meaning (alone, from the moment of install; approved, veto now; the unix time)',
+    ex.heir === 'Tu heredero Alice (0x1111111111111111111111111111111111111111) puede, por sí solo, firmar mensajes como esta cuenta desde el momento en que se instala este conjunto.' &&
+      ex.takeover === 'TOMA DE CONTROL APROBADA por tu heredero: puede ejecutarse dentro de 10 min. Vétala ahora si sigues aquí.' &&
+      ex.proposal === 'APROBADA por los guardianes: puede ejecutarse dentro de 1 h (unix 1003600). Vétala ahora si no la pediste tú.',
+    JSON.stringify(ex));
+
+  // The texts that leave the screen stay English with Spanish active, and their builders do not use the accessor.
+  const proof = { kind: 'smart-account', address: '0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F', message: 'x', messageHash: '0x01', signature: '0x02', network: { caip2: 'eip155:1', chainId: '1', name: 'Ethereum' }, deployed: false, erc6492: true, accountType: 'kernel-v3.3', createdAt: '2026-12-18T00:00:00.000Z' };
+  const quote = { assetId: 'x', currency: 'usd', price: '1', provider: 'p', updatedAtMs: 1_000_000 - 11 * 60_000 };
+  const offline = new TypeError('Network request failed');
+  const answered = new Error('execution reverted: nope');
+  const empty = new Error('');
+  const leaving = () => [M_PROOF.formatProofText(proof), M_PROOF.proofVerifyNote(proof), M_PRICES.staleNoteFor(quote, 1_000_000), M_PRICES.describeAge(3 * 3_600_000),
+    JSON.stringify(EP.describeNetworkFailure(offline, 'your NFTs')), JSON.stringify(EP.describeNetworkFailure(empty, 'your NFTs'))];
+  const leavingEn = leaving();
+  const leavingEs = (() => { I.setActiveLanguage('es'); try { return leaving(); } finally { I.setActiveLanguage('en'); } })();
+  check('slice p29-M: the proof\'s shareable text and verify note, the stale-price marker and describeAge (the gains report), and the plain network-failure description stay English with Spanish active',
+    leavingEs.join('\n') === leavingEn.join('\n') && leavingEn[2] === 'price from 11 min ago' && leavingEn[3] === '3 h ago');
+  const paSrc = read('src/wallet/price-alerts.ts');
+  const proofSrc = read('src/wallet/proof.ts');
+  const pricesSrc = read('src/wallet/prices.ts');
+  const epSrc = read('src/config/endpoint-probe.ts');
+  const plain = (src, name) => { const b = fnBodyOf(src, name); return b !== '' && !/\b(?:t|tx|localize)\(/.test(b); };
+  const firedPlain = (src) => plain(src, 'firedAlertText') && fnBodyOf(src, 'firedAlertText').includes('englishAlertRuleText(') && !/\balertRuleText\(/.test(fnBodyOf(src, 'firedAlertText'));
+  check('slice p29-M: firedAlertText, formatProofText, proofVerifyNote, staleNoteFor, describeAge and describeNetworkFailure build no text through the accessor (the fired alert uses the English rule text)',
+    firedPlain(paSrc) && plain(proofSrc, 'formatProofText') && plain(proofSrc, 'proofVerifyNote') && plain(pricesSrc, 'staleNoteFor') && plain(pricesSrc, 'describeAge') && plain(epSrc, 'describeNetworkFailure'));
+  const mon = read('src/components/PriceAlertMonitor.tsx');
+  check('…and the inbox still stores firedAlertText (so the stored text is that English one)', mon.includes('text: firedAlertText(f, at),'));
+
+  // The screen form of a network failure: only the wallet's own two detail sentences are translated.
+  const shown = (e) => EP.describeNetworkFailureShown(e, 'your NFTs');
+  const shownEs = (() => { I.setActiveLanguage('es'); try { return [shown(offline), shown(answered), shown(empty)]; } finally { I.setActiveLanguage('en'); } })();
+  check('slice p29-M: describeNetworkFailureShown is describeNetworkFailure in English, for no answer, an endpoint\'s text and an empty answer',
+    [offline, answered, empty].every((e) => JSON.stringify(shown(e)) === JSON.stringify(EP.describeNetworkFailure(e, 'your NFTs'))) &&
+      EP.describeNetworkFailure(offline, 'x').detail === EP.NO_ANSWER_SENTENCE && EP.describeNetworkFailure(empty, 'x').detail === EP.ENDPOINT_ERROR_ANSWER_SENTENCE);
+  check('…in Spanish the two wallet sentences are Spanish, while the endpoint\'s own text, the title and the technical line stay exactly as they were',
+    shownEs[0].detail === es['network.failure.noAnswerSentence'] && shownEs[2].detail === es['network.failure.endpointErrorAnswer'] &&
+      JSON.stringify(shownEs[1]) === JSON.stringify(EP.describeNetworkFailure(answered, 'your NFTs')) &&
+      shownEs.every((d, i) => d.title === EP.describeNetworkFailure([offline, answered, empty][i], 'your NFTs').title && d.technical === EP.describeNetworkFailure([offline, answered, empty][i], 'your NFTs').technical));
+  const connSrc = read('src/wallet/connectivity.ts');
+  check('…and the screens\' describeNetworkError returns that screen form', /return describeNetworkFailureShown\(error, what\);/.test(connSrc) && !/describeNetworkFailure\(/.test(connSrc));
+
+  // The age words of the price-alert status line: describeAge's exact English, Spanish through the table.
+  const ages = Array.from({ length: 400 }, (_, i) => i * 17 * 60_000 + 1_234);
+  check('slice p29-M: alertAgeText is describeAge in English for every age from a minute to about 4.7 days',
+    ages.every((a) => M_PA.alertAgeText(a) === M_PRICES.describeAge(a)));
+  const agesEs = (() => { I.setActiveLanguage('es'); try { return [M_PA.alertAgeText(5 * 60_000), M_PA.alertAgeText(3 * 3_600_000), M_PA.alertAgeText(3 * 86_400_000)]; } finally { I.setActiveLanguage('en'); } })();
+  check('…and in Spanish "hace 5 min", "hace 3 h", "hace 3 días"', agesEs.join('|') === 'hace 5 min|hace 3 h|hace 3 días', agesEs.join('|'));
+
+  // The sentences built outside the golden functions, rendered the old way beside the entry.
+  const oldWatch = (h, m) => `Found takeover ${h} could not be added to the watch list: ${m}`;
+  check('slice p29-M: the takeover check\'s note is the old template, and checkTakeoverAttempts builds it through the table',
+    I.t('inherit.check.watchAddFailed', { proposal: '0xab', error: 'At most 20 proposals can be watched; remove one first.' }) === oldWatch('0xab', 'At most 20 proposals can be watched; remove one first.') &&
+      read('src/wallet/inheritance.ts').includes("notes.push(t('inherit.check.watchAddFailed', { proposal: a.proposalHash, error: e instanceof Error ? e.message : String(e) }));"));
+  const throwing = async () => { throw new Error('node down'); };
+  const viewEn = await M_REC.readProposalView(throwing, '0x1111111111111111111111111111111111111111', { hash: '0x' + 'ab'.repeat(32), newOwner: null, addedAt: 0 }, 2, 0);
+  I.setActiveLanguage('es');
+  let viewEs;
+  try {
+    viewEs = await M_REC.readProposalView(throwing, '0x1111111111111111111111111111111111111111', { hash: '0x' + 'ab'.repeat(32), newOwner: null, addedAt: 0 }, 2, 0);
+  } finally {
+    I.setActiveLanguage('en');
+  }
+  check('slice p29-M: a proposal whose state cannot be read says "Status unknown: …" as before, and in Spanish "Estado desconocido: …" with the error\'s own text',
+    viewEn.text === `Status unknown: ${viewEn.error}` && viewEs.text === `Estado desconocido: ${viewEs.error}` && viewEn.error === viewEs.error && viewEn.state === null);
+  const apSrc = read('src/screens/ApprovalsScreen.tsx');
+  const approvalsNotesOk = (src) => src.includes('notes.push(localize(NFT_UNCONFIGURED_NOTE));') &&
+    src.includes("t(fromNfts.spamSkipped === 1 ? 'approvals.note.spamCollectionSkipped' : 'approvals.note.spamCollectionsSkipped', {") &&
+    src.includes("notes.push(t('approvals.note.firstGalleryPageOnly'));") &&
+    src.includes("notes.push(t('approvals.note.nftListUnloaded', { detail: why.detail.replace(/\\.$/, '') }));") &&
+    !/flagged as spam|first loaded page|NFT list could not be loaded/.test(src);
+  check('slice p29-M: the Approvals screen builds its notes through the table (no English note left in the screen)', approvalsNotesOk(apSrc));
+  const recSrcM = read('src/wallet/recovery.ts');
+  const recTextSrc = read('src/wallet/recovery-text.ts');
+  const recSplitOk = (rec, txt) => !/from '\.\.\/i18n/.test(rec) && /import \{ t \} from '\.\.\/i18n\/index\.ts';/.test(txt) && !/from '\.\/recovery\.ts'/.test(txt) &&
+    ['describeGuardianExposure', 'proposalStatusText', 'formatDuration'].every((n) => fnBodyOf(txt, n) !== '' && fnBodyOf(rec, n) === '');
+  check('slice p29-M: the screen-only guardian sentences live in recovery-text.ts (which imports the accessor and not recovery.ts); recovery.ts re-exports them and still imports no accessor',
+    recSplitOk(recSrcM, recTextSrc) && M_REC.describeGuardianExposure === (await import('../src/wallet/recovery-text.ts')).describeGuardianExposure);
+  // In Spanish, the reused entries read as the screens around them do.
+  const reusedEs = (() => {
+    I.setActiveLanguage('es');
+    try {
+      return [M_CS.coldSignQrPartCaption('Unsigned transaction for the off-line signer', 1, 3), M_CA.coldAaQrPartCaption(0, 2), M_PK.passkeyStatusText({ kind: 'unknown', reason: 'fetch failed' }),
+        subsMod.permissionIdAtStartNote('Start subscription'), I.localize('Unsigned transaction for the off-line signer')];
+    } finally {
+      I.setActiveLanguage('en');
+    }
+  })();
+  check('slice p29-M: in Spanish the part captions, the unknown passkey status and the permission-id line name the Spanish button and caption',
+    reusedEs[0] === 'Transacción sin firmar para el firmante sin conexión: parte 2 de 3' && reusedEs[1] === 'Solicitud de firma de la cuenta inteligente: parte 1 de 2' &&
+      reusedEs[2] === 'Estado desconocido: fetch failed' && reusedEs[3].includes(`cuando tocas ${es['sessions.startSubscription']}.`) && reusedEs[4] === es['coldSign.qr.unsignedCaption'], reusedEs.join(' | '));
+
+  // Mutants.
+  const someLiteral = P29M.find((id) => FIXTURE.literal[id]);
+  const someTemplate = P29M.find((id) => FIXTURE.template[id]);
+  caughtM('a p29-M English entry changed by one character (the guardian warning without "no veto")',
+    fixtureProblems({ ...en, 'recovery.exposure.signingGuardiansTogether': en['recovery.exposure.signingGuardiansTogether'].replace(' and no veto', '') }, FIXTURE).some((x) => x.startsWith('recovery.exposure.signingGuardiansTogether:')));
+  const fixtureBadOldM = { ...FIXTURE, template: { ...FIXTURE.template, [someTemplate]: { ...FIXTURE.template[someTemplate], old: FIXTURE.template[someTemplate].old.map((x) => `${x}Z`) } } };
+  caughtM('a p29-M template recorded with static parts the old source did not have', fixtureProblems(en, fixtureBadOldM).length === 1 && /static parts/.test(fixtureProblems(en, fixtureBadOldM)[0]));
+  const esMissingM = { ...es };
+  delete esMissingM['inherit.exposure.oneHeirAloneCanSign'];
+  caughtM('a p29-M Spanish draft missing (the heir warning)', !P29M.every((id) => draftOk(en, esMissingM, id)));
+  caughtM('a p29-M Spanish template that dropped its placeholder (the names of the guardians who can sign alone)',
+    !P29M.every((id) => draftOk(en, { ...es, 'recovery.exposure.signingOneGuardian': es['recovery.exposure.signingOneGuardian'].replace('{names}', '') }, id)));
+  caughtM('a loose entry after the p29-M block', !blockM(enSrcM.replace('  // ---- END slice p29-M ----\n', "  // ---- END slice p29-M ----\n  'x.loose': 'Loose',\n")));
+  caughtM('a p29-L block that ends after the p29-M block begins', !blockM(esSrcM.replace('  // ---- END slice p29-M ----\n', '  // ---- END slice p29-L ----\n  // ---- END slice p29-M ----\n')));
+  const drifted = GOLDEN_M.cases.find((c) => c.fn === 'takeoverCoverageText');
+  caughtM('a module whose English drifted from 2598fe4 (a golden case one character off)', (await goldenProblems([{ ...drifted, out: `${drifted.out}x` }], P29M_MODULES)).length === 1);
+  caughtM('the fired alert built with the translated rule text (the inbox would store Spanish)',
+    !firedPlain(paSrc.replace('`Price alert: ${englishAlertRuleText(', '`Price alert: ${alertRuleText(')));
+  caughtM('the proof\'s shareable text built through the accessor', !plain(proofSrc.replace("'Proof of address ownership',", "t('proof.yourProof'),"), 'formatProofText'));
+  caughtM('the Approvals screen\'s spam note restored as an English template',
+    !approvalsNotesOk(apSrc.replace("t(fromNfts.spamSkipped === 1 ? 'approvals.note.spamCollectionSkipped' : 'approvals.note.spamCollectionsSkipped', {", '`${fromNfts.spamSkipped} collections flagged as spam` || ({')));
+  caughtM('recovery.ts importing the accessor again', !recSplitOk(`import { t } from '../i18n/index.ts';\n${recSrcM}`, recTextSrc));
+  caughtM('an exported constant changed while its entry stayed', !constantsOk({ ...en, [P29M_CONSTANT_SOURCES[0][0]]: `${en[P29M_CONSTANT_SOURCES[0][0]]} ` }));
+  caughtM('a Spanish case that lost an address (the sign-in naming another account)', (() => {
+    const c = GOLDEN_M.cases.find((x) => x.fn === 'screenProofChallenge' && /names the account/.test(x.out.reason));
+    const s = es['proof.refuse.siweOtherAccount'].replace('{named}', 'otra cuenta');
+    const out = I.fill(s, { signer: c.args[1].signer });
+    return !kept(c.out.reason).every((k) => out.includes(k));
+  })());
+  void someLiteral;
+}
+check(`slice p29-M: at least five mutants of its own, all caught (${P29M_CAUGHT} of ${P29M_MUTANTS})`, P29M_MUTANTS >= 5 && P29M_CAUGHT === P29M_MUTANTS);
+
 // Table mutants: the same checks, run on broken copies of the tables.
 {
   const esBroken = { ...es, 'home.token.send': 'Enviar' };
@@ -2956,5 +3287,5 @@ check(`slice p29-L: at least five mutants of its own, all caught (${P29L_CAUGHT}
 check(`at least six mutants, all caught (${mutantsCaught} of ${mutants + 5} including the table mutants)`, mutants + 5 >= 6 && mutantsCaught === mutants + 5);
 check(`phase 23 item 8: at least three mutants of its own, all caught (${ITEM8_CAUGHT} of ${ITEM8_MUTANTS})`, ITEM8_MUTANTS >= 3 && ITEM8_CAUGHT === ITEM8_MUTANTS);
 
-console.log(`\ncheck-i18n: ${passed} passed, ${failed} failed (${mutants + 5 + ITEM8_MUTANTS + THIRD_MUTANTS + FOURTH_MUTANTS + FIFTH_MUTANTS + PERIOD_MUTANTS + SIXTH_MUTANTS + P29K_MUTANTS + P29L_MUTANTS} mutants)`);
+console.log(`\ncheck-i18n: ${passed} passed, ${failed} failed (${mutants + 5 + ITEM8_MUTANTS + THIRD_MUTANTS + FOURTH_MUTANTS + FIFTH_MUTANTS + PERIOD_MUTANTS + SIXTH_MUTANTS + P29K_MUTANTS + P29L_MUTANTS + P29M_MUTANTS} mutants)`);
 if (failed > 0) process.exit(1);

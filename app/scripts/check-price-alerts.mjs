@@ -405,9 +405,12 @@ async function importMutant(from, to) {
   check('mutant (old prices used) is caught', m4.stepAlert(above, q('9999', { stale: true }), NOW).fired === true);
   const m5 = await importMutant("return alert.direction === 'above' ? c > 0 : c < 0;", "return alert.direction === 'above' ? c >= 0 : c <= 0;");
   check('mutant (equal counts as a crossing) is caught', m5.stepAlert(above, q('3000'), NOW).fired === true);
+  // Slice p29-M moved the status line's wording into the string table
+  // (priceAlerts.state.alreadyPastWhenSet), so the mutant now puts the old
+  // wording back in place of the table lookup.
   const m6 = await importMutant(
-    "    `the next time ${symbol} crosses ${thresholdText(alert.threshold)} after first moving back ` +\n    `${PRICE_ALERT_REARM_PERCENT.toString()}% to the other side`;",
-    "    `once ${symbol} falls back below the price by ${PRICE_ALERT_REARM_PERCENT.toString()}%`;",
+    "    : t('priceAlerts.state.alreadyPastWhenSet', params);",
+    "    : `The price was already past this alert when you set it; it fires once ${symbol} falls back below the price by ${PRICE_ALERT_REARM_PERCENT.toString()}%.`;",
   );
   check('mutant (the old "can fire once ETH falls back below the price by 1%" wording) is caught',
     m6.alertStateText({ ...above, threshold: '2500', state: 'tripped' }, 'ETH', NOW) !== 'The price was already past this alert when you set it; it fires the next time ETH crosses $2,500 after first moving back 1% to the other side.');

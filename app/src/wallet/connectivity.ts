@@ -2,7 +2,7 @@ import { createElement, useEffect, useRef } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useNetInfoInstance, type NetInfoConfiguration } from '@react-native-community/netinfo';
 import { forgetDefaultEndpointChoices } from '../config/networks';
-import { describeNetworkFailure } from '../config/endpoint-probe';
+import { describeNetworkFailureShown } from '../config/endpoint-probe';
 import { useTheme } from '../theme';
 
 /**
@@ -57,7 +57,8 @@ export function describeNetworkError(
   error: unknown,
   what: string,
 ): { title: string; detail: string; technical: string | null } {
-  return describeNetworkFailure(error, what);
+  // The wallet's own detail sentences in the chosen language (phase 29 item 5, slice p29-M); an endpoint's text as it is.
+  return describeNetworkFailureShown(error, what);
 }
 
 /**

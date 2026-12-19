@@ -1,6 +1,6 @@
 {
  "base": "c5baff6",
- "about": "The English each migrated string-table entry had in the app at commit c5baff6, before the localisation groundwork (phase 22 item 6). Generated from that checkout: \"literal\" entries were found as a string literal, a folded string concatenation or a JSX text (whitespace collapsed as JSX does) at the places listed; \"template\" entries have their static parts (the text between placeholders) found in that order in a template literal, a string concatenation or a JSX element; \"composite\" entries were assembled from several pieces, described with their place; \"new\" entries did not exist (Settings → Language). scripts/check-i18n.mjs compares app/src/i18n/en.ts with this file. \"changed\" entries are migrated entries whose English was reworded on purpose after the migration: \"before\" is the text at c5baff6 (equal to the entry's own record above), \"en\" the text now, \"why\" the reason; the \"new\" list also holds the ids added since (the Settings → Language note on shared texts and the passphrase forms of the app-lock notes, phase 22 polish). Phase 23 item 8 (the second localisation pass): entries carrying \"base\": \"5cb4601\" were located the same way in the checkout of commit 5cb4601, where the screens they come from stood when they were migrated (the base above applies to every entry without one). Phase 23 item 8 (the third localisation pass): entries carrying \"base\": \"6a1d2bb\" were located the same way in the checkout of commit 6a1d2bb (Bridge, Multisig and the rest of Home). Phase 23 item 8 (the fourth localisation pass): entries carrying \"base\": \"a9998cc\" were located the same way in the checkout of commit a9998cc (the sentences built inside the wallet modules). Phase 23 item 8 (the fifth localisation pass): entries carrying \"base\": \"337c60c\" were located the same way in the checkout of commit 337c60c (the Settings endpoint tag and its fallback note, which the fourth pass had left for the log-window fix). Phase 28 item 5 (the Spanish gaps of passes p27-emu1 and p27-emu2): entries carrying \"base\": \"df6926b\" were located the same way in the checkout of commit df6926b (the spending limits, the device check's cancel text, the preview's and the risk card's own lines, the Solana token layer's app-built sentences, Home's Solana lines, the coin form of the Send recipient placeholder and the Solana devnet switch). Phase 29 item 5 (slice p29-K, the Spanish sweep): entries carrying \"base\": \"c6e0446\" were located the same way in the checkout of commit c6e0446 (the user-facing texts of the screens and components that had not gone through the accessor yet). Phase 29 item 5 (slice p29-L, the Spanish sweep, second part): entries carrying \"base\": \"44c7e43\" were located the same way in the checkout of commit 44c7e43 (the user-facing texts of the screens and components that slice p29-K had left).",
+ "about": "The English each migrated string-table entry had in the app at commit c5baff6, before the localisation groundwork (phase 22 item 6). Generated from that checkout: \"literal\" entries were found as a string literal, a folded string concatenation or a JSX text (whitespace collapsed as JSX does) at the places listed; \"template\" entries have their static parts (the text between placeholders) found in that order in a template literal, a string concatenation or a JSX element; \"composite\" entries were assembled from several pieces, described with their place; \"new\" entries did not exist (Settings → Language). scripts/check-i18n.mjs compares app/src/i18n/en.ts with this file. \"changed\" entries are migrated entries whose English was reworded on purpose after the migration: \"before\" is the text at c5baff6 (equal to the entry's own record above), \"en\" the text now, \"why\" the reason; the \"new\" list also holds the ids added since (the Settings → Language note on shared texts and the passphrase forms of the app-lock notes, phase 22 polish). Phase 23 item 8 (the second localisation pass): entries carrying \"base\": \"5cb4601\" were located the same way in the checkout of commit 5cb4601, where the screens they come from stood when they were migrated (the base above applies to every entry without one). Phase 23 item 8 (the third localisation pass): entries carrying \"base\": \"6a1d2bb\" were located the same way in the checkout of commit 6a1d2bb (Bridge, Multisig and the rest of Home). Phase 23 item 8 (the fourth localisation pass): entries carrying \"base\": \"a9998cc\" were located the same way in the checkout of commit a9998cc (the sentences built inside the wallet modules). Phase 23 item 8 (the fifth localisation pass): entries carrying \"base\": \"337c60c\" were located the same way in the checkout of commit 337c60c (the Settings endpoint tag and its fallback note, which the fourth pass had left for the log-window fix). Phase 28 item 5 (the Spanish gaps of passes p27-emu1 and p27-emu2): entries carrying \"base\": \"df6926b\" were located the same way in the checkout of commit df6926b (the spending limits, the device check's cancel text, the preview's and the risk card's own lines, the Solana token layer's app-built sentences, Home's Solana lines, the coin form of the Send recipient placeholder and the Solana devnet switch). Phase 29 item 5 (slice p29-K, the Spanish sweep): entries carrying \"base\": \"c6e0446\" were located the same way in the checkout of commit c6e0446 (the user-facing texts of the screens and components that had not gone through the accessor yet). Phase 29 item 5 (slice p29-L, the Spanish sweep, second part): entries carrying \"base\": \"44c7e43\" were located the same way in the checkout of commit 44c7e43 (the user-facing texts of the screens and components that slice p29-K had left). Phase 29 item 5 (slice p29-M, the Spanish sweep, third part): entries carrying \"base\": \"2598fe4\" were located the same way in the checkout of commit 2598fe4 (the sentences built inside the wallet modules, and the notes built on the Approvals screen, that are shown on screen only; their English is also proven call by call by scripts/fixtures/i18n-p29m-golden.json).",
  "literal": {
   "common.cancel": {
    "en": "Cancel",
@@ -14807,6 +14807,174 @@
     "(see the slice record)"
    ],
    "base": "44c7e43"
+  },
+  "recovery.exposure.noDelayNoVeto": {
+   "en": "With no delay this happens in one operation and you cannot veto it.",
+   "where": [
+    "src/wallet/recovery.ts:1300 literal (describeGuardianExposure)"
+   ],
+   "base": "2598fe4"
+  },
+  "recovery.proposal.approvedDelayPassed": {
+   "en": "APPROVED and the delay has passed: a guardian can execute it at any moment. Veto it now if you did not ask for it.",
+   "where": [
+    "src/wallet/recovery.ts:1766 literal (proposalStatusText, two literals joined)"
+   ],
+   "base": "2598fe4"
+  },
+  "recovery.proposal.vetoedNeverExecutes": {
+   "en": "Vetoed: this proposal can never execute.",
+   "where": [
+    "src/wallet/recovery.ts:1769 literal (proposalStatusText)"
+   ],
+   "base": "2598fe4"
+  },
+  "recovery.proposal.executedFinished": {
+   "en": "Executed (or consumed): this proposal is finished. Check the account’s owner.",
+   "where": [
+    "src/wallet/recovery.ts:1771 literal (proposalStatusText)"
+   ],
+   "base": "2598fe4"
+  },
+  "inherit.takeover.approvedDelayPassed": {
+   "en": "TAKEOVER APPROVED and the delay has passed: your heir can execute it at any moment. Veto it now if you are still here.",
+   "where": [
+    "src/wallet/inheritance.ts:616 literal (takeoverStatusText)"
+   ],
+   "base": "2598fe4"
+  },
+  "inherit.takeover.notApprovedOnChain": {
+   "en": "Not approved on-chain. Nothing to do unless an heir approves it.",
+   "where": [
+    "src/wallet/inheritance.ts:620 literal (takeoverStatusText)"
+   ],
+   "base": "2598fe4"
+  },
+  "inherit.takeover.vetoedNeverExecutes": {
+   "en": "Vetoed: this takeover can never execute.",
+   "where": [
+    "src/wallet/inheritance.ts:622 literal (takeoverStatusText)"
+   ],
+   "base": "2598fe4"
+  },
+  "inherit.takeover.executedCheckOwner": {
+   "en": "Executed: check who owns this account now.",
+   "where": [
+    "src/wallet/inheritance.ts:624 literal (takeoverStatusText)"
+   ],
+   "base": "2598fe4"
+  },
+  "approvals.note.nftIndexerMissing": {
+   "en": "NFT collections are not checked: configure an NFT indexer in Settings → NFT indexer to include collection-wide (operator) approvals.",
+   "where": [
+    "src/wallet/approvals.ts:131 literal (NFT_UNCONFIGURED_NOTE, two literals joined)"
+   ],
+   "base": "2598fe4"
+  },
+  "approvals.note.firstGalleryPageOnly": {
+   "en": "Only the NFT collections on the first loaded page of your gallery are checked; load more in the NFT gallery to include the rest.",
+   "where": [
+    "src/screens/ApprovalsScreen.tsx:199 literal (the Approvals screen's note, two literals joined)"
+   ],
+   "base": "2598fe4"
+  },
+  "passkey.status.installedThisPhone": {
+   "en": "Installed — this phone’s passkey can sign for the smart account",
+   "where": [
+    "src/wallet/passkeys.ts:1128 literal (passkeyStatusText)"
+   ],
+   "base": "2598fe4"
+  },
+  "passkey.status.noneInstalled": {
+   "en": "No passkey installed",
+   "where": [
+    "src/wallet/passkeys.ts:1129 literal (passkeyStatusText)"
+   ],
+   "base": "2598fe4"
+  },
+  "passkey.status.unknownKeyInstalled": {
+   "en": "A passkey this device does not know is installed (remove it if you do not recognise it)",
+   "where": [
+    "src/wallet/passkeys.ts:1130 literal (passkeyStatusText)"
+   ],
+   "base": "2598fe4"
+  },
+  "coldSign.qr.unsignedCaption": {
+   "en": "Unsigned transaction for the off-line signer",
+   "where": [
+    "src/screens/ColdSignScreen.tsx:1067 literal (the caption passed to ColdSignPayloadQr)"
+   ],
+   "base": "2598fe4"
+  },
+  "proof.refuse.emptyChallenge": {
+   "en": "Type or paste the challenge first.",
+   "where": [
+    "src/wallet/proof.ts:117 literal (screenProofChallenge)"
+   ],
+   "base": "2598fe4"
+  },
+  "proof.refuse.controlCharacters": {
+   "en": "The challenge contains control characters. Only plain, readable text can be signed here.",
+   "where": [
+    "src/wallet/proof.ts:122 literal (screenProofChallenge)"
+   ],
+   "base": "2598fe4"
+  },
+  "proof.refuse.invisibleCharacters": {
+   "en": "The challenge contains invisible characters (zero-width or text-direction marks) that can hide what you are really signing. Retype it, or ask for a plain-text challenge.",
+   "where": [
+    "src/wallet/proof.ts:126 literal (screenProofChallenge, two literals joined)"
+   ],
+   "base": "2598fe4"
+  },
+  "proof.refuse.hexData": {
+   "en": "This is hex data, not readable text. It could be a transaction, a hash or an EIP-7702 authorization. This screen signs readable challenges only.",
+   "where": [
+    "src/wallet/proof.ts:133 literal (screenProofChallenge, two literals joined)"
+   ],
+   "base": "2598fe4"
+  },
+  "proof.refuse.typedDataRequest": {
+   "en": "This looks like an EIP-712 typed-data request. Those can authorize token permits and orders, so they are never signed here — a dApp that needs one asks through WalletConnect.",
+   "where": [
+    "src/wallet/proof.ts:139 literal (screenProofChallenge, two literals joined; the same at line 153)"
+   ],
+   "base": "2598fe4"
+  },
+  "proof.refuse.transactionJson": {
+   "en": "This looks like a transaction. Transactions are sent from the Send screen, never signed here.",
+   "where": [
+    "src/wallet/proof.ts:158 literal (screenProofChallenge)"
+   ],
+   "base": "2598fe4"
+  },
+  "proof.refuse.authorizationJson": {
+   "en": "This looks like an EIP-7702 authorization, which hands control of your address to a contract. The wallet only creates those itself, on the Upgrade screen.",
+   "where": [
+    "src/wallet/proof.ts:162 literal (screenProofChallenge, two literals joined)"
+   ],
+   "base": "2598fe4"
+  },
+  "priceAlerts.state.waitingToFire": {
+   "en": "Waiting to fire.",
+   "where": [
+    "src/wallet/price-alerts.ts:667 literal (alertStateText)"
+   ],
+   "base": "2598fe4"
+  },
+  "network.failure.noAnswerSentence": {
+   "en": "The request got no answer from the network endpoint. This usually means the phone has no internet connection right now, or the endpoint is down.",
+   "where": [
+    "src/config/endpoint-probe.ts:1000 literal (NO_ANSWER_SENTENCE, two literals joined)"
+   ],
+   "base": "2598fe4"
+  },
+  "network.failure.endpointErrorAnswer": {
+   "en": "The endpoint answered with an error.",
+   "where": [
+    "src/config/endpoint-probe.ts:1034 literal (describeNetworkFailure)"
+   ],
+   "base": "2598fe4"
   }
  },
  "template": {
@@ -21827,6 +21995,214 @@
     ""
    ],
    "base": "44c7e43"
+  },
+  "recovery.exposure.signingOneGuardian": {
+   "en": "ONE guardian alone can sign messages as this account immediately, with no delay and no veto: any guardian holding at least half the threshold weight can — here {names}.",
+   "where": "src/wallet/recovery.ts:1285 expr (describeGuardianExposure, a literal and a template joined)",
+   "old": [
+    "ONE guardian alone can sign messages as this account immediately, with no delay and no veto: any guardian holding at least half the threshold weight can — here ",
+    "."
+   ],
+   "base": "2598fe4"
+  },
+  "recovery.exposure.signingGuardiansTogether": {
+   "en": "{count} guardians together — or one, if a guardian holds at least half the threshold weight — can sign messages as this account immediately, with no delay and no veto.",
+   "where": "src/wallet/recovery.ts:1287 expr (describeGuardianExposure, a template and a literal joined)",
+   "old": [
+    "",
+    " guardians together — or one, if a guardian holds at least half the threshold weight — can sign messages as this account immediately, with no delay and no veto."
+   ],
+   "base": "2598fe4"
+  },
+  "recovery.exposure.delayThenVeto": {
+   "en": "They approve on-chain first; the change can execute {delay} later, and until it executes you can veto it from this wallet.",
+   "where": "src/wallet/recovery.ts:1298 expr (describeGuardianExposure, a template and a literal joined)",
+   "old": [
+    "They approve on-chain first; the change can execute ",
+    " later, and until it executes you can veto it from this wallet."
+   ],
+   "base": "2598fe4"
+  },
+  "recovery.proposal.approvedDelayRunning": {
+   "en": "APPROVED by guardians: it can execute in {delay} (unix {validAfter}). Veto it now if you did not ask for it.",
+   "where": "src/wallet/recovery.ts:1764 expr (proposalStatusText, two templates joined)",
+   "old": [
+    "APPROVED by guardians: it can execute in ",
+    " (unix ",
+    "). Veto it now if you did not ask for it."
+   ],
+   "base": "2598fe4"
+  },
+  "inherit.exposure.singleHeirAlone": {
+   "en": "Your heir {name} alone can sign messages as this account from the moment this set is installed.",
+   "where": "src/wallet/inheritance.ts:267 template (describeHeirExposure)",
+   "old": [
+    "Your heir ",
+    " alone can sign messages as this account from the moment this set is installed."
+   ],
+   "base": "2598fe4"
+  },
+  "inherit.exposure.oneHeirAloneCanSign": {
+   "en": "ONE heir alone can sign messages as this account from the moment this set is installed — any heir holding at least half the threshold weight: here {names}. The deployed contract lets the last signature repeat an earlier signer, so the heaviest heir counts twice.",
+   "where": "src/wallet/inheritance.ts:272 expr (describeHeirExposure, a literal, a template and a literal joined)",
+   "old": [
+    "ONE heir alone can sign messages as this account from the moment this set is installed — any heir holding at least half the threshold weight: here ",
+    ". The deployed contract lets the last signature repeat an earlier signer, so the heaviest heir counts twice."
+   ],
+   "base": "2598fe4"
+  },
+  "inherit.exposure.heirsTogetherCanSign": {
+   "en": "{count} heirs together can sign messages as this account from the moment this set is installed; the takeover itself needs {needed}.",
+   "where": "src/wallet/inheritance.ts:278 expr (describeHeirExposure, two templates joined)",
+   "old": [
+    "",
+    " heirs together can sign messages as this account from the moment this set is installed; the takeover itself needs ",
+    "."
+   ],
+   "base": "2598fe4"
+  },
+  "inherit.check.watchAddFailed": {
+   "en": "Found takeover {proposal} could not be added to the watch list: {error}",
+   "where": "src/wallet/inheritance.ts:571 template (checkTakeoverAttempts, a note)",
+   "old": [
+    "Found takeover ",
+    " could not be added to the watch list: ",
+    ""
+   ],
+   "base": "2598fe4"
+  },
+  "inherit.coverage.readBlockRange": {
+   "en": "This check read blocks {from}–{to}.",
+   "where": "src/wallet/inheritance.ts:600 template (takeoverCoverageText, after its leading space)",
+   "old": [
+    " This check read blocks ",
+    "–",
+    "."
+   ],
+   "base": "2598fe4"
+  },
+  "inherit.takeover.approvedDelayRunning": {
+   "en": "TAKEOVER APPROVED by your heir: it can execute in {delay}. Veto it now if you are still here.",
+   "where": "src/wallet/inheritance.ts:615 template (takeoverStatusText)",
+   "old": [
+    "TAKEOVER APPROVED by your heir: it can execute in ",
+    ". Veto it now if you are still here."
+   ],
+   "base": "2598fe4"
+  },
+  "inherit.takeover.startedBelowThreshold": {
+   "en": "Takeover started (approved weight {weight}), not yet at the threshold. You can veto it.",
+   "where": "src/wallet/inheritance.ts:619 template (takeoverStatusText)",
+   "old": [
+    "Takeover started (approved weight ",
+    "), not yet at the threshold. You can veto it."
+   ],
+   "base": "2598fe4"
+  },
+  "approvals.note.noKnownTestTokens": {
+   "en": "The wallet knows no test tokens on {network}; only the tokens you track there are checked.",
+   "where": "src/wallet/approvals.ts:148 template (testnetTokensNote)",
+   "old": [
+    "The wallet knows no test tokens on ",
+    "; only the tokens you track there are checked."
+   ],
+   "base": "2598fe4"
+  },
+  "approvals.note.knownTestTokensChecked": {
+   "en": "Also checked on {network}, even if you do not track them: {symbols} ({addresses}), the test-network tokens the wallet knows.",
+   "where": "src/wallet/approvals.ts:151 expr (testnetTokensNote, two templates and a literal joined)",
+   "old": [
+    "Also checked on ",
+    ", even if you do not track them: ",
+    " (",
+    "), the test-network tokens the wallet knows."
+   ],
+   "base": "2598fe4"
+  },
+  "approvals.note.nftListUnloaded": {
+   "en": "NFT collections are not checked: the NFT list could not be loaded ({detail}).",
+   "where": "src/screens/ApprovalsScreen.tsx:206 template (the Approvals screen's note)",
+   "old": [
+    "NFT collections are not checked: the NFT list could not be loaded (",
+    ")."
+   ],
+   "base": "2598fe4"
+  },
+  "sessions.permissionIdAtStartNote": {
+   "en": "Kernel permission id: assigned when you tap {button}. It is computed from the terms, which restart at that moment, so the id that is installed is shown on the next screen. The session key above stays the same.",
+   "where": "src/wallet/subscriptions.ts:556 expr (permissionIdAtStartNote, a template and two literals joined)",
+   "old": [
+    "Kernel permission id: assigned when you tap ",
+    ". It is computed from the terms, which restart at that moment, so the id that is installed is shown on the next screen. The session key above stays the same."
+   ],
+   "base": "2598fe4"
+  },
+  "passkey.status.partlyInstalled": {
+   "en": "Partly installed on-chain ({detail}); remove it to clean up",
+   "where": "src/wallet/passkeys.ts:1131 template (passkeyStatusText)",
+   "old": [
+    "Partly installed on-chain (",
+    "); remove it to clean up"
+   ],
+   "base": "2598fe4"
+  },
+  "proof.refuse.challengeTooLong": {
+   "en": "The challenge is longer than {max} characters. Ownership challenges are short text.",
+   "where": "src/wallet/proof.ts:119 template (screenProofChallenge)",
+   "old": [
+    "The challenge is longer than ",
+    " characters. Ownership challenges are short text."
+   ],
+   "base": "2598fe4"
+  },
+  "proof.refuse.siweMalformed": {
+   "en": "This looks like a website sign-in message but does not follow the Sign-In with Ethereum format ({error}). Website sign-ins go through WalletConnect, where the wallet can check which site is asking.",
+   "where": "src/wallet/proof.ts:172 expr (screenProofChallenge, two templates and a literal joined)",
+   "old": [
+    "This looks like a website sign-in message but does not follow the Sign-In with Ethereum format (",
+    "). Website sign-ins go through WalletConnect, where the wallet can check which site is asking."
+   ],
+   "base": "2598fe4"
+  },
+  "proof.refuse.siweSiteUnconfirmed": {
+   "en": "This is a sign-in message for {site}. Website sign-ins come from the site itself through WalletConnect, which checks the site for you; someone who sends you a sign-in to paste here could be trying to log in to {site} as you. If you opened {site} yourself and it showed you this message, type its domain in the Site field to confirm.",
+   "where": "src/wallet/proof.ts:181 expr (screenProofChallenge, templates and literals joined)",
+   "old": [
+    "This is a sign-in message for ",
+    ". Website sign-ins come from the site itself through WalletConnect, which checks the site for you; someone who sends you a sign-in to paste here could be trying to log in to ",
+    " as you. If you opened ",
+    " yourself and it showed you this message, type its domain in the Site field to confirm."
+   ],
+   "base": "2598fe4"
+  },
+  "proof.refuse.siweOtherAccount": {
+   "en": "This sign-in names the account {named}, not the address you are proving ({signer}).",
+   "where": "src/wallet/proof.ts:189 expr (screenProofChallenge, two templates joined)",
+   "old": [
+    "This sign-in names the account ",
+    ", not the address you are proving (",
+    ")."
+   ],
+   "base": "2598fe4"
+  },
+  "priceAlerts.age.daysAgo": {
+   "en": "{count} days ago",
+   "where": "src/wallet/prices.ts:415 template (describeAge, the days form)",
+   "old": [
+    "",
+    " days ago"
+   ],
+   "base": "2598fe4"
+  },
+  "priceAlerts.state.waitingToFireAgain": {
+   "en": "Waiting to fire again (last fired {age} at {price}).",
+   "where": "src/wallet/price-alerts.ts:666 template (alertStateText)",
+   "old": [
+    "Waiting to fire again (last fired ",
+    " at ",
+    ")."
+   ],
+   "base": "2598fe4"
   }
  },
  "composite": {
@@ -22545,6 +22921,108 @@
    "where": "src/components/AccountSwitcher.tsx composite",
    "old": "components/AccountSwitcher.tsx:158 accessibilityLabel={`Active account: ${activeAccount.name}${activeAccount.watchOnly ? ', watch-only, no key in this wallet' : ''}${activeAccount.multisig ? ', multi-signature account, operations need co-signers' : ''}. Switch account`} with watchOnly true and multisig true",
    "base": "41b489d"
+  },
+  "recovery.exposure.weakerThanRecovery": {
+   "en": "That is fewer than the {count} guardians your threshold needs for a recovery: the deployed guardian contract lets the last signature repeat an earlier signer, so the heaviest member of a group counts twice. No wallet setting can change this.",
+   "where": "src/wallet/recovery.ts composite",
+   "old": "describeGuardianExposure: `That is fewer than the ${r} guardian${r === 1 ? '' : 's'} your threshold needs for a recovery: the ` + 'deployed guardian contract lets the last signature repeat an earlier signer, so the heaviest ' + 'member of a group counts twice. No wallet setting can change this.' (line 1290; the sentence is built only when signing needs fewer guardians than recovery, so r is at least 2 and the plural form is the only one reached)",
+   "base": "2598fe4"
+  },
+  "recovery.exposure.needsOneGuardian": {
+   "en": "Replacing your key needs {count} guardian (threshold {threshold} of total weight {total}).",
+   "where": "src/wallet/recovery.ts composite",
+   "old": "describeGuardianExposure: `Replacing your key needs ${r} guardian${r === 1 ? '' : 's'} (threshold ${set.threshold} of total ` + `weight ${total}). ` (line 1295) with r = 1, without its trailing space (the delay sentence follows after one space)",
+   "base": "2598fe4"
+  },
+  "recovery.exposure.needsGuardians": {
+   "en": "Replacing your key needs {count} guardians (threshold {threshold} of total weight {total}).",
+   "where": "src/wallet/recovery.ts composite",
+   "old": "describeGuardianExposure: `Replacing your key needs ${r} guardian${r === 1 ? '' : 's'} (threshold ${set.threshold} of total ` + `weight ${total}). ` (line 1295) with r of 2 or more, without its trailing space (the delay sentence follows after one space)",
+   "base": "2598fe4"
+  },
+  "recovery.proposal.pendingOfThreshold": {
+   "en": "Pending: not approved on-chain yet (approved weight {weight} of {threshold}). You can veto it.",
+   "where": "src/wallet/recovery.ts composite",
+   "old": "proposalStatusText: `Pending: not approved on-chain yet (${weight}). You can veto it.` (line 1761) with weight = `approved weight ${state.approvedWeight} of ${threshold}` (line 1758, a threshold known)",
+   "base": "2598fe4"
+  },
+  "recovery.proposal.pendingWeightOnly": {
+   "en": "Pending: not approved on-chain yet (approved weight {weight}). You can veto it.",
+   "where": "src/wallet/recovery.ts composite",
+   "old": "proposalStatusText: `Pending: not approved on-chain yet (${weight}). You can veto it.` (line 1761) with weight = `approved weight ${state.approvedWeight}` (line 1758, no threshold)",
+   "base": "2598fe4"
+  },
+  "inherit.coverage.fromInstallBlock": {
+   "en": "Scanning from block {block} (when the heirs were installed).",
+   "where": "src/wallet/inheritance.ts composite",
+   "old": "takeoverCoverageText: `Scanning ${start}.` (line 605) with start = `from block ${result.startBlock} (when the heirs were installed)` (line 598)",
+   "base": "2598fe4"
+  },
+  "inherit.coverage.fromFirstCheckBlock": {
+   "en": "Scanning from block {block} (the first check; earlier blocks were not scanned).",
+   "where": "src/wallet/inheritance.ts composite",
+   "old": "takeoverCoverageText: `Scanning ${start}.` (line 605) with start = `from block ${result.startBlock} (the first check; earlier blocks were not scanned)` (line 599)",
+   "base": "2598fe4"
+  },
+  "inherit.coverage.newerBlockUnscanned": {
+   "en": "{count} newer block is not scanned yet: check again to continue.",
+   "where": "src/wallet/inheritance.ts composite",
+   "old": "takeoverCoverageText: ` ${result.remainingBlocks} newer block${result.remainingBlocks === 1n ? ' is' : 's are'} not scanned yet: check again to continue.` (line 603) with one block left, without its leading space",
+   "base": "2598fe4"
+  },
+  "inherit.coverage.newerBlocksUnscanned": {
+   "en": "{count} newer blocks are not scanned yet: check again to continue.",
+   "where": "src/wallet/inheritance.ts composite",
+   "old": "takeoverCoverageText: ` ${result.remainingBlocks} newer block${result.remainingBlocks === 1n ? ' is' : 's are'} not scanned yet: check again to continue.` (line 603) with more than one block left, without its leading space",
+   "base": "2598fe4"
+  },
+  "inherit.coverage.everyBlockScanned": {
+   "en": "Every block up to the latest one has been scanned.",
+   "where": "src/wallet/inheritance.ts composite",
+   "old": "takeoverCoverageText: the literal ' Every block up to the latest one has been scanned.' (line 604) without its leading space",
+   "base": "2598fe4"
+  },
+  "inherit.coverage.directApprovalsOnly": {
+   "en": "Only approvals sent directly to the guardian contract are found.",
+   "where": "src/wallet/inheritance.ts composite",
+   "old": "takeoverCoverageText: the last static part of `Scanning ${start}.${last}${left} Only approvals sent directly to the guardian contract are found.` (line 605) without its leading space",
+   "base": "2598fe4"
+  },
+  "approvals.note.spamCollectionSkipped": {
+   "en": "{count} collection flagged as spam by the NFT indexer were not checked.",
+   "where": "src/screens/ApprovalsScreen.tsx composite",
+   "old": "the Approvals screen's note: `${fromNfts.spamSkipped} collection${fromNfts.spamSkipped === 1 ? '' : 's'} flagged as spam ` + 'by the NFT indexer were not checked.' (line 193) with one collection",
+   "base": "2598fe4"
+  },
+  "approvals.note.spamCollectionsSkipped": {
+   "en": "{count} collections flagged as spam by the NFT indexer were not checked.",
+   "where": "src/screens/ApprovalsScreen.tsx composite",
+   "old": "the Approvals screen's note: `${fromNfts.spamSkipped} collection${fromNfts.spamSkipped === 1 ? '' : 's'} flagged as spam ` + 'by the NFT indexer were not checked.' (line 193) with more than one collection",
+   "base": "2598fe4"
+  },
+  "priceAlerts.rule.aboveThreshold": {
+   "en": "{symbol} above {price}",
+   "where": "src/wallet/price-alerts.ts composite",
+   "old": "alertRuleText: `${symbol} ${alert.direction} ${thresholdText(alert.threshold)}` (line 659) with direction 'above'",
+   "base": "2598fe4"
+  },
+  "priceAlerts.rule.belowThreshold": {
+   "en": "{symbol} below {price}",
+   "where": "src/wallet/price-alerts.ts composite",
+   "old": "alertRuleText: `${symbol} ${alert.direction} ${thresholdText(alert.threshold)}` (line 659) with direction 'below'",
+   "base": "2598fe4"
+  },
+  "priceAlerts.state.firedWillFireAgain": {
+   "en": "Fired {age} at {price}; it fires again the next time {symbol} crosses {threshold} after first moving back {percent}% to the other side.",
+   "where": "src/wallet/price-alerts.ts composite",
+   "old": "alertStateText: `Fired ${describeAge(…)} at ${priceText(alert.firedPrice!)}; it fires again ${next}.` (line 678) with next = `the next time ${symbol} crosses ${thresholdText(alert.threshold)} after first moving back ` + `${PRICE_ALERT_REARM_PERCENT.toString()}% to the other side` (line 674)",
+   "base": "2598fe4"
+  },
+  "priceAlerts.state.alreadyPastWhenSet": {
+   "en": "The price was already past this alert when you set it; it fires the next time {symbol} crosses {threshold} after first moving back {percent}% to the other side.",
+   "where": "src/wallet/price-alerts.ts composite",
+   "old": "alertStateText: `The price was already past this alert when you set it; it fires ${next}.` (line 679) with next = `the next time ${symbol} crosses ${thresholdText(alert.threshold)} after first moving back ` + `${PRICE_ALERT_REARM_PERCENT.toString()}% to the other side` (line 674)",
+   "base": "2598fe4"
   }
  },
  "new": [

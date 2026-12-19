@@ -28,6 +28,9 @@ import { toHex } from '@shiba-wallet/chains-evm';
 import { personalMessageDigest, signDigest } from './walletconnect.ts';
 import { signHashAsSmartAccount, type AaClientBundle } from './aa.ts';
 import { SIWE_MARKER, parseAuthority, parseSiweMessage } from './siwe.ts';
+// The string accessor (phase 29 item 5, slice p29-M): only the challenge screen's refusals go through it. The proof
+// itself and its shareable text (formatProofText, proofVerifyNote) stay as they are.
+import { t } from '../i18n/index.ts';
 
 /** Wallet policy: a challenge is short text; 2,000 characters is generous. */
 export const PROOF_MAX_CHARS = 2000;
@@ -114,31 +117,24 @@ export function screenProofChallenge(
 ): ChallengeScreenResult {
   const refuse = (reason: string): ChallengeScreenResult => ({ ok: false, reason });
   const text = input;
-  if (!text.trim()) return refuse('Type or paste the challenge first.');
+  // The refusals go through the string table (slice p29-M; in English exactly the sentences built here before). A
+  // site, an address and the sign-in parser's own reason go in as they are.
+  if (!text.trim()) return refuse(t('proof.refuse.emptyChallenge'));
   if (text.length > PROOF_MAX_CHARS) {
-    return refuse(`The challenge is longer than ${PROOF_MAX_CHARS} characters. Ownership challenges are short text.`);
+    return refuse(t('proof.refuse.challengeTooLong', { max: PROOF_MAX_CHARS }));
   }
   if (CONTROL_RE.test(text) || LONE_SURROGATE_RE.test(text)) {
-    return refuse('The challenge contains control characters. Only plain, readable text can be signed here.');
+    return refuse(t('proof.refuse.controlCharacters'));
   }
   if (INVISIBLE_RE.test(text)) {
-    return refuse(
-      'The challenge contains invisible characters (zero-width or text-direction marks) that can hide ' +
-        'what you are really signing. Retype it, or ask for a plain-text challenge.',
-    );
+    return refuse(t('proof.refuse.invisibleCharacters'));
   }
   const trimmed = text.trim();
   if (/^0x[0-9a-fA-F]*$/.test(trimmed)) {
-    return refuse(
-      'This is hex data, not readable text. It could be a transaction, a hash or an EIP-7702 ' +
-        'authorization. This screen signs readable challenges only.',
-    );
+    return refuse(t('proof.refuse.hexData'));
   }
   if (/EIP712Domain/.test(text) || /"primaryType"\s*:/.test(text)) {
-    return refuse(
-      'This looks like an EIP-712 typed-data request. Those can authorize token permits and orders, ' +
-        'so they are never signed here — a dApp that needs one asks through WalletConnect.',
-    );
+    return refuse(t('proof.refuse.typedDataRequest'));
   }
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
     let parsed: unknown = undefined;
@@ -149,46 +145,28 @@ export function screenProofChallenge(
     }
     const verdict = parsed === undefined ? null : classifyJson(parsed);
     if (verdict === 'typed-data') {
-      return refuse(
-        'This looks like an EIP-712 typed-data request. Those can authorize token permits and orders, ' +
-          'so they are never signed here — a dApp that needs one asks through WalletConnect.',
-      );
+      return refuse(t('proof.refuse.typedDataRequest'));
     }
     if (verdict === 'transaction') {
-      return refuse('This looks like a transaction. Transactions are sent from the Send screen, never signed here.');
+      return refuse(t('proof.refuse.transactionJson'));
     }
     if (verdict === 'authorization') {
-      return refuse(
-        'This looks like an EIP-7702 authorization, which hands control of your address to a contract. ' +
-          'The wallet only creates those itself, on the Upgrade screen.',
-      );
+      return refuse(t('proof.refuse.authorizationJson'));
     }
   }
   let siweSite: string | null = null;
   if (text.toLowerCase().includes(SIWE_MARKER.toLowerCase())) {
     const siwe = parseSiweMessage(text);
     if (!siwe.ok) {
-      return refuse(
-        `This looks like a website sign-in message but does not follow the Sign-In with Ethereum format ` +
-          `(${siwe.error}). Website sign-ins go through WalletConnect, where the wallet can check which ` +
-          'site is asking.',
-      );
+      return refuse(t('proof.refuse.siweMalformed', { error: siwe.error }));
     }
     const site = siwe.message.port ? `${siwe.message.host}:${siwe.message.port}` : siwe.message.host;
     const typed = opts.typedSite ? normalizeTypedSite(opts.typedSite) : null;
     if (siwe.message.userinfo !== null || typed === null || typed !== site) {
-      return refuse(
-        `This is a sign-in message for ${site}. Website sign-ins come from the site itself through ` +
-          'WalletConnect, which checks the site for you; someone who sends you a sign-in to paste here ' +
-          `could be trying to log in to ${site} as you. If you opened ${site} yourself and it showed you ` +
-          'this message, type its domain in the Site field to confirm.',
-      );
+      return refuse(t('proof.refuse.siweSiteUnconfirmed', { site }));
     }
     if (siwe.message.address.toLowerCase() !== opts.signer.toLowerCase()) {
-      return refuse(
-        `This sign-in names the account ${siwe.message.address}, not the address you are proving ` +
-          `(${opts.signer}).`,
-      );
+      return refuse(t('proof.refuse.siweOtherAccount', { named: siwe.message.address, signer: opts.signer }));
     }
     siweSite = site;
   }

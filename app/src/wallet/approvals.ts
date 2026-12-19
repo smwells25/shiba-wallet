@@ -27,6 +27,8 @@ import { findExactContact, type Contact } from './contacts.ts';
 import { knownTokensForChain } from './tokens.ts';
 import { maskAmount } from '../config/prefs.ts';
 import { sanitizeEndpointMessage } from '../config/endpoint-probe.ts';
+// The string accessor (phase 29 item 5, slice p29-M): the test-network note is shown on the Approvals screen only.
+import { t } from '../i18n/index.ts';
 
 /**
  * Token-approvals manager (phase 7, item 5, app half): lists the approvals
@@ -144,14 +146,16 @@ export function approvalsScopeNote(testnet: boolean): string {
  * job, shown only when none is configured).
  */
 export function testnetTokensNote(networkLabel: string, known: readonly ApprovalTokenRef[]): string {
+  // Through the string table (slice p29-M; in English exactly the sentences built here before). The network name,
+  // the token symbols and their contract addresses go in as they are.
   if (known.length === 0) {
-    return `The wallet knows no test tokens on ${networkLabel}; only the tokens you track there are checked.`;
+    return t('approvals.note.noKnownTestTokens', { network: networkLabel });
   }
-  return (
-    `Also checked on ${networkLabel}, even if you do not track them: ` +
-    `${known.map((t) => t.symbol).join(', ')} (${known.map((t) => t.address).join(', ')}), the ` +
-    'test-network tokens the wallet knows.'
-  );
+  return t('approvals.note.knownTestTokensChecked', {
+    network: networkLabel,
+    symbols: known.map((k) => k.symbol).join(', '),
+    addresses: known.map((k) => k.address).join(', '),
+  });
 }
 
 /**

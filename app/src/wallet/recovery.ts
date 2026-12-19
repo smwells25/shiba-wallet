@@ -20,7 +20,6 @@ import {
   guardianApprovalTypedData,
   guardianInstallCalls,
   guardianRenewCall,
-  guardianSignatureExposure,
   guardianUninstallCalls,
   kernelGuardianRecoverySpec,
   ownerRotationCalls,
@@ -47,7 +46,6 @@ import {
   type Call,
   type GuardianRecoveryRequest,
   type GuardianRole,
-  type GuardianSignatureExposure,
   type JsonRpcTransport,
   type KernelAccountOwnershipCheck,
   type KernelGuardian,
@@ -65,6 +63,10 @@ import { toChecksumAddress, type DerivedAccount } from '@shiba-wallet/core';
 // Explicit .ts extensions: this module is imported by scripts/check-recovery.mjs
 // under Node's type stripping, which resolves relative specifiers literally.
 import { assertFeatureAllowed, eip155Caip2 } from '../config/readiness.ts';
+// The screen-only sentences (the exposure warning, the proposal status lines) and formatDuration live in
+// ./recovery-text.ts, which builds them through the string table (phase 29 item 5, slice p29-M). This module does
+// not import the accessor: what it shares or stores (payloads, share texts, the recovery record) stays English.
+import { formatDuration, proposalStatusText, proposalStatusUnknownText } from './recovery-text.ts';
 import {
   AA_DEPOSIT_TOPUP_VERIFICATION_GAS,
   aaEstimateRetriesFor,
@@ -113,6 +115,10 @@ import {
   smartAccountSaltFor,
 } from './account-ids.ts';
 import { suggestFeesRetryingOnce } from './fee-read.ts';
+
+// Re-exported for the screens and check scripts that import them from this module.
+export { describeGuardianExposure, formatDuration, proposalStatusText } from './recovery-text.ts';
+export type { GuardianExposureText } from './recovery-text.ts';
 
 /**
  * Guardians and social recovery for the app (phase 8 item 4, app half), on
@@ -1232,75 +1238,6 @@ export function guardianRecordFrom(
   };
 }
 
-/** Durations up to 72 hours in hours and minutes ("48 h", "1 h 5 min"), longer ones in days ("7 d", "3 d 4 h"). */
-export function formatDuration(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds <= 0) return '0 s';
-  const s = Math.floor(seconds);
-  if (s > 72 * 3_600) {
-    const d = Math.floor(s / 86_400);
-    const h = Math.floor((s % 86_400) / 3_600);
-    return h > 0 ? `${d} d ${h} h` : `${d} d`;
-  }
-  const h = Math.floor(s / 3_600);
-  const m = Math.floor((s % 3_600) / 60);
-  if (h > 0) return m > 0 ? `${h} h ${m} min` : `${h} h`;
-  if (m > 0) return `${m} min`;
-  return `${s} s`;
-}
-
-export interface GuardianExposureText {
-  exposure: GuardianSignatureExposure;
-  /** The mandatory warning (design note wording, with the computed number). */
-  signing: string;
-  /** Guardians who can sign messages alone (weight at least half the threshold). */
-  soloSigners: KernelGuardian[];
-  /** Extra sentence when signing needs fewer guardians than recovery. */
-  weaker: string | null;
-  /** What recovery itself needs, and the delay / veto. */
-  recovery: string;
-}
-
-/**
- * The MANDATORY exposure warning, from the engine's guardianSignatureExposure
- * (finding 3). Wording per the engine's app design note: "N guardians
- * together — or one, if a guardian holds at least half the threshold weight
- * — can sign messages as this account immediately, with no delay and no
- * veto".
- */
-export function describeGuardianExposure(
-  set: KernelGuardianSet,
-  labelFor?: (address: string) => string | null,
-): GuardianExposureText {
-  const exposure = guardianSignatureExposure(set);
-  const n = exposure.signatureMinimumGuardians;
-  const r = exposure.recoveryMinimumGuardians;
-  const total = set.guardians.reduce((sum, g) => sum + g.weight, 0);
-  const soloSigners = set.guardians.filter((g) => 2 * g.weight >= set.threshold);
-  const name = (g: KernelGuardian) => {
-    const label = labelFor?.(g.address) ?? null;
-    return label ? `${label} (${g.address})` : g.address;
-  };
-  const signing =
-    n === 1
-      ? 'ONE guardian alone can sign messages as this account immediately, with no delay and no veto: ' +
-        `any guardian holding at least half the threshold weight can — here ${soloSigners.map(name).join(', ')}.`
-      : `${n} guardians together — or one, if a guardian holds at least half the threshold weight — can ` +
-        'sign messages as this account immediately, with no delay and no veto.';
-  const weaker = exposure.weakerThanThreshold
-    ? `That is fewer than the ${r} guardian${r === 1 ? '' : 's'} your threshold needs for a recovery: the ` +
-      'deployed guardian contract lets the last signature repeat an earlier signer, so the heaviest ' +
-      'member of a group counts twice. No wallet setting can change this.'
-    : null;
-  const recovery =
-    `Replacing your key needs ${r} guardian${r === 1 ? '' : 's'} (threshold ${set.threshold} of total ` +
-    `weight ${total}). ` +
-    (set.delaySeconds > 0
-      ? `They approve on-chain first; the change can execute ${formatDuration(set.delaySeconds)} later, ` +
-        'and until it executes you can veto it from this wallet.'
-      : 'With no delay this happens in one operation and you cannot veto it.');
-  return { exposure, signing, soloSigners, weaker, recovery };
-}
-
 // ---------------------------------------------------------------------------
 // Root-signed operations: install, renew, remove, veto
 // ---------------------------------------------------------------------------
@@ -1753,25 +1690,6 @@ export interface ProposalView {
   text: string;
 }
 
-/** Plain status of one proposal; `now` in unix seconds. */
-export function proposalStatusText(state: RecoveryProposalState, threshold: number | null, now: number): string {
-  const weight = threshold !== null ? `approved weight ${state.approvedWeight} of ${threshold}` : `approved weight ${state.approvedWeight}`;
-  switch (state.status) {
-    case 'ongoing':
-      return `Pending: not approved on-chain yet (${weight}). You can veto it.`;
-    case 'approved':
-      return state.validAfter > now
-        ? `APPROVED by guardians: it can execute in ${formatDuration(state.validAfter - now)} ` +
-            `(unix ${state.validAfter}). Veto it now if you did not ask for it.`
-        : 'APPROVED and the delay has passed: a guardian can execute it at any moment. Veto it now if you ' +
-            'did not ask for it.';
-    case 'rejected':
-      return 'Vetoed: this proposal can never execute.';
-    case 'executed':
-      return 'Executed (or consumed): this proposal is finished. Check the account’s owner.';
-  }
-}
-
 export async function readProposalView(
   node: JsonRpcTransport,
   account: string,
@@ -1798,7 +1716,7 @@ export async function readProposalView(
       error: message(e),
       secondsUntilValid: null,
       canVeto: false,
-      text: `Status unknown: ${message(e)}`,
+      text: proposalStatusUnknownText(message(e)),
     };
   }
 }

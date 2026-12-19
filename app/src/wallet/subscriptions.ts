@@ -50,7 +50,7 @@ import {
   type SessionSubscriptionMeta,
 } from './sessions.ts';
 import { suggestFeesRetryingOnce } from './fee-read.ts';
-import { t } from '../i18n/index.ts';
+import { localize, t } from '../i18n/index.ts';
 import { periodText } from './period-text.ts';
 
 /**
@@ -552,11 +552,9 @@ export const SUBSCRIPTION_START_NOTE =
  * The success screen shows the id that was installed.
  */
 export function permissionIdAtStartNote(startButton: string): string {
-  return (
-    `Kernel permission id: assigned when you tap ${startButton}. It is computed from the terms, which ` +
-    'restart at that moment, so the id that is installed is shown on the next screen. The session key above ' +
-    'stays the same.'
-  );
+  // Through the string table (phase 29 item 5, slice p29-M; in English exactly the sentence built here before).
+  // The button is named as the screen shows it: its English title, translated when it is a table entry.
+  return t('sessions.permissionIdAtStartNote', { button: localize(startButton) });
 }
 
 /** The success screen's label for the permission id that was installed. */

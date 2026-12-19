@@ -1,0 +1,1898 @@
+{
+  "base": "2598fe4",
+  "about": "Slice p29-M (phase 29 item 5, the Spanish sweep, third part): the English each listed function gave at commit 2598fe4 (the wallet modules of that checkout, called in English with these arguments), replayed by scripts/check-i18n.mjs against the migrated modules. firedAlertText is stored in the inbox and is not migrated; its cases prove that its text stays exactly as it was. Arguments are JSON as check-i18n goldenArg reads them ($b a bigint, $f a named label function).",
+  "cases": [
+    {
+      "module": "wallet/recovery.ts",
+      "fn": "describeGuardianExposure",
+      "args": [
+        {
+          "guardians": [
+            {
+              "address": "0x1111111111111111111111111111111111111111",
+              "weight": 1
+            }
+          ],
+          "threshold": 1,
+          "delaySeconds": 86400
+        }
+      ],
+      "out": {
+        "exposure": {
+          "recoveryMinimumGuardians": 1,
+          "signatureMinimumGuardians": 1,
+          "singleGuardianCanSign": true,
+          "weakerThanThreshold": false
+        },
+        "signing": "ONE guardian alone can sign messages as this account immediately, with no delay and no veto: any guardian holding at least half the threshold weight can — here 0x1111111111111111111111111111111111111111.",
+        "soloSigners": [
+          {
+            "address": "0x1111111111111111111111111111111111111111",
+            "weight": 1
+          }
+        ],
+        "weaker": null,
+        "recovery": "Replacing your key needs 1 guardian (threshold 1 of total weight 1). They approve on-chain first; the change can execute 24 h later, and until it executes you can veto it from this wallet."
+      }
+    },
+    {
+      "module": "wallet/recovery.ts",
+      "fn": "describeGuardianExposure",
+      "args": [
+        {
+          "guardians": [
+            {
+              "address": "0x1111111111111111111111111111111111111111",
+              "weight": 1
+            }
+          ],
+          "threshold": 1,
+          "delaySeconds": 0
+        },
+        {
+          "$f": "labelAlice"
+        }
+      ],
+      "out": {
+        "exposure": {
+          "recoveryMinimumGuardians": 1,
+          "signatureMinimumGuardians": 1,
+          "singleGuardianCanSign": true,
+          "weakerThanThreshold": false
+        },
+        "signing": "ONE guardian alone can sign messages as this account immediately, with no delay and no veto: any guardian holding at least half the threshold weight can — here Alice (0x1111111111111111111111111111111111111111).",
+        "soloSigners": [
+          {
+            "address": "0x1111111111111111111111111111111111111111",
+            "weight": 1
+          }
+        ],
+        "weaker": null,
+        "recovery": "Replacing your key needs 1 guardian (threshold 1 of total weight 1). With no delay this happens in one operation and you cannot veto it."
+      }
+    },
+    {
+      "module": "wallet/recovery.ts",
+      "fn": "describeGuardianExposure",
+      "args": [
+        {
+          "guardians": [
+            {
+              "address": "0x1111111111111111111111111111111111111111",
+              "weight": 1
+            },
+            {
+              "address": "0x2222222222222222222222222222222222222222",
+              "weight": 1
+            }
+          ],
+          "threshold": 2,
+          "delaySeconds": 0
+        },
+        {
+          "$f": "labelAlice"
+        }
+      ],
+      "out": {
+        "exposure": {
+          "recoveryMinimumGuardians": 2,
+          "signatureMinimumGuardians": 1,
+          "singleGuardianCanSign": true,
+          "weakerThanThreshold": true
+        },
+        "signing": "ONE guardian alone can sign messages as this account immediately, with no delay and no veto: any guardian holding at least half the threshold weight can — here Alice (0x1111111111111111111111111111111111111111), 0x2222222222222222222222222222222222222222.",
+        "soloSigners": [
+          {
+            "address": "0x1111111111111111111111111111111111111111",
+            "weight": 1
+          },
+          {
+            "address": "0x2222222222222222222222222222222222222222",
+            "weight": 1
+          }
+        ],
+        "weaker": "That is fewer than the 2 guardians your threshold needs for a recovery: the deployed guardian contract lets the last signature repeat an earlier signer, so the heaviest member of a group counts twice. No wallet setting can change this.",
+        "recovery": "Replacing your key needs 2 guardians (threshold 2 of total weight 2). With no delay this happens in one operation and you cannot veto it."
+      }
+    },
+    {
+      "module": "wallet/recovery.ts",
+      "fn": "describeGuardianExposure",
+      "args": [
+        {
+          "guardians": [
+            {
+              "address": "0x1111111111111111111111111111111111111111",
+              "weight": 1
+            },
+            {
+              "address": "0x2222222222222222222222222222222222222222",
+              "weight": 1
+            }
+          ],
+          "threshold": 1,
+          "delaySeconds": 3600
+        },
+        {
+          "$f": "labelAll"
+        }
+      ],
+      "out": {
+        "exposure": {
+          "recoveryMinimumGuardians": 1,
+          "signatureMinimumGuardians": 1,
+          "singleGuardianCanSign": true,
+          "weakerThanThreshold": false
+        },
+        "signing": "ONE guardian alone can sign messages as this account immediately, with no delay and no veto: any guardian holding at least half the threshold weight can — here Alice (0x1111111111111111111111111111111111111111), Bob (0x2222222222222222222222222222222222222222).",
+        "soloSigners": [
+          {
+            "address": "0x1111111111111111111111111111111111111111",
+            "weight": 1
+          },
+          {
+            "address": "0x2222222222222222222222222222222222222222",
+            "weight": 1
+          }
+        ],
+        "weaker": null,
+        "recovery": "Replacing your key needs 1 guardian (threshold 1 of total weight 2). They approve on-chain first; the change can execute 1 h later, and until it executes you can veto it from this wallet."
+      }
+    },
+    {
+      "module": "wallet/recovery.ts",
+      "fn": "describeGuardianExposure",
+      "args": [
+        {
+          "guardians": [
+            {
+              "address": "0x1111111111111111111111111111111111111111",
+              "weight": 1
+            },
+            {
+              "address": "0x2222222222222222222222222222222222222222",
+              "weight": 1
+            },
+            {
+              "address": "0x3333333333333333333333333333333333333333",
+              "weight": 1
+            }
+          ],
+          "threshold": 3,
+          "delaySeconds": 176400
+        }
+      ],
+      "out": {
+        "exposure": {
+          "recoveryMinimumGuardians": 3,
+          "signatureMinimumGuardians": 2,
+          "singleGuardianCanSign": false,
+          "weakerThanThreshold": true
+        },
+        "signing": "2 guardians together — or one, if a guardian holds at least half the threshold weight — can sign messages as this account immediately, with no delay and no veto.",
+        "soloSigners": [],
+        "weaker": "That is fewer than the 3 guardians your threshold needs for a recovery: the deployed guardian contract lets the last signature repeat an earlier signer, so the heaviest member of a group counts twice. No wallet setting can change this.",
+        "recovery": "Replacing your key needs 3 guardians (threshold 3 of total weight 3). They approve on-chain first; the change can execute 49 h later, and until it executes you can veto it from this wallet."
+      }
+    },
+    {
+      "module": "wallet/recovery.ts",
+      "fn": "describeGuardianExposure",
+      "args": [
+        {
+          "guardians": [
+            {
+              "address": "0x1111111111111111111111111111111111111111",
+              "weight": 2
+            },
+            {
+              "address": "0x2222222222222222222222222222222222222222",
+              "weight": 1
+            },
+            {
+              "address": "0x3333333333333333333333333333333333333333",
+              "weight": 1
+            }
+          ],
+          "threshold": 4,
+          "delaySeconds": 3600
+        },
+        {
+          "$f": "labelAll"
+        }
+      ],
+      "out": {
+        "exposure": {
+          "recoveryMinimumGuardians": 3,
+          "signatureMinimumGuardians": 1,
+          "singleGuardianCanSign": true,
+          "weakerThanThreshold": true
+        },
+        "signing": "ONE guardian alone can sign messages as this account immediately, with no delay and no veto: any guardian holding at least half the threshold weight can — here Alice (0x1111111111111111111111111111111111111111).",
+        "soloSigners": [
+          {
+            "address": "0x1111111111111111111111111111111111111111",
+            "weight": 2
+          }
+        ],
+        "weaker": "That is fewer than the 3 guardians your threshold needs for a recovery: the deployed guardian contract lets the last signature repeat an earlier signer, so the heaviest member of a group counts twice. No wallet setting can change this.",
+        "recovery": "Replacing your key needs 3 guardians (threshold 4 of total weight 4). They approve on-chain first; the change can execute 1 h later, and until it executes you can veto it from this wallet."
+      }
+    },
+    {
+      "module": "wallet/recovery.ts",
+      "fn": "describeGuardianExposure",
+      "args": [
+        {
+          "guardians": [
+            {
+              "address": "0x1111111111111111111111111111111111111111",
+              "weight": 1
+            },
+            {
+              "address": "0x2222222222222222222222222222222222222222",
+              "weight": 1
+            },
+            {
+              "address": "0x3333333333333333333333333333333333333333",
+              "weight": 1
+            },
+            {
+              "address": "0x4444444444444444444444444444444444444444",
+              "weight": 1
+            },
+            {
+              "address": "0x5555555555555555555555555555555555555555",
+              "weight": 1
+            }
+          ],
+          "threshold": 3,
+          "delaySeconds": 604800
+        }
+      ],
+      "out": {
+        "exposure": {
+          "recoveryMinimumGuardians": 3,
+          "signatureMinimumGuardians": 2,
+          "singleGuardianCanSign": false,
+          "weakerThanThreshold": true
+        },
+        "signing": "2 guardians together — or one, if a guardian holds at least half the threshold weight — can sign messages as this account immediately, with no delay and no veto.",
+        "soloSigners": [],
+        "weaker": "That is fewer than the 3 guardians your threshold needs for a recovery: the deployed guardian contract lets the last signature repeat an earlier signer, so the heaviest member of a group counts twice. No wallet setting can change this.",
+        "recovery": "Replacing your key needs 3 guardians (threshold 3 of total weight 5). They approve on-chain first; the change can execute 7 d later, and until it executes you can veto it from this wallet."
+      }
+    },
+    {
+      "module": "wallet/recovery.ts",
+      "fn": "describeGuardianExposure",
+      "args": [
+        {
+          "guardians": [
+            {
+              "address": "0x1111111111111111111111111111111111111111",
+              "weight": 1
+            },
+            {
+              "address": "0x2222222222222222222222222222222222222222",
+              "weight": 1
+            },
+            {
+              "address": "0x3333333333333333333333333333333333333333",
+              "weight": 1
+            },
+            {
+              "address": "0x4444444444444444444444444444444444444444",
+              "weight": 1
+            },
+            {
+              "address": "0x5555555555555555555555555555555555555555",
+              "weight": 1
+            }
+          ],
+          "threshold": 5,
+          "delaySeconds": 90
+        },
+        {
+          "$f": "labelAll"
+        }
+      ],
+      "out": {
+        "exposure": {
+          "recoveryMinimumGuardians": 5,
+          "signatureMinimumGuardians": 4,
+          "singleGuardianCanSign": false,
+          "weakerThanThreshold": true
+        },
+        "signing": "4 guardians together — or one, if a guardian holds at least half the threshold weight — can sign messages as this account immediately, with no delay and no veto.",
+        "soloSigners": [],
+        "weaker": "That is fewer than the 5 guardians your threshold needs for a recovery: the deployed guardian contract lets the last signature repeat an earlier signer, so the heaviest member of a group counts twice. No wallet setting can change this.",
+        "recovery": "Replacing your key needs 5 guardians (threshold 5 of total weight 5). They approve on-chain first; the change can execute 1 min later, and until it executes you can veto it from this wallet."
+      }
+    },
+    {
+      "module": "wallet/recovery.ts",
+      "fn": "describeGuardianExposure",
+      "args": [
+        {
+          "guardians": [
+            {
+              "address": "0x1111111111111111111111111111111111111111",
+              "weight": 3
+            },
+            {
+              "address": "0x2222222222222222222222222222222222222222",
+              "weight": 1
+            },
+            {
+              "address": "0x3333333333333333333333333333333333333333",
+              "weight": 1
+            }
+          ],
+          "threshold": 5,
+          "delaySeconds": 600
+        }
+      ],
+      "out": {
+        "exposure": {
+          "recoveryMinimumGuardians": 3,
+          "signatureMinimumGuardians": 1,
+          "singleGuardianCanSign": true,
+          "weakerThanThreshold": true
+        },
+        "signing": "ONE guardian alone can sign messages as this account immediately, with no delay and no veto: any guardian holding at least half the threshold weight can — here 0x1111111111111111111111111111111111111111.",
+        "soloSigners": [
+          {
+            "address": "0x1111111111111111111111111111111111111111",
+            "weight": 3
+          }
+        ],
+        "weaker": "That is fewer than the 3 guardians your threshold needs for a recovery: the deployed guardian contract lets the last signature repeat an earlier signer, so the heaviest member of a group counts twice. No wallet setting can change this.",
+        "recovery": "Replacing your key needs 3 guardians (threshold 5 of total weight 5). They approve on-chain first; the change can execute 10 min later, and until it executes you can veto it from this wallet."
+      }
+    },
+    {
+      "module": "wallet/recovery.ts",
+      "fn": "proposalStatusText",
+      "args": [
+        {
+          "status": "ongoing",
+          "approvedWeight": 0,
+          "validAfter": 0,
+          "passed": false
+        },
+        2,
+        1800000000
+      ],
+      "out": "Pending: not approved on-chain yet (approved weight 0 of 2). You can veto it."
+    },
+    {
+      "module": "wallet/recovery.ts",
+      "fn": "proposalStatusText",
+      "args": [
+        {
+          "status": "ongoing",
+          "approvedWeight": 1,
+          "validAfter": 0,
+          "passed": false
+        },
+        3,
+        1800000000
+      ],
+      "out": "Pending: not approved on-chain yet (approved weight 1 of 3). You can veto it."
+    },
+    {
+      "module": "wallet/recovery.ts",
+      "fn": "proposalStatusText",
+      "args": [
+        {
+          "status": "ongoing",
+          "approvedWeight": 1,
+          "validAfter": 0,
+          "passed": false
+        },
+        null,
+        1800000000
+      ],
+      "out": "Pending: not approved on-chain yet (approved weight 1). You can veto it."
+    },
+    {
+      "module": "wallet/recovery.ts",
+      "fn": "proposalStatusText",
+      "args": [
+        {
+          "status": "approved",
+          "approvedWeight": 2,
+          "validAfter": 1800003600,
+          "passed": true
+        },
+        2,
+        1800000000
+      ],
+      "out": "APPROVED by guardians: it can execute in 1 h (unix 1800003600). Veto it now if you did not ask for it."
+    },
+    {
+      "module": "wallet/recovery.ts",
+      "fn": "proposalStatusText",
+      "args": [
+        {
+          "status": "approved",
+          "approvedWeight": 2,
+          "validAfter": 1800439200,
+          "passed": true
+        },
+        null,
+        1800000000
+      ],
+      "out": "APPROVED by guardians: it can execute in 5 d 2 h (unix 1800439200). Veto it now if you did not ask for it."
+    },
+    {
+      "module": "wallet/recovery.ts",
+      "fn": "proposalStatusText",
+      "args": [
+        {
+          "status": "approved",
+          "approvedWeight": 2,
+          "validAfter": 1799999990,
+          "passed": true
+        },
+        2,
+        1800000000
+      ],
+      "out": "APPROVED and the delay has passed: a guardian can execute it at any moment. Veto it now if you did not ask for it."
+    },
+    {
+      "module": "wallet/recovery.ts",
+      "fn": "proposalStatusText",
+      "args": [
+        {
+          "status": "approved",
+          "approvedWeight": 2,
+          "validAfter": 1800000000,
+          "passed": true
+        },
+        2,
+        1800000000
+      ],
+      "out": "APPROVED and the delay has passed: a guardian can execute it at any moment. Veto it now if you did not ask for it."
+    },
+    {
+      "module": "wallet/recovery.ts",
+      "fn": "proposalStatusText",
+      "args": [
+        {
+          "status": "rejected",
+          "approvedWeight": 0,
+          "validAfter": 0,
+          "passed": false
+        },
+        2,
+        1800000000
+      ],
+      "out": "Vetoed: this proposal can never execute."
+    },
+    {
+      "module": "wallet/recovery.ts",
+      "fn": "proposalStatusText",
+      "args": [
+        {
+          "status": "executed",
+          "approvedWeight": 2,
+          "validAfter": 1799999900,
+          "passed": true
+        },
+        2,
+        1800000000
+      ],
+      "out": "Executed (or consumed): this proposal is finished. Check the account’s owner."
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "describeHeirExposure",
+      "args": [
+        {
+          "guardians": [
+            {
+              "address": "0x1111111111111111111111111111111111111111",
+              "weight": 1
+            }
+          ],
+          "threshold": 1,
+          "delaySeconds": 600
+        },
+        {
+          "$f": "labelAlice"
+        }
+      ],
+      "out": "Your heir Alice (0x1111111111111111111111111111111111111111) alone can sign messages as this account from the moment this set is installed."
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "describeHeirExposure",
+      "args": [
+        {
+          "guardians": [
+            {
+              "address": "0x1111111111111111111111111111111111111111",
+              "weight": 1
+            }
+          ],
+          "threshold": 1,
+          "delaySeconds": 600
+        }
+      ],
+      "out": "Your heir 0x1111111111111111111111111111111111111111 alone can sign messages as this account from the moment this set is installed."
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "describeHeirExposure",
+      "args": [
+        {
+          "guardians": [
+            {
+              "address": "0x1111111111111111111111111111111111111111",
+              "weight": 1
+            },
+            {
+              "address": "0x2222222222222222222222222222222222222222",
+              "weight": 1
+            }
+          ],
+          "threshold": 2,
+          "delaySeconds": 600
+        }
+      ],
+      "out": "ONE heir alone can sign messages as this account from the moment this set is installed — any heir holding at least half the threshold weight: here 0x1111111111111111111111111111111111111111, 0x2222222222222222222222222222222222222222. The deployed contract lets the last signature repeat an earlier signer, so the heaviest heir counts twice."
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "describeHeirExposure",
+      "args": [
+        {
+          "guardians": [
+            {
+              "address": "0x1111111111111111111111111111111111111111",
+              "weight": 1
+            },
+            {
+              "address": "0x2222222222222222222222222222222222222222",
+              "weight": 1
+            }
+          ],
+          "threshold": 2,
+          "delaySeconds": 600
+        },
+        {
+          "$f": "labelAll"
+        }
+      ],
+      "out": "ONE heir alone can sign messages as this account from the moment this set is installed — any heir holding at least half the threshold weight: here Alice (0x1111111111111111111111111111111111111111), Bob (0x2222222222222222222222222222222222222222). The deployed contract lets the last signature repeat an earlier signer, so the heaviest heir counts twice."
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "describeHeirExposure",
+      "args": [
+        {
+          "guardians": [
+            {
+              "address": "0x1111111111111111111111111111111111111111",
+              "weight": 2
+            },
+            {
+              "address": "0x2222222222222222222222222222222222222222",
+              "weight": 1
+            },
+            {
+              "address": "0x3333333333333333333333333333333333333333",
+              "weight": 1
+            }
+          ],
+          "threshold": 4,
+          "delaySeconds": 600
+        },
+        {
+          "$f": "labelAll"
+        }
+      ],
+      "out": "ONE heir alone can sign messages as this account from the moment this set is installed — any heir holding at least half the threshold weight: here Alice (0x1111111111111111111111111111111111111111). The deployed contract lets the last signature repeat an earlier signer, so the heaviest heir counts twice."
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "describeHeirExposure",
+      "args": [
+        {
+          "guardians": [
+            {
+              "address": "0x1111111111111111111111111111111111111111",
+              "weight": 1
+            },
+            {
+              "address": "0x2222222222222222222222222222222222222222",
+              "weight": 1
+            },
+            {
+              "address": "0x3333333333333333333333333333333333333333",
+              "weight": 1
+            }
+          ],
+          "threshold": 3,
+          "delaySeconds": 600
+        }
+      ],
+      "out": "2 heirs together can sign messages as this account from the moment this set is installed; the takeover itself needs 3."
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "describeHeirExposure",
+      "args": [
+        {
+          "guardians": [
+            {
+              "address": "0x1111111111111111111111111111111111111111",
+              "weight": 1
+            },
+            {
+              "address": "0x2222222222222222222222222222222222222222",
+              "weight": 1
+            },
+            {
+              "address": "0x3333333333333333333333333333333333333333",
+              "weight": 1
+            },
+            {
+              "address": "0x4444444444444444444444444444444444444444",
+              "weight": 1
+            },
+            {
+              "address": "0x5555555555555555555555555555555555555555",
+              "weight": 1
+            }
+          ],
+          "threshold": 3,
+          "delaySeconds": 600
+        },
+        {
+          "$f": "labelAll"
+        }
+      ],
+      "out": "2 heirs together can sign messages as this account from the moment this set is installed; the takeover itself needs 3."
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "describeHeirExposure",
+      "args": [
+        {
+          "guardians": [
+            {
+              "address": "0x1111111111111111111111111111111111111111",
+              "weight": 1
+            },
+            {
+              "address": "0x2222222222222222222222222222222222222222",
+              "weight": 1
+            },
+            {
+              "address": "0x3333333333333333333333333333333333333333",
+              "weight": 1
+            },
+            {
+              "address": "0x4444444444444444444444444444444444444444",
+              "weight": 1
+            },
+            {
+              "address": "0x5555555555555555555555555555555555555555",
+              "weight": 1
+            }
+          ],
+          "threshold": 5,
+          "delaySeconds": 600
+        }
+      ],
+      "out": "4 heirs together can sign messages as this account from the moment this set is installed; the takeover itself needs 5."
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "takeoverCoverageText",
+      "args": [
+        {
+          "startBlock": {
+            "$b": "9000100"
+          },
+          "startsAtInstall": true,
+          "remainingBlocks": {
+            "$b": "0"
+          },
+          "scannedFrom": null,
+          "scannedTo": null
+        }
+      ],
+      "out": "Scanning from block 9000100 (when the heirs were installed). Every block up to the latest one has been scanned. Only approvals sent directly to the guardian contract are found."
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "takeoverCoverageText",
+      "args": [
+        {
+          "startBlock": {
+            "$b": "9000100"
+          },
+          "startsAtInstall": true,
+          "remainingBlocks": {
+            "$b": "1"
+          },
+          "scannedFrom": null,
+          "scannedTo": null
+        }
+      ],
+      "out": "Scanning from block 9000100 (when the heirs were installed). 1 newer block is not scanned yet: check again to continue. Only approvals sent directly to the guardian contract are found."
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "takeoverCoverageText",
+      "args": [
+        {
+          "startBlock": {
+            "$b": "9000100"
+          },
+          "startsAtInstall": true,
+          "remainingBlocks": {
+            "$b": "1234"
+          },
+          "scannedFrom": null,
+          "scannedTo": null
+        }
+      ],
+      "out": "Scanning from block 9000100 (when the heirs were installed). 1234 newer blocks are not scanned yet: check again to continue. Only approvals sent directly to the guardian contract are found."
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "takeoverCoverageText",
+      "args": [
+        {
+          "startBlock": {
+            "$b": "9000100"
+          },
+          "startsAtInstall": true,
+          "remainingBlocks": {
+            "$b": "0"
+          },
+          "scannedFrom": {
+            "$b": "9000100"
+          },
+          "scannedTo": {
+            "$b": "9000159"
+          }
+        }
+      ],
+      "out": "Scanning from block 9000100 (when the heirs were installed). This check read blocks 9000100–9000159. Every block up to the latest one has been scanned. Only approvals sent directly to the guardian contract are found."
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "takeoverCoverageText",
+      "args": [
+        {
+          "startBlock": {
+            "$b": "9000100"
+          },
+          "startsAtInstall": true,
+          "remainingBlocks": {
+            "$b": "1"
+          },
+          "scannedFrom": {
+            "$b": "9000100"
+          },
+          "scannedTo": {
+            "$b": "9000159"
+          }
+        }
+      ],
+      "out": "Scanning from block 9000100 (when the heirs were installed). This check read blocks 9000100–9000159. 1 newer block is not scanned yet: check again to continue. Only approvals sent directly to the guardian contract are found."
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "takeoverCoverageText",
+      "args": [
+        {
+          "startBlock": {
+            "$b": "9000100"
+          },
+          "startsAtInstall": true,
+          "remainingBlocks": {
+            "$b": "1234"
+          },
+          "scannedFrom": {
+            "$b": "9000100"
+          },
+          "scannedTo": {
+            "$b": "9000159"
+          }
+        }
+      ],
+      "out": "Scanning from block 9000100 (when the heirs were installed). This check read blocks 9000100–9000159. 1234 newer blocks are not scanned yet: check again to continue. Only approvals sent directly to the guardian contract are found."
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "takeoverCoverageText",
+      "args": [
+        {
+          "startBlock": {
+            "$b": "9000100"
+          },
+          "startsAtInstall": false,
+          "remainingBlocks": {
+            "$b": "0"
+          },
+          "scannedFrom": null,
+          "scannedTo": null
+        }
+      ],
+      "out": "Scanning from block 9000100 (the first check; earlier blocks were not scanned). Every block up to the latest one has been scanned. Only approvals sent directly to the guardian contract are found."
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "takeoverCoverageText",
+      "args": [
+        {
+          "startBlock": {
+            "$b": "9000100"
+          },
+          "startsAtInstall": false,
+          "remainingBlocks": {
+            "$b": "1"
+          },
+          "scannedFrom": null,
+          "scannedTo": null
+        }
+      ],
+      "out": "Scanning from block 9000100 (the first check; earlier blocks were not scanned). 1 newer block is not scanned yet: check again to continue. Only approvals sent directly to the guardian contract are found."
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "takeoverCoverageText",
+      "args": [
+        {
+          "startBlock": {
+            "$b": "9000100"
+          },
+          "startsAtInstall": false,
+          "remainingBlocks": {
+            "$b": "1234"
+          },
+          "scannedFrom": null,
+          "scannedTo": null
+        }
+      ],
+      "out": "Scanning from block 9000100 (the first check; earlier blocks were not scanned). 1234 newer blocks are not scanned yet: check again to continue. Only approvals sent directly to the guardian contract are found."
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "takeoverCoverageText",
+      "args": [
+        {
+          "startBlock": {
+            "$b": "9000100"
+          },
+          "startsAtInstall": false,
+          "remainingBlocks": {
+            "$b": "0"
+          },
+          "scannedFrom": {
+            "$b": "9000100"
+          },
+          "scannedTo": {
+            "$b": "9000159"
+          }
+        }
+      ],
+      "out": "Scanning from block 9000100 (the first check; earlier blocks were not scanned). This check read blocks 9000100–9000159. Every block up to the latest one has been scanned. Only approvals sent directly to the guardian contract are found."
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "takeoverCoverageText",
+      "args": [
+        {
+          "startBlock": {
+            "$b": "9000100"
+          },
+          "startsAtInstall": false,
+          "remainingBlocks": {
+            "$b": "1"
+          },
+          "scannedFrom": {
+            "$b": "9000100"
+          },
+          "scannedTo": {
+            "$b": "9000159"
+          }
+        }
+      ],
+      "out": "Scanning from block 9000100 (the first check; earlier blocks were not scanned). This check read blocks 9000100–9000159. 1 newer block is not scanned yet: check again to continue. Only approvals sent directly to the guardian contract are found."
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "takeoverCoverageText",
+      "args": [
+        {
+          "startBlock": {
+            "$b": "9000100"
+          },
+          "startsAtInstall": false,
+          "remainingBlocks": {
+            "$b": "1234"
+          },
+          "scannedFrom": {
+            "$b": "9000100"
+          },
+          "scannedTo": {
+            "$b": "9000159"
+          }
+        }
+      ],
+      "out": "Scanning from block 9000100 (the first check; earlier blocks were not scanned). This check read blocks 9000100–9000159. 1234 newer blocks are not scanned yet: check again to continue. Only approvals sent directly to the guardian contract are found."
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "takeoverStatusText",
+      "args": [
+        {
+          "hash": "0xabababababababababababababababababababababababababababababababab",
+          "newOwner": null,
+          "state": null,
+          "error": "boom",
+          "secondsUntilValid": null,
+          "canVeto": false,
+          "text": "Status unknown: boom"
+        },
+        1800000000
+      ],
+      "out": "Status unknown: boom"
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "takeoverStatusText",
+      "args": [
+        {
+          "hash": "0xabababababababababababababababababababababababababababababababab",
+          "newOwner": null,
+          "state": {
+            "status": "approved",
+            "approvedWeight": 1,
+            "validAfter": 1800000600,
+            "passed": true
+          },
+          "error": null,
+          "secondsUntilValid": null,
+          "canVeto": false,
+          "text": "Status unknown: boom"
+        },
+        1800000000
+      ],
+      "out": "TAKEOVER APPROVED by your heir: it can execute in 10 min. Veto it now if you are still here."
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "takeoverStatusText",
+      "args": [
+        {
+          "hash": "0xabababababababababababababababababababababababababababababababab",
+          "newOwner": null,
+          "state": {
+            "status": "approved",
+            "approvedWeight": 1,
+            "validAfter": 1800345600,
+            "passed": true
+          },
+          "error": null,
+          "secondsUntilValid": null,
+          "canVeto": false,
+          "text": "Status unknown: boom"
+        },
+        1800000000
+      ],
+      "out": "TAKEOVER APPROVED by your heir: it can execute in 4 d. Veto it now if you are still here."
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "takeoverStatusText",
+      "args": [
+        {
+          "hash": "0xabababababababababababababababababababababababababababababababab",
+          "newOwner": null,
+          "state": {
+            "status": "approved",
+            "approvedWeight": 1,
+            "validAfter": 1800000000,
+            "passed": true
+          },
+          "error": null,
+          "secondsUntilValid": null,
+          "canVeto": false,
+          "text": "Status unknown: boom"
+        },
+        1800000000
+      ],
+      "out": "TAKEOVER APPROVED and the delay has passed: your heir can execute it at any moment. Veto it now if you are still here."
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "takeoverStatusText",
+      "args": [
+        {
+          "hash": "0xabababababababababababababababababababababababababababababababab",
+          "newOwner": null,
+          "state": {
+            "status": "ongoing",
+            "approvedWeight": 1,
+            "validAfter": 0,
+            "passed": false
+          },
+          "error": null,
+          "secondsUntilValid": null,
+          "canVeto": false,
+          "text": "Status unknown: boom"
+        },
+        1800000000
+      ],
+      "out": "Takeover started (approved weight 1), not yet at the threshold. You can veto it."
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "takeoverStatusText",
+      "args": [
+        {
+          "hash": "0xabababababababababababababababababababababababababababababababab",
+          "newOwner": null,
+          "state": {
+            "status": "ongoing",
+            "approvedWeight": 0,
+            "validAfter": 0,
+            "passed": false
+          },
+          "error": null,
+          "secondsUntilValid": null,
+          "canVeto": false,
+          "text": "Status unknown: boom"
+        },
+        1800000000
+      ],
+      "out": "Not approved on-chain. Nothing to do unless an heir approves it."
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "takeoverStatusText",
+      "args": [
+        {
+          "hash": "0xabababababababababababababababababababababababababababababababab",
+          "newOwner": null,
+          "state": {
+            "status": "rejected",
+            "approvedWeight": 0,
+            "validAfter": 0,
+            "passed": false
+          },
+          "error": null,
+          "secondsUntilValid": null,
+          "canVeto": false,
+          "text": "Status unknown: boom"
+        },
+        1800000000
+      ],
+      "out": "Vetoed: this takeover can never execute."
+    },
+    {
+      "module": "wallet/inheritance.ts",
+      "fn": "takeoverStatusText",
+      "args": [
+        {
+          "hash": "0xabababababababababababababababababababababababababababababababab",
+          "newOwner": null,
+          "state": {
+            "status": "executed",
+            "approvedWeight": 1,
+            "validAfter": 0,
+            "passed": true
+          },
+          "error": null,
+          "secondsUntilValid": null,
+          "canVeto": false,
+          "text": "Status unknown: boom"
+        },
+        1800000000
+      ],
+      "out": "Executed: check who owns this account now."
+    },
+    {
+      "module": "wallet/approvals.ts",
+      "fn": "testnetTokensNote",
+      "args": [
+        "Base Sepolia",
+        []
+      ],
+      "out": "The wallet knows no test tokens on Base Sepolia; only the tokens you track there are checked."
+    },
+    {
+      "module": "wallet/approvals.ts",
+      "fn": "testnetTokensNote",
+      "args": [
+        "Ethereum Sepolia",
+        [
+          {
+            "address": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+            "symbol": "USDC",
+            "decimals": 6
+          }
+        ]
+      ],
+      "out": "Also checked on Ethereum Sepolia, even if you do not track them: USDC (0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238), the test-network tokens the wallet knows."
+    },
+    {
+      "module": "wallet/approvals.ts",
+      "fn": "testnetTokensNote",
+      "args": [
+        "Ethereum Sepolia",
+        [
+          {
+            "address": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+            "symbol": "USDC",
+            "decimals": 6
+          },
+          {
+            "address": "0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14",
+            "symbol": "WETH",
+            "decimals": 18
+          }
+        ]
+      ],
+      "out": "Also checked on Ethereum Sepolia, even if you do not track them: USDC, WETH (0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238, 0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14), the test-network tokens the wallet knows."
+    },
+    {
+      "module": "wallet/subscriptions.ts",
+      "fn": "permissionIdAtStartNote",
+      "args": [
+        "Start subscription"
+      ],
+      "out": "Kernel permission id: assigned when you tap Start subscription. It is computed from the terms, which restart at that moment, so the id that is installed is shown on the next screen. The session key above stays the same."
+    },
+    {
+      "module": "wallet/subscriptions.ts",
+      "fn": "permissionIdAtStartNote",
+      "args": [
+        "Start recurring payment"
+      ],
+      "out": "Kernel permission id: assigned when you tap Start recurring payment. It is computed from the terms, which restart at that moment, so the id that is installed is shown on the next screen. The session key above stays the same."
+    },
+    {
+      "module": "wallet/subscriptions.ts",
+      "fn": "permissionIdAtStartNote",
+      "args": [
+        "Start recurring swap"
+      ],
+      "out": "Kernel permission id: assigned when you tap Start recurring swap. It is computed from the terms, which restart at that moment, so the id that is installed is shown on the next screen. The session key above stays the same."
+    },
+    {
+      "module": "wallet/passkeys.ts",
+      "fn": "passkeyStatusText",
+      "args": [
+        {
+          "kind": "active"
+        }
+      ],
+      "out": "Installed — this phone’s passkey can sign for the smart account"
+    },
+    {
+      "module": "wallet/passkeys.ts",
+      "fn": "passkeyStatusText",
+      "args": [
+        {
+          "kind": "none"
+        }
+      ],
+      "out": "No passkey installed"
+    },
+    {
+      "module": "wallet/passkeys.ts",
+      "fn": "passkeyStatusText",
+      "args": [
+        {
+          "kind": "other",
+          "publicKey": {
+            "x": "0x01",
+            "y": "0x02"
+          }
+        }
+      ],
+      "out": "A passkey this device does not know is installed (remove it if you do not recognise it)"
+    },
+    {
+      "module": "wallet/passkeys.ts",
+      "fn": "passkeyStatusText",
+      "args": [
+        {
+          "kind": "partial",
+          "detail": "hook 0x0000000000000000000000000000000000000001, execute not granted, key stored"
+        }
+      ],
+      "out": "Partly installed on-chain (hook 0x0000000000000000000000000000000000000001, execute not granted, key stored); remove it to clean up"
+    },
+    {
+      "module": "wallet/passkeys.ts",
+      "fn": "passkeyStatusText",
+      "args": [
+        {
+          "kind": "unknown",
+          "reason": "fetch failed"
+        }
+      ],
+      "out": "Status unknown: fetch failed"
+    },
+    {
+      "module": "wallet/cold-signing.ts",
+      "fn": "coldSignQrPartCaption",
+      "args": [
+        "Unsigned transaction for the off-line signer",
+        0,
+        1
+      ],
+      "out": "Unsigned transaction for the off-line signer"
+    },
+    {
+      "module": "wallet/cold-signing.ts",
+      "fn": "coldSignQrPartCaption",
+      "args": [
+        "Unsigned transaction for the off-line signer",
+        0,
+        2
+      ],
+      "out": "Unsigned transaction for the off-line signer — part 1 of 2"
+    },
+    {
+      "module": "wallet/cold-signing.ts",
+      "fn": "coldSignQrPartCaption",
+      "args": [
+        "Unsigned transaction for the off-line signer",
+        1,
+        2
+      ],
+      "out": "Unsigned transaction for the off-line signer — part 2 of 2"
+    },
+    {
+      "module": "wallet/cold-signing.ts",
+      "fn": "coldSignQrPartCaption",
+      "args": [
+        "Unsigned transaction for the off-line signer",
+        2,
+        3
+      ],
+      "out": "Unsigned transaction for the off-line signer — part 3 of 3"
+    },
+    {
+      "module": "wallet/cold-aa.ts",
+      "fn": "coldAaQrPartCaption",
+      "args": [
+        0,
+        1
+      ],
+      "out": "Smart-account signing request"
+    },
+    {
+      "module": "wallet/cold-aa.ts",
+      "fn": "coldAaQrPartCaption",
+      "args": [
+        0,
+        3
+      ],
+      "out": "Smart-account signing request — part 1 of 3"
+    },
+    {
+      "module": "wallet/cold-aa.ts",
+      "fn": "coldAaQrPartCaption",
+      "args": [
+        2,
+        3
+      ],
+      "out": "Smart-account signing request — part 3 of 3"
+    },
+    {
+      "module": "wallet/proof.ts",
+      "fn": "screenProofChallenge",
+      "args": [
+        "",
+        {
+          "signer": "0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F"
+        }
+      ],
+      "out": {
+        "ok": false,
+        "reason": "Type or paste the challenge first."
+      }
+    },
+    {
+      "module": "wallet/proof.ts",
+      "fn": "screenProofChallenge",
+      "args": [
+        "   ",
+        {
+          "signer": "0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F"
+        }
+      ],
+      "out": {
+        "ok": false,
+        "reason": "Type or paste the challenge first."
+      }
+    },
+    {
+      "module": "wallet/proof.ts",
+      "fn": "screenProofChallenge",
+      "args": [
+        "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        {
+          "signer": "0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F"
+        }
+      ],
+      "out": {
+        "ok": false,
+        "reason": "The challenge is longer than 2000 characters. Ownership challenges are short text."
+      }
+    },
+    {
+      "module": "wallet/proof.ts",
+      "fn": "screenProofChallenge",
+      "args": [
+        "ring \u0007 bell",
+        {
+          "signer": "0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F"
+        }
+      ],
+      "out": {
+        "ok": false,
+        "reason": "The challenge contains control characters. Only plain, readable text can be signed here."
+      }
+    },
+    {
+      "module": "wallet/proof.ts",
+      "fn": "screenProofChallenge",
+      "args": [
+        "hidden​mark",
+        {
+          "signer": "0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F"
+        }
+      ],
+      "out": {
+        "ok": false,
+        "reason": "The challenge contains invisible characters (zero-width or text-direction marks) that can hide what you are really signing. Retype it, or ask for a plain-text challenge."
+      }
+    },
+    {
+      "module": "wallet/proof.ts",
+      "fn": "screenProofChallenge",
+      "args": [
+        "0xdeadbeef",
+        {
+          "signer": "0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F"
+        }
+      ],
+      "out": {
+        "ok": false,
+        "reason": "This is hex data, not readable text. It could be a transaction, a hash or an EIP-7702 authorization. This screen signs readable challenges only."
+      }
+    },
+    {
+      "module": "wallet/proof.ts",
+      "fn": "screenProofChallenge",
+      "args": [
+        "{\"EIP712Domain\":[]}",
+        {
+          "signer": "0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F"
+        }
+      ],
+      "out": {
+        "ok": false,
+        "reason": "This looks like an EIP-712 typed-data request. Those can authorize token permits and orders, so they are never signed here — a dApp that needs one asks through WalletConnect."
+      }
+    },
+    {
+      "module": "wallet/proof.ts",
+      "fn": "screenProofChallenge",
+      "args": [
+        "{\"types\":{},\"primaryType\":\"Mail\",\"domain\":{},\"message\":{}}",
+        {
+          "signer": "0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F"
+        }
+      ],
+      "out": {
+        "ok": false,
+        "reason": "This looks like an EIP-712 typed-data request. Those can authorize token permits and orders, so they are never signed here — a dApp that needs one asks through WalletConnect."
+      }
+    },
+    {
+      "module": "wallet/proof.ts",
+      "fn": "screenProofChallenge",
+      "args": [
+        "[{\"types\":{},\"domain\":{},\"message\":{}}]",
+        {
+          "signer": "0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F"
+        }
+      ],
+      "out": {
+        "ok": false,
+        "reason": "This looks like an EIP-712 typed-data request. Those can authorize token permits and orders, so they are never signed here — a dApp that needs one asks through WalletConnect."
+      }
+    },
+    {
+      "module": "wallet/proof.ts",
+      "fn": "screenProofChallenge",
+      "args": [
+        "{\"to\":\"0x9858EfFD232B4033E47d90003D41EC34EcaEda94\",\"data\":\"0x\",\"value\":\"0x1\"}",
+        {
+          "signer": "0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F"
+        }
+      ],
+      "out": {
+        "ok": false,
+        "reason": "This looks like a transaction. Transactions are sent from the Send screen, never signed here."
+      }
+    },
+    {
+      "module": "wallet/proof.ts",
+      "fn": "screenProofChallenge",
+      "args": [
+        "{\"chainId\":1,\"address\":\"0x9858EfFD232B4033E47d90003D41EC34EcaEda94\",\"nonce\":0}",
+        {
+          "signer": "0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F"
+        }
+      ],
+      "out": {
+        "ok": false,
+        "reason": "This looks like an EIP-7702 authorization, which hands control of your address to a contract. The wallet only creates those itself, on the Upgrade screen."
+      }
+    },
+    {
+      "module": "wallet/proof.ts",
+      "fn": "screenProofChallenge",
+      "args": [
+        "app.example wants you to sign in with your Ethereum account:\nnot an address",
+        {
+          "signer": "0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F"
+        }
+      ],
+      "out": {
+        "ok": false,
+        "reason": "This looks like a website sign-in message but does not follow the Sign-In with Ethereum format (the second line must be an Ethereum address (0x followed by 40 hex characters)). Website sign-ins go through WalletConnect, where the wallet can check which site is asking."
+      }
+    },
+    {
+      "module": "wallet/proof.ts",
+      "fn": "screenProofChallenge",
+      "args": [
+        "app.example wants you to sign in with your Ethereum account:\n0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F\n\nProve it\n\nURI: https://app.example/verify\nVersion: 1\nChain ID: 1\nNonce: abcdef123456\nIssued At: 2026-10-03T12:00:00Z",
+        {
+          "signer": "0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F"
+        }
+      ],
+      "out": {
+        "ok": false,
+        "reason": "This is a sign-in message for app.example. Website sign-ins come from the site itself through WalletConnect, which checks the site for you; someone who sends you a sign-in to paste here could be trying to log in to app.example as you. If you opened app.example yourself and it showed you this message, type its domain in the Site field to confirm."
+      }
+    },
+    {
+      "module": "wallet/proof.ts",
+      "fn": "screenProofChallenge",
+      "args": [
+        "app.example wants you to sign in with your Ethereum account:\n0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F\n\nProve it\n\nURI: https://app.example/verify\nVersion: 1\nChain ID: 1\nNonce: abcdef123456\nIssued At: 2026-10-03T12:00:00Z",
+        {
+          "signer": "0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F",
+          "typedSite": "other.example"
+        }
+      ],
+      "out": {
+        "ok": false,
+        "reason": "This is a sign-in message for app.example. Website sign-ins come from the site itself through WalletConnect, which checks the site for you; someone who sends you a sign-in to paste here could be trying to log in to app.example as you. If you opened app.example yourself and it showed you this message, type its domain in the Site field to confirm."
+      }
+    },
+    {
+      "module": "wallet/proof.ts",
+      "fn": "screenProofChallenge",
+      "args": [
+        "app.example:8443 wants you to sign in with your Ethereum account:\n0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F\n\nProve it\n\nURI: https://app.example:8443/verify\nVersion: 1\nChain ID: 1\nNonce: abcdef123456\nIssued At: 2026-10-03T12:00:00Z",
+        {
+          "signer": "0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F",
+          "typedSite": "app.example"
+        }
+      ],
+      "out": {
+        "ok": false,
+        "reason": "This is a sign-in message for app.example:8443. Website sign-ins come from the site itself through WalletConnect, which checks the site for you; someone who sends you a sign-in to paste here could be trying to log in to app.example:8443 as you. If you opened app.example:8443 yourself and it showed you this message, type its domain in the Site field to confirm."
+      }
+    },
+    {
+      "module": "wallet/proof.ts",
+      "fn": "screenProofChallenge",
+      "args": [
+        "app.example wants you to sign in with your Ethereum account:\n0x9858EfFD232B4033E47d90003D41EC34EcaEda94\n\nProve it\n\nURI: https://app.example/verify\nVersion: 1\nChain ID: 1\nNonce: abcdef123456\nIssued At: 2026-10-03T12:00:00Z",
+        {
+          "signer": "0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F",
+          "typedSite": "app.example"
+        }
+      ],
+      "out": {
+        "ok": false,
+        "reason": "This sign-in names the account 0x9858EfFD232B4033E47d90003D41EC34EcaEda94, not the address you are proving (0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F)."
+      }
+    },
+    {
+      "module": "wallet/price-alerts.ts",
+      "fn": "alertRuleText",
+      "args": [
+        {
+          "id": "a1",
+          "assetId": "x",
+          "direction": "above",
+          "threshold": "3000",
+          "state": "armed",
+          "createdAt": 1789913600000
+        },
+        "ETH"
+      ],
+      "out": "ETH above $3,000"
+    },
+    {
+      "module": "wallet/price-alerts.ts",
+      "fn": "alertRuleText",
+      "args": [
+        {
+          "id": "a1",
+          "assetId": "x",
+          "direction": "below",
+          "threshold": "0.5",
+          "state": "armed",
+          "createdAt": 1789913600000
+        },
+        "ETH"
+      ],
+      "out": "ETH below $0.5"
+    },
+    {
+      "module": "wallet/price-alerts.ts",
+      "fn": "alertRuleText",
+      "args": [
+        {
+          "id": "a1",
+          "assetId": "x",
+          "direction": "above",
+          "threshold": "1234567.25",
+          "state": "armed",
+          "createdAt": 1789913600000
+        },
+        "ETH"
+      ],
+      "out": "ETH above $1,234,567.25"
+    },
+    {
+      "module": "wallet/price-alerts.ts",
+      "fn": "alertStateText",
+      "args": [
+        {
+          "id": "a1",
+          "assetId": "x",
+          "direction": "above",
+          "threshold": "3000",
+          "state": "armed",
+          "createdAt": 1789913600000
+        },
+        "ETH",
+        1790000000000
+      ],
+      "out": "Waiting to fire."
+    },
+    {
+      "module": "wallet/price-alerts.ts",
+      "fn": "alertStateText",
+      "args": [
+        {
+          "id": "a1",
+          "assetId": "x",
+          "direction": "above",
+          "threshold": "3000",
+          "state": "armed",
+          "createdAt": 1789913600000,
+          "firedAt": 1789999970000,
+          "firedPrice": "3012.4"
+        },
+        "ETH",
+        1790000000000
+      ],
+      "out": "Waiting to fire again (last fired 1 min ago at $3,012.40)."
+    },
+    {
+      "module": "wallet/price-alerts.ts",
+      "fn": "alertStateText",
+      "args": [
+        {
+          "id": "a1",
+          "assetId": "x",
+          "direction": "above",
+          "threshold": "3000",
+          "state": "armed",
+          "createdAt": 1789913600000,
+          "firedAt": 1789999700000,
+          "firedPrice": "3012.4"
+        },
+        "ETH",
+        1790000000000
+      ],
+      "out": "Waiting to fire again (last fired 5 min ago at $3,012.40)."
+    },
+    {
+      "module": "wallet/price-alerts.ts",
+      "fn": "alertStateText",
+      "args": [
+        {
+          "id": "a1",
+          "assetId": "x",
+          "direction": "above",
+          "threshold": "3000",
+          "state": "armed",
+          "createdAt": 1789913600000,
+          "firedAt": 1789989200000,
+          "firedPrice": "0.093232"
+        },
+        "ETH",
+        1790000000000
+      ],
+      "out": "Waiting to fire again (last fired 3 h ago at $0.093232)."
+    },
+    {
+      "module": "wallet/price-alerts.ts",
+      "fn": "alertStateText",
+      "args": [
+        {
+          "id": "a1",
+          "assetId": "x",
+          "direction": "above",
+          "threshold": "3000",
+          "state": "armed",
+          "createdAt": 1789913600000,
+          "firedAt": 1789740800000,
+          "firedPrice": "2999.999"
+        },
+        "ETH",
+        1790000000000
+      ],
+      "out": "Waiting to fire again (last fired 3 days ago at $3,000.00)."
+    },
+    {
+      "module": "wallet/price-alerts.ts",
+      "fn": "alertStateText",
+      "args": [
+        {
+          "id": "a1",
+          "assetId": "x",
+          "direction": "above",
+          "threshold": "3000",
+          "state": "tripped",
+          "createdAt": 1789913600000
+        },
+        "ETH",
+        1790000000000
+      ],
+      "out": "The price was already past this alert when you set it; it fires the next time ETH crosses $3,000 after first moving back 1% to the other side."
+    },
+    {
+      "module": "wallet/price-alerts.ts",
+      "fn": "alertStateText",
+      "args": [
+        {
+          "id": "a1",
+          "assetId": "x",
+          "direction": "below",
+          "threshold": "2510",
+          "state": "tripped",
+          "createdAt": 1789913600000
+        },
+        "ETH",
+        1790000000000
+      ],
+      "out": "The price was already past this alert when you set it; it fires the next time ETH crosses $2,510 after first moving back 1% to the other side."
+    },
+    {
+      "module": "wallet/price-alerts.ts",
+      "fn": "alertStateText",
+      "args": [
+        {
+          "id": "a1",
+          "assetId": "x",
+          "direction": "above",
+          "threshold": "2500",
+          "state": "tripped",
+          "createdAt": 1789913600000,
+          "firedAt": 1789999940000,
+          "firedPrice": "2505.97"
+        },
+        "ETH",
+        1790000000000
+      ],
+      "out": "Fired 1 min ago at $2,505.97; it fires again the next time ETH crosses $2,500 after first moving back 1% to the other side."
+    },
+    {
+      "module": "wallet/price-alerts.ts",
+      "fn": "alertStateText",
+      "args": [
+        {
+          "id": "a1",
+          "assetId": "x",
+          "direction": "above",
+          "threshold": "3000",
+          "state": "tripped",
+          "createdAt": 1789913600000,
+          "firedAt": 1789830800000,
+          "firedPrice": "2505.97"
+        },
+        "ETH",
+        1790000000000
+      ],
+      "out": "Fired 47 h ago at $2,505.97; it fires again the next time ETH crosses $3,000 after first moving back 1% to the other side."
+    },
+    {
+      "module": "wallet/price-alerts.ts",
+      "fn": "alertStateText",
+      "args": [
+        {
+          "id": "a1",
+          "assetId": "x",
+          "direction": "above",
+          "threshold": "3000",
+          "state": "tripped",
+          "createdAt": 1789913600000,
+          "firedAt": 1789820000000,
+          "firedPrice": "2505.97"
+        },
+        "ETH",
+        1790000000000
+      ],
+      "out": "Fired 2 days ago at $2,505.97; it fires again the next time ETH crosses $3,000 after first moving back 1% to the other side."
+    },
+    {
+      "module": "wallet/price-alerts.ts",
+      "fn": "firedAlertText",
+      "args": [
+        {
+          "alert": {
+            "id": "a1",
+            "assetId": "x",
+            "direction": "above",
+            "threshold": "3000",
+            "state": "armed",
+            "createdAt": 1789913600000
+          },
+          "asset": {
+            "id": "x",
+            "symbol": "ETH",
+            "name": "Ethereum"
+          },
+          "price": "3012.4",
+          "quote": {
+            "assetId": "x",
+            "currency": "usd",
+            "price": "3012.4",
+            "provider": "coingecko"
+          }
+        },
+        1790000000000
+      ],
+      "out": "Price alert: ETH above $3,000. CoinGecko’s price was $3,012.40. Alerts are advisory: nothing is bought, sold or sent."
+    },
+    {
+      "module": "wallet/price-alerts.ts",
+      "fn": "firedAlertText",
+      "args": [
+        {
+          "alert": {
+            "id": "a1",
+            "assetId": "x",
+            "direction": "above",
+            "threshold": "3000",
+            "state": "armed",
+            "createdAt": 1789913600000
+          },
+          "asset": {
+            "id": "x",
+            "symbol": "ETH",
+            "name": "Ethereum"
+          },
+          "price": "3012.4",
+          "quote": {
+            "assetId": "x",
+            "currency": "usd",
+            "price": "3012.4",
+            "provider": "coingecko",
+            "updatedAtMs": 1789999980000
+          }
+        },
+        1790000000000
+      ],
+      "out": "Price alert: ETH above $3,000. CoinGecko’s price was $3,012.40, less than a minute ago. Alerts are advisory: nothing is bought, sold or sent."
+    },
+    {
+      "module": "wallet/price-alerts.ts",
+      "fn": "firedAlertText",
+      "args": [
+        {
+          "alert": {
+            "id": "a1",
+            "assetId": "x",
+            "direction": "below",
+            "threshold": "2500",
+            "state": "armed",
+            "createdAt": 1789913600000
+          },
+          "asset": {
+            "id": "x",
+            "symbol": "ETH",
+            "name": "Ethereum"
+          },
+          "price": "3012.4",
+          "quote": {
+            "assetId": "x",
+            "currency": "usd",
+            "price": "3012.4",
+            "provider": "coingecko",
+            "fetchedAtMs": 1789999580000
+          }
+        },
+        1790000000000
+      ],
+      "out": "Price alert: ETH below $2,500. CoinGecko’s price was $3,012.40, 7 min ago. Alerts are advisory: nothing is bought, sold or sent."
+    },
+    {
+      "module": "wallet/price-alerts.ts",
+      "fn": "firedAlertText",
+      "args": [
+        {
+          "alert": {
+            "id": "a1",
+            "assetId": "x",
+            "direction": "above",
+            "threshold": "3000",
+            "state": "armed",
+            "createdAt": 1789913600000
+          },
+          "asset": {
+            "id": "x",
+            "symbol": "ETH",
+            "name": "Ethereum"
+          },
+          "price": "3012.4",
+          "quote": {
+            "assetId": "x",
+            "currency": "usd",
+            "price": "3012.4",
+            "provider": "coingecko",
+            "updatedAtMs": 1789982000000
+          }
+        },
+        1790000000000
+      ],
+      "out": "Price alert: ETH above $3,000. CoinGecko’s price was $3,012.40, 5 h ago. Alerts are advisory: nothing is bought, sold or sent."
+    }
+  ]
+}

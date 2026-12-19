@@ -8,6 +8,9 @@ import { USDC_MAINNET } from './erc20.ts';
 import { formatAssetId } from '@shiba-wallet/core';
 import { PRICE_OLD_AFTER_MS, describeAge, nativePriceAssetId, staleNoteFor } from './prices.ts';
 import { groupThousands } from './balances.ts';
+// The string accessor (phase 29 item 5, slice p29-M): the rule and status lines shown on the Price alerts screen.
+// The fired-alert text, which the inbox stores, does not go through it (firedAlertText).
+import { t } from '../i18n/index.ts';
 
 /**
  * Watchlist and price alerts (phase 20 item 1, feature 98).
@@ -654,37 +657,66 @@ export const PRICE_ALERTS_EXPO_GO_NOTE =
   'Inside Expo Go on Android, notifications are not available at all: Expo Go cannot create the notification ' +
   'channels Android needs. They need the wallet’s own development build; the in-wallet banner works everywhere.';
 
-/** "ETH above $3,000". */
-export function alertRuleText(alert: Pick<PriceAlert, 'direction' | 'threshold'>, symbol: string): string {
+/**
+ * "ETH above $3,000", always in English: the text the inbox stores for a fired alert (firedAlertText) is built with
+ * it, so a stored entry reads the same whatever the app's language was.
+ */
+function englishAlertRuleText(alert: Pick<PriceAlert, 'direction' | 'threshold'>, symbol: string): string {
   return `${symbol} ${alert.direction} ${thresholdText(alert.threshold)}`;
 }
 
-/** The alert's status line. */
+/**
+ * "ETH above $3,000" as the Price alerts screen shows it: through the string table (slice p29-M; in English exactly
+ * englishAlertRuleText). The symbol and the price go in as they are.
+ */
+export function alertRuleText(alert: Pick<PriceAlert, 'direction' | 'threshold'>, symbol: string): string {
+  return t(alert.direction === 'above' ? 'priceAlerts.rule.aboveThreshold' : 'priceAlerts.rule.belowThreshold', {
+    symbol,
+    price: thresholdText(alert.threshold),
+  });
+}
+
+/**
+ * prices.ts describeAge ("12 min ago", "3 h ago", "2 days ago") through the string table, for the screen's status
+ * line only (slice p29-M; in English exactly describeAge). describeAge itself stays English: the stored fired-alert
+ * text and the gains report use it.
+ */
+export function alertAgeText(ageMs: number): string {
+  const minutes = Math.max(1, Math.floor(ageMs / 60_000));
+  if (minutes < 60) return t('activity.time.minAgo', { count: minutes });
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return t('activity.time.hoursAgo', { count: hours });
+  return t('priceAlerts.age.daysAgo', { count: Math.floor(hours / 24) });
+}
+
+/** The alert's status line (through the string table, slice p29-M; in English exactly the lines built here before). */
 export function alertStateText(alert: PriceAlert, symbol: string, nowMs: number): string {
   if (alert.state === 'armed') {
     return alert.firedAt !== undefined
-      ? `Waiting to fire again (last fired ${describeAge(Math.max(60_000, nowMs - alert.firedAt))} at ${priceText(alert.firedPrice!)}).`
-      : 'Waiting to fire.';
+      ? t('priceAlerts.state.waitingToFireAgain', { age: alertAgeText(Math.max(60_000, nowMs - alert.firedAt)), price: priceText(alert.firedPrice!) })
+      : t('priceAlerts.state.waitingToFire');
   }
   // The rule (rearmMet, then conditionMet): the alert re-arms only after the
   // price moves back at least the re-arm band to the other side of the
   // threshold, and then fires on the next crossing — the move back never
   // fires it by itself (pass p20b finding 4). Worded like the note shown
   // when an alert is created already past its price (addAlert).
-  const next =
-    `the next time ${symbol} crosses ${thresholdText(alert.threshold)} after first moving back ` +
-    `${PRICE_ALERT_REARM_PERCENT.toString()}% to the other side`;
+  const params = { symbol, threshold: thresholdText(alert.threshold), percent: PRICE_ALERT_REARM_PERCENT.toString() };
   return alert.firedAt !== undefined
-    ? `Fired ${describeAge(Math.max(60_000, nowMs - alert.firedAt))} at ${priceText(alert.firedPrice!)}; it fires again ${next}.`
-    : `The price was already past this alert when you set it; it fires ${next}.`;
+    ? t('priceAlerts.state.firedWillFireAgain', { ...params, age: alertAgeText(Math.max(60_000, nowMs - alert.firedAt)), price: priceText(alert.firedPrice!) })
+    : t('priceAlerts.state.alreadyPastWhenSet', params);
 }
 
-/** The in-wallet banner text for one fired alert. */
+/**
+ * The in-wallet banner text for one fired alert. It is also the text the inbox stores
+ * (components/PriceAlertMonitor.tsx), so it does NOT go through the string table (slice p29-M): it stays English,
+ * with the English rule text.
+ */
 export function firedAlertText(fired: FiredAlert, nowMs: number): string {
   const age = fired.quote.updatedAtMs ?? fired.quote.fetchedAtMs;
   const when = age === undefined ? '' : nowMs - age < 60_000 ? ', less than a minute ago' : `, ${describeAge(nowMs - age)}`;
   return (
-    `Price alert: ${alertRuleText(fired.alert, fired.asset.symbol)}. CoinGecko’s price was ${priceText(fired.price)}${when}. ` +
+    `Price alert: ${englishAlertRuleText(fired.alert, fired.asset.symbol)}. CoinGecko’s price was ${priceText(fired.price)}${when}. ` +
     'Alerts are advisory: nothing is bought, sold or sent.'
   );
 }

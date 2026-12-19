@@ -60,6 +60,9 @@ import { formatUnits } from './balances.ts';
 import { createQrPartCodec, type QrPartScan, type QrPartScanResult } from './qr-parts.ts';
 // Pure data with no imports (see its file comment).
 import { evmProfileByCaip2 } from '../config/evm-chain.ts';
+// The string accessor (phase 29 item 5, slice p29-M): only the caption shown under a code goes through it, never a
+// payload or a QR part.
+import { localize, t } from '../i18n/index.ts';
 import type { EvmSendQuote } from './send.ts';
 import type { Erc20SendQuote } from './send-erc20.ts';
 
@@ -126,7 +129,9 @@ export function coldSignQrProgressLine(received: number, total: number, repeated
 
 /** The caption under one code of a multi-part QR. */
 export function coldSignQrPartCaption(caption: string, index: number, total: number): string {
-  return total > 1 ? `${caption} — part ${index + 1} of ${total}` : caption;
+  // The multisig codes' part caption (slice p29-M; in English exactly the caption built here before). The screen
+  // translates a single caption itself (components/RecoveryViews.tsx PayloadQr), so only a part caption is built here.
+  return total > 1 ? t('multisig.qr.partCaption', { caption: localize(caption), n: index + 1, total }) : caption;
 }
 
 /** The sentence above a multi-part QR code. */

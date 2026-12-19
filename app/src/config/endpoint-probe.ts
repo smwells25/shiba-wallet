@@ -1031,9 +1031,30 @@ export function describeNetworkFailure(
   }
   return {
     title: `${what.charAt(0).toUpperCase()}${what.slice(1)} could not be loaded.`,
-    detail: technical === '' ? 'The endpoint answered with an error.' : technical,
+    detail: technical === '' ? ENDPOINT_ERROR_ANSWER_SENTENCE : technical,
     technical: null,
   };
+}
+
+/** The plain sentence shown when the endpoint answered with an error that has no readable text. */
+export const ENDPOINT_ERROR_ANSWER_SENTENCE = 'The endpoint answered with an error.';
+
+/**
+ * describeNetworkFailure as the screens show it (../wallet/connectivity.ts describeNetworkError): the detail goes
+ * through the string table when it is one of the wallet's own two sentences (phase 29 item 5, slice p29-M); an
+ * endpoint's own text stays exactly as describeNetworkFailure cleaned it, and so do the title and the technical
+ * line. In English the result is exactly describeNetworkFailure's.
+ */
+export function describeNetworkFailureShown(
+  error: unknown,
+  what: string,
+): { title: string; detail: string; technical: string | null } {
+  const failure = describeNetworkFailure(error, what);
+  if (isEndpointFailure(error)) return { ...failure, detail: t('network.failure.noAnswerSentence') };
+  if (failure.technical === null && failure.detail === ENDPOINT_ERROR_ANSWER_SENTENCE) {
+    return { ...failure, detail: t('network.failure.endpointErrorAnswer') };
+  }
+  return failure;
 }
 
 // ---------------------------------------------------------------------------

@@ -17,6 +17,10 @@ import {
 // Explicit .ts extensions: scripts/check-inheritance.mjs loads this module
 // under Node's type stripping, which resolves relative specifiers literally.
 import { eip155Caip2, isFeatureAllowed, isTestNetwork } from '../config/readiness.ts';
+// The string accessor (phase 29 item 5, slice p29-M): the heir exposure warning, the takeover check's coverage
+// sentence, its notes and the takeover status lines are shown on screen only. The scan bookkeeping this module
+// stores holds no sentence.
+import { t } from '../i18n/index.ts';
 import type { AaClientBundle } from './aa.ts';
 import {
   addWatchedProposal,
@@ -263,21 +267,20 @@ export function describeHeirExposure(set: KernelGuardianSet, labelFor?: (address
     const label = labelFor?.(g.address) ?? null;
     return label ? `${label} (${g.address})` : g.address;
   };
+  // Through the string table (slice p29-M; in English exactly the sentences built here before). The names (a label
+  // the user typed and the full address) and the counts go in as they are.
   if (set.guardians.length === 1) {
-    return `Your heir ${name(set.guardians[0]!)} alone can sign messages as this account from the moment this set is installed.`;
+    return t('inherit.exposure.singleHeirAlone', { name: name(set.guardians[0]!) });
   }
   const solo = set.guardians.filter((g) => 2 * g.weight >= set.threshold);
   if (exposure.singleGuardianCanSign) {
-    return (
-      'ONE heir alone can sign messages as this account from the moment this set is installed — any heir ' +
-      `holding at least half the threshold weight: here ${solo.map(name).join(', ')}. The deployed contract lets ` +
-      'the last signature repeat an earlier signer, so the heaviest heir counts twice.'
-    );
+    return t('inherit.exposure.oneHeirAloneCanSign', { names: solo.map(name).join(', ') });
   }
-  return (
-    `${exposure.signatureMinimumGuardians} heirs together can sign messages as this account from the moment this ` +
-    `set is installed; the takeover itself needs ${exposure.recoveryMinimumGuardians}.`
-  );
+  // Not one heir alone, so at least two together.
+  return t('inherit.exposure.heirsTogetherCanSign', {
+    count: exposure.signatureMinimumGuardians,
+    needed: exposure.recoveryMinimumGuardians,
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -568,7 +571,8 @@ export async function checkTakeoverAttempts(args: {
       try {
         await addWatchedProposal(args.chain, args.account, a.proposalHash, store, now);
       } catch (e) {
-        notes.push(`Found takeover ${a.proposalHash} could not be added to the watch list: ${e instanceof Error ? e.message : String(e)}`);
+        // Shown on the Inheritance screen only (never stored); the proposal id and the error's own text go in as they are.
+        notes.push(t('inherit.check.watchAddFailed', { proposal: a.proposalHash, error: e instanceof Error ? e.message : String(e) }));
       }
     }
   }
@@ -594,34 +598,41 @@ export async function checkTakeoverAttempts(args: {
 
 /** The coverage sentence under the status card (never claims more than was read). */
 export function takeoverCoverageText(result: Pick<TakeoverCheckResult, 'startBlock' | 'startsAtInstall' | 'remainingBlocks' | 'scannedFrom' | 'scannedTo'>): string {
-  const start = result.startsAtInstall
-    ? `from block ${result.startBlock} (when the heirs were installed)`
-    : `from block ${result.startBlock} (the first check; earlier blocks were not scanned)`;
-  const last = result.scannedTo !== null ? ` This check read blocks ${result.scannedFrom}–${result.scannedTo}.` : '';
-  const left =
+  // Through the string table (slice p29-M): whole sentences joined by a space, in English exactly the text built
+  // here before. The block numbers and the count go in as they are.
+  const sentences = [
+    result.startsAtInstall
+      ? t('inherit.coverage.fromInstallBlock', { block: String(result.startBlock) })
+      : t('inherit.coverage.fromFirstCheckBlock', { block: String(result.startBlock) }),
+  ];
+  if (result.scannedTo !== null) sentences.push(t('inherit.coverage.readBlockRange', { from: String(result.scannedFrom), to: String(result.scannedTo) }));
+  sentences.push(
     result.remainingBlocks > 0n
-      ? ` ${result.remainingBlocks} newer block${result.remainingBlocks === 1n ? ' is' : 's are'} not scanned yet: check again to continue.`
-      : ' Every block up to the latest one has been scanned.';
-  return `Scanning ${start}.${last}${left} Only approvals sent directly to the guardian contract are found.`;
+      ? t(result.remainingBlocks === 1n ? 'inherit.coverage.newerBlockUnscanned' : 'inherit.coverage.newerBlocksUnscanned', { count: String(result.remainingBlocks) })
+      : t('inherit.coverage.everyBlockScanned'),
+  );
+  sentences.push(t('inherit.coverage.directApprovalsOnly'));
+  return sentences.join(' ');
 }
 
 /** Plain status for one found or shared takeover (recovery.ts wording, with "heir" for "guardians"). */
 export function takeoverStatusText(view: ProposalView, nowSeconds: number): string {
   const s = view.state;
   if (!s) return view.text;
+  // Through the string table (slice p29-M; in English exactly the lines built here before). Shown on screen only.
   switch (s.status) {
     case 'approved':
       return s.validAfter > nowSeconds
-        ? `TAKEOVER APPROVED by your heir: it can execute in ${formatDuration(s.validAfter - nowSeconds)}. Veto it now if you are still here.`
-        : 'TAKEOVER APPROVED and the delay has passed: your heir can execute it at any moment. Veto it now if you are still here.';
+        ? t('inherit.takeover.approvedDelayRunning', { delay: formatDuration(s.validAfter - nowSeconds) })
+        : t('inherit.takeover.approvedDelayPassed');
     case 'ongoing':
       return s.approvedWeight > 0
-        ? `Takeover started (approved weight ${s.approvedWeight}), not yet at the threshold. You can veto it.`
-        : 'Not approved on-chain. Nothing to do unless an heir approves it.';
+        ? t('inherit.takeover.startedBelowThreshold', { weight: s.approvedWeight })
+        : t('inherit.takeover.notApprovedOnChain');
     case 'rejected':
-      return 'Vetoed: this takeover can never execute.';
+      return t('inherit.takeover.vetoedNeverExecutes');
     case 'executed':
-      return 'Executed: check who owns this account now.';
+      return t('inherit.takeover.executedCheckOwner');
   }
 }
 

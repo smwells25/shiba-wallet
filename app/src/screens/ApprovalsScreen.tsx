@@ -184,26 +184,26 @@ export function ApprovalsScreen({ navigation }: Props) {
           });
           if (nfts.status === 'unconfigured') {
             nftIndexerConfigured = false;
-            notes.push(NFT_UNCONFIGURED_NOTE);
+            notes.push(localize(NFT_UNCONFIGURED_NOTE));
           } else {
             const fromNfts = collectionsFromNfts(nfts.nfts);
             collections = fromNfts.collections;
+            // The notes go through the string table (slice p29-M; in English exactly the text built here before).
             if (fromNfts.spamSkipped > 0) {
               notes.push(
-                `${fromNfts.spamSkipped} collection${fromNfts.spamSkipped === 1 ? '' : 's'} flagged as spam ` +
-                  'by the NFT indexer were not checked.',
+                t(fromNfts.spamSkipped === 1 ? 'approvals.note.spamCollectionSkipped' : 'approvals.note.spamCollectionsSkipped', {
+                  count: fromNfts.spamSkipped,
+                }),
               );
             }
             if (nfts.nextCursor) {
-              notes.push(
-                'Only the NFT collections on the first loaded page of your gallery are checked; ' +
-                  'load more in the NFT gallery to include the rest.',
-              );
+              notes.push(t('approvals.note.firstGalleryPageOnly'));
             }
           }
         } catch (e) {
           const why = describeNetworkError(e, 'the NFT list');
-          notes.push(`NFT collections are not checked: the NFT list could not be loaded (${why.detail.replace(/\.$/, '')}).`);
+          // The detail is the wallet's own sentence (translated) or the endpoint's own text (as it is).
+          notes.push(t('approvals.note.nftListUnloaded', { detail: why.detail.replace(/\.$/, '') }));
         }
       }
       if (gen !== generation.current) return;

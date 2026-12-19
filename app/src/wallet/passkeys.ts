@@ -66,6 +66,8 @@ import type { BroadcastSpend } from './broadcast-spend.ts';
 import type { KeyValueStore } from './tokens.ts';
 import { PASSKEY_RP_ID_PLACEHOLDER, PASSKEY_RP_NAME } from '../config/passkey.ts';
 import { assertFeatureAllowed, eip155Caip2 } from '../config/readiness.ts';
+// The string accessor (phase 29 item 5, slice p29-M): the status line is shown on the Passkey screen only.
+import { t } from '../i18n/index.ts';
 
 /**
  * Passkey signer for the app (phase 8 item 3, app half), on the engine's
@@ -1125,11 +1127,13 @@ export async function reconcilePasskeyRecord(
 }
 
 export function passkeyStatusText(status: PasskeyChainStatus): string {
-  if (status.kind === 'active') return 'Installed — this phone’s passkey can sign for the smart account';
-  if (status.kind === 'none') return 'No passkey installed';
-  if (status.kind === 'other') return 'A passkey this device does not know is installed (remove it if you do not recognise it)';
-  if (status.kind === 'partial') return `Partly installed on-chain (${status.detail}); remove it to clean up`;
-  return `Status unknown: ${status.reason}`;
+  // Through the string table (slice p29-M; in English exactly the lines returned here before). The on-chain detail
+  // of a partial install and the error's own text go in as they are.
+  if (status.kind === 'active') return t('passkey.status.installedThisPhone');
+  if (status.kind === 'none') return t('passkey.status.noneInstalled');
+  if (status.kind === 'other') return t('passkey.status.unknownKeyInstalled');
+  if (status.kind === 'partial') return t('passkey.status.partlyInstalled', { detail: status.detail });
+  return t('upgrade.statusUnknown', { error: status.reason });
 }
 
 // ---------------------------------------------------------------------------
