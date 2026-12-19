@@ -1,0 +1,771 @@
+import { utf8ToBytes } from '@noble/hashes/utils.js';
+import { encodeFunctionCall, selector } from '../abi.js';
+import { checksumAddress } from '../bridge/util.js';
+import { typedDataDigest, type TypedDataDomain, type TypedDataTypes } from '../eip712.js';
+import { toBytes, toHex } from '../encoding.js';
+import { decodeUint256, encodeErc20BalanceOf } from '../erc20.js';
+import { isExecutionRevertError, verifyContractSignature } from '../erc1271.js';
+import { isErc6492Signature } from '../erc6492.js';
+import type { JsonRpcTransport } from '../rpc.js';
+import type { Call } from '../smart-account.js';
+import type {
+  AgentHandBack,
+  AgentPaymentEvidence,
+  AgentPaymentProtocol,
+  AgentPaymentVerification,
+  AgentReadCall,
+  AgentTypedData,
+  AgentWalletRequest,
+  MerchantAnswer,
+  MerchantVerifyContext,
+  PurchaseTerms,
+  SigningRequestContext,
+  WalletRequestContext,
+} from './types.js';
+import {
+  AgentPaymentRefusal,
+  address,
+  base64Decode,
+  base64Encode,
+  decimalUint,
+  domainChainId,
+  eip155Chain,
+  erc20AssetId,
+  exactMembers,
+  headerValue,
+  hexBytes,
+  isPlainObject,
+  parseEip155Chain,
+  parseJson,
+  positiveSafeInteger,
+  readAddress,
+  readSafeUint,
+  readUint,
+  refuse,
+  sameAddress,
+  typedDataHasShape,
+  utf8Decode,
+} from './util.js';
+
+/**
+ * x402 as an agent-payment module: protocol version 2, the `exact` scheme
+ * on EVM, with its default asset transfer method, an ERC-3009
+ * TransferWithAuthorization (phase 31 demonstration, Path 2,
+ * docs/PERSONAL_AGENT_DEMO.md section 6).
+ *
+ * Sources, read for this module (files of the x402 repository at commit
+ * 60254227619f7a4e9d4462db1d40e31f23f813fa, cited as "spec" for
+ * specs/x402-specification-v2.md, "http" for specs/transports-v2/http.md
+ * and "evm" for specs/schemes/exact/scheme_exact_evm.md; "erc" for
+ * ethereum/ERCs ERCS/erc-3009.md at 7c9338fe; "sol" for Circle's
+ * contracts/v2/EIP3009.sol, circlefin/stablecoin-evm at 574b947d):
+ *  - PaymentRequired: spec lines 70-118 (example 78-106, fields 112-118);
+ *    PaymentRequirements: spec lines 120-130; ResourceInfo: spec lines
+ *    132-141; Extensions: spec lines 143-150.
+ *  - PaymentPayload: spec lines 152-205 (fields 197-205); the exact EVM
+ *    payload `signature` and `authorization`: spec lines 207-223 and evm
+ *    lines 26-68.
+ *  - SettlementResponse: spec lines 225-253 (fields 244-253).
+ *  - HTTP: status 402 with the PAYMENT-REQUIRED header, "Base64-encoded
+ *    PaymentRequired schema in header" (http lines 9-15); PAYMENT-SIGNATURE,
+ *    "Base64-encoded PaymentPayload schema" (http lines 55-60);
+ *    PAYMENT-RESPONSE, "Base64-encoded SettlementResponse schema" (http
+ *    lines 111-116); header summary http lines 164-170.
+ *  - The eip3009 method: default when no assetTransferMethod is given (evm
+ *    line 16); extra.assetTransferMethod "if present, MUST be eip3009",
+ *    extra.name and extra.version "required", the token's EIP-712 domain
+ *    name and version (evm lines 70-74); verification (evm lines 76-82);
+ *    settlement by calling transferWithAuthorization (evm lines 84-86).
+ *    Reserved keys assetTransferMethod and paymentFlow, and the
+ *    authorization flow as the default (spec lines 285-301).
+ *  - The signed message: erc line 187, the type string
+ *    "TransferWithAuthorization(address from,address to,uint256 value,
+ *    uint256 validAfter,uint256 validBefore,bytes32 nonce)" (one line in
+ *    the source), with the domain fields of erc line 171 and the
+ *    eth_signTypedData_v4 example of erc lines 250-286; its type hash
+ *    equals sol line 35.
+ *  - The settlement call: sol lines 117-125 (the internal
+ *    _transferWithAuthorization with `bytes memory signature`, "produced by
+ *    an EOA wallet or a contract wallet", line 115) and the nonce read
+ *    authorizationState(address,bytes32) at sol lines 64-70.
+ *
+ * Where the specification leaves something open, the simplest reading is
+ * chosen and marked "OPEN" where it is used. The headers' JSON is encoded
+ * as UTF-8 before base64 (OPEN: the specification says "base64-encoded
+ * JSON" and names no character encoding).
+ *
+ * Supported, and nothing else (every other case is refused with a message):
+ * x402Version 2; scheme "exact"; one configured eip155 network (Ethereum
+ * Sepolia by default); asset and payTo as addresses; the eip3009 method;
+ * the authorization payment flow; no extensions; a payer that is a
+ * DEPLOYED contract account whose ERC-1271 check accepts the signature.
+ * An externally owned payer, the specification's own case ("The 65-byte
+ * signature", evm line 30), is refused by this module because the
+ * demonstration pays from a smart account; ecrecover would be the check
+ * for it. An ERC-6492-wrapped signature is refused: phase 30 saw in
+ * simulation that Sepolia's USDC does not unwrap it
+ * (docs/phases/phase-30.md).
+ */
+
+export const X402_EXACT_PROTOCOL_ID = 'x402-exact';
+export const X402_EXACT_PROTOCOL_LABEL = 'x402, exact scheme on EVM (ERC-3009 transfer authorisation)';
+
+/** The default and only network of the demonstration: Ethereum Sepolia. */
+export const X402_DEFAULT_CHAIN_ID = 11155111n;
+
+/** "Protocol version identifier (must be 2)" (spec line 114). */
+export const X402_VERSION = 2;
+export const X402_PAYMENT_REQUIRED_STATUS = 402;
+export const X402_PAYMENT_REQUIRED_HEADER = 'PAYMENT-REQUIRED';
+export const X402_PAYMENT_SIGNATURE_HEADER = 'PAYMENT-SIGNATURE';
+export const X402_PAYMENT_RESPONSE_HEADER = 'PAYMENT-RESPONSE';
+export const X402_EXACT_SCHEME = 'exact';
+export const X402_EIP3009_METHOD = 'eip3009';
+export const X402_AUTHORIZATION_FLOW = 'authorization';
+
+export const ERC3009_TRANSFER_WITH_AUTHORIZATION_PRIMARY_TYPE = 'TransferWithAuthorization';
+/** The fields of TransferWithAuthorization, in order, as [type, name] (erc line 187). */
+export const ERC3009_TRANSFER_WITH_AUTHORIZATION_FIELDS = [
+  ['address', 'from'],
+  ['address', 'to'],
+  ['uint256', 'value'],
+  ['uint256', 'validAfter'],
+  ['uint256', 'validBefore'],
+  ['bytes32', 'nonce'],
+] as const;
+export const ERC3009_TRANSFER_WITH_AUTHORIZATION_TYPES: TypedDataTypes = {
+  [ERC3009_TRANSFER_WITH_AUTHORIZATION_PRIMARY_TYPE]: ERC3009_TRANSFER_WITH_AUTHORIZATION_FIELDS.map(([type, name]) => ({
+    name,
+    type,
+  })),
+};
+/** TRANSFER_WITH_AUTHORIZATION_TYPEHASH as sol line 35 states it; the tests recompute it. */
+export const ERC3009_TRANSFER_WITH_AUTHORIZATION_TYPEHASH =
+  '0x7c7c6cdb67a18743f49ec6fa9b35f50d52ed05cbed4cc592e13b44501c1a2267';
+
+/**
+ * The settlement function. The parameter list is that of sol lines 117-125
+ * (address from, address to, uint256 value, uint256 validAfter, uint256
+ * validBefore, bytes32 nonce, bytes signature). The public name
+ * `transferWithAuthorization` is the one the x402 settlement step names
+ * (evm line 86) and sol lines 28-30 ask inheriting contracts to wrap the
+ * internal function with. The public wrapper is in the same repository at
+ * the same commit, contracts/v2/FiatTokenV2_2.sol lines 116-134 (read on
+ * 2026-12-19): an external function of this name and parameter list,
+ * "Signature bytes signed by an EOA wallet or a contract wallet", guarded
+ * by whenNotPaused and by notBlacklisted for both the payer and the payee.
+ * Reading the repository does not show which version a given network's
+ * token runs; the phase 30 probe found a function with this selector on
+ * Sepolia's USDC (docs/phases/phase-30.md).
+ */
+export const ERC3009_TRANSFER_WITH_AUTHORIZATION_BYTES_SIGNATURE =
+  'transferWithAuthorization(address,address,uint256,uint256,uint256,bytes32,bytes)';
+export const ERC3009_TRANSFER_WITH_AUTHORIZATION_BYTES_SELECTOR = toHex(
+  selector(ERC3009_TRANSFER_WITH_AUTHORIZATION_BYTES_SIGNATURE),
+);
+/** authorizationState(address authorizer, bytes32 nonce) returns (bool) "True if the nonce is used" (sol lines 56-70). */
+export const ERC3009_AUTHORIZATION_STATE_SIGNATURE = 'authorizationState(address,bytes32)';
+export const ERC3009_AUTHORIZATION_STATE_SELECTOR = toHex(selector(ERC3009_AUTHORIZATION_STATE_SIGNATURE));
+
+const TOKEN_DOMAIN_FIELDS = ['name', 'version', 'chainId', 'verifyingContract'] as const;
+
+// ---------------------------------------------------------------------------
+// Message shapes
+// ---------------------------------------------------------------------------
+
+/** ResourceInfo (spec lines 132-141). */
+export interface X402ResourceInfo {
+  url: string;
+  description?: string;
+  mimeType?: string;
+  serviceName?: string;
+  tags?: string[];
+  iconUrl?: string;
+}
+
+/** PaymentRequirements (spec lines 120-130). */
+export interface X402PaymentRequirements {
+  scheme: string;
+  network: string;
+  amount: string;
+  asset: string;
+  payTo: string;
+  maxTimeoutSeconds: number;
+  extra?: Record<string, unknown>;
+}
+
+/** PaymentRequired (spec lines 108-118). */
+export interface X402PaymentRequired {
+  x402Version: number;
+  error?: string;
+  resource: X402ResourceInfo;
+  accepts: X402PaymentRequirements[];
+  extensions?: Record<string, unknown>;
+}
+
+/** The EIP-3009 Authorization object (spec lines 214-223); every value a string. */
+export interface X402Eip3009Authorization {
+  from: string;
+  to: string;
+  value: string;
+  validAfter: string;
+  validBefore: string;
+  nonce: string;
+}
+
+/** PaymentPayload with the exact EVM eip3009 payload (spec lines 193-223). */
+export interface X402PaymentPayload {
+  x402Version: number;
+  resource?: X402ResourceInfo;
+  accepted: X402PaymentRequirements;
+  payload: { signature: string; authorization: X402Eip3009Authorization };
+  extensions?: Record<string, unknown>;
+}
+
+/** SettlementResponse (spec lines 240-253). */
+export interface X402SettlementResponse {
+  success: boolean;
+  errorReason?: string;
+  errorMessage?: string;
+  payer?: string;
+  transaction: string;
+  network: string;
+  amount?: string;
+  extensions?: Record<string, unknown>;
+}
+
+function optionalString(record: Record<string, unknown>, key: string, what: string): void {
+  if (record[key] !== undefined && typeof record[key] !== 'string') refuse(`${what}.${key} must be a string.`);
+}
+
+function parseResourceInfo(value: unknown, what: string): X402ResourceInfo {
+  const r = exactMembers(value, ['url'], ['description', 'mimeType', 'serviceName', 'tags', 'iconUrl'], what);
+  if (typeof r.url !== 'string' || r.url === '') refuse(`${what}.url must be a non-empty string.`);
+  for (const key of ['description', 'mimeType', 'serviceName', 'iconUrl']) optionalString(r, key, what);
+  if (r.tags !== undefined && (!Array.isArray(r.tags) || !r.tags.every((t) => typeof t === 'string'))) {
+    refuse(`${what}.tags must be a list of strings.`);
+  }
+  return r as unknown as X402ResourceInfo;
+}
+
+function parseExtensions(value: unknown, what: string): Record<string, unknown> | undefined {
+  if (value === undefined) return undefined;
+  if (!isPlainObject(value)) refuse(`${what} must be an object.`);
+  return value;
+}
+
+/** Reads one PaymentRequirements object strictly for its specified members (spec lines 120-130). */
+export function parseX402PaymentRequirements(value: unknown, what = 'PaymentRequirements'): X402PaymentRequirements {
+  const r = exactMembers(value, ['scheme', 'network', 'amount', 'asset', 'payTo', 'maxTimeoutSeconds'], ['extra'], what);
+  for (const key of ['scheme', 'network', 'amount', 'asset', 'payTo']) {
+    if (typeof r[key] !== 'string') refuse(`${what}.${key} must be a string.`);
+  }
+  if (typeof r.maxTimeoutSeconds !== 'number') refuse(`${what}.maxTimeoutSeconds must be a number.`);
+  if (r.extra !== undefined && !isPlainObject(r.extra)) refuse(`${what}.extra must be an object.`);
+  return r as unknown as X402PaymentRequirements;
+}
+
+/** Reads a PaymentRequired object strictly (spec lines 108-118). */
+export function parseX402PaymentRequired(value: unknown): X402PaymentRequired {
+  const r = exactMembers(value, ['x402Version', 'resource', 'accepts'], ['error', 'extensions'], 'PaymentRequired');
+  if (r.x402Version !== X402_VERSION) refuse(`PaymentRequired.x402Version is ${JSON.stringify(r.x402Version)}; only ${X402_VERSION} is supported.`);
+  optionalString(r, 'error', 'PaymentRequired');
+  parseResourceInfo(r.resource, 'PaymentRequired.resource');
+  if (!Array.isArray(r.accepts) || r.accepts.length === 0) refuse('PaymentRequired.accepts must be a non-empty list.');
+  r.accepts.forEach((entry, i) => parseX402PaymentRequirements(entry, `PaymentRequired.accepts[${i}]`));
+  parseExtensions(r.extensions, 'PaymentRequired.extensions');
+  return r as unknown as X402PaymentRequired;
+}
+
+function parseAuthorization(value: unknown): X402Eip3009Authorization {
+  const a = exactMembers(value, ['from', 'to', 'value', 'validAfter', 'validBefore', 'nonce'], [], 'payload.authorization');
+  for (const key of ['from', 'to', 'value', 'validAfter', 'validBefore', 'nonce']) {
+    if (typeof a[key] !== 'string') refuse(`payload.authorization.${key} must be a string.`);
+  }
+  return a as unknown as X402Eip3009Authorization;
+}
+
+/** Reads a PaymentPayload with an exact EVM eip3009 payload strictly (spec lines 193-223). */
+export function parseX402PaymentPayload(value: unknown): X402PaymentPayload {
+  const r = exactMembers(value, ['x402Version', 'accepted', 'payload'], ['resource', 'extensions'], 'PaymentPayload');
+  if (r.x402Version !== X402_VERSION) refuse(`PaymentPayload.x402Version is ${JSON.stringify(r.x402Version)}; only ${X402_VERSION} is supported.`);
+  if (r.resource !== undefined) parseResourceInfo(r.resource, 'PaymentPayload.resource');
+  parseX402PaymentRequirements(r.accepted, 'PaymentPayload.accepted');
+  const payload = exactMembers(r.payload, ['signature', 'authorization'], [], 'PaymentPayload.payload');
+  if (typeof payload.signature !== 'string') refuse('payload.signature must be a string.');
+  parseAuthorization(payload.authorization);
+  parseExtensions(r.extensions, 'PaymentPayload.extensions');
+  return r as unknown as X402PaymentPayload;
+}
+
+/** Reads a SettlementResponse strictly (spec lines 240-253). */
+export function parseX402SettlementResponse(value: unknown): X402SettlementResponse {
+  const r = exactMembers(
+    value,
+    ['success', 'transaction', 'network'],
+    ['errorReason', 'errorMessage', 'payer', 'amount', 'extensions'],
+    'SettlementResponse',
+  );
+  if (typeof r.success !== 'boolean') refuse('SettlementResponse.success must be true or false.');
+  for (const key of ['transaction', 'network']) {
+    if (typeof r[key] !== 'string') refuse(`SettlementResponse.${key} must be a string.`);
+  }
+  for (const key of ['errorReason', 'errorMessage', 'payer', 'amount']) optionalString(r, key, 'SettlementResponse');
+  parseExtensions(r.extensions, 'SettlementResponse.extensions');
+  return r as unknown as X402SettlementResponse;
+}
+
+/** base64(UTF-8(JSON)), the value of each of the three headers (http lines 11-12, 59-60, 115-116). */
+export function encodeX402Header(value: unknown): string {
+  return base64Encode(utf8ToBytes(JSON.stringify(value)));
+}
+
+/** The JSON value of one of the three headers. */
+export function decodeX402Header(text: string, header: string): unknown {
+  return parseJson(utf8Decode(base64Decode(text, `The ${header} header`), `The ${header} header`), `The ${header} header`);
+}
+
+// ---------------------------------------------------------------------------
+// Choosing the requirements this module can pay
+// ---------------------------------------------------------------------------
+
+/** A PaymentRequirements entry this module accepts, with its values in engine types. */
+export interface X402ExactRequirements {
+  /** The entry exactly as the merchant wrote it. */
+  wire: X402PaymentRequirements;
+  chainId: bigint;
+  token: string;
+  payTo: string;
+  amount: bigint;
+  maxTimeoutSeconds: number;
+  /** The token's EIP-712 domain name and version (extra.name, extra.version; evm lines 73-74). */
+  tokenName: string;
+  tokenVersion: string;
+}
+
+/** Checks one entry; returns the reason it cannot be paid, or the entry in engine types. */
+export function readX402ExactRequirements(entry: X402PaymentRequirements, chainId: bigint): X402ExactRequirements | string {
+  try {
+    if (entry.scheme !== X402_EXACT_SCHEME) return `scheme ${JSON.stringify(entry.scheme)} is not supported`;
+    if (parseEip155Chain(entry.network, 'network') !== chainId) {
+      return `network ${entry.network} is not ${eip155Chain(chainId)}`;
+    }
+    const extra = entry.extra;
+    if (!extra) return 'extra.name and extra.version (the token EIP-712 domain) are missing';
+    for (const key of Object.keys(extra)) {
+      if (!['assetTransferMethod', 'paymentFlow', 'name', 'version'].includes(key)) return `extra.${key} is not supported`;
+    }
+    if (extra.assetTransferMethod !== undefined && extra.assetTransferMethod !== X402_EIP3009_METHOD) {
+      return `asset transfer method ${JSON.stringify(extra.assetTransferMethod)} is not supported`;
+    }
+    if (extra.paymentFlow !== undefined && extra.paymentFlow !== X402_AUTHORIZATION_FLOW) {
+      return `payment flow ${JSON.stringify(extra.paymentFlow)} is not supported`;
+    }
+    if (typeof extra.name !== 'string' || extra.name === '' || typeof extra.version !== 'string' || extra.version === '') {
+      return 'extra.name and extra.version must be non-empty strings';
+    }
+    const amount = decimalUint(entry.amount, 'amount');
+    if (amount === 0n) return 'the amount is zero';
+    return {
+      wire: entry,
+      chainId,
+      token: address(entry.asset, 'asset'),
+      payTo: address(entry.payTo, 'payTo'),
+      amount,
+      maxTimeoutSeconds: positiveSafeInteger(entry.maxTimeoutSeconds, 'maxTimeoutSeconds'),
+      tokenName: extra.name,
+      tokenVersion: extra.version,
+    };
+  } catch (error) {
+    if (error instanceof AgentPaymentRefusal) return error.message;
+    throw error;
+  }
+}
+
+/**
+ * The one entry of `accepts` this module can pay. Entries it cannot pay are
+ * skipped, as clients "SHOULD skip such accepts[] entries" (spec line 291).
+ * Refuses when none qualifies, and when more than one does (OPEN: the
+ * specification leaves the choice to the client; refusing is the narrowest
+ * reading).
+ */
+export function selectX402ExactRequirements(paymentRequired: X402PaymentRequired, chainId: bigint): X402ExactRequirements {
+  if (paymentRequired.extensions !== undefined && Object.keys(paymentRequired.extensions).length > 0) {
+    refuse('The merchant asks for x402 extensions; this module implements none.');
+  }
+  const reasons: string[] = [];
+  const usable: X402ExactRequirements[] = [];
+  paymentRequired.accepts.forEach((entry, i) => {
+    const read = readX402ExactRequirements(entry, chainId);
+    if (typeof read === 'string') reasons.push(`accepts[${i}]: ${read}`);
+    else usable.push(read);
+  });
+  if (usable.length === 0) refuse(`No payment option can be paid by this module (${reasons.join('; ')}).`);
+  if (usable.length > 1) refuse('More than one payment option qualifies; this module does not choose between them.');
+  return usable[0]!;
+}
+
+// ---------------------------------------------------------------------------
+// The signed message and the settlement
+// ---------------------------------------------------------------------------
+
+/** The token's EIP-712 domain (erc line 171; name and version from extra, evm lines 73-74). */
+export function x402TokenDomain(req: X402ExactRequirements): TypedDataDomain {
+  return { name: req.tokenName, version: req.tokenVersion, chainId: req.chainId, verifyingContract: req.token };
+}
+
+/** The TransferWithAuthorization as typed data for eth_signTypedData_v4 (erc lines 250-286). */
+export function x402TransferAuthorizationTypedData(req: X402ExactRequirements, authorization: X402Eip3009Authorization): AgentTypedData {
+  return {
+    domain: x402TokenDomain(req),
+    types: {
+      EIP712Domain: [
+        { name: 'name', type: 'string' },
+        { name: 'version', type: 'string' },
+        { name: 'chainId', type: 'uint256' },
+        { name: 'verifyingContract', type: 'address' },
+      ],
+      ...ERC3009_TRANSFER_WITH_AUTHORIZATION_TYPES,
+    },
+    primaryType: ERC3009_TRANSFER_WITH_AUTHORIZATION_PRIMARY_TYPE,
+    message: { ...authorization },
+  };
+}
+
+/** The digest the token checks: EIP-712 over its own domain (sol lines 127-141 and 281-286). */
+export function x402TransferAuthorizationDigest(req: X402ExactRequirements, authorization: X402Eip3009Authorization): Uint8Array {
+  return typedDataDigest(
+    x402TokenDomain(req),
+    ERC3009_TRANSFER_WITH_AUTHORIZATION_TYPES,
+    ERC3009_TRANSFER_WITH_AUTHORIZATION_PRIMARY_TYPE,
+    { ...authorization },
+  );
+}
+
+/** transferWithAuthorization(from, to, value, validAfter, validBefore, nonce, bytes signature). */
+export function x402SettlementCall(token: string, authorization: X402Eip3009Authorization, signature: Uint8Array): Call {
+  return {
+    to: checksumAddress(token),
+    value: 0n,
+    data: encodeFunctionCall(ERC3009_TRANSFER_WITH_AUTHORIZATION_BYTES_SIGNATURE, [
+      { kind: 'address', value: authorization.from },
+      { kind: 'address', value: authorization.to },
+      { kind: 'uint256', value: BigInt(authorization.value) },
+      { kind: 'uint256', value: BigInt(authorization.validAfter) },
+      { kind: 'uint256', value: BigInt(authorization.validBefore) },
+      { kind: 'fixedBytes', value: toBytes(authorization.nonce) },
+      { kind: 'bytes', value: signature },
+    ]),
+  };
+}
+
+/** The read call authorizationState(from, nonce): true when the nonce is used or cancelled (sol lines 56-70). */
+export function x402AuthorizationStateCall(token: string, from: string, nonce: string): AgentReadCall {
+  return {
+    to: checksumAddress(token),
+    data: encodeFunctionCall(ERC3009_AUTHORIZATION_STATE_SIGNATURE, [
+      { kind: 'address', value: from },
+      { kind: 'fixedBytes', value: toBytes(hexBytes(nonce, 32, 'The nonce')) },
+    ]),
+    description: 'Whether the authorization nonce has already been used or cancelled (true means it cannot be settled).',
+  };
+}
+
+/** Decodes authorizationState's bool strictly: one word, 0 or 1. */
+export function decodeAuthorizationState(result: unknown): boolean {
+  if (typeof result !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(result)) {
+    throw new Error('authorizationState did not return one 32-byte word.');
+  }
+  const n = BigInt(result);
+  if (n > 1n) throw new Error('authorizationState returned a word that is not a bool.');
+  return n === 1n;
+}
+
+async function readCall(transport: JsonRpcTransport, call: AgentReadCall, blockTag: string): Promise<unknown> {
+  return transport('eth_call', [{ to: call.to, data: toHex(call.data) }, blockTag]);
+}
+
+/** Builds the authorization the payer signs, refusing a window the merchant would not accept. */
+export function buildX402Authorization(
+  req: X402ExactRequirements,
+  payer: string,
+  context: Pick<WalletRequestContext, 'now' | 'nonce' | 'window'>,
+): X402Eip3009Authorization {
+  const from = address(payer, 'payer');
+  if (!(context.nonce instanceof Uint8Array) || context.nonce.length !== 32) {
+    refuse('A 32-byte random nonce is needed for an ERC-3009 authorization.');
+  }
+  const window = context.window;
+  if (!window) refuse('A validity window is needed for an ERC-3009 authorization.');
+  const { validAfter, validBefore } = window;
+  if (!Number.isSafeInteger(validAfter) || !Number.isSafeInteger(validBefore) || validAfter < 0) {
+    refuse('The validity window must be whole Unix seconds.');
+  }
+  if (validAfter >= validBefore) refuse('The validity window ends before it starts.');
+  if (validAfter > context.now) refuse('The validity window must already have started.');
+  if (validBefore <= context.now) refuse('The validity window has already ended.');
+  // OPEN: maxTimeoutSeconds is "Maximum time allowed for payment completion" (spec line 129).
+  // Read here as: the authorization must not stay valid longer than that from now.
+  if (validBefore > context.now + req.maxTimeoutSeconds) {
+    refuse(`The validity window outlasts the merchant's ${req.maxTimeoutSeconds}-second limit.`);
+  }
+  return {
+    from,
+    to: req.payTo,
+    value: req.amount.toString(10),
+    validAfter: String(validAfter),
+    validBefore: String(validBefore),
+    nonce: toHex(context.nonce),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Merchant side
+// ---------------------------------------------------------------------------
+
+function sameRequirements(a: X402PaymentRequirements, b: X402PaymentRequirements): boolean {
+  const keys = (r: X402PaymentRequirements) => Object.keys(r).filter((k) => (r as unknown as Record<string, unknown>)[k] !== undefined).sort();
+  const ka = keys(a);
+  const kb = keys(b);
+  if (ka.join() !== kb.join()) return false;
+  for (const key of ['scheme', 'network', 'amount', 'asset', 'payTo', 'maxTimeoutSeconds'] as const) {
+    if (a[key] !== b[key]) return false;
+  }
+  const ea = a.extra ?? {};
+  const eb = b.extra ?? {};
+  const ke = Object.keys(ea).sort();
+  if (ke.join() !== Object.keys(eb).sort().join()) return false;
+  return ke.every((k) => ea[k] === eb[k]);
+}
+
+/**
+ * Verifies a PAYMENT-SIGNATURE payload against the merchant's OWN
+ * PaymentRequired (what it sent): the payload must name one of the
+ * merchant's own entries unchanged; the authorization must pay exactly the
+ * merchant's amount to the merchant's payTo; the window must be open now
+ * (the token requires now > validAfter and now < validBefore, sol lines
+ * 319-323) and must not outlast maxTimeoutSeconds from now (OPEN, the
+ * reading of buildX402Authorization); the signature must not be ERC-6492
+ * wrapped; the payer must have code, hold the amount, and accept the
+ * signature over the token's own digest through ERC-1271; and the nonce
+ * must be unused (authorizationState). The specification's "Simulate
+ * token.transferWithAuthorization(...)" (evm line 82) is NOT done here: the
+ * caller simulates the returned settlement call before submitting it.
+ * Transport failures propagate.
+ */
+export async function verifyX402Payment(
+  own: X402PaymentRequired,
+  headerText: string,
+  chainId: bigint,
+  context: MerchantVerifyContext,
+): Promise<AgentPaymentVerification> {
+  const blockTag = context.blockTag ?? 'latest';
+  try {
+    const payload = parseX402PaymentPayload(decodeX402Header(headerText, X402_PAYMENT_SIGNATURE_HEADER));
+    const ownEntry = own.accepts.find((entry) => sameRequirements(entry, payload.accepted));
+    if (!ownEntry) refuse('The payment names payment requirements that are not this merchant\'s own.');
+    const read = readX402ExactRequirements(ownEntry, chainId);
+    if (typeof read === 'string') refuse(`This merchant's own payment option cannot be verified here: ${read}.`);
+    const req = read;
+    const auth = payload.payload.authorization;
+    const from = address(auth.from, 'authorization.from');
+    if (context.expectedPayer !== undefined && !sameAddress(from, context.expectedPayer)) {
+      refuse('The payer is not the account this order expects.');
+    }
+    if (!sameAddress(address(auth.to, 'authorization.to'), req.payTo)) refuse('The authorization pays another recipient.');
+    if (decimalUint(auth.value, 'authorization.value') !== req.amount) refuse('The authorization is for another amount.');
+    const validAfter = decimalUint(auth.validAfter, 'authorization.validAfter');
+    const validBefore = decimalUint(auth.validBefore, 'authorization.validBefore');
+    hexBytes(auth.nonce, 32, 'authorization.nonce');
+    const now = BigInt(context.now);
+    if (!(now > validAfter)) refuse('The authorization is not valid yet.');
+    if (!(now < validBefore)) refuse('The authorization has expired.');
+    if (validBefore > now + BigInt(req.maxTimeoutSeconds)) refuse('The authorization stays valid longer than this merchant allows.');
+    if (!/^0x([0-9a-fA-F]{2})+$/.test(payload.payload.signature)) refuse('payload.signature is not 0x-hex.');
+    const signature = toBytes(payload.payload.signature);
+    if (isErc6492Signature(signature)) {
+      refuse(
+        'The signature is wrapped as ERC-6492 (an account not yet deployed). The token does not unwrap it ' +
+          '(seen in simulation on Sepolia USDC in phase 30), so the account must be deployed first.',
+      );
+    }
+    const digest = x402TransferAuthorizationDigest(req, auth);
+    const check = await verifyContractSignature(context.transport, from, digest, signature, { blockTag });
+    if (!check.valid) {
+      if (check.reason === 'no-code') {
+        refuse('The payer has no contract code. This module accepts only a deployed smart account (an EOA is not supported here).');
+      }
+      refuse(`The payer's account does not accept the signature (${check.reason}: ${check.detail}).`);
+    }
+    const balance = decodeUint256(
+      (await context.transport('eth_call', [{ to: req.token, data: toHex(encodeErc20BalanceOf(from)) }, blockTag])) as string,
+    );
+    if (balance < req.amount) refuse('The payer does not hold the amount.');
+    const stateCall = x402AuthorizationStateCall(req.token, from, auth.nonce);
+    let used: boolean;
+    try {
+      used = decodeAuthorizationState(await readCall(context.transport, stateCall, blockTag));
+    } catch (error) {
+      if (isExecutionRevertError(error)) refuse('The token does not answer authorizationState.');
+      throw error;
+    }
+    if (used) refuse('This authorization nonce has already been used or cancelled.');
+    const terms: PurchaseTerms = {
+      protocol: X402_EXACT_PROTOCOL_ID,
+      chain: eip155Chain(chainId),
+      asset: erc20AssetId(chainId, req.token),
+      amount: req.amount,
+      payee: req.payTo,
+      payer: from,
+      validAfter: Number(validAfter),
+      expiresAt: Number(validBefore),
+      reference: null,
+    };
+    return {
+      valid: true,
+      what: 'authorization',
+      payer: from,
+      terms,
+      detail: 'The authorization pays exactly this merchant\'s amount to its payTo, and the payer\'s account accepts it.',
+      settlement: {
+        call: x402SettlementCall(req.token, auth, signature),
+        checks: [stateCall],
+        description: 'Submit transferWithAuthorization with the signature as bytes; check authorizationState again just before.',
+      },
+    };
+  } catch (error) {
+    if (error instanceof AgentPaymentRefusal) return { valid: false, reason: error.message };
+    throw error;
+  }
+}
+
+/** Writes a SettlementResponse for the PAYMENT-RESPONSE header (http lines 111-162). */
+export function encodeX402SettlementResponse(response: X402SettlementResponse): string {
+  return encodeX402Header(parseX402SettlementResponse(response));
+}
+
+// ---------------------------------------------------------------------------
+// The module
+// ---------------------------------------------------------------------------
+
+function paymentRequiredFromAnswer(answer: MerchantAnswer): X402PaymentRequired {
+  if (answer.status !== X402_PAYMENT_REQUIRED_STATUS) refuse(`The merchant answered HTTP ${answer.status}, not 402.`);
+  const header = headerValue(answer.headers, X402_PAYMENT_REQUIRED_HEADER);
+  if (header === null) refuse('The 402 answer has no PAYMENT-REQUIRED header.');
+  return parseX402PaymentRequired(decodeX402Header(header, X402_PAYMENT_REQUIRED_HEADER));
+}
+
+/** Options of the module. Only one network is served; others are refused. */
+export interface X402ExactProtocolOptions {
+  chainId?: bigint;
+}
+
+export function createX402ExactProtocol(options: X402ExactProtocolOptions = {}): AgentPaymentProtocol {
+  const chainId = options.chainId ?? X402_DEFAULT_CHAIN_ID;
+
+  return {
+    id: X402_EXACT_PROTOCOL_ID,
+    label: X402_EXACT_PROTOCOL_LABEL,
+
+    /**
+     * Recognises the exact ERC-3009 TransferWithAuthorization schema on this
+     * module's chain, signed by its own `from`. Any such request is read,
+     * whoever sent it: the wallet cannot tell an x402 payment from another
+     * use of ERC-3009. The message names no item and no merchant, so the
+     * terms carry none, and no order reference.
+     */
+    readSigningRequest(request: AgentTypedData, context: SigningRequestContext): PurchaseTerms | null {
+      if (
+        !typedDataHasShape(
+          request,
+          ERC3009_TRANSFER_WITH_AUTHORIZATION_PRIMARY_TYPE,
+          ERC3009_TRANSFER_WITH_AUTHORIZATION_FIELDS,
+          TOKEN_DOMAIN_FIELDS,
+        )
+      ) {
+        return null;
+      }
+      const { domain, message } = request;
+      if (domainChainId(domain) !== chainId) return null;
+      if (typeof domain.name !== 'string' || typeof domain.version !== 'string') return null;
+      const token = readAddress(domain.verifyingContract);
+      const from = readAddress(message.from);
+      const to = readAddress(message.to);
+      const signer = readAddress(context.signer);
+      const value = readUint(message.value);
+      const validAfter = readSafeUint(message.validAfter);
+      const validBefore = readSafeUint(message.validBefore);
+      const nonceOk = typeof message.nonce === 'string' && /^0x[0-9a-fA-F]{64}$/.test(message.nonce);
+      if (!token || !from || !to || !signer || value === null || value === 0n) return null;
+      if (validAfter === null || validBefore === null || !nonceOk || !sameAddress(from, signer)) return null;
+      return {
+        protocol: X402_EXACT_PROTOCOL_ID,
+        chain: eip155Chain(chainId),
+        asset: erc20AssetId(chainId, token),
+        amount: value,
+        payee: to,
+        payer: from,
+        validAfter,
+        expiresAt: validBefore,
+        reference: null,
+      };
+    },
+
+    /**
+     * Always false: in this protocol the user makes no payment call. The
+     * user signs an authorization and the merchant submits the transfer, so
+     * there is no batch of the user's to compare.
+     */
+    matchesPayment(): boolean {
+      return false;
+    },
+
+    /** One request: the authorization to sign, for a 402 answer. Needs `nonce` and `window` in the context. */
+    buildWalletRequests(answer: MerchantAnswer, context: WalletRequestContext): AgentWalletRequest[] {
+      const req = selectX402ExactRequirements(paymentRequiredFromAnswer(answer), chainId);
+      const authorization = buildX402Authorization(req, context.payer, context);
+      const typedData = x402TransferAuthorizationTypedData(req, authorization);
+      const json = JSON.stringify({
+        types: typedData.types,
+        primaryType: typedData.primaryType,
+        domain: { ...typedData.domain, chainId: Number(chainId) },
+        message: typedData.message,
+      });
+      return [{ purpose: 'pay', method: 'eth_signTypedData_v4', typedData, params: [authorization.from, json] }];
+    },
+
+    /** The PAYMENT-SIGNATURE header: the PaymentPayload, base64 (http lines 55-60). */
+    handBack(answer: MerchantAnswer, request: AgentWalletRequest, walletResult: string, context: WalletRequestContext): AgentHandBack {
+      if (request.method !== 'eth_signTypedData_v4') refuse('This request is not one this module built.');
+      if (typeof walletResult !== 'string' || !/^0x([0-9a-fA-F]{2})+$/.test(walletResult)) {
+        refuse('The wallet answered with something that is not a 0x-hex signature.');
+      }
+      const paymentRequired = paymentRequiredFromAnswer(answer);
+      const req = selectX402ExactRequirements(paymentRequired, chainId);
+      const authorization = parseAuthorization(request.typedData.message);
+      if (!sameAddress(authorization.from, address(context.payer, 'payer'))) refuse('The request was built for another payer.');
+      const payload: X402PaymentPayload = {
+        x402Version: X402_VERSION,
+        resource: paymentRequired.resource,
+        accepted: req.wire,
+        payload: { signature: walletResult.toLowerCase(), authorization },
+      };
+      return { headers: { [X402_PAYMENT_SIGNATURE_HEADER]: encodeX402Header(payload) } };
+    },
+
+    async verify(offer: MerchantAnswer, evidence: AgentPaymentEvidence, context: MerchantVerifyContext): Promise<AgentPaymentVerification> {
+      if (evidence.kind !== 'headers') return { valid: false, reason: 'An x402 payment arrives as a PAYMENT-SIGNATURE header, not a receipt.' };
+      let own: X402PaymentRequired;
+      let header: string | null;
+      try {
+        own = paymentRequiredFromAnswer(offer);
+        header = headerValue(evidence.headers, X402_PAYMENT_SIGNATURE_HEADER);
+      } catch (error) {
+        if (error instanceof AgentPaymentRefusal) return { valid: false, reason: error.message };
+        throw error;
+      }
+      if (header === null) return { valid: false, reason: 'The request carries no PAYMENT-SIGNATURE header.' };
+      return verifyX402Payment(own, header, chainId, context);
+    },
+  };
+}

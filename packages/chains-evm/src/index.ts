@@ -952,6 +952,20 @@ export type {
 // Bridge provider adapters (phase 21 item 1; docs/BRIDGE_PROVIDERS.md).
 export * from './bridge/index.js';
 
+// Agent-payment protocols: the seam (phase 31 step 6a; the design's section 7).
+// The protocol modules are exported between the markers below so that they can be removed.
+export * from './agent-payments/types.js';
+export {
+  AgentPaymentRegistry,
+  AgentPaymentRegistryError,
+  createAgentPaymentRegistry,
+} from './agent-payments/registry.js';
+export { AgentPaymentRefusal, termsTokenAddress } from './agent-payments/util.js';
+// demo:agent-purchase begin
+export * from './agent-payments/personal-agent.js';
+export * from './agent-payments/x402-exact.js';
+// demo:agent-purchase end
+
 // Cold signing for a smart account (phase 23 item 5): the two-phase path on
 // SmartAccountClient and the request / signature payloads.
 export {
