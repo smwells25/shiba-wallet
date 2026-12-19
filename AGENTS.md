@@ -415,13 +415,19 @@ Completed entries (full records in docs/phases/phase-29.md):
   in Expo Go in 16 forms. App 12,990 across 71 suites. Unverified: a
   development or release build, where the window may not resize at all.
 
+- p29-N, item 5, fourth part, commit 9dbc218: the warnings and every-day
+  texts pass p29-emu2 found in English (risk and Approvals notes, Review
+  lines, Inheritance, 26 header titles, session cards; 166 ids, 3,751 in
+  all). App 13,022 across 71 suites. The secret scan refused the first
+  commit on harmless fixture lines again. Rest: slice p29-P.
+
 Decided by the Chairperson on 2026-12-18 for item 2: the "earlier
 operation still waiting" guard first and on its own; parallel sends on
 the Send screen only; a cap of four waiting operations per account; no
 on-phone queue and no paid cancel in the first version.
 
-Still to do in this phase: slice p29-N (the English that pass p29-emu2
-found), one short emulator pass to see it; item 6.
+Still to do in this phase: slice p29-P (the rest of the English that pass
+p29-emu2 found), one short emulator pass to see p29-N and p29-P; item 6.
 Open for the CTO's proposal to the Chairperson: a notice on every
 smart-account confirm, not only Send, when the operation takes a dropped
 one's place.
