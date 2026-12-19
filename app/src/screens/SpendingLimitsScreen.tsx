@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ScrollView } from '../components/ScrollView';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { FungibleAsset } from '@shiba-wallet/core';
 import type { RootStackParamList } from '../navigation';

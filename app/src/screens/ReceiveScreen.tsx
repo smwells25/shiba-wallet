@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ScrollView } from '../components/ScrollView';
 import * as Clipboard from 'expo-clipboard';
 // react-native-qrcode-svg 6.3.26: pure JS (encoder = the `qrcode` npm
 // package 1.5.4), rendered through react-native-svg. react-native-svg is

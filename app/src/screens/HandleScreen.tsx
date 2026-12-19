@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Text, TextInput, View } from 'react-native';
+import { ScrollView } from '../components/ScrollView';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ENS_V2_SEPOLIA, type Call, type EnsSubnamePlan } from '@shiba-wallet/chains-evm';

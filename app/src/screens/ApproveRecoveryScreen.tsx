@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Text, View } from 'react-native';
+import { ScrollView } from '../components/ScrollView';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { BundlerClient, ENTRYPOINT_V07, httpTransport, toHex, type JsonRpcTransport } from '@shiba-wallet/chains-evm';
 import type { RootStackParamList } from '../navigation';

@@ -1,5 +1,6 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView } from './ScrollView';
 import { Button, WarningBox, WatchOnlyNotice, screenStyle } from '../components';
 import { useTheme } from '../theme';
 import { useWallet } from '../wallet/WalletContext';

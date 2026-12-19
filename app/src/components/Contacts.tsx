@@ -4,12 +4,12 @@ import {
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { ScrollView } from './ScrollView';
 import { Button, WarningBox, useFieldLabels } from '../components';
 import { contactRowSpokenLabel } from '../a11y';
 import { useTheme } from '../theme';

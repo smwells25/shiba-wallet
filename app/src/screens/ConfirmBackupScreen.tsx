@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { usePreventScreenCapture } from 'expo-screen-capture';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ScrollView } from '../components/ScrollView';
 import { wordlist } from '@scure/bip39/wordlists/english.js';
 import { Button, screenStyle } from '../components';
 import { useTheme } from '../theme';

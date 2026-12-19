@@ -17,6 +17,13 @@
 // defusal, the read-only rule, the link, the export's row set and the gains
 // report's columns and directory.
 //
+// It also holds the source sweeps over the scroll views that hold text
+// fields: taps reach a button while the keyboard is open, the iOS keyboard
+// insets of pass p29-B, and (slice p29-O) the app's own ScrollView
+// (src/components/ScrollView.tsx), which keeps the focused field visible when
+// the Android keyboard opens, with its offset rule run on measured values and
+// in-suite mutants of both.
+//
 // Run from the app directory:
 //
 //   export PATH="$HOME/.nvm/versions/node/v24.21.0/bin:$PATH"
@@ -896,6 +903,110 @@ async function importMutant(from, to) {
     net(true) === SIGNET && net(false) === BTC && notes.normalizeTxId(SIGNET, 'cd'.repeat(32)) === 'cd'.repeat(32));
   check('phase 28: the CSV file name names signet\'s id',
     notes.activityExportFileName(net(true), 'tb1qexample', new Date('2026-11-16T00:00:00Z')).startsWith('shiba-activity_bip122-00000008819873e925422c1ff0f99f7c_'));
+}
+
+// ---------------------------------------------------------------------------
+console.log('The focused field stays visible when the Android keyboard opens (slice p29-O)');
+// ---------------------------------------------------------------------------
+// Pass p29-emu2 found the focused field just below the visible area, behind
+// the TESTNET banner, in 11 of 19 forms in Expo Go on the Android emulator.
+// Slice p29-O measured why (src/components/keyboard-reveal.ts): Android's own
+// scroll to the focused field is computed against a first, too tall height of
+// the scroll view and is not corrected at the second. Every screen and
+// component now takes ScrollView from src/components/ScrollView.tsx, which on
+// Android scrolls the focused field back into view once the layout has
+// settled, and on iOS is React Native's ScrollView itself.
+{
+  const reveal = await import('../src/components/keyboard-reveal.ts');
+  const { keyboardRevealOffset, KEYBOARD_REVEAL_MARGIN, KEYBOARD_SETTLE_MS } = reveal;
+  // Measured on the emulator (slice p29-O): Settings → "New account name",
+  // Gboard's text keyboard open, before the correction. The scroll view's
+  // visible height was 420.57 dp, but the field's bottom sat 56 dp (the
+  // header's 147 px) below it.
+  const SETTINGS_MEASURED = { fieldTop: 736.7619, fieldHeight: 41.9048, fieldWindowTop: 490.6665, viewportWindowTop: 56, viewportHeight: 420.5714 };
+  const near = (a, b) => typeof a === 'number' && Math.abs(a - b) < 0.01;
+  const revealOk = (fn) =>
+    // The measured case: scrolled so the field ends one margin above the bottom.
+    near(fn(SETTINGS_MEASURED), 736.7619 + 41.9048 + KEYBOARD_REVEAL_MARGIN - 420.5714) &&
+    // The field flush with the bottom (Android placed it right): left alone.
+    fn({ ...SETTINGS_MEASURED, fieldWindowTop: 56 + 420.5714 - 41.9048 }) === null &&
+    // One dp hidden is still hidden.
+    fn({ ...SETTINGS_MEASURED, fieldWindowTop: 56 + 420.5714 - 41.9048 + 1 }) !== null &&
+    // A field above the visible area: brought down to one margin below its top.
+    near(fn({ ...SETTINGS_MEASURED, fieldWindowTop: 20 }), 736.7619 - KEYBOARD_REVEAL_MARGIN) &&
+    // A field taller than the visible area: its top shown, not its bottom.
+    near(fn({ ...SETTINGS_MEASURED, fieldHeight: 500, fieldWindowTop: 400 }), 736.7619 - KEYBOARD_REVEAL_MARGIN) &&
+    // Nonsense measurements do nothing.
+    fn({ ...SETTINGS_MEASURED, viewportHeight: 0 }) === null && fn({ ...SETTINGS_MEASURED, fieldTop: Number.NaN }) === null;
+  check('keyboardRevealOffset: the measured Settings case scrolls the field one margin above the bottom; a visible field is left alone; above, too tall and nonsense handled',
+    revealOk(keyboardRevealOffset));
+  check('the wait outlasts Android\'s own 250 ms smooth scroll, and the margin is small', KEYBOARD_SETTLE_MS > 250 && KEYBOARD_SETTLE_MS <= 600 && KEYBOARD_REVEAL_MARGIN > 0 && KEYBOARD_REVEAL_MARGIN <= 16);
+  // In-suite mutants of the pure function.
+  const REVEAL_PATH = join(HERE, '..', 'src/components/keyboard-reveal.ts');
+  const revealMutant = async (from, to) => {
+    const original = readFileSync(REVEAL_PATH, 'utf8');
+    if (!original.includes(from)) throw new Error(`mutation anchor not found: ${from}`);
+    mkdirSync(MUTANT_DIR, { recursive: true });
+    mutantCount += 1;
+    const file = join(MUTANT_DIR, `m${mutantCount}-keyboard-reveal.ts`);
+    writeFileSync(file, original.replace(from, to));
+    return import(pathToFileURL(file).href);
+  };
+  const r1 = await revealMutant('const scrolled = m.fieldTop - (m.fieldWindowTop - m.viewportWindowTop);', 'const scrolled = m.fieldTop - m.fieldWindowTop;');
+  check('mutant (the scroll view\'s own position on screen ignored) is caught', !revealOk(r1.keyboardRevealOffset));
+  const r2 = await revealMutant('if (!hiddenBelow && !hiddenAbove) return null;', 'if (!hiddenAbove) return null;');
+  check('mutant (a field hidden below the visible area left alone: the defect of pass p29-emu2) is caught', !revealOk(r2.keyboardRevealOffset));
+  const r3 = await revealMutant('return fieldBottom + KEYBOARD_REVEAL_MARGIN - m.viewportHeight;', 'return fieldBottom - m.viewportHeight - 56;');
+  check('mutant (scrolled against a height that still counts the header, as Android does) is caught', !revealOk(r3.keyboardRevealOffset));
+
+  // The component: Android gets the addition, iOS gets React Native's own.
+  const COMPONENT = readSrc('src/components/ScrollView.tsx');
+  const componentOk = (src) =>
+    /export const ScrollView: typeof NativeScrollView =\s*Platform\.OS === 'android' \? \(AndroidScrollView as unknown as typeof NativeScrollView\) : NativeScrollView;/.test(src) &&
+    /import \{[^}]*\bScrollView as NativeScrollView\b[^}]*\} from 'react-native';/.test(src) &&
+    // The caller's own onLayout still runs, then a focused field schedules the check.
+    /onLayout\?\.\(event\);\s*if \(TextInput\.State\.currentlyFocusedInput\(\) == null\) return;\s*if \(timer\.current\) clearTimeout\(timer\.current\);\s*timer\.current = setTimeout\(revealFocusedField, KEYBOARD_SETTLE_MS\);/.test(src) &&
+    /<NativeScrollView \{\.\.\.props\} ref=\{setRef\} onLayout=\{handleLayout\} \/>/.test(src) &&
+    // Measured against this scroll view (a failure means the field is elsewhere), then scrolled only when needed.
+    /field\.measureLayout\(\s*host,/.test(src) &&
+    /const y = keyboardRevealOffset\(\{ fieldTop, fieldHeight, fieldWindowTop, viewportWindowTop, viewportHeight \}\);\s*if \(y !== null\) view\.scrollTo\(\{ y, animated: true \}\);/.test(src) &&
+    !/console\.log/.test(src);
+  check('ScrollView.tsx: React Native\'s ScrollView on iOS; on Android the same, plus the check after each layout change while a field has focus', componentOk(COMPONENT));
+  check('mutant (the addition on iOS too) is caught',
+    !componentOk(COMPONENT.replace("Platform.OS === 'android' ? (AndroidScrollView", "Platform.OS !== 'web' ? (AndroidScrollView")));
+  check('mutant (the addition never used: React Native\'s ScrollView on Android as well) is caught',
+    !componentOk(COMPONENT.replace("Platform.OS === 'android' ? (AndroidScrollView as unknown as typeof NativeScrollView) : NativeScrollView", 'NativeScrollView')));
+  check('mutant (the caller\'s onLayout swallowed) is caught', !componentOk(COMPONENT.replace('      onLayout?.(event);\n', '')));
+  check('mutant (the result ignored: never scrolls) is caught', !componentOk(COMPONENT.replace('if (y !== null) view.scrollTo({ y, animated: true });', 'void y;')));
+
+  // The sweep: nothing in the app takes ScrollView from react-native directly.
+  const appSources = ['App.tsx', ...['src/screens', 'src/components', 'src'].flatMap((dir) =>
+    readdirSync(join(HERE, '..', dir)).filter((name) => /\.tsx?$/.test(name)).map((name) => `${dir}/${name}`))];
+  const RN_IMPORT = /import\s+(type\s+)?\{([^}]*)\}\s+from\s+'react-native';/g;
+  /** Files that take ScrollView from react-native, or render <ScrollView without the app's import. */
+  const directScrollViews = (sources) => sources.flatMap(([rel, src]) => {
+    if (rel === 'src/components/ScrollView.tsx') return [];
+    const problems = [];
+    for (const m of src.matchAll(RN_IMPORT)) {
+      if (/(^|[\s,])ScrollView(\s+as\s+\w+)?\s*(,|$)/.test(m[2])) problems.push(`${rel}: imports ScrollView from react-native`);
+    }
+    const ownImport = /import \{ ScrollView \} from '(\.\/|\.\.\/)(components\/)?ScrollView';/.test(src);
+    if (src.includes('<ScrollView') && !ownImport) problems.push(`${rel}: renders <ScrollView without importing the app's ScrollView`);
+    return problems;
+  });
+  const sources = appSources.map((rel) => [rel, readSrc(rel)]);
+  const users = sources.filter(([, src]) => src.includes('<ScrollView'));
+  const direct = directScrollViews(sources);
+  check('every screen and component renders the app\'s ScrollView, none React Native\'s directly (the sweep reads at least 40 such files)',
+    users.length >= 40 && direct.length === 0, JSON.stringify({ files: users.length, direct }));
+  const SEND_SRC = readSrc('src/screens/SendScreen.tsx');
+  const PRICE_SRC = readSrc('src/screens/PriceAlertsScreen.tsx');
+  check('mutant (Send back on React Native\'s ScrollView, multi-line import) is caught',
+    directScrollViews([['src/screens/SendScreen.tsx', SEND_SRC.replace("  Platform,\n", "  Platform,\n  ScrollView,\n").replace("import { ScrollView } from '../components/ScrollView';\n", '')]]).length === 2);
+  check('mutant (Price alerts importing it under another name) is caught',
+    directScrollViews([['src/screens/PriceAlertsScreen.tsx', PRICE_SRC.replace("RefreshControl, StyleSheet", "RefreshControl, ScrollView as RNScroll, StyleSheet")]]).length === 1);
+  check('mutant (a new screen with a scroll view and no import of the app\'s one) is caught',
+    directScrollViews([['src/screens/NewScreen.tsx', "import { Text } from 'react-native';\nexport const X = () => <ScrollView><Text>hi</Text></ScrollView>;\n"]]).length === 1);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

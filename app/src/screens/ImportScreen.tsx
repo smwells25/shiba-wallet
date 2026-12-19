@@ -3,11 +3,11 @@ import { usePreventScreenCapture } from 'expo-screen-capture';
 import {
   KeyboardAvoidingView,
   Platform,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
 } from 'react-native';
+import { ScrollView } from '../components/ScrollView';
 import { isValidMnemonic } from '@shiba-wallet/core';
 import { Button, WarningBox, screenStyle, useFieldLabels } from '../components';
 import { useTheme } from '../theme';

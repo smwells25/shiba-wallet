@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Switch, Text, TextInput, View } from 'react-native';
+import { ScrollView } from '../components/ScrollView';
 import { addToken, knownStakingTokensForChain, listTokens } from '../wallet/tokens';
 import { formatAssetId } from '@shiba-wallet/core';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';

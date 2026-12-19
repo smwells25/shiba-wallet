@@ -3,12 +3,12 @@ import {
   ActivityIndicator,
   BackHandler,
   Platform,
-  ScrollView,
   StyleSheet,
   Switch,
   Text,
   View,
 } from 'react-native';
+import { ScrollView } from './ScrollView';
 import {
   classifyRecipient,
   type KernelPermissionInstall,
