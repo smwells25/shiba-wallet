@@ -2050,7 +2050,11 @@ export function erc7715ReviewWarnings(
     if (!terms || (terms.counterpartyFixed && terms.amountCapped)) return;
     const params = { n: i + 1, fn: terms.fn.signature };
     if (terms.fn.amountOffset === null) {
-      if (terms.counterpartyFixed) lines.push(t('wc.perm.operatorOnly', params));
+      // setApprovalForAll fixes an operator; the NFT safe transfers without
+      // an amount a rule can cap (slice p31-2b) fix a recipient.
+      if (terms.counterpartyFixed) {
+        lines.push(t(terms.fn.counterparty === 'operator' ? 'wc.perm.operatorOnly' : 'wc.perm.recipientNoAmount', params));
+      }
     } else if (terms.counterpartyFixed) {
       lines.push(t('wc.perm.counterpartyOnly', params));
     } else if (terms.amountCapped) {

@@ -96,7 +96,9 @@ import {
 } from '../src/wallet/browser-provider-script.ts';
 import {
   EIP7702_WC_REFUSAL,
+  KERNEL_TYPED_DATA_WC_REFUSAL,
   OWN_ACCOUNT_WC_REFUSAL,
+  PERSONAL_SIGN_HASH_WC_REFUSAL,
   WC_ERRORS,
   WC_SMART_ACCOUNT_METHODS,
   WC_SUPPORTED_METHODS,
@@ -672,6 +674,40 @@ async function approveHeadSignature() {
     item?.type === 'request' && item.parsed.kind === 'transaction' && item.parsed.tx.data.length === 0 && item.parsed.tx.valueWei === 1n);
   await controller.decline(item.key);
   check('p31-2: …and is declined with 4001 like any other', (await rejection(sending))?.code === 4001);
+}
+// ADR D6, slice p31-2b: on the browser's connection, made with the regular
+// account, a 32-byte personal_sign message (hex or text) and typed data whose
+// domain name is "Kernel" are refused before the sheet, exactly as over
+// WalletConnect; the user sees the refusal as a notice.
+{
+  for (const message of ['0x' + '11'.repeat(32), 'x'.repeat(32)]) {
+    const e = await rejection(page.request('personal_sign', [message, ACCOUNT_0.address]));
+    await settle();
+    check(`p31-2b: a 32-byte personal_sign message (${message.startsWith('0x') ? 'hex' : 'text'}) is refused (5000 → 4001, the hash sentence), nothing queued`,
+      e?.code === 4001 && e.message === PERSONAL_SIGN_HASH_WC_REFUSAL && controller.queue.length === 0);
+  }
+  const notice = controller.notices[0]?.text ?? '';
+  check('p31-2b: the user sees the automatic decline as a notice with the same sentence',
+    notice.startsWith('Declined personal_sign from ') && notice.includes(PERSONAL_SIGN_HASH_WC_REFUSAL), notice);
+  const kernelTyped = JSON.stringify({
+    types: {
+      EIP712Domain: [{ name: 'name', type: 'string' }, { name: 'version', type: 'string' }, { name: 'chainId', type: 'uint256' }, { name: 'verifyingContract', type: 'address' }],
+      Kernel: [{ name: 'hash', type: 'bytes32' }],
+    },
+    primaryType: 'Kernel',
+    domain: { name: 'Kernel', version: '0.3.3', chainId: 11155111, verifyingContract: ACCOUNT_0.address },
+    message: { hash: '0x' + '42'.repeat(32) },
+  });
+  const t = await rejection(page.request('eth_signTypedData_v4', [ACCOUNT_0.address, kernelTyped]));
+  await settle();
+  check('p31-2b: typed data under the "Kernel" domain is refused (5000 → 4001, the Kernel sentence), nothing queued',
+    t?.code === 4001 && t.message === KERNEL_TYPED_DATA_WC_REFUSAL && controller.queue.length === 0);
+  const signing = page.request('personal_sign', ['0x' + '11'.repeat(33), ACCOUNT_0.address]);
+  await settle();
+  const item = controller.queue[0];
+  check('p31-2b: …a 33-byte message still reaches the sheet', item?.type === 'request' && item.parsed.kind === 'personal_sign' && item.parsed.messageBytes.length === 33);
+  await controller.decline(item.key);
+  check('p31-2b: …and is declined with 4001 like any other', (await rejection(signing))?.code === 4001);
 }
 // A plain transaction reaches the queue as a 'transaction' for the sheet.
 {

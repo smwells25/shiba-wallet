@@ -19,6 +19,7 @@
 
 import { evmKeyProvider, mnemonicToSeed } from '@shiba-wallet/core';
 import {
+  KERNEL_OWN_ACCOUNT_MODULES,
   KERNEL_PERMISSION_MODULES,
   KERNEL_RECOVERY_MODULES,
   KERNEL_V3_3,
@@ -208,6 +209,10 @@ console.log('check-wc-5792: ADR D6, slice p31-2: no dApp call that changes the a
   check('OWN_ACCOUNT_MODULES is exactly the ECDSA validator, the passkey validator and the permission modules',
     OWN_ACCOUNT_MODULES.length === 2 + Object.keys(KERNEL_PERMISSION_MODULES).length &&
       [KERNEL_V3_3.ecdsaValidator, KERNEL_WEBAUTHN_VALIDATOR.address, ...Object.values(KERNEL_PERMISSION_MODULES)].every((m) => OWN_ACCOUNT_MODULES.includes(m)));
+  check('slice p31-2b: OWN_ACCOUNT_MODULES is the engine\'s KERNEL_OWN_ACCOUNT_MODULES, in the same order as before, without the guardian modules',
+    OWN_ACCOUNT_MODULES === KERNEL_OWN_ACCOUNT_MODULES &&
+      JSON.stringify([...OWN_ACCOUNT_MODULES]) === JSON.stringify([KERNEL_V3_3.ecdsaValidator, KERNEL_WEBAUTHN_VALIDATOR.address, ...Object.values(KERNEL_PERMISSION_MODULES)]) &&
+      !Object.values(KERNEL_RECOVERY_MODULES).some((m) => OWN_ACCOUNT_MODULES.includes(m)));
   check('the guardian modules keep their own refusal (checked first)', viaCalls([{ to: KERNEL_RECOVERY_MODULES.recoveryAction, data: '0x12345678' }])?.message === GUARDIAN_WC_REFUSAL);
   const selfTransfer = parseWcRequest(ev('wallet_sendCalls', sendCallsParams({ calls: [{ to: SMART, value: '0x5' }] })), SMART, M, smartKernel);
   check('a transfer to the smart account itself with no data stays allowed (batch and transaction)',

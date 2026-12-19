@@ -9,6 +9,8 @@ import { encodeFunctionCall, encodeSequence, selector as abiSelector, type AbiVa
 import { keccak, toBytes, toHex, toWord } from './encoding.js';
 import { typedDataDigest, type TypedDataTypes } from './eip712.js';
 import { KERNEL_EIP712_NAME, KERNEL_V3_3, encodeKernelExecute } from './kernel-account.js';
+import { KERNEL_RECOVERY_MODULES } from './kernel-recovery.js';
+import { KERNEL_WEBAUTHN_VALIDATOR } from './kernel-webauthn.js';
 import type { JsonRpcTransport } from './rpc.js';
 import {
   toEthSignedMessageHash,
@@ -113,6 +115,53 @@ export const KERNEL_PERMISSION_MODULES = {
 } as const;
 
 export type KernelPermissionModules = { -readonly [K in keyof typeof KERNEL_PERMISSION_MODULES]: string };
+
+/**
+ * The modules that hold a Kernel v3.3 account's own security settings in
+ * their storage, apart from the guardian modules: the ECDSA validator that
+ * holds the owner (KERNEL_V3_3.ecdsaValidator), the passkey validator
+ * (KERNEL_WEBAUTHN_VALIDATOR) and the session-permission modules
+ * (KERNEL_PERMISSION_MODULES). Phase 31, slices p31-2 and p31-2b.
+ *
+ * For the ECDSA validator what a call can change is established in this
+ * repository: the wallet's own owner rotation is two plain calls from the
+ * account to it, onUninstall("") and then onInstall(newOwner)
+ * (kernel-recovery.ts ownerRotationCalls), so whoever can make the account
+ * send those two calls can replace its owner. For the passkey validator and
+ * the permission modules what such a call could change is NOT established
+ * in this repository; they are listed as a precaution, because neither a
+ * dApp nor a session has a reason to call them from the user's account.
+ *
+ * Used twice: the app refuses a dApp's transaction or call batch that calls
+ * one of these (app/src/wallet/walletconnect.ts OWN_ACCOUNT_MODULES, which
+ * checks the guardian modules first with a sentence of their own), and
+ * validateSessionKeyGrant refuses a session grant that allows a call to one
+ * of these or to a guardian module (KERNEL_SESSION_REFUSED_TARGETS).
+ */
+export const KERNEL_OWN_ACCOUNT_MODULES: readonly string[] = Object.freeze([
+  KERNEL_V3_3.ecdsaValidator,
+  KERNEL_WEBAUTHN_VALIDATOR.address,
+  ...Object.values(KERNEL_PERMISSION_MODULES),
+]);
+
+/**
+ * The targets no session grant may allow a call to, with or without a
+ * selector (validateSessionKeyGrant, when the account is given):
+ * KERNEL_OWN_ACCOUNT_MODULES and the guardian modules
+ * (KERNEL_RECOVERY_MODULES: the weighted validator, which is also the
+ * multisig validator, and the RecoveryAction).
+ */
+export const KERNEL_SESSION_REFUSED_TARGETS: readonly string[] = Object.freeze([
+  ...KERNEL_OWN_ACCOUNT_MODULES,
+  ...Object.values(KERNEL_RECOVERY_MODULES),
+]);
+
+/** The fixed part of the refusal of a grant that allows a call to one of KERNEL_SESSION_REFUSED_TARGETS. */
+export const SESSION_OWN_MODULE_REFUSAL =
+  'a session may not call a module that holds the account’s own security settings (its ECDSA validator, ' +
+  'its passkey validator, its session-permission modules or its guardian modules), with or without a ' +
+  'selector. Such a call could change who controls the account: the ECDSA validator’s onUninstall and ' +
+  'onInstall, called by the account, replace its owner.';
 
 /** Kernel validation modes and the permission validation type [K Constants.sol]. */
 export const KERNEL_VALIDATION_MODE_DEFAULT = 0x00;
@@ -316,7 +365,7 @@ export function parseSessionKeyGrant(value: unknown): SessionKeyGrant {
 }
 
 export interface GrantValidationOptions {
-  /** The Kernel account the grant is for; enables the self-call rule. */
+  /** The Kernel account the grant is for; enables the self-call rule and the rule on the account's own modules (KERNEL_SESSION_REFUSED_TARGETS). */
   account?: string | undefined;
   /**
    * Current unix time in seconds for the expiry check; defaults to the local
@@ -368,6 +417,25 @@ export function validateSessionKeyGrant(grant: SessionKeyGrant, options: GrantVa
       if (call.selector !== null || call.valueLimit !== 0n || (call.rules && call.rules.length > 0)) {
         throw new Error(`${where}: a session may call the account itself only with empty calldata and zero value`);
       }
+    }
+    if (options.account !== undefined && KERNEL_SESSION_REFUSED_TARGETS.some((m) => sameAddress(call.target, m))) {
+      // Wallet policy, security critical (phase 31, slice p31-2b): the
+      // self-call rule above does not cover the account's modules. Before
+      // this rule a grant allowing onUninstall and onInstall on the ECDSA
+      // validator passed every check here, and assertCallsAllowed let the
+      // owner-rotation calls through under it (kernel-permissions.test.ts,
+      // "a session grant whose target is one of the account's own modules"),
+      // so the session key could have replaced the account's owner. Applied
+      // only when the account is given, like the self-call rule: every way
+      // of making a grant gives it (grantFromErc7715Request, the manual form
+      // in app/src/wallet/sessions.ts, the subscription, recurring-payment
+      // and recurring-swap templates, encodePermissionInstall), and so does
+      // every use of a
+      // session key (kernelSessionSpec with its grant, from sessions.ts,
+      // kernelSubscriptionSpec and kernelDcaSpec), while a stored grant
+      // re-read without it (parseSessionKeyGrant) still parses, so the app
+      // can still list it and revoke it.
+      throw new Error(`${where}.target ${call.target}: ${SESSION_OWN_MODULE_REFUSAL}`);
     }
     for (const [j, rule] of (call.rules ?? []).entries()) {
       const rw = `${where}.rules[${j}]`;
@@ -1474,7 +1542,12 @@ export interface Erc7715TokenFunction {
   counterparty: 'recipient' | 'spender' | 'operator';
   /** Byte offset of that argument after the selector (argument i of a static-argument function is at 32 * i, see SessionParamRule.offset). */
   counterpartyOffset: number;
-  /** Byte offset of the amount argument, or null when the function has none (setApprovalForAll). */
+  /**
+   * Byte offset of the amount argument, or null when the function has none a
+   * rule can cap (setApprovalForAll; the ERC-721 safe transfers, which move
+   * one token by its id; ERC-1155's batch transfer, whose amounts are in a
+   * dynamic array).
+   */
   amountOffset: number | null;
 }
 
@@ -1500,6 +1573,29 @@ function tokenFunction(
  * selector)", and transfer-from's amountOrId): a grant does not say which
  * standard its target follows, so for an NFT target the "amount" rule
  * limits the token id instead.
+ *
+ * Slice p31-2b added the safe-transfer functions of ERC-721 and ERC-1155.
+ * Their signature texts are the engine's own (activity-decode.ts
+ * ACTIVITY_SIGNATURES erc721SafeTransferFrom, erc721SafeTransferFromWithData,
+ * erc1155SafeTransferFrom and erc1155SafeBatchTransferFrom; the test pins
+ * that they are equal, since importing that module here would make an
+ * import cycle). In all four the recipient is argument 1 (from, to, ...), a
+ * static address at offset 32. Which of them has an amount a rule can cap,
+ * given that a rule checks one 32-byte word at a fixed offset after the
+ * selector:
+ *  - ERC-721 safeTransferFrom(from, to, tokenId) and safeTransferFrom(from,
+ *    to, tokenId, data): none. Each call moves exactly one token, named by
+ *    its id; a cap on the id would limit which ids, not an amount. The
+ *    trailing bytes argument does not move the static arguments before it.
+ *  - ERC-1155 safeTransferFrom(from, to, id, value, data): value is argument
+ *    3, a static uint256, so it always sits at offset 96 whatever the bytes
+ *    argument holds, and a cap there caps the amount of one call (of
+ *    whichever id the call names: no rule here fixes the id).
+ *  - ERC-1155 safeBatchTransferFrom(from, to, ids, values, data): none.
+ *    The amounts are the entries of a dynamic array whose position in the
+ *    calldata is given by an offset word that the caller writes, and the
+ *    array may hold any number of entries, so no word at a fixed offset is
+ *    an amount; only the recipient can be fixed.
  */
 export const ERC7715_TOKEN_FUNCTIONS: readonly Erc7715TokenFunction[] = [
   tokenFunction('transfer(address,uint256)', 'recipient', 0, 32),
@@ -1507,6 +1603,10 @@ export const ERC7715_TOKEN_FUNCTIONS: readonly Erc7715TokenFunction[] = [
   tokenFunction('approve(address,uint256)', 'spender', 0, 32),
   tokenFunction('increaseAllowance(address,uint256)', 'spender', 0, 32),
   tokenFunction('setApprovalForAll(address,bool)', 'operator', 0, null),
+  tokenFunction('safeTransferFrom(address,address,uint256)', 'recipient', 32, null),
+  tokenFunction('safeTransferFrom(address,address,uint256,bytes)', 'recipient', 32, null),
+  tokenFunction('safeTransferFrom(address,address,uint256,uint256,bytes)', 'recipient', 32, 96),
+  tokenFunction('safeBatchTransferFrom(address,address,uint256[],uint256[],bytes)', 'recipient', 32, null),
 ];
 
 export interface Erc7715TokenCallTerms {

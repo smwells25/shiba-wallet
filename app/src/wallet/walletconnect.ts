@@ -13,11 +13,10 @@ import type { DerivedAccount } from '@shiba-wallet/core';
 import {
   ERC7715_CALLS_PERMISSION_TYPE,
   Erc7715RequestError,
-  KERNEL_PERMISSION_MODULES,
+  KERNEL_EIP712_NAME,
+  KERNEL_OWN_ACCOUNT_MODULES,
   KERNEL_RECOVERY_MODULES,
   KERNEL_RECOVERY_SELECTOR,
-  KERNEL_V3_3,
-  KERNEL_WEBAUTHN_VALIDATOR,
   WEIGHTED_ECDSA_VALIDATOR_NAME,
   grantFromErc7715Request,
   toBytes,
@@ -1306,12 +1305,15 @@ export const OWN_ACCOUNT_WC_REFUSAL =
   'settings or give control of the account to someone else, so the wallet never accepts one from a ' +
   'dApp. Nothing was signed.';
 
-/** The modules refused by touchesOwnAccount whatever the data (see OWN_ACCOUNT_WC_REFUSAL). */
-export const OWN_ACCOUNT_MODULES: readonly string[] = [
-  KERNEL_V3_3.ecdsaValidator,
-  KERNEL_WEBAUTHN_VALIDATOR.address,
-  ...Object.values(KERNEL_PERMISSION_MODULES),
-];
+/**
+ * The modules refused by touchesOwnAccount whatever the data (see
+ * OWN_ACCOUNT_WC_REFUSAL). Since slice p31-2b this is the engine's list,
+ * KERNEL_OWN_ACCOUNT_MODULES (the same entries as before, in the same order:
+ * the ECDSA validator, the passkey validator and the session-permission
+ * modules), which also feeds the engine's refusal of a session grant that
+ * allows a call to one of them (validateSessionKeyGrant).
+ */
+export const OWN_ACCOUNT_MODULES: readonly string[] = KERNEL_OWN_ACCOUNT_MODULES;
 
 /**
  * True when a dApp-requested call targets the bound `account` itself with
@@ -1322,6 +1324,83 @@ export function touchesOwnAccount(to: string, data: Uint8Array, account: string)
   if (lower === account.toLowerCase() && data.length > 0) return true;
   return OWN_ACCOUNT_MODULES.some((m) => m.toLowerCase() === lower);
 }
+
+/**
+ * ADR D6, slice p31-2b (2026-12-19): on a connection made with the regular
+ * account, the wallet never signs a message that a smart account owned by
+ * that account would accept as its own authorisation.
+ *
+ * The regular account's key is the owner key of its smart accounts: the
+ * Kernel account at the same index (ADR D1; aa.ts, "For both types the owner
+ * is the ACTIVE account's seed-derived EOA"), the account itself once it is
+ * upgraded with EIP-7702, and a smart account of an imported key (ADR D9).
+ * The engine signs a UserOperation with that key over
+ * toEthSignedMessageHash(userOpHash), the EIP-191 hash of the 32-byte
+ * operation hash (kernel-account.ts signUserOpHash, both Kernel specs, and
+ * simple-account.ts), and by the repository's reading of Kernel's ECDSA
+ * validator that is what it accepts (the header of
+ * @shiba-wallet/chains-evm cold-userop.ts, citing ECDSAValidator.sol lines
+ * 49-66; the contract's source was not re-read for this slice).
+ *
+ *  1. personal_sign signs personalMessageDigest(message), which for a
+ *     32-byte message is byte for byte toEthSignedMessageHash(message). So
+ *     the signature a dApp gets for a 32-byte "message" that is the hash of
+ *     an operation of the user's smart account is a valid signature for that
+ *     operation, which the dApp can then submit to a bundler itself: one
+ *     approval of an unreadable hex message would authorise any operation,
+ *     a transfer of everything or a change of owner. scripts/check-wc.mjs
+ *     shows the two signatures equal, for the CREATE2 Kernel account, the
+ *     EIP-7702 account and a SimpleAccount. Refused here, before the
+ *     approval sheet, whenever the message is exactly 32 bytes long, also
+ *     when the 32 bytes happen to be printable text: an attacker can search
+ *     for an operation whose hash is printable. What this costs: a dApp that
+ *     asks a regular account for a signature over a bare 32-byte hash, for
+ *     example one that runs its own smart account with this account as its
+ *     owner and asks it to sign that account's operation hashes, gets a
+ *     refusal. eth_sign is refused for the same family of reasons: it signs
+ *     a raw hash that cannot be shown to the user (it is not offered over
+ *     WalletConnect, and the in-app browser refuses it by name,
+ *     browser-bridge.ts BROWSER_REFUSED_METHODS).
+ *  2. eth_signTypedData_v4 signs the EIP-712 digest itself. Kernel's own
+ *     EIP-712 messages use the domain name "Kernel" (KERNEL_EIP712_NAME):
+ *     the Enable message, whose owner signature installs a new validator on
+ *     the account in the same operation that uses it (signPermissionEnable
+ *     in kernel-permissions.ts, which by the repository's reading Kernel
+ *     checks with the root validator over the raw digest), and the
+ *     Kernel(bytes32 hash) wrapper through which the account signs for
+ *     ERC-1271 (kernelErc1271Digest). scripts/check-wc.mjs shows the digest
+ *     this parser computes for both equal to the engine's. So a dApp could
+ *     get an owner signature that adds a signer of its choosing to the
+ *     smart account, or that signs anything as the account. Refused here
+ *     whenever the domain name is exactly "Kernel", whatever the version,
+ *     chain id or verifying contract: any other name gives another domain
+ *     separator, which Kernel would not accept.
+ * A connection made with the smart account is not affected: there the owner
+ * key signs Kernel's wrapper of the request's hash (aa.ts
+ * signHashAsSmartAccount, the engine's signHashForSmartAccount). That
+ * digest's preimage starts with the bytes 0x19 0x01 and its struct hash is
+ * over the Kernel(bytes32 hash) type, while an operation signature's
+ * preimage starts with 0x19 0x45 ("\x19Ethereum Signed Message") and an
+ * Enable digest's struct hash is over the Enable type; none of them can be
+ * equal without a collision of keccak256 (scripts/check-wc.mjs pins the
+ * inequality for an operation hash).
+ * The user sees the refusal as a notice on the Connections screen, as for
+ * every request the parser refuses (wc-controller.ts autoDecline:
+ * "Declined personal_sign from <dApp>: <this sentence>").
+ */
+export const PERSONAL_SIGN_HASH_WC_REFUSAL =
+  'This wallet refused to sign: the message is exactly 32 bytes long, the length of a hash. This ' +
+  'account’s key also controls its smart accounts, and its signature over a 32-byte message would also ' +
+  'authorise a smart-account operation whose hash is those 32 bytes, for example one that moves ' +
+  'everything out of the account. The wallet therefore never signs a 32-byte message for a dApp on a ' +
+  'connection made with the regular account. Ask for a readable text message instead. Nothing was signed.';
+
+/** See PERSONAL_SIGN_HASH_WC_REFUSAL, item 2. */
+export const KERNEL_TYPED_DATA_WC_REFUSAL =
+  'This wallet refused to sign: the typed data is a message for a Kernel smart account (its domain name ' +
+  'is "Kernel"). Signed by this account’s key, which also controls its smart accounts, it could add a ' +
+  'new signer to a smart account or sign as one, so the wallet never signs such a message for a dApp on ' +
+  'a connection made with the regular account. Nothing was signed.';
 
 /** True when a transaction-like object asks for an EIP-7702 set-code transaction. */
 export function requestsEip7702Authorization(tx: Record<string, unknown>): boolean {
@@ -1485,6 +1564,12 @@ export function parseWcRequest(
     // UTF-8 text (both are common in the wild). Signing uses these exact
     // bytes; the hex/text split is only about transport encoding.
     const messageBytes = isHexData(messageRaw) ? toBytes(messageRaw) : utf8ToBytes(messageRaw);
+    // Slice p31-2b: a 32-byte message signed by the regular account's key
+    // would also be a valid signature for a smart-account operation with
+    // that hash (PERSONAL_SIGN_HASH_WC_REFUSAL, item 1). Hex or text alike.
+    if (!smart && messageBytes.length === 32) {
+      throw new WcRequestRejection(WC_ERRORS.userRejected.code, PERSONAL_SIGN_HASH_WC_REFUSAL);
+    }
     return {
       kind: 'personal_sign',
       messageBytes,
@@ -1513,6 +1598,12 @@ export function parseWcRequest(
     }
     if (isGuardianTypedData(typedData.domain)) {
       throw new WcRequestRejection(WC_ERRORS.userRejected.code, GUARDIAN_WC_REFUSAL);
+    }
+    // Slice p31-2b: Kernel's own messages (Enable, the ERC-1271 wrapper),
+    // signed raw by the regular account's key, would be accepted by its
+    // smart accounts (PERSONAL_SIGN_HASH_WC_REFUSAL, item 2).
+    if (!smart && typedData.domain.name === KERNEL_EIP712_NAME) {
+      throw new WcRequestRejection(WC_ERRORS.userRejected.code, KERNEL_TYPED_DATA_WC_REFUSAL);
     }
     return { kind: 'typed_data', typedData };
   }

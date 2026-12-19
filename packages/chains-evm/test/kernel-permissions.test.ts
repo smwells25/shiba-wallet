@@ -26,8 +26,11 @@ import {
   Erc7715RequestError,
   KERNEL_ENABLE_TYPE_HASH,
   KERNEL_EXECUTE_SELECTOR,
+  KERNEL_OWN_ACCOUNT_MODULES,
   KERNEL_PASS_FLAG_SKIP_SIGNATURE,
   KERNEL_PERMISSION_MODULES,
+  KERNEL_SESSION_REFUSED_TARGETS,
+  SESSION_OWN_MODULE_REFUSAL,
   assertCallsAllowed,
   assertErc7715MinimumTerms,
   classifyErc7715TokenCall,
@@ -55,7 +58,13 @@ import {
   validateSessionKeyGrant,
   type SessionKeyGrant,
 } from '../src/kernel-permissions.js';
-import { encodeKernelExecute } from '../src/kernel-account.js';
+import { KERNEL_V3_3, encodeKernelExecute } from '../src/kernel-account.js';
+import { KERNEL_RECOVERY_MODULES, ownerRotationCalls } from '../src/kernel-recovery.js';
+import { KERNEL_WEBAUTHN_VALIDATOR } from '../src/kernel-webauthn.js';
+import { ACTIVITY_SIGNATURES } from '../src/activity-decode.js';
+import { ERC721_SAFE_TRANSFER_FROM_SIGNATURE } from '../src/erc721.js';
+import { ERC1155_SAFE_TRANSFER_FROM_SIGNATURE } from '../src/erc1155.js';
+import { selector as abiSelector } from '../src/abi.js';
 import { SmartAccountClient } from '../src/smart-account.js';
 import { ENTRYPOINT_V07, getUserOpHash } from '../src/userop.js';
 import { toBytes, toHex } from '../src/encoding.js';
@@ -634,6 +643,11 @@ describe('ERC-7715 minimum terms (phase 31 item 2, slice p31-2)', () => {
       'approve(address,uint256)': '0x095ea7b3',
       'increaseAllowance(address,uint256)': '0x39509351',
       'setApprovalForAll(address,bool)': '0xa22cb465',
+      // Slice p31-2b: the safe-transfer functions of ERC-721 and ERC-1155.
+      'safeTransferFrom(address,address,uint256)': '0x42842e0e',
+      'safeTransferFrom(address,address,uint256,bytes)': '0xb88d4fde',
+      'safeTransferFrom(address,address,uint256,uint256,bytes)': '0xf242432a',
+      'safeBatchTransferFrom(address,address,uint256[],uint256[],bytes)': '0x2eb2c2d6',
     };
     expect(ERC7715_TOKEN_FUNCTIONS.map((f) => f.signature)).toEqual(Object.keys(pinned));
     for (const f of ERC7715_TOKEN_FUNCTIONS) {
@@ -647,7 +661,71 @@ describe('ERC-7715 minimum terms (phase 31 item 2, slice p31-2)', () => {
       ['spender', 0, 32],
       ['spender', 0, 32],
       ['operator', 0, null],
+      ['recipient', 32, null],
+      ['recipient', 32, null],
+      ['recipient', 32, 96],
+      ['recipient', 32, null],
     ]);
+  });
+
+  it('takes the safe-transfer signatures from the engine\'s own decoder and NFT encoders (slice p31-2b)', () => {
+    const sigs = ERC7715_TOKEN_FUNCTIONS.slice(5).map((f) => f.signature);
+    expect(sigs).toEqual([
+      ACTIVITY_SIGNATURES.erc721SafeTransferFrom,
+      ACTIVITY_SIGNATURES.erc721SafeTransferFromWithData,
+      ACTIVITY_SIGNATURES.erc1155SafeTransferFrom,
+      ACTIVITY_SIGNATURES.erc1155SafeBatchTransferFrom,
+    ]);
+    expect(sigs[0]).toBe(ERC721_SAFE_TRANSFER_FROM_SIGNATURE);
+    expect(sigs[2]).toBe(ERC1155_SAFE_TRANSFER_FROM_SIGNATURE);
+  });
+
+  it('reads the recipient and the ERC-1155 amount at the offsets an ABI encoder puts them (ethers, independent)', () => {
+    const nft = new Interface([
+      'function safeTransferFrom(address from, address to, uint256 tokenId)',
+      'function safeTransferFrom(address from, address to, uint256 tokenId, bytes data)',
+      'function safeTransferFrom(address from, address to, uint256 id, uint256 value, bytes data)',
+      'function safeBatchTransferFrom(address from, address to, uint256[] ids, uint256[] values, bytes data)',
+    ]);
+    const FROM = ACCOUNT;
+    const TO = '0x000000000000000000000000000000000000bEEF';
+    const word = (data: string, offset: number) => '0x' + data.slice(10 + offset * 2, 10 + offset * 2 + 64);
+    const encoded = [
+      nft.encodeFunctionData('safeTransferFrom(address,address,uint256)', [FROM, TO, 7n]),
+      nft.encodeFunctionData('safeTransferFrom(address,address,uint256,bytes)', [FROM, TO, 7n, '0x1234']),
+      nft.encodeFunctionData('safeTransferFrom(address,address,uint256,uint256,bytes)', [FROM, TO, 7n, 5n, '0x' + 'ab'.repeat(40)]),
+      nft.encodeFunctionData('safeBatchTransferFrom', [FROM, TO, [7n, 8n], [5n, 6n], '0x']),
+    ];
+    encoded.forEach((data, i) => {
+      const f = ERC7715_TOKEN_FUNCTIONS[5 + i]!;
+      expect(data.slice(0, 10)).toBe(f.selector);
+      expect(BigInt(word(data, f.counterpartyOffset))).toBe(BigInt(TO));
+    });
+    // ERC-1155 single: the amount is the static word at 96, whatever the bytes argument holds.
+    expect(BigInt(word(encoded[2]!, ERC7715_TOKEN_FUNCTIONS[7]!.amountOffset!))).toBe(5n);
+    // ERC-1155 batch: the words at 64 and 96 are offsets the encoder chose, not amounts.
+    expect(BigInt(word(encoded[3]!, 64))).toBe(160n);
+    expect(BigInt(word(encoded[3]!, 96))).toBe(256n);
+  });
+
+  it('requires a recipient rule on each safe transfer, and accepts an amount cap alone only on ERC-1155\'s single transfer', () => {
+    const to = (offset: number) => ({ condition: 'equal' as const, offset, params: [pad32(RECIPIENT)] });
+    const cap = (offset: number) => ({ condition: 'lessThanOrEqual' as const, offset, params: [pad32('0x05')] });
+    const [erc721, erc721Data, erc1155, erc1155Batch] = ERC7715_TOKEN_FUNCTIONS.slice(5);
+    for (const f of [erc721!, erc721Data!, erc1155!, erc1155Batch!]) {
+      expect(refusal({ ...base(), calls: [tokenCall(f.selector)] })?.message).toBe(`calls[0] (${f.signature}): ${ERC7715_TOKEN_CALL_RULE_REFUSAL}`);
+      // The recipient is argument 1; a rule on argument 0 (from) fixes nothing.
+      expect(refusal({ ...base(), calls: [tokenCall(f.selector, [to(0)])] })?.message).toContain(f.signature);
+      expect(ask({ ...base(), calls: [tokenCall(f.selector, [to(32)])] }).grant.calls).toHaveLength(1);
+      expect(classifyErc7715TokenCall(tokenCall(f.selector, [to(32)]))).toMatchObject({ counterpartyFixed: true, amountCapped: false });
+    }
+    // Only ERC-1155's single transfer has an amount a rule can cap (offset 96).
+    expect(ask({ ...base(), calls: [tokenCall(erc1155!.selector, [cap(96)])] }).grant.calls).toHaveLength(1);
+    expect(classifyErc7715TokenCall(tokenCall(erc1155!.selector, [to(32), cap(96)]))).toMatchObject({ counterpartyFixed: true, amountCapped: true });
+    // A cap on an ERC-721 token id, or on a word of the batch's head, is not an amount cap.
+    for (const [f, offset] of [[erc721!, 64], [erc721Data!, 64], [erc1155Batch!, 96], [erc1155Batch!, 64]] as const) {
+      expect(refusal({ ...base(), calls: [tokenCall(f.selector, [cap(offset)])] })?.message).toContain(f.signature);
+    }
   });
 
   it('requires a fee budget', () => {
@@ -726,8 +804,106 @@ describe('ERC-7715 minimum terms (phase 31 item 2, slice p31-2)', () => {
     expect(() => assertErc7715MinimumTerms({ ...minimalGrant() }, { now: null })).toThrow(ERC7715_FEE_BUDGET_REQUIRED);
   });
 
-  it('leaves the templates and the manual path alone (validateSessionKeyGrant has no new rule)', () => {
+  it('does not apply p31-2\'s minimum terms to the templates and the manual path (validateSessionKeyGrant accepts a grant without a fee budget, with the largest 48-bit expiry and a token call without rules)', () => {
     expect(() => validateSessionKeyGrant({ ...minimalGrant(), validUntil: 2 ** 48 - 1, calls: [tokenCall(ERC7715_TOKEN_FUNCTIONS[0]!.selector)] }, { account: ACCOUNT, now: NOW })).not.toThrow();
+  });
+});
+
+describe('a session grant whose target is one of the account\'s own modules (phase 31, slice p31-2b)', () => {
+  const ON_INSTALL = toHex(abiSelector('onInstall(bytes)'));
+  const ON_UNINSTALL = toHex(abiSelector('onUninstall(bytes)'));
+  const NEW_OWNER = '0x000000000000000000000000000000000000bEEF';
+  const grantTo = (target: string, selector: string | null): SessionKeyGrant => ({
+    ...minimalGrant(),
+    calls: [{ target, selector, valueLimit: 0n }],
+    gasBudgetWei: 10n ** 16n,
+  });
+  const refusalOf = (target: string) => `calls[0].target ${target}: ${SESSION_OWN_MODULE_REFUSAL}`;
+
+  it('computes the validator selectors with the engine and with ethers, and lists exactly the modules the brief names', () => {
+    expect(ON_INSTALL).toBe('0x6d61fe70');
+    expect(ON_UNINSTALL).toBe('0x8a91b0e3');
+    expect(ON_INSTALL).toBe(ethersId('onInstall(bytes)').slice(0, 10));
+    expect(ON_UNINSTALL).toBe(ethersId('onUninstall(bytes)').slice(0, 10));
+    expect([...KERNEL_OWN_ACCOUNT_MODULES]).toEqual([
+      KERNEL_V3_3.ecdsaValidator,
+      KERNEL_WEBAUTHN_VALIDATOR.address,
+      ...Object.values(KERNEL_PERMISSION_MODULES),
+    ]);
+    expect([...KERNEL_SESSION_REFUSED_TARGETS]).toEqual([
+      ...KERNEL_OWN_ACCOUNT_MODULES,
+      KERNEL_RECOVERY_MODULES.weightedEcdsaValidator,
+      KERNEL_RECOVERY_MODULES.recoveryAction,
+    ]);
+    expect(Object.isFrozen(KERNEL_OWN_ACCOUNT_MODULES) && Object.isFrozen(KERNEL_SESSION_REFUSED_TARGETS)).toBe(true);
+  });
+
+  it('the path at commit 5faf80d: under a grant allowing the two validator calls, assertCallsAllowed lets the owner rotation through', () => {
+    // assertCallsAllowed checks calls against a grant and does not judge the
+    // grant itself, so this still passes; what stops the path is that no such
+    // grant can be made any more (the next tests).
+    const grant: SessionKeyGrant = {
+      ...minimalGrant(),
+      calls: [
+        { target: KERNEL_V3_3.ecdsaValidator, selector: ON_UNINSTALL, valueLimit: 0n },
+        { target: KERNEL_V3_3.ecdsaValidator, selector: ON_INSTALL, valueLimit: 0n },
+      ],
+    };
+    const rotation = ownerRotationCalls(NEW_OWNER, { account: ACCOUNT });
+    expect(rotation.map((c) => [c.to, toHex(c.data).slice(0, 10)])).toEqual([
+      [KERNEL_V3_3.ecdsaValidator, ON_UNINSTALL],
+      [KERNEL_V3_3.ecdsaValidator, ON_INSTALL],
+    ]);
+    expect(() => assertCallsAllowed(grant, rotation, NOW)).not.toThrow();
+    expect(() => validateSessionKeyGrant(grant, { account: ACCOUNT, now: NOW })).toThrow(refusalOf(KERNEL_V3_3.ecdsaValidator));
+  });
+
+  it('refuses every module target, with onInstall, onUninstall, any other selector or none, in any letter case', () => {
+    for (const target of KERNEL_SESSION_REFUSED_TARGETS) {
+      for (const selector of [ON_INSTALL, ON_UNINSTALL, '0x12345678', null]) {
+        expect(() => validateSessionKeyGrant(grantTo(target, selector), { account: ACCOUNT, now: NOW })).toThrow(refusalOf(target));
+      }
+      const lower = target.toLowerCase();
+      expect(() => validateSessionKeyGrant(grantTo(lower, ON_INSTALL), { account: ACCOUNT, now: NOW })).toThrow(refusalOf(lower));
+    }
+    // The second allowed call is named in the message.
+    const second = { ...minimalGrant(), calls: [{ target: FIXED, selector: null, valueLimit: 1n }, { target: KERNEL_V3_3.ecdsaValidator, selector: null, valueLimit: 0n }] };
+    expect(() => validateSessionKeyGrant(second, { account: ACCOUNT, now: NOW })).toThrow(`calls[1].target ${KERNEL_V3_3.ecdsaValidator}:`);
+  });
+
+  it('refuses such a grant on every way of making or using one: a dApp\'s request, the install and the session spec', () => {
+    for (const selector of [ON_INSTALL, ON_UNINSTALL, null]) {
+      const grant = grantTo(KERNEL_V3_3.ecdsaValidator, selector);
+      // ERC-7715: the dApp's request (built without the account, as a dApp would).
+      const request = JSON.parse(JSON.stringify(grantToErc7715Request(grant, { chainId: CHAIN_ID })));
+      let error: Erc7715RequestError | null = null;
+      try {
+        grantFromErc7715Request(request, { chainId: CHAIN_ID, account: ACCOUNT, now: NOW });
+      } catch (e) {
+        error = e as Erc7715RequestError;
+      }
+      expect(error).toBeInstanceOf(Erc7715RequestError);
+      expect(error!.reason).toBe('invalid');
+      expect(error!.message).toBe(refusalOf(KERNEL_V3_3.ecdsaValidator));
+      // The install the manual form and the templates go through.
+      expect(() => install(grant)).toThrow(refusalOf(KERNEL_V3_3.ecdsaValidator));
+      // Using a session key with such a grant.
+      expect(() =>
+        kernelSessionSpec({ account: ACCOUNT, sessionKey: SESSION_ADDRESS, permissionId: install(minimalGrant()).permissionId, grant }),
+      ).toThrow(refusalOf(KERNEL_V3_3.ecdsaValidator));
+    }
+  });
+
+  it('still parses such a grant when it is re-read from storage without the account, so it can be listed and revoked', () => {
+    const stored = serializeSessionKeyGrant(grantTo(KERNEL_V3_3.ecdsaValidator, ON_INSTALL));
+    expect(parseSessionKeyGrant(stored).calls[0]!.target).toBe(KERNEL_V3_3.ecdsaValidator);
+    expect(() => validateSessionKeyGrant(grantTo(KERNEL_V3_3.ecdsaValidator, ON_INSTALL), { now: null })).not.toThrow();
+  });
+
+  it('leaves the grants of the other tests alone: the account itself with empty calldata, tokens and plain addresses', () => {
+    for (const grant of [fullGrant(), minimalGrant()]) {
+      expect(() => validateSessionKeyGrant(grant, { account: ACCOUNT, now: NOW })).not.toThrow();
+    }
   });
 });
 

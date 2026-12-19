@@ -11,7 +11,20 @@
 
 import { readFileSync } from 'node:fs';
 import { evmKeyProvider, mnemonicToSeed } from '@shiba-wallet/core';
-import { KERNEL_V3_3, toBytes, verifyContractSignature, verifyErc6492Signature } from '@shiba-wallet/chains-evm';
+import {
+  ENTRYPOINT_V07,
+  KERNEL_V3_3,
+  createKernel7702AccountSpec,
+  createKernelAccountSpec,
+  encodeKernelExecute,
+  getUserOpHash,
+  kernelErc1271Digest,
+  toBytes,
+  toEthSignedMessageHash,
+  toHex,
+  verifyContractSignature,
+  verifyErc6492Signature,
+} from '@shiba-wallet/chains-evm';
 import { ethers } from 'ethers';
 import {
   PROOF_MAX_CHARS,
@@ -24,6 +37,8 @@ import {
   suggestedChallenge,
 } from '../src/wallet/proof.ts';
 import { createAaClientFromConfig } from '../src/wallet/aa.ts';
+import { personalMessageDigest } from '../src/wallet/walletconnect.ts';
+import { en } from '../src/i18n/en.ts';
 import { KERNEL_ACCOUNT_0, OWNER_0, TEST_MNEMONIC, fakeBundler, fakeKernelNode } from './fakes-kernel.mjs';
 
 let passed = 0;
@@ -105,6 +120,44 @@ console.log('check-proof: the challenge screen');
   check('normalizeTypedSite', normalizeTypedSite('https://Example.COM/x?y') === 'example.com' && normalizeTypedSite(' example.com:3388 ') === 'example.com:3388' && normalizeTypedSite('user@example.com') === null && normalizeTypedSite('') === null);
   const smartSigner = screenProofChallenge(siwe('app.example', SMART), { signer: SMART, typedSite: 'app.example' });
   check('a sign-in naming the smart account is allowed when proving the smart account', smartSigner.ok);
+}
+
+console.log('check-proof: a challenge of exactly 32 bytes is refused (phase 31 item 2, slice p31-2b)');
+{
+  const bytesOf = (s) => new TextEncoder().encode(s).length;
+  const ascii32 = 'Shiba Wallet test message 32 bye';
+  // Multi-byte text: "ñ" and "ú" are two bytes each, "✅" three and "🐕" four, so these are fewer characters than bytes.
+  const multi31 = 'Proof code: ñandú ✅ 🐕 42';
+  const multi32 = 'Proof code: ñandú ✅ 🐕 421';
+  const multi33 = 'Proof code: ñandú ✅ 🐕 4210';
+  check('p31-2b: the samples have the byte lengths the checks below rely on',
+    bytesOf(ascii32) === 32 && ascii32.length === 32 && bytesOf(multi31) === 31 && bytesOf(multi32) === 32 && bytesOf(multi33) === 33 &&
+      [...multi32].length === 25 && multi32.length < 32);
+  const refusedHash = (text, signer = OWNER_0) => {
+    const r = screenProofChallenge(text, { signer });
+    return !r.ok && r.reason === en['proof.refuse.hashLength'];
+  };
+  check('p31-2b: refused: 32 ASCII bytes (32 characters)', refusedHash(ascii32));
+  check('p31-2b: refused: 32 bytes of multi-byte text (25 characters)', refusedHash(multi32));
+  check('p31-2b: refused for the smart account as the signer too (one rule whichever account signs)', refusedHash(ascii32, SMART) && refusedHash(multi32, SMART));
+  for (const [name, text] of [['31 ASCII bytes', 'x'.repeat(31)], ['33 ASCII bytes', 'x'.repeat(33)], ['31 bytes of multi-byte text', multi31], ['33 bytes of multi-byte text', multi33]]) {
+    const r = screen(text);
+    check(`p31-2b: accepted: ${name}`, r.ok && r.bytes.length === bytesOf(text), r.reason);
+  }
+  check('p31-2b: a more specific refusal keeps its own sentence (a 32-byte 0x hex string is refused as hex data)',
+    (() => { const r = screen('0x' + 'ab'.repeat(15)); return bytesOf('0x' + 'ab'.repeat(15)) === 32 && !r.ok && /hex data/.test(r.reason); })());
+  check('p31-2b: the sentence says 32 bytes, the length of a hash, a smart-account operation, and what to do instead',
+    /exactly 32 bytes long/.test(en['proof.refuse.hashLength']) && /length of a hash/.test(en['proof.refuse.hashLength']) &&
+      /smart account/.test(en['proof.refuse.hashLength']) && /longer one/.test(en['proof.refuse.hashLength']) && /agrees to check the changed text/.test(en['proof.refuse.hashLength']));
+  // The suggested challenge: its fixed words alone (with an empty address) are already longer than 32 bytes, and the
+  // address only adds bytes, so no address can bring it to 32. The ISO date part is always 16 characters for years
+  // 0000 to 9999. Checked for the empty address and a spread of real ones and dates.
+  const dates = [new Date('2026-10-03T12:34:56Z'), new Date('1970-01-01T00:00:00Z'), new Date('9999-12-31T23:59:59Z')];
+  const addresses = ['', OWNER_0, SMART, '0x0000000000000000000000000000000000000000', '0x' + 'f'.repeat(40), OWNER_0.toLowerCase()];
+  check('p31-2b: the suggested challenge is never 32 bytes (fixed words alone are longer) and is always accepted for a real address',
+    dates.every((d) => bytesOf(suggestedChallenge('', d)) > 32 &&
+      addresses.every((a) => bytesOf(suggestedChallenge(a, d)) > 32 && (a === '' || screen(suggestedChallenge(a, d)).ok))),
+    String(bytesOf(suggestedChallenge('', dates[0]))));
 }
 
 console.log('check-proof: EOA proofs (EIP-191), verified independently with ethers');
@@ -205,6 +258,60 @@ const bundleWith = (node, config = kernelConfig) =>
     refusedSimple = e.message;
   }
   check('SimpleAccount (no ERC-1271) → refused', refusedSimple !== null && /no ERC-1271 support/.test(refusedSimple), refusedSimple);
+}
+
+console.log('check-proof: the hole the 32-byte refusal closes (phase 31 item 2, slice p31-2b)');
+{
+  // What this shows: when a challenge's bytes equal the hash of a user operation, the regular-account proof's signature
+  // IS, byte for byte, the operation signature the account's Kernel v3.3 smart account and its EIP-7702 form accept.
+  // A real operation hash is almost never printable text, so the challenge is built by hand from the hash's raw bytes
+  // and handed to makeEoaProof directly, past the screen. What this does not show: that anyone can find an operation
+  // whose hash is printable text the screen would have accepted (the estimate in the slice's record, about 2^46 tries
+  // for printable ASCII, is arithmetic, not a measurement), or that the deployed contracts accept the signature (the
+  // spec's signUserOpHash is the engine's reading of Kernel; nothing here runs on a network).
+  const CHAIN_ID = 11155111n;
+  const node = fakeKernelNode({ chainIdHex: '0xaa36a7' });
+  const opFor = (sender) => ({
+    sender,
+    nonce: 0n,
+    callData: encodeKernelExecute([{ to: '0x000000000000000000000000000000000000bEEF', value: 10n ** 18n, data: new Uint8Array(0) }]),
+    callGasLimit: 100_000n,
+    verificationGasLimit: 200_000n,
+    preVerificationGas: 50_000n,
+    maxFeePerGas: 2_000_000_000n,
+    maxPriorityFeePerGas: 1_000_000_000n,
+    signature: new Uint8Array(0),
+  });
+  const handBuilt = (bytes) => ({ ok: true, text: '(the raw bytes of an operation hash)', bytes, siweSite: null });
+  for (const [label, spec, sender] of [
+    ['the Kernel v3.3 account', createKernelAccountSpec({ node, index: 0n }), SMART],
+    ['the EIP-7702 account (the regular account itself)', createKernel7702AccountSpec({ node }), OWNER_0],
+  ]) {
+    const userOpHash = getUserOpHash(opFor(sender), ENTRYPOINT_V07, CHAIN_ID);
+    const proof = makeEoaProof(owner, handBuilt(userOpHash), NETWORK);
+    check(`p31-2b: a regular-account proof over the 32 bytes of ${label}'s operation hash IS that operation's signature`,
+      proof.signature === toHex(spec.signUserOpHash(owner, userOpHash)), proof.signature);
+  }
+  // The same identity for a printable challenge the screen accepted at commit 5faf80d and now refuses: its proof is the
+  // operation signature for any operation whose hash is those 32 bytes.
+  const printable = new TextEncoder().encode('Shiba Wallet test message 32 bye');
+  check('p31-2b: …and for the 32 bytes of a printable challenge (the signature an operation with that hash would carry)',
+    makeEoaProof(owner, handBuilt(printable), NETWORK).signature === toHex(createKernelAccountSpec({ node, index: 0n }).signUserOpHash(owner, printable)));
+  // The smart-account proof does not need the refusal: the owner key signs Kernel's ERC-1271 wrapper of the EIP-191
+  // hash, never the operation's own digest. Pinned on the deployed path with a recording owner.
+  {
+    const deployed = fakeKernelNode({ deployedAccounts: new Set([SMART]), owners: { [SMART.toLowerCase()]: OWNER_0 } });
+    const userOpHash = getUserOpHash(opFor(SMART), ENTRYPOINT_V07, CHAIN_ID);
+    const signed = [];
+    const recording = { ...owner, sign: (d) => { signed.push(toHex(d)); return owner.sign(d); } };
+    const proof = await makeSmartAccountProof(bundleWith(deployed), recording, handBuilt(userOpHash), SMART, NETWORK);
+    const kernelSpec = createKernelAccountSpec({ node, index: 0n });
+    check('p31-2b: a smart-account proof over the same 32 bytes: the owner key signs exactly Kernel\'s wrapper of the EIP-191 hash',
+      signed.length === 1 && signed[0] === toHex(kernelErc1271Digest(personalMessageDigest(userOpHash), { chainId: 1n, account: SMART })), JSON.stringify(signed));
+    check('p31-2b: …which is neither the operation hash nor its EIP-191 form, so the proof does not contain the operation signature',
+      signed[0] !== toHex(userOpHash) && signed[0] !== toHex(toEthSignedMessageHash(userOpHash)) &&
+        !proof.signature.toLowerCase().includes(toHex(kernelSpec.signUserOpHash(owner, userOpHash)).slice(2).toLowerCase()));
+  }
 }
 
 console.log('check-proof: screen wiring (source checks; the screen is React Native)');

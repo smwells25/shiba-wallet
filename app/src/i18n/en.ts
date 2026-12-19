@@ -3994,4 +3994,8 @@ export const en = {
   'wc.perm.operatorOnly': 'Allowed call {n} ({fn}) fixes the operator, but the function has no amount to cap: that operator may be given control of every NFT this account holds in the collection.',
   'wc.perm.largeFeeBudget': 'The fee budget of {amount} {symbol} is large: it is more than {limit} {symbol}, what ten of this wallet’s own recurring swaps would be given for fees at the network fee quoted for this install. Whoever holds the session key may spend all of it on network fees, paid from this account.',
   // ---- END phase 31 item 2, slice p31-2 ----
+  // ---- BEGIN phase 31 item 2, slice p31-2b: the review line of an NFT safe transfer that fixes the recipient and has no amount a rule can cap (sessions.ts erc7715ReviewWarnings), and the proof screen's refusal of a challenge of exactly 32 bytes (proof.ts screenProofChallenge)
+  'wc.perm.recipientNoAmount': 'Allowed call {n} ({fn}) fixes who receives the tokens, but the function has no amount a rule can cap: each call may send that recipient any NFT, or any number of tokens, that this account holds in the collection.',
+  'proof.refuse.hashLength': 'This challenge is exactly 32 bytes long (an accented letter or an emoji counts as more than one), which is the length of a hash. A signature over a message of exactly that length could also approve an operation of your smart account, such as one that sends your funds away, so it is never signed here. Ask whoever gave you the challenge for a longer one. Add a word to it yourself only if that person agrees to check the changed text.',
+  // ---- END phase 31 item 2, slice p31-2b ----
 } as const;

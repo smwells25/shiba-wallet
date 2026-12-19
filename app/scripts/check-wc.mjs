@@ -29,12 +29,31 @@
 // ("abandon ... about"), whose addresses are public knowledge.
 
 import { evmKeyProvider, mnemonicToSeed } from '@shiba-wallet/core';
-import { encodeFunctionCall, toEthSignedMessageHash, toHex } from '@shiba-wallet/chains-evm';
+import {
+  ENTRYPOINT_V07,
+  KERNEL_EIP712_NAME,
+  KERNEL_V3_3,
+  createKernel7702AccountSpec,
+  createKernelAccountSpec,
+  createSimpleAccountSpec,
+  encodeFunctionCall,
+  encodeKernelExecute,
+  encodePermissionInstall,
+  getUserOpHash,
+  kernelErc1271Digest,
+  predictKernelAddress,
+  signHashForSmartAccount,
+  toBytes,
+  toEthSignedMessageHash,
+  toHex,
+} from '@shiba-wallet/chains-evm';
 import {
   ethers,
 } from 'ethers';
 import {
+  KERNEL_TYPED_DATA_WC_REFUSAL,
   OWN_ACCOUNT_WC_REFUSAL,
+  PERSONAL_SIGN_HASH_WC_REFUSAL,
   WC_ERRORS,
   WC_SIGNING_METHODS,
   WC_SUPPORTED_CHAINS,
@@ -427,6 +446,137 @@ console.log('check-wc: request routing — personal_sign');
     'non-printable bytes display as null (hex fallback)',
     decodeMessageForDisplay(new Uint8Array([0x00, 0x01, 0xff])) === null,
   );
+}
+
+console.log('check-wc: a regular account never signs what its smart accounts would accept (phase 31 item 2, slice p31-2b)');
+{
+  // The regular account (the test phrase's account 0) is the owner of the
+  // Kernel account at index 0, of itself once upgraded with EIP-7702, and of
+  // a SimpleAccount. Each operation below sends 1 ETH out of the account.
+  const S = 'eip155:11155111';
+  const CHAIN_ID = 11155111n;
+  const smart = predictKernelAddress(ADDRESS, { index: 0n });
+  const word = (a) => '0x' + '0'.repeat(24) + a.slice(2).toLowerCase();
+  const node = async (method) => {
+    if (method === 'eth_call') return word(smart); // the Kernel factory's getAddress answer
+    if (method === 'eth_getCode') return '0x6001'; // deployed
+    throw new Error(`unexpected ${method}`);
+  };
+  const ev = (method, params, id = 1) => ({ id, topic: 't', params: { chainId: S, request: { method, params } } });
+  const smartOpts = { smartAccount: { accountType: 'kernel-v3.3', signsMessages: true } };
+  const opFor = (sender) => ({
+    sender,
+    nonce: 0n,
+    callData: encodeKernelExecute([{ to: '0x000000000000000000000000000000000000bEEF', value: 10n ** 18n, data: new Uint8Array(0) }]),
+    callGasLimit: 100_000n,
+    verificationGasLimit: 200_000n,
+    preVerificationGas: 50_000n,
+    maxFeePerGas: 2_000_000_000n,
+    maxPriorityFeePerGas: 1_000_000_000n,
+    signature: new Uint8Array(0),
+  });
+  const specs = [
+    ['the Kernel v3.3 account', createKernelAccountSpec({ node, index: 0n }), smart],
+    ['the EIP-7702 account (the regular account itself)', createKernel7702AccountSpec({ node }), ADDRESS],
+    // The sender does not enter the comparison; a placeholder stands in for the SimpleAccount's address.
+    ['a SimpleAccount', createSimpleAccountSpec({ node, factory: '0x0000000000000000000000000000000000005A5A' }), '0x000000000000000000000000000000000000aCC0'],
+  ];
+  for (const [label, spec, sender] of specs) {
+    const userOpHash = getUserOpHash(opFor(sender), ENTRYPOINT_V07, CHAIN_ID);
+    // The path at commit 5faf80d: the approval path signs personalMessageDigest(message) with signDigest
+    // (WalletConnectContext.tsx); for the operation hash that equals the operation signature byte for byte.
+    const viaPersonalSign = signDigest(account, personalMessageDigest(userOpHash));
+    check(`p31-2b: personal_sign of ${label}'s operation hash IS its operation signature (the reason for the refusal)`,
+      viaPersonalSign === toHex(spec.signUserOpHash(account, userOpHash)), viaPersonalSign);
+    let e = null;
+    try {
+      parseWcRequest(ev('personal_sign', [toHex(userOpHash), ADDRESS]), ADDRESS, S);
+    } catch (x) {
+      e = x;
+    }
+    check(`p31-2b: …so that hash as a personal_sign message on a regular-account connection is refused (5000, the hash sentence)`,
+      e instanceof WcRequestRejection && e.code === WC_ERRORS.userRejected.code && e.message === PERSONAL_SIGN_HASH_WC_REFUSAL, e?.message);
+  }
+  // Any 32 bytes, printable or not, hex or text, in either parameter order; not 31 or 33.
+  const refused = (params) => {
+    try {
+      parseWcRequest(ev('personal_sign', params), ADDRESS, S);
+      return false;
+    } catch (x) {
+      return x instanceof WcRequestRejection && x.message === PERSONAL_SIGN_HASH_WC_REFUSAL;
+    }
+  };
+  const printable32 = 'Shiba Wallet test message 32 bye';
+  check('p31-2b: the printable sample is 32 bytes', new TextEncoder().encode(printable32).length === 32);
+  check('p31-2b: 32 printable bytes are refused as text, as hex and with [address, message]',
+    refused([printable32, ADDRESS]) && refused([toHex(new TextEncoder().encode(printable32)), ADDRESS]) && refused([ADDRESS, printable32]));
+  check('p31-2b: 31 and 33 bytes still reach the sheet',
+    parseWcRequest(ev('personal_sign', ['0x' + 'ab'.repeat(31), ADDRESS]), ADDRESS, S).kind === 'personal_sign' &&
+      parseWcRequest(ev('personal_sign', ['0x' + 'ab'.repeat(33), ADDRESS]), ADDRESS, S).kind === 'personal_sign');
+  check('p31-2b: the sentence says what was refused and why, for the dApp\'s developer',
+    /exactly 32 bytes long/.test(PERSONAL_SIGN_HASH_WC_REFUSAL) && /smart-account operation/.test(PERSONAL_SIGN_HASH_WC_REFUSAL) && /Nothing was signed\.$/.test(PERSONAL_SIGN_HASH_WC_REFUSAL));
+
+  // A smart-account connection: the owner key signs Kernel's wrapper of the
+  // EIP-191 hash, never the operation's digest, so 32 bytes are not refused there.
+  {
+    const spec = createKernelAccountSpec({ node, index: 0n });
+    const userOpHash = getUserOpHash(opFor(smart), ENTRYPOINT_V07, CHAIN_ID);
+    const parsed = parseWcRequest(ev('personal_sign', [toHex(userOpHash), smart]), smart, S, smartOpts);
+    check('p31-2b: a smart-account connection still accepts a 32-byte message', parsed.kind === 'personal_sign');
+    const signedDigests = [];
+    const recording = { ...account, sign: (d) => { signedDigests.push(toHex(d)); return account.sign(d); } };
+    await signHashForSmartAccount(spec, recording, parsed.digest, { chainId: CHAIN_ID, node });
+    check('p31-2b: …where the owner key signs exactly Kernel\'s wrapper of the EIP-191 hash',
+      signedDigests.length === 1 && signedDigests[0] === toHex(kernelErc1271Digest(parsed.digest, { chainId: CHAIN_ID, account: smart })), JSON.stringify(signedDigests));
+    check('p31-2b: …which is neither the operation hash nor its EIP-191 form (an operation signature)',
+      signedDigests[0] !== toHex(userOpHash) && signedDigests[0] !== toHex(toEthSignedMessageHash(userOpHash)));
+  }
+
+  // eth_signTypedData_v4: Kernel's own messages, whose raw digest the regular account's key would sign.
+  {
+    const DOMAIN_TYPES = [{ name: 'name', type: 'string' }, { name: 'version', type: 'string' }, { name: 'chainId', type: 'uint256' }, { name: 'verifyingContract', type: 'address' }];
+    const grant = { sessionKey: '0x484B87B8D4D73d88ccF7D39C006cC1b078384640', calls: [{ target: '0x000000000000000000000000000000000000bEEF', selector: null, valueLimit: 10n ** 18n }], validAfter: 0, validUntil: 2_000_000_000 };
+    const install = encodePermissionInstall(grant, { chainId: CHAIN_ID, account: smart, currentNonce: 1, validationNonce: 0, now: 1_800_000_000 });
+    const td = install.enable.typedData;
+    const enableJson = JSON.stringify({
+      types: { EIP712Domain: DOMAIN_TYPES, ...td.types },
+      primaryType: 'Enable',
+      domain: { ...td.domain, chainId: Number(td.domain.chainId) },
+      message: { ...td.message, nonce: Number(td.message.nonce) },
+    });
+    const hash = '0x' + '42'.repeat(32);
+    const wrapperJson = JSON.stringify({
+      types: { EIP712Domain: DOMAIN_TYPES, Kernel: [{ name: 'hash', type: 'bytes32' }] },
+      primaryType: 'Kernel',
+      domain: { name: KERNEL_EIP712_NAME, version: KERNEL_V3_3.version, chainId: 11155111, verifyingContract: smart },
+      message: { hash },
+    });
+    // The reason: the digest the sheet would have the regular account sign is the engine's own.
+    check('p31-2b: the Enable typed data\'s digest IS the enable digest the owner signs to install a validator',
+      toHex(parseTypedDataV4(enableJson, S).digest) === toHex(install.enable.digest));
+    check('p31-2b: the Kernel(bytes32 hash) typed data\'s digest IS the account\'s ERC-1271 digest for that hash',
+      toHex(parseTypedDataV4(wrapperJson, S).digest) === toHex(kernelErc1271Digest(toBytes(hash), { chainId: CHAIN_ID, account: smart })));
+    const typedRefused = (json, opts = {}, who = ADDRESS) => {
+      try {
+        return parseWcRequest(ev('eth_signTypedData_v4', [who, json]), who, S, opts).kind;
+      } catch (x) {
+        return x instanceof WcRequestRejection && x.code === WC_ERRORS.userRejected.code && x.message === KERNEL_TYPED_DATA_WC_REFUSAL ? 'refused' : `other: ${x.message}`;
+      }
+    };
+    check('p31-2b: both are refused on a regular-account connection (5000, the Kernel sentence)',
+      typedRefused(enableJson) === 'refused' && typedRefused(wrapperJson) === 'refused');
+    const noChain = JSON.parse(wrapperJson);
+    noChain.types.EIP712Domain = DOMAIN_TYPES.filter((f) => f.name !== 'chainId');
+    delete noChain.domain.chainId;
+    const otherVersion = JSON.parse(wrapperJson);
+    otherVersion.domain.version = '0.3.1';
+    check('p31-2b: …whatever the version or the chain id field', typedRefused(JSON.stringify(noChain)) === 'refused' && typedRefused(JSON.stringify(otherVersion)) === 'refused');
+    const otherName = JSON.parse(wrapperJson);
+    otherName.domain.name = 'Ether Mail';
+    check('p31-2b: …while another domain name still reaches the sheet', typedRefused(JSON.stringify(otherName)) === 'typed_data');
+    check('p31-2b: on a smart-account connection the request is wrapped first, so it still reaches the sheet',
+      typedRefused(wrapperJson, smartOpts, smart) === 'typed_data');
+  }
 }
 
 console.log('check-wc: request routing — eth_signTypedData_v4 (vs ethers)');

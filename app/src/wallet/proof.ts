@@ -22,6 +22,18 @@
 // prefix), so these refusals protect the user from being talked into
 // "proving" something they do not understand — they are not what keeps
 // keys safe.
+//
+// Correction (2026-12-19, phase 31 slice p31-2b): the sentence above is not
+// the whole truth. The account's Kernel smart account (and a SimpleAccount or
+// an EIP-7702 account owned by the same key) accepts, as the signature of a
+// user operation, the owner's EIP-191 signature over the operation's 32-byte
+// hash. The EIP-191 signature of a 32-byte challenge is exactly that
+// signature when the challenge's bytes equal an operation's hash, so a
+// regular-account proof over a 32-byte challenge could authorise an operation
+// of the user's smart account. screenProofChallenge therefore refuses a
+// challenge whose UTF-8 encoding is exactly 32 bytes long (the last check
+// below). The same refusal is made for personal_sign on a WalletConnect
+// connection with the regular account (walletconnect.ts parseWcRequest).
 
 import type { DerivedAccount } from '@shiba-wallet/core';
 import { toHex } from '@shiba-wallet/chains-evm';
@@ -170,7 +182,19 @@ export function screenProofChallenge(
     }
     siweSite = site;
   }
-  return { ok: true, text, bytes: new TextEncoder().encode(text), siweSite };
+  const bytes = new TextEncoder().encode(text);
+  // Phase 31 slice p31-2b: a challenge of exactly 32 bytes (the length of a hash) is refused. Only the regular-account
+  // proof needs this: its EIP-191 signature over 32 bytes is also the signature a smart account owned by the same key
+  // accepts for a user operation with that hash. The smart-account proof is signed through Kernel's ERC-1271 wrapper,
+  // whose digest is a different one (scripts/check-proof.mjs pins which digest the owner key signs for a smart-account
+  // proof, and that the regular-account proof equals the operation signature). The rule applies whichever account
+  // will sign, because this function is not told which, a 32-byte challenge is rare, and one rule is easier to explain
+  // than two. It is the last check so that the more specific refusals above keep their own sentences. Lone surrogates
+  // are refused above, so the encoding here is exactly the bytes makeEoaProof signs.
+  if (bytes.length === 32) {
+    return refuse(t('proof.refuse.hashLength'));
+  }
+  return { ok: true, text, bytes, siweSite };
 }
 
 export interface OwnershipProof {

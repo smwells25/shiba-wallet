@@ -1270,6 +1270,30 @@ prototype depends on the Chairperson's reading of requirement 1 (section
    rotation (`ownerRotationCalls`, `kernel-recovery.ts`) is two calls to
    the ECDSA validator. The details, and what was not established, are in
    D6's dated note.
+   *Two more paths, settled on 2026-12-19 (phase 31, slice p31-2b):*
+   each was first shown with an offline test at commit 5faf80d. (a) A
+   session grant could name one of the account's own modules as its
+   target: a grant allowing `onUninstall` and `onInstall` on the ECDSA
+   validator was accepted from a dApp's request, by the manual path and
+   by the install, and the owner-rotation calls then passed
+   `assertCallsAllowed`, so the session key could have replaced the
+   owner. `validateSessionKeyGrant` now refuses any allowed call to the
+   ECDSA validator, the passkey validator, the permission modules or the
+   guardian modules (`KERNEL_SESSION_REFUSED_TARGETS`,
+   `SESSION_OWN_MODULE_REFUSAL`). (b) On a connection made with the
+   regular account, `personal_sign` of a 32-byte message returned exactly
+   the owner's signature of a smart-account operation whose hash those 32
+   bytes are, and typed data under the domain name "Kernel" returned the
+   owner's raw signature of Kernel's Enable message or ERC-1271 wrapper.
+   `parseWcRequest` now refuses both on such a connection
+   (`PERSONAL_SIGN_HASH_WC_REFUSAL`, `KERNEL_TYPED_DATA_WC_REFUSAL`;
+   THREAT_MODEL T-99). The same signature could be had through a third
+   place, the proof-of-ownership screen, which signed a printable
+   challenge of exactly 32 bytes with the regular account; its
+   `screenProofChallenge` now refuses a challenge of exactly 32 bytes
+   (`proof.refuse.hashLength`). The details, what this costs and what rests on the
+   repository's reading of Kernel's source are in D6's note on slice
+   p31-2b.
 4. **THREAT_MODEL T-35 is behind the records.** Its residual risk says
    "GasPolicy, RateLimitPolicy and parameter rules not run live". The
    phase 12 record in `docs/HISTORY.md` shows, live on Sepolia on
@@ -1418,6 +1442,15 @@ established.
   shorter expiries only, and only when the dApp allows adjustment). A
   search of `WalletConnectContext.tsx` found no handling of the expiry
   there. No check script asserts the absence of a maximum.
+  *No longer true since 2026-12-19 (phase 31, slice p31-2; note added in
+  slice p31-2b):* `grantFromErc7715Request` now runs
+  `assertErc7715MinimumTerms`, which refuses a dApp's request whose expiry
+  is more than 30 days after the request is read
+  (`ERC7715_MAX_EXPIRY_SECONDS`, `ERC7715_EXPIRY_TOO_FAR`), and
+  `packages/chains-evm/test/kernel-permissions.test.ts` and
+  `app/scripts/check-sessions.mjs` assert that limit.
+  `validateSessionKeyGrant` itself still sets no maximum, so grants made
+  in the app (the manual form and the templates) keep their own limits.
 - **The owner's direct-transaction revoke** rests on `kernel-spending.ts`'s
   reading of Kernel; it was never run.
 - **ERC-7715 over WalletConnect** and **smart-account message signing in
@@ -1474,6 +1507,12 @@ written.
    amount rule, no rate limit and no fee budget, and one operation then
    moved the whole balance to an arbitrary address. The longest expiry the
    engine accepts is the largest 48-bit time, millions of years ahead.
+   *Changed on 2026-12-19 (phase 31, slice p31-2; note added in slice
+   p31-2b):* for a grant a dApp requests, the engine now refuses such a
+   request: a token-moving call needs a rule on its recipient, spender or
+   operator or on its amount, a fee budget is required, and the expiry may
+   be at most 30 days ahead (`assertErc7715MinimumTerms`). The simulation
+   above ran before that change.
 6. **An "approval" that is an ERC-3009 authorisation (PA-A2, PA-B3): the
    path is open on Ethereum Sepolia's USDC.** After the account was
    deployed, an unrelated address called the `bytes` form of

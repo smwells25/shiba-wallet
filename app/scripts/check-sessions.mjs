@@ -32,6 +32,7 @@ import {
   ERC7715_TOKEN_CALL_RULE_REFUSAL,
   KERNEL_PERMISSION_MODULES,
   KERNEL_V3_3,
+  SESSION_OWN_MODULE_REFUSAL,
   encodePermissionInstall,
   getUserOpHash,
   grantToErc7715Request,
@@ -910,6 +911,78 @@ console.log('check-sessions: minimum terms of a dApp grant and its review lines 
     (bodyEnd > 0 ? body.slice(0, bodyEnd) : body).includes('erc7715ReviewWarnings(grant,') && /<WarningBox key=\{line\}>\{line\}<\/WarningBox>/.test(body));
   const views = readFileSync(new URL('../src/components/SessionGrantViews.tsx', import.meta.url), 'utf8');
   check('the shared GrantReview (manual grants, templates) is not changed to show them', !views.includes('erc7715ReviewWarnings') && !views.includes('wc.perm.totalNotLimited'));
+}
+
+// ---------------------------------------------------------------------------
+console.log('check-sessions: NFT safe transfers and the account\'s own modules in a dApp grant (phase 31 item 2, slice p31-2b)');
+// ---------------------------------------------------------------------------
+{
+  const kernelSmart = { smartAccount: { accountType: 'kernel-v3.3', signsMessages: true } };
+  const event = (id, method, params) => ({ id, topic: 'T1', params: { chainId: M, request: { method, params } } });
+  const rej = (fn) => {
+    try {
+      fn();
+      return null;
+    } catch (e) {
+      return e instanceof WcRequestRejection ? e : { code: 'not-a-rejection', message: e.message };
+    }
+  };
+  const NFT = OWNER_0;
+  const ERC721_SAFE = sel('safeTransferFrom(address,address,uint256)');
+  const ERC721_SAFE_DATA = sel('safeTransferFrom(address,address,uint256,bytes)');
+  const ERC1155_SAFE = sel('safeTransferFrom(address,address,uint256,uint256,bytes)');
+  const ERC1155_BATCH = sel('safeBatchTransferFrom(address,address,uint256[],uint256[],bytes)');
+  const toAt32 = { condition: 'equal', offset: 32, params: [pad32(RECIPIENT)] };
+  const capAt96 = { condition: 'lessThanOrEqual', offset: 96, params: [word(5n)] };
+  const base = {
+    sessionKey: ethers.Wallet.createRandom().address,
+    calls: [{ target: RECIPIENT, selector: null, valueLimit: 10n ** 14n }],
+    validAfter: 0,
+    validUntil: NOW + 900,
+    gasBudgetWei: 10n ** 16n,
+  };
+  const ask = (grant, id) => parseWcRequest(event(id, 'wallet_requestExecutionPermissions', [grantToErc7715Request(grant, { chainId: CHAIN_ID, isAdjustmentAllowed: true })]), ACCOUNT, M, kernelSmart);
+  const ctx = { symbol: 'ETH', maxFeePerGas: null };
+  const RECIPIENT_LINE = (n, fn) => `Allowed call ${n} (${fn}) fixes who receives the tokens, but the function has no amount a rule can cap: each call may send that recipient any NFT, or any number of tokens, that this account holds in the collection.`;
+
+  let id = 100;
+  for (const [selector, fn] of [
+    [ERC721_SAFE, 'safeTransferFrom(address,address,uint256)'],
+    [ERC721_SAFE_DATA, 'safeTransferFrom(address,address,uint256,bytes)'],
+    [ERC1155_SAFE, 'safeTransferFrom(address,address,uint256,uint256,bytes)'],
+    [ERC1155_BATCH, 'safeBatchTransferFrom(address,address,uint256[],uint256[],bytes)'],
+  ]) {
+    const bare = rej(() => ask({ ...base, calls: [{ target: NFT, selector, valueLimit: 0n }] }, id++));
+    check(`${fn} with no rule → -32602 naming the function`, bare?.code === -32602 && bare.message === `calls[0] (${fn}): ${ERC7715_TOKEN_CALL_RULE_REFUSAL}`, bare?.message);
+    const ruled = { ...base, calls: [{ target: NFT, selector, valueLimit: 0n, rules: [toAt32] }] };
+    check(`${fn} with its recipient fixed is accepted`, ask(ruled, id++).kind === 'permissions');
+    const lines = erc7715ReviewWarnings(ruled, ctx);
+    const expected = selector === ERC1155_SAFE
+      ? `Allowed call 1 (${fn}) fixes who receives or may spend the tokens, but no rule caps the amount: each call may move or approve any amount of the token.`
+      : RECIPIENT_LINE(1, fn);
+    check(`${fn}, recipient only → its review line (exact English pinned)`, lines.length === 2 && lines[1] === expected, lines[1]);
+  }
+  const capOnly = { ...base, calls: [{ target: NFT, selector: ERC1155_SAFE, valueLimit: 0n, rules: [capAt96] }] };
+  check('ERC-1155 safeTransferFrom with only its amount capped (offset 96) is accepted', ask(capOnly, id++).kind === 'permissions');
+  const capLines = erc7715ReviewWarnings(capOnly, ctx);
+  check('… and its review says anyone may receive up to the cap', capLines.length === 2 && capLines[1].startsWith('Allowed call 1 (safeTransferFrom(address,address,uint256,uint256,bytes)) caps the amount, but no rule fixes who receives'), capLines[1]);
+  const batchCap = rej(() => ask({ ...base, calls: [{ target: NFT, selector: ERC1155_BATCH, valueLimit: 0n, rules: [capAt96] }] }, id++));
+  check('a cap on a head word of safeBatchTransferFrom is not an amount cap → refused', batchCap?.code === -32602 && batchCap.message.includes(ERC7715_TOKEN_CALL_RULE_REFUSAL), batchCap?.message);
+  check('setApprovalForAll keeps the operator line (not the recipient line)',
+    erc7715ReviewWarnings({ ...base, calls: [{ target: NFT, selector: sel('setApprovalForAll(address,bool)'), valueLimit: 0n, rules: [{ condition: 'equal', offset: 0, params: [pad32(RECIPIENT)] }] }] }, ctx)[1]
+      .startsWith('Allowed call 1 (setApprovalForAll(address,bool)) fixes the operator'));
+
+  // Part A: a dApp's grant may not allow a call to the account's own modules (the engine's rule, reached through the parser).
+  for (const [target, name] of [
+    [KERNEL_V3_3.ecdsaValidator, 'the ECDSA validator'],
+    [KERNEL_PERMISSION_MODULES.callPolicy, 'the call policy'],
+  ]) {
+    for (const selector of [sel('onInstall(bytes)'), sel('onUninstall(bytes)'), null]) {
+      const r = rej(() => ask({ ...base, calls: [{ target, selector, valueLimit: 0n }] }, id++));
+      check(`a dApp grant allowing a call to ${name} (selector ${selector}) → -32602 with the engine's sentence`,
+        r?.code === -32602 && r.message === `calls[0].target ${target}: ${SESSION_OWN_MODULE_REFUSAL}`, r?.message);
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
