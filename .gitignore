@@ -5,6 +5,7 @@ coverage/
 *.log
 .dev-wallet/
 scripts/testnet/runs/
+scripts/prototypes/personal-agent/runs/
 
 # TypeScript incremental build state
 *.tsbuildinfo

@@ -105,6 +105,8 @@ scripts/
   githooks/                The pre-commit secret scan
   testnet/                 Smoke and live scripts (testnets only; one bounded
                            Dogecoin mainnet demonstration)
+  prototypes/              Throwaway prototypes that are not part of npm
+                           test (personal-agent/: phase 30)
 examples/demo.mjs          Offline end-to-end engine demo
 ```
 
@@ -348,3 +350,13 @@ Completed entries (full records in docs/phases/phase-30.md):
   session key's holder can take the whole token balance in one batched
   operation; only shape C puts a key off the phone; a revocation waits
   behind the lane guard. Not verified: its section 11.
+- p30-3a (no code): the community client (descope/poppy-agent) cloned at
+  91b6856 into the git-ignored .local/p30/third-party/ and read in full
+  before any run: no dependency, no file or environment access, every
+  request through a fetch the caller passes. Run it only as the
+  prototype's README says.
+- p30-3b, the prototype's first slice, shape A:
+  scripts/prototypes/personal-agent/approval.mjs (not part of npm test).
+  An approval signed as the smart account (ERC-1271, about 330 ms and a
+  node for the company) and with a P-256 key (7 ms, no chain) was
+  accepted; ten negative controls refused. Read-only; shapes B, C open.

@@ -109,7 +109,7 @@ of them was run, and nothing was posted anywhere.
 | Sierra's post, `sierra.ai/blog/poppy` | dated 2026-10-09 | summary | Who announced the protocol and when |
 | Sierra's post `sierra.ai/blog/releasing-poppy` and Meta's post `muse.ai/blog/poppy-personal-agent-protocol` | both dated 2026-11-13 | summary | The one statement in section 11 about who is reported to use the protocol |
 | The company implementation kit in the clone, `kit/company/milestones/foundation.md` | commit `b34f347` | read directly | How small a Company may be (section 7, shape D) |
-| `github.com/descope/poppy-agent` | not pinned | summary of the README | The community TypeScript client |
+| `github.com/descope/poppy-agent` | first, on 2026-12-18, not pinned and read only as a summary of the README; on 2026-12-19 cloned at commit `91b685682f37190755e04694a8317497c130fefa` and its source read in full before any of it was run (all 23 files of `src/`, both examples, `test/mock-company.ts`, the documents; the record is the entry of step p30-3a in docs/phases/phase-30.md) | read directly | The community TypeScript client, used as the personal agent in the prototype of section 9, step 3 |
 | This repository at `4098fd2`, and at `828b33d` for `packages/chains-evm/src/kernel-permissions.ts` and `docs/AA_FRAMEWORKS.md` | — | read directly | What the wallet has today (section 8); what the project already recorded about ERC-7715 and ERC-7710 (section 6.4) |
 
 The first version of this document also read personalagentprotocol.org,
@@ -891,7 +891,9 @@ validator is not; or through its transaction-proof method, in which the
 account sends the transfer itself and pays the gas. The reference
 facilitator also accepts ERC-1271 signatures on the default method where
 the token implements a `bytes` signature overload, which was not checked for
-USDC. UCP and AP2 define nothing for blockchain payment, state amounts in
+USDC when this was written (the prototype's read-only probe of 2026-12-19
+found the overload on Ethereum Sepolia's USDC; docs/phases/phase-30.md,
+step p30-3b). UCP and AP2 define nothing for blockchain payment, state amounts in
 ISO 4217 currencies, and let anyone define a new handler or instrument type.
 The UCP extension asks a company not to return an operation for a UCP
 checkout (section 3).
@@ -1000,7 +1002,11 @@ app.
    x402's transaction-proof method, the one its specification says covers
    ERC-4337 accounts, and separately whether the test networks' USDC accepts
    a smart account's signature on the default method, which was not
-   checked.
+   checked. *In progress. Done on 2026-12-19: the community client read at
+   source and pinned (section 2), and the first slice, shape A, in
+   scripts/prototypes/personal-agent/ (the record and its findings are steps
+   p30-3a and p30-3b of docs/phases/phase-30.md). Shapes B and C are still
+   to run.*
 4. **The go or no-go document**, with a recommendation per shape, the new
    feature-universe row and, if the result supports it, the outline of a
    proposal that could be made upstream.
@@ -1072,7 +1078,11 @@ given under its question. The answers follow the recommendations.
   signature check was read, not the Go or Python ones. Whether USDC on Base
   Sepolia or on the other test networks implements the `bytes` signature
   overload that a smart-account payment through the default method needs
-  was not checked. Whether a facilitator can verify a transaction-proof
+  was not checked when this was written. On 2026-12-19 the prototype's
+  read-only probe found it on Ethereum Sepolia's USDC only, with a separate
+  path for an authoriser that has code; that a valid contract signature is
+  accepted there was not shown, and no other network was probed. Whether a
+  facilitator can verify a transaction-proof
   payment whose transfer an ERC-4337 account sent through a bundler was not
   checked. The absence of a reference implementation of the ERC-7710 method
   rests on a search of the SDK sources only.

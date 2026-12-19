@@ -473,7 +473,12 @@ signatures.
   verifying contract. The wallet can build both alone. Whether the test
   networks' USDC accepts a smart account's signature for ERC-3009 is not
   verified (section 11); if it does not, this path is closed for USDC by
-  the token itself.
+  the token itself. *Added on 2026-12-19, from the prototype's read-only
+  probe (docs/phases/phase-30.md, step p30-3b): USDC on Ethereum Sepolia
+  does expose the `bytes` form of `transferWithAuthorization`, and it
+  takes a different path when the authoriser is an address with code, so
+  the path is probably open for a deployed smart account. No valid
+  contract signature was shown to be accepted.*
 
 **PA-A3. An ERC-1271 approval proves the account approved, not the
 user.** A company that verifies shape A approvals by calling
@@ -1292,8 +1297,11 @@ established.
 - **That no deployed policy anywhere refuses batch mode** rests on the
   repository's records only; nothing outside the repository was searched.
 - **Whether the test networks' USDC accepts a smart account's signature for
-  ERC-3009** (the `bytes` overload) was not checked (also open in PAP
-  section 11). `token-paymaster.ts` records that USDC's `permit` with a
+  ERC-3009** (the `bytes` overload) was not checked when this was written
+  (also open in PAP section 11). The prototype's probe of 2026-12-19 found
+  the overload on Ethereum Sepolia's USDC and a separate path for an
+  authoriser with code; acceptance of a valid contract signature is still
+  not shown, and the other test networks were not probed. `token-paymaster.ts` records that USDC's `permit` with a
   `bytes` signature checks contract signatures; that says nothing certain
   about ERC-3009. To establish: read the deployed token's verified source.
 - **x402 and a session key do not combine** (section 7.3) is reasoning from
