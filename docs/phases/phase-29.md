@@ -746,3 +746,67 @@ Further decisions of the Chairperson on 2026-12-18:
       how a bundler treats the new operation while the "dropped" one is
       really still in its mempool (the repository records ZeroDev's AA25
       refusal and Alto's source only).
+
+- [x] Slice p29-K — ITEM 5, THE SPANISH SWEEP, FIRST PART, commit cb07b47
+      (built by an Opus subagent in a worktree at c6e0446; patch id
+      fb8b9a15…, re-applied by the CTO on c6e0446 in the verify worktree:
+      apply exit 0, 39 files, none under packages/; engine 1,469, app
+      12,925 across 71 suites, which is 12,892 plus 33: check-i18n 284 to
+      300 and the new check-i18n-coverage with 17). THE SIZE WAS NOT WHAT
+      THE PLAN ASSUMED: the plan spoke of leftovers; the slice's inventory
+      (its own scan, run on the c6e0446 sources) found 1,773 user-facing
+      English literals in 58 of the screen and component files that did
+      not go through the string accessor, whole screens among them
+      (Welcome, Import, Backup, recovery, guardians, the WalletConnect
+      approval sheet). MIGRATED: 354 new ids (265 literals, 89 templates)
+      in one block at the end of en.ts and es.ts (2,801 ids each now), each
+      pinned in the fixture with base c6e0446, and at least 27 existing ids
+      reused. Covered: the leftovers carried from p28-emu4 and p28-emu5
+      (the account card's "Switch ▾", the account sheet, the Tokens screen,
+      the contacts picker and Contacts) and the first-run and every-day
+      screens (Welcome, Import, Backup, the backup check, Import a private
+      key and its reveal, the pending cards, Portfolio, NFTs and the NFT
+      detail, Solana tokens, Price alerts, Connections, Browser, the QR
+      scanner, a few lines of Send). The inventory fell from 1,773 literals
+      in 58 files to 1,282 in 45. THE STANDING CHECK: the new suite
+      app/scripts/check-i18n-coverage.mjs (17 checks, 7 mutants) with its
+      helper i18n-coverage-scan.mjs scans app/src/screens and
+      app/src/components for user-facing literals that do not go through
+      t, tx, localize or <T>; every finding must be on ONE allow-list,
+      app/scripts/fixtures/i18n-coverage-allow.json, each entry with its
+      file, exact text and reason, so a new unmigrated literal fails the
+      runner. The list holds 1,120 entries (counted by the CTO from the
+      file): 1,043 "not migrated in p29-K", 39 pinned by an older suite's
+      source scan (check-browser 11, check-devmode 5, check-multisig 4,
+      check-portfolio 4, and others), 27 device-prompt titles, 5
+      technical, 2 the same in Spanish, 2 shared or stored texts, the
+      brand and one symbol. WHAT THE SCAN CANNOT SEE (its header says so):
+      sentences built and returned by helper functions and wallet or
+      config modules, error messages shown through e.message, text held
+      in local variables, files outside the two folders; so a clean scan
+      would not prove a screen is wholly Spanish. Named examples that
+      still reach Spanish screens in English: alertRuleText,
+      alertStateText, staleNoteFor, firedAlertText, the detail of
+      describeNetworkError, externalLinkMessage, splTokensFeeSentence,
+      browserNetworkNote. NOT DONE, by the builder's own stop: the third
+      group, 1,043 literals (the allow-list, counted per file: the
+      WalletConnect approval sheet 127, RecoverAccount 123, Guardians 103,
+      ColdSign 82, Inheritance 76, OwnerRotation 74, Passkey 72,
+      ApproveRecovery 70, UpgradeAccount 68, Approvals 59, ProveOwnership
+      35, Swap 26, Sessions 22, and fourteen smaller files). ALSO OPEN:
+      39 literals whose source text an older suite pins were put back
+      unmigrated (migrating them means changing those suites' scans); six
+      migrated pending-card entries keep the word "nonce", which the app
+      already showed at c6e0446 (the rule against it covered the lane
+      strings only; rewording them changes English and is not done);
+      SolanaTokenSend's title now follows a language switch (tx added to
+      the effect's dependencies), the only behaviour change. REVIEWED BY
+      THE CTO: the patch id, the counts above, the source changes of the
+      Welcome, Import, Backup, backup-check, key-reveal and Send screens
+      (text only, no logic), and the Spanish of the backup, import and key
+      strings (read, not reviewed by a native speaker). NOT VERIFIED:
+      anything on a device; every Spanish string is an unreviewed draft;
+      the builder's list of doubtful choices ("Cambiar ▾", "No del todo",
+      "Palabra n.º {n}", "Lista de seguimiento", "retransmisión" for the
+      WalletConnect relay, "mint" left as it is) is where a reviewer
+      should look first.

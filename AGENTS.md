@@ -379,12 +379,19 @@ Completed entries (full records in docs/phases/phase-29.md):
   Unverified: on a device. Open: every OTHER smart-account path still
   takes a dropped lane-0 operation's place without saying so.
 
+- p29-K, item 5, the Spanish sweep, first part, commit cb07b47: 354 more
+  strings through the tables (the carried leftovers, the first-run and
+  every-day screens) and a standing scan (check-i18n-coverage.mjs) with
+  one allow-list. App 12,925 across 71 suites. Not done: 1,043 literals
+  in the recovery, guardian, cold-signing and WalletConnect screens.
+
 Decided by the Chairperson on 2026-12-18 for item 2: the "earlier
 operation still waiting" guard first and on its own; parallel sends on
 the Send screen only; a cap of four waiting operations per account; no
 on-phone queue and no paid cancel in the first version.
 
-Still to do in this phase: item 5, the Spanish sweep (slice p29-K); one
+Still to do in this phase: the rest of item 5 (slice p29-L, the 1,043
+literals on the allow-list as "not migrated in p29-K"); one
 Android emulator pass for everything not yet seen on a device; item 6.
 Open for the CTO's proposal to the Chairperson: a notice on every
 smart-account confirm, not only Send, when the operation takes a dropped
