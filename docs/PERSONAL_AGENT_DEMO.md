@@ -171,8 +171,13 @@ interface (the Chairperson's answer to R4):
   software kit, and the model is one constant (the CTO's default: Claude
   Opus 5.5). It needs a key that only the Chairperson can create
   (docs/phases/phase-31.md, the answer to R4, says how such a key can be
-  limited). The key is read from the secrets folder by name when the
-  program starts and is never printed.
+  limited). The key is never printed. As built in slice 6d the program
+  does not read the key itself: the software kit finds it in the
+  environment variable it documents, and the program only checks that
+  the variable is set before it loads the kit. Putting the key into
+  that variable for one run, from the place the project keeps its
+  secrets, is done by whoever makes the run, by the project's rules for
+  secrets.
 
 What a misbehaving model could do: call the tools in a foolish order,
 which the body refuses; choose the wrong item, which the user sees on
@@ -183,6 +188,10 @@ of the wallet or the company.
 Before a key exists, a subagent of the CTO's session can stand in for
 the model brain by calling the same tools from the command line. That
 tries the tool list with a real model and needs no new credential.
+Slice 6d built the means: a third brain that plays a list of steps from
+a file, on stand-ins that give the same results every time, so a person
+or a program can choose one step at a time and see each result before
+the next.
 
 ### 4.3 The wallet
 

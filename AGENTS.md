@@ -358,8 +358,9 @@ Part 1, the fixes the phase 30 evaluation found:
    recipient or the amount), and a refusal of a dApp's call to the
    account itself (the open point of p31-4).
 3. A revoke that cannot be held back by another pending operation. The
-   design is in docs/phases/phase-31.md ("p31-3, the design"): 3a, a
-   revocation may take a free root lane; 3b, the owner's direct
+   design is in docs/phases/phase-31.md ("p31-3, the design" and
+   "p31-3b, the design completed"): 3a, a
+   revocation may take a free root lane (done); 3b, the owner's direct
    transaction as the way out.
 4. The documents that disagree with the code, with the decision on
    requirement 1 written in (docs/PERSONAL_AGENT_THREATS.md, section 10).
@@ -409,6 +410,11 @@ Completed entries (full records in docs/phases/phase-31.md):
   personal_sign and typed data under the domain "Kernel"; a 32-byte
   challenge on Prove ownership (new row T-99). Engine 1,545; app 13,291.
   OFFLINE EVIDENCE ONLY, on the repository's reading of Kernel.
+- p31-3a (item 3, 6690da7): a revocation may use root lanes 1 to 3
+  like a send, but never overtakes the set-up or an earlier revocation
+  of the same permission. App 13,344. STAND-INS ONLY; never seen
+  waiting on a network. 3b (the owner's direct transaction) is designed,
+  not built.
 - p31-5 (step 5): the design, docs/PERSONAL_AGENT_DEMO.md. No new
   WalletConnect method; Path 2 is x402's default (ERC-3009), whose
   settlement from a smart account is simulated only, so step 8 starts
@@ -424,3 +430,8 @@ Completed entries (full records in docs/phases/phase-31.md):
   chain and settlement; a new runner group "repo" (153 checks, 3
   suites) with the static removal check. STAND-INS ONLY: no network,
   not the real wallet.
+- p31-6d (step 6d, 37b3669): the model brain (Messages API, the six
+  tools, hard limits on requests and tokens), a listed-steps brain, and
+  @anthropic-ai/sdk 1.23.0 pinned in the demonstration's own package
+  file. Repo suites 247 across 4. NO REQUEST TO THE API WAS MADE; a real
+  run waits for the Chairperson's key.
