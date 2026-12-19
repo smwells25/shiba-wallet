@@ -550,6 +550,79 @@ adjustment (the builder relied on a comment). The statements about the
 deployed contracts rest on the code's comments and the records, not on
 a new reading of the contracts.
 
+### p31-6a (2026-12-19): the agent-payment seam and its two protocol modules (Part 2, step 6a)
+
+Commit 5709793. Ten files under packages/chains-evm/: the seam
+(src/agent-payments/types.ts, registry.ts, util.ts), the two modules
+(personal-agent.ts, x402-exact.ts), the package index, and four test
+files. No app code.
+
+**What was built.** One interface, `AgentPaymentProtocol`, that the
+wallet, the agent and the merchant all use, and a registry of modules by
+id. The design's section 7 now holds the interface as built and the five
+ways it differs from the first sketch. The Personal Agent Protocol
+module carries this project's signed approval in the protocol's own
+header and the payment as one transfer whose receipt the merchant reads
+itself. The x402 module builds and verifies an ERC-3009 authorisation
+against the merchant's own requirements and returns the settlement call;
+it neither simulates nor submits it. Each module's tests run the three
+sides against one another offline, including the cases of a dishonest
+agent (a changed amount, payee, token, expiry or order).
+
+**How it was verified.** An Opus builder wrote the slice in its own
+worktree and handed back a patch (git patch-id --stable 4fa0aae2). The
+CTO applied it to a clean worktree at 8d44bff, read types.ts in full and
+the merchant side of both modules, and ran the offline runner there:
+engine 1,525, app 13,175, all green.
+
+**Four corrections by the CTO before the commit.** The builder had
+listed what it could not confirm, and the CTO then read the sources at
+their pinned commits:
+
+- The Personal Agent Protocol's Operations text, section 6
+  (content/versions/1.0/extensions/operations.mdx at commit b34f347f):
+  the header carries "`operation_id`, `revision`, `approver`,
+  `input_type`, and `reference` as Strings, and `approved_at` as an
+  Integer". The builder had written `approver` as a Token. It is now
+  written and required as a String.
+- The same text, section 3, and the kit's operation.schema.json:
+  `expires_at` is an RFC 3339 time, and the protocol's own example
+  carries an offset. The builder's reader accepted only UTC with whole
+  seconds. It now applies an offset and drops a fraction of a second,
+  and still refuses an impossible date.
+- The header now carries `approved_at`, which the protocol says an
+  agent should send with a user approval. It is the time the agent had
+  the wallet's answer. `input_type` (how the user answered) is not
+  sent: the agent cannot know it.
+- Circle's contracts/v2/FiatTokenV2_2.sol at commit 574b947d, lines 116
+  to 134: the public function that takes the signature as bytes exists
+  under the name the module calls, guarded against a paused token and a
+  blacklisted payer or payee. The builder had the name from the x402
+  text only.
+
+The corrected patch (git patch-id --stable 991d021e) was run again in
+the clean worktree (engine 1,528, app 13,175) and then in the main
+checkout with the bundle step, before the commit.
+
+**Counts.** Engine 1,469 to 1,528 (59 new). App 13,175 across 71 suites,
+unchanged.
+
+**Not verified.**
+
+- Nothing in this slice has run against a network or on a device. Every
+  chain read in the tests is answered by a stand-in.
+- The settlement of Path 2 from a smart account has still never been
+  submitted live (the design's section 6). Reading Circle's repository
+  does not show which version Sepolia's USDC runs.
+- The EIP-712 name and version of Sepolia's USDC were not read from the
+  network; the tests use the standard's example values.
+- The structured-field reader is a strict subset of RFC 9651, written
+  for this header only. It was checked against the protocol's own
+  example header and its own cases, not against the RFC's test suite.
+- The wallet cannot check the approval's `termsDigest` against the
+  fields it shows (the design's section 5.1 says why this is safe: the
+  shop accepts only a signature over its own record).
+
 ### p31-3, the design (2026-12-19): a revocation that another waiting operation cannot hold back (Part 1, item 3)
 
 Written by the CTO. Nothing is built yet.

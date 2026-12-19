@@ -397,3 +397,8 @@ Completed entries (full records in docs/phases/phase-31.md):
   settlement from a smart account is simulated only, so step 8 starts
   with a live trial. Step 6 is cut into slices 6a to 6d. Nothing in the
   design has run.
+- p31-6a (step 6a, 5709793): the engine's agent-payment seam
+  (packages/chains-evm/src/agent-payments/) with the Personal Agent
+  Protocol and x402 modules; four corrections by the CTO from the
+  protocols' own sources. Engine 1,528; app 13,175. Offline only: NO
+  NETWORK, NO DEVICE; the Path 2 settlement is still unproven live.

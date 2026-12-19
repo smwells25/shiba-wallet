@@ -250,6 +250,29 @@ version puts the terms that matter in the message itself:
   form, so that anything in the terms that has no field of its own is
   still bound by the signature.
 
+As built in slice 6a (commit 5709793), four things are worth knowing:
+
+- The company's and the shop's names are members of the terms, so the
+  digest binds them as well as their own fields do.
+- The operation's `summary` is not signed. It is the company's wording
+  and may be reworded without a new revision (the protocol allows that);
+  the card is built from the signed fields, never from the summary.
+- The wallet cannot check `termsDigest` against the readable fields. It
+  receives the typed-data request only, not the terms the digest was
+  computed from. Only the shop can, and it does: it rebuilds the whole
+  message from its own record of the order and accepts a signature over
+  exactly that. A dishonest agent that changes a readable field
+  therefore gets a signature the shop refuses, and one that changes the
+  digest alone gets the same. What the user reads is what the shop
+  holds, or the purchase fails.
+- The approval travels to the shop in the protocol's `Poppy-Approval`
+  header, with the members the protocol defines (`operation_id`,
+  `revision`, `approver` as the String "user", `approved_at`) and three
+  members of this project's own, prefixed `shibawallet.`, that carry the
+  signature. The protocol tells a company to ignore members it does not
+  know, so a company that knows nothing of the extension would read an
+  ordinary approval.
+
 The card is shown only when the request's own type definition matches
 this one field for field, the rule the permit and ERC-3009 summaries
 already follow. Anything else gets the generic card.
@@ -321,6 +344,16 @@ Step by step:
    simulates the transfer, submits it with the company's key, waits for
    inclusion, reads the receipt, and answers with the order's receipt.
 
+As built in slice 6a, the engine's module does the first of these and
+hands the shop the rest: it checks the payload against the shop's own
+requirements (exact payee and amount, the window, the account's
+signature, the balance, and that the nonce is unused) and returns the
+settlement call ready to submit. Simulating that call, submitting it,
+and refusing a second use are the shop's work (slice 6b). The token's
+EIP-712 name and version, which the signed message depends on, are read
+from the token itself on the network; the module's tests use the values
+of the standard's example.
+
 **Why this method.** It is x402's default, it shows the card built in
 Part 1, and it is the sharpest contrast with Path 1 (one signature, the
 company pays the fee).
@@ -362,36 +395,64 @@ packages/chains-evm/src/bridge/), which is the engine's best-developed
 plug-in seam. The interface is the lasting part; the two modules can be
 deleted without touching it.
 
-A sketch, to be settled by the builder against the code:
+The interface as built in slice 6a (commit 5709793,
+packages/chains-evm/src/agent-payments/types.ts, which is the reference;
+this is its outline):
 
 ```ts
 /** What a purchase costs and who is paid, in one shape for every protocol. */
 interface PurchaseTerms {
-  protocol: string;          // the module's id
-  chain: string;             // CAIP-2
-  asset: string;             // CAIP-19
-  amount: bigint;            // base units
+  protocol: string;            // the module's id
+  chain: string;               // CAIP-2
+  asset: string;               // CAIP-19
+  amount: bigint;              // base units
   payee: string;
   payer: string;
-  expiresAt: number | null;  // unix time
+  validAfter: number | null;   // unix time, when the message carries one
+  expiresAt: number | null;    // unix time
   merchant?: { company: string; shop?: string };
   item?: { description: string; quantity: bigint };
-  reference: string;         // the order's id at the merchant
+  reference: { id: string; revision?: string } | null;
 }
 
 interface AgentPaymentProtocol {
   readonly id: string;
   readonly label: string;
   /** Wallet side: recognise a typed-data request of this protocol; null when it is not one. */
-  readSigningRequest(typedData: TypedDataInput): PurchaseTerms | null;
-  /** Wallet side: does this batch of calls pay exactly these terms? */
-  matchesPayment(terms: PurchaseTerms, calls: readonly Call[]): boolean;
-  /** Agent side: the request to put to the wallet for a merchant's answer. */
-  buildWalletRequest(merchantAnswer: unknown, payer: string): WalletRequest;
-  /** Merchant side: check what came back (a signature, a proof) against its own terms. */
-  verify(terms: PurchaseTerms, evidence: unknown, chain: ChainReads): Promise<Verification>;
+  readSigningRequest(request, context: { signer }): PurchaseTerms | null;
+  /** Wallet side: do these calls pay exactly these terms? A statement, not a block. */
+  matchesPayment(terms, calls, context: { sender, now }): boolean;
+  /** Agent side: the requests to put to the wallet for a merchant's answer, in order. */
+  buildWalletRequests(answer: MerchantAnswer, context): AgentWalletRequest[];
+  /** Agent side: what to give the merchant after the wallet answered one request. */
+  handBack(answer, request, walletResult, context): AgentHandBack;
+  /** Merchant side: check evidence against the merchant's OWN offer. */
+  verify(offer: MerchantAnswer, evidence, context: { transport, now }): Promise<AgentPaymentVerification>;
 }
 ```
+
+It differs from the sketch this section first held in five ways, each
+forced by one of the two protocols:
+
+- One answer from a merchant can lead to several wallet requests (Path 1
+  has two: approve, then pay), so the agent's side returns a list, and
+  each request says whether it approves or pays.
+- Handing the result back is a step of its own, because the two
+  protocols carry it differently (a header in both, but a second
+  hand-back of a transaction hash in Path 1).
+- The merchant's check takes the merchant's own offer, not terms
+  rebuilt from what the agent sent. This is the rule that makes a
+  dishonest agent harmless, so the interface makes it the only way.
+- The terms gained `validAfter` (x402's authorisation has a start) and
+  the reference became an id with an optional revision, or nothing
+  (x402's signed message carries no order id at all).
+- The wallet's two questions take the signing account and the time,
+  which the sketch left out.
+
+The built-in ERC-3009 card of commit fbd1b26 always wins over a
+module's summary of the same message: the x402 module reads an ERC-3009
+request into terms, but the wallet shows its own card for it. That is
+intended, because the built-in card carries the warnings.
 
 A registry holds the modules by id, refuses duplicates, and is what the
 wallet, the agent and the shop all ask. The same module therefore serves
@@ -440,10 +501,16 @@ are not in the language files.
 The Chairperson's answer to R2 makes this a requirement, so it gets a
 check of its own.
 
-- The demonstration's code lives in four places only: the module folder
-  in the app; the two protocol modules in the engine; the shop and the
-  agent in a folder of their own at the top of the repository, outside
-  app/ and packages/; and this document with the walkthrough.
+- The demonstration's code lives in five places only: the module folder
+  in the app; the two protocol modules in the engine
+  (packages/chains-evm/src/agent-payments/personal-agent.ts and
+  x402-exact.ts); those modules' tests and their shared helper
+  (packages/chains-evm/test/agent-payments-personal-agent.test.ts,
+  agent-payments-x402-exact.test.ts and agent-payments-helpers.ts, a
+  place slice 6a added to this list); the shop and the agent in a folder
+  of their own at the top of the repository, outside app/ and packages/;
+  and this document with the walkthrough. The seam itself (types.ts,
+  registry.ts, util.ts and agent-payments.test.ts) stays.
 - Outside those places, every line that refers to the demonstration sits
   between a pair of marker comments. There are few: the registration in
   the app, the switch in Settings with its readiness entry, the
@@ -534,6 +601,13 @@ Decided by the CTO unless marked for the Chairperson.
 - Whether Account 1's smart account holds enough test USDC and test ETH
   for the rehearsals. To be read at step 6c; not checked yet.
 - The prices and the catalogue's wording.
+- Read from the network at step 6c or 8, not known yet: the EIP-712
+  name and version that Sepolia's USDC reports, which the Path 2
+  message must carry exactly.
+- Which version of Circle's contract Sepolia's USDC runs is not
+  established by reading Circle's repository. Phase 30's probe found
+  the bytes-signature function's selector there; the live trial of step
+  8 is the proof.
 - For the Chairperson, when the model brain is ready: the key
   (docs/phases/phase-31.md, the answer to R4).
 - For the Chairperson, after the rehearsal: whether anything is proposed
