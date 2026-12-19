@@ -17,7 +17,6 @@ import { allowScreenCaptureAsync, preventScreenCaptureAsync } from 'expo-screen-
 import {
   SUBSCRIPTION_NATIVE,
   httpTransport,
-  describePeriod,
   parseSessionKeyGrant,
   subscriptionPeriodCount,
   toHex,
@@ -32,6 +31,7 @@ import { Button, ImportedKeyNotice, screenStyle, TestNetworksOnlyCard, WarningBo
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
 import { localize, t, tx } from '../i18n/index';
+import { periodText } from '../wallet/period-text';
 import { ContactPicker, RecipientContactNotice } from '../components/Contacts';
 import { GrantReview } from '../components/SessionGrantViews';
 import { PayloadQr } from '../components/RecoveryViews';
@@ -2436,10 +2436,10 @@ export function SessionsScreen({ navigation }: Props) {
   if ((phase === 'sub-form' || phase === 'sub-quoting') && account) {
     const customPeriod = customPeriodSeconds(subForm.customCount, subForm.customUnit, evmChain.testnet);
     const customPeriodHint = customPeriod.ok
-      ? `One payment at most every ${describePeriod(customPeriod.seconds)}.`
+      ? // Through the string table (slice p29-P); periodText is the engine's describePeriod in English.
+        t('subscriptions.customPeriod.onePaymentEvery', { period: periodText(customPeriod.seconds) })
       : subForm.customCount.trim() === ''
-        ? `From ${describePeriod(subscriptionMinPeriodSeconds(evmChain.testnet))} to ` +
-          `${describePeriod(SUBSCRIPTION_MAX_PERIOD_SECONDS)}.`
+        ? t('sessions.customPeriod.fromMinToMax', { min: periodText(subscriptionMinPeriodSeconds(evmChain.testnet)), max: periodText(SUBSCRIPTION_MAX_PERIOD_SECONDS) })
         : customPeriod.error;
     const merchantMatch =
       contactsNetworkId && subForm.merchant.trim() ? matchRecipient(contactsNetworkId, subForm.merchant, contacts) : null;

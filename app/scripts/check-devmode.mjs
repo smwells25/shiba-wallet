@@ -1627,14 +1627,18 @@ console.log('\n== Hoodi and OP Sepolia profiles (phase 18) ==');
 
   console.log('\n# copy built from the profile table');
   const { testNetworkLabelsOr } = await import('../src/wallet/walletconnect.ts');
+  // Slice p29-P: Settings joins the names through its own screen-only joiner (the "or" through the string table);
+  // walletconnect.ts testNetworkLabelsOr stays English for the dApp. In English the two are the same text.
+  const { testNetworkLabelsShown } = await import('../src/wallet/custom-networks.ts');
   const { EVM_MAINNET: MAIN } = await import('../src/config/evm-chain.ts');
   const settingsSrc = read('../src/screens/SettingsScreen.tsx');
   check('Settings WalletConnect blurb names every profile (built from the table)',
     // Phase 23 item 8: the sentence comes from the string table, its English unchanged.
-    settingsSrc.includes("t('settings.wc.intro', { mainnet: EVM_MAINNET.label, testNetworks: testNetworkLabelsOr() })") &&
+    settingsSrc.includes("t('settings.wc.intro', { mainnet: EVM_MAINNET.label, testNetworks: testNetworkLabelsShown() })") &&
       EN_TABLE['settings.wc.intro'] === 'Lets external dApps connect to this wallet on the active EVM chain ({mainnet} mainnet, or {testNetworks} while test mode is on).' &&
       !settingsSrc.includes('(Ethereum mainnet, or Sepolia while test mode is on)') &&
-      `${MAIN.label} mainnet, or ${testNetworkLabelsOr()} while test mode is on` ===
+      testNetworkLabelsShown() === testNetworkLabelsOr() &&
+      `${MAIN.label} mainnet, or ${testNetworkLabelsShown()} while test mode is on` ===
         'Ethereum mainnet, or Ethereum Sepolia, Base Sepolia, Arbitrum Sepolia, Hoodi or OP Sepolia while test mode is on');
   check('Settings Backup text: no "every account in the list above" claim while watch-only addresses or multisigs are listed',
     settingsSrc.includes("{!keylessListed\n              ? tx('One recovery phrase backs up ALL of your accounts") &&
@@ -1979,7 +1983,9 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
       hiddenOrderProblems([...files, { f: 'mutant.tsx', src: "<View>\n<HiddenFieldLabel field={fieldLabel('a', 'A')} />\n<TextInput {...fieldLabel('b', 'B').input} />\n</View>" }]).length === 1);
     const priceSrc = files.find((x) => x.f === 'screens/PriceAlertsScreen.tsx').src;
     check('…the Price-alerts price field has a VISIBLE label it is labelled by: "Alert price for <asset> (US dollars)" (source)',
-      priceSrc.includes("const priceField = fieldLabel('price', `Alert price for ${asset.symbol} (US dollars)`);") &&
+      // Slice p29-P: the caption comes from the string table; its English is the caption pinned here before.
+      priceSrc.includes("const priceField = fieldLabel('price', t('priceAlerts.field.alertPriceFor', { symbol: asset.symbol }));") &&
+        EN_TABLE['priceAlerts.field.alertPriceFor'] === 'Alert price for {symbol} (US dollars)' &&
         priceSrc.includes('<Text {...priceField.label} style={[styles.hint, { color: theme.textMuted }]}>{priceField.text}</Text>') &&
         priceSrc.includes('{...priceField.input}'));
     const grouped = [
@@ -2140,7 +2146,7 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
       check('…mutant caught (phase 22): a template placeholder equal to its template caption (the old Contacts address field)',
         placeholderProblems(withFile('screens/ContactsScreen.tsx', 'placeholder="Paste or type the address"', "placeholder={`${addNetwork?.network.label ?? ''} address`}")).length === 1);
       check('…mutant caught (phase 22): a caption held in a variable whose placeholder repeats it',
-        placeholderProblems(withFile('screens/PriceAlertsScreen.tsx', 'placeholder="For example 3000"', 'placeholder={`Alert price for ${asset.symbol} (US dollars)`}')).length === 1);
+        placeholderProblems(withFile('screens/PriceAlertsScreen.tsx', "placeholder={tx('For example 3000')}", 'placeholder={`Alert price for ${asset.symbol} (US dollars)`}')).length === 1);
       check('…mutant caught (phase 22): a Settings field() whose placeholder repeats its label',
         placeholderProblems(withFile('screens/SettingsScreen.tsx', "{field('rpcUrl', 'RPC endpoint (https)', 'https://…', 'url')}", "{field('rpcUrl', 'RPC endpoint (https)', 'RPC endpoint (https)', 'url')}")).length === 1);
       check('…mutant caught (phase 22): an AaField whose placeholder repeats its label',

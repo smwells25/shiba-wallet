@@ -792,18 +792,9 @@ function gweiText(wei: bigint): string {
  * at. `source` null (not read yet) keeps a neutral sentence.
  */
 export function feeBudgetSuggestionHint(source: SubscriptionFeeSource | null): string {
-  if (source === 'node') {
-    return (
-      'Suggested from the network node’s current fee, because the bundler’s fee could not be read; the ' +
-      'payments are signed at the bundler’s fee, which can be much higher. It follows the number of payments ' +
-      'above until you type your own figure.'
-    );
-  }
-  return (
-    `Suggested from the fee each payment is signed at today (the bundler’s current fee plus ` +
-    `${AA_FEE_FLOOR_HEADROOM_PERCENT}% headroom) for the number of payments above; it follows that number ` +
-    'until you type your own figure.'
-  );
+  // Through the string table (slice p29-P); in English exactly the sentences returned here before.
+  if (source === 'node') return t('subscriptions.feeSuggest.fromNodeFee');
+  return t('subscriptions.feeSuggest.fromBundlerFee', { percent: String(AA_FEE_FLOOR_HEADROOM_PERCENT) });
 }
 
 /**

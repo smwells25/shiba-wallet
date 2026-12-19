@@ -1,10 +1,11 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
-import { describePeriod, type DcaTerms, type SessionKeyGrant } from '@shiba-wallet/chains-evm';
+import { type DcaTerms, type SessionKeyGrant } from '@shiba-wallet/chains-evm';
 import { Button, WarningBox, useFieldLabels } from '../components';
 import { GrantReview } from '../components/SessionGrantViews';
 import { localize, t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
+import { periodText } from '../wallet/period-text';
 import { useTheme } from '../theme';
 import { formatUnits } from '../wallet/balances';
 import type { AaSendQuote } from '../wallet/aa';
@@ -115,9 +116,10 @@ export function DcaFormView(props: {
   const { form, setForm } = props;
   const custom = customPeriodSeconds(form.customCount, form.customUnit, props.testnet);
   const customHint = custom.ok
-    ? `One swap at most every ${describePeriod(custom.seconds)}.`
+    ? // Through the string table (slice p29-P); periodText is the engine's describePeriod in English.
+      t('dca.customPeriod.oneSwapEvery', { period: periodText(custom.seconds) })
     : form.customCount.trim() === ''
-      ? `From ${describePeriod(subscriptionMinPeriodSeconds(props.testnet))} to ${describePeriod(SUBSCRIPTION_MAX_PERIOD_SECONDS)}.`
+      ? t('sessions.customPeriod.fromMinToMax', { min: periodText(subscriptionMinPeriodSeconds(props.testnet)), max: periodText(SUBSCRIPTION_MAX_PERIOD_SECONDS) })
       : custom.error;
   const fundingWarning = dcaSetupFundingWarning({
     maxFeePerGas: props.feeFacts.maxFeePerGas,

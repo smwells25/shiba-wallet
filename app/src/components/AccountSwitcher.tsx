@@ -41,7 +41,7 @@ import {
   switcherListOverflows,
 } from '../wallet/watch-only';
 import { T } from '../i18n/T';
-import { localize, tx } from '../i18n/index';
+import { localize, t, tx } from '../i18n/index';
 
 /**
  * Home-screen account switcher (phase 6 item 3): a header row showing the
@@ -274,8 +274,10 @@ export function AccountSwitcher({ onManage, onImportKey }: { onManage: () => voi
                   // the selected state is spoken from accessibilityState, so
                   // the visible ✓ is not read again, and addresses are spoken
                   // in the short form the row shows.
+                  // The watch-only row's words through the string table (slice p29-P); the name stays as the wallet
+                  // builds it (its " (watch-only)" decoration is English, see wallet/account-ids.ts).
                   {...(item.watchOnly
-                    ? { accessibilityLabel: `${item.name}, watch-only, ${item.evmAddress ? spokenShortAddress(item.evmAddress) : 'unknown address'}` }
+                    ? { accessibilityLabel: t('switcher.spoken.watchOnlyRow', { name: item.name, address: item.evmAddress ? spokenShortAddress(item.evmAddress) : tx('unknown address') }) }
                     : item.multisig
                       ? { accessibilityLabel: multisigSwitcherA11yLabel(item) }
                       : { accessibilityLabel: switcherRowSpokenLabel(item) })}

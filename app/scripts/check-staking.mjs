@@ -71,6 +71,7 @@ import {
 } from '../src/wallet/staking.ts';
 import { GasEstimateRevertError, describeSendError, sendEvm } from '../src/wallet/send.ts';
 import { describeAssetChanges } from '../src/wallet/simulation.ts';
+import { translateIn } from '../src/i18n/index.ts';
 import { createAaClientFromConfig, sendAa } from '../src/wallet/aa.ts';
 import { featureReadiness, isFeatureAllowed, isTestNetwork } from '../src/config/readiness.ts';
 import { isBuiltInEvmChain, setCustomEvmProfiles } from '../src/config/evm-chain.ts';
@@ -1132,7 +1133,10 @@ console.log('\ncheck-staking: pass p20c finding 6 (what TalkBack says on the Sta
   // Phase 23 item 8: the source line comes from the string table ("Source: {source}, read {read}.").
   const viewsOk = (src) =>
     src.includes("accessibilityLabel={`${t('staking.source', { source: statement.source, read: statement.read })} ${spokenSiteName(statement.url)}`}") &&
-    src.includes('`${spokenTokenName(symbol, stakingTokenName(symbol))}: ${hidden ? \'amount hidden\' : exact18(amount)}${sub ? `. ${sub}` : \'\'}`') &&
+    // Slice p29-P: "amount hidden" comes from the string table (activity.amountHidden); its English is the text pinned
+    // here before.
+    src.includes('`${spokenTokenName(symbol, stakingTokenName(symbol))}: ${hidden ? tx(\'amount hidden\') : exact18(amount)}${sub ? `. ${sub}` : \'\'}`') &&
+    translateIn('en', 'activity.amountHidden') === 'amount hidden' &&
     src.includes('<Row key={l.label} label={l.label} value={l.value} sub={l.sub ?? null} spoken={l.spoken} theme={theme} />') &&
     src.includes('accessibilityLabel={withShortAddresses(holderLine)}');
   check('StakingViews: balance rows read as one sentence with the full token name; the source link and holder line as above (source)', viewsOk(views));

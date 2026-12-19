@@ -3,9 +3,10 @@ import { formatAssetId } from '@shiba-wallet/core';
 import { parseDecimal, type PriceQuote } from '@shiba-wallet/prices';
 // Explicit .ts extensions: scripts/check-portfolio.mjs loads this module under
 // Node's type stripping, which resolves relative specifiers literally.
-import { nativePriceAssetId, staleNoteFor, describeAge, tokenPriceAssetId } from './prices.ts';
+import { nativePriceAssetId, staleNoteFor, tokenPriceAssetId } from './prices.ts';
 import { formatBalanceDisplay, groupThousands, spokenAmount } from './balances.ts';
 import { maskAmount } from '../config/prefs.ts';
+import { t } from '../i18n/index.ts';
 
 /**
  * The unified portfolio (phase 20 item 1, feature 96): net worth across the
@@ -138,14 +139,21 @@ export function formatMoney(m: Money, options: { hidden: boolean; signed?: boole
   return `${sign}$${centsText(cents)}`;
 }
 
-/** The spoken form: "1,234.57 US dollars", "less than one cent", "hidden". */
+/**
+ * The spoken form: "1,234.57 US dollars", "less than one cent", "hidden". Spoken on the Portfolio screen only; through
+ * the string table (slice p29-P), in English exactly the words built here before. The figure itself never goes
+ * through the table.
+ */
 export function spokenMoney(m: Money, options: { hidden: boolean; signed?: boolean }): string {
-  if (options.hidden) return 'hidden';
+  if (options.hidden) return t('home.deposit.hidden');
   const cents = moneyCents(m);
   const negative = m.n < 0n;
-  const prefix = options.signed && m.n !== 0n ? (negative ? 'minus ' : 'plus ') : negative ? 'minus ' : '';
-  if (cents === 0n && m.n !== 0n) return `${prefix}less than one cent`;
-  return `${prefix}${centsText(cents)} US dollars`;
+  const sign = options.signed && m.n !== 0n ? (negative ? 'minus' : 'plus') : negative ? 'minus' : null;
+  const core =
+    cents === 0n && m.n !== 0n ? t('portfolio.spoken.underOneCent') : t('portfolio.spoken.usDollarAmount', { amount: centsText(cents) });
+  if (sign === 'minus') return t('portfolio.spoken.minusAmount', { amount: core });
+  if (sign === 'plus') return t('portfolio.spoken.plusAmount', { amount: core });
+  return core;
 }
 
 // ---------------------------------------------------------------------------
@@ -624,12 +632,8 @@ export const PORTFOLIO_TITLE = 'Portfolio';
 
 /** What is counted (the network name of the active EVM profile is filled in). */
 export function portfolioCountedNote(evmLabel: string): string {
-  return (
-    `Counted: the native coins of ${evmLabel}, Bitcoin, Dogecoin and Solana, and the tokens you track on ${evmLabel}, ` +
-    'for every account this wallet holds a key for (hidden accounts included), each account’s smart account on ' +
-    `${evmLabel}, and your multi-signature accounts recorded for ${evmLabel}. Multi-signature accounts are counted in ` +
-    'full, although their co-signers share control of them.'
-  );
+  // Through the string table (slice p29-P); in English exactly the sentence built here before.
+  return t('portfolio.note.countedAssets', { network: evmLabel });
 }
 
 export const PORTFOLIO_NOT_COUNTED_NOTE =
@@ -656,41 +660,39 @@ export const PORTFOLIO_WATCHED_NOTE =
   'Watched addresses are other people’s or your own addresses this wallet holds no key for. Their total is shown ' +
   'only here and is never added to your net worth.';
 
-/** The "not complete" lines under the total, each only when it applies. */
+/**
+ * The "not complete" lines under the total, each only when it applies. Shown on the Portfolio screen only; through the
+ * string table (slice p29-P), in English exactly the lines built here before. Names and symbols go in as they are.
+ */
 export function portfolioGapLines(summary: PortfolioSummary, plan: PortfolioPlan): string[] {
   const out: string[] = [];
   if (plan.notRead.length > 0) {
-    out.push(
-      `${plural(plan.notRead.length, 'balance was', 'balances were')} not read, to keep this screen’s network ` +
-        `requests bounded (at most ${PORTFOLIO_MAX_READS} per refresh); ${plan.notRead.length === 1 ? 'it is' : 'they are'} not counted.`,
-    );
+    const count = plan.notRead.length;
+    out.push(t(count === 1 ? 'portfolio.gap.notReadOne' : 'portfolio.gap.notReadMany', { count, max: PORTFOLIO_MAX_READS }));
   }
   if (summary.failedReads > 0) {
-    out.push(`${plural(summary.failedReads, 'balance', 'balances')} could not be read and ${summary.failedReads === 1 ? 'is' : 'are'} not counted. Pull down to try again.`);
+    const count = summary.failedReads;
+    out.push(t(count === 1 ? 'portfolio.gap.failedReadOne' : 'portfolio.gap.failedReadsMany', { count }));
   }
   if (summary.unavailableReads > 0) {
-    out.push(
-      `${plural(summary.unavailableReads, 'balance', 'balances')} could not be read because no endpoint is configured for ` +
-        `${summary.unavailableReads === 1 ? 'its network' : 'their network'} (for example Dogecoin, Settings → Network endpoints); not counted.`,
-    );
+    const count = summary.unavailableReads;
+    out.push(t(count === 1 ? 'portfolio.gap.noEndpointOne' : 'portfolio.gap.noEndpointMany', { count }));
   }
   if (summary.unpricedSymbols.length > 0) {
-    out.push(`No price from CoinGecko for ${listText(summary.unpricedSymbols)}; not counted.`);
+    out.push(t('portfolio.gap.noPriceFor', { list: shownList(summary.unpricedSymbols) }));
   }
   if (summary.testSymbols.length > 0) {
-    out.push(`${listText(summary.testSymbols)} ${summary.testSymbols.length === 1 ? 'is a test-network asset' : 'are test-network assets'}: test, no value.`);
+    out.push(t(summary.testSymbols.length === 1 ? 'portfolio.gap.testAssetOne' : 'portfolio.gap.testAssetsMany', { list: shownList(summary.testSymbols) }));
   }
   if (plan.missingOtherAddresses.length > 0) {
-    out.push(
-      `The Bitcoin, Dogecoin and Solana addresses of ${listText(plan.missingOtherAddresses)} are not known on this phone ` +
-        'yet, so they were not read. Make the account active once on the Home screen to add them.',
-    );
+    out.push(t('portfolio.gap.otherAddressesUnknown', { list: shownList(plan.missingOtherAddresses) }));
   }
   if (plan.otherNetworkMultisigs.length > 0) {
-    out.push(`${listText(plan.otherNetworkMultisigs)} ${plan.otherNetworkMultisigs.length === 1 ? 'is' : 'are'} recorded for another network and ${plan.otherNetworkMultisigs.length === 1 ? 'was' : 'were'} not read.`);
+    const list = shownList(plan.otherNetworkMultisigs);
+    out.push(t(plan.otherNetworkMultisigs.length === 1 ? 'portfolio.gap.otherNetworkOne' : 'portfolio.gap.otherNetworkMany', { list }));
   }
   if (plan.missingEvmAddresses.length > 0) {
-    out.push(`The Ethereum address of ${listText(plan.missingEvmAddresses)} is not known yet, so it was not read.`);
+    out.push(t('portfolio.gap.evmAddressUnknown', { list: shownList(plan.missingEvmAddresses) }));
   }
   return out;
 }
@@ -699,8 +701,32 @@ export function portfolioGapLines(summary: PortfolioSummary, plan: PortfolioPlan
 export function portfolioPriceSourceLine(summary: Pick<PortfolioSummary, 'oldestPriceMs'>, nowMs: number): string | null {
   if (summary.oldestPriceMs === null) return null;
   const age = Math.max(0, nowMs - summary.oldestPriceMs);
-  const when = age < 60_000 ? 'less than a minute ago' : describeAge(age);
-  return `Prices: CoinGecko, in US dollars; the oldest price used is from ${when}. Indicative market prices, not what a sale would fetch.`;
+  // Through the string table (slice p29-P); in English exactly the line built here before.
+  const when = age < 60_000 ? t('insights.age.justNow') : shownAge(age);
+  return t('portfolio.note.priceSourceAge', { age: when });
+}
+
+/**
+ * prices.ts describeAge ("12 min ago", "3 h ago", "2 days ago") through the string table, for this screen's lines only
+ * (slice p29-P; the same entries as price-alerts.ts alertAgeText, in English exactly describeAge). describeAge itself
+ * stays English: the gains report and the stored fired-alert text use it.
+ */
+function shownAge(ageMs: number): string {
+  const minutes = Math.max(1, Math.floor(ageMs / 60_000));
+  if (minutes < 60) return t('activity.time.minAgo', { count: minutes });
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return t('activity.time.hoursAgo', { count: hours });
+  return t('priceAlerts.age.daysAgo', { count: Math.floor(hours / 24) });
+}
+
+/**
+ * prices.ts staleNoteFor through the string table, for this screen's spoken labels only (slice p29-P; in English
+ * exactly staleNoteFor). staleNoteFor itself stays English: the gains report puts it into its CSV.
+ */
+function shownStaleNote(quote: PriceQuote, nowMs: number): string | null {
+  if (staleNoteFor(quote, nowMs) === null) return null;
+  const basis = quote.updatedAtMs ?? quote.fetchedAtMs;
+  return basis === undefined ? t('portfolio.spoken.priceMaybeOutdated') : t('portfolio.spoken.priceFromAge', { age: shownAge(Math.max(0, nowMs - basis)) });
 }
 
 /** The amount display of one holding or total ("0.5 ETH", "••••"). */
@@ -710,8 +736,9 @@ export function amountText(amount: bigint, decimals: number, symbol: string, hid
 
 /** The value display of one holding or total. */
 export function valueText(status: ValueStatus, value: Money | null, hidden: boolean): string {
-  if (status === 'test') return 'test, no value';
-  if (status === 'no-price' || !value) return 'no price';
+  // Through the string table (slice p29-P); in English exactly the words returned here before.
+  if (status === 'test') return t('portfolio.value.testNoValue');
+  if (status === 'no-price' || !value) return t('portfolio.value.noPriceKnown');
   return `≈ ${formatMoney(value, { hidden })}`;
 }
 
@@ -730,22 +757,29 @@ export function holdingSpokenLabel(args: {
   // A test asset has no value and an unpriced one no price, so Hide amounts
   // hides only their amount: "value hidden" would suggest a value exists
   // (pass p20b finding 11). Neither says anything about the holdings.
+  // Through the string table (slice p29-P); in English exactly the label built here before. The label, amount and
+  // symbol go in as they are.
   const value =
     args.status === 'test'
-      ? 'test asset, no value'
+      ? t('portfolio.spoken.testAssetNoValue')
       : args.status === 'no-price' || !args.value
-        ? 'no price'
+        ? t('portfolio.value.noPriceKnown')
         : args.hidden
-          ? 'value hidden'
-          : `about ${spokenMoney(args.value, { hidden: false })}`;
-  if (args.hidden) return `${args.label}: ${args.symbol}, amount hidden, ${value}`;
-  const amount = `${spokenAmount(formatBalanceDisplay(args.amount, args.decimals))} ${args.symbol}`;
-  const stale = args.quote ? staleNoteFor(args.quote, args.nowMs) : null;
+          ? t('portfolio.spoken.valueHiddenWord')
+          : t('portfolio.spoken.aboutAmount', { amount: spokenMoney(args.value, { hidden: false }) });
+  if (args.hidden) return t('portfolio.spoken.amountHiddenRow', { label: args.label, symbol: args.symbol, value });
+  const display = formatBalanceDisplay(args.amount, args.decimals);
+  // balances.ts spokenAmount ("less than 0.000001") with its words through the table.
+  const spoken = spokenAmount(display) === display ? display : t('portfolio.spoken.lessThanAmount', { amount: display.slice(2) });
+  const amount = `${spoken} ${args.symbol}`;
+  const stale = args.quote ? shownStaleNote(args.quote, args.nowMs) : null;
   return `${args.label}: ${amount}, ${value}${stale ? `, ${stale}` : ''}`;
 }
 
-function plural(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
+/** "A", "A and B", "A, B and C" with the conjunction through the string table (common.and); in English exactly listText. */
+function shownList(items: readonly string[]): string {
+  if (items.length <= 1) return items[0] ?? '';
+  return `${items.slice(0, -1).join(', ')} ${t('common.and')} ${items[items.length - 1]!}`;
 }
 
 /** "A", "A and B", "A, B and C". */

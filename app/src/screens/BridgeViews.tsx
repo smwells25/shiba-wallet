@@ -38,23 +38,25 @@ export interface ProviderRowQuote {
 
 /** The three parts of a trust statement, labelled, verbatim. */
 export function TrustStatementCard({ trust, theme, title }: { trust: BridgeTrustStatement; theme: Theme; title: string }) {
-  // The labels through the string table (phase 23 item 8, third pass); the
-  // trust statement itself is the engine's, verbatim.
+  // The labels through the string table (phase 23 item 8, third pass). The
+  // trust statement is the engine's, verbatim in English; since slice p29-P a
+  // statement that is exactly one of the engine's constants is shown through
+  // its table entry (check-i18n proves each entry equals the constant).
   useI18n();
   return (
     <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
       <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>{title}</Text>
       <Text style={[styles.body, { color: theme.text }]}>
         <Text style={styles.strong}>{tx('Who verifies:')} </Text>
-        {trust.verification}
+        {localize(trust.verification)}
       </Text>
       <Text style={[styles.body, { color: theme.text }]}>
         <Text style={styles.strong}>{tx('Who controls:')} </Text>
-        {trust.control}
+        {localize(trust.control)}
       </Text>
       <Text style={[styles.body, { color: theme.text }]}>
         <Text style={styles.strong}>{tx('If it does not arrive:')} </Text>
-        {trust.refundRule}
+        {localize(trust.refundRule)}
       </Text>
     </View>
   );
@@ -181,15 +183,15 @@ export function ProviderRadioRow({
         {row.note ? <Text accessible style={[styles.body, { color: theme.textMuted }]}>{localize(row.note)}</Text> : null}
         <Text accessible style={[styles.body, { color: theme.text }]}>
           <Text style={styles.strong}>{tx('Who verifies:')} </Text>
-          {row.trust.verification}
+          {localize(row.trust.verification)}
         </Text>
         <Text accessible style={[styles.body, { color: theme.text }]}>
           <Text style={styles.strong}>{tx('Who controls:')} </Text>
-          {row.trust.control}
+          {localize(row.trust.control)}
         </Text>
         <Text accessible style={[styles.body, { color: theme.text }]}>
           <Text style={styles.strong}>{tx('If it does not arrive:')} </Text>
-          {row.trust.refundRule}
+          {localize(row.trust.refundRule)}
         </Text>
         {row.selectable ? (
           quote ? (

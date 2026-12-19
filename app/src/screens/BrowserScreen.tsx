@@ -32,7 +32,7 @@ import {
 } from '../wallet/browser-sites';
 import { buildProviderScript, deliverToPageScript, uuidV4FromBytes } from '../wallet/browser-provider-script';
 import { browserBarConnection, browserTopicFor } from '../wallet/browser-bridge';
-import { t, tx } from '../i18n/index';
+import { localize, t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
 
@@ -166,8 +166,9 @@ export function BrowserScreen({ navigation, route }: Props) {
             <Text accessibilityLabel={spokenSiteName(s.origin)} style={[styles.cardLine, { color: theme.textMuted }]}>
               {s.origin}
             </Text>
-            <Text style={[styles.cardLine, { color: theme.text }]}>{s.description}</Text>
-            <Text style={[styles.cardLine, { color: theme.textMuted }]}>{t('browser.site.reason', { reason: s.reason })}</Text>
+            {/* The site's description and reason through the string table (slice p29-P); the list itself stays English. */}
+            <Text style={[styles.cardLine, { color: theme.text }]}>{localize(s.description)}</Text>
+            <Text style={[styles.cardLine, { color: theme.textMuted }]}>{t('browser.site.reason', { reason: localize(s.reason) })}</Text>
             {served ? (
               <Text style={[styles.cardLine, { color: theme.text }]}>
                 {t('browser.site.connected', { account: label ? accountLabel(label, served) : served })}

@@ -192,7 +192,8 @@ export function stakingSuccessBalanceNote(p: { smartAccount: boolean; stethTrack
  * regular account's (phase 18 emulator finding 7).
  */
 export function stakingBalancesHolderLine(smartAccount: boolean, address: string): string {
-  return smartAccount ? `Balances of your smart account ${address}` : `Balances of your regular account ${address}`;
+  // Shown on the Staking screen only; through the string table (slice p29-P), in English exactly the lines before.
+  return smartAccount ? t('staking.holder.smartAccountLine', { address }) : t('staking.holder.regularAccountLine', { address });
 }
 
 /** Why the smart account is not offered on Hoodi (docs/STAKING.md section 8, read 2026-10-10). */

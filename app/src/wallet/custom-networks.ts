@@ -261,6 +261,15 @@ export function joinList(items: readonly string[], conjunction: 'and' | 'or'): s
 }
 
 /**
+ * The test networks' names joined for a screen ("A, B or C", the conjunction through the string table): Settings →
+ * WalletConnect (slice p29-P). In English exactly walletconnect.ts testNetworkLabelsOr, which stays English because a
+ * dApp receives it in a rejection message.
+ */
+export function testNetworkLabelsShown(profiles: readonly EvmChainProfile[] = EVM_TEST_PROFILES): string {
+  return joinList(profiles.map((p) => p.label), 'or');
+}
+
+/**
  * Settings → Developer: what the test-network choice does, built from the
  * test profiles (config/evm-chain.ts) so a new profile is described without
  * editing this text, and nothing here assumes how many test networks exist.

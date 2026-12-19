@@ -25,6 +25,7 @@ import {
 } from '@shiba-wallet/chains-solana';
 import { EVM_MAINNET, allEvmProfiles, evmProfileByCaip2, evmProfileFor, isBuiltInEvmChain } from '../config/evm-chain.ts';
 import { loadPrefs } from '../config/prefs.ts';
+import { t } from '../i18n/index.ts';
 
 /**
  * The user's tracked ERC-20 token lists, ONE PER EVM CHAIN (phase 13 item
@@ -591,10 +592,12 @@ export function knownTokensForChain(chainCaip2: string): FungibleAsset[] {
  * finding 7: OP Sepolia's text named EURC, which does not exist there.
  */
 export function testNetworkTokenValueSentence(chainCaip2: string): string {
-  const symbols = knownTokensForChain(chainCaip2).map((t) => t.symbol);
-  if (symbols.length === 0) return 'This is a test network: its tokens have no value.';
-  const list = symbols.length > 1 ? `${symbols.slice(0, -1).join(', ')} and ${symbols[symbols.length - 1]!}` : symbols[0]!;
-  return `This is a test network: its tokens (such as test ${list}) have no value.`;
+  // Shown on the Tokens screen only; through the string table (slice p29-P), in English exactly the sentences built
+  // here before. The symbols go in as they are.
+  const symbols = knownTokensForChain(chainCaip2).map((token) => token.symbol);
+  if (symbols.length === 0) return t('tokens.testnet.noValueAtAll');
+  const list = symbols.length > 1 ? `${symbols.slice(0, -1).join(', ')} ${t('common.and')} ${symbols[symbols.length - 1]!}` : symbols[0]!;
+  return t('tokens.testnet.noValueExamples', { list });
 }
 
 /** The known liquid-staking tokens on one CAIP-2 chain (KNOWN_STAKING_TOKENS; empty elsewhere). */

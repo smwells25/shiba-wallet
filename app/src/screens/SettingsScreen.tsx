@@ -64,6 +64,7 @@ import {
   resetCustomNetworks,
   supersededCustomNetworkNote,
   testNetworkTickNote,
+  testNetworkLabelsShown,
   supersededCustomNetworks,
   type CustomNetworkRecord,
 } from '../wallet/custom-networks';
@@ -124,7 +125,6 @@ import {
   clearWcProjectId,
   getWcProjectIdSetting,
   setWcProjectId,
-  testNetworkLabelsOr,
   wcProjectIdStatusLine,
   type WcProjectIdSetting,
 } from '../wallet/walletconnect';
@@ -2753,7 +2753,7 @@ export function SettingsScreen({ navigation, route }: Props) {
       <View style={styles.section}>
         <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>WalletConnect</T></Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          {`${t('settings.wc.intro', { mainnet: EVM_MAINNET.label, testNetworks: testNetworkLabelsOr() })} `}
+          {`${t('settings.wc.intro', { mainnet: EVM_MAINNET.label, testNetworks: testNetworkLabelsShown() })} `}
           <T>
           Requires a relay project id — create one for free at
           dashboard.reown.com. The id is public app configuration, not a

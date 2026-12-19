@@ -506,9 +506,11 @@ export function multisigSignerHint(label: string, signerName: string | null, sig
  * the one the gallery always showed.
  */
 export function nftsOwnerSentence(account: { watchOnly: boolean; multisig?: boolean }, address: string): string {
-  if (account.watchOnly) return `Shows the NFTs held by the watched address, ${address}.`;
-  if (account.multisig === true) return `Shows the NFTs held by this multi-signature account's address, ${address}.`;
-  return `Shows the NFTs held by this account's regular address, ${address}.`;
+  // Shown on the NFTs screen only; through the string table (slice p29-P), in English exactly the sentences returned
+  // here before.
+  if (account.watchOnly) return t('nfts.owner.watchedAddress', { address });
+  if (account.multisig === true) return t('nfts.owner.multisigAddress', { address });
+  return t('nfts.owner.regularAddress', { address });
 }
 
 /** Home's footer for a multisig account. */

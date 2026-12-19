@@ -17,6 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as P from '../src/wallet/portfolio.ts';
 import { USDC_MAINNET } from '../src/wallet/erc20.ts';
 import { KNOWN_TEST_NETWORK_TOKENS } from '../src/wallet/tokens.ts';
+import { translateIn } from '../src/i18n/index.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 let passed = 0;
@@ -287,9 +288,12 @@ console.log('check-portfolio: masked amounts are never spoken as bullets (phase 
   const GROUP = 'accessibilityLabel={`${group.label}: ${spokenMoney(group.value, { hidden })}${extra}`}';
   const ACCOUNT = '<View accessible accessibilityLabel={`${group.label}: ${spokenMoney(group.value, { hidden })}`}>';
   const HOLDING = /style=\{styles\.holding\}\s+accessible\s+accessibilityLabel=\{holdingSpokenLabel\(/;
-  const TOTAL = /accessible\s+accessibilityLabel=\{\s+summary\s+\? `Net worth: \$\{spokenMoney\(summary\.netWorth, \{ hidden: hideAmounts \}\)\}/;
-  const WATCHED = 'accessibilityLabel={`Watched total, not your funds: ${spokenMoney(summary.watchedTotal, { hidden: hideAmounts })}`}';
-  const pin = (src) => src.includes(ROW) && src.includes(GROUP) && src.includes(ACCOUNT) && HOLDING.test(src) && TOTAL.test(src) && src.includes(WATCHED);
+  // Slice p29-P: the total's and the watched total's labels come from the string table (in English exactly the labels
+  // pinned here before: "Net worth: …", "Watched total, not your funds: …"); the figure is still spokenMoney's words.
+  const TOTAL = /accessible\s+accessibilityLabel=\{\s+summary\s+\? `\$\{t\('portfolio\.spoken\.netWorthAmount', \{ amount: spokenMoney\(summary\.netWorth, \{ hidden: hideAmounts \}\) \}\)\}/;
+  const WATCHED = "accessibilityLabel={t('portfolio.spoken.watchedTotalAmount', { amount: spokenMoney(summary.watchedTotal, { hidden: hideAmounts }) })}";
+  const pin = (src) => src.includes(ROW) && src.includes(GROUP) && src.includes(ACCOUNT) && HOLDING.test(src) && TOTAL.test(src) && src.includes(WATCHED) &&
+    translateIn('en', 'portfolio.spoken.netWorthAmount') === 'Net worth: {amount}' && translateIn('en', 'portfolio.spoken.watchedTotalAmount') === 'Watched total, not your funds: {amount}';
   check('every masked figure on the Portfolio screen sits in an accessible View labelled in words (source)', pin(screen));
   check('…mutant caught: an asset row no longer one element', !pin(screen.replace(ROW, "style={[styles.row, { backgroundColor: theme.card, borderColor: theme.border }]}>")));
   check('…mutant caught: a holding row no longer one element', !pin(screen.replace(/style=\{styles\.holding\}\s+accessible\s+/, 'style={styles.holding}\n            ')));
@@ -325,7 +329,8 @@ async function importMutant(from, to) {
   const tres = new Map(tplan.tasks.map((t) => [t.key, ok(5n, t.asset.decimals, t.asset.networkChainId)]));
   const s2 = m2.computePortfolio({ plan: tplan, results: tres, quotes: new Map() });
   check('mutant (test guard removed) is caught: test ETH no longer reads "test"', !s2.byAsset.some((a) => a.status === 'test'));
-  const mHidden = await importMutant("  if (args.hidden) return `${args.label}: ${args.symbol}, amount hidden, ${value}`;", "  if (args.hidden) return `${args.label}: ${args.symbol}, amount hidden, value hidden`;");
+  // Slice p29-P: the row is built through the string table; the mutant passes "value hidden" for every asset as before.
+  const mHidden = await importMutant("  if (args.hidden) return t('portfolio.spoken.amountHiddenRow', { label: args.label, symbol: args.symbol, value });", "  if (args.hidden) return t('portfolio.spoken.amountHiddenRow', { label: args.label, symbol: args.symbol, value: 'value hidden' });");
   check('mutant (the old "amount hidden, value hidden" for every asset) is caught',
     mHidden.holdingSpokenLabel({ label: 'A', amount: 1n, decimals: 0, symbol: 'USDC', status: 'test', value: null, quote: null, hidden: true, nowMs: 0 }) === 'A: USDC, amount hidden, value hidden');
   // 3. A rounding per holding instead of exact sums: the aggregate drifts from the parts.

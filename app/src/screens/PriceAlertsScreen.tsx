@@ -280,7 +280,7 @@ function WatchRow({
 }) {
   const theme = useTheme();
   const fieldLabel = useFieldLabels();
-  const priceField = fieldLabel('price', `Alert price for ${asset.symbol} (US dollars)`);
+  const priceField = fieldLabel('price', t('priceAlerts.field.alertPriceFor', { symbol: asset.symbol }));
   const [direction, setDirection] = useState<AlertDirection>('above');
   const [text, setText] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
@@ -346,7 +346,7 @@ function WatchRow({
           setFormError(null);
         }}
         editable={!disabled}
-        placeholder="For example 3000"
+        placeholder={tx('For example 3000')}
         placeholderTextColor={theme.textMuted}
         keyboardType="decimal-pad"
         style={[styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.background }]}

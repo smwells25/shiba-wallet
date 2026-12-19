@@ -2132,7 +2132,9 @@ console.log('check-multisig: pass p20c (TalkBack and dark mode) findings 5, 9 an
   const sw = read('src/components/AccountSwitcher.tsx');
   const rowsOk = (src) =>
     src.includes(': { accessibilityLabel: switcherRowSpokenLabel(item) })}') &&
-    src.includes("accessibilityLabel: `${item.name}, watch-only, ${item.evmAddress ? spokenShortAddress(item.evmAddress) : 'unknown address'}`") &&
+    // Slice p29-P: the watch-only row's words come from the string table; its English is the label pinned here before.
+    src.includes("accessibilityLabel: t('switcher.spoken.watchOnlyRow', { name: item.name, address: item.evmAddress ? spokenShortAddress(item.evmAddress) : tx('unknown address') })") &&
+    EN_TABLE['switcher.spoken.watchOnlyRow'] === '{name}, watch-only, {address}' && EN_TABLE['accounts.unknownAddress'] === 'unknown address' &&
     /<Text\s+importantForAccessibility="no"\s+accessibilityElementsHidden\s+style=\{\[styles\.check, \{ color: theme\.accent \}\]\}\s*>\s*✓\s*<\/Text>/.test(src) &&
     src.includes('{SWITCHER_IMPORTED_LINE}');
   check('…the switcher labels every row, speaks the watch-only address short and hides the ✓ (selected comes from accessibilityState) (source)', rowsOk(sw));

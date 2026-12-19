@@ -5,7 +5,7 @@ import type { Theme } from '../theme';
 import { WarningBox } from '../components';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
-import { t, tx } from '../i18n/index';
+import { localize, t, tx } from '../i18n/index';
 import { maskedSpokenProps, spokenSiteName, spokenTokenName, withShortAddresses } from '../a11y';
 import { stakingTokenName } from '../wallet/tokens';
 import { formatUnits } from '../wallet/balances';
@@ -101,7 +101,9 @@ export function QuotedStatementCard({ statement, theme }: { statement: QuotedSta
   useI18n();
   return (
     <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-      <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>{statement.intro}</Text>
+      {/* The wallet's own framing line through the string table (slice p29-P). The quoted sentences and the source's
+          title are the protocol's own words and stay verbatim in English. */}
+      <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>{localize(statement.intro)}</Text>
       {statement.sentences.map((s) => (
         <Text key={s} style={[styles.quote, { color: theme.text, borderColor: theme.border }]}>
           “{s}”
@@ -142,18 +144,19 @@ export function StakingBalancesCard({
   // What a screen reader says for a balance row: the token's full name with
   // its symbol ("Liquid staked Ether 2.0 (stETH)"), the amount, the note.
   const say = (amount: bigint, symbol: string, sub: string | null) =>
-    `${spokenTokenName(symbol, stakingTokenName(symbol))}: ${hidden ? 'amount hidden' : exact18(amount)}${sub ? `. ${sub}` : ''}`;
+    `${spokenTokenName(symbol, stakingTokenName(symbol))}: ${hidden ? tx('amount hidden') : exact18(amount)}${sub ? `. ${sub}` : ''}`;
   const lines: { label: string; value: string; sub?: string | null; spoken: string }[] = [];
   if (balances.lido) {
-    const stSub = 'Rebasing: the balance changes when Lido’s oracle reports.';
+    // The balance rows' notes through the string table (slice p29-P); in English exactly the notes before.
+    const stSub = tx('Rebasing: the balance changes when Lido’s oracle reports.');
     lines.push({ label: 'stETH', value: show(balances.lido.stETH, 'stETH'), sub: stSub, spoken: say(balances.lido.stETH, 'stETH', stSub) });
-    const wstSub = balances.lido.wstETH > 0n && !hidden ? `Worth ${exact18(balances.lido.wstETHInStETH)} stETH at Lido’s rate now.` : null;
+    const wstSub = balances.lido.wstETH > 0n && !hidden ? t('staking.balance.worthAtLidoRate', { amount: exact18(balances.lido.wstETHInStETH) }) : null;
     lines.push({ label: 'wstETH', value: show(balances.lido.wstETH, 'wstETH'), sub: wstSub, spoken: say(balances.lido.wstETH, 'wstETH', wstSub) });
   }
   if (balances.rETH !== null) {
     const rSub =
       balances.rETH > 0n && balances.rethEthValue !== null && !hidden
-        ? `Worth ${exact18(balances.rethEthValue)} ${nativeSymbol} at Rocket Pool’s rate now.`
+        ? t('staking.balance.worthAtRocketRate', { amount: exact18(balances.rethEthValue), symbol: nativeSymbol })
         : null;
     lines.push({ label: 'rETH', value: show(balances.rETH, 'rETH'), sub: rSub, spoken: say(balances.rETH, 'rETH', rSub) });
   }

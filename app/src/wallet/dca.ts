@@ -289,18 +289,18 @@ function usdc(units: bigint): string {
  * ~7M-gas / ~0.008 ETH install and the ~0.012 ETH needed to be estimated).
  */
 export function dcaSetupCostNote(maxFeePerGas: bigint | null, nativeSymbol: string): string {
-  const recorded =
-    'Setting up a recurring swap is expensive on Sepolia since its Glamsterdam upgrade, because the set-up writes ' +
-    'seven call rules into fresh storage. The one set up on 2026-10-11 used 7,015,028 gas (about 0.0081 ETH at ' +
-    'about 1.155 gwei), and the bundler refused even to estimate it until the smart account held about 0.012 ETH ' +
-    '(balance plus EntryPoint deposit).';
+  // Through the string table (slice p29-P); in English exactly the sentences built here before. The recorded
+  // figures, today's fee and the amounts go in as they are.
+  const recorded = t('dca.setupCost.recordedFigures');
   if (maxFeePerGas === null || maxFeePerGas <= 0n) return recorded;
-  return (
-    `${recorded} At the fee this wallet signs at today (${gweiText(maxFeePerGas)} per gas), ` +
-    `${thousands(DCA_INSTALL_GAS_RECORDED)} gas is about ${eth(DCA_INSTALL_GAS_RECORDED * maxFeePerGas, nativeSymbol)}, ` +
-    `and the bundler’s reservation of about ${thousands(DCA_ESTIMATE_RESERVATION_GAS)} gas is about ` +
-    `${eth(DCA_ESTIMATE_RESERVATION_GAS * maxFeePerGas, nativeSymbol)}.`
-  );
+  return t('dca.setupCost.atTodaysFee', {
+    recorded,
+    fee: gweiText(maxFeePerGas),
+    gas: thousands(DCA_INSTALL_GAS_RECORDED),
+    cost: eth(DCA_INSTALL_GAS_RECORDED * maxFeePerGas, nativeSymbol),
+    reserve: thousands(DCA_ESTIMATE_RESERVATION_GAS),
+    reserveCost: eth(DCA_ESTIMATE_RESERVATION_GAS * maxFeePerGas, nativeSymbol),
+  });
 }
 
 /** The balance the bundler is likely to require before it estimates the set-up (reservation × signed fee). */
@@ -341,26 +341,15 @@ export const DCA_ESTIMATE_RESERVATION_NOTE =
   'Fund the smart account, then review again.';
 
 export function dcaFeeBudgetHint(nativeSymbol: string): string {
-  return (
-    `Each swap’s network fee is paid by your smart account in ${nativeSymbol}. The budget caps the total on-chain, ` +
-    'including what anyone holding the swap key could spend on fees.'
-  );
+  // Through the string table (slice p29-P); in English exactly the sentence built here before.
+  return t('dca.feeBudget.paidBySmartAccount', { symbol: nativeSymbol });
 }
 
 /** The hint under an unedited fee-budget pre-fill (what it is priced at). */
 export function dcaFeeBudgetSuggestionHint(source: SubscriptionFeeSource | null): string {
-  if (source === 'node') {
-    return (
-      'Suggested from the network node’s current fee, because the bundler’s fee could not be read; the swaps are ' +
-      'signed at the bundler’s fee, which can be much higher. It follows the number of swaps above until you type ' +
-      'your own figure.'
-    );
-  }
-  return (
-    `Suggested from the fee each swap is signed at today (the bundler’s current fee plus ` +
-    `${AA_FEE_FLOOR_HEADROOM_PERCENT}% headroom): ${thousands(DCA_SWAP_GAS_ALLOWANCE)} gas per swap, doubled because ` +
-    'fees move, for the number of swaps above; it follows that number until you type your own figure.'
-  );
+  // Through the string table (slice p29-P); in English exactly the sentences returned here before.
+  if (source === 'node') return t('dca.feeSuggest.fromNodeFee');
+  return t('dca.feeSuggest.fromBundlerFee', { percent: String(AA_FEE_FLOOR_HEADROOM_PERCENT), gas: thousands(DCA_SWAP_GAS_ALLOWANCE) });
 }
 
 /**

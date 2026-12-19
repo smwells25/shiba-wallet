@@ -89,7 +89,8 @@ async function accountInputs(args: {
     }
     out.push({
       key: `${kind}:${a.index}`,
-      name: a.hidden ? `${a.name} (hidden)` : a.name,
+      // The decoration through the string table (slice p29-P); the plan and its labels are this screen's only.
+      name: a.hidden ? t('portfolio.account.hiddenName', { name: a.name }) : a.name,
       kind,
       hidden: a.hidden,
       evmAddress: a.evmAddress,
@@ -267,8 +268,8 @@ export function PortfolioScreen({ navigation }: Props) {
         accessible
         accessibilityLabel={
           summary
-            ? `Net worth: ${spokenMoney(summary.netWorth, { hidden: hideAmounts })}${summary.complete && pending === 0 ? '' : ', not complete'}`
-            : 'Net worth: loading'
+            ? `${t('portfolio.spoken.netWorthAmount', { amount: spokenMoney(summary.netWorth, { hidden: hideAmounts }) })}${summary.complete && pending === 0 ? '' : t('portfolio.spoken.notCompleteTail')}`
+            : t('portfolio.spoken.netWorthLoading')
         }
       >
         <Text style={[styles.totalLabel, { color: theme.textMuted }]}><T>Net worth (US dollars)</T></Text>
@@ -341,7 +342,7 @@ export function PortfolioScreen({ navigation }: Props) {
               <Text style={[styles.hint, { color: theme.textMuted }]}><T>{PORTFOLIO_WATCHED_NOTE}</T></Text>
               <View
                 accessible
-                accessibilityLabel={`Watched total, not your funds: ${spokenMoney(summary.watchedTotal, { hidden: hideAmounts })}`}
+                accessibilityLabel={t('portfolio.spoken.watchedTotalAmount', { amount: spokenMoney(summary.watchedTotal, { hidden: hideAmounts }) })}
               >
                 <Text style={[styles.rowLabel, { color: theme.text }]}>
                   {tx('Watched total (not counted in your net worth):')} {showFiat ? `≈ ${money(summary.watchedTotal)}` : '—'}
@@ -359,7 +360,7 @@ export function PortfolioScreen({ navigation }: Props) {
         <Text style={[styles.hint, { color: theme.textMuted }]}>{portfolioCountedNote(evmChain.label)}</Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}><T>{PORTFOLIO_NOT_COUNTED_NOTE}</T></Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}><T>{PORTFOLIO_ROUNDING_NOTE}</T></Text>
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{PORTFOLIO_READS_NOTE}</Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{PORTFOLIO_READS_NOTE}</T></Text>
       </Section>
 
       <PnlSection
@@ -408,7 +409,7 @@ function Row({ label, amount, value, spoken }: { label: string; amount: string; 
 
 function GroupRow({ group, hidden }: { group: GroupTotal; hidden: boolean }) {
   const theme = useTheme();
-  const extra = group.unvalued > 0 ? ` (${group.unvalued} not valued)` : '';
+  const extra = group.unvalued > 0 ? ` ${t('portfolio.group.notValuedCount', { count: group.unvalued })}` : '';
   return (
     <View
       style={[styles.row, { backgroundColor: theme.card, borderColor: theme.border }]}
@@ -433,7 +434,9 @@ function AccountGroup({ group, hidden, now }: { group: GroupTotal; hidden: boole
         <Text style={[styles.rowAmount, { color: theme.text }]}>≈ {formatMoney(group.value, { hidden })}</Text>
       </View>
       {group.holdings.map((h) => {
-        const where = h.task.holder.role === 'smart' ? 'smart account' : h.task.asset.networkLabel;
+        const where = h.task.holder.role === 'smart' ? tx('smart account') : h.task.asset.networkLabel;
+        // The plan's English label of a smart account ("Account 1’s smart account") through the table (slice p29-P).
+        const holder = h.task.holder.role === 'smart' ? t('handle.renew.ownerSmart', { name: h.task.holder.accountName }) : h.task.holder.label;
         const label = `${h.task.asset.symbol} · ${where}`;
         return (
           <View
@@ -441,7 +444,7 @@ function AccountGroup({ group, hidden, now }: { group: GroupTotal; hidden: boole
             style={styles.holding}
             accessible
             accessibilityLabel={holdingSpokenLabel({
-              label: `${h.task.holder.label}, ${t('portfolio.assetOn', { symbol: h.task.asset.symbol, network: h.task.asset.networkLabel })}`,
+              label: `${holder}, ${t('portfolio.assetOn', { symbol: h.task.asset.symbol, network: h.task.asset.networkLabel })}`,
               amount: h.amount,
               decimals: h.decimals,
               symbol: h.task.asset.symbol,

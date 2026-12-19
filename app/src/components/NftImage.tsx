@@ -3,7 +3,7 @@ import { ActivityIndicator, Image, StyleSheet, Text, View, type ViewStyle } from
 import type { OwnedNft } from '@shiba-wallet/chains-evm';
 import { useTheme } from '../theme';
 import { imageCandidates, loadNftImage, type ImageLoad } from '../wallet/nfts';
-import { tx } from '../i18n/index';
+import { localize, tx } from '../i18n/index';
 import { useI18n } from '../i18n/useI18n';
 
 /**
@@ -123,13 +123,16 @@ export function NftImage({
       />
     );
   }
-  const label = decodeFailed
-    ? 'Image format not supported on this device'
-    : !state.ok && state.reason === 'svg'
-      ? 'SVG image not shown'
-      : !state.ok && state.reason === 'none'
-        ? 'No image'
-        : 'Image unavailable';
+  // The placeholder's words through the string table (slice p29-P); in English exactly these literals.
+  const label = localize(
+    decodeFailed
+      ? 'Image format not supported on this device'
+      : !state.ok && state.reason === 'svg'
+        ? 'SVG image not shown'
+        : !state.ok && state.reason === 'none'
+          ? 'No image'
+          : 'Image unavailable',
+  );
   return (
     <View
       style={[styles.box, { backgroundColor: theme.card, borderColor: theme.border }, style]}

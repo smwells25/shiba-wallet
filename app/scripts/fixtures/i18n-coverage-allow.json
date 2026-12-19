@@ -143,16 +143,6 @@
   ],
   [
    "src/components/AccountSwitcher.tsx",
-   "${item.name}, watch-only, ${item.evmAddress ? spokenShortAddress(item.evmAddress) : 'unknown address'}",
-   "pinned by check-multisig"
-  ],
-  [
-   "src/components/AccountSwitcher.tsx",
-   "unknown address",
-   "pinned by check-multisig"
-  ],
-  [
-   "src/components/AccountSwitcher.tsx",
    "Multisig",
    "pinned by check-multisig"
   ],
@@ -180,36 +170,6 @@
    "src/screens/PortfolioViews.tsx",
    "hidden",
    "pinned by check-pnl"
-  ],
-  [
-   "src/screens/PortfolioScreen.tsx",
-   "Net worth: ${spokenMoney(summary.netWorth, { hidden: hideAmounts })}${summary.complete && pending === 0 ? '' : ', not complete'}",
-   "pinned by check-portfolio"
-  ],
-  [
-   "src/screens/PortfolioScreen.tsx",
-   ", not complete",
-   "pinned by check-portfolio"
-  ],
-  [
-   "src/screens/PortfolioScreen.tsx",
-   "Net worth: loading",
-   "pinned by check-portfolio"
-  ],
-  [
-   "src/screens/PortfolioScreen.tsx",
-   "Watched total, not your funds: ${spokenMoney(summary.watchedTotal, { hidden: hideAmounts })}",
-   "pinned by check-portfolio"
-  ],
-  [
-   "src/screens/PriceAlertsScreen.tsx",
-   "Alert price for ${asset.symbol} (US dollars)",
-   "pinned by check-price-alerts"
-  ],
-  [
-   "src/screens/PriceAlertsScreen.tsx",
-   "For example 3000",
-   "pinned by check-price-alerts"
   ],
   [
    "src/screens/RecoverAccountScreen.tsx",

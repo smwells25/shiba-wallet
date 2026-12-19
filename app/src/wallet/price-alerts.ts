@@ -478,9 +478,15 @@ export function addAlert(
     state: already ? 'tripped' : 'armed',
     createdAt: args.nowMs,
   };
+  // Shown once on the Price alerts screen (never stored); through the string table (slice p29-P), in English exactly
+  // the sentence built here before.
   const note = already
-    ? `${asset.symbol} is already ${args.direction} ${thresholdText(threshold)} (${priceText(fresh.price)} now), so this alert ` +
-      `fires the next time it crosses ${thresholdText(threshold)} after first moving back ${PRICE_ALERT_REARM_PERCENT.toString()}% to the other side.`
+    ? t(args.direction === 'above' ? 'priceAlerts.created.alreadyAbove' : 'priceAlerts.created.alreadyBelow', {
+        symbol: asset.symbol,
+        threshold: thresholdText(threshold),
+        price: priceText(fresh.price),
+        percent: PRICE_ALERT_REARM_PERCENT.toString(),
+      })
     : null;
   return { book: { ...base, alerts: [...base.alerts, alert], nextId: base.nextId + 1 }, result: { alert, note } };
 }

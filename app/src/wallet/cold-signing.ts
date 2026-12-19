@@ -120,11 +120,11 @@ export function acceptColdSignQrScan(scan: ColdSignQrScan | null, data: string):
 
 /** The scanner's progress line between parts. */
 export function coldSignQrProgressLine(received: number, total: number, repeated = false): string {
+  // Shown on the cold-signing scanner only; through the string table (slice p29-P), in English exactly the line built
+  // here before.
   const missing = total - received;
-  return (
-    `${repeated ? 'That part was already read. ' : ''}${received} of ${total} parts read. ` +
-    `Show the next part on the signer and scan it; ${missing} ${missing === 1 ? 'part is' : 'parts are'} still missing.`
-  );
+  const progress = t(missing === 1 ? 'coldSign.qrScan.oneStillMissing' : 'coldSign.qrScan.manyStillMissing', { received, total, missing });
+  return repeated ? `${t('multisig.qr.alreadyRead')} ${progress}` : progress;
 }
 
 /** The caption under one code of a multi-part QR. */
@@ -136,10 +136,8 @@ export function coldSignQrPartCaption(caption: string, index: number, total: num
 
 /** The sentence above a multi-part QR code. */
 export function coldSignQrPagedNote(total: number): string {
-  return (
-    `This is too much for one reliable QR code, so it is shown as ${total} codes. The off-line signer scans ` +
-    'them one at a time; tap Next part after each one is read. The order does not matter.'
-  );
+  // Shown above the codes only; through the string table (slice p29-P), in English exactly the sentence built here.
+  return t('coldSign.qrPaged.tooMuchForOne', { total });
 }
 
 export const COLD_SIGN_QR_TOO_LARGE = 'Too large for QR codes — use Share or Copy instead.';

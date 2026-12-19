@@ -1,6 +1,6 @@
 {
  "base": "c5baff6",
- "about": "The English each migrated string-table entry had in the app at commit c5baff6, before the localisation groundwork (phase 22 item 6). Generated from that checkout: \"literal\" entries were found as a string literal, a folded string concatenation or a JSX text (whitespace collapsed as JSX does) at the places listed; \"template\" entries have their static parts (the text between placeholders) found in that order in a template literal, a string concatenation or a JSX element; \"composite\" entries were assembled from several pieces, described with their place; \"new\" entries did not exist (Settings → Language). scripts/check-i18n.mjs compares app/src/i18n/en.ts with this file. \"changed\" entries are migrated entries whose English was reworded on purpose after the migration: \"before\" is the text at c5baff6 (equal to the entry's own record above), \"en\" the text now, \"why\" the reason; the \"new\" list also holds the ids added since (the Settings → Language note on shared texts and the passphrase forms of the app-lock notes, phase 22 polish). Phase 23 item 8 (the second localisation pass): entries carrying \"base\": \"5cb4601\" were located the same way in the checkout of commit 5cb4601, where the screens they come from stood when they were migrated (the base above applies to every entry without one). Phase 23 item 8 (the third localisation pass): entries carrying \"base\": \"6a1d2bb\" were located the same way in the checkout of commit 6a1d2bb (Bridge, Multisig and the rest of Home). Phase 23 item 8 (the fourth localisation pass): entries carrying \"base\": \"a9998cc\" were located the same way in the checkout of commit a9998cc (the sentences built inside the wallet modules). Phase 23 item 8 (the fifth localisation pass): entries carrying \"base\": \"337c60c\" were located the same way in the checkout of commit 337c60c (the Settings endpoint tag and its fallback note, which the fourth pass had left for the log-window fix). Phase 28 item 5 (the Spanish gaps of passes p27-emu1 and p27-emu2): entries carrying \"base\": \"df6926b\" were located the same way in the checkout of commit df6926b (the spending limits, the device check's cancel text, the preview's and the risk card's own lines, the Solana token layer's app-built sentences, Home's Solana lines, the coin form of the Send recipient placeholder and the Solana devnet switch). Phase 29 item 5 (slice p29-K, the Spanish sweep): entries carrying \"base\": \"c6e0446\" were located the same way in the checkout of commit c6e0446 (the user-facing texts of the screens and components that had not gone through the accessor yet). Phase 29 item 5 (slice p29-L, the Spanish sweep, second part): entries carrying \"base\": \"44c7e43\" were located the same way in the checkout of commit 44c7e43 (the user-facing texts of the screens and components that slice p29-K had left). Phase 29 item 5 (slice p29-M, the Spanish sweep, third part): entries carrying \"base\": \"2598fe4\" were located the same way in the checkout of commit 2598fe4 (the sentences built inside the wallet modules, and the notes built on the Approvals screen, that are shown on screen only; their English is also proven call by call by scripts/fixtures/i18n-p29m-golden.json). Phase 29 item 5 (slice p29-N, the Spanish sweep, fourth part): entries carrying \"base\": \"15500d2\" were located the same way in the checkout of commit 15500d2 (the header titles, the sentences built inside wallet modules and the constant maps that the device pass p29-emu2 found in English; the English of the module-built ones is also proven call by call by scripts/fixtures/i18n-p29n-golden.json).",
+ "about": "The English each migrated string-table entry had in the app at commit c5baff6, before the localisation groundwork (phase 22 item 6). Generated from that checkout: \"literal\" entries were found as a string literal, a folded string concatenation or a JSX text (whitespace collapsed as JSX does) at the places listed; \"template\" entries have their static parts (the text between placeholders) found in that order in a template literal, a string concatenation or a JSX element; \"composite\" entries were assembled from several pieces, described with their place; \"new\" entries did not exist (Settings → Language). scripts/check-i18n.mjs compares app/src/i18n/en.ts with this file. \"changed\" entries are migrated entries whose English was reworded on purpose after the migration: \"before\" is the text at c5baff6 (equal to the entry's own record above), \"en\" the text now, \"why\" the reason; the \"new\" list also holds the ids added since (the Settings → Language note on shared texts and the passphrase forms of the app-lock notes, phase 22 polish). Phase 23 item 8 (the second localisation pass): entries carrying \"base\": \"5cb4601\" were located the same way in the checkout of commit 5cb4601, where the screens they come from stood when they were migrated (the base above applies to every entry without one). Phase 23 item 8 (the third localisation pass): entries carrying \"base\": \"6a1d2bb\" were located the same way in the checkout of commit 6a1d2bb (Bridge, Multisig and the rest of Home). Phase 23 item 8 (the fourth localisation pass): entries carrying \"base\": \"a9998cc\" were located the same way in the checkout of commit a9998cc (the sentences built inside the wallet modules). Phase 23 item 8 (the fifth localisation pass): entries carrying \"base\": \"337c60c\" were located the same way in the checkout of commit 337c60c (the Settings endpoint tag and its fallback note, which the fourth pass had left for the log-window fix). Phase 28 item 5 (the Spanish gaps of passes p27-emu1 and p27-emu2): entries carrying \"base\": \"df6926b\" were located the same way in the checkout of commit df6926b (the spending limits, the device check's cancel text, the preview's and the risk card's own lines, the Solana token layer's app-built sentences, Home's Solana lines, the coin form of the Send recipient placeholder and the Solana devnet switch). Phase 29 item 5 (slice p29-K, the Spanish sweep): entries carrying \"base\": \"c6e0446\" were located the same way in the checkout of commit c6e0446 (the user-facing texts of the screens and components that had not gone through the accessor yet). Phase 29 item 5 (slice p29-L, the Spanish sweep, second part): entries carrying \"base\": \"44c7e43\" were located the same way in the checkout of commit 44c7e43 (the user-facing texts of the screens and components that slice p29-K had left). Phase 29 item 5 (slice p29-M, the Spanish sweep, third part): entries carrying \"base\": \"2598fe4\" were located the same way in the checkout of commit 2598fe4 (the sentences built inside the wallet modules, and the notes built on the Approvals screen, that are shown on screen only; their English is also proven call by call by scripts/fixtures/i18n-p29m-golden.json). Phase 29 item 5 (slice p29-N, the Spanish sweep, fourth part): entries carrying \"base\": \"15500d2\" were located the same way in the checkout of commit 15500d2 (the header titles, the sentences built inside wallet modules and the constant maps that the device pass p29-emu2 found in English; the English of the module-built ones is also proven call by call by scripts/fixtures/i18n-p29n-golden.json). Phase 29 item 5 (slice p29-P, the Spanish sweep, fifth part): entries carrying \"base\": \"9dbc218\" were located the same way in the checkout of commit 9dbc218 (a literal may also be a static piece of a template or concatenation there; the entries whose English is an exported constant, among them the Bridge trust statements of the engine, are proven equal to that constant by check-i18n; the English of the module-built ones is also proven call by call by scripts/fixtures/i18n-p29p-golden.json).",
  "literal": {
   "common.cancel": {
    "en": "Cancel",
@@ -15507,6 +15507,300 @@
     "src/screens/ConnectionsScreen.tsx:224 literal (ConnectionsScreen)"
    ],
    "base": "15500d2"
+  },
+  "portfolio.spoken.underOneCent": {
+   "en": "less than one cent",
+   "where": [
+    "src/wallet/portfolio.ts:147 literal piece (spokenMoney)"
+   ],
+   "base": "9dbc218"
+  },
+  "portfolio.spoken.priceMaybeOutdated": {
+   "en": "price may be outdated",
+   "where": [
+    "src/wallet/prices.ts:430 literal (staleNoteFor)"
+   ],
+   "base": "9dbc218"
+  },
+  "portfolio.value.testNoValue": {
+   "en": "test, no value",
+   "where": [
+    "src/wallet/portfolio.ts:713 literal (valueText)"
+   ],
+   "base": "9dbc218"
+  },
+  "portfolio.value.noPriceKnown": {
+   "en": "no price",
+   "where": [
+    "src/wallet/portfolio.ts:714 literal (valueText)"
+   ],
+   "base": "9dbc218"
+  },
+  "portfolio.spoken.testAssetNoValue": {
+   "en": "test asset, no value",
+   "where": [
+    "src/wallet/portfolio.ts:735 literal (holdingSpokenLabel)"
+   ],
+   "base": "9dbc218"
+  },
+  "portfolio.spoken.valueHiddenWord": {
+   "en": "value hidden",
+   "where": [
+    "src/wallet/portfolio.ts:739 literal (holdingSpokenLabel)"
+   ],
+   "base": "9dbc218"
+  },
+  "portfolio.note.readsBounded": {
+   "en": "This screen reads the balance of every account, which takes more requests than the Home screen (Home reads only the active account): one per account, network and tracked token, at most 60 per refresh and 4 at a time. It reads only when you open it or pull down to refresh.",
+   "where": [
+    "src/wallet/portfolio.ts:562 exported constant (PORTFOLIO_READS_NOTE), its value proven by check-i18n"
+   ],
+   "base": "9dbc218"
+  },
+  "portfolio.spoken.notCompleteTail": {
+   "en": ", not complete",
+   "where": [
+    "src/screens/PortfolioScreen.tsx:270 literal (PortfolioScreen)"
+   ],
+   "base": "9dbc218"
+  },
+  "portfolio.spoken.netWorthLoading": {
+   "en": "Net worth: loading",
+   "where": [
+    "src/screens/PortfolioScreen.tsx:271 literal (PortfolioScreen)"
+   ],
+   "base": "9dbc218"
+  },
+  "subscriptions.preset.twoMinutesTesting": {
+   "en": "2 minutes (testing)",
+   "where": [
+    "src/wallet/subscriptions.ts:87 literal (SUBSCRIPTION_PERIOD_PRESETS)"
+   ],
+   "base": "9dbc218"
+  },
+  "subscriptions.preset.oneDay": {
+   "en": "1 day",
+   "where": [
+    "src/wallet/subscriptions.ts:89 literal (SUBSCRIPTION_PERIOD_PRESETS)"
+   ],
+   "base": "9dbc218"
+  },
+  "subscriptions.preset.thirtyDays": {
+   "en": "30 days",
+   "where": [
+    "src/wallet/subscriptions.ts:91 literal (SUBSCRIPTION_PERIOD_PRESETS)"
+   ],
+   "base": "9dbc218"
+  },
+  "subscriptions.feeSuggest.fromNodeFee": {
+   "en": "Suggested from the network node’s current fee, because the bundler’s fee could not be read; the payments are signed at the bundler’s fee, which can be much higher. It follows the number of payments above until you type your own figure.",
+   "where": [
+    "src/wallet/subscriptions.ts:797 literal (feeBudgetSuggestionHint)"
+   ],
+   "base": "9dbc218"
+  },
+  "dca.setupCost.recordedFigures": {
+   "en": "Setting up a recurring swap is expensive on Sepolia since its Glamsterdam upgrade, because the set-up writes seven call rules into fresh storage. The one set up on 2026-10-11 used 7,015,028 gas (about 0.0081 ETH at about 1.155 gwei), and the bundler refused even to estimate it until the smart account held about 0.012 ETH (balance plus EntryPoint deposit).",
+   "where": [
+    "src/wallet/dca.ts:293 literal (dcaSetupCostNote)"
+   ],
+   "base": "9dbc218"
+  },
+  "dca.feeSuggest.fromNodeFee": {
+   "en": "Suggested from the network node’s current fee, because the bundler’s fee could not be read; the swaps are signed at the bundler’s fee, which can be much higher. It follows the number of swaps above until you type your own figure.",
+   "where": [
+    "src/wallet/dca.ts:354 literal (dcaFeeBudgetSuggestionHint)"
+   ],
+   "base": "9dbc218"
+  },
+  "tokens.testnet.noValueAtAll": {
+   "en": "This is a test network: its tokens have no value.",
+   "where": [
+    "src/wallet/tokens.ts:595 literal (testNetworkTokenValueSentence)"
+   ],
+   "base": "9dbc218"
+  },
+  "nfts.image.formatUnsupported": {
+   "en": "Image format not supported on this device",
+   "where": [
+    "src/components/NftImage.tsx:127 literal (NftImage)"
+   ],
+   "base": "9dbc218"
+  },
+  "nfts.image.svgNotShown": {
+   "en": "SVG image not shown",
+   "where": [
+    "src/components/NftImage.tsx:129 literal (NftImage)"
+   ],
+   "base": "9dbc218"
+  },
+  "nfts.image.noImageYet": {
+   "en": "No image",
+   "where": [
+    "src/components/NftImage.tsx:131 literal (NftImage)"
+   ],
+   "base": "9dbc218"
+  },
+  "nfts.image.imageUnavailable": {
+   "en": "Image unavailable",
+   "where": [
+    "src/components/NftImage.tsx:132 literal (NftImage)"
+   ],
+   "base": "9dbc218"
+  },
+  "priceAlerts.field.priceExample": {
+   "en": "For example 3000",
+   "where": [
+    "src/screens/PriceAlertsScreen.tsx:349 literal (AssetCard)"
+   ],
+   "base": "9dbc218"
+  },
+  "staking.balance.rebasingOracleNote": {
+   "en": "Rebasing: the balance changes when Lido’s oracle reports.",
+   "where": [
+    "src/screens/StakingViews.tsx:148 literal (StakingBalancesCard)"
+   ],
+   "base": "9dbc218"
+  },
+  "staking.statement.lidoRisksIntro": {
+   "en": "Lido’s own statement of the risks of staking with Lido:",
+   "where": [
+    "src/wallet/staking.ts:124 literal (LIDO_RISK_STATEMENT)"
+   ],
+   "base": "9dbc218"
+  },
+  "staking.statement.rocketFaqIntro": {
+   "en": "Rocket Pool’s documentation has no page on the risks of holding rETH. Its FAQ says this about losses and about redeeming rETH:",
+   "where": [
+    "src/wallet/staking.ts:147 literal (ROCKET_POOL_RISK_STATEMENT)"
+   ],
+   "base": "9dbc218"
+  },
+  "staking.choice.stakeToSteth": {
+   "en": "Stake → stETH",
+   "where": [
+    "src/screens/StakingScreen.tsx:102 literal (CHOICE_LABEL)"
+   ],
+   "base": "9dbc218"
+  },
+  "staking.choice.stakeToWsteth": {
+   "en": "Stake → wstETH",
+   "where": [
+    "src/screens/StakingScreen.tsx:103 literal (CHOICE_LABEL)"
+   ],
+   "base": "9dbc218"
+  },
+  "staking.choice.stakeToReth": {
+   "en": "Stake → rETH",
+   "where": [
+    "src/screens/StakingScreen.tsx:104 literal (CHOICE_LABEL)"
+   ],
+   "base": "9dbc218"
+  },
+  "staking.choice.wrapSteth": {
+   "en": "Wrap stETH",
+   "where": [
+    "src/screens/StakingScreen.tsx:105 literal (CHOICE_LABEL)"
+   ],
+   "base": "9dbc218"
+  },
+  "staking.choice.unwrapWsteth": {
+   "en": "Unwrap wstETH",
+   "where": [
+    "src/screens/StakingScreen.tsx:106 literal (CHOICE_LABEL)"
+   ],
+   "base": "9dbc218"
+  },
+  "staking.choice.unstakeRequest": {
+   "en": "Unstake (request)",
+   "where": [
+    "src/screens/StakingScreen.tsx:107 literal (CHOICE_LABEL)"
+   ],
+   "base": "9dbc218"
+  },
+  "staking.choice.claimWithdrawals": {
+   "en": "Claim",
+   "where": [
+    "src/screens/StakingScreen.tsx:108 literal (CHOICE_LABEL)"
+   ],
+   "base": "9dbc218"
+  },
+  "staking.choice.redeemReth": {
+   "en": "Redeem rETH",
+   "where": [
+    "src/screens/StakingScreen.tsx:109 literal (CHOICE_LABEL)"
+   ],
+   "base": "9dbc218"
+  },
+  "bridge.trust.layerzeroVerification": {
+   "en": "LayerZero carries the transfer, and it is verified only by the verifier networks (DVNs) that the token's owner configured for this route. If those verifiers sign a false message, tokens can be released on the other network without having been sent.",
+   "where": [
+    "packages/chains-evm/src/bridge/layerzero-oft.ts LAYERZERO_OFT_TRUST.verification (re-exported as src/wallet/bridge.ts BRIDGE_TRUST)"
+   ],
+   "base": "9dbc218"
+  },
+  "bridge.trust.layerzeroControl": {
+   "en": "The token's owner can change the verifiers, the executor and the peer contracts at any time, and its delegate can skip or destroy a message in flight. LayerZero's endpoint contract itself cannot be upgraded, but the endpoint owner sets the default verifiers that every token without its own configuration uses.",
+   "where": [
+    "packages/chains-evm/src/bridge/layerzero-oft.ts LAYERZERO_OFT_TRUST.control (re-exported as src/wallet/bridge.ts BRIDGE_TRUST)"
+   ],
+   "base": "9dbc218"
+  },
+  "bridge.trust.layerzeroRefundRule": {
+   "en": "There is no automatic refund. Once verified, a message can be delivered on the receiving network by anyone, at any time. If the verifiers never confirm it, the tokens stay locked or burned on the sending network until the token owner acts.",
+   "where": [
+    "packages/chains-evm/src/bridge/layerzero-oft.ts LAYERZERO_OFT_TRUST.refundRule (re-exported as src/wallet/bridge.ts BRIDGE_TRUST)"
+   ],
+   "base": "9dbc218"
+  },
+  "bridge.trust.cctpVerification": {
+   "en": "Circle verifies every transfer: both of Circle's two attesters must sign the burn (2 of 2, read on-chain) before USDC can be minted on the other network. Circle also issues USDC itself.",
+   "where": [
+    "packages/chains-evm/src/bridge/cctp-v2.ts CCTP_V2_TRUST.verification (re-exported as src/wallet/bridge.ts BRIDGE_TRUST)"
+   ],
+   "base": "9dbc218"
+  },
+  "bridge.trust.cctpControl": {
+   "en": "Circle can pause transfers, refuse listed addresses (it checks the sending account and the transaction originator, which for a smart account is the bundler), and replace the contracts. On the test networks the roles that do this (the proxy admins, the owner, the denylister, the pauser and the attester manager) are held by addresses with no contract code.",
+   "where": [
+    "packages/chains-evm/src/bridge/cctp-v2.ts CCTP_V2_TRUST.control (re-exported as src/wallet/bridge.ts BRIDGE_TRUST)"
+   ],
+   "base": "9dbc218"
+  },
+  "bridge.trust.cctpRefundRule": {
+   "en": "There is no refund: the USDC is burned on the sending network. Circle attests the burn only after the sending network's hard finality (about 17 to 23 minutes after the burn in the measured runs, not a promise); after that, anyone with gas on the receiving network can submit the mint to your address.",
+   "where": [
+    "packages/chains-evm/src/bridge/cctp-v2.ts CCTP_V2_TRUST.refundRule (re-exported as src/wallet/bridge.ts BRIDGE_TRUST; its minutes come from cctpMeasuredMinutesPhrase)"
+   ],
+   "base": "9dbc218"
+  },
+  "browser.site.uniswapDescription": {
+   "en": "Swap test tokens on Ethereum Sepolia.",
+   "where": [
+    "src/wallet/browser-sites.ts:143 literal (BROWSER_SITES)"
+   ],
+   "base": "9dbc218"
+  },
+  "browser.site.ensDescription": {
+   "en": "Register and manage test-network ENS names on Ethereum Sepolia.",
+   "where": [
+    "src/wallet/browser-sites.ts:153 literal (BROWSER_SITES)"
+   ],
+   "base": "9dbc218"
+  },
+  "browser.site.uniswapReason": {
+   "en": "The decentralised exchange this wallet has already used on Ethereum Sepolia over WalletConnect.",
+   "where": [
+    "src/wallet/browser-sites.ts:148 literal (BROWSER_SITES)"
+   ],
+   "base": "9dbc218"
+  },
+  "browser.site.ensReason": {
+   "en": "ENS’s own documentation names this site as the ENS app for Ethereum Sepolia; Send already resolves Sepolia names.",
+   "where": [
+    "src/wallet/browser-sites.ts:162 literal (BROWSER_SITES)"
+   ],
+   "base": "9dbc218"
   }
  },
  "template": {
@@ -23140,6 +23434,310 @@
     ""
    ],
    "base": "15500d2"
+  },
+  "portfolio.spoken.usDollarAmount": {
+   "en": "{amount} US dollars",
+   "where": "src/wallet/portfolio.ts:148 expr (spokenMoney)",
+   "old": [
+    "",
+    "",
+    " US dollars"
+   ],
+   "base": "9dbc218"
+  },
+  "portfolio.gap.noPriceFor": {
+   "en": "No price from CoinGecko for {list}; not counted.",
+   "where": "src/wallet/portfolio.ts:678 expr (portfolioGapLines)",
+   "old": [
+    "No price from CoinGecko for ",
+    "; not counted."
+   ],
+   "base": "9dbc218"
+  },
+  "portfolio.gap.otherAddressesUnknown": {
+   "en": "The Bitcoin, Dogecoin and Solana addresses of {list} are not known on this phone yet, so they were not read. Make the account active once on the Home screen to add them.",
+   "where": "src/wallet/portfolio.ts:685 expr (portfolioGapLines)",
+   "old": [
+    "The Bitcoin, Dogecoin and Solana addresses of ",
+    " are not known on this phone yet, so they were not read. Make the account active once on the Home screen to add them."
+   ],
+   "base": "9dbc218"
+  },
+  "portfolio.gap.evmAddressUnknown": {
+   "en": "The Ethereum address of {list} is not known yet, so it was not read.",
+   "where": "src/wallet/portfolio.ts:693 expr (portfolioGapLines)",
+   "old": [
+    "The Ethereum address of ",
+    " is not known yet, so it was not read."
+   ],
+   "base": "9dbc218"
+  },
+  "portfolio.note.priceSourceAge": {
+   "en": "Prices: CoinGecko, in US dollars; the oldest price used is from {age}. Indicative market prices, not what a sale would fetch.",
+   "where": "src/wallet/portfolio.ts:703 expr (portfolioPriceSourceLine)",
+   "old": [
+    "Prices: CoinGecko, in US dollars; the oldest price used is from ",
+    ". Indicative market prices, not what a sale would fetch."
+   ],
+   "base": "9dbc218"
+  },
+  "portfolio.spoken.priceFromAge": {
+   "en": "price from {age}",
+   "where": "src/wallet/prices.ts:430 expr (staleNoteFor)",
+   "old": [
+    "price from ",
+    ""
+   ],
+   "base": "9dbc218"
+  },
+  "portfolio.spoken.aboutAmount": {
+   "en": "about {amount}",
+   "where": "src/wallet/portfolio.ts:740 expr (holdingSpokenLabel)",
+   "old": [
+    "about ",
+    ""
+   ],
+   "base": "9dbc218"
+  },
+  "portfolio.spoken.amountHiddenRow": {
+   "en": "{label}: {symbol}, amount hidden, {value}",
+   "where": "src/wallet/portfolio.ts:741 expr (holdingSpokenLabel)",
+   "old": [
+    "",
+    ": ",
+    ", amount hidden, ",
+    ""
+   ],
+   "base": "9dbc218"
+  },
+  "portfolio.spoken.lessThanAmount": {
+   "en": "less than {amount}",
+   "where": "src/wallet/balances.ts:156 expr (spokenAmount)",
+   "old": [
+    "less than ",
+    ""
+   ],
+   "base": "9dbc218"
+  },
+  "portfolio.note.countedAssets": {
+   "en": "Counted: the native coins of {network}, Bitcoin, Dogecoin and Solana, and the tokens you track on {network}, for every account this wallet holds a key for (hidden accounts included), each account’s smart account on {network}, and your multi-signature accounts recorded for {network}. Multi-signature accounts are counted in full, although their co-signers share control of them.",
+   "where": "src/wallet/portfolio.ts:628 expr (portfolioCountedNote)",
+   "old": [
+    "Counted: the native coins of ",
+    ", Bitcoin, Dogecoin and Solana, and the tokens you track on ",
+    ", for every account this wallet holds a key for (hidden accounts included), each account’s smart account on ",
+    ", and your multi-signature accounts recorded for ",
+    ". Multi-signature accounts are counted in full, although their co-signers share control of them."
+   ],
+   "base": "9dbc218"
+  },
+  "portfolio.spoken.netWorthAmount": {
+   "en": "Net worth: {amount}",
+   "where": "src/screens/PortfolioScreen.tsx:270 expr (PortfolioScreen)",
+   "old": [
+    "Net worth: ",
+    "",
+    ""
+   ],
+   "base": "9dbc218"
+  },
+  "portfolio.spoken.watchedTotalAmount": {
+   "en": "Watched total, not your funds: {amount}",
+   "where": "src/screens/PortfolioScreen.tsx:344 expr (PortfolioScreen)",
+   "old": [
+    "Watched total, not your funds: ",
+    ""
+   ],
+   "base": "9dbc218"
+  },
+  "portfolio.group.notValuedCount": {
+   "en": "({count} not valued)",
+   "where": "src/screens/PortfolioScreen.tsx:411 expr (GroupRow)",
+   "old": [
+    " (",
+    " not valued)"
+   ],
+   "base": "9dbc218"
+  },
+  "portfolio.account.hiddenName": {
+   "en": "{name} (hidden)",
+   "where": "src/screens/PortfolioScreen.tsx:92 expr (accountInputs)",
+   "old": [
+    "",
+    " (hidden)"
+   ],
+   "base": "9dbc218"
+  },
+  "subscriptions.feeSuggest.fromBundlerFee": {
+   "en": "Suggested from the fee each payment is signed at today (the bundler’s current fee plus {percent}% headroom) for the number of payments above; it follows that number until you type your own figure.",
+   "where": "src/wallet/subscriptions.ts:803 expr (feeBudgetSuggestionHint)",
+   "old": [
+    "Suggested from the fee each payment is signed at today (the bundler’s current fee plus ",
+    "% headroom) for the number of payments above; it follows that number until you type your own figure."
+   ],
+   "base": "9dbc218"
+  },
+  "dca.setupCost.atTodaysFee": {
+   "en": "{recorded} At the fee this wallet signs at today ({fee} per gas), {gas} gas is about {cost}, and the bundler’s reservation of about {reserve} gas is about {reserveCost}.",
+   "where": "src/wallet/dca.ts:299 expr (dcaSetupCostNote)",
+   "old": [
+    "",
+    " At the fee this wallet signs at today (",
+    " per gas), ",
+    " gas is about ",
+    ", and the bundler’s reservation of about ",
+    " gas is about ",
+    "."
+   ],
+   "base": "9dbc218"
+  },
+  "dca.feeBudget.paidBySmartAccount": {
+   "en": "Each swap’s network fee is paid by your smart account in {symbol}. The budget caps the total on-chain, including what anyone holding the swap key could spend on fees.",
+   "where": "src/wallet/dca.ts:345 expr (dcaFeeBudgetHint)",
+   "old": [
+    "Each swap’s network fee is paid by your smart account in ",
+    ". The budget caps the total on-chain, including what anyone holding the swap key could spend on fees."
+   ],
+   "base": "9dbc218"
+  },
+  "dca.feeSuggest.fromBundlerFee": {
+   "en": "Suggested from the fee each swap is signed at today (the bundler’s current fee plus {percent}% headroom): {gas} gas per swap, doubled because fees move, for the number of swaps above; it follows that number until you type your own figure.",
+   "where": "src/wallet/dca.ts:360 expr (dcaFeeBudgetSuggestionHint)",
+   "old": [
+    "Suggested from the fee each swap is signed at today (the bundler’s current fee plus ",
+    "% headroom): ",
+    " gas per swap, doubled because fees move, for the number of swaps above; it follows that number until you type your own figure."
+   ],
+   "base": "9dbc218"
+  },
+  "dca.customPeriod.oneSwapEvery": {
+   "en": "One swap at most every {period}.",
+   "where": "src/screens/DcaViews.tsx:118 expr (DcaForm)",
+   "old": [
+    "One swap at most every ",
+    "."
+   ],
+   "base": "9dbc218"
+  },
+  "subscriptions.customPeriod.onePaymentEvery": {
+   "en": "One payment at most every {period}.",
+   "where": "src/screens/SessionsScreen.tsx:2439 expr (SessionsScreen)",
+   "old": [
+    "One payment at most every ",
+    "."
+   ],
+   "base": "9dbc218"
+  },
+  "sessions.customPeriod.fromMinToMax": {
+   "en": "From {min} to {max}.",
+   "where": "src/screens/DcaViews.tsx:120 expr (DcaForm)",
+   "old": [
+    "From ",
+    " to ",
+    "."
+   ],
+   "base": "9dbc218"
+  },
+  "tokens.testnet.noValueExamples": {
+   "en": "This is a test network: its tokens (such as test {list}) have no value.",
+   "where": "src/wallet/tokens.ts:597 expr (testNetworkTokenValueSentence)",
+   "old": [
+    "This is a test network: its tokens (such as test ",
+    ") have no value."
+   ],
+   "base": "9dbc218"
+  },
+  "nfts.owner.watchedAddress": {
+   "en": "Shows the NFTs held by the watched address, {address}.",
+   "where": "src/wallet/watch-only.ts:509 expr (nftsOwnerSentence)",
+   "old": [
+    "Shows the NFTs held by the watched address, ",
+    "."
+   ],
+   "base": "9dbc218"
+  },
+  "nfts.owner.multisigAddress": {
+   "en": "Shows the NFTs held by this multi-signature account's address, {address}.",
+   "where": "src/wallet/watch-only.ts:510 expr (nftsOwnerSentence)",
+   "old": [
+    "Shows the NFTs held by this multi-signature account's address, ",
+    "."
+   ],
+   "base": "9dbc218"
+  },
+  "nfts.owner.regularAddress": {
+   "en": "Shows the NFTs held by this account's regular address, {address}.",
+   "where": "src/wallet/watch-only.ts:511 expr (nftsOwnerSentence)",
+   "old": [
+    "Shows the NFTs held by this account's regular address, ",
+    "."
+   ],
+   "base": "9dbc218"
+  },
+  "priceAlerts.field.alertPriceFor": {
+   "en": "Alert price for {symbol} (US dollars)",
+   "where": "src/screens/PriceAlertsScreen.tsx:283 expr (AssetCard)",
+   "old": [
+    "Alert price for ",
+    " (US dollars)"
+   ],
+   "base": "9dbc218"
+  },
+  "coldSign.qrPaged.tooMuchForOne": {
+   "en": "This is too much for one reliable QR code, so it is shown as {total} codes. The off-line signer scans them one at a time; tap Next part after each one is read. The order does not matter.",
+   "where": "src/wallet/cold-signing.ts:140 expr (coldSignQrPagedNote)",
+   "old": [
+    "This is too much for one reliable QR code, so it is shown as ",
+    " codes. The off-line signer scans them one at a time; tap Next part after each one is read. The order does not matter."
+   ],
+   "base": "9dbc218"
+  },
+  "staking.holder.smartAccountLine": {
+   "en": "Balances of your smart account {address}",
+   "where": "src/wallet/staking.ts:195 expr (stakingBalancesHolderLine)",
+   "old": [
+    "Balances of your smart account ",
+    ""
+   ],
+   "base": "9dbc218"
+  },
+  "staking.holder.regularAccountLine": {
+   "en": "Balances of your regular account {address}",
+   "where": "src/wallet/staking.ts:195 expr (stakingBalancesHolderLine)",
+   "old": [
+    "Balances of your regular account ",
+    ""
+   ],
+   "base": "9dbc218"
+  },
+  "staking.balance.worthAtLidoRate": {
+   "en": "Worth {amount} stETH at Lido’s rate now.",
+   "where": "src/screens/StakingViews.tsx:150 expr (StakingBalancesCard)",
+   "old": [
+    "Worth ",
+    " stETH at Lido’s rate now."
+   ],
+   "base": "9dbc218"
+  },
+  "staking.balance.worthAtRocketRate": {
+   "en": "Worth {amount} {symbol} at Rocket Pool’s rate now.",
+   "where": "src/screens/StakingViews.tsx:156 expr (StakingBalancesCard)",
+   "old": [
+    "Worth ",
+    " ",
+    " at Rocket Pool’s rate now."
+   ],
+   "base": "9dbc218"
+  },
+  "switcher.spoken.watchOnlyRow": {
+   "en": "{name}, watch-only, {address}",
+   "where": "src/components/AccountSwitcher.tsx:278 expr (AccountSwitcher)",
+   "old": [
+    "",
+    ", watch-only, ",
+    ""
+   ],
+   "base": "9dbc218"
   }
  },
  "composite": {
@@ -24254,6 +24852,102 @@
    "where": "src/screens/BrowserScreen.tsx composite",
    "old": "BrowserScreen: the header <Text …>Apps on {describeChain(evmChain.caip2)}</Text> (line 146), JSX text followed by the network name",
    "base": "15500d2"
+  },
+  "portfolio.spoken.minusAmount": {
+   "en": "minus {amount}",
+   "where": "src/wallet/portfolio.ts composite",
+   "old": "spokenMoney: `${prefix}${centsText(cents)} US dollars` / `${prefix}less than one cent` with prefix 'minus ' (a negative value, signed or not)",
+   "base": "9dbc218"
+  },
+  "portfolio.spoken.plusAmount": {
+   "en": "plus {amount}",
+   "where": "src/wallet/portfolio.ts composite",
+   "old": "spokenMoney: the same two templates with prefix 'plus ' (a signed positive value)",
+   "base": "9dbc218"
+  },
+  "portfolio.gap.notReadOne": {
+   "en": "{count} balance was not read, to keep this screen’s network requests bounded (at most {max} per refresh); it is not counted.",
+   "where": "src/wallet/portfolio.ts composite",
+   "old": "portfolioGapLines: `${plural(n, 'balance was', 'balances were')} not read, to keep this screen’s network ` + `requests bounded (at most ${PORTFOLIO_MAX_READS} per refresh); ${n === 1 ? 'it is' : 'they are'} not counted.` with n = 1",
+   "base": "9dbc218"
+  },
+  "portfolio.gap.notReadMany": {
+   "en": "{count} balances were not read, to keep this screen’s network requests bounded (at most {max} per refresh); they are not counted.",
+   "where": "src/wallet/portfolio.ts composite",
+   "old": "portfolioGapLines: the same line with any other n",
+   "base": "9dbc218"
+  },
+  "portfolio.gap.failedReadOne": {
+   "en": "{count} balance could not be read and is not counted. Pull down to try again.",
+   "where": "src/wallet/portfolio.ts composite",
+   "old": "portfolioGapLines: `${plural(n, 'balance', 'balances')} could not be read and ${n === 1 ? 'is' : 'are'} not counted. Pull down to try again.` with n = 1",
+   "base": "9dbc218"
+  },
+  "portfolio.gap.failedReadsMany": {
+   "en": "{count} balances could not be read and are not counted. Pull down to try again.",
+   "where": "src/wallet/portfolio.ts composite",
+   "old": "portfolioGapLines: the same line with any other n",
+   "base": "9dbc218"
+  },
+  "portfolio.gap.noEndpointOne": {
+   "en": "{count} balance could not be read because no endpoint is configured for its network (for example Dogecoin, Settings → Network endpoints); not counted.",
+   "where": "src/wallet/portfolio.ts composite",
+   "old": "portfolioGapLines: `${plural(n, 'balance', 'balances')} could not be read because no endpoint is configured for ` + `${n === 1 ? 'its network' : 'their network'} (for example Dogecoin, Settings → Network endpoints); not counted.` with n = 1",
+   "base": "9dbc218"
+  },
+  "portfolio.gap.noEndpointMany": {
+   "en": "{count} balances could not be read because no endpoint is configured for their network (for example Dogecoin, Settings → Network endpoints); not counted.",
+   "where": "src/wallet/portfolio.ts composite",
+   "old": "portfolioGapLines: the same line with any other n",
+   "base": "9dbc218"
+  },
+  "portfolio.gap.testAssetOne": {
+   "en": "{list} is a test-network asset: test, no value.",
+   "where": "src/wallet/portfolio.ts composite",
+   "old": "portfolioGapLines: `${listText(symbols)} ${symbols.length === 1 ? 'is a test-network asset' : 'are test-network assets'}: test, no value.` with one symbol",
+   "base": "9dbc218"
+  },
+  "portfolio.gap.testAssetsMany": {
+   "en": "{list} are test-network assets: test, no value.",
+   "where": "src/wallet/portfolio.ts composite",
+   "old": "portfolioGapLines: the same line with more than one symbol",
+   "base": "9dbc218"
+  },
+  "portfolio.gap.otherNetworkOne": {
+   "en": "{list} is recorded for another network and was not read.",
+   "where": "src/wallet/portfolio.ts composite",
+   "old": "portfolioGapLines: `${listText(names)} ${names.length === 1 ? 'is' : 'are'} recorded for another network and ${names.length === 1 ? 'was' : 'were'} not read.` with one name",
+   "base": "9dbc218"
+  },
+  "portfolio.gap.otherNetworkMany": {
+   "en": "{list} are recorded for another network and were not read.",
+   "where": "src/wallet/portfolio.ts composite",
+   "old": "portfolioGapLines: the same line with more than one name",
+   "base": "9dbc218"
+  },
+  "priceAlerts.created.alreadyAbove": {
+   "en": "{symbol} is already above {threshold} ({price} now), so this alert fires the next time it crosses {threshold} after first moving back {percent}% to the other side.",
+   "where": "src/wallet/price-alerts.ts composite",
+   "old": "addAlert: `${asset.symbol} is already ${args.direction} ${thresholdText(threshold)} (${priceText(fresh.price)} now), so this alert ` + `fires the next time it crosses ${thresholdText(threshold)} after first moving back ${PRICE_ALERT_REARM_PERCENT.toString()}% to the other side.` with direction 'above'",
+   "base": "9dbc218"
+  },
+  "priceAlerts.created.alreadyBelow": {
+   "en": "{symbol} is already below {threshold} ({price} now), so this alert fires the next time it crosses {threshold} after first moving back {percent}% to the other side.",
+   "where": "src/wallet/price-alerts.ts composite",
+   "old": "addAlert: the same sentence with direction 'below'",
+   "base": "9dbc218"
+  },
+  "coldSign.qrScan.oneStillMissing": {
+   "en": "{received} of {total} parts read. Show the next part on the signer and scan it; {missing} part is still missing.",
+   "where": "src/wallet/cold-signing.ts composite",
+   "old": "coldSignQrProgressLine: `${repeated ? 'That part was already read. ' : ''}${received} of ${total} parts read. ` + `Show the next part on the signer and scan it; ${missing} ${missing === 1 ? 'part is' : 'parts are'} still missing.` with one part missing (the repeated prefix is the existing entry multisig.qr.alreadyRead)",
+   "base": "9dbc218"
+  },
+  "coldSign.qrScan.manyStillMissing": {
+   "en": "{received} of {total} parts read. Show the next part on the signer and scan it; {missing} parts are still missing.",
+   "where": "src/wallet/cold-signing.ts composite",
+   "old": "coldSignQrProgressLine: the same line with any other number of parts missing",
+   "base": "9dbc218"
   }
  },
  "new": [

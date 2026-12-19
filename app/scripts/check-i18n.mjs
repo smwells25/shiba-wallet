@@ -128,6 +128,13 @@ import * as M_CA from '../src/wallet/cold-aa.ts';
 // through the table.
 import * as P29N_DEL from '../src/wallet/delegation.ts';
 import * as P29N_WC from '../src/wallet/walletconnect.ts';
+// Phase 29 item 5, slice p29-P: the modules whose screen-only lines now go through the table (the others it touched
+// are imported above: watch-only, price-alerts, prices, cold-signing, staking, subscriptions, dca, custom-networks,
+// walletconnect and bridge), and the engine whose trust statements the Bridge screens show.
+import * as P29P_PF from '../src/wallet/portfolio.ts';
+import * as P29P_TOK from '../src/wallet/tokens.ts';
+import * as P29P_BS from '../src/wallet/browser-sites.ts';
+import * as P29P_ENGINE from '@shiba-wallet/chains-evm';
 
 // The golden cases below replay dates through config/dates.ts
 // localDateLabel, which labels a timestamp in the LOCAL calendar by design, so
@@ -402,6 +409,8 @@ const P29K_T_EXPRS = new Set([
 // Slice p29-N: the <T>{…}</T> expressions that slice added, on the same terms (the note field's privacy line and the
 // switcher's scroll hint, exported constants older suites read).
 const P29N_T_EXPRS = new Set(['NOTE_PRIVACY_LINE', 'SWITCHER_SCROLL_HINT']);
+// Slice p29-P: the Portfolio screen's note on its bounded reads, an exported constant check-portfolio reads.
+const P29P_T_EXPRS = new Set(['PORTFOLIO_READS_NOTE']);
 const P29L_T_EXPRS = new Set([
   'WC_SENT_PENDING_LINE', 'WC_SENT_TIMEOUT_LINE', 'KERNEL_BUNDLER_NOTE', 'SESSIONS_INSTALL_MODE_NOTE', 'IDENTITY_RISK_SWITCH_LABEL',
   'APPROVALS_EXPLAINER', 'NO_ENDPOINT_NOTE',
@@ -1172,6 +1181,7 @@ function oldSpoken(visible) {
       };
     })(),
     ...p29nCompositeOld(),
+    ...p29pCompositeOld(),
   };
   const bad = Object.entries(old).filter(([, [a, b]]) => a !== b).map(([id, [a, b]]) => `${id}: ${a} ≠ ${b}`);
   check(`the ${Object.keys(old).length} composites assemble to exactly the old text`, bad.length === 0, bad.join('; '));
@@ -1373,6 +1383,65 @@ function p29nCompositeOld() {
     let hit = null;
     for (const x of texts) { hit = re.exec(x); if (hit) break; }
     out[id] = hit ? [hit[0], I.fill(en[id], hit.groups ?? {})] : [`(no 15500d2 text matches ${id})`, en[id]];
+  }
+  return out;
+}
+
+// Slice p29-P: the entries whose English a screen shows from a value a wallet module (or the engine) exports, so its
+// English stands at no call site of the screen that draws it: [id, the value]. The Bridge trust statements are the
+// engine's own (packages/chains-evm, re-exported as BRIDGE_TRUST); a screen shows one through its entry only when it is
+// exactly that text, so these equalities are what keeps the Spanish draft tied to the engine's words.
+const P29P_LZ = P29P_ENGINE.LAYERZERO_OFT_TRUST;
+const P29P_CCTP = P29P_ENGINE.CCTP_V2_TRUST;
+const P29P_CONSTANT_SOURCES = [
+  ['portfolio.note.readsBounded', P29P_PF.PORTFOLIO_READS_NOTE],
+  ['bridge.trust.layerzeroVerification', P29P_LZ?.verification],
+  ['bridge.trust.layerzeroControl', P29P_LZ?.control],
+  ['bridge.trust.layerzeroRefundRule', P29P_LZ?.refundRule],
+  ['bridge.trust.cctpVerification', P29P_CCTP?.verification],
+  ['bridge.trust.cctpControl', P29P_CCTP?.control],
+  ['bridge.trust.cctpRefundRule', P29P_CCTP?.refundRule],
+  ['staking.statement.lidoRisksIntro', STK.LIDO_RISK_STATEMENT?.intro],
+  ['staking.statement.rocketFaqIntro', STK.ROCKET_POOL_RISK_STATEMENT?.intro],
+  ['browser.site.uniswapDescription', P29P_BS.BROWSER_SITES.find((x) => x.origin === 'https://app.uniswap.org')?.description],
+  ['browser.site.uniswapReason', P29P_BS.BROWSER_SITES.find((x) => x.origin === 'https://app.uniswap.org')?.reason],
+  ['browser.site.ensDescription', P29P_BS.BROWSER_SITES.find((x) => x.origin === 'https://app.ens.dev')?.description],
+  ['browser.site.ensReason', P29P_BS.BROWSER_SITES.find((x) => x.origin === 'https://app.ens.dev')?.reason],
+  ['subscriptions.preset.twoMinutesTesting', subsMod.SUBSCRIPTION_PERIOD_PRESETS[0]?.label],
+  ['subscriptions.preset.oneDay', subsMod.SUBSCRIPTION_PERIOD_PRESETS[2]?.label],
+  ['subscriptions.preset.thirtyDays', subsMod.SUBSCRIPTION_PERIOD_PRESETS[4]?.label],
+];
+const P29P_CONSTANTS = Object.fromEntries(P29P_CONSTANT_SOURCES);
+/**
+ * Slice p29-P's composites, assembled from the English the 9dbc218 modules gave (scripts/fixtures/i18n-p29p-golden.json),
+ * on the same terms as p29nCompositeOld: the entry's template, with its placeholders as wildcards, must stand as a
+ * whole stretch of one golden output, and the template filled with the values found there must give that stretch back.
+ */
+function p29pCompositeOld() {
+  const texts = [];
+  const collect = (v) => {
+    if (typeof v === 'string') texts.push(v);
+    else if (Array.isArray(v)) v.forEach(collect);
+    else if (v && typeof v === 'object') Object.values(v).forEach(collect);
+  };
+  for (const c of JSON.parse(read('scripts/fixtures/i18n-p29p-golden.json')).cases) collect(c.out);
+  const out = {};
+  for (const [id, f] of Object.entries(FIXTURE.composite)) {
+    if (f.base !== '9dbc218') continue;
+    const names = [];
+    const pattern = en[id].split(/(\{[A-Za-z][A-Za-z0-9]*\})/).map((part) => {
+      const m = /^\{([A-Za-z][A-Za-z0-9]*)\}$/.exec(part);
+      if (!m) return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (names.includes(m[1])) return `\\k<${m[1]}>`;
+      names.push(m[1]);
+      return `(?<${m[1]}>.+?)`;
+    }).join('');
+    // Anchored on both sides to a whole output: each p29-P composite is a whole line (or, for the scan progress, the
+    // line after the "already read" prefix).
+    const re = new RegExp(`(?:^|(?<= ))${pattern}$`);
+    let hit = null;
+    for (const x of texts) { hit = re.exec(x); if (hit) break; }
+    out[id] = hit ? [hit[0], I.fill(en[id], hit.groups ?? {})] : [`(no 9dbc218 text matches ${id})`, en[id]];
   }
   return out;
 }
@@ -1583,6 +1652,7 @@ const CONSTANTS = {
   ...P29L_CONSTANTS,
   ...P29M_CONSTANTS,
   ...P29N_CONSTANTS,
+  ...P29P_CONSTANTS,
 };
 {
   const bad = Object.entries(CONSTANTS).filter(([id, v]) => en[id] !== v).map(([id, v]) => `${id}: ${JSON.stringify(en[id])} ≠ ${JSON.stringify(v)}`);
@@ -1790,8 +1860,8 @@ const isEntryOrDecorated = (text) => I.idOfEnglish(text) !== null || I.localizeI
     const m = /^(settingsLockKind|inboxLockKind) === 'phr' \? ([A-Z_]+) : ([A-Z_]+)$/.exec(v);
     return m !== null && exportedNames.has(m[2]) && exportedNames.has(m[3]) && m[2].includes('PASSPHRASE') && m[3].includes('PIN');
   };
-  const tExprBad = tExpr.filter(([, v]) => !(v === 'text' || allowedCalls.test(v) || exportedNames.has(v) || lockKindPick(v) || P29K_T_EXPRS.has(v) || P29L_T_EXPRS.has(v) || P29N_T_EXPRS.has(v)));
-  check(`every <T>{…}</T> is a known constant, a PIN / passphrase pair picked by the lock's kind, lockScreenHint(…), Home's link text or one of the slice p29-K, p29-L and p29-N expressions (${tExpr.length} uses)`, tExprBad.length === 0, tExprBad.map((x) => x.join(': ')).join('; '));
+  const tExprBad = tExpr.filter(([, v]) => !(v === 'text' || allowedCalls.test(v) || exportedNames.has(v) || lockKindPick(v) || P29K_T_EXPRS.has(v) || P29L_T_EXPRS.has(v) || P29N_T_EXPRS.has(v) || P29P_T_EXPRS.has(v)));
+  check(`every <T>{…}</T> is a known constant, a PIN / passphrase pair picked by the lock's kind, lockScreenHint(…), Home's link text or one of the slice p29-K, p29-L, p29-N and p29-P expressions (${tExpr.length} uses)`, tExprBad.length === 0, tExprBad.map((x) => x.join(': ')).join('; '));
   const picks = tExpr.filter(([, v]) => lockKindPick(v));
   check(`…the kind-picked app-lock notes: Settings' auto-lock hint and note, screen protection and notifications, and the inbox note (${picks.length})`,
     picks.length === 5 && ['AUTO_LOCK_HINT_WITH_PASSPHRASE', 'AUTO_LOCK_WITH_PASSPHRASE_NOTE', 'SCREEN_PROTECTION_WITH_PASSPHRASE_NOTE', 'NOTIFICATIONS_OFF_WITH_PASSPHRASE', 'INBOX_PASSPHRASE_NOTE']
@@ -3553,6 +3623,212 @@ const sameInSpanishN = (c) => (c.fn === 'refusedNote' || c.fn === 'lidoHonestyLi
 }
 check(`slice p29-N: at least five mutants of its own, all caught (${P29N_CAUGHT} of ${P29N_MUTANTS})`, P29N_MUTANTS >= 5 && P29N_CAUGHT === P29N_MUTANTS);
 
+// ---------------------------------------------------------------------------
+console.log('check-i18n: slice p29-P (phase 29 item 5, the Spanish sweep, fifth part)');
+// ---------------------------------------------------------------------------
+// Slice p29-P moved through the tables the Portfolio screen's lines (the spoken totals and rows, the "not complete"
+// lines, the price-source line, the counted note), the subscription and recurring-swap forms' presets, fee hints, the
+// Glamsterdam set-up note and the custom-period sentences, the Tokens test-network sentence, the NFT owner sentence
+// and image placeholders, the price-alert field and its "already past" note, the cold-signing QR progress lines, the
+// Staking holder line, balance notes, statement intros and buttons, the Bridge trust statements (each tied to the
+// engine's constant by equality), the Apps site texts, the switcher's watch-only label and the Settings WalletConnect
+// list of test networks. Each English is recorded from 9dbc218 in the fixture (base "9dbc218"); the module-built ones
+// are also proven call by call by scripts/fixtures/i18n-p29p-golden.json, recorded from the 9dbc218 modules and
+// replayed here. What leaves the screen or feeds other English stays English: listText, staleNoteFor and describeAge
+// (the gains report and the stored fired-alert text), the stored preset list (its labels are translated by the form
+// buttons that draw them), the stored alert record, testNetworkLabelsOr (the WalletConnect text a dApp sees), and the
+// protocols' own quoted sentences and source titles on the Staking screen.
+let P29P_MUTANTS = 0;
+let P29P_CAUGHT = 0;
+function caughtP29P(name, wasCaught) {
+  P29P_MUTANTS += 1;
+  if (wasCaught) P29P_CAUGHT += 1;
+  check(`mutant caught (slice p29-P): ${name}`, wasCaught);
+}
+const P29P_COUNT = 90;
+const P29P_KINDS = '42,32,16';
+const GOLDEN_P = JSON.parse(read('scripts/fixtures/i18n-p29p-golden.json'));
+const P29P_MODULES = {
+  'wallet/portfolio.ts': P29P_PF, 'wallet/prices.ts': M_PRICES, 'wallet/subscriptions.ts': subsMod, 'wallet/dca.ts': dcaMod, 'wallet/tokens.ts': P29P_TOK,
+  'wallet/watch-only.ts': wo, 'wallet/price-alerts.ts': M_PA, 'wallet/cold-signing.ts': M_CS, 'wallet/staking.ts': STK, 'wallet/walletconnect.ts': wcm,
+};
+// Golden cases whose answer is the same in both languages: the functions that stay English, the empty answers, a
+// priced value (only a figure), and an alert set without an "already past" note (the stored record alone).
+const P29P_STAYS_ENGLISH = ['listText', 'staleNoteFor', 'describeAge', 'subscriptionPeriodPresets', 'testNetworkLabelsOr'];
+const sameInSpanishP = (c) => P29P_STAYS_ENGLISH.includes(c.fn) || (c.fn === 'portfolioGapLines' && c.out.length === 0) ||
+  (c.fn === 'portfolioPriceSourceLine' && c.out === null) || (c.fn === 'valueText' && c.out.startsWith('≈')) || (c.fn === 'addAlert' && c.out.result.note === null);
+{
+  const P29P = ['literal', 'template', 'composite'].flatMap((s) => Object.entries(FIXTURE[s]).filter(([, f]) => f.base === '9dbc218').map(([id]) => id));
+  const kinds = ['literal', 'template', 'composite'].map((s) => P29P.filter((id) => FIXTURE[s][id]).length);
+  const ph = (x) => (String(x).match(/\{[A-Za-z][A-Za-z0-9]*\}/g) ?? []).sort().join(',');
+  const draftOk = (e, sp, id) => typeof e[id] === 'string' && typeof sp[id] === 'string' && sp[id].trim() !== '' && sp[id] !== e[id] && ph(sp[id]) === ph(e[id]);
+  check(`slice p29-P: ${P29P.length} ids recorded from 9dbc218 (${kinds[0]} literals, ${kinds[1]} templates, ${kinds[2]} composites), each with a Spanish draft that differs from the English and keeps its placeholders`,
+    P29P.length === P29P_COUNT && kinds.join() === P29P_KINDS && P29P.every((id) => draftOk(en, es, id)), P29P.filter((id) => !draftOk(en, es, id)).join(', '));
+  check('slice p29-P: none of them is listed as new or as changed (each English is the text the app showed at 9dbc218)',
+    !P29P.some((id) => FIXTURE.new.includes(id) || id in (FIXTURE.changed ?? {})));
+  const twoWords = (id) => /^[a-z]+[A-Z][A-Za-z0-9]*$/.test(id.split('.').pop());
+  check('slice p29-P: the last segment of every id is at least two camelCase words', P29P.every(twoWords), P29P.filter((id) => !twoWords(id)).join(', '));
+  const constantsOk = (table) => P29P_CONSTANT_SOURCES.every(([id, v]) => P29P.includes(id) && typeof v === 'string' && v === table[id]);
+  check(`slice p29-P: the ${P29P_CONSTANT_SOURCES.length} entries shown from an exported value (the reads note, the six engine trust statements, the two Staking intros, the four Apps site texts, three presets) equal it`, constantsOk(en));
+  check('slice p29-P: the Bridge screens\' BRIDGE_TRUST is the engine\'s own two statements (so the equalities above tie each entry to the engine\'s words)',
+    BRM.BRIDGE_TRUST[P29P_ENGINE.LAYERZERO_OFT_PROVIDER_ID] === P29P_LZ && BRM.BRIDGE_TRUST[P29P_ENGINE.CCTP_V2_PROVIDER_ID] === P29P_CCTP &&
+    Object.keys(BRM.BRIDGE_TRUST).length === 2);
+  const enSrcP = read('src/i18n/en.ts');
+  const esSrcP = read('src/i18n/es.ts');
+  const blockP = (src) => {
+    const b = src.lastIndexOf('// ---- BEGIN slice p29-P');
+    const e = src.lastIndexOf('// ---- END slice p29-P ----');
+    return b > 0 && e > b && b > src.lastIndexOf('// ---- END slice p29-N ----') &&
+      P29P.every((id) => { const at = src.indexOf(`  '${id}':`); return at > b && at < e; }) &&
+      ONLY_BLOCKS_THEN_CLOSE.test(src.slice(src.indexOf('\n', e) + 1));
+  };
+  check('slice p29-P: all of them in one delimited block at the end of each table, after the p29-N block', blockP(enSrcP) && blockP(esSrcP));
+
+  // The golden cases, replayed in English.
+  const goldenBad = await goldenProblems(GOLDEN_P.cases, P29P_MODULES);
+  const fnsP = new Set(GOLDEN_P.cases.map((c) => `${c.module} ${c.fn}`));
+  check(`slice p29-P: the golden cases (${GOLDEN_P.cases.length}, recorded from the 9dbc218 modules): ${fnsP.size} functions give exactly the English they gave there`,
+    GOLDEN_P.base === '9dbc218' && GOLDEN_P.cases.length === 110 && fnsP.size === 21 && goldenBad.length === 0, goldenBad.slice(0, 3).join('; '));
+  // The same cases with Spanish active: every line comes out in Spanish and keeps every address, amount, symbol and
+  // number; the functions that stay English give exactly their English.
+  const spanishCases = (() => {
+    I.setActiveLanguage('es');
+    try {
+      return GOLDEN_P.cases.map((c) => ({ c, out: P29P_MODULES[c.module][c.fn](...goldenArg(c.args)) }));
+    } finally {
+      I.setActiveLanguage('en');
+    }
+  })();
+  const flatP = (v) => (typeof v === 'string' ? v : Array.isArray(v) ? v.map(flatP).join(' | ') : v && typeof v === 'object' ? Object.values(v).map(flatP).join(' | ') : String(v));
+  const keptP = (english) => (english.match(/0x[0-9a-fA-F]{8,}|\b(?:test ETH|ETH|USDC|EURC|BTC|PEPE|XYZ|stETH|CoinGecko|Sepolia|Glamsterdam|EntryPoint|Account [0-9]|Multisig [0-9] \(2-of-3\))\b|\$?[0-9][0-9,.]*[0-9]|[0-9]/g) ?? []);
+  const spanishBad = spanishCases.filter(({ c, out }) => {
+    const e = flatP(c.out);
+    const s = flatP(out);
+    if (sameInSpanishP(c)) return s !== e;
+    return s === e || !keptP(e).every((k) => s.includes(k));
+  });
+  check('slice p29-P: with Spanish active every golden case comes out in Spanish and keeps every address, amount, symbol and number (the functions that stay English, the empty answers and the bare figures stay exactly as they are)',
+    spanishBad.length === 0 && spanishCases.length === GOLDEN_P.cases.length && spanishCases.filter(({ c }) => sameInSpanishP(c)).length === 13,
+    spanishBad.slice(0, 2).map(({ c, out }) => `${c.fn}: ${goldenSer(out).slice(0, 160)}`).join('; '));
+  // The alert record that addAlert stores is the same in both languages; only the note shown once differs.
+  const storedSame = spanishCases.filter(({ c }) => c.fn === 'addAlert').every(({ c, out }) => goldenSer(out.book) === goldenSer(c.out.book) && goldenSer(out.result.alert) === goldenSer(c.out.result.alert));
+  check('slice p29-P: the price-alert record addAlert stores is byte for byte the same with Spanish active (only the note it shows once is in Spanish)', storedSame);
+
+  // Warnings, exact in Spanish (the drafts the report lists beside the English).
+  const NOWP = 1_800_000_000_000;
+  const quoteP = { assetId: 'eip155:1/slip44:60', currency: 'usd', price: '2500', provider: 'coingecko', updatedAtMs: NOWP - 30_000, fetchedAtMs: NOWP - 10_000 };
+  const exP = (() => {
+    I.setActiveLanguage('es');
+    try {
+      return {
+        setup: dcaMod.dcaSetupCostNote(2_310_000_000n, 'test ETH'),
+        dcaNode: dcaMod.dcaFeeBudgetSuggestionHint('node'),
+        subsNode: subsMod.feeBudgetSuggestionHint('node'),
+        above: M_PA.addAlert({ watchlist: [], alerts: [], nextId: 1, damaged: false }, { assetId: 'eip155:1/slip44:60', direction: 'above', threshold: '2000', quote: quoteP, nowMs: NOWP }).result.note,
+        trust: [P29P_LZ.verification, P29P_LZ.control, P29P_LZ.refundRule, P29P_CCTP.verification, P29P_CCTP.control, P29P_CCTP.refundRule].map((x) => I.localize(x)),
+      };
+    } finally {
+      I.setActiveLanguage('en');
+    }
+  })();
+  check('slice p29-P: in Spanish the recurring-swap set-up note keeps the recorded figures, the date and today\'s fee, gas, cost and reservation',
+    exP.setup === 'Configurar un intercambio recurrente es caro en Sepolia desde su actualización Glamsterdam, porque la configuración escribe siete reglas de llamada en almacenamiento nuevo. La que se configuró el 2026-10-11 usó 7,015,028 de gas (unos 0.0081 ETH a unos 1.155 gwei), y el bundler se negó incluso a estimarla hasta que la cuenta inteligente tuvo unos 0.012 ETH (saldo más depósito en la EntryPoint). Con la comisión con la que esta billetera firma hoy (2.31 gwei por unidad de gas), 7,015,028 de gas equivalen a unos 0.01620471468 test ETH, y la reserva del bundler, de unos 8,000,000 de gas, equivale a unos 0.01848 test ETH.', exP.setup);
+  check('slice p29-P: in Spanish the node-fee suggestions keep that the bundler\'s fee "puede ser mucho más alta" (swaps and payments)',
+    exP.dcaNode === 'Sugerido a partir de la comisión actual del nodo de la red, porque no se pudo leer la comisión del bundler; los intercambios se firman con la comisión del bundler, que puede ser mucho más alta. Sigue el número de intercambios de arriba hasta que escribas tu propia cifra.' &&
+      exP.subsNode === 'Sugerido a partir de la comisión actual del nodo de la red, porque no se pudo leer la comisión del bundler; los pagos se firman con la comisión del bundler, que puede ser mucho más alta. Sigue el número de pagos de arriba hasta que escribas tu propia cifra.',
+    JSON.stringify([exP.dcaNode, exP.subsNode]));
+  check('slice p29-P: in Spanish the "already above" alert note keeps the threshold, the price and the 1 % hysteresis',
+    exP.above === 'ETH ya está por encima de $2,000 ($2,500.00 ahora), así que esta alerta salta la próxima vez que cruce $2,000 después de haber vuelto primero un 1 % al otro lado.', exP.above);
+  check('slice p29-P: in Spanish the six trust statements are the drafts, keeping "solo", "falso", "en cualquier momento", "No hay reembolso automático", "2 de 2", "No hay reembolso", "17 a 23 minutos" and "sin garantía"',
+    exP.trust.every((x, i) => x === es[P29P_CONSTANT_SOURCES[1 + i][0]]) &&
+      exP.trust[0].includes('solo la verifican') && exP.trust[0].includes('mensaje falso') && exP.trust[1].includes('en cualquier momento') &&
+      exP.trust[2].startsWith('No hay reembolso automático.') && exP.trust[3].includes('(2 de 2, leído en la cadena)') &&
+      exP.trust[5].startsWith('No hay reembolso:') && exP.trust[5].includes('unos 17 a 23 minutos') && exP.trust[5].includes('sin garantía'),
+    JSON.stringify(exP.trust));
+
+  // What leaves the screen or feeds other English stays English with Spanish active.
+  const leavingP = () => [
+    P29P_PF.listText(['A', 'B']), M_PRICES.staleNoteFor({ ...quoteP, stale: true }, NOWP), M_PRICES.describeAge(7_200_000), wcm.testNetworkLabelsOr(),
+    subsMod.SUBSCRIPTION_PERIOD_PRESETS.map((p) => p.label).join(', '), STK.LIDO_RISK_STATEMENT.sentences.join(' '), STK.LIDO_RISK_STATEMENT.source,
+    STK.ROCKET_POOL_RISK_STATEMENT.sentences.join(' '), STK.ROCKET_POOL_RISK_STATEMENT.source, STK.LIDO_RISK_STATEMENT.intro, P29P_BS.BROWSER_SITES.map((x) => x.reason).join(' '),
+  ];
+  const leavingEnP = leavingP();
+  const leavingEsP = (() => { I.setActiveLanguage('es'); try { return leavingP(); } finally { I.setActiveLanguage('en'); } })();
+  check('slice p29-P: listText, staleNoteFor, describeAge, testNetworkLabelsOr, the preset list, the quoted Lido and Rocket Pool sentences and sources, and the stored intros and site reasons stay English with Spanish active',
+    leavingEsP.join('\n') === leavingEnP.join('\n') && leavingEnP[0] === 'A and B' && leavingEnP[1] === 'price from 1 min ago' && leavingEnP[2] === '2 h ago',
+    leavingEnP.slice(0, 4).join(' | '));
+  const shownNets = () => [cnets.testNetworkLabelsShown(), wcm.testNetworkLabelsOr()];
+  const [netsEn, orEn] = shownNets();
+  const [netsEs, orEs] = (() => { I.setActiveLanguage('es'); try { return shownNets(); } finally { I.setActiveLanguage('en'); } })();
+  check('slice p29-P: the Settings WalletConnect list of test networks equals testNetworkLabelsOr in English, joins with "o" in Spanish, and testNetworkLabelsOr (dApp-facing) stays English',
+    netsEn === orEn && orEs === orEn && netsEs !== netsEn && netsEs.endsWith(' o OP Sepolia') && orEn.endsWith(' or OP Sepolia'), `${netsEn} | ${netsEs}`);
+  const pfSrc = read('src/wallet/portfolio.ts');
+  const pricesSrc = read('src/wallet/prices.ts');
+  const wcSrc = read('src/wallet/walletconnect.ts');
+  const plainP = (src, name) => fnBodyOf(src, name) !== '' && !/\b(?:t|tx|localize)\(/.test(fnBodyOf(src, name));
+  const staysPlain = (s) => plainP(s.pf, 'listText') && plainP(s.prices, 'staleNoteFor') && plainP(s.prices, 'describeAge') && plainP(s.wc, 'testNetworkLabelsOr');
+  check('slice p29-P: listText, staleNoteFor, describeAge and testNetworkLabelsOr build no text through the accessor (the gains report, the stored fired-alert text and the dApp-facing list use them)',
+    staysPlain({ pf: pfSrc, prices: pricesSrc, wc: wcSrc }));
+
+  // The screens that render the moved texts.
+  const screensP = {
+    pf: read('src/screens/PortfolioScreen.tsx'), nft: read('src/components/NftImage.tsx'), pa: read('src/screens/PriceAlertsScreen.tsx'), sv: read('src/screens/StakingViews.tsx'),
+    stk: read('src/screens/StakingScreen.tsx'), bv: read('src/screens/BridgeViews.tsx'), br: read('src/screens/BrowserScreen.tsx'), set: read('src/screens/SettingsScreen.tsx'),
+    sw: read('src/components/AccountSwitcher.tsx'), dv: read('src/screens/DcaViews.tsx'), ses: read('src/screens/SessionsScreen.tsx'),
+  };
+  const screensOkP = (s) =>
+    s.pf.includes("t('portfolio.spoken.netWorthAmount', { amount: spokenMoney(summary.netWorth, { hidden: hideAmounts }) })") &&
+    s.pf.includes("t('portfolio.spoken.notCompleteTail')") && s.pf.includes("t('portfolio.spoken.netWorthLoading')") &&
+    s.pf.includes("t('portfolio.spoken.watchedTotalAmount', { amount: spokenMoney(summary.watchedTotal, { hidden: hideAmounts }) })") &&
+    s.pf.includes('<T>{PORTFOLIO_READS_NOTE}</T>') && s.pf.includes("t('portfolio.group.notValuedCount', { count: group.unvalued })") &&
+    s.pf.includes("t('portfolio.account.hiddenName', { name: a.name })") && s.pf.includes("t('handle.renew.ownerSmart', { name: h.task.holder.accountName })") &&
+    s.nft.includes('const label = localize(') &&
+    s.pa.includes("t('priceAlerts.field.alertPriceFor', { symbol: asset.symbol })") && s.pa.includes("placeholder={tx('For example 3000')}") &&
+    s.sv.includes('{localize(statement.intro)}') && s.sv.includes('“{s}”') && !/localize\(s\)|localize\(statement\.source\)/.test(s.sv) &&
+    s.sv.includes("tx('amount hidden')") && s.sv.includes("tx('Rebasing: the balance changes when Lido’s oracle reports.')") &&
+    s.sv.includes("t('staking.balance.worthAtLidoRate'") && s.sv.includes("t('staking.balance.worthAtRocketRate'") &&
+    s.stk.includes('title={choice === c ? `✓ ${CHOICE_LABEL[c]}` : CHOICE_LABEL[c]}') &&
+    (s.bv.match(/\{localize\((?:row\.)?trust\.(?:verification|control|refundRule)\)\}/g) ?? []).length === 6 && !/\{(?:row\.)?trust\.(?:verification|control|refundRule)\}/.test(s.bv) &&
+    s.br.includes('{localize(s.description)}') && s.br.includes('reason: localize(s.reason)') &&
+    s.set.includes('testNetworks: testNetworkLabelsShown()') && !s.set.includes('testNetworkLabelsOr') &&
+    s.sw.includes("t('switcher.spoken.watchOnlyRow', { name: item.name, address: item.evmAddress ? spokenShortAddress(item.evmAddress) : tx('unknown address') })") &&
+    s.dv.includes("t('dca.customPeriod.oneSwapEvery', { period: periodText(custom.seconds) })") && s.dv.includes("t('sessions.customPeriod.fromMinToMax'") &&
+    s.ses.includes("t('subscriptions.customPeriod.onePaymentEvery', { period: periodText(customPeriod.seconds) })") && s.ses.includes("t('sessions.customPeriod.fromMinToMax'") &&
+    [s.dv, s.ses].every((x) => !/\bdescribePeriod\(/.test(x) && !/import \{[^}]*\bdescribePeriod\b[^}]*\} from/.test(x));
+  check('slice p29-P: the screens render the moved texts through the accessor (the Portfolio totals, rows, groups and reads note, the NFT placeholder, the alert field, the Staking intro, notes and buttons, the six Bridge trust lines, the Apps site texts, the Settings network list, the switcher\'s watch-only label, the custom-period sentences)',
+    screensOkP(screensP));
+  // periodText is the engine's describePeriod in English, so the custom-period sentences are the ones built before.
+  const { describePeriod: enginePeriod } = await import('@shiba-wallet/chains-evm');
+  check('slice p29-P: periodText gives exactly the engine\'s describePeriod in English for the periods the forms describe',
+    [60, 120, 3600, 86_400, 7 * 86_400, 30 * 86_400, 365 * 86_400, 90 * 60].every((n) => PTX.periodText(n) === enginePeriod(n)));
+
+  // Mutants.
+  caughtP29P('a p29-P English entry changed by one character (a trust statement)',
+    !constantsOk({ ...en, 'bridge.trust.cctpRefundRule': en['bridge.trust.cctpRefundRule'].replace('There is no refund', 'There is no refunds') }));
+  const esMissingP = { ...es };
+  delete esMissingP['bridge.trust.layerzeroRefundRule'];
+  caughtP29P('a p29-P Spanish draft missing (a trust statement)', !P29P.every((id) => draftOk(en, esMissingP, id)));
+  caughtP29P('a p29-P Spanish template that dropped its placeholder (the threshold of the "already above" note)',
+    !P29P.every((id) => draftOk(en, { ...es, 'priceAlerts.created.alreadyAbove': es['priceAlerts.created.alreadyAbove'].replace('cruce {threshold}', 'cruce el umbral') }, id)));
+  caughtP29P('a loose entry after the p29-P block', !blockP(enSrcP.replace('  // ---- END slice p29-P ----\n', "  // ---- END slice p29-P ----\n  'x.loose': 'Loose',\n")));
+  const driftedP = GOLDEN_P.cases.find((c) => c.fn === 'portfolioCountedNote');
+  caughtP29P('a module whose English drifted from 9dbc218 (a golden case one character off)', (await goldenProblems([{ ...driftedP, out: `${driftedP.out}x` }], P29P_MODULES)).length === 1);
+  caughtP29P('a Spanish case that lost a number (the reservation of the set-up note)', (() => {
+    const c = GOLDEN_P.cases.find((x) => x.fn === 'dcaSetupCostNote' && x.out.includes('8,000,000'));
+    return !keptP(c.out).every((k) => exP.setup.replace('8,000,000', 'ocho millones').includes(k));
+  })());
+  caughtP29P('staleNoteFor built through the accessor (the gains report would put Spanish into its CSV)',
+    !staysPlain({ pf: pfSrc, prices: pricesSrc.replace("return age === undefined ? 'price may be outdated'", "return age === undefined ? tx('price may be outdated')"), wc: wcSrc }));
+  caughtP29P('a Bridge trust line rendered bare again (it would stay English in Spanish)',
+    !screensOkP({ ...screensP, bv: screensP.bv.replace('{localize(row.trust.control)}', '{row.trust.control}') }));
+  caughtP29P('a quoted Lido sentence put through the accessor (the protocol\'s own words must stay verbatim)',
+    !screensOkP({ ...screensP, sv: screensP.sv.replace('“{s}”', '“{localize(s)}”') }));
+  caughtP29P('the Settings list switched back to the dApp-facing testNetworkLabelsOr',
+    !screensOkP({ ...screensP, set: screensP.set.replace('testNetworks: testNetworkLabelsShown()', 'testNetworks: testNetworkLabelsOr()') }));
+  caughtP29P('an engine trust statement changed while its entry stayed', !P29P_CONSTANT_SOURCES.every(([id, v]) => (id === 'bridge.trust.layerzeroControl' ? `${v} ` : v) === en[id]));
+}
+check(`slice p29-P: at least five mutants of its own, all caught (${P29P_CAUGHT} of ${P29P_MUTANTS})`, P29P_MUTANTS >= 5 && P29P_CAUGHT === P29P_MUTANTS);
+
 // Table mutants: the same checks, run on broken copies of the tables.
 {
   const esBroken = { ...es, 'home.token.send': 'Enviar' };
@@ -3570,5 +3846,5 @@ check(`slice p29-N: at least five mutants of its own, all caught (${P29N_CAUGHT}
 check(`at least six mutants, all caught (${mutantsCaught} of ${mutants + 5} including the table mutants)`, mutants + 5 >= 6 && mutantsCaught === mutants + 5);
 check(`phase 23 item 8: at least three mutants of its own, all caught (${ITEM8_CAUGHT} of ${ITEM8_MUTANTS})`, ITEM8_MUTANTS >= 3 && ITEM8_CAUGHT === ITEM8_MUTANTS);
 
-console.log(`\ncheck-i18n: ${passed} passed, ${failed} failed (${mutants + 5 + ITEM8_MUTANTS + THIRD_MUTANTS + FOURTH_MUTANTS + FIFTH_MUTANTS + PERIOD_MUTANTS + SIXTH_MUTANTS + P29K_MUTANTS + P29L_MUTANTS + P29M_MUTANTS + P29N_MUTANTS} mutants)`);
+console.log(`\ncheck-i18n: ${passed} passed, ${failed} failed (${mutants + 5 + ITEM8_MUTANTS + THIRD_MUTANTS + FOURTH_MUTANTS + FIFTH_MUTANTS + PERIOD_MUTANTS + SIXTH_MUTANTS + P29K_MUTANTS + P29L_MUTANTS + P29M_MUTANTS + P29N_MUTANTS + P29P_MUTANTS} mutants)`);
 if (failed > 0) process.exit(1);

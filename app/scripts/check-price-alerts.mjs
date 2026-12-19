@@ -16,6 +16,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as A from '../src/wallet/price-alerts.ts';
+import { translateIn } from '../src/i18n/index.ts';
 import {
   CHANNEL_PRICE_ALERTS,
   PRICE_ALERT_BODY,
@@ -437,11 +438,14 @@ console.log('\npass p20c: the alert price field');
   // while it shows a placeholder, and this field had no label view to be
   // "labelled by", so it read only "Price in US dollars, for example 3000".
   // It now has a visible caption that its accessibilityLabelledBy points at.
+  // Slice p29-P: the caption and the placeholder come from the string table; their English is the text pinned here
+  // before.
   const fieldOk = (src) =>
-    src.includes("const priceField = fieldLabel('price', `Alert price for ${asset.symbol} (US dollars)`);") &&
+    src.includes("const priceField = fieldLabel('price', t('priceAlerts.field.alertPriceFor', { symbol: asset.symbol }));") &&
+    translateIn('en', 'priceAlerts.field.alertPriceFor') === 'Alert price for {symbol} (US dollars)' &&
     src.includes('<Text {...priceField.label} style={[styles.hint, { color: theme.textMuted }]}>{priceField.text}</Text>') &&
     src.includes('{...priceField.input}') &&
-    src.includes('placeholder="For example 3000"') &&
+    src.includes("placeholder={tx('For example 3000')}") && translateIn('en', 'priceAlerts.field.priceExample') === 'For example 3000' &&
     src.includes("style={[styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.background }]}");
   check('the price field is labelled by its visible caption "Alert price for <asset> (US dollars)" (useFieldLabels), its placeholder an example, and outlined with controlBorder (3:1 or more in both themes) (source)', fieldOk(screen));
   check('…mutant caught (p20d finding 1): the caption without its nativeID (nothing for the field to be labelled by)',
