@@ -245,16 +245,16 @@ scan should stop treating structural lines of the secrets folder's JSON
 files as secrets (three false refusals in phase 29; the scan and its
 allow list are unchanged); whether the six pending-card strings that say
 "nonce" are reworded; whether the unit "test ETH" stays English inside
-Spanish text. Put on 2026-12-19 with the phase 31 plan
-(docs/phases/phase-31.md, its last section), not answered yet: R1, that
-the Chairperson's answer "optionality for either protocol would be nice
-to demo flexibilty" means showing both protocols in the demonstration
-and that nothing is posted upstream (nothing is, until the Chairperson
-says so in plain words); R2, that the demonstration may add screens to
-the app, on test networks only and labelled as a demonstration; R3, the
-names (proposed: the company "Shiba Supply Co.", the agent "Scout");
-R4, that the agent is scripted, with no AI model; R5, a throwaway key
-with a little test ETH for the company's side.
+Spanish text. The readings R1 to R5 of the phase 31 plan were
+answered on 2026-12-19 (docs/phases/phase-31.md, "The Chairperson's
+answers to R1 to R5"). Two things stay open from them. Whether anything
+is posted upstream: the Chairperson asked what the risk is, the CTO
+answered and recommends deciding again when the demonstration works, and
+NOTHING IS POSTED until the Chairperson says so in plain words. And the
+API key for the agent's model brain, which only the Chairperson can
+create: a key scoped to a workspace of its own with a small monthly
+spend limit, kept only in .dev-wallet/env; no run with a model is made
+before it exists.
 On hold by the Chairperson: a native Spanish reviewer, the fiat off-ramp
 provider, the disclosure decision.
 Both ENS names expire on 2026-12-22 and are NOT being renewed (the
@@ -320,19 +320,21 @@ scratchpad, and with it Metro's worktree and the kept pass evidence.
 ## Current phase
 
 Phase 31, opened on 2026-12-19 when phase 30 closed (engine 1,469, app
-13,086 across 71 suites; phase 30 changed no code under app/ or
+13,086 across 71 suites then; phase 30 changed no code under app/ or
 packages/). It comes from the Chairperson's answers of 2026-12-19 to
 docs/PERSONAL_AGENT_DECISION.md, quoted word for word at the head of
 docs/phases/phase-31.md with the CTO's reading of each. The plan there
 was PROPOSED BY THE CTO on 2026-12-19. Part 1 follows the Chairperson's
 answer "schedule all that you think should be scheduled for now" and may
-start. In Part 2 the design may start; building waits for the
-Chairperson's word on readings R1 and R2 (Open decisions). The full
+start. The Chairperson answered readings R1 to R5 on 2026-12-19, so
+Part 2 may be built once its design is written. The full
 record of each step goes in docs/phases/phase-31.md; this section keeps
 the plan and at most five lines per completed entry.
 
 Limits for every step: test networks only; no hosted component (the mock
-company and the agent run on the development Mac); third-party code only
+company and the agent run on the development Mac; the agent's model
+brain calls Anthropic's API only in a run the Chairperson has provided a
+key for); third-party code only
 at a pinned commit, in an isolated folder, after its source has been
 read, never as a dependency; nothing is posted to the Personal Agent
 Protocol's repository, to x402's or anywhere else.
@@ -354,15 +356,20 @@ adds amounts up (needs its own audit); shape C in the app (a no-go); a
 real passkey on a device (needs a development build and a domain); any
 proposal upstream.
 
-Part 2, the demonstration: on the emulator a scripted personal agent buys
-from a Shiba-themed mock company, the user approves the exact terms in
-the wallet, and the purchase completes under either of two protocols (the
-Personal Agent Protocol with a signed approval and a smart-account
-payment; x402). The hand-over goes through WalletConnect; each protocol
-is one module behind one seam in the engine.
+Part 2, the demonstration: on the emulator the personal agent "Scout"
+buys from the mock company "Shiba Supply Co." (its shop: "Bark &
+Mortar"), the user approves the exact terms in the wallet, and the
+purchase completes under either of two protocols (the Personal Agent
+Protocol with a signed approval and a smart-account payment; x402). The
+hand-over goes through WalletConnect; each protocol is one module behind
+one seam in the engine. The agent has a body (a program with a short
+list of tools) and two brains behind one interface: a scripted one, and
+one driven by an AI model. The demonstration is a module that can be
+removed: its own folders, one registration point, one switch.
 
 5. The design: docs/PERSONAL_AGENT_DEMO.md.
-6. The mock company and the scripted agent, run locally.
+6. The mock company and the agent (body, scripted brain, model brain),
+   run locally.
 7. Path 1 in the app: the approval card and the payment.
 8. Path 2 in the app: x402.
 9. The rehearsal on the emulator, the walkthrough in docs/DEMO.md and
@@ -370,4 +377,8 @@ is one module behind one seam in the engine.
 
 Completed entries (full records in docs/phases/phase-31.md):
 
-- None yet.
+- p31-1 (item 1, fbd1b26): the typed-data review recognises the three
+  ERC-3009 messages (exact schema only) and shows token, payer,
+  recipient, exact amount, window and nonce, with a warning that the
+  signature moves tokens. Engine 1,469; app 13,175 across 71 suites.
+  NOT SEEN ON A DEVICE (planned with the agent's body, step 6).

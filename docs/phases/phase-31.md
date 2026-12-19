@@ -74,6 +74,14 @@ code only at a pinned commit, in an isolated folder, after its source has
 been read, never as a dependency; nothing is posted to the protocol's
 repository or to any other; one agent drives the emulator at a time.
 
+Changed on 2026-12-19 by the Chairperson's answer to R4 (below): the
+mock company and the agent's program still run on the development Mac,
+but one of the agent's two "brains" calls a model service, Anthropic's
+API, in a run for which the Chairperson has provided a key. Nothing else
+in the demonstration contacts an outside service besides the test
+network's nodes, the bundler and the WalletConnect relay the app already
+uses.
+
 ### Part 1: the fixes the evaluation found (answer 4; may start)
 
 1. **A summary and a warning for a transfer authorisation (ERC-3009) in
@@ -112,7 +120,7 @@ Delayed, each with its reason:
   21). The demonstration signs as the smart account instead.
 - A proposal upstream. Nothing is sent (answer 2 as read above).
 
-### Part 2: the demonstration (the design may start; building waits for R1 and R2)
+### Part 2: the demonstration (R1 and R2 were answered on 2026-12-19; building may start)
 
 The goal in one sentence: on the emulator, a personal agent buys
 something from a Shiba-themed mock company for the user, the user
@@ -160,8 +168,9 @@ Steps:
    the leadership refresh** (the status of feature 100).
 
 What the demonstration will not be: a product feature for real
-companies, a main-network payment, or an AI. The agent is a script that
-follows the protocol's messages.
+companies or a main-network payment. As first proposed, this paragraph
+also said that the agent is a script and not an AI; the Chairperson's
+answer to R4 changed that (below).
 
 ### Readings and choices put to the Chairperson with this plan
 
@@ -188,5 +197,220 @@ follows the protocol's messages.
   test ETH from the dev address and kept outside the repository, if the
   design chooses the method in which the company submits the transfer.
 
+### The Chairperson's answers to R1 to R5 (2026-12-19), word for word
+
+> R1: yes, I'd like to see both x402 and poppy... not sure risk if we do post upstream
+> R2: add it as a modular feature so we can remove it later if we want
+> R3: wow very supply such pun Satoshi likes both "Shiba Supply Co." and "Bark & Mortar", approve your final decision on name, whichever you choose
+> R4: let's prepare for a future where AI model is the agent (rather than a simple script)... can we hire a QA Shiba to perform this for us using a limited scope API key (to limit potential blast radius)?
+> R5: approved, little to no risk since we're using testnet coins
+
+("poppy" is the Personal Agent Protocol.) The CTO's reading of each, and
+what it changes in the plan:
+
+- **R1, both protocols: confirmed.** The demonstration shows the Personal
+  Agent Protocol and x402. The second half of the answer is a question
+  about risk, NOT permission to post, so nothing is posted. The CTO's
+  answer to the question, given to the Chairperson on 2026-12-19:
+  - A post is public and cannot be taken back. It stays readable and
+    indexed even if it is deleted later, and it is tied to the account
+    that posts it and so to this project.
+  - What the evaluation established rests on a prototype, on one test
+    network, with one bundler. A proposal made on that basis invites
+    questions the project cannot answer yet, and answering them takes
+    time that is otherwise spent on the wallet.
+  - A proposal upstream could not avoid describing how contracts and a
+    bundler made by another company behave. The standing rule in
+    AGENTS.md leaves every contact with that company to the
+    Chairperson, and a public post about its products would be such a
+    contact in effect. A proposal would have to be written with that in
+    mind and read by the Chairperson first.
+  - There is no risk to funds or keys from a post: none would be in it.
+  - The remark for x402 (that the specification says an internal ETH
+    transfer leaves no log, while networks with EIP-7708 do emit one) is
+    a small factual correction with a public source, and carries the
+    least risk of the possible posts.
+  - The CTO's recommendation: post nothing now. Decide again when the
+    demonstration works, because a working wallet that speaks both
+    protocols is a much stronger basis for a proposal than a prototype,
+    and the text can then be read by the Chairperson before anything is
+    sent. Until the Chairperson says so in plain words, nothing is
+    posted anywhere.
+- **R2, a modular feature that can be removed: adopted as a design
+  requirement.** The demonstration's parts in the app live in their own
+  folder and are reached through one registration point and one switch.
+  Removing the folder and the registration line must leave an app that
+  builds and passes every suite, and the design (step 5) names the check
+  that proves it. The same holds for the two protocol modules behind the
+  engine's seam, and for the mock company and the agent, which live
+  outside app/ and packages/ altogether. Two things are NOT part of the
+  removable module, because they are improvements to the wallet itself:
+  the fixes of Part 1 (the ERC-3009 summary among them) and the seam.
+  With this answer, building Part 2 may start once the design is written.
+- **R3, the names: decided by the CTO, as delegated.** The company is
+  "Shiba Supply Co." and its shop, the storefront the agent buys from, is
+  "Bark & Mortar"; the shop's line is "Much supply. Very checkout." Both
+  names the Chairperson liked are used, and the pair reads like a real
+  business: a company name for the approval card and the receipt, a shop
+  name for the page. The agent is "Scout". Each name is one constant.
+- **R4, prepare for an AI model as the agent: adopted.** The agent is
+  built in two parts from the start:
+  - The **body** is an ordinary program. It speaks to the shop over
+    HTTP and to the wallet over WalletConnect, and it offers a short
+    list of tools with fixed inputs (look at the catalogue, ask for a
+    quote, ask the wallet for an approval, send the proof of payment,
+    read the receipt). It checks every tool input before acting on it.
+  - The **brain** decides which tool to call next. Two brains sit behind
+    the same interface. The scripted brain follows a fixed order; the
+    checks use it, and it is the fallback for a presentation. The model
+    brain gives the task and the tool list to an AI model (Claude,
+    through Anthropic's Messages API with tool use, in a loop that runs
+    on the development Mac) and carries out the tool calls the model
+    asks for. The Chairperson's "QA Shiba" is this model brain; on
+    screen the agent is still called Scout.
+  - What limits the damage a misbehaving model could do, whatever its
+    key: the brain holds no wallet key, no recovery phrase and no key of
+    the company; it sees the catalogue, the task and the tool results,
+    and nothing from the secrets folder; it can act only through the
+    body's tools; and nothing is signed or paid unless the user approves
+    the exact terms on the phone. A model that asked for the wrong item
+    or amount would produce a card the user can read and refuse.
+  - The key. Only the Chairperson can create one; the CTO cannot and
+    does not ask for one in chat. What Anthropic's documentation offers
+    for limiting a key (platform.claude.com, "Workspaces", read
+    2026-12-19): a key can be scoped to a single workspace ("A key
+    scoped to a workspace can only access resources within that
+    workspace"); a workspace can have a monthly spend limit ("Cap
+    monthly spending for a workspace") and its own rate limits
+    ("requests per minute, input tokens per minute, or output tokens per
+    minute", set per model). So the proposal is a workspace used for
+    nothing else, with a small monthly spend limit and low rate limits,
+    and one key scoped to it. That page describes no way to restrict a
+    key to one model or one endpoint; the CTO did not look further and
+    does not claim there is none. The key would be kept only in the
+    secrets folder under a variable name, read by the agent's program at
+    start, never printed and never committed, like the other keys.
+  - A run with the model brain costs money on the Chairperson's
+    account, so none is made until the key exists, and providing the key
+    is the go-ahead for such runs within its spend limit.
+  - Before any key exists, a first rehearsal needs none: a subagent of
+    the CTO's session can play the agent by calling the body's tools
+    from the command line. That tries the tool list with a real model
+    without a new credential.
+  - The model is one constant. The CTO's default is Claude Opus 5.5.
+- **R5, the company's throwaway key: approved.** It is made for the
+  demonstration, funded with a little test ETH from the dev address,
+  kept outside the repository, and used on test networks only.
+
+Still open after these answers: whether anything is posted upstream, and
+the API key for the model brain.
+
 ## Entries
 
+### p31-1 (2026-12-19): a summary and warnings for an ERC-3009 transfer authorisation (Part 1, item 1)
+
+Commit fbd1b26. Three files under app/: src/wallet/typed-data-summary.ts,
+src/components/WcApprovalSheet.tsx and scripts/check-typed-data.mjs.
+
+**What was wrong.** A request to sign an ERC-3009
+TransferWithAuthorization got the generic typed-data card and no
+warning. The signature moves tokens: anyone who holds it can submit it
+to the token contract, which then transfers the stated amount. Phase 30
+found this (docs/PERSONAL_AGENT_DECISION.md, section 6). The x402
+specification read in phase 30 names this message as the default way to
+pay on EVM chains (docs/PERSONAL_AGENT_PROTOCOL.md), so Path 2 of the
+demonstration depends on the fix if the design chooses that method.
+
+**What the review shows now.**
+
+- The three messages of the standard are recognised: a transfer
+  authorisation (anyone may submit it), a receive authorisation (only
+  the recipient may submit it) and a cancellation (moves nothing).
+  Recognition needs the request's own type definition to match the
+  standard's field for field: names, types and order. A look-alike with
+  an extra, renamed, reordered or retyped field, the same fields under
+  another type name, and a matching definition whose nonce is not 32
+  bytes all get the generic card as before. The summary is information
+  only and never blocks or allows signing.
+- Rows for a transfer or receive authorisation: the token (the domain's
+  verifyingContract, in full), the account the tokens leave, the
+  recipient, the amount, "Usable after", "Usable before" and the nonce.
+  The amount is exact and is never labelled "Unlimited", because the
+  standard moves exactly the stated value. A token the wallet does not
+  track is shown in base units, as for the permits. Hide amounts masks
+  the Amount row only.
+- A warning that is always present: the signature moves tokens out of
+  the account, and is a payment, not a sign-in and not an approval of
+  terms.
+- Further warnings: the payer is not the signing account; the window has
+  already ended; it lasts more than 30 days or has no end in practice;
+  it has not started; it can never be used (no second lies strictly
+  inside it, or its start is beyond any real date); the request names no
+  token contract.
+- The recipient is shown with the contacts exact-match rule, like a
+  permit's spender. Its address class (an account with no code, a
+  contract, an account with delegated code) is stated in plain words.
+  The existing wording for a spender ("a common way wallets are
+  drained") would be wrong for a payee, so the summary now carries a
+  role, spender or recipient, and the sheet words the line by it.
+
+**Sources.** Read by the builder and again by the CTO on 2026-12-19,
+both fetched at a pinned commit:
+
+- The standard: ethereum/ERCs, ERCS/erc-3009.md at commit 7c9338fe
+  (status Draft), with its reference contract. It gives the three type
+  strings and their hashes; the checks compute the hashes from the
+  fixtures and compare them with the standard's constants.
+- Circle's FiatToken: circlefin/stablecoin-evm, contracts/v2/EIP3009.sol
+  at commit 574b947d. The same three hashes; the window is checked with
+  two strict comparisons (the time must be after validAfter and before
+  validBefore), which the card's window logic follows; the receive form
+  requires the caller to be the payee; signatures are checked with
+  SignatureChecker.isValidSignatureNow, which accepts a smart account's
+  ERC-1271 signature.
+- A difference worth knowing: the standard's text says it "does not
+  apply to smart contract accounts", while Circle's code accepts their
+  signatures. The module header records both. It agrees with what phase
+  30 saw in simulation.
+
+**How it was verified.** An Opus builder wrote the slice in its own
+worktree and handed back a patch (git patch-id --stable 1c679654). The
+CTO applied it to a clean worktree at e94a8c4, read the whole change,
+fetched both sources itself, and ran the suite and the runner there:
+check-typed-data 198 passed (109 before, 89 new), engine 1,469, app
+13,175 across 71 suites, lint and the type check clean. The full runner
+was then run in the main checkout, with the bundle step, before the
+commit.
+
+**Choices made, open to change.**
+
+- The recipient's class line appears in the sheet's warning boxes, the
+  only list the sheet has, also when the recipient is an ordinary
+  account or a contract. It is a statement, not an alarm. Whether it
+  should look different is a question for the first look on a device.
+- The summaries are in English in Spanish mode, exactly like the permit
+  summaries beside them: the sheet renders the module's sentences
+  directly, and they are not in the language files.
+- "authorization" is spelled the American way in the app's strings, as
+  in the standard and in the module's existing strings.
+
+**Not verified.**
+
+- NOT SEEN ON A DEVICE: the card's layout, the warning boxes, the
+  contacts notice for a recipient and the screen reader. No dApp at hand
+  sends this request, and the app receives typed-data requests only
+  through WalletConnect. The agent's body of step 6 will be able to send
+  one, so the first look on the emulator is planned there, and again in
+  Path 2 (step 8).
+- The recipient's class lookup has run only offline.
+- Only the two sources above were read. Another token's implementation
+  of the standard could differ.
+- A nonce sent in any form other than 0x followed by 64 hex digits gets
+  the generic card; no wallet-side decoding of other forms was tried.
+
+**A side effect.** The phase 30 prototype checks, as its expectation
+7.generic (scripts/prototypes/personal-agent/approval.mjs), that such a
+request gets the generic card. That is no longer true, so the
+prototype's self-test now reports that expectation as not met. The
+prototype is not part of npm test. Its expectation is brought up to date
+in the documents pass (item 4).
