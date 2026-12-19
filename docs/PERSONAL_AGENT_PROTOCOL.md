@@ -7,9 +7,10 @@ Poppy means the Personal Agent Protocol). The Chairperson answered the five
 questions of section 10 the same day, and the first step of the plan, the
 reading at source, was then done (sections 2 to 6 and 11). Nothing here is
 built, no transaction was sent, and nobody outside the project was
-contacted. The plan in section 9 is a proposal: beyond its first step it is
-not approved, and no further phase 30 work starts until the Chairperson
-approves a plan. This document says what the protocol
+contacted. The Chairperson approved the plan of section 9 on 2026-12-18
+("section 9 proposed plan is approved"), so it is the plan of phase 30. Its
+first step is done; by the fifth decision of section 10 the prototype waits
+until phase 29 closes. This document says what the protocol
 is, where a non-custodial smart-account wallet could meet it, what is not
 yet known, and what the evaluation phase should establish.
 
@@ -948,10 +949,12 @@ aside for the same reason as D.
 None of the 99 features in docs/FEATURE_UNIVERSE.md concerns AI agents. An
 integration would be a new row.
 
-## 9. Proposed plan for the evaluation (not approved)
+## 9. The plan for the evaluation
 
-The phase would be an evaluation: documents and one prototype on test
-networks, no feature in the app.
+Proposed by the CTO and approved by the Chairperson on 2026-12-18 ("section
+9 proposed plan is approved"), as it stands below. The phase is an
+evaluation: documents and one prototype on test networks, no feature in the
+app.
 
 1. **Read the rest at source.** Sections 4 to 7 of the specification, the
    guides, the Operations extension in full, and the open issues under the

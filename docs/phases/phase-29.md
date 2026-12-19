@@ -680,3 +680,15 @@ Further decisions of the Chairperson on 2026-12-18:
       with one waiting, a token send's reservation, a stale quote refused
       after its lane was taken, the return to lane 0, Swap and the
       USDC-fee path still refused while one waits, the Spanish lines.
+
+- [x] PHASE 30, THE PLAN APPROVED (the commit that carries this entry;
+      documents only). The Chairperson approved the plan in section 9 of
+      docs/PERSONAL_AGENT_PROTOCOL.md on 2026-12-18 ("section 9 proposed
+      plan is approved"), as it stood after the reading at source: the
+      reading (done), a threat analysis of shapes A, B and C, a prototype
+      with no real company and no real money, the go or no-go document,
+      and a report to the Chairperson before anything leaves the project.
+      This replaces the two statements above that the plan was not
+      approved. By the fifth decision the prototype waits until phase 29
+      closes; phase 30 opens then, and its record goes in
+      docs/phases/phase-30.md.
