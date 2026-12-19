@@ -66,6 +66,10 @@ function formatUnits(amount, decimals) {
  * @param {number} [options.maxCalls] the most tool calls one run may make (default 20)
  * @param {{ attempts: number, intervalMs: number, sleep?: (ms: number) => Promise<void> }} [options.statusPolls]
  *   how long to wait for the wallet's payment to be included (Path 1)
+ * @param {{ attempts: number, intervalMs: number, sleep?: (ms: number) => Promise<void> }} [options.handInWait]
+ *   how often to hand in Path 1's payment while the shop cannot see the transaction yet. The default, one
+ *   attempt, hands it in once (as before); a run on a real network, where the shop's node may be a block behind
+ *   the wallet's, passes more. Each further attempt is told through onEvent; nothing is sent to the wallet again.
  * @param {bigint} [options.chainId]
  * @param {(event: { text: string }) => void} [options.onEvent] told what the body does between the brain's calls
  */
@@ -77,6 +81,7 @@ export function createAgentBody({
   fetchImpl = globalThis.fetch,
   maxCalls = 20,
   statusPolls = { attempts: 60, intervalMs: 2000 },
+  handInWait = { attempts: 1, intervalMs: 0 },
   chainId = 11155111n,
   onEvent = () => {},
 }) {
@@ -303,10 +308,19 @@ export function createAgentBody({
   async function handIn({ order_id: orderId }) {
     const order = orderFor(orderId);
     requireStep(order, 'hand_in');
-    const answer = await shop('POST', `/orders/${encodeURIComponent(order.id)}`, {
-      headers: order.pending.headers,
-      json: order.pending.json,
-    });
+    const handOver = () =>
+      shop('POST', `/orders/${encodeURIComponent(order.id)}`, {
+        headers: order.pending.headers,
+        json: order.pending.json,
+      });
+    let answer = await handOver();
+    // Path 1's payment, which the shop cannot see yet: handed in again, a few
+    // times, when the caller allows it (handInWait).
+    for (let attempt = 2; attempt <= handInWait.attempts && answer.status === 409 && answer.body?.state === 'approved' && order.pending.json !== undefined; attempt += 1) {
+      onEvent({ text: `The shop cannot see the payment yet (${shopReason(answer)}); handing it in again in ${Math.round(handInWait.intervalMs / 1000)} seconds (attempt ${attempt} of ${handInWait.attempts}).` });
+      await (handInWait.sleep ?? sleep)(handInWait.intervalMs);
+      answer = await handOver();
+    }
     const shopState = answer.body?.state;
     if (answer.status !== 200) {
       // A refusal that leaves the order open at the shop (for example a

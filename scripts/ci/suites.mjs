@@ -195,5 +195,9 @@ export const REPO_SCRIPTS = {
   // (no request to Anthropic, no key, the software kit never loaded) and the
   // listed-steps brain.
   'demo/agent-purchase/checks/check-agent-brains.mjs': { kind: 'offline', summary: 'counts' },
+  // Phase 31 step 6c: Scout's WalletConnect client against a stand-in
+  // client and the stand-in wallet (the WalletConnect library is never
+  // loaded and no connection is opened), and run.mjs's real-wallet options.
+  'demo/agent-purchase/checks/check-agent-walletconnect.mjs': { kind: 'offline', summary: 'counts' },
   // demo:agent-purchase end
 };

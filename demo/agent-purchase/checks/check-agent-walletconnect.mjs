@@ -1,0 +1,896 @@
+// Checks of Scout's WalletConnect client (slice 6c), entirely offline. The
+// WalletConnect library is never loaded here and no connection is opened:
+// every check talks to the stand-in client of
+// stand-ins/walletconnect-client.mjs, which plays the wallet's side with the
+// stand-in wallet, and run.mjs is only started in ways that stop before the
+// library is loaded.
+//
+// What it proves:
+//  - The proposal is exactly Ethereum Sepolia, the three methods the body
+//    uses plus wallet_getCapabilities, no events, and Scout's made-up
+//    identity; the app's own decideProposal grants all of it to a smart
+//    account connection and only eth_signTypedData_v4 to a regular one.
+//  - A whole purchase by each path runs through the WalletConnect seam, and
+//    every request passes the app's parseWcRequest for a Kernel v3.3
+//    smart-account connection, as before. A run with the real wallet takes
+//    Path 2 only up to the signature: nothing is submitted.
+//  - A regular-account connection, another chain, fewer methods and another
+//    account are each refused with a plain sentence, and the connection is
+//    ended.
+//  - Every way a request can end (a refusal, a time limit, a dropped relay,
+//    a session the wallet ended or that expired, an answer of the wrong
+//    shape, a library error, an interruption) ends it with a sentence, and
+//    nothing is sent twice.
+//  - The session is ended at the end of a run and on an interruption, kept
+//    only when asked, and a kept one is used again only after the wallet
+//    answers.
+//  - run.mjs: the real wallet needs every option, refuses before loading
+//    anything, never prints the node's address, and the library is named
+//    and loaded by one file only.
+//
+// Run from the repository root after `npm run build`:
+//   node demo/agent-purchase/checks/check-agent-walletconnect.mjs
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createAgentBody } from '../agent/body.mjs';
+import { createScriptedBrain } from '../agent/brains/scripted.mjs';
+import { runAgent } from '../agent/loop.mjs';
+import { assertWallet } from '../agent/wallet-seam.mjs';
+import {
+  BODY_METHODS,
+  LIBRARY_MIN_EXPIRY_SECONDS,
+  REQUESTED_EVENTS,
+  REQUESTED_METHODS,
+  SCOUT_METADATA,
+  SEPOLIA,
+  SESSION_PROPOSAL,
+  SMART_ACCOUNT_CHOICE,
+  STATUS_POLLS,
+  TIME_LIMITS,
+  capabilitiesSaySmartAccount,
+  checkSession,
+  connectWalletConnectWallet,
+} from '../agent/walletconnect-wallet.mjs';
+import { prepareStateFolder, readAppProjectId, resolveProjectId } from '../agent/walletconnect-options.mjs';
+import { isExecutionRevertError } from '../engine.mjs';
+import { NOT_SUBMITTED_SENTENCE, createNoSettlement } from '../shop/no-settlement.mjs';
+import { READ_METHODS, createReadOnlyNode, parseNodeAddress } from '../shop/sepolia-node.mjs';
+import { createStandInWalletConnectClient } from '../stand-ins/walletconnect-client.mjs';
+import { STAND_IN_PAYEE, createStandInWorld, manualClock } from '../stand-ins/world.mjs';
+import { SEPOLIA_TEST_USDC } from '../stand-ins/chain.mjs';
+import { HAND_IN_WAIT, runWithWalletConnect } from '../walletconnect-run.mjs';
+import { createCounter } from './harness.mjs';
+import {
+  WC_SMART_ACCOUNT_METHODS,
+  WC_SUPPORTED_METHODS,
+  decideGetCapabilities,
+  decideProposal,
+  parseWcRequest,
+  smartAccountMethodsFor,
+} from '../../../app/src/wallet/walletconnect.ts';
+
+const { check, section, finish } = createCounter('check-agent-walletconnect');
+const FOLDER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = path.resolve(FOLDER, '../..');
+const worlds = [];
+const temporary = [];
+
+/** Short time limits, so that the checks of each limit take a fraction of a second. */
+const SHORT = Object.freeze({
+  publishProposalMs: 400,
+  approvalMs: 400,
+  userRequestMs: 600,
+  readRequestMs: 300,
+  pingMs: 300,
+  reconnectGraceMs: 250,
+  endSessionMs: 250,
+});
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const sorted = (list) => [...list].sort();
+
+async function world(options = {}) {
+  const w = await createStandInWorld({ clock: manualClock(), ...options });
+  worlds.push(w);
+  return w;
+}
+
+/** The wallet side's decisions, taken by the app's own functions. */
+function appDecisions(account, owner) {
+  return {
+    decide(proposal, choice) {
+      const decision = decideProposal(
+        { requiredNamespaces: {}, ...proposal },
+        choice === 'smart' ? account : owner,
+        SEPOLIA,
+        choice === 'smart' ? smartAccountMethodsFor('kernel-v3.3') : WC_SUPPORTED_METHODS,
+      );
+      if (!decision.ok) throw decision.error;
+      return decision.namespaces;
+    },
+    capabilities(params, smart) {
+      return decideGetCapabilities(params, smart ? account : owner, SEPOLIA, smart);
+    },
+  };
+}
+
+/** A stand-in client for the world's stand-in wallet, with the app's decisions and its request parser watching. */
+function clientFor(w, behaviour = {}) {
+  const parsed = [];
+  const parserRefusals = [];
+  const client = createStandInWalletConnectClient({
+    wallet: w.wallet,
+    account: w.wallet.account,
+    owner: w.wallet.owner,
+    clock: w.clock,
+    behaviour: {
+      ...appDecisions(w.wallet.account, w.wallet.owner),
+      inspect(event) {
+        const method = event.params.request.method;
+        if (method === 'eth_signTypedData_v4' || method === 'wallet_sendCalls') {
+          try {
+            parsed.push({ method, result: parseWcRequest(event, w.wallet.account, SEPOLIA, { smartAccount: { accountType: 'kernel-v3.3', signsMessages: true } }) });
+          } catch (error) {
+            parserRefusals.push(`${method}: ${error.message}`);
+          }
+        }
+      },
+      ...behaviour,
+    },
+  });
+  return { client, parsed, parserRefusals };
+}
+
+async function connect(w, client, extra = {}) {
+  const events = [];
+  const links = [];
+  const outcome = await connectWalletConnectWallet({
+    client,
+    onPairingLink: (link) => links.push(link),
+    onEvent: ({ text }) => events.push(text),
+    limits: SHORT,
+    clock: w.clock,
+    ...extra,
+  });
+  return { outcome, events, links };
+}
+
+const timed = async (promise) => {
+  const start = Date.now();
+  const value = await promise;
+  return { value, ms: Date.now() - start };
+};
+
+try {
+  // -------------------------------------------------------------------------
+  section('The proposal: what Scout asks of the wallet, pinned against the app');
+  {
+    check(
+      'the proposal is exactly: optional eip155 namespace, Ethereum Sepolia only, four methods, no events, nothing required',
+      same(SESSION_PROPOSAL, {
+        optionalNamespaces: {
+          eip155: {
+            chains: ['eip155:11155111'],
+            methods: ['eth_signTypedData_v4', 'wallet_sendCalls', 'wallet_getCallsStatus', 'wallet_getCapabilities'],
+            events: [],
+          },
+        },
+      }),
+      JSON.stringify(SESSION_PROPOSAL),
+    );
+    check('the methods are the three the body sends plus wallet_getCapabilities, which the connection sends once', same(REQUESTED_METHODS, [...BODY_METHODS, 'wallet_getCapabilities']) && same(REQUESTED_EVENTS, []));
+    const kernelOffers = smartAccountMethodsFor('kernel-v3.3');
+    check(
+      'every method asked for is offered by the app on a smart-account connection (Kernel v3.3 and SimpleAccount alike)',
+      REQUESTED_METHODS.every((m) => kernelOffers.includes(m) && WC_SMART_ACCOUNT_METHODS.includes(m)),
+    );
+    check(
+      'of the methods asked for, the app offers only eth_signTypedData_v4 on a regular-account connection',
+      same(REQUESTED_METHODS.filter((m) => WC_SUPPORTED_METHODS.includes(m)), ['eth_signTypedData_v4']),
+    );
+    const smart = '0x' + 'aa'.repeat(20);
+    const owner = '0x' + 'bb'.repeat(20);
+    const proposal = { requiredNamespaces: {}, ...SESSION_PROPOSAL };
+    const asSmart = decideProposal(proposal, smart, SEPOLIA, kernelOffers);
+    check(
+      "the app's decideProposal, as the smart account: grants Sepolia, exactly the four methods, no events and that one account",
+      asSmart.ok &&
+        same(Object.keys(asSmart.namespaces), ['eip155']) &&
+        same(asSmart.namespaces.eip155.chains, [SEPOLIA]) &&
+        same(sorted(asSmart.namespaces.eip155.methods), sorted(REQUESTED_METHODS)) &&
+        same(asSmart.namespaces.eip155.events, []) &&
+        same(asSmart.namespaces.eip155.accounts, [`${SEPOLIA}:${smart}`]),
+      JSON.stringify(asSmart),
+    );
+    check('  and Scout accepts that session', checkSession({ namespaces: asSmart.namespaces, expiry: 2e9 }, { nowSeconds: 1e9 }).ok);
+    const asRegular = decideProposal(proposal, owner, SEPOLIA, WC_SUPPORTED_METHODS);
+    const regularChecked = checkSession({ namespaces: asRegular.namespaces, expiry: 2e9 }, { nowSeconds: 1e9 });
+    check(
+      "the app's decideProposal, as the regular account: grants eth_signTypedData_v4 only, which Scout reads as a regular-account connection",
+      asRegular.ok && same(asRegular.namespaces.eip155.methods, ['eth_signTypedData_v4']) && !regularChecked.ok && regularChecked.regular,
+      JSON.stringify(asRegular),
+    );
+    const mainnet = decideProposal(proposal, smart, 'eip155:1', kernelOffers);
+    check("the app in mainnet mode refuses the proposal (it asks for Sepolia only), with the app's sentence", !mainnet.ok && /Sepolia/.test(mainnet.reason), JSON.stringify(mainnet));
+    const capsSmart = decideGetCapabilities([smart, ['0xaa36a7']], smart, SEPOLIA, true);
+    const capsRegular = decideGetCapabilities([owner, ['0xaa36a7']], owner, SEPOLIA, false);
+    check(
+      "the app's answer to wallet_getCapabilities confirms a smart account, and its answer on a regular connection does not",
+      'result' in capsSmart && capabilitiesSaySmartAccount(capsSmart.result) && 'result' in capsRegular && !capabilitiesSaySmartAccount(capsRegular.result),
+      JSON.stringify([capsSmart, capsRegular]),
+    );
+    check(
+      "Scout's identity: name, description, address and no icon, nothing else",
+      same(Object.keys(SCOUT_METADATA), ['name', 'description', 'url', 'icons']) && SCOUT_METADATA.icons.length === 0,
+    );
+    check(
+      '  it is marked as a demonstration and names only the made-up Scout, Bark & Mortar and Shiba Supply Co.',
+      /demonstration/.test(SCOUT_METADATA.name) && /Scout/.test(SCOUT_METADATA.name) && /Bark & Mortar/.test(SCOUT_METADATA.description) && /Shiba Supply Co\./.test(SCOUT_METADATA.description) && /made up/.test(SCOUT_METADATA.description),
+    );
+    const host = new URL(SCOUT_METADATA.url).host;
+    check('  its address is under .example, a name reserved for examples (RFC 2606), so it names no real site', SCOUT_METADATA.url.startsWith('https://') && host.endsWith('.example'), host);
+
+    const w = await world();
+    const { client } = clientFor(w);
+    const { outcome } = await connect(w, client);
+    check(
+      'what the connection hands the client is exactly the proposal above',
+      outcome.ok && client.log.proposals.length === 1 && same(client.log.proposals[0], SESSION_PROPOSAL),
+      JSON.stringify(client.log.proposals),
+    );
+    if (outcome.ok) await outcome.wallet.end();
+  }
+
+  // -------------------------------------------------------------------------
+  section('A whole purchase through WalletConnect, with the stand-in wallet');
+  {
+    // Path 1 and Path 2 as a run with the real wallet makes them: the shop
+    // with the no-settlement submitter, reading the stand-in chain.
+    const w = await world();
+    const { client, parsed, parserRefusals } = clientFor(w);
+    const lines = [];
+    const links = [];
+    const done = await runWithWalletConnect({
+      paths: [1, 2],
+      makeBrain: (p) => createScriptedBrain({ itemId: 'squeaky-bone', quantity: 1, path: p }),
+      taskFor: (p) => `Buy 1 x squeaky-bone by path ${p}.`,
+      createClient: async () => ({ client, relayHost: 'stand-in relay' }),
+      node: { transport: w.chain.transport, host: 'stand-in chain', checkChain: async () => null },
+      token: w.chain.token,
+      payee: STAND_IN_PAYEE,
+      print: (line) => lines.push(line),
+      showPairingLink: async (link) => links.push(link),
+      clock: w.clock,
+      limits: SHORT,
+      statusPolls: { attempts: 5, intervalMs: 0 },
+      handInWait: { attempts: 1, intervalMs: 0 },
+    });
+    const [one, two] = done.outcomes;
+    check('the run shows one pairing link of the form wc:…@2…', links.length === 1 && /^wc:[0-9a-f]{64}@2\?/.test(links[0]));
+    check('Path 1 completes: approval signed, payment sent, receipt read', one?.result === 'completed', lines.join('\n'));
+    check(
+      'Path 2 goes as far as this slice allows: the wallet signed, the shop verified and tried it, and refused with the no-settlement sentence',
+      two?.result === 'signed, not settled' && lines.some((l) => l.includes(NOT_SUBMITTED_SENTENCE)),
+      lines.join('\n'),
+    );
+    check('  nothing tried to submit a settlement (the no-settlement submitter was never called)', done.settlement.attempts === 0);
+    check('  the stand-in chain recorded no Path 2 transaction (the wallet\'s Path 1 payment is its only receipt)', w.chain.receipts.size === 1, String(w.chain.receipts.size));
+    check('  the run counts this as the expected end (exit code 0)', done.exitCode === 0, lines.join('\n'));
+    const methods = client.log.requests.map((r) => r.method);
+    check(
+      'the requests sent, in order: wallet_getCapabilities once, then Path 1 (sign, pay, status) and Path 2 (sign)',
+      same(methods, ['wallet_getCapabilities', 'eth_signTypedData_v4', 'wallet_sendCalls', 'wallet_getCallsStatus', 'eth_signTypedData_v4']),
+      methods.join(', '),
+    );
+    check('every request is for Ethereum Sepolia on the session\'s topic', client.log.requests.every((r) => r.chainId === SEPOLIA && r.topic === done.wallet.topic));
+    check('every signature and payment request passes the app\'s parseWcRequest for a Kernel v3.3 smart-account connection', parserRefusals.length === 0 && parsed.length === 3, parserRefusals.join('; '));
+    check(
+      '  the app reads them as: typed data (the approval), calls (one payment) and typed data (the ERC-3009 authorisation)',
+      same(parsed.map((p) => p.result.kind), ['typed_data', 'calls', 'typed_data']) && parsed[1].result.batch.calls.length === 1,
+      JSON.stringify(parsed.map((p) => p.result.kind)),
+    );
+    check(
+      'the run tells the presenter what the phone shows before each request the user must answer',
+      lines.filter((l) => l.startsWith('      [phone] ')).length === 3 && lines.some((l) => l.includes('"Batch request (1 call)"')) && lines.some((l) => l.includes('Token transfer authorization (ERC-3009)')),
+    );
+    check('the session was ended at the end of the run: one disconnect, the relay connection closed, every listener removed', client.log.disconnects.length === 1 && client.log.transportClosed >= 1 && client.listenerCount() === 0, JSON.stringify(client.log));
+
+    // Path 2 to the end, through the same seam, with the stand-in world's own
+    // shop, whose stand-in submitter settles on the stand-in chain.
+    const w2 = await world();
+    const c2 = clientFor(w2);
+    const { outcome } = await connect(w2, c2.client);
+    const body = createAgentBody({ shopUrl: w2.url, wallet: outcome.wallet, clock: w2.clock, statusPolls: { attempts: 5, intervalMs: 0 } });
+    const run = await runAgent({ body, brain: createScriptedBrain({ itemId: 'tennis-ball', path: 2 }), task: 'x' });
+    check(
+      'Path 2 through the WalletConnect seam completes against a shop that does settle (the stand-in submitter)',
+      outcome.ok && run.done && run.history.some((h) => h.tool === 'read_receipt' && h.outcome.ok) && w2.submitter.submitted.length === 1,
+      run.message,
+    );
+    check('  the connection is a wallet seam implementation', (() => { try { assertWallet(outcome.wallet); return true; } catch { return false; } })());
+    await outcome.wallet.end();
+  }
+
+  // -------------------------------------------------------------------------
+  section('The session the wallet grants');
+  {
+    const cases = [
+      ['the regular account (the app\'s own decision)', { approve: 'regular' }, (r) => r.includes('regular account') && r.includes(`"${SMART_ACCOUNT_CHOICE}"`) && r.includes('"Approve connection"') && r.includes('Scout has ended that connection.')],
+      [
+        'another chain',
+        { approve: () => ({ eip155: { chains: ['eip155:1'], methods: [...REQUESTED_METHODS], events: [], accounts: ['eip155:1:' + '0x' + 'aa'.repeat(20)] } }) },
+        (r) => r.startsWith('The wallet connected on eip155:1, but this demonstration runs on Ethereum Sepolia (eip155:11155111) only.'),
+      ],
+      [
+        'fewer methods (no signing)',
+        { approve: () => ({ eip155: { chains: [SEPOLIA], methods: ['wallet_sendCalls', 'wallet_getCallsStatus', 'wallet_getCapabilities'], events: [], accounts: [`${SEPOLIA}:0x${'aa'.repeat(20)}`] } }) },
+        (r) => r.startsWith('The wallet did not allow eth_signTypedData_v4, which Scout needs.'),
+      ],
+      [
+        'two accounts',
+        { approve: () => ({ eip155: { chains: [SEPOLIA], methods: [...REQUESTED_METHODS], events: [], accounts: [`${SEPOLIA}:0x${'aa'.repeat(20)}`, `${SEPOLIA}:0x${'cc'.repeat(20)}`] } }) },
+        (r) => r.startsWith('The wallet connected 2 accounts'),
+      ],
+      [
+        'all the methods, but the wallet\'s wallet_getCapabilities says no atomic batches (not a smart account)',
+        { capabilities: () => ({ result: {} }) },
+        (r) => r.includes('regular account') && r.includes(SMART_ACCOUNT_CHOICE),
+      ],
+    ];
+    for (const [what, behaviour, expected] of cases) {
+      const w = await world();
+      const { client } = clientFor(w, behaviour);
+      const { outcome } = await connect(w, client);
+      check(
+        `${what}: refused with a plain sentence, and the connection is ended`,
+        !outcome.ok && expected(outcome.reason) && client.log.disconnects.length === 1 && client.listenerCount() === 0 && client.log.transportClosed >= 1,
+        outcome.reason ?? 'connected',
+      );
+      check('  no signature or payment was asked for', !client.log.requests.some((r) => BODY_METHODS.includes(r.method)));
+    }
+    {
+      const w = await world();
+      const { client } = clientFor(w);
+      const { outcome } = await connect(w, client, { expectedAccount: '0x' + 'cc'.repeat(20) });
+      check(
+        'another account than --account names: refused, saying which account the wallet connected and which was expected',
+        !outcome.ok && outcome.reason.includes(w.wallet.account) && outcome.reason.includes('0x' + 'cc'.repeat(20)) && client.log.disconnects.length === 1,
+        outcome.reason,
+      );
+      const { client: c2 } = clientFor(w);
+      const right = await connect(w, c2, { expectedAccount: w.wallet.account.toLowerCase() });
+      check('  the right account, written in lower case, is accepted', right.outcome.ok);
+      if (right.outcome.ok) await right.outcome.wallet.end();
+    }
+    for (const [what, behaviour, expected] of [
+      ['the wallet declines the connection', { approve: 'decline' }, /^The wallet declined the connection: User rejected\.$/],
+      ['the wallet never answers the proposal', { approve: 'never' }, /^The wallet did not approve the connection within 0 seconds, and the pairing link has expired\. Run again for a new link\.$/],
+      ['the relay never takes the proposal', { publish: 'never' }, /^Scout could not reach WalletConnect's relay within 0 seconds, so there is no pairing link\./],
+      ['the library fails to publish the proposal', { publish: new Error('Relay rejected the project id') }, /^Scout could not start a connection through WalletConnect's relay: Relay rejected the project id$/],
+    ]) {
+      const w = await world();
+      const { client } = clientFor(w, behaviour);
+      const { outcome } = await connect(w, client);
+      check(`${what}: ends with a plain sentence, the relay connection closed, every listener removed`, !outcome.ok && expected.test(outcome.reason) && client.listenerCount() === 0 && client.log.transportClosed >= 1, outcome.reason);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  section('Each request ends, once, with a sentence; nothing is sent twice');
+  {
+    const typed = ['0x', '{}'];
+    async function oneRequest(behaviour, { method = 'eth_signTypedData_v4', params, after } = {}) {
+      const w = await world();
+      const { client } = clientFor(w, behaviour);
+      const { outcome } = await connect(w, client);
+      if (!outcome.ok) throw new Error(outcome.reason);
+      const wallet = outcome.wallet;
+      const p = wallet.request({ chainId: SEPOLIA, method, params: params ?? [w.wallet.account, typed[1]] });
+      if (after) await after(client, wallet);
+      const answer = await timed(p);
+      const later = await wallet.request({ chainId: SEPOLIA, method, params: params ?? [w.wallet.account, typed[1]] });
+      await wallet.end();
+      return { answer: answer.value, ms: answer.ms, later, client, wallet };
+    }
+
+    let r = await oneRequest({ answer: (m) => (m === 'eth_signTypedData_v4' ? { error: { code: 4001, message: 'The user declined to sign.' } } : undefined) });
+    check("a refusal carries the wallet's own code and sentence", same(r.answer, { ok: false, code: 4001, message: 'The user declined to sign.' }), JSON.stringify(r.answer));
+    check('  and was sent once', r.client.countOf('eth_signTypedData_v4') === 2 /* the request and the separate later one */);
+
+    r = await oneRequest({ answer: (m) => (m === 'eth_signTypedData_v4' ? 'never' : undefined) });
+    check(
+      'a request the user never answers ends at its time limit, saying the card may still be on the phone and that Scout does not send it again',
+      r.answer.ok === false && /^The wallet did not answer eth_signTypedData_v4 within 1 seconds\. The request may still be showing on the phone: decline it there\. Scout does not send it again\.$/.test(r.answer.message) && r.ms >= SHORT.userRequestMs - 20,
+      `${r.ms} ms: ${r.answer.message}`,
+    );
+    r = await oneRequest({ answer: (m) => (m === 'wallet_getCallsStatus' ? 'never' : undefined) }, { method: 'wallet_getCallsStatus', params: ['0x01'] });
+    check('a status question the wallet never answers ends at the shorter read limit', r.answer.ok === false && /^The wallet did not answer wallet_getCallsStatus within 0 seconds\. Scout does not ask again\.$/.test(r.answer.message) && r.ms < SHORT.userRequestMs, `${r.ms} ms: ${r.answer.message}`);
+
+    r = await oneRequest(
+      { answer: (m) => (m === 'eth_signTypedData_v4' ? 'never' : undefined) },
+      { after: async (client) => client.emitRelayer('relayer_disconnect') },
+    );
+    check(
+      'a relay connection that drops and does not come back within the grace period ends the waiting request',
+      r.answer.ok === false && r.answer.message.startsWith("The connection to WalletConnect's relay dropped and did not come back within 0 seconds.") && r.ms < SHORT.userRequestMs,
+      `${r.ms} ms: ${r.answer.message}`,
+    );
+    {
+      let release;
+      const later = new Promise((resolve) => {
+        release = resolve;
+      });
+      r = await oneRequest(
+        { answer: (m) => (m === 'eth_signTypedData_v4' ? { promise: later } : undefined) },
+        {
+          after: async (client) => {
+            client.emitRelayer('relayer_disconnect');
+            await sleep(50);
+            client.emitRelayer('relayer_connect');
+            await sleep(SHORT.reconnectGraceMs + 50);
+            release('0x' + '11'.repeat(65));
+          },
+        },
+      );
+      check('a relay connection that drops and comes back within the grace period: the request still gets its answer', r.answer.ok === true && r.answer.result === '0x' + '11'.repeat(65), JSON.stringify(r.answer));
+    }
+    r = await oneRequest({ answer: (m) => (m === 'eth_signTypedData_v4' ? 'never' : undefined) }, { after: async (client) => client.emitRelayer('relayer_error', new Error('fatal')) });
+    check(
+      'a fatal relay error ends the waiting request, and every later request is refused without being sent',
+      r.answer.ok === false && r.answer.message.startsWith("The connection to WalletConnect's relay failed and the library closed it.") && r.later.ok === false && r.client.countOf('eth_signTypedData_v4') === 1,
+      JSON.stringify([r.answer, r.later]),
+    );
+    r = await oneRequest({ answer: (m) => (m === 'eth_signTypedData_v4' ? 'delete' : undefined) });
+    check(
+      'the wallet ends the session while a request waits: the request ends with a sentence, a later one is not sent',
+      r.answer.ok === false && r.answer.message.startsWith('The wallet ended the connection before answering') && r.later.ok === false && r.client.countOf('eth_signTypedData_v4') === 1 && r.wallet.goneBecause !== null,
+      JSON.stringify([r.answer, r.later]),
+    );
+    check('  and the run does not try to end it again', r.client.log.disconnects.length === 0);
+    r = await oneRequest({ answer: (m) => (m === 'eth_signTypedData_v4' ? 'never' : undefined) }, { after: async (client, wallet) => client.emitSession('session_expire', { topic: wallet.topic }) });
+    check('the session expires while a request waits: the request ends with a sentence', r.answer.ok === false && r.answer.message.startsWith('The connection with the wallet expired.'), r.answer.message);
+    r = await oneRequest({ answer: (m) => (m === 'eth_signTypedData_v4' ? 'never' : undefined) }, { after: async (client, wallet) => client.emitSession('session_update', { topic: wallet.topic, params: {} }) });
+    check('the wallet changes the session while a request waits: the request ends, and the session is ended rather than kept', r.answer.ok === false && r.answer.message.startsWith('The wallet changed what this connection allows.') && r.client.log.disconnects.length === 1, r.answer.message);
+    r = await oneRequest({ answer: (m) => (m === 'eth_signTypedData_v4' ? 'never' : undefined) }, { after: async (client) => client.emitSession('session_delete', { topic: 'f'.repeat(64) }) });
+    check('another session\'s end does not touch this one\'s request (it ends at its own time limit)', r.answer.ok === false && r.answer.message.startsWith('The wallet did not answer eth_signTypedData_v4 within'), r.answer.message);
+
+    for (const [method, result, params, expected] of [
+      ['eth_signTypedData_v4', 42, undefined, 'a signature must be 0x-hex'],
+      ['eth_signTypedData_v4', '0x1234', undefined, 'the signature is shorter than 65 bytes'],
+      ['wallet_sendCalls', {}, [{}], 'the answer must be an object with a batch id'],
+      ['wallet_getCallsStatus', { status: 200 }, ['0x01'], 'an included batch must come with a receipt holding its transaction hash'],
+      ['wallet_getCallsStatus', 'done', ['0x01'], 'the answer must be an object with a whole-number status'],
+    ]) {
+      r = await oneRequest({ answer: (m) => (m === method ? { result } : undefined) }, { method, params });
+      check(`an answer of the wrong shape to ${method} (${JSON.stringify(result)}) ends the request: "${expected}"`, r.answer.ok === false && r.answer.message === `The wallet answered ${method} with something Scout cannot use: ${expected}.` && r.client.countOf(method) === 2, r.answer.message);
+    }
+    r = await oneRequest({ answer: (m) => (m === 'eth_signTypedData_v4' ? { throw: new Error('Request expired') } : undefined) });
+    check('a library error (not the wallet\'s answer) ends the request with a sentence that says so', r.answer.ok === false && r.answer.message === "Scout got no answer to eth_signTypedData_v4 through WalletConnect's relay: Request expired", r.answer.message);
+
+    {
+      const w = await world();
+      const { client } = clientFor(w);
+      const { outcome } = await connect(w, client);
+      const wallet = outcome.wallet;
+      const other = await wallet.request({ chainId: 'eip155:1', method: 'eth_signTypedData_v4', params: [] });
+      const unknown = await wallet.request({ chainId: SEPOLIA, method: 'personal_sign', params: [] });
+      const capabilities = await wallet.request({ chainId: SEPOLIA, method: 'wallet_getCapabilities', params: [] });
+      check(
+        'requests for another chain, or for a method the body does not use (even one the session allows), are refused without being sent',
+        !other.ok && !unknown.ok && !capabilities.ok && client.log.requests.length === 1,
+        JSON.stringify(client.log.requests.map((x) => x.method)),
+      );
+      await wallet.end();
+    }
+
+    {
+      // Through the body: a payment the wallet never answers stops the order,
+      // and the payment request went out once.
+      const w = await world();
+      const { client } = clientFor(w, { answer: (m) => (m === 'wallet_sendCalls' ? 'never' : undefined) });
+      const { outcome } = await connect(w, client);
+      const body = createAgentBody({ shopUrl: w.url, wallet: outcome.wallet, clock: w.clock, statusPolls: { attempts: 5, intervalMs: 0 } });
+      const run = await runAgent({ body, brain: createScriptedBrain({ itemId: 'squeaky-bone', path: 1 }), task: 'x' });
+      check(
+        'through the body: a payment the user never answers stops the order with the time-limit sentence; wallet_sendCalls went out once',
+        /^Stopped at ask_wallet_to_pay: The wallet did not pay: The wallet did not answer wallet_sendCalls within/.test(run.message) && client.countOf('wallet_sendCalls') === 1,
+        run.message,
+      );
+      await outcome.wallet.end();
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  section('The time limits');
+  {
+    check('the pairing link is waited for as long as it lives: 5 minutes', TIME_LIMITS.approvalMs === 300_000);
+    check('a signature or a payment may take the user 5 minutes', TIME_LIMITS.userRequestMs === 300_000);
+    check('a question the wallet answers by itself may take 60 seconds', TIME_LIMITS.readRequestMs === 60_000);
+    check('the relay may be away for 30 seconds while a request waits; ending a session waits 10 seconds', TIME_LIMITS.reconnectGraceMs === 30_000 && TIME_LIMITS.endSessionMs === 10_000);
+    check('the payment is followed for 3 minutes: wallet_getCallsStatus every 3 seconds, at most 60 times', STATUS_POLLS.attempts === 60 && STATUS_POLLS.intervalMs === 3000);
+    check('Path 1\'s payment is handed in again at most 10 times, 3 seconds apart, while the shop\'s node cannot see it', HAND_IN_WAIT.attempts === 10 && HAND_IN_WAIT.intervalMs === 3000);
+    const w = await world();
+    const { client } = clientFor(w);
+    const { outcome } = await connect(w, client, { limits: TIME_LIMITS });
+    await outcome.wallet.request({ chainId: SEPOLIA, method: 'wallet_getCallsStatus', params: ['0x01'] });
+    await outcome.wallet.end();
+    const expiries = client.log.requests.map((x) => x.expiry);
+    check(
+      `every request carries an expiry the library accepts (${LIBRARY_MIN_EXPIRY_SECONDS} seconds to 7 days) and longer than the program's own limit`,
+      expiries.every((e) => Number.isInteger(e) && e >= LIBRARY_MIN_EXPIRY_SECONDS && e <= 604_800 && e > TIME_LIMITS.readRequestMs / 1000),
+      JSON.stringify(expiries),
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  section('Ending, keeping and using again a session');
+  {
+    {
+      const w = await world();
+      const { client } = clientFor(w, { answer: (m) => (m === 'eth_signTypedData_v4' ? 'never' : undefined) });
+      const controller = new AbortController();
+      const lines = [];
+      const running = runWithWalletConnect({
+        paths: [2],
+        makeBrain: (p) => createScriptedBrain({ itemId: 'squeaky-bone', path: p }),
+        taskFor: () => 'x',
+        createClient: async () => ({ client }),
+        node: { transport: w.chain.transport, host: 'stand-in chain', checkChain: async () => null },
+        token: w.chain.token,
+        payee: STAND_IN_PAYEE,
+        print: (line) => lines.push(line),
+        showPairingLink: async () => {},
+        clock: w.clock,
+        limits: { ...SHORT, userRequestMs: 60_000 },
+        signal: controller.signal,
+      });
+      while (client.countOf('eth_signTypedData_v4') === 0) await sleep(10);
+      const interruptedAt = Date.now();
+      controller.abort();
+      const done = await running;
+      check(
+        'an interruption while the wallet shows a card: the request ends at once, the run stops, and the session is ended',
+        Date.now() - interruptedAt < 2000 && done.exitCode === 1 && client.log.disconnects.length === 1 && client.log.transportClosed >= 1 && client.listenerCount() === 0,
+        lines.join('\n'),
+      );
+      check('  the request was sent once and the run says so plainly', client.countOf('eth_signTypedData_v4') === 1 && lines.some((l) => l.includes('The run was interrupted; Scout sends nothing more to the wallet.')), lines.join('\n'));
+    }
+    {
+      const w = await world();
+      const { client } = clientFor(w, { approve: 'never' });
+      const controller = new AbortController();
+      const pending = connect(w, client, { signal: controller.signal, limits: { ...SHORT, approvalMs: 60_000 } });
+      await sleep(30);
+      controller.abort();
+      const { outcome } = await pending;
+      check('an interruption while waiting for the connection: ends at once with a sentence, the relay connection closed', !outcome.ok && /^The run was interrupted while Scout waited for the wallet to approve the connection\.$/.test(outcome.reason) && client.log.transportClosed >= 1);
+    }
+    {
+      const w = await world();
+      const { client } = clientFor(w);
+      const { outcome } = await connect(w, client);
+      const said = await outcome.wallet.end({ keep: true });
+      check('a session kept for a later run is not ended, but the relay connection is closed', client.log.disconnects.length === 0 && client.log.transportClosed >= 1 && /kept for a later run/.test(said), said);
+
+      const stored = client.session.getAll();
+      const again = clientFor(w, { stored });
+      const reused = await connect(w, again.client, { reuseStored: true });
+      check(
+        'the next run, asked to use it: pings the wallet, confirms the smart account, and makes no new pairing',
+        reused.outcome.ok && reused.outcome.wallet.reused && again.client.log.pings === 1 && again.client.log.proposals.length === 0 && reused.links.length === 0,
+        JSON.stringify(reused.events),
+      );
+      await reused.outcome.wallet.end();
+      const silent = clientFor(w, { stored, ping: 'never' });
+      const fresh = await connect(w, silent.client, { reuseStored: true });
+      check(
+        'a kept session the wallet does not answer is ended and forgotten, and a new pairing is made',
+        fresh.outcome.ok && !fresh.outcome.wallet.reused && silent.client.log.disconnects.length === 1 && silent.client.log.proposals.length === 1 && fresh.links.length === 1,
+        JSON.stringify(fresh.events),
+      );
+      await fresh.outcome.wallet.end();
+      {
+        const keeper = clientFor(w);
+        for (let i = 0; i < 2; i += 1) {
+          const kept = await connect(w, keeper.client);
+          await kept.outcome.wallet.end({ keep: true });
+        }
+        const two = clientFor(w, { stored: keeper.client.session.getAll() });
+        const picked = await connect(w, two.client, { reuseStored: true });
+        const answer = picked.outcome.ok ? await picked.outcome.wallet.request({ chainId: SEPOLIA, method: 'wallet_getCallsStatus', params: ['0x01'] }) : null;
+        const topics = two.client.log.requests.map((x) => x.topic);
+        check(
+          'two kept sessions: one is used, the other is ended, and the requests go to the one used',
+          picked.outcome.ok && picked.outcome.wallet.reused && two.client.log.disconnects.length === 1 && answer !== null && topics.every((t) => t === picked.outcome.wallet.topic) && two.client.log.disconnects[0].topic !== picked.outcome.wallet.topic,
+          JSON.stringify({ events: picked.events, disconnects: two.client.log.disconnects, topics }),
+        );
+        if (picked.outcome.ok) await picked.outcome.wallet.end();
+      }
+      const notAsked = clientFor(w, { stored });
+      const unasked = await connect(w, notAsked.client);
+      check('a kept session is not used unless the caller asks for it', unasked.outcome.ok && !unasked.outcome.wallet.reused && notAsked.client.log.pings === 0 && notAsked.client.log.proposals.length === 1);
+      await unasked.outcome.wallet.end();
+    }
+    {
+      const w = await world();
+      const { client } = clientFor(w, { disconnect: 'never' });
+      const { outcome } = await connect(w, client);
+      const ending = await timed(outcome.wallet.end());
+      check(
+        'ending a session the relay does not confirm: gives up after its limit and tells the presenter to disconnect on the phone',
+        /^Scout could not confirm the end of the connection within 0 seconds; if the phone still lists it under Connected apps, disconnect it there\.$/.test(ending.value) && ending.ms < 2000,
+        ending.value,
+      );
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  section("Path 1's payment handed in again while the shop's node cannot see it");
+  {
+    for (const [attempts, expectDone] of [[1, false], [3, true]]) {
+      const w = await world();
+      let held = 1;
+      const posts = [];
+      const fetchImpl = async (url, init) => {
+        if (init?.method === 'POST' && typeof init.body === 'string' && init.body.includes('"transaction"')) {
+          posts.push(url);
+          if (held > 0) {
+            held -= 1;
+            return new Response(JSON.stringify({ error: 'refused', state: 'approved', reason: 'The shop cannot find the transaction on the network yet; hand it in again once it is included.' }), { status: 409 });
+          }
+        }
+        return fetch(url, init);
+      };
+      const events = [];
+      const body = createAgentBody({ shopUrl: w.url, wallet: w.wallet, clock: w.clock, fetchImpl, statusPolls: { attempts: 5, intervalMs: 0 }, handInWait: { attempts, intervalMs: 0 }, onEvent: ({ text }) => events.push(text) });
+      const run = await runAgent({ body, brain: createScriptedBrain({ itemId: 'squeaky-bone', path: 1 }), task: 'x' });
+      if (expectDone) {
+        check(
+          'with a hand-in wait: handed in again once, said so, and the purchase completes; the wallet paid once',
+          run.done && posts.length === 2 && events.some((e) => e.includes('handing it in again')) && w.wallet.log.filter((l) => l.method === 'wallet_sendCalls').length === 1,
+          run.message,
+        );
+      } else {
+        check('without one (the default): handed in once, and the brain is told to try again later, as before', posts.length === 1 && /^Stopped at hand_in: The shop could not take it yet: .* Call hand_in again in a little while\.$/.test(run.message), run.message);
+      }
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  section('No settlement can be submitted with the real wallet');
+  {
+    let fetches = 0;
+    const node = createReadOnlyNode({ url: 'https://node.stand-in.invalid/v1/' + 'k'.repeat(24), fetchImpl: async () => { fetches += 1; throw new Error('no network in checks'); } });
+    for (const method of ['eth_sendRawTransaction', 'eth_sendTransaction', 'eth_sendUserOperation', 'eth_sign', 'personal_sign']) {
+      let message = '';
+      try {
+        await node.transport(method, []);
+      } catch (error) {
+        message = error.message;
+      }
+      check(`the shop's node connection refuses ${method} without sending anything`, message === `The shop's node connection is read-only and does not send ${method}; nothing was sent to node.stand-in.invalid.` && fetches === 0, message);
+    }
+    check('it sends only read methods', same(READ_METHODS, ['eth_chainId', 'eth_blockNumber', 'eth_call', 'eth_getCode', 'eth_getTransactionReceipt', 'eth_simulateV1']));
+    const noSettlement = createNoSettlement({ address: STAND_IN_PAYEE });
+    let thrown = null;
+    try {
+      await noSettlement.submit({ to: '0x', data: '0x', value: '0x0' });
+    } catch (error) {
+      thrown = error;
+    }
+    check('the no-settlement submitter only throws, saying nothing was submitted', thrown?.notSubmitted === true && thrown.message === NOT_SUBMITTED_SENTENCE && noSettlement.neverSubmits === true);
+    const runSource = fs.readFileSync(path.join(FOLDER, 'walletconnect-run.mjs'), 'utf8');
+    const cli = fs.readFileSync(path.join(FOLDER, 'run.mjs'), 'utf8');
+    const realBranch = cli.slice(cli.indexOf('if (real) {'), cli.indexOf('process.exit(done.exitCode);'));
+    check(
+      'the run with the real wallet uses no stand-in: walletconnect-run.mjs and run.mjs\'s real-wallet branch name no stand-in and no submitter but the no-settlement one',
+      !/stand-ins\//.test(runSource) && !/stand-ins\//.test(realBranch) && /createNoSettlement\(\{ address: payee \}\)/.test(runSource) && realBranch.length > 0 && !/createStandInSubmitter|stand-ins\/settlement\.mjs/.test(runSource + realBranch),
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  section("The node's address is never shown");
+  {
+    const key = 'FAKEKEY' + 'Q7'.repeat(12);
+    const url = `https://user:${key}@sepolia.node.stand-in.invalid/v3/${key}?apikey=${key}`;
+    const parsed = parseNodeAddress(url);
+    check('the address is read, and only its host is kept for display', parsed.ok && parsed.host === 'sepolia.node.stand-in.invalid');
+    const quiet = createReadOnlyNode({
+      url,
+      fetchImpl: async (u) => {
+        throw new Error(`getaddrinfo ENOTFOUND ${u}`);
+      },
+    });
+    let message = '';
+    try {
+      await quiet.transport('eth_chainId', []);
+    } catch (error) {
+      message = `${error.message} ${error.stack}`;
+    }
+    check('a failed connection is reported with the host only, even when the platform\'s error repeats the address', message.includes('The node at sepolia.node.stand-in.invalid did not answer eth_chainId (the connection failed).') && !message.includes(key), message);
+    const echoing = createReadOnlyNode({
+      url,
+      fetchImpl: async () => new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, error: { code: 3, message: `execution reverted (from ${url}, path /v3/${key})`, data: '0x08c379a0' } }), { status: 200 }),
+    });
+    let revert = null;
+    try {
+      await echoing.transport('eth_call', [{}, 'latest']);
+    } catch (error) {
+      revert = error;
+    }
+    check(
+      "a node error that repeats the address is passed on without it, and the engine still reads it as a revert",
+      revert && !revert.message.includes(key) && /^RPC error 3: execution reverted/.test(revert.message) && isExecutionRevertError(revert),
+      revert?.message,
+    );
+    check('an address that is not http(s) is refused without repeating it', (() => { const p = parseNodeAddress(`ftp://${key}.example/${key}`); return !p.ok && !p.reason.includes(key); })());
+    check('a plain http:// address is refused for a node that is not on this Mac', !parseNodeAddress('http://node.stand-in.invalid/x').ok && parseNodeAddress('http://127.0.0.1:8545').ok);
+
+    // run.mjs, as a child process, with a recognisable fake key in the node file.
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-purchase-wc-'));
+    temporary.push(dir);
+    const nodeFile = path.join(dir, 'node-url');
+    fs.writeFileSync(nodeFile, `${url}\n`);
+    const badFile = path.join(dir, 'bad-node-url');
+    fs.writeFileSync(badFile, `ws://${key}.stand-in.invalid/${key}\n`);
+    const traceFile = path.join(dir, 'trace.log');
+    const hook = path.join(dir, 'trace-hook.mjs');
+    // A load hook that writes every module the child resolves to a file, so
+    // that a check can see what run.mjs loaded before it stopped.
+    fs.writeFileSync(
+      hook,
+      [
+        "import { registerHooks } from 'node:module';",
+        "import fs from 'node:fs';",
+        `const log = ${JSON.stringify(traceFile)};`,
+        'registerHooks({ resolve(specifier, context, next) { const r = next(specifier, context); fs.appendFileSync(log, specifier + " -> " + r.url + "\\n"); return r; } });',
+        '',
+      ].join('\n'),
+    );
+    const realArgs = ['--wallet', 'walletconnect', '--path', '1', '--node-url-file', nodeFile, '--token', SEPOLIA_TEST_USDC, '--payee', STAND_IN_PAYEE, '--wc-project-id', 'f'.repeat(32)];
+    const runCli = (args) => {
+      fs.rmSync(traceFile, { force: true });
+      const child = spawnSync(process.execPath, ['--import', pathToFileURL(hook).href, path.join(FOLDER, 'run.mjs'), ...args], { cwd: ROOT, encoding: 'utf8', timeout: 60_000 });
+      const trace = fs.existsSync(traceFile) ? fs.readFileSync(traceFile, 'utf8') : '';
+      return { ...child, trace, all: `${child.stdout}\n${child.stderr}` };
+    };
+    const libraryName = ['@walletconnect', 'sign-client'].join('/');
+    const loadedNothing = (r) => !r.trace.includes('walletconnect-client.mjs') && !r.trace.includes(libraryName) && !r.trace.includes('qrcode');
+
+    const dry = runCli([...realArgs, '--dry-run', '--qr']);
+    const lines = dry.stdout.split('\n');
+    check(
+      'run.mjs --wallet walletconnect --dry-run: the first line says the run uses the real wallet and a real test network',
+      dry.status === 0 && lines[0] === 'THIS RUN USES THE REAL WALLET AND A REAL TEST NETWORK (Ethereum Sepolia).',
+      dry.all,
+    );
+    check(
+      '  then the relay and the node (by host only), the real signatures, the real Path 1 payment, and what stays on this Mac',
+      lines[1].includes("WalletConnect's relay") &&
+        lines[1].includes('sepolia.node.stand-in.invalid') &&
+        dry.stdout.includes('real signatures') &&
+        dry.stdout.includes('REAL PAYMENT of test USDC') &&
+        dry.stdout.includes('There is no settlement submitter.') &&
+        dry.stdout.includes('Nothing of the connection is kept on disk'),
+      dry.stdout,
+    );
+    check('  the fake key, the full address, the user name and the path appear nowhere in its output', !dry.all.includes(key) && !dry.all.includes('/v3/') && !dry.all.includes('user:'), dry.all);
+    check(
+      '  it stops before anything is contacted: neither the WalletConnect library, nor the file that loads it, nor the QR package was loaded',
+      loadedNothing(dry) && dry.trace.includes('walletconnect-options.mjs') && dry.stdout.includes("Dry run: the options are complete. Nothing was contacted, and WalletConnect's library was not loaded."),
+      dry.trace,
+    );
+    const path2 = runCli([...realArgs.map((a) => (a === '1' ? '2' : a)), '--dry-run']);
+    check('  with --path 2 it says Path 2 stops after the signature and nothing moves', path2.status === 0 && path2.stdout.includes('Path 2 stops after the wallet has signed: this run never submits a settlement') && !path2.stdout.includes('REAL PAYMENT'), path2.stdout);
+
+    for (const [what, args, expected] of [
+      ['no other option', ['--wallet', 'walletconnect'], /name the path or paths/],
+      ['a path but nothing else', ['--wallet', 'walletconnect', '--path', '1'], /the run also needs --node-url-file, --token, --payee, --wc-project-id \(none has a default\)/],
+      ['--brain steps', ['--wallet', 'walletconnect', '--brain', 'steps', '--steps', nodeFile], /--brain steps cannot be used with --wallet walletconnect/],
+      ['--serve', [...realArgs, '--serve'], /--serve is for the stand-in wallet only/],
+      ['a token that is not an address', realArgs.map((a) => (a === SEPOLIA_TEST_USDC ? 'usdc' : a)), /--token must be an address/],
+      ['a project id that is neither "app" nor 32 hex digits', realArgs.map((a) => (a === 'f'.repeat(32) ? 'abc' : a)), /--wc-project-id must be "app"/],
+      ['--wc-end-session without --wc-state', [...realArgs, '--wc-end-session'], /--wc-end-session is for --wc-state only/],
+      ['a node file that does not exist', realArgs.map((a) => (a === nodeFile ? path.join(dir, 'missing') : a)), /^Not started: --node-url-file: there is no file /],
+      ['a node file that holds no http(s) address', realArgs.map((a) => (a === nodeFile ? badFile : a)), /^Not started: --node-url-file: the node address must start with https:\/\//],
+      ['a state folder inside the repository', [...realArgs, '--wc-state', path.join(ROOT, '.local', 'wc-state-check')], /^Not started: --wc-state must name a folder outside the repository/],
+      ['--token with the stand-in wallet', ['--token', SEPOLIA_TEST_USDC], /--token is for --wallet walletconnect only/],
+    ]) {
+      const r = runCli(args);
+      check(
+        `run.mjs with the real wallet and ${what}: refused with exit code 2 before printing anything else or loading anything`,
+        r.status === 2 && expected.test(r.stderr) && r.stdout === '' && loadedNothing(r) && !r.all.includes(key),
+        `${r.status} ${r.stderr}`,
+      );
+    }
+    check('  (the refused state folder inside the repository was not created)', !fs.existsSync(path.join(ROOT, '.local', 'wc-state-check')));
+
+    const appId = readAppProjectId();
+    const withApp = runCli([...realArgs.map((a) => (a === 'f'.repeat(32) ? 'app' : a)), '--dry-run']);
+    check(
+      '--wc-project-id app reads the app\'s built-in id from the app\'s source and never prints it',
+      appId.ok && withApp.status === 0 && withApp.stdout.includes("the app's built-in project id, read from app/src/wallet/walletconnect.ts; the project id is not printed") && !withApp.all.includes(appId.projectId),
+      withApp.all,
+    );
+    check('  and the reader finds exactly one such line, or refuses', !readAppProjectId('nothing here').ok && !readAppProjectId(`export const DEFAULT_WC_PROJECT_ID = '${'a'.repeat(32)}';\nexport const DEFAULT_WC_PROJECT_ID = '${'b'.repeat(32)}';`).ok && resolveProjectId('f'.repeat(32)).ok && !resolveProjectId('F'.repeat(32)).ok);
+
+    const stateDir = path.join(dir, 'state');
+    const kept = runCli([...realArgs, '--wc-state', stateDir, '--dry-run']);
+    check(
+      'with --wc-state outside the repository, the dry run says the state is kept there and creates nothing',
+      kept.status === 0 && kept.stdout.includes(`WalletConnect's state is kept in ${stateDir}`) && !fs.existsSync(stateDir),
+      kept.all,
+    );
+    const made = prepareStateFolder(stateDir);
+    check('  outside a dry run the folder is created private to the user (mode 700)', made.ok && made.created && (fs.statSync(stateDir).mode & 0o777) === 0o700);
+    fs.chmodSync(stateDir, 0o755);
+    const open = prepareStateFolder(stateDir);
+    check('  a folder other users can read is refused', !open.ok && /chmod 700/.test(open.reason));
+  }
+
+  // -------------------------------------------------------------------------
+  section('One file names and loads the library; nothing else is configured');
+  {
+    const files = [];
+    const walk = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (entry.name === 'node_modules') continue;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (/\.(mjs|js|json)$/.test(entry.name)) files.push(full);
+      }
+    };
+    walk(FOLDER);
+    const libraryName = ['@walletconnect', 'sign-client'].join('/');
+    const naming = files.filter((f) => fs.readFileSync(f, 'utf8').includes(libraryName)).map((f) => path.relative(FOLDER, f));
+    check(
+      "of the demonstration's program and package files, only agent/walletconnect-client.mjs names WalletConnect's sign client",
+      naming.length === 1 && naming[0] === path.join('agent', 'walletconnect-client.mjs'),
+      naming.join(', '),
+    );
+    const anyWalletConnectPackage = files.filter((f) => !f.endsWith('walletconnect-client.mjs') && fs.readFileSync(f, 'utf8').includes(['@wallet', 'connect/'].join(''))).map((f) => path.relative(FOLDER, f));
+    check('  no other file names any WalletConnect package, and the demonstration\'s package files list none', anyWalletConnectPackage.length === 0, anyWalletConnectPackage.join(', '));
+    const loader = fs.readFileSync(path.join(FOLDER, 'agent', 'walletconnect-client.mjs'), 'utf8');
+    const createAt = loader.indexOf('export async function createWalletConnectClient');
+    check(
+      '  it loads the library only inside createWalletConnectClient, after the version check, never with a static import',
+      !/^\s*import\s[^;]*from\s+['"]@/m.test(loader) && loader.indexOf('require(LIBRARY)') > loader.indexOf('if (version !== LIBRARY_VERSION)') && loader.indexOf('if (version !== LIBRARY_VERSION)') > createAt && createAt > 0,
+    );
+    const cli = fs.readFileSync(path.join(FOLDER, 'run.mjs'), 'utf8');
+    // Built from parts, so that this check's own text does not hold an import of the file.
+    const importAt = cli.indexOf(["import('./agent/", "walletconnect-client.mjs')"].join(''));
+    check(
+      "  run.mjs imports that file only in the real-wallet branch, after the dry run's exit and every option check",
+      importAt > cli.indexOf('if (options.dryRun) {') && importAt > cli.indexOf('const options = parseArgs(') && importAt > cli.indexOf('if (real) {') && cli.indexOf('if (real) {') > cli.indexOf('if (options.dryRun) {'),
+    );
+    const checksImporting = files
+      .filter((f) => f.includes(`${path.sep}checks${path.sep}`) && /(from|import\()\s*['"][^'"]*agent\/walletconnect-client\.mjs['"]/.test(fs.readFileSync(f, 'utf8')))
+      .map((f) => path.relative(FOLDER, f));
+    check('  no check imports it', checksImporting.length === 0, checksImporting.join(', '));
+    check('  the library\'s client is made with telemetry off and its logger silent', /telemetryEnabled: false/.test(loader) && /logger: 'silent'/.test(loader) && !/relayUrl:/.test(loader));
+    const appId = readAppProjectId();
+    const relayHost = ['relay', 'walletconnect', 'org'].join('.');
+    const holding = files.filter((f) => {
+      const text = fs.readFileSync(f, 'utf8');
+      return (appId.ok && text.includes(appId.projectId)) || text.includes(relayHost) || text.includes(['relay', 'walletconnect', 'com'].join('.'));
+    });
+    const readme = fs.readFileSync(path.join(FOLDER, 'README.md'), 'utf8');
+    check(
+      "no file of the demonstration holds the app's project id or the relay's address (the README included)",
+      holding.length === 0 && !(appId.ok && readme.includes(appId.projectId)) && !readme.includes(relayHost),
+      holding.map((f) => path.relative(FOLDER, f)).join(', '),
+    );
+  }
+} catch (error) {
+  check('the checks ran to the end without an unexpected error', false, error?.stack ?? String(error));
+} finally {
+  for (const w of worlds) await w.close();
+  for (const dir of temporary) fs.rmSync(dir, { recursive: true, force: true });
+}
+
+finish();

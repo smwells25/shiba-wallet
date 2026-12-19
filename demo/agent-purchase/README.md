@@ -28,12 +28,13 @@ x402-exact.ts). The shop and Scout only call them.
 This is a demonstration on test networks. Nothing real is sold, and nothing
 here may ever hold anything of value.
 
-## What is in these slices (6b and 6d), and what is not
+## What is in these slices (6b, 6c and 6d), and what is not
 
-Everything runs on one Mac with **stand-ins**, in one process, with no
-phone and no network (the one exception is the model brain of slice 6d,
-whose requests go to Anthropic's API, and only when it is asked for; see
-"The three brains" below):
+By default everything runs on one Mac with **stand-ins**, in one process,
+with no phone and no network (the exceptions, each only when it is asked
+for: the model brain of slice 6d, whose requests go to Anthropic's API, see
+"The three brains"; and the real wallet of slice 6c, see "The two
+wallets"):
 
 - the wallet is a stand-in (stand-ins/wallet.mjs) that signs as the Kernel
   v3.3 smart account of the public BIP-39 test phrase, through the engine's
@@ -51,10 +52,15 @@ whose requests go to Anthropic's API, and only when it is asked for; see
 The shop is a real HTTP server, and Scout talks to it over real HTTP, but
 only on 127.0.0.1.
 
-Not in these slices: the WalletConnect client that joins Scout to the real
-app on the emulator (6c), any run of the model brain with a real model (no
-such run has been made; it needs the key the Chairperson creates), and
-anything on a real test network (steps 7 and 8).
+Slice 6c adds Scout's WalletConnect client, which puts Scout's requests to
+the real app (on the emulator or a phone) instead of the stand-in wallet,
+with the shop reading a real Ethereum Sepolia node. It has been built and
+checked offline only: no pairing with the real app has been made yet.
+
+Not in these slices: any run of the model brain with a real model (no such
+run has been made; it needs the key the Chairperson creates), the company's
+real settlement submitter for Path 2 (step 8), and the app-side work of
+steps 7 and 8.
 
 ## How to run it
 
@@ -92,27 +98,35 @@ The checks:
 node demo/agent-purchase/checks/check-agent-purchase.mjs   # the shop, end to end and every refusal
 node demo/agent-purchase/checks/check-agent-body.mjs       # Scout's body, tools and wallet seam
 node demo/agent-purchase/checks/check-agent-brains.mjs     # the model brain (against a stand-in model) and the listed-steps brain
+node demo/agent-purchase/checks/check-agent-walletconnect.mjs  # the WalletConnect client (against a stand-in client) and the real-wallet options
 ```
 
-`npm test` runs all three offline in the runner's "repo" group. None of
-them loads Anthropic's software kit or sends anything to Anthropic.
+`npm test` runs all four offline in the runner's "repo" group. None of
+them loads Anthropic's software kit or sends anything to Anthropic, and
+none loads the WalletConnect library or opens a connection.
 
 ## The folder
 
 ```
 run.mjs                 the command above
+walletconnect-run.mjs   a run with the real wallet (slice 6c): node, shop, pairing, purchases
 engine.mjs              the one place that imports the built engine
 package.json            one dependency, Anthropic's software kit, pinned to one
 package-lock.json       exact version, for the model brain only
-shop/                   the shop: catalogue.mjs, shop.mjs (the HTTP server), presenter-page.mjs
+shop/                   the shop: catalogue.mjs, shop.mjs (the HTTP server), presenter-page.mjs;
+                        for the real wallet: sepolia-node.mjs (the read-only node connection)
+                        and no-settlement.mjs (Path 2's submitter that never submits)
 agent/                  Scout: tools.mjs (the six tool definitions), body.mjs,
-                        loop.mjs (the brain seam), wallet-seam.mjs
+                        loop.mjs (the brain seam), wallet-seam.mjs;
+                        walletconnect-wallet.mjs (the wallet seam over WalletConnect),
+                        walletconnect-client.mjs (the only file that loads the WalletConnect
+                        library), walletconnect-options.mjs (the checks of the real-wallet options)
 agent/brains/           scripted.mjs, listed-steps.mjs, model.mjs (the model brain),
                         anthropic-client.mjs (the only file that loads the software kit)
 stand-ins/              the stand-in chain, wallet, settlement submitter, model service
-                        (for the checks only), and world.mjs, which puts them together
-                        with a shop
-checks/                 the three check scripts and their small harness
+                        and WalletConnect client (both for the checks only), and world.mjs,
+                        which puts them together with a shop
+checks/                 the four check scripts and their small harness
 ```
 
 ## The shop
@@ -180,6 +194,15 @@ records the transaction on the stand-in chain. A real one (planned for step
 8) holds a key on a test network. That key is never in this repository, and
 nothing in this folder reads a key from a file or an environment variable;
 where step 8 keeps it is decided in step 8.
+
+Until then, a run with the real wallet gives the shop the no-settlement
+submitter (shop/no-settlement.mjs). It is marked `neverSubmits`, and the
+shop refuses a Path 2 order with its sentence right after the trial run and
+the nonce check, before `submit` would be called; its `submit` only throws.
+The node connection of such a run refuses every method that sends a
+transaction. So a run with the real wallet can show the wallet's ERC-3009
+card and have the authorisation signed, verified and tried, but cannot
+settle it.
 
 ## Scout
 
@@ -347,6 +370,203 @@ wallet shows the shop's own terms, the user approves or refuses); they use
 a stand-in model that obeys planted text on purpose, and say nothing about
 what a real model would do.
 
+## The two wallets
+
+| Wallet | Chosen with | What it is | Leaves this Mac |
+|---|---|---|---|
+| stand-in | nothing (the default) | stand-ins/wallet.mjs on the stand-in chain; shows nothing, approves everything | nothing |
+| real | `--wallet walletconnect` | Shiba Wallet itself, on the emulator or a phone, over WalletConnect; the shop reads a real Ethereum Sepolia node | the connection to WalletConnect's relay and the node's requests |
+
+**No run with the real wallet has been made yet.** Everything below about
+the real app was read from the app's code (app/src/wallet/walletconnect.ts,
+wc-controller.ts, app/src/components/WcApprovalSheet.tsx,
+app/src/screens/ConnectionsScreen.tsx and SettingsScreen.tsx) and the
+library's source; the steps marked "not yet seen" have not been watched on a
+device.
+
+### What a run with the real wallet does
+
+- Scout's requests go to the app over WalletConnect. Scout connects as a
+  WalletConnect "dApp" that calls itself "Scout (personal agent,
+  demonstration)" and describes itself as a demonstration of Bark & Mortar,
+  the shop of Shiba Supply Co., all three names made up. Its address is
+  under `.example`, a name reserved for examples, so it names no real site;
+  it gives no icon.
+- It asks for Ethereum Sepolia only, for exactly the methods Scout uses
+  (`eth_signTypedData_v4`, `wallet_sendCalls`, `wallet_getCallsStatus`) and
+  `wallet_getCapabilities`, which it sends once after the connection is
+  made, and for no events. The app offers `wallet_sendCalls`,
+  `wallet_getCallsStatus` and `wallet_getCapabilities` only on a connection
+  made as the smart account, so the methods the app grants say which kind
+  of account the user chose. A connection made as the regular account is
+  refused and ended, with a sentence telling the presenter what to choose.
+  The answer to `wallet_getCapabilities` (atomic batches supported on
+  Sepolia, which the app gives only for a smart account) is a second
+  confirmation. The app's code does not let Scout tell a Kernel v3.3 smart
+  account from a SimpleAccount at this point; a SimpleAccount would refuse
+  the first signature later.
+- The shop runs on this Mac as before, but reads the token, the signatures
+  and the payment through a real Ethereum Sepolia node, over a connection
+  that sends only read methods (shop/sepolia-node.mjs).
+- Path 1 is a real purchase: the user signs the approval and then pays the
+  test USDC from the smart account to the payee.
+- Path 2 stops after the signature. The user sees the ERC-3009 card and may
+  sign it; the shop verifies the signature, makes its trial run (a read) and
+  then refuses the order with the sentence "This run does not settle: …".
+  Nothing is submitted, because the settlement submitter is step 8's (see
+  "Path 2: the settlement submitter").
+- Nothing is retried. A request that ends without the wallet's answer ends
+  the order with one sentence; if the phone still shows the card, decline
+  it there.
+
+### What it needs
+
+All of these are options; none has a default, and nothing is read from the
+environment:
+
+| Option | What |
+|---|---|
+| `--path 1`, `--path 2` or `--path both` | which purchases (there is no default with the real wallet) |
+| `--node-url-file <file>` | a file of one line: the address of an Ethereum Sepolia JSON-RPC node for the shop's reads. The address may hold a key, so it is taken from a file (an option on the command line would be seen by other programs and kept in the shell's history), and it is never printed, logged or written: the run shows only its host. Keep the file outside the repository. |
+| `--token <address>` | the token the prices are in: the test USDC the app tracks on Sepolia, whose address is `SEPOLIA_TEST_USDC` in stand-ins/chain.mjs |
+| `--payee <address>` | the company's payee: any Sepolia address that is not the user's smart account. Which one the demonstration uses is the CTO's choice. |
+| `--wc-project-id app` or `--wc-project-id <32 hex digits>` | the WalletConnect project id. `app` reads the app's built-in id from app/src/wallet/walletconnect.ts at run time (it is not copied into this folder, and it is never printed). |
+
+And these may be added:
+
+| Option | What |
+|---|---|
+| `--account <address>` | the smart account the connection must be for; another is refused |
+| `--wc-state <folder>` | keep WalletConnect's state in this folder (created private to the user, mode 700; refused when inside the repository or readable by others), so that a connection made once can be used by the next run without pairing again. Without it nothing is kept on disk and the connection always ends with the run. |
+| `--wc-end-session` | with `--wc-state`: end the connection at the end of this run anyway |
+| `--qr` | also draw the pairing link as a QR code in the terminal (with the qrcode package the app already has) |
+| `--dry-run` | check the options, print what the run would do, and stop before contacting anything or loading the library |
+
+`--brain scripted` (the default) and `--brain model` can be used; `--brain
+steps` cannot (its counted one-time numbers must never reach a real
+network), nor `--serve` (the presenter's page is served while the run
+lasts). The engine must be built, and the app's packages installed
+(`app/node_modules`): the WalletConnect library is taken from there, version
+2.25.0 only, and nothing is installed for this folder.
+
+For example, from the repository root:
+
+```
+node demo/agent-purchase/run.mjs --wallet walletconnect --path 1 \
+  --node-url-file <a file outside the repository> \
+  --token <SEPOLIA_TEST_USDC> --payee <the company's payee> \
+  --wc-project-id app --dry-run
+```
+
+and the same without `--dry-run` for the run itself.
+
+### What it prints, step by step
+
+1. A banner, before anything else: the run uses the real wallet and a real
+   test network; it connects to WalletConnect's relay and to the node (by
+   host only); it asks for real signatures, and on Path 1 for a real
+   payment of test USDC to the payee; Path 2 stops after the signature;
+   what stays on this Mac; where the project id comes from; whether
+   anything is kept on disk.
+2. "Asking the node at <host> which chain it serves." The run stops if the
+   node is not Ethereum Sepolia.
+3. The shop's address on 127.0.0.1, and the token as the node reads it
+   (name, version, decimals). If the token's facts do not allow Path 2, it
+   says so.
+4. "PAIRING LINK", the `wc:` link (and the QR code with `--qr`), and what to
+   choose on the phone. The run waits up to 5 minutes, the link's own
+   lifetime.
+5. `[walletconnect]` lines: the connection as made (the wallet's name and
+   the smart account), or the sentence that refused it.
+6. For each path, as with the stand-ins, every tool Scout calls with its
+   result, and `[shop]` and `[body]` lines. Before each request the user
+   must answer, a `[phone]` line says what the phone shows (below).
+7. At the end, the `[walletconnect]` line that says the connection was
+   ended (or kept, with `--wc-state`), and whether the run ended as
+   expected. The exit code is 0 when Path 1 completed and Path 2 stopped
+   after the signature as it should.
+
+Ctrl-C ends a waiting request at once, ends the connection and stops the
+run; a second Ctrl-C quits without ending it.
+
+### The first pairing, for the presenter
+
+Before the run: the app is in Sepolia test mode (Settings, Developer), the
+active account is the smart account's owner (for the demonstration,
+Account 1), and the smart account holds enough test USDC for the item and
+can pay its fee. The app serves a smart-account connection only while its
+owner is the active account (wc-controller.ts).
+
+1. Start the run. It prints the banner and, once the relay has the
+   proposal, the pairing link.
+2. Copy the link (the whole line starting with `wc:`).
+3. In the app: Settings, then the "Connected apps" button, which opens the
+   "Connected apps" screen. Under "Connect a dApp with WalletConnect",
+   paste the link into the "WalletConnect pairing link" field and tap
+   "Connect". (On the emulator, getting the text into the field is the
+   hard part; docs/DEMO.md, "A WalletConnect link", describes the method
+   that has worked for long links. Not yet seen with a link from this run.)
+4. The "Connection request" sheet appears, with Scout's name, address and
+   description and an identity line. Scout cannot be verified by
+   WalletConnect's Verify service (it is not a web page), so the line is
+   expected to read "UNVERIFIED — …", which needs no switch; not yet seen.
+5. Under "Connect as", tap "Smart account (Kernel v3.3 (ERC-7579))". The
+   default is "Regular account (EOA)", which Scout refuses.
+6. Tap "Approve connection" (and pass the fingerprint if the app asks).
+7. The run prints the connection and starts the purchase. "Connected apps"
+   now lists Scout until the run ends.
+
+docs/DEMO.md calls the button "Open connections" and the smart-account
+choice "Smart account (Kernel v3.3)"; the app's code says "Connected apps"
+and "Smart account (Kernel v3.3 (ERC-7579))", and the code is what is
+written here.
+
+### What the phone shows for each request
+
+| Request | When | What the app shows (from its code; not yet seen with Scout) |
+|---|---|---|
+| `wallet_getCapabilities` | once, after the connection | nothing: the app answers it by itself |
+| `eth_signTypedData_v4` | Path 1, the approval | the "Sign typed data" sheet with Bark & Mortar's exact terms as typed data; "Sign" or "Reject" |
+| `wallet_sendCalls` | Path 1, the payment | the "Batch request (1 call)" sheet: one transfer of test USDC to the payee, with the fee; "Approve & send batch" or "Reject" |
+| `wallet_getCallsStatus` | Path 1, every 3 seconds until the payment is included (at most 3 minutes) | nothing: the app answers it by itself |
+| `eth_signTypedData_v4` | Path 2, the authorisation | the "Sign typed data" sheet, summarised as "Token transfer authorization (ERC-3009)" with the warning that the signature moves tokens; "Sign" or "Reject" |
+
+### What can go wrong, and what the run prints
+
+| What | What the run prints |
+|---|---|
+| A missing or wrong option | `error: …` and the usage, exit code 2; nothing was loaded or contacted |
+| The node file is missing, holds more than one line or no https address | `Not started: --node-url-file: …` (without the address), exit code 2 |
+| The node is not Sepolia, or does not answer | `Not completed: The node at <host> …` |
+| The relay does not take the proposal within 30 seconds (no network, a project id the relay refuses) | `Not completed: Scout could not reach WalletConnect's relay within 30 seconds, so there is no pairing link. …` or the library's own sentence |
+| Nobody approves within 5 minutes | `Not completed: The wallet did not approve the connection within 5 minutes, and the pairing link has expired. Run again for a new link.` |
+| The user taps "Reject" on the connection | `Not completed: The wallet declined the connection: …` with the app's sentence |
+| The connection was made as the regular account | `Not completed: The wallet connected Scout to its regular account (…), but this demonstration needs the smart account. Scout has ended that connection. Run again, paste the new link, and … tap "Smart account (Kernel v3.3 (ERC-7579))" before "Approve connection".` |
+| The app is on another network, or another account than `--account` | a sentence naming the network or both accounts; the connection is ended |
+| The user taps "Reject" on a card | the order stops with the app's own sentence, as the brain reads it |
+| Nobody answers a card within 5 minutes | `The wallet did not answer … within 5 minutes. The request may still be showing on the phone: decline it there. Scout does not send it again.` |
+| The relay connection drops for more than 30 seconds while a card waits | `The connection to WalletConnect's relay dropped and did not come back within 30 seconds. …` |
+| The user disconnects Scout on the phone | `The wallet ended the connection before answering …`; nothing more is sent |
+| The shop's node does not see the payment yet | `[body]` lines: the payment is handed in again every 3 seconds, at most 10 times; nothing is sent to the wallet again |
+| The relay does not confirm the end of the connection | `Scout could not confirm the end of the connection within 10 seconds; if the phone still lists it under Connected apps, disconnect it there.` |
+
+### What the library keeps and contacts
+
+The library is WalletConnect's sign client, `@walletconnect/sign-client`
+2.25.0, from the app's `node_modules`; only agent/walletconnect-client.mjs
+loads it, and only in a run with the real wallet, after every option has
+been checked. It is started with telemetry off and its logger silent.
+Without `--wc-state` it keeps everything in memory (nothing on disk); with
+it, it keeps its own keys for the connection, the pairing and the session
+under `<folder>/walletconnect`. That holds no key of the wallet's: the
+wallet's keys never leave the phone. It holds the connection's own keys,
+with which whoever has the folder could send requests to the wallet as
+Scout (each still needs the user's approval), so keep the folder private
+and delete it after the demonstration. The library's only connection is a
+WebSocket to WalletConnect's relay (the library's default address), opened
+when the proposal is published, or at start when the folder holds a kept
+connection. It carries the project id; the run never prints it.
+
 ## What the shop implements of the Personal Agent Protocol, and what a real company would also need
 
 The shop implements only the approval exchange of the Personal Agent
@@ -367,7 +587,8 @@ host name; and everything a shop needs that has nothing to do with payment
 ## What this does not prove
 
 That the real app shows the right card and signs the same thing (slice 6c
-and step 7), that anything works on a real test network (steps 7 and 8; in
+built the client, but no pairing with the real app has been made yet; step
+7), that anything works on a real test network (steps 7 and 8; in
 particular, x402 settlement from a smart account has only been simulated),
 or that a model uses the tools well (the model brain has run only against a
 stand-in model; see "The three brains").

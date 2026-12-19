@@ -31,6 +31,27 @@
 // (keep the shop running afterwards); with --brain steps: --steps <file>;
 // with --brain model: --model <id> and --max-purchases <n> (how many
 // purchases the run may start; 1 by default, so --path both needs 2).
+//
+// The wallet is chosen with --wallet:
+//   stand-in       (the default) the stand-in wallet and the stand-in chain;
+//                  nothing is sent over any network.
+//   walletconnect  Shiba Wallet itself, on the phone or the emulator, over
+//                  WalletConnect, with the shop reading a real Ethereum
+//                  Sepolia node. THIS ASKS A REAL WALLET FOR SIGNATURES AND,
+//                  ON PATH 1, FOR A REAL PAYMENT OF TEST USDC. Path 2 stops
+//                  after the wallet has signed: nothing is settled. It needs
+//                  --path, --node-url-file <file> (a file of one line, the
+//                  node's address, which may hold a key and is never
+//                  printed), --token <address>, --payee <address> and
+//                  --wc-project-id app|<32 hex digits>; it takes --account
+//                  <address> (the smart account the connection must be
+//                  for), --wc-state <folder> (keep WalletConnect's state there,
+//                  outside the repository, and use a connection kept by an
+//                  earlier run), --wc-end-session (with --wc-state: end the
+//                  connection at the end anyway), --qr (also draw the pairing
+//                  link as a QR code) and --dry-run (check the options, print
+//                  what the run would do, and stop before contacting anything).
+//                  See README.md, "The two wallets".
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -41,7 +62,15 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const USAGE =
   'usage: node demo/agent-purchase/run.mjs [--brain scripted|steps|model] [--path 1|2|both] [--item <id>] [--quantity <n>] [--port <n>] [--serve]\n' +
   '       [--steps <file>]                      with --brain steps\n' +
-  '       [--model <id>] [--max-purchases <n>]  with --brain model';
+  '       [--model <id>] [--max-purchases <n>]  with --brain model\n' +
+  '       [--wallet stand-in|walletconnect]\n' +
+  '       --node-url-file <file> --token <address> --payee <address> --wc-project-id app|<32 hex digits>\n' +
+  '       [--account <address>] [--wc-state <folder>] [--wc-end-session] [--qr] [--dry-run]\n' +
+  '                                             with --wallet walletconnect (which also needs --path)';
+
+/** The options that belong to a run with the real wallet only. */
+const WALLETCONNECT_OPTIONS = ['--node-url-file', '--token', '--payee', '--wc-project-id', '--account', '--wc-state', '--wc-end-session', '--qr', '--dry-run'];
+const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 
 function usage(error) {
   console.error(`error: ${error}`);
@@ -50,7 +79,27 @@ function usage(error) {
 }
 
 function parseArgs(argv) {
-  const options = { brain: 'scripted', paths: [1, 2], item: 'squeaky-bone', quantity: 1, port: 0, serve: false, steps: null, model: null, maxPurchases: null };
+  const options = {
+    brain: 'scripted',
+    paths: [1, 2],
+    item: 'squeaky-bone',
+    quantity: 1,
+    port: 0,
+    serve: false,
+    steps: null,
+    model: null,
+    maxPurchases: null,
+    wallet: 'stand-in',
+    nodeUrlFile: null,
+    token: null,
+    payee: null,
+    projectId: null,
+    account: null,
+    stateFolder: null,
+    endSession: false,
+    qr: false,
+    dryRun: false,
+  };
   const given = new Set();
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -72,7 +121,18 @@ function parseArgs(argv) {
     else if (arg === '--steps') options.steps = value();
     else if (arg === '--model') options.model = value();
     else if (arg === '--max-purchases') options.maxPurchases = Number(value());
-    else usage(`unknown argument ${arg}`);
+    else if (arg === '--wallet') options.wallet = value();
+    else if (arg === '--node-url-file') options.nodeUrlFile = value();
+    else if (arg === '--token') options.token = value();
+    else if (arg === '--payee') options.payee = value();
+    else if (arg === '--wc-project-id') options.projectId = value();
+    else if (arg === '--account') options.account = value();
+    else if (arg === '--wc-state') options.stateFolder = value();
+    else if (arg === '--wc-end-session') options.endSession = true;
+    else if (arg === '--qr') options.qr = true;
+    else if (arg === '--dry-run') options.dryRun = true;
+    // The argument is not repeated: it may be a value that belongs to an option.
+    else usage(arg.startsWith('--') && /^--[a-z-]{1,40}$/.test(arg) ? `unknown argument ${arg}` : 'unknown argument (not repeated here)');
   }
   if (!['scripted', 'steps', 'model'].includes(options.brain)) usage('--brain must be scripted, steps or model');
   if (!Number.isInteger(options.quantity) || options.quantity < 1) usage('--quantity must be a whole number of at least 1');
@@ -84,6 +144,21 @@ function parseArgs(argv) {
     for (const arg of ['--path', '--item', '--quantity']) {
       if (given.has(arg)) usage(`${arg} does not apply to --brain steps: the listed steps say what to buy`);
     }
+  }
+  if (!['stand-in', 'walletconnect'].includes(options.wallet)) usage('--wallet must be stand-in or walletconnect');
+  if (options.wallet === 'stand-in') {
+    const misplaced = WALLETCONNECT_OPTIONS.filter((name) => given.has(name));
+    if (misplaced.length > 0) usage(`${misplaced.join(', ')} ${misplaced.length === 1 ? 'is' : 'are'} for --wallet walletconnect only`);
+  } else {
+    if (options.brain === 'steps') usage('--brain steps cannot be used with --wallet walletconnect: its clock stands still and its one-time numbers are counted, which a real network must not be given');
+    if (options.serve) usage('--serve is for the stand-in wallet only; with --wallet walletconnect the presenter\'s page is served while the run lasts');
+    if (!given.has('--path')) usage('with --wallet walletconnect, name the path or paths: --path 1, --path 2 or --path both');
+    const missing = ['--node-url-file', '--token', '--payee', '--wc-project-id'].filter((name) => !given.has(name));
+    if (missing.length > 0) usage(`with --wallet walletconnect the run also needs ${missing.join(', ')} (none has a default)`);
+    if (!ADDRESS.test(options.token)) usage('--token must be an address (0x and 40 hex digits)');
+    if (!ADDRESS.test(options.payee)) usage('--payee must be an address (0x and 40 hex digits)');
+    if (options.account !== null && !ADDRESS.test(options.account)) usage('--account must be an address (0x and 40 hex digits)');
+    if (options.endSession && options.stateFolder === null) usage('--wc-end-session is for --wc-state only (without it, nothing is kept and the connection always ends with the run)');
   }
   if (options.brain === 'model') {
     if (options.model !== null && (typeof options.model !== 'string' || !/^[A-Za-z0-9._:@-]{1,100}$/.test(options.model))) usage('--model must be a model id');
@@ -100,6 +175,49 @@ function parseArgs(argv) {
 
 const options = parseArgs(process.argv.slice(2));
 
+// With the real wallet: the remaining checks of the options (the node's
+// address, the project id, the state folder), then, before anything else is
+// printed or contacted, what the run will reach and what it will ask for.
+// Nothing here loads the WalletConnect library or opens a connection.
+let real = null;
+if (options.wallet === 'walletconnect') {
+  const { parseNodeAddress } = await import('./shop/sepolia-node.mjs');
+  const { prepareStateFolder, readNodeAddressFile, resolveProjectId } = await import('./agent/walletconnect-options.mjs');
+  const notStarted = (reason) => {
+    console.error(`Not started: ${reason}.`);
+    process.exit(2);
+  };
+  const file = readNodeAddressFile(options.nodeUrlFile);
+  if (!file.ok) notStarted(`--node-url-file: ${file.reason}`);
+  const nodeAddress = parseNodeAddress(file.text);
+  if (!nodeAddress.ok) notStarted(`--node-url-file: ${nodeAddress.reason}`);
+  const projectId = resolveProjectId(options.projectId);
+  if (!projectId.ok) notStarted(projectId.reason);
+  let state = null;
+  if (options.stateFolder !== null) {
+    state = prepareStateFolder(options.stateFolder, { create: !options.dryRun });
+    if (!state.ok) notStarted(state.reason);
+  }
+  real = { nodeUrl: nodeAddress.url, nodeHost: nodeAddress.host, projectId: projectId.projectId, projectIdSource: projectId.source, stateFolder: state?.folder ?? null };
+  const pathWords = options.paths.length === 2 ? 'Path 1, then Path 2' : `Path ${options.paths[0]} only`;
+  console.log('THIS RUN USES THE REAL WALLET AND A REAL TEST NETWORK (Ethereum Sepolia).');
+  console.log(`  - It connects to WalletConnect's relay over the internet, and the shop reads the Ethereum Sepolia node at ${real.nodeHost} (only the host is shown).`);
+  console.log('  - It asks Shiba Wallet on the phone for real signatures, which the user approves there one by one.');
+  if (options.paths.includes(1)) console.log(`  - Path 1 asks the wallet for a REAL PAYMENT of test USDC from the smart account to the payee ${options.payee}.`);
+  if (options.paths.includes(2)) console.log('  - Path 2 stops after the wallet has signed: this run never submits a settlement, and no test USDC moves on Path 2.');
+  console.log(`  - This run: ${pathWords}, ${options.quantity} x ${options.item} each; token ${options.token}.`);
+  console.log(
+    `  - Still on this Mac: the shop (127.0.0.1 only) and Scout's ${options.brain === 'model' ? 'model brain (whose requests go to Anthropic\'s API)' : 'scripted brain'}. There is no settlement submitter.`,
+  );
+  console.log(`  - WalletConnect: ${real.projectIdSource}; the project id is not printed.`);
+  if (real.stateFolder === null) console.log('  - Nothing of the connection is kept on disk; the connection is ended when the run ends.');
+  else {
+    console.log(`  - WalletConnect's state is kept in ${real.stateFolder} (outside the repository). A connection kept there by an earlier run is used again.`);
+    console.log(options.endSession ? '    This run ends its connection at the end (--wc-end-session).' : '    This run keeps its connection for the next run; end it with --wc-end-session, or disconnect it on the phone.');
+  }
+  console.log('');
+}
+
 // With the model brain, say before anything else that this run costs money,
 // then refuse to start without the software kit or a key.
 let modelClient = null;
@@ -114,8 +232,20 @@ if (options.brain === 'model') {
     `  Limits: at most ${MAX_REQUESTS_PER_PURCHASE} requests to the model per purchase, at most ${MAX_OUTPUT_TOKENS} output tokens per request (thinking included), effort "${EFFORT}", ` +
       `and ${options.maxPurchases === 1 ? 'one purchase' : `${options.maxPurchases} purchases`} in this run.`,
   );
-  console.log('  Only the requests to the model leave this Mac; the shop, the wallet and the chain are stand-ins.');
+  console.log(
+    real
+      ? '  The requests to the model leave this Mac, besides the wallet\'s and the node\'s connections above.'
+      : '  Only the requests to the model leave this Mac; the shop, the wallet and the chain are stand-ins.',
+  );
   console.log('');
+}
+
+if (options.dryRun) {
+  console.log("Dry run: the options are complete. Nothing was contacted, and WalletConnect's library was not loaded.");
+  process.exit(0);
+}
+
+if (options.brain === 'model') {
   const { createAnthropicClient } = await import('./agent/brains/anthropic-client.mjs');
   const made = await createAnthropicClient();
   if (!made.ok) {
@@ -131,6 +261,72 @@ const engineDist = path.resolve(here, '../../packages/chains-evm/dist/index.js')
 if (!fs.existsSync(engineDist)) {
   console.error('The engine is not built. Run `npm run build` at the repository root first.');
   process.exit(2);
+}
+
+if (real) {
+  // The run with the real wallet (walletconnect-run.mjs). WalletConnect's
+  // library is loaded here, after every check above, and only here.
+  const { createReadOnlyNode } = await import('./shop/sepolia-node.mjs');
+  const { runWithWalletConnect } = await import('./walletconnect-run.mjs');
+  const { createScriptedBrain } = await import('./agent/brains/scripted.mjs');
+  const node = createReadOnlyNode({ url: real.nodeUrl });
+  const controller = new AbortController();
+  let interrupts = 0;
+  process.on('SIGINT', () => {
+    interrupts += 1;
+    if (interrupts > 1) process.exit(130);
+    console.log('');
+    console.log('Interrupted: ending the WalletConnect connection (press Ctrl-C again to quit at once).');
+    controller.abort();
+  });
+  const purchases = { max: options.maxPurchases ?? 1, started: 0 };
+  const done = await runWithWalletConnect({
+    paths: options.paths,
+    taskFor: (p) => `Buy ${options.quantity} x ${options.item} by path ${p}.`,
+    makeBrain: (p) =>
+      options.brain === 'model'
+        ? modelBrainModule.createModelBrain({
+            client: modelClient,
+            model: options.model,
+            purchases,
+            onReply: ({ request, stop_reason, text }) => {
+              console.log(`  [model] reply ${request} (stop reason: ${stop_reason})`);
+              if (text) console.log(`    says: ${text.replace(/\s+/g, ' ')}`);
+            },
+          })
+        : createScriptedBrain({ itemId: options.item, quantity: options.quantity, path: p }),
+    createClient: async () => {
+      const { createWalletConnectClient } = await import('./agent/walletconnect-client.mjs');
+      return createWalletConnectClient({ projectId: real.projectId, stateFolder: real.stateFolder });
+    },
+    node,
+    token: options.token,
+    payee: options.payee,
+    expectedAccount: options.account,
+    keepSession: real.stateFolder !== null && !options.endSession,
+    reuseStored: real.stateFolder !== null,
+    signal: controller.signal,
+    port: options.port,
+    print: (line) => console.log(line),
+    showPairingLink: async (link) => {
+      console.log('');
+      console.log('PAIRING LINK (paste it on the phone: Settings, Connected apps, "WalletConnect pairing link", Connect):');
+      console.log(link);
+      if (options.qr) {
+        try {
+          const { renderTerminalQr } = await import('./agent/walletconnect-client.mjs');
+          console.log(await renderTerminalQr(link));
+        } catch (error) {
+          console.log(`(No QR code: ${error?.message ?? String(error)})`);
+        }
+      }
+      console.log(`On the "Connection request" sheet, under "Connect as", tap the smart account, then "Approve connection".`);
+      console.log('');
+    },
+  });
+  console.log('');
+  console.log(done.exitCode === 0 ? 'The run with the real wallet ended as expected.' : 'The run with the real wallet did not complete; see the lines above.');
+  process.exit(done.exitCode);
 }
 
 const { createAgentBody } = await import('./agent/body.mjs');

@@ -1,0 +1,234 @@
+// A run with the real wallet (slice 6c): the shop on this Mac reads a real
+// Ethereum Sepolia node, and Scout puts its requests to Shiba Wallet on the
+// phone (or the emulator) over WalletConnect.
+//
+// run.mjs calls runWithWalletConnect after checking every option; the checks
+// call it with the stand-in WalletConnect client and the stand-in chain, so
+// that the whole run, from the pairing link to the end of the session, is
+// exercised with no network. Everything that reaches outside this process is
+// injected: the client factory, the node and the shop's port.
+//
+// Path 2 never settles in this slice: the shop is given the no-settlement
+// submitter (shop/no-settlement.mjs) and the node refuses every method that
+// sends a transaction (shop/sepolia-node.mjs).
+
+import { createShop } from './shop/shop.mjs';
+import { createNoSettlement, NOT_SUBMITTED_SENTENCE } from './shop/no-settlement.mjs';
+import { createAgentBody } from './agent/body.mjs';
+import { runAgent } from './agent/loop.mjs';
+import { STATUS_POLLS, TIME_LIMITS, connectWalletConnectWallet } from './agent/walletconnect-wallet.mjs';
+
+/** How often Path 1's payment is handed in again while the shop's node cannot see it yet. */
+export const HAND_IN_WAIT = Object.freeze({ attempts: 10, intervalMs: 3000 });
+
+/** What the presenter sees on the phone for each request (from app/src/components/WcApprovalSheet.tsx and the app's English strings). */
+export function phoneHint(method, pathNumber) {
+  if (method === 'eth_signTypedData_v4' && pathNumber === 1) {
+    return 'On the phone: the "Sign typed data" sheet, with Bark & Mortar\'s exact terms (item, amount, payee, expiry) as typed data. Check them, then tap "Sign" (or "Reject").';
+  }
+  if (method === 'eth_signTypedData_v4') {
+    return 'On the phone: the "Sign typed data" sheet, summarised as "Token transfer authorization (ERC-3009)" with the warning that the signature moves tokens. Tap "Sign" to see the rest of Path 2 (this run does not settle it), or "Reject".';
+  }
+  if (method === 'wallet_sendCalls') {
+    return 'On the phone: the "Batch request (1 call)" sheet: one transfer of test USDC to the company\'s payee, with the network fee. Check it, then tap "Approve & send batch" (or "Reject").';
+  }
+  if (method === 'wallet_getCallsStatus') return 'The wallet answers this by itself; nothing is shown on the phone.';
+  return null;
+}
+
+/**
+ * @param {object} options
+ * @param {Array<1|2>} options.paths
+ * @param {(pathNumber: 1|2) => object} options.makeBrain a brain for one purchase
+ * @param {(pathNumber: 1|2) => string} options.taskFor the task in words
+ * @param {() => Promise<{ client: object, relayHost?: string }>} options.createClient makes WalletConnect's client
+ * @param {{ transport: Function, host: string, checkChain: () => Promise<string | null> }} options.node the read-only node
+ * @param {string} options.token
+ * @param {string} options.payee
+ * @param {string | null} [options.expectedAccount]
+ * @param {boolean} [options.keepSession] leave the session for a later run (only with a state folder)
+ * @param {boolean} [options.reuseStored] use a session kept by an earlier run
+ * @param {AbortSignal} [options.signal] the interruption (Ctrl-C)
+ * @param {(line: string) => void} options.print
+ * @param {(link: string) => Promise<void>} options.showPairingLink
+ * @param {() => number} [options.clock]
+ * @param {number} [options.port]
+ * @param {object} [options.limits] TIME_LIMITS (the checks pass shorter ones)
+ * @param {object} [options.statusPolls]
+ * @param {object} [options.handInWait]
+ * @param {(n: number) => Uint8Array} [options.randomBytes]
+ * @returns {Promise<{ exitCode: number, outcomes: object[], wallet: object | null, shop: object | null, settlement: object }>}
+ */
+export async function runWithWalletConnect({
+  paths,
+  makeBrain,
+  taskFor,
+  createClient,
+  node,
+  token,
+  payee,
+  expectedAccount = null,
+  keepSession = false,
+  reuseStored = false,
+  signal = null,
+  print,
+  showPairingLink,
+  clock = () => Math.floor(Date.now() / 1000),
+  port = 0,
+  limits = TIME_LIMITS,
+  statusPolls = STATUS_POLLS,
+  handInWait = HAND_IN_WAIT,
+  randomBytes,
+}) {
+  const settlement = createNoSettlement({ address: payee });
+  const outcomes = [];
+  let shop = null;
+  let wallet = null;
+  const shopLines = [];
+  const flushShop = () => {
+    for (const line of shopLines.splice(0)) print(line);
+  };
+  const stopped = (reason) => {
+    flushShop();
+    print(`Not completed: ${reason}`);
+    return 1;
+  };
+
+  async function main() {
+    let code = 0;
+    // 1. The node, then the shop, which reads the token through it.
+    print(`Asking the node at ${node.host} which chain it serves.`);
+    const wrongChain = await node.checkChain();
+    if (wrongChain) return stopped(wrongChain);
+    print('The node serves Ethereum Sepolia.');
+    shop = await createShop({
+      chain: { chainId: 11155111n, transport: node.transport },
+      token,
+      payee,
+      clock,
+      settlement,
+      onEvent: ({ order, text }) => shopLines.push(`      [shop] ${order ? `${order}: ` : ''}${text}`),
+    });
+    const { url } = await shop.listen(port);
+    print(`Shop: ${shop.shop} (${shop.company}), listening on ${url} (loopback only; the presenter's page is ${url}/ while the run lasts).`);
+    print(`Token: ${shop.token}, read from the node as "${shop.tokenFacts.name ?? 'no name'}" version "${shop.tokenFacts.version ?? 'none'}" with ${shop.tokenFacts.decimals} decimals.`);
+    print(`Payee: ${shop.payee}.`);
+    if (shop.path2Unavailable) print(`The shop does not offer Path 2 with this token: ${shop.path2Unavailable}.`);
+    if (signal?.aborted) return stopped('the run was interrupted.');
+
+    // 2. WalletConnect: the client, the pairing, the checks of the session.
+    print('');
+    print("Starting WalletConnect's client.");
+    let made;
+    try {
+      made = await createClient();
+    } catch (error) {
+      return stopped(`WalletConnect's client could not be started: ${error?.message ?? String(error)}`);
+    }
+    if (made.relayHost) print(`WalletConnect's relay: ${made.relayHost} (the library's default).`);
+    const connected = await connectWalletConnectWallet({
+      client: made.client,
+      onPairingLink: showPairingLink,
+      onEvent: ({ text }) => print(`  [walletconnect] ${text}`),
+      expectedAccount,
+      reuseStored,
+      signal,
+      limits,
+      clock,
+    });
+    if (!connected.ok) return stopped(connected.reason);
+    wallet = connected.wallet;
+
+    // 3. One purchase per path, through the wallet seam.
+    let currentPath = null;
+    const hinted = {
+      description: wallet.description,
+      account: wallet.account,
+      accounts: () => wallet.accounts(),
+      async request(request) {
+        const hint = phoneHint(request.method, currentPath);
+        if (hint && request.method !== 'wallet_getCallsStatus') print(`      [phone] ${hint}`);
+        return wallet.request(request);
+      },
+    };
+    for (const pathNumber of paths) {
+      if (signal?.aborted || wallet.goneBecause) break;
+      currentPath = pathNumber;
+      print('');
+      print(pathNumber === 1 ? '=== Path 1: the Personal Agent Protocol (approve, then pay) ===' : '=== Path 2: x402 (one signed authorisation; this run does not settle it) ===');
+      const task = taskFor(pathNumber);
+      print(`Task for Scout: "${task}"`);
+      const body = createAgentBody({
+        shopUrl: url,
+        wallet: hinted,
+        clock,
+        ...(randomBytes ? { randomBytes } : {}),
+        statusPolls,
+        handInWait,
+        onEvent: ({ text }) => print(`      [body] ${text}`),
+      });
+      const inner = makeBrain(pathNumber);
+      const brain = {
+        name: inner.name,
+        async next(input) {
+          if (signal?.aborted) return { kind: 'stop', message: 'The run was interrupted (Ctrl-C).' };
+          return inner.next(input);
+        },
+      };
+      const outcome = await runAgent({
+        body,
+        brain,
+        task,
+        onStep: ({ tool, input, outcome: o }) => {
+          flushShop();
+          print(`  Scout called ${tool} ${JSON.stringify(input ?? {})}`);
+          print(o.ok ? `    -> ${JSON.stringify(o.result)}` : `    -> REFUSED: ${o.refusal}`);
+        },
+      });
+      flushShop();
+      print(`Scout: ${outcome.message}`);
+      const order = outcome.history.find((h) => h.tool === 'start_purchase' && h.outcome.ok)?.outcome.result.order_id;
+      const shopOrder = order ? shop.orders().find((o) => o.order_id === order) : null;
+      const signedAuthorisation = outcome.history.some((h) => h.tool === 'ask_wallet_to_pay' && h.outcome.ok);
+      let result;
+      if (outcome.history.some((h) => h.tool === 'read_receipt' && h.outcome.ok)) result = 'completed';
+      else if (pathNumber === 2 && signedAuthorisation && shopOrder?.state === 'refused' && String(shopOrder.reason).includes(NOT_SUBMITTED_SENTENCE)) result = 'signed, not settled';
+      else result = 'stopped';
+      outcomes.push({ path: pathNumber, result, order: order ?? null, message: outcome.message, history: outcome.history });
+      if (result === 'completed') {
+        const receipt = outcome.history.find((h) => h.tool === 'read_receipt').outcome.result.receipt;
+        print(`Path ${pathNumber} completed: ${receipt.quantity} x ${receipt.item} for ${receipt.amount_text}, paid in transaction ${receipt.transaction}.`);
+      } else if (result === 'signed, not settled') {
+        print('Path 2 went as far as this slice allows: the wallet signed the authorisation, the shop verified it and made its trial run, and nothing was submitted.');
+      } else {
+        code = 1;
+        print(`Path ${pathNumber} did not complete.`);
+      }
+    }
+    if (signal?.aborted) code = 1;
+    return code;
+  }
+
+  let exitCode = 0;
+  try {
+    exitCode = await main();
+  } catch (error) {
+    exitCode = stopped(`an error this run did not expect: ${error?.message ?? String(error)}`);
+  } finally {
+    flushShop();
+    if (wallet) {
+      const said = await wallet.end({
+        reason: signal?.aborted ? 'The run was interrupted.' : "Scout's run ended.",
+        keep: keepSession && !signal?.aborted,
+      });
+      print(`  [walletconnect] ${said}`);
+    }
+    if (settlement.attempts !== 0) {
+      // Never expected: the shop refuses before calling submit.
+      print(`Something tried to submit a settlement ${settlement.attempts} time(s); the no-settlement submitter refused each.`);
+      exitCode = 1;
+    }
+    if (shop) await shop.close();
+  }
+  return { exitCode, outcomes, wallet, shop, settlement };
+}

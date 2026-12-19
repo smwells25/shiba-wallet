@@ -167,6 +167,8 @@ function plainObject(value) {
  * @param {() => number} options.clock the time, in Unix seconds.
  * @param {{ address: string, submit: (call: { to: string, data: string, value: string }) => Promise<string> } | null} [options.settlement]
  *   Path 2's submitter (see stand-ins/settlement.mjs for the shape). Without one, the shop does not offer Path 2.
+ *   One with `neverSubmits: true` (no-settlement.mjs) makes the shop refuse every Path 2 order after the trial run,
+ *   with the submitter's `notSubmittedSentence`, before anything could be submitted.
  * @param {number} [options.orderLifetimeSeconds] how long an order stays open (default ten minutes).
  * @param {number} [options.x402MaxTimeoutSeconds] Path 2's maxTimeoutSeconds (default two minutes).
  * @param {{ attempts: number, intervalMs: number, sleep?: (ms: number) => Promise<void> }} [options.receiptWait]
@@ -529,6 +531,11 @@ export async function createShop({
       }
       const used = decodeAuthorizationState(await transport('eth_call', [{ to: check.to, data: toHex(check.data) }, 'latest']));
       if (used) throw refuseOrder(order, 'The token says this authorisation has already been used or cancelled.');
+    }
+    // A run that must not settle (slice 6c with the real wallet; see
+    // no-settlement.mjs) stops here, before anything could be submitted.
+    if (settlement.neverSubmits === true) {
+      throw refuseOrder(order, `Authorisation from ${verification.payer} verified: ${verification.detail} The trial run passed. ${settlement.notSubmittedSentence}`);
     }
     usedAuthorizations.set(key, order.id);
     order.account = verification.payer;
