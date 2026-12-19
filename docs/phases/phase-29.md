@@ -1436,3 +1436,94 @@ Further decisions of the Chairperson on 2026-12-18:
       golden covers the arguments the builder chose, not every input. NOT
       VERIFIED: anything on a device; every Spanish string is an
       unreviewed draft.
+
+- [x] Slice p29-P — ITEM 5, THE SPANISH SWEEP, FIFTH PART: PORTFOLIO, THE
+      RECURRING FORMS, STAKING, THE BRIDGE TRUST STATEMENTS AND THE
+      SMALLER TEXTS (commit 421352f; 30 files, +1,502 / −202, one new
+      file, the golden fixture app/scripts/fixtures/i18n-p29p-golden.json;
+      nothing under packages/; no new dependency; built by one Opus agent
+      in its own worktree with no device; the staged patch scanned for
+      secrets first, clean, then verified by the CTO in the clean worktree
+      on 9063bbe with --skip-bundle: apply 0 / 30 files, the staged patch
+      id 766556245564 equal to the builder's and to the one committed,
+      engine 1,469, app 13,052 across 71 suites (check-i18n 376 → 406),
+      lint 0/0, tsc clean, ALL GREEN; nine hand mutants and eleven in-suite
+      mutants caught by the builder; the CTO read the Portfolio gap lines
+      in Spanish and the six Bridge trust statements in English; NOT SEEN
+      ON A DEVICE when committed). WHAT MOVED: 90 ids in one block after
+      p29-N (42 literals, 32 templates, 16 composites); the tables hold
+      3,841 ids. PORTFOLIO (36): the spoken money forms, all twelve gap
+      lines with a screen-only list joiner, the price-source line with
+      screen-only twins of the age and stale notes, the value text, the
+      holdings' spoken labels, the counted note, and in the screen the
+      net-worth and watched-total labels, "(N not valued)", "(hidden)" and
+      the smart-account row and holder names. THE RECURRING FORMS (14):
+      three period presets (Button localizes them when it draws them; the
+      stored preset list stays English), the fee suggestions for payments
+      and swaps, the set-up cost note, the fee-budget hint and the
+      custom-period sentences, which now use the app's periodText, proven
+      equal to the engine's describePeriod in English. THE SWITCHER (1):
+      the spoken watch-only row. SMALLER TEXTS (16): the Tokens
+      test-network sentence, the NFTs owner sentence, the four image
+      placeholders, the Price alerts caption and placeholder, addAlert's
+      "already above or below" note (never stored; the stored alert record
+      is checked byte-identical in Spanish), the cold-signing QR progress
+      and paged lines. STAKING (15): the holder line, three balance notes,
+      the two statement intros and the eight action buttons; the four Lido
+      sentences, the two Rocket Pool quotes and the source titles stay
+      verbatim, and a check proves the card does not localize them. BRIDGE
+      (6): the six trust statements (LayerZero and CCTP: who verifies, who
+      controls, the refund rule); each entry's English must equal the
+      engine's LAYERZERO_OFT_TRUST or CCTP_V2_TRUST text, so a change in
+      the engine fails the check and the screen falls back to English.
+      APPS (4): the two site descriptions and reasons, each proven equal
+      to BROWSER_SITES. THE "or" IN SETTINGS: a new testNetworkLabelsShown
+      joins the list through the table and is proven equal in English to
+      testNetworkLabelsOr, which stays English because a dApp receives it
+      in a rejection. BYTE IDENTITY: the fixture check, and a golden file
+      of 110 cases over 21 functions recorded from the modules at 9dbc218
+      with TZ=UTC, one case per line, replayed in English (exact) and in
+      Spanish (97 cases differ and keep every address, amount, symbol and
+      number; 13 are the same on purpose: the texts the gains file and
+      stored alerts use, the preset list, the dApp list, empty answers and
+      bare figures). OLDER ASSERTIONS RE-ANCHORED, the anchor only, each
+      with an added equality on the English: in check-devmode the
+      WalletConnect intro, the Price alerts caption and one mutant's
+      anchor; in check-multisig the spoken row; in check-price-alerts the
+      caption and placeholder; in check-portfolio the total and watched
+      labels and one mutant's anchor; in check-staking "amount hidden".
+      The allow-list went from 115 to 107 entries. LEFT ENGLISH, WITH THE
+      REASON: listText, staleNoteFor and describeAge (the gains CSV and
+      the stored fired-alert text use them); the stored records; the dApp
+      list; the quoted protocol words. NOT DONE, AND WHY: 1. The suffix "
+      (watch-only)" and multisigShapeLabel: the decorated name is built in
+      WalletContext at four places and read at about 147 sites, among them
+      refusal messages, the Activity labels and shared records; a clean
+      split needs a display twin at every draw site. Whether the Activity
+      CSV carries the decoration is not established. 2. The Activity row
+      sentences: the engine's sentence writer
+      (packages/chains-evm/src/activity-decode.ts) is a large grammar
+      extended by app-side hooks; an app-side copy with goldens is a slice
+      of its own. 3. The title of a network failure: it needs one entry
+      per caller phrase (ten). 4. The Bridge's "Measured once…" summary
+      (not exported, composed inside oftTimeEstimate) and the
+      transfer-list status lines (engine templates with ids and amounts):
+      both need app-side rebuilds. ALSO OPEN: joinList gives "Hoodi o OP
+      Sepolia", where careful Spanish wants "u" before an "o" sound; the
+      "(hidden)" names and the Portfolio's labels are built when the plan
+      loads and keep the old language after a switch until the screen
+      reloads; three English grammar defects kept byte-identical ("The
+      Ethereum address of Account 4 and Account 5 is not known yet, so it
+      was not read.", "about less than one cent", "No price from CoinGecko
+      for A and B; not counted."). NOT VERIFIED: every Spanish string is
+      an unreviewed draft.
+
+      ITEM 5 AS A WHOLE, RESTATED AFTER FIVE PARTS (p29-K, L, M, N, P):
+      1,394 new ids (354, 721, 63, 166, 90); the tables went from 2,447 to
+      3,841 ids. The standing scan fails the runner on a new unmigrated
+      literal in app/src/screens or app/src/components and on a bare
+      header title in App.tsx; module-built sentences are covered by three
+      golden files (97, 185 and 110 cases) and not by the scan. Known to
+      be English still, by decision or for size: the four groups above,
+      stored and shared texts, error messages, the units "test ETH", "test
+      SOL" and "test BTC".

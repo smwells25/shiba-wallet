@@ -421,13 +421,19 @@ Completed entries (full records in docs/phases/phase-29.md):
   all). App 13,022 across 71 suites. The secret scan refused the first
   commit on harmless fixture lines again. Rest: slice p29-P.
 
+- p29-P, item 5, fifth part, commit 421352f: Portfolio, the recurring
+  forms, Staking, the Bridge trust statements, Apps and smaller texts (90
+  ids, 3,841 in all). App 13,052 across 71 suites. Still English, for
+  size: the " (watch-only)" suffix and multisig shape labels, the Activity
+  row sentences, network-failure titles, two engine-built Bridge texts.
+
 Decided by the Chairperson on 2026-12-18 for item 2: the "earlier
 operation still waiting" guard first and on its own; parallel sends on
 the Send screen only; a cap of four waiting operations per account; no
 on-phone queue and no paid cancel in the first version.
 
-Still to do in this phase: slice p29-P (the rest of the English that pass
-p29-emu2 found), one short emulator pass to see p29-N and p29-P; item 6.
+Still to do in this phase: one short emulator pass (p29-emu3) to see
+slices p29-N, p29-O and p29-P; item 6.
 Open for the CTO's proposal to the Chairperson: a notice on every
 smart-account confirm, not only Send, when the operation takes a dropped
 one's place.
