@@ -692,3 +692,57 @@ Further decisions of the Chairperson on 2026-12-18:
       approved. By the fifth decision the prototype waits until phase 29
       closes; phase 30 opens then, and its record goes in
       docs/phases/phase-30.md.
+
+- [x] Slice p29-J — THREE FOLLOW-UPS TO p29-H AND p29-I, commit 3454db0
+      (built by an Opus subagent in a worktree at 3423c1f; it was stopped
+      by the Opus usage limit part-way and resumed with its context after
+      the reset; patch id 3d648e93…, re-applied by the CTO on 9ae096d in
+      the verify worktree: apply exit 0, 14 files, none new, none under
+      packages/; engine 1,469, app 12,892 across 70 suites, which is 12,843
+      plus 49: check-lanes 195 to 220, check-i18n 277 to 284,
+      check-key-import 312 to 321, check-duress 222 to 230. The CTO read
+      every source change of the patch). (1) THE DROPPED PLACE. The quote's
+      lane now carries reusesDropped and takesPlaceOf (the hash and nonce of
+      this phone's dropped record on the allocated lane whose nonce equals
+      the nonce read for the quote), and the Send screen's Review shows
+      "An earlier operation from this account, {hash}, listed under Pending
+      on this phone in Activity, has not been included and is most likely
+      dropped. This send takes its place in the account's order, so only
+      one of the two can be included: once this send is included, the
+      earlier one can never be included." WHEN THE EARLIER ONE STOPS BEING
+      INCLUDABLE, from the nonce model in lanes.ts: not when the new one is
+      signed or accepted, only when one of the two is included; the
+      sentence says exactly that. To keep "takes its place" true, the
+      pre-prompt check and rootLaneSignGuard refuse (the existing "not for
+      the reviewed place" sentence, nothing signed) when the nonce has
+      moved since the quote. No line for a "Send again" of the same
+      operation (the resend pin now carries the userOpHash to tell them
+      apart). (2) THE AMOUNTS. The native reservation note reads, for
+      example, "0.600000123 test ETH (600000123000000000 wei)" (decimals
+      and symbol from networkDefaultFor; the wei is kept because
+      aaFundingMessage states its own amounts in wei); the token refusal
+      uses the token's decimals where the quote carries them (the Send
+      screen's token paths) and says "{amount} base units" elsewhere
+      (Swap, Lend, Stake, Bridge and the handle pass no decimals). The
+      English of aa.lanes.tokenReserved changed; two new strings. (3) THE
+      SINGLE WORDS. typedRecoveryWordIs in phrase-input.ts; the backup
+      check (duress.ts backupWordsMatch) and the lock-passphrase rule
+      (pin.ts recoveryWordsIn) use the shared rule; the passphrase rule can
+      only count more recovery words than before (compared over 3,645
+      passphrases in the suite). The onboarding quiz is multiple choice and
+      was not affected. ESTABLISHED AND NOT CHANGED, the finding that
+      matters most: every path that is not lane-eligible (Swap, Lend,
+      Stake, Bridge, the handle, the USDC-fee path, the passkey path, an
+      ineligible Send) takes a dropped lane-0 operation's place SILENTLY:
+      laneVerdict treats 'dropped' as free (the p29-G rule), the engine
+      then signs for the dropped operation's own place, and with Alto
+      never reporting a waiting operation by hash an operation that is
+      merely slow counts as dropped after ten minutes. Before p29-G this
+      happened at any age, so it is not a regression, but those screens
+      say nothing. Also not fixed: an 'unchecked-old' record counts as
+      free and gets no line; a dropped old record without a nonce is not
+      classed. NOT VERIFIED: anything on a device; whether iOS inserts the
+      full stop in a secure-entry field (the backup fields are secure);
+      how a bundler treats the new operation while the "dropped" one is
+      really still in its mempool (the repository records ZeroDev's AA25
+      refusal and Alto's source only).

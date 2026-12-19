@@ -372,16 +372,23 @@ Completed entries (full records in docs/phases/phase-29.md):
   counted as zero beside a waiting operation). Engine 1,469, app 12,843
   across 70 suites. Unverified: on a device, live, EIP-7702 above lane 0.
 
+- p29-J, follow-ups, commit 3454db0: the Send Review says when a send
+  takes a dropped operation's place (and refuses if that place has moved),
+  set-aside amounts in the asset's units, the backup check and the
+  passphrase rule accept the iOS full stop. App 12,892 across 70 suites.
+  Unverified: on a device. Open: every OTHER smart-account path still
+  takes a dropped lane-0 operation's place without saying so.
+
 Decided by the Chairperson on 2026-12-18 for item 2: the "earlier
 operation still waiting" guard first and on its own; parallel sends on
 the Send screen only; a cap of four waiting operations per account; no
 on-phone queue and no paid cancel in the first version.
 
-Still to do in this phase: three small follow-ups (the Review does not
-say when a new send takes a dropped operation's place; the reserved
-amounts are shown in wei; the backup quiz refuses a word typed with the
-iOS double-space full stop); item 5, the Spanish sweep; one Android
-emulator pass for everything not yet seen on a device; item 6.
+Still to do in this phase: item 5, the Spanish sweep (slice p29-K); one
+Android emulator pass for everything not yet seen on a device; item 6.
+Open for the CTO's proposal to the Chairperson: a notice on every
+smart-account confirm, not only Send, when the operation takes a dropped
+one's place.
 
 Phase 30 preparation (asked for by the Chairperson on 2026-12-18): an
 evaluation of the Personal Agent Protocol ("Poppy", Sierra and Meta,
