@@ -1074,3 +1074,182 @@ Further decisions of the Chairperson on 2026-12-18:
       System (English), auto-lock 1 min, screen protection off, Account 2
       a regular account with no code; the emulator, caffeinate and Metro
       left running.
+
+- [x] Pass p29-emu2 — THE FORMS UNDER THE ANDROID KEYBOARD AND A SPANISH
+      WALK OF THE APP (2026-12-19, 02:04 to about 03:20 local time; one
+      Opus driver; the app at cd6f99f in Expo Go on the AVD "shiba", the
+      real wallet, Ethereum Sepolia; no code change; one live operation;
+      evidence in the scratchpad folder p29-emu2, 304 files, the dumps
+      and logs masked; the driver's comparison of every dump text with
+      en.ts and es.ts is cmp-all.txt in p29-emu2-helpers). WHAT THE CTO
+      CHECKED ITSELF: the input method, the keyguard state, the port
+      forward and Metro after the pass; in the kept dumps, "In use now:
+      English." at the end, the English header "Token approvals", the
+      English "Note (private, this phone only)" on the Spanish result
+      view, the Spanish margin sentence and the Spanish "Aprobado" line;
+      from a public RPC, that lane 0's next sequence went from 52 to 53;
+      and in the source, that TransactionNoteField.tsx renders the note
+      label and NOTE_PRIVACY_LINE without the accessor. The rest is the
+      driver's report.
+
+      PART 1, THE KEYBOARD ON ANDROID: A DEFECT. The AVD's input method
+      (ADBKeyboard) draws only a strip, so the driver switched to Gboard
+      for this part and back afterwards (a deviation; nothing was typed
+      with it). The app window resizes for the keyboard, and the TESTNET
+      banner then sits directly above the keyboard, so visible content
+      ends at the banner's top. Of 19 forms, the focused field was
+      COVERED in 11 (Settings "New account name" and the account rename,
+      Import a private key, Tokens, Solana tokens, Price alerts, the
+      Contacts address field, Wallet handle, Prove ownership, Recover an
+      account, the Spending limits add form), PARTLY COVERED in 1 (the
+      Guardians recovery-request field) and VISIBLE in 7 (Watch an
+      address, Send's amount and recipient, the session grant's gas
+      budget, the multisig record field, Staking, Bridge, the
+      WalletConnect pairing field), in four of which the action button
+      was covered. Every covered field ended just under the visible area,
+      behind the banner; that the scroll to the focused field leaves out
+      the banner's height is the driver's inference, not proven. The iOS
+      fix of p29-B does nothing on Android, as its sources said. Not
+      looked at: Swap (off), Lend (Arbitrum Sepolia only), cold signing,
+      the Browser's address field, ApproveRecovery, OwnerRotation, the
+      Guardians set-up form, SolanaTokenSend, the endpoint fields
+      (forbidden). The phrase fixes of p29-I and p29-J are not reachable
+      on this wallet: NOT SEEN.
+
+      PART 2, THE SPANISH WALK. Language → Español; 41 screens or screen
+      groups dumped page by page, Settings down to the Developer header.
+      No raw id, unfilled placeholder, "undefined", "null" or doubled
+      punctuation anywhere. THE LIVE SEND (0.00001 test ETH to Burn, the
+      smart account, operation 0xe7cc05be…, transaction 0xc444dfe9…,
+      "Incluida en la cadena: completada con éxito."): the Review's
+      margin sentence read "En el peor caso, a 0.000000084 gwei de
+      comisión máxima × 320337 de gas: los límites de gas de la
+      estimación del bundler (317165 de gas) más un margen del 1 % (3172
+      de gas) por si la estimación cambia ligeramente antes de firmar.
+      Nunca se firma nada por encima de este importe. El margen no forma
+      parte de la operación firmada, así que nunca se cobra."; after the
+      prompt, "Aprobado. Preparando tu clave de firma; puede tardar
+      varios segundos. Todavía no se ha firmado nada." and "Firmando y
+      enviando al bundler…"; the two lines before the prompt were missed
+      (a dump takes about 6 s); the device prompt was English, on
+      purpose. APPROVALS: the notes moved by p29-M were Spanish; the
+      known-open ones (approvalsScopeNote, scannedRangeNote, refusedNote)
+      English, also on Risk overview; the stale-language effect after a
+      switch was not established (the screen was not mounted at the
+      switch).
+
+      ENGLISH LEFT THAT WAS NOT ON ANY LIST (screen: text, source). The
+      standing scan sees none of these: header titles set in App.tsx,
+      sentences built in modules, constant maps. 1. Header titles: "Token
+      approvals", "Inheritance (demonstration)", "NFTs", "Price alerts",
+      "Portfolio", "Risk overview", "Connected apps", "Apps (test
+      networks)" (App.tsx options). 2. The suffix " (watch-only)" on an
+      account name (account-ids.ts WATCH_ONLY_NAME_SUFFIX). 3. "(2-of-3)"
+      and the weight form (multisig.ts multisigShapeLabel). 4. Settings,
+      Network endpoints: "No public keyless Dogecoin API is known. …"
+      (config/defaults.ts). 5. Passkey: "Passkeys need a development
+      build with a configured rpId. …" (passkeys.ts). 6. The account
+      switcher: the spoken row label with "watch-only" and "unknown
+      address" (AccountSwitcher.tsx), and "Multi-signature accounts have
+      no key of their own: …" (watch-only.ts). 7. Send with the smart
+      account: "Pimlico's token paymaster pays the gas and takes USDC
+      from your smart account instead. …" (token-gas.ts). 8. Send Review:
+      the balance-change line "You send 0.00001 test ETH"
+      (simulation.ts) and the risk note "This transaction goes to a
+      regular account with no contract code on this network (0x…)."
+      (risk.ts). 9. The result view: "Note (private, this phone only)"
+      and the notes privacy paragraph (TransactionNoteField.tsx; the ids
+      exist, the component does not use them). 10. Activity: the export
+      note "Exports the 73 entries loaded on this screen as a .csv file
+      …" and the row text "Smart-account operation: sent … to Burn". 11.
+      Sessions: "Revoked", "Not active on-chain (revoked or never
+      installed).", "Key no longer on this device.", "Revocation included
+      and read back from the chain.", "Key handed to the merchant … and
+      deleted from this device.", "Lets 0x… take up to … every 2 minutes
+      until …; at most one pull per period.", the "… every 2 minutes to
+      0x…" and "… every 15 minutes to 0x… (token 0x…)" lines
+      (sessions.ts, subscriptions.ts, recurring.ts, dca.ts); "Subscription
+      to 0x…" is a stored record label and may be English on purpose. 12.
+      The new-subscription and recurring-swap forms: the period presets
+      "2 minutes (testing)", "1 day", "30 days"; "Suggested from the fee
+      each payment is signed at today …"; "Setting up a recurring swap is
+      expensive on Sepolia since its Glamsterdam upgrade…"; "Each swap's
+      network fee is paid by your smart account in test ETH. …";
+      "Suggested from the fee each swap is signed at today …". 13.
+      Inheritance: four bulleted warnings ("• Your heir does not wait for
+      your silence: …", "• The guardian contract does not announce
+      approvals. …", "• There is no "I am still here" button, …", "• An
+      account has one guardian set: …"; inheritance.ts). 14. Multisig: "A
+      multi-signature account cannot sign messages, logins or token
+      permits in this wallet. …", alone and appended to two Spanish
+      bullets (source not found by a plain search). 15. Staking: "Lido
+      calls its deployment on this network deprecated. …"; "Lido's own
+      statement of the risks of staking with Lido:" and four quoted Lido
+      sentences (possibly verbatim on purpose; not on the allow-list);
+      "Balances of your regular account 0x…"; "Worth … stETH at Lido's
+      rate now."; "… Rebasing: the balance changes when Lido's oracle
+      reports."; the buttons "Stake → stETH", "Stake → wstETH", "Wrap
+      stETH", "Unwrap wstETH", "Unstake (request)", "Claim"
+      (StakingScreen.tsx, a constant map). 16. Bridge: the provider
+      cards' Spanish labels are followed by English bodies ("Quién
+      verifica: LayerZero carries the transfer…", "Quién controla: …",
+      "Si no llega: …"; bridge.ts); "Measured once on the test networks
+      on 2026-10-15: …" (in en.ts, yet shown in English); the
+      transfer-list lines "Delivered: the receiving network shows …". 17.
+      Apps: the warning "What this test build cannot yet prevent. On
+      Android, a page opened here can use the camera without asking…";
+      the two site descriptions; "Por qué está en la lista:" followed by
+      English. 18. Upgrade: "Your address stays the same. Your account
+      will run ZeroDev Kernel v3.3 code (contract 0x…)…" (delegation.ts).
+      19. NFTs: "Shows the NFTs held by this account's regular address,
+      0x…." before a Spanish sentence (watch-only.ts); "SVG image not
+      shown" (NftImage.tsx). 20. Price alerts: the field label "Alert
+      price for ETH (US dollars)" and the placeholder "For example 3000".
+      21. Portfolio: every line the module builds ("Net worth: … not
+      complete", "2 balances were not read, …", "4 balances could not be
+      read because no endpoint is configured…", "… are test-network
+      assets: test, no value.", "… is recorded for another network and
+      was not read.", "Ethereum Sepolia: 0.00 US dollars (14 not
+      valued)", "≈ $0.00 (14 not valued)", "Account 1's smart account",
+      "· test, no value", "Watched total, not your funds: …";
+      portfolio.ts, PortfolioScreen.tsx). 22. Tokens: the Spanish intro
+      ends with "This is a test network: its tokens (such as test USDC
+      and EURC) have no value." (tokens.ts). 23. For a decision, not a
+      defect: the unit "test ETH" (and "test SOL", "test BTC") is English
+      everywhere, inside Spanish labels too, while the banner says "ETH
+      de prueba"; it is the network profile's symbol. MIXED SENTENCES:
+      Settings → WalletConnect "…Arbitrum Sepolia, Hoodi or OP Sepolia
+      mientras el modo de prueba está activado…"; Sessions "Actualizar el
+      estado de Subscription to 0x…". ENGLISH ON PURPOSE, as expected: the
+      device prompt, the brand, symbols, Android's "Navigate up", the
+      pinned allow-list entries seen ("More accounts below — scroll the
+      list.", "Open Uniswap", "Open ENS (Sepolia)", "Connect a dApp with
+      WalletConnect", "WalletConnect connections", "Apps on …").
+
+      LAYOUT IN SPANISH: on Send the recipient placeholder "0x… o nombre
+      ENS" is cut to "0x… o nombre E" beside the wider "Escanear" and
+      "Contactos" buttons; Home once showed a blank band above the banner
+      with a note half drawn (possibly captured mid-render; cause not
+      established). Only Send and Home were looked at as screenshots;
+      clipping elsewhere is NOT VERIFIED.
+
+      THE DRIVER'S SLIPS AND DEVIATIONS: the input-method switch and its
+      restore; a BACK press that left Settings and a following tap that
+      opened "Send EURC" (left, nothing typed); a tap that opened
+      Approvals instead of Send; forms opened and cancelled without
+      saving (the Account 4 rename, Watch an address, the session grant,
+      the add-limit form, the new-subscription and recurring-swap forms);
+      the Approvals refresh and Risk overview each ran a log scan. NOT
+      SEEN: Lend, cold signing, the Inbox (opening it would mark three
+      items read), an NFT's detail, an Activity row's detail, the
+      WalletConnect approval sheet, TalkBack. END STATE, re-read by the
+      driver and in part by the CTO: language System (English), auto-lock
+      1 min, screen protection off, Home, Account 1, Ethereum Sepolia,
+      the input method ADBKeyboard again, the emulator, caffeinate and
+      Metro running.
+
+      WHAT FOLLOWS FROM THIS PASS (the CTO): item 5's sweep is not
+      finished on a device, because the scan it left behind cannot see
+      module sentences, header titles or constant maps; slice p29-N takes
+      up the list above. The keyboard defect on Android is new and is
+      taken up as slice p29-O.

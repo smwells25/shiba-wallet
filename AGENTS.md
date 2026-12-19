@@ -403,13 +403,20 @@ Completed entries (full records in docs/phases/phase-29.md):
   stale cards, the switcher hint. Not seen: two operations waiting at
   once. Found: the USDC-fee Review fails when the charge rounds to 0.
 
+- p29-emu2, the forms and a Spanish walk on the emulator, 2026-12-19, no
+  code, one live send: the Android keyboard covers the focused field in
+  11 of 19 forms (behind the TESTNET banner); the Spanish margin and
+  "Aprobado" lines seen; 22 groups of English the scan cannot see (header
+  titles, module sentences, constant maps). Slices p29-N and p29-O follow.
+
 Decided by the Chairperson on 2026-12-18 for item 2: the "earlier
 operation still waiting" guard first and on its own; parallel sends on
 the Send screen only; a cap of four waiting operations per account; no
 on-phone queue and no paid cancel in the first version.
 
-Still to do in this phase: a second Android emulator pass (the forms and
-the Spanish screens; pass p29-emu1 covered the money paths); item 6.
+Still to do in this phase: slice p29-O (the Android keyboard covering the
+focused field), slice p29-N (the English that pass p29-emu2 found), one
+short emulator pass to see both; item 6.
 Open for the CTO's proposal to the Chairperson: a notice on every
 smart-account confirm, not only Send, when the operation takes a dropped
 one's place.
