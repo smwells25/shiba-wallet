@@ -1191,3 +1191,238 @@ of about 4.50 US dollars for one purchase is arithmetic from a price
 table in the tooling the builder used, not from Anthropic's price list,
 and must be checked before a run. What the kit sends and where was read
 in its source, not observed.
+
+### p31-3b (2026-12-19): revoking with the owner's own transaction (Part 1, item 3, second half)
+
+Commit 828a5dd. Under app/: src/wallet/sessions.ts (the core),
+src/wallet/send.ts, src/wallet/aa.ts, src/screens/SessionsScreen.tsx,
+src/screens/DcaViews.tsx, the two language files, the new suite
+scripts/check-direct-revoke.mjs and scripts/check-i18n.mjs with its
+fixture. Five dated notes in docs/PERSONAL_AGENT_THREATS.md.
+
+**What it does.** When a session's revocation cannot get through the
+bundler, the session's card offers a second way: an ordinary transaction
+from the regular account (the smart account's owner) to the smart
+account, with value 0 and the same revoking call the bundler path sends
+(the engine's permissionRevokeCall). It needs no bundler; the regular
+account pays the fee from its own balance. It follows the eight answers
+of "p31-3b, the design completed" above.
+
+- Offered in three situations only: a revocation refused because all
+  four lanes hold a waiting operation; the session's own revocation
+  waiting at the bundler longer than LANE_WAITING_AGE_MS (ten minutes);
+  the revocation's quote failing because the bundler did not answer
+  before anything was handed to it, or because no bundler is set. The
+  offer shows only while the permission reads as active.
+- Refused before any fee is quoted, each with its own sentence that ends
+  "Nothing was signed.", in this order: a watch-only or multi-signature
+  signer; a signer that is not the account that granted the permission;
+  an account upgraded with EIP-7702 (by the record, the configuration or
+  the code on chain); a SimpleAccount network; an account with no code;
+  an owner that cannot be read; a main signer (root validator) that is
+  not the owner-key validator; an owner on chain that differs from the
+  signer; a set-up that may still be included; a state that cannot be
+  read; a permission that is not active; an earlier revoking transaction
+  still waiting at the node.
+- The transaction goes through the ordinary send path (prepareEvmSend,
+  then sendEvm under the device prompt): the nonce from the node's
+  pending count, the node's gas estimate, the balance check, a trial run
+  with eth_call, the pending record written before the broadcast,
+  Activity's Speed up and Cancel. No second way to sign or broadcast was
+  written. The confirm shows the two addresses, the permission id, the
+  fee and who pays it, and the balance; with a balance smaller than the
+  worst-case fee, or a failed trial run, it shows why and offers nothing
+  to sign.
+- The session key held on the phone is deleted when the node has
+  accepted the broadcast, the same moment as on the bundler path. The
+  record gains one optional field, revokeTxHash; a record without it
+  parses and behaves as before. The record becomes "revoked" only when
+  the transaction succeeded and the permission reads back as removed at
+  the including block; a speed-up listed in the pending registry is
+  followed. A dropped or reverted transaction leaves the session "being
+  revoked", and it can be revoked again.
+- A revocation still waiting at the bundler for the same permission is
+  left alone, and the confirm says so.
+
+**Statements of the design that did not hold, and what was built instead.**
+
+- Session records are not in the records backup at all (the backup
+  refuses a sessions document), so there was no backup round trip to
+  keep. The store round trip is checked instead.
+- With no bundler set the Sessions screen built no list, so there was no
+  card to carry the offer. The screen now lists the account's stored
+  permissions in that case, for this purpose only.
+- The design said to wait "until the set-up is included or dropped". A
+  dropped set-up may still be included while its place is free, so the
+  refusal says to wait until it is included.
+- "All four lanes full" means the lane guard's refusal with the reason
+  "full" only. The other lane-0 refusals (a sponsored, token-paid,
+  passkey or cold operation waiting) do not offer the direct path.
+- The safety rule (never while the set-up may still be included) is
+  backed twice: by the rule itself and by the requirement that the
+  permission read as active. Removing the rule alone only changes the
+  sentence; a mutant that removes both shows a transaction being readied
+  while the set-up still waits. Taking "active on chain" as proof that
+  the set-up was included rests on the wallet signing exactly one set-up
+  per permission and key, which is the repository's reading.
+
+**Added by the CTO before the commit.** The confirm's "Sign and send"
+button had no protection against a second tap arriving before the next
+render (the bundler path's confirm has its pre-prompt guard). Two taps
+could have raised two device prompts and two broadcasts of the same
+transaction; no second payment was possible, because both carry the same
+nonce, but the second would have ended in a confusing error. A ref now
+makes the handler return at once while an earlier tap is being handled,
+and one check pins it.
+
+**How it was verified.** An Opus builder wrote the slice in its own
+worktree (patch id 325a0678). The CTO applied it to a clean worktree at
+8141773, read the whole of the wallet-module change and the screen's
+handlers and confirm, ran the runner there, added the guard above (final
+patch id 8874641b), and ran the full runner in the main checkout before
+the commit: engine 1,545; app 13,424 across 72 suites (check-direct-revoke
+77 with five mutant files, check-i18n 448); repository suites 247 across
+4. The 37 new strings are in both language files; the Spanish is an
+unreviewed draft like the rest.
+
+**Not verified.**
+
+- NOTHING WAS SENT ON A NETWORK AND NOTHING WAS SEEN ON A DEVICE. Every
+  behaviour rests on stand-ins (a fake node, bundler, key vault and
+  store, with the signed transaction decoded by an independent library).
+- That Kernel accepts the call from the owner is the repository's
+  reading of Kernel (the onlyEntryPointOrSelfOrRoot rule, as cited in
+  packages/chains-evm/src/kernel-spending.ts) plus the single live
+  record of phase 30. Kernel's source was not read in this slice. The
+  call data was compared with that record for length and layout only;
+  the record did not keep the raw bytes.
+- The gas limit is the node's estimate with no margin, as for every
+  ordinary send; the phase 30 run added 20 per cent. Whether the plain
+  estimate is always enough for this call is not established. A
+  transaction that runs out of gas would leave the session "being
+  revoked" with the phone's key already deleted, and revocable again.
+- Whether a node answers the gas estimate for a regular account with no
+  balance (so that the "balance too small" line can appear) was not
+  tried on a real node.
+- That a watch-only account covers the off-line signer case is the
+  builder's reading of the cold-signing module (cold signing is offered
+  only for a watch-only account); no separate flag was found.
+- The checks run when the transaction is prepared, not again at the
+  tap on "Sign and send"; the endpoint is checked again at the tap.
+- The first situation in which the offer can be seen in the app needs
+  four waiting operations or an unreachable bundler; the test bundler
+  includes within seconds, so a device look needs a bundler address
+  that does not answer, which is a settings change on the emulator's
+  real wallet and was not made.
+
+### p31-6c (2026-12-19): Scout's WalletConnect client, the code (Part 2, step 6c)
+
+Commit 4c01235. All under demo/agent-purchase/ except one line in the
+runner's suite list. New: agent/walletconnect-wallet.mjs (the wallet seam
+over an injected client), agent/walletconnect-client.mjs (the only file
+that loads the library), agent/walletconnect-options.mjs,
+shop/sepolia-node.mjs (a read-only node connection),
+shop/no-settlement.mjs, walletconnect-run.mjs,
+stand-ins/walletconnect-client.mjs and
+checks/check-agent-walletconnect.mjs. Changed: run.mjs, shop/shop.mjs,
+agent/body.mjs and the README. Nothing under app/ or packages/ changed.
+
+This entry covers the code. THE FIRST PAIRING WITH THE APP IS NOT PART OF
+IT and gets its own entry.
+
+**The library.** Scout uses the copy of WalletConnect's sign client that
+is already installed for the app (version 2.25.0 under app/node_modules;
+any other version is refused), loaded at run time from there. Nothing
+was installed and the demonstration's package file does not list it. The
+builder read the library's shipped source and type definitions and
+reported; the CTO checked in the installed packages that the three
+packages are at 2.25.0, that the options used exist in the type
+definitions, and that the default storage is in memory. As read:
+
+- Without a storage option the client keeps nothing on disk. With
+  --wc-state it writes its own connection keys, pairings and sessions
+  under the named folder, which must lie outside the repository and be
+  private to the user. Nothing of the wallet's is stored.
+- Its only connection is a WebSocket to the library's default relay,
+  opened when the proposal is published (or at start when a kept session
+  exists). The address of that connection carries the WalletConnect
+  project id. Usage telemetry is on by default in the library and is
+  switched off here; the library's logger is silent.
+- The project id is never copied into the demonstration: with
+  "--wc-project-id app" it is read at run time from the one line of
+  app/src/wallet/walletconnect.ts that holds the app's built-in id, and
+  is never printed.
+
+**The proposal.** One optional namespace: Ethereum Sepolia only, the
+methods eth_signTypedData_v4, wallet_sendCalls, wallet_getCallsStatus
+and wallet_getCapabilities, no events. The identity is fictional and
+says so: "Scout (personal agent, demonstration)", a description that
+names Bark & Mortar and Shiba Supply Co. as made up, a site address
+under the reserved ending ".example", and no icon.
+
+**Smart account or regular account.** The app grants a connection only
+the methods its account kind offers. A session that has
+eth_signTypedData_v4 but lacks the three smart-account methods is read
+as a regular-account connection: Scout ends it and tells the presenter
+what to choose on the phone ("Connect as", the smart account). A second
+confirmation follows: wallet_getCapabilities must say that atomic
+batches are supported on Sepolia, which the app answers without showing
+anything. Kernel and SimpleAccount cannot be told apart at this point.
+
+**Requests.** Each request goes out once. A refusal keeps the wallet's
+code and sentence. A time-out (five minutes for a request the user must
+answer, one minute for a read), a relay that stays down for 30 seconds,
+a session the wallet ended, an interruption and an answer of the wrong
+shape each end the request with a plain sentence, and nothing is sent
+again. The session is ended when the run ends or is interrupted, unless
+the caller keeps it with --wc-state for a later run.
+
+**A run with the real wallet** (node demo/agent-purchase/run.mjs
+--wallet walletconnect ...) needs, each as an option with no default: a
+file of one line holding the address of an Ethereum Sepolia node (a file
+because an argument shows in the process list), the token's address, the
+company's payee address and the project id. It prints first what it will
+contact and that Path 1 makes a real payment of test tokens. The node
+connection sends six read methods only and refuses every other; the
+node's address is never printed, only its host. --dry-run stops after
+the banner with nothing loaded or contacted.
+
+**Path 2 does not settle in this slice.** The company's settlement key
+is step 8. With the real wallet the shop is given a submitter that never
+submits: the wallet signs the ERC-3009 authorisation (so its card can be
+seen), the shop verifies it and makes its trial run, and then refuses
+the order with a sentence that says nothing was submitted. Five lines in
+shop.mjs make that stop, placed before the authorisation is marked used.
+
+**Two small additions outside the seam.** The body can hand Path 1's
+payment in again while the shop's node cannot see the transaction yet
+(ten attempts, three seconds apart, in a real run; one attempt as before
+otherwise; nothing is sent to the wallet again). The wallet seam itself
+is unchanged.
+
+**How it was verified.** An Opus builder (patch id 76b93a7c). The CTO
+read the library file, the options file, the node connection, the
+no-settlement submitter, the run file, the session checks and the
+request sender, applied the patch on top of 828a5dd in a clean worktree
+and ran the runner, then the full runner in the main checkout: engine
+1,545; app 13,424 across 72 suites; repository suites 370 across 5 (the
+new suite has 123 checks). The checks load neither the library nor the
+QR package and open no connection; whole purchases by both paths run
+through the WalletConnect seam against a stand-in client and the
+stand-in wallet, and every request passes the app's own parser for a
+smart-account connection.
+
+**Where a document and the code disagree.** docs/DEMO.md says
+"Settings → WalletConnect → Open connections" and "Smart account (Kernel
+v3.3)"; the code says a "Connected apps" button and "Smart account
+(Kernel v3.3 (ERC-7579))". The README follows the code. docs/DEMO.md is
+corrected after the first pairing, when the screens have been seen.
+
+**Not verified.** None of this has met the real library in a full run,
+the relay, a node or the app. In particular: whether the relay accepts a
+client in Node under the app's project id (this is the relay operator's
+policy); what the app's proposal sheet shows for Scout; whether the real
+Sepolia USDC accepts a smart account's ERC-3009 signature in the shop's
+trial run; and that Path 2's time window of two minutes is shorter than
+the five minutes a card may wait, so a slow signer gets the shop's expiry
+refusal.

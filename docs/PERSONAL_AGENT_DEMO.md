@@ -544,7 +544,10 @@ it. They are improvements to the wallet.
   kit for the model brain), so neither becomes a dependency of the app
   or the engine. The WalletConnect client is already on disk as a part
   of the app's wallet kit; whether the agent can use that copy or needs
-  its own is settled when it is built.
+  its own is settled when it is built. *Note of 2026-12-19 (slice 6c):*
+  settled: the agent loads the app's installed copy (version 2.25.0) at
+  run time and refuses any other version; the demonstration's package
+  file lists only Anthropic's software kit.
 - `packages/chains-evm/src/agent-payments/`: the interface, the
   registry, and one file per protocol.
 - `app/src/demo/agent-purchase/`: the module of section 8.

@@ -361,7 +361,7 @@ Part 1, the fixes the phase 30 evaluation found:
    design is in docs/phases/phase-31.md ("p31-3, the design" and
    "p31-3b, the design completed"): 3a, a
    revocation may take a free root lane (done); 3b, the owner's direct
-   transaction as the way out.
+   transaction as the way out (done).
 4. The documents that disagree with the code, with the decision on
    requirement 1 written in (docs/PERSONAL_AGENT_THREATS.md, section 10).
 
@@ -413,8 +413,12 @@ Completed entries (full records in docs/phases/phase-31.md):
 - p31-3a (item 3, 6690da7): a revocation may use root lanes 1 to 3
   like a send, but never overtakes the set-up or an earlier revocation
   of the same permission. App 13,344. STAND-INS ONLY; never seen
-  waiting on a network. 3b (the owner's direct transaction) is designed,
-  not built.
+  waiting on a network.
+- p31-3b (item 3, 828a5dd): when the bundler is the obstacle, a
+  session's card offers revoking with an ordinary transaction from the
+  regular account; never while the same permission's set-up may still
+  be included. App 13,424 across 72 suites. STAND-INS ONLY, on the
+  repository's reading of Kernel and one phase 30 live record.
 - p31-5 (step 5): the design, docs/PERSONAL_AGENT_DEMO.md. No new
   WalletConnect method; Path 2 is x402's default (ERC-3009), whose
   settlement from a smart account is simulated only, so step 8 starts
@@ -435,3 +439,8 @@ Completed entries (full records in docs/phases/phase-31.md):
   @anthropic-ai/sdk 1.23.0 pinned in the demonstration's own package
   file. Repo suites 247 across 4. NO REQUEST TO THE API WAS MADE; a real
   run waits for the Chairperson's key.
+- p31-6c, the code (step 6c, 4c01235): Scout's WalletConnect client,
+  using the app's installed copy of the library (nothing installed);
+  a run with the real wallet stops Path 2 before settlement. Repo suites
+  370 across 5. NO RELAY, NODE OR WALLET HAS BEEN CONTACTED; the first
+  pairing on the emulator is the next entry.
