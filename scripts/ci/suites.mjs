@@ -186,5 +186,9 @@ export const REPO_SCRIPTS = {
   // over HTTP on 127.0.0.1 (no other network), and Scout's body and tools.
   'demo/agent-purchase/checks/check-agent-purchase.mjs': { kind: 'offline', summary: 'counts' },
   'demo/agent-purchase/checks/check-agent-body.mjs': { kind: 'offline', summary: 'counts' },
+  // Phase 31 step 6d: Scout's model brain against a stand-in model service
+  // (no request to Anthropic, no key, the software kit never loaded) and the
+  // listed-steps brain.
+  'demo/agent-purchase/checks/check-agent-brains.mjs': { kind: 'offline', summary: 'counts' },
   // demo:agent-purchase end
 };

@@ -1,0 +1,9 @@
+{
+  "name": "shiba-wallet-demo-agent-purchase",
+  "private": true,
+  "version": "0.0.0",
+  "description": "The phase 31 personal-agent demonstration. Its only dependency is Anthropic's software kit, used by the model brain alone; nothing else in the repository depends on this folder.",
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.23.0"
+  }
+}

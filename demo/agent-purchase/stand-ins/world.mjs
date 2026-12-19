@@ -3,6 +3,7 @@
 // and the shop listening on 127.0.0.1. Used by the command line (run.mjs) and
 // by the checks. Nothing here reaches a network.
 
+import { createHash } from 'node:crypto';
 import { createShop } from '../shop/shop.mjs';
 import { SEPOLIA_TEST_USDC, StandInChain, labelAddress } from './chain.mjs';
 import { createStandInSubmitter } from './settlement.mjs';
@@ -19,6 +20,29 @@ export function manualClock(start = Date.parse('2026-12-19T12:00:00Z') / 1000) {
     now += seconds;
   };
   return clock;
+}
+
+/**
+ * One-time numbers (Path 2's authorisation nonce) that are counted, not
+ * random: the n-th call answers the SHA-256 of "<label> <n>", cut or repeated
+ * to the length asked. With manualClock() it makes a run of the stand-ins
+ * repeat exactly, which the listed-steps brain relies on. For stand-ins only:
+ * a real nonce must be random.
+ */
+export function countingRandomBytes(label = 'stand-in one-time number') {
+  let count = 0;
+  return (length) => {
+    count += 1;
+    const out = new Uint8Array(length);
+    let filled = 0;
+    for (let block = 0; filled < length; block += 1) {
+      const digest = createHash('sha256').update(`${label} ${count} ${block}`).digest();
+      const take = Math.min(digest.length, length - filled);
+      out.set(digest.subarray(0, take), filled);
+      filled += take;
+    }
+    return out;
+  };
 }
 
 /**
