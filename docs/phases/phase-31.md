@@ -623,6 +623,304 @@ unchanged.
   fields it shows (the design's section 5.1 says why this is safe: the
   shop accepts only a signature over its own record).
 
+### p31-2 (2026-12-19): what a dApp may ask of the smart account (Part 1, item 2)
+
+Commit 5faf80d. Sixteen files: app/src/wallet/walletconnect.ts and
+sessions.ts, the approval sheet, the two language files,
+packages/chains-evm/src/kernel-permissions.ts with its index and test,
+five check suites and a fixture, and dated notes in docs/ARCHITECTURE.md
+and docs/PERSONAL_AGENT_THREATS.md.
+
+**Part A: a dApp's call to the account itself. What was found.** The
+open point of p31-4 is settled: at commit 2cf1eae nothing refused it.
+The builder established this before changing anything, with an offline
+probe: a dApp's eth_sendTransaction and wallet_sendCalls naming the
+connected smart account with call data (for example Kernel's
+installModule) were parsed as ordinary requests and queued for the
+approval sheet; so was a regular account calling its own address; the
+in-app browser passed such a request into the same queue; and the
+approval path had no check of its own. One confirmation on the sheet
+would have run the call with the account's own authority.
+
+The builder also found a path that never names the account: the
+wallet's own owner rotation is two calls from the account to its ECDSA
+validator (uninstall, then install with the new owner). A dApp batch of
+those two calls would have replaced the account's owner after one
+confirmation.
+
+**Part A: the rule now.** Before the approval sheet, in both parsers,
+the wallet refuses any call with call data whose target is the connected
+account, and any call at all to the account's ECDSA validator, its
+passkey validator or its session-permission modules. The dApp receives
+one sentence that says why (code 5000 over WalletConnect, 4001 in the
+in-app browser). A plain transfer of value to the account itself is
+still allowed. The refusal of the guardian modules is unchanged and
+still comes first. The rule also applies to a regular-account
+connection, which matters when that account carries delegated code
+under EIP-7702.
+
+**Part B: minimum terms for a session grant a dApp requests (ERC-7715).**
+Phase 30 showed in simulation that the engine accepted a request for a
+token transfer with no rule on the recipient or the amount, no fee
+budget, and an expiry as far away as the format allows. Now a request
+is refused unless it:
+
+- carries a fee budget (without one, whoever holds the session key can
+  spend the account's native currency on fees);
+- ends at most 30 days ahead (the CTO's choice; it may change);
+- puts a rule on every token-moving call it allows (transfer,
+  transferFrom, approve, increaseAllowance, setApprovalForAll): one that
+  fixes the recipient, spender or operator, or one that caps the amount.
+
+Each refusal tells the dApp's developer what to send instead. The rules
+are in the engine and apply only to grants a dApp requests; the manual
+form and the scheduled templates keep their own rules. Narrowing a grant
+on the review checks the result again.
+
+The review of such a grant now adds, below the grant: always, that the
+grant does not limit the total amount (each cap applies to one call, and
+one operation can hold several); for a token call with only one of the
+two rules, what the missing rule leaves open; and a warning when the fee
+budget is more than ten of the wallet's own recurring swaps would be
+given at the fee quoted. This carries out the Chairperson's decision of
+2026-12-19 that the wallet says on screen what a grant does not limit.
+The five sentences are in both language files; the Spanish is an
+unreviewed draft like the rest.
+
+**How it was verified.** An Opus builder wrote the slice in its own
+worktree and handed back a patch (git patch-id --stable b649b4ac). The
+CTO applied it to a clean worktree at 5709793, read the wallet-side
+refusal, the engine's minimum terms, the review lines and the notes, and
+ran the offline runner there and then the full runner in the main
+checkout: engine 1,536 (8 new), app 13,224 across 71 suites (49 new).
+
+**Found by the CTO in review, as they stood before any test, and taken
+into slice p31-2b (the next entry), which proved the first two real and
+closed all four:**
+
+- A session grant may name one of the account's own modules as its
+  target. The grant validator refuses the account itself as a target
+  but not its validator, so a session key allowed to call the validator
+  could replace the owner.
+- On a connection bound to the regular account, a dApp can ask for
+  personal_sign of a bare 32-byte message. By the repository's own
+  records the regular account is the smart account's owner, and the
+  engine signs every UserOperation as exactly that form of its 32-byte
+  hash. If so, one approval of an unreadable message could authorise
+  any operation of the smart account.
+- The safe-transfer functions of ERC-721 and ERC-1155 are not in the
+  list of token-moving calls.
+- Two passages (D6's "sets no longest expiry" and perhaps section 11 of
+  the threats document) now disagree with the code.
+
+**Not verified, and choices open to change.**
+
+- NOT SEEN ON A DEVICE: the new review lines and their layout. No dApp
+  at hand sends an ERC-7715 request; the smart-account connection has
+  never run live (feature 78).
+- What a direct call to the passkey validator or the permission modules
+  could do is not established; they are refused as a precaution.
+- Whether an executor, a fallback handler or a call to the EntryPoint
+  gives another path to the account's settings was not examined.
+- That a call from another contract to Kernel's management functions is
+  refused by the account is the repository's reading of Kernel, not
+  checked against Kernel's source in this slice.
+- Only the two rule forms the wallet's own templates build are counted
+  as rules ("equal" on the counterparty, "lessThanOrEqual" on the
+  amount). A grant that limits the recipient to one of several, or the
+  amount with a strict comparison, is treated as having no rule. A cap
+  as large as the format allows counts as a cap.
+- approve and transferFrom share their selectors with ERC-721, where
+  the last argument is a token id, so for an NFT an "amount" rule limits
+  the id instead.
+- The 30-day limit and the factor of ten in the fee warning are
+  judgements.
+- The phase 30 prototype scripts/prototypes/personal-agent/
+  payment-and-mandate.mjs builds some requests with no fee budget; they
+  would now be refused. It is not part of npm test and was not run.
+
+### p31-2b (2026-12-19): three more ways to the smart account's control, closed (Part 1, item 2)
+
+Commit 72a5209. Eighteen files: app/src/wallet/walletconnect.ts,
+proof.ts and sessions.ts, the two language files,
+packages/chains-evm/src/kernel-permissions.ts with its index and test,
+six check suites and a fixture, and dated notes in docs/ARCHITECTURE.md
+(D6), docs/PERSONAL_AGENT_THREATS.md and docs/THREAT_MODEL.md (T-16
+updated, new row T-99).
+
+The CTO found the first two while reviewing p31-2 and wrote the brief so
+that each had to be proven with a test at commit 5faf80d before anything
+was changed. Both proved real. The builder found the third; the fourth
+place came from the builder's survey and was closed at the CTO's
+request.
+
+**1. A session grant aimed at the account's own modules. Real.** Every
+way of making a grant accepted one whose allowed call targeted the ECDSA
+validator, and the owner-rotation calls then passed under it. A session
+key with such a grant could have replaced the account's owner; a dApp
+could have asked for the grant through ERC-7715, where the review would
+have shown an address and a selector. Now the engine refuses any grant
+that allows a call, with or without a selector, to the ECDSA validator,
+the passkey validator, the session-permission modules or the guardian
+modules. The rule is in the function every grant passes through, so it
+covers a dApp's request, the manual form and the templates. A stored
+grant is still read, so it can be listed and revoked; using it is
+refused.
+
+**2. personal_sign of a 32-byte message on a regular-account
+connection. Real.** The regular account's key is the owner key of its
+smart accounts, and the engine signs an operation as that key's
+signature over the EIP-191 form of the operation's 32-byte hash. The
+test showed the signature the approval path gives for a 32-byte
+"message" equal, byte for byte, to the engine's signature of the
+operation with that hash, for the Kernel account, the EIP-7702 account
+and a SimpleAccount. One approval of an unreadable hex message would
+have let the dApp submit any operation of the smart account itself: a
+transfer of everything, or a change of owner. Now the parser refuses,
+before the approval sheet, a personal_sign message of exactly 32 bytes
+on a connection made with the regular account, printable or not. The
+in-app browser goes through the same parser.
+
+**3. Typed data under Kernel's own domain on a regular-account
+connection. Real (found by the builder).** eth_signTypedData_v4 accepted
+Kernel's Enable message, whose owner signature installs a new validator
+on the account, and Kernel's wrapper for ERC-1271 signatures. One
+approval could have added a signer of the dApp's choosing or signed
+anything as the account. Now the parser refuses typed data whose domain
+name is "Kernel" on a connection made with the regular account.
+
+**4. The Prove ownership screen.** It signs a challenge the user types
+or pastes, in the same way as personal_sign, and accepted a printable
+32-byte challenge. Someone who hands the user such a challenge would
+need an operation whose hash is printable text, which takes a search
+(the builder estimates about 2 to the power 46 tries for plain ASCII;
+not measured). Now a challenge of exactly 32 bytes is refused with a
+sentence that tells the user why and what to ask for instead. The
+module's header claimed that such a signature can never double as
+another kind; a dated correction says why that was not the whole truth.
+
+**A connection made with the smart account is not affected.** There the
+owner key signs Kernel's wrapper of the request, whose digest cannot
+equal an operation's signature form without a hash collision. Tests pin
+which bytes the key signs.
+
+**Also in this slice.** The safe-transfer functions of ERC-721 and
+ERC-1155 joined the token-moving calls that need a rule in a dApp's
+grant, with a review line of their own. Two passages that said the
+engine sets no longest expiry got dated notes.
+
+**What the refusals cost.** A dApp that asks a regular account to sign a
+bare 32-byte hash, or a Kernel message, is refused; some dApps do the
+first for their own purposes. The user sees the refusal as a notice on
+the Connections screen, as for every request the parser refuses. Whether
+these stay refusals or become warnings is open to the Chairperson; the
+CTO recommends refusals.
+
+**How it was verified.** An Opus builder; the patch (git patch-id
+--stable d93e8502) was applied by the CTO to a clean worktree at
+7b2c1d1, the wallet-side and engine-side rules and the notes were read,
+and the offline runner was run there and then in full in the main
+checkout: engine 1,545 (9 new), app 13,291 across 71 suites (67 new),
+repo suites 153. The CTO confirmed the rating of T-99.
+
+**Not verified.**
+
+- Everything rests on offline equality of digests and signatures, and
+  on the repository's reading of Kernel's ECDSA validator (the header of
+  packages/chains-evm/src/cold-userop.ts cites the contract's lines).
+  The contract was not re-read and no operation signed this way was
+  submitted to a network.
+- NOT SEEN ON A DEVICE: the notices, and whether the proof screen's new
+  sentence fits its error area.
+- Not examined: whether a guardian asked to approve a recovery of their
+  own smart account gives a similar path; an executor, a fallback
+  handler or a call to the EntryPoint as another way to the account's
+  settings; Permit2's approve, which is not among the token-moving
+  calls.
+- The refusals were not exercised with an imported-key account, which
+  goes through the same parser.
+- If the project ever moves to a later EntryPoint, check first how it
+  computes the operation hash. The builder recalls, without having
+  checked, that a later version computes it as an EIP-712 digest, which
+  would make typed-data signing on a regular-account connection the
+  same hole.
+
+### p31-6b (2026-12-19): the shop and the agent's body, on stand-ins (Part 2, step 6b)
+
+Commit 7b2c1d1. Twenty-two files: the new folder demo/agent-purchase/
+(18 files), scripts/ci/check-removable-modules.mjs, the runner and its
+suite table, and docs/CONTRIBUTING.md. Nothing under app/ or packages/.
+
+**What was built.** The shop "Bark & Mortar" of "Shiba Supply Co.": a
+small HTTP server bound to 127.0.0.1, with a catalogue of six items
+priced from 0.10 to 0.45 test USDC, an order endpoint that accepts an
+item, a quantity and a path and refuses anything about money, both
+purchase paths, and a presenter page that loads nothing from outside.
+The agent "Scout": a body with the six tools of the design, none of
+which takes an amount, a token, a payee or an address; a wallet seam and
+a brain seam; and the scripted brain. Stand-ins for the wallet (it signs
+as the deployed Kernel account of the public test phrase), for the chain
+(held in memory) and for the company's settlement submitter (it holds no
+key). The command node demo/agent-purchase/run.mjs prints a purchase by
+either path and says at the top that everything is a stand-in.
+
+**What the shop adds to the engine's modules.** Its own record of each
+order; that a transaction or an authorisation is accepted once only;
+that a Path 1 payment was included in a later block than the newest one
+at the time of the approval; for Path 2, a trial run of the settlement
+before it is submitted, and a check of the receipt after. It reads the
+token's name, version and decimals from the token and does not offer
+Path 2 when the token's own domain separator disagrees.
+
+**The checks.** Three suites in a new runner group, "repo", for suites
+outside app/scripts (153 checks). Both paths run from end to end over
+HTTP on loopback. Every dishonest or broken case the builder could
+construct ends in a refusal with its reason and no receipt (other terms,
+another order, a replay, a wrong or reverted payment, a payment from
+another account or before the approval, a second use of an
+authorisation, an expired order, a wallet that refuses). A brain that
+passes money terms or calls steps out of order is refused. A shop that
+raises its price in the offer is refused by the body before the wallet
+is asked. Every request the body sends passes the app's own WalletConnect
+parser for a smart-account connection, and the app computes the digest
+the stand-in signed.
+
+**Removal.** scripts/ci/check-removable-modules.mjs is the static check
+of the design's section 9. It fails when a file outside a removable
+module's places imports from them, names them, or imports one of the 85
+names the two protocol modules export, except between that module's
+markers. It is not part of the demonstration and stays after a removal;
+it shows, in memory, that the tree passes with the demonstration's
+places and marked blocks taken out. Documents are not scanned and are
+edited by hand at a removal.
+
+**How it was verified.** An Opus builder; the patch (git patch-id
+--stable a6e9e1c4) was applied by the CTO to a clean worktree at
+5faf80d. The CTO ran the offline runner and the demonstration there,
+read the tool definitions, the runner's changes and the outline of the
+shop, and checked that no file of the demonstration reads the
+environment, a file outside itself or a non-loopback address. Then the
+full runner in the main checkout: engine 1,536, app 13,224, repo suites
+153.
+
+**Proposed by the builder for step 8, not done.** A way for a module's
+read call to say what answer it expects (the shop knows the one check
+the x402 module asks for today and refuses any other); a receipt check
+for a settlement inside the x402 module (the shop does it itself).
+
+**Not verified.**
+
+- Only stand-ins answered. Whether Sepolia's USDC reports its name,
+  version and domain separator as the shop reads them is not known.
+- "Included after the approval" was not tried against a real node,
+  which may lag.
+- The real wallet has not seen these requests; only its parser and
+  summary functions ran, in Node. That is slice 6c and step 7.
+- Whether a model uses the tool descriptions well is slice 6d.
+- The shop sends its own JSON on a refusal, not x402's failure form,
+  and does nothing about refunds.
+- The real removal trial is step 9.
+
 ### p31-3, the design (2026-12-19): a revocation that another waiting operation cannot hold back (Part 1, item 3)
 
 Written by the CTO. Nothing is built yet.

@@ -54,7 +54,8 @@ Non-negotiable requirements (from the Lead Chairperson):
 - Tests: vitest for the engine (validated against official BIP-32/39/44
   test vectors and independent implementations), plain-Node check
   scripts for the app (app/scripts/check-*.mjs, every one registered in
-  scripts/ci/suites.mjs). `npm test` at the root runs everything offline
+  scripts/ci/suites.mjs) and for the rest of the repository (the "repo"
+  group in the same file). `npm test` at the root runs everything offline
   (scripts/ci/run.mjs); `npm run test:live` adds the live suites.
 - Mobile shell: Expo SDK 57 / React Native (app/), run in Expo Go on the
   Android emulator for validation; local development and release builds
@@ -110,6 +111,8 @@ scripts/
                            Dogecoin mainnet demonstration)
   prototypes/              Throwaway prototypes that are not part of npm
                            test (personal-agent/: phase 30)
+demo/agent-purchase/       The phase 31 demonstration (removable): the mock
+                           company's shop, the agent, stand-ins, checks
 examples/demo.mjs          Offline end-to-end engine demo
 ```
 
@@ -258,6 +261,11 @@ spend limit, kept only in .dev-wallet/env; no run with a model is made
 before it exists.
 On hold by the Chairperson: a native Spanish reviewer, the fiat off-ramp
 provider, the disclosure decision.
+Put to the Chairperson on 2026-12-19 with slices p31-2 and p31-2b,
+choices the CTO made that are open to change: a dApp's grant ends at
+most 30 days ahead; a 32-byte personal_sign and Kernel typed data are
+refused, not warned about, on a regular-account connection (this may
+break a dApp that signs bare hashes).
 Both ENS names expire on 2026-12-22 and are NOT being renewed (the
 Chairperson, 2026-12-18: nothing in the current plan needs them, so the
 test USDC is kept). The registrar's 28-day grace period, in which the
@@ -389,9 +397,18 @@ Completed entries (full records in docs/phases/phase-31.md):
   NOT SEEN ON A DEVICE (planned with the agent's body, step 6).
 - p31-4 (item 4, 2cf1eae): ARCHITECTURE invariant 1, sections 3.4 and
   5.3 and D6, THREAT_MODEL (T-35, new T-98), SESSION_KEYS and feature
-  row 69 brought into line. Counts unchanged. OPEN POINT, taken into
-  p31-2: no refusal was found of a dApp's call to the smart account
-  itself; whether a later layer refuses it is not established.
+  row 69 brought into line. Counts unchanged. Its open point (a
+  dApp's call to the smart account itself) was settled by p31-2.
+- p31-2 (item 2, 5faf80d): a dApp's call to the connected account or
+  to its validator and permission modules is refused before the sheet
+  (nothing refused it before); an ERC-7715 grant needs a fee budget, at
+  most 30 days and a rule on each token call; the review says what a
+  grant does not limit. Engine 1,536; app 13,224. NOT SEEN ON A DEVICE.
+- p31-2b (item 2, 72a5209): refused now: a session grant that may call
+  the account's own modules; on a regular-account connection, a 32-byte
+  personal_sign and typed data under the domain "Kernel"; a 32-byte
+  challenge on Prove ownership (new row T-99). Engine 1,545; app 13,291.
+  OFFLINE EVIDENCE ONLY, on the repository's reading of Kernel.
 - p31-5 (step 5): the design, docs/PERSONAL_AGENT_DEMO.md. No new
   WalletConnect method; Path 2 is x402's default (ERC-3009), whose
   settlement from a smart account is simulated only, so step 8 starts
@@ -402,3 +419,8 @@ Completed entries (full records in docs/phases/phase-31.md):
   Protocol and x402 modules; four corrections by the CTO from the
   protocols' own sources. Engine 1,528; app 13,175. Offline only: NO
   NETWORK, NO DEVICE; the Path 2 settlement is still unproven live.
+- p31-6b (step 6b, 7b2c1d1): demo/agent-purchase/: the shop, Scout's
+  body with six tools and the scripted brain, stand-ins for wallet,
+  chain and settlement; a new runner group "repo" (153 checks, 3
+  suites) with the static removal check. STAND-INS ONLY: no network,
+  not the real wallet.
