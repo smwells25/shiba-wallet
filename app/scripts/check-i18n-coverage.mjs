@@ -17,9 +17,13 @@
 //   - no screen sets its header title to a bare constant (navigation.setOptions({ title: SOME_CONSTANT })): the three
 //     screens that did (Connections, Inheritance, Cold signing) were the English headers the device pass p29-emu2
 //     found, and they now pass the constant through localize (slice p29-N);
+//   - every App.tsx route has a header title: a title option, a hidden header, or a title its screen sets through
+//     navigation.setOptions. A route with none shows its route name, which is how the Contacts header stayed
+//     "Contacts" in Spanish (device pass p29-emu3; slice p29-Q);
 //   - the mutants below are caught: a planted JSX text, a planted text attribute, a planted Alert, a planted template,
 //     a <T>{CONSTANT}</T> whose constant is not an entry, a removed allow-list entry and a stale one, an App.tsx title
-//     left as a bare literal, and a screen title set to a bare constant; and a planted text wrapped in <T> (the
+//     left as a bare literal, a screen title set to a bare constant, the Contacts route without its title and a
+//     screen that stops setting the title its route relies on; and a planted text wrapped in <T> (the
 //     negative control) is not reported.
 //
 // What it cannot see (so a clean run is not proof that every screen is in Spanish):
@@ -30,8 +34,11 @@
 //     inside a template literal;
 //   - the message of an error thrown with `new Error('…')` and later shown through `e.message`;
 //   - text that reaches a screen through a prop of an unusual name, or through navigation params;
-//   - files outside app/src/screens and app/src/components (src/components.tsx; of App.tsx only the route titles are
-//     read), and header titles a screen builds in a variable or a function (SendScreen's, Solana token send's);
+//   - files outside app/src/screens and app/src/components (src/components.tsx; of App.tsx only the route titles,
+//     and whether each route has one, are read), and header titles a screen builds in a variable or a function
+//     (SendScreen's, Solana token send's);
+//   - a text the allow-list names: an entry "pinned by check-X" stays English until that pin is revisited (the four
+//     Contacts form texts the device pass p29-emu3 heard in English were such entries until slice p29-Q);
 //   - whether the Spanish is right: every Spanish string is an unreviewed draft.
 import { readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -236,7 +243,48 @@ function bareTitleConstants(overrides = {}) {
   }
   return bad;
 }
+// Slice p29-Q: a route that App.tsx gives no title option shows its route name as the header (React Navigation's
+// default), whatever the language. The Contacts header read "Contacts" with Spanish active (device pass p29-emu3):
+// its route had no title and its screen sets none, and the title checks above only read the titles that are there.
+// A route passes when its options give a title or hide the header, or when the screen file it renders sets a title
+// through navigation.setOptions (that title is judged by the scan and by bareTitleConstants).
+const SCREEN_SETS_TITLE = /navigation\.setOptions\(\{\s*title\b/;
+/** The App.tsx routes whose header would show the bare route name: [route name, screen file or null]. */
+function untitledRoutes(src, read = (f) => readFileSync(join(APP, f), 'utf8')) {
+  const sf = ts.createSourceFile('App.tsx', src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const files = new Map();
+  for (const st of sf.statements) {
+    if (!ts.isImportDeclaration(st) || !st.importClause?.namedBindings || !ts.isNamedImports(st.importClause.namedBindings)) continue;
+    const spec = st.moduleSpecifier.text;
+    if (!spec.startsWith('./src/screens/')) continue;
+    for (const el of st.importClause.namedBindings.elements) files.set(el.name.text, `${spec.slice(2)}.tsx`);
+  }
+  const out = [];
+  (function visit(n) {
+    const opening = ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n) ? n : null;
+    if (opening && opening.tagName.getText(sf) === 'Stack.Screen') {
+      const attr = (name) => opening.attributes.properties.find((p) => ts.isJsxAttribute(p) && p.name.getText(sf) === name);
+      const nameAttr = attr('name');
+      const route = nameAttr?.initializer && ts.isStringLiteral(nameAttr.initializer) ? nameAttr.initializer.text : '(unnamed)';
+      const options = attr('options')?.initializer?.getText(sf) ?? '';
+      const component = attr('component')?.initializer;
+      const file = component && ts.isJsxExpression(component) && component.expression ? files.get(component.expression.getText(sf)) ?? null : null;
+      const titled = /\btitle\s*:/.test(options) || /\bheaderShown\s*:\s*false\b/.test(options);
+      if (!titled && (file === null || !existsSync(join(APP, file)) || !SCREEN_SETS_TITLE.test(read(file)))) out.push([route, file]);
+    }
+    ts.forEachChild(n, visit);
+  })(sf);
+  return out;
+}
 const appSrc = readFileSync(join(APP, 'App.tsx'), 'utf8');
+{
+  const untitled = untitledRoutes(appSrc);
+  const routeCount = (appSrc.match(/<Stack\.Screen\b/g) ?? []).length;
+  check(`slice p29-Q: every one of the ${routeCount} App.tsx routes has a header title (a title option, a hidden header, or a title its screen sets), so no header shows a bare route name`,
+    routeCount >= 40 && untitled.length === 0, untitled.map(([r, f]) => `${r} (${f ?? 'no screen file found'})`).join('; '));
+  check('slice p29-Q: the Contacts route\'s title is tx(\'Contacts\'), the English entry whose Spanish is the Settings section\'s name',
+    appSrc.includes('<Stack.Screen name="Contacts" component={ContactsScreen} options={{ title: tx(\'Contacts\') }} />') && I.localizeIn('es', 'Contacts') !== 'Contacts');
+}
 {
   const titles = appTitles(appSrc);
   const bad = appTitleProblems(appSrc);
@@ -284,6 +332,16 @@ console.log('check-i18n-coverage: mutants');
   const conn = 'src/screens/ConnectionsScreen.tsx';
   caught('a screen title set to a bare constant again is reported (Connections)',
     bareTitleConstants({ [conn]: readFileSync(join(APP, conn), 'utf8').replace('setOptions({ title: localize(CONNECTIONS_SCREEN_TITLE) })', 'setOptions({ title: CONNECTIONS_SCREEN_TITLE })') }).includes(`${conn}: CONNECTIONS_SCREEN_TITLE`));
+}
+// Slice p29-Q: the untitled-route mutants.
+{
+  caught('the Contacts route without its title option again is reported (its header would read "Contacts" in Spanish)',
+    untitledRoutes(appSrc.replace(" options={{ title: tx('Contacts') }} />", ' />')).some(([r]) => r === 'Contacts'));
+  caught('a route without a title option whose screen stops setting its title is reported (Tokens)',
+    untitledRoutes(appSrc, (f) => {
+      const s = readFileSync(join(APP, f), 'utf8');
+      return f === 'src/screens/TokensScreen.tsx' ? s.replace('navigation.setOptions({ title: `Tokens', 'navigation.setOptions({ headerRight: `Tokens') : s;
+    }).some(([r]) => r === 'Tokens'));
 }
 check(`at least six mutants, all caught (${mutantsCaught} of ${mutants})`, mutants >= 6 && mutantsCaught === mutants);
 

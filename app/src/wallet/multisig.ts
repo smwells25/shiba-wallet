@@ -46,7 +46,6 @@ import {
   multisigAccountId,
 } from './account-ids.ts';
 import { sanitizeAccountName, shortAccountAddress } from './accounts.ts';
-import { MULTISIG_SWITCHER_LINE } from './watch-only.ts';
 import { QR_MAX_BYTES, extractFirstJsonObject, utf8Length } from './recovery.ts';
 import {
   AA_DEPOSIT_ROW_LABEL,
@@ -203,9 +202,16 @@ export function multisigSwitcherA11yLabel(account: {
   // Pass p20c finding 5: the row's visible line ("operations need
   // co-signers; Ethereum networks only") is spoken too, and the address in
   // the short form the row shows (TalkBack read all 42 characters).
-  const line = MULTISIG_SWITCHER_LINE.replace(/^Multisig — /, '');
-  const address = account.evmAddress ? shortAccountAddress(account.evmAddress) : 'unknown address';
-  return `${account.name}, multi-signature account on ${multisigNetworkName(account.multisigInfo)}: ${line}, ${address}`;
+  // Through the string table (slice p29-Q; the device pass p29-emu3 heard it in English with Spanish active). In
+  // English exactly the label built here before: the entry's English holds the visible line MULTISIG_SWITCHER_LINE
+  // without its "Multisig — " lead, which check-i18n and check-multisig prove. The account switcher is the only
+  // caller and the label is only spoken. The account's name (multisigDisplayName, a shared text) and the network
+  // name go in as they are.
+  return t('multisig.switcher.spokenRowLabel', {
+    name: account.name,
+    network: multisigNetworkName(account.multisigInfo),
+    address: account.evmAddress ? shortAccountAddress(account.evmAddress) : t('accounts.unknownAddress'),
+  });
 }
 
 /** Why a multisig is deployed fresh (shown on the create form and the overview). */

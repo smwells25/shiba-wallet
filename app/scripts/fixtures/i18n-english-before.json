@@ -1,6 +1,6 @@
 {
  "base": "c5baff6",
- "about": "The English each migrated string-table entry had in the app at commit c5baff6, before the localisation groundwork (phase 22 item 6). Generated from that checkout: \"literal\" entries were found as a string literal, a folded string concatenation or a JSX text (whitespace collapsed as JSX does) at the places listed; \"template\" entries have their static parts (the text between placeholders) found in that order in a template literal, a string concatenation or a JSX element; \"composite\" entries were assembled from several pieces, described with their place; \"new\" entries did not exist (Settings → Language). scripts/check-i18n.mjs compares app/src/i18n/en.ts with this file. \"changed\" entries are migrated entries whose English was reworded on purpose after the migration: \"before\" is the text at c5baff6 (equal to the entry's own record above), \"en\" the text now, \"why\" the reason; the \"new\" list also holds the ids added since (the Settings → Language note on shared texts and the passphrase forms of the app-lock notes, phase 22 polish). Phase 23 item 8 (the second localisation pass): entries carrying \"base\": \"5cb4601\" were located the same way in the checkout of commit 5cb4601, where the screens they come from stood when they were migrated (the base above applies to every entry without one). Phase 23 item 8 (the third localisation pass): entries carrying \"base\": \"6a1d2bb\" were located the same way in the checkout of commit 6a1d2bb (Bridge, Multisig and the rest of Home). Phase 23 item 8 (the fourth localisation pass): entries carrying \"base\": \"a9998cc\" were located the same way in the checkout of commit a9998cc (the sentences built inside the wallet modules). Phase 23 item 8 (the fifth localisation pass): entries carrying \"base\": \"337c60c\" were located the same way in the checkout of commit 337c60c (the Settings endpoint tag and its fallback note, which the fourth pass had left for the log-window fix). Phase 28 item 5 (the Spanish gaps of passes p27-emu1 and p27-emu2): entries carrying \"base\": \"df6926b\" were located the same way in the checkout of commit df6926b (the spending limits, the device check's cancel text, the preview's and the risk card's own lines, the Solana token layer's app-built sentences, Home's Solana lines, the coin form of the Send recipient placeholder and the Solana devnet switch). Phase 29 item 5 (slice p29-K, the Spanish sweep): entries carrying \"base\": \"c6e0446\" were located the same way in the checkout of commit c6e0446 (the user-facing texts of the screens and components that had not gone through the accessor yet). Phase 29 item 5 (slice p29-L, the Spanish sweep, second part): entries carrying \"base\": \"44c7e43\" were located the same way in the checkout of commit 44c7e43 (the user-facing texts of the screens and components that slice p29-K had left). Phase 29 item 5 (slice p29-M, the Spanish sweep, third part): entries carrying \"base\": \"2598fe4\" were located the same way in the checkout of commit 2598fe4 (the sentences built inside the wallet modules, and the notes built on the Approvals screen, that are shown on screen only; their English is also proven call by call by scripts/fixtures/i18n-p29m-golden.json). Phase 29 item 5 (slice p29-N, the Spanish sweep, fourth part): entries carrying \"base\": \"15500d2\" were located the same way in the checkout of commit 15500d2 (the header titles, the sentences built inside wallet modules and the constant maps that the device pass p29-emu2 found in English; the English of the module-built ones is also proven call by call by scripts/fixtures/i18n-p29n-golden.json). Phase 29 item 5 (slice p29-P, the Spanish sweep, fifth part): entries carrying \"base\": \"9dbc218\" were located the same way in the checkout of commit 9dbc218 (a literal may also be a static piece of a template or concatenation there; the entries whose English is an exported constant, among them the Bridge trust statements of the engine, are proven equal to that constant by check-i18n; the English of the module-built ones is also proven call by call by scripts/fixtures/i18n-p29p-golden.json).",
+ "about": "The English each migrated string-table entry had in the app at commit c5baff6, before the localisation groundwork (phase 22 item 6). Generated from that checkout: \"literal\" entries were found as a string literal, a folded string concatenation or a JSX text (whitespace collapsed as JSX does) at the places listed; \"template\" entries have their static parts (the text between placeholders) found in that order in a template literal, a string concatenation or a JSX element; \"composite\" entries were assembled from several pieces, described with their place; \"new\" entries did not exist (Settings → Language). scripts/check-i18n.mjs compares app/src/i18n/en.ts with this file. \"changed\" entries are migrated entries whose English was reworded on purpose after the migration: \"before\" is the text at c5baff6 (equal to the entry's own record above), \"en\" the text now, \"why\" the reason; the \"new\" list also holds the ids added since (the Settings → Language note on shared texts and the passphrase forms of the app-lock notes, phase 22 polish). Phase 23 item 8 (the second localisation pass): entries carrying \"base\": \"5cb4601\" were located the same way in the checkout of commit 5cb4601, where the screens they come from stood when they were migrated (the base above applies to every entry without one). Phase 23 item 8 (the third localisation pass): entries carrying \"base\": \"6a1d2bb\" were located the same way in the checkout of commit 6a1d2bb (Bridge, Multisig and the rest of Home). Phase 23 item 8 (the fourth localisation pass): entries carrying \"base\": \"a9998cc\" were located the same way in the checkout of commit a9998cc (the sentences built inside the wallet modules). Phase 23 item 8 (the fifth localisation pass): entries carrying \"base\": \"337c60c\" were located the same way in the checkout of commit 337c60c (the Settings endpoint tag and its fallback note, which the fourth pass had left for the log-window fix). Phase 28 item 5 (the Spanish gaps of passes p27-emu1 and p27-emu2): entries carrying \"base\": \"df6926b\" were located the same way in the checkout of commit df6926b (the spending limits, the device check's cancel text, the preview's and the risk card's own lines, the Solana token layer's app-built sentences, Home's Solana lines, the coin form of the Send recipient placeholder and the Solana devnet switch). Phase 29 item 5 (slice p29-K, the Spanish sweep): entries carrying \"base\": \"c6e0446\" were located the same way in the checkout of commit c6e0446 (the user-facing texts of the screens and components that had not gone through the accessor yet). Phase 29 item 5 (slice p29-L, the Spanish sweep, second part): entries carrying \"base\": \"44c7e43\" were located the same way in the checkout of commit 44c7e43 (the user-facing texts of the screens and components that slice p29-K had left). Phase 29 item 5 (slice p29-M, the Spanish sweep, third part): entries carrying \"base\": \"2598fe4\" were located the same way in the checkout of commit 2598fe4 (the sentences built inside the wallet modules, and the notes built on the Approvals screen, that are shown on screen only; their English is also proven call by call by scripts/fixtures/i18n-p29m-golden.json). Phase 29 item 5 (slice p29-N, the Spanish sweep, fourth part): entries carrying \"base\": \"15500d2\" were located the same way in the checkout of commit 15500d2 (the header titles, the sentences built inside wallet modules and the constant maps that the device pass p29-emu2 found in English; the English of the module-built ones is also proven call by call by scripts/fixtures/i18n-p29n-golden.json). Phase 29 item 5 (slice p29-P, the Spanish sweep, fifth part): entries carrying \"base\": \"9dbc218\" were located the same way in the checkout of commit 9dbc218 (a literal may also be a static piece of a template or concatenation there; the entries whose English is an exported constant, among them the Bridge trust statements of the engine, are proven equal to that constant by check-i18n; the English of the module-built ones is also proven call by call by scripts/fixtures/i18n-p29p-golden.json). Phase 29, slice p29-Q (the leftovers of the Spanish device pass p29-emu3): entries carrying \"base\": \"95ee0e2\" were located the same way in the checkout of commit 95ee0e2 (the composites are proven by check-i18n: the module-built ones against scripts/fixtures/i18n-p29q-golden.json, the Contacts scanner sentence against the template the screen built there).",
  "literal": {
   "common.cancel": {
    "en": "Cancel",
@@ -15801,6 +15801,13 @@
     "src/wallet/browser-sites.ts:162 literal (BROWSER_SITES)"
    ],
    "base": "9dbc218"
+  },
+  "contacts.field.pasteOrTypeAddress": {
+   "en": "Paste or type the address",
+   "where": [
+    "src/screens/ContactsScreen.tsx:384 literal (the address field's placeholder)"
+   ],
+   "base": "95ee0e2"
   }
  },
  "template": {
@@ -24948,6 +24955,36 @@
    "where": "src/wallet/cold-signing.ts composite",
    "old": "coldSignQrProgressLine: the same line with any other number of parts missing",
    "base": "9dbc218"
+  },
+  "contacts.scan.cameraRationale": {
+   "en": "Point the camera at a {network} address QR code. The camera is only used to read the code.",
+   "where": "src/screens/ContactsScreen.tsx composite",
+   "old": "ContactsScreen.tsx:400: `Point the camera at ${englishIndefiniteArticle(label)} ${label} address QR code. The camera is only used to read the code.` with the article 'a' (i18n/article.ts)",
+   "base": "95ee0e2"
+  },
+  "contacts.scan.cameraRationaleAn": {
+   "en": "Point the camera at an {network} address QR code. The camera is only used to read the code.",
+   "where": "src/screens/ContactsScreen.tsx composite",
+   "old": "the same template with the article 'an' (a label starting with a, e, i or o)",
+   "base": "95ee0e2"
+  },
+  "nfts.tile.spokenOneCopy": {
+   "en": "{name}, {count} copy",
+   "where": "src/wallet/nfts.ts composite",
+   "old": "nftTileSpokenLabel: `${name}, ${nft.balance.toString()} ${nft.balance === 1n ? 'copy' : 'copies'}` with a balance of one",
+   "base": "95ee0e2"
+  },
+  "nfts.tile.spokenCopies": {
+   "en": "{name}, {count} copies",
+   "where": "src/wallet/nfts.ts composite",
+   "old": "nftTileSpokenLabel: the same template with any other balance",
+   "base": "95ee0e2"
+  },
+  "multisig.switcher.spokenRowLabel": {
+   "en": "{name}, multi-signature account on {network}: operations need co-signers; Ethereum networks only, {address}",
+   "where": "src/wallet/multisig.ts composite",
+   "old": "multisigSwitcherA11yLabel: `${account.name}, multi-signature account on ${multisigNetworkName(account.multisigInfo)}: ${line}, ${address}` with line = MULTISIG_SWITCHER_LINE (wallet/watch-only.ts) without its 'Multisig — ' lead",
+   "base": "95ee0e2"
   }
  },
  "new": [

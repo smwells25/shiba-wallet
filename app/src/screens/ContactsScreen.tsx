@@ -17,7 +17,7 @@ import { resolveActiveNetworks } from '../config/defaults';
 import { useTheme } from '../theme';
 import { usePrefs } from '../wallet/PrefsContext';
 import { extractScannedAddress } from '../wallet/scan';
-import { englishIndefiniteArticle } from '../i18n/article';
+import { contactScanRationale } from '../i18n/article';
 import { T } from '../i18n/T';
 import { t, tx } from '../i18n/index';
 import { useI18n } from '../i18n/useI18n';
@@ -364,24 +364,24 @@ export function ContactsScreen(_props: Props) {
             setName(t);
             setAddError(null);
           }}
-          placeholder="For example Alice"
+          placeholder={tx('For example Alice')}
           placeholderTextColor={theme.textMuted}
           autoCorrect={false}
           maxLength={MAX_CONTACT_NAME_LENGTH * 2}
           style={inputStyle}
         />
-        <Text {...fieldLabel('contact-address', `${addNetwork?.network.label ?? ''} address`).label} style={[styles.hint, { color: theme.textMuted }]}>
-          {fieldLabel('contact-address', `${addNetwork?.network.label ?? ''} address`).text}
+        <Text {...fieldLabel('contact-address', t('send.aa.addressLabel', { label: addNetwork?.network.label ?? '' })).label} style={[styles.hint, { color: theme.textMuted }]}>
+          {fieldLabel('contact-address', t('send.aa.addressLabel', { label: addNetwork?.network.label ?? '' })).text}
         </Text>
         <View style={styles.addressRow}>
           <TextInput
-            {...fieldLabel('contact-address', `${addNetwork?.network.label ?? ''} address`).input}
+            {...fieldLabel('contact-address', t('send.aa.addressLabel', { label: addNetwork?.network.label ?? '' })).input}
             value={address}
             onChangeText={(t) => {
               setAddress(t);
               setAddError(null);
             }}
-            placeholder="Paste or type the address"
+            placeholder={tx('Paste or type the address')}
             placeholderTextColor={theme.textMuted}
             autoCapitalize="none"
             autoCorrect={false}
@@ -397,7 +397,7 @@ export function ContactsScreen(_props: Props) {
         </View>
         <QrScanner
           visible={scannerOpen}
-          rationale={`Point the camera at ${englishIndefiniteArticle(addNetwork?.network.label ?? '')} ${addNetwork?.network.label ?? ''} address QR code. The camera is only used to read the code.`}
+          rationale={contactScanRationale(addNetwork?.network.label ?? '')}
           onScanned={(data) => {
             setScannerOpen(false);
             // Same conservative extraction as the send screen: only the

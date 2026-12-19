@@ -40,7 +40,7 @@ import {
   standardLabel,
   type NftCollectionGroup,
 } from '../wallet/nfts';
-import { t, tx } from '../i18n/index';
+import { localize, t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
 
@@ -238,8 +238,10 @@ export function NftsScreen({ navigation }: Props) {
       {owner ? (
         <Text selectable style={[styles.hint, { color: theme.textMuted }]}>
           {nftsOwnerSentence({ watchOnly, multisig }, owner)}
+          {/* Slice p29-Q: the smart account's label goes through localize (each of its four forms is an English entry,
+              receive.smart.label*), so the Spanish sentence names a "cuenta inteligente"; in English it is unchanged. */}
           {smartInfo
-            ? ` ${t('nfts.smartNotIncluded', { label: lowerFirst(smartAccountAddressLabel(smartInfo)), address: smartInfo.address })}`
+            ? ` ${t('nfts.smartNotIncluded', { label: lowerFirst(localize(smartAccountAddressLabel(smartInfo))), address: smartInfo.address })}`
             : ''}
         </Text>
       ) : null}

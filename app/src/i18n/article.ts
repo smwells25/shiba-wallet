@@ -33,3 +33,17 @@ export function sendScanRationale(network: string): string {
     ? t('send.scan.rationaleAn', { network })
     : t('send.scan.rationale', { network });
 }
+
+/**
+ * The Contacts screen's scanner sentence, "Point the camera at a/an <network>
+ * address QR code. The camera is only used to read the code." (slice p29-Q;
+ * in English exactly the sentence the screen built before). Two entries, one
+ * per article, as for sendScanRationale. The QR scanner shows it as text in
+ * its own modal (components/QrScanner.tsx); it is not handed to the system's
+ * permission prompt.
+ */
+export function contactScanRationale(network: string): string {
+  return englishIndefiniteArticle(network) === 'an'
+    ? t('contacts.scan.cameraRationaleAn', { network })
+    : t('contacts.scan.cameraRationale', { network });
+}

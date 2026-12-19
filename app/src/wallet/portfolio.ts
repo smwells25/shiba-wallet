@@ -709,9 +709,10 @@ export function portfolioPriceSourceLine(summary: Pick<PortfolioSummary, 'oldest
 /**
  * prices.ts describeAge ("12 min ago", "3 h ago", "2 days ago") through the string table, for this screen's lines only
  * (slice p29-P; the same entries as price-alerts.ts alertAgeText, in English exactly describeAge). describeAge itself
- * stays English: the gains report and the stored fired-alert text use it.
+ * stays English: the gains report and the stored fired-alert text use it. Exported for the Risk overview's source
+ * lines (insights.ts ageText, slice p29-Q), which are shown on that screen only.
  */
-function shownAge(ageMs: number): string {
+export function shownAge(ageMs: number): string {
   const minutes = Math.max(1, Math.floor(ageMs / 60_000));
   if (minutes < 60) return t('activity.time.minAgo', { count: minutes });
   const hours = Math.floor(minutes / 60);

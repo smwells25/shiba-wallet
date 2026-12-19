@@ -2139,8 +2139,12 @@ console.log('check-multisig: pass p20c (TalkBack and dark mode) findings 5, 9 an
     src.includes('{SWITCHER_IMPORTED_LINE}');
   check('…the switcher labels every row, speaks the watch-only address short and hides the ✓ (selected comes from accessibilityState) (source)', rowsOk(sw));
   check('…mutant caught: the old phrase row (no label: the ✓ and the children were read)', !rowsOk(sw.replace(': { accessibilityLabel: switcherRowSpokenLabel(item) })}', ': {})}')));
+  // Slice p29-Q: the label is built through the string table, so the anchor is now its entry: the entry's English must
+  // hold the visible line (MULTISIG_SWITCHER_LINE without its "Multisig — " lead) exactly where the function put it.
+  const { MULTISIG_SWITCHER_LINE: switcherLine } = await import('../src/wallet/watch-only.ts');
   check('…the multisig row label speaks its visible line (MULTISIG_SWITCHER_LINE) and no 42-character address (source)',
-    read('src/wallet/multisig.ts').includes("const line = MULTISIG_SWITCHER_LINE.replace(/^Multisig — /, '');") &&
+    read('src/wallet/multisig.ts').includes("return t('multisig.switcher.spokenRowLabel', {") &&
+      EN_TABLE['multisig.switcher.spokenRowLabel'] === `{name}, multi-signature account on {network}: ${switcherLine.replace(/^Multisig — /, '')}, {address}` &&
       !multisigSwitcherA11yLabel({ name: 'M', evmAddress: ADDR5, multisigInfo: { chain: 'eip155:11155111' } }).includes(ADDR5));
   check('finding 18: the switcher list asks for a light scroll indicator in dark mode (iOS; Android has no such prop) (source)',
     sw.includes("indicatorStyle={theme.dark ? 'white' : 'black'}"));

@@ -3979,4 +3979,12 @@ export const en = {
   'browser.site.ensReason': 'ENS’s own documentation names this site as the ENS app for Ethereum Sepolia; Send already resolves Sepolia names.',
   'switcher.spoken.watchOnlyRow': '{name}, watch-only, {address}',
   // ---- END slice p29-P ----
+  // ---- BEGIN slice p29-Q (phase 29, the leftovers of the Spanish device pass p29-emu3: the Contacts form's address placeholder and scanner sentence, the NFT tile's spoken copies and the switcher's spoken multisig row) ----
+  'contacts.field.pasteOrTypeAddress': 'Paste or type the address',
+  'contacts.scan.cameraRationale': 'Point the camera at a {network} address QR code. The camera is only used to read the code.',
+  'contacts.scan.cameraRationaleAn': 'Point the camera at an {network} address QR code. The camera is only used to read the code.',
+  'nfts.tile.spokenOneCopy': '{name}, {count} copy',
+  'nfts.tile.spokenCopies': '{name}, {count} copies',
+  'multisig.switcher.spokenRowLabel': '{name}, multi-signature account on {network}: operations need co-signers; Ethereum networks only, {address}',
+  // ---- END slice p29-Q ----
 } as const;

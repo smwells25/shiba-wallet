@@ -475,8 +475,11 @@ export function nftDisplayName(nft: OwnedNft, chainCaip2?: string): string {
 export function nftTileSpokenLabel(nft: OwnedNft, chainCaip2: string, hideAmounts: boolean): string {
   const name = nftDisplayName(nft, chainCaip2);
   if (nft.standard !== 'erc1155') return name;
-  if (hideAmounts) return `${name}, amount hidden`;
-  return `${name}, ${nft.balance.toString()} ${nft.balance === 1n ? 'copy' : 'copies'}`;
+  // Through the string table (slice p29-Q); in English exactly the label built here before. The gallery's tile
+  // (NftsScreen) is the only caller, and the label is only spoken. The display name stays as nftDisplayName gives it.
+  if (hideAmounts) return `${name}, ${t('activity.amountHidden')}`;
+  const count = nft.balance.toString();
+  return nft.balance === 1n ? t('nfts.tile.spokenOneCopy', { name, count }) : t('nfts.tile.spokenCopies', { name, count });
 }
 
 // ---------------------------------------------------------------------------

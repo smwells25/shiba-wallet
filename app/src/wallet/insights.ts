@@ -4,8 +4,7 @@ import { t } from '../i18n/index.ts';
 import { spokenMaskedText, spokenShortAddress, withShortAddresses } from '../a11y.ts';
 import { maskAmount } from '../config/prefs.ts';
 import { describeDefaultFallbackNote, endpointHost, type DefaultChoice } from '../config/endpoint-probe.ts';
-import { describeAge } from './prices.ts';
-import { formatMoney, moneyCompare, type Money, type PortfolioSummary } from './portfolio.ts';
+import { formatMoney, moneyCompare, shownAge, type Money, type PortfolioSummary } from './portfolio.ts';
 import {
   describeApprovalAmount,
   isUnlimitedNow,
@@ -322,9 +321,14 @@ function line(id: string, text: string): InsightLine {
   return { id, text, spoken: spokenMaskedText(withShortAddresses(text)) };
 }
 
+/**
+ * The age of a reading in a section's source line. Slice p29-Q: through portfolio.ts shownAge, which is prices.ts
+ * describeAge through the string table (in English exactly describeAge), because the device pass p29-emu3 saw
+ * "leída 5 min ago" in Spanish. The source lines are only rendered by the Risk overview screen; nothing stores them.
+ */
 function ageText(atMs: number, nowMs: number): string {
   const age = Math.max(0, nowMs - atMs);
-  return age < 60_000 ? t('insights.age.justNow') : describeAge(age);
+  return age < 60_000 ? t('insights.age.justNow') : shownAge(age);
 }
 
 /**

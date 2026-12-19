@@ -1938,7 +1938,8 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
       ['components/Contacts.tsx', "fieldLabel('contact-name', 'Contact name')"],
       ['screens/ContactsScreen.tsx', 'fieldLabel(`rename-${contact.address}`, `New name for ${contact.name}`)'],
       ['screens/ContactsScreen.tsx', "fieldLabel('contact-name', 'Contact name')"],
-      ['screens/ContactsScreen.tsx', "fieldLabel('contact-address', `${addNetwork?.network.label ?? ''} address`)"],
+      // Slice p29-Q: the caption through the string table (send.aa.addressLabel, its English "{label} address" unchanged).
+      ['screens/ContactsScreen.tsx', "fieldLabel('contact-address', t('send.aa.addressLabel', { label: addNetwork?.network.label ?? '' }))"],
       ['components/AccountsSection.tsx', "fieldLabel(`account-name-${account.index}`, 'Account name')"],
       ['components/AccountsSection.tsx', "fieldLabel('new-account-name', 'New account name (optional)')"],
       ['components/AccountsSection.tsx', "fieldLabel('watch-address', 'Ethereum address to watch')"],
@@ -1970,7 +1971,7 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
       return !src.includes(`<Text {...${e}.label} style={[styles.`) || !src.includes(`{${e}.text}`);
     });
     check('p21b finding 1 / phase 22: all 28 fields that had a hidden label now show a visible caption tied to the field (source)',
-      captioned.length === 28 && captionMissing.length === 0, captionMissing.map(([f, e]) => `${f} ${e}`).join(', '));
+      captioned.length === 28 && captionMissing.length === 0 && EN_TABLE['send.aa.addressLabel'] === '{label} address', captionMissing.map(([f, e]) => `${f} ${e}`).join(', '));
     check('…mutant caught: a hidden label moved away from its field (above a button)',
       hiddenOrderProblems(hiddenSite(goodHidden.replace("  <TextInput", '  <Button title="Scan" />\n  <TextInput'))).length >= 1);
     check('…mutant caught (p21b finding 1): a hidden label that is not the first child of its own View (positioned at a far-away parent’s top-left)',
@@ -2144,7 +2145,8 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
       check('…mutant caught (phase 22): a placeholder that differs from its caption only in punctuation ("hash (optional)" against "hash, optional")',
         placeholderProblems(withFile('screens/RecoverAccountScreen.tsx', 'placeholder="0x…"', 'placeholder="UserOperation or transaction hash (optional)"')).length === 1);
       check('…mutant caught (phase 22): a template placeholder equal to its template caption (the old Contacts address field)',
-        placeholderProblems(withFile('screens/ContactsScreen.tsx', 'placeholder="Paste or type the address"', "placeholder={`${addNetwork?.network.label ?? ''} address`}")).length === 1);
+        // Slice p29-Q: the placeholder through tx() (its English unchanged), so the anchor is the new source.
+        placeholderProblems(withFile('screens/ContactsScreen.tsx', "placeholder={tx('Paste or type the address')}", "placeholder={`${addNetwork?.network.label ?? ''} address`}")).length === 1);
       check('…mutant caught (phase 22): a caption held in a variable whose placeholder repeats it',
         placeholderProblems(withFile('screens/PriceAlertsScreen.tsx', "placeholder={tx('For example 3000')}", 'placeholder={`Alert price for ${asset.symbol} (US dollars)`}')).length === 1);
       check('…mutant caught (phase 22): a Settings field() whose placeholder repeats its label',
@@ -2163,7 +2165,8 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
         placeholderProblems(withFile('screens/MultisigScreen.tsx', "keyboardType=\"number-pad\"\n              style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}\n            />\n            {cosigners.length > 1",
           "keyboardType=\"number-pad\"\n              placeholder=\"Weight\"\n              style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}\n            />\n            {cosigners.length > 1")).length === 1);
       check('…mutant caught (p22a): the Contacts name field\'s placeholder "Name" again (a word of its caption "Contact name")',
-        placeholderProblems(withFile('screens/ContactsScreen.tsx', 'placeholder="For example Alice"', 'placeholder="Name"')).length === 1);
+        // Slice p29-Q: the placeholder through tx() (its English unchanged), so the anchor is the new source.
+        placeholderProblems(withFile('screens/ContactsScreen.tsx', "placeholder={tx('For example Alice')}", 'placeholder="Name"')).length === 1);
       check('…mutant caught (p22a): the multisig amount placeholder `Amount (<coin>)` again under the caption `Amount in <coin>`',
         placeholderProblems(withFile('screens/MultisigScreen.tsx', '          placeholder="0.0"\n', '          placeholder={`Amount (${symbolFor(asset)})`}\n')).length === 1);
       check('…and a web-address example is not flagged although "https" is a word of its caption (Settings\' "https://…" under "RPC endpoint (https)")',

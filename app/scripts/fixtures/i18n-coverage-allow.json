@@ -1,5 +1,5 @@
 {
- "about": "The one allow-list of scripts/check-i18n-coverage.mjs (phase 29 item 5, slice p29-K). Each entry is [file, exact text, reason]: a user-facing English text that the source scan (scripts/i18n-coverage-scan.mjs) finds outside the string accessor in that file, and why it stays as it is. The reasons are explained under \"reasons\". An entry covers every place in that file where the scan finds that exact text; an entry that matches nothing is refused as stale, so the list can only shrink as screens are migrated. Slice p29-L (phase 29 item 5, the second part of the sweep) migrated every entry that was still listed as not migrated and gave each text it left in place its reason.",
+ "about": "The one allow-list of scripts/check-i18n-coverage.mjs (phase 29 item 5, slice p29-K). Each entry is [file, exact text, reason]: a user-facing English text that the source scan (scripts/i18n-coverage-scan.mjs) finds outside the string accessor in that file, and why it stays as it is. The reasons are explained under \"reasons\". An entry covers every place in that file where the scan finds that exact text; an entry that matches nothing is refused as stale, so the list can only shrink as screens are migrated. Slice p29-L (phase 29 item 5, the second part of the sweep) migrated every entry that was still listed as not migrated and gave each text it left in place its reason. Slice p29-Q moved the four Contacts form texts that were listed here as pinned (the name and address placeholders, the address caption and the scanner sentence) through the accessor, after the device pass p29-emu3 saw them in English; the suites that pinned them were re-anchored on the new source.",
  "reasons": {
   "prompt title": "The title of the device (biometric or PIN) prompt, which stays English with the prompt's own Cancel, as the i18n rules of the earlier passes decided.",
   "shared or stored text": "Text that leaves the screen or is kept by the wallet: the title or text of a shared file or share sheet (a recovery record, a recovery request, a guardian approval, a multisig record or request, an unsigned transaction), a record kept in the wallet's inbox, or a label stored with a payment, which is kept in English like the other shared and stored texts.",
@@ -97,21 +97,6 @@
    "pinned by check-devmode"
   ],
   [
-   "src/screens/ContactsScreen.tsx",
-   "For example Alice",
-   "pinned by check-devmode"
-  ],
-  [
-   "src/screens/ContactsScreen.tsx",
-   "${addNetwork?.network.label ?? ''} address",
-   "pinned by check-devmode"
-  ],
-  [
-   "src/screens/ContactsScreen.tsx",
-   "Paste or type the address",
-   "pinned by check-devmode"
-  ],
-  [
    "src/screens/GuardiansScreen.tsx",
    "Guardian ${i + 1} label (optional)",
    "pinned by check-devmode"
@@ -135,11 +120,6 @@
    "src/screens/GuardiansScreen.tsx",
    "Backed up off-device ${localDateLabel(entry.exportedAt)}.",
    "pinned by check-home"
-  ],
-  [
-   "src/screens/ContactsScreen.tsx",
-   "Point the camera at ${englishIndefiniteArticle(addNetwork?.network.label ?? '')} ${addNetwork?.network.label ?? ''} address QR code. The camera is only used to read the code.",
-   "pinned by check-i18n"
   ],
   [
    "src/components/AccountSwitcher.tsx",

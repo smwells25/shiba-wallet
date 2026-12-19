@@ -361,7 +361,7 @@ function Root() {
               component={ConnectionsScreen}
               options={{ title: tx('Connected apps') }}
             />
-            <Stack.Screen name="Contacts" component={ContactsScreen} />
+            <Stack.Screen name="Contacts" component={ContactsScreen} options={{ title: tx('Contacts') }} />
             <Stack.Screen name="Nfts" component={NftsScreen} options={{ title: tx('NFTs') }} />
             <Stack.Screen name="NftDetail" component={NftDetailScreen} options={{ title: 'NFT' }} />
             <Stack.Screen

@@ -135,6 +135,12 @@ import * as P29P_PF from '../src/wallet/portfolio.ts';
 import * as P29P_TOK from '../src/wallet/tokens.ts';
 import * as P29P_BS from '../src/wallet/browser-sites.ts';
 import * as P29P_ENGINE from '@shiba-wallet/chains-evm';
+// Phase 29, slice p29-Q (the leftovers of the Spanish device pass p29-emu3): the Contacts scanner sentence (i18n/
+// article.ts), the Risk overview's source lines (wallet/insights.ts), the NFT tile's spoken label (wallet/nfts.ts); the
+// switcher's spoken multisig row is in wallet/multisig.ts, imported above as MS.
+import * as P29Q_AR from '../src/i18n/article.ts';
+import * as P29Q_INS from '../src/wallet/insights.ts';
+import * as P29Q_NFT from '../src/wallet/nfts.ts';
 
 // The golden cases below replay dates through config/dates.ts
 // localDateLabel, which labels a timestamp in the LOCAL calendar by design, so
@@ -1182,6 +1188,7 @@ function oldSpoken(visible) {
     })(),
     ...p29nCompositeOld(),
     ...p29pCompositeOld(),
+    ...p29qCompositeOld(),
   };
   const bad = Object.entries(old).filter(([, [a, b]]) => a !== b).map(([id, [a, b]]) => `${id}: ${a} ≠ ${b}`);
   check(`the ${Object.keys(old).length} composites assemble to exactly the old text`, bad.length === 0, bad.join('; '));
@@ -1442,6 +1449,49 @@ function p29pCompositeOld() {
     let hit = null;
     for (const x of texts) { hit = re.exec(x); if (hit) break; }
     out[id] = hit ? [hit[0], I.fill(en[id], hit.groups ?? {})] : [`(no 9dbc218 text matches ${id})`, en[id]];
+  }
+  return out;
+}
+
+/**
+ * Slice p29-Q's composites. The module-built ones (the NFT tile's copies, the switcher's multisig row) on the same
+ * terms as p29pCompositeOld, against the English the 95ee0e2 modules gave (scripts/fixtures/i18n-p29q-golden.json); the
+ * Contacts scanner sentence against the template ContactsScreen.tsx built at 95ee0e2, copied here with the article
+ * helper it called, for a label taking "a" and one taking "an".
+ */
+function p29qCompositeOld() {
+  const texts = [];
+  const collect = (v) => {
+    if (typeof v === 'string') texts.push(v);
+    else if (Array.isArray(v)) v.forEach(collect);
+    else if (v && typeof v === 'object') Object.values(v).forEach(collect);
+  };
+  for (const c of JSON.parse(read('scripts/fixtures/i18n-p29q-golden.json')).cases) collect(c.out);
+  const oldRationale = (label) => `Point the camera at ${P29Q_AR.englishIndefiniteArticle(label)} ${label} address QR code. The camera is only used to read the code.`;
+  const inline = {
+    'contacts.scan.cameraRationale': [oldRationale('Base Sepolia'), I.fill(en['contacts.scan.cameraRationale'], { network: 'Base Sepolia' })],
+    'contacts.scan.cameraRationaleAn': [oldRationale('Ethereum Sepolia'), I.fill(en['contacts.scan.cameraRationaleAn'], { network: 'Ethereum Sepolia' })],
+  };
+  const out = {};
+  for (const [id, f] of Object.entries(FIXTURE.composite)) {
+    if (f.base !== '95ee0e2') continue;
+    if (inline[id]) {
+      out[id] = inline[id];
+      continue;
+    }
+    const names = [];
+    const pattern = en[id].split(/(\{[A-Za-z][A-Za-z0-9]*\})/).map((part) => {
+      const m = /^\{([A-Za-z][A-Za-z0-9]*)\}$/.exec(part);
+      if (!m) return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (names.includes(m[1])) return `\\k<${m[1]}>`;
+      names.push(m[1]);
+      return `(?<${m[1]}>.+?)`;
+    }).join('');
+    // Anchored on both sides to a whole output: each p29-Q module composite is a whole spoken label.
+    const re = new RegExp(`^${pattern}$`);
+    let hit = null;
+    for (const x of texts) { hit = re.exec(x); if (hit) break; }
+    out[id] = hit ? [hit[0], I.fill(en[id], hit.groups ?? {})] : [`(no 95ee0e2 text matches ${id})`, en[id]];
   }
   return out;
 }
@@ -2914,7 +2964,11 @@ function caught(name, wasCaught) {
       AR.sendScanRationale('Bitcoin') === 'Point the camera at a Bitcoin address or payment-request QR code. The camera is only used to read the code.' &&
       I.translateFrom({ en, es }, 'es', 'send.scan.rationaleAn', { network: 'Ethereum' }) === I.translateFrom({ en, es }, 'es', 'send.scan.rationale', { network: 'Ethereum' }) &&
       sendSrc.includes("rationale={sendScanRationale(token || nftMode ? 'Ethereum' : account.name)}") && !sendSrc.includes("t('send.scan.rationale'") &&
-      contactsSrc.includes('Point the camera at ${englishIndefiniteArticle(addNetwork?.network.label ?? \'\')} ${addNetwork?.network.label ?? \'\'} address QR code.') &&
+      // Slice p29-Q: the Contacts sentence moved from the screen's template into article.ts contactScanRationale (through
+      // the table); the anchor is the call, and its English is the sentence the template built, with the same article.
+      contactsSrc.includes("rationale={contactScanRationale(addNetwork?.network.label ?? '')}") &&
+      AR.contactScanRationale('Ethereum Sepolia') === 'Point the camera at an Ethereum Sepolia address QR code. The camera is only used to read the code.' &&
+      AR.contactScanRationale('Base Sepolia') === 'Point the camera at a Base Sepolia address QR code. The camera is only used to read the code.' &&
       !/camera at a \$\{/.test(sendSrc + contactsSrc));
   check('the reminder notes per platform: iOS gets the iOS forms (no "Android", no "force stop"), every other platform the Android ones unchanged; both screens pick by Platform.OS',
     inbox.inboxScheduledNote('ios') === en['inbox.scheduledNoteIos'] && inbox.inboxScheduledNote('android') === en['inbox.scheduledNote'] &&
@@ -3586,7 +3640,9 @@ const sameInSpanishN = (c) => (c.fn === 'refusedNote' || c.fn === 'lidoHonestyLi
     inh: read('src/screens/InheritanceScreen.tsx'), set: read('src/screens/SettingsScreen.tsx'), up: read('src/screens/UpgradeAccountScreen.tsx'),
     conn: read('src/screens/ConnectionsScreen.tsx'), cold: read('src/screens/ColdSignScreen.tsx'), br: read('src/screens/BrowserScreen.tsx'), sim: read('src/wallet/simulation.ts'),
   };
-  const screensOk = (s) => (s.app.match(/options=\{\{ title: tx\('/g) ?? []).length === 26 &&
+  // Slice p29-Q added a 27th, the Contacts title (checked in its own section and by check-i18n-coverage), so the count of
+  // the 26 titles this slice moved is taken without it.
+  const screensOk = (s) => (s.app.replace(" options={{ title: tx('Contacts') }}", '').match(/options=\{\{ title: tx\('/g) ?? []).length === 26 &&
     s.sw.includes("{anyMultisig ? ` ${localize(MULTISIG_LIST_HINT)}` : ''}") && s.sw.includes('<T>{SWITCHER_SCROLL_HINT}</T>') &&
     s.note.includes('<T>Note (private, this phone only)</T>') && s.note.includes('<T>{NOTE_PRIVACY_LINE}</T>') &&
     s.mv.includes('{localize(MULTISIG_ERC1271_REFUSAL)}') && (s.inh.match(/• \{localize\(line\)\}/g) ?? []).length === 3 && s.inh.includes('setOptions({ title: localize(INHERITANCE_TITLE) })') &&
@@ -3829,6 +3885,196 @@ const sameInSpanishP = (c) => P29P_STAYS_ENGLISH.includes(c.fn) || (c.fn === 'po
 }
 check(`slice p29-P: at least five mutants of its own, all caught (${P29P_CAUGHT} of ${P29P_MUTANTS})`, P29P_MUTANTS >= 5 && P29P_CAUGHT === P29P_MUTANTS);
 
+// ---------------------------------------------------------------------------
+console.log('check-i18n: slice p29-Q (phase 29, the leftovers of the Spanish device pass p29-emu3)');
+// ---------------------------------------------------------------------------
+// Slice p29-Q moved through the tables what the device pass p29-emu3 (the app at 421352f, Español active) still heard
+// or saw in English: the Contacts header (the route had no title, so the route name showed), the name and address
+// placeholders, the address caption and the scanner sentence of the Contacts form, the reading's age in the Risk
+// overview's two source lines (prices.ts describeAge; the screen now uses portfolio.ts shownAge), the NFT tile's
+// spoken copies and the switcher's spoken multisig row. It corrected Spanish entries that named a Settings section in
+// English and made the NFTs intro name the smart account in Spanish. Each new English is recorded from 95ee0e2 in the
+// fixture (base "95ee0e2"); the module-built ones are also proven call by call by scripts/fixtures/i18n-p29q-golden.json,
+// recorded from the 95ee0e2 modules and replayed here. What stays English: describeAge (the gains report and the stored
+// fired-alert text use it), nftDisplayName (a shared text, also the NFT detail screen's title), the multisig account's
+// name and multisigNetworkName's "network unknown", and the system camera prompt's text (app.json cameraPermission).
+let P29Q_MUTANTS = 0;
+let P29Q_CAUGHT = 0;
+function caughtP29Q(name, wasCaught) {
+  P29Q_MUTANTS += 1;
+  if (wasCaught) P29Q_CAUGHT += 1;
+  check(`mutant caught (slice p29-Q): ${name}`, wasCaught);
+}
+const P29Q_COUNT = 6;
+const P29Q_KINDS = '1,0,5';
+const GOLDEN_Q = JSON.parse(read('scripts/fixtures/i18n-p29q-golden.json'));
+const P29Q_MODULES = { 'wallet/insights.ts': P29Q_INS, 'wallet/nfts.ts': P29Q_NFT, 'wallet/multisig.ts': MS };
+// Golden cases whose answer is the same in both languages: an ERC-721 tile is spoken by its display name alone.
+const sameInSpanishQ = (c) => c.fn === 'nftTileSpokenLabel' && c.args[0].standard === 'erc721';
+{
+  const P29Q = ['literal', 'template', 'composite'].flatMap((s) => Object.entries(FIXTURE[s]).filter(([, f]) => f.base === '95ee0e2').map(([id]) => id));
+  const kinds = ['literal', 'template', 'composite'].map((s) => P29Q.filter((id) => FIXTURE[s][id]).length);
+  const ph = (x) => (String(x).match(/\{[A-Za-z][A-Za-z0-9]*\}/g) ?? []).sort().join(',');
+  const draftOk = (e, sp, id) => typeof e[id] === 'string' && typeof sp[id] === 'string' && sp[id].trim() !== '' && sp[id] !== e[id] && ph(sp[id]) === ph(e[id]);
+  check(`slice p29-Q: ${P29Q.length} ids recorded from 95ee0e2 (${kinds[0]} literal, ${kinds[1]} templates, ${kinds[2]} composites), each with a Spanish draft that differs from the English and keeps its placeholders`,
+    P29Q.length === P29Q_COUNT && kinds.join() === P29Q_KINDS && P29Q.every((id) => draftOk(en, es, id)), P29Q.filter((id) => !draftOk(en, es, id)).join(', '));
+  check('slice p29-Q: none of them is listed as new or as changed (each English is the text the app showed at 95ee0e2)',
+    !P29Q.some((id) => FIXTURE.new.includes(id) || id in (FIXTURE.changed ?? {})));
+  const twoWords = (id) => /^[a-z]+[A-Z][A-Za-z0-9]*$/.test(id.split('.').pop());
+  check('slice p29-Q: the last segment of every id is at least two camelCase words', P29Q.every(twoWords), P29Q.filter((id) => !twoWords(id)).join(', '));
+  const enSrcQ = read('src/i18n/en.ts');
+  const esSrcQ = read('src/i18n/es.ts');
+  const blockQ = (src) => {
+    const b = src.lastIndexOf('// ---- BEGIN slice p29-Q');
+    const e = src.lastIndexOf('// ---- END slice p29-Q ----');
+    return b > 0 && e > b && b > src.lastIndexOf('// ---- END slice p29-P ----') &&
+      P29Q.every((id) => { const at = src.indexOf(`  '${id}':`); return at > b && at < e; }) &&
+      ONLY_BLOCKS_THEN_CLOSE.test(src.slice(src.indexOf('\n', e) + 1));
+  };
+  check('slice p29-Q: all of them in one delimited block at the end of each table, after the p29-P block', blockQ(enSrcQ) && blockQ(esSrcQ));
+  // The reused entries the moved texts are built from, with the English they had.
+  const reusedOk = (table) => table['send.aa.addressLabel'] === '{label} address' && table['contacts.field.name.placeholder'] === 'For example Alice' &&
+    table['settings.section.contacts'] === 'Contacts' && table['activity.amountHidden'] === 'amount hidden' && table['accounts.unknownAddress'] === 'unknown address' &&
+    table['multisig.switcher.spokenRowLabel'] === `{name}, multi-signature account on {network}: ${wo.MULTISIG_SWITCHER_LINE.replace(/^Multisig — /, '')}, {address}`;
+  check('slice p29-Q: the reused entries keep their English ("{label} address", "For example Alice", "Contacts", "amount hidden", "unknown address"), and the multisig row\'s entry holds the visible line MULTISIG_SWITCHER_LINE without its lead',
+    reusedOk(en));
+
+  // The golden cases, replayed in English.
+  const goldenBad = await goldenProblems(GOLDEN_Q.cases, P29Q_MODULES);
+  const fnsQ = new Set(GOLDEN_Q.cases.map((c) => `${c.module} ${c.fn}`));
+  check(`slice p29-Q: the golden cases (${GOLDEN_Q.cases.length}, recorded from the 95ee0e2 modules): ${fnsQ.size} functions give exactly the English they gave there`,
+    GOLDEN_Q.base === '95ee0e2' && GOLDEN_Q.cases.length === 31 && fnsQ.size === 4 && goldenBad.length === 0, goldenBad.slice(0, 3).join('; '));
+  // The same cases with Spanish active: every answer comes out in Spanish and keeps every address, name, network and
+  // number; an ERC-721 tile (its display name alone) is the same.
+  const spanishCases = (() => {
+    I.setActiveLanguage('es');
+    try {
+      return GOLDEN_Q.cases.map((c) => ({ c, out: P29Q_MODULES[c.module][c.fn](...goldenArg(c.args)) }));
+    } finally {
+      I.setActiveLanguage('en');
+    }
+  })();
+  const flatQ = (v) => (typeof v === 'string' ? v : Array.isArray(v) ? v.map(flatQ).join(' | ') : v && typeof v === 'object' ? Object.values(v).map(flatQ).join(' | ') : String(v));
+  const keptQ = (english) => (english.match(/0x[0-9a-fA-F]{4}…[0-9a-fA-F]{4}|0x[0-9a-fA-F]{40}|Multisig [0-9] \([0-9]-of-[0-9]\)|qzv7hk2wmt\.eth|Account [0-9]|(?:Ethereum|Base|Arbitrum) Sepolia|eip155:[0-9]+|[0-9]+/g) ?? []);
+  const spanishBad = spanishCases.filter(({ c, out }) => {
+    const e = flatQ(c.out);
+    const s = flatQ(out);
+    if (sameInSpanishQ(c)) return s !== e;
+    return s === e || !keptQ(e).every((k) => s.includes(k));
+  });
+  check('slice p29-Q: with Spanish active every golden case comes out in Spanish and keeps every address, name, network and number (the two ERC-721 tiles, spoken by their name alone, stay exactly as they are)',
+    spanishBad.length === 0 && spanishCases.length === GOLDEN_Q.cases.length && spanishCases.filter(({ c }) => sameInSpanishQ(c)).length === 2,
+    spanishBad.slice(0, 2).map(({ c, out }) => `${c.fn}: ${goldenSer(out).slice(0, 160)}`).join('; '));
+  const sourceEs = (fn, ageMs) => spanishCases.find(({ c }) => c.fn === fn && c.args[0] && c.args[0].at === 1_800_000_000_000 - ageMs)?.out.source;
+  check('slice p29-Q: in Spanish the two Risk overview source lines give the age in Spanish ("leída hace 5 min", "hace 3 h", "hace 9 días", "hace menos de un minuto"), and no source line says "ago"',
+    sourceEs('approvalsSection', 310_000) === 'Fuente: la búsqueda de la pantalla Aprobaciones para Account 1 en Ethereum Sepolia, leída hace 5 min.' &&
+      sourceEs('concentrationSection', 10_860_000) === 'Fuente: la pantalla Portafolio, leída hace 3 h.' &&
+      sourceEs('concentrationSection', 9 * 86_400_000) === 'Fuente: la pantalla Portafolio, leída hace 9 días.' &&
+      sourceEs('approvalsSection', 30_000) === 'Fuente: la búsqueda de la pantalla Aprobaciones para Account 1 en Ethereum Sepolia, leída hace menos de un minuto.' &&
+      spanishCases.every(({ out }) => typeof out !== 'object' || !/\bago\b/.test(out.source)),
+    `${sourceEs('approvalsSection', 310_000)} | ${sourceEs('concentrationSection', 10_860_000)}`);
+  check('slice p29-Q: shownAge (what the source lines now use) gives exactly prices.ts describeAge in English at every boundary',
+    [60_000, 119_999, 59 * 60_000 + 59_999, 3_600_000, 47 * 3_600_000 + 3_599_999, 48 * 3_600_000, 30 * 86_400_000].every((a) => P29P_PF.shownAge(a) === M_PRICES.describeAge(a)));
+  const insSrc = read('src/wallet/insights.ts');
+  const ageTextBody = (src) => { const at = src.indexOf('\nfunction ageText('); return at < 0 ? '' : src.slice(at, src.indexOf('\n}\n', at) + 2); };
+  const ageTextOk = (src) => ageTextBody(src).includes(': shownAge(age);') && !/\bdescribeAge\b/.test(src.replace(/\/\*[\s\S]*?\*\//g, ''));
+  check('slice p29-Q: insights.ts ageText goes through shownAge and the module no longer calls describeAge', ageTextOk(insSrc));
+  // The Spanish of the spoken labels, exact.
+  const exQ = (() => {
+    I.setActiveLanguage('es');
+    try {
+      return {
+        ms: spanishCases.find(({ c }) => c.fn === 'multisigSwitcherA11yLabel')?.out,
+        noAddr: spanishCases.filter(({ c }) => c.fn === 'multisigSwitcherA11yLabel').at(-1)?.out,
+        one: spanishCases.find(({ c }) => c.fn === 'nftTileSpokenLabel')?.out,
+        hidden: spanishCases.find(({ c }) => c.fn === 'nftTileSpokenLabel' && c.args[2] === true)?.out,
+        rationale: [P29Q_AR.contactScanRationale('Ethereum Sepolia'), P29Q_AR.contactScanRationale('Base Sepolia')],
+        caption: I.t('send.aa.addressLabel', { label: 'Ethereum Sepolia' }),
+        placeholders: [I.localize('For example Alice'), I.localize('Paste or type the address')],
+      };
+    } finally {
+      I.setActiveLanguage('en');
+    }
+  })();
+  check('slice p29-Q: in Spanish the switcher\'s multisig row keeps the name, the network and the short address, and speaks the Spanish visible line',
+    exQ.ms === 'Multisig 2 (2-of-3), cuenta de firma múltiple en Ethereum Sepolia: las operaciones necesitan cofirmantes; solo redes de Ethereum, 0x944c…0d38' &&
+      exQ.ms.includes(es['accounts.switcher.multisigLine'].replace(/^Firma múltiple: /, '')) && exQ.noAddr.endsWith(`, ${es['accounts.unknownAddress']}`), `${exQ.ms} | ${exQ.noAddr}`);
+  check('slice p29-Q: in Spanish the NFT tile says "1 copia" and "importe oculto"', exQ.one === 'qzv7hk2wmt.eth, 1 copia' && exQ.hidden === 'qzv7hk2wmt.eth, importe oculto', `${exQ.one} | ${exQ.hidden}`);
+  check('slice p29-Q: in Spanish the Contacts form reads "Dirección de Ethereum Sepolia", "Por ejemplo …" / "Pega o escribe la dirección", and one scanner sentence for both articles',
+    exQ.caption === 'Dirección de Ethereum Sepolia' && exQ.placeholders[0] === es['contacts.field.name.placeholder'] && exQ.placeholders[1] === 'Pega o escribe la dirección' &&
+      exQ.rationale[0] === 'Apunta la cámara al código QR de una dirección de Ethereum Sepolia. La cámara solo se usa para leer el código.' &&
+      exQ.rationale[1] === 'Apunta la cámara al código QR de una dirección de Base Sepolia. La cámara solo se usa para leer el código.' &&
+      I.translateFrom({ en, es }, 'es', 'contacts.scan.cameraRationaleAn', { network: 'X' }) === I.translateFrom({ en, es }, 'es', 'contacts.scan.cameraRationale', { network: 'X' }),
+    JSON.stringify(exQ.rationale));
+  // The scanner sentence is in-app text: the QR scanner renders it in its own modal and asks the system for the camera
+  // with no text of its own (expo-camera 57's requestPermission takes no argument; the iOS prompt text is app.json's
+  // cameraPermission, NSCameraUsageDescription).
+  const qrSrc = read('src/components/QrScanner.tsx');
+  check('slice p29-Q: the QR scanner shows its rationale as a Text in its own modal and requests the camera permission with no argument (the sentence never reaches the system prompt)',
+    qrSrc.includes('<Text style={[styles.rationale, { color: theme.text }]}>{rationale}</Text>') && qrSrc.includes('onPress={() => void requestPermission()}') &&
+      (qrSrc.match(/\{rationale\}/g) ?? []).length === 1 && !/requestPermission\([^)]/.test(qrSrc));
+  // The NFTs intro: its smart-account label through localize, so the Spanish sentence ("Tu …, no está incluida") names a
+  // feminine "cuenta inteligente" for each of the label's four forms.
+  const lowerFirstQ = (x) => x.charAt(0).toLowerCase() + x.slice(1);
+  const smartForms = [{ recovered: true, accountType: 'kernel-v3.3' }, { accountType: 'kernel-v3.3' }, { accountType: 'simple' }, { accountType: 'kernel-7702' }].map((x) => aa.smartAccountAddressLabel(x));
+  const introEs = smartForms.map((l) => I.fill(es['nfts.smartNotIncluded'], { label: lowerFirstQ(I.localizeIn('es', l)), address: '0xABC' }));
+  check('slice p29-Q: in Spanish the NFTs intro names "tu cuenta inteligente …, no está incluida" for each of the four smart-account labels, never "smart account"',
+    introEs.every((x) => x.startsWith('Tu cuenta inteligente') && x.includes(', no está incluida') && !/smart account/i.test(x)), introEs[1]);
+
+  // The Spanish corrections: no Spanish entry names a Settings section by its English name where es.ts has a Spanish one
+  // (settings.language.shared names the screens in English on purpose: it says that shared texts do).
+  // Each section's whole name, and its name without a closing parenthesis ("Account Abstraction"), when the Spanish
+  // differs ("Apps (in-app browser)" counts whole, "Apps" alone does not: it is "Apps" in Spanish too).
+  const bare = (x) => x.replace(/ \([^)]*\)$/, '');
+  const sectionNames = Object.keys(en).filter((id) => id.startsWith('settings.section.'))
+    .flatMap((id) => [[en[id], es[id]], [bare(en[id]), bare(es[id])]]).filter(([e, sp]) => e !== sp && e.length > 3).map(([e]) => e)
+    .filter((n, i, a) => a.indexOf(n) === i);
+  const englishSectionIn = (table) => Object.entries(table).filter(([id]) => id !== 'settings.language.shared')
+    .flatMap(([id, v]) => sectionNames.filter((n) => new RegExp(`(?:→|\\ben|\\bde|\\bsección)\\s+${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(v)).map((n) => `${id}: ${n}`));
+  check(`slice p29-Q: no Spanish entry names a Settings section in English after "→", "en", "de" or "sección" (${sectionNames.length} English section names checked)`,
+    englishSectionIn(es).length === 0 && sectionNames.includes('Records backup') && sectionNames.includes('Account Abstraction'), englishSectionIn(es).join('; '));
+  check('slice p29-Q: the corrected entries name the sections as es.ts does ("Copia de seguridad de los registros", "Abstracción de cuentas")',
+    es['activity.note.privacy'].includes('(Ajustes → Copia de seguridad de los registros)') && es['settings.section.recordsBackup'] === 'Copia de seguridad de los registros' &&
+      es['upgrade.needsBundler'].includes('(Ajustes → Abstracción de cuentas)') && es['settings.section.aa'].startsWith('Abstracción de cuentas') &&
+      ['settings.dev.testNetworkHint', 'settings.dev.testNetworkHintNoSimple'].every((id) => es[id].includes('La sección Abstracción de cuentas') && !es[id].includes('Account Abstraction')) &&
+      es['settings.customNote.testSmart'].includes('pega una fábrica en Abstracción de cuentas'));
+
+  // The screens that render the moved texts.
+  const screensQ = { contacts: read('src/screens/ContactsScreen.tsx'), app: read('App.tsx'), nfts: read('src/screens/NftsScreen.tsx'), sw: read('src/components/AccountSwitcher.tsx') };
+  const screensOkQ = (s) =>
+    s.contacts.includes("placeholder={tx('For example Alice')}") && s.contacts.includes("placeholder={tx('Paste or type the address')}") &&
+    (s.contacts.match(/fieldLabel\('contact-address', t\('send\.aa\.addressLabel', \{ label: addNetwork\?\.network\.label \?\? '' \}\)\)/g) ?? []).length === 3 &&
+    !s.contacts.includes("network.label ?? ''} address`") && s.contacts.includes("rationale={contactScanRationale(addNetwork?.network.label ?? '')}") &&
+    !s.contacts.includes('englishIndefiniteArticle') &&
+    s.app.includes("<Stack.Screen name=\"Contacts\" component={ContactsScreen} options={{ title: tx('Contacts') }} />") &&
+    s.nfts.includes('lowerFirst(localize(smartAccountAddressLabel(smartInfo)))') && s.nfts.includes('accessibilityLabel={nftTileSpokenLabel(nft, evmChain.caip2, hideAmounts)}') &&
+    s.sw.includes('? { accessibilityLabel: multisigSwitcherA11yLabel(item) }');
+  check('slice p29-Q: the screens render the moved texts through the accessor (the Contacts title, placeholders, caption and scanner sentence, the NFTs intro label, the tile and multisig row labels)',
+    screensOkQ(screensQ));
+
+  // Mutants.
+  caughtP29Q('a p29-Q English entry changed by one character (the plural copies)',
+    fixtureProblems({ ...en, 'nfts.tile.spokenCopies': '{name}, {count} copy' }, FIXTURE).some((x) => x.startsWith('nfts.tile.spokenCopies:')));
+  const esMissingQ = { ...es };
+  delete esMissingQ['contacts.field.pasteOrTypeAddress'];
+  caughtP29Q('a p29-Q Spanish draft missing (the address placeholder)', !P29Q.every((id) => draftOk(en, esMissingQ, id)));
+  caughtP29Q('a p29-Q Spanish template that dropped its placeholder (the multisig row\'s address)',
+    !P29Q.every((id) => draftOk(en, { ...es, 'multisig.switcher.spokenRowLabel': es['multisig.switcher.spokenRowLabel'].replace(', {address}', '') }, id)));
+  caughtP29Q('a loose entry after the p29-Q block', !blockQ(enSrcQ.replace('  // ---- END slice p29-Q ----\n', "  // ---- END slice p29-Q ----\n  'x.loose': 'Loose',\n")));
+  const driftedQ = GOLDEN_Q.cases.find((c) => c.fn === 'multisigSwitcherA11yLabel');
+  caughtP29Q('a module whose English drifted from 95ee0e2 (a golden case one character off)', (await goldenProblems([{ ...driftedQ, out: `${driftedQ.out}x` }], P29Q_MODULES)).length === 1);
+  caughtP29Q('a Spanish case that lost the short address (the multisig row)', !keptQ(driftedQ.out).every((k) => exQ.ms.replace('0x944c…0d38', 'su dirección').includes(k)));
+  caughtP29Q('the multisig row\'s entry no longer holding the visible line (a co-signer word changed)',
+    !reusedOk({ ...en, 'multisig.switcher.spokenRowLabel': en['multisig.switcher.spokenRowLabel'].replace('co-signers', 'cosigners') }));
+  caughtP29Q('insights.ts ageText back on describeAge (the "5 min ago" the pass heard)',
+    !ageTextOk(insSrc.replace(": shownAge(age);", ': describeAge(age);').replace("import { formatMoney,", "import { describeAge } from './prices.ts';\nimport { formatMoney,")));
+  caughtP29Q('a Spanish entry naming "Records backup" again', englishSectionIn({ ...es, 'activity.note.privacy': es['activity.note.privacy'].replace('Copia de seguridad de los registros', 'Records backup') }).length === 1);
+  caughtP29Q('the Contacts name placeholder a bare literal again', !screensOkQ({ ...screensQ, contacts: screensQ.contacts.replace("placeholder={tx('For example Alice')}", 'placeholder="For example Alice"') }));
+  caughtP29Q('the NFTs intro without localize (the "Tu smart account" the pass saw)',
+    !screensOkQ({ ...screensQ, nfts: screensQ.nfts.replace('lowerFirst(localize(smartAccountAddressLabel(smartInfo)))', 'lowerFirst(smartAccountAddressLabel(smartInfo))') }));
+}
+check(`slice p29-Q: at least five mutants of its own, all caught (${P29Q_CAUGHT} of ${P29Q_MUTANTS})`, P29Q_MUTANTS >= 5 && P29Q_CAUGHT === P29Q_MUTANTS);
+
 // Table mutants: the same checks, run on broken copies of the tables.
 {
   const esBroken = { ...es, 'home.token.send': 'Enviar' };
@@ -3846,5 +4092,5 @@ check(`slice p29-P: at least five mutants of its own, all caught (${P29P_CAUGHT}
 check(`at least six mutants, all caught (${mutantsCaught} of ${mutants + 5} including the table mutants)`, mutants + 5 >= 6 && mutantsCaught === mutants + 5);
 check(`phase 23 item 8: at least three mutants of its own, all caught (${ITEM8_CAUGHT} of ${ITEM8_MUTANTS})`, ITEM8_MUTANTS >= 3 && ITEM8_CAUGHT === ITEM8_MUTANTS);
 
-console.log(`\ncheck-i18n: ${passed} passed, ${failed} failed (${mutants + 5 + ITEM8_MUTANTS + THIRD_MUTANTS + FOURTH_MUTANTS + FIFTH_MUTANTS + PERIOD_MUTANTS + SIXTH_MUTANTS + P29K_MUTANTS + P29L_MUTANTS + P29M_MUTANTS + P29N_MUTANTS + P29P_MUTANTS} mutants)`);
+console.log(`\ncheck-i18n: ${passed} passed, ${failed} failed (${mutants + 5 + ITEM8_MUTANTS + THIRD_MUTANTS + FOURTH_MUTANTS + FIFTH_MUTANTS + PERIOD_MUTANTS + SIXTH_MUTANTS + P29K_MUTANTS + P29L_MUTANTS + P29M_MUTANTS + P29N_MUTANTS + P29P_MUTANTS + P29Q_MUTANTS} mutants)`);
 if (failed > 0) process.exit(1);
