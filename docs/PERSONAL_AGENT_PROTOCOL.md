@@ -16,7 +16,8 @@ docs/PERSONAL_AGENT_THREATS.md; three statements of this document that it
 found too strong were corrected the same day (section 1 item 4, shape C in
 section 7, and two rows of section 8). The plan's third step, the
 prototype, was done on 2026-12-19 in three slices, the last of which sent
-test-network transactions (section 9, step 3). This document says what the protocol
+test-network transactions (section 9, step 3). The recommendation that
+closes the evaluation is docs/PERSONAL_AGENT_DECISION.md. This document says what the protocol
 is, where a non-custodial smart-account wallet could meet it, what is not
 yet known, and what the evaluation phase should establish.
 
@@ -1018,8 +1019,12 @@ app.
    component and no real money were involved.*
 4. **The go or no-go document**, with a recommendation per shape, the new
    feature-universe row and, if the result supports it, the outline of a
-   proposal that could be made upstream.
+   proposal that could be made upstream. *Done on 2026-12-19:
+   docs/PERSONAL_AGENT_DECISION.md. The row is proposed there and has not
+   been added to the feature universe.*
 5. **Reported to the Chairperson before anything leaves the project.**
+   *Reported on 2026-12-19 with the decision document. Nothing has left
+   the project.*
 
 ## 10. Decisions needed from the Chairperson
 

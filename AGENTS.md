@@ -239,7 +239,13 @@ merchant; docs/PERSONAL_AGENT_THREATS.md section 7.2), which decides
 whether shape C may go beyond a prototype; and whether to add, outside
 phase 30's plan, a summary and warning for ERC-3009 transfer
 authorisations to the typed-data review (today a generic card with no
-warning; docs/phases/phase-30.md, step p30-3c).
+warning; docs/phases/phase-30.md, step p30-3c). Put on 2026-12-19 with
+the go or no-go document (docs/PERSONAL_AGENT_DECISION.md, section 9):
+whether its three recommendations are accepted; whether anything goes
+upstream, to the Personal Agent Protocol or to x402 (nothing is sent
+until this is answered); which of its four wallet-alone fixes to
+schedule; whether its proposed row 100 is added to the feature universe
+and the leadership page; whether phase 30 closes with the report.
 On hold by the Chairperson: a native Spanish reviewer, the fiat off-ramp
 provider, the disclosure decision.
 Both ENS names expire on 2026-12-22 and are NOT being renewed (the
@@ -343,8 +349,10 @@ The plan (the full wording is section 9 of the document):
    place. DONE on 2026-12-19 (entries p30-3a to p30-3e below).
 4. The go or no-go document, with a recommendation per shape, the new
    feature-universe row and, if the result supports it, the outline of a
-   proposal that could be made upstream.
+   proposal that could be made upstream. DONE on 2026-12-19:
+   docs/PERSONAL_AGENT_DECISION.md.
 5. A report to the Chairperson before anything leaves the project.
+   Reported on 2026-12-19; the answers are awaited (Open decisions).
 
 Completed entries (full records in docs/phases/phase-30.md):
 
@@ -378,3 +386,8 @@ Completed entries (full records in docs/phases/phase-30.md):
   operation with two transfers (the batching gap, live); the enforced
   limits were refused; the owner's direct revoke worked. Receipts carry
   EIP-7708 logs, which x402's text denies. THREATS section 13.
+- p30-4, the go or no-go document (no code): docs/PERSONAL_AGENT_DECISION.md.
+  Shape A: go as a proposal upstream, no app feature yet. Shape B: no-go
+  now, watch. Shape C: no-go beyond the prototype with today's policies.
+  Four fixes the wallet can make alone are listed; none is built. The
+  feature-universe row is proposed there and NOT added.

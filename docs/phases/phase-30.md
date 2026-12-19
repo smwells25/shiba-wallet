@@ -606,3 +606,34 @@ Chairperson before anything leaves the project.
       the sweep's withdrawTo branch; the modes revoke-only and sweep-only
       and the stop for a forbidden operation that is accepted, none of
       which was needed.
+
+- [x] Step p30-4 — THE GO OR NO-GO DOCUMENT (plan step 4; 2026-12-19; no
+      code; written by the CTO).
+      WHAT: docs/PERSONAL_AGENT_DECISION.md. A recommendation for each of
+      the three shapes evaluated, what the evaluation established and
+      what it did not, four weaknesses the wallet can fix alone, a
+      proposed feature-universe row, the outline of a proposal upstream,
+      and six decisions for the Chairperson.
+      THE RECOMMENDATIONS: shape A (the wallet signs approvals), go as a
+      proposal upstream and no feature in the app yet, because the
+      protocol has no format for a signed approval; shape B (the wallet
+      pays for an approved operation), no-go as a feature now and a
+      watch item, because the wallet can already pay and what is missing
+      is a binding the protocol does not define; shape C (a mandate as a
+      session key), no-go beyond the prototype with the policies
+      deployed today, because no deployed policy adds amounts up and the
+      live run showed that the bundler includes a batch.
+      WHAT THE WALLET CAN FIX ALONE (none built; each needs approval): a
+      summary and warning for ERC-3009 transfer authorisations; minimum
+      terms for every ERC-7715 grant; a revoke that cannot be held back;
+      the documents that disagree with the code.
+      NOT DONE ON PURPOSE: the feature-universe row is proposed in the
+      document and has not been added to docs/FEATURE_UNIVERSE.md or to
+      its leadership page, because adding a hundredth feature changes
+      the counts leadership reads and the plan's wording does not say
+      where the row goes. Nothing was sent upstream.
+      HOW IT WAS CHECKED: each statement marked "observed" was compared
+      with the record of the step it cites (p30-3b, p30-3c, p30-3e) and
+      with sections 12 and 13 of the threat analysis; four wordings that
+      went further than the records were corrected before the commit.
+      The recommendations themselves are the CTO's judgement.
