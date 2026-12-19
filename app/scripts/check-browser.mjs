@@ -47,6 +47,7 @@ import vm from 'node:vm';
 import { ethers } from 'ethers';
 import { Siwe } from 'ox';
 import { evmKeyProvider, mnemonicToSeed } from '@shiba-wallet/core';
+import { encodeFunctionCall, toHex } from '@shiba-wallet/chains-evm';
 import {
   BROWSER_CONNECTIONS_KEY,
   BROWSER_SITES,
@@ -95,6 +96,7 @@ import {
 } from '../src/wallet/browser-provider-script.ts';
 import {
   EIP7702_WC_REFUSAL,
+  OWN_ACCOUNT_WC_REFUSAL,
   WC_ERRORS,
   WC_SMART_ACCOUNT_METHODS,
   WC_SUPPORTED_METHODS,
@@ -651,6 +653,25 @@ async function approveHeadSignature() {
   }
   const notice = controller.notices[0]?.text ?? '';
   check('the controller recorded the automatic decline as a notice', notice.includes('eth_sendTransaction') && notice.includes('app.uniswap.org'));
+}
+// ADR D6, slice p31-2: a transaction to the connected account itself, with
+// call data, is refused before the sheet, exactly as over WalletConnect.
+// Before the slice it reached the approval queue as a 'transaction'.
+{
+  const install = toHex(encodeFunctionCall('installModule(uint256,address,bytes)', [
+    { kind: 'uint256', value: 1n }, { kind: 'address', value: ACCOUNT_1.address }, { kind: 'bytes', value: new Uint8Array(0) },
+  ]));
+  const e = await rejection(page.request('eth_sendTransaction', [{ from: ACCOUNT_0.address, to: ACCOUNT_0.address.toLowerCase(), data: install }]));
+  await settle();
+  check('p31-2: a call with data to the connected account itself is refused (5000 → 4001, the own-account sentence), nothing queued',
+    e?.code === 4001 && e.message === OWN_ACCOUNT_WC_REFUSAL && controller.queue.length === 0);
+  const sending = page.request('eth_sendTransaction', [{ from: ACCOUNT_0.address, to: ACCOUNT_0.address, value: '0x1' }]);
+  await settle();
+  const item = controller.queue[0];
+  check('p31-2: …a transfer to oneself with no data still reaches the sheet',
+    item?.type === 'request' && item.parsed.kind === 'transaction' && item.parsed.tx.data.length === 0 && item.parsed.tx.valueWei === 1n);
+  await controller.decline(item.key);
+  check('p31-2: …and is declined with 4001 like any other', (await rejection(sending))?.code === 4001);
 }
 // A plain transaction reaches the queue as a 'transaction' for the sheet.
 {

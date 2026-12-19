@@ -18,15 +18,29 @@
 //   node scripts/check-wc-5792.mjs
 
 import { evmKeyProvider, mnemonicToSeed } from '@shiba-wallet/core';
-import { KERNEL_V3_3, toBytes, toHex, verifyErc6492Signature } from '@shiba-wallet/chains-evm';
+import {
+  KERNEL_PERMISSION_MODULES,
+  KERNEL_RECOVERY_MODULES,
+  KERNEL_V3_3,
+  KERNEL_WEBAUTHN_VALIDATOR,
+  encodeFunctionCall,
+  ownerRotationCalls,
+  toBytes,
+  toHex,
+  verifyErc6492Signature,
+} from '@shiba-wallet/chains-evm';
 import { ethers } from 'ethers';
 import {
   ERC5792_ERRORS,
   ERC5792_VERSION,
+  GUARDIAN_WC_REFUSAL,
   MAX_BATCH_CALLS,
+  OWN_ACCOUNT_MODULES,
+  OWN_ACCOUNT_WC_REFUSAL,
   SIMPLE_ACCOUNT_SIGNING_REFUSAL,
   WC_5792_METHODS,
   WC_SMART_ACCOUNT_METHODS,
+  WC_ERRORS,
   WC_SUPPORTED_METHODS,
   WcRequestRejection,
   approveProposal,
@@ -41,6 +55,7 @@ import {
   parseWcRequest,
   respondApproved,
   saveCallsRecord,
+  touchesOwnAccount,
 } from '../src/wallet/walletconnect.ts';
 import { WcController } from '../src/wallet/wc-controller.ts';
 import { createAaClientFromConfig, prepareAaCalls, sendAa, signHashAsSmartAccount } from '../src/wallet/aa.ts';
@@ -154,6 +169,53 @@ console.log('check-wc-5792: wallet_sendCalls parsing (ERC-5792 2.0.0)');
   check('eth_sendTransaction from the smart account parses (sent as one call later)', tx.kind === 'transaction' && tx.tx.valueWei === 1n);
   check('eth_sendTransaction from the owner on a smart session is refused', rejection(() => parseWcRequest(ev('eth_sendTransaction', [{ from: OWNER_0, to: TARGET }]), SMART, M, smartKernel))?.code === -32602);
   check('wrong-chain envelope on a smart session → 5100', rejection(() => parseWcRequest(ev('wallet_sendCalls', sendCallsParams(), S), SMART, M, smartKernel))?.code === 5100);
+}
+
+// ---------------------------------------------------------------------------
+console.log('check-wc-5792: ADR D6, slice p31-2: no dApp call that changes the account itself');
+// ---------------------------------------------------------------------------
+{
+  // Before slice p31-2 every request below parsed ('transaction' / 'calls')
+  // and reached the approval queue; now each is refused before the sheet.
+  const ev = (method, params) => ({ id: 1, topic: 'T', params: { chainId: M, request: { method, params } } });
+  const smartKernel = { smartAccount: { accountType: 'kernel-v3.3', signsMessages: true } };
+  const ATTACKER = '0x2222222222222222222222222222222222222222';
+  const hex = (sig, args) => toHex(encodeFunctionCall(sig, args));
+  const install = hex('installModule(uint256,address,bytes)', [
+    { kind: 'uint256', value: 1n }, { kind: 'address', value: ATTACKER }, { kind: 'bytes', value: new Uint8Array(0) },
+  ]);
+  // Kernel function signatures as the engine encodes them (kernel-spending.ts, kernel-webauthn.ts).
+  const uninstall = hex('uninstallValidation(bytes21,bytes,bytes)', [
+    { kind: 'fixedBytes', value: new Uint8Array(21) }, { kind: 'bytes', value: new Uint8Array(0) }, { kind: 'bytes', value: new Uint8Array(0) },
+  ]);
+  const changeRoot = hex('changeRootValidator(bytes21,address,bytes,bytes)', [
+    { kind: 'fixedBytes', value: new Uint8Array(21) }, { kind: 'address', value: ATTACKER },
+    { kind: 'bytes', value: new Uint8Array(0) }, { kind: 'bytes', value: new Uint8Array(0) },
+  ]);
+  const own = (r) => r?.code === WC_ERRORS.userRejected.code && r.message === OWN_ACCOUNT_WC_REFUSAL;
+  const viaTx = (to, data, value) => rejection(() => parseWcRequest(ev('eth_sendTransaction', [{ from: SMART, to, data, ...(value ? { value } : {}) }]), SMART, M, smartKernel));
+  const viaCalls = (calls) => rejection(() => parseWcRequest(ev('wallet_sendCalls', sendCallsParams({ calls })), SMART, M, smartKernel));
+  check('eth_sendTransaction to the smart account with installModule data → 5000, own-account sentence', own(viaTx(SMART, install)));
+  check('…with uninstallValidation / changeRootValidator data, in lower case, or with value too → refused the same way',
+    own(viaTx(SMART, uninstall)) && own(viaTx(SMART.toLowerCase(), changeRoot)) && own(viaTx(SMART, install, '0x1')));
+  check('wallet_sendCalls with a call to the smart account carrying data → 5000, own-account sentence', own(viaCalls([{ to: SMART, data: install }])));
+  check('…anywhere in the batch: one such call refuses the whole batch', own(viaCalls([{ to: TARGET, value: '0x1' }, { to: SMART.toLowerCase(), data: uninstall }])));
+  const rotation = ownerRotationCalls(ATTACKER, { account: SMART }).map((c) => ({ to: c.to, data: toHex(c.data) }));
+  check('the wallet\'s own owner-rotation calls (ECDSA validator onUninstall + onInstall), asked by a dApp → refused',
+    rotation.length === 2 && rotation.every((c) => c.to === KERNEL_V3_3.ecdsaValidator) && own(viaCalls(rotation)) && own(viaTx(rotation[1].to, rotation[1].data)));
+  check('a call to the passkey validator or to any session-permission module → refused, whatever the data',
+    own(viaTx(KERNEL_WEBAUTHN_VALIDATOR.address, '0x')) && Object.values(KERNEL_PERMISSION_MODULES).every((m) => own(viaCalls([{ to: m, data: '0x12345678' }]))));
+  check('OWN_ACCOUNT_MODULES is exactly the ECDSA validator, the passkey validator and the permission modules',
+    OWN_ACCOUNT_MODULES.length === 2 + Object.keys(KERNEL_PERMISSION_MODULES).length &&
+      [KERNEL_V3_3.ecdsaValidator, KERNEL_WEBAUTHN_VALIDATOR.address, ...Object.values(KERNEL_PERMISSION_MODULES)].every((m) => OWN_ACCOUNT_MODULES.includes(m)));
+  check('the guardian modules keep their own refusal (checked first)', viaCalls([{ to: KERNEL_RECOVERY_MODULES.recoveryAction, data: '0x12345678' }])?.message === GUARDIAN_WC_REFUSAL);
+  const selfTransfer = parseWcRequest(ev('wallet_sendCalls', sendCallsParams({ calls: [{ to: SMART, value: '0x5' }] })), SMART, M, smartKernel);
+  check('a transfer to the smart account itself with no data stays allowed (batch and transaction)',
+    selfTransfer.kind === 'calls' && selfTransfer.batch.calls[0].valueWei === 5n && viaTx(SMART, '0x', '0x5') === null);
+  check('ordinary calls are untouched (the standard two-call batch still parses)', parseWcRequest(ev('wallet_sendCalls', sendCallsParams()), SMART, M, smartKernel).kind === 'calls');
+  check('touchesOwnAccount: data to the account, any case → true; empty data → false; another target → false',
+    touchesOwnAccount(SMART.toLowerCase(), new Uint8Array([0]), SMART) && !touchesOwnAccount(SMART, new Uint8Array(0), SMART.toLowerCase()) &&
+      !touchesOwnAccount(TARGET, new Uint8Array([1, 2, 3, 4]), SMART));
 }
 
 // ---------------------------------------------------------------------------
@@ -331,6 +393,26 @@ const last = (kit) => kit.calls.respond[kit.calls.respond.length - 1]?.response;
   await ctl2.bindingsReady;
   await kit.fire('session_request', req(11, 'wallet_getCapabilities', [SMART]));
   check('bindings survive a restart (reloaded from storage)', last(kit).result?.['0x1']?.atomic?.status === 'supported');
+}
+
+{
+  // ADR D6, slice p31-2: through the controller on a Kernel session, a
+  // transaction or batch calling the smart account itself is declined
+  // automatically and never queued (before the slice both were queued).
+  const kit = fakeKit(session('T1', M, SMART));
+  const ctl = new WcController(kit, () => ({ address: OWNER_0, activeChain: M }), { bindingStore: memoryStore() });
+  ctl.attach();
+  await ctl.rememberSmartBinding(kernelBinding);
+  const upgrade = toHex(encodeFunctionCall('uninstallModule(uint256,address,bytes)', [
+    { kind: 'uint256', value: 1n }, { kind: 'address', value: KERNEL_V3_3.ecdsaValidator }, { kind: 'bytes', value: new Uint8Array(0) },
+  ]));
+  await kit.fire('session_request', req(60, 'eth_sendTransaction', [{ from: SMART, to: SMART, data: upgrade }]));
+  const a = last(kit);
+  await kit.fire('session_request', req(61, 'wallet_sendCalls', sendCallsParams({ calls: [{ to: TARGET, value: '0x1' }, { to: SMART, data: upgrade }] })));
+  const b = last(kit);
+  check('p31-2: controller: a smart-session transaction and a batch calling the account itself → 5000, nothing queued',
+    a?.error?.code === 5000 && a.error.message === OWN_ACCOUNT_WC_REFUSAL && b?.error?.code === 5000 && b.error.message === OWN_ACCOUNT_WC_REFUSAL &&
+      ctl.getSnapshot().queue.length === 0);
 }
 
 {

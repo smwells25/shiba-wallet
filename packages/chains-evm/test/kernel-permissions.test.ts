@@ -18,12 +18,19 @@ import {
 } from '@shiba-wallet/core';
 import {
   ERC7715_CALLS_PERMISSION_TYPE,
+  ERC7715_EXPIRY_TOO_FAR,
+  ERC7715_FEE_BUDGET_REQUIRED,
+  ERC7715_MAX_EXPIRY_SECONDS,
+  ERC7715_TOKEN_CALL_RULE_REFUSAL,
+  ERC7715_TOKEN_FUNCTIONS,
   Erc7715RequestError,
   KERNEL_ENABLE_TYPE_HASH,
   KERNEL_EXECUTE_SELECTOR,
   KERNEL_PASS_FLAG_SKIP_SIGNATURE,
   KERNEL_PERMISSION_MODULES,
   assertCallsAllowed,
+  assertErc7715MinimumTerms,
+  classifyErc7715TokenCall,
   computePermissionId,
   createSessionKeyAccount,
   encodeCallPolicyData,
@@ -550,6 +557,11 @@ describe('grant validation edge cases (local, no network)', () => {
 describe('ERC-7715 request mapping', () => {
   it('round-trips through the request shape', () => {
     const grant = fullGrant();
+    // Slice p31-2: a dApp's transfer call needs a recipient rule ('equal') or
+    // an amount cap ('lessThanOrEqual'); fullGrant's transfer has only a
+    // 'oneOf' recipient rule (kept: it pins the SDK vectors), so the round
+    // trip adds an amount cap.
+    grant.calls[3]!.rules!.push({ condition: 'lessThanOrEqual', offset: 32, params: [pad32('0x0f4240')] });
     const request = grantToErc7715Request(grant, { chainId: CHAIN_ID, account: ACCOUNT });
     expect(request.chainId).toBe('0xaa36a7');
     expect(request.to).toBe(SESSION_ADDRESS);
@@ -590,6 +602,132 @@ describe('ERC-7715 request mapping', () => {
       grantFromErc7715Request({ ...ok, rules: [...ok.rules!, { type: 'spend-limit', data: {} }] }, opts),
     ).toThrow(/not supported/);
     expect(() => grantFromErc7715Request(ok, { ...opts, now: 1790000600 })).toThrow(/expired/);
+  });
+});
+
+describe('ERC-7715 minimum terms (phase 31 item 2, slice p31-2)', () => {
+  const opts = { chainId: CHAIN_ID, account: ACCOUNT, now: NOW };
+  const RECIPIENT = '0x000000000000000000000000000000000000bEEF';
+  const budget = { gasBudgetWei: 10n ** 16n };
+  const tokenCall = (selector: string, rules: SessionKeyGrant['calls'][number]['rules'] = []) => ({
+    target: TOKEN,
+    selector,
+    valueLimit: 0n,
+    ...(rules.length > 0 ? { rules } : {}),
+  });
+  const ask = (grant: SessionKeyGrant) =>
+    grantFromErc7715Request(JSON.parse(JSON.stringify(grantToErc7715Request(grant, { chainId: CHAIN_ID, account: ACCOUNT }))), opts);
+  const refusal = (grant: SessionKeyGrant): Erc7715RequestError | null => {
+    try {
+      ask(grant);
+      return null;
+    } catch (error) {
+      return error as Erc7715RequestError;
+    }
+  };
+  const base = (): SessionKeyGrant => ({ ...minimalGrant(), ...budget, validUntil: NOW + 600 });
+
+  it('computes each token selector from its signature text (engine selector() and ethers id() agree, pinned)', () => {
+    const pinned: Record<string, string> = {
+      'transfer(address,uint256)': '0xa9059cbb',
+      'transferFrom(address,address,uint256)': '0x23b872dd',
+      'approve(address,uint256)': '0x095ea7b3',
+      'increaseAllowance(address,uint256)': '0x39509351',
+      'setApprovalForAll(address,bool)': '0xa22cb465',
+    };
+    expect(ERC7715_TOKEN_FUNCTIONS.map((f) => f.signature)).toEqual(Object.keys(pinned));
+    for (const f of ERC7715_TOKEN_FUNCTIONS) {
+      expect(f.selector).toBe(pinned[f.signature]);
+      expect(f.selector).toBe(ethersId(f.signature).slice(0, 10));
+    }
+    const offsets = ERC7715_TOKEN_FUNCTIONS.map((f) => [f.counterparty, f.counterpartyOffset, f.amountOffset]);
+    expect(offsets).toEqual([
+      ['recipient', 0, 32],
+      ['recipient', 32, 64],
+      ['spender', 0, 32],
+      ['spender', 0, 32],
+      ['operator', 0, null],
+    ]);
+  });
+
+  it('requires a fee budget', () => {
+    const error = refusal({ ...minimalGrant(), validUntil: NOW + 600 });
+    expect(error).toBeInstanceOf(Erc7715RequestError);
+    expect(error!.reason).toBe('invalid');
+    expect(error!.message).toBe(ERC7715_FEE_BUDGET_REQUIRED);
+    expect(ERC7715_FEE_BUDGET_REQUIRED).toContain('permission.data.gasBudget');
+    expect(BigInt('0x2386f26fc10000')).toBe(10n ** 16n); // the example in the message is 0.01 of the native currency
+    expect(ask(base()).grant.gasBudgetWei).toBe(10n ** 16n);
+  });
+
+  it('refuses an expiry more than 30 days after now, and names the limit', () => {
+    expect(ERC7715_MAX_EXPIRY_SECONDS).toBe(2_592_000);
+    expect(ERC7715_EXPIRY_TOO_FAR).toContain('30 days');
+    expect(ERC7715_EXPIRY_TOO_FAR).toContain('2592000 seconds');
+    expect(ask({ ...base(), validUntil: NOW + ERC7715_MAX_EXPIRY_SECONDS }).grant.validUntil).toBe(NOW + 2_592_000);
+    expect(refusal({ ...base(), validUntil: NOW + ERC7715_MAX_EXPIRY_SECONDS + 1 })?.message).toBe(ERC7715_EXPIRY_TOO_FAR);
+    // The largest 48-bit time, which the engine accepted before (THREATS section 12 item 5).
+    expect(refusal({ ...base(), validUntil: 2 ** 48 - 1 })?.message).toBe(ERC7715_EXPIRY_TOO_FAR);
+  });
+
+  it('refuses a token-moving call with neither a counterparty rule nor an amount cap', () => {
+    for (const f of ERC7715_TOKEN_FUNCTIONS) {
+      const error = refusal({ ...base(), calls: [tokenCall(f.selector)] });
+      expect(error?.reason).toBe('invalid');
+      expect(error?.message).toBe(`calls[0] (${f.signature}): ${ERC7715_TOKEN_CALL_RULE_REFUSAL}`);
+      // Upper-case selector hex is the same function.
+      expect(refusal({ ...base(), calls: [tokenCall('0x' + f.selector.slice(2).toUpperCase())] })?.message).toContain(f.signature);
+    }
+  });
+
+  it('accepts one rule or both, and recognises exactly the forms the subscription template builds', () => {
+    const transfer = ERC7715_TOKEN_FUNCTIONS[0]!.selector;
+    const from = ERC7715_TOKEN_FUNCTIONS[1]!.selector;
+    const forAll = ERC7715_TOKEN_FUNCTIONS[4]!.selector;
+    const to = { condition: 'equal' as const, offset: 0, params: [pad32(RECIPIENT)] };
+    const cap = { condition: 'lessThanOrEqual' as const, offset: 32, params: [pad32('0x0f4240')] };
+    const terms = (c: SessionKeyGrant['calls'][number]) => {
+      const t = classifyErc7715TokenCall(c);
+      return t ? [t.counterpartyFixed, t.amountCapped] : null;
+    };
+    expect(terms(tokenCall(transfer, [to, cap]))).toEqual([true, true]);
+    expect(terms(tokenCall(transfer, [to]))).toEqual([true, false]);
+    expect(terms(tokenCall(transfer, [cap]))).toEqual([false, true]);
+    // transferFrom(from, to, amount): the recipient is argument 1, the amount argument 2.
+    expect(terms(tokenCall(from, [{ ...to, offset: 32 }, { ...cap, offset: 64 }]))).toEqual([true, true]);
+    expect(terms(tokenCall(from, [to, cap]))).toEqual([false, false]);
+    // setApprovalForAll has no amount: the operator rule is the most it can have.
+    expect(terms(tokenCall(forAll, [to]))).toEqual([true, false]);
+    // Not classified, so no rule: oneOf on the recipient, lessThan or equal on
+    // the amount, a word that is not an address.
+    expect(terms(tokenCall(transfer, [{ condition: 'oneOf', offset: 0, params: [pad32(RECIPIENT), pad32(FIXED)] }]))).toEqual([false, false]);
+    expect(terms(tokenCall(transfer, [{ ...cap, condition: 'lessThan' }]))).toEqual([false, false]);
+    expect(terms(tokenCall(transfer, [{ ...cap, condition: 'equal' }]))).toEqual([false, false]);
+    expect(terms(tokenCall(transfer, [{ ...to, params: ['0x' + 'ff'.repeat(32)] }]))).toEqual([false, false]);
+    // Not a token-moving call at all.
+    expect(classifyErc7715TokenCall({ target: FIXED, selector: null, valueLimit: 1n })).toBeNull();
+    expect(classifyErc7715TokenCall(tokenCall('0x12345678'))).toBeNull();
+    for (const rules of [[to, cap], [to], [cap]]) {
+      expect(ask({ ...base(), calls: [tokenCall(transfer, rules)] }).grant.calls).toHaveLength(1);
+    }
+    expect(ask({ ...base(), calls: [tokenCall(forAll, [to])] }).grant.calls).toHaveLength(1);
+    expect(refusal({ ...base(), calls: [tokenCall(forAll, [cap])] })?.message).toContain('setApprovalForAll(address,bool)');
+  });
+
+  it('needs no rule for a plain native transfer to a fixed target, or for other functions', () => {
+    expect(ask({ ...base(), calls: [{ target: FIXED, selector: null, valueLimit: 10n ** 15n }] }).grant.calls).toHaveLength(1);
+    expect(ask({ ...base(), calls: [tokenCall('0x12345678')] }).grant.calls).toHaveLength(1);
+  });
+
+  it('runs after the engine\'s own grant validation, and skips the expiry rule when now is null', () => {
+    // An expired window still gets the engine's own message first.
+    expect(() => grantFromErc7715Request(grantToErc7715Request(minimalGrant(), { chainId: CHAIN_ID }), { ...opts, now: 1790000600 })).toThrow(/expired/);
+    expect(() => assertErc7715MinimumTerms({ ...base(), validUntil: 2 ** 48 - 1 }, { now: null })).not.toThrow();
+    expect(() => assertErc7715MinimumTerms({ ...minimalGrant() }, { now: null })).toThrow(ERC7715_FEE_BUDGET_REQUIRED);
+  });
+
+  it('leaves the templates and the manual path alone (validateSessionKeyGrant has no new rule)', () => {
+    expect(() => validateSessionKeyGrant({ ...minimalGrant(), validUntil: 2 ** 48 - 1, calls: [tokenCall(ERC7715_TOKEN_FUNCTIONS[0]!.selector)] }, { account: ACCOUNT, now: NOW })).not.toThrow();
   });
 });
 

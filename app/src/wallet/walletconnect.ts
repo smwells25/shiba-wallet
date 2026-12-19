@@ -13,8 +13,11 @@ import type { DerivedAccount } from '@shiba-wallet/core';
 import {
   ERC7715_CALLS_PERMISSION_TYPE,
   Erc7715RequestError,
+  KERNEL_PERMISSION_MODULES,
   KERNEL_RECOVERY_MODULES,
   KERNEL_RECOVERY_SELECTOR,
+  KERNEL_V3_3,
+  KERNEL_WEBAUTHN_VALIDATOR,
   WEIGHTED_ECDSA_VALIDATOR_NAME,
   grantFromErc7715Request,
   toBytes,
@@ -1259,6 +1262,67 @@ export function isGuardianTypedData(domain: TypedDataDomain): boolean {
   return typeof vc === 'string' && vc.toLowerCase() === KERNEL_RECOVERY_MODULES.weightedEcdsaValidator.toLowerCase();
 }
 
+/**
+ * ADR D6, slice p31-2 (2026-12-19): a dApp never gets a call that changes
+ * the account itself. Kernel v3.3's management functions (installModule,
+ * uninstallModule, installValidations, uninstallValidation,
+ * changeRootValidator, invalidateNonce, upgradeTo, and execute itself) admit
+ * a call whose sender is the account, and a call the account makes to its
+ * own address has exactly that sender: "self-calls pass
+ * onlyEntryPointOrSelfOrRoot" (@shiba-wallet/chains-evm kernel-webauthn.ts,
+ * the "Rights and ADR D1" comment; kernel-permissions.ts
+ * validateSessionKeyGrant, the self-call rule; kernel-spending.ts, header,
+ * reason 2). Before this slice nothing on the WalletConnect or in-app
+ * browser path refused such a request: it reached the approval sheet, and
+ * the user's confirmation would have run it with the account's own
+ * authority. Refused here, before the sheet:
+ *  - a call whose target is the account the connection is bound to (the
+ *    smart account on a smart-account connection; the signing account on a
+ *    regular-account connection, which matters when that account carries
+ *    delegated code under EIP-7702) when it carries any call data. A call to
+ *    the account itself with empty data is a transfer to oneself and stays
+ *    allowed;
+ *  - any call to a module that holds the account's own security settings
+ *    in its storage. For the ECDSA validator that holds the owner
+ *    (KERNEL_V3_3.ecdsaValidator) this is established in the repository:
+ *    the wallet's own owner rotation is two plain calls from the account to
+ *    that validator, onUninstall("") then onInstall(newOwner)
+ *    (kernel-recovery.ts ownerRotationCalls), so a dApp batch of the same
+ *    two calls would hand the account to an owner the dApp chose without
+ *    ever naming the account as a target. For the passkey validator
+ *    (KERNEL_WEBAUTHN_VALIDATOR) and the session-permission modules
+ *    (KERNEL_PERMISSION_MODULES) what such a call could change is NOT
+ *    established in the repository; they are refused as a precaution,
+ *    because no dApp has a reason to call them from the user's account. The
+ *    guardian modules have their own refusal (GUARDIAN_WC_REFUSAL), checked
+ *    first.
+ * The comparison ignores letter case. Used by parseWcRequest
+ * (eth_sendTransaction) and parseSendCalls (every call of a batch); the
+ * in-app browser's requests reach the same parsers through WcController.
+ */
+export const OWN_ACCOUNT_WC_REFUSAL =
+  'This wallet refused the request: it asks your account to run a function on itself, or calls a part ' +
+  'of the account that decides who controls it. Such a call could change the account’s security ' +
+  'settings or give control of the account to someone else, so the wallet never accepts one from a ' +
+  'dApp. Nothing was signed.';
+
+/** The modules refused by touchesOwnAccount whatever the data (see OWN_ACCOUNT_WC_REFUSAL). */
+export const OWN_ACCOUNT_MODULES: readonly string[] = [
+  KERNEL_V3_3.ecdsaValidator,
+  KERNEL_WEBAUTHN_VALIDATOR.address,
+  ...Object.values(KERNEL_PERMISSION_MODULES),
+];
+
+/**
+ * True when a dApp-requested call targets the bound `account` itself with
+ * any call data, or targets one of OWN_ACCOUNT_MODULES.
+ */
+export function touchesOwnAccount(to: string, data: Uint8Array, account: string): boolean {
+  const lower = to.toLowerCase();
+  if (lower === account.toLowerCase() && data.length > 0) return true;
+  return OWN_ACCOUNT_MODULES.some((m) => m.toLowerCase() === lower);
+}
+
 /** True when a transaction-like object asks for an EIP-7702 set-code transaction. */
 export function requestsEip7702Authorization(tx: Record<string, unknown>): boolean {
   if ('authorizationList' in tx && tx.authorizationList !== undefined) return true;
@@ -1498,6 +1562,9 @@ export function parseWcRequest(
     }
     if (touchesGuardianModules(validated.normalized, data)) {
       throw new WcRequestRejection(WC_ERRORS.userRejected.code, GUARDIAN_WC_REFUSAL);
+    }
+    if (touchesOwnAccount(validated.normalized, data, walletAddress)) {
+      throw new WcRequestRejection(WC_ERRORS.userRejected.code, OWN_ACCOUNT_WC_REFUSAL);
     }
     // dApp-supplied gas/gasPrice/maxFeePerGas/nonce are deliberately
     // ignored: the app re-quotes through its own machinery (endpoint
@@ -2484,6 +2551,9 @@ export function parseSendCalls(
     }
     if (touchesGuardianModules(validated.normalized, data)) {
       throw new WcRequestRejection(WC_ERRORS.userRejected.code, GUARDIAN_WC_REFUSAL);
+    }
+    if (touchesOwnAccount(validated.normalized, data, boundAddress)) {
+      throw new WcRequestRejection(WC_ERRORS.userRejected.code, OWN_ACCOUNT_WC_REFUSAL);
     }
     return { to: validated.normalized, valueWei, data };
   });

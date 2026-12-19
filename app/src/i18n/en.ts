@@ -3987,4 +3987,11 @@ export const en = {
   'nfts.tile.spokenCopies': '{name}, {count} copies',
   'multisig.switcher.spokenRowLabel': '{name}, multi-signature account on {network}: operations need co-signers; Ethereum networks only, {address}',
   // ---- END slice p29-Q ----
+  // ---- BEGIN phase 31 item 2, slice p31-2: the review lines of a grant a dApp requests through ERC-7715 (sessions.ts erc7715ReviewWarnings)
+  'wc.perm.totalNotLimited': 'This grant does not limit the total amount. Each cap applies to one call only, and whoever holds the session key can put several allowed calls into one operation, each up to its cap. Until the session ends, it can move everything this account holds that the allowed calls can reach.',
+  'wc.perm.counterpartyOnly': 'Allowed call {n} ({fn}) fixes who receives or may spend the tokens, but no rule caps the amount: each call may move or approve any amount of the token.',
+  'wc.perm.amountOnly': 'Allowed call {n} ({fn}) caps the amount, but no rule fixes who receives or may spend the tokens: each call may send or approve up to the cap to any address.',
+  'wc.perm.operatorOnly': 'Allowed call {n} ({fn}) fixes the operator, but the function has no amount to cap: that operator may be given control of every NFT this account holds in the collection.',
+  'wc.perm.largeFeeBudget': 'The fee budget of {amount} {symbol} is large: it is more than {limit} {symbol}, what ten of this wallet’s own recurring swaps would be given for fees at the network fee quoted for this install. Whoever holds the session key may spend all of it on network fees, paid from this account.',
+  // ---- END phase 31 item 2, slice p31-2 ----
 } as const;

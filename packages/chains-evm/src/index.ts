@@ -353,6 +353,11 @@ export { signHashForSmartAccount } from './account-signatures.js';
 export type { SmartAccountSignature } from './account-signatures.js';
 export {
   ERC7715_CALLS_PERMISSION_TYPE,
+  ERC7715_EXPIRY_TOO_FAR,
+  ERC7715_FEE_BUDGET_REQUIRED,
+  ERC7715_MAX_EXPIRY_SECONDS,
+  ERC7715_TOKEN_CALL_RULE_REFUSAL,
+  ERC7715_TOKEN_FUNCTIONS,
   Erc7715RequestError,
   KERNEL_ENABLE_TYPE_HASH,
   KERNEL_EXECUTE_SELECTOR,
@@ -365,6 +370,8 @@ export {
   KERNEL_VALIDATION_MODE_ENABLE,
   KERNEL_VALIDATION_TYPE_PERMISSION,
   assertCallsAllowed,
+  assertErc7715MinimumTerms,
+  classifyErc7715TokenCall,
   computePermissionId,
   createSessionKeyAccount,
   encodeCallPolicyData,
@@ -396,6 +403,8 @@ export {
 } from './kernel-permissions.js';
 export type {
   Erc7715PermissionRequest,
+  Erc7715TokenCallTerms,
+  Erc7715TokenFunction,
   GrantValidationOptions,
   KernelPermission,
   KernelPermissionInstall,

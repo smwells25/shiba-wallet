@@ -25507,7 +25507,12 @@
   "aa.lanes.wrongWay",
   "aa.lanes.wrongPlace",
   "aa.lanes.takesDroppedPlace",
-  "aa.lanes.baseUnits"
+  "aa.lanes.baseUnits",
+  "wc.perm.totalNotLimited",
+  "wc.perm.counterpartyOnly",
+  "wc.perm.amountOnly",
+  "wc.perm.operatorOnly",
+  "wc.perm.largeFeeBudget"
  ],
  "changed": {
   "activity.note.privacy": {

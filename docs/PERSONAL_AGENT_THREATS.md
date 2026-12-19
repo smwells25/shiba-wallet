@@ -1258,6 +1258,18 @@ prototype depends on the Chairperson's reading of requirement 1 (section
    transaction or call batch calling the account itself (for example a
    module-install function) was found in `parseWcRequest` or
    `parseSendCalls`; whether one exists elsewhere was not established.
+   *Settled on 2026-12-19 (phase 31, slice p31-2):* at commit 2cf1eae
+   none existed: an offline probe showed such requests parsed and queued
+   for the approval sheet, over WalletConnect and from the in-app browser
+   alike. `touchesOwnAccount` in `walletconnect.ts` now refuses, in both
+   parsers and with `OWN_ACCOUNT_WC_REFUSAL`, any call with calldata to
+   the connected account and any call to its validator and permission
+   modules (`OWN_ACCOUNT_MODULES`); a plain transfer of value to itself
+   is still allowed. The module list matters because the account's owner
+   can be replaced without calling the account: the wallet's own owner
+   rotation (`ownerRotationCalls`, `kernel-recovery.ts`) is two calls to
+   the ECDSA validator. The details, and what was not established, are in
+   D6's dated note.
 4. **THREAT_MODEL T-35 is behind the records.** Its residual risk says
    "GasPolicy, RateLimitPolicy and parameter rules not run live". The
    phase 12 record in `docs/HISTORY.md` shows, live on Sepolia on

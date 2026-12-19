@@ -7,6 +7,8 @@ import {
   SmartAccountClient,
   assertCallsAllowed,
   assertDcaSwap,
+  assertErc7715MinimumTerms,
+  classifyErc7715TokenCall,
   dcaTermsMatchGrant,
   kernelDcaSpec,
   parseDcaTerms,
@@ -1985,6 +1987,12 @@ export const KERNEL_SESSION_RESPONSE_KEY = 'shiba-wallet:kernelPermission';
 /**
  * Narrows a dApp's grant when it allowed adjustment (isAdjustmentAllowed
  * true): calls can be dropped and the expiry shortened, never widened.
+ * Dropping calls keeps each remaining call with its own rules, and the fee
+ * budget is kept, so narrowing cannot break the engine's minimum terms for
+ * a dApp's grant; the result is still checked against them
+ * (assertErc7715MinimumTerms, slice p31-2), without the expiry rule, which
+ * the original passed when it was requested and which a shorter expiry
+ * cannot break.
  */
 export function narrowGrant(
   original: SessionKeyGrant,
@@ -1994,7 +2002,74 @@ export function narrowGrant(
   const calls = original.calls.filter((_, i) => options.keep[i]);
   if (calls.length === 0) throw new Error('Keep at least one allowed call, or decline the request.');
   if (options.validUntil > original.validUntil) throw new Error('The expiry can only be shortened.');
-  return { ...original, calls, validUntil: options.validUntil };
+  const narrowed = { ...original, calls, validUntil: options.validUntil };
+  assertErc7715MinimumTerms(narrowed, { now: null });
+  return narrowed;
+}
+
+/**
+ * Slice p31-2: the fee budget above which the review of a dApp's grant
+ * warns, in gas: the budget is compared with this many gas units at the fee
+ * per gas the install was quoted at. 36,000,000 is what the scheduled
+ * templates' default would give ten recurring swaps: defaultFeeBudgetWei
+ * (./subscriptions.ts) is operations × the gas allowance of one operation ×
+ * the fee × 2, and the larger of the two allowances is DCA_SWAP_GAS_ALLOWANCE
+ * (./dca.ts, 1,800,000 gas), so 10 × 1,800,000 × 2. The number ten is a
+ * judgement. Measured in gas, not in wei, because the templates' defaults
+ * follow the fee: the test networks' fees recorded in this repository range
+ * from about 58 wei per gas (docs/PERSONAL_AGENT_THREATS.md section 13 item
+ * 4) to about 2.31 gwei (dca.ts, DCA_SWAP_GAS_ALLOWANCE's comment), so no
+ * fixed amount in wei would mean the same thing on both days.
+ */
+export const ERC7715_FEE_BUDGET_WARNING_GAS = 36_000_000n;
+
+/**
+ * The lines the review of a grant requested by a dApp (ERC-7715) adds below
+ * the grant itself, in this order (slice p31-2):
+ *  - always: the grant does not limit the total amount (the Chairperson's
+ *    decision on requirement 1, AGENTS.md "Key decisions": the wallet says
+ *    on screen what a grant does not limit). Each cap applies to one call,
+ *    and one operation may hold several allowed calls, each up to its cap
+ *    (docs/PERSONAL_AGENT_THREATS.md sections 7.5 and 12 item 1);
+ *  - for each allowed token-moving call that has only one of the two rules
+ *    the engine recognises (classifyErc7715TokenCall), what the missing rule
+ *    leaves open; a call with neither never gets here, because the engine
+ *    refuses the request;
+ *  - when the fee per gas is known and the fee budget is above
+ *    ERC7715_FEE_BUDGET_WARNING_GAS at that fee, that the budget is large.
+ * Not for the manual form or the scheduled templates, which have their own
+ * reviews.
+ */
+export function erc7715ReviewWarnings(
+  grant: SessionKeyGrant,
+  context: { symbol: string; maxFeePerGas: bigint | null },
+): string[] {
+  const lines = [t('wc.perm.totalNotLimited')];
+  grant.calls.forEach((call, i) => {
+    const terms = classifyErc7715TokenCall(call);
+    if (!terms || (terms.counterpartyFixed && terms.amountCapped)) return;
+    const params = { n: i + 1, fn: terms.fn.signature };
+    if (terms.fn.amountOffset === null) {
+      if (terms.counterpartyFixed) lines.push(t('wc.perm.operatorOnly', params));
+    } else if (terms.counterpartyFixed) {
+      lines.push(t('wc.perm.counterpartyOnly', params));
+    } else if (terms.amountCapped) {
+      lines.push(t('wc.perm.amountOnly', params));
+    }
+  });
+  if (context.maxFeePerGas !== null && context.maxFeePerGas > 0n && grant.gasBudgetWei !== undefined) {
+    const limit = ERC7715_FEE_BUDGET_WARNING_GAS * context.maxFeePerGas;
+    if (grant.gasBudgetWei > limit) {
+      lines.push(
+        t('wc.perm.largeFeeBudget', {
+          amount: formatUnits(grant.gasBudgetWei, 18, 18),
+          limit: formatUnits(limit, 18, 18),
+          symbol: context.symbol,
+        }),
+      );
+    }
+  }
+  return lines;
 }
 
 /**

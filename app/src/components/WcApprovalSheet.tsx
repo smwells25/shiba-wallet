@@ -54,6 +54,7 @@ import {
   SESSIONS_AUDIT_NOTE,
   SESSIONS_INSTALL_MODE_NOTE,
   SESSION_EXPIRY_PRESETS,
+  erc7715ReviewWarnings,
   narrowGrant,
   prepareSessionInstall,
 } from '../wallet/sessions';
@@ -1613,6 +1614,15 @@ function PermissionRequestBody({
         sessionKeyHolder={dappName}
         permissionId={ready ? `0x${[...ready.install.permissionId].map((b) => b.toString(16).padStart(2, '0')).join('')}` : null}
       />
+      {/* Slice p31-2: what a dApp's grant does not limit (always the total
+          amount), recomputed for the narrowed grant; the fee-budget line
+          needs the install's quoted fee per gas. */}
+      {erc7715ReviewWarnings(grant, {
+        symbol: evmChain.displaySymbol,
+        maxFeePerGas: ready ? ready.quote.maxFeePerGas : null,
+      }).map((line) => (
+        <WarningBox key={line}>{line}</WarningBox>
+      ))}
       {parsed.isAdjustmentAllowed ? (
         <>
           <Text accessibilityLabel={tx('Narrow this grant (optional)')} style={[styles.fieldLabel, { color: theme.textMuted }]}><T>Narrow this grant (optional)</T></Text>

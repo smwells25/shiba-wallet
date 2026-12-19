@@ -29,11 +29,12 @@
 // ("abandon ... about"), whose addresses are public knowledge.
 
 import { evmKeyProvider, mnemonicToSeed } from '@shiba-wallet/core';
-import { toEthSignedMessageHash, toHex } from '@shiba-wallet/chains-evm';
+import { encodeFunctionCall, toEthSignedMessageHash, toHex } from '@shiba-wallet/chains-evm';
 import {
   ethers,
 } from 'ethers';
 import {
+  OWN_ACCOUNT_WC_REFUSAL,
   WC_ERRORS,
   WC_SIGNING_METHODS,
   WC_SUPPORTED_CHAINS,
@@ -574,6 +575,35 @@ console.log('check-wc: request routing — eth_sendTransaction mapping');
     async () => parseWcRequest(event({ to, value: '0xzz' }), ADDRESS),
     'unreadable value',
   );
+
+  // ADR D6, slice p31-2: on a regular-account connection, a call with data
+  // to the signing account itself (which runs delegated code when the
+  // account is upgraded with EIP-7702) is refused; before the slice it
+  // parsed as an ordinary 'transaction'. A transfer to oneself with no data
+  // stays allowed.
+  const selfData = toHex(encodeFunctionCall('installModule(uint256,address,bytes)', [
+    { kind: 'uint256', value: 1n }, { kind: 'address', value: to }, { kind: 'bytes', value: new Uint8Array(0) },
+  ]));
+  const selfRefusal = (() => {
+    try {
+      parseWcRequest(event({ from: ADDRESS, to: ADDRESS.toLowerCase(), data: selfData }), ADDRESS);
+      return null;
+    } catch (e) {
+      return e instanceof WcRequestRejection ? e : null;
+    }
+  })();
+  check('p31-2: EOA connection: data to the account itself refused with 5000 and the own-account sentence (any letter case)',
+    selfRefusal?.code === WC_ERRORS.userRejected.code && selfRefusal.message === OWN_ACCOUNT_WC_REFUSAL);
+  await checkRejects(
+    'p31-2: …also with the geth-style input alias',
+    async () => parseWcRequest(event({ to: ADDRESS, input: '0x00' }), ADDRESS),
+    'run a function on itself',
+  );
+  const selfTransfer = parseWcRequest(event({ from: ADDRESS, to: ADDRESS, value: '0x1' }), ADDRESS);
+  check('p31-2: …a transfer to oneself with empty data still parses', selfTransfer.kind === 'transaction' && selfTransfer.tx.data.length === 0 && selfTransfer.tx.valueWei === 1n);
+  check('p31-2: …and "0x" data counts as empty', parseWcRequest(event({ to: ADDRESS, data: '0x' }), ADDRESS).kind === 'transaction');
+  check('p31-2: the sentence says what was refused, why, and that nothing was signed',
+    /run a function on itself/.test(OWN_ACCOUNT_WC_REFUSAL) && /control of the account/.test(OWN_ACCOUNT_WC_REFUSAL) && OWN_ACCOUNT_WC_REFUSAL.endsWith('Nothing was signed.'));
 }
 
 console.log('check-wc: eth_sendTransaction end-to-end (fake fetch, real machinery)');
@@ -1183,6 +1213,21 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
   check('proposal summary flags nothing required (all optional) yet decision refuses', ctl.getSnapshot().head?.summary.unsupportedRequired.length === 0);
   await ctl.decline('p:701');
   check('declining an unservable proposal sends 5100 with the mode sentence', kit.calls.reject[0]?.reason?.code === 5100 && kit.calls.reject[0].reason.message.includes('Sepolia test mode'));
+}
+
+{
+  // ADR D6, slice p31-2: through the controller, a call with data to the
+  // session's own account is declined automatically and never queued.
+  const kit = fakeKit(session('T1', M));
+  const ctl = new WcController(kit, () => ({ address: ADDRESS, activeChain: M }));
+  ctl.attach();
+  await kit.fire('session_request', req(70, 'eth_sendTransaction', [{ from: ADDRESS, to: ADDRESS, data: '0xa9059cbb' + '00'.repeat(64) }]));
+  const answer = kit.calls.respond[0]?.response;
+  check('p31-2: controller: EOA self-call declined 5000 with the own-account sentence, not queued, user told',
+    answer?.error?.code === 5000 && answer.error.message === OWN_ACCOUNT_WC_REFUSAL && ctl.getSnapshot().queue.length === 0 &&
+      ctl.getSnapshot().notices.length === 1);
+  await kit.fire('session_request', req(71, 'eth_sendTransaction', [{ from: ADDRESS, to: ADDRESS, value: '0x1' }]));
+  check('p31-2: controller: a transfer to oneself with no data is queued for the sheet', ctl.getSnapshot().queue[0]?.parsed?.kind === 'transaction');
 }
 
 console.log('check-wc: WalletConnect Verify (verifyContext, threat-model N-06)');

@@ -26,6 +26,10 @@ import { evmKeyProvider, mnemonicToSeed } from '@shiba-wallet/core';
 import {
   ENTRYPOINT_V07,
   ERC7715_CALLS_PERMISSION_TYPE,
+  ERC7715_EXPIRY_TOO_FAR,
+  ERC7715_FEE_BUDGET_REQUIRED,
+  ERC7715_MAX_EXPIRY_SECONDS,
+  ERC7715_TOKEN_CALL_RULE_REFUSAL,
   KERNEL_PERMISSION_MODULES,
   KERNEL_V3_3,
   encodePermissionInstall,
@@ -42,7 +46,10 @@ import {
 import { ethers } from 'ethers';
 import { addAaOperationSentListener, createAaClient, prepareAaCalls, sendAa } from '../src/wallet/aa.ts';
 import { sessionOperationKind } from '../src/wallet/sessions.ts';
+import { DCA_SWAP_GAS_ALLOWANCE } from '../src/wallet/dca.ts';
+import { defaultFeeBudgetWei } from '../src/wallet/subscriptions.ts';
 import {
+  ERC7715_FEE_BUDGET_WARNING_GAS,
   ERC7715_LIMITATION_NOTE,
   KERNEL_SESSION_RESPONSE_KEY,
   SESSIONS_KEY,
@@ -81,6 +88,7 @@ import {
   SESSIONS_AUDIT_NOTE,
   SESSION_UNREACHABLE_TITLE,
   describeSessionError,
+  erc7715ReviewWarnings,
   isNodeEndpointFailure,
   markNodeErrors,
   sessionStatusText,
@@ -707,9 +715,25 @@ const event = (id, method, params, chainId = M, topic = 'T1') => ({ id, topic, p
   const dappKey = ethers.Wallet.createRandom();
   const dappGrant = {
     sessionKey: dappKey.address,
-    calls: [{ target: RECIPIENT, selector: null, valueLimit: 10n ** 14n }, { target: OWNER_0, selector: '0xa9059cbb', valueLimit: 0n }],
+    calls: [
+      { target: RECIPIENT, selector: null, valueLimit: 10n ** 14n },
+      // Phase 31 item 2 (slice p31-2): a token-moving call needs a rule, so this
+      // transfer fixes its recipient and caps its amount, as the subscription
+      // template does (subscriptions.ts subscriptionAllowedCall).
+      {
+        target: OWNER_0,
+        selector: '0xa9059cbb',
+        valueLimit: 0n,
+        rules: [
+          { condition: 'equal', offset: 0, params: [pad32(RECIPIENT)] },
+          { condition: 'lessThanOrEqual', offset: 32, params: [word(1_000_000n)] },
+        ],
+      },
+    ],
     validAfter: 0,
     validUntil: NOW + 900,
+    // Phase 31 item 2 (slice p31-2): a dApp's grant must carry a fee budget.
+    gasBudgetWei: 10n ** 16n,
   };
   const request = grantToErc7715Request(dappGrant, { chainId: CHAIN_ID, account: ACCOUNT, isAdjustmentAllowed: false });
   const parsed = parseWcRequest(event(1, 'wallet_requestExecutionPermissions', [request]), ACCOUNT, M, kernelSmart);
@@ -788,6 +812,107 @@ const event = (id, method, params, chainId = M, topic = 'T1') => ({ id, topic, p
 }
 
 // ---------------------------------------------------------------------------
+console.log('check-sessions: minimum terms of a dApp grant and its review lines (phase 31 item 2, slice p31-2)');
+// ---------------------------------------------------------------------------
+{
+  const kernelSmart = { smartAccount: { accountType: 'kernel-v3.3', signsMessages: true } };
+  const event = (id, method, params) => ({ id, topic: 'T1', params: { chainId: M, request: { method, params } } });
+  const rej = (fn) => {
+    try {
+      fn();
+      return null;
+    } catch (e) {
+      return e instanceof WcRequestRejection ? e : { code: 'not-a-rejection', message: e.message };
+    }
+  };
+  const TOKEN = OWNER_0;
+  const TRANSFER = sel('transfer(address,uint256)');
+  const APPROVE = sel('approve(address,uint256)');
+  const SET_ALL = sel('setApprovalForAll(address,bool)');
+  const toRecipient = { condition: 'equal', offset: 0, params: [pad32(RECIPIENT)] };
+  const capAt32 = { condition: 'lessThanOrEqual', offset: 32, params: [word(1_000_000n)] };
+  const base = {
+    sessionKey: ethers.Wallet.createRandom().address,
+    calls: [{ target: RECIPIENT, selector: null, valueLimit: 10n ** 14n }],
+    validAfter: 0,
+    validUntil: NOW + 900,
+    gasBudgetWei: 10n ** 16n,
+  };
+  const ask = (grant, id) => parseWcRequest(event(id, 'wallet_requestExecutionPermissions', [grantToErc7715Request(grant, { chainId: CHAIN_ID, account: ACCOUNT, isAdjustmentAllowed: true })]), ACCOUNT, M, kernelSmart);
+
+  check('a grant with a fee budget, a short expiry and a plain native transfer is accepted', ask(base, 1).kind === 'permissions');
+  const { gasBudgetWei: _omit, ...noBudget } = base;
+  const budgetRej = rej(() => ask(noBudget, 2));
+  check('no fee budget → -32602 with the engine’s exact sentence', budgetRej?.code === -32602 && budgetRej.message === ERC7715_FEE_BUDGET_REQUIRED, budgetRej?.message);
+  check('the sentence tells the dApp which field to set', /permission\.data\.gasBudget/.test(ERC7715_FEE_BUDGET_REQUIRED));
+  check('the longest expiry is 30 days', ERC7715_MAX_EXPIRY_SECONDS === 2_592_000);
+  // Thirty days is counted from the parse time; 60 seconds of slack keeps the
+  // accepted case clear of a slow run.
+  check('an expiry just inside 30 days is accepted', ask({ ...base, validUntil: NOW + ERC7715_MAX_EXPIRY_SECONDS - 60 }, 3).kind === 'permissions');
+  const farRej = rej(() => ask({ ...base, validUntil: NOW + ERC7715_MAX_EXPIRY_SECONDS + 60 }, 4));
+  check('an expiry beyond 30 days → -32602 with the engine’s exact sentence', farRej?.code === -32602 && farRej.message === ERC7715_EXPIRY_TOO_FAR, farRej?.message);
+  const bare = rej(() => ask({ ...base, calls: [...base.calls, { target: TOKEN, selector: TRANSFER, valueLimit: 0n }] }, 5));
+  check('a transfer with no rule → -32602 naming the call and the function',
+    bare?.code === -32602 && bare.message.includes(ERC7715_TOKEN_CALL_RULE_REFUSAL) && bare.message.includes('calls[1] (transfer(address,uint256))'), bare?.message);
+  const bareApprove = rej(() => ask({ ...base, calls: [{ target: TOKEN, selector: APPROVE, valueLimit: 0n }] }, 6));
+  check('an approve with no rule → -32602', bareApprove?.code === -32602 && bareApprove.message.includes(ERC7715_TOKEN_CALL_RULE_REFUSAL));
+
+  // The review lines.
+  const TOTAL = 'This grant does not limit the total amount. Each cap applies to one call only, and whoever holds the session key can put several allowed calls into one operation, each up to its cap. Until the session ends, it can move everything this account holds that the allowed calls can reach.';
+  const ctx = { symbol: 'ETH', maxFeePerGas: null };
+  const plain = erc7715ReviewWarnings(base, ctx);
+  check('the review always says the total amount is not limited (exact English pinned)', plain.length === 1 && plain[0] === TOTAL, JSON.stringify(plain));
+  const both = erc7715ReviewWarnings({ ...base, calls: [{ target: TOKEN, selector: TRANSFER, valueLimit: 0n, rules: [toRecipient, capAt32] }] }, ctx);
+  check('a transfer with both rules adds no line of its own', both.length === 1 && both[0] === TOTAL);
+  const onlyTo = erc7715ReviewWarnings({ ...base, calls: [base.calls[0], { target: TOKEN, selector: TRANSFER, valueLimit: 0n, rules: [toRecipient] }] }, ctx);
+  check('recipient rule only → the amount is not capped, call 2 named',
+    onlyTo.length === 2 && onlyTo[0] === TOTAL && onlyTo[1] === 'Allowed call 2 (transfer(address,uint256)) fixes who receives or may spend the tokens, but no rule caps the amount: each call may move or approve any amount of the token.', onlyTo[1]);
+  const onlyCap = erc7715ReviewWarnings({ ...base, calls: [{ target: TOKEN, selector: APPROVE, valueLimit: 0n, rules: [capAt32] }] }, ctx);
+  check('amount cap only → anyone may receive, call 1 named',
+    onlyCap.length === 2 && onlyCap[1] === 'Allowed call 1 (approve(address,uint256)) caps the amount, but no rule fixes who receives or may spend the tokens: each call may send or approve up to the cap to any address.', onlyCap[1]);
+  const operator = erc7715ReviewWarnings({ ...base, calls: [{ target: TOKEN, selector: SET_ALL, valueLimit: 0n, rules: [toRecipient] }] }, ctx);
+  check('setApprovalForAll with its operator fixed → the operator line',
+    operator.length === 2 && operator[1].startsWith('Allowed call 1 (setApprovalForAll(address,bool)) fixes the operator'), operator[1]);
+  check('the operator rule is enough for setApprovalForAll at the parser', ask({ ...base, calls: [{ target: TOKEN, selector: SET_ALL, valueLimit: 0n, rules: [toRecipient] }] }, 7).kind === 'permissions');
+
+  // The fee-budget threshold, in gas at the quoted fee.
+  check('the warning threshold is ten recurring swaps’ default budget in gas (10 × DCA_SWAP_GAS_ALLOWANCE × 2)',
+    ERC7715_FEE_BUDGET_WARNING_GAS === 10n * DCA_SWAP_GAS_ALLOWANCE * 2n && ERC7715_FEE_BUDGET_WARNING_GAS === 36_000_000n &&
+      ERC7715_FEE_BUDGET_WARNING_GAS * 7n === defaultFeeBudgetWei(10, 7n, DCA_SWAP_GAS_ALLOWANCE));
+  const fee = 1_000_000_000n;
+  const atLimit = erc7715ReviewWarnings({ ...base, gasBudgetWei: ERC7715_FEE_BUDGET_WARNING_GAS * fee }, { symbol: 'ETH', maxFeePerGas: fee });
+  const overLimit = erc7715ReviewWarnings({ ...base, gasBudgetWei: ERC7715_FEE_BUDGET_WARNING_GAS * fee + 1n }, { symbol: 'ETH', maxFeePerGas: fee });
+  check('a budget equal to the threshold adds no warning', atLimit.length === 1);
+  check('a budget one wei above it warns, with both amounts and the symbol',
+    overLimit.length === 2 && overLimit[1].startsWith('The fee budget of 0.036000000000000001 ETH is large: it is more than 0.036 ETH,'), overLimit[1]);
+  check('no warning while the fee is not quoted yet (nothing to compare)',
+    erc7715ReviewWarnings({ ...base, gasBudgetWei: 10n ** 30n }, { symbol: 'ETH', maxFeePerGas: null }).length === 1 &&
+      erc7715ReviewWarnings({ ...base, gasBudgetWei: 10n ** 30n }, { symbol: 'ETH', maxFeePerGas: 0n }).length === 1);
+
+  // The rules hold under narrowing.
+  const twoCalls = { ...base, calls: [{ target: TOKEN, selector: TRANSFER, valueLimit: 0n, rules: [toRecipient, capAt32] }, { target: TOKEN, selector: APPROVE, valueLimit: 0n, rules: [toRecipient] }] };
+  const parsedTwo = ask(twoCalls, 8);
+  check('a grant with one fully ruled and one half-ruled token call is accepted', parsedTwo.kind === 'permissions' && parsedTwo.grant.calls.length === 2);
+  const kept = narrowGrant(parsedTwo.grant, { keep: [false, true], validUntil: NOW + 600 });
+  const keptLines = erc7715ReviewWarnings(kept, ctx);
+  check('narrowing keeps the check and the review follows the narrowed calls', kept.calls.length === 1 && keptLines.length === 2 && keptLines[1].startsWith('Allowed call 1 (approve(address,uint256)) fixes who receives'), keptLines[1]);
+  const { gasBudgetWei: _o2, ...unbudgeted } = parsedTwo.grant;
+  const narrowRej = await caught(() => narrowGrant(unbudgeted, { keep: [true, true], validUntil: NOW + 600 }));
+  check('narrowGrant refuses a grant without a fee budget (the minimum terms are checked again)', narrowRej?.message === ERC7715_FEE_BUDGET_REQUIRED, narrowRej?.message);
+  const unruled = { ...parsedTwo.grant, calls: [{ target: TOKEN, selector: TRANSFER, valueLimit: 0n }] };
+  check('narrowGrant refuses a token call with neither rule', ((await caught(() => narrowGrant(unruled, { keep: [true], validUntil: NOW + 600 })))?.message ?? '').includes(ERC7715_TOKEN_CALL_RULE_REFUSAL));
+
+  // Where the lines are shown.
+  const sheet = readFileSync(new URL('../src/components/WcApprovalSheet.tsx', import.meta.url), 'utf8');
+  const body = sheet.slice(sheet.indexOf('function PermissionRequestBody('));
+  const bodyEnd = body.indexOf('\nfunction ', 1);
+  check('the dApp permission review renders erc7715ReviewWarnings in WarningBoxes',
+    (bodyEnd > 0 ? body.slice(0, bodyEnd) : body).includes('erc7715ReviewWarnings(grant,') && /<WarningBox key=\{line\}>\{line\}<\/WarningBox>/.test(body));
+  const views = readFileSync(new URL('../src/components/SessionGrantViews.tsx', import.meta.url), 'utf8');
+  check('the shared GrantReview (manual grants, templates) is not changed to show them', !views.includes('erc7715ReviewWarnings') && !views.includes('wc.perm.totalNotLimited'));
+}
+
+// ---------------------------------------------------------------------------
 console.log('check-sessions: controller routing');
 // ---------------------------------------------------------------------------
 {
@@ -817,7 +942,7 @@ console.log('check-sessions: controller routing');
   });
   const last = (kit) => kit.calls.respond[kit.calls.respond.length - 1]?.response;
   const request = grantToErc7715Request(
-    { sessionKey: ethers.Wallet.createRandom().address, calls: [{ target: RECIPIENT, selector: null, valueLimit: 1n }], validAfter: 0, validUntil: NOW + 600 },
+    { sessionKey: ethers.Wallet.createRandom().address, calls: [{ target: RECIPIENT, selector: null, valueLimit: 1n }], validAfter: 0, validUntil: NOW + 600, gasBudgetWei: 10n ** 16n },
     { chainId: CHAIN_ID },
   );
 

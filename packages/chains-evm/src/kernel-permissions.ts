@@ -1407,7 +1407,164 @@ export function grantFromErc7715Request(
   } catch (error) {
     throw invalid((error as Error).message);
   }
+  assertErc7715MinimumTerms(grant, { now: options.now ?? Math.floor(Date.now() / 1000) });
   return { grant, isAdjustmentAllowed: permission.isAdjustmentAllowed === true };
+}
+
+// ---------------------------------------------------------------------------
+// Minimum terms for a grant a dApp requests (phase 31 item 2, slice p31-2)
+// ---------------------------------------------------------------------------
+
+/**
+ * Wallet policy for every grant requested through ERC-7715, and only for
+ * those: the manual grant form and the subscription, recurring-payment and
+ * recurring-swap templates keep their own rules (kernel-subscription.ts
+ * validateSubscription, kernel-dca.ts validateDcaTerms). Each rule closes a
+ * gap that docs/PERSONAL_AGENT_THREATS.md section 12 item 5 showed in
+ * simulation: the engine accepted a request for a token transfer with no
+ * rule on the recipient or the amount, no fee budget, and an expiry as far
+ * ahead as the largest 48-bit time.
+ *
+ *  1. A fee budget is required. Without GasPolicy, "a key holder who bundles
+ *     its own operations could set a high fee and collect the difference
+ *     from the subscriber's ETH (the account pays the bundler's
+ *     beneficiary)" (kernel-subscription.ts, header), which section 12 item 4
+ *     of the same document confirmed in simulation.
+ *  2. The expiry is at most ERC7715_MAX_EXPIRY_SECONDS after now.
+ *  3. An allowed call to one of ERC7715_TOKEN_FUNCTIONS needs a rule that
+ *     fixes its counterparty or a rule that caps its amount, or both
+ *     (classifyErc7715TokenCall says which rules are recognised). A call
+ *     with no selector (a plain transfer of the native currency) to a fixed
+ *     target is already bound to that recipient and to the cap on the value
+ *     of one call, and needs no rule.
+ * The app's review warns about what these rules still allow (a call with
+ * only one of the two rules, a large fee budget, and in every case that no
+ * grant limits the total amount): app/src/wallet/sessions.ts.
+ */
+
+/**
+ * The longest expiry a dApp may request: 30 days after now. The CTO's
+ * choice for phase 31 (slice p31-2); it may change.
+ */
+export const ERC7715_MAX_EXPIRY_SECONDS = 30 * 24 * 60 * 60;
+
+export const ERC7715_FEE_BUDGET_REQUIRED =
+  'This wallet grants a session only with a fee budget. Set permission.data.gasBudget to the most the ' +
+  'session’s operations may spend on network fees in total, in wei, as a hex quantity (for example ' +
+  '"0x2386f26fc10000" for 0.01 of the native currency). Without a budget, whoever holds the session key ' +
+  'could spend the account’s native currency on fees.';
+
+export const ERC7715_EXPIRY_TOO_FAR =
+  `This wallet grants a session for at most ${ERC7715_MAX_EXPIRY_SECONDS / 86_400} days. Set the expiry ` +
+  `rule’s timestamp to no more than ${ERC7715_MAX_EXPIRY_SECONDS} seconds ` +
+  `(${ERC7715_MAX_EXPIRY_SECONDS / 86_400} days) after now, and ask for a new session when it ends.`;
+
+/** The fixed part of the refusal for a token-moving call without rules (preceded by the call and its function). */
+export const ERC7715_TOKEN_CALL_RULE_REFUSAL =
+  'a session that may move or approve tokens needs a rule on this call: one that fixes the recipient, ' +
+  'spender or operator (condition "equal" on that argument), or one that caps the amount (condition ' +
+  '"lessThanOrEqual" on the amount argument). This call has neither.';
+
+export interface Erc7715TokenFunction {
+  /** The function's signature text; the selector is computed from it. */
+  signature: string;
+  /** keccak256(signature)[0:4], through the engine's selector(). */
+  selector: string;
+  /** What the fixed argument is: who receives the tokens, may spend them, or may move them. */
+  counterparty: 'recipient' | 'spender' | 'operator';
+  /** Byte offset of that argument after the selector (argument i of a static-argument function is at 32 * i, see SessionParamRule.offset). */
+  counterpartyOffset: number;
+  /** Byte offset of the amount argument, or null when the function has none (setApprovalForAll). */
+  amountOffset: number | null;
+}
+
+function tokenFunction(
+  signature: string,
+  counterparty: Erc7715TokenFunction['counterparty'],
+  counterpartyOffset: number,
+  amountOffset: number | null,
+): Erc7715TokenFunction {
+  return { signature, selector: toHex(abiSelector(signature)), counterparty, counterpartyOffset, amountOffset };
+}
+
+/**
+ * The token-moving functions rule 3 applies to. ERC-20: transfer(to,
+ * amount), transferFrom(from, to, amount), approve(spender, amount),
+ * increaseAllowance(spender, addedValue); NFTs: setApprovalForAll(operator,
+ * approved), which has no amount. The signatures are those the engine
+ * already decodes (activity-decode.ts ACTIVITY_SIGNATURES), except
+ * increaseAllowance, which is not in the engine elsewhere. approve and
+ * transferFrom share their selectors with ERC-721's, where the last
+ * argument is a token id instead of an amount (activity-decode.ts
+ * DecodedCall: "ERC-20 allowance or ERC-721 single-token approval (same
+ * selector)", and transfer-from's amountOrId): a grant does not say which
+ * standard its target follows, so for an NFT target the "amount" rule
+ * limits the token id instead.
+ */
+export const ERC7715_TOKEN_FUNCTIONS: readonly Erc7715TokenFunction[] = [
+  tokenFunction('transfer(address,uint256)', 'recipient', 0, 32),
+  tokenFunction('transferFrom(address,address,uint256)', 'recipient', 32, 64),
+  tokenFunction('approve(address,uint256)', 'spender', 0, 32),
+  tokenFunction('increaseAllowance(address,uint256)', 'spender', 0, 32),
+  tokenFunction('setApprovalForAll(address,bool)', 'operator', 0, null),
+];
+
+export interface Erc7715TokenCallTerms {
+  fn: Erc7715TokenFunction;
+  /** A rule fixes the counterparty to one address. */
+  counterpartyFixed: boolean;
+  /** A rule caps the amount. Always false for a function without an amount. */
+  amountCapped: boolean;
+}
+
+/**
+ * Which of rule 3's two rules an allowed call carries, or null when its
+ * selector is not one of ERC7715_TOKEN_FUNCTIONS (a call with no selector
+ * included). Recognised are exactly the two forms the subscription template
+ * builds (kernel-subscription.ts subscriptionAllowedCall): the counterparty
+ * fixed by condition 'equal' at that argument's offset with one 32-byte
+ * word holding an address (its first 12 bytes zero), and the amount capped
+ * by condition 'lessThanOrEqual' at the amount's offset. Any other rule
+ * ('oneOf' on the recipient, 'lessThan' or 'equal' on the amount, a rule at
+ * another offset) is not classified and counts as no rule.
+ */
+export function classifyErc7715TokenCall(call: SessionAllowedCall): Erc7715TokenCallTerms | null {
+  if (call.selector === null) return null;
+  const sel = call.selector.toLowerCase();
+  const fn = ERC7715_TOKEN_FUNCTIONS.find((f) => f.selector === sel);
+  if (!fn) return null;
+  const rules = call.rules ?? [];
+  const counterpartyFixed = rules.some(
+    (r) =>
+      r.condition === 'equal' &&
+      r.offset === fn.counterpartyOffset &&
+      r.params.length === 1 &&
+      /^0x0{24}[0-9a-fA-F]{40}$/.test(r.params[0]!),
+  );
+  const amountCapped =
+    fn.amountOffset !== null &&
+    rules.some((r) => r.condition === 'lessThanOrEqual' && r.offset === fn.amountOffset && r.params.length === 1);
+  return { fn, counterpartyFixed, amountCapped };
+}
+
+/**
+ * Throws Erc7715RequestError ('invalid') when a grant breaks a minimum term
+ * (see the comment above ERC7715_MAX_EXPIRY_SECONDS). `now` null skips the
+ * expiry rule, for a grant that was already checked when it was requested
+ * and has since only been narrowed (app/src/wallet/sessions.ts narrowGrant).
+ */
+export function assertErc7715MinimumTerms(grant: SessionKeyGrant, options: { now: number | null }): void {
+  const invalid = (m: string) => new Erc7715RequestError(m, 'invalid');
+  if (options.now !== null && grant.validUntil > options.now + ERC7715_MAX_EXPIRY_SECONDS) {
+    throw invalid(ERC7715_EXPIRY_TOO_FAR);
+  }
+  if (grant.gasBudgetWei === undefined) throw invalid(ERC7715_FEE_BUDGET_REQUIRED);
+  grant.calls.forEach((call, i) => {
+    const terms = classifyErc7715TokenCall(call);
+    if (terms && !terms.counterpartyFixed && !terms.amountCapped) {
+      throw invalid(`calls[${i}] (${terms.fn.signature}): ${ERC7715_TOKEN_CALL_RULE_REFUSAL}`);
+    }
+  });
 }
 
 // ---------------------------------------------------------------------------

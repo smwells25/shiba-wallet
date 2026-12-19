@@ -3981,4 +3981,11 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   'nfts.tile.spokenCopies': '{name}, {count} copias',
   'multisig.switcher.spokenRowLabel': '{name}, cuenta de firma múltiple en {network}: las operaciones necesitan cofirmantes; solo redes de Ethereum, {address}',
   // ---- END slice p29-Q ----
+  // ---- BEGIN phase 31 item 2, slice p31-2: the review lines of a grant a dApp requests through ERC-7715 (sessions.ts erc7715ReviewWarnings)
+  'wc.perm.totalNotLimited': 'Esta concesión no limita el importe total. Cada límite se aplica a una sola llamada, y quien tenga la clave de sesión puede poner varias llamadas permitidas en una misma operación, cada una hasta su límite. Hasta que termine la sesión, puede mover todo lo que esta cuenta tenga y que las llamadas permitidas alcancen.',
+  'wc.perm.counterpartyOnly': 'La llamada permitida {n} ({fn}) fija quién recibe o puede gastar los tokens, pero ninguna regla limita el importe: cada llamada puede mover o aprobar cualquier importe del token.',
+  'wc.perm.amountOnly': 'La llamada permitida {n} ({fn}) limita el importe, pero ninguna regla fija quién recibe o puede gastar los tokens: cada llamada puede enviar o aprobar hasta el límite a cualquier dirección.',
+  'wc.perm.operatorOnly': 'La llamada permitida {n} ({fn}) fija el operador, pero la función no tiene un importe que limitar: a ese operador se le puede dar el control de todos los NFT que esta cuenta tenga en la colección.',
+  'wc.perm.largeFeeBudget': 'El presupuesto de comisiones de {amount} {symbol} es grande: supera {limit} {symbol}, lo que recibirían para comisiones diez de los intercambios recurrentes de esta billetera con la comisión de red cotizada para esta instalación. Quien tenga la clave de sesión puede gastarlo todo en comisiones de red, pagadas desde esta cuenta.',
+  // ---- END phase 31 item 2, slice p31-2 ----
 };
