@@ -1527,3 +1527,106 @@ Further decisions of the Chairperson on 2026-12-18:
       be English still, by decision or for size: the four groups above,
       stored and shared texts, error messages, the units "test ETH", "test
       SOL" and "test BTC".
+
+- [x] Pass p29-emu3 — THE SPANISH RE-CHECK AND THE KEYBOARD FIX WITH THE
+      COMMITTED CODE (2026-12-19, about 06:33 to 07:42 local time; one
+      Opus driver; the app at 421352f in Expo Go on the AVD "shiba", the
+      real wallet, Ethereum Sepolia; no code change; one live operation;
+      evidence in the scratchpad folder p29-emu3, 284 files, the dumps and
+      logs masked). The CTO moved Metro's worktree to 421352f before the
+      pass (the engine packages are unchanged since cd6f99f). Metro's log
+      showed only a one-module bundle after the app was opened again, so
+      the log does not establish a full rebuild; the new code on the
+      device is established by its texts. WHAT THE CTO CHECKED ITSELF: the
+      input method, the keyguard state and Metro after the pass; in the
+      kept dumps the Spanish Approvals header, the English "min ago", the
+      English "Records backup" and the English Contacts header and
+      placeholder; from a public RPC, that lane 0's next sequence went
+      from 53 to 54. The rest is the driver's report.
+
+      THE SPANISH LIST OF p29-emu2, ITEM BY ITEM. NOW SPANISH: 1 (all
+      eight headers, none clipped: "Aprobaciones de tokens", "Herencia
+      (demostración)", "NFT", "Alertas de precio", "Portafolio", "Resumen
+      de riesgos", "Apps conectadas", "Apps (redes de prueba)"), 4 (the
+      Dogecoin endpoint note), 5 (the passkey notice, in Settings), 7 (the
+      token paymaster hint), 8 (the Review: "Envías 0.00001 test ETH" and
+      "Esta transacción va a una cuenta normal sin código de contrato en
+      esta red (0x…)."), 9 (the note label; its paragraph is Spanish with
+      one English name inside, below), 12 (the presets and the fee and
+      cost notes of both forms), 13 (the four Inheritance warnings), 14
+      (the multisig refusal, alone and appended), 15 (Staking, with the
+      six buttons; Lido's quotes and source title English, on purpose), 16
+      (the provider card's three bodies), 17 (Apps: the warning, the
+      descriptions and reasons), 18 (the upgrade explanation), 19 (the
+      NFTs intro and "Imagen SVG no mostrada"), 20 (the Price alerts
+      caption and placeholder), 21 (Portfolio throughout), 22 (the Tokens
+      intro), and the WalletConnect sentence in Settings ("…Arbitrum
+      Sepolia, Hoodi o OP Sepolia mientras…"). PARTLY: 6 (the switcher's
+      watch-only row, list hint and scroll hint are Spanish; the multisig
+      rows' spoken label is English), 10 (the export note is Spanish; the
+      row sentences are English, as left), 11 (the card statuses are
+      Spanish; the record summaries "Lets 0x… take up to … every 2 minutes
+      until …" and "… every 2 minutes to 0x…" are English, left on purpose
+      as texts kept with records). STILL ENGLISH AS LEFT: 2, 3, 23, the
+      Bridge's measured summary and transfer lines, "Actualizar el estado
+      de Subscription to 0x…". NOT REACHED: "unknown address", "Multi-
+      signature accounts have no key of their own: …", two session
+      statuses, Rocket Pool, the CCTP card, the Passkey screen itself.
+
+      ENGLISH THAT WAS NEITHER LEFT ON PURPOSE NOR FIXED (slice p29-Q
+      takes these up): 1. The Contacts screen: the header "Contacts" (the
+      route has no title), the placeholders "For example Alice" and "Paste
+      or type the address", the label "Ethereum Sepolia address". 2. Risk
+      overview: an English age inside a Spanish line ("…leída 5 min
+      ago."). 3. The NFT tile's spoken label ("…, 1 copy"). 4. The
+      multisig rows' spoken label in the switcher. 5. In the Spanish
+      privacy paragraph, "(Ajustes → Records backup)", where the section
+      is "Copia de seguridad de los registros". 6. The NFTs intro says "Tu
+      smart account" where the rest of the app says "cuenta inteligente".
+      NOTED ONLY: «Pending on this phone» quoted as a name in Spanish
+      sentences (es.ts does so in twelve entries); the endpoint's own
+      error text inside a Spanish sentence. BROKEN SPANISH: none (no raw
+      id, unfilled placeholder, "undefined", "null" or doubled
+      punctuation). LAYOUT: nothing clipped, truncated or overlapping in
+      the screenshots looked at (the eight headers, Send with the
+      placeholder "0x… o ENS" now whole, a Review, Staking's buttons, a
+      Bridge card, the switcher, Home, Approvals, Contacts); eight other
+      screenshots were looked at for their headers only. STALE LANGUAGE:
+      Home, which stays mounted under Settings, showed the new language at
+      once after a switch, both ways; session cards and risk lines open
+      during a switch were not tested.
+
+      THE LIVE SEND (0.00001 test ETH to Burn from the smart account,
+      operation 0xe2eebf02…, transaction 0xf1d8f798…, recorded on video):
+      the two lines BEFORE the device prompt, missed by p29-emu2, were
+      seen in Spanish: "Comprobando la estimación de gas del bundler antes
+      de pedirte la aprobación. Puede tardar hasta medio minuto; no se ha
+      firmado nada." and "Haciendo las últimas comprobaciones y esperando
+      después tu aprobación en este dispositivo; no se ha firmado nada.";
+      then the English device prompt (on purpose), "Aprobado. Preparando
+      tu clave de firma; puede tardar varios segundos. Todavía no se ha
+      firmado nada." for about 20 s, "Firmando y enviando al bundler…",
+      "Empaquetando… esperando el recibo de la UserOperation.", and the
+      result view with "Nota (privada, solo en este teléfono)".
+
+      THE KEYBOARD FIX OF p29-O WITH THE COMMITTED CODE (Gboard, nothing
+      typed or saved, each form opened twice because the defect was a
+      race): the focused field was fully visible in all twelve
+      measurements. Settings "New account name" [63,1257][1017,1366] and
+      Tokens the same, Contacts' address field [63,1256][736,1366], Wallet
+      handle [42,1243][1038,1366] and Recover an account
+      [63,1253][1017,1366], each above a banner top of 1408; Price alerts
+      [102,1388][978,1503] and [102,1367][978,1482] above a banner top of
+      1524. Positions are from the dumps; one screenshot was looked at.
+      NOT VERIFIED, as before: a development or release build, a real
+      phone, another keyboard.
+
+      THE DRIVER'S SLIPS AND DEVIATIONS: 88 slow swipes through Settings
+      to reach the WalletConnect sentence, past the endpoint and indexer
+      sections with no field focused and stopping before the Developer
+      header; two focus taps that hit a label; one Navigate up that
+      returned to Send; two forms opened and cancelled; Approvals and Risk
+      overview each ran their reads. END STATE, re-read by the driver and
+      in part by the CTO: language System (English), auto-lock 1 min,
+      screen protection off, Home, Account 1, Ethereum Sepolia, the input
+      method ADBKeyboard, the emulator, caffeinate and Metro running.

@@ -427,13 +427,19 @@ Completed entries (full records in docs/phases/phase-29.md):
   size: the " (watch-only)" suffix and multisig shape labels, the Activity
   row sentences, network-failure titles, two engine-built Bridge texts.
 
+- p29-emu3, the Spanish re-check and the keyboard fix on the emulator,
+  2026-12-19, no code, one live send: 18 of the 22 groups now Spanish,
+  the other four as left; the field visible in 12 of 12 keyboard
+  measurements; both pre-prompt lines seen in Spanish. Six small
+  leftovers (Contacts, an English age, two spoken labels): slice p29-Q.
+
 Decided by the Chairperson on 2026-12-18 for item 2: the "earlier
 operation still waiting" guard first and on its own; parallel sends on
 the Send screen only; a cap of four waiting operations per account; no
 on-phone queue and no paid cancel in the first version.
 
-Still to do in this phase: one short emulator pass (p29-emu3) to see
-slices p29-N, p29-O and p29-P; item 6.
+Still to do in this phase: slice p29-Q (six small Spanish leftovers of
+pass p29-emu3, verified offline only); item 6.
 Open for the CTO's proposal to the Chairperson: a notice on every
 smart-account confirm, not only Send, when the operation takes a dropped
 one's place.
