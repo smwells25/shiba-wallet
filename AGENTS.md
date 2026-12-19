@@ -391,13 +391,18 @@ Completed entries (full records in docs/phases/phase-29.md):
   sentences built in wallet modules, security warnings among them, are
   still English (slice p29-M). Unverified: on a device; all Spanish.
 
+- p29-M, item 5, third part, commit 3782ddc: the screen-only warnings and
+  status lines built in wallet modules (guardian and heir exposure,
+  takeover, Approvals notes, proof refusals, price-alert lines; 63 ids,
+  3,585 in all). App 12,976 across 71 suites. Open: a short list of
+  module sentences and the 55 pinned literals are still English.
+
 Decided by the Chairperson on 2026-12-18 for item 2: the "earlier
 operation still waiting" guard first and on its own; parallel sends on
 the Send screen only; a cap of four waiting operations per account; no
 on-phone queue and no paid cancel in the first version.
 
-Still to do in this phase: the last part of item 5 (slice p29-M, the
-sentences built in wallet modules); one
+Still to do in this phase: one
 Android emulator pass for everything not yet seen on a device; item 6.
 Open for the CTO's proposal to the Chairperson: a notice on every
 smart-account confirm, not only Send, when the operation takes a dropped

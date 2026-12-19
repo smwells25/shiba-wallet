@@ -878,3 +878,69 @@ Further decisions of the Chairperson on 2026-12-18:
       recovery); "Review the request for null" is possible in Approve a
       recovery if the account is null. NOT VERIFIED: anything on a
       device; every Spanish string is an unreviewed draft.
+
+- [x] Slice p29-M — ITEM 5, THE SPANISH SWEEP, THIRD PART, commit 3782ddc
+      (built by an Opus subagent in a worktree at 2598fe4; patch id
+      489b97e0…, re-applied by the CTO on 2598fe4 in the verify worktree:
+      apply exit 0, 19 files, two new, none under packages/; engine 1,469,
+      app 12,976 across 71 suites, which is 12,940 plus 36, all in
+      check-i18n, 315 to 351). WHAT IT IS: the sentences that wallet
+      modules build and return, which the coverage scan cannot see; some
+      are security warnings that stood in English on Spanish screens.
+      MOVED THROUGH THE TABLES (63 new ids, 3,585 in all; one block after
+      the p29-L block; five older ids reused): describeGuardianExposure
+      and proposalStatusText, now in the new module
+      app/src/wallet/recovery-text.ts, which recovery.ts re-exports (the
+      existing check that recovery.ts imports no accessor still holds, so
+      what that module stores and shares stays English);
+      describeHeirExposure, takeoverCoverageText, takeoverStatusText and
+      the takeover check's watch-list note (inheritance.ts); the notes of
+      the Approvals screen (the indexer note, the spam-collection note,
+      the first-page note, the unloaded-list note, the test-token note);
+      the refusal reasons of screenProofChallenge (proof.ts);
+      passkeyStatusText; permissionIdAtStartNote; the part captions of
+      multi-part QR codes (coldSignQrPartCaption, coldAaQrPartCaption;
+      never a payload); alertRuleText and alertStateText for the Price
+      alerts screen; the wallet's own two detail sentences of a network
+      failure through the new describeNetworkFailureShown (an endpoint's
+      own error text and the technical line stay exactly as returned).
+      LEFT ENGLISH ON PURPOSE, each because its text leaves the screen:
+      firedAlertText (PriceAlertMonitor.tsx stores it in the inbox; it now
+      uses a private English rule text and a check proves it stays
+      English while Spanish is active), proofVerifyNote (formatProofText
+      puts it into the shared proof text), staleNoteFor (the gains CSV
+      and an English spoken label use it). BYTE IDENTITY: a golden file,
+      app/scripts/fixtures/i18n-p29m-golden.json, holds 97 cases across
+      14 functions recorded from the modules at 2598fe4 and replayed
+      against the new ones. ONE OLDER CHECK TOUCHED: mutant m6 of
+      check-price-alerts.mjs has a new anchor (the wording it swaps moved
+      into the table); its assertion is unchanged. REVIEWED BY THE CTO:
+      the patch id and counts; the diffs of endpoint-probe.ts,
+      connectivity.ts, price-alerts.ts, cold-signing.ts and cold-aa.ts;
+      that every caller of alertRuleText is the Price alerts screen and
+      its remove confirm, and that a proposal's text is screen state
+      only; the English and Spanish of the exposure, takeover and
+      proof-refusal warnings side by side as the builder listed them (no
+      condition or negation found missing; not a native speaker's
+      review). STILL ENGLISH, FOUND BY THIS SLICE AND NOT DONE: on the
+      Approvals screen refusedNote (a warning that some approvals are NOT
+      shown), scannedRangeNote, nothingToCheckNote, approvalsScopeNote
+      and alternateSearchNote; addAlert's created.note;
+      coldSignQrProgressLine and coldSignQrPagedNote; one sentence in
+      DcaViews.tsx; the title of a network failure (callers pass an
+      English noun phrase); module error messages; the 55 literals that
+      older suites pin. ALSO OPEN: a proposal's text, the takeover notes
+      and the Approvals notes are computed when they load, so after a
+      language switch they keep the old language until the next refresh;
+      an English grammar defect kept byte-identical ("1 collection …
+      were not checked"). NOT VERIFIED: anything on a device; every
+      Spanish string is an unreviewed draft, and the security warnings
+      above all need the native reviewer, who is on hold.
+
+      ITEM 5 AS A WHOLE (p29-K, p29-L, p29-M): 1,138 new ids (354, 721,
+      63); the tables went from 2,447 to 3,585 ids; the screen-literal
+      inventory went from 1,773 unmigrated literals to an allow-list of
+      122, none of them "not migrated"; the standing scan fails the
+      runner on a new unmigrated literal in app/src/screens or
+      app/src/components. The scan does not see module-built sentences,
+      so the list of those above is kept by hand.
