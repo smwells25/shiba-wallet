@@ -280,3 +280,120 @@ Chairperson before anything leaves the project.
       asked for an absolute one (kept); two temporary probe files made
       and deleted.
 
+- [x] Step p30-3c — THE PROTOTYPE, SECOND SLICE: SHAPES B AND C BY
+      SIMULATION (plan step 3; 2026-12-19; read-only on Ethereum Sepolia,
+      nothing sent, no funds, no bundler, no key other than the public
+      test phrase and keys made in memory).
+      WHAT: scripts/prototypes/personal-agent/payment-and-mandate.mjs
+      (2,010 lines) and a second section in the prototype's README. The
+      script simulates, with eth_simulateV1 against Sepolia's real
+      EntryPoint v0.7, Kernel v3.3, ZeroDev's permission modules and
+      Circle's USDC, the undeployed Kernel account of the public test
+      phrase with balances set by state overrides, the technique of
+      scripts/testnet/subscription-keeper.mjs's dry run. Part B: a
+      payment by the smart account, x402's transaction-proof method, an
+      ERC-3009 authorisation signed by the smart account, a double
+      payment. Part C: a grant for a key the agent made itself, each
+      on-chain limit, the batch measured, the fee budget and who chooses
+      the fee, the session key trying to sign for the account, the two
+      ways to revoke, a grant with no rules. It quotes x402's
+      specification from two files fetched for reading at the commit the
+      project had pinned (.local/p30/third-party/x402, git-ignored; no
+      code from it is run) and checks every quotation against the files
+      at run time. Built by one subagent (Opus) in a worktree; patch id
+      14aea1901abf. Not part of npm test.
+      VERIFIED BY THE CTO in a clean worktree at 2dd3510: the same patch
+      id; the script run again live, 53 of 53 expectations met, 112
+      simulations, 30 of 30 quotations found; the code of the ERC-3009
+      case read (the signature comes from the engine's
+      signHashForSmartAccount, the caller is an unrelated address, the
+      balances are read before and after); the offline runner without
+      the bundle step ALL GREEN, engine 1,469, app 13,086 across 71
+      suites. The figures below are those of the CTO's run.
+      RESULTS, PART B: (B1) One owner-signed operation deployed the
+      account and paid 1.5 USDC; the company's evidence is one Transfer
+      log, which names no operation; to find it a company needs the
+      bundle's transaction hash or a log search by token and payee. (B2)
+      x402's transaction-proof method has the payer sign, after the
+      transfer is on the chain, a canonical JSON object of eight text
+      members that includes the transaction's hash; the script's
+      encoding reproduced the specification's own test vector. Signed as
+      the account, the signature is 86 bytes, does not recover to the
+      payer, and is accepted through isValidSignature once the account
+      is deployed. What a bundler-submitted payment has trouble with:
+      the method exists only in the order "pay first"; the owner must
+      sign a second time after inclusion, because the signed object
+      carries the bundle's transaction hash, which does not exist
+      before; the payer "MUST pay from the account that signs", so not a
+      session key. For a token transfer the bundler being the sender is
+      not a problem (the specification reads the log's sender). (B3)
+      Sepolia's USDC ACCEPTED the deployed account's ordinary ERC-1271
+      signature on the bytes form of transferWithAuthorization, called
+      by an unrelated address: 1.5 USDC to the payee, and in the hostile
+      case 9,000 USDC to an arbitrary address, with no user operation
+      and no further prompt. A replay was refused. The ERC-6492-wrapped
+      form was refused before and after deployment (the token does not
+      unwrap it), but the signature inside the wrapper is byte for byte
+      the deployed form, so an authorisation signed while the account is
+      undeployed becomes usable once it is deployed. (B4) A second
+      identical payment was included; nothing on the chain refuses it.
+      RESULTS, PART C: (C1) Install with deployment about 4.8 million
+      gas; a session payment within the mandate accepted, about 572,000
+      gas. (C2) Refused, each with nothing included: a second operation
+      in the same period and one after the expiry (AA22), over the cap
+      and another recipient (CallViolatesParamRule), another token and a
+      call to the account itself (InvalidCallData), beyond the count
+      (PolicyFailed(3), the rate-limit policy), after revocation. (C3)
+      Batches of 2 to 1,800 in-cap transfers were each accepted in one
+      operation under the example grant of the threat analysis (5 USDC
+      per transfer, one operation a week): 9,000 USDC in one operation.
+      The node refused larger requests for their size (about 1 MB); the
+      chain did not. An added transfer costs about 17,500 gas of
+      declared limits up to 100 transfers and more beyond. With the
+      subscription template's default fee budget at the review's fee,
+      one operation of 398 transfers (1,990 USDC) was accepted and 401
+      refused by the gas policy; the threat analysis had estimated 167.
+      (C4) Called by a non-bundler, the EntryPoint accepted a declared
+      fee of 0 (the account paid nothing) and of 1 wei. On a grant with
+      no fee budget, one operation with a harmless call moved 1.4718 of
+      the account's 1.4950 ETH (balance and deposit) to the submitter's
+      beneficiary. (C5) Four forms of a session-key signature were each
+      refused by isValidSignature (PermissionNotAlllowedForSignature, as
+      the contract spells it). (C6) The revoke by user operation worked
+      (about 394,000 gas), and so did a direct call from the owner
+      address to the account (about 229,000 gas), which had never been
+      run; after each the permission read as not installed and a session
+      payment was refused. (C7) The engine accepted a requested grant
+      with no recipient rule, no amount rule, no rate limit and no fee
+      budget, and one operation moved the whole balance to an arbitrary
+      address; the longest expiry it accepts is the largest 48-bit time.
+      WHAT IT CHANGES IN THE THREAT ANALYSIS: its new section 12. The
+      conclusions stand; the fee-budget illustration was too low by a
+      factor of about 2.4; four items that were reasoning are now
+      observed in simulation (a fee of zero, the fee drain, the ERC-3009
+      path, the direct revoke).
+      A FINDING ABOUT THE APP AS IT IS, outside this phase's plan and put
+      to the Chairperson: a typed-data request that is an ERC-3009
+      transfer authorisation is shown today with the generic card, with
+      no warning and the amount in base units (seen in the first slice),
+      and for a deployed smart account on Ethereum Sepolia such a
+      signature moves USDC. Token permits and Permit2 have their own
+      summaries and warnings (threat-model finding N-07); ERC-3009 does
+      not. The wallet can add it alone.
+      NOT VERIFIED: anything a bundler does (its fee floor, its
+      pre-verification gas, its size limits, its validation rules); real
+      inclusion and real balances (all balances were overrides); whether
+      real Sepolia transactions have a lower gas limit per transaction
+      than the block's (if so, the largest batch lies between 400 and
+      800 transfers); the ERC-3009 request signed by a regular account
+      (not simulated; it is the case the standard was written for); any
+      facilitator's code; any network other than Ethereum Sepolia. The
+      builder reported that the 1,800-transfer point was accepted in
+      some of its runs and refused for gas in others on this public
+      endpoint; in the CTO's run it was accepted.
+      THE BUILDER'S SLIPS, all fixed before the patch: a block-time lead
+      too short for a long run, patterns that missed the engine's policy
+      names, a search that exceeded the node's request size, a quotation
+      first given without its context (it applies to native ETH only),
+      one wrong citation in a transcript line.
+

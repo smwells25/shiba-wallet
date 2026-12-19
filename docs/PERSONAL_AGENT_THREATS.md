@@ -23,6 +23,11 @@ T-35, the phase 12 live record, and the two traces noted in sections 7.4
 and 11. Everything else stands as the draft read it; section 11 lists what
 is not verified.
 
+**Later results:** section 12, added the same day, records what the
+prototype's simulations settled. It confirms the main conclusions and
+corrects one figure (section 7.6's illustration of the fee budget was too
+low).
+
 **Audience:** the project's leadership and engineers. No conversation is
 assumed; every term is defined where it is first used, and Appendix A
 collects the definitions.
@@ -477,8 +482,9 @@ signatures.
   probe (docs/phases/phase-30.md, step p30-3b): USDC on Ethereum Sepolia
   does expose the `bytes` form of `transferWithAuthorization`, and it
   takes a different path when the authoriser is an address with code, so
-  the path is probably open for a deployed smart account. No valid
-  contract signature was shown to be accepted.*
+  the path is probably open for a deployed smart account. The second slice
+  then showed a valid contract signature accepted in simulation: section
+  12, item 6.*
 
 **PA-A3. An ERC-1271 approval proves the account approved, not the
 user.** A company that verifies shape A approvals by calling
@@ -1329,6 +1335,92 @@ established.
   here about their screens is from the code.
 - **The ratings** are judgements made with the threat model's scale; none
   rests on measurement.
+
+## 12. What the prototype's simulations settled (added 2026-12-19)
+
+The second slice of the prototype
+(`scripts/prototypes/personal-agent/payment-and-mandate.mjs`; the record is
+step p30-3c of `docs/phases/phase-30.md`) tested the reasoning of sections
+5 to 7 by read-only simulation (`eth_simulateV1`) against the real
+EntryPoint, Kernel v3.3, permission modules and USDC of Ethereum Sepolia,
+for the undeployed account of the public test mnemonic with balances set
+by state overrides. Nothing was sent. A simulation shows what the
+contracts do; it shows nothing about a bundler's own rules or about real
+inclusion. Where a result differs from the text above, this section is the
+later and better-founded statement, and the text above is left as it was
+written.
+
+1. **The batch (PA-C1, sections 7.5 and 7.6): confirmed, and larger than
+   the illustration.** Batches of 2, 10, 50, 100, 200, 400, 800, 1,600 and
+   1,800 in-cap transfers were each accepted in ONE session-key operation
+   under the example grant (5 USDC per transfer, one operation a week):
+   9,000 USDC in one operation at 1,800. What ended the sweep was the size
+   of request the public node accepts, not the chain. The block gas limit
+   read was 200,000,000; the largest batch simulated used about 46 million
+   gas. Not established: whether real Sepolia transactions are subject to a
+   lower limit per transaction, which would put the largest batch between
+   400 and 800 transfers.
+2. **The fee budget (section 7.6, point 3): the illustration of about 167
+   transfers was too low.** With the default budget of the subscription
+   template at the review's fee, one operation of 398 transfers (1,990
+   USDC) was accepted and one of 401 was refused by the gas policy. The
+   illustration assumed about 45,000 gas for each added transfer; measured,
+   an added transfer costs about 17,500 gas of declared limits (about
+   11,200 of it in validation, because the call policy checks every call of
+   the batch there). A bundler's own pre-verification gas would lower the
+   figure somewhat.
+3. **The key holder chooses the fee (section 7.6, point 4): confirmed.**
+   Called by an address that is not a bundler, the EntryPoint accepted a
+   session operation declaring a fee of 0 (the account paid nothing) and of
+   1 wei. So the fee budget bounds the number of transfers only for a
+   holder that submits through a bundler with a fee floor.
+4. **The fee drain on a grant without a fee budget (PA-C2): confirmed.** One
+   operation with one harmless allowed call, a very high declared fee and a
+   beneficiary chosen by the submitter moved 1.4718 of the account's 1.4950
+   ETH (its balance and its EntryPoint deposit together) to that
+   beneficiary. The only bound was the sum of the two.
+5. **A grant with no argument rules (PA-C5): confirmed.** The engine
+   accepted a request for a USDC `transfer` with no recipient rule, no
+   amount rule, no rate limit and no fee budget, and one operation then
+   moved the whole balance to an arbitrary address. The longest expiry the
+   engine accepts is the largest 48-bit time, millions of years ahead.
+6. **An "approval" that is an ERC-3009 authorisation (PA-A2, PA-B3): the
+   path is open on Ethereum Sepolia's USDC.** After the account was
+   deployed, an unrelated address called the `bytes` form of
+   `transferWithAuthorization` with the account's ordinary ERC-1271
+   signature over the token's typed data, and the token moved the funds:
+   1.5 USDC to the payee, and in the hostile case 9,000 USDC to an arbitrary
+   address, with no user operation and no further prompt. A second use of
+   the same authorisation was refused. Two details the text above does not
+   have: the token does not unwrap ERC-6492, so the signature the wallet
+   returns for an undeployed account does not work as returned; but the
+   signature inside that wrapper is byte for byte the deployed form, so an
+   authorisation signed while the account is undeployed becomes usable as
+   soon as the account is deployed for any reason, until its own end time.
+   Not simulated: the same request signed by a regular account, which is
+   the case ERC-3009 was written for.
+7. **A session key cannot sign for the account (section 7.3): confirmed.**
+   Four forms of a session-key signature were each refused by the account's
+   `isValidSignature`, over an arbitrary digest and over the binding hash
+   of x402's transaction-proof method. With x402 as specified, shapes B and
+   C can be combined only when the account's owner signs.
+8. **The owner's direct revoke (PA-C4 and section 7.4): it works.** A plain
+   transaction from the owner address to the account uninstalled the
+   permission (about 229,000 gas), with no bundler and no user operation,
+   and a session payment afterwards was refused. The app does not offer
+   this path; it would not be subject to the lane guard.
+9. **The limits a grant does enforce were each refused as section 7.2's
+   table says:** over the cap, another recipient, another token, a second
+   operation in the same period, an operation beyond the count, after the
+   expiry, a call to the account itself, after revocation.
+10. **Double payment (PA-B2): confirmed.** A second identical payment was
+    included; nothing on the chain connects a payment to an operation.
+
+Still not verified after the simulations: a paymaster charging the account
+for a session operation; a hook on a permission's validation; anything a
+bundler does; every statement about AP2, UCP, ERC-7715 and ERC-7710, which
+still rests on PAP (the statements about x402's transaction-proof method
+were checked against the pinned specification files by the prototype).
 
 ## Appendix A. Terms
 

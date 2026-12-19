@@ -1005,8 +1005,10 @@ app.
    checked. *In progress. Done on 2026-12-19: the community client read at
    source and pinned (section 2), and the first slice, shape A, in
    scripts/prototypes/personal-agent/ (the record and its findings are steps
-   p30-3a and p30-3b of docs/phases/phase-30.md). Shapes B and C are still
-   to run.*
+   p30-3a and p30-3b of docs/phases/phase-30.md); and the second slice,
+   shapes B and C by read-only simulation against Sepolia's real contracts
+   (step p30-3c; its results are section 12 of
+   docs/PERSONAL_AGENT_THREATS.md). No transaction has been sent.*
 4. **The go or no-go document**, with a recommendation per shape, the new
    feature-universe row and, if the result supports it, the outline of a
    proposal that could be made upstream.
@@ -1080,8 +1082,11 @@ given under its question. The answers follow the recommendations.
   overload that a smart-account payment through the default method needs
   was not checked when this was written. On 2026-12-19 the prototype's
   read-only probe found it on Ethereum Sepolia's USDC only, with a separate
-  path for an authoriser that has code; that a valid contract signature is
-  accepted there was not shown, and no other network was probed. Whether a
+  path for an authoriser that has code. The prototype's second slice then
+  showed, in simulation, that token accepting a deployed Kernel account's
+  ERC-1271 signature and moving the funds
+  (docs/PERSONAL_AGENT_THREATS.md, section 12, item 6). No other network
+  was probed. Whether a
   facilitator can verify a transaction-proof
   payment whose transfer an ERC-4337 account sent through a bundler was not
   checked. The absence of a reference implementation of the ERC-7710 method

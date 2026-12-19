@@ -236,7 +236,10 @@ Spanish text. Put on 2026-12-19 with the threat analysis of phase 30:
 whether requirement 1 covers a bounded, revocable session key held by
 another party (the subscription hand-over already gives one to a
 merchant; docs/PERSONAL_AGENT_THREATS.md section 7.2), which decides
-whether shape C may go beyond a prototype.
+whether shape C may go beyond a prototype; and whether to add, outside
+phase 30's plan, a summary and warning for ERC-3009 transfer
+authorisations to the typed-data review (today a generic card with no
+warning; docs/phases/phase-30.md, step p30-3c).
 On hold by the Chairperson: a native Spanish reviewer, the fiat off-ramp
 provider, the disclosure decision.
 Both ENS names expire on 2026-12-22 and are NOT being renewed (the
@@ -360,3 +363,8 @@ Completed entries (full records in docs/phases/phase-30.md):
   An approval signed as the smart account (ERC-1271, about 330 ms and a
   node for the company) and with a P-256 key (7 ms, no chain) was
   accepted; ten negative controls refused. Read-only; shapes B, C open.
+- p30-3c, the second slice, shapes B and C by simulation against
+  Sepolia's real contracts (payment-and-mandate.mjs; nothing sent): 1,800
+  capped transfers in ONE session operation; the fee drain and a fee of 0
+  observed; Sepolia USDC moves funds on a deployed smart account's
+  ERC-3009 signature; the owner's direct revoke works. THREATS section 12.
