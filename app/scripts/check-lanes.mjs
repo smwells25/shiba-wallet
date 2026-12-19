@@ -25,7 +25,15 @@
 //  7. slice p29-J: the Review line of a send that takes a dropped
 //     operation's place (and none for a free lane or for "Send again" of
 //     that same operation), the signing held to that place, and the
-//     reserved amounts in the asset's own units; with their mutants.
+//     reserved amounts in the asset's own units; with their mutants;
+//  8. slice p31-3 (phase 31 item 3): a session revocation (sessions.ts
+//     prepareSessionRevoke, also for subscriptions, recurring payments and
+//     recurring swaps) on a free root lane beside a waiting operation, under
+//     every condition of a Send-screen send; kept behind a still-waiting
+//     installation or earlier revocation of the same permission, on that
+//     operation's lane; kept to lane 0 when that lane is not known; the cap
+//     of four; the dropped-place handling; the phone-held key's deletion;
+//     the revoke confirm's lines; with their mutants.
 //
 // Run from the app directory:
 //
@@ -43,6 +51,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as lanes from '../src/wallet/lanes.ts';
 import * as aa from '../src/wallet/aa.ts';
 import * as pending from '../src/wallet/pending-transactions.ts';
+import * as sessions from '../src/wallet/sessions.ts';
 import { en } from '../src/i18n/en.ts';
 
 let passed = 0;
@@ -1340,6 +1349,404 @@ console.log('\ncheck-lanes: 7b. slice p29-J: mutants');
   const m = await importMutant('src/wallet/aa.ts', '  return `${exactAmountText(reserved, network.decimals)} ${network.symbol} (${reserved} wei)`;', '  return `${exactAmountText(reserved, 6)} ${network.symbol} (${reserved} wei)`;');
   const r = await reservedBalance(m);
   check('MJ7 caught: the coin\'s amount with the wrong decimals (the note check fails)', !r.big?.message.includes(`leaves out 0.6000`), String(r.big?.message).slice(-200));
+}
+
+// ---------------------------------------------------------------------------
+// 8. Slice p31-3: a session revocation that another waiting operation cannot hold back
+// ---------------------------------------------------------------------------
+console.log('\ncheck-lanes: 8a. slice p31-3: the pure rules (eligibility of a revocation, the order it keeps)');
+{
+  const base = { sendScreen: false, revocation: true, accountType: 'kernel-v3.3', deployed: true, eip7702Upgrade: false, sponsored: false, tokenGas: false, passkey: false, specHasOwnKey: false, cold: false };
+  check('eligible: a self-paid session revocation from a deployed Kernel v3.3 account or an already delegated EIP-7702 account',
+    lanes.laneEligible(base) && lanes.laneEligible({ ...base, accountType: 'kernel-7702' }));
+  const exclusions = [
+    ['a quote that is neither a Send-screen send nor a revocation', { revocation: false }],
+    ['a SimpleAccount', { accountType: 'simple' }],
+    ['a multi-signature account', { accountType: 'kernel-multisig' }],
+    ['an operation that deploys the account (or a 7702 account not yet delegated)', { deployed: false }],
+    ['an operation carrying an EIP-7702 authorization', { eip7702Upgrade: true }],
+    ['a sponsored operation', { sponsored: true }],
+    ['a USDC fee (either source)', { tokenGas: true }],
+    ['a passkey signer', { passkey: true }],
+    ['a signing spec with its own nonce key', { specHasOwnKey: true }],
+    ['an off-line (cold) signer', { cold: true }],
+  ];
+  for (const [name, over] of exclusions) check(`a revocation is not eligible: ${name} (every condition of a send kept)`, !lanes.laneEligible({ ...base, ...over }));
+  const must = ['waiting', 'held', 'dropped', 'unchecked-young', 'unchecked-old'];
+  const ended = ['included', 'moved-past', 'place-used'];
+  check('revocationMustFollow: true while the earlier operation may still be included (waiting, held, dropped, both unchecked states), false once it never can',
+    must.every(lanes.revocationMustFollow) && !ended.some(lanes.revocationMustFollow));
+  const show = (a) => `${a.key}${a.reusesDropped ? 'd' : ''}${a.othersWaiting ? 'w' : ''}`;
+  check('followRootLane: the earlier operation\'s lane whatever its class, saying whether it reuses a dropped place and whether another lane waits',
+    show(lanes.followRootLane(['occupied', 'free', 'free', 'free'], 0n)) === '0' && show(lanes.followRootLane(['occupied', 'occupied', 'free', 'free'], 0n)) === '0w' &&
+      show(lanes.followRootLane(['dropped', 'dropped', 'free', 'free'], 1n)) === '1d' && show(lanes.followRootLane(['occupied', 'free', 'occupied', 'free'], 2n)) === '2w' &&
+      show(lanes.followRootLane(['free', 'free', 'free', 'free'], 3n)) === '3');
+  const O = (localStatus, installUserOpHash = null, revokeUserOpHash = null) => JSON.stringify(sessions.revocationOrder({ localStatus, installUserOpHash, revokeUserOpHash }));
+  check('revocationOrder: installed and revoked name nothing; installing and failed name the installation; revoking names the earlier revocation',
+    O('installed', H(1)) === '{"kind":"lanes","after":null}' && O('revoked', H(1), H(2)) === '{"kind":"lanes","after":null}' &&
+      O('installing', H(1)) === `{"kind":"lanes","after":"${H(1)}"}` && O('failed', H(1)) === `{"kind":"lanes","after":"${H(1)}"}` &&
+      O('revoking', H(1), H(2)) === `{"kind":"lanes","after":"${H(2)}"}`);
+  check('revocationOrder: an installation (or revocation) the record does not name keeps the revocation to lane 0',
+    O('installing') === '{"kind":"lane-0"}' && O('failed') === '{"kind":"lane-0"}' && O('revoking', H(1)) === '{"kind":"lane-0"}');
+}
+
+console.log('\ncheck-lanes: 8b. slice p31-3: revocations end to end (sessions.ts over aa.ts, a fake node and bundler, the real pending registry)');
+const PERM = (n) => '0x' + n.toString(16).padStart(8, '0');
+/** A session record of the fake account; only what prepareSessionRevoke, revocationOrder and revokeSession read matters. */
+const sessionRecord = (over = {}) => ({
+  chain: CHAIN, account: SENDER, owner: owner.address, accountIndex: 0, accountKind: 'kernel-v3.3', permissionId: PERM(1), policyCount: 2,
+  grant: {}, label: 'Test', source: 'manual', dappUrl: null, createdAt: 0, installMode: 'explicit', keyHeld: true,
+  installUserOpHash: H(0x1111), revokeUserOpHash: null, localStatus: 'installed', ...over,
+});
+function fakeVault(ids = []) {
+  const map = new Map(ids.map((id) => [id, 'aa'.repeat(32)]));
+  return { map, save: async (id, v) => void map.set(id, v), load: async (id) => map.get(id) ?? null, remove: async (id) => void map.delete(id) };
+}
+/** A Send-screen send of `amount`, sent; returns its record. */
+async function sendOne(env, mod = aa, amount = AMOUNT) {
+  const before = new Set(opsIn(env.store).map((r) => r.userOpHash));
+  await mod.sendAa(env.kb, owner, await mod.prepareAaSend(env.kb, owner.address, RECIPIENT, amount, { lanes: LANES }), { kind: 'send' });
+  return opsIn(env.store).find((r) => !before.has(r.userOpHash));
+}
+/** An owner operation recorded as a session set-up (kind 'session-setup'), sent; `options` as prepareAaCalls takes them. */
+async function setupOne(env, options = {}, mod = aa) {
+  const before = new Set(opsIn(env.store).map((r) => r.userOpHash));
+  const q = await mod.prepareAaCalls(env.kb, owner.address, [{ to: SENDER, value: 0n, data: new Uint8Array([1, 2, 3, 4]) }], options);
+  await mod.sendAa(env.kb, owner, q, { kind: 'session-setup' });
+  return opsIn(env.store).find((r) => !before.has(r.userOpHash));
+}
+const FOLLOWS_INSTALL_EN = 'This permission’s set-up, {hash}, listed under Pending on this phone in Activity, has not been included yet. Its revocation must come after it in the account’s order: a revocation included first could find nothing to remove, and the set-up could then take effect. So this revocation cannot be sent until the set-up is included, and approving now stops before anything is signed.';
+const FOLLOWS_REVOCATION_EN = 'An earlier revocation of this permission, {hash}, listed under Pending on this phone in Activity, has not been included yet. This one comes after it in the account’s order, not beside it, so it cannot be sent until the earlier one is included, and approving now stops before anything is signed.';
+const REVOKE_DROPPED_EN = 'An earlier operation from this account, {hash}, listed under Pending on this phone in Activity, has not been included and is most likely dropped. This revocation takes its place in the account’s order, so only one of the two can be included: once this revocation is included, the earlier one can never be included.';
+check('the three new English lines are the string table\'s (exact English), with no "nonce" or "lane"',
+  en['sessions.revoke.followsInstall'] === FOLLOWS_INSTALL_EN && en['sessions.revoke.followsRevocation'] === FOLLOWS_REVOCATION_EN &&
+    en['sessions.revoke.takesDroppedPlace'] === REVOKE_DROPPED_EN && ![FOLLOWS_INSTALL_EN, FOLLOWS_REVOCATION_EN, REVOKE_DROPPED_EN].some((s) => /nonce|lane/i.test(s)));
+/** The defect's scenario on `mod` and `sessionsMod`: a Send-screen send waits on lane 0, then a revocation is quoted and checked. */
+async function revokeBesideWaitingSend(mod = aa, sessionsMod = sessions) {
+  const env = parallelEnv(mod);
+  try {
+    const waiting = await sendOne(env, mod);
+    const before = env.chain.state.estimates.length;
+    const quote = await sessionsMod.prepareSessionRevoke(env.kb, owner.address, sessionRecord());
+    const estimateKey = keyOf(env.chain.state.estimates[before]);
+    const pre = await errOf(mod.checkAaQuoteBeforeApproval(env.kb.bundler, quote));
+    return { env, waiting, quote, estimateKey, pre };
+  } finally {
+    env.stop();
+  }
+}
+{
+  const r = await revokeBesideWaitingSend();
+  check('THE DEFECT, FIXED: a send waits on lane 0, and a session revocation is quoted on lane 1, beside it (the deposit counted as zero), its estimate asked with lane 1\'s nonce',
+    r.waiting?.nonceKey === '0' && r.quote.rootLane?.key === 1n && r.quote.rootLane.alongsideWaiting === true && r.quote.rootLane.depositAsZero === true &&
+      r.quote.rootLane.follows === null && aa.aaQuoteLane(r.quote)?.key === 1n && r.estimateKey === 1n, String(r.quote.rootLane?.key));
+  check('…the check before the device prompt lets it through (no "an earlier operation is still waiting")', r.pre === null, String(r.pre?.message));
+  check('…the confirm\'s line is the parallel send\'s (exact English), and neither revocation line shows',
+    aa.aaQuoteAlongsideNotice(r.quote) === en['aa.lanes.alongside'] && sessions.revokeFollowsNotice(sessionRecord(), r.quote) === null && sessions.revokeDroppedNotice(r.quote) === null);
+}
+{
+  // Sent through revokeSession: on lane 1, recorded with its lane, and the phone-held key deleted once the bundler accepted it.
+  const env = parallelEnv();
+  try {
+    await sendOne(env);
+    const record = sessionRecord();
+    const st = memStore();
+    const vaultId = sessions.sessionVaultId(record.chain, record.account, record.permissionId);
+    const vault = fakeVault([vaultId]);
+    const quote = await sessions.prepareSessionRevoke(env.kb, owner.address, record);
+    const out = await sessions.revokeSession({ record, quote, store: st, vault, submit: (q) => aa.sendAa(env.kb, owner, q, { kind: 'session-setup' }) });
+    const rec = opsIn(env.store).find((x) => x.userOpHash === out.userOpHash.toLowerCase());
+    const sentNonce = BigInt(env.chain.state.sent.at(-1).nonce);
+    check('the revocation is signed and sent on lane 1 (its next sequence), and recorded with that lane as a session set-up',
+      sentNonce === 1n << 64n && rec?.nonceKey === '1' && rec.origin === 'session-setup' && env.chain.state.sent.length === 2, `${sentNonce}`);
+    check('…once the bundler accepted it: the phone-held key deleted, the record "revoking" with the revocation\'s hash (unchanged by this slice)',
+      !vault.map.has(vaultId) && out.record.keyHeld === false && out.record.localStatus === 'revoking' && out.record.revokeUserOpHash === out.userOpHash);
+  } finally {
+    env.stop();
+  }
+}
+{
+  const env = parallelEnv();
+  try {
+    const q = await sessions.prepareSessionRevoke(env.kb, owner.address, sessionRecord());
+    check('nothing waiting: the revocation goes out on lane 0 with no line, the deposit counted as read (as before this slice)',
+      q.rootLane?.key === 0n && q.rootLane.alongsideWaiting === false && q.rootLane.depositAsZero === false && aa.aaQuoteAlongsideNotice(q) === null);
+  } finally {
+    env.stop();
+  }
+}
+{
+  // Two revocations of two permissions, one after the other, while a send waits on lane 0.
+  const env = parallelEnv();
+  try {
+    await sendOne(env);
+    const r1 = sessionRecord({ permissionId: PERM(1) });
+    const r2 = sessionRecord({ permissionId: PERM(2) });
+    const q1 = await sessions.prepareSessionRevoke(env.kb, owner.address, r1);
+    await aa.checkAaQuoteBeforeApproval(env.kb.bundler, q1);
+    await aa.sendAa(env.kb, owner, q1, { kind: 'session-setup' });
+    const q2 = await sessions.prepareSessionRevoke(env.kb, owner.address, r2);
+    await aa.checkAaQuoteBeforeApproval(env.kb.bundler, q2);
+    await aa.sendAa(env.kb, owner, q2, { kind: 'session-setup' });
+    const keys = env.chain.state.sent.map(keyOf);
+    check('two revocations sent one after the other while a send waits: lanes 1 and 2, never the same lane', q1.rootLane?.key === 1n && q2.rootLane?.key === 2n && keys.join() === '0,1,2', keys.join());
+  } finally {
+    env.stop();
+  }
+  const env2 = parallelEnv();
+  try {
+    await sendOne(env2);
+    const qa = await sessions.prepareSessionRevoke(env2.kb, owner.address, sessionRecord({ permissionId: PERM(1) }));
+    const qb = await sessions.prepareSessionRevoke(env2.kb, owner.address, sessionRecord({ permissionId: PERM(2) }));
+    await aa.sendAa(env2.kb, owner, qa, { kind: 'session-setup' });
+    const sentBefore = env2.chain.state.sent.length;
+    const pre = await errOf(aa.checkAaQuoteBeforeApproval(env2.kb.bundler, qb));
+    const at = await errOf(aa.sendAa(env2.kb, owner, qb, { kind: 'session-setup' }));
+    check('two revocations quoted before either is sent: both for lane 1; once the first is sent the second is refused (busy) before the prompt and at sendAa, never moved',
+      qa.rootLane?.key === 1n && qb.rootLane?.key === 1n && aa.isAaLaneBusyError(pre) && aa.isAaLaneBusyError(at) && env2.chain.state.sent.length === sentBefore);
+  } finally {
+    env2.stop();
+  }
+}
+{
+  // All four lanes hold a waiting operation.
+  const env = parallelEnv();
+  try {
+    for (let i = 0; i < 4; i++) await sendOne(env, aa, AMOUNT + BigInt(i));
+    const before = env.chain.state.estimates.length;
+    const e = await errOf(sessions.prepareSessionRevoke(env.kb, owner.address, sessionRecord()));
+    const d = aa.describeAaError(e, { accountType: 'kernel-v3.3', deployed: true, sender: SENDER });
+    check('all four lanes waiting: the revocation is refused before any estimate with the cap sentence, which is still true for it (exact English); nothing sent',
+      aa.isAaLaneRefusalError(e) && e.reason === 'full' && e.message === en['aa.lanes.full'] && env.chain.state.estimates.length === before &&
+        env.chain.state.sent.length === 4 && d?.title === en['aa.lanes.fullTitle'], String(e?.message));
+  } finally {
+    env.stop();
+  }
+}
+/** The installation waits on lane 0 and an unrelated send on lane 1; then the revocation of that permission. */
+async function revokeBehindWaitingInstall(mod = aa, sessionsMod = sessions) {
+  const env = parallelEnv(mod);
+  try {
+    const install = await setupOne(env, {}, mod);
+    const other = await sendOne(env, mod);
+    const record = sessionRecord({ localStatus: 'installing', installUserOpHash: install.userOpHash });
+    const st = memStore();
+    const vaultId = sessions.sessionVaultId(record.chain, record.account, record.permissionId);
+    const vault = fakeVault([vaultId]);
+    const quote = await sessionsMod.prepareSessionRevoke(env.kb, owner.address, record);
+    const sentBefore = env.chain.state.sent.length;
+    const notice = await mod.aaQuoteLaneNotice(quote);
+    const pre = await errOf(mod.checkAaQuoteBeforeApproval(env.kb.bundler, quote));
+    const viaRevoke = await errOf(sessionsMod.revokeSession({ record, quote, store: st, vault, submit: (q) => mod.sendAa(env.kb, owner, q, { kind: 'session-setup' }) }));
+    const sentAfter = env.chain.state.sent.length;
+    // The installation is included (lane 0 moves on): the next revocation is allocated as a send's.
+    env.chain.state.sequence = 8n;
+    const after = await sessionsMod.prepareSessionRevoke(env.kb, owner.address, record);
+    return { env, install, other, record, quote, notice, pre, viaRevoke, sentBefore, sentAfter, after, vault, vaultId, st };
+  } finally {
+    env.stop();
+  }
+}
+{
+  const r = await revokeBehindWaitingInstall();
+  check('THE EXCEPTION: the permission\'s installation waits on lane 0 (an unrelated send on lane 1, lanes 2 and 3 free): the revocation is placed on lane 0, behind it, not on lane 2',
+    r.install?.nonceKey === '0' && r.install.origin === 'session-setup' && r.other?.nonceKey === '1' && r.quote.rootLane?.key === 0n &&
+      r.quote.rootLane.follows === r.install.userOpHash && aa.aaQuoteLane(r.quote)?.key === 0n, String(r.quote.rootLane?.key));
+  check('…refused before the device prompt (busy, naming the installation) and through revokeSession: nothing signed or sent',
+    aa.isAaLaneBusyError(r.pre) && r.pre.reason === 'busy' && r.pre.earlier === r.install.userOpHash && aa.isAaLaneBusyError(r.viaRevoke) && r.sentAfter === r.sentBefore);
+  check('…so the phone-held key is NOT deleted and the record is not written (the deletion still waits for the bundler\'s acceptance)',
+    r.vault.map.has(r.vaultId) && r.st.map.size === 0);
+  check('…the confirm says why (exact English, the installation\'s short hash), the guard\'s generic notice also answers busy, and no "beside it" line shows',
+    sessions.revokeFollowsNotice(r.record, r.quote) === FOLLOWS_INSTALL_EN.replace('{hash}', short(r.install.userOpHash)) &&
+      r.notice === en['aa.lane.reviewNotice'] && r.quote.rootLane.alongsideWaiting === true);
+  check('…once the installation is included: the revocation is allocated as a send\'s (lane 0, now free), with no line about the installation',
+    r.after.rootLane?.key === 0n && r.after.rootLane.follows === null && sessions.revokeFollowsNotice(r.record, r.after) === null);
+}
+{
+  // Can an installation wait on a lane other than 0 today? Every installation is quoted by prepareSessionInstall, which
+  // passes no lane option (checked in 8c), so no. The rule does not depend on it: an operation of the same permission on
+  // lane 2 (constructed here with the Send screen's option, which no installation uses) keeps the revocation on lane 2.
+  const env = parallelEnv();
+  try {
+    await sendOne(env);
+    await sendOne(env, aa, AMOUNT + 1n);
+    const install = await setupOne(env, { lanes: LANES });
+    const record = sessionRecord({ localStatus: 'installing', installUserOpHash: install.userOpHash });
+    const q = await sessions.prepareSessionRevoke(env.kb, owner.address, record);
+    const pre = await errOf(aa.checkAaQuoteBeforeApproval(env.kb.bundler, q));
+    check('an installation waiting on lane 2 (constructed; lanes 0 and 1 also waiting, lane 3 free): the revocation is placed on lane 2, not lane 3, and refused (busy)',
+      install?.nonceKey === '2' && q.rootLane?.key === 2n && q.rootLane.follows === install.userOpHash && aa.isAaLaneBusyError(pre) && pre.earlier === install.userOpHash);
+    // The installation cannot be checked at the quote (its lane read fails once, the receipt read fails, it is young):
+    // the revocation still keeps to its lane, but the confirm does not say it "has not been included yet", which the
+    // reads did not show.
+    class FailsOnce extends Map {
+      constructor(src, key) {
+        super(src);
+        this.failKey = key;
+        this.failures = 1;
+      }
+      get(k) {
+        if (k === this.failKey && this.failures > 0) {
+          this.failures -= 1;
+          return 'throw';
+        }
+        return super.get(k);
+      }
+    }
+    env.chain.state.lanes = new FailsOnce(env.chain.state.lanes, 2n);
+    env.chain.state.receipt = 'throw';
+    const young = await sessions.prepareSessionRevoke(env.kb, owner.address, record);
+    const failuresLeft = env.chain.state.lanes.failures;
+    env.chain.state.receipt = null;
+    check('…the same installation too young to check at the quote: the revocation stays on lane 2, but names no installation (no "has not been included yet" line)',
+      failuresLeft === 0 && young.rootLane?.key === 2n && young.rootLane.follows === null && sessions.revokeFollowsNotice(record, young) === null,
+      `${failuresLeft} ${young.rootLane?.key} ${young.rootLane?.follows}`);
+  } finally {
+    env.stop();
+  }
+}
+{
+  // The installation's lane is not known: its record is not in this phone's registry, or the record names no hash.
+  const env = parallelEnv();
+  try {
+    await sendOne(env);
+    const missing = await sessions.prepareSessionRevoke(env.kb, owner.address, sessionRecord({ localStatus: 'installing', installUserOpHash: H(0x7777) }));
+    const noHash = await sessions.prepareSessionRevoke(env.kb, owner.address, sessionRecord({ localStatus: 'failed', installUserOpHash: null }));
+    const e1 = await errOf(aa.checkAaQuoteBeforeApproval(env.kb.bundler, missing));
+    const e2 = await errOf(aa.checkAaQuoteBeforeApproval(env.kb.bundler, noHash));
+    check('an installation whose record this phone does not hold, or a record naming no installation: the revocation keeps to lane 0 exactly as before this slice (here refused, busy)',
+      missing.rootLane === undefined && aa.aaQuoteLane(missing)?.key === 0n && noHash.rootLane === undefined && aa.aaQuoteLane(noHash)?.key === 0n &&
+        aa.isAaLaneBusyError(e1) && aa.isAaLaneBusyError(e2));
+  } finally {
+    env.stop();
+  }
+}
+/**
+ * A second revocation of the same permission: a send on lane 0 and the first revocation on lane 1, both dropped (eleven
+ * minutes old, the bundler reports neither) or, with `held`, both still held by the bundler.
+ */
+async function secondRevocation(mod = aa, sessionsMod = sessions, { held = false } = {}) {
+  const env = parallelEnv(mod);
+  try {
+    const send = await sendOne(env, mod);
+    const first = await sessionsMod.prepareSessionRevoke(env.kb, owner.address, sessionRecord());
+    await mod.sendAa(env.kb, owner, first, { kind: 'session-setup' });
+    const firstRec = opsIn(env.store).find((x) => x.nonceKey === '1');
+    ageRecords(env.store, 11 * MIN);
+    env.chain.state.byHash = held ? { userOperation: {} } : null;
+    const record = sessionRecord({ localStatus: 'revoking', keyHeld: false, revokeUserOpHash: firstRec.userOpHash });
+    const quote = await sessionsMod.prepareSessionRevoke(env.kb, owner.address, record);
+    const pre = await errOf(mod.checkAaQuoteBeforeApproval(env.kb.bundler, quote));
+    const before = env.chain.state.sent.length;
+    const at = pre === null ? await errOf(mod.sendAa(env.kb, owner, quote, { kind: 'session-setup' })) : pre;
+    const sentNonce = env.chain.state.sent.length > before ? BigInt(env.chain.state.sent[before].nonce) : null;
+    return { send, firstRec, record, quote, pre, at, sentNonce };
+  } finally {
+    env.stop();
+  }
+}
+{
+  const r = await secondRevocation();
+  check('a second revocation of the same permission while the first one (lane 1) is most likely dropped, and lane 0\'s send too: it takes the first one\'s place on lane 1, not lane 0',
+    r.firstRec?.nonceKey === '1' && r.quote.rootLane?.key === 1n && r.quote.rootLane.reusesDropped === true && r.quote.rootLane.follows === null &&
+      r.quote.rootLane.takesPlaceOf?.userOpHash === r.firstRec.userOpHash, String(r.quote.rootLane?.key));
+  check('…the confirm names the dropped revocation in a revocation\'s words (exact English); the Send screen\'s line would say "this send"',
+    sessions.revokeDroppedNotice(r.quote) === REVOKE_DROPPED_EN.replace('{hash}', short(r.firstRec.userOpHash)) && aa.aaQuoteDroppedNotice(r.quote) !== sessions.revokeDroppedNotice(r.quote));
+  check('…it goes out signed for exactly the first one\'s nonce (the dropped-place handling of sends applies unchanged)', r.at === null && r.sentNonce === BigInt(r.firstRec.nonce), `${r.at?.message} ${r.sentNonce}`);
+  const h = await secondRevocation(aa, sessions, { held: true });
+  check('the same while the bundler still holds the first revocation: placed behind it on lane 1, refused (busy), and the confirm says why (exact English)',
+    h.quote.rootLane?.key === 1n && h.quote.rootLane.follows === h.firstRec.userOpHash && aa.isAaLaneBusyError(h.pre) && h.sentNonce === null &&
+      sessions.revokeFollowsNotice(h.record, h.quote) === FOLLOWS_REVOCATION_EN.replace('{hash}', short(h.firstRec.userOpHash)));
+}
+{
+  // Revocations that are not eligible keep to lane 0, exactly as before this slice.
+  const env = parallelEnv();
+  try {
+    await sendOne(env);
+    const simple = await sessions.prepareSessionRevoke(env.sb, owner.address, sessionRecord());
+    const sponsored = await sessions.prepareSessionRevoke({ ...env.kb, sponsored: true }, owner.address, sessionRecord());
+    const e = await errOf(aa.checkAaQuoteBeforeApproval(env.sb.bundler, simple));
+    const f = await errOf(aa.checkAaQuoteBeforeApproval(env.kb.bundler, sponsored));
+    check('not eligible, so on lane 0 and refused while lane 0 waits, as before: a SimpleAccount bundle, a sponsored fee',
+      simple.rootLane === undefined && aa.aaQuoteLane(simple)?.key === 0n && aa.isAaLaneBusyError(e) &&
+        sponsored.rootLane === undefined && aa.aaQuoteLane(sponsored)?.key === 0n && aa.isAaLaneBusyError(f));
+  } finally {
+    env.stop();
+  }
+  const fresh = parallelEnv();
+  try {
+    fresh.chain.state.deployed = false;
+    const q = await sessions.prepareSessionRevoke(fresh.kb, owner.address, sessionRecord());
+    check('…an account not deployed (the operation would deploy it): no lane, as before', q.rootLane === undefined && aa.aaQuoteLane(q)?.key === 0n);
+  } finally {
+    fresh.stop();
+  }
+}
+
+console.log('\ncheck-lanes: 8c. slice p31-3: where it is wired (source)');
+{
+  const src = (rel) => readFileSync(join(APP_ROOT, rel), 'utf8');
+  const sess = src('src/wallet/sessions.ts');
+  check('prepareSessionRevoke passes the revocation option only when revocationOrder allows lanes, with the operation it must follow',
+    sess.includes("...(order.kind === 'lanes' ? { revocation: { revocation: true, after: order.after } } : {}),") && (sess.match(/revocation: true/g) ?? []).length === 1);
+  check('every installation is quoted on lane 0: prepareSessionInstall passes no lane option (so an installation never waits on lanes 1 to 3 today)',
+    sess.includes('const quote = await prepareAaCalls(bundle, ownerAddress, install.installCalls, { displayTo: account });'));
+  const wcApproval = src('src/components/WcApprovalSheet.tsx');
+  check('…and the ERC-7715 installation of the WalletConnect sheet goes through prepareSessionInstall', wcApproval.includes('await prepareSessionInstall(loaded.bundle, smart.owner, smart.address, grant)'));
+  const files = ['src/wallet/passkeys.ts', 'src/wallet/token-gas.ts', 'src/wallet/cold-aa.ts', 'src/screens/SwapScreen.tsx', 'src/screens/SendScreen.tsx', 'src/wallet/subscriptions.ts', 'src/wallet/recurring.ts', 'src/wallet/dca.ts', 'src/screens/SessionsScreen.tsx'];
+  check('no other file passes the revocation option', files.every((rel) => !src(rel).includes('revocation: true')));
+  const screen = src('src/screens/SessionsScreen.tsx');
+  check('subscriptions, recurring payments and recurring swaps are revoked through the same quote (every Revoke button calls onRevokeQuote, which calls prepareSessionRevoke)',
+    (screen.match(/onRevokeQuote\(r/g) ?? []).length === 5 && screen.includes('await quoteOnNode((b) => prepareSessionRevoke(b, owner, record));') &&
+      (screen.match(/prepareSessionRevoke\(/g) ?? []).length === 1);
+  check('the revoke confirm shows the line about the earlier operation, the guard\'s early notice, the "beside it" line and the dropped-place line',
+    screen.includes('const followsNotice = revokeFollowsNotice(revokeTarget.record, q);') && screen.includes('const alongsideNotice = followsNotice ? null : aaQuoteAlongsideNotice(q);') &&
+      screen.includes('const droppedNotice = revokeDroppedNotice(q);') && screen.includes('void aaQuoteLaneNotice(revokeQuote).then((text) => {') &&
+      screen.includes('{droppedNotice ? <WarningBox>{droppedNotice}</WarningBox> : null}'));
+}
+
+console.log('\ncheck-lanes: 8d. slice p31-3: mutants');
+{
+  // MR1: a revocation not eligible for lanes 1 to 3 (the defect back).
+  const { aaM } = await aaOnMutantLanes('    (f.sendScreen || f.revocation === true) &&\n', '    f.sendScreen &&\n');
+  const sessM = await importMutant('src/wallet/sessions.ts', '', '', { './aa.ts': pathToFileURL(join(MUTANT_DIR, `m${mutantCount}-aa.ts`)).href });
+  const r = await revokeBesideWaitingSend(aaM, sessM);
+  check('MR1 caught: without the revocation\'s eligibility it stays on lane 0 and is refused (the "THE DEFECT, FIXED" check fails)', r.quote.rootLane === undefined && aaM.isAaLaneBusyError(r.pre));
+}
+{
+  // MR2: the exception removed (the operation to follow ignored).
+  const m = await importMutant('src/wallet/aa.ts', '  } else if (followKey !== null && (', '  } else if (false && followKey !== null && (');
+  const sessM = await importMutant('src/wallet/sessions.ts', '', '', { './aa.ts': pathToFileURL(join(MUTANT_DIR, `m${mutantCount}-aa.ts`)).href });
+  const r = await revokeBehindWaitingInstall(m, sessM);
+  check('MR2 caught: without the exception the revocation goes out on lane 2 beside its waiting installation (the "THE EXCEPTION" check fails)', r.quote.rootLane?.key === 2n && r.pre === null, String(r.quote.rootLane?.key));
+}
+{
+  // MR3: a dropped earlier operation treated as one that can never be included.
+  const { aaM } = await aaOnMutantLanes("  return !(state === 'included' || state === 'moved-past' || state === 'place-used');", "  return !(state === 'included' || state === 'moved-past' || state === 'place-used' || state === 'dropped');");
+  const sessM = await importMutant('src/wallet/sessions.ts', '', '', { './aa.ts': pathToFileURL(join(MUTANT_DIR, `m${mutantCount}-aa.ts`)).href });
+  const r = await secondRevocation(aaM, sessM);
+  check('MR3 caught: a dropped first revocation no longer followed, the second takes lane 0\'s dropped send\'s place instead (the "takes the first one\'s place" check fails)', r.quote.rootLane?.key === 0n, String(r.quote.rootLane?.key));
+}
+{
+  // MR4: a second revocation that names no earlier revocation.
+  const sessM = await importMutant('src/wallet/sessions.ts',
+    "      return record.revokeUserOpHash ? { kind: 'lanes', after: record.revokeUserOpHash } : { kind: 'lane-0' };",
+    "      return { kind: 'lanes', after: null };");
+  const r = await secondRevocation(aa, sessM, { held: true });
+  check('MR4 caught: the second revocation goes out on lane 2 beside the first, still held (the "placed behind it on lane 1" check fails)', r.quote.rootLane?.key === 2n && r.pre === null, String(r.quote.rootLane?.key));
+}
+{
+  // MR5: an installation of unknown lane treated as no installation at all.
+  const m = await importMutant('src/wallet/aa.ts', '    if (own === null || !rootKeys(own.key)) eligible = false;\n    else followKey = own.key;', '    if (own !== null && rootKeys(own.key)) followKey = own.key;');
+  const sessM = await importMutant('src/wallet/sessions.ts', '', '', { './aa.ts': pathToFileURL(join(MUTANT_DIR, `m${mutantCount}-aa.ts`)).href });
+  const env = parallelEnv(m);
+  try {
+    await sendOne(env, m);
+    const q = await sessM.prepareSessionRevoke(env.kb, owner.address, sessionRecord({ localStatus: 'installing', installUserOpHash: H(0x7777) }));
+    check('MR5 caught: an installation this phone holds no record of no longer keeps the revocation on lane 0 (the "keeps to lane 0" check fails)', q.rootLane?.key === 1n, String(q.rootLane?.key));
+  } finally {
+    env.stop();
+  }
 }
 
 console.log(`\ncheck-lanes: ${passed} passed, ${failed} failed (${mutantCount} mutant files)`);

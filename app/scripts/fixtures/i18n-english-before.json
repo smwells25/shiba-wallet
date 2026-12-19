@@ -25514,7 +25514,10 @@
   "wc.perm.operatorOnly",
   "wc.perm.largeFeeBudget",
   "wc.perm.recipientNoAmount",
-  "proof.refuse.hashLength"
+  "proof.refuse.hashLength",
+  "sessions.revoke.followsInstall",
+  "sessions.revoke.followsRevocation",
+  "sessions.revoke.takesDroppedPlace"
  ],
  "changed": {
   "activity.note.privacy": {

@@ -54,6 +54,7 @@ import {
   prepareAaCalls,
   quoteFeesOverFloor,
   retitleQuoteFailure,
+  shortUserOpHash,
   type AaAccountType,
   type TransportFactory,
   resolveAaSender,
@@ -129,7 +130,9 @@ import { suggestFeesRetryingOnce } from './fee-read.ts';
  * bundler accepted it, the session key is deleted from the vault and the
  * record is marked revoked. A revoked permission id can never be reused
  * (the pinned policies keep a Deprecated status), so every grant uses a
- * fresh session key.
+ * fresh session key. Since slice p31-3 the revocation may go out on a free
+ * root lane of the account (revocationOrder, prepareSessionRevoke), except
+ * that it never overtakes the installation of the same permission.
  *
  * WHAT DOES NOT SURVIVE A WIPE OR RESTORE. Grants live on-chain, but this
  * list and the session keys exist only on this device. After a wipe or a
@@ -1801,6 +1804,36 @@ export function revokeConfirmCopy(
   return { heading: `Revoke session “${title}”`, button: 'Revoke session' };
 }
 
+/**
+ * Slice p31-3: the revoke confirm's line when the revocation was placed
+ * behind an earlier operation of the same permission that was still waiting
+ * when it was quoted (AaQuoteRootLane.follows): the permission's set-up, or
+ * an earlier revocation. The guard (aa.ts assertAaLaneFree) then refuses it
+ * at Approve, before the device prompt, until that operation is included.
+ * Null otherwise.
+ */
+export function revokeFollowsNotice(
+  record: Pick<SessionRecord, 'installUserOpHash'>,
+  quote: Pick<AaSendQuote, 'rootLane'>,
+): string | null {
+  const follows = quote.rootLane?.follows;
+  if (!follows) return null;
+  const isInstall = record.installUserOpHash !== null && record.installUserOpHash.toLowerCase() === follows.toLowerCase();
+  return t(isInstall ? 'sessions.revoke.followsInstall' : 'sessions.revoke.followsRevocation', { hash: shortUserOpHash(follows) });
+}
+
+/**
+ * Slice p31-3: the revoke confirm's line when the revocation takes the place
+ * of a dropped operation of this phone (AaQuoteRootLane.takesPlaceOf), in a
+ * revocation's words; the Send screen's line (aa.ts aaQuoteDroppedNotice)
+ * says "this send". The rule for when it shows is aaQuoteDroppedNotice's.
+ */
+export function revokeDroppedNotice(quote: Pick<AaSendQuote, 'rootLane'>): string | null {
+  const lane = quote.rootLane;
+  if (!lane || lane.reusesDropped !== true || !lane.takesPlaceOf) return null;
+  return t('sessions.revoke.takesDroppedPlace', { hash: shortUserOpHash(lane.takesPlaceOf.userOpHash) });
+}
+
 /** The biometric prompt for a revocation (subscription, recurring payment or session wording). */
 export function revokeApprovalPrompt(record: Pick<SessionRecord, 'source'>): string {
   if (record.source === 'subscription') return 'Approve revoking this subscription';
@@ -1838,7 +1871,49 @@ export async function releaseSessionKey(
 // Revocation and forgetting
 // ---------------------------------------------------------------------------
 
-/** Quotes the root-signed revocation (one self-call: uninstallValidation). */
+/**
+ * Slice p31-3: where a revocation of `record` may go in the account's order.
+ *  - { kind: 'lanes', after }: it may use a free root lane like a send from
+ *    the Send screen (aa.ts prepareAaCalls option `revocation`); `after` is
+ *    the earlier operation of the same permission it must not overtake, or
+ *    null when the record says none can still be waiting.
+ *  - { kind: 'lane-0' }: the record says the installation may still be
+ *    waiting but does not name its operation (an installation whose
+ *    submission failed or whose outcome was not known keeps no hash), so the
+ *    revocation keeps to lane 0, exactly as before this slice. Every
+ *    installation is quoted on lane 0 (prepareSessionInstall passes no lane
+ *    option), so on lane 0 the revocation can never overtake it.
+ *
+ * By local status: 'installed' (the installation was included and read
+ * back) and 'revoked' name nothing; 'installing' and 'failed' (an
+ * installation refused by the bundler, reverted, or of unknown outcome) name
+ * the installation; 'revoking' names the earlier revocation, so a second
+ * revocation of the same permission does not go out beside the first one
+ * (it waits behind it, or takes its place once it is most likely dropped).
+ */
+export function revocationOrder(
+  record: Pick<SessionRecord, 'localStatus' | 'installUserOpHash' | 'revokeUserOpHash'>,
+): { kind: 'lanes'; after: string | null } | { kind: 'lane-0' } {
+  switch (record.localStatus) {
+    case 'installed':
+    case 'revoked':
+      return { kind: 'lanes', after: null };
+    case 'installing':
+    case 'failed':
+      return record.installUserOpHash ? { kind: 'lanes', after: record.installUserOpHash } : { kind: 'lane-0' };
+    case 'revoking':
+      return record.revokeUserOpHash ? { kind: 'lanes', after: record.revokeUserOpHash } : { kind: 'lane-0' };
+  }
+}
+
+/**
+ * Quotes the root-signed revocation (one self-call: uninstallValidation).
+ * Slice p31-3: the quote may go out on a free root lane of the account, so
+ * an unrelated operation still waiting on lane 0 no longer holds it back
+ * (revocationOrder; the conditions are a Send-screen send's, ./lanes.ts
+ * laneEligible). The same function revokes subscriptions, recurring
+ * payments and recurring swaps.
+ */
 export async function prepareSessionRevoke(
   bundle: AaClientBundle,
   ownerAddress: string,
@@ -1847,11 +1922,15 @@ export async function prepareSessionRevoke(
   if (!same(ownerAddress, record.owner)) {
     throw new Error('Only the account that granted this session can revoke it. Switch to that account.');
   }
+  const order = revocationOrder(record);
   const quote = await prepareAaCalls(
     bundle,
     ownerAddress,
     [permissionRevokeCall(record.account, record.permissionId, record.policyCount)],
-    { displayTo: record.account },
+    {
+      displayTo: record.account,
+      ...(order.kind === 'lanes' ? { revocation: { revocation: true, after: order.after } } : {}),
+    },
   );
   if (!same(quote.sender, record.account)) {
     throw new Error(`This network’s smart account is ${quote.sender}, not the session’s ${record.account}.`);

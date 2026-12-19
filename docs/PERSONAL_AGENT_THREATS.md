@@ -890,6 +890,24 @@ networks used). Limits:
   So a revocation can be held back by one of the user's own waiting
   operations. Traced in the code by the CTO on 2026-12-19; not seen on a
   device.
+- *Note of 2026-12-19 (phase 31, slice p31-3):* the bullet above no
+  longer holds in full. A session revocation (`prepareSessionRevoke`,
+  which also revokes subscriptions, recurring payments and recurring
+  swaps) may now go out on a free root lane, 1 to 3, under the same
+  conditions as a self-paid send from the Send screen (`lanes.ts`,
+  `laneEligible`), so an unrelated operation waiting on lane 0 no longer
+  holds it back. It is still held back while all four root lanes hold a
+  waiting operation of this phone (refused with the cap sentence), while
+  the installation of the same permission, or an earlier revocation of
+  it, may still be included (it is then placed on that operation's lane,
+  so that it cannot be included first), and in the cases that keep to
+  lane 0 as before (a sponsored or token-paid fee, a passkey or off-line
+  signer, an account not yet deployed or not yet delegated, and an
+  installation whose lane this phone does not know). Checked with fakes
+  only (`app/scripts/check-lanes.mjs`, section 8); not seen on a device,
+  and no revocation has been seen waiting beside another operation,
+  because the test bundler includes within seconds. The owner's direct
+  transaction is still not offered in the app.
 
 ### 7.5 The batching limit: what the code and the records establish
 
@@ -1435,6 +1453,10 @@ established.
   revocation back depends on the bundler; the phase 29 record notes, from a
   reading of one bundler's source only, that the guard stops refusing after
   ten minutes there.
+  *Note of 2026-12-19 (phase 31, slice p31-3):* the guard's effect on a
+  revocation, and the revocation's use of root lanes 1 to 3, now have a
+  check script (`app/scripts/check-lanes.mjs`, section 8, fakes only); it
+  has still not been seen on a device.
 - **No upper bound on an ERC-7715 grant's expiry** rests on reading
   `grantFromErc7715Request`, `validateSessionKeyGrant` (which requires an
   expiry and a window that has not ended, and sets no maximum),

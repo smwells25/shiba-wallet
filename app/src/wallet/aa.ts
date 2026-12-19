@@ -111,6 +111,7 @@ import {
   ROOT_LANE_KEY,
   allocateRootLane,
   availableAfterReservation,
+  followRootLane,
   laneEligible,
   laneKeyOfNonce,
   laneRecordState,
@@ -118,8 +119,10 @@ import {
   nextLaneRead,
   recordIsOnLane,
   recordLaneNonce,
+  revocationMustFollow,
   rootLaneClass,
   sequenceOfNonce,
+  stateOccupiesLane,
   sumReservations,
   type LaneAllocation,
   type LaneId,
@@ -2813,7 +2816,9 @@ export interface AaSendQuote {
    * eligible for parallel sends (./lanes.ts laneEligible): the root lane it
    * goes out on, chosen when the quote was made, and never changed after the
    * review (sendAa signs on exactly this lane or refuses). Absent: the
-   * operation goes out on the spec's own key, as before this slice.
+   * operation goes out on the spec's own key, as before this slice. Slice
+   * p31-3: also present on an eligible session revocation
+   * (sessions.ts prepareSessionRevoke).
    */
   rootLane?: AaQuoteRootLane;
   /**
@@ -3759,6 +3764,14 @@ export async function prepareAaCalls(
      * with or without this option, goes out exactly as before.
      */
     lanes?: AaSendScreenLanes;
+    /**
+     * Slice p31-3: set ONLY by sessions.ts prepareSessionRevoke for a
+     * session revocation. Such a quote is eligible for root lanes 1 to 3
+     * under exactly the conditions of a Send-screen send (./lanes.ts
+     * laneEligible), and is placed on the lane of `after` while that
+     * operation may still be included (planAaQuoteLanes).
+     */
+    revocation?: AaRevocationLanes;
   } = {},
 ): Promise<AaSendQuote> {
   if (calls.length === 0) throw new Error('Nothing to send: the operation has no calls.');
@@ -3825,6 +3838,7 @@ export async function prepareAaCalls(
     sender,
     eligible: laneEligible({
       sendScreen: options.lanes?.sendScreen === true,
+      revocation: options.revocation?.revocation === true,
       accountType: bundle.accountType,
       deployed,
       eip7702Upgrade: eip7702?.upgrade === true,
@@ -3838,6 +3852,7 @@ export async function prepareAaCalls(
       cold: false,
     }),
     resendOf: options.lanes?.resendOf ?? null,
+    follow: options.revocation?.after ?? null,
     nowMs: Date.now(),
   });
   const lane = rootLane.lane;
@@ -5650,6 +5665,23 @@ export interface AaSendScreenLanes {
   resendOf?: AaResendPin;
 }
 
+/**
+ * prepareAaCalls option `revocation` (slice p31-3): set only by sessions.ts
+ * prepareSessionRevoke. `after` is the userOpHash of an earlier operation of
+ * this phone for the same permission that the revocation must not overtake
+ * (its installation, or an earlier revocation of it), or null when there is
+ * none. While that operation may still be included (./lanes.ts
+ * revocationMustFollow), the revocation is placed on its lane. When the
+ * operation's record is not in this phone's pending registry, or it stores no
+ * nonce, or its key is not a root lane, its lane is not known here: the
+ * revocation then keeps to lane 0, exactly as before this slice
+ * (planAaQuoteLanes).
+ */
+export interface AaRevocationLanes {
+  revocation: true;
+  after: string | null;
+}
+
 /** AaSendQuote.rootLane: where an eligible Send-screen quote goes out (see planAaQuoteLanes). */
 export interface AaQuoteRootLane {
   /** The root lane's nonce key, 0 to 3. */
@@ -5681,6 +5713,16 @@ export interface AaQuoteRootLane {
    * what the Review said stays true. Null otherwise.
    */
   takesPlaceOf: { userOpHash: string; nonce: bigint } | null;
+  /**
+   * Slice p31-3: the userOpHash (lower case) of the earlier operation of the
+   * same permission this revocation was placed behind, when the reads at the
+   * quote showed that operation still waiting or held (lanes.ts
+   * stateOccupiesLane): the guard then refuses the revocation until it is
+   * included, and the revoke confirm says why. Null otherwise, including
+   * while that operation is too young to check (the guard then refuses with
+   * its own sentence), and for every quote that is not a revocation.
+   */
+  follows: string | null;
 }
 
 /** Why a parallel-send rule refused a quote or a send (AaLaneRefusalError). */
@@ -5783,6 +5825,21 @@ function rootLaneClassesOf(
  * A quote that is not eligible gets no lane (the spec's own key, as before),
  * except that a "Send again" pinned to a root lane above 0 is refused
  * ('resend-same-way'): it could not take that place.
+ *
+ * Slice p31-3, a session revocation (`follow`, prepareAaCalls option
+ * `revocation`): eligible like a Send-screen send, with one exception. When
+ * `follow` names an earlier operation of the same permission, this phone's
+ * record of it is looked up first (the registry only, no request):
+ *  - no such record, no stored nonce, or a key that is not a root lane: its
+ *    lane is not known, so the revocation is treated as not eligible and
+ *    keeps to lane 0, exactly as before this slice (every installation is
+ *    quoted on lane 0: sessions.ts prepareSessionInstall passes no lane
+ *    option);
+ *  - otherwise, while that operation may still be included (./lanes.ts
+ *    revocationMustFollow), the revocation is placed on its lane
+ *    (followRootLane), so the EntryPoint can include it only after that
+ *    operation or in its place; once that operation can no longer be
+ *    included, the lane is allocated as for a send.
  */
 async function planAaQuoteLanes(args: {
   bundle: AaClientBundle;
@@ -5790,13 +5847,27 @@ async function planAaQuoteLanes(args: {
   sender: string;
   eligible: boolean;
   resendOf: AaResendPin | null;
+  /** Slice p31-3: the userOpHash a revocation must not overtake (AaRevocationLanes.after), else null. */
+  follow: string | null;
   nowMs: number;
 }): Promise<{ lane: AaQuoteRootLane | null; reserved: LaneReservation; droppedOnLane: readonly DroppedOnLane[] }> {
-  const { bundle, owner, sender, eligible } = args;
+  const { bundle, owner, sender } = args;
   // A pin for another account says nothing about this one.
   const resendOf = args.resendOf !== null && args.resendOf.sender.toLowerCase() === sender.toLowerCase() ? args.resendOf : null;
   const chain = eip155Caip2(bundle.chainId);
   const rootKeys = (key: bigint | undefined) => key !== undefined && key >= 0n && key < BigInt(MAX_WAITING_PER_ACCOUNT);
+  // Slice p31-3: the lane of the operation a revocation must not overtake.
+  const followHash = args.follow === null ? null : args.follow.toLowerCase();
+  let eligible = args.eligible;
+  let followKey: bigint | null = null;
+  if (eligible && followHash !== null) {
+    const [earlier] = await phoneRecordsWhere(
+      (r) => r.userOpHash.toLowerCase() === followHash && r.chain === chain && r.sender.toLowerCase() === sender.toLowerCase(),
+    );
+    const own = earlier ? recordLaneNonce(earlier) : null;
+    if (own === null || !rootKeys(own.key)) eligible = false;
+    else followKey = own.key;
+  }
   if (!eligible) {
     if (resendOf && resendOf.nonceKey > 0n && rootKeys(resendOf.nonceKey)) throw new AaLaneRefusalError('resend-same-way');
     const ownKey = aaBundleLaneKey(bundle, owner);
@@ -5823,6 +5894,11 @@ async function planAaQuoteLanes(args: {
     records.length === 0 ? [] : await readRecordStates({ node: bundle.node, bundler: bundle.bundler, sender }, records, args.nowMs);
   const { classes, legacyOccupied } = rootLaneClassesOf(states);
   let allocation: LaneAllocation;
+  // Slice p31-3: the state of the operation a revocation must not overtake
+  // (its record was found above; should it have left the registry since, the
+  // stricter side: it may still be included).
+  const followState = followKey === null ? null : states.find((s) => s.record.userOpHash.toLowerCase() === followHash)?.state;
+  let follows: string | null = null;
   if (resendOf) {
     const i = Number(resendOf.nonceKey);
     allocation = {
@@ -5831,6 +5907,13 @@ async function planAaQuoteLanes(args: {
       reusesDropped: classes[i] === 'dropped',
       othersWaiting: classes.some((c, j) => j !== i && c === 'occupied'),
     };
+  } else if (followKey !== null && (followState === undefined || (followState !== null && revocationMustFollow(followState)))) {
+    allocation = followRootLane(classes, followKey);
+    // The notice says the earlier operation "has not been included yet", so
+    // it is named only when the reads show exactly that (waiting or held).
+    // While it is too young to check, the guard refuses with its own
+    // sentence, and a record that left the registry has no state to name.
+    if (followState !== undefined && followState !== null && stateOccupiesLane(followState)) follows = followHash;
   } else {
     allocation = allocateRootLane(classes, { legacyOccupied });
   }
@@ -5852,6 +5935,7 @@ async function planAaQuoteLanes(args: {
       pinnedNonce: resendOf ? resendOf.nonce : null,
       reusesDropped: allocation.reusesDropped,
       takesPlaceOf: null,
+      follows,
     },
     reserved: sumReservations(states, allocation.key),
     droppedOnLane,

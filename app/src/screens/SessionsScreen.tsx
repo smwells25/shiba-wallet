@@ -46,6 +46,8 @@ import { requireLocalAuth } from '../wallet/biometric';
 import { formatUnits, parseUnits } from '../wallet/balances';
 import { EVM_CHAIN_ID, describeSendError } from '../wallet/send';
 import {
+  aaQuoteAlongsideNotice,
+  aaQuoteLaneNotice,
   checkAaQuoteBeforeApproval,
   createAaClientFromConfig,
   getAaConfig,
@@ -96,6 +98,8 @@ import {
   sessionTransportFor,
   revokeApprovalPrompt,
   revokeConfirmCopy,
+  revokeDroppedNotice,
+  revokeFollowsNotice,
   sessionCarriesTerms,
   sessionIsScheduled,
   dcaTermsOf,
@@ -417,6 +421,23 @@ export function SessionsScreen({ navigation }: Props) {
     /** "Revoke and forget" of a completed recurring payment: forgotten once the revocation is read back. */
     forgetAfter?: boolean;
   } | null>(null);
+  // Slice p31-3: the revoke confirm's early notice that an earlier operation
+  // from this account still waits on the revocation's lane (aa.ts
+  // aaQuoteLaneNotice), read once per quote in the background as the Send
+  // screen reads it. It never blocks the confirm and never disables the
+  // button: the check before the device prompt is what refuses.
+  const [revokeLaneNotice, setRevokeLaneNotice] = useState<{ quote: object; text: string } | null>(null);
+  const revokeQuote = revokeTarget?.quote ?? null;
+  useEffect(() => {
+    if (!revokeQuote) return;
+    let current = true;
+    void aaQuoteLaneNotice(revokeQuote).then((text) => {
+      if (current && text) setRevokeLaneNotice({ quote: revokeQuote, text });
+    });
+    return () => {
+      current = false;
+    };
+  }, [revokeQuote]);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [subForm, setSubForm] = useState<SubscriptionFormState>(EMPTY_SUBSCRIPTION_FORM);
   const [subPickerOpen, setSubPickerOpen] = useState(false);
@@ -2648,6 +2669,10 @@ export function SessionsScreen({ navigation }: Props) {
       }
     }
     const revokeCopy = revokeConfirmCopy(revokeTarget.record, revokeTitle);
+    // Slice p31-3: where the revocation goes in the account's order.
+    const followsNotice = revokeFollowsNotice(revokeTarget.record, q);
+    const alongsideNotice = followsNotice ? null : aaQuoteAlongsideNotice(q);
+    const droppedNotice = revokeDroppedNotice(q);
     return (
       <ScrollView key="revoke-confirm" style={screenStyle(theme)} contentContainerStyle={styles.content}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
@@ -2667,6 +2692,16 @@ export function SessionsScreen({ navigation }: Props) {
         />
         <AaDepositNote fee={q.fee} deposit={q.deposit} sponsored={q.sponsored} symbol={symbol} />
         <Text style={[styles.ok, { color: theme.success }]}><T>Bundler gas estimate passed.</T></Text>
+        {/* Slice p31-3: behind an earlier operation of the same permission, else the guard's early notice. */}
+        {followsNotice ? (
+          <WarningBox>{followsNotice}</WarningBox>
+        ) : revokeLaneNotice && revokeLaneNotice.quote === q ? (
+          <WarningBox>{revokeLaneNotice.text}</WarningBox>
+        ) : null}
+        {/* Slice p31-3: the revocation goes out beside an earlier operation that is still waiting on another lane. */}
+        {alongsideNotice ? <Text style={[styles.hint, { color: theme.textMuted }]}>{alongsideNotice}</Text> : null}
+        {/* Slice p31-3: the revocation takes the place of a dropped operation of this phone. */}
+        {droppedNotice ? <WarningBox>{droppedNotice}</WarningBox> : null}
         {phase === 'sending' ? (
           <ActivityIndicator size="large" color={theme.accent} />
         ) : (

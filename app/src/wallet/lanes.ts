@@ -46,6 +46,16 @@
  *  - what the account's waiting operations have set aside (the record's
  *    `reserve`, recordReservation, reservationEnded, sumReservations), so the
  *    next quote and the Max button leave it out of the balance.
+ *
+ * SLICE p31-3 (phase 31 item 3): a session revocation (sessions.ts
+ * prepareSessionRevoke, which also revokes subscriptions, recurring payments
+ * and recurring swaps) may use root lanes 1 to 3 under exactly the conditions
+ * of a Send-screen send (laneEligible, `revocation`), so an unrelated
+ * operation waiting on lane 0 no longer holds it back. The one exception
+ * keeps the order safe: while an earlier operation of the same permission
+ * (its installation, or an earlier revocation) may still be included, the
+ * revocation is placed on that operation's lane (revocationFollowsOnLane),
+ * where the EntryPoint includes operations one after another.
  */
 import type { PendingUserOpRecord } from './pending-transactions.ts';
 import type { AaAccountType, AaOperationKind } from './aa.ts';
@@ -338,6 +348,13 @@ export const MAX_WAITING_PER_ACCOUNT = ROOT_LANE_COUNT;
 export interface LaneEligibilityFacts {
   /** True only for a quote the Send screen made for its own send (prepareAaCalls option `lanes`). */
   sendScreen: boolean;
+  /**
+   * Slice p31-3: true only for a session revocation quoted by sessions.ts
+   * prepareSessionRevoke (prepareAaCalls option `revocation`). It stands in
+   * for `sendScreen` and nothing else: every other condition below applies
+   * to it unchanged.
+   */
+  revocation: boolean;
   accountType: AaAccountType;
   /** The account has code: a deployed Kernel, or an EOA already delegated with EIP-7702. */
   deployed: boolean;
@@ -374,10 +391,14 @@ export interface LaneEligibilityFacts {
  * is made elsewhere for a nonce fixed at Show. Deployment and the EIP-7702
  * authorization: they change the account itself, and a later operation on
  * another lane could be included before them.
+ *
+ * Slice p31-3: a session revocation (`revocation`) is eligible under the
+ * same conditions and for the same reasons; a revocation that does not meet
+ * them keeps to lane 0 exactly as before.
  */
 export function laneEligible(f: LaneEligibilityFacts): boolean {
   return (
-    f.sendScreen &&
+    (f.sendScreen || f.revocation === true) &&
     (f.accountType === 'kernel-v3.3' || f.accountType === 'kernel-7702') &&
     f.deployed &&
     !f.eip7702Upgrade &&
@@ -453,6 +474,51 @@ export function allocateRootLane(
     if (classOf(i) === 'free') return { kind: 'lane', key: BigInt(i), reusesDropped: false, othersWaiting: othersWaiting(i) };
   }
   return { kind: 'full' };
+}
+
+/**
+ * Slice p31-3: whether a session revocation must be placed on the lane of an
+ * earlier operation of the same permission (its installation, or an earlier
+ * revocation), given that operation's state (laneRecordState). True while
+ * that operation may still be included: waiting, held, dropped (it can still
+ * be included until another operation takes its place) and both unchecked
+ * states. False only once it can never be included again: 'included',
+ * 'moved-past' (included, or its place used) and 'place-used'.
+ *
+ * WHY. Operations of one lane are included strictly in the order of their
+ * sequence (THE MODEL above), operations of different lanes in no fixed
+ * order. A revocation included before the installation of its permission
+ * could find nothing to remove, and the installation could then take effect:
+ * the session key would work after the user was told it was revoked. What
+ * Kernel does with an uninstall of a permission that was never installed is
+ * not established in this repository, so the rule takes the safe side
+ * whichever it is. On the
+ * same lane the revocation either comes after the installation or takes its
+ * place, in which case the installation can never be included.
+ */
+export function revocationMustFollow(state: LaneRecordState): boolean {
+  return !(state === 'included' || state === 'moved-past' || state === 'place-used');
+}
+
+/**
+ * Slice p31-3: the allocation of a revocation that must follow an earlier
+ * operation on root lane `key` (revocationMustFollow): that lane, whatever
+ * its class, as "Send again" takes its pinned lane. `reusesDropped` when the
+ * lane's class is 'dropped' (the revocation then takes the dropped
+ * operation's place), `othersWaiting` when another root lane is occupied.
+ * When the lane is occupied, the guard (assertAaLaneFree) refuses the
+ * revocation before anything is signed, so it waits behind that operation
+ * instead of going out beside it.
+ */
+export function followRootLane(classes: readonly RootLaneClass[], key: bigint): Extract<LaneAllocation, { kind: 'lane' }> {
+  const i = Number(key);
+  const classOf = (j: number): RootLaneClass => classes[j] ?? 'occupied';
+  return {
+    kind: 'lane',
+    key,
+    reusesDropped: classOf(i) === 'dropped',
+    othersWaiting: Array.from({ length: MAX_WAITING_PER_ACCOUNT }, (_v, j) => j).some((j) => j !== i && classOf(j) === 'occupied'),
+  };
 }
 
 /**
