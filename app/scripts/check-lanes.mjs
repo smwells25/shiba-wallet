@@ -21,7 +21,11 @@
 //     lane's place first, the cap of four), reservations (the stored shape,
 //     the sum, the balance check, Max), the deposit counted as zero, the
 //     "Send again" pin, all end to end through aa.ts with the real pending
-//     registry, the Send screen's wiring by source, and the slice's mutants.
+//     registry, the Send screen's wiring by source, and the slice's mutants;
+//  7. slice p29-J: the Review line of a send that takes a dropped
+//     operation's place (and none for a free lane or for "Send again" of
+//     that same operation), the signing held to that place, and the
+//     reserved amounts in the asset's own units; with their mutants.
 //
 // Run from the app directory:
 //
@@ -75,6 +79,23 @@ function writeMutant(relPath, from, to, links = {}) {
   return pathToFileURL(file).href;
 }
 const importMutant = (relPath, from, to, links) => import(writeMutant(relPath, from, to, links));
+/** A copy of aa.ts with several replacements (each anchor must be found), its relative imports pointed at the real files. */
+async function aaMutantMany(pairs) {
+  const original = readFileSync(join(APP_ROOT, 'src/wallet/aa.ts'), 'utf8');
+  let changed = original;
+  for (const [from, to] of pairs) {
+    if (!changed.includes(from)) throw new Error(`mutation anchor not found in src/wallet/aa.ts: ${from}`);
+    const at = changed.indexOf(from);
+    changed = changed.slice(0, at) + to + changed.slice(at + from.length);
+  }
+  const originalDir = dirname(join(APP_ROOT, 'src/wallet/aa.ts'));
+  changed = changed.replace(/(from\s+)'(\.{1,2}\/[^']+)'/g, (_m, kw, spec) => `${kw}'${pathToFileURL(resolve(originalDir, spec)).href}'`);
+  mkdirSync(MUTANT_DIR, { recursive: true });
+  mutantCount += 1;
+  const file = join(MUTANT_DIR, `m${mutantCount}-aa.ts`);
+  writeFileSync(file, changed);
+  return import(pathToFileURL(file).href);
+}
 /** aa.ts running on a mutant of lanes.ts. */
 async function aaOnMutantLanes(from, to) {
   const lanesUrl = writeMutant('src/wallet/lanes.ts', from, to);
@@ -863,11 +884,20 @@ async function reservedBalance(mod = aa, pendingModule = pending) {
 }
 {
   const r = await reservedBalance();
-  const note = en['aa.lanes.reservedNote'].replace('{amount}', `${r.reserved} wei`);
-  check('0.6 of 1 coin waiting: a send of 0.5 is refused before any estimate (the balance less the waiting amount and fee), the note says why (exact English)',
-    r.big?.name === 'AaFundingError' && r.bigEstimates === 0 && r.big.message.endsWith(`\n\n${note}`) &&
-      note === `The balance above leaves out ${r.reserved} wei, set aside for this account’s operations that are still waiting to be included (their amounts and worst-case fees).`,
+  // Slice p29-J: the amount in the network's own coin (every digit), then the exact wei. Written out here without the
+  // app's formatter: 18 decimals, trailing zeros dropped.
+  const coinText = (wei) => {
+    const frac = (wei % 10n ** 18n).toString().padStart(18, '0').replace(/0+$/, '');
+    return `${wei / 10n ** 18n}${frac ? `.${frac}` : ''}`;
+  };
+  const note = en['aa.lanes.reservedNote'].replace('{amount}', `${coinText(r.reserved)} test ETH (${r.reserved} wei)`);
+  check('0.6 of 1 coin waiting: a send of 0.5 is refused before any estimate (the balance less the waiting amount and fee), the note says why in test ETH with the exact wei (exact English)',
+    r.big?.name === 'AaFundingError' && r.bigEstimates === 0 && r.big.message.endsWith(`\n\n${note}`) && coinText(r.reserved).startsWith('0.6000') &&
+      note === `The balance above leaves out ${coinText(r.reserved)} test ETH (${r.reserved} wei), set aside for this account’s operations that are still waiting to be included (their amounts and worst-case fees).`,
     String(r.big?.message));
+  check('reservedNativeAmountText: the coin of the network entry (18 decimals, its symbol) and the wei; a network without an entry keeps wei only',
+    aa.reservedNativeAmountText(600000123000000000n, 11155111n) === '0.600000123 test ETH (600000123000000000 wei)' &&
+      aa.reservedNativeAmountText(5n, 1n) === '0.000000000000000005 ETH (5 wei)' && aa.reservedNativeAmountText(5n, 999999n) === '5 wei');
   check('…a send of 0.3 is quoted, on lane 1, with what is set aside on the quote', r.small.rootLane?.key === 1n && r.small.reservedForWaiting === r.reserved && r.small.senderBalance === BAL);
   check('Max leaves out what is set aside: the balance less the waiting amount and fee, less the fee of a 1-wei send on the same lane',
     r.max.amount === BAL - r.reserved - r.probe.fee, `${r.max.amount} vs ${BAL - r.reserved - r.probe.fee}`);
@@ -909,11 +939,20 @@ async function reservedBalance(mod = aa, pendingModule = pending) {
     const e = await errOf(aa.prepareAaErc20Send(env.kb, owner.address, tok(500n), { lanes: LANES }));
     check('600 of 1,000 waiting: a send of 500 is refused before any estimate, saying 400 can be sent (exact English)',
       e instanceof aa.AaReservedShortfallError && e.available === 400n && env.chain.state.estimates.length === estimatesBefore &&
-        e.message === en['aa.lanes.tokenReserved'].replace('{symbol}', 'TKN').replace('{reserved}', '600').replace('{available}', '400') &&
+        e.message === en['aa.lanes.tokenReserved'].replace('{symbol}', 'TKN').replace('{reserved}', '0.0006 TKN').replace('{available}', '0.0004 TKN') &&
+        e.message === 'Part of this account’s TKN is set aside for its operations that are still waiting to be included: 0.0006 TKN. At most 0.0004 TKN can be sent now. Nothing was signed or sent.' &&
         aa.describeAaError(e, { accountType: 'kernel-v3.3', deployed: true, sender: SENDER })?.title === en['aa.lanes.reservedTitle']);
     const max = await aa.maxAaErc20Send(env.kb, owner.address, tok(0n), { lanes: LANES });
     const ok = await aa.prepareAaErc20Send(env.kb, owner.address, tok(400n), { lanes: LANES });
     check('the token Max is what is left (400), and 400 is quoted on lane 1', max === 400n && ok.rootLane?.key === 1n);
+    // Slice p29-J: a quote that names the token without its decimals (tokenSpend only, as Swap, Lend, Stake, the Bridge
+    // and the wallet handle pass it) keeps base units, in the string table's form. (The Send screen's option makes it
+    // go out on lane 1, so lane 0's reservation counts.)
+    const bare = await errOf(aa.prepareAaCalls(env.kb, owner.address, aa.aaErc20TransferCalls(TOKEN, RECIPIENT, 500n), { tokenSpend: { contract: TOKEN, amount: 500n, symbol: 'TKN' }, lanes: LANES }));
+    check('slice p29-J: without the token\'s decimals the reserved amounts stay in base units (exact English)',
+      bare instanceof aa.AaReservedShortfallError &&
+        bare.message === 'Part of this account’s TKN is set aside for its operations that are still waiting to be included: 600 base units. At most 400 base units can be sent now. Nothing was signed or sent.',
+      String(bare?.message));
   } finally {
     env.stop();
   }
@@ -994,6 +1033,105 @@ async function droppedLaneTwo(mod = aa, then) {
       en['aa.lanes.resendMoved'].endsWith('Nothing was signed or sent. Check Activity before you send it again.'));
 }
 
+console.log('\ncheck-lanes: 7a. slice p29-J: the Review line of a send that takes a dropped operation\'s place');
+const TAKES_PLACE_EN = 'An earlier operation from this account, {hash}, listed under Pending on this phone in Activity, has not been included and is most likely dropped. This send takes its place in the account’s order, so only one of the two can be included: once this send is included, the earlier one can never be included.';
+const short = (h) => `${h.slice(0, 6)}…${h.slice(-4)}`;
+/**
+ * The slice p29-J scenario on `mod`: lanes 0, 1 and 2 used, lane 2's operation dropped (droppedLaneTwo). A plain
+ * Send-screen quote, "Send again" of the dropped one (with and without its hash in the pin), then a plain quote
+ * reviewed and the dropped operation included before Approve.
+ */
+async function takesPlaceScenario(mod = aa) {
+  return droppedLaneTwo(mod, async (env, records) => {
+    const dropped = records.find((x) => x.nonceKey === '2');
+    const plain = await mod.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT, { lanes: LANES });
+    const pin = { sender: SENDER, nonceKey: 2n, nonce: BigInt(dropped.nonce) };
+    const again = await mod.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT, { lanes: { sendScreen: true, resendOf: { ...pin, userOpHash: dropped.userOpHash.toUpperCase().replace('0X', '0x') } } });
+    const againNoHash = await mod.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT, { lanes: { sendScreen: true, resendOf: pin } });
+    const againOther = await mod.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT, { lanes: { sendScreen: true, resendOf: { ...pin, userOpHash: H(0x999) } } });
+    // Reviewed, then the dropped operation is included after all before Approve.
+    const raced = await mod.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT + 5n, { lanes: LANES });
+    env.chain.state.lanes.set(2n, 1n);
+    const sentBefore = env.chain.state.sent.length;
+    const racePre = await errOf(mod.checkAaQuoteBeforeApproval(env.kb.bundler, raced));
+    const raceSend = await errOf(mod.sendAa(env.kb, owner, raced, { kind: 'send' }));
+    const raceSent = env.chain.state.sent.length - sentBefore;
+    // The dropped one still not included: the plain quote goes out, signed for exactly its place.
+    env.chain.state.lanes.set(2n, 0n);
+    const fresh = await mod.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT + 6n, { lanes: LANES });
+    await mod.checkAaQuoteBeforeApproval(env.kb.bundler, fresh);
+    const before = env.chain.state.sent.length;
+    const sendErr = await errOf(mod.sendAa(env.kb, owner, fresh, { kind: 'send' }));
+    const sentNonce = env.chain.state.sent.length > before ? BigInt(env.chain.state.sent[before].nonce) : null;
+    return { dropped, plain, again, againNoHash, againOther, raced, racePre, raceSend, raceSent, fresh, sendErr, sentNonce };
+  });
+}
+{
+  const r = await takesPlaceScenario();
+  const want = TAKES_PLACE_EN.replace('{hash}', short(r.dropped.userOpHash));
+  check('a plain send reusing the dropped operation\'s lane: the quote says so and names that operation (hash and nonce)',
+    r.plain.rootLane?.key === 2n && r.plain.rootLane.reusesDropped === true && r.plain.rootLane.takesPlaceOf?.userOpHash === r.dropped.userOpHash &&
+      r.plain.rootLane.takesPlaceOf.nonce === BigInt(r.dropped.nonce));
+  check('…the Review line names it by its short hash, the way the guard\'s refusal does (exact English)',
+    aa.aaQuoteDroppedNotice(r.plain) === want && en['aa.lanes.takesDroppedPlace'] === TAKES_PLACE_EN && aa.shortUserOpHash(r.dropped.userOpHash) === short(r.dropped.userOpHash) &&
+      !/nonce|lane/i.test(want), String(aa.aaQuoteDroppedNotice(r.plain)));
+  check('"Send again" of that same operation (its hash in the pin, any case): the same lane and place, no line',
+    r.again.rootLane?.key === 2n && r.again.rootLane.reusesDropped === true && r.again.rootLane.takesPlaceOf === null && aa.aaQuoteDroppedNotice(r.again) === null);
+  check('…a pin without its hash: every dropped operation of the place counts as the one sent again, no line',
+    r.againNoHash.rootLane?.takesPlaceOf === null && aa.aaQuoteDroppedNotice(r.againNoHash) === null);
+  check('…"Send again" of ANOTHER operation of the same place (another hash): the dropped one on it is named',
+    r.againOther.rootLane?.takesPlaceOf?.userOpHash === r.dropped.userOpHash && aa.aaQuoteDroppedNotice(r.againOther) === want);
+  check('the dropped operation included between Review and Approve: refused before the device prompt (the reviewed place), nothing sent',
+    r.racePre?.message === en['aa.lanes.wrongPlace'] && r.raceSent === 0, String(r.racePre?.message));
+  check('…and at sendAa, before anything is signed, with the same sentence',
+    r.raceSend?.message === en['aa.lanes.wrongPlace'] && r.raceSent === 0, String(r.raceSend?.message));
+  check('still dropped: the send goes out, signed for exactly the named operation\'s nonce',
+    r.sendErr === null && r.fresh.rootLane?.takesPlaceOf !== null && r.sentNonce === BigInt(r.dropped.nonce), `${r.sendErr?.message} ${r.sentNonce}`);
+}
+{
+  // No line on a free lane: nothing recorded, every lane of four parallel sends, and an old record that could not be
+  // checked (unchecked-old counts as free) on lane 0.
+  const four = await fourThenFifth();
+  const env = parallelEnv();
+  try {
+    await aa.sendAa(env.kb, owner, await aa.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT, { lanes: LANES }), { kind: 'send' });
+    ageRecords(env.store, 11 * MIN);
+    env.chain.state.byHash = 'throw';
+    const q = await aa.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT + 1n, { lanes: LANES });
+    check('no line on a free lane: four parallel sends, and an old record on lane 0 that could not be checked',
+      four.quotes.length === 4 && four.quotes.every((x) => x.rootLane?.reusesDropped === false && x.rootLane.takesPlaceOf === null && aa.aaQuoteDroppedNotice(x) === null) &&
+        q.rootLane?.key === 0n && q.rootLane.reusesDropped === false && aa.aaQuoteDroppedNotice(q) === null);
+  } finally {
+    env.stop();
+  }
+  const simple = parallelEnv();
+  try {
+    const q = await aa.prepareAaSend(simple.sb, owner.address, RECIPIENT, AMOUNT, { lanes: LANES });
+    check('no line for a quote without a root lane (a SimpleAccount)', q.rootLane === undefined && aa.aaQuoteDroppedNotice(q) === null);
+  } finally {
+    simple.stop();
+  }
+}
+{
+  const D = (h, n) => ({ userOpHash: h, nonce: n });
+  const a = H(0xa1);
+  const b = H(0xb2);
+  const c = H(0xc3);
+  const list = [D(a, 5n), D(b, 6n), D(c, 5n)];
+  const name = (x) => x?.userOpHash ?? null;
+  check('droppedPlaceTaken: only an operation of exactly the quote\'s nonce, the most recent one named; none for another nonce',
+    name(aa.droppedPlaceTaken(list, 5n, null)) === c && name(aa.droppedPlaceTaken(list, 6n, null)) === b && aa.droppedPlaceTaken(list, 7n, null) === null && aa.droppedPlaceTaken([], 5n, null) === null);
+  check('droppedPlaceTaken: "Send again" leaves out the operation sent again (hash in any case), names another of the same place; a pin without a hash names none',
+    name(aa.droppedPlaceTaken(list, 5n, { userOpHash: c.toUpperCase().replace('0X', '0x') })) === a && aa.droppedPlaceTaken([D(a, 5n)], 5n, { userOpHash: a }) === null &&
+      aa.droppedPlaceTaken(list, 5n, {}) === null);
+  const op = (nonce) => ({ nonce, maxFeePerGas: 1n, maxPriorityFeePerGas: 1n });
+  const throwsMsg = (fn) => { try { fn(); return null; } catch (e) { return e.message; } };
+  const lane2 = { key: 2n, pinnedNonce: null, takesPlaceOf: { userOpHash: a, nonce: (2n << 64n) | 3n } };
+  check('rootLaneSignGuard: a quote that takes a dropped operation\'s place is signed only for that nonce',
+    throwsMsg(() => aa.rootLaneSignGuard(lane2, () => undefined)(op((2n << 64n) | 4n))) === en['aa.lanes.wrongPlace'] &&
+      throwsMsg(() => aa.rootLaneSignGuard(lane2, () => undefined)(op((2n << 64n) | 3n))) === null);
+}
+
 console.log('\ncheck-lanes: 6c. slice p29-H: where it is wired (source)');
 {
   const src = (rel) => readFileSync(join(APP_ROOT, rel), 'utf8');
@@ -1007,6 +1145,10 @@ console.log('\ncheck-lanes: 6c. slice p29-H: where it is wired (source)');
   check('no other file passes the Send screen\'s option', ['src/wallet/passkeys.ts', 'src/wallet/token-gas.ts', 'src/wallet/cold-aa.ts', 'src/screens/SwapScreen.tsx', 'src/wallet/sessions.ts']
     .every((rel) => !src(rel).includes('sendScreen: true')));
   check('the Review shows the line for a parallel send', send.includes('aaQuoteAlongsideNotice(quote)'));
+  check('slice p29-J: the Review shows the dropped operation\'s line in a warning box, and "Send again" carries the operation\'s hash to the pin',
+    send.includes("{quote.kind === 'aa' && aaQuoteDroppedNotice(quote) ? <WarningBox>{aaQuoteDroppedNotice(quote)}</WarningBox> : null}") &&
+      send.includes("...(typeof resendPinParam.userOpHash === 'string' ? { userOpHash: resendPinParam.userOpHash } : {}),") &&
+      src('src/components/PendingTransactions.tsx').includes('nonceKey: record.nonceKey, nonce: record.nonce, userOpHash: record.userOpHash }'));
   const pt = src('src/components/PendingTransactions.tsx');
   check('"Send again" carries the dropped operation\'s place, and keeps a lane 1 to 3 record listed (so its place is offered first)',
     pt.includes('nonceKey: record.nonceKey, nonce: record.nonce') && /if \(own === null \|\| own\.key <= 0n \|\| own\.key >= BigInt\(MAX_WAITING_PER_ACCOUNT\)\) \{\s*await forgetUserOperation/.test(pt) &&
@@ -1119,6 +1261,85 @@ console.log('\ncheck-lanes: 6d. slice p29-H: mutants');
   } finally {
     env.stop();
   }
+}
+
+console.log('\ncheck-lanes: 7b. slice p29-J: mutants');
+{
+  // MJ1: the Review line shown for a free lane (the notice no longer asks whether the lane reuses a dropped place).
+  const m = await importMutant('src/wallet/aa.ts',
+    "  if (!lane || lane.reusesDropped !== true || !lane.takesPlaceOf) return null;\n  return t('aa.lanes.takesDroppedPlace', { hash: shortUserOpHash(lane.takesPlaceOf.userOpHash) });",
+    "  if (!lane) return null;\n  return t('aa.lanes.takesDroppedPlace', { hash: shortUserOpHash(lane.takesPlaceOf?.userOpHash ?? '') });");
+  const r = await fourThenFifth(m);
+  check('MJ1 caught: the line shown for a free lane (the "no line on a free lane" check fails)', r.quotes.some((q) => m.aaQuoteDroppedNotice(q) !== null));
+}
+{
+  // MJ1b: the same through the planner: every record on the allocated lane that does not occupy it named, whatever the class.
+  const m = await aaMutantMany([
+    ["  const droppedOnLane = allocation.reusesDropped\n    ? states\n        .filter((s) => s.state === 'dropped' &&", "  const droppedOnLane = true\n    ? states\n        .filter((s) => s.state !== 'waiting' &&"],
+    ['  if (!lane || lane.reusesDropped !== true || !lane.takesPlaceOf) return null;', '  if (!lane || !lane.takesPlaceOf) return null;'],
+  ]);
+  const env = parallelEnv(m);
+  try {
+    await m.sendAa(env.kb, owner, await m.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT, { lanes: LANES }), { kind: 'send' });
+    ageRecords(env.store, 11 * MIN);
+    env.chain.state.byHash = 'throw';
+    const q = await m.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT + 1n, { lanes: LANES });
+    check('MJ1b caught: an old record that could not be checked named on a free lane (the same check fails)', m.aaQuoteDroppedNotice(q) !== null);
+  } finally {
+    env.stop();
+  }
+}
+{
+  // MJ2: the line shown for "Send again" of that same operation.
+  const m = await importMutant('src/wallet/aa.ts', '  const others = resendOf\n', '  const others = null\n');
+  const r = await takesPlaceScenario(m);
+  check('MJ2 caught: the line shown for "Send again" of the same operation (the "Send again … no line" check fails)', m.aaQuoteDroppedNotice(r.again) !== null);
+}
+{
+  // MJ3: the line missing when a dropped lane is reused (allocation no longer says it reuses a dropped place).
+  const { aaM } = await aaOnMutantLanes(
+    "    if (classOf(i) === 'dropped') return { kind: 'lane', key: BigInt(i), reusesDropped: true, othersWaiting: othersWaiting(i) };",
+    "    if (classOf(i) === 'dropped') return { kind: 'lane', key: BigInt(i), reusesDropped: false, othersWaiting: othersWaiting(i) };",
+  );
+  const r = await takesPlaceScenario(aaM);
+  check('MJ3 caught: the line missing when the dropped operation\'s lane is reused (the "plain send … names that operation" check fails)',
+    r.plain.rootLane?.key === 2n && aaM.aaQuoteDroppedNotice(r.plain) === null);
+}
+{
+  // MJ3b: the line missing because the quote never names the operation (no nonce match kept).
+  const m = await importMutant('src/wallet/aa.ts', '  const samePlace = dropped.filter((d) => d.nonce === nonce);', '  const samePlace = dropped.filter((d) => d.nonce !== d.nonce);');
+  const r = await takesPlaceScenario(m);
+  check('MJ3b caught: the dropped operation never named (the same check fails)', m.aaQuoteDroppedNotice(r.plain) === null);
+}
+{
+  // MJ4 / MJ5: the place not held at the check before the prompt, or at signing.
+  const pre = await importMutant('src/wallet/aa.ts', "    if (takesPlaceOf !== null && nonceNow !== takesPlaceOf.nonce) throw new Error(t('aa.lanes.wrongPlace'));\n", '');
+  const rp = await takesPlaceScenario(pre);
+  check('MJ4 caught: without the check before the prompt the raced quote passes it (the "refused before the device prompt" check fails)', rp.racePre === null);
+  const sign = await importMutant('src/wallet/aa.ts', "    if (lane.takesPlaceOf != null && op.nonce !== lane.takesPlaceOf.nonce) throw new Error(t('aa.lanes.wrongPlace'));\n", '');
+  const rs = await takesPlaceScenario(sign);
+  check('MJ5 caught: without the check at signing the raced quote is signed and sent for the next place (the "at sendAa" check fails)', rs.raceSent > 0);
+}
+{
+  // MJ6: the token's amounts formatted with the wrong decimals (18 in place of the token's own).
+  const m = await importMutant('src/wallet/aa.ts', '.toLowerCase() ? options.token.decimals : null;', '.toLowerCase() ? 18 : null;');
+  const env = parallelEnv(m);
+  env.chain.state.tokenBalance = 1000n;
+  const tok = (amount) => ({ contract: TOKEN, recipient: RECIPIENT, amount, symbol: 'TKN', decimals: 6 });
+  try {
+    await m.sendAa(env.kb, owner, await m.prepareAaErc20Send(env.kb, owner.address, tok(600n), { lanes: LANES }), { kind: 'send' });
+    const e = await errOf(m.prepareAaErc20Send(env.kb, owner.address, tok(500n), { lanes: LANES }));
+    check('MJ6 caught: the token amounts with the wrong decimals (the "600 of 1,000 waiting" sentence check fails)',
+      e !== null && !e.message.includes(': 0.0006 TKN.'), String(e?.message));
+  } finally {
+    env.stop();
+  }
+}
+{
+  // MJ7: the coin's amount formatted with the wrong decimals (6 in place of the network entry's 18).
+  const m = await importMutant('src/wallet/aa.ts', '  return `${exactAmountText(reserved, network.decimals)} ${network.symbol} (${reserved} wei)`;', '  return `${exactAmountText(reserved, 6)} ${network.symbol} (${reserved} wei)`;');
+  const r = await reservedBalance(m);
+  check('MJ7 caught: the coin\'s amount with the wrong decimals (the note check fails)', !r.big?.message.includes(`leaves out 0.6000`), String(r.big?.message).slice(-200));
 }
 
 console.log(`\ncheck-lanes: ${passed} passed, ${failed} failed (${mutantCount} mutant files)`);

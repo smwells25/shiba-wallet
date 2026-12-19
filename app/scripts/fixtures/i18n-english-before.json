@@ -14362,7 +14362,9 @@
   "aa.lanes.tokenReserved",
   "aa.lanes.reservedNote",
   "aa.lanes.wrongWay",
-  "aa.lanes.wrongPlace"
+  "aa.lanes.wrongPlace",
+  "aa.lanes.takesDroppedPlace",
+  "aa.lanes.baseUnits"
  ],
  "changed": {
   "activity.note.privacy": {

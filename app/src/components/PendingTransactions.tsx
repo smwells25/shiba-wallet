@@ -792,7 +792,7 @@ export function resendPrefill(record: PendingUserOpRecord): {
     tokenId: record.resend.tokenId,
     resendOf:
       own !== null && typeof record.nonceKey === 'string' && typeof record.nonce === 'string'
-        ? { chain: record.chain, owner: record.owner, sender: record.sender, nonceKey: record.nonceKey, nonce: record.nonce }
+        ? { chain: record.chain, owner: record.owner, sender: record.sender, nonceKey: record.nonceKey, nonce: record.nonce, userOpHash: record.userOpHash }
         : null,
   };
 }

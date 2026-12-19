@@ -83,6 +83,7 @@ import {
   type FeatureId,
 } from '../config/readiness.ts';
 import { evmProfileByCaip2, isBuiltInEvmChain } from '../config/evm-chain.ts';
+import { networkDefaultFor } from '../config/defaults.ts';
 import { PREVIEW_AA_NOTE } from './simulation.ts';
 import { suggestFeesRetryingOnce } from './fee-read.ts';
 // broadcast-outcome.ts imports only the engine and pending-transactions.ts
@@ -3846,6 +3847,12 @@ export async function prepareAaCalls(
   const nonce = lane !== null && lane.key !== ROOT_LANE_KEY ? await bundle.client.getNonce(owner, { rootLane: lane.key }) : nonceRead;
   // "Send again": the new operation must take exactly the dropped one's place.
   if (lane !== null && lane.pinnedNonce !== null && nonce !== lane.pinnedNonce) throw new AaLaneRefusalError('resend-moved');
+  // Slice p29-J: the dropped operation of this phone whose place this quote
+  // takes (signed for the very nonce just read), which the Review names. The
+  // "Send again" pin counts only where the planner accepted it (pinnedNonce).
+  const takesPlaceOf =
+    lane === null ? null : droppedPlaceTaken(rootLane.droppedOnLane, nonce, lane.pinnedNonce !== null ? (options.lanes?.resendOf ?? null) : null);
+  const quoteLane: AaQuoteRootLane | null = lane === null ? null : { ...lane, takesPlaceOf };
   // Above lane 0, or while another root lane of the account holds a waiting
   // operation, the deposit counts as zero (AaQuoteRootLane.depositAsZero, the
   // engine's RootLaneOption): the waiting operation's fee may be taken from
@@ -3866,11 +3873,17 @@ export async function prepareAaCalls(
     const tokenReserved = reserved.tokens.get(options.tokenSpend.contract.toLowerCase()) ?? 0n;
     const tokenAvailable = availableAfterReservation(tokenBalance, tokenReserved);
     if (options.tokenSpend.amount > tokenAvailable) {
+      // Slice p29-J: in the token's own units when its decimals are known
+      // here, which is when the quote also carries the token's display
+      // fields for the same contract (prepareAaErc20Send, and the passkey
+      // quote of a token send); otherwise in base units, as before.
+      const decimals =
+        options.token && options.token.contract.toLowerCase() === options.tokenSpend.contract.toLowerCase() ? options.token.decimals : null;
       throw new AaReservedShortfallError(
         sender,
         t('aa.lanes.tokenReserved', {
-          reserved: `${tokenReserved}`,
-          available: `${tokenAvailable}`,
+          reserved: reservedTokenAmountText(tokenReserved, decimals, options.tokenSpend.symbol),
+          available: reservedTokenAmountText(tokenAvailable, decimals, options.tokenSpend.symbol),
           symbol: options.tokenSpend.symbol,
         }),
         tokenAvailable,
@@ -3945,7 +3958,7 @@ export async function prepareAaCalls(
     const canPaySomeSend = bundle.sponsored || balance > 0n || (deposit ?? 0n) > 0n;
     throw new AaFundingError(
       sender,
-      aaFundingMessage({ ...fundingFacts(), fee: null }) + reservedBalanceNote(reserved.native),
+      aaFundingMessage({ ...fundingFacts(), fee: null }) + reservedBalanceNote(reserved.native, bundle.chainId),
       checkAmount > 0n && canPaySomeSend
         ? aaAmountShortfallTitle(nativeSymbolFor(bundle.chainId), !bundle.sponsored)
         : fundingTitle,
@@ -4029,7 +4042,7 @@ export async function prepareAaCalls(
                 ...(multisigSender ? { multisig: true } : {}),
               })
             : aaFundingMessage({ ...fundingFacts(), fee: null })) +
-            reservedBalanceNote(reserved.native) +
+            reservedBalanceNote(reserved.native, bundle.chainId) +
             `\n\nThe bundler's message: ${raw}`,
           fundingTitle,
         );
@@ -4118,7 +4131,7 @@ export async function prepareAaCalls(
     if (room <= 0n) {
       throw new AaFundingError(
         sender,
-        aaFundingMessage({ ...fundingFacts(), fee: probe.fee }) + reservedBalanceNote(reserved.native),
+        aaFundingMessage({ ...fundingFacts(), fee: probe.fee }) + reservedBalanceNote(reserved.native, bundle.chainId),
         fundingTitle,
       );
     }
@@ -4148,7 +4161,7 @@ export async function prepareAaCalls(
     const feeAloneFits = bundle.sponsored || aaFeeFromBalance(fee, deposit) <= balance;
     throw new AaFundingError(
       sender,
-      aaFundingMessage({ ...fundingFacts(), fee: bundle.sponsored ? null : fee }) + reservedBalanceNote(reserved.native),
+      aaFundingMessage({ ...fundingFacts(), fee: bundle.sponsored ? null : fee }) + reservedBalanceNote(reserved.native, bundle.chainId),
       amount > 0n && feeAloneFits
         ? aaAmountShortfallTitle(nativeSymbolFor(bundle.chainId), !bundle.sponsored)
         : fundingTitle,
@@ -4182,7 +4195,7 @@ export async function prepareAaCalls(
     ...(bundle.recovered ? { recovered: true } : {}),
     ...(deposit !== null && lane?.depositAsZero !== true ? { deposit } : {}),
     ...(reserved.native > 0n ? { reservedForWaiting: reserved.native } : {}),
-    ...(lane !== null ? { rootLane: lane } : {}),
+    ...(quoteLane !== null ? { rootLane: quoteLane } : {}),
     ...(amount !== requested
       ? {
           maxAdjustment: options.maxReserved
@@ -4219,6 +4232,12 @@ export async function prepareAaCalls(
     // "Send again": refused before the prompt once the dropped operation's
     // place has been used.
     if (lane !== null && lane.pinnedNonce !== null && nonceNow !== lane.pinnedNonce) throw new AaLaneRefusalError('resend-moved');
+    // Slice p29-J: a quote whose Review named the dropped operation whose place
+    // it takes is refused before the prompt once that place is no longer the
+    // one it would be signed for (the dropped operation, or another one, was
+    // included since), so the Review's line is never wrong about what is
+    // signed. The user reviews again.
+    if (takesPlaceOf !== null && nonceNow !== takesPlaceOf.nonce) throw new Error(t('aa.lanes.wrongPlace'));
     const authNow =
       eip7702?.upgrade === true
         ? stubEip7702Authorization(
@@ -5491,6 +5510,17 @@ async function readRecordStates(
 }
 
 /**
+ * An operation's userOpHash as the app's sentences name it: its first six
+ * characters ("0x" and four hex digits) and its last four, joined by an
+ * ellipsis. The guard's refusal (AaLaneBusyError) and the Review line of a
+ * send that takes a dropped operation's place (aaQuoteDroppedNotice) both
+ * use it, so the two name an operation the same way.
+ */
+export function shortUserOpHash(hash: string): string {
+  return `${hash.slice(0, 6)}…${hash.slice(-4)}`;
+}
+
+/**
  * The guard's refusal: an earlier operation of this phone still occupies the
  * lane ('busy'), or one younger than the waiting age could not be checked
  * ('unchecked'). `signed` says whether the operation being refused was
@@ -5511,7 +5541,7 @@ export class AaLaneBusyError extends Error {
       reason === 'busy'
         ? t(signed ? 'aa.lane.busySigned' : 'aa.lane.busy')
         : t(signed ? 'aa.lane.uncheckedSigned' : 'aa.lane.unchecked');
-    super(`${sentence}\n\n${t('aa.lane.earlier', { hash: `${earlier.slice(0, 6)}…${earlier.slice(-4)}` })}`);
+    super(`${sentence}\n\n${t('aa.lane.earlier', { hash: shortUserOpHash(earlier) })}`);
     this.name = 'AaLaneBusyError';
     this.title = t(reason === 'busy' ? 'aa.lane.busyTitle' : 'aa.lane.uncheckedTitle');
     this.reason = reason;
@@ -5599,6 +5629,14 @@ export interface AaResendPin {
   nonceKey: bigint;
   /** Its full EntryPoint nonce (key and sequence). */
   nonce: bigint;
+  /**
+   * Slice p29-J: the dropped operation's userOpHash (lower case), so the
+   * Review tells apart the operation being sent again, about which it says
+   * nothing, from ANOTHER dropped operation of the same place, which it
+   * names (aaQuoteDroppedNotice). Without it every dropped operation of the
+   * pinned place counts as the one being sent again.
+   */
+  userOpHash?: string;
 }
 
 /**
@@ -5627,6 +5665,22 @@ export interface AaQuoteRootLane {
   alongsideWaiting: boolean;
   /** "Send again": the full nonce the operation must be signed for; null when not pinned to one. */
   pinnedNonce: bigint | null;
+  /**
+   * Slice p29-J: the lane was allocated because this phone's only record on
+   * it is 'dropped' (./lanes.ts allocateRootLane, `reusesDropped`; for "Send
+   * again", the pinned lane's class is 'dropped').
+   */
+  reusesDropped: boolean;
+  /**
+   * Slice p29-J: the dropped operation of this phone whose place in the
+   * account's order this quote takes, when it is NOT the operation being
+   * sent again: a record on this lane in state 'dropped' whose full nonce is
+   * exactly the nonce read for this quote (`nonce`). The Review names it
+   * (aaQuoteDroppedNotice), and the operation is then signed only for that
+   * nonce (the check before the device prompt and rootLaneSignGuard), so
+   * what the Review said stays true. Null otherwise.
+   */
+  takesPlaceOf: { userOpHash: string; nonce: bigint } | null;
 }
 
 /** Why a parallel-send rule refused a quote or a send (AaLaneRefusalError). */
@@ -5737,7 +5791,7 @@ async function planAaQuoteLanes(args: {
   eligible: boolean;
   resendOf: AaResendPin | null;
   nowMs: number;
-}): Promise<{ lane: AaQuoteRootLane | null; reserved: LaneReservation }> {
+}): Promise<{ lane: AaQuoteRootLane | null; reserved: LaneReservation; droppedOnLane: readonly DroppedOnLane[] }> {
   const { bundle, owner, sender, eligible } = args;
   // A pin for another account says nothing about this one.
   const resendOf = args.resendOf !== null && args.resendOf.sender.toLowerCase() === sender.toLowerCase() ? args.resendOf : null;
@@ -5753,9 +5807,9 @@ async function planAaQuoteLanes(args: {
         r.reserve !== undefined &&
         recordLaneNonce(r)?.key !== ownKey,
     );
-    if (reserving.length === 0) return { lane: null, reserved: NO_RESERVATION };
+    if (reserving.length === 0) return { lane: null, reserved: NO_RESERVATION, droppedOnLane: [] };
     const states = await readRecordStates({ node: bundle.node, bundler: bundle.bundler, sender }, reserving, args.nowMs);
-    return { lane: null, reserved: sumReservations(states, ownKey) };
+    return { lane: null, reserved: sumReservations(states, ownKey), droppedOnLane: [] };
   }
   if (resendOf && !rootKeys(resendOf.nonceKey)) throw new AaLaneRefusalError('resend-same-way');
   // Every record of this phone for the account that sits on a root lane (or
@@ -5781,15 +5835,63 @@ async function planAaQuoteLanes(args: {
     allocation = allocateRootLane(classes, { legacyOccupied });
   }
   if (allocation.kind === 'full') throw new AaLaneRefusalError('full');
+  // Slice p29-J: the records of this phone on the allocated lane that are
+  // 'dropped', oldest first. prepareAaCalls keeps the ones whose nonce is the
+  // nonce read for the quote: those are the operations whose place it takes.
+  const lane = allocation.key;
+  const droppedOnLane = allocation.reusesDropped
+    ? states
+        .filter((s) => s.state === 'dropped' && recordLaneNonce(s.record)?.key === lane)
+        .map((s) => ({ userOpHash: s.record.userOpHash.toLowerCase(), nonce: BigInt(s.record.nonce!) }))
+    : [];
   return {
     lane: {
       key: allocation.key,
       depositAsZero: allocation.key > 0n || allocation.othersWaiting,
       alongsideWaiting: allocation.othersWaiting,
       pinnedNonce: resendOf ? resendOf.nonce : null,
+      reusesDropped: allocation.reusesDropped,
+      takesPlaceOf: null,
     },
     reserved: sumReservations(states, allocation.key),
+    droppedOnLane,
   };
+}
+
+/** A record of this phone in state 'dropped' on a quote's root lane (planAaQuoteLanes). */
+export interface DroppedOnLane {
+  /** Its userOpHash, lower case. */
+  userOpHash: string;
+  /** Its full EntryPoint nonce. */
+  nonce: bigint;
+}
+
+/**
+ * The dropped operation whose place in the account's order a quote takes
+ * (AaQuoteRootLane.takesPlaceOf), or null (slice p29-J). Of the dropped
+ * records on the quote's lane (`dropped`, oldest first) only those signed for
+ * exactly `nonce`, the nonce read for the quote, share its place: an
+ * operation can be included only while its lane's sequence is its own
+ * (./lanes.ts, THE MODEL), so once one of them is included the others never
+ * can be. For "Send again" (`resendOf`) the operation being sent again is not
+ * named (that is the point of sending again); another dropped operation of
+ * the same place still is. A pin without its hash counts every dropped
+ * operation of its place as the one being sent again. When several remain,
+ * the most recently sent one is named.
+ */
+export function droppedPlaceTaken(
+  dropped: readonly DroppedOnLane[],
+  nonce: bigint,
+  resendOf: Pick<AaResendPin, 'userOpHash'> | null,
+): { userOpHash: string; nonce: bigint } | null {
+  const samePlace = dropped.filter((d) => d.nonce === nonce);
+  const others = resendOf
+    ? resendOf.userOpHash === undefined
+      ? []
+      : samePlace.filter((d) => d.userOpHash !== resendOf.userOpHash!.toLowerCase())
+    : samePlace;
+  const named = others[others.length - 1];
+  return named ? { userOpHash: named.userOpHash, nonce: named.nonce } : null;
 }
 
 /**
@@ -5820,9 +5922,59 @@ export function aaQuoteAlongsideNotice(quote: Pick<AaSendQuote, 'rootLane'>): st
   return quote.rootLane?.alongsideWaiting === true ? t('aa.lanes.alongside') : null;
 }
 
-/** The sentence added to a funding refusal when part of the balance is set aside (slice p29-H). */
-function reservedBalanceNote(reserved: bigint): string {
-  return reserved > 0n ? `\n\n${t('aa.lanes.reservedNote', { amount: `${reserved} wei` })}` : '';
+/**
+ * The Review line of a send that takes the place of a dropped operation of
+ * this phone (slice p29-J; AaQuoteRootLane.takesPlaceOf): it names the
+ * earlier operation by its short hash, says it has not been included and is
+ * most likely dropped, and that this send takes its place, so that once this
+ * send is included the earlier one never can be. Null for a quote on a free
+ * lane, for "Send again" of that same operation, and for every quote without
+ * a root lane.
+ *
+ * WHEN THE EARLIER OPERATION STOPS BEING INCLUDABLE, as established from the
+ * code and the model it relies on (./lanes.ts, THE MODEL; EntryPoint v0.7
+ * NonceManager as read in slice p29-C): an operation signed for sequence s of
+ * a lane can be included only while that lane's sequence is s, and including
+ * one moves it to s + 1. The new operation is signed for the same s
+ * (rootLaneSignGuard refuses any other), so the two can never both be
+ * included; signing it or handing it to a bundler does not by itself stop the
+ * earlier one, which stays includable until one of the two is included. If
+ * the earlier one is included first, this send cannot be included. The line
+ * therefore says only that once this send is included the earlier one never
+ * can be.
+ */
+export function aaQuoteDroppedNotice(quote: Pick<AaSendQuote, 'rootLane'>): string | null {
+  const lane = quote.rootLane;
+  if (!lane || lane.reusesDropped !== true || !lane.takesPlaceOf) return null;
+  return t('aa.lanes.takesDroppedPlace', { hash: shortUserOpHash(lane.takesPlaceOf.userOpHash) });
+}
+
+/**
+ * The amount set aside, as the funding refusals' note shows it (slice p29-J):
+ * in the network's own coin, every digit (exactAmountText, the confirm's
+ * Amount row), with the exact wei after it, because the funding sentence it
+ * follows states the balance in wei. The coin's decimals and symbol are the
+ * network entry's (config/defaults.ts networkDefaultFor, the source the Send
+ * screen's nativeDecimals reads); a network without an entry keeps wei only.
+ */
+export function reservedNativeAmountText(reserved: bigint, chainId: bigint): string {
+  const network = networkDefaultFor(eip155Caip2(chainId));
+  if (!network || network.kind !== 'evm-jsonrpc') return `${reserved} wei`;
+  return `${exactAmountText(reserved, network.decimals)} ${network.symbol} (${reserved} wei)`;
+}
+
+/**
+ * A token amount of the reserved-balance refusal (slice p29-J): in the
+ * token's own units (exactAmountText, every digit) when its decimals are
+ * known where the refusal is made, else in base units as before.
+ */
+export function reservedTokenAmountText(amount: bigint, decimals: number | null, symbol: string): string {
+  return decimals === null ? t('aa.lanes.baseUnits', { amount: `${amount}` }) : `${exactAmountText(amount, decimals)} ${symbol}`;
+}
+
+/** The sentence added to a funding refusal when part of the balance is set aside (slice p29-H; amounts since slice p29-J). */
+function reservedBalanceNote(reserved: bigint, chainId: bigint): string {
+  return reserved > 0n ? `\n\n${t('aa.lanes.reservedNote', { amount: reservedNativeAmountText(reserved, chainId) })}` : '';
 }
 
 /**
@@ -5936,6 +6088,9 @@ export function rootLaneSignGuard(lane: AaQuoteRootLane, feeGuard: (op: UserOper
       throw new Error(t('aa.lanes.wrongPlace'));
     }
     if (lane.pinnedNonce !== null && op.nonce !== lane.pinnedNonce) throw new AaLaneRefusalError('resend-moved');
+    // Slice p29-J: a quote that takes a dropped operation's place (the Review
+    // named it) is signed only for exactly that place.
+    if (lane.takesPlaceOf != null && op.nonce !== lane.takesPlaceOf.nonce) throw new Error(t('aa.lanes.wrongPlace'));
   };
 }
 

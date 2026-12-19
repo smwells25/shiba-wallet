@@ -88,6 +88,7 @@ import {
   aaQuoteHasPrePromptEstimate,
   aaQuoteLaneNotice,
   aaQuoteAlongsideNotice,
+  aaQuoteDroppedNotice,
   aaResendNeedsSameWay,
   type AaResendPin,
   type AaSendScreenLanes,
@@ -407,7 +408,14 @@ export function SendScreen({ route, navigation }: Props) {
       return null;
     }
     try {
-      return { sender: resendPinParam.sender, nonceKey: BigInt(resendPinParam.nonceKey), nonce: BigInt(resendPinParam.nonce) };
+      return {
+        sender: resendPinParam.sender,
+        nonceKey: BigInt(resendPinParam.nonceKey),
+        nonce: BigInt(resendPinParam.nonce),
+        // Slice p29-J: which operation is being sent again (the Review names
+        // only ANOTHER dropped operation of the same place).
+        ...(typeof resendPinParam.userOpHash === 'string' ? { userOpHash: resendPinParam.userOpHash } : {}),
+      };
     } catch {
       return null;
     }
@@ -2253,6 +2261,8 @@ export function SendScreen({ route, navigation }: Props) {
         {quote.kind === 'aa' && aaQuoteAlongsideNotice(quote) ? (
           <Text style={[styles.hint, { color: theme.textMuted }]}>{aaQuoteAlongsideNotice(quote)}</Text>
         ) : null}
+        {/* Slice p29-J: the send takes the place of a dropped operation of this phone, which can then never be included once this one is. */}
+        {quote.kind === 'aa' && aaQuoteDroppedNotice(quote) ? <WarningBox>{aaQuoteDroppedNotice(quote)}</WarningBox> : null}
 
         {phase === 'sending' ? (
           <View style={styles.center}>

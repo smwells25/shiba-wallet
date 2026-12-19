@@ -97,6 +97,7 @@ import {
   type SecureStoreBackend,
   type SecureStoreItemOptions,
 } from './store-keys.ts';
+import { recoveryPhraseWords } from './phrase-input.ts';
 import { t, type StringId } from '../i18n/index.ts';
 
 export const PIN_LENGTH = 6;
@@ -543,13 +544,25 @@ export function isOneRepeatedCharacter(canonical: string): boolean {
 
 /**
  * Rule 5: how many DISTINCT words of the recovery phrase the passphrase
- * contains as whitespace-separated words, compared after lower-casing. A
- * word typed twice counts once: it gives a guesser one word, not two.
+ * contains, compared after lower-casing. A word typed twice counts once: it
+ * gives a guesser one word, not two.
+ *
+ * The passphrase is split into words by the one rule for typed recovery
+ * words (./phrase-input.ts recoveryPhraseWords, slice p29-J): whitespace,
+ * and full stops next to whitespace or at either end, separate words, so the
+ * "word. word" the iOS keyboard makes of a double space counts its words.
+ * Before, the split was on whitespace only and "word." was not counted. This
+ * can only count MORE words, never fewer: a whitespace-separated token that
+ * matched before is a word of the stored phrase, and the words of a valid
+ * BIP-39 phrase (English wordlist) hold no full stop; a token without a full
+ * stop comes out of the shared rule unchanged, as one word. More words
+ * counted means more passphrases refused, never fewer. The stored phrase
+ * itself is still split on whitespace, as before.
  */
 export function recoveryWordsIn(canonical: string, phrase: string): number {
   const words = new Set(phrase.trim().toLowerCase().split(/\s+/).filter((w) => w.length > 0));
   const found = new Set<string>();
-  for (const token of canonical.toLowerCase().split(/\s+/)) if (words.has(token)) found.add(token);
+  for (const token of recoveryPhraseWords(canonical)) if (words.has(token)) found.add(token);
   return found.size;
 }
 

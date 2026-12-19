@@ -125,7 +125,7 @@ import {
   resolveGuardianAccount,
   resolveOwnerRotationAccount,
 } from '../src/wallet/recovery.ts';
-import { normaliseRecoveryPhrase, recoveryPhraseWords } from '../src/wallet/phrase-input.ts';
+import { normaliseRecoveryPhrase, recoveryPhraseWords, typedRecoveryWordIs } from '../src/wallet/phrase-input.ts';
 import { walletAddressesFor } from '../src/wallet/activity-sentences.ts';
 import { ownWalletAddresses } from '../src/wallet/risk.ts';
 import { WC_KERNEL_SMART_ACCOUNT_METHODS, loadSmartBindings, saveSmartBinding } from '../src/wallet/walletconnect.ts';
@@ -455,6 +455,34 @@ console.log('check-key-import: a recovery phrase typed with the iOS double-space
       : null;
     const r = m ? m.parsePrivateKeyInput(typedLikeIos(TEST_MNEMONIC)) : null;
     check('mutant caught: the private-key form back on its own whitespace split misses a phrase typed with ". "', r !== null && !r.ok && r.error !== KEY_LOOKS_LIKE_PHRASE_ERROR);
+  }
+
+  // Slice p29-J: one typed recovery WORD (the backup check's fields, duress.ts backupWordsMatch) by the same rule:
+  // it matches when the rule yields exactly one word and that word is the expected one. Nothing looser.
+  const wordIs = (mod) => (typed) => mod.typedRecoveryWordIs(typed, 'abandon');
+  const acceptsKeyboard = (mod) => ['abandon', 'Abandon', '  abandon  ', 'abandon.', 'abandon. ', 'ABANDON.  ', ' abandon\n', '. abandon'].every(wordIs(mod));
+  const refusesInnerStop = (mod) => !wordIs(mod)('aban.don') && !wordIs(mod)('a.bandon');
+  const refusesTwoWords = (mod) => !wordIs(mod)('abandon abandon') && !wordIs(mod)('abandon. abandon') && !wordIs(mod)('abandon about');
+  const refusesOtherPunctuation = (mod) => !wordIs(mod)('abandon!') && !wordIs(mod)('abandon,') && !wordIs(mod)('abandon…') && !wordIs(mod)('abandon;');
+  const refusesEmpty = (mod) => !wordIs(mod)('') && !wordIs(mod)(' . ') && !wordIs(mod)('abando') && !wordIs(mod)('abandonx');
+  check('typedRecoveryWordIs: one word typed with any case, spaces, a line break or the keyboard\'s ". " matches', acceptsKeyboard({ typedRecoveryWordIs }));
+  const realWord = { typedRecoveryWordIs };
+  check('typedRecoveryWordIs: a full stop inside the word ("aban.don") does not match', refusesInnerStop(realWord));
+  check('typedRecoveryWordIs: two words in one field do not match, even if one of them is right', refusesTwoWords(realWord));
+  check('typedRecoveryWordIs: no other punctuation is dropped (!, a comma, an ellipsis, a semicolon)', refusesOtherPunctuation(realWord));
+  check('typedRecoveryWordIs: an empty field, separators only, a shorter or a longer word do not match', refusesEmpty(realWord));
+  check('typedRecoveryWordIs compares the expected word as given (no case folding of the expected side)', !typedRecoveryWordIs('abandon', 'Abandon'));
+  {
+    const m = await ruleMutant('  return words.length === 1 && words[0] === expected;', "  return words.join('').split('.').join('') === expected;");
+    check('mutant caught: the single-word rule accepting "aban.don" (a full stop removed from inside the word)', m !== null && !refusesInnerStop(m));
+  }
+  {
+    const m = await ruleMutant('  return words.length === 1 && words[0] === expected;', '  return words.includes(expected);');
+    check('mutant caught: the single-word rule accepting two words when one is right', m !== null && !refusesTwoWords(m));
+  }
+  {
+    const m = await ruleMutant('  return words.length === 1 && words[0] === expected;', '  return typed.trim().toLowerCase() === expected;');
+    check('mutant caught: the single-word rule back on trim only (the keyboard\'s "abandon. " refused)', m !== null && !acceptsKeyboard(m));
   }
 }
 

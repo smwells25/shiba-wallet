@@ -2555,9 +2555,15 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   'aa.lanes.resendSameWayTitle': 'Vuelve a enviarla como se envió la primera vez.',
   'aa.lanes.resendSameWay': 'Preparado de esta forma (otro pago de la comisión u otro firmante), este envío no podría ocupar el lugar de la operación descartada, así que ambas podrían incluirse y pagarse. No se firmó ni se envió nada. Vuelve a enviarla como se envió la operación descartada.',
   'aa.lanes.reservedTitle': 'Parte del saldo está reservada para operaciones en espera.',
-  'aa.lanes.tokenReserved': 'Del {symbol} de esta cuenta, {reserved} unidades base están reservadas para sus operaciones que todavía esperan a ser incluidas, así que ahora se pueden enviar como máximo {available} unidades base. No se firmó ni se envió nada.',
+  'aa.lanes.tokenReserved': 'Parte del {symbol} de esta cuenta está reservada para sus operaciones que todavía esperan a ser incluidas: {reserved}. Ahora se pueden enviar como máximo {available}. No se firmó ni se envió nada.',
   'aa.lanes.reservedNote': 'El saldo anterior no incluye {amount}, reservado para las operaciones de esta cuenta que todavía esperan a ser incluidas (sus importes y sus comisiones en el peor caso).',
   'aa.lanes.wrongWay': 'Esta operación se preparó para salir junto a otra en espera, lo que solo se ofrece cuando la cuenta paga su propia comisión y firma la clave de este teléfono. No se firmó nada; vuelve a revisarla.',
   'aa.lanes.wrongPlace': 'La operación que iba a firmarse no era para el lugar revisado en el orden de la cuenta. No se firmó nada; vuelve a revisarla.',
   // ---- END phase 29 item 2, slice p29-H ----
+  // ---- BEGIN phase 29 item 2, slice p29-J: the Review line of a send that takes a dropped operation's place
+  // (wallet/aa.ts aaQuoteDroppedNotice) and the base-unit form of a reserved token amount (wallet/aa.ts
+  // reservedTokenAmountText).
+  'aa.lanes.takesDroppedPlace': 'Una operación anterior de esta cuenta, {hash}, en la lista Pendiente en este teléfono de Actividad, no se ha incluido y lo más probable es que se haya descartado. Este envío ocupa su lugar en el orden de la cuenta, así que solo una de las dos puede incluirse: en cuanto este envío se incluya, la anterior ya no podrá incluirse nunca.',
+  'aa.lanes.baseUnits': '{amount} unidades base',
+  // ---- END phase 29 item 2, slice p29-J ----
 };

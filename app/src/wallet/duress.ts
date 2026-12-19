@@ -44,6 +44,7 @@ import {
   type StoreProfile,
 } from './store-keys.ts';
 import { deletePinRecord, type LockKind } from './pin.ts';
+import { typedRecoveryWordIs } from './phrase-input.ts';
 import { t } from '../i18n/index.ts';
 
 /** The decoy wallet's storage profile. A neutral prefix: key names are visible on Android. */
@@ -300,13 +301,21 @@ export function backupCheckPositions(wordCount: number, random: (n: number) => U
   return a < b ? [a, b] : [b, a];
 }
 
-/** True when both typed words equal the phrase's words at those positions (case and spaces ignored). */
+/**
+ * True when both typed words equal the phrase's words at those positions.
+ * Each field is read by the one rule for typed recovery words
+ * (./phrase-input.ts typedRecoveryWordIs, slice p29-J): case is folded, and
+ * whitespace and the full stop the iOS keyboard puts after a double space are
+ * separators, so "Abandon" and "abandon. " match "abandon"; a field that
+ * holds two words, a full stop inside the word or any other punctuation does
+ * not. `phrase` is the stored phrase, split on whitespace as before.
+ */
 export function backupWordsMatch(phrase: string, positions: readonly number[], typed: readonly string[]): boolean {
   const words = phrase.trim().split(/\s+/);
   if (positions.length !== typed.length || positions.length === 0) return false;
   let ok = true;
   for (let i = 0; i < positions.length; i += 1) {
-    if ((typed[i] ?? '').trim().toLowerCase() !== words[positions[i]]) ok = false;
+    if (!typedRecoveryWordIs(typed[i] ?? '', words[positions[i]] ?? '')) ok = false;
   }
   return ok;
 }

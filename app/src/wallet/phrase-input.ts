@@ -2,8 +2,11 @@
 // (slice p29-I). Every place that reads a typed phrase uses these functions:
 // the Import screen (its word count and its validation), WalletContext's
 // importExisting, and the private-key form's "this looks like a recovery
-// phrase" refusal (./imported-keys.ts parsePrivateKeyInput). The rule is not
-// copied anywhere else.
+// phrase" refusal (./imported-keys.ts parsePrivateKeyInput). Since slice
+// p29-J also every place that compares or counts typed recovery WORDS: the
+// backup check's single-word fields (./duress.ts backupWordsMatch, through
+// typedRecoveryWordIs) and the lock passphrase's recovery-word rule
+// (./pin.ts recoveryWordsIn). The rule is not copied anywhere else.
 //
 // Why: pass p29-B (docs/phases/phase-29.md, iOS 26.5 Simulator) saw the iOS
 // keyboard turn two typed spaces into a full stop and a space, so a phrase
@@ -68,4 +71,20 @@ export function recoveryPhraseWords(raw: string): string[] {
 /** The typed phrase as the BIP-39 library reads it: its words joined by single spaces. */
 export function normaliseRecoveryPhrase(raw: string): string {
   return recoveryPhraseWords(raw).join(' ');
+}
+
+/**
+ * True when `typed`, the text of a field that asks for ONE recovery word
+ * (the backup check before an app PIN or passphrase is turned on,
+ * ./duress.ts backupWordsMatch), is the word `expected`: the rule above
+ * yields exactly one word from it, and that word equals `expected` exactly.
+ * So "Abandon", " abandon " and the keyboard's "abandon. " match
+ * "abandon"; "aban.don" (a full stop inside the word), "abandon abandon"
+ * (two words), "abandon!" (any other punctuation) and an empty field do
+ * not. `expected` is compared as given (a word of the stored phrase, which
+ * is lower case); nothing here logs or echoes either value.
+ */
+export function typedRecoveryWordIs(typed: string, expected: string): boolean {
+  const words = recoveryPhraseWords(typed);
+  return words.length === 1 && words[0] === expected;
 }

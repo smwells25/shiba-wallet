@@ -2561,9 +2561,15 @@ export const en = {
   'aa.lanes.resendSameWayTitle': 'Send it again the way it was first sent.',
   'aa.lanes.resendSameWay': 'Prepared this way (another fee payment or another signer), this send could not take the place of the dropped operation, so both of them could be included and paid for. Nothing was signed or sent. Send it again the way the dropped operation was sent.',
   'aa.lanes.reservedTitle': 'Part of the balance is set aside for waiting operations.',
-  'aa.lanes.tokenReserved': 'Of this account’s {symbol}, {reserved} base units are set aside for its operations that are still waiting to be included, so at most {available} base units can be sent now. Nothing was signed or sent.',
+  'aa.lanes.tokenReserved': 'Part of this account’s {symbol} is set aside for its operations that are still waiting to be included: {reserved}. At most {available} can be sent now. Nothing was signed or sent.',
   'aa.lanes.reservedNote': 'The balance above leaves out {amount}, set aside for this account’s operations that are still waiting to be included (their amounts and worst-case fees).',
   'aa.lanes.wrongWay': 'This operation was prepared to go out beside a waiting one, which is offered only when the account pays its own fee and this phone’s key signs. Nothing was signed; review it again.',
   'aa.lanes.wrongPlace': 'The operation about to be signed was not for the reviewed place in the account’s order. Nothing was signed; review it again.',
   // ---- END phase 29 item 2, slice p29-H ----
+  // ---- BEGIN phase 29 item 2, slice p29-J: the Review line of a send that takes a dropped operation's place
+  // (wallet/aa.ts aaQuoteDroppedNotice) and the base-unit form of a reserved token amount (wallet/aa.ts
+  // reservedTokenAmountText).
+  'aa.lanes.takesDroppedPlace': 'An earlier operation from this account, {hash}, listed under Pending on this phone in Activity, has not been included and is most likely dropped. This send takes its place in the account’s order, so only one of the two can be included: once this send is included, the earlier one can never be included.',
+  'aa.lanes.baseUnits': '{amount} base units',
+  // ---- END phase 29 item 2, slice p29-J ----
 } as const;

@@ -784,7 +784,9 @@ export interface SendRequestPrefill {
    * (CAIP-2), the owner and the smart account it was sent from, and its
    * nonce key and full nonce (decimal strings, as navigation parameters
    * must be plain values). The Send screen pins its smart-account quote to
-   * that place (aa.ts AaResendPin).
+   * that place (aa.ts AaResendPin). Slice p29-J: with the operation's
+   * userOpHash, so the Review can name ANOTHER dropped operation of the same
+   * place (aa.ts aaQuoteDroppedNotice) but not the one being sent again.
    */
-  resendOf?: { chain: string; owner: string; sender: string; nonceKey: string; nonce: string };
+  resendOf?: { chain: string; owner: string; sender: string; nonceKey: string; nonce: string; userOpHash?: string };
 }

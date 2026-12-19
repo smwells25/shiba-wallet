@@ -1128,6 +1128,20 @@ console.log('check-duress: the honest claim on the duress screens (section 4.3)'
         duressMod.backupWordsMatch(PARENT_12, [0, 11], ['Abandon ', 'ABOUT']) && !duressMod.backupWordsMatch(PARENT_12, [0, 11], ['abandon', 'abandon']) &&
         duressMod.backupCheckLabel([2, 8]) === 'word 3 and word 9';
     })());
+  // Slice p29-J: each backup-word field is read by the one rule for typed recovery words (phrase-input.ts
+  // typedRecoveryWordIs): the iOS keyboard's "word. " matches; nothing looser does.
+  check('the backup check accepts a word typed with the iOS double-space full stop ("abandon. ", "ABOUT."), or with a line break',
+    duressMod.backupWordsMatch(PARENT_12, [0, 11], ['abandon. ', 'ABOUT.']) && duressMod.backupWordsMatch(PARENT_12, [0, 11], ['abandon.', ' about\n']));
+  check('…and refuses a full stop inside the word, two words in one field, other punctuation and an empty field',
+    !duressMod.backupWordsMatch(PARENT_12, [0, 11], ['aban.don', 'about']) && !duressMod.backupWordsMatch(PARENT_12, [0, 11], ['abandon abandon', 'about']) &&
+      !duressMod.backupWordsMatch(PARENT_12, [0, 11], ['abandon. abandon', 'about']) && !duressMod.backupWordsMatch(PARENT_12, [0, 11], ['abandon!', 'about']) &&
+      !duressMod.backupWordsMatch(PARENT_12, [0, 11], ['abandon,', 'about']) && !duressMod.backupWordsMatch(PARENT_12, [0, 11], ['', 'about']) &&
+      !duressMod.backupWordsMatch(PARENT_12, [0, 11], ['.', 'about']) && !duressMod.backupWordsMatch(PARENT_12, [0, 11], ['abandon']) &&
+      !duressMod.backupWordsMatch(PARENT_12, [0, 12], ['abandon', 'about']));
+  check('duress.ts reads each typed word through the shared rule, never its own trim',
+    read('wallet/duress.ts').includes("import { typedRecoveryWordIs } from './phrase-input.ts';") &&
+      read('wallet/duress.ts').includes("if (!typedRecoveryWordIs(typed[i] ?? '', words[positions[i]] ?? '')) ok = false;") &&
+      !/typed\[i\][^\n]*\.trim\(\)/.test(read('wallet/duress.ts')));
 }
 
 // ---------------------------------------------------------------------------
@@ -1178,6 +1192,10 @@ function refusalTable(pin, opts = {}) {
     oneWordThrice: r(`${RULE_WORDS[2]} ${RULE_WORDS[2]} ${RULE_WORDS[2]} zq7 vv8`, { phrase: WORD_RULE_PHRASE }),
     twoWords: r(`${RULE_WORDS[2]} ${RULE_WORDS[5]} zq7 vv8 kk9 pp0`, { phrase: WORD_RULE_PHRASE }),
     threeWordsNoPhrase: r(`${RULE_WORDS[2]} ${RULE_WORDS[5]} ${RULE_WORDS[9]} zq7 vv8`),
+    // Slice p29-J: the words typed with the iOS keyboard's double-space full stop ("word. word"), and a full stop
+    // inside a word, which keeps it from counting.
+    threeWordsIos: r(`${RULE_WORDS[2]}. ${RULE_WORDS[5]}. ${RULE_WORDS[9]}. zq7 vv8`, { phrase: WORD_RULE_PHRASE }),
+    threeWordsInnerStop: r(`${RULE_WORDS[2]}.${RULE_WORDS[5]}.${RULE_WORDS[9]} zq7 vv8 kk9`, { phrase: WORD_RULE_PHRASE }),
     nearSuffix: r(`${PHR_A}!`, { appSecret: PHR_A }),
     nearCase: r(PHR_A.toUpperCase(), { appSecret: PHR_A }),
     nearEdits: r('lantern orbit pickle 43 velvex', { appSecret: PHR_A }),
@@ -1421,6 +1439,32 @@ function passphraseSources(gate, settings, ctx) {
     t.threeWords === 'Do not use words from your recovery phrase in your passphrase.' && t.threeWordsUpper === pinMod.PASSPHRASE_PHRASE_WORDS_MESSAGE &&
       t.twoWords === null && t.oneWordThrice === null, JSON.stringify([t.threeWords, t.twoWords, t.oneWordThrice]));
   check('…the rule needs the phrase: without it the same passphrase passes the plaintext rules (so the flow must open the phrase)', t.threeWordsNoPhrase === null);
+  check('slice p29-J: three words typed with the iOS keyboard\'s ". " are counted and refused; words joined by full stops without a space are one word and are not',
+    t.threeWordsIos === pinMod.PASSPHRASE_PHRASE_WORDS_MESSAGE && t.threeWordsInnerStop === null, JSON.stringify([t.threeWordsIos, t.threeWordsInnerStop]));
+  {
+    // The shared split can only count MORE recovery words than the whitespace split it replaced (so the rule only
+    // refuses more): over passphrases built from the test phrase's words, other tokens and every separator form.
+    const oldCount = (canonical, phrase) => {
+      const words = new Set(phrase.trim().toLowerCase().split(/\s+/).filter((w) => w.length > 0));
+      const found = new Set();
+      for (const token of canonical.toLowerCase().split(/\s+/)) if (words.has(token)) found.add(token);
+      return found.size;
+    };
+    const parts = [RULE_WORDS[0], RULE_WORDS[3], RULE_WORDS[7].toUpperCase(), 'zq7', `${RULE_WORDS[1]}.`, `.${RULE_WORDS[4]}`, `${RULE_WORDS[5]}.${RULE_WORDS[6]}`, '...', 'x.y'];
+    const seps = [' ', '. ', '  ', ' . ', '.\u00a0'];
+    let never = true;
+    let more = 0;
+    let tried = 0;
+    for (let i = 0; i < parts.length; i += 1) for (let j = 0; j < parts.length; j += 1) for (let k = 0; k < parts.length; k += 1) for (const sep of seps) {
+      const text = [parts[i], parts[j], parts[k]].join(sep);
+      const before = oldCount(text, WORD_RULE_PHRASE);
+      const after = pinMod.recoveryWordsIn(text, WORD_RULE_PHRASE);
+      tried += 1;
+      if (after < before) never = false;
+      if (after > before) more += 1;
+    }
+    check(`slice p29-J: recoveryWordsIn never counts fewer recovery words than the old whitespace split (${tried} passphrases; more in some)`, never && more > 0, `${more}`);
+  }
   check('a duress passphrase too close to the app passphrase (a suffix, another case, 2 edits, a shared run of 12): the shared sentence; an unrelated one passes',
     [t.nearSuffix, t.nearCase, t.nearEdits, t.nearRun].every((x) => x === pinMod.PASSPHRASE_NOT_USABLE_MESSAGE) && t.far === null && t.ok === null,
     JSON.stringify([t.nearSuffix, t.nearCase, t.nearEdits, t.nearRun, t.far]));
@@ -1554,6 +1598,10 @@ mkdirSync(MUTANT_DIR, { recursive: true });
 let mutantNo = 0;
 /** Imports a copy of src/wallet/<file> with one replacement; relative imports point at the real modules. */
 async function mutant(file, from, to, ...more) {
+  return import(mutantFile(file, from, to, ...more));
+}
+/** Writes the copy mutant() imports and returns its file URL (so another mutant can import it). */
+function mutantFile(file, from, to, ...more) {
   const src = read(`wallet/${file}`);
   const pairs = [[from, to], ...more];
   let text = src;
@@ -1567,7 +1615,7 @@ async function mutant(file, from, to, ...more) {
   mutantNo += 1;
   const out = join(MUTANT_DIR, `m${mutantNo}-${file}`);
   writeFileSync(out, text);
-  return import(pathToFileURL(out).href);
+  return pathToFileURL(out).href;
 }
 try {
   {
@@ -1731,6 +1779,22 @@ try {
   {
     const m = await mutant('pin.ts', 'if (context.phrase && recoveryWordsIn(canonical, context.phrase) > PASSPHRASE_MAX_PHRASE_WORDS)', 'if (false && context.phrase)');
     check('mutant caught: the recovery-word rule that never reads the phrase (three words accepted)', refusalTable(m).threeWords === null);
+  }
+  {
+    // Slice p29-J: recoveryWordsIn back on the whitespace split.
+    const m = await mutant('pin.ts', 'for (const token of recoveryPhraseWords(canonical))', "for (const token of canonical.toLowerCase().split(/\\s+/))");
+    check('mutant caught: recoveryWordsIn back on the whitespace split (three words typed with ". " accepted)', refusalTable(m).threeWordsIos === null);
+  }
+  {
+    // Slice p29-J: the backup check back on trim and lower-casing only.
+    const m = await mutant('duress.ts', "if (!typedRecoveryWordIs(typed[i] ?? '', words[positions[i]] ?? '')) ok = false;", "if ((typed[i] ?? '').trim().toLowerCase() !== words[positions[i]]) ok = false;");
+    check('mutant caught: the backup check back on trim only (the keyboard\'s "abandon. " refused)', !m.backupWordsMatch(PARENT_12, [0, 11], ['abandon. ', 'ABOUT.']));
+  }
+  {
+    // Slice p29-J: the backup check on a looser single-word rule that drops a full stop inside the word.
+    const ruleUrl = mutantFile('phrase-input.ts', '  return words.length === 1 && words[0] === expected;', "  return words.length === 1 && words[0].split('.').join('') === expected;");
+    const m = await mutant('duress.ts', "import { typedRecoveryWordIs } from './phrase-input.ts';", `import { typedRecoveryWordIs } from '${ruleUrl}';`);
+    check('mutant caught: the backup check accepting "aban.don" (a full stop inside the word dropped)', m.backupWordsMatch(PARENT_12, [0, 11], ['aban.don', 'about']));
   }
   {
     const m = await mutant('pin.ts', '  const kind = record.kind;\n  const form = newLockSecretFormatError(kind, newPin);', "  const kind: LockKind = 'pin';\n  const form = newLockSecretFormatError(kind, newPin);");
