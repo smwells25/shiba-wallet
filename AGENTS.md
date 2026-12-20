@@ -390,6 +390,29 @@ and every entry are in docs/phases/phase-32.md. In short:
    (about 10 dollars for a hundred runs on stand-ins); the comment on
    the Personal Agent Protocol's issue 71.
 
+Done so far (full entries in docs/phases/phase-32.md):
+
+- p32-5a and p32-6a (no code): x402's reference code and the protocol's
+  validator and community agent read at source at the pinned commits.
+  x402's reference lists Ethereum Sepolia with the demonstration's test
+  USDC; its examples need wrappers; the validator has no check of the
+  approval exchange. Reports in the git-ignored .local/p32/.
+- p32-6b (b82260b): the validator run against the unchanged shop
+  under a loopback-only sandbox (scripts/prototypes/personal-agent/
+  validator/). As it is: refused (no https). Behind an outside TLS
+  layer: 21 pass, 0 fail, 18 warnings (no Session verification), 94
+  skipped. Says nothing about Path 1. Repo suites 756 across 6.
+  Reading found two real differences from the Operations extension in
+  the shop (operations returned without the extension declared; the
+  approval taken at another request); p32-6c is scheduled for them.
+
+Answered by the Chairperson on 2026-12-20: x402's reference packages
+may be installed under the CTO's sandbox conditions (docs/phases/
+phase-32.md, "Questions put to the Chairperson"). Not answered: whether
+this phase's commits may be pushed (until then they stay local and CI
+is not checked); whether the shop should verify Session tokens (the CTO
+recommends no).
+
 The limits of phase 31 hold until a new plan says otherwise: test
 networks only; no hosted component; third-party code only at a pinned
 commit, in an isolated folder, after its source has been read, never as
