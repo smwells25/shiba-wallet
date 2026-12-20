@@ -1,9 +1,13 @@
-# Phase 32: from a demonstration to an MVP of agent payments (PROPOSED, NOT APPROVED)
+# Phase 32: from a demonstration to an MVP of agent payments
 
-This file is the record of phase 32. The plan below was PROPOSED BY THE
+This file is the record of phase 32. The plan below was proposed by the
 CTO on 2026-12-20, in answer to the Chairperson's question of that day:
 "what is next to finalize implementation for x402 and poppy MVPs?" The
-Chairperson has not approved it. Nothing in it has been started.
+CTO's closing report of phase 31 ended "Say "go" on parts 1 and 2 and
+Doge starts." The Chairperson's next message, on 2026-12-20, was, word
+for word: "ready for phase 32". The CTO reads that as approval of
+parts 1 and 2, which opened the same day. Part 3 is a list of decisions
+that stay with the Chairperson, and the message answers none of them.
 
 ## Where the phase comes from
 
@@ -87,4 +91,23 @@ docs/PERSONAL_AGENT_DECISION.md); a hosted component; a real company.
 
 ## Entries
 
-None yet.
+### The opening (2026-12-20)
+
+State found at the opening: main at 4271839, clean; the emulator, its
+caffeinate and Metro (worktree wt-app at b3e4a28, so without p31-10)
+still running from phase 31, the device mapping for port 8081 in place;
+no development build installed on the emulator (only Expo Go), and the
+newest development build kept in .local/builds is of 2026-10-29. The
+x402 repository and the community agent are still in
+.local/p30/third-party/ at the commits phase 30 pinned (6025422 and
+91b6856); the clone of the Personal Agent Protocol's own repository,
+which holds the validator, is not there.
+
+The order the CTO chose: first, side by side and without the emulator,
+the demonstration's code for items 1 and 2 (one builder) and the two
+readings of other people's code for items 5 and 6 (one reader each,
+running nothing); then the emulator passes one at a time; item 3 after
+the x402 reading, because the reading decides what the regular account
+must send; item 4 after items 1 to 3, because a development build is a
+separate app on the emulator with a wallet of its own that has to be
+set up and funded.

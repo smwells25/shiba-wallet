@@ -362,16 +362,18 @@ scratchpad, and with it Metro's worktree and the kept pass evidence.
 
 ## Current phase
 
-No phase is open. Phase 31 closed on 2026-12-20 by the Chairperson's
+Phase 31 closed on 2026-12-20 by the Chairperson's
 answer ("sure") to the CTO's closing report; its closing status and its
 plan are the last two sections of docs/phases/phase-31.md. Counts at the
 close: engine 1,551, app 13,634 across 74 suites, repo suites 754 across
 6; the last code commit is 03cacf8.
 
-Phase 32 is PROPOSED BY THE CTO and NOT APPROVED: nothing in it has
-started. It answers the Chairperson's question of 2026-12-20, "what is
-next to finalize implementation for x402 and poppy MVPs?", and is
-written out in docs/phases/phase-32.md. In short:
+Phase 32 is OPEN since 2026-12-20: parts 1 and 2 are approved (the
+Chairperson, 2026-12-20, "ready for phase 32", after the CTO's "Say
+"go" on parts 1 and 2"); part 3 is three decisions that stay with the
+Chairperson. It answers the Chairperson's question of 2026-12-20, "what
+is next to finalize implementation for x402 and poppy MVPs?". The plan
+and every entry are in docs/phases/phase-32.md. In short:
 
 1. Part 1, what the wallet has not been seen to do: the warning forms of
    the purchase card and the payment line on the emulator; the failure
