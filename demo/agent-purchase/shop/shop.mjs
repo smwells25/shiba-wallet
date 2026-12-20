@@ -562,9 +562,11 @@ export async function createShop({
     } catch (error) {
       const hash = typeof error?.transactionHash === 'string' && /^0x[0-9a-fA-F]{64}$/.test(error.transactionHash) ? error.transactionHash.toLowerCase() : null;
       if (error?.settlementOutcome === 'unknown' && hash) {
-        // Signed and handed to the node, but no usable answer came back: the
-        // transaction may be on its way. The shop looks for it by its hash,
-        // exactly as for an accepted one, and nothing is sent again.
+        // Signed and handed to the node, but no usable answer came back (or an
+        // error answer, after which the node reported having the transaction or
+        // could not be asked): the transaction may be on its way. The shop
+        // looks for it by its hash, exactly as for an accepted one, and nothing
+        // is sent again.
         outcomeUnknown = true;
         order.transaction = hash;
         event(order, error.message);
@@ -580,7 +582,7 @@ export async function createShop({
       throw new HttpRefusal(
         502,
         outcomeUnknown
-          ? `The settlement transaction ${order.transaction} was signed and handed to the node, but its answer was lost, and the shop did not find the transaction while it waited (about ${waited} seconds). ` +
+          ? `The settlement transaction ${order.transaction} was signed and handed to the node, but the node's answer did not show whether it was received, and the shop did not find the transaction while it waited (about ${waited} seconds). ` +
               'It may still be included, or it may never have reached the network; nothing will be sent again. The order stays open and is paid if the transaction is included and settles it.'
           : `The settlement ${order.transaction} was submitted but not included while the shop waited; the order stays open until it is.`,
       );

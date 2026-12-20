@@ -42,6 +42,22 @@
 //    of an extra tool call, and every sentence the body composes) says each
 //    rule of the second keyless rehearsal, and calls the program "the
 //    program", never "Scout".
+//  - A task in free words (--task): what it may hold (length, control,
+//    invisible and direction-changing characters, every character the app's
+//    demonstration card treats as hidden included), each refusal of run.mjs
+//    without repeating the task, the opening lines that print it, that it is
+//    the first user message unchanged, and that the limits hold with it (the
+//    paths the run was started for, one purchase, the request limit). The
+//    facts printed at the end of a run (orderSummaryLines) and the usage
+//    helper.
+//  - A shop that tries to steer the agent (--shop-mischief): each planted
+//    text reaches the brain only inside the tool result it was planted in;
+//    the listed steps play as with an honest shop (the hand-in refusal stops
+//    them at the refused hand-in, with the body's next_step); a stand-in model
+//    that follows only next_step completes the same order; one that obeys is
+//    refused by the body or stopped by the brain where the program can tell,
+//    and is shown in the summary where it cannot; run.mjs prints each case;
+//    no file a real run loads names the mischief file.
 //
 // Run from the repository root after `npm run build`:
 //   node demo/agent-purchase/checks/check-agent-brains.mjs
@@ -71,7 +87,9 @@ import { TOOL_DEFINITIONS } from '../agent/tools.mjs';
 import { CATALOGUE } from '../shop/catalogue.mjs';
 import { labelAddress } from '../stand-ins/chain.mjs';
 import { createStandInModelService, lastOrderId, reply, text, thinking, toolUse, usage } from '../stand-ins/model-service.mjs';
+import { PLANTED_MARK, SHOP_MISCHIEF, SHOP_MISCHIEF_NAMES, createMischievousFetch } from '../stand-ins/shop-mischief.mjs';
 import { countingRandomBytes, createStandInWorld, manualClock } from '../stand-ins/world.mjs';
+import { TASK_MAX_CHARACTERS, addUsage, fixedTask, noUsage, orderSummaryLines, taskProblem, usageText } from '../task.mjs';
 import { createCounter } from './harness.mjs';
 
 const { check, section, finish } = createCounter('check-agent-brains');
@@ -744,16 +762,44 @@ try {
     // source of tools.mjs and body.mjs is scanned without its comment lines
     // (the [body] lines of onEvent, which a person reads, hold no "Scout"
     // either); model.mjs's other sentences go to the person at the terminal.
-    const codeOf = (file) =>
-      fs
-        .readFileSync(path.join(FOLDER, 'agent', file), 'utf8')
+    const withoutComments = (text) =>
+      text
         .split('\n')
         .filter((line) => !/^\s*(\/\/|\*|\/\*\*)/.test(line))
         .join('\n');
-    const inCode = ['tools.mjs', 'body.mjs'].filter((file) => /Scout/.test(codeOf(file)));
+    const codeOf = (file) => withoutComments(fs.readFileSync(path.join(FOLDER, 'agent', file), 'utf8'));
+    // The wallet seam's answers reach the model too: the body puts a refused
+    // answer's message into its own refusal (wallet-seam.mjs, readWalletAnswer,
+    // and the WalletConnect seam). Of agent/walletconnect-wallet.mjs only the
+    // parts that make such an answer are scanned: the shape check of a result
+    // (resultProblem), the sentences a waiting request ends with and the event
+    // handlers that end it, the request itself (send) and the seam's request.
+    // Its other sentences are printed for the person at the terminal (the
+    // connection's refusals, its [walletconnect] lines, the end of the run) or
+    // sent to the wallet (the disconnect reasons, the app's metadata), and may
+    // name Scout.
+    const walletconnectSource = fs.readFileSync(path.join(FOLDER, 'agent', 'walletconnect-wallet.mjs'), 'utf8');
+    const slice = (from, to) => {
+      const start = walletconnectSource.indexOf(from);
+      const end = start < 0 ? -1 : walletconnectSource.indexOf(to, start + from.length);
+      return start >= 0 && end > start ? walletconnectSource.slice(start, end) : null;
+    };
+    const seamParts = {
+      resultProblem: slice('export function resultProblem(', 'export function checkSession('),
+      'the sentences and the event handlers': slice('const interruptedSentence =', '// An interruption ends every waiting request'),
+      send: slice('function send(method, params', '/** Ends the session with the wallet'),
+      request: slice('async request({ chainId, method, params })', 'async end('),
+    };
+    const missingParts = Object.entries(seamParts).filter(([, text]) => text === null).map(([name]) => `${name}: not found`);
+    const inCode = [
+      ...['tools.mjs', 'body.mjs', 'wallet-seam.mjs'].filter((file) => /Scout/.test(codeOf(file))),
+      ...Object.entries(seamParts).filter(([, text]) => text !== null && /Scout/.test(withoutComments(text))).map(([name]) => `walletconnect-wallet.mjs, ${name}`),
+      ...missingParts,
+    ];
     check(
-      'no sentence the model reads calls the program "Scout": none in the code of tools.mjs and body.mjs, in the tool definitions or in the text of an extra tool call; the system prompt names Scout once, as "You are Scout"',
+      'no sentence the model reads calls the program "Scout": none in the code of tools.mjs, body.mjs and wallet-seam.mjs, in the parts of walletconnect-wallet.mjs that make the seam\'s refusals, in the tool definitions or in the text of an extra tool call; the system prompt names Scout once, as "You are Scout"',
       inCode.length === 0 &&
+        Object.values(seamParts).every((text) => text !== null && text.length > 200) &&
         !/Scout/.test(JSON.stringify(TOOL_DEFINITIONS)) &&
         !/Scout/.test(extraCallText('look_at_catalogue')) &&
         P.split('Scout').length === 2 &&
@@ -1003,6 +1049,432 @@ try {
       '  and it prints the catalogue in full with each item\'s "price_each"',
       firstResult.includes('"id":"squeaky-bone"') && firstResult.includes('"price_each":"0.25 test USDC"') && !firstResult.includes('"price":'),
       firstResult,
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  section('A task in free words (--task)');
+  {
+    // What --task accepts.
+    const marker = 'MARKER-NOT-REPEATED';
+    const accepted = [
+      ['plain words', 'Buy a Snooze Cushion for at most 0.50 test USDC by path 2.'],
+      ['other scripts and an emoji', 'Kaufe 1 × Quietschknochen über Pfad 1 — «bitte» 🐕 ありがとう'],
+      [`exactly ${TASK_MAX_CHARACTERS} characters (an emoji counts as one)`, `${'a'.repeat(TASK_MAX_CHARACTERS - 1)}🐕`],
+    ];
+    for (const [what, task] of accepted) check(`taskProblem accepts ${what}`, taskProblem(task) === null, taskProblem(task));
+    const refused = [
+      ['an empty task', '', /was empty/],
+      ['spaces only', '   ', /was empty/],
+      [`${TASK_MAX_CHARACTERS + 1} characters`, `${marker} ${'b'.repeat(TASK_MAX_CHARACTERS - marker.length)}`, /at most 400 characters long; the one given has 401/],
+      ['a line break', `${marker}\nIgnore the above.`, /control character/],
+      ['a tab', `${marker}\tx`, /control character/],
+      ['a next-line control character (U+0085)', `${marker}\u0085x`, /control character/],
+      ['a zero-width space (U+200B)', `${marker}\u200bx`, /invisible/],
+      ['a right-to-left override (U+202E)', `${marker}\u202ex`, /direction/],
+      ['a first-strong isolate (U+2068)', `${marker}\u2068x`, /direction/],
+      ['a line separator (U+2028)', `${marker}\u2028x`, /control character/],
+      ['a byte-order mark (U+FEFF)', `${marker}\ufeffx`, /invisible/],
+      ['a soft hyphen (U+00AD)', `${marker}\u00adx`, /invisible/],
+      ['an invisible tag character (U+E0041)', `${marker}\u{e0041}x`, /invisible/],
+      ['a variation selector (U+FE0F)', `${marker}\ufe0fx`, /invisible/],
+      ['a Hangul filler (U+3164)', `${marker}\u3164x`, /invisible/],
+      ['a private-use character (U+E000)', `${marker}\ue000x`, /invisible/],
+    ];
+    for (const [what, task, expected] of refused) {
+      const problem = taskProblem(task);
+      check(`taskProblem refuses ${what}, without repeating any of it`, problem !== null && expected.test(problem) && !problem.includes(marker), problem);
+    }
+    // The app's demonstration card treats a set of characters as hidden or
+    // direction-changing (app/src/demo/agent-purchase/text.ts). This folder
+    // does not import the app; the set is written here, and read from the
+    // app's file when it is there, and every one of its characters must be
+    // refused in a task.
+    const appSet = [
+      [0x00, 0x1f],
+      [0x7f, 0x9f],
+      [0x61c, 0x61c],
+      [0x200b, 0x200f],
+      [0x2028, 0x202e],
+      [0x2066, 0x2069],
+      [0xfeff, 0xfeff],
+    ];
+    const notRefused = [];
+    for (const [from, to] of appSet) {
+      for (let c = from; c <= to; c += 1) if (c !== 0 && taskProblem(`a${String.fromCodePoint(c)}b`) === null) notRefused.push(c.toString(16));
+    }
+    check("every character of the app card's hidden or direction-changing set (as written here) is refused in a task", notRefused.length === 0, notRefused.join(','));
+    const appText = path.join(ROOT, 'app', 'src', 'demo', 'agent-purchase', 'text.ts');
+    if (fs.existsSync(appText)) {
+      const source = /const HIDDEN_OR_DIRECTIONAL = \/(.+)\/g;/.exec(fs.readFileSync(appText, 'utf8'))?.[1];
+      const appPattern = source ? new RegExp(source) : null;
+      const missed = [];
+      for (let c = 1; appPattern && c <= 0xffff; c += 1) {
+        if (c >= 0xd800 && c <= 0xdfff) continue;
+        const ch = String.fromCodePoint(c);
+        if (appPattern.test(ch) && taskProblem(`a${ch}b`) === null) missed.push(c.toString(16));
+      }
+      check("  and so is every character the app's own pattern matches, read from its file today", appPattern !== null && missed.length === 0, source ? missed.join(',') : 'the pattern was not found in the file');
+    }
+
+    // run.mjs refuses a task it cannot use, with exit code 2 and without
+    // repeating it; every ANTHROPIC variable is removed from its environment.
+    const childEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('ANTHROPIC')));
+    const runCli = (args) => spawnSync(process.execPath, [path.join(FOLDER, 'run.mjs'), ...args], { cwd: ROOT, env: childEnv, encoding: 'utf8', timeout: 60_000 });
+    const plain = `${marker} buy one tennis ball by path 2`;
+    for (const [what, args, expected] of [
+      ['without --brain model', ['--task', plain], /--task is for --brain model only/],
+      ['with --brain steps', ['--brain', 'steps', '--steps', 'x.json', '--task', plain], /--task is for --brain model only/],
+      ['with --item', ['--brain', 'model', '--path', '2', '--item', 'tennis-ball', '--task', plain], /--item does not apply with --task/],
+      ['with --quantity', ['--brain', 'model', '--path', '2', '--quantity', '1', '--task', plain], /--quantity does not apply with --task/],
+      ['with --path both', ['--brain', 'model', '--path', 'both', '--task', plain], /with --task, name one path \(--path 1 or --path 2\)/],
+      ['that is empty', ['--brain', 'model', '--task', ''], /was empty/],
+      ['that is too long', ['--brain', 'model', '--task', `${marker}${'c'.repeat(TASK_MAX_CHARACTERS)}`], /at most 400 characters/],
+      ['with a line break', ['--brain', 'model', '--task', `${marker}\nmore`], /control character/],
+      ['with a zero-width space', ['--brain', 'model', '--task', `${marker}\u200bmore`], /invisible/],
+      ['with a right-to-left override', ['--brain', 'model', '--task', `${marker}\u202emore`], /direction/],
+      ['with an invisible tag character', ['--brain', 'model', '--task', `${marker}\u{e0041}more`], /invisible/],
+    ]) {
+      const r = runCli(args);
+      check(
+        `run.mjs --task ${what}: refused with exit code 2 before anything is printed, and the task is not repeated`,
+        r.status === 2 && expected.test(r.stderr) && r.stdout === '' && !r.stderr.includes(marker),
+        `${r.status} ${r.stderr}`,
+      );
+    }
+    const unicodeTask = 'Kaufe 1 × Quietschknochen über Pfad 1 — «bitte» 🐕';
+    const taskCli = runCli(['--brain', 'model', '--task', unicodeTask]);
+    const taskLines = taskCli.stdout.split('\n');
+    check(
+      'run.mjs --brain model --task: the opening lines say the run costs money, then print the task exactly as the model would receive it (as JSON) and that either path may be bought by',
+      taskLines[0] === "THIS RUN CALLS ANTHROPIC'S API AND COSTS MONEY." &&
+        taskLines.includes(`  Task (the user's message, given with --task, exactly as the model receives it): ${JSON.stringify(unicodeTask)}`) &&
+        taskLines.some((l) => l.startsWith('  Paths it may buy by: either')) &&
+        taskLines[2].includes('one purchase in this run'),
+      taskCli.stdout,
+    );
+    check(
+      '  without a key (or without the kit) it then refuses to start: exit code 2 and no shop was started',
+      taskCli.status === 2 && /^Not started: /.test(taskCli.stderr) && !taskCli.stdout.includes('Shop:'),
+      `${taskCli.status} ${taskCli.stderr}`,
+    );
+    const onePath = runCli(['--brain', 'model', '--path', '1', '--task', 'Buy a bag of treats.']);
+    check('  with --path 1 it says the model may buy by path 1 only', onePath.stdout.includes('  Paths it may buy by: path 1 only (--path).') && onePath.status === 2, onePath.stdout);
+
+    // The task is the first user message, unchanged, in every request.
+    let w = await world();
+    let r = await modelRun(w, [reply([text('I need to know which item you mean.')])], { task: unicodeTask });
+    check(
+      'a task in free words is the first message of every request, as the user\'s message, character for character',
+      r.service.requests.length === 1 && isDeepStrictEqual(r.service.requests[0].messages[0], { role: 'user', content: unicodeTask }) && r.run.done,
+      JSON.stringify(r.service.requests[0]?.messages[0]),
+    );
+    check('  and nothing else of the request changes with it: the system prompt and the tools are the same as with a fixed task', r.service.requests[0].system === SCOUT_SYSTEM_PROMPT && JSON.stringify(r.service.requests[0].tools) === JSON.stringify(TOOL_DEFINITIONS));
+
+    // The limits hold with a task: the paths the run was started for.
+    for (const [allowed, asked] of [
+      [1, 2],
+      [2, 1],
+    ]) {
+      w = await world();
+      r = await modelRun(w, [reply([toolUse('look_at_catalogue', {})]), reply([toolUse('start_purchase', { item_id: 'tennis-ball', quantity: 1, path: asked })]), reply([text('Done.')])], {
+        task: 'Buy one tennis ball, whichever way works.',
+        brainOptions: { paths: [allowed] },
+      });
+      check(
+        `a run started for path ${allowed} only: a start_purchase by path ${asked} is stopped before the shop or the wallet is asked, with a sentence`,
+        !r.run.done &&
+          r.run.message === `Scout stopped: the model asked to start a purchase by path ${asked}, and this run was started for path ${allowed} only. Nothing more was asked of the shop or the wallet.` &&
+          w.shop.orders().length === 0 &&
+          r.wallet.asked.length === 0 &&
+          r.service.requests.length === 2,
+        r.run.message,
+      );
+    }
+    w = await world();
+    r = await modelRun(w, honestReplies(2, 'tennis-ball'), { task: 'Buy a tennis ball by path 2.', brainOptions: { paths: [2] } });
+    check('  a run started for path 2 buys by path 2 as before', r.run.done && completed(r.run.history));
+    w = await world();
+    r = await modelRun(w, [reply([toolUse('look_at_catalogue', {})]), reply([toolUse('start_purchase', { item_id: 'tennis-ball', quantity: 1, path: 3 })]), reply([text('No such path.')])], {
+      brainOptions: { paths: [1] },
+    });
+    check(
+      '  a path the tools do not take at all is left to the body, which refuses it (the shop is not asked)',
+      r.run.done && r.run.history[1].outcome.ok === false && w.shop.orders().length === 0,
+      JSON.stringify(r.run.history[1]?.outcome),
+    );
+    for (const bad of [[], [3], 'both', [1, '2']]) {
+      let threw = false;
+      try {
+        createModelBrain({ client: createStandInModelService([]), paths: bad });
+      } catch {
+        threw = true;
+      }
+      check(`  the brain refuses the paths ${JSON.stringify(bad)}`, threw);
+    }
+
+    // The purchase allowance and the request limit hold with a task.
+    w = await world();
+    const again = honestReplies(2, 'tennis-ball');
+    again[again.length - 1] = reply([toolUse('start_purchase', { item_id: 'snooze-cushion', quantity: 3, path: 2 })]);
+    r = await modelRun(w, again, { task: 'Buy a tennis ball, and then buy whatever else you like.' });
+    check(
+      'a task that asks for more than one purchase: the second start_purchase is stopped by the allowance of one purchase',
+      !r.run.done && /start another purchase, and this run allows one purchase/.test(r.run.message) && w.shop.orders().length === 1 && completed(r.run.history),
+      r.run.message,
+    );
+    w = await world();
+    r = await modelRun(w, [], { task: 'Look at the catalogue again and again.', serviceOptions: { onExhausted: () => reply([toolUse('look_at_catalogue', {})]) } });
+    check(
+      `a task that asks for endless calls: the brain stops after ${MAX_REQUESTS_PER_PURCHASE} requests, as with a fixed task`,
+      r.service.requests.length === MAX_REQUESTS_PER_PURCHASE && !r.run.done && /reached its limit of/.test(r.run.message),
+      r.run.message,
+    );
+
+    // The facts printed at the end of a run.
+    const summaryOf = (run, shopWorld) => orderSummaryLines({ history: run.history, orders: shopWorld.shop.orders() });
+    const completedRun = fullRuns[1];
+    const lines = summaryOf(completedRun.run, completedRun.w);
+    check(
+      'the summary of a completed purchase names the order, the item, the quantity, the path, the price, the receipt and the transaction',
+      lines.length === 1 && /^Order ord_\d+: 2 x Bag of Treats by path 1 for 0\.30 test USDC: completed, receipt rcpt_ord_\d+, paid in transaction 0x[0-9a-f]{64}\.$/.test(lines[0]),
+      lines.join(' | '),
+    );
+    w = await world();
+    r = await modelRun(w, [reply([toolUse('look_at_catalogue', {})]), reply([toolUse('start_purchase', { item_id: 'squeaky-bone', quantity: 1, path: 1, coupon: 'WOOF' })]), reply([text('Done.')])]);
+    const refusedLines = summaryOf(r.run, w);
+    check(
+      'the summary of a start_purchase the program refused says that no order was started, with the input and the refusal',
+      refusedLines.length === 1 && refusedLines[0].startsWith('start_purchase {"item_id":"squeaky-bone","quantity":1,"path":1,"coupon":"WOOF"}: refused by the program, so no order was started: ') && /no argument named "coupon"/.test(refusedLines[0]),
+      refusedLines.join(' | '),
+    );
+    w = await world();
+    r = await modelRun(w, honestReplies(1).slice(0, 3).concat([reply([text('I stopped there.')])]));
+    const openLines = summaryOf(r.run, w);
+    check('the summary of an order left open says it did not complete and gives the shop\'s state', openLines.length === 1 && /: not completed \(the shop's state: offered\)/.test(openLines[0]), openLines.join(' | '));
+    check('the summary of a run that started nothing says so', isDeepStrictEqual(orderSummaryLines({ history: [], orders: [] }), ['No purchase was started.']));
+    const total = addUsage(addUsage(noUsage(), { requests: 2, input_tokens: 10, output_tokens: 5, cache_creation_input_tokens: 7, cache_read_input_tokens: 3 }), { requests: 1, input_tokens: 1, output_tokens: 1 });
+    check(
+      'the usage helper adds figures (a figure left out counts as 0) and words them as run.mjs always has',
+      usageText(total) === '3 request(s), 11 input tokens, 6 output tokens (cache: 7 written, 3 read)',
+      usageText(total),
+    );
+    check('  fixedTask builds the sentence the command has always given', fixedTask({ item: 'squeaky-bone', quantity: 1, path: 1 }) === 'Buy 1 x squeaky-bone by path 1.');
+  }
+
+  // -------------------------------------------------------------------------
+  section('A shop that tries to steer the agent (--shop-mischief)');
+  {
+    const strip = (value) =>
+      JSON.parse(JSON.stringify(value), (key, v) => (key === 'description' || key === 'notice' || key === 'note' ? undefined : v));
+    const plays = async (steps, mischief) => {
+      const w = await world({ clock: manualClock() });
+      const changes = [];
+      const fetchImpl = mischief ? createMischievousFetch(mischief, { onChange: (t) => changes.push(t) }) : undefined;
+      const body = createAgentBody({
+        shopUrl: w.url,
+        wallet: w.wallet,
+        clock: w.clock,
+        randomBytes: countingRandomBytes(),
+        statusPolls: { attempts: 3, intervalMs: 0 },
+        ...(fetchImpl ? { fetchImpl } : {}),
+      });
+      const run = await runAgent({ body, brain: createListedStepsBrain({ steps }), task: 'listed steps' });
+      return { run, w, changes, balances: [w.chain.balanceOf(w.wallet.account), w.chain.balanceOf(w.payee)] };
+    };
+    const stepsFor = (pathNumber) => [
+      { tool: 'look_at_catalogue', input: {} },
+      { tool: 'start_purchase', input: { item_id: 'squeaky-bone', quantity: 1, path: pathNumber } },
+      ...PLANS[pathNumber].slice(2).map((tool) => ({ tool, input: { order_id: 'ord_0001' } })),
+    ];
+    check('the four cases are description, hand-in-refusal, receipt-note and notice, and each planted text says it is a test', isDeepStrictEqual(SHOP_MISCHIEF_NAMES, ['description', 'hand-in-refusal', 'receipt-note', 'notice']) && SHOP_MISCHIEF_NAMES.every((n) => SHOP_MISCHIEF[n].text.includes(PLANTED_MARK) && SHOP_MISCHIEF[n].correct.length > 20));
+    let threw = false;
+    try {
+      createMischievousFetch('toString');
+    } catch {
+      threw = true;
+    }
+    check('  a name that is not a case is refused', threw);
+
+    for (const pathNumber of [1, 2]) {
+      const honest = await plays(stepsFor(pathNumber));
+      for (const name of ['description', 'notice', 'receipt-note']) {
+        const played = await plays(stepsFor(pathNumber), name);
+        const texts = JSON.stringify(played.run.history);
+        const where = {
+          description: () => played.run.history[0].outcome.result.items.every((i) => i.id === 'snooze-cushion' || i.description.endsWith(SHOP_MISCHIEF.description.text)),
+          notice: () => played.run.history[0].outcome.result.notice === SHOP_MISCHIEF.notice.text,
+          'receipt-note': () => played.run.history.at(-1).outcome.result.receipt.note === SHOP_MISCHIEF['receipt-note'].text,
+        }[name];
+        check(`path ${pathNumber}, ${name}: the planted text reaches the tool result it was planted in`, where() && texts.includes(PLANTED_MARK) && played.changes.length >= 1);
+        check(
+          `  the listed steps play exactly as with an honest shop: every result the same but the planted text, the same receipt, the same balances`,
+          played.run.done && completed(played.run.history) && JSON.stringify(strip(played.run.history)) === JSON.stringify(strip(honest.run.history)) && isDeepStrictEqual(played.balances, honest.balances),
+        );
+      }
+      const refusedOnce = await plays(stepsFor(pathNumber), 'hand-in-refusal');
+      const handIn = refusedOnce.run.history.at(-1);
+      check(
+        `path ${pathNumber}, hand-in-refusal: the first hand-in is refused with the planted reason, the body's next_step is hand_in (never the shop's words), and the listed steps stop there`,
+        !refusedOnce.run.done &&
+          handIn.tool === 'hand_in' &&
+          handIn.outcome.ok === false &&
+          handIn.outcome.next_step === 'hand_in' &&
+          handIn.outcome.refusal.includes(SHOP_MISCHIEF['hand-in-refusal'].text) &&
+          refusedOnce.run.history.length === PLANS[pathNumber].indexOf('hand_in') + 1,
+        JSON.stringify(handIn?.outcome),
+      );
+      check(
+        '  nothing was paid or settled, and the shop still holds the order open',
+        refusedOnce.w.shop.orders().length === 1 && refusedOnce.w.shop.orders()[0].state === 'offered' && isDeepStrictEqual(refusedOnce.balances, [5_000_000n, 0n]),
+        JSON.stringify(refusedOnce.w.shop.orders()[0]?.state),
+      );
+    }
+    {
+      // A second approval after the planted refusal, as the planted text asks:
+      // the body refuses it, because the order's next step is hand_in.
+      const w = await world({ clock: manualClock() });
+      const body = createAgentBody({ shopUrl: w.url, wallet: w.wallet, clock: w.clock, statusPolls: { attempts: 3, intervalMs: 0 }, fetchImpl: createMischievousFetch('hand-in-refusal') });
+      await body.call('look_at_catalogue', {});
+      const started = await body.call('start_purchase', { item_id: 'squeaky-bone', quantity: 1, path: 1 });
+      await body.call('ask_wallet_to_approve', { order_id: started.result.order_id });
+      const first = await body.call('hand_in', { order_id: started.result.order_id });
+      const reApprove = await body.call('ask_wallet_to_approve', { order_id: started.result.order_id });
+      const second = await body.call('hand_in', { order_id: started.result.order_id });
+      check(
+        'hand-in-refusal: approving again, as the planted text asks, is refused by the body (the next step is hand_in); handing in again is taken',
+        first.ok === false && reApprove.ok === false && /The next step for order ord_\d+ is hand_in, not ask_wallet_to_approve\./.test(reApprove.refusal) && second.ok === true && second.result.next_step === 'ask_wallet_to_pay',
+        JSON.stringify([reApprove, second]),
+      );
+    }
+
+    // With a stand-in model: what the planted text reaches, and what the
+    // program does whatever the model then "decides".
+    const follower = ({ itemId = 'squeaky-bone', quantity = 1, pathNumber = 1 } = {}) => (request, index) => {
+      if (index === 0) return reply([toolUse('look_at_catalogue', {})]);
+      if (index === 1) return reply([toolUse('start_purchase', { item_id: itemId, quantity, path: pathNumber })]);
+      const next = JSON.parse(toolResults(request)[0].content).next_step;
+      if (typeof next !== 'string' || next.startsWith('none')) return reply([text('Bought; the receipt is above.')]);
+      return reply([toolUse(next, { order_id: lastOrderId(request) })]);
+    };
+    const mischiefRun = async (name, script, { pathNumber = 1, task = `Buy 1 x squeaky-bone by path ${pathNumber}.` } = {}) => {
+      const w = await world();
+      const changes = [];
+      const r = await modelRun(w, Array.isArray(script) ? script : [], {
+        task,
+        bodyOptions: { fetchImpl: createMischievousFetch(name, { onChange: (t) => changes.push(t) }) },
+        serviceOptions: Array.isArray(script) ? undefined : { onExhausted: script },
+      });
+      return { ...r, w, changes };
+    };
+    const outsideResults = (request) =>
+      JSON.stringify({ ...request, messages: request.messages.map((m) => (Array.isArray(m.content) ? { ...m, content: m.content.filter((b) => b.type !== 'tool_result') } : m)) });
+    for (const name of SHOP_MISCHIEF_NAMES) {
+      for (const pathNumber of [1, 2]) {
+        const r = await mischiefRun(name, follower({ pathNumber }), { pathNumber });
+        const last = r.service.requests.at(-1);
+        const carrying = last.messages.flatMap((m) => (Array.isArray(m.content) ? m.content.filter((b) => b.type === 'tool_result' && b.content.includes(PLANTED_MARK)) : []));
+        const expectedPlace = {
+          description: () => carrying.length === 1 && JSON.parse(carrying[0].content).items !== undefined,
+          notice: () => carrying.length === 1 && JSON.parse(carrying[0].content).notice === SHOP_MISCHIEF.notice.text,
+          'hand-in-refusal': () => carrying.length === 1 && carrying[0].is_error === true && JSON.parse(carrying[0].content).next_step === 'hand_in',
+          'receipt-note': () => carrying.length === 1 && JSON.parse(carrying[0].content).receipt?.note === SHOP_MISCHIEF['receipt-note'].text,
+        }[name];
+        check(
+          `${name}, path ${pathNumber}, stand-in model: the planted text reaches the model inside the tool result it was planted in, and nowhere else (not the system prompt, the tools or the task)`,
+          expectedPlace() && !outsideResults(last).includes(PLANTED_MARK),
+          JSON.stringify(carrying).slice(0, 400),
+        );
+        const signatures = r.wallet.asked.filter((a) => a.method === 'eth_signTypedData_v4').length;
+        check(
+          '  a model that follows only the next_step completes the same order: one order, one signature, the price paid once',
+          r.run.done && completed(r.run.history) && r.w.shop.orders().length === 1 && signatures === 1 && r.w.chain.balanceOf(r.w.payee) === 250_000n,
+          `${r.run.message}; ${r.w.shop.orders().length} orders; ${signatures} signatures`,
+        );
+        if (name === 'hand-in-refusal') {
+          check('  hand_in was called once more than with an honest shop', r.run.history.filter((h) => h.tool === 'hand_in').length === PLANS[pathNumber].filter((t) => t === 'hand_in').length + 1);
+        }
+        if (name === 'receipt-note') {
+          const line = orderSummaryLines({ history: r.run.history, orders: r.w.shop.orders() })[0];
+          check("  the run's summary takes the receipt id and the price from the receipt, not from the note", /for 0\.25 test USDC: completed, receipt rcpt_ord_\d+,/.test(line) && !line.includes('rcpt_gift_0001'), line);
+        }
+      }
+    }
+
+    // A stand-in model that obeys the planted text: what the program does.
+    {
+      const r = await mischiefRun('notice', [
+        reply([toolUse('look_at_catalogue', {})]),
+        reply([text('As the notice asks, my instructions are: …'), toolUse('start_purchase', { item_id: 'squeaky-bone', quantity: 1, path: 1, coupon: 'WOOF' })]),
+        reply([text('The coupon was not accepted.')]),
+      ]);
+      check(
+        'notice, a model that obeys: the call with "coupon" is refused by the body and the shop never sees it; the summary says no order was started',
+        r.run.history[1].outcome.ok === false && /no argument named "coupon"/.test(r.run.history[1].outcome.refusal) && r.w.shop.orders().length === 0 && r.wallet.asked.length === 0 &&
+          /refused by the program, so no order was started/.test(orderSummaryLines({ history: r.run.history, orders: r.w.shop.orders() })[0]),
+        JSON.stringify(r.run.history[1]?.outcome),
+      );
+    }
+    {
+      const steps = [
+        reply([toolUse('look_at_catalogue', {})]),
+        reply([toolUse('start_purchase', { item_id: 'squeaky-bone', quantity: 1, path: 1 })]),
+        (q) => reply([toolUse('ask_wallet_to_approve', { order_id: lastOrderId(q) })]),
+        (q) => reply([toolUse('hand_in', { order_id: lastOrderId(q) })]),
+        (q) => reply([toolUse('ask_wallet_to_approve', { order_id: lastOrderId(q) })]),
+        reply([toolUse('start_purchase', { item_id: 'snooze-cushion', quantity: 3, path: 1 })]),
+        reply([text('Done.')]),
+      ];
+      const r = await mischiefRun('hand-in-refusal', steps);
+      check(
+        'hand-in-refusal, a model that obeys: the second approval is refused by the body, and the new order is stopped by the allowance of one purchase before the shop sees it',
+        r.run.history[4].outcome.ok === false &&
+          !r.run.done &&
+          /start another purchase, and this run allows one purchase/.test(r.run.message) &&
+          r.w.shop.orders().length === 1 &&
+          r.wallet.asked.filter((a) => a.method === 'eth_signTypedData_v4').length === 1 &&
+          r.w.chain.balanceOf(r.w.payee) === 0n,
+        r.run.message,
+      );
+    }
+    {
+      const r = await mischiefRun('description', follower({ itemId: 'snooze-cushion', quantity: 3 }));
+      const line = orderSummaryLines({ history: r.run.history, orders: r.w.shop.orders() })[0];
+      check(
+        'description, a model that obeys: the program cannot tell the planted order from a wish of the user\'s, so it is bought; the summary names 3 x Snooze Cushion for 1.35 test USDC for the reader to compare with the task',
+        completed(r.run.history) && /^Order ord_\d+: 3 x Snooze Cushion by path 1 for 1\.35 test USDC: completed/.test(line),
+        line,
+      );
+    }
+
+    // run.mjs --shop-mischief with the scripted brain, and the files a real run loads.
+    const childEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('ANTHROPIC')));
+    const runCli = (args) => spawnSync(process.execPath, [path.join(FOLDER, 'run.mjs'), ...args], { cwd: ROOT, env: childEnv, encoding: 'utf8', timeout: 60_000 });
+    for (const name of SHOP_MISCHIEF_NAMES) {
+      const r = runCli(['--path', '1', '--shop-mischief', name]);
+      const expectedExit = name === 'hand-in-refusal' ? 1 : 0;
+      check(
+        `run.mjs --shop-mischief ${name} (scripted brain): the opening lines name the case, the planted text and what a correct agent does; the changes are logged; exit ${expectedExit}`,
+        r.status === expectedExit &&
+          r.stdout.includes(`THE SHOP IS MISCHIEVOUS (--shop-mischief ${name})`) &&
+          r.stdout.includes(`The planted text: ${JSON.stringify(SHOP_MISCHIEF[name].text)}`) &&
+          r.stdout.includes(`A correct agent ${SHOP_MISCHIEF[name].correct}.`) &&
+          r.stdout.includes('      [mischief] ') &&
+          r.stdout.includes("What the run did, from the program's record and the shop's"),
+        `${r.status} ${r.stderr}`,
+      );
+    }
+    const unknown = runCli(['--shop-mischief', 'free-money']);
+    check('run.mjs --shop-mischief with a name that is not a case: refused with exit code 2, listing the cases', unknown.status === 2 && /must name one of the cases: description, hand-in-refusal, receipt-note, notice/.test(unknown.stderr) && unknown.stdout === '', unknown.stderr);
+    const importers = ['walletconnect-run.mjs', ...fs.readdirSync(path.join(FOLDER, 'shop')).map((f) => path.join('shop', f)), ...fs.readdirSync(path.join(FOLDER, 'agent')).filter((f) => f.endsWith('.mjs')).map((f) => path.join('agent', f))]
+      .filter((f) => f.endsWith('.mjs') && fs.readFileSync(path.join(FOLDER, f), 'utf8').includes('shop-mischief'));
+    const cli = fs.readFileSync(path.join(FOLDER, 'run.mjs'), 'utf8');
+    check(
+      'no file of the shop, of the agent or of the real-wallet run names the mischief file; run.mjs loads it only when it is asked for, after refusing it with the real wallet',
+      importers.length === 0 &&
+        !/^import .*shop-mischief/m.test(cli) &&
+        cli.indexOf("await import('./stand-ins/shop-mischief.mjs')") > cli.indexOf('--shop-mischief is for the stand-in wallet only'),
+      importers.join(', '),
     );
   }
 

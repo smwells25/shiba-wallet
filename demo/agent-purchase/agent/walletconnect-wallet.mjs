@@ -215,7 +215,7 @@ export function resultProblem(method, result) {
     if (!plainObject(result)) return 'the answer must be an object';
     return null;
   }
-  return 'Scout does not use this method';
+  return 'the program does not use this method';
 }
 
 /**
@@ -342,17 +342,17 @@ export async function connectWalletConnectWallet({
     endWith(sentence);
   }
 
-  const interruptedSentence = 'The run was interrupted; Scout sends nothing more to the wallet. If the phone still shows a request, decline it there.';
+  const interruptedSentence = 'The run was interrupted; the program sends nothing more to the wallet. If the phone still shows a request, decline it there.';
 
   const droppedSentence = () =>
     `The connection to WalletConnect's relay dropped and did not come back within ${seconds(limits.reconnectGraceMs)} seconds. ` +
-    'The wallet may still show the request: decline it on the phone. Scout does not send it again.';
+    'The wallet may still show the request: decline it on the phone. The program does not send it again.';
   const fatalSentence =
     "The connection to WalletConnect's relay failed and the library closed it. " +
-    'The wallet may still show the request: decline it on the phone. Scout does not send it again; run again to pair anew.';
+    'The wallet may still show the request: decline it on the phone. The program does not send it again; run again to pair anew.';
   const endedByWalletSentence =
     'The wallet ended the connection before answering (on the phone: Connected apps, Disconnect, or the wallet removed it). ' +
-    'Scout does not send the request again; run again to pair anew.';
+    'The program does not send the request again; run again to pair anew.';
 
   // The relay connection. After a drop the library reconnects by itself (it
   // schedules transportOpen in onProviderDisconnect), and the relay keeps
@@ -382,10 +382,10 @@ export async function connectWalletConnectWallet({
     if (ownTopic(event)) goneWith(endedByWalletSentence);
   });
   listen(client, 'session_expire', (event) => {
-    if (ownTopic(event)) goneWith('The connection with the wallet expired. Scout does not send the request again; run again to pair anew.');
+    if (ownTopic(event)) goneWith('The connection with the wallet expired. The program does not send the request again; run again to pair anew.');
   });
   listen(client, 'session_update', (event) => {
-    if (ownTopic(event)) endWith('The wallet changed what this connection allows. Scout stops using it; run again to pair anew.');
+    if (ownTopic(event)) endWith('The wallet changed what this connection allows. The program stops using it; run again to pair anew.');
   });
 
   // An interruption ends every waiting request at once; the session itself is
@@ -470,8 +470,8 @@ export async function connectWalletConnectWallet({
           refusal(
             null,
             USER_METHODS.has(method)
-              ? `The wallet did not answer ${method} within ${minutesOrSeconds(limit)}. The request may still be showing on the phone: decline it there. Scout does not send it again.`
-              : `The wallet did not answer ${method} within ${minutesOrSeconds(limit)}. Scout does not ask again.`,
+              ? `The wallet did not answer ${method} within ${minutesOrSeconds(limit)}. The request may still be showing on the phone: decline it there. The program does not send it again.`
+              : `The wallet did not answer ${method} within ${minutesOrSeconds(limit)}. The program does not ask again.`,
           ),
         );
       }, limit);
@@ -483,13 +483,13 @@ export async function connectWalletConnectWallet({
       try {
         answer = client.request({ topic: session.topic, chainId, request: { method, params }, expiry });
       } catch (error) {
-        entry.finish(refusal(null, `Scout could not send ${method} to the wallet through WalletConnect's relay: ${error?.message ?? String(error)}`));
+        entry.finish(refusal(null, `The program could not send ${method} to the wallet through WalletConnect's relay: ${error?.message ?? String(error)}`));
         return;
       }
       Promise.resolve(answer).then(
         (result) => {
           const problem = resultProblem(method, result);
-          entry.finish(problem ? refusal(null, `The wallet answered ${method} with something Scout cannot use: ${problem}.`) : { ok: true, result });
+          entry.finish(problem ? refusal(null, `The wallet answered ${method} with something the program cannot use: ${problem}.`) : { ok: true, result });
         },
         (error) => {
           if (isWalletError(error)) {
@@ -501,7 +501,7 @@ export async function connectWalletConnectWallet({
             entry.finish(refusal(error.code, error.message.trim() || `The wallet refused without giving a reason (code ${error.code}).`));
             return;
           }
-          entry.finish(refusal(null, `Scout got no answer to ${method} through WalletConnect's relay: ${error?.message ?? String(error)}`));
+          entry.finish(refusal(null, `The program got no answer to ${method} through WalletConnect's relay: ${error?.message ?? String(error)}`));
         },
       );
     });
@@ -665,9 +665,9 @@ export async function connectWalletConnectWallet({
 
     /** The wallet seam: one request in, a result or a refusal out. Never sent twice. */
     async request({ chainId, method, params }) {
-      if (chainId !== SEPOLIA) return refusal(null, `This connection serves only Ethereum Sepolia (${SEPOLIA}); Scout did not send the request.`);
-      if (!BODY_METHODS.includes(method)) return refusal(null, `Scout does not send ${method} over this connection.`);
-      if (!grantedMethods.includes(method)) return refusal(null, `The wallet did not allow ${method} on this connection; Scout did not send it.`);
+      if (chainId !== SEPOLIA) return refusal(null, `This connection serves only Ethereum Sepolia (${SEPOLIA}); the program did not send the request.`);
+      if (!BODY_METHODS.includes(method)) return refusal(null, `The program does not send ${method} over this connection.`);
+      if (!grantedMethods.includes(method)) return refusal(null, `The wallet did not allow ${method} on this connection; the program did not send it.`);
       return send(method, params, { chainId });
     },
 

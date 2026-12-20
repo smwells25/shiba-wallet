@@ -18,8 +18,11 @@
 // own rule for broadcasts (packages/chains-evm/src/rpc.ts, httpTransport):
 // no answer in time, a connection that failed, an HTTP status from 500 to 599
 // and an answer that cannot be read leave the outcome open; an HTTP status
-// from 400 to 499 and a JSON-RPC error answer are refusals by the node. This
-// connection never sends anything twice: it has no retry of any kind.
+// from 400 to 499 and a JSON-RPC error answer are errors of the node. The
+// submitter does not take such an error as "not sent" on its word alone: it
+// asks the node for the transaction by its hash first
+// (settlement-submitter.mjs). This connection never sends anything twice: it
+// has no retry of any kind.
 
 import { BROADCAST_TIMEOUT_MS } from '../engine.mjs';
 import { NODE_TIMEOUT_MS, NodeError, READ_METHODS, SEPOLIA_CHAIN_ID_HEX, nodeAddressRedactor, parseNodeAddress } from './sepolia-node.mjs';
@@ -37,6 +40,10 @@ export const SUBMISSION_METHODS = Object.freeze([
   Object.freeze(['eth_maxPriorityFeePerGas', "the node's suggested priority fee (the part of the fee that goes to the block's producer)"]),
   Object.freeze(['eth_getBalance', "the company account's test ETH, which must cover the worst-case fee"]),
   Object.freeze(['eth_sendRawTransaction', 'hands the signed settlement transaction to the network, once; never sent again']),
+  Object.freeze([
+    'eth_getTransactionByHash',
+    'after the node answers the broadcast with an error: whether the node has the transaction all the same, asked by the hash the submitter computed from the signed bytes (a read; nothing is sent again)',
+  ]),
 ]);
 
 /** Every method this connection sends: the read-only list, then the submission methods. */

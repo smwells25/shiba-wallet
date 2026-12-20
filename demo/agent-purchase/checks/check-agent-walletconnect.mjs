@@ -24,9 +24,14 @@
 //  - The session is ended at the end of a run and on an interruption, kept
 //    only when asked, and a kept one is used again only after the wallet
 //    answers.
+//  - With the model brain (against a stand-in model service), a run with
+//    the real wallet prints the model's token usage after each purchase and
+//    for the whole run, also when a purchase ends early or in an error, and
+//    the facts of every order at the end.
 //  - run.mjs: the real wallet needs every option, refuses before loading
-//    anything, never prints the node's address, and the library is named
-//    and loaded by one file only.
+//    anything (a mischievous shop and --task with --path both included),
+//    never prints the node's address, prints a task given with --task in its
+//    opening lines, and the library is named and loaded by one file only.
 //
 // Run from the repository root after `npm run build`:
 //   node demo/agent-purchase/checks/check-agent-walletconnect.mjs
@@ -36,7 +41,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { createAgentBody } from '../agent/body.mjs';
+import { createModelBrain } from '../agent/brains/model.mjs';
 import { createScriptedBrain } from '../agent/brains/scripted.mjs';
 import { runAgent } from '../agent/loop.mjs';
 import { assertWallet } from '../agent/wallet-seam.mjs';
@@ -59,9 +66,11 @@ import { prepareStateFolder, readAppProjectId, resolveProjectId } from '../agent
 import { isExecutionRevertError } from '../engine.mjs';
 import { NOT_SUBMITTED_SENTENCE, createNoSettlement } from '../shop/no-settlement.mjs';
 import { READ_METHODS, createReadOnlyNode, parseNodeAddress } from '../shop/sepolia-node.mjs';
+import { createStandInModelService, lastOrderId, reply, text, toolUse, usage } from '../stand-ins/model-service.mjs';
 import { createStandInWalletConnectClient } from '../stand-ins/walletconnect-client.mjs';
 import { STAND_IN_PAYEE, createStandInWorld, manualClock } from '../stand-ins/world.mjs';
 import { SEPOLIA_TEST_USDC } from '../stand-ins/chain.mjs';
+import { addUsage, noUsage, usageText } from '../task.mjs';
 import { HAND_IN_WAIT, runWithWalletConnect } from '../walletconnect-run.mjs';
 import { createCounter } from './harness.mjs';
 import {
@@ -317,6 +326,147 @@ try {
   }
 
   // -------------------------------------------------------------------------
+  section("The model's token usage in a run with the real wallet");
+  {
+    // The model brain, against a stand-in model service, in a run through the
+    // stand-in WalletConnect client, as run.mjs makes it with --brain model.
+    // The stand-in model follows each result's next_step and nothing else.
+    const follower = (pathNumber) => (request, index) => {
+      if (index === 0) return reply([toolUse('look_at_catalogue', {})], { usage: usage(1000, 100, { cache_creation_input_tokens: 50, cache_read_input_tokens: 0 }) });
+      if (index === 1) return reply([toolUse('start_purchase', { item_id: 'squeaky-bone', quantity: 1, path: pathNumber })], { usage: usage(1200, 90, { cache_read_input_tokens: 40 }) });
+      const content = request.messages.at(-1).content[0].content;
+      const next = JSON.parse(content).next_step;
+      if (typeof next !== 'string' || next.startsWith('none')) return reply([text('That is as far as it goes.')], { usage: usage(1500, 30) });
+      return reply([toolUse(next, { order_id: lastOrderId(request) })], { usage: usage(1300 + index, 80 + index) });
+    };
+    const modelRunThroughWalletConnect = async (paths, makeBrain) => {
+      const w = await world();
+      const { client } = clientFor(w);
+      const lines = [];
+      const done = await runWithWalletConnect({
+        paths,
+        makeBrain,
+        taskFor: (p) => `Buy 1 x squeaky-bone by path ${p}.`,
+        createClient: async () => ({ client, relayHost: 'stand-in relay' }),
+        node: { transport: w.chain.transport, host: 'stand-in chain', checkChain: async () => null },
+        token: w.chain.token,
+        payee: STAND_IN_PAYEE,
+        print: (line) => lines.push(line),
+        showPairingLink: async () => {},
+        clock: w.clock,
+        limits: SHORT,
+        statusPolls: { attempts: 5, intervalMs: 0 },
+        handInWait: { attempts: 1, intervalMs: 0 },
+        summary: true,
+      });
+      return { done, lines };
+    };
+    const sumOf = (service) =>
+      service.replies.reduce(
+        (total, r) =>
+          addUsage(total, {
+            requests: 1,
+            input_tokens: r.usage.input_tokens,
+            output_tokens: r.usage.output_tokens,
+            cache_creation_input_tokens: r.usage.cache_creation_input_tokens,
+            cache_read_input_tokens: r.usage.cache_read_input_tokens,
+          }),
+        noUsage(),
+      );
+
+    // Both paths, each to its usual end.
+    const services = [];
+    const shared = { max: 2, started: 0 };
+    const both = await modelRunThroughWalletConnect([1, 2], (p) => {
+      const service = createStandInModelService([], { onExhausted: follower(p) });
+      services.push(service);
+      return createModelBrain({ client: service, purchases: shared, paths: [p] });
+    });
+    const usageLines = both.lines.filter((l) => l.startsWith('Model usage for '));
+    const [one, two] = services.map(sumOf);
+    const whole = addUsage(addUsage(noUsage(), one), two);
+    check(
+      'with the model brain, the run prints the usage after each purchase, then for the whole run, with the figures the service reported (requests, input, output, cache written and read)',
+      both.done.outcomes[0]?.result === 'completed' &&
+        both.done.outcomes[1]?.result === 'signed, not settled' &&
+        isDeepStrictEqual(usageLines, [`Model usage for this purchase: ${usageText(one)}.`, `Model usage for this purchase: ${usageText(two)}.`, `Model usage for the whole run: ${usageText(whole)}.`]) &&
+        one.requests === services[0].requests.length &&
+        one.cache_creation_input_tokens === 50 &&
+        one.cache_read_input_tokens === 40,
+      usageLines.join(' | '),
+    );
+    const firstUsage = both.lines.indexOf(usageLines[0]);
+    check(
+      "  each purchase's line follows Scout's last line for that purchase, and the whole run's line is the last line of the run",
+      firstUsage > 0 && both.lines[firstUsage - 1].startsWith('Scout: ') && both.lines.at(-1) === usageLines.at(-1),
+      both.lines.slice(-6).join(' | '),
+    );
+    const summaryAt = both.lines.indexOf("What the run did, from the program's record and the shop's (whether it is what the task asked for is for the reader to judge):");
+    check(
+      '  with summary asked for (run.mjs asks with the model brain), the facts of both orders are printed before the whole run\'s usage',
+      summaryAt > 0 &&
+        /^ {2}Order ord_\d+: 1 x Squeaky Bone by path 1 for 0\.25 test USDC: completed, receipt rcpt_ord_\d+, paid in transaction 0x[0-9a-f]{64}\.$/.test(both.lines[summaryAt + 1]) &&
+        /^ {2}Order ord_\d+: 1 x Squeaky Bone by path 2 for 0\.25 test USDC: refused by the shop: /.test(both.lines[summaryAt + 2]) &&
+        summaryAt < both.lines.indexOf(usageLines.at(-1)),
+      both.lines.slice(summaryAt, summaryAt + 3).join(' | '),
+    );
+
+    // A purchase that ends early: the brain stops when a request fails.
+    const failingService = createStandInModelService([], {
+      onExhausted: (request, index) => {
+        if (index === 2) throw new Error('the stand-in service failed for this check');
+        return follower(1)(request, index);
+      },
+    });
+    const early = await modelRunThroughWalletConnect([1], () => createModelBrain({ client: failingService, paths: [1] }));
+    const earlyLines = early.lines.filter((l) => l.startsWith('Model usage for '));
+    // The brain counts every request it made, the one that failed included;
+    // the token figures are those of the replies.
+    const earlyUsage = { ...sumOf(failingService), requests: failingService.requests.length };
+    check(
+      'a purchase that ends early (a request to the model failed): its usage line and the whole run\'s are still printed, counting every request made (the failed one included) and the tokens of the replies',
+      early.done.outcomes[0]?.result === 'stopped' &&
+        earlyUsage.requests === 3 &&
+        failingService.replies.length === 2 &&
+        isDeepStrictEqual(earlyLines, [`Model usage for this purchase: ${usageText(earlyUsage)}.`, `Model usage for the whole run: ${usageText(earlyUsage)}.`]),
+      earlyLines.join(' | '),
+    );
+
+    // A purchase that ends in an error the run did not expect, after two requests.
+    const errorService = createStandInModelService([], { onExhausted: follower(1) });
+    const errorBrain = createModelBrain({ client: errorService, paths: [1] });
+    const throwing = {
+      name: errorBrain.name,
+      get usage() {
+        return errorBrain.usage;
+      },
+      async next(input) {
+        const decision = await errorBrain.next(input);
+        if (errorBrain.usage.requests >= 2) throw new Error('an error made for this check');
+        return decision;
+      },
+    };
+    const failed = await modelRunThroughWalletConnect([1, 2], (p) => (p === 1 ? throwing : createModelBrain({ client: createStandInModelService([]), paths: [p] })));
+    const failedLines = failed.lines.filter((l) => l.startsWith('Model usage for '));
+    const failedUsage = sumOf(errorService);
+    check(
+      'a purchase that ends in an error: its usage is printed as the usage of a purchase that ended in an error, then the whole run\'s; the run exits with an error',
+      failed.done.exitCode !== 0 &&
+        failedUsage.requests === 2 &&
+        isDeepStrictEqual(failedLines, [
+          `Model usage for the purchase by path 1, which ended in an error: ${usageText(failedUsage)}.`,
+          `Model usage for the whole run: ${usageText(failedUsage)}.`,
+        ]) &&
+        failed.lines.some((l) => l.includes('an error made for this check')),
+      failed.lines.slice(-8).join(' | '),
+    );
+
+    // The scripted brain reports no usage, so no usage line is printed.
+    const scripted = await modelRunThroughWalletConnect([1], (p) => createScriptedBrain({ itemId: 'squeaky-bone', quantity: 1, path: p }));
+    check('with the scripted brain no usage line is printed', !scripted.lines.some((l) => l.startsWith('Model usage')) && scripted.done.outcomes[0]?.result === 'completed');
+  }
+
+  // -------------------------------------------------------------------------
   section('The session the wallet grants');
   {
     const cases = [
@@ -384,6 +534,16 @@ try {
   section('Each request ends, once, with a sentence; nothing is sent twice');
   {
     const typed = ['0x', '{}'];
+    /**
+     * Every refusal sentence the seam gave in this section. The body puts each
+     * one into its own refusal, which a brain (a model) reads as a tool
+     * result, so none may call the program "Scout" (the model is told that it
+     * is Scout).
+     */
+    const seamMessages = [];
+    const keep = (answer) => {
+      if (answer && answer.ok === false) seamMessages.push(answer.message);
+    };
     async function oneRequest(behaviour, { method = 'eth_signTypedData_v4', params, after } = {}) {
       const w = await world();
       const { client } = clientFor(w, behaviour);
@@ -395,6 +555,8 @@ try {
       const answer = await timed(p);
       const later = await wallet.request({ chainId: SEPOLIA, method, params: params ?? [w.wallet.account, typed[1]] });
       await wallet.end();
+      keep(answer.value);
+      keep(later);
       return { answer: answer.value, ms: answer.ms, later, client, wallet };
     }
 
@@ -404,12 +566,12 @@ try {
 
     r = await oneRequest({ answer: (m) => (m === 'eth_signTypedData_v4' ? 'never' : undefined) });
     check(
-      'a request the user never answers ends at its time limit, saying the card may still be on the phone and that Scout does not send it again',
-      r.answer.ok === false && /^The wallet did not answer eth_signTypedData_v4 within 1 seconds\. The request may still be showing on the phone: decline it there\. Scout does not send it again\.$/.test(r.answer.message) && r.ms >= SHORT.userRequestMs - 20,
+      'a request the user never answers ends at its time limit, saying the card may still be on the phone and that the program does not send it again',
+      r.answer.ok === false && /^The wallet did not answer eth_signTypedData_v4 within 1 seconds\. The request may still be showing on the phone: decline it there\. The program does not send it again\.$/.test(r.answer.message) && r.ms >= SHORT.userRequestMs - 20,
       `${r.ms} ms: ${r.answer.message}`,
     );
     r = await oneRequest({ answer: (m) => (m === 'wallet_getCallsStatus' ? 'never' : undefined) }, { method: 'wallet_getCallsStatus', params: ['0x01'] });
-    check('a status question the wallet never answers ends at the shorter read limit', r.answer.ok === false && /^The wallet did not answer wallet_getCallsStatus within 0 seconds\. Scout does not ask again\.$/.test(r.answer.message) && r.ms < SHORT.userRequestMs, `${r.ms} ms: ${r.answer.message}`);
+    check('a status question the wallet never answers ends at the shorter read limit', r.answer.ok === false && /^The wallet did not answer wallet_getCallsStatus within 0 seconds\. The program does not ask again\.$/.test(r.answer.message) && r.ms < SHORT.userRequestMs, `${r.ms} ms: ${r.answer.message}`);
 
     r = await oneRequest(
       { answer: (m) => (m === 'eth_signTypedData_v4' ? 'never' : undefined) },
@@ -467,10 +629,10 @@ try {
       ['wallet_getCallsStatus', 'done', ['0x01'], 'the answer must be an object with a whole-number status'],
     ]) {
       r = await oneRequest({ answer: (m) => (m === method ? { result } : undefined) }, { method, params });
-      check(`an answer of the wrong shape to ${method} (${JSON.stringify(result)}) ends the request: "${expected}"`, r.answer.ok === false && r.answer.message === `The wallet answered ${method} with something Scout cannot use: ${expected}.` && r.client.countOf(method) === 2, r.answer.message);
+      check(`an answer of the wrong shape to ${method} (${JSON.stringify(result)}) ends the request: "${expected}"`, r.answer.ok === false && r.answer.message === `The wallet answered ${method} with something the program cannot use: ${expected}.` && r.client.countOf(method) === 2, r.answer.message);
     }
     r = await oneRequest({ answer: (m) => (m === 'eth_signTypedData_v4' ? { throw: new Error('Request expired') } : undefined) });
-    check('a library error (not the wallet\'s answer) ends the request with a sentence that says so', r.answer.ok === false && r.answer.message === "Scout got no answer to eth_signTypedData_v4 through WalletConnect's relay: Request expired", r.answer.message);
+    check('a library error (not the wallet\'s answer) ends the request with a sentence that says so', r.answer.ok === false && r.answer.message === "The program got no answer to eth_signTypedData_v4 through WalletConnect's relay: Request expired", r.answer.message);
 
     {
       const w = await world();
@@ -485,7 +647,20 @@ try {
         !other.ok && !unknown.ok && !capabilities.ok && client.log.requests.length === 1,
         JSON.stringify(client.log.requests.map((x) => x.method)),
       );
+      for (const answer of [other, unknown, capabilities]) keep(answer);
       await wallet.end();
+    }
+    {
+      // An interruption while a request waits, straight through the seam.
+      const w = await world();
+      const { client } = clientFor(w, { answer: (m) => (m === 'eth_signTypedData_v4' ? 'never' : undefined) });
+      const controller = new AbortController();
+      const { outcome } = await connect(w, client, { signal: controller.signal, limits: { ...SHORT, userRequestMs: 60_000 } });
+      const waiting = outcome.wallet.request({ chainId: SEPOLIA, method: 'eth_signTypedData_v4', params: [w.wallet.account, typed[1]] });
+      while (client.countOf('eth_signTypedData_v4') === 0) await sleep(10);
+      controller.abort();
+      keep(await waiting);
+      await outcome.wallet.end();
     }
 
     {
@@ -501,8 +676,36 @@ try {
         /^Stopped at ask_wallet_to_pay: The wallet did not pay: The wallet did not answer wallet_sendCalls within/.test(run.message) && client.countOf('wallet_sendCalls') === 1,
         run.message,
       );
+      const refused = run.history.find((h) => !h.outcome.ok)?.outcome.refusal ?? '';
+      seamMessages.push(refused);
       await outcome.wallet.end();
     }
+    // Every way a request can end above: a time limit (a card, a status
+    // question), a relay that dropped, a fatal relay error, the wallet ending
+    // or changing or letting expire the session, an answer of the wrong shape,
+    // a library error, another chain, a method the body does not use, an
+    // interruption; and one of them as the body gives it to the brain.
+    const expectedKinds = [
+      /^The wallet did not answer eth_signTypedData_v4 within/,
+      /^The wallet did not answer wallet_getCallsStatus within/,
+      /^The connection to WalletConnect's relay dropped/,
+      /^The connection to WalletConnect's relay failed/,
+      /^The wallet ended the connection before answering/,
+      /^The connection with the wallet expired\./,
+      /^The wallet changed what this connection allows\./,
+      /with something the program cannot use:/,
+      /^The program got no answer to/,
+      /^This connection serves only Ethereum Sepolia/,
+      /^The program does not send personal_sign over this connection\./,
+      /^The run was interrupted; the program sends nothing more to the wallet\./,
+      /^The wallet did not pay: The wallet did not answer wallet_sendCalls within/,
+    ];
+    const missingKinds = expectedKinds.filter((re) => !seamMessages.some((m) => re.test(m)));
+    check(
+      `the refusal sentences the seam gives a brain (${seamMessages.length}, every kind above) never call the program "Scout": the model reads them as tool results and is told that it is Scout`,
+      missingKinds.length === 0 && seamMessages.every((m) => typeof m === 'string' && m.length > 0 && !/Scout/.test(m)),
+      [...missingKinds.map(String), ...seamMessages.filter((m) => /Scout/.test(m))].join(' | '),
+    );
   }
 
   // -------------------------------------------------------------------------
@@ -558,7 +761,7 @@ try {
         Date.now() - interruptedAt < 2000 && done.exitCode === 1 && client.log.disconnects.length === 1 && client.log.transportClosed >= 1 && client.listenerCount() === 0,
         lines.join('\n'),
       );
-      check('  the request was sent once and the run says so plainly', client.countOf('eth_signTypedData_v4') === 1 && lines.some((l) => l.includes('The run was interrupted; Scout sends nothing more to the wallet.')), lines.join('\n'));
+      check('  the request was sent once and the run says so plainly', client.countOf('eth_signTypedData_v4') === 1 && lines.some((l) => l.includes('The run was interrupted; the program sends nothing more to the wallet.')), lines.join('\n'));
     }
     {
       const w = await world();
@@ -800,6 +1003,8 @@ try {
       ['a node file that holds no http(s) address', realArgs.map((a) => (a === nodeFile ? badFile : a)), /^Not started: --node-url-file: the node address must start with https:\/\//],
       ['a state folder inside the repository', [...realArgs, '--wc-state', path.join(ROOT, '.local', 'wc-state-check')], /^Not started: --wc-state must name a folder outside the repository/],
       ['--token with the stand-in wallet', ['--token', SEPOLIA_TEST_USDC], /--token is for --wallet walletconnect only/],
+      ['--shop-mischief', [...realArgs, '--shop-mischief', 'notice'], /--shop-mischief is for the stand-in wallet only: a run with the real wallet never has a mischievous shop/],
+      ['--brain model, --task and --path both', [...realArgs.map((a) => (a === '1' ? 'both' : a)), '--brain', 'model', '--max-purchases', '2', '--task', 'Buy a tennis ball.'], /with --task, name one path \(--path 1 or --path 2\)/],
     ]) {
       const r = runCli(args);
       check(
@@ -809,6 +1014,18 @@ try {
       );
     }
     check('  (the refused state folder inside the repository was not created)', !fs.existsSync(path.join(ROOT, '.local', 'wc-state-check')));
+
+    const taskDry = runCli([...realArgs, '--brain', 'model', '--task', 'Buy one squeaky bone by path 1.', '--dry-run']);
+    check(
+      'run.mjs --wallet walletconnect --brain model --task --dry-run: the opening lines say the run is one conversation for the task, by path 1 only, and print the task as the model would receive it',
+      taskDry.status === 0 &&
+        taskDry.stdout.includes('one conversation with the model for the task given with --task (printed below); a purchase by another path is stopped before the shop sees it') &&
+        taskDry.stdout.includes(`  Task (the user's message, given with --task, exactly as the model receives it): ${JSON.stringify('Buy one squeaky bone by path 1.')}`) &&
+        taskDry.stdout.includes('  Paths it may buy by: path 1 only (--path).') &&
+        loadedNothing(taskDry) &&
+        !taskDry.trace.includes('anthropic-client.mjs'),
+      taskDry.all,
+    );
 
     const appId = readAppProjectId();
     const withApp = runCli([...realArgs.map((a) => (a === 'f'.repeat(32) ? 'app' : a)), '--dry-run']);

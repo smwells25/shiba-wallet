@@ -21,6 +21,12 @@
 //    limited; a broadcast whose outcome is unknown is sent exactly once and
 //    never again; a transaction included but failed, and receipts that do
 //    not show the payment, are refused by the shop.
+//  - An error answer to the broadcast (a JSON-RPC error or an HTTP status
+//    from 400 to 499) is taken as "not sent" only after the node, asked for
+//    the transaction by its hash three times, says each time that it does not
+//    know it; when the node has it, or the question fails or cannot be read,
+//    the outcome is unknown and nothing is sent again. The remaining risk (a
+//    node that does not know a transaction it passed on) is shown too.
 //  - Every rule of the key file, in a child process, with the generated key
 //    searched for in all of its output; the expected address; the published
 //    test keys.
@@ -60,6 +66,7 @@ import { SENDING_METHODS, SUBMISSION_METHODS, createSendingNode } from '../shop/
 import {
   DEFAULT_FEE_CAP_WEI,
   GAS_MARGIN_PERCENT,
+  LOOKUPS_AFTER_ERROR,
   MAX_FEE_CAP_WEI,
   MAX_SETTLEMENTS,
   MIN_WINDOW_LEFT_SECONDS,
@@ -144,6 +151,8 @@ async function settlingWorld({ behaviour = {}, submitter = {}, shopOptions = {} 
         repositoryRoot: ROOT,
         fetchImpl: node.fetchImpl,
         broadcastTimeoutMs: 200,
+        // The lookups after an error answer, without their two-second pauses.
+        lookupsAfterError: { attempts: LOOKUPS_AFTER_ERROR.attempts, intervalMs: 0 },
         onEvent: (text) => events.push(text),
         ...submitter,
       });
@@ -454,10 +463,162 @@ try {
       const { order, completed } = await buyByPath2(w);
       const hash = w.node.decoded[0]?.hash;
       check(
-        'a refusal by the node (a JSON-RPC error): the order is refused with the node\'s reason; the transaction is not sent again',
-        !completed && order?.state === 'refused' && order.reason === `The node at sepolia.node.stand-in.invalid refused the company's settlement transaction ${hash}: RPC error -32000: nonce too low (eth_sendRawTransaction) It is not sent again.` && w.node.raws.length === 1,
+        'a refusal by the node (a JSON-RPC error) that the node confirms by not knowing the transaction: the order is refused with the node\'s reason; the transaction is not sent again',
+        !completed &&
+          order?.state === 'refused' &&
+          order.reason ===
+            `The node at sepolia.node.stand-in.invalid refused the company's settlement transaction ${hash}: RPC error -32000: nonce too low (eth_sendRawTransaction). Asked for it by its hash 3 times, the node said each time that it does not know it. It is not sent again.` &&
+          w.node.raws.length === 1,
         order?.reason,
       );
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  section('An error answer to the broadcast is believed only after the node is asked for the transaction by its hash');
+  {
+    check(
+      'by default the node is asked at most 3 times, 2 seconds apart',
+      LOOKUPS_AFTER_ERROR.attempts === 3 && LOOKUPS_AFTER_ERROR.intervalMs === 2000,
+      JSON.stringify(LOOKUPS_AFTER_ERROR),
+    );
+    const HOST = 'sepolia.node.stand-in.invalid';
+    /** What every case below must show: one broadcast, never a second, and lookups only by the computed hash. */
+    const sentOnce = (w) => {
+      const hash = w.node.decoded[0]?.hash;
+      const lookups = w.node.requests.filter((r) => r.method === 'eth_getTransactionByHash');
+      return (
+        w.node.raws.length === 1 &&
+        w.node.methods.filter((m) => m === 'eth_sendRawTransaction').length === 1 &&
+        w.submitter.transactions.length === 1 &&
+        lookups.length >= 1 &&
+        lookups.every((r) => same(r.params, [hash])) &&
+        // Nothing but reads after the broadcast.
+        w.node.methods.slice(w.node.methods.indexOf('eth_sendRawTransaction') + 1).every((m) => m === 'eth_getTransactionByHash')
+      );
+    };
+    const unknownStart = (hash, said) => `The node at ${HOST} answered the company's settlement transaction ${hash} with an error (${said}), but `;
+    const unknownEnd = ', so whether the network received it is unknown. The submitter does not sign or send anything again in this run; the shop looks for this transaction by its hash.';
+    const STAND_IN_ERROR = 'RPC error -32000: the stand-in answers this broadcast with an error (eth_sendRawTransaction)';
+
+    // The node does not know it: "rejected".
+    for (const [mode, said] of [
+      ['rpc error', 'RPC error -32000: nonce too low (eth_sendRawTransaction)'],
+      ['client error', `The node at ${HOST} answered eth_sendRawTransaction with HTTP 400`],
+    ]) {
+      const w = await settlingWorld({ behaviour: { broadcast: mode } });
+      const { order, completed } = await buyByPath2(w);
+      const hash = w.node.decoded[0]?.hash;
+      check(
+        `"${mode}", and asked 3 times by its hash the node says each time that it does not know it: "rejected", the order refused with the node's words`,
+        !completed &&
+          order?.state === 'refused' &&
+          order.reason === `The node at ${HOST} refused the company's settlement transaction ${hash}: ${said}. Asked for it by its hash 3 times, the node said each time that it does not know it. It is not sent again.` &&
+          w.submitter.transactions[0]?.outcome === 'rejected' &&
+          w.node.lookups === 3,
+        order?.reason,
+      );
+      check('  one broadcast, never a second; after it only the three lookups', sentOnce(w), w.node.methods.join(', '));
+      check(
+        '  the submitter said what it was doing before it asked',
+        w.events.some((e) => e === `The node at ${HOST} answered the broadcast of ${hash} with an error (${said}); asking it for the transaction by its hash before taking that as "not sent".`),
+        w.events.join('\n'),
+      );
+    }
+
+    // The node knows it: "unknown", and the shop follows it by its hash.
+    {
+      const w = await settlingWorld({ behaviour: { broadcast: 'rpc error, included' } });
+      const { order, completed } = await buyByPath2(w);
+      const hash = w.node.decoded[0]?.hash;
+      check(
+        'an error answer, but the node has the transaction (here already included): "unknown" after one lookup; the shop found it by its hash and the purchase completed',
+        completed &&
+          order?.state === 'receipt issued' &&
+          order.transaction === hash &&
+          w.submitter.transactions[0]?.outcome === 'unknown' &&
+          w.node.lookups === 1 &&
+          order.history.some((h) => h.text === `${unknownStart(hash, STAND_IN_ERROR)}then reported that it has the transaction${unknownEnd}`),
+        JSON.stringify(order?.history.map((h) => h.text)),
+      );
+      check('  one broadcast, never a second', sentOnce(w), w.node.methods.join(', '));
+      const later = await submitError(w.submitter, await signedCall(w, 62));
+      check(
+        '  and every later settlement in the run is refused without signing, as after a lost answer',
+        later?.settlementOutcome === 'refused' && /the outcome of the earlier settlement transaction 0x[0-9a-f]{64} is unknown, so this run signs and sends nothing more/.test(later.message) && w.node.raws.length === 1,
+        later?.message,
+      );
+    }
+    {
+      const w = await settlingWorld({ behaviour: { broadcast: 'rpc error, received' } });
+      const { order, completed } = await buyByPath2(w);
+      const hash = w.node.decoded[0]?.hash;
+      check(
+        'an error answer, but the node has the transaction, not yet included: "unknown"; the shop does not find a receipt while it waits and the order stays open ("settling")',
+        !completed &&
+          order?.state === 'settling' &&
+          order.transaction === hash &&
+          w.submitter.transactions[0]?.outcome === 'unknown' &&
+          order.history.some((h) => h.text === `${unknownStart(hash, STAND_IN_ERROR)}then reported that it has the transaction${unknownEnd}`),
+        `${order?.state} ${JSON.stringify(order?.history.map((h) => h.text))}`,
+      );
+      check('  one broadcast, never a second', sentOnce(w), w.node.methods.join(', '));
+    }
+    {
+      const w = await settlingWorld({ behaviour: { broadcast: 'rpc error, included', lookupNullFirst: 2 } });
+      const { completed } = await buyByPath2(w);
+      check(
+        'a node that reports the transaction only at the third lookup (a load balancer whose servers have not all seen it): "unknown", and the purchase completed',
+        completed && w.submitter.transactions[0]?.outcome === 'unknown' && w.node.lookups === 3 && sentOnce(w),
+        w.node.methods.join(', '),
+      );
+    }
+    {
+      const w = await settlingWorld({ behaviour: { broadcast: 'rpc error, included', lookupNullFirst: 3 } });
+      const { order } = await buyByPath2(w);
+      check(
+        'the limit of the design: a node that answers with an error and does not report the transaction in any of the 3 lookups gives "rejected", although here it was included (the README names this risk)',
+        order?.state === 'refused' && w.submitter.transactions[0]?.outcome === 'rejected' && w.node.lookups === 3 && sentOnce(w),
+        `${order?.state} ${order?.reason}`,
+      );
+    }
+
+    // The lookup itself fails: "unknown", never "rejected".
+    for (const [lookup, failed, extra] of [
+      ['rpc error', `asking it for the transaction by its hash failed (RPC error -32603: the stand-in cannot look this up (eth_getTransactionByHash))`, {}],
+      ['no answer', `asking it for the transaction by its hash failed (The node at ${HOST} did not answer eth_getTransactionByHash (no answer within 0 seconds))`, { nodeTimeoutMs: 200 }],
+      ['connection fails', `asking it for the transaction by its hash failed (The node at ${HOST} did not answer eth_getTransactionByHash (the connection failed))`, {}],
+      ['unreadable', 'its answer to the question for the transaction by its hash could not be read', {}],
+    ]) {
+      const w = await settlingWorld({ behaviour: { broadcast: 'rpc error', lookup }, submitter: extra });
+      const started = Date.now();
+      const { order, completed } = await buyByPath2(w);
+      const hash = w.node.decoded[0]?.hash;
+      check(
+        `an error answer, and the lookup ${lookup === 'unreadable' ? 'answers something that is not a transaction' : lookup === 'no answer' ? 'times out' : `fails (${lookup})`}: "unknown", never "rejected"; the order stays open and the shop looks for the hash`,
+        !completed &&
+          order?.state === 'settling' &&
+          order.transaction === hash &&
+          w.submitter.transactions[0]?.outcome === 'unknown' &&
+          w.node.lookups === 1 &&
+          order.history.some((h) => h.text === `${unknownStart(hash, 'RPC error -32000: nonce too low (eth_sendRawTransaction)')}${failed}${unknownEnd}`),
+        `${order?.state} ${JSON.stringify(order?.history.map((h) => h.text))}`,
+      );
+      check('  one broadcast, never a second; the node\'s address appears nowhere', sentOnce(w) && !JSON.stringify(order).includes('StandInKey') && !JSON.stringify(order).includes('/v3/'), w.node.methods.join(', '));
+      if (lookup === 'no answer') check('  the lookup ended at its time limit', Date.now() - started < 10_000);
+      const later = await submitError(w.submitter, await signedCall(w, 63));
+      check('  a later settlement in the run is refused without signing', later?.settlementOutcome === 'refused' && w.node.raws.length === 1, later?.message);
+    }
+
+    // The pause between lookups is the one configured.
+    {
+      const pauses = [];
+      const w = await settlingWorld({
+        behaviour: { broadcast: 'rpc error' },
+        submitter: { lookupsAfterError: { attempts: 3, intervalMs: 2000, sleep: async (ms) => pauses.push(ms) } },
+      });
+      await buyByPath2(w);
+      check('the node is asked again only after the configured pause: two pauses of 2,000 ms between three lookups', same(pauses, [2000, 2000]) && w.node.lookups === 3, JSON.stringify(pauses));
     }
   }
 
@@ -758,8 +919,8 @@ try {
   {
     const reasons = Object.fromEntries(SUBMISSION_METHODS);
     check(
-      'the sending connection sends the read-only list plus exactly six methods, each with its reason',
-      same(SENDING_METHODS, [...READ_METHODS, 'eth_getTransactionCount', 'eth_estimateGas', 'eth_getBlockByNumber', 'eth_maxPriorityFeePerGas', 'eth_getBalance', 'eth_sendRawTransaction']) &&
+      'the sending connection sends the read-only list plus exactly seven methods, each with its reason (the last, eth_getTransactionByHash, a read after an error answer to the broadcast)',
+      same(SENDING_METHODS, [...READ_METHODS, 'eth_getTransactionCount', 'eth_estimateGas', 'eth_getBlockByNumber', 'eth_maxPriorityFeePerGas', 'eth_getBalance', 'eth_sendRawTransaction', 'eth_getTransactionByHash']) &&
         Object.values(reasons).every((r) => typeof r === 'string' && r.length > 20),
       SENDING_METHODS.join(', '),
     );

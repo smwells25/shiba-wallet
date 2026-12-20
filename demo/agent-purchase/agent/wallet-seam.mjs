@@ -46,5 +46,5 @@ export function readWalletAnswer(answer) {
   if (answer && answer.ok === false) {
     return { ok: false, code: Number.isInteger(answer.code) ? answer.code : null, message: String(answer.message ?? 'The wallet refused.') };
   }
-  return { ok: false, code: null, message: 'The wallet answered with something Scout cannot read.' };
+  return { ok: false, code: null, message: 'The wallet answered with something the program cannot read.' };
 }

@@ -21,6 +21,17 @@
 // from the signed bytes), the shop looks for that hash, and the submitter
 // refuses every further submission in the run.
 //
+// An error answer to the broadcast is not believed on its own word either: a
+// node may answer with an error and still have the transaction (for example
+// when a provider's load balancer passed the same request on twice). The
+// error's words are not read (they differ between node programs, and no
+// program's wording is assumed here). Instead the submitter asks the node for
+// the transaction by the hash it computed itself, a few times
+// (LOOKUPS_AFTER_ERROR). Only when every answer says the node does not know
+// it is the outcome "rejected"; when the node knows it, or a lookup fails or
+// gives an answer that cannot be read, the outcome is "unknown", exactly as
+// for a lost answer. Nothing is ever signed or sent again.
+//
 // THE KEY. It is read from a file of one line named on the command line,
 // never from the environment and never from an argument, and only while it is
 // needed: once when the submitter is made (to check the file and the account
@@ -104,6 +115,18 @@ export const GAS_MARGIN_PERCENT = 25n;
  * is five of Ethereum's twelve-second slots.
  */
 export const MIN_WINDOW_LEFT_SECONDS = 60;
+
+/**
+ * How the node is asked, after an error answer to the broadcast, whether it
+ * has the transaction (eth_getTransactionByHash with the hash the submitter
+ * computed): at most three times, two seconds apart, stopping at the first
+ * answer that is not "unknown to me" (null). Asking more than once gives a
+ * node behind a load balancer, whose servers may not all have seen the
+ * transaction yet, more than one chance to report it. Each lookup has the
+ * connection's own time limit. The whole wait is short beside the shop's
+ * wait for a receipt, and it delays only a settlement that went wrong.
+ */
+export const LOOKUPS_AFTER_ERROR = Object.freeze({ attempts: 3, intervalMs: 2000 });
 
 /**
  * The project's one place for keys inside the repository: the git-ignored
@@ -363,10 +386,13 @@ export function checkCompanyKeyFile(file, { expectedAddress, repositoryRoot = RE
  * An error of the submitter. `settlementOutcome` tells the shop what
  * happened (shop.mjs, acceptAuthorization):
  *  - "refused": nothing was signed or sent;
- *  - "rejected": the transaction was signed and handed to the node, and the
- *    node refused it with an error answer;
+ *  - "rejected": the transaction was signed and handed to the node, the node
+ *    answered with an error, and asked for the transaction by its hash it
+ *    said every time that it does not know it;
  *  - "unknown": the transaction was signed and handed to the node, and no
- *    usable answer came back; `transactionHash` is the hash to look for.
+ *    usable answer came back, or the node answered with an error but then
+ *    reported having the transaction, or could not be asked;
+ *    `transactionHash` is the hash to look for.
  */
 export class SettlementError extends Error {
   constructor(message, { outcome, transactionHash = null }) {
@@ -399,6 +425,10 @@ function refused(reason) {
  * @param {string} [options.repositoryRoot]
  * @param {typeof fetch} [options.fetchImpl] the checks pass a stand-in node
  * @param {number} [options.broadcastTimeoutMs] the checks pass a short one
+ * @param {number} [options.nodeTimeoutMs] the time limit of every other request to the node (the connection's own
+ *   by default); the checks pass a short one
+ * @param {{ attempts: number, intervalMs: number, sleep?: (ms: number) => Promise<void> }} [options.lookupsAfterError]
+ *   LOOKUPS_AFTER_ERROR unless a check passes a shorter wait
  * @param {(text: string) => void} [options.onEvent] told of every step
  */
 export async function createSettlementSubmitter({
@@ -413,8 +443,13 @@ export async function createSettlementSubmitter({
   repositoryRoot = REPOSITORY_ROOT,
   fetchImpl,
   broadcastTimeoutMs,
+  nodeTimeoutMs,
+  lookupsAfterError = LOOKUPS_AFTER_ERROR,
   onEvent = () => {},
 }) {
+  if (!Number.isInteger(lookupsAfterError?.attempts) || lookupsAfterError.attempts < 1 || !Number.isInteger(lookupsAfterError.intervalMs) || lookupsAfterError.intervalMs < 0) {
+    throw new Error('The lookups after an error answer need a whole number of attempts (at least 1) and of milliseconds between them.');
+  }
   if (typeof feeCapWei !== 'bigint' || feeCapWei <= 0n || feeCapWei > MAX_FEE_CAP_WEI) {
     throw new Error(`The fee cap must be more than 0 and at most ${formatTestEth(MAX_FEE_CAP_WEI)} test ETH.`);
   }
@@ -428,7 +463,40 @@ export async function createSettlementSubmitter({
   const address = key.address;
 
   const { createSendingNode } = await import('./sepolia-sending-node.mjs');
-  const node = createSendingNode({ url: nodeUrl, ...(fetchImpl ? { fetchImpl } : {}), ...(broadcastTimeoutMs ? { broadcastTimeoutMs } : {}) });
+  const node = createSendingNode({
+    url: nodeUrl,
+    ...(fetchImpl ? { fetchImpl } : {}),
+    ...(broadcastTimeoutMs ? { broadcastTimeoutMs } : {}),
+    ...(nodeTimeoutMs ? { timeoutMs: nodeTimeoutMs } : {}),
+  });
+  const sleep = lookupsAfterError.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+
+  /**
+   * After an error answer to the broadcast: asks the node for the transaction
+   * by its hash, at most lookupsAfterError.attempts times. Answers
+   * { known: false, attempts } only when every answer was exactly null (the
+   * JSON-RPC answer for a transaction the node does not know); otherwise
+   * { known: true, attempts } when the node reported the transaction, or
+   * { failed: reason, attempts } when a lookup failed or its answer could not
+   * be read. Only reads; nothing is sent again.
+   */
+  async function lookUpAfterError(hash) {
+    for (let attempt = 1; attempt <= lookupsAfterError.attempts; attempt += 1) {
+      if (attempt > 1) await sleep(lookupsAfterError.intervalMs);
+      let found;
+      try {
+        found = await node.transport('eth_getTransactionByHash', [hash]);
+      } catch (error) {
+        return { failed: `asking it for the transaction by its hash failed (${String(error?.message ?? error).replace(/\.$/, '')})`, attempts: attempt };
+      }
+      if (found === null) continue;
+      if (typeof found === 'object' && !Array.isArray(found) && typeof found.hash === 'string' && found.hash.toLowerCase() === hash) {
+        return { known: true, attempts: attempt };
+      }
+      return { failed: 'its answer to the question for the transaction by its hash could not be read', attempts: attempt };
+    }
+    return { known: false, attempts: lookupsAfterError.attempts };
+  }
   const client = new NodeClient(node.transport);
   const wrongChain = await node.checkChain();
   if (wrongChain) throw new Error(wrongChain);
@@ -560,10 +628,26 @@ export async function createSettlementSubmitter({
             { outcome: 'unknown', transactionHash: hash },
           );
         }
-        record.outcome = 'rejected';
+        // An error answer. Before it is taken as "not sent", the node is asked
+        // whether it has the transaction all the same (see the file's header).
+        const said = String(error?.message ?? error).replace(/\.$/, '');
+        onEvent(`The node at ${node.host} answered the broadcast of ${hash} with an error (${said}); asking it for the transaction by its hash before taking that as "not sent".`);
+        const lookup = await lookUpAfterError(hash);
+        if (lookup.known === false) {
+          record.outcome = 'rejected';
+          throw new SettlementError(
+            `The node at ${node.host} refused the company's settlement transaction ${hash}: ${said}. ` +
+              `Asked for it by its hash ${lookup.attempts === 1 ? 'once' : `${lookup.attempts} times`}, the node said each time that it does not know it. It is not sent again.`,
+            { outcome: 'rejected', transactionHash: hash },
+          );
+        }
+        record.outcome = 'unknown';
+        stoppedBecause = `the outcome of the earlier settlement transaction ${hash} is unknown, so this run signs and sends nothing more`;
         throw new SettlementError(
-          `The node at ${node.host} refused the company's settlement transaction ${hash}: ${error.message} It is not sent again.`,
-          { outcome: 'rejected', transactionHash: hash },
+          `The node at ${node.host} answered the company's settlement transaction ${hash} with an error (${said}), but ` +
+            (lookup.known ? 'then reported that it has the transaction' : lookup.failed) +
+            ', so whether the network received it is unknown. The submitter does not sign or send anything again in this run; the shop looks for this transaction by its hash.',
+          { outcome: 'unknown', transactionHash: hash },
         );
       }
       if (typeof answer !== 'string' || answer.toLowerCase() !== hash) {

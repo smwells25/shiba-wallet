@@ -31,7 +31,8 @@
 // The brain adds nothing that weakens the body's rules and cannot go around
 // them: every call it passes on goes through the body, which checks it. The
 // brain only adds limits of its own (the number of requests, the output of
-// one request, one purchase per run), which can end a run earlier.
+// one request, one purchase per run, the paths the run was started for),
+// which can end a run earlier.
 //
 // Where each name of the API comes from. The request fields (model,
 // max_tokens, system, messages, tools, tool_choice with
@@ -185,6 +186,12 @@ export function toolResultText(outcome) {
  * @param {{ max: number, started: number }} [options.purchases]
  *   how many purchases the run allows, and how many have started; shared by
  *   every brain of one run. By default one purchase.
+ * @param {Array<1|2>} [options.paths] the purchase paths this run was started
+ *   for (its --path); both by default. A start_purchase by the other path is
+ *   stopped before the shop sees it, like a purchase beyond the allowance, so
+ *   that a run never asks the wallet for something its opening lines did not
+ *   announce. A path the tools do not take at all is left to the body, which
+ *   refuses it.
  * @param {(event: object) => void} [options.onReply] told of every reply of
  *   the model: { request, stop_reason, text, thinking, usage }, for printing.
  */
@@ -193,6 +200,7 @@ export function createModelBrain({
   model = DEFAULT_MODEL_ID,
   maxRequests = MAX_REQUESTS_PER_PURCHASE,
   purchases = { max: 1, started: 0 },
+  paths = [1, 2],
   onReply = () => {},
 }) {
   if (!client?.messages || typeof client.messages.create !== 'function') {
@@ -202,6 +210,10 @@ export function createModelBrain({
   if (!Number.isInteger(maxRequests) || maxRequests < 1 || maxRequests > MAX_REQUESTS_PER_PURCHASE) {
     throw new Error(`The request limit must be a whole number from 1 to ${MAX_REQUESTS_PER_PURCHASE}.`);
   }
+  if (!Array.isArray(paths) || paths.length === 0 || !paths.every((p) => p === 1 || p === 2)) {
+    throw new Error('The paths a run allows must be a list of 1, 2 or both.');
+  }
+  const allowedPaths = [...new Set(paths)].sort();
 
   /** The conversation, exactly as it is sent: only ever appended to. */
   const messages = [];
@@ -312,6 +324,12 @@ export function createModelBrain({
         if (first.name === 'start_purchase' && purchases.started >= purchases.max) {
           return stop(
             `the model asked to start another purchase, and this run allows ${purchases.max === 1 ? 'one purchase' : `${purchases.max} purchases`}. Nothing more was asked of the shop or the wallet.`,
+          );
+        }
+        const askedPath = first.input?.path;
+        if (first.name === 'start_purchase' && (askedPath === 1 || askedPath === 2) && !allowedPaths.includes(askedPath)) {
+          return stop(
+            `the model asked to start a purchase by path ${askedPath}, and this run was started for path ${allowedPaths.join(' and ')} only. Nothing more was asked of the shop or the wallet.`,
           );
         }
         pending = { id: first.id, name: first.name, input: first.input, extraIds: extra.map((b) => b.id) };

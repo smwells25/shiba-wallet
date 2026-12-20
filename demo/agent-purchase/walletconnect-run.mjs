@@ -22,6 +22,7 @@ import { createAgentBody } from './agent/body.mjs';
 import { refusalForBrain, runAgent } from './agent/loop.mjs';
 import { STATUS_POLLS, TIME_LIMITS, connectWalletConnectWallet } from './agent/walletconnect-wallet.mjs';
 import { X402_TIME_LIMIT } from './agent/walletconnect-options.mjs';
+import { addUsage, noUsage, orderSummaryLines, usageText } from './task.mjs';
 
 /** How often Path 1's payment is handed in again while the shop's node cannot see it yet. */
 export const HAND_IN_WAIT = Object.freeze({ attempts: 10, intervalMs: 3000 });
@@ -71,6 +72,13 @@ export function phoneHint(method, pathNumber, settles = false) {
  * @param {(() => Promise<object>) | null} [options.createSettlement] makes the company's real settlement submitter
  *   (run.mjs passes one with --settle only); without it Path 2 is never settled
  * @param {number} [options.x402TimeLimitSeconds] Path 2's time limit (X402_TIME_LIMIT)
+ * @param {boolean} [options.summary] print, at the end, the plain facts of every purchase (task.mjs,
+ *   orderSummaryLines); run.mjs asks for it with the model brain
+ *
+ * A brain that reports token figures (the model brain's `usage`) has them
+ * printed after its purchase ("Model usage for this purchase: …") and, added
+ * up, at the very end of the run ("Model usage for the whole run: …"), also
+ * when a purchase or the run ended early or in an error.
  * @returns {Promise<{ exitCode: number, outcomes: object[], wallet: object | null, shop: object | null, settlement: object }>}
  */
 /** wei as test ETH in decimal. */
@@ -100,6 +108,7 @@ export async function runWithWalletConnect({
   randomBytes,
   createSettlement = null,
   x402TimeLimitSeconds = X402_TIME_LIMIT.defaultSeconds,
+  summary = false,
 }) {
   if (!Number.isInteger(x402TimeLimitSeconds) || x402TimeLimitSeconds < X402_TIME_LIMIT.minSeconds || x402TimeLimitSeconds > X402_TIME_LIMIT.maxSeconds) {
     throw new Error(`Path 2's time limit must be from ${X402_TIME_LIMIT.minSeconds} to ${X402_TIME_LIMIT.maxSeconds} seconds.`);
@@ -108,6 +117,11 @@ export async function runWithWalletConnect({
   // Without --settle: the submitter that never submits, as in slice 6c.
   let settlement = settles ? null : createNoSettlement({ address: payee });
   const outcomes = [];
+  /** The brains that report token figures, each with whether its purchase's line was printed. */
+  const counted = [];
+  /** Every call of every purchase, for the summary (also of a purchase that ended in an error). */
+  const histories = [];
+  const reportsUsage = (brain) => typeof brain?.usage === 'object' && brain.usage !== null;
   let shop = null;
   let wallet = null;
   const shopLines = [];
@@ -203,7 +217,7 @@ export async function runWithWalletConnect({
             : '=== Path 2: x402 (one signed authorisation; this run does not settle it) ===',
       );
       const task = taskFor(pathNumber);
-      print(`Task for Scout: "${task}"`);
+      print(`Task for Scout: ${JSON.stringify(task)}`);
       const body = createAgentBody({
         shopUrl: url,
         wallet: hinted,
@@ -214,6 +228,8 @@ export async function runWithWalletConnect({
         onEvent: ({ text }) => print(`      [body] ${text}`),
       });
       const inner = makeBrain(pathNumber);
+      const usageEntry = reportsUsage(inner) ? { brain: inner, path: pathNumber, printed: false } : null;
+      if (usageEntry) counted.push(usageEntry);
       const brain = {
         name: inner.name,
         async next(input) {
@@ -225,7 +241,9 @@ export async function runWithWalletConnect({
         body,
         brain,
         task,
-        onStep: ({ tool, input, outcome: o }) => {
+        onStep: (step) => {
+          const { tool, input, outcome: o } = step;
+          histories.push(step);
           flushShop();
           print(`  Scout called ${tool} ${JSON.stringify(input ?? {})}`);
           print(o.ok ? `    -> ${JSON.stringify(o.result)}` : `    -> REFUSED: ${JSON.stringify(refusalForBrain(o))}`);
@@ -233,6 +251,10 @@ export async function runWithWalletConnect({
       });
       flushShop();
       print(`Scout: ${outcome.message}`);
+      if (usageEntry) {
+        print(`Model usage for this purchase: ${usageText(inner.usage)}.`);
+        usageEntry.printed = true;
+      }
       const order = outcome.history.find((h) => h.tool === 'start_purchase' && h.outcome.ok)?.outcome.result.order_id;
       const shopOrder = order ? shop.orders().find((o) => o.order_id === order) : null;
       const signedAuthorisation = outcome.history.some((h) => h.tool === 'ask_wallet_to_pay' && h.outcome.ok);
@@ -289,6 +311,20 @@ export async function runWithWalletConnect({
       );
     }
     if (shop) await shop.close();
+    if (summary) {
+      print('');
+      print("What the run did, from the program's record and the shop's (whether it is what the task asked for is for the reader to judge):");
+      for (const line of orderSummaryLines({ history: histories, orders: shop ? shop.orders() : [] })) print(`  ${line}`);
+    }
+    // The cost of the run, also when a purchase or the run ended in an error.
+    for (const entry of counted.filter((e) => !e.printed)) {
+      print(`Model usage for the purchase by path ${entry.path}, which ended in an error: ${usageText(entry.brain.usage)}.`);
+    }
+    if (counted.length > 0) {
+      const total = noUsage();
+      for (const entry of counted) addUsage(total, entry.brain.usage);
+      print(`Model usage for the whole run: ${usageText(total)}.`);
+    }
   }
   return { exitCode, outcomes, wallet, shop, settlement };
 }

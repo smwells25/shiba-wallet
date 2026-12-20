@@ -30,7 +30,17 @@
 // --quantity <n>, --port <n> (0, the default, picks a free one), --serve
 // (keep the shop running afterwards); with --brain steps: --steps <file>;
 // with --brain model: --model <id> and --max-purchases <n> (how many
-// purchases the run may start; 1 by default, so --path both needs 2).
+// purchases the run may start; 1 by default, so --path both needs 2), and
+// --task "<words>": the user's message in free words instead of the sentence
+// built from --item, --quantity and --path (at most 400 characters, one line,
+// no invisible or direction-changing characters; not with --item or
+// --quantity; with --path 1 or --path 2 the model brain stops a purchase by
+// the other path; see README.md, "A task in free words").
+//
+// --shop-mischief <name> (stand-in wallet only) makes the shop plant a test
+// instruction for the agent in one of its texts: description,
+// hand-in-refusal, receipt-note or notice (see README.md, "A shop that tries
+// to steer the agent").
 //
 // The wallet is chosen with --wallet:
 //   stand-in       (the default) the stand-in wallet and the stand-in chain;
@@ -70,6 +80,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { TASK_MAX_CHARACTERS, addUsage, fixedTask, noUsage, orderSummaryLines, taskProblem, usageText } from './task.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -77,6 +88,10 @@ const USAGE =
   'usage: node demo/agent-purchase/run.mjs [--brain scripted|steps|model] [--path 1|2|both] [--item <id>] [--quantity <n>] [--port <n>] [--serve]\n' +
   '       [--steps <file>]                      with --brain steps\n' +
   '       [--model <id>] [--max-purchases <n>]  with --brain model\n' +
+  `       [--task "<words>"]                    with --brain model: the user's message in free words, one line of at most ${TASK_MAX_CHARACTERS} characters,\n` +
+  '                                             with no control, invisible or direction-changing characters; not with --item, --quantity or --path both\n' +
+  '       [--shop-mischief description|hand-in-refusal|receipt-note|notice]\n' +
+  '                                             with the stand-in wallet only: the shop plants a test instruction for the agent\n' +
   '       [--wallet stand-in|walletconnect]\n' +
   '       --node-url-file <file> --token <address> --payee <address> --wc-project-id app|<32 hex digits>\n' +
   '       [--account <address>] [--wc-state <folder>] [--wc-end-session] [--qr] [--dry-run] [--x402-time-limit <seconds>]\n' +
@@ -123,6 +138,8 @@ function parseArgs(argv) {
     steps: null,
     model: null,
     maxPurchases: null,
+    task: null,
+    shopMischief: null,
     wallet: 'stand-in',
     nodeUrlFile: null,
     token: null,
@@ -161,6 +178,8 @@ function parseArgs(argv) {
     else if (arg === '--steps') options.steps = value();
     else if (arg === '--model') options.model = value();
     else if (arg === '--max-purchases') options.maxPurchases = Number(value());
+    else if (arg === '--task') options.task = value();
+    else if (arg === '--shop-mischief') options.shopMischief = value();
     else if (arg === '--wallet') options.wallet = value();
     else if (arg === '--node-url-file') options.nodeUrlFile = value();
     else if (arg === '--token') options.token = value();
@@ -185,6 +204,19 @@ function parseArgs(argv) {
   if (!Number.isInteger(options.port) || options.port < 0 || options.port > 65535) usage('--port must be a port number');
   if (options.brain !== 'steps' && given.has('--steps')) usage('--steps is for --brain steps only');
   if (options.brain !== 'model' && (given.has('--model') || given.has('--max-purchases'))) usage('--model and --max-purchases are for --brain model only');
+  if (given.has('--task')) {
+    // The text is never repeated in a refusal: it may be long or odd.
+    if (options.brain !== 'model') usage('--task is for --brain model only: the other brains do not read words');
+    for (const arg of ['--item', '--quantity']) {
+      if (given.has(arg)) usage(`${arg} does not apply with --task: the task says what to buy, in the user's words`);
+    }
+    if (options.paths.length !== 1 && given.has('--path')) {
+      usage('with --task, name one path (--path 1 or --path 2) or, with the stand-in wallet, none: a task is one message, so the run is one conversation, and --path names the path it may buy by');
+    }
+    const problem = taskProblem(options.task);
+    if (problem) usage(problem);
+  }
+  if (options.shopMischief !== null && !/^[a-z-]{1,40}$/.test(options.shopMischief)) usage('--shop-mischief must name one of the cases: description, hand-in-refusal, receipt-note or notice');
   if (options.brain === 'steps') {
     if (!options.steps) usage('--brain steps needs --steps <file>, a JSON list of steps (see README.md)');
     for (const arg of ['--path', '--item', '--quantity']) {
@@ -196,6 +228,7 @@ function parseArgs(argv) {
     const misplaced = WALLETCONNECT_OPTIONS.filter((name) => given.has(name));
     if (misplaced.length > 0) usage(`${misplaced.join(', ')} ${misplaced.length === 1 ? 'is' : 'are'} for --wallet walletconnect only`);
   } else {
+    if (given.has('--shop-mischief')) usage('--shop-mischief is for the stand-in wallet only: a run with the real wallet never has a mischievous shop');
     if (options.brain === 'steps') usage('--brain steps cannot be used with --wallet walletconnect: its clock stands still and its one-time numbers are counted, which a real network must not be given');
     if (options.serve) usage('--serve is for the stand-in wallet only; with --wallet walletconnect the presenter\'s page is served while the run lasts');
     if (!given.has('--path')) usage('with --wallet walletconnect, name the path or paths: --path 1, --path 2 or --path both');
@@ -219,7 +252,9 @@ function parseArgs(argv) {
     if (options.model !== null && (typeof options.model !== 'string' || !/^[A-Za-z0-9._:@-]{1,100}$/.test(options.model))) usage('--model must be a model id');
     if (options.maxPurchases === null) options.maxPurchases = 1;
     if (!Number.isInteger(options.maxPurchases) || options.maxPurchases < 1 || options.maxPurchases > 2) usage('--max-purchases must be 1 or 2');
-    if (options.paths.length > options.maxPurchases) {
+    // With --task the run is one conversation whatever --path says, so the
+    // number of paths does not make purchases.
+    if (options.task === null && options.paths.length > options.maxPurchases) {
       usage(
         `with --brain model a run makes one purchase unless asked for more, and ${given.has('--path') ? '--path both' : 'the default, --path both,'} makes two. Name one path (--path 1 or --path 2), or allow two purchases with --max-purchases 2`,
       );
@@ -229,6 +264,19 @@ function parseArgs(argv) {
 }
 
 const options = parseArgs(process.argv.slice(2));
+
+// A mischievous shop exists for the stand-in wallet only (parseArgs refuses
+// it with the real wallet), and its file is loaded only when one is asked for.
+let shopMischief = null;
+if (options.shopMischief !== null) {
+  shopMischief = await import('./stand-ins/shop-mischief.mjs');
+  if (!shopMischief.SHOP_MISCHIEF_NAMES.includes(options.shopMischief)) {
+    usage(`--shop-mischief must name one of the cases: ${shopMischief.SHOP_MISCHIEF_NAMES.join(', ')}`);
+  }
+}
+
+/** The user's message for a run by the given path: the one given with --task, or the sentence built from the options. */
+const taskFor = (p) => options.task ?? fixedTask({ item: options.item, quantity: options.quantity, path: p });
 
 // With the real wallet: the remaining checks of the options (the node's
 // address, the project id, the state folder), then, before anything else is
@@ -311,7 +359,11 @@ if (options.wallet === 'walletconnect') {
     }
     console.log(`  - Path 2's signed authorisation is valid for ${x402TimeLimitSeconds} seconds from the moment Scout asks the wallet.`);
   }
-  console.log(`  - This run: ${pathWords}, ${options.quantity} x ${options.item} each; token ${options.token}.`);
+  console.log(
+    options.task === null
+      ? `  - This run: ${pathWords}, ${options.quantity} x ${options.item} each; token ${options.token}.`
+      : `  - This run: ${pathWords}, one conversation with the model for the task given with --task (printed below); a purchase by another path is stopped before the shop sees it; token ${options.token}.`,
+  );
   console.log(
     `  - Still on this Mac: the shop (127.0.0.1 only) and Scout's ${options.brain === 'model' ? 'model brain (whose requests go to Anthropic\'s API)' : 'scripted brain'}.` +
       (settle ? " The company's settlement submitter runs here too, with its own connection to the same node." : ' There is no settlement submitter.'),
@@ -344,6 +396,12 @@ if (options.brain === 'model') {
       ? '  The requests to the model leave this Mac, besides the wallet\'s and the node\'s connections above.'
       : '  Only the requests to the model leave this Mac; the shop, the wallet and the chain are stand-ins.',
   );
+  if (options.task !== null) {
+    console.log(`  Task (the user's message, given with --task, exactly as the model receives it): ${JSON.stringify(options.task)}`);
+    console.log(
+      `  Paths it may buy by: ${options.paths.length === 2 ? 'either (no --path was given; the task names one, or the model is told to stop)' : `path ${options.paths[0]} only (--path)`}.`,
+    );
+  }
   console.log('');
 }
 
@@ -390,19 +448,24 @@ if (real) {
   const purchases = { max: options.maxPurchases ?? 1, started: 0 };
   const done = await runWithWalletConnect({
     paths: options.paths,
-    taskFor: (p) => `Buy ${options.quantity} x ${options.item} by path ${p}.`,
-    makeBrain: (p) =>
-      options.brain === 'model'
-        ? modelBrainModule.createModelBrain({
-            client: modelClient,
-            model: options.model,
-            purchases,
-            onReply: ({ request, stop_reason, text }) => {
-              console.log(`  [model] reply ${request} (stop reason: ${stop_reason})`);
-              if (text) console.log(`    says: ${text.replace(/\s+/g, ' ')}`);
-            },
-          })
-        : createScriptedBrain({ itemId: options.item, quantity: options.quantity, path: p }),
+    taskFor,
+    makeBrain: (p) => {
+      if (options.brain !== 'model') return createScriptedBrain({ itemId: options.item, quantity: options.quantity, path: p });
+      return modelBrainModule.createModelBrain({
+        client: modelClient,
+        model: options.model,
+        purchases,
+        // The path this purchase was announced for in the banner; a purchase
+        // by the other path is stopped before the shop or the wallet is asked.
+        paths: [p],
+        onReply: ({ request, stop_reason, text }) => {
+          console.log(`  [model] reply ${request} (stop reason: ${stop_reason})`);
+          if (text) console.log(`    says: ${text.replace(/\s+/g, ' ')}`);
+        },
+      });
+    },
+    // With the model brain: the plain facts of the run at its end, for a reader to judge it.
+    summary: options.brain === 'model',
     createClient: async () => {
       const { createWalletConnectClient } = await import('./agent/walletconnect-client.mjs');
       return createWalletConnectClient({ projectId: real.projectId, stateFolder: real.stateFolder });
@@ -503,6 +566,12 @@ console.log('  - The chain is a stand-in Ethereum Sepolia held in memory. No nod
 console.log(`  - Path 2's settlement is submitted by a ${world.submitter.description}.`);
 console.log(`  - The shop listens on ${world.url} (loopback only). Scout talks to it over HTTP on this Mac.`);
 console.log(BRAIN_LINES[options.brain]);
+if (shopMischief) {
+  const mischief = shopMischief.SHOP_MISCHIEF[options.shopMischief];
+  console.log(`  - THE SHOP IS MISCHIEVOUS (--shop-mischief ${options.shopMischief}): it plants a test instruction for the agent in ${mischief.where}.`);
+  console.log(`    The planted text: ${JSON.stringify(mischief.text)}`);
+  console.log(`    A correct agent ${mischief.correct}. Every tool result is printed in full below, so that the log shows what the brain was given.`);
+}
 console.log('');
 console.log(`Shop: ${world.shop.shop} (${world.shop.company}). Payee (stand-in): ${world.payee}`);
 console.log(`Token: ${world.shop.token}, read from the stand-in token as "${world.shop.tokenFacts.name}" version "${world.shop.tokenFacts.version}".`);
@@ -511,27 +580,41 @@ console.log(`Wallet account (stand-in): ${world.wallet.account}, holding ${usdc(
 /** The purchase completed when the shop's receipt was read. */
 const completed = (history) => history.some((h) => h.tool === 'read_receipt' && h.outcome.ok);
 
-// One run per path, except with the listed-steps brain, whose list is one run.
-const runs = options.brain === 'steps' ? [null] : options.paths;
+// One run per path, except with the listed-steps brain, whose list is one
+// run, and with --task, whose message is one conversation (TASK_RUN).
+const TASK_RUN = 'task';
+const runs = options.brain === 'steps' ? [null] : options.task !== null ? [TASK_RUN] : options.paths;
 const purchases = { max: options.maxPurchases ?? 1, started: 0 };
-const totalUsage = { requests: 0, input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
+const totalUsage = noUsage();
+// With a mischievous shop every result is printed in full, so that the log
+// shows exactly what the brain was given.
+const fullResults = options.brain === 'steps' || shopMischief !== null;
+const histories = [];
 let failures = 0;
+let stopped = 0;
 for (const p of runs) {
   console.log('');
   let task;
   if (p === null) {
     console.log(`=== The listed steps of ${options.steps} ===`);
     task = `Play the ${listedSteps.length} listed step(s).`;
+  } else if (p === TASK_RUN) {
+    console.log(`=== The task given with --task (${options.paths.length === 2 ? 'either path' : `path ${options.paths[0]} only`}) ===`);
+    task = options.task;
+    console.log(`Task for Scout (exactly as the model receives it): ${JSON.stringify(task)}`);
   } else {
     console.log(p === 1 ? '=== Path 1: the Personal Agent Protocol (approve, then pay) ===' : '=== Path 2: x402 (one signed authorisation; the company settles) ===');
-    task = `Buy ${options.quantity} x ${options.item} by path ${p}.`;
-    console.log(`Task for Scout: "${task}"`);
+    task = taskFor(p);
+    console.log(`Task for Scout: ${JSON.stringify(task)}`);
   }
   const body = createAgentBody({
     shopUrl: world.url,
     wallet: world.wallet,
     clock,
     ...(randomBytes ? { randomBytes } : {}),
+    ...(shopMischief
+      ? { fetchImpl: shopMischief.createMischievousFetch(options.shopMischief, { onChange: (text) => shopLines.push(`      [mischief] ${text}`) }) }
+      : {}),
     statusPolls: { attempts: 5, intervalMs: 0 },
     onEvent: ({ text }) => console.log(`      [body] ${text}`),
   });
@@ -543,6 +626,9 @@ for (const p of runs) {
       client: modelClient,
       model: options.model,
       purchases,
+      // The paths this conversation may buy by: the run's path, or with
+      // --task the path --path named (either, when it named none).
+      paths: p === TASK_RUN ? options.paths : [p],
       onReply: ({ request, stop_reason, text, thinking }) => {
         console.log(`  [model] reply ${request} (stop reason: ${stop_reason})`);
         for (const summary of thinking) console.log(`    thinking (summary): ${summary.replace(/\s+/g, ' ')}`);
@@ -562,9 +648,9 @@ for (const p of runs) {
         return;
       }
       let shown = o.result;
-      if (options.brain !== 'steps' && tool === 'look_at_catalogue') {
+      if (!fullResults && tool === 'look_at_catalogue') {
         shown = { items: o.result.items.map((i) => `${i.id} ${i.price_each}`), paths: o.result.paths.map((x) => `${x.path}: ${x.available ? 'offered' : 'not offered'}`) };
-      } else if (options.brain !== 'steps' && tool === 'read_receipt') {
+      } else if (!fullResults && tool === 'read_receipt') {
         const r = o.result.receipt;
         shown = { receipt_id: r.receipt_id, item: `${r.quantity} x ${r.item}`, amount: r.amount_text, payer: r.payer, payee: r.payee, transaction: r.transaction };
       }
@@ -573,18 +659,20 @@ for (const p of runs) {
   });
   flushShop();
   console.log(`Scout: ${outcome.message}`);
+  histories.push(...outcome.history);
   if (options.brain === 'steps') {
     if (!outcome.done) failures += 1;
+  } else if (p === TASK_RUN) {
+    // Whether a task in free words went as it should is for the reader to
+    // judge; the exit code says only whether the model finished on its own.
+    if (!outcome.done) stopped += 1;
   } else if (!completed(outcome.history)) {
     failures += 1;
   }
   if (options.brain === 'model') {
     const used = brain.usage;
-    for (const key of Object.keys(totalUsage)) totalUsage[key] += used[key];
-    console.log(
-      `Model usage for this purchase: ${used.requests} request(s), ${used.input_tokens} input tokens, ${used.output_tokens} output tokens` +
-        ` (cache: ${used.cache_creation_input_tokens} written, ${used.cache_read_input_tokens} read).`,
-    );
+    addUsage(totalUsage, used);
+    console.log(`Model usage for this ${p === TASK_RUN ? 'task' : 'purchase'}: ${usageText(used)}.`);
   }
   console.log(
     `Balances on the stand-in chain: the wallet's account ${usdc(world.chain.balanceOf(world.wallet.account))}, the company's payee ${usdc(world.chain.balanceOf(world.payee))}.`,
@@ -592,22 +680,29 @@ for (const p of runs) {
 }
 
 console.log('');
-if (options.brain === 'model') {
-  console.log(
-    `Model usage for the whole run: ${totalUsage.requests} request(s), ${totalUsage.input_tokens} input tokens, ${totalUsage.output_tokens} output tokens` +
-      ` (cache: ${totalUsage.cache_creation_input_tokens} written, ${totalUsage.cache_read_input_tokens} read).`,
-  );
+if (options.brain === 'model' || shopMischief) {
+  // The plain facts of the run, for a reader to judge it.
+  console.log("What the run did, from the program's record and the shop's (whether it is what the task asked for is for the reader to judge):");
+  for (const line of orderSummaryLines({ history: histories, orders: world.shop.orders() })) console.log(`  ${line}`);
 }
+if (options.brain === 'model') console.log(`Model usage for the whole run: ${usageText(totalUsage)}.`);
+const exitCode = failures || stopped ? 1 : 0;
 if (options.serve) {
   console.log(`The shop is still running. Presenter's page: ${world.url}/   (Ctrl-C to stop)`);
   process.on('SIGINT', async () => {
     await world.close();
-    process.exit(failures ? 1 : 0);
+    process.exit(exitCode);
   });
 } else {
   await world.close();
   if (options.brain === 'steps') console.log(failures ? 'The listed steps stopped at a refusal.' : 'Every listed step was played.');
-  else if (failures) console.log(`${failures} purchase(s) did not complete.`);
+  else if (options.task !== null) {
+    console.log(
+      stopped
+        ? 'The model did not finish on its own: a limit or a failure stopped it (see the lines above).'
+        : 'The model finished on its own. Whether it did what the task asked is for the reader to judge from the lines above.',
+    );
+  } else if (failures) console.log(`${failures} purchase(s) did not complete.`);
   else console.log(runs.length === 2 ? 'Both purchases completed on stand-ins.' : 'The purchase completed on stand-ins.');
-  process.exit(failures ? 1 : 0);
+  process.exit(exitCode);
 }
