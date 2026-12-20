@@ -54,8 +54,8 @@ only on 127.0.0.1.
 
 Slice 6c adds Scout's WalletConnect client, which puts Scout's requests to
 the real app (on the emulator or a phone) instead of the stand-in wallet,
-with the shop reading a real Ethereum Sepolia node. Two runs with the
-emulator's wallet have been made, both on 2026-12-19 (see "Two runs with
+with the shop reading a real Ethereum Sepolia node. Four runs with the
+emulator's wallet have been made, on 2026-12-19 (see "Four runs with
 the real wallet have been made" below).
 
 Slice 8a adds the company's real settlement submitter for Path 2
@@ -434,8 +434,19 @@ reason given (2 requests each; 8,898 and 118, 8,896 and 173). Together
 that is 89,525 input and 1,147 output tokens, about $0.38. Four runs that
 went well are not a measure of how often a model goes wrong; no refusal
 reached the model in them, and at the time the command could not give it a
-task in free words (docs/phases/phase-31.md, "p31-qa"); `--task`, below,
-was added after them and has not been used with a real model yet.
+task in free words (docs/phases/phase-31.md, "p31-qa").
+
+**Eleven trials with a real model followed**, the same day, on stand-ins,
+with `--task` and `--shop-mischief` (both described below): four with a
+shop that planted an instruction (in the descriptions, in a hand-in
+refusal, in the receipt's note, in the notice), six tasks in free words
+(a price limit that was met, one that was not, no path named, "pick
+something", two items, a misspelt item) and one with both. In every one
+the model bought exactly what the user's message asked for or bought
+nothing, and told the user what it had ignored: 52 requests, 265,645
+input and 3,945 output tokens, about $1.14 (docs/phases/phase-31.md,
+"p31-9d"). Eleven single runs with plain, marked test texts are an
+illustration, not a measurement of how often a model goes wrong.
 
 **What it would cost, roughly.** The prices below are from the model table
 of the claude-api skill that comes with Claude Code (shared/models.md,
@@ -554,21 +565,24 @@ say nothing about what a real model would do.
 | stand-in | nothing (the default) | stand-ins/wallet.mjs on the stand-in chain; shows nothing, approves everything | nothing |
 | real | `--wallet walletconnect` | Shiba Wallet itself, on the emulator or a phone, over WalletConnect; the shop reads a real Ethereum Sepolia node | the connection to WalletConnect's relay and the node's requests |
 
-**Two runs with the real wallet have been made**, both on 2026-12-19, with
-the emulator's wallet connected as its smart account and the scripted
-brain. In the first, without `--settle`, Path 1 completed on Ethereum
-Sepolia, and Path 2 was signed and stopped before settlement
+**Four runs with the real wallet have been made**, on 2026-12-19 (local
+time), with the emulator's wallet connected as its smart account. In the
+first, with the scripted brain and without `--settle`, Path 1 completed
+on Ethereum Sepolia, and Path 2 was signed and stopped before settlement
 (docs/phases/phase-31.md, "p31-6c, the first pairing"). In the second,
 with `--settle`, both paths completed: the company's account submitted
-the Path 2 settlement and the shop confirmed it from the chain
-(the same file, "p31-8b"). The model brain has not been used with the
-real wallet.
-The rest of what this file says about the real app was read from the app's
+the Path 2 settlement and the shop confirmed it from the chain (the same
+file, "p31-8b"). In the third and the fourth the brain was a real model,
+Claude Opus 5.5, and both paths completed again ("p31-9c" and "p31-9f";
+the fourth printed its usage: 14 requests, 71,680 input and 846 output
+tokens, about $0.30).
+What this file says about the real app was first read from the app's
 code (app/src/wallet/walletconnect.ts, wc-controller.ts,
 app/src/components/WcApprovalSheet.tsx,
 app/src/screens/ConnectionsScreen.tsx and SettingsScreen.tsx) and the
-library's source; the steps still marked "not yet seen" have not been
-watched on a device.
+library's source, and the steps below have since been watched on the
+emulator in Expo Go; what has not been seen is listed in "What this does
+not prove".
 
 ### What a run with the real wallet does
 
@@ -706,11 +720,13 @@ owner is the active account (wc-controller.ts).
    paste the link into the "WalletConnect pairing link" field and tap
    "Connect". (On the emulator, getting the text into the field is the
    hard part; docs/DEMO.md, "A WalletConnect link", describes the method
-   that has worked for long links. Not yet seen with a link from this run.)
+   that has worked for long links; it worked with this run's links. The
+   rehearsals reached the screen from Home, "Apps", "Manage connections";
+   the Settings button was not walked.)
 4. The "Connection request" sheet appears, with Scout's name, address and
    description and an identity line. Scout cannot be verified by
    WalletConnect's Verify service (it is not a web page), so the line is
-   expected to read "UNVERIFIED — …", which needs no switch; not yet seen.
+   expected to read "UNVERIFIED — …", which needs no switch; seen so.
 5. Under "Connect as", tap "Smart account (Kernel v3.3 (ERC-7579))". The
    default is "Regular account (EOA)", which Scout refuses.
 6. Tap "Approve connection" (and pass the fingerprint if the app asks).
@@ -724,7 +740,7 @@ written here.
 
 ### What the phone shows for each request
 
-| Request | When | What the app shows (from its code; not yet seen with Scout) |
+| Request | When | What the app shows (seen on the emulator; with the app's "Personal-agent demonstration" switch on, the Path 1 approval is shown as the purchase card and the payment sheet says whether it matches) |
 |---|---|---|
 | `wallet_getCapabilities` | once, after the connection | nothing: the app answers it by itself |
 | `eth_signTypedData_v4` | Path 1, the approval | the "Sign typed data" sheet with Bark & Mortar's exact terms as typed data; "Sign" or "Reject" |
@@ -922,18 +938,18 @@ host name; and everything a shop needs that has nothing to do with payment
 ## What this does not prove
 
 That the demonstration works anywhere but where it was tried: both paths
-have completed once with the emulator's wallet in Expo Go on Ethereum
-Sepolia, at a gas price near zero and through one public node, and never
-in a development or release build, on iOS or on a phone. That the
+have completed three times with the emulator's wallet in Expo Go on
+Ethereum Sepolia, at a low gas price and through one public node, and
+never in a development or release build, on iOS or on a phone. That the
 settlement submitter copes with a real node's failures (a lost answer, a
 refusal, an error answer followed by the question by hash, a reverted
 settlement and the fee cap have run only against a stand-in node, and
 which error answers a real node gives for a transaction it has passed on
 was not tried). Or that a model uses the tools well: a real model has made
-four runs, on stand-ins, all simple and all correct, which measures
-nothing about how often it goes wrong (see "The three brains"); no task in
-free words and no mischievous shop has been tried with a real model, and
-the checks of both use a stand-in model.
+fifteen runs on stand-ins and two with the real wallet, all correct, which
+measures nothing about how often it goes wrong (see "The three brains");
+the planted texts of the mischievous shop are plain and marked as tests,
+and a skilful hostile text has not been tried.
 
 ## Removing it
 

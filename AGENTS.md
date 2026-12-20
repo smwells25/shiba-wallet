@@ -331,14 +331,14 @@ Chairperson's approval. Account 2 was upgraded with EIP-7702 and revoked
 again on Ethereum Sepolia on 2026-12-19 and has no code. Account 1's
 smart account on Ethereum Sepolia has used root lanes 0 and 1. Simulator
 devices "shiba-ios3" and "shiba-ios-p28" exist, shut down. After the
-first live settlement (p31-8b, 2026-12-19) the emulator, its caffeinate
-and Metro (from the scratchpad worktree wt-app at ab286b5) were left
+final rehearsal (p31-9f, 2026-12-19) the emulator, its caffeinate
+and Metro (from the scratchpad worktree wt-app at b3e4a28) were left
 running, the app in English on Home, Account 1, Ethereum Sepolia, with
 no WalletConnect connection and the "Personal-agent demonstration"
-switch on until the app next starts. The two runs with Scout paid 0.75
+switch on until the app next starts. The four runs with Scout paid 1.75
 test USDC in all from Account 1's smart account to the dev EOA. The
 mock company's account 0x3C62e97A58Ffd2937eC9f5f17C05022C99907dDb holds
-a little under 0.005 test ETH and has sent one transaction. A reboot
+a little under 0.005 test ETH and has sent three transactions. A reboot
 clears the
 scratchpad, and with it Metro's worktree and the kept pass evidence.
 
@@ -405,7 +405,17 @@ removed: its own folders, one registration point, one switch.
 8. Path 2 in the app: x402 (done: settled once on Ethereum Sepolia).
 9. The rehearsal on the emulator, the removal trial in a throwaway
    worktree, the walkthrough in docs/DEMO.md and the leadership refresh
-   (feature 100). NOT STARTED.
+   (feature 100). Done.
+
+All nine steps are done (2026-12-19). THE PHASE IS NOT CLOSED: closing
+it is put to the Chairperson with these points, none answered yet:
+feature 100's new status "Proven live" (partial, a demonstration) in
+docs/FEATURE_UNIVERSE.md, which is the CTO's reading; whether the app's
+own broadcast code (app/src/wallet/broadcast-outcome.ts) should, like
+the demonstration's submitter now does, ask the node for the
+transaction before taking an error answer as "not sent"; the upstream
+posts (drafts are owed, nothing is posted); and whether making and
+funding the mock company's throwaway key was within the answer to R5.
 
 Completed entries (full records in docs/phases/phase-31.md):
 
@@ -484,5 +494,33 @@ Completed entries (full records in docs/phases/phase-31.md):
 - p31-8b (steps 7 and 8, no code): with the emulator's real wallet both
   paths completed on Sepolia; Path 2 SETTLED LIVE for the first time
   (0xd79b95e9…c803, block 12373291; Path 1 0xec0dcf16…22d5), re-read on
-  a second node. Found: the connection sheet's "Smart account" choice
-  opens under the test-network banner. ONE RUN, Expo Go, scripted brain.
+  a second node. (Its finding about the test-network banner was wrong;
+  corrected in p31-9c.) ONE RUN, Expo Go, scripted brain.
+- p31-9c and p31-9f (step 9, no code): Claude Opus 5.5 as Scout's brain
+  drove the emulator's real wallet through both paths, twice, the
+  second time on the final code (Path 1 0x0df362bf…548f, Path 2
+  0x9a739524…15c2, re-read on a second node; 14 requests, about 0.30
+  dollars a run). TWO RUNS, Expo Go, fixed task sentences.
+- p31-9a (step 9, b2e6d00): a WalletConnect request sheet closes an open
+  keyboard when it appears, so its first tap acts (the real cause of the
+  tap that "did nothing"); the demonstration's readiness sentence
+  brought into line. App counts unchanged. Seen in Expo Go on the
+  emulator; NOT on iOS, a build or a phone.
+- p31-9b (step 9, b3e4a28): for trials of the model brain, --task (free
+  words) and --shop-mischief (stand-ins only); usage lines in the
+  real-wallet run; the submitter asks the node by hash before believing
+  an error answer. What a model is sent is unchanged. Repo suites 754
+  across 6. A node's "not known" three times is still taken as rejected.
+- p31-9d (step 9, no code): eleven trials of the model on stand-ins
+  (four planted-instruction shops, six free-word tasks, one both): it
+  bought exactly what was asked or nothing, every time; 52 requests,
+  about 1.14 dollars. AN ILLUSTRATION, NOT A MEASUREMENT; no skilful
+  hostile text was tried.
+- p31-9e (step 9, no code): the demonstration removed for real in a
+  throwaway worktree (53 files, marked blocks in 10): the engine builds
+  and the full runner is green without it (engine 1,491, app 13,496
+  across 73). The documents that name it were not edited in the trial.
+- p31-9g (step 9, documents): docs/DEMO.md step 57; feature 100 to
+  "Proven live" (partial, a demonstration) and row 78 in
+  docs/FEATURE_UNIVERSE.md, 67 proven live; the leadership page updated
+  after the commit.
