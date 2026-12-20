@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   BackHandler,
+  Keyboard,
   Platform,
   StyleSheet,
   Switch,
@@ -286,6 +287,24 @@ export function WcApprovalSheet({
     const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
     return () => sub.remove();
   }, []);
+
+  // A request can arrive while a text field behind the sheet still has the
+  // keyboard open, for example the pairing link just typed on Connected apps
+  // (slice p31-9a). The sheet's scroll view keeps React Native's default
+  // keyboardShouldPersistTaps ('never'), under which the first tap while a
+  // field has focus only closes the keyboard and does not reach the option or
+  // button under it (react-native 0.86.3, ScrollView.js
+  // _handleStartShouldSetResponderCapture), so on the emulator the first tap
+  // on "Smart account" selected nothing. The sheet has no text field of its
+  // own, so the keyboard is closed as each request is shown: Keyboard.dismiss
+  // blurs the focused field at once (TextInputState.blurTextInput), and the
+  // first tap then acts. It also stops typing from going into a field the
+  // sheet hides. Nothing is answered by this; a request is still answered
+  // only with the sheet's buttons. The sent view is unaffected: it is never
+  // shown together with this sheet, and its note field keeps the keyboard.
+  useEffect(() => {
+    Keyboard.dismiss();
+  }, [item.key]);
 
   // Transaction requests need a fee quote (the same machinery as the Send
   // screen: chain-id verification, estimateGas with the dApp's calldata,
