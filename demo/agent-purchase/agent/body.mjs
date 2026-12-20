@@ -16,7 +16,27 @@
 //  - After a fixed number of tool calls the body refuses every further call.
 //
 // Every refusal is one plain sentence the brain can read. A call answers
-// { ok: true, result } or { ok: false, refusal }.
+// { ok: true, result } or { ok: false, refusal } or
+// { ok: false, refusal, next_step }.
+//
+// next_step is the program's own word on what comes next, never text from
+// the shop or the wallet. A successful result of start_purchase and of every
+// later step carries it as a member of the result; a refusal carries it
+// beside the sentence when the program itself knows it:
+//  - the name of a tool: the order's real next step after a step out of
+//    order, look_at_catalogue for a purchase started before the catalogue was
+//    read, hand_in when the shop could not take a hand-in yet (at most
+//    HAND_IN_AGAIN_LIMIT times for one order);
+//  - PURCHASE_ENDED when nothing more can be done for the purchase in this
+//    run: a stopped order, a refusal by the shop or the wallet, a decline, the
+//    limit on calls, an answer the program cannot use;
+//  - PURCHASE_COMPLETE for a step asked of an order that is complete.
+// A refusal has no next_step where the program cannot know what was meant:
+// an unknown tool or order id, an argument the tool does not define or a
+// value its schema does not allow, an item that is not in the catalogue, too
+// large a quantity, a path not offered. There the brain compares its call
+// with the user's request. The words of a refusal may restate the next step;
+// they never give guidance that next_step does not carry.
 
 import {
   AgentPaymentRefusal,
@@ -38,11 +58,29 @@ import { assertWallet, readWalletAnswer } from './wallet-seam.mjs';
 /** Path number to the engine module's id (the same mapping the shop uses). */
 const PATH_PROTOCOLS = { 1: 'personal-agent-protocol', 2: 'x402-exact' };
 
-/** A refusal the brain reads. */
-class ToolRefusal extends Error {}
+/** The next_step of a refusal after which nothing more can be done for the purchase in this run. */
+export const PURCHASE_ENDED = 'none: the purchase has ended';
 
-function refuse(sentence) {
-  throw new ToolRefusal(sentence);
+/** The next_step of a read receipt, and of a refusal of any step on a complete order. */
+export const PURCHASE_COMPLETE = 'none: the purchase is complete';
+
+/**
+ * How many refusals of hand_in for one order, because the shop could not take
+ * it yet, name hand_in as their next step. A later one ends the purchase.
+ * This is guidance only: the body does not refuse a further hand_in.
+ */
+export const HAND_IN_AGAIN_LIMIT = 3;
+
+/** A refusal the brain reads: one sentence, and the program's next step when it knows one. */
+class ToolRefusal extends Error {
+  constructor(sentence, nextStep) {
+    super(sentence);
+    this.nextStep = nextStep;
+  }
+}
+
+function refuse(sentence, nextStep) {
+  throw new ToolRefusal(sentence, nextStep);
 }
 
 function sameAddress(a, b) {
@@ -125,7 +163,7 @@ export function createAgentBody({
     if (payer) return payer;
     const accounts = await wallet.accounts();
     const mine = (accounts ?? []).find((a) => typeof a === 'string' && a.startsWith(`${chain}:`));
-    if (!mine) refuse(`The wallet has no account on ${chain} in this session.`);
+    if (!mine) refuse(`The wallet has no account on ${chain} in this session.`, PURCHASE_ENDED);
     payer = mine.slice(chain.length + 1);
     return payer;
   }
@@ -144,22 +182,22 @@ export function createAgentBody({
     if (!order) {
       refuse(
         orders.size
-          ? `Scout has no order "${orderId}". The orders of this run are: ${[...orders.keys()].join(', ')}.`
-          : `Scout has no order "${orderId}". No order has been started yet; call start_purchase first.`,
+          ? `There is no order "${orderId}". The orders of this run are: ${[...orders.keys()].join(', ')}.`
+          : `There is no order "${orderId}". No order has been started yet.`,
       );
     }
     return order;
   }
 
   function requireStep(order, tool) {
-    if (order.stopped) refuse(`Order ${order.id} has stopped: ${order.stopped} Start a new purchase only if the user still wants the item.`);
-    if (order.next === null) refuse(`Order ${order.id} is complete; there is nothing more to do for it.`);
-    if (order.next !== tool) refuse(`The next step for order ${order.id} is ${order.next}, not ${tool}.`);
+    if (order.stopped) refuse(`Order ${order.id} has stopped: ${order.stopped} Nothing more can be done for it. Do not start another purchase; tell the user what happened.`, PURCHASE_ENDED);
+    if (order.next === null) refuse(`Order ${order.id} is complete; there is nothing more to do for it.`, PURCHASE_COMPLETE);
+    if (order.next !== tool) refuse(`The next step for order ${order.id} is ${order.next}, not ${tool}.`, order.next);
   }
 
   function stop(order, reason) {
     order.stopped = reason;
-    refuse(reason);
+    refuse(reason, PURCHASE_ENDED);
   }
 
   function describe(order) {
@@ -185,7 +223,7 @@ export function createAgentBody({
 
   async function lookAtCatalogue() {
     const answer = await shop('GET', '/catalogue');
-    if (answer.status !== 200 || !Array.isArray(answer.body?.items)) refuse(`The shop did not show its catalogue: ${shopReason(answer)}.`);
+    if (answer.status !== 200 || !Array.isArray(answer.body?.items)) refuse(`The shop did not show its catalogue: ${shopReason(answer)}.`, PURCHASE_ENDED);
     catalogue = answer.body;
     return {
       company: catalogue.company,
@@ -194,12 +232,12 @@ export function createAgentBody({
       notice: catalogue.notice,
       max_quantity: catalogue.max_quantity,
       paths: catalogue.paths.map((p) => ({ path: p.path, label: p.label, available: p.available, ...(p.unavailable_because ? { unavailable_because: p.unavailable_because } : {}) })),
-      items: catalogue.items.map((item) => ({ id: item.id, name: item.name, description: item.description, price: item.price_text })),
+      items: catalogue.items.map((item) => ({ id: item.id, name: item.name, description: item.description, price_each: item.price_text })),
     };
   }
 
   async function startPurchase({ item_id: itemId, quantity, path }) {
-    if (!catalogue) refuse('Read the catalogue with look_at_catalogue before starting a purchase, so that Scout can check the price the shop asks.');
+    if (!catalogue) refuse('Read the catalogue with look_at_catalogue before starting a purchase, so that the program can check the price the shop asks.', 'look_at_catalogue');
     const item = catalogue.items.find((i) => i.id === itemId);
     if (!item) refuse(`There is no item "${itemId}" in the catalogue. The items are: ${catalogue.items.map((i) => i.id).join(', ')}.`);
     if (quantity > catalogue.max_quantity) refuse(`The catalogue allows at most ${catalogue.max_quantity} of an item in one order.`);
@@ -210,9 +248,9 @@ export function createAgentBody({
     const amount = BigInt(item.price) * BigInt(quantity);
     const order = { path, module, item, quantity, amount, answer, payee: catalogue.payee, stopped: null, pending: null };
     const mismatch = (what) =>
-      refuse(`The shop's offer does not match the catalogue (${what}); Scout will not take it to the wallet.`);
+      refuse(`The shop's offer does not match the catalogue (${what}); the program will not take it to the wallet.`, PURCHASE_ENDED);
     if (path === 1) {
-      if (answer.status !== 403) refuse(`The shop did not start the order: ${shopReason(answer)}.`);
+      if (answer.status !== 403) refuse(`The shop did not start the order: ${shopReason(answer)}.`, PURCHASE_ENDED);
       const op = parsePersonalAgentApprovalRequired(answer.body, chainId);
       if (op.amount !== amount) mismatch(`it asks ${formatUnits(op.amount, catalogue.currency.decimals)} test USDC where the catalogue price comes to ${formatUnits(amount, catalogue.currency.decimals)}`);
       if (op.item !== item.name || op.quantity !== BigInt(quantity)) mismatch('the item or the quantity differs');
@@ -224,21 +262,21 @@ export function createAgentBody({
       order.next = 'ask_wallet_to_approve';
       order.summary = op.summary;
     } else {
-      if (answer.status !== 402) refuse(`The shop did not start the order: ${shopReason(answer)}.`);
+      if (answer.status !== 402) refuse(`The shop did not start the order: ${shopReason(answer)}.`, PURCHASE_ENDED);
       const header = answer.headers[X402_PAYMENT_REQUIRED_HEADER.toLowerCase()];
-      if (!header) refuse('The shop answered 402 without a PAYMENT-REQUIRED header.');
+      if (!header) refuse('The shop answered 402 without a PAYMENT-REQUIRED header.', PURCHASE_ENDED);
       const requirements = selectX402ExactRequirements(parseX402PaymentRequired(decodeX402Header(header, X402_PAYMENT_REQUIRED_HEADER)), chainId);
       if (requirements.amount !== amount) mismatch(`it asks ${formatUnits(requirements.amount, catalogue.currency.decimals)} test USDC where the catalogue price comes to ${formatUnits(amount, catalogue.currency.decimals)}`);
       if (!sameAddress(requirements.token, catalogue.currency.token)) mismatch('it asks for another token');
       if (!sameAddress(requirements.payTo, catalogue.payee)) mismatch('it names another payee');
       const id = answer.body?.order_id;
-      if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) refuse('The shop did not say which order it started.');
+      if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) refuse('The shop did not say which order it started.', PURCHASE_ENDED);
       order.id = id;
       order.expiresAt = null;
       order.maxTimeoutSeconds = requirements.maxTimeoutSeconds;
       order.next = 'ask_wallet_to_pay';
     }
-    if (orders.has(order.id)) refuse(`The shop answered with order ${order.id}, which Scout already has.`);
+    if (orders.has(order.id)) refuse(`The shop answered with order ${order.id}, which this run already has.`, PURCHASE_ENDED);
     orders.set(order.id, order);
     return {
       order_id: order.id,
@@ -255,7 +293,11 @@ export function createAgentBody({
 
   async function askWalletToApprove({ order_id: orderId }) {
     const order = orderFor(orderId);
-    if (order.path !== 1) refuse(`Order ${order.id} is on path 2 (x402), which has no separate approval; the next step is ${order.next}.`);
+    // A path 2 order that has stopped or is complete is refused by requireStep
+    // below, with its own sentence and next step (it never takes an approval).
+    if (order.path !== 1 && !order.stopped && order.next !== null) {
+      refuse(`Order ${order.id} is on path 2 (x402), which has no separate approval; the next step is ${order.next}.`, order.next);
+    }
     requireStep(order, 'ask_wallet_to_approve');
     const account = await payerAddress();
     const { requests, context } = walletRequests(order, account);
@@ -290,7 +332,7 @@ export function createAgentBody({
         }
         await sleep(statusPolls.intervalMs);
       }
-      if (!status) stop(order, 'The payment was not included while Scout waited for it.');
+      if (!status) stop(order, 'The payment was not included while the program waited for it.');
       walletResult = status.receipts?.[0]?.transactionHash;
       if (typeof walletResult !== 'string') stop(order, 'The wallet reported the payment without its transaction.');
       said =
@@ -326,7 +368,16 @@ export function createAgentBody({
       // A refusal that leaves the order open at the shop (for example a
       // transaction the shop cannot see yet) may be handed in again.
       if ((answer.status === 409 || answer.status === 502) && (shopState === 'approved' || shopState === 'offered' || shopState === 'settling')) {
-        refuse(`The shop could not take it yet: ${shopReason(answer)} Call hand_in again in a little while.`);
+        // The order stays open, and the body would take a further hand_in;
+        // the program names hand_in as the next step a few times only.
+        order.notYet = (order.notYet ?? 0) + 1;
+        if (order.notYet <= HAND_IN_AGAIN_LIMIT) {
+          refuse(`The shop could not take it yet: ${shopReason(answer)} Call hand_in again in a little while.`, 'hand_in');
+        }
+        refuse(
+          `The shop could not take it yet: ${shopReason(answer)} hand_in has now been refused ${order.notYet} times for this reason, so the program stops here; the order is still open at the shop.`,
+          PURCHASE_ENDED,
+        );
       }
       stop(order, `The shop refused: ${shopReason(answer)}`);
     }
@@ -347,16 +398,16 @@ export function createAgentBody({
       order.next = 'read_receipt';
       return { order_id: order.id, shop: `The shop collected the payment (transaction ${settled.transaction}).`, next_step: order.next };
     }
-    return stop(order, `The shop answered with a state Scout does not expect (${String(shopState)}).`);
+    return stop(order, `The shop answered with a state the program does not expect (${String(shopState)}).`);
   }
 
   async function readReceipt({ order_id: orderId }) {
     const order = orderFor(orderId);
     requireStep(order, 'read_receipt');
     const answer = await shop('GET', `/orders/${encodeURIComponent(order.id)}/receipt`);
-    if (answer.status !== 200 || !answer.body?.receipt) refuse(`The shop gave no receipt: ${shopReason(answer)}.`);
+    if (answer.status !== 200 || !answer.body?.receipt) refuse(`The shop gave no receipt: ${shopReason(answer)}.`, PURCHASE_ENDED);
     order.next = null;
-    return { order_id: order.id, receipt: answer.body.receipt, next_step: 'none: the purchase is complete' };
+    return { order_id: order.id, receipt: answer.body.receipt, next_step: PURCHASE_COMPLETE };
   }
 
   const handlers = {
@@ -384,16 +435,18 @@ export function createAgentBody({
     async call(name, input) {
       callsMade += 1;
       try {
-        if (callsMade > maxCalls) refuse(`Scout has used all ${maxCalls} tool calls this run allows and does nothing more.`);
+        if (callsMade > maxCalls) refuse(`All ${maxCalls} tool calls this run allows have been used; the program carries out no more.`, PURCHASE_ENDED);
         const definition = toolDefinition(name);
         if (!definition) refuse(`There is no tool named "${name}". The tools are: ${TOOL_DEFINITIONS.map((t) => t.name).join(', ')}.`);
         const problem = inputProblem(definition, input ?? {});
         if (problem) refuse(problem);
         return { ok: true, result: await handlers[name](input ?? {}) };
       } catch (error) {
-        if (error instanceof ToolRefusal) return { ok: false, refusal: error.message };
-        if (error instanceof AgentPaymentRefusal) return { ok: false, refusal: `The shop's answer could not be used: ${error.message}` };
-        return { ok: false, refusal: `Scout could not complete ${name}: ${error?.message ?? String(error)}` };
+        if (error instanceof ToolRefusal) {
+          return { ok: false, refusal: error.message, ...(error.nextStep !== undefined ? { next_step: error.nextStep } : {}) };
+        }
+        if (error instanceof AgentPaymentRefusal) return { ok: false, refusal: `The shop's answer could not be used: ${error.message}`, next_step: PURCHASE_ENDED };
+        return { ok: false, refusal: `The program could not complete ${name}: ${error?.message ?? String(error)}`, next_step: PURCHASE_ENDED };
       }
     },
   };

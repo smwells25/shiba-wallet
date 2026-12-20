@@ -11,6 +11,8 @@
 //   history  every call so far, in order:
 //            [{ tool, input, outcome }], where outcome is
 //            { ok: true, result } or { ok: false, refusal } (one sentence)
+//            or { ok: false, refusal, next_step } (the program's own next
+//            step, when it knows one; see body.mjs)
 //
 //   BrainStep is one of
 //     { kind: 'call', tool, input }   call this tool with this input next
@@ -23,8 +25,9 @@
 // The scripted brain (brains/scripted.mjs) follows a fixed plan. The model
 // brain (brains/model.mjs) sends the task and the tool definitions to a
 // model, turns each history entry into the model's tool call and its tool
-// result (a refusal as a result marked as an error), and answers with the
-// model's next tool call, `done` when the model stops calling tools, or
+// result (a refusal as a result marked as an error, holding refusalForBrain's
+// JSON), and answers with the model's next tool call, `done` when the model
+// stops calling tools, or
 // `stop` when one of its limits ends the run. The listed-steps brain
 // (brains/listed-steps.mjs) plays a list of calls from a file. A brain sees
 // results; it never sees a key, and it can only ask the body for one of the
@@ -33,6 +36,16 @@
 // The loop ends when the brain says it is done or stops, or when the body has
 // used all its calls; it never runs more than the body's limit plus one step.
 // `done` in the loop's answer is true only when the brain said it was done.
+
+/**
+ * A refused call's outcome as a brain shows it: { refusal } or
+ * { refusal, next_step }, nothing else. The model brain sends it as JSON, and
+ * the listed-steps brain and run.mjs print the same, so that a person at the
+ * terminal sees what a model sees.
+ */
+export function refusalForBrain(outcome) {
+  return { refusal: outcome.refusal, ...(typeof outcome.next_step === 'string' ? { next_step: outcome.next_step } : {}) };
+}
 
 /**
  * @param {object} options

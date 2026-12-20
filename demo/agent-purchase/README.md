@@ -293,7 +293,8 @@ request. The model is given a fixed system prompt (written in one place,
 and exactly the six tool definitions of agent/tools.mjs. Every reply comes
 back to the model unchanged in the next request, followed by the result of
 its tool call; a refusal by the body or the shop goes back as a result
-marked as an error, whose text is the body's sentence. The model is asked
+marked as an error, whose text is JSON with the body's sentence and, when
+the body gave one, the program's own `next_step`. The model is asked
 for one tool call at a time; if a reply holds several, only the first is
 carried out and each other one is answered with a result, marked as an
 error, saying that it was not carried out and may be asked for again.
@@ -351,8 +352,8 @@ against Anthropic's current prices before a run.** For Claude Opus 5.5 that
 table gives $4 per million input tokens and $20 per million output tokens.
 With the limits above, the output of one purchase is at most 12 × 8,192 =
 98,304 tokens, about $1.97. The input is the conversation sent again with
-each request (the system prompt and the tool definitions are about 6,600
-characters, perhaps 2,000 tokens, plus every earlier reply and result), so
+each request (the system prompt and the tool definitions are about 11,700
+characters, perhaps 3,000 tokens, plus every earlier reply and result), so
 it grows with each step; if every earlier reply counted in full as input,
 twelve full-length replies would come to roughly 650,000 input tokens,
 about $2.60. A purchase is therefore bounded at very roughly $4.50, and an

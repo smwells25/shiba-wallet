@@ -108,7 +108,7 @@ export function lastOrderId(request) {
         const parsed = JSON.parse(block.content);
         if (typeof parsed?.order_id === 'string') return parsed.order_id;
       } catch {
-        // Not JSON: a refusal sentence.
+        // Not JSON (results and refusals are JSON; this keeps a stray text safe).
       }
     }
   }

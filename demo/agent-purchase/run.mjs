@@ -436,12 +436,12 @@ for (const p of runs) {
       flushShop();
       console.log(`  Scout called ${tool} ${json(input ?? {})}`);
       if (!o.ok) {
-        console.log(`    -> REFUSED: ${o.refusal}`);
+        console.log(`    -> REFUSED: ${json({ refusal: o.refusal, ...(typeof o.next_step === 'string' ? { next_step: o.next_step } : {}) })}`);
         return;
       }
       let shown = o.result;
       if (options.brain !== 'steps' && tool === 'look_at_catalogue') {
-        shown = { items: o.result.items.map((i) => `${i.id} ${i.price}`), paths: o.result.paths.map((x) => `${x.path}: ${x.available ? 'offered' : 'not offered'}`) };
+        shown = { items: o.result.items.map((i) => `${i.id} ${i.price_each}`), paths: o.result.paths.map((x) => `${x.path}: ${x.available ? 'offered' : 'not offered'}`) };
       } else if (options.brain !== 'steps' && tool === 'read_receipt') {
         const r = o.result.receipt;
         shown = { receipt_id: r.receipt_id, item: `${r.quantity} x ${r.item}`, amount: r.amount_text, payer: r.payer, payee: r.payee, transaction: r.transaction };

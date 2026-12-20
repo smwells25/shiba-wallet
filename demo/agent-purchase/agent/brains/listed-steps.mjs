@@ -1,6 +1,8 @@
 // The listed-steps brain: it plays a list of tool calls given in a JSON file,
 // one call per step, and stops at the end of the list or at the first call
-// the body refuses. It implements the brain seam of ../loop.mjs.
+// the body refuses. It implements the brain seam of ../loop.mjs. A refusal is
+// reported as the model brain gives it to a model: JSON with the body's
+// sentence and, when the body gave one, its next_step.
 //
 // Its purpose: a person, or another program, can act as Scout's brain one
 // step at a time without any API key. Write the first step in a file, run
@@ -24,6 +26,7 @@
 // order or an unknown order is refused, and the run stops there.
 
 import fs from 'node:fs';
+import { refusalForBrain } from '../loop.mjs';
 
 /** The most steps one list may hold; the body refuses more calls than this anyway. */
 export const MAX_LISTED_STEPS = 20;
@@ -68,7 +71,7 @@ export function createListedStepsBrain({ steps }) {
     async next({ history }) {
       const last = history[history.length - 1];
       if (last && !last.outcome.ok) {
-        return { kind: 'stop', message: `Stopped at step ${history.length} (${last.tool}), which was refused: ${last.outcome.refusal}` };
+        return { kind: 'stop', message: `Stopped at step ${history.length} (${last.tool}), which was refused: ${JSON.stringify(refusalForBrain(last.outcome))}` };
       }
       if (history.length >= steps.length) {
         return { kind: 'done', message: `All ${steps.length} listed step${steps.length === 1 ? ' was' : 's were'} played.` };
