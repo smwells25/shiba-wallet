@@ -1,0 +1,17 @@
+;; macOS sandbox profile for slice p32-6b (see README.md in this folder).
+;; Used as: sandbox-exec -f loopback-only.sb -D RUN_DIR=<absolute run folder> node ...
+;;
+;; Outbound network connections are refused except to the loopback address,
+;; so a process run under it can reach nothing but this Mac. File writes are
+;; refused except in the run folder, /dev and the per-user temporary folders,
+;; so it cannot write into the repository or the third-party clone.
+;; Everything else (reading files, starting Node) is allowed.
+(version 1)
+(allow default)
+(deny network-outbound)
+(allow network-outbound (remote ip "localhost:*"))
+(deny file-write*)
+(allow file-write*
+  (subpath (param "RUN_DIR"))
+  (subpath "/dev")
+  (subpath "/private/var/folders"))
