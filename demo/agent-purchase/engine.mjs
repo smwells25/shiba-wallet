@@ -17,7 +17,9 @@ export * from '../../packages/chains-evm/dist/index.js';
 export {
   ChainRegistry,
   HdKeyring,
+  evmAccountFromPrivateKey,
   evmKeyProvider,
+  isValidEvmPrivateKey,
   toChecksumAddress,
 } from '../../packages/core/dist/index.js';
 

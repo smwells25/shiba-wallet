@@ -118,3 +118,39 @@ export function prepareStateFolder(option, { repositoryRoot = REPOSITORY_ROOT, c
   fs.chmodSync(folder, 0o700);
   return { ok: true, folder, created: true };
 }
+
+/**
+ * How long Path 2's signed authorisation stays valid in a run with the real
+ * wallet: the shop's x402 time limit (maxTimeoutSeconds), counted from the
+ * moment Scout asks the wallet. The stand-in runs keep the shop's own default
+ * of two minutes (shop.mjs).
+ *  - Default five minutes: at the first pairing (docs/phases/phase-31.md,
+ *    "p31-6c, the first pairing") the two minutes ran out while Path 1's
+ *    result sheet was still up and the card was being read. Five minutes is
+ *    also how long Scout waits for the wallet's answer to a request
+ *    (agent/walletconnect-wallet.mjs, TIME_LIMITS.userRequestMs).
+ *  - At least two minutes, the shop's own default; less would leave almost no
+ *    time to read the card, since the company's submitter also refuses to sign
+ *    in the last minute of the window (shop/settlement-submitter.mjs,
+ *    MIN_WINDOW_LEFT_SECONDS).
+ *  - At most nine minutes: an order is open for ten minutes from the moment it
+ *    is started (shop.mjs, orderLifetimeSeconds), and the window starts later,
+ *    when Scout asks the wallet; nine minutes leaves Scout a minute between
+ *    the two, so that in an ordinary run the authorisation does not outlive
+ *    the order it pays for. That is far below the thirty days after which the
+ *    wallet's ERC-3009 card warns about a long window
+ *    (app/src/wallet/typed-data-summary.ts, FAR_FUTURE_SECONDS).
+ */
+export const X402_TIME_LIMIT = Object.freeze({ defaultSeconds: 300, minSeconds: 120, maxSeconds: 540 });
+
+/** Reads --x402-time-limit: whole seconds within X402_TIME_LIMIT. Answers { ok: true, seconds } or { ok: false, reason }. */
+export function parseX402TimeLimit(text) {
+  const { minSeconds, maxSeconds } = X402_TIME_LIMIT;
+  if (typeof text !== 'string' || !/^\d{1,6}$/.test(text) || Number(text) < minSeconds || Number(text) > maxSeconds) {
+    return {
+      ok: false,
+      reason: `--x402-time-limit must be a whole number of seconds from ${minSeconds} to ${maxSeconds} (an order is open for ten minutes, and the authorisation must not outlive it)`,
+    };
+  }
+  return { ok: true, seconds: Number(text) };
+}

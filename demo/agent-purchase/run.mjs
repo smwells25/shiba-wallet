@@ -38,8 +38,9 @@
 //   walletconnect  Shiba Wallet itself, on the phone or the emulator, over
 //                  WalletConnect, with the shop reading a real Ethereum
 //                  Sepolia node. THIS ASKS A REAL WALLET FOR SIGNATURES AND,
-//                  ON PATH 1, FOR A REAL PAYMENT OF TEST USDC. Path 2 stops
-//                  after the wallet has signed: nothing is settled. It needs
+//                  ON PATH 1, FOR A REAL PAYMENT OF TEST USDC. Without
+//                  --settle, Path 2 stops after the wallet has signed:
+//                  nothing is settled. It needs
 //                  --path, --node-url-file <file> (a file of one line, the
 //                  node's address, which may hold a key and is never
 //                  printed), --token <address>, --payee <address> and
@@ -51,7 +52,20 @@
 //                  connection at the end anyway), --qr (also draw the pairing
 //                  link as a QR code) and --dry-run (check the options, print
 //                  what the run would do, and stop before contacting anything).
+//                  --x402-time-limit <seconds> sets how long Path 2's signed
+//                  authorisation is valid (300 by default, from 120 to 540).
 //                  See README.md, "The two wallets".
+//
+// --settle (with --wallet walletconnect and --path 2 or both only) makes the
+// company settle Path 2 for real: THE COMPANY'S ACCOUNT SIGNS AND SENDS A
+// REAL TRANSACTION ON ETHEREUM SEPOLIA, paying its fee in test ETH, and the
+// test USDC moves from the user's smart account to the payee. It needs
+// --company-key-file <file> (a file of one line, the company's private key,
+// readable by its owner only, outside the repository; never printed) and
+// --company-address <address> (the account that key must belong to); it
+// takes --fee-cap <test ETH> (the most one settlement's worst-case fee may
+// be; 0.002 by default, at most 0.01) and --max-settlements 1|2 (2 by
+// default). See README.md, "Settling Path 2 for real".
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -65,11 +79,31 @@ const USAGE =
   '       [--model <id>] [--max-purchases <n>]  with --brain model\n' +
   '       [--wallet stand-in|walletconnect]\n' +
   '       --node-url-file <file> --token <address> --payee <address> --wc-project-id app|<32 hex digits>\n' +
-  '       [--account <address>] [--wc-state <folder>] [--wc-end-session] [--qr] [--dry-run]\n' +
-  '                                             with --wallet walletconnect (which also needs --path)';
+  '       [--account <address>] [--wc-state <folder>] [--wc-end-session] [--qr] [--dry-run] [--x402-time-limit <seconds>]\n' +
+  '                                             with --wallet walletconnect (which also needs --path)\n' +
+  '       [--settle --company-key-file <file> --company-address <address> [--fee-cap <test ETH>] [--max-settlements 1|2]]\n' +
+  '                                             with --wallet walletconnect and --path 2 or both: settle Path 2 for real';
 
 /** The options that belong to a run with the real wallet only. */
-const WALLETCONNECT_OPTIONS = ['--node-url-file', '--token', '--payee', '--wc-project-id', '--account', '--wc-state', '--wc-end-session', '--qr', '--dry-run'];
+const WALLETCONNECT_OPTIONS = [
+  '--node-url-file',
+  '--token',
+  '--payee',
+  '--wc-project-id',
+  '--account',
+  '--wc-state',
+  '--wc-end-session',
+  '--qr',
+  '--dry-run',
+  '--x402-time-limit',
+  '--settle',
+  '--company-key-file',
+  '--company-address',
+  '--fee-cap',
+  '--max-settlements',
+];
+/** The options that belong to a run that settles Path 2 for real (--settle) only. */
+const SETTLE_OPTIONS = ['--company-key-file', '--company-address', '--fee-cap', '--max-settlements'];
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 
 function usage(error) {
@@ -99,6 +133,12 @@ function parseArgs(argv) {
     endSession: false,
     qr: false,
     dryRun: false,
+    x402TimeLimit: null,
+    settle: false,
+    companyKeyFile: null,
+    companyAddress: null,
+    feeCap: null,
+    maxSettlements: null,
   };
   const given = new Set();
   for (let i = 0; i < argv.length; i += 1) {
@@ -131,6 +171,12 @@ function parseArgs(argv) {
     else if (arg === '--wc-end-session') options.endSession = true;
     else if (arg === '--qr') options.qr = true;
     else if (arg === '--dry-run') options.dryRun = true;
+    else if (arg === '--x402-time-limit') options.x402TimeLimit = value();
+    else if (arg === '--settle') options.settle = true;
+    else if (arg === '--company-key-file') options.companyKeyFile = value();
+    else if (arg === '--company-address') options.companyAddress = value();
+    else if (arg === '--fee-cap') options.feeCap = value();
+    else if (arg === '--max-settlements') options.maxSettlements = value();
     // The argument is not repeated: it may be a value that belongs to an option.
     else usage(arg.startsWith('--') && /^--[a-z-]{1,40}$/.test(arg) ? `unknown argument ${arg}` : 'unknown argument (not repeated here)');
   }
@@ -159,6 +205,15 @@ function parseArgs(argv) {
     if (!ADDRESS.test(options.payee)) usage('--payee must be an address (0x and 40 hex digits)');
     if (options.account !== null && !ADDRESS.test(options.account)) usage('--account must be an address (0x and 40 hex digits)');
     if (options.endSession && options.stateFolder === null) usage('--wc-end-session is for --wc-state only (without it, nothing is kept and the connection always ends with the run)');
+    if (!options.settle) {
+      const misplaced = SETTLE_OPTIONS.filter((name) => given.has(name));
+      if (misplaced.length > 0) usage(`${misplaced.join(', ')} ${misplaced.length === 1 ? 'is' : 'are'} for --settle only`);
+    } else {
+      if (!options.paths.includes(2)) usage('--settle settles Path 2; name --path 2 or --path both');
+      const needed = ['--company-key-file', '--company-address'].filter((name) => !given.has(name));
+      if (needed.length > 0) usage(`--settle also needs ${needed.join(' and ')} (neither has a default)`);
+      if (!ADDRESS.test(options.companyAddress)) usage('--company-address must be an address (0x and 40 hex digits)');
+    }
   }
   if (options.brain === 'model') {
     if (options.model !== null && (typeof options.model !== 'string' || !/^[A-Za-z0-9._:@-]{1,100}$/.test(options.model))) usage('--model must be a model id');
@@ -182,7 +237,7 @@ const options = parseArgs(process.argv.slice(2));
 let real = null;
 if (options.wallet === 'walletconnect') {
   const { parseNodeAddress } = await import('./shop/sepolia-node.mjs');
-  const { prepareStateFolder, readNodeAddressFile, resolveProjectId } = await import('./agent/walletconnect-options.mjs');
+  const { X402_TIME_LIMIT, parseX402TimeLimit, prepareStateFolder, readNodeAddressFile, resolveProjectId } = await import('./agent/walletconnect-options.mjs');
   const notStarted = (reason) => {
     console.error(`Not started: ${reason}.`);
     process.exit(2);
@@ -198,16 +253,68 @@ if (options.wallet === 'walletconnect') {
     state = prepareStateFolder(options.stateFolder, { create: !options.dryRun });
     if (!state.ok) notStarted(state.reason);
   }
-  real = { nodeUrl: nodeAddress.url, nodeHost: nodeAddress.host, projectId: projectId.projectId, projectIdSource: projectId.source, stateFolder: state?.folder ?? null };
+  let x402TimeLimitSeconds = X402_TIME_LIMIT.defaultSeconds;
+  if (options.x402TimeLimit !== null) {
+    const limit = parseX402TimeLimit(options.x402TimeLimit);
+    if (!limit.ok) notStarted(limit.reason);
+    x402TimeLimitSeconds = limit.seconds;
+  }
+  // With --settle: the key file, the company's address, the fee cap and the
+  // number of settlements are checked here, before the banner and before
+  // anything is contacted (also in a dry run). The submitter's file is loaded
+  // only in this branch; a run without --settle never loads it.
+  let settle = null;
+  if (options.settle) {
+    const engineBuilt = path.resolve(here, '../../packages/chains-evm/dist/index.js');
+    if (!fs.existsSync(engineBuilt)) notStarted('the engine is not built; run `npm run build` at the repository root first');
+    const submitterModule = await import('./shop/settlement-submitter.mjs');
+    const { DEFAULT_FEE_CAP_WEI, MAX_SETTLEMENTS, checkCompanyKeyFile, parseFeeCap, parseMaxSettlements } = submitterModule;
+    let feeCapWei = DEFAULT_FEE_CAP_WEI;
+    if (options.feeCap !== null) {
+      const cap = parseFeeCap(options.feeCap);
+      if (!cap.ok) notStarted(cap.reason);
+      feeCapWei = cap.wei;
+    }
+    let maxSubmissions = MAX_SETTLEMENTS;
+    if (options.maxSettlements !== null) {
+      const count = parseMaxSettlements(options.maxSettlements);
+      if (!count.ok) notStarted(count.reason);
+      maxSubmissions = count.count;
+    }
+    const key = checkCompanyKeyFile(options.companyKeyFile, { expectedAddress: options.companyAddress });
+    if (!key.ok) notStarted(`--company-key-file: ${key.reason}`);
+    settle = { module: submitterModule, keyFile: path.resolve(options.companyKeyFile), address: key.address, feeCapWei, maxSubmissions };
+  }
+  real = {
+    nodeUrl: nodeAddress.url,
+    nodeHost: nodeAddress.host,
+    projectId: projectId.projectId,
+    projectIdSource: projectId.source,
+    stateFolder: state?.folder ?? null,
+    x402TimeLimitSeconds,
+    settle,
+  };
   const pathWords = options.paths.length === 2 ? 'Path 1, then Path 2' : `Path ${options.paths[0]} only`;
   console.log('THIS RUN USES THE REAL WALLET AND A REAL TEST NETWORK (Ethereum Sepolia).');
   console.log(`  - It connects to WalletConnect's relay over the internet, and the shop reads the Ethereum Sepolia node at ${real.nodeHost} (only the host is shown).`);
   console.log('  - It asks Shiba Wallet on the phone for real signatures, which the user approves there one by one.');
   if (options.paths.includes(1)) console.log(`  - Path 1 asks the wallet for a REAL PAYMENT of test USDC from the smart account to the payee ${options.payee}.`);
-  if (options.paths.includes(2)) console.log('  - Path 2 stops after the wallet has signed: this run never submits a settlement, and no test USDC moves on Path 2.');
+  if (options.paths.includes(2)) {
+    if (settle) {
+      const fee = settle.module.formatTestEth(settle.feeCapWei);
+      console.log(`  - THIS RUN SENDS A REAL TRANSACTION on Ethereum Sepolia from the company's account ${settle.address}, to settle Path 2.`);
+      console.log(`    The company pays that transaction's fee from its test ETH: at most ${fee} test ETH per settlement, at most ${settle.maxSubmissions} settlement(s).`);
+      console.log(`    Then the test USDC of the purchase moves from the user's smart account to the payee ${options.payee}.`);
+      console.log('    The key is read from the key file only to sign; it is never printed. Only the address above, derived from it, is shown.');
+    } else {
+      console.log('  - Path 2 stops after the wallet has signed: this run never submits a settlement, and no test USDC moves on Path 2.');
+    }
+    console.log(`  - Path 2's signed authorisation is valid for ${x402TimeLimitSeconds} seconds from the moment Scout asks the wallet.`);
+  }
   console.log(`  - This run: ${pathWords}, ${options.quantity} x ${options.item} each; token ${options.token}.`);
   console.log(
-    `  - Still on this Mac: the shop (127.0.0.1 only) and Scout's ${options.brain === 'model' ? 'model brain (whose requests go to Anthropic\'s API)' : 'scripted brain'}. There is no settlement submitter.`,
+    `  - Still on this Mac: the shop (127.0.0.1 only) and Scout's ${options.brain === 'model' ? 'model brain (whose requests go to Anthropic\'s API)' : 'scripted brain'}.` +
+      (settle ? " The company's settlement submitter runs here too, with its own connection to the same node." : ' There is no settlement submitter.'),
   );
   console.log(`  - WalletConnect: ${real.projectIdSource}; the project id is not printed.`);
   if (real.stateFolder === null) console.log('  - Nothing of the connection is kept on disk; the connection is ended when the run ends.');
@@ -241,6 +348,7 @@ if (options.brain === 'model') {
 }
 
 if (options.dryRun) {
+  if (real?.settle) console.log(`Dry run: the key file holds the key of ${real.settle.address}, the account named with --company-address. Nothing was signed.`);
   console.log("Dry run: the options are complete. Nothing was contacted, and WalletConnect's library was not loaded.");
   process.exit(0);
 }
@@ -307,6 +415,20 @@ if (real) {
     reuseStored: real.stateFolder !== null,
     signal: controller.signal,
     port: options.port,
+    x402TimeLimitSeconds: real.x402TimeLimitSeconds,
+    createSettlement: real.settle
+      ? () =>
+          real.settle.module.createSettlementSubmitter({
+            nodeUrl: real.nodeUrl,
+            keyFile: real.settle.keyFile,
+            expectedAddress: real.settle.address,
+            token: options.token,
+            payee: options.payee,
+            feeCapWei: real.settle.feeCapWei,
+            maxSubmissions: real.settle.maxSubmissions,
+            onEvent: (text) => console.log(`      [company] ${text}`),
+          })
+      : null,
     print: (line) => console.log(line),
     showPairingLink: async (link) => {
       console.log('');

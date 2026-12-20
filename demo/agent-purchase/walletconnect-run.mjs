@@ -8,23 +8,34 @@
 // exercised with no network. Everything that reaches outside this process is
 // injected: the client factory, the node and the shop's port.
 //
-// Path 2 never settles in this slice: the shop is given the no-settlement
-// submitter (shop/no-settlement.mjs) and the node refuses every method that
-// sends a transaction (shop/sepolia-node.mjs).
+// Path 2 settles only when the caller passes `createSettlement`, which
+// run.mjs does only with --settle (step 8: the company's real submitter,
+// shop/settlement-submitter.mjs, which this file never imports). Without it
+// the shop is given the no-settlement submitter (shop/no-settlement.mjs), and
+// the shop's node connection refuses every method that sends a transaction
+// (shop/sepolia-node.mjs), exactly as in slice 6c.
 
 import { createShop } from './shop/shop.mjs';
 import { createNoSettlement, NOT_SUBMITTED_SENTENCE } from './shop/no-settlement.mjs';
+import { formatUnits } from './shop/catalogue.mjs';
 import { createAgentBody } from './agent/body.mjs';
-import { runAgent } from './agent/loop.mjs';
+import { refusalForBrain, runAgent } from './agent/loop.mjs';
 import { STATUS_POLLS, TIME_LIMITS, connectWalletConnectWallet } from './agent/walletconnect-wallet.mjs';
+import { X402_TIME_LIMIT } from './agent/walletconnect-options.mjs';
 
 /** How often Path 1's payment is handed in again while the shop's node cannot see it yet. */
 export const HAND_IN_WAIT = Object.freeze({ attempts: 10, intervalMs: 3000 });
 
+/** Path 2's time limit in a run with the real wallet (its bounds and their reasons: agent/walletconnect-options.mjs). */
+export { X402_TIME_LIMIT };
+
 /** What the presenter sees on the phone for each request (from app/src/components/WcApprovalSheet.tsx and the app's English strings). */
-export function phoneHint(method, pathNumber) {
+export function phoneHint(method, pathNumber, settles = false) {
   if (method === 'eth_signTypedData_v4' && pathNumber === 1) {
     return 'On the phone: the "Sign typed data" sheet, with Bark & Mortar\'s exact terms (item, amount, payee, expiry) as typed data. Check them, then tap "Sign" (or "Reject").';
+  }
+  if (method === 'eth_signTypedData_v4' && settles) {
+    return 'On the phone: the "Sign typed data" sheet, summarised as "Token transfer authorization (ERC-3009)" with the warning that the signature moves tokens. Tap "Sign" to authorise the payment, which the company then settles with a real transaction (or "Reject").';
   }
   if (method === 'eth_signTypedData_v4') {
     return 'On the phone: the "Sign typed data" sheet, summarised as "Token transfer authorization (ERC-3009)" with the warning that the signature moves tokens. Tap "Sign" to see the rest of Path 2 (this run does not settle it), or "Reject".';
@@ -57,8 +68,16 @@ export function phoneHint(method, pathNumber) {
  * @param {object} [options.statusPolls]
  * @param {object} [options.handInWait]
  * @param {(n: number) => Uint8Array} [options.randomBytes]
+ * @param {(() => Promise<object>) | null} [options.createSettlement] makes the company's real settlement submitter
+ *   (run.mjs passes one with --settle only); without it Path 2 is never settled
+ * @param {number} [options.x402TimeLimitSeconds] Path 2's time limit (X402_TIME_LIMIT)
  * @returns {Promise<{ exitCode: number, outcomes: object[], wallet: object | null, shop: object | null, settlement: object }>}
  */
+/** wei as test ETH in decimal. */
+function formatTestEthText(wei) {
+  return formatUnits(wei, 18);
+}
+
 export async function runWithWalletConnect({
   paths,
   makeBrain,
@@ -79,8 +98,15 @@ export async function runWithWalletConnect({
   statusPolls = STATUS_POLLS,
   handInWait = HAND_IN_WAIT,
   randomBytes,
+  createSettlement = null,
+  x402TimeLimitSeconds = X402_TIME_LIMIT.defaultSeconds,
 }) {
-  const settlement = createNoSettlement({ address: payee });
+  if (!Number.isInteger(x402TimeLimitSeconds) || x402TimeLimitSeconds < X402_TIME_LIMIT.minSeconds || x402TimeLimitSeconds > X402_TIME_LIMIT.maxSeconds) {
+    throw new Error(`Path 2's time limit must be from ${X402_TIME_LIMIT.minSeconds} to ${X402_TIME_LIMIT.maxSeconds} seconds.`);
+  }
+  const settles = createSettlement !== null;
+  // Without --settle: the submitter that never submits, as in slice 6c.
+  let settlement = settles ? null : createNoSettlement({ address: payee });
   const outcomes = [];
   let shop = null;
   let wallet = null;
@@ -101,12 +127,25 @@ export async function runWithWalletConnect({
     const wrongChain = await node.checkChain();
     if (wrongChain) return stopped(wrongChain);
     print('The node serves Ethereum Sepolia.');
+    if (settles) {
+      // The company's settlement submitter, before WalletConnect is started:
+      // it opens its own node connection and asks it which chain it serves.
+      print("Preparing the company's settlement submitter (its own connection to the node).");
+      try {
+        settlement = await createSettlement();
+      } catch (error) {
+        return stopped(`The company's settlement submitter could not be prepared: ${error?.message ?? String(error)}`);
+      }
+      print(`The company's account ${settlement.address} holds ${formatTestEthText(settlement.balanceAtStart)} test ETH for fees.`);
+      print(`  Each settlement's worst-case fee may be at most ${formatTestEthText(settlement.feeCapWei)} test ETH; at most ${settlement.maxSubmissions} settlement(s) in this run.`);
+    }
     shop = await createShop({
       chain: { chainId: 11155111n, transport: node.transport },
       token,
       payee,
       clock,
       settlement,
+      x402MaxTimeoutSeconds: x402TimeLimitSeconds,
       onEvent: ({ order, text }) => shopLines.push(`      [shop] ${order ? `${order}: ` : ''}${text}`),
     });
     const { url } = await shop.listen(port);
@@ -114,6 +153,7 @@ export async function runWithWalletConnect({
     print(`Token: ${shop.token}, read from the node as "${shop.tokenFacts.name ?? 'no name'}" version "${shop.tokenFacts.version ?? 'none'}" with ${shop.tokenFacts.decimals} decimals.`);
     print(`Payee: ${shop.payee}.`);
     if (shop.path2Unavailable) print(`The shop does not offer Path 2 with this token: ${shop.path2Unavailable}.`);
+    if (paths.includes(2)) print(`Path 2's signed authorisation is valid for ${x402TimeLimitSeconds} seconds from the moment Scout asks the wallet.`);
     if (signal?.aborted) return stopped('the run was interrupted.');
 
     // 2. WalletConnect: the client, the pairing, the checks of the session.
@@ -146,7 +186,7 @@ export async function runWithWalletConnect({
       account: wallet.account,
       accounts: () => wallet.accounts(),
       async request(request) {
-        const hint = phoneHint(request.method, currentPath);
+        const hint = phoneHint(request.method, currentPath, settles);
         if (hint && request.method !== 'wallet_getCallsStatus') print(`      [phone] ${hint}`);
         return wallet.request(request);
       },
@@ -155,7 +195,13 @@ export async function runWithWalletConnect({
       if (signal?.aborted || wallet.goneBecause) break;
       currentPath = pathNumber;
       print('');
-      print(pathNumber === 1 ? '=== Path 1: the Personal Agent Protocol (approve, then pay) ===' : '=== Path 2: x402 (one signed authorisation; this run does not settle it) ===');
+      print(
+        pathNumber === 1
+          ? '=== Path 1: the Personal Agent Protocol (approve, then pay) ==='
+          : settles
+            ? '=== Path 2: x402 (one signed authorisation; the company settles it with a real transaction) ==='
+            : '=== Path 2: x402 (one signed authorisation; this run does not settle it) ===',
+      );
       const task = taskFor(pathNumber);
       print(`Task for Scout: "${task}"`);
       const body = createAgentBody({
@@ -182,7 +228,7 @@ export async function runWithWalletConnect({
         onStep: ({ tool, input, outcome: o }) => {
           flushShop();
           print(`  Scout called ${tool} ${JSON.stringify(input ?? {})}`);
-          print(o.ok ? `    -> ${JSON.stringify(o.result)}` : `    -> REFUSED: ${o.refusal}`);
+          print(o.ok ? `    -> ${JSON.stringify(o.result)}` : `    -> REFUSED: ${JSON.stringify(refusalForBrain(o))}`);
         },
       });
       flushShop();
@@ -192,7 +238,7 @@ export async function runWithWalletConnect({
       const signedAuthorisation = outcome.history.some((h) => h.tool === 'ask_wallet_to_pay' && h.outcome.ok);
       let result;
       if (outcome.history.some((h) => h.tool === 'read_receipt' && h.outcome.ok)) result = 'completed';
-      else if (pathNumber === 2 && signedAuthorisation && shopOrder?.state === 'refused' && String(shopOrder.reason).includes(NOT_SUBMITTED_SENTENCE)) result = 'signed, not settled';
+      else if (!settles && pathNumber === 2 && signedAuthorisation && shopOrder?.state === 'refused' && String(shopOrder.reason).includes(NOT_SUBMITTED_SENTENCE)) result = 'signed, not settled';
       else result = 'stopped';
       outcomes.push({ path: pathNumber, result, order: order ?? null, message: outcome.message, history: outcome.history });
       if (result === 'completed') {
@@ -203,6 +249,12 @@ export async function runWithWalletConnect({
       } else {
         code = 1;
         print(`Path ${pathNumber} did not complete.`);
+        if (pathNumber === 2 && shopOrder?.state === 'settling') {
+          print(
+            `The shop's order ${shopOrder.order_id} was still waiting for the settlement transaction ${shopOrder.transaction} when Scout stopped. ` +
+              'The shop closes with the run, so look that hash up on Ethereum Sepolia to see whether it was included; it is never sent again.',
+          );
+        }
       }
     }
     if (signal?.aborted) code = 1;
@@ -223,10 +275,18 @@ export async function runWithWalletConnect({
       });
       print(`  [walletconnect] ${said}`);
     }
-    if (settlement.attempts !== 0) {
+    if (settlement?.neverSubmits === true && settlement.attempts !== 0) {
       // Never expected: the shop refuses before calling submit.
       print(`Something tried to submit a settlement ${settlement.attempts} time(s); the no-settlement submitter refused each.`);
       exitCode = 1;
+    }
+    if (settles && settlement) {
+      const sent = settlement.transactions;
+      print(
+        sent.length === 0
+          ? "The company's settlement submitter signed no transaction in this run."
+          : `The company's settlement submitter signed ${sent.length} transaction(s) in this run: ${sent.map((t) => `${t.hash} (${t.outcome})`).join(', ')}.`,
+      );
     }
     if (shop) await shop.close();
   }

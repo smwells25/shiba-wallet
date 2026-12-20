@@ -28,7 +28,7 @@ x402-exact.ts). The shop and Scout only call them.
 This is a demonstration on test networks. Nothing real is sold, and nothing
 here may ever hold anything of value.
 
-## What is in these slices (6b, 6c and 6d), and what is not
+## What is in these slices (6b, 6c, 6d and 8a), and what is not
 
 By default everything runs on one Mac with **stand-ins**, in one process,
 with no phone and no network (the exceptions, each only when it is asked
@@ -57,10 +57,17 @@ the real app (on the emulator or a phone) instead of the stand-in wallet,
 with the shop reading a real Ethereum Sepolia node. It has been built and
 checked offline only: no pairing with the real app has been made yet.
 
+Slice 8a adds the company's real settlement submitter for Path 2
+(shop/settlement-submitter.mjs). Only a run with the real wallet and the
+switch `--settle` uses it; it then signs and sends one real transaction on
+Ethereum Sepolia per Path 2 purchase, from the company's throwaway account
+(see "Settling Path 2 for real"). It has been built and checked offline
+only, against a stand-in node: no settlement has been sent to a real
+network yet.
+
 Not in these slices: any run of the model brain with a real model (no such
-run has been made; it needs the key the Chairperson creates), the company's
-real settlement submitter for Path 2 (step 8), and the app-side work of
-steps 7 and 8.
+run has been made; it needs the key the Chairperson creates), any real
+settlement (step 8's live trial), and the app-side work of steps 7 and 8.
 
 ## How to run it
 
@@ -99,11 +106,15 @@ node demo/agent-purchase/checks/check-agent-purchase.mjs   # the shop, end to en
 node demo/agent-purchase/checks/check-agent-body.mjs       # Scout's body, tools and wallet seam
 node demo/agent-purchase/checks/check-agent-brains.mjs     # the model brain (against a stand-in model) and the listed-steps brain
 node demo/agent-purchase/checks/check-agent-walletconnect.mjs  # the WalletConnect client (against a stand-in client) and the real-wallet options
+node demo/agent-purchase/checks/check-agent-settlement.mjs     # the company's real settlement submitter (against a stand-in node) and --settle
 ```
 
-`npm test` runs all four offline in the runner's "repo" group. None of
-them loads Anthropic's software kit or sends anything to Anthropic, and
-none loads the WalletConnect library or opens a connection.
+`npm test` runs all five offline in the runner's "repo" group. None of
+them loads Anthropic's software kit or sends anything to Anthropic, none
+loads the WalletConnect library or opens a connection, and none signs with
+a key other than one it makes itself (the settlement check makes a random
+key for each run and writes it to a temporary file outside the
+repository).
 
 ## The folder
 
@@ -115,7 +126,9 @@ package.json            one dependency, Anthropic's software kit, pinned to one
 package-lock.json       exact version, for the model brain only
 shop/                   the shop: catalogue.mjs, shop.mjs (the HTTP server), presenter-page.mjs;
                         for the real wallet: sepolia-node.mjs (the read-only node connection)
-                        and no-settlement.mjs (Path 2's submitter that never submits)
+                        and no-settlement.mjs (Path 2's submitter that never submits);
+                        with --settle: settlement-submitter.mjs (the company's real submitter)
+                        and sepolia-sending-node.mjs (its own node connection, which only it loads)
 agent/                  Scout: tools.mjs (the six tool definitions), body.mjs,
                         loop.mjs (the brain seam), wallet-seam.mjs;
                         walletconnect-wallet.mjs (the wallet seam over WalletConnect),
@@ -123,10 +136,12 @@ agent/                  Scout: tools.mjs (the six tool definitions), body.mjs,
                         library), walletconnect-options.mjs (the checks of the real-wallet options)
 agent/brains/           scripted.mjs, listed-steps.mjs, model.mjs (the model brain),
                         anthropic-client.mjs (the only file that loads the software kit)
-stand-ins/              the stand-in chain, wallet, settlement submitter, model service
-                        and WalletConnect client (both for the checks only), and world.mjs,
-                        which puts them together with a shop
-checks/                 the four check scripts and their small harness
+stand-ins/              the stand-in chain, wallet, settlement submitter, model service,
+                        WalletConnect client and sending node (sending-node.mjs, with
+                        raw-transaction.mjs, which reads a signed transaction back; the last
+                        four for the checks only), and world.mjs, which puts them together
+                        with a shop
+checks/                 the five check scripts and their small harness
 ```
 
 ## The shop
@@ -188,21 +203,40 @@ settlement = {
 
 The shop first runs the settlement as a trial (`eth_call` from that
 address), checks that the token has not yet seen the authorisation's
-nonce, then calls `submit`, waits for the receipt, and checks that it
-succeeded and moved exactly the amount to the payee. The stand-in submitter
-records the transaction on the stand-in chain. A real one (planned for step
-8) holds a key on a test network. That key is never in this repository, and
-nothing in this folder reads a key from a file or an environment variable;
-where step 8 keeps it is decided in step 8.
+nonce, then calls `submit` once (never again for the same order, whatever
+it answers), waits for the receipt, and believes the payment only from the
+chain, with the engine's `verifyX402SettlementReceipt`
+(packages/chains-evm/src/agent-payments/x402-exact.ts): the receipt must
+say the transaction succeeded, was sent from the submitter's address and
+called the token; it must hold the token's ERC-20 `Transfer` of exactly
+the amount from the buyer to the payee; and the token must now report the
+authorisation's nonce as used (`authorizationState`). The event the token
+emits when it marks an authorisation as used is not read: its signature
+was not available in this repository when this was written, so the
+token's state is read instead.
 
-Until then, a run with the real wallet gives the shop the no-settlement
-submitter (shop/no-settlement.mjs). It is marked `neverSubmits`, and the
-shop refuses a Path 2 order with its sentence right after the trial run and
-the nonce check, before `submit` would be called; its `submit` only throws.
-The node connection of such a run refuses every method that sends a
-transaction. So a run with the real wallet can show the wallet's ERC-3009
-card and have the authorisation signed, verified and tried, but cannot
-settle it.
+`submit` may throw an error whose `settlementOutcome` says what happened:
+`refused` (nothing was signed or sent: the order is refused with the
+sentence), `rejected` (the node refused the signed transaction: the order is
+refused) or `unknown` (the transaction was signed and handed to the node,
+but no usable answer came back: the shop looks for it by its hash, which
+the error carries, exactly as for an accepted one, and the order stays open
+if it is not found).
+
+There are three submitters:
+
+- the stand-in (stand-ins/settlement.mjs), which records the transaction on
+  the stand-in chain and holds no key; every stand-in run uses it;
+- the no-settlement submitter (shop/no-settlement.mjs), which a run with the
+  real wallet uses without `--settle`. It is marked `neverSubmits`, and the
+  shop refuses a Path 2 order with its sentence right after the trial run
+  and the nonce check, before `submit` would be called; its `submit` only
+  throws. The shop's node connection refuses every method that sends a
+  transaction. So such a run can show the wallet's ERC-3009 card and have
+  the authorisation signed, verified and tried, but cannot settle it;
+- the company's real submitter (shop/settlement-submitter.mjs), which a run
+  with the real wallet uses with `--settle` only (see "Settling Path 2 for
+  real").
 
 ## Scout
 
@@ -378,12 +412,16 @@ what a real model would do.
 | stand-in | nothing (the default) | stand-ins/wallet.mjs on the stand-in chain; shows nothing, approves everything | nothing |
 | real | `--wallet walletconnect` | Shiba Wallet itself, on the emulator or a phone, over WalletConnect; the shop reads a real Ethereum Sepolia node | the connection to WalletConnect's relay and the node's requests |
 
-**No run with the real wallet has been made yet.** Everything below about
-the real app was read from the app's code (app/src/wallet/walletconnect.ts,
-wc-controller.ts, app/src/components/WcApprovalSheet.tsx,
+**One run with the real wallet has been made**, on 2026-12-19, with the
+emulator's wallet connected as its smart account and without `--settle`:
+Path 1 completed on Ethereum Sepolia, and Path 2 was signed and stopped
+before settlement (docs/phases/phase-31.md, "p31-6c, the first pairing").
+The rest of what this file says about the real app was read from the app's
+code (app/src/wallet/walletconnect.ts, wc-controller.ts,
+app/src/components/WcApprovalSheet.tsx,
 app/src/screens/ConnectionsScreen.tsx and SettingsScreen.tsx) and the
-library's source; the steps marked "not yet seen" have not been watched on a
-device.
+library's source; the steps still marked "not yet seen" have not been
+watched on a device.
 
 ### What a run with the real wallet does
 
@@ -411,11 +449,15 @@ device.
   that sends only read methods (shop/sepolia-node.mjs).
 - Path 1 is a real purchase: the user signs the approval and then pays the
   test USDC from the smart account to the payee.
-- Path 2 stops after the signature. The user sees the ERC-3009 card and may
-  sign it; the shop verifies the signature, makes its trial run (a read) and
-  then refuses the order with the sentence "This run does not settle: …".
-  Nothing is submitted, because the settlement submitter is step 8's (see
-  "Path 2: the settlement submitter").
+- Without `--settle`, Path 2 stops after the signature. The user sees the
+  ERC-3009 card and may sign it; the shop verifies the signature, makes its
+  trial run (a read) and then refuses the order with the sentence "This run
+  does not settle: …". Nothing is submitted. With `--settle` the company
+  settles it with a real transaction (see "Settling Path 2 for real").
+- The signed authorisation of Path 2 is valid for 5 minutes from the moment
+  Scout asks the wallet (`--x402-time-limit`; the stand-in runs keep the
+  shop's 2 minutes). At the first pairing 2 minutes ran out while Path 1's
+  result sheet was still up and the card was being read.
 - Nothing is retried. A request that ends without the wallet's answer ends
   the order with one sentence; if the phone still shows the card, decline
   it there.
@@ -442,6 +484,8 @@ And these may be added:
 | `--wc-end-session` | with `--wc-state`: end the connection at the end of this run anyway |
 | `--qr` | also draw the pairing link as a QR code in the terminal (with the qrcode package the app already has) |
 | `--dry-run` | check the options, print what the run would do, and stop before contacting anything or loading the library |
+| `--x402-time-limit <seconds>` | how long Path 2's signed authorisation is valid, from the moment Scout asks the wallet: 300 by default, from 120 to 540. At most 540 because an order is open for 10 minutes and Scout needs a moment between starting it and asking the wallet; the wallet's card warns only above 30 days, far beyond this. |
+| `--settle` and its options | settle Path 2 for real; see "Settling Path 2 for real" |
 
 `--brain scripted` (the default) and `--brain model` can be used; `--brain
 steps` cannot (its counted one-time numbers must never reach a real
@@ -551,6 +595,137 @@ written here.
 | The shop's node does not see the payment yet | `[body]` lines: the payment is handed in again every 3 seconds, at most 10 times; nothing is sent to the wallet again |
 | The relay does not confirm the end of the connection | `Scout could not confirm the end of the connection within 10 seconds; if the phone still lists it under Connected apps, disconnect it there.` |
 
+### Settling Path 2 for real
+
+**No real settlement has been sent yet.** Everything here has run only
+against a stand-in node (checks/check-agent-settlement.mjs).
+
+With `--settle`, a run with the real wallet settles Path 2: after the user
+has signed the ERC-3009 authorisation and the shop has verified and tried
+it, the company's submitter signs an ordinary transaction that calls the
+token's `transferWithAuthorization` with that authorisation, from the
+company's own account, and sends it to Ethereum Sepolia. The company pays
+the transaction's fee in test ETH; the test USDC moves from the user's
+smart account to the payee. Nothing else changes: without `--settle` a run
+is exactly as before, and the stand-in runs cannot use the real submitter
+at all (run.mjs refuses `--settle` without `--wallet walletconnect`, and
+loads the submitter's file only with `--settle`).
+
+**The company's account.** A throwaway account made for the
+demonstration (docs/PERSONAL_AGENT_DEMO.md, section 4.1): a private key
+made only for this, never used for anything else, whose account holds a
+little test ETH on Ethereum Sepolia and nothing else. It needs no test
+USDC. It must hold at least the worst-case fee of one settlement (the
+gas limit times the maximum fee per gas; at most the fee cap, 0.002 test
+ETH by default) for each settlement of the run; what a settlement really
+costs is the gas used times the price actually paid, which is less. Its
+key must not be one of the keys this repository publishes for its tests,
+nor an account of the public BIP-39 test phrase: the run refuses both,
+because anyone can spend from them.
+
+**The key file.** One line: `0x` and the 64 hex digits of the key, with at
+most one line ending after it. The rules, each checked before anything is
+contacted and before the banner:
+
+- it is a regular file, not a symbolic link, and belongs to you;
+- no one but you may read or change it (`chmod 600 <file>`; a file the
+  group or others may read or change is refused, with that command);
+- it lies outside the repository. The one place inside the repository it
+  may lie is the repository's git-ignored secrets folder at the root,
+  which the commit-time secret scan also guards;
+- it holds a usable key, the key belongs to the account named with
+  `--company-address`, and it is not one of the refused keys above.
+
+The key is never taken from the environment or from the command line, is
+never printed, logged or put into an error, and is read only when it is
+needed (once to check it, and once for each signature), after which the
+bytes read are overwritten. Only the address derived from it is shown.
+
+| Option | What |
+|---|---|
+| `--settle` | settle Path 2 for real; needs `--path 2` or `--path both` |
+| `--company-key-file <file>` | the key file above (required with `--settle`) |
+| `--company-address <address>` | the company's account; the key must belong to it (required with `--settle`) |
+| `--fee-cap <test ETH>` | the most the worst-case fee of one settlement may be: 0.002 by default, at most 0.01 |
+| `--max-settlements 1` or `2` | how many settlements the run may send: 2 by default (a run makes at most two Path 2 purchases) |
+
+Step by step, from the repository root:
+
+1. Check everything without contacting anything:
+
+   ```
+   node demo/agent-purchase/run.mjs --wallet walletconnect --path both \
+     --node-url-file <a file outside the repository> \
+     --token <SEPOLIA_TEST_USDC> --payee <the company's payee> \
+     --wc-project-id app --account <the user's smart account> \
+     --settle --company-key-file <the key file> --company-address <the company's account> \
+     --fee-cap 0.002 --max-settlements 1 --x402-time-limit 300 --dry-run
+   ```
+
+   The dry run reads the key file to check it and shows the account it
+   belongs to; it signs nothing, contacts nothing and loads neither the
+   company's node connection nor WalletConnect's library.
+2. Run the same without `--dry-run`. The banner says, before anything is
+   contacted, that THIS RUN SENDS A REAL TRANSACTION on Ethereum Sepolia
+   from the company's account (by its address), that the company pays its
+   fee from its test ETH up to the cap, and that the test USDC then moves
+   from the user's smart account to the payee.
+3. "Preparing the company's settlement submitter": it opens its own
+   connection to the same node, checks that it serves Ethereum Sepolia, and
+   prints the company account's test ETH, the cap and the number of
+   settlements allowed. Only then is WalletConnect started.
+4. Pair, and let Path 1 run as before. **After Path 1's payment the
+   wallet keeps its result sheet ("Batch sent to the bundler", with
+   "Done") in front, and Path 2's request waits behind it: tap "Done"
+   promptly.** The time limit of Path 2's authorisation runs from the
+   moment Scout asks, not from the moment the card appears.
+5. Path 2: the phone shows the "Sign typed data" sheet with the ERC-3009
+   card; tap "Sign". Then, in order: `[shop]` lines (verified, trial run
+   passed, submitting), a `[company]` line "Signed settlement transaction
+   <hash> from <account>: nonce …, gas limit … (the node's estimate … plus
+   25%), at most … wei per gas, so at most … test ETH in fees. Handing it to
+   the node at <host>.", then the shop's wait for inclusion (up to about 60
+   seconds) and "Paid: the settlement <hash> was included in block …".
+6. Scout reads the receipt, and the run ends with "The company's
+   settlement submitter signed 1 transaction(s) in this run: <hash>
+   (accepted by the node)."
+
+**The transaction, exactly.** An EIP-1559 transaction signed with the
+engine's `signEip1559` (packages/chains-evm/src/eoa-tx.ts): chain id
+11155111 (asked of the node when the submitter is made, and again before
+each signature); nonce, the node's pending transaction count for the
+company's account; maximum priority fee, the node's
+`eth_maxPriorityFeePerGas`; maximum fee per gas, twice the newest block's
+base fee plus that priority fee (the engine's `NodeClient.suggestFees`, as
+the app's own send path uses it); gas limit, the node's estimate for this
+exact call from the company's account, plus 25% (only the gas used is
+charged); to, the run's token; value, 0; data, the engine's settlement call
+for the signed authorisation. Before signing, the submitter refuses
+anything else: a call to another address, with a value, of another
+function or layout, paying another payee, an authorisation not yet valid or
+with less than 60 seconds of its window left, a worst-case fee above the
+cap, an account that cannot pay it, more settlements than allowed, and a
+second settlement while the first is still being sent or not yet included.
+
+### What can go wrong when settling, and what the run prints
+
+| What | What the run prints |
+|---|---|
+| The key file breaks a rule, or belongs to another account | `Not started: --company-key-file: …` with the rule (never the key), exit code 2; nothing contacted |
+| The fee cap or the number of settlements is out of bounds | `Not started: --fee-cap …` or `--max-settlements …`, exit code 2 |
+| The company's node connection fails, or serves another chain | `Not completed: The company's settlement submitter could not be prepared: …`; WalletConnect was not started |
+| The worst-case fee is above the cap (the network is busy) | the order is refused: `The company did not submit the settlement: its worst-case fee is … test ETH (a gas limit of … at most … wei per gas), above the cap of … test ETH. Nothing was signed or sent.` Run again later, or with a higher `--fee-cap` (at most 0.01) |
+| The company's account has too little test ETH | `… the company's account <address> holds … test ETH, less than the worst-case fee of … test ETH. Nothing was signed or sent.` Send it some test ETH |
+| The trial run fails (the token would refuse the transfer: a bad signature, too little test USDC, a used nonce) | `The transfer would fail if submitted: the token refused it in a trial run (…)`; nothing is signed |
+| The node's gas estimate fails | `… the node's gas estimate for the settlement failed (…). Nothing was signed or sent.` |
+| Less than 60 seconds of the window is left (the card was answered late) | `… the authorisation's window closes at …, less than 60 seconds from now. … Nothing was signed or sent.` |
+| The window ran out before the authorisation was handed in | the shop's expiry refusal, as before; nothing is signed |
+| The node refuses the signed transaction | `The node at <host> refused the company's settlement transaction <hash>: … It is not sent again.`; the order is refused |
+| The broadcast's outcome is unknown (no answer within 60 seconds, a dropped connection, a server error) | `The company's settlement transaction <hash> was handed to the node, but …, so whether the network received it is unknown. The submitter does not sign or send anything again in this run; the shop looks for this transaction by its hash.` If the shop finds it, the purchase completes; if not, the order stays open and the run says to look the hash up on Ethereum Sepolia. Nothing is ever sent twice |
+| The transaction is not included while the shop waits (about 60 seconds) | `The settlement <hash> was submitted but not included while the shop waited; the order stays open until it is.` |
+| It is included but failed | `The settlement transaction <hash> reverted; no payment was taken.` The fee for the gas used is still paid |
+| The receipt does not show the payment | `The settlement transaction <hash> did not pay … from the buyer to the company as the shop requires: …` with the reason |
+
 ### What the library keeps and contacts
 
 The library is WalletConnect's sign client, `@walletconnect/sign-client`
@@ -590,7 +765,9 @@ host name; and everything a shop needs that has nothing to do with payment
 That the real app shows the right card and signs the same thing (slice 6c
 built the client, but no pairing with the real app has been made yet; step
 7), that anything works on a real test network (steps 7 and 8; in
-particular, x402 settlement from a smart account has only been simulated),
+particular, x402 settlement from a smart account has only been simulated,
+and the real settlement submitter of slice 8a has run only against a
+stand-in node),
 or that a model uses the tools well (the model brain has run only against a
 stand-in model; see "The three brains").
 

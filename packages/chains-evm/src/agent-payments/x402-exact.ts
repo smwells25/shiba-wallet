@@ -2,8 +2,9 @@ import { utf8ToBytes } from '@noble/hashes/utils.js';
 import { encodeFunctionCall, selector } from '../abi.js';
 import { checksumAddress } from '../bridge/util.js';
 import { typedDataDigest, type TypedDataDomain, type TypedDataTypes } from '../eip712.js';
-import { toBytes, toHex } from '../encoding.js';
+import { toBytes, toHex, toWord } from '../encoding.js';
 import { decodeUint256, encodeErc20BalanceOf } from '../erc20.js';
+import { TRANSFER_TOPIC, addressTopic } from '../erc20-logs.js';
 import { isExecutionRevertError, verifyContractSignature } from '../erc1271.js';
 import { isErc6492Signature } from '../erc6492.js';
 import type { JsonRpcTransport } from '../rpc.js';
@@ -11,6 +12,7 @@ import type { Call } from '../smart-account.js';
 import type {
   AgentHandBack,
   AgentPaymentEvidence,
+  AgentPaymentLog,
   AgentPaymentProtocol,
   AgentPaymentVerification,
   AgentReadCall,
@@ -442,20 +444,25 @@ export function x402TransferAuthorizationDigest(req: X402ExactRequirements, auth
   );
 }
 
+/** The data of transferWithAuthorization(from, to, value, validAfter, validBefore, nonce, bytes signature). */
+function settlementCallData(authorization: X402Eip3009Authorization, signature: Uint8Array): Uint8Array {
+  return encodeFunctionCall(ERC3009_TRANSFER_WITH_AUTHORIZATION_BYTES_SIGNATURE, [
+    { kind: 'address', value: authorization.from },
+    { kind: 'address', value: authorization.to },
+    { kind: 'uint256', value: BigInt(authorization.value) },
+    { kind: 'uint256', value: BigInt(authorization.validAfter) },
+    { kind: 'uint256', value: BigInt(authorization.validBefore) },
+    { kind: 'fixedBytes', value: toBytes(authorization.nonce) },
+    { kind: 'bytes', value: signature },
+  ]);
+}
+
 /** transferWithAuthorization(from, to, value, validAfter, validBefore, nonce, bytes signature). */
 export function x402SettlementCall(token: string, authorization: X402Eip3009Authorization, signature: Uint8Array): Call {
   return {
     to: checksumAddress(token),
     value: 0n,
-    data: encodeFunctionCall(ERC3009_TRANSFER_WITH_AUTHORIZATION_BYTES_SIGNATURE, [
-      { kind: 'address', value: authorization.from },
-      { kind: 'address', value: authorization.to },
-      { kind: 'uint256', value: BigInt(authorization.value) },
-      { kind: 'uint256', value: BigInt(authorization.validAfter) },
-      { kind: 'uint256', value: BigInt(authorization.validBefore) },
-      { kind: 'fixedBytes', value: toBytes(authorization.nonce) },
-      { kind: 'bytes', value: signature },
-    ]),
+    data: settlementCallData(authorization, signature),
   };
 }
 
@@ -642,6 +649,171 @@ export async function verifyX402Payment(
 /** Writes a SettlementResponse for the PAYMENT-RESPONSE header (http lines 111-162). */
 export function encodeX402SettlementResponse(response: X402SettlementResponse): string {
   return encodeX402Header(parseX402SettlementResponse(response));
+}
+
+// ---------------------------------------------------------------------------
+// Merchant side, around the submission: the settlement call read back, and
+// the receipt of the transaction that carried it
+// ---------------------------------------------------------------------------
+
+/** What a settlement call carries: the authorization and the signature, as x402SettlementCall wrote them. */
+export interface X402SettlementCallContents {
+  authorization: X402Eip3009Authorization;
+  signature: Uint8Array;
+}
+
+const ABI_WORD = 32;
+
+/**
+ * Reads the data of a settlement call (x402SettlementCall) back, strictly:
+ * the selector of the bytes-signature transferWithAuthorization, six static
+ * words (two addresses, three numbers, the nonce), the offset of the one
+ * dynamic argument, and the signature as `bytes`. The values read are then
+ * encoded again with this module's own encoder, and the result must equal
+ * the data byte for byte, so data in any other layout (another offset,
+ * dirty padding, bytes after the signature) is refused rather than read
+ * generously. A submitter uses this to check what it is about to sign; a
+ * merchant uses it to check a receipt against the call it submitted.
+ * Throws AgentPaymentRefusal with a sentence.
+ */
+export function decodeX402SettlementCall(data: Uint8Array): X402SettlementCallContents {
+  if (!(data instanceof Uint8Array)) refuse('The settlement call data must be bytes.');
+  if (data.length < 4 || toHex(data.slice(0, 4)) !== ERC3009_TRANSFER_WITH_AUTHORIZATION_BYTES_SELECTOR) {
+    refuse(`The call is not ${ERC3009_TRANSFER_WITH_AUTHORIZATION_BYTES_SIGNATURE}.`);
+  }
+  if (data.length < 4 + 8 * ABI_WORD) refuse('The settlement call data is too short for its seven arguments.');
+  const word = (i: number) => data.slice(4 + i * ABI_WORD, 4 + (i + 1) * ABI_WORD);
+  const uint = (i: number) => BigInt(toHex(word(i)));
+  const addressAt = (i: number, what: string) => {
+    const w = word(i);
+    if (w.slice(0, 12).some((b) => b !== 0)) refuse(`The settlement call's ${what} is not an address.`);
+    return checksumAddress(toHex(w.slice(12)), what);
+  };
+  const from = addressAt(0, 'from');
+  const to = addressAt(1, 'to');
+  if (uint(6) !== BigInt(7 * ABI_WORD)) refuse('The settlement call does not place its signature where this module writes it.');
+  const length = uint(7);
+  if (length > BigInt(data.length)) refuse('The settlement call states a signature longer than its data.');
+  const start = 4 + 8 * ABI_WORD;
+  const signature = data.slice(start, start + Number(length));
+  if (signature.length !== Number(length)) refuse('The settlement call ends inside its signature.');
+  const authorization: X402Eip3009Authorization = {
+    from,
+    to,
+    value: uint(2).toString(10),
+    validAfter: uint(3).toString(10),
+    validBefore: uint(4).toString(10),
+    nonce: toHex(word(5)),
+  };
+  const again = settlementCallData(authorization, signature);
+  if (again.length !== data.length || again.some((b, i) => b !== data[i])) {
+    refuse('The settlement call data is not in the exact layout this module writes.');
+  }
+  return { authorization, signature };
+}
+
+/**
+ * A transaction receipt as the merchant read it from a node it chose, with
+ * the sender and the called contract (both are members of every receipt a
+ * node returns for eth_getTransactionReceipt).
+ */
+export interface X402SettlementReceipt {
+  transactionHash: string;
+  status: 'success' | 'reverted';
+  /** The account that sent the transaction. */
+  from: string;
+  /** The contract the transaction called; null for a contract creation. */
+  to: string | null;
+  logs: readonly AgentPaymentLog[];
+}
+
+/** What the merchant expects of its own settlement, from its own records. */
+export interface X402SettlementExpectation {
+  /** The settlement call the merchant submitted (verify's settlement.call). */
+  call: Call;
+  /** The account the merchant submitted it from. */
+  sender: string;
+  /** The order's payer, payee and amount. */
+  payer: string;
+  payee: string;
+  amount: bigint;
+}
+
+export type X402SettlementReceiptCheck =
+  | { valid: true; authorization: X402Eip3009Authorization; detail: string }
+  | { valid: false; reason: string };
+
+/**
+ * Decides from the chain alone whether a settlement transaction settled the
+ * order, never from what the submitter or the agent says. All of these must
+ * hold:
+ *  - the call submitted is a settlement of exactly the order (value 0; its
+ *    authorization names the order's payer, payee and amount);
+ *  - the receipt says the transaction succeeded, was sent by the merchant's
+ *    submitter, and called the token;
+ *  - the receipt holds the token's ERC-20 Transfer of exactly the amount
+ *    from the payer to the payee;
+ *  - the token now reports the authorization's nonce as used
+ *    (authorizationState, "True if the nonce is used", sol lines 56-70).
+ *
+ * What it does not read: the event the token emits when it marks an
+ * authorization as used. Its name and parameters were not available in this
+ * repository when this was written (the citations above cover the
+ * functions, not the events), so the nonce is read from the token's state
+ * instead, which the citations do cover. Transport failures propagate.
+ */
+export async function verifyX402SettlementReceipt(
+  expected: X402SettlementExpectation,
+  receipt: X402SettlementReceipt,
+  context: { transport: JsonRpcTransport; blockTag?: string },
+): Promise<X402SettlementReceiptCheck> {
+  try {
+    const hash = hexBytes(receipt.transactionHash, 32, 'The transaction hash');
+    const token = address(expected.call.to, 'The settlement call target');
+    if (expected.call.value !== 0n) refuse('The settlement call carries a value; a settlement sends none.');
+    const { authorization } = decodeX402SettlementCall(expected.call.data);
+    if (!sameAddress(authorization.from, expected.payer)) refuse('The settlement call moves the tokens of another account than the order\'s payer.');
+    if (!sameAddress(authorization.to, expected.payee)) refuse('The settlement call pays another recipient than the order\'s payee.');
+    if (BigInt(authorization.value) !== expected.amount) refuse('The settlement call is for another amount than the order\'s.');
+    if (receipt.status !== 'success') refuse(`The settlement transaction ${hash} reverted, so it moved nothing.`);
+    if (receipt.to === null || !sameAddress(String(receipt.to), token)) refuse(`The settlement transaction ${hash} did not call the token.`);
+    if (typeof receipt.from !== 'string' || !sameAddress(receipt.from, expected.sender)) {
+      refuse(`The settlement transaction ${hash} was not sent by the merchant's submitter.`);
+    }
+    const topics = [TRANSFER_TOPIC, addressTopic(authorization.from), addressTopic(authorization.to)].map((t) => t.toLowerCase());
+    const amountWord = toHex(toWord(expected.amount));
+    const transferred = receipt.logs.some(
+      (log) =>
+        typeof log.address === 'string' &&
+        sameAddress(log.address, token) &&
+        Array.isArray(log.topics) &&
+        log.topics.length === 3 &&
+        log.topics.every((t, i) => typeof t === 'string' && t.toLowerCase() === topics[i]) &&
+        typeof log.data === 'string' &&
+        log.data.toLowerCase() === amountWord,
+    );
+    if (!transferred) {
+      refuse(`The settlement transaction ${hash} holds no Transfer of exactly the amount, of the token, from the payer to the payee.`);
+    }
+    let used: boolean;
+    try {
+      used = decodeAuthorizationState(
+        await readCall(context.transport, x402AuthorizationStateCall(token, authorization.from, authorization.nonce), context.blockTag ?? 'latest'),
+      );
+    } catch (error) {
+      if (isExecutionRevertError(error)) refuse('The token does not answer authorizationState.');
+      throw error;
+    }
+    if (!used) refuse(`The token does not report the authorization as used, so transaction ${hash} did not settle it.`);
+    return {
+      valid: true,
+      authorization,
+      detail: `Transaction ${hash} succeeded, moved exactly the amount from the payer to the payee, and the token reports the authorization as used.`,
+    };
+  } catch (error) {
+    if (error instanceof AgentPaymentRefusal) return { valid: false, reason: error.message };
+    throw error;
+  }
 }
 
 // ---------------------------------------------------------------------------

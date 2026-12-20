@@ -1,0 +1,904 @@
+// Checks of the company's real settlement submitter for Path 2 (step 8 of
+// phase 31, shop/settlement-submitter.mjs), entirely offline.
+//
+// Nothing here reaches a network, loads WalletConnect's library or signs with
+// a key that was not made inside this check: the company's key is 32 random
+// bytes made at the start of the run and written to a temporary file outside
+// the repository, and the only other keys used are the ones the repository
+// publishes as test material (to prove they are refused). The submitter talks
+// to a stand-in node (stand-ins/sending-node.mjs) through its real node
+// connection (shop/sepolia-sending-node.mjs); the stand-in node reads every
+// signed transaction back with stand-ins/raw-transaction.mjs, whose reading
+// the engine's own encoder and signer recovery confirm.
+//
+// What it proves:
+//  - A whole Path 2 purchase settles through the real submitter: the signed
+//    transaction is read back field by field (chain id, nonce, fees, gas
+//    limit with its margin, target, value, data, signer) and the shop's
+//    receipt check passes.
+//  - Every refusal comes with a sentence and before anything is signed or
+//    sent; the fee cap is checked at its bound; the number of submissions is
+//    limited; a broadcast whose outcome is unknown is sent exactly once and
+//    never again; a transaction included but failed, and receipts that do
+//    not show the payment, are refused by the shop.
+//  - Every rule of the key file, in a child process, with the generated key
+//    searched for in all of its output; the expected address; the published
+//    test keys.
+//  - The node connection's method list; only the submitter loads it; a run
+//    without --settle loads no file of the submitter; the stand-in runs cannot
+//    settle for real; the dry run; Path 2's time limit option.
+//
+// Run from the repository root after `npm run build`:
+//   node demo/agent-purchase/checks/check-agent-settlement.mjs
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { randomBytes as nodeRandomBytes } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { HDKey } from '@scure/bip32';
+import { mnemonicToSeedSync } from '@scure/bip39';
+import { createAgentBody } from '../agent/body.mjs';
+import { createScriptedBrain } from '../agent/brains/scripted.mjs';
+import { runAgent } from '../agent/loop.mjs';
+import { X402_TIME_LIMIT, parseX402TimeLimit } from '../agent/walletconnect-options.mjs';
+import {
+  ERC3009_TRANSFER_WITH_AUTHORIZATION_BYTES_SELECTOR,
+  X402_PAYMENT_REQUIRED_HEADER,
+  X402_PAYMENT_SIGNATURE_HEADER,
+  decodeX402Header,
+  decodeX402SettlementCall,
+  evmAccountFromPrivateKey,
+  parseX402PaymentPayload,
+  toBytes,
+  toHex,
+  x402SettlementCall,
+} from '../engine.mjs';
+import { READ_METHODS, createReadOnlyNode } from '../shop/sepolia-node.mjs';
+import { SENDING_METHODS, SUBMISSION_METHODS, createSendingNode } from '../shop/sepolia-sending-node.mjs';
+import {
+  DEFAULT_FEE_CAP_WEI,
+  GAS_MARGIN_PERCENT,
+  MAX_FEE_CAP_WEI,
+  MAX_SETTLEMENTS,
+  MIN_WINDOW_LEFT_SECONDS,
+  PUBLISHED_TEST_KEYS,
+  SECRETS_FOLDER,
+  checkCompanyKeyFile,
+  createSettlementSubmitter,
+  keyFileLocationProblem,
+  parseFeeCap,
+  parseMaxSettlements,
+} from '../shop/settlement-submitter.mjs';
+import { labelAddress } from '../stand-ins/chain.mjs';
+import { createStandInSendingNode } from '../stand-ins/sending-node.mjs';
+import { createStandInWalletConnectClient } from '../stand-ins/walletconnect-client.mjs';
+import { STAND_IN_PAYEE, createStandInWorld, manualClock } from '../stand-ins/world.mjs';
+import { runWithWalletConnect } from '../walletconnect-run.mjs';
+import { authorizationHeaders, createCounter, http, startOrder } from './harness.mjs';
+
+const { check, section, finish } = createCounter('check-agent-settlement');
+const FOLDER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = path.resolve(FOLDER, '../..');
+const worlds = [];
+const temporary = [];
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const GWEI = 1_000_000_000n;
+
+// The company's key for these checks: 32 random bytes made now, never written
+// anywhere but a temporary file outside the repository.
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-purchase-settle-'));
+temporary.push(dir);
+let companyKey;
+let companyAddress;
+for (;;) {
+  companyKey = new Uint8Array(nodeRandomBytes(32));
+  try {
+    companyAddress = evmAccountFromPrivateKey(companyKey, 'check').address;
+    break;
+  } catch {
+    // Not a valid key (zero, or not below the curve's order): draw again.
+  }
+}
+const KEY_HEX = toHex(companyKey).slice(2); // 64 hex digits, lower case
+const keyFile = path.join(dir, 'company-key');
+function writeKeyFile(file, text, mode = 0o600) {
+  fs.writeFileSync(file, text, { mode });
+  fs.chmodSync(file, mode);
+  return file;
+}
+writeKeyFile(keyFile, `0x${KEY_HEX}\n`);
+
+/** True when `text` holds the generated key in any form: with or without 0x, in any case, or as any 64-hex run equal to it. */
+function leaksKey(text) {
+  const lower = String(text).toLowerCase();
+  if (lower.includes(KEY_HEX)) return true;
+  for (const run of lower.match(/[0-9a-f]{64,}/g) ?? []) if (run.includes(KEY_HEX)) return true;
+  return false;
+}
+
+/**
+ * A stand-in world whose shop settles Path 2 with the REAL submitter, which
+ * talks to a stand-in node over its real connection. Answers the world with
+ * `node` (the stand-in node) and `events` (the submitter's onEvent lines).
+ */
+async function settlingWorld({ behaviour = {}, submitter = {}, shopOptions = {} } = {}) {
+  const clock = manualClock();
+  const events = [];
+  let node = null;
+  const w = await createStandInWorld({
+    clock,
+    shopOptions,
+    makeSubmitter: async (chain) => {
+      node = createStandInSendingNode({ chain, behaviour });
+      return createSettlementSubmitter({
+        nodeUrl: node.url,
+        keyFile,
+        expectedAddress: companyAddress,
+        token: chain.token,
+        payee: STAND_IN_PAYEE,
+        clock,
+        repositoryRoot: ROOT,
+        fetchImpl: node.fetchImpl,
+        broadcastTimeoutMs: 200,
+        onEvent: (text) => events.push(text),
+        ...submitter,
+      });
+    },
+  });
+  worlds.push(w);
+  return Object.assign(w, { node, events });
+}
+
+/** Scout buys one tennis ball by Path 2 against the world's shop. */
+async function buyByPath2(w) {
+  const body = createAgentBody({ shopUrl: w.url, wallet: w.wallet, clock: w.clock, statusPolls: { attempts: 5, intervalMs: 0 } });
+  const run = await runAgent({ body, brain: createScriptedBrain({ itemId: 'tennis-ball', path: 2 }), task: 'Buy 1 x tennis-ball by path 2.' });
+  const started = run.history.find((h) => h.tool === 'start_purchase' && h.outcome.ok)?.outcome.result.order_id;
+  const order = started ? w.shop.orders().find((o) => o.order_id === started) : null;
+  return { run, order, completed: run.history.some((h) => h.tool === 'read_receipt' && h.outcome.ok) };
+}
+
+/** A settlement call the stand-in wallet really signed, made without the shop (the harness's authorisation). */
+async function signedCall(w, nonceByte) {
+  const { answer } = await startOrder(w, 'tennis-ball', 1, 2);
+  const headers = await authorizationHeaders(w, answer, nonceByte);
+  const payload = parseX402PaymentPayload(decodeX402Header(headers[X402_PAYMENT_SIGNATURE_HEADER], X402_PAYMENT_SIGNATURE_HEADER));
+  const call = x402SettlementCall(w.chain.token, payload.payload.authorization, toBytes(payload.payload.signature));
+  return { to: call.to, data: toHex(call.data), value: '0x0' };
+}
+
+/** A settlement call with a made-up signature (refused by the token; enough for the refusals before the gas estimate). */
+function madeUpCall(w, changes = {}) {
+  const now = w.clock();
+  const authorization = {
+    from: w.wallet.account,
+    to: STAND_IN_PAYEE,
+    value: '1000',
+    validAfter: String(now - 30),
+    validBefore: String(now + 300),
+    nonce: '0x' + '11'.repeat(32),
+    ...changes,
+  };
+  const call = x402SettlementCall(w.chain.token, authorization, new Uint8Array(65).fill(1));
+  return { to: call.to, data: toHex(call.data), value: '0x0' };
+}
+
+/** Calls submit and answers the error it threw, or null. */
+async function submitError(submitter, call) {
+  try {
+    await submitter.submit(call);
+    return null;
+  } catch (error) {
+    return error;
+  }
+}
+
+const REFUSED_START = 'The company did not submit the settlement: ';
+const REFUSED_END = '. Nothing was signed or sent.';
+
+try {
+  // -------------------------------------------------------------------------
+  section('A whole Path 2 purchase, settled by the real submitter (stand-in node, generated key)');
+  {
+    const w = await settlingWorld();
+    const before = w.chain.balanceOf(STAND_IN_PAYEE);
+    const { run, order, completed } = await buyByPath2(w);
+    check('Scout completes the purchase: the authorisation is signed, handed in, settled and the receipt read', completed && run.done, run.message);
+    check('the shop says the order is settled (state "receipt issued")', order?.state === 'receipt issued', JSON.stringify(order));
+    check('exactly one raw transaction reached the node', w.node.raws.length === 1, String(w.node.raws.length));
+    const [read] = w.node.decoded;
+    const tx = read?.tx;
+    // The engine's own suggestion of fees: twice the base fee plus the priority fee (rpc.ts, NodeClient.suggestFees).
+    const expectedMaxFee = 2n * w.node.settings.baseFeePerGas + w.node.settings.priorityFeePerGas;
+    const expectedGasLimit = (w.node.settings.gasEstimate * (100n + GAS_MARGIN_PERCENT) + 99n) / 100n;
+    check(
+      'read back (stand-ins/raw-transaction.mjs, confirmed by the engine\'s serializeSignedEip1559 and recoverEip1559Signer): an EIP-1559 transaction for chain 11155111',
+      tx?.chainId === 11155111n,
+      String(tx?.chainId),
+    );
+    check('  signed by the company\'s account (the address derived from the generated key)', read?.sender === companyAddress, `${read?.sender} ${companyAddress}`);
+    check('  nonce: the node\'s pending transaction count for the company\'s account', tx?.nonce === w.node.settings.startNonce, String(tx?.nonce));
+    check('  to: the run\'s token; value: 0; no access list', tx?.to === w.chain.token && tx?.value === 0n && read.accessList.length === 0);
+    check(
+      `  gas limit: the node's estimate ${w.node.settings.gasEstimate} plus ${GAS_MARGIN_PERCENT}%, rounded up (${expectedGasLimit})`,
+      tx?.gasLimit === expectedGasLimit && expectedGasLimit === 112_500n,
+      String(tx?.gasLimit),
+    );
+    check(
+      '  fees as the app\'s send path sets them: priority fee from the node, maximum fee twice the base fee plus the priority fee',
+      tx?.maxPriorityFeePerGas === w.node.settings.priorityFeePerGas && tx?.maxFeePerGas === expectedMaxFee,
+      `${tx?.maxPriorityFeePerGas} ${tx?.maxFeePerGas}`,
+    );
+    const contents = tx ? decodeX402SettlementCall(tx.data) : null;
+    const again = contents ? x402SettlementCall(w.chain.token, contents.authorization, contents.signature) : null;
+    check(
+      '  data: the engine\'s settlement call (transferWithAuthorization with bytes signature), byte for byte',
+      !!again && toHex(again.data) === toHex(tx.data) && toHex(tx.data.slice(0, 4)) === ERC3009_TRANSFER_WITH_AUTHORIZATION_BYTES_SELECTOR,
+    );
+    check(
+      '  the authorisation inside: from the wallet\'s account to the payee, for the order\'s amount',
+      contents?.authorization.from === w.wallet.account && contents?.authorization.to === STAND_IN_PAYEE && contents?.authorization.value === order?.amount,
+      JSON.stringify(contents?.authorization),
+    );
+    check('  the worst-case fee was within the default cap of 0.002 test ETH', expectedGasLimit * expectedMaxFee <= DEFAULT_FEE_CAP_WEI);
+    check('the transaction the shop waited for is the one signed (its hash, computed from the signed bytes)', order?.transaction === read?.hash, `${order?.transaction} ${read?.hash}`);
+    check('the shop\'s receipt check passed against the stand-in chain, and the payee received the amount', w.chain.balanceOf(STAND_IN_PAYEE) - before === BigInt(order?.amount ?? -1));
+    const estimate = w.node.requests.find((r) => r.method === 'eth_estimateGas');
+    check(
+      'the gas estimate was asked for this exact call, from the company\'s account',
+      same(estimate?.params, [{ from: companyAddress, to: w.chain.token, value: '0x0', data: toHex(tx.data) }]),
+      JSON.stringify(estimate?.params),
+    );
+    check(
+      'the node was asked, in order: the chain and the balance when the submitter was made; then the chain, the estimate, the base fee, the priority fee, the pending nonce, the balance and one broadcast',
+      same(w.node.methods, [
+        'eth_chainId',
+        'eth_getBalance',
+        'eth_chainId',
+        'eth_estimateGas',
+        'eth_getBlockByNumber',
+        'eth_maxPriorityFeePerGas',
+        'eth_getTransactionCount',
+        'eth_getBalance',
+        'eth_sendRawTransaction',
+      ]),
+      w.node.methods.join(', '),
+    );
+    check('every method sent is on the connection\'s list', w.node.methods.every((m) => SENDING_METHODS.includes(m)));
+    check('the submitter told what it signed, with the hash and the fee limits', w.events.some((e) => e.startsWith(`Signed settlement transaction ${read?.hash} from ${companyAddress}: nonce 7, gas limit 112500`)), w.events.join('\n'));
+    check('the submitter\'s record: one transaction, accepted by the node', same(w.submitter.transactions.map((t) => t.outcome), ['accepted by the node']) && w.submitter.submissions === 1);
+    const everything = [run.message, ...w.events, ...w.shop.orders().flatMap((o) => o.history.map((h) => h.text)), JSON.stringify(w.node.requests.filter((r) => r.method !== 'eth_sendRawTransaction'))].join('\n');
+    check('the key appears nowhere in what the run told or asked (the raw transaction aside, which holds only a signature)', !leaksKey(everything) && !leaksKey(w.node.raws.join('')));
+  }
+
+  // -------------------------------------------------------------------------
+  section('Refusals before anything is signed or sent');
+  {
+    const w = await settlingWorld();
+    const sub = w.submitter;
+    const cases = [
+      ['a call to another address', { ...madeUpCall(w), to: labelAddress('another contract') }, /^the call is not to the token 0x[0-9a-fA-F]{40} this run was given$/],
+      ['a call that sends a value', { ...madeUpCall(w), value: '0x1' }, /^the call sends a value; a settlement sends none$/],
+      ['a call without data', { ...madeUpCall(w), data: '0x' }, /^the call has no data in 0x-hex$/],
+      ['a call to another function', { ...madeUpCall(w), data: '0xa9059cbb' + '00'.repeat(64) }, /^The call is not transferWithAuthorization\(address,address,uint256,uint256,uint256,bytes32,bytes\)$/],
+      ['a call with one byte too many', { ...madeUpCall(w), data: madeUpCall(w).data + '00' }, /not in the exact layout/],
+      ['an authorisation that pays someone else', madeUpCall(w, { to: labelAddress('someone else') }), /^the authorisation pays 0x[0-9a-fA-F]{40}, not the company's payee /],
+      ['an authorisation not valid yet', madeUpCall(w, { validAfter: String(w.clock() + 10) }), /^the authorisation is not valid yet$/],
+      [
+        `an authorisation with less than ${MIN_WINDOW_LEFT_SECONDS} seconds left`,
+        madeUpCall(w, { validBefore: String(w.clock() + MIN_WINDOW_LEFT_SECONDS - 1) }),
+        /less than 60 seconds from now\. A transaction included after that would fail at the token and still cost its fee$/,
+      ],
+      ['a call the token would refuse (its gas estimate fails)', madeUpCall(w), /^the node's gas estimate for the settlement failed \(RPC error 3: execution reverted: invalid signature \(eth_estimateGas\)\)$/],
+    ];
+    for (const [what, call, expected] of cases) {
+      const error = await submitError(sub, call);
+      const message = String(error?.message ?? '');
+      const reason = message.startsWith(REFUSED_START) && message.endsWith(REFUSED_END) ? message.slice(REFUSED_START.length, -REFUSED_END.length) : null;
+      check(`${what}: refused with a sentence, outcome "refused"`, error?.settlementOutcome === 'refused' && reason !== null && expected.test(reason), message);
+    }
+    check('  none of them was signed or sent: no raw transaction, no record, no submission counted', w.node.raws.length === 0 && sub.transactions.length === 0 && sub.submissions === 0);
+
+    w.node.settings.chainIdHex = '0x1';
+    const estimatesBefore = w.node.methods.filter((m) => m === 'eth_estimateGas').length;
+    const wrongChain = await submitError(sub, await signedCall(w, 21));
+    check(
+      'a node that now serves another chain: refused before the estimate, nothing signed or sent',
+      wrongChain?.message === `${REFUSED_START}the node now serves chain 1, not Ethereum Sepolia (11155111)${REFUSED_END}` &&
+        w.node.methods.filter((m) => m === 'eth_estimateGas').length === estimatesBefore &&
+        w.node.raws.length === 0,
+      wrongChain?.message,
+    );
+    w.node.settings.chainIdHex = '0xaa36a7';
+
+    // The fee cap: 112,500 gas at (2 x base fee + 0.1 gwei).
+    w.node.settings.baseFeePerGas = 20n * GWEI;
+    const high = await submitError(sub, await signedCall(w, 22));
+    check(
+      'a worst-case fee above the cap: refused, with the fee, the gas limit, the fee per gas and the cap',
+      high?.message ===
+        `${REFUSED_START}its worst-case fee is 0.00451125 test ETH (a gas limit of 112500 at most 40100000000 wei per gas), above the cap of 0.002 test ETH${REFUSED_END}`,
+      high?.message,
+    );
+    check('  nothing was signed or sent', w.node.raws.length === 0 && sub.transactions.length === 0);
+
+    w.node.settings.baseFeePerGas = 1n * GWEI;
+    w.node.settings.balanceWei = 10n ** 14n;
+    const poor = await submitError(sub, await signedCall(w, 23));
+    check(
+      'a company account that cannot pay the worst-case fee: refused, with its balance',
+      poor?.message === `${REFUSED_START}the company's account ${companyAddress} holds 0.0001 test ETH, less than the worst-case fee of 0.00023625 test ETH${REFUSED_END}`,
+      poor?.message,
+    );
+    check('  nothing was signed or sent', w.node.raws.length === 0 && sub.transactions.length === 0);
+  }
+  {
+    // The cap at its bound: a worst-case fee exactly at the cap passes, one wei above is refused.
+    const worst = 112_500n * 2_100_000_000n;
+    const at = await settlingWorld({ submitter: { feeCapWei: worst } });
+    const passed = await submitError(at.submitter, await signedCall(at, 31));
+    check('a worst-case fee exactly at the cap is accepted and sent', passed === null && at.node.raws.length === 1, passed?.message);
+    const below = await settlingWorld({ submitter: { feeCapWei: worst - 1n } });
+    const refusedAbove = await submitError(below.submitter, await signedCall(below, 32));
+    check('  one wei more than the cap is refused, nothing sent', refusedAbove?.settlementOutcome === 'refused' && /above the cap/.test(refusedAbove.message) && below.node.raws.length === 0);
+    check('the cap option: 0.002 by default, at most 0.01 test ETH', DEFAULT_FEE_CAP_WEI === 2n * 10n ** 15n && MAX_FEE_CAP_WEI === 10n ** 16n);
+    check(
+      '  --fee-cap reads 0.01 and refuses 0.010000000000000001, 0, -1, 1e-3 and words',
+      parseFeeCap('0.01').ok &&
+        parseFeeCap('0.01').wei === MAX_FEE_CAP_WEI &&
+        parseFeeCap('0.0005').wei === 5n * 10n ** 14n &&
+        !parseFeeCap('0.010000000000000001').ok &&
+        /at most 0\.01 test ETH/.test(parseFeeCap('0.010000000000000001').reason) &&
+        !parseFeeCap('0').ok &&
+        !parseFeeCap('-1').ok &&
+        !parseFeeCap('1e-3').ok &&
+        !parseFeeCap('lots').ok,
+    );
+    let thrown = null;
+    try {
+      await createSettlementSubmitter({ nodeUrl: 'https://x.invalid/', keyFile, expectedAddress: companyAddress, token: labelAddress('t'), payee: STAND_IN_PAYEE, feeCapWei: MAX_FEE_CAP_WEI + 1n });
+    } catch (error) {
+      thrown = error;
+    }
+    check('  a submitter made with a cap above the bound is refused before the key file is read or any node is asked', /The fee cap must be more than 0 and at most 0\.01 test ETH\./.test(thrown?.message ?? ''));
+  }
+  {
+    // The number of submissions.
+    check('at most 2 settlements in a run, by default and as the bound; --max-settlements reads 1 and 2 only', MAX_SETTLEMENTS === 2 && parseMaxSettlements('1').count === 1 && parseMaxSettlements('2').count === 2 && !parseMaxSettlements('3').ok && !parseMaxSettlements('0').ok && !parseMaxSettlements('1.5').ok);
+    const one = await settlingWorld({ submitter: { maxSubmissions: 1 } });
+    const first = await submitError(one.submitter, await signedCall(one, 41));
+    const second = await submitError(one.submitter, await signedCall(one, 42));
+    check(
+      'with --max-settlements 1, the second settlement is refused with a sentence and nothing more is sent',
+      first === null && second?.message === `${REFUSED_START}this run has already submitted 1 settlement(s), the most it may (1)${REFUSED_END}` && one.node.raws.length === 1,
+      second?.message,
+    );
+    const two = await settlingWorld();
+    await submitError(two.submitter, await signedCall(two, 43));
+    await submitError(two.submitter, await signedCall(two, 44));
+    const third = await submitError(two.submitter, await signedCall(two, 45));
+    check('by default the third is refused, after two were sent', /already submitted 2 settlement\(s\), the most it may \(2\)/.test(third?.message) && two.node.raws.length === 2, third?.message);
+    const decodedNonces = two.node.decoded.map((d) => d.tx.nonce);
+    check('  the two transactions used consecutive nonces from the pending count', same(decodedNonces.map(String), ['7', '8']), decodedNonces.join(', '));
+
+    // One at a time: a second submit while the first is under way, and a
+    // second while the first is not included yet.
+    const busy = await settlingWorld();
+    const callA = await signedCall(busy, 51);
+    const callB = await signedCall(busy, 52);
+    const running = submitError(busy.submitter, callA);
+    const atOnce = await submitError(busy.submitter, callB);
+    await running;
+    check('a second settlement while the first is being submitted is refused (one transaction at a time)', /another settlement is being submitted/.test(atOnce?.message) && busy.node.raws.length === 1, atOnce?.message);
+    const waiting = await settlingWorld({ behaviour: { include: () => {} } });
+    await submitError(waiting.submitter, await signedCall(waiting, 53));
+    const behind = await submitError(waiting.submitter, await signedCall(waiting, 54));
+    check(
+      'a second settlement while the first is not included yet is refused, nothing more sent',
+      /the company's previous settlement transaction 0x[0-9a-f]{64} is not included yet/.test(behind?.message) && waiting.node.raws.length === 1,
+      behind?.message,
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  section('The broadcast: sent once, whatever its outcome');
+  {
+    for (const [mode, clause, included] of [
+      ['answer lost, not received', 'gave no usable answer to eth_sendRawTransaction (the connection failed)', false],
+      ['no answer', 'gave no usable answer to eth_sendRawTransaction (no answer within 0 seconds)', false],
+      ['server error', 'answered eth_sendRawTransaction with HTTP 502, a server error after which the transaction may still have been passed on', false],
+      ['answer lost, included', 'gave no usable answer to eth_sendRawTransaction (the connection failed)', true],
+    ]) {
+      const w = await settlingWorld({ behaviour: { broadcast: mode } });
+      const { order, completed } = await buyByPath2(w);
+      const hash = w.node.decoded[0]?.hash;
+      check(
+        `"${mode}": the outcome is unknown; the shop is told the hash and looks for it`,
+        w.node.raws.length === 1 && order?.transaction === hash && w.submitter.transactions[0]?.outcome === 'unknown' &&
+          order.history.some((h) => h.text.includes(`The company's settlement transaction ${hash} was handed to the node, but the node at sepolia.node.stand-in.invalid ${clause}, so whether the network received it is unknown.`)),
+        JSON.stringify(order?.history.map((h) => h.text)),
+      );
+      if (included) {
+        check('  the transaction had in fact been included: the shop found it by its hash and the purchase completed', completed && order.state === 'receipt issued');
+      } else {
+        check(
+          '  it was not found: the order stays open ("settling") with a sentence that nothing will be sent again',
+          !completed && order?.state === 'settling' && w.shop.orders().length === 1,
+          `${order?.state}`,
+        );
+        await sleep(250);
+        await http(`${w.url}/orders/${order.order_id}`);
+        const later = await submitError(w.submitter, await signedCall(w, 61));
+        check(
+          '  after waiting, still exactly one raw transaction; a further settlement in this run is refused without signing',
+          w.node.raws.length === 1 && later?.settlementOutcome === 'refused' && /the outcome of the earlier settlement transaction 0x[0-9a-f]{64} is unknown, so this run signs and sends nothing more/.test(later.message) && w.submitter.transactions.length === 1,
+          later?.message,
+        );
+      }
+      check('  the node\'s address and its key part appear in none of it', !JSON.stringify(order).includes('StandInKey') && !JSON.stringify(order).includes('/v3/'));
+    }
+    {
+      const w = await settlingWorld({ behaviour: { broadcast: 'wrong hash' } });
+      const { order, completed } = await buyByPath2(w);
+      check(
+        'an answer with another hash: the outcome is treated as unknown, and the shop looks for the hash it computed (found: completed)',
+        w.node.raws.length === 1 && w.submitter.transactions[0]?.outcome === 'unknown' && completed && order?.transaction === w.node.decoded[0].hash,
+      );
+    }
+    {
+      const w = await settlingWorld({ behaviour: { broadcast: 'rpc error' } });
+      const { order, completed } = await buyByPath2(w);
+      const hash = w.node.decoded[0]?.hash;
+      check(
+        'a refusal by the node (a JSON-RPC error): the order is refused with the node\'s reason; the transaction is not sent again',
+        !completed && order?.state === 'refused' && order.reason === `The node at sepolia.node.stand-in.invalid refused the company's settlement transaction ${hash}: RPC error -32000: nonce too low (eth_sendRawTransaction) It is not sent again.` && w.node.raws.length === 1,
+        order?.reason,
+      );
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  section('What the shop believes: the chain only');
+  {
+    const failed = await settlingWorld({ behaviour: { include: (chain, { sender, call, hash }) => chain.mine({ from: sender, to: call.to, status: false, logs: [], hash }) } });
+    const r = await buyByPath2(failed);
+    check(
+      'included but failed (status 0): the order is refused, "reverted; no payment was taken", nothing more sent',
+      !r.completed && r.order?.state === 'refused' && r.order.reason.endsWith('reverted; no payment was taken.') && failed.node.raws.length === 1,
+      r.order?.reason,
+    );
+
+    /** A receipt the token did not write: success, with `logs` and `from` as given, the nonce marked used unless told not to. */
+    const oddReceipt = (shape) => (chain, { sender, call, hash }) => {
+      const { authorization } = decodeX402SettlementCall(toBytes(call.data));
+      const move = { from: authorization.from, to: authorization.to, value: BigInt(authorization.value) };
+      const logs = shape.logs ? shape.logs(chain, move) : [chain.transferLog(move)];
+      if (shape.markUsed !== false) chain.usedNonces.add(`${authorization.from}:${authorization.nonce}`.toLowerCase());
+      chain.mine({ from: shape.from ?? sender, to: shape.to ?? call.to, status: true, logs, hash });
+    };
+    for (const [what, shape, reason] of [
+      ['no Transfer at all', { logs: () => [] }, 'holds no Transfer of exactly the amount, of the token, from the payer to the payee.'],
+      ['a Transfer of another amount', { logs: (chain, m) => [chain.transferLog({ ...m, value: m.value + 1n })] }, 'holds no Transfer of exactly the amount'],
+      ['a Transfer from another payer', { logs: (chain, m) => [chain.transferLog({ ...m, from: labelAddress('another payer') })] }, 'holds no Transfer of exactly the amount'],
+      ['a Transfer to another payee', { logs: (chain, m) => [chain.transferLog({ ...m, to: labelAddress('another payee') })] }, 'holds no Transfer of exactly the amount'],
+      ['a Transfer written by another contract', { logs: (chain, m) => [{ ...chain.transferLog(m), address: labelAddress('another token') }] }, 'holds no Transfer of exactly the amount'],
+      ['the right Transfer, but the token does not report the authorisation as used', { markUsed: false }, 'The token does not report the authorization as used'],
+      ['the right Transfer, from another sender', { from: labelAddress('another sender') }, "was not sent by the merchant's submitter."],
+      ['the right Transfer, in a transaction to another contract', { to: labelAddress('another contract') }, 'did not call the token.'],
+    ]) {
+      const w = await settlingWorld({ behaviour: { include: oddReceipt(shape) } });
+      const { order, completed } = await buyByPath2(w);
+      check(
+        `a receipt with ${what}: the order is refused with the receipt check's sentence`,
+        !completed && order?.state === 'refused' && order.reason.startsWith(`The settlement transaction ${order.transaction} did not pay`) && order.reason.includes(reason) && w.node.raws.length === 1,
+        order?.reason,
+      );
+    }
+    const good = await settlingWorld({ behaviour: { include: oddReceipt({}) } });
+    const g = await buyByPath2(good);
+    check('  (the same stand-in receipt with nothing changed passes, so each refusal above is the change alone)', g.completed && g.order?.state === 'receipt issued');
+  }
+
+  // -------------------------------------------------------------------------
+  section('The key file (child processes, the generated key searched for in all output)');
+  {
+    const nodeFile = writeKeyFile(path.join(dir, 'node-url'), 'https://sepolia.node.stand-in.invalid/v3/StandInKeyStandInKey\n');
+    const traceFile = path.join(dir, 'trace.log');
+    const hook = path.join(dir, 'trace-hook.mjs');
+    // A load hook that writes every module the child resolves to a file, so
+    // that a check can see what run.mjs loaded before it stopped.
+    fs.writeFileSync(
+      hook,
+      [
+        "import { registerHooks } from 'node:module';",
+        "import fs from 'node:fs';",
+        `const log = ${JSON.stringify(traceFile)};`,
+        'registerHooks({ resolve(specifier, context, next) { const r = next(specifier, context); fs.appendFileSync(log, specifier + " -> " + r.url + "\\n"); return r; } });',
+        '',
+      ].join('\n'),
+    );
+    const runCli = (args) => {
+      fs.rmSync(traceFile, { force: true });
+      const child = spawnSync(process.execPath, ['--import', pathToFileURL(hook).href, path.join(FOLDER, 'run.mjs'), ...args], { cwd: ROOT, encoding: 'utf8', timeout: 120_000 });
+      const trace = fs.existsSync(traceFile) ? fs.readFileSync(traceFile, 'utf8') : '';
+      return { ...child, trace, all: `${child.stdout}\n${child.stderr}` };
+    };
+    const token = labelAddress('token for the command line');
+    const base = ['--wallet', 'walletconnect', '--path', '2', '--node-url-file', nodeFile, '--token', token, '--payee', STAND_IN_PAYEE, '--wc-project-id', 'f'.repeat(32)];
+    const settle = (file, extra = []) => [...base, '--settle', '--company-key-file', file, '--company-address', companyAddress, ...extra, '--dry-run'];
+    const loaded = (r, name) => r.trace.split('\n').some((line) => line.endsWith(`/${name}`));
+    const contactedNothing = (r) => !loaded(r, 'sepolia-sending-node.mjs') && !loaded(r, 'walletconnect-client.mjs') && !r.trace.includes(['@walletconnect', 'sign-client'].join('/'));
+
+    const good = runCli(settle(keyFile));
+    const lines = good.stdout.split('\n');
+    check('a dry run with --settle and a good key file: exit 0', good.status === 0, good.all);
+    check(
+      '  the banner says, before anything is contacted, that the run SENDS A REAL TRANSACTION from the company\'s account (the derived address), who pays the fee and up to what, and that test USDC then moves',
+      lines[0] === 'THIS RUN USES THE REAL WALLET AND A REAL TEST NETWORK (Ethereum Sepolia).' &&
+        good.stdout.includes(`  - THIS RUN SENDS A REAL TRANSACTION on Ethereum Sepolia from the company's account ${companyAddress}, to settle Path 2.`) &&
+        good.stdout.includes('    The company pays that transaction\'s fee from its test ETH: at most 0.002 test ETH per settlement, at most 2 settlement(s).') &&
+        good.stdout.includes(`    Then the test USDC of the purchase moves from the user's smart account to the payee ${STAND_IN_PAYEE}.`) &&
+        !good.stdout.includes('There is no settlement submitter.'),
+      good.stdout,
+    );
+    check(
+      '  it stops with the dry-run lines: the key belongs to the named account, nothing was signed, nothing contacted',
+      good.stdout.includes(`Dry run: the key file holds the key of ${companyAddress}, the account named with --company-address. Nothing was signed.`) &&
+        good.stdout.includes("Dry run: the options are complete. Nothing was contacted, and WalletConnect's library was not loaded."),
+      good.stdout,
+    );
+    check('  it loaded the submitter\'s file to check the key, but not its node connection nor anything of WalletConnect', loaded(good, 'settlement-submitter.mjs') && contactedNothing(good), good.trace);
+    check('  the key appears nowhere in its output (with or without 0x, in any case, as any 64-hex run)', !leaksKey(good.all));
+    const capped = runCli(settle(keyFile, ['--fee-cap', '0.0015', '--max-settlements', '1', '--x402-time-limit', '240']));
+    check(
+      '  --fee-cap, --max-settlements and --x402-time-limit appear in the banner as given',
+      capped.status === 0 && capped.stdout.includes('at most 0.0015 test ETH per settlement, at most 1 settlement(s).') && capped.stdout.includes("Path 2's signed authorisation is valid for 240 seconds"),
+      capped.all,
+    );
+
+    const bad = [];
+    const variant = (name, text, mode = 0o600) => writeKeyFile(path.join(dir, name), text, mode);
+    const linked = path.join(dir, 'linked-key');
+    fs.symlinkSync(keyFile, linked);
+    const folder = path.join(dir, 'a-folder');
+    fs.mkdirSync(folder);
+    bad.push(
+      ['a file that does not exist', path.join(dir, 'missing'), /^there is no file .*missing$/],
+      ['a symbolic link to the key file', linked, /is a symbolic link; name the key file itself/],
+      ['a folder', folder, /is not a regular file$/],
+      ['a file the group may read (640)', variant('group-read', `0x${KEY_HEX}\n`, 0o640), /can be read or changed by other users of this Mac \(its permissions are 640\)\. Make it readable by its owner only, then run again: chmod 600 /],
+      ['a file others may read (604)', variant('others-read', `0x${KEY_HEX}\n`, 0o604), /its permissions are 604\)\. Make it readable by its owner only, then run again: chmod 600 /],
+      ['a file the group may change (620)', variant('group-write', `0x${KEY_HEX}\n`, 0o620), /its permissions are 620\)/],
+      ['the key without 0x', variant('no-prefix', `${KEY_HEX}\n`), /must hold exactly one line: 0x and 64 hex digits \(its content is not shown\)$/],
+      ['the key with 0X', variant('upper-prefix', `0X${KEY_HEX}\n`), /must hold exactly one line/],
+      ['63 hex digits', variant('short', `0x${KEY_HEX.slice(1)}\n`), /must hold exactly one line/],
+      ['65 hex digits', variant('long', `0x${KEY_HEX}0\n`), /must hold exactly one line/],
+      ['a second line', variant('two-lines', `0x${KEY_HEX}\nmore\n`), /must hold exactly one line/],
+      ['two line endings', variant('blank-line', `0x${KEY_HEX}\n\n`), /must hold exactly one line/],
+      ['a space after the key', variant('space', `0x${KEY_HEX} \n`), /must hold exactly one line/],
+      ['a letter that is not hex', variant('not-hex', `0x${KEY_HEX.slice(0, 63)}g\n`), /must hold exactly one line/],
+      ['an empty file', variant('empty', ''), /must hold exactly one line/],
+      ['a file larger than one key', variant('large', `0x${KEY_HEX}\n`.repeat(3)), /is larger than one key/],
+      ['the key zero', variant('zero', `0x${'0'.repeat(64)}\n`), /does not hold a usable private key/],
+      ['a key not below the curve\'s order', variant('too-big', `0x${'f'.repeat(64)}\n`), /does not hold a usable private key/],
+    );
+    for (const [what, file, expected] of bad) {
+      const r = runCli(settle(file));
+      const reason = r.stderr.startsWith('Not started: --company-key-file: ') ? r.stderr.trim().slice('Not started: --company-key-file: '.length).replace(/\.$/, '') : '';
+      check(
+        `${what}: refused with exit code 2 before the banner, with a sentence; nothing contacted; the key in no output`,
+        r.status === 2 && r.stdout === '' && expected.test(reason) && contactedNothing(r) && !leaksKey(r.all),
+        `${r.status} ${r.all}`,
+      );
+    }
+    const crlf = runCli(settle(variant('crlf', `0x${KEY_HEX.toUpperCase()}\r\n`)));
+    check('one line ending as \\r\\n and upper-case hex digits are accepted (still the one key)', crlf.status === 0 && crlf.stdout.includes(companyAddress) && !leaksKey(crlf.all), crlf.all);
+    const noEnding = runCli(settle(variant('no-ending', `0x${KEY_HEX}`)));
+    check('  and so is the line without a line ending', noEnding.status === 0, noEnding.all);
+
+    const other = labelAddress('another company account');
+    const mismatch = runCli([...base, '--settle', '--company-key-file', keyFile, '--company-address', other, '--dry-run']);
+    check(
+      'an expected address the key does not belong to: refused, naming both accounts, nothing signed',
+      mismatch.status === 2 && mismatch.stdout === '' && mismatch.stderr.trim() === `Not started: --company-key-file: the key in ${keyFile} belongs to ${companyAddress}, not to ${other} named with --company-address. Nothing was signed.` && !leaksKey(mismatch.all),
+      mismatch.all,
+    );
+
+    // The keys the repository publishes: the secret scan's allowed list.
+    const scan = fs.readFileSync(path.join(ROOT, 'scripts', 'githooks', 'secret-scan.mjs'), 'utf8');
+    const listed = scan.match(/const ALLOWED_PRIVATE_KEYS = \{([\s\S]*?)\n\};/)?.[1] ?? '';
+    const allowed = [...listed.matchAll(/^\s*'([0-9a-f]{64})':/gm)].map((m) => m[1]);
+    check(
+      'the submitter\'s list of published test keys is exactly the secret scan\'s ALLOWED_PRIVATE_KEYS',
+      allowed.length > 0 && same([...allowed].sort(), [...PUBLISHED_TEST_KEYS].sort()),
+      `${allowed.length} in the scan`,
+    );
+    for (const [index, published] of PUBLISHED_TEST_KEYS.entries()) {
+      const file = variant(`published-${index}`, `0x${published}\n`);
+      const r = runCli([...base, '--settle', '--company-key-file', file, '--company-address', evmAccountFromPrivateKey(toBytes(`0x${published}`), 'check').address, '--dry-run']);
+      check(
+        `published test key ${index + 1}: refused, saying anyone can spend from its account`,
+        r.status === 2 && /holds a private key that this repository publishes as test material \(the secret scan's list of allowed keys\)\. Anyone can sign with it and spend from its account, so it must never pay the company's fees\.$/.test(r.stderr.trim()),
+        r.all,
+      );
+    }
+    // The public BIP-39 test phrase (the first English vector, all-zero entropy): its first account.
+    const phrase = [...Array(11).fill('abandon'), 'about'].join(' ');
+    const testNode = HDKey.fromMasterSeed(mnemonicToSeedSync(phrase)).derive("m/44'/60'/3'/0/0");
+    const testFile = variant('test-phrase', `0x${toHex(testNode.privateKey).slice(2)}\n`);
+    const testAddress = evmAccountFromPrivateKey(testNode.privateKey, 'check').address;
+    const fromPhrase = checkCompanyKeyFile(testFile, { expectedAddress: testAddress, repositoryRoot: ROOT });
+    check('the key of an account of the public BIP-39 test phrase (account 3) is refused for the same reason', !fromPhrase.ok && fromPhrase.reason.includes('an account of the public BIP-39 test phrase. Anyone can derive that key'), fromPhrase.reason);
+
+    // Where the file may lie (the secrets folder's name is the submitter's own constant).
+    const fakeRoot = path.join(dir, 'a-repository');
+    fs.mkdirSync(fakeRoot);
+    const inside = writeKeyFile(path.join(fakeRoot, 'company-key'), `0x${KEY_HEX}\n`);
+    const insideRepo = checkCompanyKeyFile(inside, { expectedAddress: companyAddress, repositoryRoot: fakeRoot });
+    check(
+      'a key file inside the repository (here a stand-in repository folder) is refused, naming the secrets folder as the one place inside it',
+      !insideRepo.ok && insideRepo.reason.includes('lies inside the repository, where it could be committed by mistake') && insideRepo.reason.includes(path.join(fakeRoot, SECRETS_FOLDER)) && !leaksKey(insideRepo.reason),
+      insideRepo.reason,
+    );
+    const linkedIn = path.join(dir, 'link-to-inside');
+    fs.symlinkSync(inside, linkedIn);
+    check('  a link from outside to a file inside is refused (links are refused)', !checkCompanyKeyFile(linkedIn, { expectedAddress: companyAddress, repositoryRoot: fakeRoot }).ok);
+    check(
+      '  by the path rule alone (no file read; the offline guard hides that folder\'s files from every check): allowed in the secrets folder at the root, refused in a folder of that name elsewhere, allowed outside',
+      keyFileLocationProblem(path.join(fakeRoot, SECRETS_FOLDER, 'company-key'), fakeRoot) === null &&
+        keyFileLocationProblem(path.join(fakeRoot, 'demo', SECRETS_FOLDER, 'company-key'), fakeRoot) !== null &&
+        keyFileLocationProblem(path.join(fakeRoot, SECRETS_FOLDER), fakeRoot) !== null &&
+        keyFileLocationProblem(path.join(dir, 'company-key'), fakeRoot) === null &&
+        keyFileLocationProblem(path.join(`${fakeRoot}-sibling`, 'company-key'), fakeRoot) === null,
+    );
+    const programFiles = [];
+    const walk = (d) => {
+      for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
+        if (entry.name === 'node_modules') continue;
+        const full = path.join(d, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else programFiles.push(full);
+      }
+    };
+    walk(FOLDER);
+    const naming = programFiles.filter((f) => fs.readFileSync(f, 'utf8').includes(['.dev', 'wallet'].join('-'))).map((f) => path.relative(FOLDER, f));
+    check('of the demonstration\'s files, only shop/settlement-submitter.mjs names the secrets folder', same(naming, [path.join('shop', 'settlement-submitter.mjs')]), naming.join(', '));
+    const source = fs.readFileSync(path.join(FOLDER, 'shop', 'settlement-submitter.mjs'), 'utf8');
+    check('  and it names it once', source.split(['.dev', 'wallet'].join('-')).length === 2);
+    check(
+      'the key is read from a file only: the submitter reads no environment variable and run.mjs passes the key file\'s name, never a key',
+      !/process\.env/.test(source) && !/process\.argv/.test(source) && !/--company-key[^-]/.test(fs.readFileSync(path.join(FOLDER, 'run.mjs'), 'utf8')),
+    );
+    for (const f of [keyFile]) check('  (the generated key file is still private to its owner: 600)', (fs.statSync(f).mode & 0o777) === 0o600);
+  }
+
+  // -------------------------------------------------------------------------
+  section('The switch: only --settle with the real wallet settles; everything else is as before');
+  {
+    const traceFile = path.join(dir, 'trace2.log');
+    const hook = path.join(dir, 'trace-hook2.mjs');
+    fs.writeFileSync(
+      hook,
+      [
+        "import { registerHooks } from 'node:module';",
+        "import fs from 'node:fs';",
+        `const log = ${JSON.stringify(traceFile)};`,
+        'registerHooks({ resolve(specifier, context, next) { const r = next(specifier, context); fs.appendFileSync(log, specifier + " -> " + r.url + "\\n"); return r; } });',
+        '',
+      ].join('\n'),
+    );
+    const runCli = (args) => {
+      fs.rmSync(traceFile, { force: true });
+      const child = spawnSync(process.execPath, ['--import', pathToFileURL(hook).href, path.join(FOLDER, 'run.mjs'), ...args], { cwd: ROOT, encoding: 'utf8', timeout: 120_000 });
+      const trace = fs.existsSync(traceFile) ? fs.readFileSync(traceFile, 'utf8') : '';
+      return { ...child, trace, all: `${child.stdout}\n${child.stderr}` };
+    };
+    const noSubmitterLoaded = (r) => !/settlement-submitter\.mjs|sepolia-sending-node\.mjs/.test(r.trace);
+    const nodeFile = path.join(dir, 'node-url');
+    const token = labelAddress('token for the command line');
+    const base = ['--wallet', 'walletconnect', '--path', '2', '--node-url-file', nodeFile, '--token', token, '--payee', STAND_IN_PAYEE, '--wc-project-id', 'f'.repeat(32)];
+
+    const plain = runCli([...base, '--dry-run']);
+    check(
+      'a real-wallet dry run without --settle: as before (Path 2 stops after the signature; no settlement submitter), and no file of the submitter is loaded',
+      plain.status === 0 &&
+        plain.stdout.includes('Path 2 stops after the wallet has signed: this run never submits a settlement') &&
+        plain.stdout.includes('There is no settlement submitter.') &&
+        !plain.stdout.includes('REAL TRANSACTION') &&
+        noSubmitterLoaded(plain) &&
+        plain.trace.includes('walletconnect-options.mjs'),
+      plain.trace,
+    );
+    check(`  it says Path 2's authorisation is valid for ${X402_TIME_LIMIT.defaultSeconds} seconds by default`, plain.stdout.includes(`Path 2's signed authorisation is valid for ${X402_TIME_LIMIT.defaultSeconds} seconds`), plain.stdout);
+
+    for (const [what, args, expected] of [
+      ['--settle with the stand-in wallet', ['--settle'], /--settle is for --wallet walletconnect only/],
+      ['--company-key-file with the stand-in wallet', ['--company-key-file', keyFile], /--company-key-file is for --wallet walletconnect only/],
+      ['--x402-time-limit with the stand-in wallet', ['--x402-time-limit', '300'], /--x402-time-limit is for --wallet walletconnect only/],
+      ['--company-key-file without --settle', [...base, '--company-key-file', keyFile], /--company-key-file is for --settle only/],
+      ['--fee-cap and --max-settlements without --settle', [...base, '--fee-cap', '0.001', '--max-settlements', '1'], /--fee-cap, --max-settlements are for --settle only/],
+      ['--settle with --path 1', base.map((a) => (a === '2' ? '1' : a)).concat(['--settle', '--company-key-file', keyFile, '--company-address', companyAddress]), /--settle settles Path 2; name --path 2 or --path both/],
+      ['--settle without the key file and the address', [...base, '--settle'], /--settle also needs --company-key-file and --company-address \(neither has a default\)/],
+      ['--settle with an address that is not one', [...base, '--settle', '--company-key-file', keyFile, '--company-address', 'company'], /--company-address must be an address/],
+      ['a fee cap above 0.01', [...base, '--settle', '--company-key-file', keyFile, '--company-address', companyAddress, '--fee-cap', '0.02'], /^Not started: --fee-cap may be at most 0\.01 test ETH/],
+      ['three settlements', [...base, '--settle', '--company-key-file', keyFile, '--company-address', companyAddress, '--max-settlements', '3'], /^Not started: --max-settlements must be a whole number from 1 to 2/],
+      ['a time limit of 119 seconds', [...base, '--x402-time-limit', '119'], /^Not started: --x402-time-limit must be a whole number of seconds from 120 to 540/],
+      ['a time limit of 541 seconds', [...base, '--x402-time-limit', '541'], /^Not started: --x402-time-limit must be a whole number of seconds from 120 to 540/],
+    ]) {
+      const r = runCli(args);
+      check(`${what}: refused with exit code 2, nothing printed before, no file of the submitter's connection loaded`, r.status === 2 && r.stdout === '' && expected.test(r.stderr) && !/sepolia-sending-node\.mjs|walletconnect-client\.mjs/.test(r.trace), `${r.status} ${r.stderr}`);
+    }
+    const longest = runCli([...base, '--x402-time-limit', '540', '--dry-run']);
+    check('  540 seconds is accepted and shown', longest.status === 0 && longest.stdout.includes("Path 2's signed authorisation is valid for 540 seconds"), longest.all);
+
+    const standIn = runCli(['--path', '2']);
+    check(
+      'a stand-in run (run.mjs --path 2) completes as before with the stand-in submitter and loads no file of the real submitter',
+      standIn.status === 0 && standIn.stdout.includes("Path 2's settlement is submitted by a stand-in settlement submitter") && standIn.stdout.includes('The purchase completed on stand-ins.') && noSubmitterLoaded(standIn),
+      `${standIn.status}\n${standIn.all.slice(-2000)}`,
+    );
+    const runSource = fs.readFileSync(path.join(FOLDER, 'run.mjs'), 'utf8');
+    const settleImport = runSource.indexOf("await import('./shop/settlement-submitter.mjs')");
+    check(
+      '  run.mjs names the submitter once, in a dynamic import inside "if (options.settle)" in the real-wallet branch; the stand-in branch cannot reach it',
+      runSource.split('settlement-submitter.mjs').length === 2 &&
+        settleImport > runSource.indexOf("if (options.wallet === 'walletconnect') {") &&
+        settleImport > runSource.indexOf('if (options.settle) {') &&
+        settleImport < runSource.indexOf('if (options.dryRun) {') &&
+        runSource.indexOf("await import('./stand-ins/world.mjs')") > runSource.indexOf('process.exit(done.exitCode);'),
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  section('The node connections: what each may send, and who loads the sending one');
+  {
+    const reasons = Object.fromEntries(SUBMISSION_METHODS);
+    check(
+      'the sending connection sends the read-only list plus exactly six methods, each with its reason',
+      same(SENDING_METHODS, [...READ_METHODS, 'eth_getTransactionCount', 'eth_estimateGas', 'eth_getBlockByNumber', 'eth_maxPriorityFeePerGas', 'eth_getBalance', 'eth_sendRawTransaction']) &&
+        Object.values(reasons).every((r) => typeof r === 'string' && r.length > 20),
+      SENDING_METHODS.join(', '),
+    );
+    check('the read-only list (the shop\'s) still has no method that sends or signs', !READ_METHODS.some((m) => /send|sign|accounts|estimate|getBalance|TransactionCount/.test(m)), READ_METHODS.join(', '));
+    let asked = 0;
+    const sending = createSendingNode({
+      url: 'https://sepolia.node.stand-in.invalid/v3/StandInKeyStandInKey',
+      fetchImpl: async () => {
+        asked += 1;
+        return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, error: { code: -32000, message: 'bad request to https://sepolia.node.stand-in.invalid/v3/StandInKeyStandInKey' } }), { status: 200 });
+      },
+    });
+    const refusedMethods = [];
+    for (const method of ['eth_sendTransaction', 'eth_sign', 'personal_sign', 'eth_signTransaction', 'eth_accounts', 'eth_signTypedData_v4', 'wallet_sendCalls']) {
+      try {
+        await sending.transport(method, []);
+      } catch (error) {
+        if (error.message === `The company's node connection does not send ${method}; nothing was sent to sepolia.node.stand-in.invalid.`) refusedMethods.push(method);
+      }
+    }
+    check('it refuses every other method with a sentence, before anything is sent', refusedMethods.length === 7 && asked === 0, refusedMethods.join(', '));
+    let redacted = '';
+    try {
+      await sending.transport('eth_getBalance', [companyAddress, 'latest']);
+    } catch (error) {
+      redacted = error.message;
+    }
+    check('a node error that repeats the address is passed on with the address and its key part taken out', asked === 1 && redacted.startsWith('RPC error -32000:') && !redacted.includes('StandInKey') && !redacted.includes('/v3/'), redacted);
+    const readOnly = createReadOnlyNode({ url: 'https://sepolia.node.stand-in.invalid/v3/x', fetchImpl: async () => new Response('{}') });
+    let readRefusal = '';
+    try {
+      await readOnly.transport('eth_sendRawTransaction', ['0x02']);
+    } catch (error) {
+      readRefusal = error.message;
+    }
+    check('the shop\'s read-only connection still refuses eth_sendRawTransaction', readRefusal === "The shop's node connection is read-only and does not send eth_sendRawTransaction; nothing was sent to sepolia.node.stand-in.invalid.", readRefusal);
+
+    const files = [];
+    const walk = (d) => {
+      for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
+        if (entry.name === 'node_modules') continue;
+        const full = path.join(d, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (entry.name.endsWith('.mjs')) files.push(full);
+      }
+    };
+    walk(FOLDER);
+    const program = files.filter((f) => !f.includes(`${path.sep}checks${path.sep}`));
+    // An import of a file, static or dynamic, by its file name (comments that mention a file are not imports).
+    const importsFile = (source, name) => new RegExp(`(from\\s*|import\\s*\\(\\s*)['"][^'"]*/${name.replace('.', '\\.')}['"]`).test(source);
+    const importers = program.filter((f) => importsFile(fs.readFileSync(f, 'utf8'), 'sepolia-sending-node.mjs')).map((f) => path.relative(FOLDER, f));
+    check(
+      'of the demonstration\'s program files (the checks aside), only shop/settlement-submitter.mjs imports the sending connection\'s file',
+      same(importers, [path.join('shop', 'settlement-submitter.mjs')]),
+      importers.join(', '),
+    );
+    const makers = program.filter((f) => !f.endsWith('sepolia-sending-node.mjs') && fs.readFileSync(f, 'utf8').includes('createSendingNode')).map((f) => path.relative(FOLDER, f));
+    check('  and only it calls createSendingNode', same(makers, [path.join('shop', 'settlement-submitter.mjs')]), makers.join(', '));
+    const submitterImporters = program.filter((f) => importsFile(fs.readFileSync(f, 'utf8'), 'settlement-submitter.mjs')).map((f) => path.relative(FOLDER, f));
+    check('only run.mjs imports the submitter\'s file (shop.mjs, walletconnect-run.mjs and the stand-ins do not)', same(submitterImporters, ['run.mjs']), submitterImporters.join(', '));
+    const checkImporters = files.filter((f) => f.includes(`${path.sep}checks${path.sep}`) && importsFile(fs.readFileSync(f, 'utf8'), 'settlement-submitter.mjs')).map((f) => path.basename(f));
+    check('  of the checks, only this one imports it', same(checkImporters, ['check-agent-settlement.mjs']), checkImporters.join(', '));
+    const submitterSource = fs.readFileSync(path.join(FOLDER, 'shop', 'settlement-submitter.mjs'), 'utf8');
+    check('  the submitter loads its connection with a dynamic import, inside createSettlementSubmitter, after the key file is checked', submitterSource.indexOf("await import('./sepolia-sending-node.mjs')") > submitterSource.indexOf('const key = checkCompanyKeyFile(keyFile') && !/^import[^;]*sepolia-sending-node/m.test(submitterSource));
+    check('  the submitter prints nothing itself (it tells its caller through onEvent and its errors)', !/console\./.test(submitterSource));
+  }
+
+  // -------------------------------------------------------------------------
+  section("Path 2's time limit, and a settled Path 2 through the WalletConnect seam");
+  {
+    check(
+      'the option: 300 seconds by default, from 120 to 540; the stand-in runs keep the shop\'s 120',
+      X402_TIME_LIMIT.defaultSeconds === 300 && X402_TIME_LIMIT.minSeconds === 120 && X402_TIME_LIMIT.maxSeconds === 540 && parseX402TimeLimit('120').ok && parseX402TimeLimit('540').ok && !parseX402TimeLimit('119').ok && !parseX402TimeLimit('541').ok && !parseX402TimeLimit('300.5').ok,
+    );
+    check('  540 seconds plus the minute before the window leaves the order\'s ten minutes (shop.mjs orderLifetimeSeconds 600) unexceeded', X402_TIME_LIMIT.maxSeconds + 60 <= 600);
+    const plainWorld = await createStandInWorld({ clock: manualClock() });
+    worlds.push(plainWorld);
+    const plainOffer = await startOrder(plainWorld, 'tennis-ball', 1, 2);
+    const required = decodeX402Header(plainOffer.answer.headers[X402_PAYMENT_REQUIRED_HEADER.toLowerCase()], X402_PAYMENT_REQUIRED_HEADER);
+    check('a stand-in shop still offers Path 2 with maxTimeoutSeconds 120', required?.accepts?.length === 1 && required.accepts[0].maxTimeoutSeconds === 120, JSON.stringify(required));
+
+    // The whole real-wallet run (runWithWalletConnect) with a stand-in
+    // WalletConnect client and the real submitter against the stand-in node.
+    const w = await createStandInWorld({ clock: manualClock(), withSubmitter: false });
+    worlds.push(w);
+    const node = createStandInSendingNode({ chain: w.chain });
+    const client = createStandInWalletConnectClient({ wallet: w.wallet, account: w.wallet.account, owner: w.wallet.owner, clock: w.clock, behaviour: {} });
+    const lines = [];
+    const companyLines = [];
+    let made = 0;
+    const done = await runWithWalletConnect({
+      paths: [2],
+      makeBrain: (p) => createScriptedBrain({ itemId: 'tennis-ball', quantity: 1, path: p }),
+      taskFor: (p) => `Buy 1 x tennis-ball by path ${p}.`,
+      createClient: async () => ({ client, relayHost: 'stand-in relay' }),
+      node: { transport: w.chain.transport, host: 'stand-in chain', checkChain: async () => null },
+      token: w.chain.token,
+      payee: STAND_IN_PAYEE,
+      print: (line) => lines.push(line),
+      showPairingLink: async () => {},
+      clock: w.clock,
+      limits: { publishProposalMs: 400, approvalMs: 400, userRequestMs: 600, readRequestMs: 300, pingMs: 300, reconnectGraceMs: 250, endSessionMs: 250 },
+      statusPolls: { attempts: 5, intervalMs: 0 },
+      handInWait: { attempts: 1, intervalMs: 0 },
+      x402TimeLimitSeconds: 300,
+      createSettlement: async () => {
+        made += 1;
+        return createSettlementSubmitter({
+          nodeUrl: node.url,
+          keyFile,
+          expectedAddress: companyAddress,
+          token: w.chain.token,
+          payee: STAND_IN_PAYEE,
+          clock: w.clock,
+          repositoryRoot: ROOT,
+          fetchImpl: node.fetchImpl,
+          onEvent: (text) => companyLines.push(text),
+        });
+      },
+    });
+    const [two] = done.outcomes;
+    check('with createSettlement, the real-wallet run makes the submitter once, before WalletConnect is started', made === 1 && lines.indexOf("Preparing the company's settlement submitter (its own connection to the node).") < lines.indexOf("Starting WalletConnect's client."), lines.join('\n'));
+    check('  it prints the company\'s account, its test ETH, the cap and the count', lines.includes(`The company's account ${companyAddress} holds 0.05 test ETH for fees.`) && lines.includes("  Each settlement's worst-case fee may be at most 0.002 test ETH; at most 2 settlement(s) in this run."), lines.join('\n'));
+    check('Path 2 completes through the WalletConnect seam, settled by the real submitter with one raw transaction', two?.result === 'completed' && node.raws.length === 1 && done.exitCode === 0, lines.join('\n'));
+    const auth = decodeX402SettlementCall(node.decoded[0]?.tx.data ?? new Uint8Array()).authorization;
+    check('  the authorisation\'s window is 300 seconds from the moment Scout asked (validAfter is 30 seconds before it)', BigInt(auth.validBefore) - BigInt(auth.validAfter) === 330n, `${auth.validAfter} ${auth.validBefore}`);
+    check('  the run\'s header, the phone hint and the closing line say the company settles it', lines.includes('=== Path 2: x402 (one signed authorisation; the company settles it with a real transaction) ===') && lines.some((l) => l.includes('which the company then settles with a real transaction')) && lines.some((l) => l.startsWith("The company's settlement submitter signed 1 transaction(s) in this run: 0x") && l.endsWith('(accepted by the node).')), lines.join('\n'));
+    check('  the key appears in none of the lines', !leaksKey([...lines, ...companyLines].join('\n')));
+    let refusedLimit = null;
+    try {
+      await runWithWalletConnect({ paths: [2], x402TimeLimitSeconds: 600 });
+    } catch (error) {
+      refusedLimit = error;
+    }
+    check('  runWithWalletConnect refuses a time limit outside 120 to 540 seconds', /Path 2's time limit must be from 120 to 540 seconds\./.test(refusedLimit?.message ?? ''));
+  }
+} finally {
+  for (const w of worlds) await w.close().catch(() => {});
+  for (const d of temporary) fs.rmSync(d, { recursive: true, force: true });
+  companyKey.fill(0);
+  finish();
+}

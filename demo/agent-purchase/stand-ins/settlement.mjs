@@ -11,10 +11,10 @@
 //                                           // resolves with the transaction hash
 //   }
 //
-// The real submitter belongs to step 8 of phase 31: it will sign with the
-// company's throwaway key, which is kept outside the repository and is not
-// written yet. This stand-in only asks the stand-in chain to record the
-// transaction. It holds no key of any kind.
+// The real submitter (step 8 of phase 31) is shop/settlement-submitter.mjs: it
+// signs with the company's throwaway key, read from a file outside the
+// repository, and only a run with --settle loads it. This stand-in only asks
+// the stand-in chain to record the transaction. It holds no key of any kind.
 
 import { labelAddress } from './chain.mjs';
 

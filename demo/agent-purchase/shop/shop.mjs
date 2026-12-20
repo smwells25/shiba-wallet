@@ -34,6 +34,12 @@
 //   GET  /orders/<id>          one order (JSON)
 //   GET  /orders/<id>/receipt  the order's receipt, once it is paid (JSON)
 //
+// Path 2's settlement is believed from the chain only: the receipt of the
+// transaction the shop's own submitter sent must show success, the token's
+// Transfer of exactly the amount from the payer to the payee, and the token
+// must report the authorisation as used (the engine's
+// verifyX402SettlementReceipt).
+//
 // A refusal is a JSON body { error, order_id?, state?, reason } whose reason
 // is one plain sentence. The status codes of refusals are the shop's own
 // choice: 400 a malformed request, 404 an unknown order or item, 409 a step
@@ -48,14 +54,12 @@ import {
   PERSONAL_AGENT_APPROVAL_REQUIRED_STATUS,
   PERSONAL_AGENT_PROTOCOL_ID,
   POPPY_APPROVAL_HEADER,
-  TRANSFER_TOPIC,
   X402_EXACT_PROTOCOL_ID,
   X402_PAYMENT_REQUIRED_HEADER,
   X402_PAYMENT_REQUIRED_STATUS,
   X402_PAYMENT_RESPONSE_HEADER,
   X402_PAYMENT_SIGNATURE_HEADER,
   X402_VERSION,
-  addressTopic,
   createAgentPaymentRegistry,
   createPersonalAgentProtocol,
   createX402ExactProtocol,
@@ -73,7 +77,7 @@ import {
   selector,
   checksum,
   toHex,
-  toWord,
+  verifyX402SettlementReceipt,
 } from '../engine.mjs';
 import { CATALOGUE, COMPANY, MAX_QUANTITY, SHOP, TAGLINE, findItem, formatUnits } from './catalogue.mjs';
 import { PRESENTER_PAGE_CSP, renderPresenterPage } from './presenter-page.mjs';
@@ -93,10 +97,6 @@ class HttpRefusal extends Error {
     super(reason);
     this.status = status;
   }
-}
-
-function sameAddress(a, b) {
-  return typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
 }
 
 /** Reads the token's facts through the transport. Path 2 depends on its EIP-712 name and version. */
@@ -129,20 +129,6 @@ async function readTokenFacts(transport, token, chainId) {
   return facts;
 }
 
-/** True when the receipt holds a Transfer of exactly `amount` of `token` from `from` to `to`. */
-function hasTransferLog(receipt, { token, from, to, amount }) {
-  const topics = [TRANSFER_TOPIC, addressTopic(from), addressTopic(to)].map((t) => t.toLowerCase());
-  const data = toHex(toWord(amount));
-  return (receipt.logs ?? []).some(
-    (log) =>
-      sameAddress(log.address, token) &&
-      Array.isArray(log.topics) &&
-      log.topics.length === 3 &&
-      log.topics.every((t, i) => String(t).toLowerCase() === topics[i]) &&
-      String(log.data).toLowerCase() === data,
-  );
-}
-
 function readJsonBody(text) {
   if (text === '') return undefined;
   try {
@@ -169,6 +155,10 @@ function plainObject(value) {
  *   Path 2's submitter (see stand-ins/settlement.mjs for the shape). Without one, the shop does not offer Path 2.
  *   One with `neverSubmits: true` (no-settlement.mjs) makes the shop refuse every Path 2 order after the trial run,
  *   with the submitter's `notSubmittedSentence`, before anything could be submitted.
+ *   When `submit` throws, the error's `settlementOutcome` says what happened (settlement-submitter.mjs,
+ *   SettlementError): "unknown" with a `transactionHash` makes the shop look for that transaction as if it had been
+ *   accepted; anything else refuses the order with the error's sentence. The shop never calls `submit` twice for one
+ *   order.
  * @param {number} [options.orderLifetimeSeconds] how long an order stays open (default ten minutes).
  * @param {number} [options.x402MaxTimeoutSeconds] Path 2's maxTimeoutSeconds (default two minutes).
  * @param {{ attempts: number, intervalMs: number, sleep?: (ms: number) => Promise<void> }} [options.receiptWait]
@@ -480,12 +470,33 @@ export async function createShop({
     return null;
   }
 
-  function finishSettlement(order, raw) {
+  /**
+   * Believes the settlement from the chain only (the engine's
+   * verifyX402SettlementReceipt): the receipt of the transaction the shop's
+   * own submitter sent must show success, a call to the token from the
+   * submitter, the token's Transfer of exactly the amount from the buyer to
+   * the payee, and the token must report the authorisation as used.
+   */
+  async function finishSettlement(order, raw) {
+    if (raw.status !== '0x1' && raw.status !== '0x0') {
+      throw refuseOrder(order, `The receipt of the settlement transaction ${order.transaction} has no readable status.`);
+    }
     if (raw.status !== '0x1') {
       throw refuseOrder(order, `The settlement transaction ${order.transaction} reverted; no payment was taken.`);
     }
-    if (!hasTransferLog(raw, { token, from: order.account, to: payee, amount: order.amount })) {
-      throw refuseOrder(order, `The settlement transaction ${order.transaction} holds no transfer of exactly ${money(order.amount)} from the buyer to the company.`);
+    const check = await verifyX402SettlementReceipt(
+      { call: order.settlementCall, sender: settlement.address, payer: order.account, payee, amount: order.amount },
+      {
+        transactionHash: raw.transactionHash,
+        status: 'success',
+        from: raw.from,
+        to: raw.to ?? null,
+        logs: (raw.logs ?? []).map(({ address, topics, data }) => ({ address, topics, data })),
+      },
+      { transport },
+    );
+    if (!check.valid) {
+      throw refuseOrder(order, `The settlement transaction ${order.transaction} did not pay ${money(order.amount)} from the buyer to the company as the shop requires: ${check.reason}`);
     }
     order.paidAt = clock();
     order.state = 'paid';
@@ -539,15 +550,42 @@ export async function createShop({
     }
     usedAuthorizations.set(key, order.id);
     order.account = verification.payer;
+    order.settlementCall = plan.call;
     order.state = 'settling';
     event(order, `Authorisation from ${order.account} verified: ${verification.detail} The trial run passed; submitting the transfer.`);
-    order.transaction = String(await settlement.submit(call)).toLowerCase();
-    event(order, `Submitted the settlement as transaction ${order.transaction}; waiting for it to be included.`);
+    // The one call to the submitter for this order. Whatever it answers,
+    // the shop never calls it again for this order.
+    let outcomeUnknown = false;
+    try {
+      order.transaction = String(await settlement.submit(call)).toLowerCase();
+      event(order, `Submitted the settlement as transaction ${order.transaction}; waiting for it to be included.`);
+    } catch (error) {
+      const hash = typeof error?.transactionHash === 'string' && /^0x[0-9a-fA-F]{64}$/.test(error.transactionHash) ? error.transactionHash.toLowerCase() : null;
+      if (error?.settlementOutcome === 'unknown' && hash) {
+        // Signed and handed to the node, but no usable answer came back: the
+        // transaction may be on its way. The shop looks for it by its hash,
+        // exactly as for an accepted one, and nothing is sent again.
+        outcomeUnknown = true;
+        order.transaction = hash;
+        event(order, error.message);
+      } else if (typeof error?.settlementOutcome === 'string') {
+        throw refuseOrder(order, error.message);
+      } else {
+        throw refuseOrder(order, `The settlement submitter failed without saying whether it sent anything (${error?.message ?? String(error)}); the shop does not try again.`);
+      }
+    }
     const raw = await waitForReceipt(order.transaction);
     if (!raw) {
-      throw new HttpRefusal(502, `The settlement ${order.transaction} was submitted but not included while the shop waited; the order stays open until it is.`);
+      const waited = Math.round((receiptWait.attempts * receiptWait.intervalMs) / 1000);
+      throw new HttpRefusal(
+        502,
+        outcomeUnknown
+          ? `The settlement transaction ${order.transaction} was signed and handed to the node, but its answer was lost, and the shop did not find the transaction while it waited (about ${waited} seconds). ` +
+              'It may still be included, or it may never have reached the network; nothing will be sent again. The order stays open and is paid if the transaction is included and settles it.'
+          : `The settlement ${order.transaction} was submitted but not included while the shop waited; the order stays open until it is.`,
+      );
     }
-    finishSettlement(order, raw);
+    await finishSettlement(order, raw);
     order.state = 'receipt issued';
     event(order, `Receipt ${order.receipt.receipt_id} handed to the buyer with the ${X402_PAYMENT_RESPONSE_HEADER} header.`);
     return {
@@ -570,7 +608,7 @@ export async function createShop({
     const raw = await transport('eth_getTransactionReceipt', [order.transaction]);
     if (!raw) return;
     try {
-      finishSettlement(order, raw);
+      await finishSettlement(order, raw);
     } catch (error) {
       if (!(error instanceof HttpRefusal)) throw error;
     }

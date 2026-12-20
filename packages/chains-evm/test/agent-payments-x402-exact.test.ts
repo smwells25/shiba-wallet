@@ -10,7 +10,10 @@ import {
   ERC3009_TRANSFER_WITH_AUTHORIZATION_TYPES,
   X402_EXACT_PROTOCOL_ID,
   X402_PAYMENT_SIGNATURE_HEADER,
+  TRANSFER_TOPIC,
+  addressTopic,
   createAgentPaymentRegistry,
+  decodeX402SettlementCall,
   createPersonalAgentProtocol,
   createX402ExactProtocol,
   decodeX402Header,
@@ -27,6 +30,7 @@ import {
   x402AuthorizationStateCall,
   x402TransferAuthorizationDigest,
   readX402ExactRequirements,
+  verifyX402SettlementReceipt,
   type AgentTypedData,
   type AgentWalletRequest,
   type MerchantAnswer,
@@ -35,8 +39,9 @@ import {
   type X402PaymentPayload,
   type X402PaymentRequired,
   type X402PaymentRequirements,
+  type X402SettlementReceipt,
 } from '../src/index.js';
-import { toBytes, toHex } from '../src/encoding.js';
+import { toBytes, toHex, toWord } from '../src/encoding.js';
 import { wrapErc6492Signature } from '../src/erc6492.js';
 import { KERNEL_V3_3 } from '../src/kernel-account.js';
 import {
@@ -46,6 +51,7 @@ import {
   PAYEE,
   SEPOLIA,
   USDC,
+  labelAddress,
   signAsKernel,
   testOwner,
 } from './agent-payments-helpers.js';
@@ -525,5 +531,107 @@ describe('cross-protocol controls', () => {
       toHex(x402TransferAuthorizationDigest(own, typed.message as unknown as X402Eip3009Authorization)),
     );
     expect(toBytes(toHex(NONCE))).toEqual(NONCE);
+  });
+});
+
+describe('x402-exact module: the settlement call read back, and the receipt (phase 31 step 8)', () => {
+  const SUBMITTER = labelAddress('agent-payments test settlement submitter');
+
+  async function settled() {
+    const { chain, back, signed, account } = await signPayment();
+    const verification = await verifyWith(chain, back.headers);
+    if (!verification.valid) throw new Error(verification.reason);
+    const call = verification.settlement!.call;
+    const expected = { call, sender: SUBMITTER, payer: account, payee: PAYEE, amount: 1_500_000n };
+    const receipt: X402SettlementReceipt = {
+      transactionHash: '0x' + 'ab'.repeat(32),
+      status: 'success',
+      from: SUBMITTER,
+      to: USDC,
+      logs: [{ address: USDC, topics: [TRANSFER_TOPIC, addressTopic(account), addressTopic(PAYEE)], data: toHex(toWord(1_500_000n)) }],
+    };
+    // What the token does when the transaction succeeds: the nonce is used.
+    chain.usedNonces.add(`${account}:${toHex(NONCE)}`.toLowerCase());
+    return { chain, call, expected, receipt, signed, account };
+  }
+
+  it('reads the settlement call back exactly as the module wrote it', async () => {
+    const { call, signed, account } = await settled();
+    const read = decodeX402SettlementCall(call.data);
+    expect(read.authorization).toEqual({
+      from: account, to: PAYEE, value: '1500000', validAfter: String(WINDOW.validAfter), validBefore: String(WINDOW.validBefore), nonce: toHex(NONCE),
+    });
+    expect(toHex(read.signature)).toBe(toHex(signed.signature));
+    // Cross-checked with an independent decoder.
+    const decoded = new Interface([
+      'function transferWithAuthorization(address from, address to, uint256 value, uint256 validAfter, uint256 validBefore, bytes32 nonce, bytes signature)',
+    ]).decodeFunctionData('transferWithAuthorization', toHex(call.data));
+    expect(decoded[0]).toBe(account);
+    expect(decoded[1]).toBe(PAYEE);
+    expect(decoded[6]).toBe(toHex(signed.signature));
+  });
+
+  it('refuses call data in any other layout', async () => {
+    const { call } = await settled();
+    const data = call.data;
+    const changed = (edit: (copy: Uint8Array) => Uint8Array) => () => decodeX402SettlementCall(edit(new Uint8Array(data)));
+    expect(changed((c) => { c[0] = 0xe3; return c; })).toThrow(/is not transferWithAuthorization/);
+    expect(changed((c) => { c[4] = 1; return c; })).toThrow(/from is not an address/);
+    expect(changed((c) => { c[4 + 6 * 32 + 31] = 0xc0; return c; })).toThrow(/does not place its signature/);
+    expect(changed((c) => new Uint8Array([...c, 0]))).toThrow(/not in the exact layout/);
+    expect(changed((c) => c.slice(0, c.length - 40))).toThrow(/ends inside its signature/);
+    expect(changed((c) => c.slice(0, 100))).toThrow(/too short/);
+  });
+
+  it('believes a settlement that succeeded, moved exactly the amount and used the nonce', async () => {
+    const { chain, expected, receipt } = await settled();
+    const check = await verifyX402SettlementReceipt(expected, receipt, { transport: chain.transport });
+    expect(check).toMatchObject({ valid: true, detail: expect.stringMatching(/reports the authorization as used/) });
+    expect(chain.methods.at(-1)).toBe('eth_call');
+  });
+
+  it('refuses a receipt that reverted, was sent by someone else or to another contract, or lacks the exact Transfer', async () => {
+    const { chain, expected, receipt, account } = await settled();
+    const other = labelAddress('agent-payments test someone else');
+    const transferWith = (from: string, to: string, amount: bigint, token = USDC) => ({
+      ...receipt,
+      logs: [{ address: token, topics: [TRANSFER_TOPIC, addressTopic(from), addressTopic(to)], data: toHex(toWord(amount)) }],
+    });
+    const cases: [string, X402SettlementReceipt, RegExp][] = [
+      ['reverted', { ...receipt, status: 'reverted' }, /reverted, so it moved nothing/],
+      ['another target', { ...receipt, to: OTHER_TOKEN }, /did not call the token/],
+      ['a contract creation', { ...receipt, to: null }, /did not call the token/],
+      ['another sender', { ...receipt, from: other }, /not sent by the merchant's submitter/],
+      ['no Transfer at all', { ...receipt, logs: [] }, /holds no Transfer of exactly the amount/],
+      ['another amount', transferWith(account, PAYEE, 1_499_999n), /holds no Transfer of exactly the amount/],
+      ['another payer', transferWith(other, PAYEE, 1_500_000n), /holds no Transfer of exactly the amount/],
+      ['another payee', transferWith(account, other, 1_500_000n), /holds no Transfer of exactly the amount/],
+      ['a Transfer of another token', transferWith(account, PAYEE, 1_500_000n, OTHER_TOKEN), /holds no Transfer of exactly the amount/],
+    ];
+    for (const [, bad, reason] of cases) {
+      expect(await verifyX402SettlementReceipt(expected, bad, { transport: chain.transport })).toMatchObject({ valid: false, reason: expect.stringMatching(reason) });
+    }
+  });
+
+  it('refuses when the token does not report the nonce as used, and a call that is not the order\'s', async () => {
+    const { chain, expected, receipt, account } = await settled();
+    chain.usedNonces.clear();
+    expect(await verifyX402SettlementReceipt(expected, receipt, { transport: chain.transport })).toMatchObject({
+      valid: false,
+      reason: expect.stringMatching(/does not report the authorization as used/),
+    });
+    chain.usedNonces.add(`${account}:${toHex(NONCE)}`.toLowerCase());
+    const other = labelAddress('agent-payments test someone else');
+    for (const [change, reason] of [
+      [{ payee: other }, /pays another recipient/],
+      [{ payer: other }, /another account than the order's payer/],
+      [{ amount: 1n }, /another amount/],
+      [{ call: { ...expected.call, value: 1n } }, /carries a value/],
+    ] as const) {
+      expect(await verifyX402SettlementReceipt({ ...expected, ...change }, receipt, { transport: chain.transport })).toMatchObject({
+        valid: false,
+        reason: expect.stringMatching(reason),
+      });
+    }
   });
 });

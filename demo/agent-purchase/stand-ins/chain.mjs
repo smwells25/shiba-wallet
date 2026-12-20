@@ -281,10 +281,15 @@ export class StandInChain {
   // Transactions
   // -------------------------------------------------------------------------
 
-  mine({ from, to, status, logs }) {
+  /**
+   * Records one transaction in a block of its own. `hash` is the
+   * transaction's hash when the caller knows it (a signed transaction, whose
+   * hash is that of its bytes); otherwise one is made up from a count.
+   */
+  mine({ from, to, status, logs, hash: knownHash = null }) {
     this.transactionCount += 1;
     this.blockNumber += 1n;
-    const hash = toHex(keccak_256(utf8ToBytes(`stand-in transaction ${this.transactionCount}`)));
+    const hash = knownHash ? knownHash.toLowerCase() : toHex(keccak_256(utf8ToBytes(`stand-in transaction ${this.transactionCount}`)));
     const blockHash = toHex(keccak_256(utf8ToBytes(`stand-in block ${this.blockNumber}`)));
     const blockNumber = '0x' + this.blockNumber.toString(16);
     this.receipts.set(hash, {
@@ -338,9 +343,10 @@ export class StandInChain {
    * A transaction sent by `sender` (the company's submitter in Path 2). Only
    * the token's transferWithAuthorization is understood. A call that would
    * revert is still mined, as a reverted transaction, as a real node would.
-   * Returns the transaction hash.
+   * Returns the transaction hash: `hash` when given (the hash of a signed
+   * transaction, see sending-node.mjs), a made-up one otherwise.
    */
-  sendTransaction(sender, { to, data, value = '0x0' }) {
+  sendTransaction(sender, { to, data, value = '0x0' }, { hash = null } = {}) {
     const bytes = toBytes(data);
     let ok = true;
     let logs = [];
@@ -357,7 +363,7 @@ export class StandInChain {
       if (!(error instanceof StandInRevert)) throw error;
       ok = false;
     }
-    return this.mine({ from: sender, to, status: ok, logs });
+    return this.mine({ from: sender, to, status: ok, logs, hash });
   }
 
   // -------------------------------------------------------------------------

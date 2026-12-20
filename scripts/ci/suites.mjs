@@ -210,5 +210,9 @@ export const REPO_SCRIPTS = {
   // client and the stand-in wallet (the WalletConnect library is never
   // loaded and no connection is opened), and run.mjs's real-wallet options.
   'demo/agent-purchase/checks/check-agent-walletconnect.mjs': { kind: 'offline', summary: 'counts' },
+  // Phase 31 step 8 (slice p31-8a): the company's real settlement submitter
+  // for Path 2 against a stand-in node, with a key generated in the check
+  // (no network, no WalletConnect library), and run.mjs's --settle options.
+  'demo/agent-purchase/checks/check-agent-settlement.mjs': { kind: 'offline', summary: 'counts' },
   // demo:agent-purchase end
 };

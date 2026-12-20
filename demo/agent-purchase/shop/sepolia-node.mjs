@@ -1,7 +1,9 @@
 // The shop's connection to a real Ethereum Sepolia node, for a run with the
 // real wallet (slice 6c). It is READ-ONLY: it sends only the read methods the
 // shop and the engine's verify functions use, and refuses every other method,
-// so nothing that holds it can send a transaction.
+// so nothing that holds it can send a transaction. (The company's settlement
+// submitter of step 8 has a connection of its own, sepolia-sending-node.mjs,
+// which nothing else is given; the shop still reads through this one.)
 //
 // The node's address may embed a key (many providers put one in the path or
 // the query). The address is therefore never printed, logged or written
@@ -48,13 +50,39 @@ export function parseNodeAddress(text) {
   return { ok: true, url: trimmed, host: url.host };
 }
 
-class NodeError extends Error {
+/**
+ * An error of a node connection. Its message is built from the host and the
+ * method only (or from the node's own error text with the address taken
+ * out); it carries the node's JSON-RPC `code` and `data` when it answered
+ * with an error. Exported for the settlement submitter's own connection
+ * (sepolia-sending-node.mjs), which raises the same errors.
+ */
+export class NodeError extends Error {
   constructor(message, { code, data } = {}) {
     super(message);
     this.name = 'NodeError';
     if (code !== undefined) this.code = code;
     if (data !== undefined) this.data = data;
   }
+}
+
+/**
+ * The function that takes the node's address, and every part of it that
+ * could hold a key, out of a text (a node's error message), and cuts the
+ * text to 300 characters. `parsed` is an answer of parseNodeAddress with ok
+ * true. Shared with the settlement submitter's connection, so that both
+ * redact in exactly the same way.
+ */
+export function nodeAddressRedactor(parsed) {
+  const address = new URL(parsed.url);
+  const secrets = [parsed.url, address.href, address.pathname.length > 1 ? address.pathname : '', address.search, address.hash, address.username, address.password]
+    .filter((part) => typeof part === 'string' && part.length >= 4)
+    .sort((a, b) => b.length - a.length);
+  return (text) => {
+    let out = String(text ?? '').slice(0, 300);
+    for (const part of secrets) out = out.split(part).join('…');
+    return out;
+  };
 }
 
 /**
@@ -74,15 +102,7 @@ export function createReadOnlyNode({ url, fetchImpl = globalThis.fetch, timeoutM
   const { host } = parsed;
   // The node's own error text is passed on, but never anything that repeats
   // the address or one of its parts.
-  const address = new URL(parsed.url);
-  const secrets = [parsed.url, address.href, address.pathname.length > 1 ? address.pathname : '', address.search, address.hash, address.username, address.password]
-    .filter((part) => typeof part === 'string' && part.length >= 4)
-    .sort((a, b) => b.length - a.length);
-  const clean = (text) => {
-    let out = String(text ?? '').slice(0, 300);
-    for (const part of secrets) out = out.split(part).join('…');
-    return out;
-  };
+  const clean = nodeAddressRedactor(parsed);
   let id = 0;
   let requests = 0;
 
