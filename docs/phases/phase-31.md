@@ -1426,3 +1426,121 @@ Sepolia USDC accepts a smart account's ERC-3009 signature in the shop's
 trial run; and that Path 2's time window of two minutes is shorter than
 the five minutes a card may wait, so a slow signer gets the shop's expiry
 refusal.
+
+### p31-6c, the first pairing (2026-12-19 local, 2026-12-20 UTC): Scout and the real wallet on the emulator (Part 2, step 6c)
+
+No code changed. Done by the CTO on the Android emulator, with the app
+served by Metro from a fresh worktree at 5f7ff47 (so the app carried
+every phase 31 change), in Expo Go, on the emulator's real wallet:
+Account 1, Ethereum Sepolia, its Kernel smart account
+0xD31c2C54F21684eE2026a6C41e391130BdEeD8FA.
+
+**What was run.** node demo/agent-purchase/run.mjs --wallet
+walletconnect, twice: first with both paths, then with Path 2 alone. The
+shop read Ethereum Sepolia through a keyless public node (the first of
+the app's own default endpoints); nothing was read from the secrets
+folder. The WalletConnect project id was the app's built-in one, read
+from the app's source at run time. The payee was the project's own
+development account 0x16DA2CAeaDa26516F919C6872F6C38AB378CaC5C, standing
+in for the company, whose own key belongs to step 8; so the test USDC
+paid stays with the project. The scripted brain drove Scout.
+
+**What was seen.**
+
+- The relay accepted a client running in Node under the app's project
+  id: the pairing link was made and the wallet received the proposal.
+- The link was typed into the "WalletConnect pairing link" field through
+  the ADB keyboard (Home, Apps, "Manage connections" opens the
+  "Connected apps" screen). The "Connection request" sheet showed the
+  line that the app's origin is UNVERIFIED and that name and address are
+  what the app says about itself; the name "Scout (personal agent,
+  demonstration)"; its address and description; the chain
+  eip155:11155111; the four methods; and "Connect as", with the regular
+  account ticked by default.
+- With "Smart account (Kernel v3.3 (ERC-7579))" chosen and the
+  connection approved with the fingerprint, Scout reported that it was
+  connected as the smart account, after the app's answer to
+  wallet_getCapabilities. The connection was listed under "WalletConnect
+  connections" with the smart account and its owner.
+- Path 1, complete on a real test network for the first time. The wallet
+  showed the approval as the generic typed-data sheet (the card made for
+  it is step 7): every field, with the amount as 250000 and the expiry
+  as a number of seconds. Signed with the fingerprint; the shop verified
+  the smart account's signature on chain (ERC-1271) and accepted the
+  approval. The payment came as "Batch request (1 call)": the token as
+  the target, the call data, the fee, the balance preview "You send 0.25
+  USDC" and the risk checks. Approved with the fingerprint; the
+  operation was included in transaction
+  0x2236c41db8dbf209053c0548e719147949aa7c30fc5936660658604bcd96d721,
+  block 12372765. The shop found the payment and issued the receipt.
+  Re-read by the CTO on a second public node: status 1, sent to the
+  EntryPoint, one USDC Transfer of 250000 from the smart account to the
+  payee. The smart account's test USDC went from 21.982246 to 21.732246
+  and the payee's from 18.172598 to 18.422598.
+- The ERC-3009 card of slice p31-1, seen on a device for the first time:
+  the heading "Token transfer authorization (ERC-3009)"; the sentence
+  that whoever holds the signature can move exactly the amount, once,
+  inside the window, and that anyone can submit it; token, from, to,
+  "0.25 USDC", "Usable after" and "Usable before" as UTC times with "(already
+  passed)" and "(in 1 min)", the nonce; the warning that the signature
+  MOVES TOKENS; the line that the recipient is a regular account with no
+  contract code; and, at the end, that the smart account signs through
+  its validator.
+- Path 2 as far as this slice goes. In the second run the wallet signed
+  the authorisation inside its window; the shop verified the smart
+  account's signature and its trial run of transferWithAuthorization
+  against the real Sepolia USDC PASSED on the public node. Nothing was
+  submitted, as built: the order ended with the sentence that this run
+  does not settle. The token reports the name "USDC" and the version "2"
+  for its signing domain, read from the node.
+- At the end of each run Scout ended the connection, and the wallet
+  listed "Scout (personal agent, demonstration) disconnected." under
+  recent activity and showed no connection.
+
+**What went wrong, and what follows from it.**
+
+- In the first run Path 2 was refused as expired. After Path 1's payment
+  the wallet keeps its result sheet ("Batch sent to the bundler", with
+  "Done") in front, and the next request waits behind it. The signed
+  message is valid for two minutes from the moment Scout asks (the
+  shop's setting for x402's time limit), and that time ran out while
+  the result sheet was up and the card was being read. For the
+  demonstration the shop's limit should be longer, or the presenter told
+  to tap "Done" first; to be settled in step 8. The builder had listed
+  this as a risk.
+- Twice, a tap on "Smart account" made about two seconds after a swipe
+  on the sheet did nothing, and a second tap worked. Whether that is the
+  app or the way the taps were sent (a tap that only stops the scroll)
+  is not established.
+
+**For step 7, from what the sheets show today.**
+
+- The generic approval sheet shows the amount in base units and the
+  expiry as seconds, and names no token symbol: the reason for the card.
+- The payment sheet does not say in plain words who is paid: the payee
+  is inside the call data, whose last four bytes (where the amount is)
+  are cut from the display. The preview does say "You send 0.25 USDC".
+  This is what the matching line is for.
+- On a smart-account connection the typed-data sheet's "Signing account"
+  row names the owner, "Account 1 (0x772e…F44F)", while the signature is
+  the smart account's; the sheet says so only at its end.
+
+**Not verified.**
+
+- No settlement of Path 2 was submitted. The trial run passing is an
+  eth_call on one public node, not a transaction.
+- The model brain was not used; no request to Anthropic's API was made.
+- The QR code, a kept session (--wc-state), an interruption, a refusal
+  on the phone, and a session made as the regular account were not
+  tried on the device; the last is covered by the offline checks only.
+- The Settings route to the "Connected apps" screen was read in the code
+  (a "Connected apps" button in Settings) and not walked on the device.
+- Nothing was seen of slice p31-2's and p31-2b's refusals or of the
+  revocation notices of p31-3a and p31-3b: Scout sends none of the
+  requests they refuse.
+
+**Device state left.** The emulator, its caffeinate and Metro (from the
+scratchpad worktree wt-app, now at 5f7ff47) running; the app in English
+on Home, Account 1, Ethereum Sepolia; no WalletConnect connection; the
+ADB keyboard as the input method, as it was found. Screenshots and the
+two run logs (pairing links masked) are in the session scratchpad only.

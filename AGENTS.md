@@ -320,10 +320,12 @@ the watch-only account "Dev EOA watch", both added on 2026-11-30 with the
 Chairperson's approval. Account 2 was upgraded with EIP-7702 and revoked
 again on Ethereum Sepolia on 2026-12-19 and has no code. Account 1's
 smart account on Ethereum Sepolia has used root lanes 0 and 1. Simulator
-devices "shiba-ios3" and "shiba-ios-p28" exist, shut down. At the
-close on 2026-12-19 the emulator, its caffeinate and Metro
-(from the scratchpad worktree wt-app at 93fa7f8) were left running, the
-app in English on Home, Account 1, Ethereum Sepolia. A reboot clears the
+devices "shiba-ios3" and "shiba-ios-p28" exist, shut down. After the
+first pairing of slice p31-6c (2026-12-19) the emulator, its caffeinate
+and Metro (from the scratchpad worktree wt-app at 5f7ff47) were left
+running, the app in English on Home, Account 1, Ethereum Sepolia, with
+no WalletConnect connection. That pairing paid 0.25 test USDC from
+Account 1's smart account to the dev EOA. A reboot clears the
 scratchpad, and with it Metro's worktree and the kept pass evidence.
 
 ## Current phase
@@ -442,5 +444,9 @@ Completed entries (full records in docs/phases/phase-31.md):
 - p31-6c, the code (step 6c, 4c01235): Scout's WalletConnect client,
   using the app's installed copy of the library (nothing installed);
   a run with the real wallet stops Path 2 before settlement. Repo suites
-  370 across 5. NO RELAY, NODE OR WALLET HAS BEEN CONTACTED; the first
-  pairing on the emulator is the next entry.
+  370 across 5. The first pairing is the next entry.
+- p31-6c, the first pairing (no code): Scout paired with the emulator's
+  real wallet as the smart account; Path 1 completed on Sepolia (0.25
+  test USDC, transaction 0x2236c41d…d721, re-read on a second node); the
+  ERC-3009 card was seen; Path 2's trial run passed against the real
+  token. NO SETTLEMENT WAS SUBMITTED; the model brain was not used.

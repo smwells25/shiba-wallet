@@ -611,11 +611,24 @@ Decided by the CTO unless marked for the Chairperson.
   link for pairing is a change to the wallet with its own risks and is
   not planned.
 - Whether Account 1's smart account holds enough test USDC and test ETH
-  for the rehearsals. To be read at step 6c; not checked yet.
+  for the rehearsals. To be read at step 6c; not checked yet. *Note of
+  2026-12-19 (slice 6c, the first pairing):* read from a public node
+  after the first purchase: 21.732246 test USDC and about 0.01225 test
+  ETH, with every catalogue price under one test USDC and the fee of
+  the one payment made far below a thousandth of a test ETH.
 - The prices and the catalogue's wording.
 - Read from the network at step 6c or 8, not known yet: the EIP-712
   name and version that Sepolia's USDC reports, which the Path 2
-  message must carry exactly.
+  message must carry exactly. *Note of 2026-12-19 (slice 6c, the first
+  pairing):* the shop read the name "USDC" and the version "2" from a
+  public node, the wallet signed a message carrying them, and the
+  shop's trial run of the transfer passed.
+- Found at the first pairing (2026-12-19), to be settled in step 8: the
+  Path 2 message is valid for two minutes from the moment the agent
+  asks, and that ran out once while the wallet's result sheet of the
+  Path 1 payment was still in front. The shop's limit is to be made
+  longer for the demonstration, or the presenter told to tap "Done"
+  first.
 - Which version of Circle's contract Sepolia's USDC runs is not
   established by reading Circle's repository. Phase 30's probe found
   the bytes-signature function's selector there; the live trial of step
