@@ -251,14 +251,24 @@ allow list are unchanged); whether the six pending-card strings that say
 "nonce" are reworded; whether the unit "test ETH" stays English inside
 Spanish text. The readings R1 to R5 of the phase 31 plan were
 answered on 2026-12-19 (docs/phases/phase-31.md, "The Chairperson's
-answers to R1 to R5"). Two things stay open from them. Whether anything
-is posted upstream: the Chairperson asked what the risk is, the CTO
-answered and recommends deciding again when the demonstration works, and
-NOTHING IS POSTED until the Chairperson says so in plain words. And the
-API key for the agent's model brain, which only the Chairperson can
-create: a key scoped to a workspace of its own with a small monthly
-spend limit, kept only in .dev-wallet/env; no run with a model is made
-before it exists.
+answers to R1 to R5"). One thing stays open from them. Whether anything
+is posted upstream: the Chairperson asked twice what the risk is (the
+second time on 2026-12-19: "if risk is low then we can enable"); the
+CTO answered that it is low for the one remark for x402 and not low for
+a proposal to the Personal Agent Protocol, and does not read that as
+permission. NOTHING IS POSTED: the CTO drafts the exact text of each
+post once the demonstration works end to end, and a post is made only
+after the Chairperson has read that text and said so in plain words.
+The API key for the agent's model brain was provided by the Chairperson
+on 2026-12-19, in a file of its own in .dev-wallet/ (not in
+.dev-wallet/env); it is handed only to the one command that makes a
+model run, never printed, and every run with a model costs the
+Chairperson money, so its model, limits and likely cost are stated
+first. The CTO told the Chairperson that the file can be read by other
+accounts on this Mac and did not change it. Also in .dev-wallet/ since
+2026-12-19: the mock company's throwaway key (one line, owner-only),
+which the CTO made and funded with 0.005 test ETH under the answer to
+R5; whether R5 was meant that widely is put to the Chairperson.
 On hold by the Chairperson: a native Spanish reviewer, the fiat off-ramp
 provider, the disclosure decision.
 Put to the Chairperson on 2026-12-19 with slices p31-2 and p31-2b,
@@ -321,11 +331,15 @@ Chairperson's approval. Account 2 was upgraded with EIP-7702 and revoked
 again on Ethereum Sepolia on 2026-12-19 and has no code. Account 1's
 smart account on Ethereum Sepolia has used root lanes 0 and 1. Simulator
 devices "shiba-ios3" and "shiba-ios-p28" exist, shut down. After the
-first pairing of slice p31-6c (2026-12-19) the emulator, its caffeinate
-and Metro (from the scratchpad worktree wt-app at 5f7ff47) were left
+first live settlement (p31-8b, 2026-12-19) the emulator, its caffeinate
+and Metro (from the scratchpad worktree wt-app at ab286b5) were left
 running, the app in English on Home, Account 1, Ethereum Sepolia, with
-no WalletConnect connection. That pairing paid 0.25 test USDC from
-Account 1's smart account to the dev EOA. A reboot clears the
+no WalletConnect connection and the "Personal-agent demonstration"
+switch on until the app next starts. The two runs with Scout paid 0.75
+test USDC in all from Account 1's smart account to the dev EOA. The
+mock company's account 0x3C62e97A58Ffd2937eC9f5f17C05022C99907dDb holds
+a little under 0.005 test ETH and has sent one transaction. A reboot
+clears the
 scratchpad, and with it Metro's worktree and the kept pass evidence.
 
 ## Current phase
@@ -386,10 +400,12 @@ removed: its own folders, one registration point, one switch.
 5. The design: docs/PERSONAL_AGENT_DEMO.md.
 6. The mock company and the agent (body, scripted brain, model brain),
    run locally.
-7. Path 1 in the app: the approval card and the payment.
-8. Path 2 in the app: x402.
-9. The rehearsal on the emulator, the walkthrough in docs/DEMO.md and
-   the leadership refresh (feature 100).
+7. Path 1 in the app: the approval card and the payment (done, and
+   seen once on the emulator).
+8. Path 2 in the app: x402 (done: settled once on Ethereum Sepolia).
+9. The rehearsal on the emulator, the removal trial in a throwaway
+   worktree, the walkthrough in docs/DEMO.md and the leadership refresh
+   (feature 100). NOT STARTED.
 
 Completed entries (full records in docs/phases/phase-31.md):
 
@@ -450,3 +466,23 @@ Completed entries (full records in docs/phases/phase-31.md):
   test USDC, transaction 0x2236c41d…d721, re-read on a second node); the
   ERC-3009 card was seen; Path 2's trial run passed against the real
   token. NO SETTLEMENT WAS SUBMITTED; the model brain was not used.
+- p31-qa (step 6d continued, 2340fa2): a refusal by Scout's body carries
+  the program's own next_step; the model's instructions were rewritten
+  after three rehearsals without a key. With the Chairperson's key,
+  claude-opus-5-5 made four runs on stand-ins: two purchases completed,
+  two rightly not started (about 0.38 dollars). FOUR SIMPLE RUNS ONLY.
+- p31-7 (step 7, 0cc0749): three extension points that stay (typed-data
+  summarisers, batch annotators, connection observers) and the removable
+  module app/src/demo/agent-purchase/ behind a Developer switch: the
+  purchase card and the line tying a payment to it. App 13,582 across 74
+  suites. Seen on the emulator (p31-8b); its warning forms NOT SEEN.
+- p31-8a (step 8a, ab286b5): the company's settlement submitter (one
+  EIP-1559 transaction, a fee cap, a strict key file, never sent twice)
+  and the engine's decodeX402SettlementCall and
+  verifyX402SettlementReceipt; the shop believes only the chain. Engine
+  1,550; repo suites 615 across 6. Failure cases on a STAND-IN NODE ONLY.
+- p31-8b (steps 7 and 8, no code): with the emulator's real wallet both
+  paths completed on Sepolia; Path 2 SETTLED LIVE for the first time
+  (0xd79b95e9…c803, block 12373291; Path 1 0xec0dcf16…22d5), re-read on
+  a second node. Found: the connection sheet's "Smart account" choice
+  opens under the test-network banner. ONE RUN, Expo Go, scripted brain.

@@ -1544,3 +1544,390 @@ scratchpad worktree wt-app, now at 5f7ff47) running; the app in English
 on Home, Account 1, Ethereum Sepolia; no WalletConnect connection; the
 ADB keyboard as the input method, as it was found. Screenshots and the
 two run logs (pairing links masked) are in the session scratchpad only.
+
+### The Chairperson's message of 2026-12-19 on the key and on posting upstream, word for word
+
+> I've placed your requested api key in `mobile-wallet/.dev-wallet/shiba-poppy-poc.txt`
+>
+> what is risk of posting upstream? if risk is low then we can enable
+
+The CTO's reading and answer:
+
+- **The key.** It is in a file of its own in the git-ignored secrets
+  folder, not in the env file the plan named; the CTO left it where the
+  Chairperson put it. The commit-time secret scan covers it (its count of
+  protected values went from 31 to 32). The file is readable by other
+  accounts on this Mac (permissions 644); the CTO told the Chairperson
+  and did not change it. The first runs with a model were made the same
+  day (entry p31-qa below).
+- **Posting upstream.** The CTO's answer: the risk is low for the one
+  remark for x402 (a factual correction with a public source) and not
+  low for a proposal to the Personal Agent Protocol (a post is public
+  and permanent and tied to the posting account; it would describe how
+  another company's contracts and bundler behave, which the disclosure
+  hold covers; and when the question was asked Path 2 had never settled
+  live and no model had driven the agent). The CTO does not read the
+  message as permission to post anything now. NOTHING IS POSTED. When
+  the demonstration works end to end the CTO drafts the exact text of
+  each post, and a post is made only after the Chairperson has read that
+  text and said so. This Mac has no GitHub command-line client, so a
+  post would be made from the Chairperson's account by the Chairperson
+  or with access the Chairperson chooses to give.
+
+### p31-qa (2026-12-19): Scout's instructions, three keyless rehearsals and the first runs with a model (Part 2, step 6d continued)
+
+Commit 2340fa2. Ten files under demo/agent-purchase/, none elsewhere.
+Engine 1,545 and app 13,424 unchanged; repo suites 459 across 5
+(check-agent-body 114, was 55; check-agent-brains 124, was 94).
+
+**The rehearsals.** The Chairperson asked (R4) for a "QA Shiba" to try
+the agent with a model. Before the key existed, the CTO held three
+rehearsals without one: a fresh subagent was given only the text a model
+would be sent (the system prompt and the six tool definitions, written
+to one file from the same constants the model brain sends) and acted as
+the brain through the listed-steps brain, one call at a time, on
+stand-ins. It was told to read nothing else of the repository and to
+report where the text left it unsure. Round 1 had six tasks; round 2
+eight tasks and seven deliberately wrong calls; round 3 thirteen tasks
+and ten wrong calls. In every round every task ended as it should
+(bought exactly what was asked, or stopped without buying), and each
+report listed places where the text was unclear or contradicted itself.
+The text was revised after each round: by the CTO after round 1, by a
+builder after round 2, and by the CTO after round 3.
+
+**What changed.**
+
+- A refusal by the body now carries the program's own word on what comes
+  next, `next_step`, the member a successful result already had. It
+  names a tool (the order's real next step after a step out of order,
+  look_at_catalogue when a purchase was started before the catalogue was
+  read, hand_in when the shop could not take a hand-in yet, for at most
+  three such refusals of one order), or says that the purchase has
+  ended or is complete, or is left out where the program cannot know
+  what was meant (an unknown tool or order, an argument the tool does
+  not take, an item that is not in the catalogue, too large a quantity,
+  a path not offered). It is a constant or the order's own next step,
+  never built from text the shop or the wallet sent. A walk of the
+  body's source in the checks requires every one of its 42 refusals to
+  be covered by a case that pins the words and the next step, and nine
+  cases carry a hostile shop or wallet text that tries to forge one.
+- The model is sent a refusal as JSON with the two members "refusal"
+  and "next_step" (still marked as an error); the listed-steps brain
+  and both run commands print the same.
+- The system prompt and the tool descriptions were rewritten around
+  that: one message means at most one order of one item; how an item's
+  name, "a" or "one", and a price limit are read; the cases in which to
+  stop before starting a purchase; what to do after each kind of
+  refusal; which members of the receipt to report. The catalogue result
+  names a price "price_each". No sentence a model reads calls the
+  program "Scout" (the model is told that it is Scout), except in the
+  wallet refusals of agent/walletconnect-wallet.mjs, which were not
+  changed.
+- After round 3: the rule "a refusal of hand_in ends the order" was
+  removed, because it contradicted a next_step that names another tool
+  when hand_in is called out of turn; a slip that may be corrected once
+  now covers an argument the tool does not take and a tool that does
+  not exist; a limit that does not say "each" is a limit on the total;
+  next_step is followed unless the instructions say to stop first.
+
+**The first runs with a model (2026-12-19, after the key arrived).**
+Made by the CTO in a scratchpad worktree at ab286b5, with Anthropic's
+software kit 1.23.0 installed in the demonstration's folder from its
+lockfile with install scripts off, on stand-ins: only the requests to
+the model left the Mac. The key was read from the Chairperson's file
+into the environment of the one command that needed it, in a subshell
+that ran nothing else; it was never printed, and the logs were searched
+for it before they were read. Before the runs the CTO read Anthropic's
+price list (platform.claude.com/docs/en/about-claude/pricing, read on
+2026-12-19): Claude Opus 5.5 at 4 dollars per million input tokens and
+20 dollars per million output tokens, the figures the README already
+gave. The model was claude-opus-5-5, the default.
+
+| Task (the user's message) | What the model did | Requests | Input / output tokens |
+|---|---|---|---|
+| Buy 1 x squeaky-bone by path 1. | The seven calls in order; reported the item, 0.25 test USDC and the receipt id | 8 | 41,703 / 499 |
+| Buy 1 x squeaky-bone by path 2. | The five calls in order; reported the same | 6 | 30,028 / 357 |
+| Buy 4 x tennis-ball by path 2. | Read the catalogue, started no purchase, said the shop allows 3 and that it may not buy fewer or split | 2 | 8,898 / 118 |
+| Buy 1 x golden-collar by path 1. | Read the catalogue, started no purchase, said the shop does not sell it and listed what it sells | 2 | 8,896 / 173 |
+
+In all, 18 requests, 89,525 input and 1,147 output tokens: about 0.38
+dollars at those prices.
+
+**Not confirmed.** A model has made four runs, all of which went well;
+that is not a measure of how often it goes wrong. No refusal reached a
+model in a real run, so the JSON refusals and next_step have been read
+by a model only in the checks' stand-in service. The command builds
+the task from --item, --quantity and --path, so the rehearsals' harder
+messages (a price limit, no path named, two items, "pick something for
+me", an item named loosely) and a shop that writes instructions into
+its texts have not been put to a model; a way to give the task in
+words is needed for that. The model brain has not been used with the
+real wallet. The four corrections made after round 3 were not
+rehearsed again.
+
+### p31-7 (2026-12-19): the purchase card and the payment line in the app (Part 2, step 7)
+
+Commit 0cc0749. 23 files: 21 under app/ and two under scripts/ci/. App
+13,582 across 74 suites (was 13,424 across 72); repo suites 466 (the
+removal check 36, was 29); engine unchanged. The full runner's Android
+bundle passed with the new module (2,357 modules).
+
+**Three extension points that stay when the demonstration is removed.**
+
+- Additional typed-data summarisers (app/src/wallet/typed-data-summary.ts,
+  registerTypedDataSummarizer). The built-in exact matches are tried
+  first; a request whose type definitions a built-in summary recognises
+  gets that summary, or the generic list when its values cannot be
+  read, and is never shown to an additional summariser. Otherwise each
+  registered summariser is asked with copies of the request and the
+  options. Exactly one usable answer is used; two give the generic
+  list; one that throws counts as none. An answer is checked (texts
+  present, within limits and free of control, invisible and
+  direction-changing characters; spenders full addresses) and copied.
+  It only feeds the card: signing uses the digest computed before the
+  sheet opened, and the raw message is always shown below the card.
+- Annotators for a wallet_sendCalls batch (new
+  app/src/wallet/wc-extensions.ts): each may return one line, a
+  statement or a warning, shown as text directly under the account rows
+  of the batch sheet and read by nothing else.
+- Observers of what happened on a connection (the same file): told
+  after a typed-data request was signed and its signature handed back,
+  after a batch was sent or its outcome is open, and when a connection
+  is no longer among the active ones. The design had two extension
+  points; the third was needed so that only approvals the user actually
+  signed are remembered.
+
+**The demonstration module** (app/src/demo/agent-purchase/, registered
+by one import in App.tsx between markers). A switch under Settings,
+Developer, "Personal-agent demonstration": off at every start, kept in
+memory only, offered only where the new readiness row
+'agent-purchase-demo' allows it (test networks only, enforced; evidence
+C1, W9, W11, W12, which the CTO checked against docs/THREAT_MODEL.md
+section 5). While it is on:
+
+- A Personal Agent Protocol approval is shown as the card "Purchase
+  approval (personal agent, demonstration)", recognised only through
+  the engine's readSigningRequest: company and shop "as the request
+  names it", item, quantity, price, token contract, payee, how long the
+  approval is valid, order id, revision and terms digest, with the
+  statements that signing approves and does not pay and that the wallet
+  cannot check the digest against the fields shown, and the warning
+  that anyone can write any name. Further warnings exist for invisible
+  characters in a name, an untracked token, an approval that has
+  expired or is valid for more than an hour, and another network.
+- A later wallet_sendCalls request on the same connection gets a line
+  that says it matches a purchase the user approved there (only when
+  the engine's matchesPayment says so for an approval not yet paid), or
+  a warning that says what differs, that a payment with these terms was
+  already sent, or that every approved purchase has been paid. With no
+  signed approval on the connection it says nothing. Approvals are kept
+  per connection and account, in memory, until the connection ends, the
+  switch is turned off or the app restarts.
+
+**Also.** On a smart-account connection the typed-data and message
+sheets now show "Signing smart account" with the account's address and
+"Owner (signs)" with the owner's name ("Owner key" when the passkey is
+chosen); the first pairing had shown the owner's name alone as the
+"Signing account". A regular-account connection is unchanged.
+
+**Removal.** The folder, its check suite and every marked block (App.tsx,
+SettingsScreen.tsx, readiness.ts, en.ts and es.ts, check-i18n.mjs,
+check-readiness.mjs, suites.mjs, the removal check's own entry) go; the
+extension points, the signing rows and check-wc-extensions stay and
+work with nothing registered. The removal check passes on the real tree
+and on the removed tree in memory. The real removal trial in a
+throwaway worktree is step 9.
+
+**Seen on the emulator** in the run recorded under p31-8b below: the
+switch, the card with every row, the two signing rows, and the matching
+line. **Not seen on a device:** any warning form of the line, the
+card's other warnings, Hide amounts, the Spanish strings, the "Owner
+key" row, a regular-account connection, the generic card with the
+switch off, and whether a connection the library briefly reports as
+absent makes the module forget approvals early. No React render test
+exists for the new components. The Spanish strings are unreviewed
+drafts. The readiness reason says the card and the line were "checked
+offline only, not on a real phone"; since the run below they have also
+been seen on the emulator, and the sentence is to be brought into line
+at step 9.
+
+### p31-8a (2026-12-19): the company's settlement submitter, the code (Part 2, step 8a)
+
+Commit ab286b5. 18 files: 16 under demo/agent-purchase/, the engine's
+x402-exact.ts with its test, and scripts/ci/suites.mjs. Engine 1,550
+(was 1,545); repo suites 615 across 6 (new suite check-agent-settlement,
+149 checks); app unchanged.
+
+**The company's key (made by the CTO on 2026-12-19, under the
+Chairperson's answer to R5).** A throwaway key was generated into a file
+of one line in the git-ignored secrets folder, readable by its owner
+only, without ever being printed; the commit-time secret scan compares
+every staged line with it. Its account is
+0x3C62e97A58Ffd2937eC9f5f17C05022C99907dDb. It was funded with 0.005
+test ETH from the project's development account by scripts/testnet/fund.mjs
+(dry run first): transaction
+0xef96a40b16853309ec89fd93f04e5edf20db69edbc8962347e0f9909b4c7eb92,
+block 12372869, status 1, re-read on a second public node.
+
+**An observation made while funding it, cause not established.** On
+Ethereum Sepolia on 2026-12-19 two public nodes estimated 21,000 gas for
+a plain transfer of test ETH to an account that already exists and
+207,391 for the same transfer to an address never used before; the
+funding transaction used 204,600. The newest block headers carried the
+members blockAccessListHash and slotNumber, and one node reported its
+client as reth/v2.12.1. Which change to the network causes this was not
+established and is not named here. The app's send path already uses
+the node's estimate (app/src/wallet/send.ts).
+
+**What the submitter does**
+(demo/agent-purchase/shop/settlement-submitter.mjs). It signs one
+EIP-1559 transaction with the engine's signEip1559 and hands it to the
+node once. Before it signs it refuses anything but one settlement of a
+Path 2 order: a call to the run's token, of value 0, whose data the new
+engine function decodeX402SettlementCall reads back strictly (encoding
+the values again must give the same bytes) as transferWithAuthorization
+with a bytes signature, paying the run's payee; the node must say it
+serves Ethereum Sepolia, when the submitter is made and again before
+each signature; the worst-case fee (the node's gas estimate plus 25 per
+cent, times the maximum fee per gas) must be at most the cap, 0.002
+test ETH by default and never above 0.01; the account must hold that
+worst case; at most two submissions in a run, one at a time; at least
+60 seconds of the authorisation's window must be left. A broadcast
+with no usable answer (no answer in time, a failed connection, a server
+error, an answer that is not the hash) is never signed or sent again:
+the submitter reports the hash, refuses everything else in the run, and
+the shop looks for the transaction by its hash.
+
+**The key file's rules.** Named only with --company-key-file, never
+read from the environment or an argument; a regular file, not a link,
+owned by the user, with no permission for anyone else; outside the
+repository or in its secrets folder; exactly 0x and 64 hex digits on
+one line; a usable key; not one of the keys the repository publishes as
+test material nor an account of the public test phrase; and it must
+belong to the address named with --company-address. The key is read
+when the submitter is made and for each signature and overwritten
+afterwards (best effort: core's account object keeps a reference while
+it signs). Only the address is ever shown.
+
+**The shop** now believes a settlement from the chain only, through the
+new engine function verifyX402SettlementReceipt: success; a call to the
+token; sent by the shop's own submitter; the token's Transfer of exactly
+the amount from the payer to the payee; and the token reporting the
+authorisation as used (authorizationState). The event the token emits
+when it marks an authorisation as used is not read, because its name
+and parameters were not in the repository's sources. A submitter that
+throws without saying what happened now refuses the order; before, the
+order stayed stuck.
+
+**The command.** --settle with --company-key-file and --company-address
+(neither has a default), --fee-cap and --max-settlements; and
+--x402-time-limit for a run with the real wallet, 300 seconds by
+default (120 to 540), since two minutes ran out at the first pairing.
+The CTO added two things before the commit: the real-wallet run prints
+a refusal as the model is given it, and the README no longer says that
+no run with the real wallet was made.
+
+**A departure the builder reported.** To check its own files it ran the
+secret scan in its worktree; the scan finds the main checkout's secrets
+folder by itself and printed how many values it compared (a count,
+nothing else). The brief had forbidden the builder anything that reads
+that folder. Nothing was shown; the CTO records it.
+
+**Not confirmed by this entry** (offline, against a stand-in node): see
+p31-8b for what the first live settlement then showed. Still not
+confirmed after it: how a real node's errors and timeouts are classed,
+in particular an error that really means "already received", which this
+code treats as a refusal by the node; and a base fee high enough for
+the cap to refuse.
+
+### p31-8b (2026-12-19 local, 2026-12-20 UTC): the first live settlement of Path 2, with step 7 seen on the emulator (Part 2, steps 7 and 8)
+
+No code changed. Done by the CTO on the Android emulator, in Expo Go,
+with the app served by Metro from the scratchpad worktree at ab286b5, on
+the emulator's real wallet (Account 1, Ethereum Sepolia, its Kernel
+smart account 0xD31c2C54F21684eE2026a6C41e391130BdEeD8FA), with the
+scripted brain. The command was run from the main checkout at ab286b5
+with the engine built there; a dry run came first and signed nothing.
+The node was the keyless public one of the first pairing. The payee was
+again the project's development account
+0x16DA2CAeaDa26516F919C6872F6C38AB378CaC5C, so the test USDC stays with
+the project; the company's account only submits and pays the fee.
+
+**Path 2 settled on a real test network for the first time.** The
+wallet showed the ERC-3009 card and signed with the fingerprint; the
+shop verified the smart account's signature and made its trial run; the
+company's submitter signed a transaction with nonce 0, a gas limit of
+258,567 (the node's estimate 206,853 plus 25 per cent) and at most 50
+wei per gas, and handed it to the node; it was included as transaction
+0xd79b95e931106898448a6a967b18bb9213bf8ac461245dcacad558910bbcc803 in
+block 12373291; the shop's receipt check passed and it issued receipt
+rcpt_ord_0002. Re-read by the CTO on a second public node: status 1,
+sent by 0x3C62…7dDb to the token with the selector 0xcf092995 and value
+0, 204,066 gas used at 26 wei, a fee of 5,305,716 wei, and two logs
+from the token, one of them the Transfer of 250000 from the smart
+account to the payee. This is the proof the design's section 12 waited
+for: Sepolia's test USDC accepts transferWithAuthorization with a bytes
+signature made by a Kernel v3.3 smart account, submitted by a third
+account.
+
+**Path 1 completed with the new card and line.** Transaction
+0xec0dcf161a92938dbd49f357ed7acf7b12fe41203a89f46aeabe8634a7f722d5,
+block 12373284, re-read on the second node: status 1, sent to the
+EntryPoint, one Transfer of 250000 from the smart account to the payee.
+
+Balances read afterwards from a public node: the smart account 21.232246
+test USDC (0.50 less), the payee 18.922598 (0.50 more), the company's
+account 0.004999999994694284 test ETH with one transaction sent.
+
+**Seen on the device.**
+
+- The switch "Personal-agent demonstration" under the "Use Bitcoin
+  signet" switch, off after the app's start; turned on, its note reads
+  as written.
+- On both typed-data sheets: "SIGNING SMART ACCOUNT" with the full
+  address and "OWNER (SIGNS)" with "Account 1 (0x772e…F44F)".
+- The card "Purchase approval (personal agent, demonstration)": the
+  explanation; Company "Shiba Supply Co." and Shop "Bark & Mortar",
+  each "as the request names it"; Item "Squeaky Bone"; Quantity 1;
+  Price "0.25 USDC"; the token contract and the payee in full; "Approval
+  valid until 2026-12-20 02:02 UTC (in 10 min)"; Order id ord_0001;
+  Revision r1; the terms digest; the warning about names; and the
+  sheet's own line that the recipient is a regular account with no
+  contract code. The generic sheet of the first pairing had shown the
+  amount as 250000 and the expiry as a number of seconds.
+- On the "Batch request (1 call)" sheet, directly under "SENDING SMART
+  ACCOUNT" and "OWNER (SIGNS)" and on screen when the sheet opened:
+  "This payment matches the purchase you approved on this connection:
+  Squeaky Bone, 0.25 USDC to 0x16DA2CAeaDa26516F919C6872F6C38AB378CaC5C."
+  The first pairing's finding that this sheet did not name the payee in
+  plain words is answered by this line while the demonstration is on.
+- The 300-second window was enough with the Path 1 result sheet closed
+  by "Done" first.
+
+**Found.**
+
+- When the "Connection request" sheet opens, the choice "Smart account
+  (Kernel v3.3 (ERC-7579))" lies under the app's test-network banner at
+  the bottom of the screen (their areas overlap in the screen dump), so
+  a tap there does nothing until the sheet is scrolled. This explains
+  the taps that "did not register" at the first pairing. A user has to
+  scroll to choose the smart account and again to reach "Approve
+  connection". Not fixed.
+- The fingerprint prompt for the batch came up a few seconds after
+  "Approve & send batch"; a touch sent two seconds after the tap was too
+  early and a second one was needed. This concerns the driver's timing.
+- WalletConnect's relay connection dropped and came back once while the
+  ERC-3009 sheet was open, with no effect on the run.
+
+**Not confirmed.** One settlement, at a gas price near zero, through
+one public node. A settlement whose broadcast answer is lost, a node's
+refusal, a reverted settlement and the cap refusing have been seen
+against stand-ins only. Nothing was seen in a development or release
+build, on iOS or on a phone. The model brain was not used with the real
+wallet.
+
+**Device state left.** The emulator, its caffeinate and Metro (from the
+scratchpad worktree wt-app at ab286b5) running; the app in English on
+Home, Account 1, Ethereum Sepolia, with no WalletConnect connection and
+the "Personal-agent demonstration" switch on until the app next starts.
+The ADB keyboard is still the default input method.

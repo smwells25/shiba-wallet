@@ -54,20 +54,23 @@ only on 127.0.0.1.
 
 Slice 6c adds Scout's WalletConnect client, which puts Scout's requests to
 the real app (on the emulator or a phone) instead of the stand-in wallet,
-with the shop reading a real Ethereum Sepolia node. It has been built and
-checked offline only: no pairing with the real app has been made yet.
+with the shop reading a real Ethereum Sepolia node. Two runs with the
+emulator's wallet have been made, both on 2026-12-19 (see "Two runs with
+the real wallet have been made" below).
 
 Slice 8a adds the company's real settlement submitter for Path 2
 (shop/settlement-submitter.mjs). Only a run with the real wallet and the
 switch `--settle` uses it; it then signs and sends one real transaction on
 Ethereum Sepolia per Path 2 purchase, from the company's throwaway account
-(see "Settling Path 2 for real"). It has been built and checked offline
-only, against a stand-in node: no settlement has been sent to a real
-network yet.
+(see "Settling Path 2 for real"). One settlement has been sent with it,
+on Ethereum Sepolia on 2026-12-19 (docs/phases/phase-31.md, "p31-8b");
+its refusals and its handling of a lost or failed broadcast have been
+checked offline only, against a stand-in node.
 
-Not in these slices: any run of the model brain with a real model (no such
-run has been made; it needs the key the Chairperson creates), any real
-settlement (step 8's live trial), and the app-side work of steps 7 and 8.
+Not in this folder: the app's side of the demonstration (the purchase card
+and the payment line of step 7), which is app/src/demo/agent-purchase/.
+Four runs of the model brain with a real model have been made, on
+stand-ins only (see "The three brains").
 
 ## How to run it
 
@@ -357,8 +360,9 @@ default:
 - effort "medium" and the thinking summary shown, the same for every
   request.
 
-**How a run with a real model would be made.** No such run has been made
-in this slice. In general terms:
+**How a run with a real model is made.** Four such runs were made on
+2026-12-19, on stand-ins (see "The first runs with a real model" below).
+In general terms:
 
 1. Install the software kit in this folder only, from its lockfile, with
    install scripts turned off:
@@ -379,11 +383,26 @@ and costs money, the model, and the limits. It then prints each reply's
 thinking summary and words, each tool call and result, and at the end the
 tokens the API reported for each purchase and in total.
 
+**The first runs with a real model.** On 2026-12-19, with Claude Opus 5.5
+and the limits above, on stand-ins (only the requests to the model left
+the Mac): "Buy 1 x squeaky-bone by path 1." completed with the seven
+calls in order (8 requests, 41,703 input and 499 output tokens); the same
+by path 2 completed with the five calls (6 requests, 30,028 and 357);
+"Buy 4 x tennis-ball by path 2." and "Buy 1 x golden-collar by path 1."
+each ended after the catalogue was read, with no purchase started and the
+reason given (2 requests each; 8,898 and 118, 8,896 and 173). Together
+that is 89,525 input and 1,147 output tokens, about $0.38. Four runs that
+went well are not a measure of how often a model goes wrong; no refusal
+reached the model in them, and the command cannot yet give it a task in
+free words (docs/phases/phase-31.md, "p31-qa").
+
 **What it would cost, roughly.** The prices below are from the model table
 of the claude-api skill that comes with Claude Code (shared/models.md,
-version 2.1.336), not from Anthropic's price list, and **must be checked
-against Anthropic's current prices before a run.** For Claude Opus 5.5 that
-table gives $4 per million input tokens and $20 per million output tokens.
+version 2.1.336); on 2026-12-19 Anthropic's price list
+(platform.claude.com/docs/en/about-claude/pricing) gave the same figures.
+They **must be checked against Anthropic's current prices before a run.**
+For Claude Opus 5.5 that table gives $4 per million input tokens and $20
+per million output tokens.
 With the limits above, the output of one purchase is at most 12 × 8,192 =
 98,304 tokens, about $1.97. The input is the conversation sent again with
 each request (the system prompt and the tool definitions are about 11,700
@@ -412,10 +431,15 @@ what a real model would do.
 | stand-in | nothing (the default) | stand-ins/wallet.mjs on the stand-in chain; shows nothing, approves everything | nothing |
 | real | `--wallet walletconnect` | Shiba Wallet itself, on the emulator or a phone, over WalletConnect; the shop reads a real Ethereum Sepolia node | the connection to WalletConnect's relay and the node's requests |
 
-**One run with the real wallet has been made**, on 2026-12-19, with the
-emulator's wallet connected as its smart account and without `--settle`:
-Path 1 completed on Ethereum Sepolia, and Path 2 was signed and stopped
-before settlement (docs/phases/phase-31.md, "p31-6c, the first pairing").
+**Two runs with the real wallet have been made**, both on 2026-12-19, with
+the emulator's wallet connected as its smart account and the scripted
+brain. In the first, without `--settle`, Path 1 completed on Ethereum
+Sepolia, and Path 2 was signed and stopped before settlement
+(docs/phases/phase-31.md, "p31-6c, the first pairing"). In the second,
+with `--settle`, both paths completed: the company's account submitted
+the Path 2 settlement and the shop confirmed it from the chain
+(the same file, "p31-8b"). The model brain has not been used with the
+real wallet.
 The rest of what this file says about the real app was read from the app's
 code (app/src/wallet/walletconnect.ts, wc-controller.ts,
 app/src/components/WcApprovalSheet.tsx,
@@ -762,14 +786,15 @@ host name; and everything a shop needs that has nothing to do with payment
 
 ## What this does not prove
 
-That the real app shows the right card and signs the same thing (slice 6c
-built the client, but no pairing with the real app has been made yet; step
-7), that anything works on a real test network (steps 7 and 8; in
-particular, x402 settlement from a smart account has only been simulated,
-and the real settlement submitter of slice 8a has run only against a
-stand-in node),
-or that a model uses the tools well (the model brain has run only against a
-stand-in model; see "The three brains").
+That the demonstration works anywhere but where it was tried: both paths
+have completed once with the emulator's wallet in Expo Go on Ethereum
+Sepolia, at a gas price near zero and through one public node, and never
+in a development or release build, on iOS or on a phone. That the
+settlement submitter copes with a real node's failures (a lost answer, a
+refusal, a reverted settlement and the fee cap have run only against a
+stand-in node). Or that a model uses the tools well: a real model has made
+four runs, on stand-ins, all simple and all correct, which measures
+nothing about how often it goes wrong (see "The three brains").
 
 ## Removing it
 

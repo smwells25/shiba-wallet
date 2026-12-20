@@ -628,12 +628,27 @@ Decided by the CTO unless marked for the Chairperson.
   asks, and that ran out once while the wallet's result sheet of the
   Path 1 payment was still in front. The shop's limit is to be made
   longer for the demonstration, or the presenter told to tap "Done"
-  first.
+  first. *Note of 2026-12-19 (slice 8a and the first live settlement):*
+  the run with the real wallet now gives the Path 2 message 300 seconds
+  by default (`--x402-time-limit`, 120 to 540); with the Path 1 result
+  sheet closed by "Done" first, that was enough.
 - Which version of Circle's contract Sepolia's USDC runs is not
   established by reading Circle's repository. Phase 30's probe found
   the bytes-signature function's selector there; the live trial of step
-  8 is the proof.
+  8 is the proof. *Note of 2026-12-19 (the first live settlement):*
+  proven once. The company's account submitted transferWithAuthorization
+  with a bytes signature made by Account 1's Kernel v3.3 smart account,
+  and Sepolia's USDC moved the 0.25 test USDC (transaction
+  0xd79b95e9…c803, block 12373291, re-read on a second node;
+  docs/phases/phase-31.md, "p31-8b"). Which version of the contract that
+  is has still not been established.
 - For the Chairperson, when the model brain is ready: the key
-  (docs/phases/phase-31.md, the answer to R4).
+  (docs/phases/phase-31.md, the answer to R4). *Note of 2026-12-19:* the
+  Chairperson provided it, and four runs with a model were made on
+  stand-ins (the same file, "p31-qa").
 - For the Chairperson, after the rehearsal: whether anything is proposed
-  to the two projects upstream.
+  to the two projects upstream. *Note of 2026-12-19:* asked again by the
+  Chairperson and answered by the CTO (docs/phases/phase-31.md, "The
+  Chairperson's message of 2026-12-19 on the key and on posting
+  upstream"); nothing is posted, and the exact text of any post is shown
+  to the Chairperson first.
