@@ -218,14 +218,14 @@ file its task does not need.
 
 ## Phase history
 
-Phases 1 to 30 are closed. One bullet per phase: docs/HISTORY-INDEX.md.
+Phases 1 to 31 are closed. One bullet per phase: docs/HISTORY-INDEX.md.
 Full records: docs/HISTORY.md (1 to 12), docs/HISTORY-phases-13-27.md
 (13 to 27; grep it, never read it whole), docs/phases/phase-28.md,
-docs/phases/phase-29.md and docs/phases/phase-30.md (grep them for the
-item or pass; in each the closing status and the plan are the last two
-sections).
+docs/phases/phase-29.md, docs/phases/phase-30.md and
+docs/phases/phase-31.md (grep them for the item or pass; in each the
+closing status and the plan are the last two sections).
 
-## Open decisions and holds (carried from the phase 26 to 30 records)
+## Open decisions and holds (carried from the phase 26 to 31 records)
 
 Waiting on the Chairperson: the
 Bitcoin protect-only slice's two remaining inputs, the index and the test
@@ -251,32 +251,32 @@ allow list are unchanged); whether the six pending-card strings that say
 "nonce" are reworded; whether the unit "test ETH" stays English inside
 Spanish text. The readings R1 to R5 of the phase 31 plan were
 answered on 2026-12-19 (docs/phases/phase-31.md, "The Chairperson's
-answers to R1 to R5"). One thing stays open from them. Whether anything
-is posted upstream: the Chairperson asked twice what the risk is (the
-second time on 2026-12-19: "if risk is low then we can enable"); the
-CTO answered that it is low for the one remark for x402 and not low for
-a proposal to the Personal Agent Protocol, and does not read that as
-permission. NOTHING IS POSTED: the CTO drafted the exact text of both
-posts on 2026-12-19 (kept outside the repository, in .local/), and a
-post is made only after the Chairperson has read that text and said so
-in plain words.
+answers to R1 to R5"). Posting upstream (the Chairperson, 2026-12-20):
+only the issue for x402 for now, without a link to this repository; the
+comment on the Personal Agent Protocol's issue 71 waits for the
+Chairperson's word. THE CTO POSTS NOTHING: the Chairperson was given a
+link that opens x402's new-issue form with the exact text, to submit
+from the Chairperson's own account; whether it has been submitted is
+not known to the CTO. Both texts are kept outside the repository, in
+.local/upstream-drafts/.
 The API key for the agent's model brain was provided by the Chairperson
 on 2026-12-19, in a file of its own in .dev-wallet/ (not in
 .dev-wallet/env); it is handed only to the one command that makes a
 model run, never printed, and every run with a model costs the
 Chairperson money, so its model, limits and likely cost are stated
-first. The CTO told the Chairperson that the file can be read by other
-accounts on this Mac and did not change it. Also in .dev-wallet/ since
-2026-12-19: the mock company's throwaway key (one line, owner-only),
-which the CTO made and funded with 0.005 test ETH under the answer to
-R5; whether R5 was meant that widely is put to the Chairperson.
+first. The Chairperson restricted that file to the owner on 2026-12-20.
+Also in .dev-wallet/ since 2026-12-19: the mock company's throwaway key
+(one line, owner-only), which the CTO made and funded with 0.005 test
+ETH; the Chairperson confirmed on 2026-12-20 that this was within the
+answer to R5 and that more test ETH may be added when needed.
 On hold by the Chairperson: a native Spanish reviewer, the fiat off-ramp
 provider, the disclosure decision.
-Put to the Chairperson on 2026-12-19 with slices p31-2 and p31-2b,
-choices the CTO made that are open to change: a dApp's grant ends at
-most 30 days ahead; a 32-byte personal_sign and Kernel typed data are
-refused, not warned about, on a regular-account connection (this may
-break a dApp that signs bare hashes).
+Kept (the Chairperson, 2026-12-20: "are these best options? if so keep
+them"; the CTO's reasons are in docs/phases/phase-31.md, "The
+Chairperson's answers of 2026-12-20"): a dApp's grant ends at most 30
+days ahead; a 32-byte personal_sign and Kernel typed data are refused,
+not warned about, on a regular-account connection (this may break a
+dApp that signs bare hashes; the way back would be a narrow exception).
 Both ENS names expire on 2026-12-22 and are NOT being renewed (the
 Chairperson, 2026-12-18: nothing in the current plan needs them, so the
 test USDC is kept). The registrar's 28-day grace period, in which the
@@ -284,10 +284,26 @@ Wallet handle screen can still renew a name at 0.613701 test USDC, ends
 on 2027-01-19; docs/DEMO.md, warning 7, lists the demo steps that stop
 working without the names.
 
+Carried open from phase 31, none needing outside input unless it says so
+(the full list is the closing status in docs/phases/phase-31.md):
+
+- Never seen on a device: any warning form of the purchase card or of
+  the payment line; the refusals of p31-2 and p31-2b; a revocation on a
+  free lane or by the owner's direct transaction (p31-3a, p31-3b). The
+  demonstration has run in Expo Go on the Android emulator only, with
+  the smart account as the payer only.
+- The rule of p31-10 (an error answer to a broadcast) has run against
+  stand-in nodes only; a null from the one lookup is still believed;
+  the EIP-7702 set-code and guardian approveWithSig transactions go
+  round both broadcast wrappers.
+- The demonstration's settlement submitter still takes a node's "not
+  known" three times as rejected.
+- No skilful hostile text has been tried on the model brain; its
+  trials are an illustration, not a measurement.
+
 Carried open from phase 29, none needing outside input unless it says so
-(the full list is the closing status in docs/phases/phase-29.md; phase
-30 was an evaluation and took none of these up, and phase 31's plan
-takes none up either):
+(the full list is the closing status in docs/phases/phase-29.md; phases
+30 and 31 took none of these up):
 
 - Parallel sends (feature row 26): two to four operations waiting at
   once, the refused fifth, Max and the set-aside note beside a waiting
@@ -333,7 +349,8 @@ again on Ethereum Sepolia on 2026-12-19 and has no code. Account 1's
 smart account on Ethereum Sepolia has used root lanes 0 and 1. Simulator
 devices "shiba-ios3" and "shiba-ios-p28" exist, shut down. After the
 final rehearsal (p31-9f, 2026-12-19) the emulator, its caffeinate
-and Metro (from the scratchpad worktree wt-app at b3e4a28) were left
+and Metro (from the scratchpad worktree wt-app at b3e4a28, so without
+the app change of p31-10) were left
 running, the app in English on Home, Account 1, Ethereum Sepolia, with
 no WalletConnect connection and the "Personal-agent demonstration"
 switch on until the app next starts. The four runs with Scout paid 1.75
@@ -345,185 +362,34 @@ scratchpad, and with it Metro's worktree and the kept pass evidence.
 
 ## Current phase
 
-Phase 31, opened on 2026-12-19 when phase 30 closed (engine 1,469, app
-13,086 across 71 suites then; phase 30 changed no code under app/ or
-packages/). It comes from the Chairperson's answers of 2026-12-19 to
-docs/PERSONAL_AGENT_DECISION.md, quoted word for word at the head of
-docs/phases/phase-31.md with the CTO's reading of each. The plan there
-was PROPOSED BY THE CTO on 2026-12-19. Part 1 follows the Chairperson's
-answer "schedule all that you think should be scheduled for now" and may
-start. The Chairperson answered readings R1 to R5 on 2026-12-19, so
-Part 2 may be built once its design is written. The full
-record of each step goes in docs/phases/phase-31.md; this section keeps
-the plan and at most five lines per completed entry.
+No phase is open. Phase 31 closed on 2026-12-20 by the Chairperson's
+answer ("sure") to the CTO's closing report; its closing status and its
+plan are the last two sections of docs/phases/phase-31.md. Counts at the
+close: engine 1,551, app 13,634 across 74 suites, repo suites 754 across
+6; the last code commit is 03cacf8.
 
-Limits for every step: test networks only; no hosted component (the mock
-company and the agent run on the development Mac; the agent's model
-brain calls Anthropic's API only in a run the Chairperson has provided a
-key for); third-party code only
-at a pinned commit, in an isolated folder, after its source has been
-read, never as a dependency; nothing is posted to the Personal Agent
-Protocol's repository, to x402's or anywhere else.
+Phase 32 is PROPOSED BY THE CTO and NOT APPROVED: nothing in it has
+started. It answers the Chairperson's question of 2026-12-20, "what is
+next to finalize implementation for x402 and poppy MVPs?", and is
+written out in docs/phases/phase-32.md. In short:
 
-Part 1, the fixes the phase 30 evaluation found:
+1. Part 1, what the wallet has not been seen to do: the warning forms of
+   the purchase card and the payment line on the emulator; the failure
+   paths with a real node (a rejection, a refused and a lost
+   settlement); the regular account as the payer under x402; a
+   development build in place of Expo Go.
+2. Part 2, other people's code: x402's own reference facilitator and
+   resource server, pinned and run on the development Mac, paid from the
+   wallet with the regular account and then the smart account; the
+   Personal Agent Protocol's own validator against the mock company, and
+   the pinned community agent as a second agent.
+3. Part 3, the Chairperson's decisions: whether the purchase card leaves
+   the Developer switch on test networks; whether the model is measured
+   (about 10 dollars for a hundred runs on stand-ins); the comment on
+   the Personal Agent Protocol's issue 71.
 
-1. A summary and a warning for an ERC-3009 transfer authorisation in the
-   typed-data review (today a generic card with no warning).
-2. What a dApp may ask of the smart account (slice p31-2): minimum
-   terms for every ERC-7715 grant (a required fee budget, a longest
-   expiry, a refusal or warning for a transfer grant with no rule on the
-   recipient or the amount), and a refusal of a dApp's call to the
-   account itself (the open point of p31-4).
-3. A revoke that cannot be held back by another pending operation. The
-   design is in docs/phases/phase-31.md ("p31-3, the design" and
-   "p31-3b, the design completed"): 3a, a
-   revocation may take a free root lane (done); 3b, the owner's direct
-   transaction as the way out (done).
-4. The documents that disagree with the code, with the decision on
-   requirement 1 written in (docs/PERSONAL_AGENT_THREATS.md, section 10).
-
-Delayed, with reasons in docs/phases/phase-31.md: a policy contract that
-adds amounts up (needs its own audit); shape C in the app (a no-go); a
-real passkey on a device (needs a development build and a domain); any
-proposal upstream.
-
-Part 2, the demonstration: on the emulator the personal agent "Scout"
-buys from the mock company "Shiba Supply Co." (its shop: "Bark &
-Mortar"), the user approves the exact terms in the wallet, and the
-purchase completes under either of two protocols (the Personal Agent
-Protocol with a signed approval and a smart-account payment; x402). The
-hand-over goes through WalletConnect; each protocol is one module behind
-one seam in the engine. The agent has a body (a program with a short
-list of tools) and two brains behind one interface: a scripted one, and
-one driven by an AI model. The demonstration is a module that can be
-removed: its own folders, one registration point, one switch.
-
-5. The design: docs/PERSONAL_AGENT_DEMO.md.
-6. The mock company and the agent (body, scripted brain, model brain),
-   run locally.
-7. Path 1 in the app: the approval card and the payment (done, and
-   seen once on the emulator).
-8. Path 2 in the app: x402 (done: settled once on Ethereum Sepolia).
-9. The rehearsal on the emulator, the removal trial in a throwaway
-   worktree, the walkthrough in docs/DEMO.md and the leadership refresh
-   (feature 100). Done.
-
-All nine steps are done (2026-12-19). THE PHASE IS NOT CLOSED: closing
-it is put to the Chairperson with these points, none answered yet:
-feature 100's new status "Proven live" (partial, a demonstration) in
-docs/FEATURE_UNIVERSE.md, which is the CTO's reading; whether the app's
-own broadcast code (app/src/wallet/broadcast-outcome.ts) should, like
-the demonstration's submitter now does, ask the node for the
-transaction before taking an error answer as "not sent"; the upstream
-posts (both drafts were written on 2026-12-19 and shown to the
-Chairperson; they are kept outside the repository; nothing is posted);
-and whether making and
-funding the mock company's throwaway key was within the answer to R5.
-
-Completed entries (full records in docs/phases/phase-31.md):
-
-- p31-1 (item 1, fbd1b26): the typed-data review recognises the three
-  ERC-3009 messages (exact schema only) and shows token, payer,
-  recipient, exact amount, window and nonce, with a warning that the
-  signature moves tokens. Engine 1,469; app 13,175 across 71 suites.
-  NOT SEEN ON A DEVICE (planned with the agent's body, step 6).
-- p31-4 (item 4, 2cf1eae): ARCHITECTURE invariant 1, sections 3.4 and
-  5.3 and D6, THREAT_MODEL (T-35, new T-98), SESSION_KEYS and feature
-  row 69 brought into line. Counts unchanged. Its open point (a
-  dApp's call to the smart account itself) was settled by p31-2.
-- p31-2 (item 2, 5faf80d): a dApp's call to the connected account or
-  to its validator and permission modules is refused before the sheet
-  (nothing refused it before); an ERC-7715 grant needs a fee budget, at
-  most 30 days and a rule on each token call; the review says what a
-  grant does not limit. Engine 1,536; app 13,224. NOT SEEN ON A DEVICE.
-- p31-2b (item 2, 72a5209): refused now: a session grant that may call
-  the account's own modules; on a regular-account connection, a 32-byte
-  personal_sign and typed data under the domain "Kernel"; a 32-byte
-  challenge on Prove ownership (new row T-99). Engine 1,545; app 13,291.
-  OFFLINE EVIDENCE ONLY, on the repository's reading of Kernel.
-- p31-3a (item 3, 6690da7): a revocation may use root lanes 1 to 3
-  like a send, but never overtakes the set-up or an earlier revocation
-  of the same permission. App 13,344. STAND-INS ONLY; never seen
-  waiting on a network.
-- p31-3b (item 3, 828a5dd): when the bundler is the obstacle, a
-  session's card offers revoking with an ordinary transaction from the
-  regular account; never while the same permission's set-up may still
-  be included. App 13,424 across 72 suites. STAND-INS ONLY, on the
-  repository's reading of Kernel and one phase 30 live record.
-- p31-5 (step 5): the design, docs/PERSONAL_AGENT_DEMO.md. No new
-  WalletConnect method; Path 2 is x402's default (ERC-3009), whose
-  settlement from a smart account is simulated only, so step 8 starts
-  with a live trial. Step 6 is cut into slices 6a to 6d. Nothing in the
-  design has run.
-- p31-6a (step 6a, 5709793): the engine's agent-payment seam
-  (packages/chains-evm/src/agent-payments/) with the Personal Agent
-  Protocol and x402 modules; four corrections by the CTO from the
-  protocols' own sources. Engine 1,528; app 13,175. Offline only: NO
-  NETWORK, NO DEVICE; the Path 2 settlement is still unproven live.
-- p31-6b (step 6b, 7b2c1d1): demo/agent-purchase/: the shop, Scout's
-  body with six tools and the scripted brain, stand-ins for wallet,
-  chain and settlement; a new runner group "repo" (153 checks, 3
-  suites) with the static removal check. STAND-INS ONLY: no network,
-  not the real wallet.
-- p31-6d (step 6d, 37b3669): the model brain (Messages API, the six
-  tools, hard limits on requests and tokens), a listed-steps brain, and
-  @anthropic-ai/sdk 1.23.0 pinned in the demonstration's own package
-  file. Repo suites 247 across 4. NO REQUEST TO THE API WAS MADE; a real
-  run waits for the Chairperson's key.
-- p31-6c, the code (step 6c, 4c01235): Scout's WalletConnect client,
-  using the app's installed copy of the library (nothing installed);
-  a run with the real wallet stops Path 2 before settlement. Repo suites
-  370 across 5. The first pairing is the next entry.
-- p31-6c, the first pairing (no code): Scout paired with the emulator's
-  real wallet as the smart account; Path 1 completed on Sepolia (0.25
-  test USDC, transaction 0x2236c41d…d721, re-read on a second node); the
-  ERC-3009 card was seen; Path 2's trial run passed against the real
-  token. NO SETTLEMENT WAS SUBMITTED; the model brain was not used.
-- p31-qa (step 6d continued, 2340fa2): a refusal by Scout's body carries
-  the program's own next_step; the model's instructions were rewritten
-  after three rehearsals without a key. With the Chairperson's key,
-  claude-opus-5-5 made four runs on stand-ins: two purchases completed,
-  two rightly not started (about 0.38 dollars). FOUR SIMPLE RUNS ONLY.
-- p31-7 (step 7, 0cc0749): three extension points that stay (typed-data
-  summarisers, batch annotators, connection observers) and the removable
-  module app/src/demo/agent-purchase/ behind a Developer switch: the
-  purchase card and the line tying a payment to it. App 13,582 across 74
-  suites. Seen on the emulator (p31-8b); its warning forms NOT SEEN.
-- p31-8a (step 8a, ab286b5): the company's settlement submitter (one
-  EIP-1559 transaction, a fee cap, a strict key file, never sent twice)
-  and the engine's decodeX402SettlementCall and
-  verifyX402SettlementReceipt; the shop believes only the chain. Engine
-  1,550; repo suites 615 across 6. Failure cases on a STAND-IN NODE ONLY.
-- p31-8b (steps 7 and 8, no code): with the emulator's real wallet both
-  paths completed on Sepolia; Path 2 SETTLED LIVE for the first time
-  (0xd79b95e9…c803, block 12373291; Path 1 0xec0dcf16…22d5), re-read on
-  a second node. (Its finding about the test-network banner was wrong;
-  corrected in p31-9c.) ONE RUN, Expo Go, scripted brain.
-- p31-9c and p31-9f (step 9, no code): Claude Opus 5.5 as Scout's brain
-  drove the emulator's real wallet through both paths, twice, the
-  second time on the final code (Path 1 0x0df362bf…548f, Path 2
-  0x9a739524…15c2, re-read on a second node; 14 requests, about 0.30
-  dollars a run). TWO RUNS, Expo Go, fixed task sentences.
-- p31-9a (step 9, b2e6d00): a WalletConnect request sheet closes an open
-  keyboard when it appears, so its first tap acts (the real cause of the
-  tap that "did nothing"); the demonstration's readiness sentence
-  brought into line. App counts unchanged. Seen in Expo Go on the
-  emulator; NOT on iOS, a build or a phone.
-- p31-9b (step 9, b3e4a28): for trials of the model brain, --task (free
-  words) and --shop-mischief (stand-ins only); usage lines in the
-  real-wallet run; the submitter asks the node by hash before believing
-  an error answer. What a model is sent is unchanged. Repo suites 754
-  across 6. A node's "not known" three times is still taken as rejected.
-- p31-9d (step 9, no code): eleven trials of the model on stand-ins
-  (four planted-instruction shops, six free-word tasks, one both): it
-  bought exactly what was asked or nothing, every time; 52 requests,
-  about 1.14 dollars. AN ILLUSTRATION, NOT A MEASUREMENT; no skilful
-  hostile text was tried.
-- p31-9e (step 9, no code): the demonstration removed for real in a
-  throwaway worktree (53 files, marked blocks in 10): the engine builds
-  and the full runner is green without it (engine 1,491, app 13,496
-  across 73). The documents that name it were not edited in the trial.
-- p31-9g (step 9, documents): docs/DEMO.md step 57; feature 100 to
-  "Proven live" (partial, a demonstration) and row 78 in
-  docs/FEATURE_UNIVERSE.md, 67 proven live; the leadership page updated
-  after the commit.
+The limits of phase 31 hold until a new plan says otherwise: test
+networks only; no hosted component; third-party code only at a pinned
+commit, in an isolated folder, after its source has been read, never as
+a dependency; nothing is posted anywhere by the CTO; a run with an AI
+model states its model, limits and likely cost first.

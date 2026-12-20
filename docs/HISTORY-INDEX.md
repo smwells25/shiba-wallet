@@ -112,3 +112,19 @@ anything out (the rule is in AGENTS.md, under the read-first table).
   amounts up (the bundler included a batch live). Feature 100 added. No
   code under app/ or packages/ changed. Full record and closing status:
   docs/phases/phase-30.md.
+- Phase 31 (2026-12-19 to 2026-12-20): the fixes the phase 30 evaluation
+  found (a summary and a warning for an ERC-3009 authorisation; minimum
+  terms for a dApp's ERC-7715 grant; refusals of a dApp's call to the
+  account itself and, on a regular-account connection, of a 32-byte
+  personal_sign and of Kernel typed data; a revocation on a free lane or
+  by the owner's direct transaction) and a demonstration that can be
+  removed again, in which the personal agent "Scout", with a script or
+  an AI model as its brain, buys from the mock company "Shiba Supply
+  Co." under the Personal Agent Protocol with this project's signed
+  approval or under x402, and the user approves the exact terms in the
+  wallet. Both paths completed on Ethereum Sepolia with the emulator's
+  real wallet; x402's settlement from a smart-account signature settled
+  live. Feature 100 to proven live, partial (67 of 100). At the close,
+  an error answer to a broadcast stopped being taken as "not sent"
+  without asking the node by hash (p31-10). Full record and closing
+  status: docs/phases/phase-31.md.
