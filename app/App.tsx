@@ -18,6 +18,11 @@ import { WalletProvider, useWallet } from './src/wallet/WalletContext';
 import { PrefsProvider, usePrefs } from './src/wallet/PrefsContext';
 import { LockGate } from './src/components/LockGate';
 import { WalletConnectProvider } from './src/wallet/WalletConnectContext';
+// demo:agent-purchase begin
+// The personal-agent demonstration (removable): registers its purchase card
+// and its payment line with the WalletConnect sheet's extension points.
+import './src/demo/agent-purchase/register';
+// demo:agent-purchase end
 import { WelcomeScreen } from './src/screens/WelcomeScreen';
 import { BackupScreen } from './src/screens/BackupScreen';
 import { ConfirmBackupScreen } from './src/screens/ConfirmBackupScreen';

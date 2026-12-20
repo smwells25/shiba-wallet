@@ -37,6 +37,13 @@ import {
   type TypedDataSummary,
 } from '../wallet/typed-data-summary';
 import { RecipientContactNotice } from './Contacts';
+import {
+  annotateSendCalls,
+  connectionRefOf,
+  hasSendCallsAnnotators,
+  type SendCallsAnnotation,
+  type WcConnectionRef,
+} from '../wallet/wc-extensions';
 import { EVM_CHAIN_ID, describeSendError, type EvmSendQuote } from '../wallet/send';
 import {
   KERNEL_BUNDLER_NOTE,
@@ -938,7 +945,7 @@ function RequestBody({
       <>
         <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}><T>Sign typed data</T></Text>
         <Field label="From dApp" value={dappName} theme={theme} />
-        {accountLabel ? <Field label="Signing account" value={accountLabel} theme={theme} /> : null}
+        <SigningAccountRows smart={smart} accountLabel={accountLabel} messageSigner={messageSigner} theme={theme} />
         <TypedDataSummaryCard typedData={typedData} signer={item.address} evmChain={evmChain} theme={theme} />
         <Text accessibilityLabel={tx('Exactly what is signed')} style={[styles.fieldLabel, { color: theme.textMuted }]}><T>Exactly what is signed</T></Text>
         {typedData.domain.name ? (
@@ -985,6 +992,7 @@ function RequestBody({
       <SmartAccountTxBody
         parsed={parsed}
         smart={smart}
+        connection={connectionRefOf({ event: item.event, chain: item.chain, address: item.address, smart })}
         dappName={dappName}
         accountLabel={accountLabel}
         theme={theme}
@@ -1265,7 +1273,7 @@ function PersonalSignBody({
         {siwe.kind === 'siwe' ? siwe.summary.title : tx('Sign message')}
       </Text>
       <Field label="From dApp" value={dappName} theme={theme} />
-      {accountLabel ? <Field label="Signing account" value={accountLabel} theme={theme} /> : null}
+      <SigningAccountRows smart={smart} accountLabel={accountLabel} messageSigner={messageSigner} theme={theme} />
       {siwe.kind === 'siwe' ? <SiweSummaryCard state={siwe} theme={theme} /> : null}
       {siwe.kind === 'malformed' ? siwe.warnings.map((w) => <WarningBox key={w}>{w}</WarningBox>) : null}
       <Text accessibilityLabel={parsed.messageText !== null ? tx('Message (exactly what is signed)') : tx('Message (hex — not printable text)')} style={[styles.fieldLabel, { color: theme.textMuted }]}>
@@ -1344,6 +1352,126 @@ function SiweSummaryCard({
   );
 }
 
+/**
+ * Who signs a message. On a smart-account connection the dApp receives a
+ * signature of the smart account (see SmartSigningNote), so the smart
+ * account is the signing account and the owner key, or the passkey when it
+ * is chosen, is what signs for it: the rows read like the batch sheet's
+ * ("Sending smart account", "Owner (signs)"). On a regular-account
+ * connection the account signs itself, and the row is unchanged.
+ */
+function SigningAccountRows({
+  smart,
+  accountLabel,
+  messageSigner,
+  theme,
+}: {
+  smart: WcSmartBinding | null;
+  accountLabel: string | null;
+  messageSigner: MessageSigner;
+  theme: Theme;
+}) {
+  if (!smart) {
+    return accountLabel ? <Field label="Signing account" value={accountLabel} theme={theme} /> : null;
+  }
+  return (
+    <>
+      <Field label="Signing smart account" value={smart.address} monoValue theme={theme} />
+      {accountLabel && messageSigner === 'passkey' ? (
+        <Field label="Owner key" value={accountLabel} theme={theme} />
+      ) : null}
+      {accountLabel && messageSigner !== 'passkey' ? (
+        <Field label="Owner (signs)" value={accountLabel} theme={theme} />
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * The lines of the wallet_sendCalls annotators (wallet/wc-extensions.ts),
+ * nothing when none is registered or none has anything to say.
+ *
+ * Where: directly under the account rows, above the calls, the fee, the
+ * simulation, the risk warnings and the buttons. The sheet's scroll view is
+ * keyed by the request, so every request opens scrolled to the top, and
+ * the Approve button is the last thing in the sheet: the line is on screen
+ * when the sheet opens, and every way down to Approve passes it.
+ *
+ * Informational only: what an annotator returns is shown as text and read
+ * by nothing else. The time is read again every five seconds, so a line
+ * about an expiry changes while the sheet is open.
+ */
+function SendCallsAnnotations({
+  calls,
+  topic,
+  chain,
+  account,
+  owner,
+  evmChain,
+  theme,
+}: {
+  calls: readonly WcTxParams[];
+  topic: string;
+  chain: string;
+  account: string;
+  owner: string | null;
+  evmChain: EvmChainProfile;
+  theme: Theme;
+}) {
+  const { hideAmounts } = usePrefs();
+  const active = hasSendCallsAnnotators();
+  const [tracked, setTracked] = useState<TrackedTokenRef[]>([]);
+  const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
+
+  useEffect(() => {
+    if (!active) return;
+    let cancelled = false;
+    listTokens(evmChain.caip2).then(
+      (list) => {
+        if (!cancelled) setTracked(list);
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [active, evmChain.caip2]);
+
+  useEffect(() => {
+    if (!active) return;
+    const timer = setInterval(() => setNowSec(Math.floor(Date.now() / 1000)), 5_000);
+    return () => clearInterval(timer);
+  }, [active]);
+
+  const lines: SendCallsAnnotation[] = useMemo(
+    () =>
+      active
+        ? annotateSendCalls({
+            calls: [...calls],
+            connection: { topic, chain, account, owner },
+            nowSec,
+            trackedTokens: tracked,
+            hidden: hideAmounts,
+          })
+        : [],
+    [active, calls, topic, chain, account, owner, nowSec, tracked, hideAmounts],
+  );
+  if (lines.length === 0) return null;
+  return (
+    <>
+      {lines.map((line, i) =>
+        line.tone === 'warning' ? (
+          <WarningBox key={`${i}-${line.text}`}>{line.text}</WarningBox>
+        ) : (
+          <View key={`${i}-${line.text}`} style={[styles.box, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <Text style={[styles.hint, { color: theme.text }]}>{line.text}</Text>
+          </View>
+        ),
+      )}
+    </>
+  );
+}
+
 function SmartSigningNote({ smart, theme }: { smart: WcSmartBinding; theme: Theme }) {
   return (
     <Text style={[styles.hint, { color: theme.textMuted }]}>
@@ -1364,6 +1492,7 @@ function SmartSigningNote({ smart, theme }: { smart: WcSmartBinding; theme: Them
 function SmartAccountTxBody({
   parsed,
   smart,
+  connection,
   dappName,
   accountLabel,
   theme,
@@ -1376,6 +1505,8 @@ function SmartAccountTxBody({
 }: {
   parsed: ParsedWcRequest;
   smart: WcSmartBinding | null;
+  /** The request's connection, for the wallet_sendCalls annotators. */
+  connection: WcConnectionRef;
   dappName: string;
   accountLabel: string | null;
   theme: Theme;
@@ -1419,6 +1550,17 @@ function SmartAccountTxBody({
           <Field label="Sending smart account" value={smart.address} monoValue theme={theme} />
           {accountLabel ? <Field label="Owner (signs)" value={accountLabel} theme={theme} /> : null}
         </>
+      ) : null}
+      {parsed.kind === 'calls' ? (
+        <SendCallsAnnotations
+          calls={parsed.batch.calls}
+          topic={connection.topic}
+          chain={connection.chain}
+          account={connection.account}
+          owner={connection.owner}
+          evmChain={evmChain}
+          theme={theme}
+        />
       ) : null}
       {batch ? (
         <Text style={[styles.hint, { color: theme.textMuted }]}>

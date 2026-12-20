@@ -102,6 +102,23 @@ import {
 } from './browser-bridge';
 import { makePasskeyAssert, passkeyRecordForAccount, signHashWithPasskey } from './passkeys';
 import { loadPasskeyNative } from './passkey-native';
+import { connectionRefOf, notifyWcEvent } from './wc-extensions';
+
+/**
+ * Tells the observers of wc-extensions.ts that a typed-data request was
+ * signed and its signature handed back to the dApp. Called only after the
+ * reply succeeded; does nothing for personal_sign.
+ */
+function notifyTypedDataSigned(item: Extract<WcQueueItem, { type: 'request' }>): void {
+  if (item.parsed.kind !== 'typed_data') return;
+  const { domain, types, primaryType, message } = item.parsed.typedData;
+  notifyWcEvent({
+    kind: 'typed-data-signed',
+    connection: connectionRefOf(item),
+    typedData: { domain, types, primaryType, message },
+    nowSec: Math.floor(Date.now() / 1000),
+  });
+}
 
 /**
  * App-level WalletConnect (phase 6, item 5): owns the WalletKit client,
@@ -667,6 +684,7 @@ export function WalletConnectProvider({ children }: { children: React.ReactNode 
             });
             await respondApproved(composite, item.event.topic, item.event.id, toHex(passkeySignature));
             controller.complete(item.key);
+            notifyTypedDataSigned(item);
             return;
           }
           // The OWNER key signs; signHashAsSmartAccount refuses unless the
@@ -676,6 +694,7 @@ export function WalletConnectProvider({ children }: { children: React.ReactNode 
           );
           await respondApproved(composite, item.event.topic, item.event.id, toHex(signature.signature));
           controller.complete(item.key);
+          notifyTypedDataSigned(item);
           return;
         }
 
@@ -708,6 +727,14 @@ export function WalletConnectProvider({ children }: { children: React.ReactNode 
             'userop',
           );
           const userOpHash = batchSent.open ? batchSent.open.hash : batchSent.value.userOpHash;
+          // Observers (wc-extensions.ts) learn that this batch went out, or
+          // that its outcome is open; they cannot change anything.
+          notifyWcEvent({
+            kind: 'calls-sent',
+            connection: connectionRefOf(item),
+            calls: batch.calls,
+            nowSec: Math.floor(Date.now() / 1000),
+          });
           // ERC-5792: the id is returned once the bundler accepted the
           // operation (or once its outcome is open); inclusion is NOT awaited.
           const random = new Uint8Array(32);
@@ -1014,6 +1041,7 @@ export function WalletConnectProvider({ children }: { children: React.ReactNode 
           );
           await respondApproved(composite, item.event.topic, item.event.id, signature);
           controller.complete(item.key);
+          notifyTypedDataSigned(item);
           return;
         }
         // Transaction: sign + broadcast through the existing EOA machinery,

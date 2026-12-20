@@ -34,6 +34,7 @@ import {
   type WcSessionSummary,
 } from './walletconnect.ts';
 import type { KeyValueStore } from './tokens.ts';
+import { notifyWcEvent } from './wc-extensions.ts';
 
 /**
  * App-wide WalletConnect request queue (phase 6, item 5). Pure TypeScript
@@ -192,6 +193,8 @@ export class WcController {
   locked: boolean;
   busyKey: string | null = null;
   sessions: WcSessionSummary[] = [];
+  /** The topics of the last successful read of the active connections; null before the first. */
+  knownTopics: Set<string> | null = null;
   notices: WcNotice[] = [];
   noticeSeq = 0;
   listeners = new Set<() => void>();
@@ -287,7 +290,17 @@ export class WcController {
 
   refreshSessions(): void {
     try {
-      this.sessions = summarizeSessions(this.client.getActiveSessions());
+      const active = this.client.getActiveSessions();
+      this.sessions = summarizeSessions(active);
+      // Observers (wc-extensions.ts) learn which connections are gone. Only
+      // a successful read is compared, so a failed read ends nothing.
+      const now = new Set(Object.keys(active));
+      if (this.knownTopics !== null) {
+        for (const topic of this.knownTopics) {
+          if (!now.has(topic)) notifyWcEvent({ kind: 'connection-ended', topic });
+        }
+      }
+      this.knownTopics = now;
     } catch {
       this.sessions = [];
     }

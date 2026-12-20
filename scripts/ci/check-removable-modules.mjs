@@ -77,6 +77,7 @@ const MODULES = [
       'packages/chains-evm/test/agent-payments-personal-agent.test.ts',
       'packages/chains-evm/test/agent-payments-x402-exact.test.ts',
       'packages/chains-evm/test/agent-payments-helpers.ts',
+      'app/scripts/check-agent-purchase-app.mjs',
       'docs/PERSONAL_AGENT_DEMO.md',
     ],
     names: [
@@ -87,6 +88,11 @@ const MODULES = [
       'agent-payments-x402-exact',
       'agent-payments-helpers',
       'PERSONAL_AGENT_DEMO',
+      'check-agent-purchase-app',
+      // The app's feature id and string ids, and its Settings switch's component name.
+      'agent-purchase-demo',
+      'settings.agentDemo',
+      'AgentPurchaseDemo',
     ],
     engineFiles: ['packages/chains-evm/src/agent-payments/personal-agent.ts', 'packages/chains-evm/src/agent-payments/x402-exact.ts'],
   },

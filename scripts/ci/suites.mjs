@@ -143,6 +143,17 @@ export const APP_SCRIPTS = {
   'check-typed-data.mjs': { kind: 'offline', summary: 'counts' },
   'check-wc.mjs': { kind: 'offline', summary: 'counts' },
   'check-wc-5792.mjs': { kind: 'offline', summary: 'counts' },
+  // Phase 31 step 7: the approval sheet's extension points (additional
+  // typed-data summarisers, wallet_sendCalls annotators, observers of what
+  // happened on a connection), with nothing registered and with modules that
+  // misbehave, and the message sheets' signing rows on a smart-account
+  // connection. Not part of any module: it stays when a module is removed.
+  'check-wc-extensions.mjs': { kind: 'offline', summary: 'counts' },
+  // demo:agent-purchase begin
+  // Phase 31 step 7: the personal-agent demonstration in the app: the
+  // purchase card, the matching line, the switch (fakes only, no network).
+  'check-agent-purchase-app.mjs': { kind: 'offline', summary: 'counts' },
+  // demo:agent-purchase end
   // Phase 14 item 6: watch-only accounts (feature 10): the id range, the
   // account store, signWith's refusal with zero secure-store reads, the
   // route allow list and the audit list (fakes only).

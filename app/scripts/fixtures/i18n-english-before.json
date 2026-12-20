@@ -25554,7 +25554,8 @@
   "sessions.direct.refuse.statusUnknown",
   "sessions.direct.refuse.earlierTransaction",
   "sessions.direct.noBundler.heading",
-  "sessions.direct.noBundler.hint"
+  "sessions.direct.noBundler.hint",
+  "wc.signingSmart"
  ],
  "changed": {
   "activity.note.privacy": {

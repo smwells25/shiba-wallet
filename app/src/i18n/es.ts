@@ -141,6 +141,13 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   'readiness.duress-pin.reason': 'Un PIN o una contraseña de coacción abre una billetera aparte en lugar de la real, así que quien mire la pantalla ve una billetera normal. Cualquiera que copie los archivos de esta app desde el teléfono puede saber que existen dos billeteras, y un PIN de 6 dígitos o una contraseña corta se pueden adivinar a partir de esa copia. Financiar la segunda billetera desde la billetera real las vincula en la cadena.',
   'readiness.cold-aa.title': 'Firma sin conexión para una cuenta inteligente',
   'readiness.cold-aa.reason': 'Enviar desde la cuenta inteligente de una dirección vigilada con un firmante sin conexión funciona sobre la cuenta Kernel v3.3, que no tiene una auditoría publicada, y la solicitud de firma usa el formato propio de esta billetera, que todavía no lee ningún firmante de hardware. La firma sin conexión fija las comisiones de red, así que una subida de la comisión antes del envío significa una nueva solicitud y una nueva firma. Esta billetera lo ofrece solo en redes de prueba.',
+  // demo:agent-purchase begin
+  // Phase 31 step 7: the personal-agent demonstration (app/src/demo/agent-purchase/): its readiness row and its Settings switch.
+  'readiness.agent-purchase-demo.title': 'Demostración del agente personal',
+  'readiness.agent-purchase-demo.reason': 'La demostración del agente personal muestra la aprobación de compra de una tienda simulada como una tarjeta de compra, y dice si una solicitud de pago posterior en la misma conexión coincide con la aprobación que firmaste. La tienda y su agente se ejecutan en un ordenador de desarrollo, el formato de la aprobación es un borrador propio de este proyecto, y la tarjeta y la línea solo se han comprobado sin conexión, no en un teléfono real. Esta billetera la ofrece solo en redes de prueba.',
+  'settings.agentDemo.onNote': 'Activada: la aprobación de compra de la tienda de la demostración se muestra como una tarjeta de compra, y una solicitud de pago en la misma conexión dice si coincide con una aprobación que firmaste. Las aprobaciones firmadas se guardan solo en memoria, hasta que termina la conexión, se desactiva el interruptor o se reinicia la app. Un cambio se aplica a partir de la siguiente solicitud.',
+  'settings.agentDemo.offNote': 'Desactivada (como tras cada inicio de la app): esas solicitudes reciben la tarjeta de datos tipados normal y la hoja de lote normal. Al desactivarla se olvidan todas las aprobaciones que guardó. Un cambio se aplica a partir de la siguiente solicitud.',
+  // demo:agent-purchase end
   'readiness.blockers': 'la protección biométrica de la frase de recuperación es opcional en lugar de estar activada por defecto, y la billetera todavía no se ha probado como una versión real en teléfonos reales',
   'readiness.blockers.protected': 'tu frase de recuperación está protegida con biometría en este teléfono, pero esa protección y la propia billetera todavía no se han probado como una versión real en teléfonos reales',
   'readiness.blockers.unprotected': 'tu frase de recuperación no está protegida con biometría en este teléfono (Ajustes → Protección de la frase de recuperación puede activarla donde el teléfono lo admita), y la billetera todavía no se ha probado como una versión real en teléfonos reales',
@@ -4036,4 +4043,7 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   'sessions.direct.noBundler.heading': 'Permisos que esta cuenta concedió en esta red',
   'sessions.direct.noBundler.hint': 'Sin bundler, lo único que se ofrece aquí es revocar un permiso con una transacción corriente de tu cuenta normal.',
   // ---- END phase 31 item 3, slice p31-3b ----
+  // ---- BEGIN phase 31 step 7, slice p31-7: the message sheets on a smart-account connection name the smart account as the signing account (WcApprovalSheet.tsx SigningAccountRows)
+  'wc.signingSmart': 'Cuenta inteligente que firma',
+  // ---- END phase 31 step 7, slice p31-7 ----
 };

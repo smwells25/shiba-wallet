@@ -120,6 +120,10 @@ const EXPECTED_IDS = [
   'spl-tokens',
   // Phase 26 item 2: lending (Aave v3 supply and withdraw) on Arbitrum Sepolia (gate in wallet/lending.ts).
   'lending',
+  // demo:agent-purchase begin
+  // Phase 31 step 7: the personal-agent demonstration (gate in src/demo/agent-purchase/switch.ts).
+  'agent-purchase-demo',
+  // demo:agent-purchase end
 ];
 const ids = FEATURE_READINESS.map((f) => f.id);
 check('every expected feature id is present exactly once', EXPECTED_IDS.every((id) => ids.filter((x) => x === id).length === 1) && ids.length === EXPECTED_IDS.length, ids.join());
@@ -307,9 +311,12 @@ check('walletconnect names W11 and W12 (permit decoding, dApp identity)', ['W11'
       /tested offline/.test(wc) && /live app over the WalletConnect relay/.test(wc) && /not yet cleared for real funds/.test(wc), wc);
 }
 // Every enforced feature has a gate in the app modules (static check).
-const gateSources = ['aa.ts', 'delegation.ts', 'sessions.ts', 'passkeys.ts', 'recovery.ts', 'token-gas.ts', 'inheritance.ts', 'browser-bridge.ts', 'multisig.ts', 'staking.ts', 'bridge.ts', 'handle.ts', 'spl-tokens.ts', 'lending.ts']
-  .map((f) => readFileSync(join(HERE, '..', 'src', 'wallet', f), 'utf8'))
-  .join('\n');
+const gateFiles = ['aa.ts', 'delegation.ts', 'sessions.ts', 'passkeys.ts', 'recovery.ts', 'token-gas.ts', 'inheritance.ts', 'browser-bridge.ts', 'multisig.ts', 'staking.ts', 'bridge.ts', 'handle.ts', 'spl-tokens.ts', 'lending.ts']
+  .map((f) => join('src', 'wallet', f));
+// demo:agent-purchase begin
+gateFiles.push(join('src', 'demo', 'agent-purchase', 'switch.ts'));
+// demo:agent-purchase end
+const gateSources = gateFiles.map((f) => readFileSync(join(HERE, '..', f), 'utf8')).join('\n');
 for (const f of FEATURE_READINESS.filter((x) => x.enforced)) {
   check(`${f.id}: a gate in the app modules names it`, gateSources.includes(`'${f.id}'`));
 }

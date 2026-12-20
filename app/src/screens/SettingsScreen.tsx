@@ -186,6 +186,9 @@ import {
   subscribeNavigationBarStyleOutcome,
 } from '../wallet/navigation-bar';
 import { NOTIFICATIONS_SECTION_TITLE, appNotifications } from '../wallet/notifications';
+// demo:agent-purchase begin
+import { AgentPurchaseDemoSwitch } from '../demo/agent-purchase/SettingsSwitch';
+// demo:agent-purchase end
 import { LOCK_KINDS, mismatchMessage, newLockSecretRefusal, sameLockSecret, type LockKind } from '../wallet/pin';
 import {
   APP_LOCK_BACKUP_NOTE,
@@ -3022,6 +3025,12 @@ export function SettingsScreen({ navigation, route }: Props) {
         <Text style={[styles.hint, { color: bitcoinSignet ? theme.testnetFill : theme.textMuted }]}>
           {bitcoinSignet ? bitcoinSignetText.onNote() : bitcoinSignetText.offNote()}
         </Text>
+        {
+          // demo:agent-purchase begin
+          // The personal-agent demonstration's switch (test networks only; off by default).
+          <AgentPurchaseDemoSwitch caip2={evmChain.caip2} />
+          // demo:agent-purchase end
+        }
         <CustomNetworksSection customNetworks={customNetworks} choice={testNetwork} onChoose={setTestNetwork} />
       </View>
 

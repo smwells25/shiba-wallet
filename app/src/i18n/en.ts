@@ -138,6 +138,13 @@ export const en = {
   'readiness.duress-pin.reason': 'A duress PIN or passphrase opens a separate wallet instead of the real one, so someone looking at the screen sees an ordinary wallet. Anyone who copies this app\'s files from the phone can tell that two wallets exist, and a 6-digit PIN or a short passphrase can be guessed from such a copy. Funding the second wallet from the real wallet links them on-chain.',
   'readiness.cold-aa.title': 'Off-line signing for a smart account',
   'readiness.cold-aa.reason': 'Sending from a watched address’s smart account with an off-line signer runs on the Kernel v3.3 account, which has no published audit, and the signing request is this wallet’s own format, which no hardware signer reads yet. The off-line signature fixes the network fees, so a fee rise before submission means a new request and a new signature. This wallet offers it only on test networks.',
+  // demo:agent-purchase begin
+  // Phase 31 step 7: the personal-agent demonstration (app/src/demo/agent-purchase/): its readiness row and its Settings switch.
+  'readiness.agent-purchase-demo.title': 'Personal-agent demonstration',
+  'readiness.agent-purchase-demo.reason': 'The personal-agent demonstration shows a purchase approval from a mock shop as a purchase card, and says whether a later payment request on the same connection matches the approval you signed. The shop and its agent run on a development computer, the approval format is this project’s own draft, and the card and the line have been checked offline only, not on a real phone. This wallet offers it only on test networks.',
+  'settings.agentDemo.onNote': 'On: a purchase approval from the demonstration’s shop is shown as a purchase card, and a payment request on the same connection says whether it matches an approval you signed. Signed approvals are kept in memory only, until the connection ends, the switch is turned off or the app restarts. A change applies from the next request.',
+  'settings.agentDemo.offNote': 'Off (as after every start of the app): those requests get the ordinary typed-data card and the ordinary batch sheet. Turning it off forgets every approval it kept. A change applies from the next request.',
+  // demo:agent-purchase end
   'readiness.blockers': 'biometric protection of the recovery phrase is opt-in rather than the default, and the wallet has not yet been tested as a real build on real phones',
   'readiness.blockers.protected': 'your recovery phrase is protected by biometrics on this phone, but that protection and the wallet itself have not yet been tested as a real build on real phones',
   'readiness.blockers.unprotected': 'your recovery phrase on this phone is not protected by biometrics (Settings → Recovery phrase protection can turn that on where the phone supports it), and the wallet has not yet been tested as a real build on real phones',
@@ -4042,4 +4049,7 @@ export const en = {
   'sessions.direct.noBundler.heading': 'Permissions this account granted on this network',
   'sessions.direct.noBundler.hint': 'Without a bundler, the only thing offered here is revoking a permission with an ordinary transaction from your regular account.',
   // ---- END phase 31 item 3, slice p31-3b ----
+  // ---- BEGIN phase 31 step 7, slice p31-7: the message sheets on a smart-account connection name the smart account as the signing account (WcApprovalSheet.tsx SigningAccountRows)
+  'wc.signingSmart': 'Signing smart account',
+  // ---- END phase 31 step 7, slice p31-7 ----
 } as const;

@@ -105,7 +105,12 @@ export type FeatureId =
   // Phase 24 item 1: Solana token sends (SPL Token and Token-2022) on Solana devnet.
   | 'spl-tokens'
   // Phase 26 item 2: supply and withdraw USDC on Aave v3's Arbitrum Sepolia test market (feature 61).
-  | 'lending';
+  | 'lending'
+  // demo:agent-purchase begin
+  // Phase 31 step 7: the personal-agent demonstration's purchase card and payment line.
+  | 'agent-purchase-demo'
+  // demo:agent-purchase end
+  ;
 
 export interface FeatureReadiness {
   id: FeatureId;
@@ -609,6 +614,25 @@ export const FEATURE_READINESS: readonly FeatureReadiness[] = [
     evidence: ['W1', 'W2', 'W9', 'W13', 'T-96'],
     enforced: true,
   },
+  // demo:agent-purchase begin
+  // Phase 31 step 7: the personal-agent demonstration (app/src/demo/agent-purchase/switch.ts is the gate).
+  // C1: the payment goes through the Kernel v3.3 smart account, which has no
+  // published audit. W11 and W12: the card is a typed-data summary and the
+  // agent connects through WalletConnect, whose dApp identity signal is only
+  // partly met. W9: the switchboard that keeps it to test networks.
+  {
+    id: 'agent-purchase-demo',
+    title: 'Personal-agent demonstration',
+    status: 'testnet-only',
+    reason:
+      'The personal-agent demonstration shows a purchase approval from a mock shop as a purchase card, and says whether a ' +
+      'later payment request on the same connection matches the approval you signed. The shop and its agent run on a ' +
+      'development computer, the approval format is this project’s own draft, and the card and the line have been ' +
+      'checked offline only, not on a real phone. This wallet offers it only on test networks.',
+    evidence: ['C1', 'W9', 'W11', 'W12'],
+    enforced: true,
+  },
+  // demo:agent-purchase end
 ];
 
 /**

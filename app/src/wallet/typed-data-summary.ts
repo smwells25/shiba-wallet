@@ -112,6 +112,8 @@ export type TypedDataSummaryKind =
   | 'erc3009-transfer'
   | 'erc3009-receive'
   | 'erc3009-cancel'
+  /** A summary from an additional summariser (registerTypedDataSummarizer below). */
+  | 'additional'
   | 'generic';
 
 /**
@@ -255,7 +257,20 @@ function timeView(seconds: bigint, nowSec: number): TimeView {
   };
 }
 
-function trackedToken(token: string, opts: SummarizeOptions): TrackedTokenRef | null {
+/**
+ * A time as the summaries show it: the UTC time and how far it is from
+ * `nowSec` ("2026-11-01 14:05 UTC (in 9 min)", "… (already passed)"), or
+ * "never (…)" beyond year 9999. Exported for additional summarisers, so that
+ * their times read like the built-in ones.
+ */
+export function formatSummaryTime(seconds: bigint, nowSec: number): string {
+  return timeView(seconds, nowSec).text;
+}
+
+/** The options an amount or a token name is shown with. */
+type TokenViewOptions = Pick<SummarizeOptions, 'chainCaip2' | 'trackedTokens' | 'hidden'>;
+
+function trackedToken(token: string, opts: TokenViewOptions): TrackedTokenRef | null {
   return (
     opts.trackedTokens.find(
       (t) =>
@@ -282,7 +297,7 @@ interface AmountView {
  * ACTIVE chain, else raw base units labelled as such. "Unlimited" exactly at
  * `unlimitedAt` (never masked); finite amounts follow Hide amounts.
  */
-function amountView(raw: bigint, token: string, unlimitedAt: bigint, opts: SummarizeOptions): AmountView {
+function amountView(raw: bigint, token: string, unlimitedAt: bigint, opts: TokenViewOptions): AmountView {
   if (raw === unlimitedAt) return { text: 'Unlimited', unlimited: true };
   const t = trackedToken(token, opts);
   if (t) {
@@ -295,6 +310,18 @@ function amountView(raw: bigint, token: string, unlimitedAt: bigint, opts: Summa
     text: `${maskAmount(raw.toString(), opts.hidden)} base units (raw — this token is not tracked, so its decimals are unknown)`,
     unlimited: false,
   };
+}
+
+/**
+ * A finite token amount as the summaries show it: "1,234.5 USDC" when the
+ * token is tracked on `opts.chainCaip2`, otherwise the base units with the
+ * untracked note; masked under Hide amounts. `tracked` says which. Exported
+ * for additional summarisers and annotators (wc-extensions.ts), so that
+ * their amounts read like the built-in ones.
+ */
+export function formatSummaryAmount(raw: bigint, token: string, opts: TokenViewOptions): { text: string; tracked: boolean } {
+  // An amount is never "Unlimited" here: no uint256 equals -1.
+  return { text: amountView(raw, token, -1n, opts).text, tracked: trackedToken(token, opts) !== null };
 }
 
 // ---------------------------------------------------------------------------
@@ -882,50 +909,230 @@ function summarizeGeneric(td: TypedDataInput): TypedDataSummary {
 // Entry points
 // ---------------------------------------------------------------------------
 
+type BuiltInSummarizer = (td: TypedDataInput, opts: SummarizeOptions) => TypedDataSummary;
+
+/**
+ * The built-in summary for the request's schema, or null when the schema is
+ * not one of the built-in exact matches. Only the type definitions are
+ * looked at here; the values are read by the summariser returned.
+ */
+function builtInSummarizer(td: TypedDataInput): BuiltInSummarizer | null {
+  const { types, primaryType } = td;
+  if (primaryType === 'TransferWithAuthorization' && structIs(types, primaryType, ERC3009_AUTHORIZATION)) {
+    return (t, o) => summarizeErc3009Transfer(t, false, o);
+  }
+  if (primaryType === 'ReceiveWithAuthorization' && structIs(types, primaryType, ERC3009_AUTHORIZATION)) {
+    return (t, o) => summarizeErc3009Transfer(t, true, o);
+  }
+  if (primaryType === 'CancelAuthorization' && structIs(types, primaryType, ERC3009_CANCEL)) {
+    return summarizeErc3009Cancel;
+  }
+  if (primaryType === 'Permit' && structIs(types, 'Permit', ERC2612_PERMIT)) return summarizeErc2612;
+  if (primaryType === 'Permit' && structIs(types, 'Permit', DAI_PERMIT)) return summarizeDai;
+  if (structIs(types, 'PermitDetails', PERMIT_DETAILS)) {
+    if (primaryType === 'PermitSingle' && structIs(types, 'PermitSingle', PERMIT_SINGLE)) {
+      return (t, o) => summarizePermit2Allowance(t, false, o);
+    }
+    if (primaryType === 'PermitBatch' && structIs(types, 'PermitBatch', PERMIT_BATCH)) {
+      return (t, o) => summarizePermit2Allowance(t, true, o);
+    }
+  }
+  if (structIs(types, 'TokenPermissions', TOKEN_PERMISSIONS)) {
+    if (primaryType === 'PermitTransferFrom' && structIs(types, primaryType, PERMIT_TRANSFER_FROM)) {
+      return (t, o) => summarizePermit2Transfer(t, false, null, o);
+    }
+    if (primaryType === 'PermitBatchTransferFrom' && structIs(types, primaryType, PERMIT_BATCH_TRANSFER_FROM)) {
+      return (t, o) => summarizePermit2Transfer(t, true, null, o);
+    }
+    if (primaryType === 'PermitWitnessTransferFrom') {
+      const w = witnessStruct(types, primaryType, PERMIT_TRANSFER_FROM);
+      if (w) return (t, o) => summarizePermit2Transfer(t, false, w, o);
+    }
+    if (primaryType === 'PermitBatchWitnessTransferFrom') {
+      const w = witnessStruct(types, primaryType, PERMIT_BATCH_TRANSFER_FROM);
+      if (w) return (t, o) => summarizePermit2Transfer(t, true, w, o);
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Additional summarisers
+// ---------------------------------------------------------------------------
+
+/**
+ * What an additional summariser returns. The kind is always "additional"
+ * and is set here, not by the summariser.
+ */
+export interface AdditionalSummary {
+  title: string;
+  explanation: string;
+  rows: SummaryRow[];
+  spenders: string[];
+  spenderRole: SpenderRole;
+  warnings: string[];
+}
+
+/**
+ * An additional summariser: a function that recognises a kind of typed-data
+ * request the built-in summaries do not, and returns a summary for it, or
+ * null when the request is not one it knows.
+ *
+ * It is given a copy of the request and a copy of the same options the
+ * built-in summaries get, and nothing else. What it returns only changes the
+ * summary card. It cannot change what is signed (the request was parsed and
+ * hashed by walletconnect.ts parseTypedDataV4 before the sheet opened, and
+ * the summary is never read when signing), it cannot hide the raw message
+ * (the sheet always shows it below the card), and it is never asked about a
+ * request a built-in summary recognises, so it cannot take that summary's
+ * place or remove its warnings.
+ */
+export type AdditionalSummarizer = (td: TypedDataInput, opts: SummarizeOptions) => AdditionalSummary | null;
+
+const additionalSummarizers: AdditionalSummarizer[] = [];
+
+/**
+ * Adds an additional summariser. Returns a function that removes it again.
+ * Summarisers are asked in the order they were added.
+ */
+export function registerTypedDataSummarizer(summarizer: AdditionalSummarizer): () => void {
+  additionalSummarizers.push(summarizer);
+  return () => {
+    const at = additionalSummarizers.indexOf(summarizer);
+    if (at >= 0) additionalSummarizers.splice(at, 1);
+  };
+}
+
+/** Limits on what an additional summary may hold; a summary beyond any of them is not used. */
+export const ADDITIONAL_SUMMARY_LIMITS = {
+  title: 120,
+  explanation: 1200,
+  rows: 30,
+  label: 80,
+  value: 400,
+  spenders: 8,
+  warnings: 12,
+  warning: 600,
+} as const;
+
+/** Control characters and the characters that change text direction or are invisible. */
+const UNSAFE_TEXT = /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/;
+
+function cleanText(value: unknown, max: number): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= max && !UNSAFE_TEXT.test(value);
+}
+
+/**
+ * A fresh, checked copy of an additional summary, or null when it breaks a
+ * rule: every text present, short enough and free of control and
+ * direction-changing characters; every spender a full 20-byte hex address;
+ * the role one of the two known ones.
+ */
+function checkedAdditional(value: unknown): TypedDataSummary | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const s = value as Partial<Record<keyof AdditionalSummary, unknown>>;
+  const L = ADDITIONAL_SUMMARY_LIMITS;
+  if (!cleanText(s.title, L.title) || !cleanText(s.explanation, L.explanation)) return null;
+  if (!Array.isArray(s.rows) || s.rows.length > L.rows) return null;
+  if (!Array.isArray(s.spenders) || s.spenders.length > L.spenders) return null;
+  if (!Array.isArray(s.warnings) || s.warnings.length > L.warnings) return null;
+  if (s.spenderRole !== 'spender' && s.spenderRole !== 'recipient') return null;
+  const rows: SummaryRow[] = [];
+  for (const row of s.rows as unknown[]) {
+    if (typeof row !== 'object' || row === null) return null;
+    const r = row as Record<string, unknown>;
+    if (!cleanText(r.label, L.label) || !cleanText(r.value, L.value)) return null;
+    if (r.mono !== undefined && typeof r.mono !== 'boolean') return null;
+    if (r.emphasis !== undefined && typeof r.emphasis !== 'boolean') return null;
+    const copy: SummaryRow = { label: r.label, value: r.value };
+    if (r.mono) copy.mono = true;
+    if (r.emphasis) copy.emphasis = true;
+    rows.push(copy);
+  }
+  const spenders: string[] = [];
+  for (const spender of s.spenders as unknown[]) {
+    if (typeof spender !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(spender)) return null;
+    spenders.push(spender);
+  }
+  const warnings: string[] = [];
+  for (const warning of s.warnings as unknown[]) {
+    if (!cleanText(warning, L.warning)) return null;
+    warnings.push(warning);
+  }
+  return {
+    kind: 'additional',
+    title: s.title,
+    explanation: s.explanation,
+    rows,
+    spenders,
+    spenderRole: s.spenderRole,
+    warnings,
+  };
+}
+
+/** A deep copy of plain data (objects, arrays, strings, numbers, bigints, booleans, null). */
+function copyPlain<T>(value: T): T {
+  if (Array.isArray(value)) return value.map((item) => copyPlain(item)) as T;
+  if (typeof value === 'object' && value !== null) {
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value as Record<string, unknown>)) out[key] = copyPlain(item);
+    return out as T;
+  }
+  return value;
+}
+
+/**
+ * Asks every additional summariser about a request no built-in summary
+ * recognises. Exactly one usable answer is used. None, or more than one
+ * (two summarisers claiming the same request), gives null, and the generic
+ * list is shown. A summariser that throws counts as answering null.
+ */
+function askAdditional(td: TypedDataInput, opts: SummarizeOptions): TypedDataSummary | null {
+  let found: TypedDataSummary | null = null;
+  for (const summarizer of [...additionalSummarizers]) {
+    let answer: TypedDataSummary | null = null;
+    try {
+      answer = checkedAdditional(summarizer(copyPlain(td), copyPlain(opts)));
+    } catch {
+      answer = null;
+    }
+    if (answer === null) continue;
+    if (found !== null) return null;
+    found = answer;
+  }
+  return found;
+}
+
 /**
  * The summary for one typed-data request. Never throws: a recognised
  * schema whose values cannot be read falls back to the generic list.
+ *
+ * Order: the built-in exact matches first. A request whose schema a
+ * built-in summary recognises gets that summary, or the generic list when
+ * its values cannot be read, and is never shown to an additional summariser.
+ * Only then are the additional summarisers asked, and when none answers,
+ * the generic list is shown. With no additional summariser registered the
+ * result is exactly what it was before they existed.
  */
 export function summarizeTypedData(td: TypedDataInput, opts: SummarizeOptions): TypedDataSummary {
+  let builtIn: BuiltInSummarizer | null = null;
   try {
-    const { types, primaryType } = td;
-    if (primaryType === 'TransferWithAuthorization' && structIs(types, primaryType, ERC3009_AUTHORIZATION)) {
-      return summarizeErc3009Transfer(td, false, opts);
-    }
-    if (primaryType === 'ReceiveWithAuthorization' && structIs(types, primaryType, ERC3009_AUTHORIZATION)) {
-      return summarizeErc3009Transfer(td, true, opts);
-    }
-    if (primaryType === 'CancelAuthorization' && structIs(types, primaryType, ERC3009_CANCEL)) {
-      return summarizeErc3009Cancel(td, opts);
-    }
-    if (primaryType === 'Permit' && structIs(types, 'Permit', ERC2612_PERMIT)) return summarizeErc2612(td, opts);
-    if (primaryType === 'Permit' && structIs(types, 'Permit', DAI_PERMIT)) return summarizeDai(td, opts);
-    if (structIs(types, 'PermitDetails', PERMIT_DETAILS)) {
-      if (primaryType === 'PermitSingle' && structIs(types, 'PermitSingle', PERMIT_SINGLE)) {
-        return summarizePermit2Allowance(td, false, opts);
-      }
-      if (primaryType === 'PermitBatch' && structIs(types, 'PermitBatch', PERMIT_BATCH)) {
-        return summarizePermit2Allowance(td, true, opts);
-      }
-    }
-    if (structIs(types, 'TokenPermissions', TOKEN_PERMISSIONS)) {
-      if (primaryType === 'PermitTransferFrom' && structIs(types, primaryType, PERMIT_TRANSFER_FROM)) {
-        return summarizePermit2Transfer(td, false, null, opts);
-      }
-      if (primaryType === 'PermitBatchTransferFrom' && structIs(types, primaryType, PERMIT_BATCH_TRANSFER_FROM)) {
-        return summarizePermit2Transfer(td, true, null, opts);
-      }
-      if (primaryType === 'PermitWitnessTransferFrom') {
-        const w = witnessStruct(types, primaryType, PERMIT_TRANSFER_FROM);
-        if (w) return summarizePermit2Transfer(td, false, w, opts);
-      }
-      if (primaryType === 'PermitBatchWitnessTransferFrom') {
-        const w = witnessStruct(types, primaryType, PERMIT_BATCH_TRANSFER_FROM);
-        if (w) return summarizePermit2Transfer(td, true, w, opts);
-      }
-    }
+    builtIn = builtInSummarizer(td);
   } catch {
-    // Unreadable values in a known schema: fall through to the generic list.
+    // A type definition that cannot even be inspected: the generic list.
+    return summarizeGeneric(td);
+  }
+  if (builtIn !== null) {
+    try {
+      return builtIn(td, opts);
+    } catch {
+      // Unreadable values in a known schema: fall through to the generic list.
+    }
+    return summarizeGeneric(td);
+  }
+  if (additionalSummarizers.length > 0) {
+    const additional = askAdditional(td, opts);
+    if (additional !== null) return additional;
   }
   return summarizeGeneric(td);
 }
