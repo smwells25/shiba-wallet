@@ -2282,3 +2282,43 @@ Documents only.
 **All nine steps of the phase's plan are done.** The phase is not
 closed by this entry: closing it, and the open points collected in
 AGENTS.md, are put to the Chairperson.
+
+### The drafts of the two possible posts upstream (2026-12-19, after step 9)
+
+No code, and nothing posted. With the demonstration working end to end,
+the CTO wrote the exact text of the two possible posts and put both to
+the Chairperson. They are kept in the git-ignored .local/ folder, not
+in the repository, because a draft in a public repository is already
+public.
+
+- **To x402, a new issue:** the specification's sentence "Internal ETH
+  transfers leave no log in `eth_getTransactionReceipt`" does not hold
+  where EIP-7708 is active; the phase 30 payment's receipt as the
+  example; a suggestion to limit the sentence, or to accept the log in
+  place of a call trace; and four points such a rule would have to
+  settle (several matching logs, which kinds of transfer count,
+  reverted frames, how a facilitator knows the network has the logs).
+  The CTO's view of the risk: low.
+- **To the Personal Agent Protocol, a comment on issue 71:** what ran,
+  and four requests of a signed-approval format (a kind, so that a
+  smart-account signature checked through ERC-1271 can exist beside the
+  key formats named there; a canonical form of the terms; that the
+  company verifies against the terms it issued; what each kind costs a
+  company), with the two things the demonstration does not solve. It
+  names no vendor and describes no other company's product. The CTO's
+  view of the risk: not low, for the reasons recorded under the
+  Chairperson's message of 2026-12-19 above.
+
+Checked the same hour, by unauthenticated read-only requests: the x402
+specification file on its main branch is byte for byte the copy the
+evaluation read (its last commit is b56fe0f of 2026-12-16), and no
+issue or pull request there mentions "7708"; EIP-7708 as it stands in
+the EIPs repository (status Last Call) gives the emitting address, the
+topics and the data as the draft says; the example receipt, read again
+on a public Sepolia node, holds the three logs the draft lists; issue
+71 is open with the same 17 comments the evaluation read, and nothing
+in that repository's issues mentions "1271".
+
+Not done: no post, no account used, no contact with either project. A
+post is made only after the Chairperson has read that exact text and
+said so in plain words; this Mac has no GitHub command-line client.

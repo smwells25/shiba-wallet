@@ -256,9 +256,10 @@ is posted upstream: the Chairperson asked twice what the risk is (the
 second time on 2026-12-19: "if risk is low then we can enable"); the
 CTO answered that it is low for the one remark for x402 and not low for
 a proposal to the Personal Agent Protocol, and does not read that as
-permission. NOTHING IS POSTED: the CTO drafts the exact text of each
-post once the demonstration works end to end, and a post is made only
-after the Chairperson has read that text and said so in plain words.
+permission. NOTHING IS POSTED: the CTO drafted the exact text of both
+posts on 2026-12-19 (kept outside the repository, in .local/), and a
+post is made only after the Chairperson has read that text and said so
+in plain words.
 The API key for the agent's model brain was provided by the Chairperson
 on 2026-12-19, in a file of its own in .dev-wallet/ (not in
 .dev-wallet/env); it is handed only to the one command that makes a
@@ -414,7 +415,9 @@ docs/FEATURE_UNIVERSE.md, which is the CTO's reading; whether the app's
 own broadcast code (app/src/wallet/broadcast-outcome.ts) should, like
 the demonstration's submitter now does, ask the node for the
 transaction before taking an error answer as "not sent"; the upstream
-posts (drafts are owed, nothing is posted); and whether making and
+posts (both drafts were written on 2026-12-19 and shown to the
+Chairperson; they are kept outside the repository; nothing is posted);
+and whether making and
 funding the mock company's throwaway key was within the answer to R5.
 
 Completed entries (full records in docs/phases/phase-31.md):
