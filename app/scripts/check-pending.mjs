@@ -867,11 +867,14 @@ console.log('check-pending: the bounded broadcast (phase 23 item 8)');
   })())).hash, T0);
   const existedStore = memoryStore({ [PENDING_TX_KEY]: JSON.stringify({ version: 1, records: [pre] }) });
   send.setPendingRecordStore(existedStore);
+  // Slice p31-10: "already known" is no longer a refusal (it is go-ethereum's answer when the node holds this very
+  // transaction, so it counts as an acceptance); the refusal here is "transaction underpriced", and the node does not
+  // know the transaction by its hash (the fake node answers null), so it stays a refusal.
   globalThis.fetch = fetchOver(node, () => {
-    throw new Error('already known');
+    throw new Error('transaction underpriced');
   }, existedStore).fetchFn;
   const knownErr = await send.sendEvm(URL, signer, q13, null).then(() => null, (e) => e);
-  check('a refusal of a transaction whose record already existed keeps that record (it may be pending)', /already known/.test(knownErr?.message ?? '') && recordsOf(existedStore).length === 1 && recordsOf(existedStore)[0].hash === pre.hash && recordsOf(existedStore)[0].sentAt === T0);
+  check('a refusal of a transaction whose record already existed keeps that record (it may be pending)', /transaction underpriced/.test(knownErr?.message ?? '') && recordsOf(existedStore).length === 1 && recordsOf(existedStore)[0].hash === pre.hash && recordsOf(existedStore)[0].sentAt === T0);
 
   // 5. A speed-up whose broadcast never gets an answer.
   const rStore = memoryStore();
@@ -1142,6 +1145,308 @@ console.log('check-pending: an HTTP 5xx or a dropped connection is an open outco
   check('a nonce with a single broadcast included: nothing released', (await countedFor(H(56))).length === 2);
   check('…the release reads nothing from the network beyond the settle\'s own reads (releaseSettledSpend takes only the event)',
     spending.releaseSettledSpend.length >= 1 && !/fetch|transport|reader/.test(spending.releaseSettledSpend.toString()));
+
+  uninstall();
+  offSent();
+  send.setPendingRecordStore(null);
+  globalThis.fetch = savedFetch;
+}
+
+// ---------------------------------------------------------------------------
+console.log('check-pending: an error answer is "not sent" only without evidence that the node holds the transaction (slice p31-10)');
+// ---------------------------------------------------------------------------
+// send.ts broadcastRecorded after a JSON-RPC error or an HTTP 4xx answer to
+// eth_sendRawTransaction: "already known" is an acceptance; any other error
+// is followed by ONE eth_getTransactionByHash for the device-computed hash at
+// the same node (bounded by BROADCAST_LOOKUP_TIMEOUT_MS): found = accepted,
+// null = a refusal as before, a failed lookup = a refusal as before except
+// after "nonce too low" (an open outcome, reason 'nonce-used'). The engine's
+// real httpTransport over a fake fetch; the app's real spending recorder over
+// an in-memory store, with a native-coin limit that counts fees.
+{
+  const { mock } = await import('node:test');
+  const { httpTransport, BROADCAST_TIMEOUT_MS } = await import('@shiba-wallet/chains-evm');
+  const outcome = await import('../src/wallet/broadcast-outcome.ts');
+  const { isEndpointFailure } = await import('../src/config/endpoint-probe.ts');
+  const spending = await import('../src/wallet/spending-policy.ts');
+  const realSetTimeout = globalThis.setTimeout;
+  const realDelay = (ms) => new Promise((r) => realSetTimeout(r, ms));
+  const flush = async () => {
+    for (let i = 0; i < 50; i++) await Promise.resolve();
+  };
+  const NOT_SENT = /not sent|nothing was sent|could not be sent|was not sent/i;
+  const recordsOf = (store) => parseRegistry(store.map.get(PENDING_TX_KEY) ?? null).records;
+  const evmQuote = (nonce) => ({ kind: 'evm', ...quoteLike({ nonce }), balance: 10n ** 18n, fee: 21_000n, total: 0n, simulation: { ok: true, returnData: '0x' } });
+  const spendStore = memoryStore();
+  const scope = { chain: CHAIN, owner: FROM };
+  await saveSpendingPolicy(scope, { token: NATIVE_TOKEN, symbol: 'test ETH', decimals: 18, cap: 10n ** 18n, windowSeconds: 86400, countFees: true }, [NATIVE_TOKEN], { store: spendStore });
+  const uninstall = spending.installSpendingRecorder(spendStore);
+  const countedFor = async (hash) => {
+    await spending.flushSpendingWrites();
+    return (await spending.listSpendRecords(scope, spendStore)).records.filter((r) => r.ref.toLowerCase() === hash.toLowerCase());
+  };
+  const rpcError = (message) => ({ error: { code: -32000, message } });
+  // A fetch over a fake node. `onBroadcast(hash)` answers eth_sendRawTransaction
+  // ({ result } or { error }); `onLookup(hash)` answers eth_getTransactionByHash
+  // ({ result } or { error }, or 'silent' = never answers). Every other method
+  // goes to the fake node. Each request is recorded with its method, its
+  // parameters, whether it carried an abort signal, and (for the broadcast)
+  // the spend history at that moment.
+  function nodeFetch(node, onBroadcast, onLookup) {
+    const seen = [];
+    let lookupResolve;
+    const lookupReached = new Promise((r) => (lookupResolve = r));
+    const fetchFn = async (_url, init) => {
+      const { method, params, id } = JSON.parse(init.body);
+      const entry = { method, params, hasSignal: init.signal !== undefined };
+      seen.push(entry);
+      let body;
+      if (method === 'eth_sendRawTransaction') {
+        entry.hash = ethers.Transaction.from(params[0]).hash.toLowerCase();
+        entry.countedAtSend = await countedFor(entry.hash);
+        body = onBroadcast(entry.hash);
+      } else if (method === 'eth_getTransactionByHash') {
+        lookupResolve(entry);
+        if (onLookup === 'silent') return new Promise(() => undefined);
+        body = onLookup(params[0]);
+      } else {
+        try {
+          body = { result: await node.transport(method, params) };
+        } catch (e) {
+          body = rpcError(e.message);
+        }
+      }
+      return { ok: true, status: 200, json: async () => ({ jsonrpc: '2.0', id, ...body }) };
+    };
+    const lookups = () => seen.filter((x) => x.method === 'eth_getTransactionByHash');
+    const broadcastHash = () => seen.find((x) => x.method === 'eth_sendRawTransaction')?.hash;
+    return { fetchFn, seen, lookups, broadcastHash, lookupReached };
+  }
+  const found = (hash) => ({ result: { hash, blockNumber: null, nonce: '0x0' } });
+  const savedFetch = globalThis.fetch;
+  const store = memoryStore();
+  send.setPendingRecordStore(store);
+  const node = fakeNode();
+  const sentEvents = [];
+  const offSent = send.addEvmSentListener((e) => void sentEvents.push(e));
+  const run = async (nonce, onBroadcast, onLookup) => {
+    const f = nodeFetch(node, onBroadcast, onLookup);
+    globalThis.fetch = f.fetchFn;
+    const quote = evmQuote(nonce);
+    const before = sentEvents.length;
+    let result = null;
+    let error = null;
+    try {
+      result = await send.sendEvm(URL, signer, quote, null);
+    } catch (e) {
+      error = e;
+    }
+    return { f, quote, result, error, hash: f.broadcastHash(), sent: sentEvents.length - before };
+  };
+
+  check('BROADCAST_LOOKUP_TIMEOUT_MS is 5 seconds, far below the 60-second broadcast bound',
+    outcome.BROADCAST_LOOKUP_TIMEOUT_MS === 5_000 && outcome.BROADCAST_LOOKUP_TIMEOUT_MS < BROADCAST_TIMEOUT_MS);
+  check('nodeSaysAlreadyKnown: exactly go-ethereum\'s and reth\'s whole message "already known", bare or as the engine throws it',
+    send.nodeSaysAlreadyKnown(new Error('RPC error -32000: already known (eth_sendRawTransaction)')) &&
+      send.nodeSaysAlreadyKnown(new Error('already known')) && send.nodeSaysAlreadyKnown(new Error('RPC error -32000: Already Known (eth_sendRawTransaction)')) &&
+      !send.nodeSaysAlreadyKnown(new Error('RPC error -32000: transaction already known to peer (eth_sendRawTransaction)')) &&
+      !send.nodeSaysAlreadyKnown(new Error('RPC error -32000: nonce too low (eth_sendRawTransaction)')) &&
+      !send.nodeSaysAlreadyKnown(new Error('RPC error -32000: already known (eth_call)')) && !send.nodeSaysAlreadyKnown(null));
+  check('nodeSaysNonceTooLow: go-ethereum\'s wording, also with its detail', send.nodeSaysNonceTooLow(new Error('RPC error -32000: nonce too low: next nonce 6, tx nonce 5 (eth_sendRawTransaction)')) &&
+    !send.nodeSaysNonceTooLow(new Error('RPC error -32000: nonce too high (eth_sendRawTransaction)')));
+
+  // 1. "already known": accepted, without a lookup.
+  const a = await run(201n, () => rpcError('already known'), () => { throw new Error('no lookup expected'); });
+  check('"already known": sendEvm returns the device-computed hash (no error), the sent listeners fire once',
+    a.error === null && a.result?.txid === a.hash && a.sent === 1, String(a.error?.message));
+  check('…no lookup was made (the wording alone is evidence)', a.f.lookups().length === 0);
+  check('…the record stays', recordsOf(store).some((r) => r.hash === a.hash));
+  const ca = await countedFor(a.hash);
+  check('…SPENDING: counted at the broadcast, counted ONCE after (the acceptance bookkeeping; the sent listener adds nothing)',
+    a.f.seen.find((x) => x.method === 'eth_sendRawTransaction')?.countedAtSend.length === 2 && ca.length === 2);
+
+  // 2. Another error, the transaction found by its hash: accepted.
+  const b = await run(202n, () => rpcError('internal error'), (h) => found(h));
+  check('an error answer, then the transaction found by its hash: accepted (the device hash, one sent event)',
+    b.error === null && b.result?.txid === b.hash && b.sent === 1, String(b.error?.message));
+  check('…exactly ONE lookup, of the device-computed hash, at the same node, with no abort signal of its own',
+    b.f.lookups().length === 1 && b.f.lookups()[0].params[0] === b.hash && b.f.lookups()[0].hasSignal === false);
+  check('…the record stays, the spend is counted once', recordsOf(store).some((r) => r.hash === b.hash) && (await countedFor(b.hash)).length === 2);
+
+  // 3. Another error, null: a refusal exactly as before.
+  const c = await run(203n, () => rpcError('transaction underpriced'), () => ({ result: null }));
+  check('an error answer, then null: the original error unchanged, its translation applies',
+    c.error?.message === 'RPC error -32000: transaction underpriced (eth_sendRawTransaction)' && c.error.name === 'Error' &&
+      send.describeSendError(c.error, 'test ETH', 'test ETH').title === send.TX_UNDERPRICED_TITLE && c.sent === 0);
+  check('…one lookup was made; the record this attempt created is removed', c.f.lookups().length === 1 && !recordsOf(store).some((r) => r.hash === c.hash));
+  check('…SPENDING: counted at the broadcast, released after the refusal',
+    c.f.seen.find((x) => x.method === 'eth_sendRawTransaction')?.countedAtSend.length === 2 && (await countedFor(c.hash)).length === 0);
+  const cAgain = await (async () => {
+    const f = nodeFetch(node, (h) => ({ result: h }), () => ({ result: null }));
+    globalThis.fetch = f.fetchFn;
+    return send.sendEvm(URL, signer, c.quote, null).then((r) => r, (e) => e);
+  })();
+  check('…and the refused quote stays usable (it was not marked as handed over)', cAgain?.txid === c.hash);
+
+  // 4. "nonce too low", found: accepted.
+  const d = await run(204n, () => rpcError('nonce too low: next nonce 205, tx nonce 204'), (h) => found(h));
+  check('"nonce too low", then found by its hash: accepted (this very transaction used the nonce)',
+    d.error === null && d.result?.txid === d.hash && d.sent === 1 && recordsOf(store).some((r) => r.hash === d.hash) && (await countedFor(d.hash)).length === 2, String(d.error?.message));
+
+  // 5. "nonce too low", null: a refusal as before.
+  const e5 = await run(205n, () => rpcError('nonce too low: next nonce 206, tx nonce 205'), () => ({ result: null }));
+  check('"nonce too low", then null: a refusal as before (error unchanged, record removed, spend released)',
+    e5.error?.message === 'RPC error -32000: nonce too low: next nonce 206, tx nonce 205 (eth_sendRawTransaction)' && e5.sent === 0 &&
+      !recordsOf(store).some((r) => r.hash === e5.hash) && (await countedFor(e5.hash)).length === 0);
+
+  // 6. "nonce too low", the lookup failed: an open outcome.
+  const f6 = await run(206n, () => rpcError('nonce too low: next nonce 207, tx nonce 206'), () => rpcError('header not found'));
+  check('"nonce too low", then the lookup failed: BroadcastOutcomeUnknownError (reason nonce-used), listed, under the device hash',
+    f6.error?.name === 'BroadcastOutcomeUnknownError' && f6.error.reason === 'nonce-used' && f6.error.kind === 'tx' && f6.error.recorded === true &&
+      f6.error.hash === f6.hash && f6.error.chain === CHAIN && f6.sent === 0, String(f6.error?.message));
+  check('…its message is the nonce-used sentence; the technical line keeps the node\'s answer and why the lookup failed',
+    f6.error?.message === outcome.BROADCAST_TX_NONCE_USED_SENTENCE && /nonce too low/.test(f6.error.technical) && /header not found/.test(f6.error.technical));
+  check('…the record stays and the spend stays counted', recordsOf(store).some((r) => r.hash === f6.hash) && (await countedFor(f6.hash)).length === 2);
+  const d6 = send.describeSendError(f6.error, 'test ETH', 'test ETH');
+  check('…describeSendError: its own title and sentence, the hash in the technical line, never "not sent"',
+    d6.title === outcome.BROADCAST_OUTCOME_NONCE_USED_TITLE && d6.detail.startsWith(outcome.BROADCAST_TX_NONCE_USED_SENTENCE) && d6.detail.includes(f6.hash ?? '#') &&
+      !NOT_SENT.test(d6.title + d6.detail), d6.detail);
+  check('…never an endpoint failure (no failover, no second broadcast elsewhere)', !isEndpointFailure(f6.error));
+  const f6again = await (async () => {
+    const f = nodeFetch(node, (h) => ({ result: h }), () => ({ result: null }));
+    globalThis.fetch = f.fetchFn;
+    const r = await send.sendEvm(URL, signer, f6.quote, null).then(() => null, (e) => e);
+    return { r, broadcasts: f.seen.filter((x) => x.method === 'eth_sendRawTransaction').length };
+  })();
+  check('…and the same quote is never broadcast again', f6again.r?.name === 'BroadcastAlreadyHandedOverError' && f6again.broadcasts === 0);
+
+  // 7. Another error, the lookup failed: a refusal as before.
+  const g = await run(207n, () => rpcError('insufficient funds for gas * price + value'), () => rpcError('header not found'));
+  check('another error, then the lookup failed: a refusal as before (error unchanged, record removed, spend released)',
+    g.error?.message === 'RPC error -32000: insufficient funds for gas * price + value (eth_sendRawTransaction)' && g.f.lookups().length === 1 &&
+      !recordsOf(store).some((r) => r.hash === g.hash) && (await countedFor(g.hash)).length === 0);
+  // HTTP 400, the lookup failed with an HTTP error too.
+  const h400 = nodeFetch(node, () => null, () => rpcError('x'));
+  globalThis.fetch = async (url, init) => {
+    const { method } = JSON.parse(init.body);
+    if (method === 'eth_sendRawTransaction') {
+      await h400.fetchFn(url, init);
+      return { ok: false, status: 400, json: async () => ({}) };
+    }
+    if (method === 'eth_getTransactionByHash') {
+      await h400.fetchFn(url, init);
+      return { ok: false, status: 429, json: async () => ({}) };
+    }
+    return h400.fetchFn(url, init);
+  };
+  const e400 = await send.sendEvm(URL, signer, evmQuote(208n), null).then(() => null, (e) => e);
+  const hash400 = h400.broadcastHash();
+  check('HTTP 400, then a lookup answered HTTP 429: a refusal worded as before (record removed, spend released)',
+    e400?.message === 'RPC HTTP error 400 for eth_sendRawTransaction' && h400.lookups().length === 1 &&
+      !recordsOf(store).some((r) => r.hash === hash400) && (await countedFor(hash400 ?? '#')).length === 0);
+
+  // 8. An answer to the lookup that is not this transaction counts as a failed lookup.
+  const i8 = await run(209n, () => rpcError('nonce too low'), () => found(H(777)));
+  check('"nonce too low", then a transaction object with ANOTHER hash: a failed lookup (open outcome, never accepted)',
+    i8.error?.name === 'BroadcastOutcomeUnknownError' && i8.error.reason === 'nonce-used' && i8.sent === 0);
+  const j8 = await run(210n, () => rpcError('internal error'), () => ({ result: '0x1234' }));
+  check('another error, then an answer that is not a transaction object: a refusal as before', j8.error?.message === 'RPC error -32000: internal error (eth_sendRawTransaction)' &&
+    !recordsOf(store).some((r) => r.hash === j8.hash) && (await countedFor(j8.hash)).length === 0);
+
+  // 9. The lookup's own time limit.
+  const timed = async (nonce, message) => {
+    const f = nodeFetch(node, () => rpcError(message), 'silent');
+    globalThis.fetch = f.fetchFn;
+    mock.timers.enable({ apis: ['setTimeout'] });
+    let error;
+    let early;
+    try {
+      const p = send.sendEvm(URL, signer, evmQuote(nonce), null).then(() => null, (e) => e);
+      await Promise.race([f.lookupReached, realDelay(5_000)]);
+      await flush();
+      mock.timers.tick(outcome.BROADCAST_LOOKUP_TIMEOUT_MS - 1);
+      await flush();
+      let settled = false;
+      p.then(() => (settled = true));
+      await flush();
+      early = settled;
+      mock.timers.tick(1);
+      error = await p;
+    } finally {
+      mock.timers.reset();
+    }
+    return { f, error, early, hash: f.broadcastHash() };
+  };
+  const k9 = await timed(211n, 'nonce too low');
+  check('the lookup never answers: still waiting one millisecond before BROADCAST_LOOKUP_TIMEOUT_MS', k9.early === false);
+  check('…at 5 s, after "nonce too low": the open outcome (nonce-used), listed, counted',
+    k9.error?.name === 'BroadcastOutcomeUnknownError' && k9.error.reason === 'nonce-used' && /no answer within 5 seconds/.test(k9.error.technical) &&
+      recordsOf(store).some((r) => r.hash === k9.hash) && (await countedFor(k9.hash ?? '#')).length === 2, String(k9.error?.message));
+  const l9 = await timed(212n, 'transaction underpriced');
+  check('…at 5 s, after another error: a refusal as before (error unchanged, record removed, spend released)',
+    l9.early === false && l9.error?.message === 'RPC error -32000: transaction underpriced (eth_sendRawTransaction)' &&
+      !recordsOf(store).some((r) => r.hash === l9.hash) && (await countedFor(l9.hash ?? '#')).length === 0);
+
+  // 10. The cold-signed path (sendEvmWithSignature) goes through the same rule.
+  const coldQuote = evmQuote(213n);
+  // The signature sendEvm would make for this quote (deterministic RFC 6979), from a scratch run.
+  const scratch = memoryStore();
+  send.setPendingRecordStore(scratch);
+  const scratchFetch = nodeFetch(node, (h) => ({ result: h }), () => ({ result: null }));
+  globalThis.fetch = scratchFetch.fetchFn;
+  await send.sendEvm(URL, signer, evmQuote(213n), null);
+  const rawTx = ethers.Transaction.from(scratchFetch.seen.find((x) => x.method === 'eth_sendRawTransaction').params[0]);
+  const signature = { yParity: rawTx.signature.yParity, r: ethers.getBytes(rawTx.signature.r), s: ethers.getBytes(rawTx.signature.s) };
+  send.setPendingRecordStore(store);
+  const coldFetch = nodeFetch(node, () => rpcError('already known'), () => ({ result: null }));
+  globalThis.fetch = coldFetch.fetchFn;
+  const cold = await send.sendEvmWithSignature(URL, FROM, coldQuote, signature, null).then((r) => r, (e) => e);
+  check('cold-signed (sendEvmWithSignature): "already known" is accepted, listed, counted once',
+    cold?.txid === coldFetch.broadcastHash() && recordsOf(store).some((r) => r.hash === cold.txid) && (await countedFor(cold.txid)).length === 2, String(cold?.message));
+
+  // 11. Replacements (sendEvmReplacement and its cold-signed counterpart).
+  const replacementCase = async (n, onBroadcast, onLookup, signed = false) => {
+    const rStore = memoryStore();
+    const orig = rec(n, { hash: H(n) });
+    await recordPendingTransaction(orig, rStore);
+    const rNode = fakeNode({ latestNonce: BigInt(n), pendingNonce: BigInt(n + 1) });
+    rNode.state.txs.set(H(n), null);
+    const quote = await send.prepareEvmReplacement(URL, nonceGroups([orig], CHAIN, FROM)[0], 'speed-up', CHAIN, { transport: rNode.transport });
+    const f = nodeFetch(rNode, onBroadcast, onLookup);
+    const transport = httpTransport(URL, f.fetchFn);
+    let result;
+    if (!signed) {
+      result = await send.sendEvmReplacement(URL, signer, quote, null, { transport, store: rStore }).then((r) => r, (e) => e);
+    } else {
+      // The signature the signer would make for this replacement, from a scratch quote of the same transaction.
+      const twin = await send.prepareEvmReplacement(URL, nonceGroups([orig], CHAIN, FROM)[0], 'speed-up', CHAIN, { transport: rNode.transport });
+      const sf = nodeFetch(rNode, (h) => ({ result: h }), () => ({ result: null }));
+      await send.sendEvmReplacement(URL, signer, twin, null, { transport: httpTransport(URL, sf.fetchFn), store: memoryStore() });
+      const raw = ethers.Transaction.from(sf.seen.find((x) => x.method === 'eth_sendRawTransaction').params[0]);
+      const sig = { yParity: raw.signature.yParity, r: ethers.getBytes(raw.signature.r), s: ethers.getBytes(raw.signature.s) };
+      result = await send.sendEvmReplacementWithSignature(URL, FROM, quote, sig, null, { transport, store: rStore }).then((r) => r, (e) => e);
+    }
+    return { result, f, hash: f.broadcastHash(), records: recordsOf(rStore), quote };
+  };
+  const r1 = await replacementCase(220, () => rpcError('nonce too low: next nonce 221, tx nonce 220'), (h) => found(h));
+  check('a speed-up answered "nonce too low" but found by its hash: accepted, no "Not replaced" refusal, both records kept, its fee counted',
+    r1.result?.txid === r1.hash && r1.records.length === 2 && r1.records.some((r) => r.hash === r1.hash && r.action === 'speed-up') &&
+      (await countedFor(r1.hash ?? '#')).length === 1, String(r1.result?.message));
+  const r2 = await replacementCase(221, () => rpcError('nonce too low: next nonce 222, tx nonce 221'), () => ({ result: null }));
+  check('…"nonce too low" and null: "Not replaced" with the nonce-used sentence, as before; the speed-up record removed, its fee released',
+    r2.result?.name === 'ReplacementRefusedError' && /nonce 221 was already used/.test(r2.result.message) && r2.records.length === 1 &&
+      (await countedFor(r2.hash ?? '#')).length === 0);
+  const r3 = await replacementCase(222, () => rpcError('nonce too low: next nonce 223, tx nonce 222'), () => rpcError('header not found'));
+  check('…"nonce too low" and a failed lookup: the open outcome (never "Not replaced"), the speed-up stays listed, its fee stays counted',
+    r3.result?.name === 'BroadcastOutcomeUnknownError' && r3.result.reason === 'nonce-used' && r3.records.length === 2 &&
+      (await countedFor(r3.hash ?? '#')).length === 1);
+  const r4 = await replacementCase(223, () => rpcError('already known'), () => { throw new Error('no lookup expected'); });
+  check('…"already known": accepted, no lookup, the speed-up listed', r4.result?.txid === r4.hash && r4.f.lookups().length === 0 && r4.records.length === 2);
+  const r5 = await replacementCase(224, () => rpcError('nonce too low'), (h) => found(h), true);
+  check('cold-signed replacement (sendEvmReplacementWithSignature): "nonce too low" but found: accepted, listed',
+    r5.result?.txid === r5.hash && r5.records.length === 2, String(r5.result?.message));
+  const r6 = await replacementCase(225, () => rpcError('replacement transaction underpriced'), () => ({ result: null }), true);
+  check('…underpriced and null: "Not replaced" with the underpriced sentence, as before', r6.result?.message === REPLACEMENT_UNDERPRICED_SENTENCE && r6.records.length === 1);
 
   uninstall();
   offSent();

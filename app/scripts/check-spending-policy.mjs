@@ -147,6 +147,11 @@ globalThis.fetch = async (_url, init) => {
     if (!broadcast.ok) return reply({ error: { code: -32000, message: 'nonce too low' } });
     return reply({ result: '0x' + 'ab'.repeat(32) });
   }
+  // Slice p31-10: after an error answer to the broadcast, send.ts asks the node once for the transaction by its
+  // hash. This node does not know any transaction (null), so a refused broadcast stays a refusal. (Without this
+  // answer the lookup would fail, and a "nonce too low" whose lookup failed is an open outcome that keeps the count:
+  // check-pending.mjs covers that case.)
+  if (body.method === 'eth_getTransactionByHash') return reply({ result: null });
   return reply({ error: { code: -32601, message: `unexpected ${body.method}` } });
 };
 

@@ -25555,7 +25555,10 @@
   "sessions.direct.refuse.earlierTransaction",
   "sessions.direct.noBundler.heading",
   "sessions.direct.noBundler.hint",
-  "wc.signingSmart"
+  "wc.signingSmart",
+  "broadcast.nonceUsed.title",
+  "broadcast.tx.nonceUsed",
+  "broadcast.tx.nonceUsedUnlisted"
  ],
  "changed": {
   "activity.note.privacy": {

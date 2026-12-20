@@ -141,6 +141,22 @@ describe('NodeClient', () => {
     expect(await node.estimateGas({ from: '0xabc', to: '0xdef', value: 1n })).toBe(21_000n);
     expect(await node.sendRawTransaction('0x02f8...')).toBe('0xtxhash');
   });
+
+  it('looks a transaction up by its hash: the object, null, or an error for any other answer', async () => {
+    const hash = `0x${'ab'.repeat(32)}`;
+    const answers: unknown[] = [{ hash, blockNumber: null }, null, '0x1234', [hash]];
+    const asked: unknown[][] = [];
+    const lookup = new NodeClient(async (method, params) => {
+      expect(method).toBe('eth_getTransactionByHash');
+      asked.push(params);
+      return answers.shift();
+    });
+    expect(await lookup.getTransactionByHash(hash)).toEqual({ hash, blockNumber: null });
+    expect(await lookup.getTransactionByHash(hash)).toBeNull();
+    await expect(lookup.getTransactionByHash(hash)).rejects.toThrow('neither a transaction object nor null');
+    await expect(lookup.getTransactionByHash(hash)).rejects.toThrow('neither a transaction object nor null');
+    expect(asked).toEqual([[hash], [hash], [hash], [hash]]);
+  });
 });
 
 

@@ -1087,6 +1087,210 @@ stopAaState();
   uninstall();
 }
 
+// ---------------------------------------------------------------------------
+// Slice p31-10: an error answer to eth_sendUserOperation is a refusal only
+// without evidence that the bundler holds the operation. aa.ts
+// submitWithPendingRecord asks the bundler ONCE for the device's userOpHash
+// (eth_getUserOperationByHash, bounded by BROADCAST_LOOKUP_TIMEOUT_MS): found
+// = accepted (the record stays, the spend is the accepted operation's, the
+// operation-sent event fires once); null, a failed lookup or no answer in
+// time = a refusal exactly as before. The engine's real httpTransport over a
+// fake fetch; the app's real pending recorder and spending recorder over
+// in-memory stores.
+// ---------------------------------------------------------------------------
+{
+  console.log('\nSlice p31-10: an error answer from the bundler, then one lookup of the operation by its hash');
+  const { mock } = await import('node:test');
+  const { httpTransport } = await import('@shiba-wallet/chains-evm');
+  const outcome = await import('../src/wallet/broadcast-outcome.ts');
+  const { addAaBroadcastRecorder, sendAa: sendAaReal } = await import('../src/wallet/aa.ts');
+  const { pendingUserOpBroadcastRecorder, parseRegistry } = await import('../src/wallet/pending-transactions.ts');
+  const spending = await import('../src/wallet/spending-policy.ts');
+  const realSetTimeout = globalThis.setTimeout;
+  const realDelay = (ms) => new Promise((r) => realSetTimeout(r, ms));
+  const flush = async () => {
+    for (let i = 0; i < 50; i++) await Promise.resolve();
+  };
+  const KEY = 'shiba-wallet.pending-tx.v1';
+  const memStore = () => {
+    const map = new Map();
+    return { map, getItem: async (k) => map.get(k) ?? null, setItem: async (k, v) => void map.set(k, v), removeItem: async (k) => void map.delete(k) };
+  };
+  const opsIn = (text) => (text ? parseRegistry(text).records.filter((r) => r.kind === 'userop') : []);
+  const spendStore = memStore();
+  const scope = { chain: 'eip155:1', owner: owner.address };
+  await spending.saveSpendingPolicy(scope, { token: spending.NATIVE_TOKEN, symbol: 'test ETH', decimals: 18, cap: 10n ** 30n, windowSeconds: 86400, countFees: true }, [spending.NATIVE_TOKEN], { store: spendStore });
+  const uninstall = spending.installSpendingRecorder(spendStore);
+  const countedFor = async (hash) => {
+    await spending.flushSpendingWrites();
+    return (await spending.listSpendRecords(scope, spendStore)).records.filter((r) => r.ref.toLowerCase() === hash.toLowerCase());
+  };
+  const store = memStore();
+  const stopRec = addAaBroadcastRecorder(pendingUserOpBroadcastRecorder(store));
+  const accepted = [];
+  const stopOps = addAaOperationSentListener((e) => void accepted.push(e));
+  // `onSend()` answers eth_sendUserOperation, `onLookup(hash)` answers
+  // eth_getUserOperationByHash ({ result } or { error }; 'silent' = never
+  // answers); every other bundler method goes to the fake bundler. The
+  // registry and the spend history at the moment of the send are captured.
+  let laneMoves = 0;
+  function bundleFor(onSend, onLookup) {
+    const inner = fakeBundler({});
+    const seen = [];
+    let lookupResolve;
+    const lookupReached = new Promise((r) => (lookupResolve = r));
+    const fetchFn = async (_url, init) => {
+      const { method, params, id } = JSON.parse(init.body);
+      const entry = { method, params, hasSignal: init.signal !== undefined };
+      seen.push(entry);
+      let body;
+      if (method === 'eth_sendUserOperation') {
+        const at = opsIn(store.map.get(KEY));
+        entry.hash = at[at.length - 1]?.userOpHash;
+        entry.countedAtSend = entry.hash ? await countedFor(entry.hash) : [];
+        const answer = onSend();
+        if (answer.status) return { ok: false, status: answer.status, json: async () => ({}) };
+        body = answer;
+      } else if (method === 'eth_getUserOperationByHash') {
+        lookupResolve(entry);
+        if (onLookup === 'silent') return new Promise(() => undefined);
+        body = onLookup(params[0]);
+      } else {
+        try {
+          body = { result: await inner(method, params) };
+        } catch (e) {
+          body = { error: { code: -32000, message: e.message } };
+        }
+      }
+      return { ok: true, status: 200, json: async () => ({ jsonrpc: '2.0', id, ...body }) };
+    };
+    // Each operation starts after the previous one moved the account's lane
+    // on (its EntryPoint sequence one higher), so the "an earlier operation
+    // is still waiting" guard (slice p29-G) lets it through.
+    const node = fakeNode({ nonce: 100n + BigInt(laneMoves++) });
+    const bundle = createAaClient({
+      nodeUrl: 'https://node.example',
+      bundlerUrl: 'https://bundler.example',
+      factory: FACTORY_INPUT,
+      transportFor: (url) => (url === 'https://node.example' ? node : httpTransport(url, fetchFn)),
+    });
+    const lookups = () => seen.filter((x) => x.method === 'eth_getUserOperationByHash');
+    const sendHash = () => seen.find((x) => x.method === 'eth_sendUserOperation')?.hash;
+    return { bundle, seen, lookups, sendHash, lookupReached };
+  }
+  const refusal = { error: { code: -32602, message: 'AA25 invalid account nonce' } };
+  const run = async (amountStep, onSend, onLookup) => {
+    const b = bundleFor(onSend, onLookup);
+    const q = await prepareAaSend(b.bundle, owner.address, RECIPIENT, AMOUNT + amountStep);
+    const before = accepted.length;
+    let result = null;
+    let error = null;
+    try {
+      result = await sendAaReal(b.bundle, owner, q, { kind: 'send' });
+    } catch (e) {
+      error = e;
+    }
+    return { b, q, result, error, hash: b.sendHash(), events: accepted.length - before };
+  };
+
+  // Found: accepted.
+  const a = await run(10n, () => refusal, () => ({ result: { userOperation: { sender: SENDER }, entryPoint: ENTRYPOINT_V07, blockNumber: null } }));
+  check('a bundler error, then the operation found by its hash: sendAa returns the device userOpHash, the operation-sent event fires once',
+    a.error === null && typeof a.hash === 'string' && a.result?.userOpHash === a.hash && a.events === 1 && accepted[accepted.length - 1]?.userOpHash === a.hash, String(a.error?.message));
+  check('…exactly ONE lookup, of the device userOpHash, at the operation\'s own bundler, with no abort signal of its own',
+    a.b.lookups().length === 1 && a.b.lookups()[0].params[0] === a.hash && a.b.lookups()[0].hasSignal === false);
+  check('…the record stays (Pending on this phone lists it)', opsIn(store.map.get(KEY)).some((r) => r.userOpHash === a.hash));
+  check('…SPENDING: counted at the request and kept, ONCE (the acceptance bookkeeping; the sent listener adds nothing)',
+    a.b.seen.find((x) => x.method === 'eth_sendUserOperation')?.countedAtSend.length === 2 && (await countedFor(a.hash ?? '#')).length === 2);
+  check('…no stand-in note is claimed for it (gasEstimateSource not known on this path)', a.result?.gasEstimateSource === undefined);
+
+  // An HTTP 4xx answer, then found: accepted too.
+  const a2 = await run(11n, () => ({ status: 409 }), () => ({ result: { userOperation: { sender: SENDER } } }));
+  check('an HTTP 409 answer, then found by its hash: accepted, listed, counted once',
+    a2.error === null && a2.result?.userOpHash === a2.hash && a2.events === 1 && opsIn(store.map.get(KEY)).some((r) => r.userOpHash === a2.hash) &&
+      (await countedFor(a2.hash ?? '#')).length === 2, String(a2.error?.message));
+
+  // Null: a refusal exactly as before.
+  const b = await run(12n, () => ({ error: { code: -32500, message: "AA21 didn't pay prefund" } }), () => ({ result: null }));
+  check('a bundler error, then null: the original error unchanged (describeAaError still names the prefund), no event',
+    /AA21/.test(b.error?.message ?? '') && b.error?.name !== 'BroadcastOutcomeUnknownError' && b.events === 0 &&
+      describeAaError(b.error, { accountType: b.q.accountType, deployed: b.q.deployed, sender: b.q.sender })?.title === AA_FUNDING_TITLE);
+  check('…one lookup; the record removed; the spend counted at the request and released',
+    b.b.lookups().length === 1 && !opsIn(store.map.get(KEY)).some((r) => r.userOpHash === b.hash) &&
+      b.b.seen.find((x) => x.method === 'eth_sendUserOperation')?.countedAtSend.length === 2 && (await countedFor(b.hash ?? '#')).length === 0);
+
+  // A failed lookup: a refusal exactly as before.
+  const c = await run(13n, () => refusal, () => ({ error: { code: -32601, message: 'Method not found' } }));
+  check('a bundler error, then a lookup that failed: a refusal as before (error unchanged, record removed, spend released)',
+    /AA25/.test(c.error?.message ?? '') && c.error?.name !== 'BroadcastOutcomeUnknownError' && c.events === 0 && c.b.lookups().length === 1 &&
+      !opsIn(store.map.get(KEY)).some((r) => r.userOpHash === c.hash) && (await countedFor(c.hash ?? '#')).length === 0);
+  const c2 = await run(14n, () => refusal, () => ({ result: [1, 2] }));
+  check('…an answer that is neither null nor an object counts as a failed lookup: a refusal as before',
+    /AA25/.test(c2.error?.message ?? '') && c2.events === 0 && !opsIn(store.map.get(KEY)).some((r) => r.userOpHash === c2.hash));
+
+  // The lookup's own time limit.
+  const tb = bundleFor(() => refusal, 'silent');
+  const tq = await prepareAaSend(tb.bundle, owner.address, RECIPIENT, AMOUNT + 15n);
+  mock.timers.enable({ apis: ['setTimeout'] });
+  let tErr;
+  let early;
+  try {
+    const p = sendAaReal(tb.bundle, owner, tq, { kind: 'send' }).then(() => null, (e) => e);
+    await Promise.race([tb.lookupReached, realDelay(5_000)]);
+    await flush();
+    mock.timers.tick(outcome.BROADCAST_LOOKUP_TIMEOUT_MS - 1);
+    await flush();
+    let settled = false;
+    p.then(() => (settled = true));
+    await flush();
+    early = settled;
+    mock.timers.tick(1);
+    tErr = await p;
+  } finally {
+    mock.timers.reset();
+  }
+  const tHash = tb.sendHash();
+  check('a bundler error, then a lookup that never answers: still waiting one millisecond before BROADCAST_LOOKUP_TIMEOUT_MS', early === false);
+  check('…at 5 s: a refusal as before (error unchanged, record removed, spend released)',
+    /AA25/.test(tErr?.message ?? '') && tErr?.name !== 'BroadcastOutcomeUnknownError' && !opsIn(store.map.get(KEY)).some((r) => r.userOpHash === tHash) &&
+      (await countedFor(tHash ?? '#')).length === 0);
+
+  // submitWithPendingRecord itself: the result in place of the engine's when found (the shape cold-aa.ts and
+  // passkeys.ts read: userOpHash and the signed userOp the hook received).
+  const fakeOp = { sender: SENDER, nonce: 5n, signature: '0x1234' };
+  const deviceHash = `0x${'5a'.repeat(32)}`;
+  const lookupsSeen = [];
+  const base = (answer) => ({
+    chain: 'eip155:1', sender: SENDER, owner: owner.address, kind: 'cold-aa', resend: null,
+    bundler: async (method, params) => {
+      lookupsSeen.push({ method, params });
+      if (typeof answer === 'function') return answer();
+      return answer;
+    },
+  });
+  const direct = await submitWithPendingRecord(base({ userOperation: { sender: SENDER } }), async (beforeSend) => {
+    await beforeSend(fakeOp, deviceHash);
+    throw new Error('RPC error -32602: AA25 invalid account nonce (eth_sendUserOperation)');
+  }).then((r) => r, (e) => e);
+  check('submitWithPendingRecord, found: returns { userOpHash, userOp } from the hook, after one eth_getUserOperationByHash',
+    direct?.userOpHash === deviceHash && direct.userOp === fakeOp && lookupsSeen.length === 1 && lookupsSeen[0].method === 'eth_getUserOperationByHash' &&
+      lookupsSeen[0].params[0] === deviceHash && opsIn(store.map.get(KEY)).some((r) => r.userOpHash === deviceHash));
+  const beforeHook = await submitWithPendingRecord(base(() => { throw new Error('no lookup expected'); }), async () => {
+    throw new Error('estimate failed');
+  }).then(() => null, (e) => e);
+  check('…a failure before the hook makes no lookup (nothing was handed over)', beforeHook?.message === 'estimate failed' && lookupsSeen.length === 1);
+  const throwing = await submitWithPendingRecord(base(() => { throw new Error('lookup exploded'); }), async (beforeSend) => {
+    await beforeSend({ ...fakeOp, nonce: 6n }, `0x${'5b'.repeat(32)}`);
+    throw new Error('refused');
+  }).then(() => null, (e) => e);
+  check('…a lookup that throws: the original error rethrown unchanged, the record removed',
+    throwing?.message === 'refused' && !opsIn(store.map.get(KEY)).some((r) => r.userOpHash === `0x${'5b'.repeat(32)}`));
+
+  stopOps();
+  stopRec();
+  uninstall();
+}
+
 const op = sendBundlerT.lastOp;
 check('submitted op sender is the counterfactual account', same(op.sender, SENDER));
 check('undeployed send carries factory + factoryData', same(op.factory, FACTORY_INPUT) && typeof op.factoryData === 'string' && op.factoryData.length > 2);

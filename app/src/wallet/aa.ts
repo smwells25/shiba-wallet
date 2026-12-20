@@ -93,6 +93,7 @@ import {
   broadcastOutcomeReasonOf,
   describeBroadcastOutcome,
   isBroadcastOutcomeUnknown,
+  lookUpOnceAfterError,
 } from './broadcast-outcome.ts';
 // A leaf module (no imports): the before-broadcast spending count.
 import {
@@ -4953,9 +4954,27 @@ export function aaGasStandInSentence(): string {
  *    stays and BroadcastOutcomeUnknownError reports the outcome as unknown
  *    (never "not sent"); the quote was claimed before (claimQuoteForSubmission),
  *    so the same quote cannot go out again;
- *  - any other failure after the hook ran (the bundler refused, an HTTP
- *    error, no connection): the records THIS attempt created are removed,
- *    and the error is rethrown unchanged;
+ *  - an HTTP 5xx or a connection that failed before an answer was parsed
+ *    (the engine's BroadcastUnansweredError): handled as the timeout;
+ *  - any other failure after the hook ran (the bundler answered with an
+ *    error, an HTTP 4xx): since 2026-12-20 (slice p31-10) the bundler is
+ *    first asked ONCE for the operation by the device's userOpHash
+ *    (eth_getUserOperationByHash through the operation's own bundler
+ *    transport, bounded by BROADCAST_LOOKUP_TIMEOUT_MS), because a bundler
+ *    can refuse a repeated eth_sendUserOperation although the first copy was
+ *    accepted. Found (any object, as the pending card's Check status reads
+ *    it, pending-transactions.ts checkUserOperation): the operation counts as
+ *    accepted; the records stay, the spend is re-keyed as for an acceptance,
+ *    and `{ userOpHash, userOp }` (the device's hash and the signed operation
+ *    the hook received) is returned in place of the engine's result, with no
+ *    `gasEstimateSource` (which estimate the gas limits came from is not
+ *    known here, so the pre-checked stand-in sentence is not shown for it).
+ *    Null, or a lookup that failed or ran out of time: a refusal as before,
+ *    because a bundler's null proves nothing either way (ERC-7769 lets it
+ *    answer null for an operation still in its mempool) and no bundler
+ *    wording is relied on; the records THIS attempt created are removed, the
+ *    spend this attempt counted is released, and the error is rethrown
+ *    unchanged;
  *  - a failure before the hook (estimate, fee checks, signing): nothing was
  *    recorded, nothing to undo.
  *
@@ -4981,8 +5000,12 @@ export async function submitWithPendingRecord<T>(
   submit: (beforeSend: (op: unknown, userOpHash: string) => Promise<void>) => Promise<T>,
   spend: BroadcastSpend | null = null,
 ): Promise<T> {
-  let announced: { event: AaOperationSentEvent; states: RecorderState[]; spendStates: BroadcastSpendStates } | null =
-    null;
+  let announced: {
+    event: AaOperationSentEvent;
+    op: unknown;
+    states: RecorderState[];
+    spendStates: BroadcastSpendStates;
+  } | null = null;
   const beforeSend = async (op: unknown, userOpHash: string): Promise<void> => {
     // Slice p29-G: the nonce the operation was signed for, from the signed
     // operation itself (the engine's BeforeSendHook passes the complete
@@ -5005,13 +5028,13 @@ export async function submitWithPendingRecord<T>(
       states.push([recorder, state]);
     }
     const spendStates = await countSpendBeforeBroadcast(spend, userOpHash);
-    announced = { event, states, spendStates };
+    announced = { event, op, states, spendStates };
   };
   let result: T;
   try {
     result = await submit(beforeSend);
   } catch (error) {
-    const done = announced as { event: AaOperationSentEvent; states: RecorderState[]; spendStates: BroadcastSpendStates } | null;
+    const done = announced as { event: AaOperationSentEvent; op: unknown; states: RecorderState[]; spendStates: BroadcastSpendStates } | null;
     if (done) {
       if (isBroadcastOutcomeUnknown(error)) {
         // The spend stays counted: the operation may have gone through.
@@ -5023,6 +5046,17 @@ export async function submitWithPendingRecord<T>(
           technical: error instanceof Error ? error.message : String(error),
           reason: broadcastOutcomeReasonOf(error) ?? 'timeout',
         });
+      }
+      // Slice p31-10: an error answer, but perhaps for an operation the bundler holds.
+      const bundler = done.event.bundler;
+      const lookup =
+        typeof bundler === 'function'
+          ? await lookUpOnceAfterError(() => bundler('eth_getUserOperationByHash', [done.event.userOpHash]), () => true)
+          : { state: 'failed' as const, detail: 'no bundler transport' };
+      if (lookup.state === 'found') {
+        // Accepted: the records stay, the spend is the accepted operation's.
+        await spendAccepted(spend, done.event.userOpHash, done.event.userOpHash, done.spendStates);
+        return { userOpHash: done.event.userOpHash, userOp: done.op } as unknown as T;
       }
       await releaseSpendAfterRefusal(spend, done.event.userOpHash, done.spendStates);
       for (const [recorder, state] of done.states) {
@@ -5036,7 +5070,7 @@ export async function submitWithPendingRecord<T>(
     }
     throw error;
   }
-  const done = announced as { event: AaOperationSentEvent; states: RecorderState[]; spendStates: BroadcastSpendStates } | null;
+  const done = announced as { event: AaOperationSentEvent; op: unknown; states: RecorderState[]; spendStates: BroadcastSpendStates } | null;
   const returned = (result as { userOpHash?: unknown } | null)?.userOpHash;
   if (done) {
     await spendAccepted(spend, done.event.userOpHash, typeof returned === 'string' ? returned : done.event.userOpHash, done.spendStates);

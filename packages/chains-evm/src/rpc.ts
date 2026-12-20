@@ -565,6 +565,23 @@ export class NodeClient {
   async sendRawTransaction(rawHex: string): Promise<string> {
     return (await this.transport('eth_sendRawTransaction', [rawHex])) as string;
   }
+
+  /**
+   * eth_getTransactionByHash: the node's transaction object (pending in its
+   * pool, or included), or null when the node does not know the hash. The
+   * object is returned as the node sent it; callers read the fields they
+   * need. An answer that is neither an object nor null throws. Like every
+   * method other than a broadcast, the request has no time limit of its own;
+   * a caller that needs one bounds it itself.
+   */
+  async getTransactionByHash(hash: string): Promise<Record<string, unknown> | null> {
+    const result = await this.transport('eth_getTransactionByHash', [hash]);
+    if (result === null) return null;
+    if (typeof result !== 'object' || Array.isArray(result)) {
+      throw new Error('eth_getTransactionByHash answered with neither a transaction object nor null');
+    }
+    return result as Record<string, unknown>;
+  }
 }
 
 /**

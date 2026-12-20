@@ -4052,4 +4052,9 @@ export const en = {
   // ---- BEGIN phase 31 step 7, slice p31-7: the message sheets on a smart-account connection name the smart account as the signing account (WcApprovalSheet.tsx SigningAccountRows)
   'wc.signingSmart': 'Signing smart account',
   // ---- END phase 31 step 7, slice p31-7 ----
+  // ---- BEGIN phase 31, slice p31-10: a "nonce too low" answer whose transaction could not then be looked up by its hash (broadcast-outcome.ts, send.ts broadcastRecorded)
+  'broadcast.nonceUsed.title': 'Not known whether the transaction was sent.',
+  'broadcast.tx.nonceUsed': 'The network endpoint answered that this transaction\'s nonce is already used. That also happens when this very transaction was included moments ago, and asking the endpoint for the transaction by its hash failed, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every {poll} seconds; do not send it again until that list says what happened.',
+  'broadcast.tx.nonceUsedUnlisted': 'The network endpoint answered that this transaction\'s nonce is already used. That also happens when this very transaction was included moments ago, and asking the endpoint for the transaction by its hash failed, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again.',
+  // ---- END phase 31, slice p31-10 ----
 } as const;

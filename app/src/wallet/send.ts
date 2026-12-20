@@ -87,6 +87,7 @@ import {
   describeBroadcastOutcome,
   isBroadcastOutcomeUnknown,
   broadcastOutcomeReasonOf,
+  lookUpOnceAfterError,
 } from './broadcast-outcome.ts';
 // A leaf module (no imports): the before-broadcast spending count.
 import {
@@ -1735,8 +1736,26 @@ export function broadcastOutcomeUnknownFor(quote: object): boolean {
  *       record stays, and BroadcastOutcomeUnknownError says the outcome is
  *       unknown (never "not sent"); the card's poll settles it;
  *     - any other error (the node answered with a JSON-RPC error, an HTTP
- *       4xx): the record this call created is removed again, so the card never
- *       lists a transaction the node answered with an error, and the error
+ *       4xx): since 2026-12-20 (slice p31-10) an error answer is "not sent"
+ *       only when nothing shows that the node holds the transaction
+ *       (evidenceAfterErrorAnswer):
+ *         a. "already known" (go-ethereum's and reth's answer when a
+ *            transaction with this very hash is already in the pool): the
+ *            node holds it, so the broadcast counts as accepted;
+ *         b. otherwise the same node is asked ONCE for the device-computed
+ *            hash (eth_getTransactionByHash, bounded by
+ *            BROADCAST_LOOKUP_TIMEOUT_MS): found = accepted;
+ *         c. not found (null) = a refusal as before;
+ *         d. the lookup itself failed or ran out of time: after "nonce too
+ *            low" the nonce may have been used by this very transaction, so
+ *            the outcome is open (BroadcastOutcomeUnknownError, reason
+ *            'nonce-used'; the quote and the hash are marked and the record
+ *            stays, as for a timeout); after any other error, a refusal as
+ *            before.
+ *       Accepted (a, b): the record stays and the spend bookkeeping is the
+ *       accepted broadcast's; the device-computed hash is returned. A
+ *       refusal (c, d): the record this call created is removed again, so
+ *       the card never lists a transaction the node refused, and the error
  *       is rethrown unchanged (every existing translation still applies).
  *
  * `spend` is counted against the app's spending limits at step 2, under the
@@ -1786,6 +1805,26 @@ async function broadcastRecorded(args: {
         reason: broadcastOutcomeReasonOf(error) ?? 'timeout',
       });
     }
+    // Slice p31-10: an error answer, but perhaps for a transaction the node holds.
+    const evidence = await evidenceAfterErrorAnswer(args.node, hash, error);
+    if (evidence.kind === 'held') {
+      // Accepted: the record stays, the spend is the accepted broadcast's.
+      await spendAccepted(args.spend, hash, hash, spendStates);
+      return hash;
+    }
+    if (evidence.kind === 'open') {
+      // The spend stays counted: the transaction may have used the nonce.
+      outcomeUnknownQuotes.add(args.quote);
+      outcomeUnknownHashes.add(hash);
+      throw new BroadcastOutcomeUnknownError({
+        kind: 'tx',
+        hash,
+        chain: record?.chain ?? '',
+        recorded: state !== 'failed',
+        technical: evidence.technical,
+        reason: 'nonce-used',
+      });
+    }
     if (record && state === 'created') {
       await forgetPendingTransaction({ chain: record.chain, hash }, args.store).catch(() => undefined);
     }
@@ -1794,6 +1833,81 @@ async function broadcastRecorded(args: {
   }
   await spendAccepted(args.spend, hash, typeof txid === 'string' ? txid : hash, spendStates);
   return txid;
+}
+
+/** The text of a node's error as the engine's transport throws it. */
+function errorMessageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * True when a node's error answer to eth_sendRawTransaction says it already
+ * holds this exact transaction (slice p31-10). Only one wording is relied
+ * on, the exact message "already known", as the JSON-RPC error's whole
+ * message (the engine's httpTransport throws it as
+ * "RPC error <code>: already known (eth_sendRawTransaction)"; a bare
+ * message is accepted too). Verified at source:
+ *  - go-ethereum, commit b3564aed329f7559db86317f2ee6bbe4c63a8068:
+ *    core/txpool/errors.go defines
+ *      ErrAlreadyKnown = errors.New("already known")
+ *    ("returned if the transactions is already contained within the pool"),
+ *    and it is returned only after a lookup by the transaction's own hash:
+ *    core/txpool/legacypool/legacypool.go `if pool.all.Get(hash) != nil`
+ *    (add) and `if pool.all.Get(tx.Hash()) != nil` (Add), and
+ *    core/txpool/blobpool/blobpool.go `if prev.hash == tx.Hash()`;
+ *    eth/api_backend.go SendTx passes it to the caller unchanged
+ *    (locals.IsTemporaryReject does not list it).
+ *  - reth, commit 6b21efe6d2e5a23a95aae6c9beed5b25779574d0:
+ *    crates/transaction-pool/src/pool/txpool.rs returns
+ *    PoolErrorKind::AlreadyImported only `if self.contains(tx.hash())`, and
+ *    crates/rpc/rpc-eth-types/src/error/mod.rs maps it to
+ *    RpcPoolError::AlreadyKnown, whose message is #[error("already known")].
+ * No other client's wording is relied on: any other answer goes to the
+ * lookup by hash, which needs no wording at all.
+ */
+export function nodeSaysAlreadyKnown(error: unknown): boolean {
+  const message = errorMessageOf(error);
+  const wrapped = /^RPC error -?\d+: ([\s\S]*) \(eth_sendRawTransaction\)$/.exec(message);
+  const said = (wrapped ? wrapped[1] : message).trim().toLowerCase();
+  return said === 'already known';
+}
+
+/**
+ * True when a node's error answer says the transaction's nonce is already
+ * used: go-ethereum's core.ErrNonceTooLow, errors.New("nonce too low")
+ * (core/error.go, commit b3564aed329f7559db86317f2ee6bbe4c63a8068), returned
+ * as "nonce too low: next nonce N, tx nonce M" by core/txpool/validation.go.
+ * The same test sendEvmReplacement has always used to word its refusal.
+ */
+export function nodeSaysNonceTooLow(error: unknown): boolean {
+  return /nonce too low/i.test(errorMessageOf(error));
+}
+
+/**
+ * What an error answer to eth_sendRawTransaction means once the evidence is
+ * in (slice p31-10; the rule is in the comment above broadcastRecorded):
+ * 'held' (the node holds the transaction: accepted), 'open' (the outcome is
+ * unknown; `technical` keeps the node's answer and why the lookup failed) or
+ * 'refused' (a refusal exactly as before).
+ */
+async function evidenceAfterErrorAnswer(
+  node: NodeClient,
+  hash: string,
+  error: unknown,
+): Promise<{ kind: 'held' } | { kind: 'refused' } | { kind: 'open'; technical: string }> {
+  if (nodeSaysAlreadyKnown(error)) return { kind: 'held' };
+  const lookup = await lookUpOnceAfterError(
+    () => node.getTransactionByHash(hash),
+    (tx) => typeof tx.hash === 'string' && tx.hash.toLowerCase() === hash,
+  );
+  if (lookup.state === 'found') return { kind: 'held' };
+  if (lookup.state === 'failed' && nodeSaysNonceTooLow(error)) {
+    return {
+      kind: 'open',
+      technical: `${errorMessageOf(error)}; asking the endpoint for the transaction by its hash then failed: ${lookup.detail}`,
+    };
+  }
+  return { kind: 'refused' };
 }
 
 /**
@@ -2177,6 +2291,17 @@ export async function checkReplacementBeforeApproval(
  * underpriced" (go-ethereum txpool.ErrReplaceUnderpriced; reth's wording
  * contains "underpriced" too) and "nonce too low" (the nonce was used
  * meanwhile).
+ *
+ * Slice p31-10 (broadcastRecorded): an error answer reaches these
+ * translations only as a refusal, that is when the node does not hold this
+ * replacement. "already known", or the replacement found by its hash after
+ * any error, returns as an acceptance (no refusal is shown); "nonce too low"
+ * with the replacement not found (null) is translated as before, which the
+ * evidence then supports (the nonce is used and the node does not know this
+ * replacement, so another transaction used it); "nonce too low" whose
+ * lookup failed arrives as
+ * BroadcastOutcomeUnknownError (reason 'nonce-used') and is rethrown as such,
+ * never as "Not replaced".
  */
 export async function sendEvmReplacement(
   url: string,

@@ -4046,4 +4046,9 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   // ---- BEGIN phase 31 step 7, slice p31-7: the message sheets on a smart-account connection name the smart account as the signing account (WcApprovalSheet.tsx SigningAccountRows)
   'wc.signingSmart': 'Cuenta inteligente que firma',
   // ---- END phase 31 step 7, slice p31-7 ----
+  // ---- BEGIN phase 31, slice p31-10: a "nonce too low" answer whose transaction could not then be looked up by its hash (broadcast-outcome.ts, send.ts broadcastRecorded)
+  'broadcast.nonceUsed.title': 'No se sabe si la transacción se envió.',
+  'broadcast.tx.nonceUsed': 'El punto de conexión de red respondió que el nonce de esta transacción ya está usado. Eso también ocurre cuando esta misma transacción se incluyó hace un momento, y preguntar al punto de conexión por la transacción con su hash falló, así que esta billetera no sabe si la transacción se envió. Aparece en Pendiente en este teléfono, en Actividad, que la revisa cada {poll} segundos; no la vuelvas a enviar hasta que esa lista diga qué pasó.',
+  'broadcast.tx.nonceUsedUnlisted': 'El punto de conexión de red respondió que el nonce de esta transacción ya está usado. Eso también ocurre cuando esta misma transacción se incluyó hace un momento, y preguntar al punto de conexión por la transacción con su hash falló, así que esta billetera no sabe si la transacción se envió, y no pudo añadirla a Pendiente en este teléfono. Busca la transacción en un explorador de bloques antes de volver a enviar nada.',
+  // ---- END phase 31, slice p31-10 ----
 };
