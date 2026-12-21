@@ -150,6 +150,35 @@ async function waitForSettlement({ shop, orderId, clock, print, flushShop, signa
 export { X402_TIME_LIMIT };
 
 /**
+ * The Path 1 lines on the phone, for both states of the app's switch
+ * "Personal-agent demonstration" (Settings, Developer), which the run cannot
+ * see (phase 32, slice p32-6g, from pass p32-1h's finding 3). Read from
+ * app/src: with the switch on and on a test network the readiness table
+ * allows (agentPurchaseDemoActive in app/src/demo/agent-purchase/switch.ts),
+ * the approval's card is APPROVAL_CARD_TITLE with the explanation
+ * APPROVAL_CARD_DOES_NOT_PAY (app/src/demo/agent-purchase/approval-card.ts);
+ * otherwise the summariser answers null and the generic card of
+ * app/src/wallet/typed-data-summary.ts is shown, titled "Typed data: " and
+ * the primary type (PersonalAgentApproval, PERSONAL_AGENT_APPROVAL_PRIMARY_TYPE
+ * of the engine). The payment line paymentLineMatches of
+ * app/src/demo/agent-purchase/payment-line.ts is drawn by
+ * SendCallsAnnotations in app/src/components/WcApprovalSheet.tsx, directly
+ * after the account rows; with the switch off no line is drawn. A line that
+ * differs, or a payment already made, is a warning box in its place.
+ */
+export const PATH1_APPROVAL_HINT =
+  'On the phone: the "Sign typed data" sheet. With the app\'s switch "Personal-agent demonstration" on (Settings, Developer; test networks only), ' +
+  'its card is "Purchase approval (personal agent, demonstration)", with Bark & Mortar\'s terms as rows (item, quantity, price, token contract, payee, ' +
+  '"Approval valid until", order id) and the sentence "Signing approves this purchase on these terms. It does not pay. ..."; with the switch off, ' +
+  'the card is the generic "Typed data: PersonalAgentApproval", whose rows are the message\'s fields as they are. Check them, then tap "Sign" (or "Reject").';
+
+export const PATH1_PAYMENT_HINT =
+  'On the phone: the "Batch request (1 call)" sheet: one transfer of test USDC to the company\'s payee, with the network fee. With the switch ' +
+  '"Personal-agent demonstration" on, directly under the account rows: "This payment matches the purchase you approved on this connection: ' +
+  '<item>, <amount> to <payee>." (a warning in its place says how the payment differs, or that it was already paid); with the switch off there is ' +
+  'no such line. Check it, then tap "Approve & send batch" (or "Reject").';
+
+/**
  * What the presenter sees on the phone for each request (from
  * app/src/components/WcApprovalSheet.tsx and the app's English strings).
  * With the regular account as the payer (payer 'regular', Path 2 only) the
@@ -175,18 +204,14 @@ export function phoneHint(method, pathNumber, settles = false, payer = 'smart') 
         : 'Tap "Sign" and pass the fingerprint to see the rest of Path 2 (this run does not settle it), or "Reject".')
     );
   }
-  if (method === 'eth_signTypedData_v4' && pathNumber === 1) {
-    return 'On the phone: the "Sign typed data" sheet, with Bark & Mortar\'s exact terms (item, amount, payee, expiry) as typed data. Check them, then tap "Sign" (or "Reject").';
-  }
+  if (method === 'eth_signTypedData_v4' && pathNumber === 1) return PATH1_APPROVAL_HINT;
   if (method === 'eth_signTypedData_v4' && settles) {
     return 'On the phone: the "Sign typed data" sheet, summarised as "Token transfer authorization (ERC-3009)" with the warning that the signature moves tokens. Tap "Sign" to authorise the payment, which the company then settles with a real transaction (or "Reject").';
   }
   if (method === 'eth_signTypedData_v4') {
     return 'On the phone: the "Sign typed data" sheet, summarised as "Token transfer authorization (ERC-3009)" with the warning that the signature moves tokens. Tap "Sign" to see the rest of Path 2 (this run does not settle it), or "Reject".';
   }
-  if (method === 'wallet_sendCalls') {
-    return 'On the phone: the "Batch request (1 call)" sheet: one transfer of test USDC to the company\'s payee, with the network fee. Check it, then tap "Approve & send batch" (or "Reject").';
-  }
+  if (method === 'wallet_sendCalls') return PATH1_PAYMENT_HINT;
   if (method === 'wallet_getCallsStatus') return 'The wallet answers this by itself; nothing is shown on the phone.';
   return null;
 }
@@ -483,6 +508,7 @@ export async function runWithWalletConnect({
       signal,
       limits,
       clock,
+      paths,
       ...(payer === 'regular' ? { payer, readCode: (address) => node.transport('eth_getCode', [address, 'latest']) } : {}),
     });
     if (!connected.ok) return stopped(connected.reason);

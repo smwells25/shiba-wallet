@@ -510,7 +510,8 @@ try {
       r.done.exitCode === 1 && r.text.includes('but this demonstration needs the smart account') && r.text.includes(`"${SMART_ACCOUNT_CHOICE}"`) && client.log.requests.length === 0 && r.codeAsked.length === 0,
       r.text,
     );
-    check('  the default proposal was sent (four methods), and the node was not asked for any code (the new path was not taken)', same(client.log.proposals[0], SESSION_PROPOSAL) && r.codeAsked.length === 0);
+    // Slice p32-6g: a run by Path 2 alone with the smart account asks for the two methods it uses (SMART_PATH2_METHODS).
+    check('  the smart account\'s Path 2 proposal was sent (eth_signTypedData_v4 and wallet_getCapabilities), and the node was not asked for any code (the new path was not taken)', same(client.log.proposals[0], proposalFor('smart', [2])) && same(client.log.proposals[0].optionalNamespaces.eip155.methods, ['eth_signTypedData_v4', 'wallet_getCapabilities']) && r.codeAsked.length === 0);
   }
   {
     // A smart-account world without the option: a whole run as before, and readCode is never called.
@@ -598,7 +599,8 @@ try {
     const r = await seamRun(w, { client, payer: 'smart', expectedAccount: w.wallet.smartAccount });
     const expected =
       `Not completed: The wallet connected the account ${w.wallet.account}, but this run expects ${w.wallet.smartAccount} (the --account option), the smart account it pays with. ` +
-      'The connection does not allow wallet_sendCalls, wallet_getCallsStatus, wallet_getCapabilities, which Shiba Wallet offers only on a connection made as the smart account, ' +
+      // Slice p32-6g: a Path 2 run asks for wallet_getCapabilities alone of the smart-account methods, so it alone is missing.
+      'The connection does not allow wallet_getCapabilities, which Shiba Wallet offers only on a connection made as the smart account, ' +
       `so it was made as the regular account: "${REGULAR_ACCOUNT_CHOICE}" (the default) was left chosen under "Connect as". ` +
       `Run again, paste the new link, make sure the owner of ${w.wallet.smartAccount} is the active account, and on the phone's "Connection request" sheet, under "Connect as", tap "${SMART_ACCOUNT_CHOICE}" before "Approve connection". ` +
       'Scout has ended that connection.';

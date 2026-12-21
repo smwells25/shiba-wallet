@@ -1,4 +1,4 @@
-# The community agent as a second agent (phase 32, slice p32-6e)
+# The community agent as a second agent (phase 32, slices p32-6e and p32-6g)
 
 This folder makes the Personal Agent Protocol's community agent
 (descope/poppy-agent, at the commit phase 30 pinned,
@@ -11,6 +11,12 @@ wallet (the Kernel v3.3 smart account of the public BIP-39 test phrase,
 exactly as Scout's offline Path 1 runs use it) and the demonstration's shop,
 unchanged. Nothing is installed or downloaded, no outside host is contacted,
 and no key of this project is used.
+
+Slice p32-6g adds a **real mode**, `real-run.mjs`, in which the same agent in
+the same sandbox buys one item on Path 1 and is paid for from the real
+wallet on Ethereum Sepolia (see "The real mode" below). It has been run only
+with `--dry-run` and, with stand-ins in place of the network, by the offline
+run's part B.
 
 ## What is the community agent's code and what is ours
 
@@ -33,18 +39,23 @@ the operation out of the shop's 403.
 
 | File | What it does | Where it runs |
 |---|---|---|
-| `run.mjs` | The runner: the clone check, the stand-in world, the profile, the probe, the driver, Scout's run for the comparison, the 43 checks, the stop. | Outside the sandbox |
+| `run.mjs` | The offline runner. Part A: the clone check, the stand-in world, the profile, the probe, the driver, Scout's run for the comparison, 43 checks, the stop. Part B (slice p32-6g): the real mode's `runRealMode` on stand-ins, twice (a good run and the negative control of its own reading), 14 checks. | Outside the sandbox |
+| `real-run.mjs` | The real mode (slice p32-6g): `runRealMode`, the run's own reading of the payment (`ownReading`), the waits (`realWaits`), the pairing display, and the command line with `--dry-run`. | Outside the sandbox |
+| `real-options.mjs` | The real mode's options and their checks, the name the connection gives the phone (`COMMUNITY_AGENT_METADATA`), the bounds and the banner. Contacts nothing. | Outside |
+| `stand-in-node.mjs` | For part B only: a stand-in of the node's fetch, answering from the stand-in chain, that can hide the first receipts or alter the payee of later ones. | Outside |
+| `sandbox-kit.mjs` | Starts a process of ours inside the profile with `sandbox-exec`, keeps its lines with control characters made visible, and stops it (moved out of `run.mjs` in slice p32-6g); `lsof`. | Outside |
 | `bridge.mjs` | The **wallet interface**: the one way the wrapper gets an approval signature or a payment. It refuses, before the wallet is asked, every request that is not local, that does not match the run's statement of what it buys, or that goes past its bounds (see "The wallet interface" below). Then it turns the shop's 403 into the wallet requests with the engine's Personal Agent Protocol module (`buildWalletRequests`), asks the wallet through Scout's wallet seam, and writes what goes back to the shop with the module's `handBack` (the `Poppy-Approval` header with this project's three `shibawallet.*` members, built by `encodePoppyApproval`, or the JSON body with the transaction). It is served on 127.0.0.1 as `POST /approve` and `POST /pay`. | Outside the sandbox |
-| `driver.mjs` | Loads the agent from the clone and drives it through the purchase and the negative controls; prints `EVENT {...}` lines. | Inside the sandbox |
-| `shim.mjs` | The fetch shim handed to the agent (below). | Inside the sandbox |
+| `driver.mjs` | Loads the agent from the clone and drives it through the purchase and the negative controls; prints `EVENT {...}` lines. Hands a payment in again while the shop answers 409 "cannot find transaction ... yet" (slice p32-6g). | Inside the sandbox |
+| `shim.mjs` | The fetch shim handed to the agent (below), and `postToWalletInterface`, the driver's `node:http` request to the wallet interface with a deadline of its own (slice p32-6g). | Inside the sandbox |
 | `documents.mjs` | The discovery document and the OpenAPI description the shim serves. | Both |
 | `profile.mjs` | Writes the sandbox profile and reads its network lines back. | Outside |
 | `probe.mjs` | Proves the profile, in the same run, before the agent's code runs. | Inside the sandbox |
 | `compare.mjs` | The pinned commit, the clone check, and the byte-for-byte comparison with Scout. | Outside |
 | `check-community-agent.mjs` | The offline check registered in `scripts/ci/suites.mjs` (repo group); it tests our wrapper **without** the clone. | `npm test` |
 
-`bridge.mjs`, `run.mjs` and `check-community-agent.mjs` depend on the
-removable demonstration and are wrapped in `demo:agent-purchase` blocks
+`bridge.mjs`, `run.mjs`, `real-run.mjs`, `real-options.mjs`,
+`stand-in-node.mjs` and `check-community-agent.mjs` depend on the removable
+demonstration and are wrapped in `demo:agent-purchase` blocks
 (`scripts/ci/check-removable-modules.mjs`); the other files import nothing
 from it. `bridge.mjs` also imports the Host and Origin rule of slice p32-5d,
 `../x402-reference/loopback-policy.mjs`, unchanged; that file is not part of
@@ -70,9 +81,10 @@ asks the wallet only when every one of these holds, in this order:
    A web page on this Mac could otherwise send a
    cross-origin POST to the port, or reach it through a name of its own
    that resolves to 127.0.0.1, and with the real wallet that would raise a
-   signing card on the user's phone. Node's own fetch sends
-   `Host: 127.0.0.1:<port>` and no Origin; the run shows that the driver's
-   requests from inside the sandbox pass. A request without any Host
+   signing card on the user's phone. The driver's `node:http` request
+   (`postToWalletInterface`, slice p32-6g; before it, Node's own fetch)
+   sends `Host: 127.0.0.1:<port>` and no Origin; the run shows that the
+   driver's requests from inside the sandbox pass. A request without any Host
    header never reaches the rule: Node's HTTP server itself answers it 400.
 2. **An operation the engine can read.** The answer must be a 403
    `approval_required` that the engine's strict parser
@@ -161,7 +173,14 @@ change.**
   and `LANG`. The runner copies `driver.mjs`, `shim.mjs` and `probe.mjs`
   into the run folder, because the sandbox cannot read the checkout. Every
   line they print is kept behind a `[sandboxed <name>]` prefix with control
-  characters made visible. Both are stopped by their own child handles.
+  characters made visible (`sandbox-kit.mjs`). Both are stopped by their
+  own child handles. In the real mode every line the run itself prints
+  goes through the same replacement (`visiblePrinter`): the driver's
+  `EVENT` lines are JSON, where a control character is written as plain
+  text and comes back as the character when the line is parsed, and the
+  run prints text taken from those events, from the node and from the
+  wallet. The offline run (`run.mjs`) does this for the sandboxed lines
+  only.
 
 The profile (`profile.mjs`, written per run as `agent.sb`):
 
@@ -258,8 +277,11 @@ before anything starts if the clone is not at the pinned commit or if
 The record holds `run.log`, `checks.json`, `events.json`,
 `comparison.json`, `documents.json`, `agent.sb`, `probe.log` and
 `driver.log`. It holds no key: the only key made in the run is the agent's
-own ES256 Session-token key, made with `crypto.subtle` inside the sandbox
-and never written. The run takes about two seconds.
+own ES256 Session-token key, made with `crypto.subtle` inside the sandbox,
+not extractable, and never written. Part B writes its own records under
+`<run dir>/p32-6g-real-good` and `<run dir>/p32-6g-real-own-reading-control`
+(`runs` and `sandbox` in each) and `<out>/real-good` and
+`<out>/real-own-reading-control`; none holds a pairing link.
 
 The offline check runs with `npm test` or alone:
 
@@ -274,6 +296,11 @@ worktree of the slice. The probe passed 17 of 17. Thirty-two requests from
 the agent crossed the shim. The wallet interface read 14 requests from the
 driver and refused 4 more by the Host and Origin rule; it asked the wallet
 for exactly eight approvals and payments, which is its bound in all.
+
+With slice p32-6g the run has part B as well and prints
+`RESULT: PASS (57 of 57 checks held)`: part A's 43 as before, and 14 for
+the real mode on stand-ins (see "The offline proof" below). Part A's
+findings below are unchanged.
 
 - **The purchase.** Discovery found version 1.0, no issuer and the
   Operations extension at version 3. `POST /orders` carried
@@ -401,54 +428,368 @@ header it writes holds at most the six standard members
 as a header the caller builds, and the caller must not also pass the
 agent's `approval` option, which would replace it.
 
-## What a run with the REAL wallet on the emulator would need
+## The real mode (slice p32-6g)
 
-Not built in this slice. The design keeps it small, because only the runner
-side changes and the sandboxed side does not:
+`real-run.mjs` runs the same agent, unchanged and in the same sandbox, against
+the **real wallet** (Shiba Wallet on the emulator, through WalletConnect) and
+a **real test network** (Ethereum Sepolia). It buys one Squeaky Bone by
+Path 1 and is paid for from the smart account. It has not been run without
+`--dry-run`: that is the device pass, which needs the CTO's go.
 
-- **The module.** The wallet interface takes any implementation of Scout's
-  wallet seam. For the real wallet that is the session from
-  `connectWalletConnectWallet` in
-  `demo/agent-purchase/agent/walletconnect-wallet.mjs`, with the client from
-  `createWalletConnectClient` in `agent/walletconnect-client.mjs`. Both run
-  in the runner's process, outside the sandbox; the profile is unchanged,
-  since the WalletConnect relay is reached from the runner, not from the
-  agent's process.
-- **The shop.** The shop would be made as `walletconnect-run.mjs` makes it:
-  `createShop` with the read-only node of `shop/sepolia-node.mjs`, the test
-  USDC token and the company's payee, on a clock that is the real time.
-  The options would be those of the demonstration's real mode:
-  `--node-url-file`, `--token`, `--payee`, `--wc-project-id app` and
-  optionally `--account`. The comparison with Scout would be dropped or
-  made against Scout's own real run, because a real clock and a real
-  account change the typed data.
-- **The timing.** The driver's request to the wallet interface would wait
-  for the user to sign on the phone; Node's fetch has a default wait for
-  the answer's headers that may be shorter than a person takes (not
-  checked in this slice). The hand-in should be retried as Scout's
-  `HAND_IN_WAIT` does (10 attempts, 3 seconds apart, in
-  `walletconnect-run.mjs`), and the payment followed with the seam's
-  `STATUS_POLLS` (60 attempts, 3 seconds apart).
-- **What the phone shows.** The connection would present itself with
-  `SCOUT_METADATA`, that is as "Scout (personal agent, demonstration)",
-  unless that is changed (`agent/walletconnect-client.mjs:104`). The phone
-  would then show the approval sheet with the purchase card for the
-  `eth_signTypedData_v4` request, and the batch sheet for the
-  `wallet_sendCalls` request with one call, as in Scout's Path 1 runs.
-- **The wallet interface's statement and bounds.** These corrections add
-  two things a real-wallet run must supply. First, the statement of what it
-  buys: the token and the payee from `--token` and `--payee`, and the item,
-  the quantity, the amount, the company and the shop from the
-  demonstration's catalogue, never from the agent. Second, its bounds: for
-  one purchase, one approval and one payment in all. The Host and Origin
-  rule stays as it is. It matters more with the real wallet, since a
-  request that passed it could raise a signing card on the phone. Nothing
-  else in this section changes: the module, the shop, the timing, what the
-  phone shows and the cost are as they were.
-- **The cost.** About one Scout Path 1 run: 0.25 test USDC from Account
-  1's smart account to the payee, and the test-ETH fee of one smart-account
-  operation. This is an estimate from Scout's runs in phases 31 and 32, not
-  a measurement of this wrapper.
+```
+export PATH="$HOME/.nvm/versions/node/v24.21.0/bin:$PATH"
+node scripts/prototypes/personal-agent/community-agent/real-run.mjs \
+  --run-dir <a folder outside /Users> --node-url-file <file with the node's https address> \
+  --token <the test USDC contract> --payee <the company's payee> \
+  --wc-project-id app [--account <the smart account>] [--clone <the agent clone>] [--dry-run]
+```
+
+The options are those of the demonstration's real mode
+(`demo/agent-purchase/walletconnect-run.mjs`), and the shop is made the same
+way: `createShop` with the read-only node of `shop/sepolia-node.mjs`, a clock
+that is the real time, and the submitter that never submits
+(`shop/no-settlement.mjs`). There is no option to settle, to pay more, to
+choose the item or to choose the account kind: the run always buys one
+Squeaky Bone (250000 base units, 0.25 test USDC) from the smart account.
+`--account` names the account the connection must be for; without it, the
+account the phone connects is taken. `--wc-project-id app` reads the app's
+built-in project id from `app/src/wallet/walletconnect.ts` and never prints
+it. `--clone` defaults to `.local/p30/third-party/poppy-agent` in the main
+checkout, found by reading the worktree's `.git` file and its `commondir`
+(`mainCheckoutOf`, without git, so that the dry run starts no process).
+
+### The banner
+
+Every run prints this first. The dry run prints it and one more line, and
+ends; the values in angle brackets stand for the options given.
+
+```
+THIS RUN USES THE REAL WALLET AND A REAL TEST NETWORK (Ethereum Sepolia), WITH THE PERSONAL AGENT PROTOCOL'S COMMUNITY AGENT AS THE BUYER.
+  - The community agent: the clone in <clone>, which must be at commit 91b685682f37190755e04694a8317497c130fefa with a clean tree before the run and again after the agent's process has ended. Its code runs only inside a macOS sandbox, on this Mac, that lets it connect to two ports of 127.0.0.1 (the shop and this run's wallet interface) and nothing else; a probe in the same profile proves that before the agent starts.
+  - The node: <node host> (only the host is shown). The shop and this run read it directly, with read methods only; nothing is sent through it.
+  - The shop: the demonstration's Bark & Mortar (Shiba Supply Co.), on 127.0.0.1, selling 1 Squeaky Bone for 250000 base units of the token <token>, paid to <payee>. It submits nothing.
+  - THIS RUN ASKS THE WALLET FOR ONE APPROVAL AND ONE REAL PAYMENT of test USDC (the token above) from the user's SMART account to <payee>, which the wallet sends through its bundler (Path 1 of the Personal Agent Protocol). The wallet interface asks the wallet for at most 1 approval and 1 payment, 2 requests in all, and only for an operation that matches the line above.
+    On the phone, connect as the smart account. The connection calls itself "Community agent (Personal Agent Protocol, demonstration)".
+  - No key of this project is used: the company sends nothing (no settlement submitter), and the community agent signs its own requests with a key it makes for this run and does not keep.
+  - It connects to WalletConnect's relay over the internet (the app's built-in project id, read from app/src/wallet/walletconnect.ts; the project id is not printed). The pairing link is shown on this console only and never written to a file.
+  - The waits: the agent's driver waits at most 6 minutes for the approval and 69 minutes for the payment from the wallet interface, and the driver is stopped after 86 minutes in all.
+  - When it ends it stops every process and listener it started, shows that nothing listens on their ports, checks the clone again, and reads the payment's transaction from the node itself.
+
+Dry run: the options are complete. The clone was looked at by its files only (src/agent.ts and .git); git was not run. Nothing was contacted, no process was started, and none of the community agent's code nor WalletConnect's library was loaded.
+```
+
+With `--account`, the line after the payment line also says "It must be for
+<account>.". The check runs the dry run in a child process that records
+every module it resolves, every connection it opens (a counter on
+`net.Socket.prototype.connect`, and a `fetch` that counts and throws) and
+every process it starts (the `node:child_process` functions, wrapped). It
+must open no connection, start no process, load nothing from the clone, no
+`@walletconnect/*` package and not `agent/walletconnect-client.mjs`, and
+load only built-in modules and files of this repository.
+
+### The order of events
+
+1. The options are checked without contacting anything, and the banner is
+   printed. A refused option ends the command with exit code 2 and
+   `Not started: ...` before the banner; the node's address and the
+   project id never appear in a reason.
+2. The run's record folder is made: `<run dir>/p32-6g-real/runs/<n>`, with
+   `run.log` (every line of the console except the pairing lines),
+   `checks.json`, `events.json`, `ledger.json`, `agent.sb` and the probe's
+   and the driver's logs. The sandbox's own folder,
+   `<run dir>/p32-6g-real/sandbox`, is emptied and made again; it is the
+   only folder the profile lets the agent's process read and write
+   (besides the clone, read only, and Node's folder).
+3. The clone is checked (the pinned commit, `git status --porcelain
+   --ignored` empty). If not, nothing is started (exit code 2).
+4. The node is asked which chain it serves (`eth_chainId`); anything but
+   Ethereum Sepolia stops the run (exit code 2).
+5. The shop starts on 127.0.0.1 and reads the token's name, version and
+   decimals from the node; the wallet interface (`bridge.mjs`) starts with
+   the statement of what the run buys (the token and the payee from the
+   options; the item, the quantity, the amount, the company and the shop
+   from the catalogue) and the bounds 1 approval, 1 payment, 2 in all; a
+   decoy listener starts. `lsof` shows the three listening on 127.0.0.1
+   only, in the runner's process.
+6. The profile is written with exactly two ports, the shop's and the wallet
+   interface's, and the probe runs its 17 trials inside it. The run stops
+   here unless every trial held: WalletConnect is not started and the
+   agent is not run.
+7. WalletConnect's client is made with the community agent's own name
+   (`COMMUNITY_AGENT_METADATA`, below), and Scout's WalletConnect wallet
+   (`demo/agent-purchase/agent/walletconnect-wallet.mjs`, unchanged in what
+   it does) asks the phone for a connection as the smart account, with the
+   four methods of Path 1. The pairing lines are shown on the console only;
+   `run.log` gets the one line "A WalletConnect pairing link was shown on
+   the console. It is not kept in this log (a pairing link is never written
+   to a file)." The `[walletconnect]` lines are Scout's wallet's own words;
+   where they say "Scout", read "this run" (the run prints a `[run]` line
+   that says so).
+8. The driver and the agent run inside the profile, for the one scenario
+   "purchase": discovery, the Session, the catalogue, `POST /orders`, the
+   approval from the wallet interface, the repeated `POST /orders` with the
+   `Poppy-Approval` header, the payment from the wallet interface, the
+   hand-in at `POST /orders/<id>`, the receipt, and the approval sent once
+   more. Before each request to the phone the run prints a `[phone]` line
+   (the same lines as Scout's real run, `PATH1_APPROVAL_HINT` and
+   `PATH1_PAYMENT_HINT` in `walletconnect-run.mjs`). When the shop answers
+   the hand-in with 409 because its node has not seen the transaction yet,
+   the driver hands it in again, at most `HAND_IN_WAIT` times in all (10,
+   3 seconds apart, Scout's own constant), and says so in a
+   `hand-in-again` event.
+9. The run checks what the driver reported against the shop's ledger and
+   the wallet interface's own records (two requests, both from
+   `127.0.0.1:<port>` without Origin; nothing refused; the wallet asked
+   twice; one payment recorded).
+10. Everything stops: the driver, the WalletConnect connection (ended), the
+    wallet interface, the shop and the decoy. `lsof` must show nothing
+    listening on their ports; the probe and the driver must be gone; the
+    clone is checked again, by a reading made after the driver's exit.
+11. **The run's own reading of the payment** (`ownReading`). The run asks
+    the node itself, after everything has stopped, for the receipt of the
+    transaction the shop accepted. It holds only if the wallet interface
+    recorded exactly one payment; the shop's ledger shows exactly one paid
+    order, the one the wallet paid, with the same transaction; the paid
+    operation matches the statement; and the receipt is that transaction's,
+    has status `0x1`, and passes the engine's
+    `verifyPersonalAgentPayment` for the operation and the expected payer:
+    a Transfer log of the token, of exactly the amount, from the payer to
+    the payee. That is the function the shop's own check of a Path 1
+    payment calls (the personal-agent module's `verify`, kind `receipt`,
+    and `acceptPayment` in `shop/shop.mjs`); the run calls it again on a
+    receipt it read itself. A bundle's status `0x1` alone would not do,
+    because a bundle can succeed while the operation inside it fails; the
+    Transfer log can only be there if the transfer happened. What the own
+    reading does not repeat is the shop's check that the transaction's
+    block is later than the approval's.
+
+The exit code is 0 only when every check held, including the own reading;
+1 otherwise; 2 when nothing was started. Ctrl-C ends the connection and
+stops every process (a second Ctrl-C quits at once).
+
+### The waits, and why the driver no longer uses fetch for the wallet interface
+
+The driver's request to the wallet interface stays open while the person
+reads the card and passes the fingerprint. Node's `fetch` (undici 7.29.1,
+bundled in Node 24.21.0) gives up waiting for an answer's headers after
+300 seconds by default (`headersTimeout` and `bodyTimeout` of 3e5, lines
+9387 and 9388 of the built-in module `internal/deps/undici/undici`, read
+from the installed binary with `--expose-internals`). So the driver now posts to the wallet interface
+with `node:http` (`postToWalletInterface` in `shim.mjs`), with
+`agent: false` and no `timeout` option: in the built-in `_http_client` and
+`_http_agent` of the same binary, a client request then has no wait of its own (a
+socket timeout is set only when `options.timeout` or the agent's
+`timeout` is given). The only limit is the poster's own deadline, which
+destroys the request with "the wallet interface did not answer the
+<purpose> request within <n> seconds". The server side does not cut it
+either: `http.Server`'s `requestTimeout` and `headersTimeout` apply only
+until the request has arrived, and the check shows an answer arriving
+after a server's `requestTimeout` has passed. `node:http` sends
+`Host: 127.0.0.1:<port>` and no Origin, so the wallet interface's rule
+still passes.
+
+The deadlines (`realWaits`) are made from Scout's own constants, reused:
+
+| Wait | How it is made | Value |
+|---|---|---|
+| the approval | `TIME_LIMITS.userRequestMs` (the seam ends a request the user answers after 5 minutes) + 1 minute | 6 minutes |
+| the payment | `userRequestMs` + `STATUS_POLLS.attempts` x (`TIME_LIMITS.readRequestMs` + `STATUS_POLLS.intervalMs`) + 1 minute: the worst case of the payment and 60 status requests | 69 minutes |
+| the hand-in | `HAND_IN_WAIT` of `walletconnect-run.mjs`: 10 attempts, 3 seconds apart | |
+| the driver in all | both waits + 10 x (3 seconds + `NODE_TIMEOUT_MS`, 30 seconds) + 5 minutes | 85.5 minutes (86 in the banner) |
+
+A wallet that answers takes seconds; these are the bounds after which the
+run gives up, chosen so that the wallet seam's own limits always end first.
+
+### The name the connection gives the phone
+
+```
+name:        Community agent (Personal Agent Protocol, demonstration)
+description: A demonstration on a test network: the Personal Agent Protocol's community agent, run by the Shiba Wallet project's wrapper, buys at Bark & Mortar, the shop of Shiba Supply Co. The shop and company names are made up, and this name is what the app says about itself.
+url:         https://community-agent.shiba-supply-co.example
+icons:       none
+```
+
+It is passed to WalletConnect's client by `signClientOptions` in
+`demo/agent-purchase/agent/walletconnect-client.mjs`, whose `metadata`
+defaults to `SCOUT_METADATA`, so Scout's runs are unchanged. The library
+keeps the name, the description and the address as given when no web page
+is around (`populateAppMetadata`, `@walletconnect/utils` 2.25.0
+`src/misc.ts`, read at source) and sends them as the proposer's metadata
+(`@walletconnect/sign-client` 2.25.0, `src/controllers/engine.ts`). The
+address is under `.example` (RFC 2606) and names no real site.
+
+What on the phone depends on it, read in `app/src`:
+
+- The "Connection request" sheet shows the name ("dApp"), the address
+  ("URL") and the description, and the identity line. For a client
+  running in Node, Scout's device passes saw "UNVERIFIED — the dApp’s
+  origin could not be confirmed. Its name and URL are what the dApp says
+  about itself." (`describeVerifyContext` in
+  `app/src/wallet/walletconnect.ts`, for a validation of UNKNOWN). The
+  same is expected here; it is not shown offline. WalletConnect's Verify
+  service decides the validation; a claimed address under `.example`
+  cannot be VALID, and a MISMATCH line would need the person's
+  acknowledgement.
+- Every later sheet shows the name in the "From dApp" row.
+- **The purchase card and the payment line do not depend on it.** Their
+  inputs are the request, the signer, the time, the chain, the connection's
+  topic, chain and account, and the tracked tokens
+  (`SummarizeOptions`, `WcConnectionRef`, `SendCallsAnnotationInput`);
+  `app/src/demo/agent-purchase/approval-card.ts`, `payment-line.ts` and
+  `register.ts` name no metadata, name or address, and the check pins that.
+  No app change is needed.
+
+### Why there is no comparison with Scout
+
+The offline run compares what the wallet was asked for the agent and for
+Scout, byte for byte, because both run on stand-ins whose clock stands
+still and whose wallet signs deterministically. With the real wallet that
+comparison cannot hold and would not mean anything: the typed data carries
+the time of the offer and of the approval and a new order id, the real
+clock moves between the two runs, and the payment is a new user operation
+with its own nonce and fee. A second, Scout-driven purchase in the same
+run would also double the cost and the taps on the phone. What stays is
+the comparison that matters with real money: the run's own statement of
+what it buys (from the options and the catalogue, never from the agent),
+checked by the wallet interface before each request, and its own reading
+of the payment at the end. Scout's own Path 1 runs on the emulator are the
+reference for what the wallet is asked (passes p32-1e and p32-1h).
+
+### The offline proof
+
+`run.mjs` part B calls `runRealMode` itself, with the real sandbox, the
+real profile, the real probe, the real driver and the real agent, and with
+stand-ins for the network: the stand-in chain behind a stand-in of the
+node's fetch (`stand-in-node.mjs`, read through `createReadOnlyNode`'s
+`fetchImpl`), the stand-in WalletConnect client and the stand-in wallet
+(the smart account of the public test phrase), a real clock, and shorter
+waits. Two runs:
+
+- **good**: the node hides the first two receipt reads, so the shop
+  answers the first two hand-ins 409 and the driver hands the payment in
+  three times; every check of the real mode holds, the own reading holds,
+  the `[phone]` lines come in order, the proposer's metadata is the
+  community agent's with the four methods of Path 1, and neither the kept
+  log nor any file of the run holds the pairing link.
+- **own-reading-control** (the negative control): the node serves the
+  shop the true receipt, and from then on a receipt whose Transfer names
+  another payee. The shop accepts the payment; the run's own reading, made
+  afterwards, does not: the run ends with exit code 1 and the one failed
+  check is the own reading, with "... fails the engine's
+  verifyPersonalAgentPayment: The transaction holds no Transfer of exactly
+  the amount, of the token, from the payer to the payee."
+
+`check-community-agent.mjs` adds the own reading's other negative controls
+(another amount, another token contract, a revert, no receipt, another
+transaction's receipt, a node that cannot be asked, a ledger that shows
+another transaction, two paid orders, none, another order, no payment
+recorded, two, an operation that does not match the statement, another
+payer), every option refusal, the waits, the name, and the dry run.
+
+**The lines no offline run executes** (in `real-run.mjs`, unless named):
+
+- `main`'s branch after the dry run: the Ctrl-C handler, the record
+  folder and `run.log`, the lazy import of
+  `agent/walletconnect-client.mjs` and `createWalletConnectClient` with
+  the community agent's metadata (the library itself), and the wiring of
+  `pairingDisplay` to the console and the log (`pairingDisplay` itself is
+  checked);
+- `createReadOnlyNode` without a `fetchImpl`, that is the real node;
+- the early ends: a clone that fails its check, a node that serves another
+  chain or cannot be asked, a shop that cannot start, a probe that fails,
+  an interruption, a client that cannot be made, a connection that is not
+  made (each prints its reason and stops; part B reaches none of them);
+- the driver's deadline: `waitFor` killing the driver after
+  `REAL_WAITS.driverMs`, and the poster's deadline during a real wait (the
+  check runs the poster's deadline with 0.4 seconds against a slow local
+  server);
+- the real wallet's answers: the phone's sheets, a Reject, a fingerprint,
+  the bundler, `wallet_getCallsStatus` from the app, and a real node's
+  receipt.
+
+## What the device pass should see, and what would be a finding
+
+The device pass runs `real-run.mjs` without `--dry-run`, with the
+emulator's real wallet on Account 1's smart account. **Cost**: one Path 1
+purchase, that is 0.25 test USDC from Account 1's smart account to the
+payee, and the test-ETH fee of one smart-account operation through the
+bundler, as Scout's Path 1 runs on the emulator (p32-1h). This is an
+estimate from those runs, not a measurement of this wrapper. No key of this
+project is used; the node address is read from a file the presenter
+provides, under the rules of docs/agent-rules/SECRETS_AND_LIVE_SCRIPTS.md.
+
+What it should see, in order, and what would be a finding:
+
+1. **The banner** as above, with the node by host only. A finding: the
+   node's full address or the project id anywhere on the console or in
+   `run.log`.
+2. **The clone, the node, the shop, lsof, the profile and the probe**:
+   17 of 17 trials as expected, the outside refused. A finding: any trial
+   not as expected (the run must stop before WalletConnect starts), or a
+   listener that is not on 127.0.0.1.
+3. **The pairing lines on the console**, and in `run.log` only the
+   sentence that a link was shown. A finding: a pairing link in any file of
+   the run folder (search the record folder for `wc:`).
+4. **The "Connection request" sheet**: "dApp" "Community agent (Personal
+   Agent Protocol, demonstration)", "URL"
+   https://community-agent.shiba-supply-co.example, the description above,
+   the identity line UNVERIFIED (expected, as for Scout), "Requested
+   chains" eip155:11155111, "Requested methods" eth_signTypedData_v4,
+   wallet_sendCalls, wallet_getCallsStatus, wallet_getCapabilities, and
+   "Connect as" with the regular account ticked by default (as Scout's pass
+   saw); choose the smart account, then "Approve connection". A finding:
+   the name "Scout" on the sheet, other methods, a MISMATCH or scam line,
+   or a connection the run accepts as the regular account (Scout's wallet
+   ends a connection that lacks the smart account's methods, and the run
+   stops with its sentence).
+5. **The `[sandboxed driver]` lines** with the agent's discovery,
+   catalogue and order; the `[shop]` line "Offered 1 x Squeaky Bone for
+   0.25 test USDC by Path 1 ...".
+6. **The approval**: the `[phone]` line, then the "Sign typed data" sheet
+   with "From dApp" the community agent's name; with the switch
+   "Personal-agent demonstration" on, the card "Purchase approval
+   (personal agent, demonstration)" with Bark & Mortar's terms and "It
+   does not pay"; with it off, "Typed data: PersonalAgentApproval". A
+   finding: terms other than one Squeaky Bone for 0.25 test USDC to the
+   payee, a warning on the card, or the sheet not appearing while the run
+   says it asked.
+7. **The approval handed in**: the agent's repeated `POST /orders` with
+   the `Poppy-Approval` header, and the `[shop]` line "Approved by the
+   account <smart account> ... (erc1271)". A finding: any other answer.
+8. **The payment**: the `[phone]` line, then the "Batch request (1 call)"
+   sheet; with the switch on, directly under the account rows, "This
+   payment matches the purchase you approved on this connection: <item>,
+   <amount> to <payee>." (`paymentLineMatches` and `purchaseText` in
+   `app/src/demo/agent-purchase/payment-line.ts`; the item and the amount
+   are the app's own words for the approved terms). A finding: a warning in
+   its place, or no line while the switch is on.
+9. **The hand-in**: zero or more `hand-in-again` events (expected when the
+   node lags behind the bundler), then the `[shop]` line "Paid by
+   transaction <hash>, included in block <n>. Receipt rcpt_ord_0001 is
+   ready." A finding: the shop refusing for another reason, or ten hand-ins
+   without acceptance.
+10. **The checks of step 9 of the order of events**, every one PASS; the
+    receipt through the agent; the ledger one order, receipt issued.
+11. **The stop**: `lsof` 0 lines, the processes gone, the clone at the
+    pinned commit and clean after the agent's exit. A finding: any line
+    or process left, or a dirty clone.
+12. **The own reading**: `[run] This run's own reading: the shop accepted
+    transaction <hash> for order ord_0001, and this run's own reading of its
+    receipt from the node confirms it: block <n>, status success, a Transfer
+    of exactly 250000 base units ...`. A finding: anything else; and the
+    hash should be looked up on a block explorer for Sepolia afterwards, by
+    a person, as an outside reading.
+13. **The exit code 0** and "The run with the community agent and the real
+    wallet ended as expected."
+
+A Reject on the phone at step 6 or 8 is not a finding in itself. Read at
+source, not run: the wallet interface answers `{ ok: false, refusal: "The
+wallet did not sign the approval: ..." }` (or "The wallet did not pay:
+..."), the driver ends the scenario with an error, and the run ends with
+exit code 1: the driver's check fails, and the own reading fails with "the
+wallet interface recorded 0 payment(s)". Nothing is paid. The stop, lsof,
+the processes and the clone must still hold; a finding would be any of
+those failing, or a payment after a Reject.
 
 ## What this does not prove
 
@@ -485,3 +826,24 @@ side changes and the sandboxed side does not:
   statement.
 - That the sandbox is complete: the probe shows what it tries, not
   everything the profile allows.
+- About the real mode (slice p32-6g): that it works with the real wallet,
+  the real relay, a real node or a real bundler. It has run with
+  `--dry-run` and, on stand-ins, through `runRealMode` in part B; the lines
+  listed under "The offline proof" have not run at all. The waits were
+  derived from the constants, and the 300-second default of Node's fetch
+  was read in the binary's source, not observed with a person at the
+  phone.
+- That the phone shows the community agent's name. The library's handling
+  of the metadata was read at source (`populateAppMetadata`), and part B
+  shows only that the stand-in client is handed it.
+- That the identity line will read UNVERIFIED for this connection: that is
+  what Scout's passes saw for a client in Node, and the same is expected.
+- That the run's own reading is independent of the shop in every respect:
+  it asks the node the shop asks, through the same read-only connection,
+  and judges the receipt with the same engine function. It is independent
+  of the shop's code path and of what the agent reports, not of the node.
+  It does not repeat the shop's check that the payment's block is later
+  than the approval's.
+- That a person cannot be misled by the connection's name: the name, the
+  address and the description are what the run says about itself, as for
+  Scout, and nothing checks them.

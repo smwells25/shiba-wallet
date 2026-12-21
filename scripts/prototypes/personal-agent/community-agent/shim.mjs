@@ -22,6 +22,13 @@
 //    function adds no header, removes none and changes no answer.
 //  - Each request is recorded (method, name, path, the Poppy-* headers it
 //    carried, the status), so that the run can show what crossed.
+//
+// Since slice p32-6g it also holds postToWalletInterface, the one way the
+// driver reaches the wallet interface (see its comment and driver.mjs's
+// header): it is here, and not in driver.mjs, so that the offline check can
+// test it without loading the agent.
+
+import http from 'node:http';
 
 /** The reserved top-level domain the names must use (RFC 6761, section 6.5). */
 export const NAME_SUFFIX = '.example';
@@ -117,4 +124,48 @@ export function createShopFetch({ names, realFetch, record = () => {} }) {
     record({ ...base, status: response.status, answeredBy: 'shop' });
     return response;
   };
+}
+
+/**
+ * One POST of a JSON payload to the wallet interface at `walletOrigin`
+ * (http://127.0.0.1:<port>), at /<purpose>, written with node:http and not
+ * with fetch: Node's fetch gives up on an answer whose headers take more than
+ * 300 seconds (see driver.mjs's header), and in the real mode a person reads
+ * each card on the phone and passes the fingerprint first. With
+ * `agent: false` node:http makes a plain Agent of its own, so no socket is
+ * pooled and no timeout is set but the one here: the request is destroyed
+ * when `deadlineMs` has passed without the whole answer. node:http writes the
+ * Host header "127.0.0.1:<port>" and no Origin header, as the wallet
+ * interface's rule needs. Answers { status, text }, or rejects with the
+ * deadline's sentence or the connection's error.
+ */
+export function postToWalletInterface(walletOrigin, purpose, payload, deadlineMs) {
+  if (!Number.isSafeInteger(deadlineMs) || deadlineMs <= 0) return Promise.reject(new Error(`no wait is given for the wallet interface's ${purpose}`));
+  const { hostname, port } = new URL(walletOrigin);
+  const body = JSON.stringify(payload);
+  return new Promise((resolve, reject) => {
+    let timer = null;
+    const req = http.request(
+      { host: hostname, port: Number(port), method: 'POST', path: `/${purpose}`, agent: false, headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) } },
+      (res) => {
+        let text = '';
+        res.setEncoding('utf8');
+        res.on('data', (chunk) => (text += chunk));
+        res.on('end', () => {
+          clearTimeout(timer);
+          resolve({ status: res.statusCode, text });
+        });
+        res.on('error', (error) => {
+          clearTimeout(timer);
+          reject(error);
+        });
+      },
+    );
+    timer = setTimeout(() => req.destroy(new Error(`the wallet interface did not answer the ${purpose} request within ${deadlineMs / 1000} seconds`)), deadlineMs);
+    req.on('error', (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
+    req.end(body);
+  });
 }

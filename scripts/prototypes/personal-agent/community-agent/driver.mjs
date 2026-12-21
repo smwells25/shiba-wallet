@@ -29,20 +29,43 @@
 // send the wallet interface an altered operation, more requests than its
 // bounds allow, or requests with another Host header or an Origin header,
 // and expect it to refuse them before the wallet is asked.
+//
+// The waits (slice p32-6g, for the real mode, where a person reads each card
+// on the phone and passes the fingerprint):
+//  - The requests to the wallet interface are written with node:http, not
+//    with fetch (postToWalletInterface in shim.mjs). Node's fetch (undici
+//    7.29.1 in Node v24.21.0; its bundled internal/deps/undici/undici.js,
+//    read from the binary, sets the Client's headersTimeout and bodyTimeout
+//    to 3e5 when none is given) gives up on an answer whose headers take more
+//    than 300 seconds, and Node offers no public way to change that for its
+//    own fetch. node:http with `agent: false` makes a plain Agent with no
+//    timeout (lib/_http_client.js) and sets none on the socket unless asked,
+//    so each request here has exactly one deadline, its own, from the plan
+//    (walletWaitMs, set by the runner above the wallet interface's own worst
+//    case). The Host header node:http writes is "127.0.0.1:<port>" and it
+//    writes no Origin, as the wallet interface's rule needs.
+//  - The payment is handed in again, as Scout's body does (agent/body.mjs,
+//    handIn), while the shop answers 409 with the order still "approved"
+//    because its node cannot see the transaction yet: at most
+//    handInWait.attempts times in all, handInWait.intervalMs apart (the plan
+//    carries Scout's HAND_IN_WAIT in the real mode).
 
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { createShopFetch } from './shim.mjs';
+import { createShopFetch, postToWalletInterface } from './shim.mjs';
 
 const plan = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+if (!Number.isSafeInteger(plan.handInWait?.attempts) || plan.handInWait.attempts < 1 || !Number.isSafeInteger(plan.handInWait?.intervalMs) || plan.handInWait.intervalMs < 0) {
+  throw new Error('the plan gives no handInWait { attempts, intervalMs }');
+}
 
 function emit(kind, data = {}) {
   console.log(`EVENT ${JSON.stringify({ kind, ...data })}`);
 }
 
-// 1. The global fetch throws; the platform's fetch is kept for the shim and the wallet interface only.
+// 1. The global fetch throws; the platform's fetch is kept for the shim only (the wallet interface is reached with node:http).
 const realFetch = globalThis.fetch;
 let globalFetchCalls = 0;
 globalThis.fetch = async (input) => {
@@ -95,12 +118,8 @@ function wireAnswer(op) {
  * (expectRefusal), when the answer is returned for the runner to check.
  */
 async function wallet(purpose, scenario, answer, { expectRefusal = false } = {}) {
-  const response = await realFetch(`${plan.walletOrigin}/${purpose}`, {
-    method: 'POST',
-    headers: JSON_HEADERS,
-    body: JSON.stringify({ scenario, answer }),
-  });
-  const result = await response.json();
+  const response = await postToWalletInterface(plan.walletOrigin, purpose, { scenario, answer }, plan.walletWaitMs?.[purpose]);
+  const result = JSON.parse(response.text);
   emit('wallet', { scenario, purpose, httpStatus: response.status, ok: result.ok === true, refusal: result.refusal ?? null, headers: result.headers ?? null, json: result.json ?? null, expectRefusal });
   if (result.ok !== true && !expectRefusal) throw new Error(`the wallet interface refused: ${result.refusal}`);
   return result;
@@ -212,7 +231,15 @@ const scenarios = {
     const approved = await handIn('purchase', 'approval', session, '/orders', { headers: approval.headers, body: orderBody });
     if (approved.status !== 200) throw new Error(`the shop did not accept the approval (HTTP ${approved.status})`);
     const payment = await wallet('pay', 'purchase', answer);
-    const paid = await handIn('purchase', 'payment', session, `/orders/${encodeURIComponent(op.operationId)}`, { body: JSON.stringify(payment.json) });
+    const target = `/orders/${encodeURIComponent(op.operationId)}`;
+    let paid = await handIn('purchase', 'payment', session, target, { body: JSON.stringify(payment.json) });
+    // Handed in again while the shop's node cannot see the transaction yet (see the header).
+    const wait = plan.handInWait;
+    for (let attempt = 2; attempt <= wait.attempts && paid.status === 409 && paid.body?.state === 'approved'; attempt += 1) {
+      emit('hand-in-again', { scenario: 'purchase', attempt, attempts: wait.attempts, intervalMs: wait.intervalMs, reason: paid.body?.reason ?? null });
+      await new Promise((resolve) => setTimeout(resolve, wait.intervalMs));
+      paid = await handIn('purchase', 'payment', session, target, { body: JSON.stringify(payment.json) });
+    }
     if (paid.status !== 200) throw new Error(`the shop did not accept the payment (HTTP ${paid.status})`);
     const receipt = await read(await session.fetch(at(plan.mainName, `/orders/${encodeURIComponent(op.operationId)}/receipt`)));
     emit('receipt', { scenario: 'purchase', status: receipt.status, body: receipt.body });

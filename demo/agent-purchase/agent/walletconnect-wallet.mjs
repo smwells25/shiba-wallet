@@ -173,10 +173,50 @@ export const REGULAR_SESSION_PROPOSAL = Object.freeze({
   }),
 });
 
-/** The proposal for a kind of payer. */
-export function proposalFor(payer = 'smart') {
+/**
+ * Everything Scout asks the wallet to allow when it pays with the smart
+ * account by Path 2 only (phase 32, slice p32-6g, from pass p32-5e's finding
+ * 4): the one signature Path 2 sends, and wallet_getCapabilities, which the
+ * connection sends once to learn that the account is the smart account. Path
+ * 2 never sends wallet_sendCalls or wallet_getCallsStatus, so they are not
+ * asked for. The kind of the account is still told apart as before: the app
+ * offers wallet_getCapabilities only on a connection made as the smart
+ * account (WC_5792_METHODS), so a connection made as the regular account
+ * grants eth_signTypedData_v4 alone, which checkSession reads as a
+ * regular-account connection; and the wallet's own answer to
+ * wallet_getCapabilities is the second confirmation.
+ */
+export const SMART_PATH2_METHODS = Object.freeze(['eth_signTypedData_v4', 'wallet_getCapabilities']);
+
+/**
+ * The methods a connection asks the wallet to allow, for the kind of payer
+ * and the paths of the run (phase 32, slice p32-6g): no more than the run can
+ * send, plus what it needs to learn the kind of the account.
+ *  - The regular account (Path 2 only): eth_signTypedData_v4
+ *    (REGULAR_ACCOUNT_METHODS); the kind is learned from the node (the code at
+ *    the account), not from the wallet.
+ *  - The smart account, with Path 1 among the paths: the four methods of
+ *    REQUESTED_METHODS, as before this slice.
+ *  - The smart account, Path 2 only: SMART_PATH2_METHODS.
+ *
+ * @param {'smart' | 'regular'} [payer]
+ * @param {Array<1|2>} [paths] the paths the run buys by (default both, which asks as before this slice)
+ */
+export function requestedMethodsFor(payer = 'smart', paths = [1, 2]) {
   if (!PAYER_KINDS.includes(payer)) throw new Error(`The payer is the smart or the regular account, not ${JSON.stringify(payer)}.`);
-  return payer === 'regular' ? REGULAR_SESSION_PROPOSAL : SESSION_PROPOSAL;
+  if (!Array.isArray(paths) || paths.length === 0 || !paths.every((p) => p === 1 || p === 2)) {
+    throw new Error(`The paths are a non-empty list of 1 and 2, not ${JSON.stringify(paths)}.`);
+  }
+  if (payer === 'regular') return REGULAR_ACCOUNT_METHODS;
+  return paths.includes(1) ? REQUESTED_METHODS : SMART_PATH2_METHODS;
+}
+
+/** The proposal for a kind of payer and the paths of the run (see requestedMethodsFor). */
+export function proposalFor(payer = 'smart', paths = [1, 2]) {
+  const methods = requestedMethodsFor(payer, paths);
+  if (methods === REGULAR_ACCOUNT_METHODS) return REGULAR_SESSION_PROPOSAL;
+  if (methods === REQUESTED_METHODS) return SESSION_PROPOSAL;
+  return { optionalNamespaces: { eip155: { chains: [SEPOLIA], methods: [...methods], events: [...REQUESTED_EVENTS] } } };
 }
 
 /** The length of a regular account's signature: r, s and v (65 bytes). */
@@ -349,10 +389,12 @@ export function resultProblem(method, result) {
  * reason null: the caller says it), otherwise reason is the sentence.
  *
  * @param {object} session the library's session (SessionTypes.Struct)
- * @param {{ expectedAccount?: string | null, nowSeconds: number, payer?: 'smart' | 'regular' }} context
+ * @param {{ expectedAccount?: string | null, nowSeconds: number, payer?: 'smart' | 'regular', paths?: Array<1|2> }} context
+ *   `paths`: the paths of the run (default both); the methods the session must grant are requestedMethodsFor(payer, paths)
  */
-export function checkSession(session, { expectedAccount = null, nowSeconds, payer = 'smart' }) {
+export function checkSession(session, { expectedAccount = null, nowSeconds, payer = 'smart', paths = [1, 2] }) {
   if (!PAYER_KINDS.includes(payer)) throw new Error(`The payer is the smart or the regular account, not ${JSON.stringify(payer)}.`);
+  const requested = requestedMethodsFor(payer, paths);
   const kindWords = payer === 'regular' ? 'the regular account' : 'the smart account';
   const namespaces = session?.namespaces;
   if (!plainObject(namespaces)) return { ok: false, regular: false, account: null, reason: 'The wallet settled the connection without saying what it allows.' };
@@ -383,7 +425,7 @@ export function checkSession(session, { expectedAccount = null, nowSeconds, paye
     return { ok: false, regular: false, account: null, reason: `The wallet connected the account "${accounts[0]}", which is not an address on Ethereum Sepolia.` };
   }
   const methods = Array.isArray(granted?.methods) ? granted.methods : [];
-  const missing = (payer === 'regular' ? REGULAR_ACCOUNT_METHODS : REQUESTED_METHODS).filter((m) => !methods.includes(m));
+  const missing = requested.filter((m) => !methods.includes(m));
   if (expectedAccount && account.toLowerCase() !== expectedAccount.toLowerCase()) {
     return { ok: false, regular: false, account, reason: accountMismatchSentence(account, expectedAccount, payer, methods, missing) };
   }
@@ -432,6 +474,8 @@ export function capabilitiesSaySmartAccount(result) {
  *   or the regular account (Path 2 only; see the header)
  * @param {((address: string) => Promise<unknown>) | null} [options.readCode] with payer 'regular' (required there):
  *   asks the run's read-only node for the code at an address (eth_getCode at "latest"); answers its hex
+ * @param {Array<1|2>} [options.paths] the paths the run takes (default both): the connection asks only for the
+ *   methods those paths send, plus what it needs to learn the kind of the account (requestedMethodsFor)
  * @returns {Promise<{ ok: true, wallet: object } | { ok: false, reason: string }>}
  */
 export async function connectWalletConnectWallet({
@@ -446,8 +490,10 @@ export async function connectWalletConnectWallet({
   clock = () => Math.floor(Date.now() / 1000),
   payer = 'smart',
   readCode = null,
+  paths = [1, 2],
 }) {
   if (!PAYER_KINDS.includes(payer)) throw new Error(`The payer is the smart or the regular account, not ${JSON.stringify(payer)}.`);
+  requestedMethodsFor(payer, paths); // refuses a malformed list of paths before anything is sent
   const regularPayer = payer === 'regular';
   if (regularPayer && typeof readCode !== 'function') throw new Error('A run that pays with the regular account needs readCode, to ask the node for the code at the connected account.');
   const kindWords = regularPayer ? 'the regular account' : 'the smart account';
@@ -674,7 +720,7 @@ export async function connectWalletConnectWallet({
 
   /** Checks a settled session; on a problem ends it and answers the sentence. */
   async function accept(candidate) {
-    const checked = checkSession(candidate, { expectedAccount, nowSeconds: clock(), payer });
+    const checked = checkSession(candidate, { expectedAccount, nowSeconds: clock(), payer, paths });
     if (checked.ok) return { ok: true, account: checked.account };
     session = candidate;
     const confirmed = await disconnect(
@@ -754,7 +800,7 @@ export async function connectWalletConnectWallet({
       .sort((a, b) => b.expiry - a.expiry);
     let chosen = null;
     for (const candidate of stored) {
-      const checked = checkSession(candidate, { expectedAccount, nowSeconds: clock(), payer });
+      const checked = checkSession(candidate, { expectedAccount, nowSeconds: clock(), payer, paths });
       if (!checked.ok || chosen) {
         // Not usable, or one is already chosen: ended, so that no stale
         // connection stays listed on the phone.
@@ -791,7 +837,8 @@ export async function connectWalletConnectWallet({
   // ---------------------------------------------------------------------------
 
   if (!reused) {
-    const proposal = { optionalNamespaces: { eip155: { chains: [SEPOLIA], methods: [...(regularPayer ? REGULAR_ACCOUNT_METHODS : REQUESTED_METHODS)], events: [...REQUESTED_EVENTS] } } };
+    // A copy: the proposals of this module are frozen, and the library is handed an object of its own.
+    const proposal = structuredClone(proposalFor(payer, paths));
     const published = await race(
       Promise.resolve().then(() => client.connect(proposal)),
       limits.publishProposalMs,

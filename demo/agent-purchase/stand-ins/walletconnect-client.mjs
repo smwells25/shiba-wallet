@@ -60,15 +60,25 @@ const NEVER = () => new Promise(() => {});
  *   - peerName: the wallet's name in its metadata
  *   - stored: sessions the client already holds (for a run that reuses one)
  *   - inspect: (event) => void, told of every request as the wallet's session_request event would carry it
+ * @param {{ name: string, description?: string, url?: string, icons?: string[] }} [options.metadata] the connecting
+ *   app's metadata, as the real client holds it (client.metadata) and sends it with every proposal (the proposer's
+ *   metadata, which the phone's connection sheet shows); default: Scout's name, as before slice p32-6g
  */
-export function createStandInWalletConnectClient({ wallet = null, account, owner = '0x' + '11'.repeat(20), clock = () => Math.floor(Date.now() / 1000), behaviour = {} }) {
+export function createStandInWalletConnectClient({
+  wallet = null,
+  account,
+  owner = '0x' + '11'.repeat(20),
+  clock = () => Math.floor(Date.now() / 1000),
+  behaviour = {},
+  metadata = { name: 'Scout (personal agent, demonstration)' },
+}) {
   const events = emitter();
   const relayer = emitter();
   const sessions = new Map();
   let topicCount = 0;
   let requestCount = 0;
   /** Everything the client was asked to do, in order (for the checks). */
-  const log = { proposals: [], requests: [], disconnects: [], pings: 0, transportClosed: 0, heartbeatStopped: 0 };
+  const log = { proposals: [], proposers: [], requests: [], disconnects: [], pings: 0, transportClosed: 0, heartbeatStopped: 0 };
 
   for (const stored of behaviour.stored ?? []) sessions.set(stored.topic, stored);
 
@@ -91,7 +101,7 @@ export function createStandInWalletConnectClient({ wallet = null, account, owner
       topic: newTopic(),
       expiry: clock() + 7 * 24 * 3600,
       namespaces,
-      self: { metadata: { name: 'Scout (personal agent, demonstration)' } },
+      self: { metadata: structuredClone(metadata) },
       peer: { metadata: { name: behaviour.peerName ?? 'Shiba Wallet (stand-in)' } },
       choice: null,
     };
@@ -100,6 +110,8 @@ export function createStandInWalletConnectClient({ wallet = null, account, owner
   const client = {
     log,
     events,
+    /** As the real client's `metadata` (sign-client client.ts): the app's own metadata. */
+    metadata: structuredClone(metadata),
     session: {
       getAll: () => [...sessions.values()],
     },
@@ -129,6 +141,8 @@ export function createStandInWalletConnectClient({ wallet = null, account, owner
 
     async connect(proposal) {
       log.proposals.push(structuredClone(proposal));
+      // What the wallet's side receives as the proposer's metadata (sign-client engine.ts, connect: metadata: this.client.metadata).
+      log.proposers.push(structuredClone(client.metadata));
       const publish = behaviour.publish ?? 'ok';
       if (publish === 'never') return NEVER();
       if (publish instanceof Error) throw publish;

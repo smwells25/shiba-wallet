@@ -487,6 +487,11 @@ export function createAgentBody({
             headers: order.pending.headers,
             json: order.pending.json,
           });
+    // Said, so that a presenter can tell which request carries the approval
+    // (phase 32, slice p32-6g, from pass p32-1h's finding 3).
+    if (approving) {
+      onEvent({ text: `Handing the approval in: POST /orders again, with the same body and the approval in the ${POPPY_APPROVAL_HEADER} header (the Operations extension).` });
+    }
     let answer = await handOver();
     // Path 1's payment, which the shop cannot see yet: handed in again, a few
     // times, when the caller allows it (handInWait).

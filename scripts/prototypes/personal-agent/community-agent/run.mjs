@@ -36,12 +36,20 @@
 //     runs, byte for byte;
 //  6. checks everything the driver reported against the shop's own ledger;
 //  7. stops everything, shows with lsof that nothing is left listening, and
-//     checks the clone again.
+//     checks the clone again;
+//  8. part B (slice p32-6g): runs the real mode's own code (real-run.mjs,
+//     runRealMode) twice, with the stand-in node behind the demonstration's
+//     read-only node connection, the stand-in WalletConnect client and the
+//     stand-in wallet, and the same clone, profile, probe and driver: once as
+//     the real mode would run (with the shop's node lagging, so that the
+//     payment is handed in again), and once as the negative control of the
+//     run's own reading (the node serves the receipt altered after the shop
+//     has read it).
 // Each check prints "CHECK nn PASS | ..." or "CHECK nn FAIL | ..."; the last
 // line is "RESULT: PASS ..." or "RESULT: FAIL ...", and the exit code is 0 only
 // when every check held.
 
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -57,6 +65,16 @@ import { createWalletInterface, serveWalletInterface } from './bridge.mjs';
 import { PINNED_COMMIT, checkClone, compareWalletRequests, recordOf } from './compare.mjs';
 import { discoveryDocument, openApiDocument } from './documents.mjs';
 import { communityAgentProfile, networkOfProfile } from './profile.mjs';
+import { createSandboxRunner, lsof } from './sandbox-kit.mjs';
+import { StandInChain, SEPOLIA_TEST_USDC } from '../../../../demo/agent-purchase/stand-ins/chain.mjs';
+import { createStandInWallet } from '../../../../demo/agent-purchase/stand-ins/wallet.mjs';
+import { createStandInWalletConnectClient } from '../../../../demo/agent-purchase/stand-ins/walletconnect-client.mjs';
+import { STAND_IN_PAYEE } from '../../../../demo/agent-purchase/stand-ins/world.mjs';
+import { SCOUT_METADATA, TIME_LIMITS, requestedMethodsFor } from '../../../../demo/agent-purchase/agent/walletconnect-wallet.mjs';
+import { PATH1_APPROVAL_HINT, PATH1_PAYMENT_HINT } from '../../../../demo/agent-purchase/walletconnect-run.mjs';
+import { COMMUNITY_AGENT_METADATA, REAL_ITEM, checkRealOptions } from './real-options.mjs';
+import { PAIRING_NOT_KEPT, pairingDisplay, realWaits, runRealMode } from './real-run.mjs';
+import { createStandInNodeFetch } from './stand-in-node.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CHECKOUT = path.resolve(HERE, '../../../..');
@@ -207,10 +225,6 @@ say(`ports (picked by the system): shop ${PORTS.shop}, wallet interface ${PORTS.
 say(`stand-in wallet: ${world.wallet.description}; account ${world.wallet.account}`);
 check('the shop has no order before the agent runs', world.shop.orders().length === 0);
 
-function lsof(ports) {
-  const r = spawnSync('/usr/sbin/lsof', ['-nP', ...ports.map((p) => `-iTCP:${p}`), '-sTCP:LISTEN'], { encoding: 'utf8' });
-  return (r.stdout || '').split('\n').filter(Boolean);
-}
 const listening = lsof(Object.values(PORTS));
 say(`lsof -nP ${Object.values(PORTS).map((p) => `-iTCP:${p}`).join(' ')} -sTCP:LISTEN while running:`);
 for (const line of listening) say(`  ${line}`);
@@ -249,49 +263,8 @@ check(
 );
 
 for (const file of SANDBOXED_FILES) fs.copyFileSync(path.join(HERE, file), path.join(R, 'code', file));
-const children = [];
-function sandboxed(name, script, args) {
-  const env = { PATH: `${NODE_DIR}/bin:/usr/bin:/bin`, HOME: path.join(R, 'home'), TMPDIR: `${path.join(R, 'tmp')}/`, LANG: 'en_US.UTF-8' };
-  const child = spawn('/usr/bin/sandbox-exec', ['-f', PROFILE, process.execPath, path.join(R, 'code', script), ...args], { cwd: path.join(R, 'code'), env, stdio: ['ignore', 'pipe', 'pipe'] });
-  const proc = { name, child, lines: [], exited: null };
-  const log = fs.createWriteStream(path.join(OUT, `${name}.log`));
-  for (const stream of [child.stdout, child.stderr]) {
-    let buffer = '';
-    stream.setEncoding('utf8');
-    const line = (raw) => {
-      // Every line of a sandboxed process is marked as such and shown with its control characters made visible.
-      const text = raw.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (ch) => `[U+${ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}]`);
-      proc.lines.push(text);
-      log.write(`[sandboxed ${name}] ${text}\n`);
-    };
-    stream.on('data', (chunk) => {
-      buffer += chunk;
-      let i;
-      while ((i = buffer.indexOf('\n')) >= 0) {
-        line(buffer.slice(0, i));
-        buffer = buffer.slice(i + 1);
-      }
-    });
-    stream.on('end', () => buffer && line(buffer));
-  }
-  proc.done = new Promise((resolve) =>
-    child.on('exit', (code, signal) => {
-      proc.exited = { code, signal };
-      setTimeout(() => {
-        log.end();
-        resolve(proc.exited);
-      }, 100);
-    }),
-  );
-  children.push(proc);
-  return proc;
-}
-async function waitFor(proc, ms) {
-  const timer = setTimeout(() => proc.child.kill('SIGKILL'), ms);
-  const r = await proc.done;
-  clearTimeout(timer);
-  return r;
-}
+// The sandbox runner (sandbox-kit.mjs, moved there from this file in slice p32-6g without a change).
+const { children, sandboxed, waitFor } = createSandboxRunner({ runDir: R, out: OUT, profile: PROFILE, nodeDir: NODE_DIR });
 
 const probePlan = {
   label: 'the community agent and the driver',
@@ -354,6 +327,9 @@ const plan = {
   largerAmount: (ITEM.price * 2n).toString(),
   otherPayee: OTHER_PAYEE,
   scenarios: SCENARIOS,
+  // Slice p32-6g: the driver's waits, explicit (driver.mjs, header). Offline every answer comes at once.
+  walletWaitMs: { approve: 60_000, pay: 60_000 },
+  handInWait: { attempts: 1, intervalMs: 0 },
 };
 fs.writeFileSync(path.join(R, 'code', 'plan.json'), JSON.stringify(plan, null, 2));
 fs.writeFileSync(path.join(OUT, 'documents.json'), `${JSON.stringify(names, null, 2)}\n`);
@@ -622,7 +598,7 @@ check(
 );
 const acceptedRequests = walletRequests.filter((r) => r.accepted);
 check(
-  "the driver's own requests (Node's fetch inside the sandbox) passed the Host and Origin rule: each carried Host 127.0.0.1:<port> and no Origin",
+  "the driver's own requests (node:http inside the sandbox, slice p32-6g) passed the Host and Origin rule: each carried Host 127.0.0.1:<port> and no Origin",
   acceptedRequests.length === of('wallet').length && acceptedRequests.length > 0 && acceptedRequests.every((r) => r.host === `127.0.0.1:${PORTS.wallet}` && r.origin === null),
   `${acceptedRequests.length} requests read, ${walletRequests.length - acceptedRequests.length} refused by the rule`,
 );
@@ -680,6 +656,105 @@ check('the probe and the driver (started by this runner, stopped by their own ha
 const afterClone = checkClone(CLONE);
 // readAt shows that this reading of the clone was made after the agent's process had ended, not taken over from before.
 check('the clone is still at the pinned commit with a clean tree, read again after the agent\'s process ended', afterClone.ok && typeof afterClone.readAt === 'bigint' && afterClone.readAt > driverEndedAt, afterClone.reason ?? '');
+
+// ---------------------------------------------------------------------------
+// 8. Part B (slice p32-6g): the real mode's own code, offline
+// ---------------------------------------------------------------------------
+
+say('');
+say("== Part B (slice p32-6g): the real mode's own code (real-run.mjs, runRealMode), offline: the stand-in node behind the read-only node connection, the stand-in WalletConnect client and the stand-in wallet; the same clone, profile, probe and driver");
+// An address the read-only node connection accepts; the stand-in fetch answers in its place, so it is never contacted.
+const NODE_URL_FILE = path.join(R, 'stand-in-node-address.txt');
+fs.writeFileSync(NODE_URL_FILE, 'https://stand-in-node.invalid/rpc\n');
+// Shorter waits than the real mode's: every stand-in answers at once. The waits are made by the real mode's own realWaits.
+const B_LIMITS = { ...TIME_LIMITS, userRequestMs: 20_000, readRequestMs: 5_000 };
+const B_POLLS = { attempts: 5, intervalMs: 0 };
+const B_WAITS = realWaits({ limits: B_LIMITS, statusPolls: B_POLLS, handInWait: { attempts: 4, intervalMs: 250 }, nodeTimeoutMs: 5_000, margin: 10_000, driverMargin: 60_000 });
+const realClock = () => Math.floor(Date.now() / 1000);
+async function partB(label, nodeOptions) {
+  const chain = new StandInChain({ clock: realClock, token: SEPOLIA_TEST_USDC });
+  const wallet = createStandInWallet({ chain, kind: 'smart' });
+  const node = createStandInNodeFetch(chain, nodeOptions);
+  const checked = checkRealOptions({ runDir: R, nodeUrlFile: NODE_URL_FILE, token: chain.token, payee: STAND_IN_PAYEE, wcProjectId: '0'.repeat(32), account: wallet.account, clone: CLONE, dryRun: false });
+  if (!check(`${label}: the real mode's option checks hold for the offline files`, checked.ok, checked.reason ?? '')) return null;
+  check(`${label}: the main checkout the real mode finds from the .git file (without git) is the one git names`, checked.real.mainCheckout === mainCheckout, checked.real.mainCheckout);
+  const run = { lines: [], links: [], client: null, chain, wallet, node };
+  const payerBefore = chain.balanceOf(wallet.account);
+  run.result = await runRealMode({
+    real: checked.real,
+    print: (line) => {
+      run.lines.push(line);
+      say(`  [${label}] ${line}`);
+    },
+    W: path.join(R, `p32-6g-real-${label}`),
+    OUT: path.join(OUT, `real-${label}`),
+    createClient: async ({ metadata }) => {
+      run.client = createStandInWalletConnectClient({ wallet, account: wallet.smartAccount, owner: wallet.owner, clock: realClock, metadata });
+      return { client: run.client, relayHost: 'stand-in relay' };
+    },
+    // As the real mode's main does: the pairing lines go to the console only, the kept log gets one line.
+    showPairingLink: async (link) => {
+      run.links.push(link);
+      await pairingDisplay({ toConsole: (line) => console.log(`  [${label}] ${line}`), toLog: (line) => say(`  [${label}] ${line}`) })(link);
+    },
+    extra: { fetchImpl: node.fetchImpl, limits: B_LIMITS, statusPolls: B_POLLS, waits: B_WAITS, clock: realClock },
+  });
+  run.paid = payerBefore - chain.balanceOf(wallet.account);
+  return run;
+}
+
+say('');
+say('Part B, the run as the real mode makes it (the shop\'s node does not see the payment the first two times it is handed in):');
+const good = await partB('good', { hideReceiptReads: 2 });
+const goodFailed = good?.result.checks.filter((c) => !c.ok) ?? [];
+check('B good: the real mode ended with 0 and every check inside it held', good?.result.exitCode === 0 && good.result.checks.length > 10 && goodFailed.length === 0, goodFailed.map((c) => c.name).join('; ') || `${good?.result.checks.length} held`);
+check('B good: the stand-in wallet paid exactly the price of one Squeaky Bone from the smart account', good?.paid === REAL_ITEM.price, String(good?.paid));
+const goodLines = good?.lines ?? [];
+check(
+  "B good: before each request the run printed the phone's line of slice p32-6g, the approval's before the payment's",
+  goodLines.includes(`      [phone] ${PATH1_APPROVAL_HINT}`) && goodLines.includes(`      [phone] ${PATH1_PAYMENT_HINT}`) && goodLines.indexOf(`      [phone] ${PATH1_APPROVAL_HINT}`) < goodLines.indexOf(`      [phone] ${PATH1_PAYMENT_HINT}`),
+);
+check(
+  "B good: the shop's node did not see the payment twice; the driver handed it in again twice, as Scout's body does, and the third hand-in was accepted",
+  good?.node.stats.hidden === 2 && goodLines.some((l) => l.includes('The payment was handed in again (attempt 2 of 4)')) && goodLines.some((l) => l.includes('The payment was handed in again (attempt 3 of 4)')) && !goodLines.some((l) => l.includes('(attempt 4 of 4)')),
+  goodLines.filter((l) => l.includes('handed in again')).join(' || '),
+);
+const OWN_READING_HELD = /^\[run\] This run's own reading: the shop accepted transaction 0x[0-9a-f]{64} for order ord_0001, and this run's own reading of its receipt from the node confirms it: block \d+, status success, a Transfer of exactly 250000 base units of 0x[0-9a-fA-F]{40} from 0x[0-9a-fA-F]{40} to 0x[0-9a-fA-F]{40} \(the engine's verifyPersonalAgentPayment, the function the shop's check calls\)\.$/;
+const goodOwn = goodLines.find((l) => l.startsWith("[run] This run's own reading: ")) ?? '';
+check("B good: the run's own reading of the receipt from the node, by the engine's verifyPersonalAgentPayment, held", OWN_READING_HELD.test(goodOwn), goodOwn);
+const proposer = good?.client?.log.proposers[0] ?? {};
+check(
+  'B good: the connection told the wallet the community agent\'s name, description and address, and asked for the four methods of a run with Path 1',
+  proposer.name === COMMUNITY_AGENT_METADATA.name && proposer.description === COMMUNITY_AGENT_METADATA.description && proposer.url === COMMUNITY_AGENT_METADATA.url &&
+    JSON.stringify(good.client.log.proposals[0]?.optionalNamespaces?.eip155?.methods) === JSON.stringify(requestedMethodsFor('smart', [1])),
+  JSON.stringify(proposer.name ?? null),
+);
+check("  Scout's own name is unchanged, and the stand-in client still names Scout when it is given no name", SCOUT_METADATA.name === 'Scout (personal agent, demonstration)' && createStandInWalletConnectClient({ account: world.wallet.account }).metadata.name === SCOUT_METADATA.name);
+const keptB = fs.readdirSync(path.join(OUT, 'real-good')).map((f) => fs.readFileSync(path.join(OUT, 'real-good', f), 'utf8')).join('\n');
+check(
+  'B good: the pairing link was shown on the console only: the kept log has the one line that says so, and neither it nor any file of the run holds the link',
+  good?.links.length === 1 && logLines.includes(`  [good] ${PAIRING_NOT_KEPT}`) && !logLines.some((l) => l.includes(good.links[0])) && !keptB.includes(good.links[0]),
+);
+
+say('');
+say("Part B, the negative control of the run's own reading (the node serves the receipt with another payee once the shop has read it):");
+const control = await partB('own-reading-control', { alterPayeeAfter: 1, alterPayee: OTHER_PAYEE });
+const controlFailed = control?.result.checks.filter((c) => !c.ok) ?? [];
+const controlOwn = control?.lines.find((l) => l.startsWith("[run] This run's own reading: ")) ?? '';
+check(
+  "B control: the real mode ended with 1, and the one check that failed is the run's own reading; every other held",
+  control?.result.exitCode === 1 && controlFailed.length === 1 && controlFailed[0].name.startsWith("this run's own reading") && control.result.checks.length > 10,
+  controlFailed.map((c) => c.name).join('; ') || 'none failed',
+);
+check(
+  "  the shop had accepted the payment (its ledger: receipt issued), and the run's own reading says why it does not confirm it: the engine finds no Transfer to the payee",
+  control?.result.ledger?.[0]?.state === 'receipt issued' &&
+    control.node.stats.altered >= 1 &&
+    controlOwn.includes("does NOT confirm the payment") &&
+    controlOwn.endsWith("fails the engine's verifyPersonalAgentPayment: The transaction holds no Transfer of exactly the amount, of the token, from the payer to the payee."),
+  controlOwn,
+);
+
 fs.rmSync(path.join(R, 'tmp'), { recursive: true, force: true });
 finish();
 // demo:agent-purchase end

@@ -6,7 +6,9 @@
 // demonstration and its own package file does not list the library. The
 // library is loaded lazily, inside createWalletConnectClient, which run.mjs
 // imports only after every option of a run with the real wallet has been
-// checked. No check imports this file.
+// checked. A check imports this file only for signClientOptions, which
+// loads nothing (phase 32, slice p32-6g); the library itself is loaded by
+// createWalletConnectClient alone.
 //
 // What was read in the installed library (its TypeScript source, shipped in
 // each package's dist/index.cjs.map, and the type definitions of
@@ -77,14 +79,41 @@ function appRequire() {
 }
 
 /**
+ * The options handed to SignClient.init. The metadata is the connecting
+ * app's: the library sends it with every proposal as the proposer's metadata
+ * (sign-client src/controllers/engine.ts, connect: proposer { publicKey,
+ * metadata: this.client.metadata }; client.ts: this.metadata =
+ * populateAppMetadata(opts?.metadata), in which the given name, description
+ * and url take precedence), and the phone's connection sheet shows its name,
+ * address and description. Scout's by default; the community agent's run
+ * names its own agent (phase 32, slice p32-6g). Loads nothing.
+ *
+ * @param {{ projectId: string, stateFolder?: string | null, metadata?: { name: string, description: string, url: string } }} options
+ */
+export function signClientOptions({ projectId, stateFolder = null, metadata = SCOUT_METADATA }) {
+  for (const key of ['name', 'description', 'url']) {
+    if (typeof metadata?.[key] !== 'string' || metadata[key] === '') throw new Error(`The connecting app's metadata needs a ${key}.`);
+  }
+  return {
+    projectId,
+    metadata: { name: metadata.name, description: metadata.description, url: metadata.url, icons: [] },
+    logger: 'silent',
+    telemetryEnabled: false,
+    ...(stateFolder ? { storageOptions: { database: path.join(stateFolder, 'walletconnect') } } : {}),
+  };
+}
+
+/**
  * Makes the client. Answers { client, version, relayHost } or throws with a
  * plain sentence.
  *
  * @param {object} options
  * @param {string} options.projectId the WalletConnect project id (never printed)
  * @param {string | null} [options.stateFolder] where the library keeps its state; null keeps it in memory only
+ * @param {{ name: string, description: string, url: string }} [options.metadata] the connecting app's metadata (Scout's by default)
  */
-export async function createWalletConnectClient({ projectId, stateFolder = null }) {
+export async function createWalletConnectClient({ projectId, stateFolder = null, metadata = SCOUT_METADATA }) {
+  const options = signClientOptions({ projectId, stateFolder, metadata });
   const require = appRequire();
   let entry;
   try {
@@ -99,13 +128,6 @@ export async function createWalletConnectClient({ projectId, stateFolder = null 
   const library = require(LIBRARY);
   const SignClient = library.SignClient ?? library.default;
   if (typeof SignClient?.init !== 'function') throw new Error("The app's copy of WalletConnect's sign client has no SignClient.init.");
-  const options = {
-    projectId,
-    metadata: { name: SCOUT_METADATA.name, description: SCOUT_METADATA.description, url: SCOUT_METADATA.url, icons: [] },
-    logger: 'silent',
-    telemetryEnabled: false,
-    ...(stateFolder ? { storageOptions: { database: path.join(stateFolder, 'walletconnect') } } : {}),
-  };
   const client = await SignClient.init(options);
   let relayHost = 'unknown';
   try {

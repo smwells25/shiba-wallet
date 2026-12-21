@@ -668,13 +668,22 @@ not prove".
   the shop of Shiba Supply Co., all three names made up. Its address is
   under `.example`, a name reserved for examples, so it names no real site;
   it gives no icon.
-- It asks for Ethereum Sepolia only, for exactly the methods Scout uses
-  (`eth_signTypedData_v4`, `wallet_sendCalls`, `wallet_getCallsStatus`) and
-  `wallet_getCapabilities`, which it sends once after the connection is
-  made, and for no events. The app offers `wallet_sendCalls`,
+- It asks for Ethereum Sepolia only, for no events, and for no more methods
+  than the run uses (slice p32-6g; `requestedMethodsFor` in
+  agent/walletconnect-wallet.mjs). A run that includes Path 1 asks for the
+  methods Scout uses (`eth_signTypedData_v4`, `wallet_sendCalls`,
+  `wallet_getCallsStatus`) and `wallet_getCapabilities`, which it sends once
+  after the connection is made; the phone's "Connection request" sheet
+  lists those four under "Requested methods". A run by Path 2 alone with
+  the smart account (`--path 2`) asks only for `eth_signTypedData_v4` and
+  `wallet_getCapabilities`, and the phone lists those two; Path 2 never
+  sends `wallet_sendCalls` or `wallet_getCallsStatus`. A run with the
+  regular account asks for `eth_signTypedData_v4` alone (see "Paying with
+  the regular account"). The app offers `wallet_sendCalls`,
   `wallet_getCallsStatus` and `wallet_getCapabilities` only on a connection
   made as the smart account, so the methods the app grants say which kind
-  of account the user chose. A connection made as the regular account is
+  of account the user chose: a connection made as the regular account
+  lacks `wallet_getCapabilities` in either case. A connection made as the regular account is
   refused and ended, with a sentence telling the presenter what to choose
   (unless the run pays with the regular account, `--payer regular`; see
   "Paying with the regular account").
@@ -825,11 +834,11 @@ written here.
 
 ### What the phone shows for each request
 
-| Request | When | What the app shows (seen on the emulator; with the app's "Personal-agent demonstration" switch on, the Path 1 approval is shown as the purchase card and the payment sheet says whether it matches) |
+| Request | When | What the app shows (read from app/src for both states of the app's switch "Personal-agent demonstration", Settings, Developer, which the run cannot see; the run prints these as its `[phone]` lines) |
 |---|---|---|
 | `wallet_getCapabilities` | once, after the connection | nothing: the app answers it by itself |
-| `eth_signTypedData_v4` | Path 1, the approval | the "Sign typed data" sheet with Bark & Mortar's exact terms as typed data; "Sign" or "Reject" |
-| `wallet_sendCalls` | Path 1, the payment | the "Batch request (1 call)" sheet: one transfer of test USDC to the payee, with the fee; "Approve & send batch" or "Reject" |
+| `eth_signTypedData_v4` | Path 1, the approval | the "Sign typed data" sheet. With the switch on (test networks only), its card is "Purchase approval (personal agent, demonstration)" with Bark & Mortar's terms as rows (item, quantity, price, token contract, payee, "Approval valid until", order id) and the sentence "Signing approves this purchase on these terms. It does not pay. …"; with the switch off, the generic card "Typed data: PersonalAgentApproval", whose rows are the message's fields. "Sign" or "Reject". Scout then hands the approval in by repeating `POST /orders` with the same body and the approval in the `Poppy-Approval` header, and says so in a `[body]` line |
+| `wallet_sendCalls` | Path 1, the payment | the "Batch request (1 call)" sheet: one transfer of test USDC to the payee, with the fee. With the switch on, directly under the account rows: "This payment matches the purchase you approved on this connection: <item>, <amount> to <payee>." (a warning in its place says how the payment differs, or that it was already paid); with the switch off, no such line. "Approve & send batch" or "Reject" |
 | `wallet_getCallsStatus` | Path 1, every 3 seconds until the payment is included (at most 3 minutes) | nothing: the app answers it by itself |
 | `eth_signTypedData_v4` | Path 2, the authorisation | the "Sign typed data" sheet, summarised as "Token transfer authorization (ERC-3009)" with the warning that the signature moves tokens; "Sign" or "Reject" |
 
@@ -845,7 +854,7 @@ written here.
 | The user taps "Reject" on the connection | `Not completed: The wallet declined the connection: …` with the app's sentence |
 | The connection was made as the regular account | `Not completed: The wallet connected Scout to its regular account (…), but this demonstration needs the smart account. Scout has ended that connection. Run again, paste the new link, and … tap "Smart account (Kernel v3.3 (ERC-7579))" before "Approve connection".` |
 | The app is on another network | a sentence naming the network; the connection is ended |
-| Another account than `--account` | `Not completed: The wallet connected the account <address>, but this run expects <--account> (the --account option), the smart account it pays with.` and then the cause the connection shows: when it lacks `wallet_sendCalls`, `wallet_getCallsStatus` and `wallet_getCapabilities`, that it was made as the regular account, "Regular account (EOA)" (the default) having been left chosen under "Connect as", with what to tap; otherwise that another account was active on the phone. The connection is ended. (With `--payer regular`, see that section's table.) |
+| Another account than `--account` | `Not completed: The wallet connected the account <address>, but this run expects <--account> (the --account option), the smart account it pays with.` and then the cause the connection shows: when it lacks the smart-account methods the run asked for (`wallet_sendCalls`, `wallet_getCallsStatus` and `wallet_getCapabilities` with Path 1; `wallet_getCapabilities` alone with Path 2 only), that it was made as the regular account, "Regular account (EOA)" (the default) having been left chosen under "Connect as", with what to tap; otherwise that another account was active on the phone. The connection is ended. (With `--payer regular`, see that section's table.) |
 | The user taps "Reject" on a card | the order stops with the app's own sentence, as the brain reads it |
 | Nobody answers a card within 5 minutes | `The wallet did not answer … within 5 minutes. The request may still be showing on the phone: decline it there. The program does not send it again.` (the sentences that reach the brain call the program "the program", as every sentence of the body does) |
 | The relay connection drops for more than 30 seconds while a card waits | `The connection to WalletConnect's relay dropped and did not come back within 30 seconds. …` |

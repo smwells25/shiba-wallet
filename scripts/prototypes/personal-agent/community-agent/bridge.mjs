@@ -42,10 +42,13 @@
 // wallet_getCallsStatus until it is included.
 //
 // The wallet is any implementation of the wallet seam (agent/wallet-seam.mjs):
-// in this slice the stand-in wallet; in a run with the real wallet, Scout's
-// WalletConnect seam (agent/walletconnect-wallet.mjs). Every request handed to
-// the wallet is recorded by scenario and purpose, for the comparison with
-// Scout; a refused request is recorded nowhere but in the refusals.
+// in the offline run the stand-in wallet; in the real mode (real-run.mjs, slice
+// p32-6g), Scout's WalletConnect seam (agent/walletconnect-wallet.mjs). Every
+// request handed to the wallet is recorded by scenario and purpose, for the
+// comparison with Scout; a refused request is recorded nowhere but in the
+// refusals. Every payment the wallet reported included is recorded in
+// `payments` with the engine's reading of its operation, for the real mode's
+// own reading of the transaction (slice p32-6g).
 
 import http from 'node:http';
 import { AgentPaymentRefusal, createPersonalAgentProtocol, parsePersonalAgentApprovalRequired } from '../../../../demo/agent-purchase/engine.mjs';
@@ -130,6 +133,8 @@ export function createWalletInterface({ wallet, chainId = 11155111n, clock, purc
   /** operation id + revision -> 'approved' | 'paid' */
   const operations = new Map();
   const refusals = [];
+  /** Every payment the wallet reported included: { scenario, operationId, revision, op, payer, transaction }. */
+  const payments = [];
 
   async function payer() {
     const accounts = await wallet.accounts();
@@ -170,7 +175,7 @@ export function createWalletInterface({ wallet, chainId = 11155111n, clock, purc
     askedInAll += 1;
     (records[scenario] ??= {})[purpose] ??= [];
     records[scenario][purpose].push(recordOf(request));
-    return { request, context, key };
+    return { request, context, key, op };
   }
 
   function refused(scenario, purpose, error) {
@@ -183,6 +188,7 @@ export function createWalletInterface({ wallet, chainId = 11155111n, clock, purc
   return {
     records,
     refusals,
+    payments,
     asked: () => askedInAll,
     /** The approval: { ok: true, headers } with the Poppy-Approval header, or { ok: false, refusal }. */
     async approve(scenario, answer) {
@@ -206,7 +212,7 @@ export function createWalletInterface({ wallet, chainId = 11155111n, clock, purc
       } catch (error) {
         return refused(scenario, 'pay', error);
       }
-      const { request, context, key } = prepared;
+      const { request, context, key, op } = prepared;
       const sent = await ask(request);
       if (!sent.ok) return { ok: false, refusal: `The wallet did not pay: ${sent.message}` };
       // From here a transaction may exist, so the operation is never paid through this interface again.
@@ -226,6 +232,7 @@ export function createWalletInterface({ wallet, chainId = 11155111n, clock, purc
       if (!status) return { ok: false, refusal: 'The payment was not included while the wrapper waited for it.' };
       const transaction = status.receipts?.[0]?.transactionHash;
       if (typeof transaction !== 'string') return { ok: false, refusal: 'The wallet reported the payment without its transaction.' };
+      payments.push({ scenario, operationId: op.operationId, revision: op.revision, op, payer: context.payer, transaction });
       return { ok: true, status: status.status, json: module.handBack(answer, request, transaction, context).json };
     },
   };

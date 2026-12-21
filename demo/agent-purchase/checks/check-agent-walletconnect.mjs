@@ -55,15 +55,19 @@ import {
   SCOUT_METADATA,
   SEPOLIA,
   SESSION_PROPOSAL,
+  REGULAR_ACCOUNT_METHODS,
   SMART_ACCOUNT_CHOICE,
+  SMART_PATH2_METHODS,
   STATUS_POLLS,
   TIME_LIMITS,
   capabilitiesSaySmartAccount,
   checkSession,
   connectWalletConnectWallet,
+  proposalFor,
+  requestedMethodsFor,
 } from '../agent/walletconnect-wallet.mjs';
 import { prepareStateFolder, readAppProjectId, resolveProjectId } from '../agent/walletconnect-options.mjs';
-import { isExecutionRevertError } from '../engine.mjs';
+import { PERSONAL_AGENT_APPROVAL_PRIMARY_TYPE, isExecutionRevertError } from '../engine.mjs';
 import { NOT_SUBMITTED_SENTENCE, createNoSettlement } from '../shop/no-settlement.mjs';
 import { READ_METHODS, createReadOnlyNode, parseNodeAddress } from '../shop/sepolia-node.mjs';
 import { createStandInModelService, lastOrderId, reply, text, toolUse, usage } from '../stand-ins/model-service.mjs';
@@ -71,16 +75,19 @@ import { createStandInWalletConnectClient } from '../stand-ins/walletconnect-cli
 import { STAND_IN_PAYEE, createStandInWorld, manualClock } from '../stand-ins/world.mjs';
 import { SEPOLIA_TEST_USDC } from '../stand-ins/chain.mjs';
 import { addUsage, noUsage, usageText } from '../task.mjs';
-import { HAND_IN_WAIT, runWithWalletConnect } from '../walletconnect-run.mjs';
+import { HAND_IN_WAIT, PATH1_APPROVAL_HINT, PATH1_PAYMENT_HINT, phoneHint, runWithWalletConnect } from '../walletconnect-run.mjs';
 import { createCounter } from './harness.mjs';
 import {
   WC_SMART_ACCOUNT_METHODS,
   WC_SUPPORTED_METHODS,
   decideGetCapabilities,
   decideProposal,
+  describeProposal,
   parseWcRequest,
   smartAccountMethodsFor,
 } from '../../../app/src/wallet/walletconnect.ts';
+import { APPROVAL_CARD_DOES_NOT_PAY, APPROVAL_CARD_TITLE } from '../../../app/src/demo/agent-purchase/approval-card.ts';
+import { paymentLineMatches } from '../../../app/src/demo/agent-purchase/payment-line.ts';
 
 const { check, section, finish } = createCounter('check-agent-walletconnect');
 const FOLDER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -256,6 +263,138 @@ try {
   }
 
   // -------------------------------------------------------------------------
+  section('A connection asks for no more than the run uses (slice p32-6g, from pass p32-5e\'s finding 4)');
+  {
+    // What the phone lists under "Requested methods": the app's describeProposal
+    // (app/src/wallet/walletconnect.ts), the union of the required and optional
+    // methods as asked, read by ProposalBody in WcApprovalSheet.tsx.
+    const listed = (proposal) => describeProposal({ id: 1, params: { proposer: { metadata: SCOUT_METADATA }, requiredNamespaces: {}, ...proposal } }).methods;
+    const four = ['eth_signTypedData_v4', 'wallet_sendCalls', 'wallet_getCallsStatus', 'wallet_getCapabilities'];
+    check(
+      'requestedMethodsFor: the smart account with Path 1 among the paths asks for the four methods, as before',
+      same(requestedMethodsFor('smart', [1, 2]), four) && same(requestedMethodsFor('smart', [1]), four) && same(requestedMethodsFor(), four) && proposalFor('smart', [1]) === SESSION_PROPOSAL && proposalFor('smart', [1, 2]) === SESSION_PROPOSAL,
+    );
+    check(
+      '  the smart account by Path 2 alone asks for eth_signTypedData_v4 and wallet_getCapabilities, and nothing else',
+      same(requestedMethodsFor('smart', [2]), ['eth_signTypedData_v4', 'wallet_getCapabilities']) && same(SMART_PATH2_METHODS, ['eth_signTypedData_v4', 'wallet_getCapabilities']),
+      JSON.stringify(requestedMethodsFor('smart', [2])),
+    );
+    check('  the regular account (Path 2 only) asks for eth_signTypedData_v4 alone, as before', same(requestedMethodsFor('regular', [2]), ['eth_signTypedData_v4']) && requestedMethodsFor('regular', [2]) === REGULAR_ACCOUNT_METHODS);
+    let malformed = 0;
+    for (const bad of [[], [3], [1, 3], 'both', null, [0]]) {
+      try {
+        requestedMethodsFor('smart', bad);
+      } catch (error) {
+        if (/The paths are a non-empty list of 1 and 2/.test(error.message)) malformed += 1;
+      }
+    }
+    check('  a list of paths that is empty or names another path is refused', malformed === 6, String(malformed));
+    const path2 = proposalFor('smart', [2]);
+    check(
+      '  the Path 2 proposal is the four-method one with only the methods changed (Ethereum Sepolia only, no events, nothing required)',
+      same(path2, { optionalNamespaces: { eip155: { chains: [SEPOLIA], methods: ['eth_signTypedData_v4', 'wallet_getCapabilities'], events: [] } } }),
+      JSON.stringify(path2),
+    );
+    check(
+      'what the phone lists under "Requested methods" (the app\'s describeProposal): four methods for a run with Path 1, two for the smart account by Path 2, one for the regular account',
+      same(listed(proposalFor('smart', [1, 2])), four) &&
+        same(listed(proposalFor('smart', [1])), four) &&
+        same(listed(proposalFor('smart', [2])), ['eth_signTypedData_v4', 'wallet_getCapabilities']) &&
+        same(listed(proposalFor('regular', [2])), ['eth_signTypedData_v4']),
+    );
+    const smart = '0x' + 'aa'.repeat(20);
+    const owner = '0x' + 'bb'.repeat(20);
+    const asSmart = decideProposal({ requiredNamespaces: {}, ...path2 }, smart, SEPOLIA, smartAccountMethodsFor('kernel-v3.3'));
+    check(
+      "the app's decideProposal grants the Path 2 proposal, as the smart account, exactly the two methods; the session passes checkSession for Path 2",
+      asSmart.ok && same(sorted(asSmart.namespaces.eip155.methods), ['eth_signTypedData_v4', 'wallet_getCapabilities']) && checkSession({ namespaces: asSmart.namespaces, expiry: 2e9 }, { nowSeconds: 1e9, paths: [2] }).ok,
+      JSON.stringify(asSmart),
+    );
+    check(
+      '  but not checkSession for a run with Path 1 (wallet_sendCalls and wallet_getCallsStatus are missing)',
+      !checkSession({ namespaces: asSmart.namespaces, expiry: 2e9 }, { nowSeconds: 1e9, paths: [1, 2] }).ok,
+    );
+    const asRegular = decideProposal({ requiredNamespaces: {}, ...path2 }, owner, SEPOLIA, WC_SUPPORTED_METHODS);
+    const regularChecked = checkSession({ namespaces: asRegular.namespaces, expiry: 2e9 }, { nowSeconds: 1e9, paths: [2] });
+    check(
+      "  as the regular account the app grants eth_signTypedData_v4 alone, which a smart Path 2 run still reads as a regular-account connection",
+      asRegular.ok && same(asRegular.namespaces.eip155.methods, ['eth_signTypedData_v4']) && !regularChecked.ok && regularChecked.regular === true,
+      JSON.stringify(regularChecked),
+    );
+    for (const [what, paths, expected, requests] of [
+      ['the smart account by Path 2 alone', [2], ['eth_signTypedData_v4', 'wallet_getCapabilities'], ['wallet_getCapabilities']],
+      ['the smart account by Path 1 alone', [1], four, ['wallet_getCapabilities']],
+      ['the smart account by both paths (the default)', undefined, four, ['wallet_getCapabilities']],
+    ]) {
+      const w = await world();
+      const { client } = clientFor(w);
+      const { outcome } = await connect(w, client, paths ? { paths } : {});
+      check(
+        `with the stand-in client and the app's decisions, ${what}: the proposal handed to the client asks for ${expected.join(', ')}; the connection is made and confirmed by wallet_getCapabilities`,
+        outcome.ok && client.log.proposals.length === 1 && same(client.log.proposals[0].optionalNamespaces.eip155.methods, expected) && same(client.log.requests.map((r) => r.method), requests) && same(listed(client.log.proposals[0]), expected),
+        JSON.stringify(client.log.proposals),
+      );
+      if (outcome.ok) await outcome.wallet.end();
+    }
+    {
+      const w = await world();
+      const { client } = clientFor(w, { approve: 'regular' });
+      const { outcome } = await connect(w, client, { paths: [2] });
+      check(
+        '  the smart account by Path 2, and the phone connects as the regular account: refused as a regular-account connection, nothing asked of the wallet',
+        !outcome.ok && /needs the smart account/.test(outcome.reason) && client.log.requests.length === 0 && client.log.disconnects.length === 1,
+        outcome.reason,
+      );
+    }
+    {
+      const w = await world();
+      const { client } = clientFor(w);
+      let refused = null;
+      try {
+        await connect(w, client, { paths: [] });
+      } catch (error) {
+        refused = error.message;
+      }
+      check('  connectWalletConnectWallet refuses an empty list of paths before anything is sent', /non-empty list of 1 and 2/.test(refused ?? '') && client.log.proposals.length === 0, refused);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  section("The phone's lines for Path 1, for both states of the app's switch (slice p32-6g, from pass p32-1h's finding 3)");
+  {
+    const approval = phoneHint('eth_signTypedData_v4', 1);
+    const payment = phoneHint('wallet_sendCalls', 1);
+    check('phoneHint gives the two Path 1 lines', approval === PATH1_APPROVAL_HINT && payment === PATH1_PAYMENT_HINT);
+    check(
+      "the approval line names the purchase card the app shows with the switch on, by the app's own title and explanation (approval-card.ts)",
+      approval.includes(`"${APPROVAL_CARD_TITLE}"`) && approval.includes(`"${APPROVAL_CARD_DOES_NOT_PAY.split(' It does not pay.')[0]} It does not pay. ..."`) && approval.includes('switch "Personal-agent demonstration" on'),
+      approval,
+    );
+    check(
+      "  and the generic card with the switch off, by the title the app's generic summary gives the engine's primary type",
+      approval.includes(`"Typed data: ${PERSONAL_AGENT_APPROVAL_PRIMARY_TYPE}"`) && approval.includes('with the switch off'),
+      approval,
+    );
+    check(
+      "  it no longer says that the terms are shown \"as typed data\" in every case",
+      !approval.includes('exact terms (item, amount, payee, expiry) as typed data'),
+    );
+    const stem = paymentLineMatches('<item>, <amount> to <payee>');
+    check(
+      "the payment line quotes the app's matching line (payment-line.ts paymentLineMatches) for the switch on, and says there is none with the switch off",
+      payment.includes(`"${stem}"`) && payment.includes('with the switch off there is no such line') && payment.includes('"Batch request (1 call)"') && payment.includes('"Approve & send batch"'),
+      payment,
+    );
+    // Where the line is drawn: SendCallsAnnotations right after the account rows of the batch sheet.
+    const sheet = fs.readFileSync(path.join(ROOT, 'app/src/components/WcApprovalSheet.tsx'), 'utf8');
+    const body = sheet.slice(sheet.indexOf('function SmartAccountTxBody('));
+    check(
+      '  "directly under the account rows": in the batch sheet the annotations follow the "Sending smart account" and "Owner (signs)" rows, before the batch text',
+      body.indexOf('label="Sending smart account"') > 0 && body.indexOf('<SendCallsAnnotations') > body.indexOf('label="Owner (signs)"') && body.indexOf("wc.batch.askedOne") > body.indexOf('<SendCallsAnnotations'),
+    );
+  }
+
+  // -------------------------------------------------------------------------
   section('A whole purchase through WalletConnect, with the stand-in wallet');
   {
     // Path 1 and Path 2 as a run with the real wallet makes them: the shop
@@ -306,6 +445,16 @@ try {
     check(
       'the run tells the presenter what the phone shows before each request the user must answer',
       lines.filter((l) => l.startsWith('      [phone] ')).length === 3 && lines.some((l) => l.includes('"Batch request (1 call)"')) && lines.some((l) => l.includes('Token transfer authorization (ERC-3009)')),
+    );
+    check(
+      '  for Path 1, the approval line and the payment line of slice p32-6g, each before its request',
+      lines.includes(`      [phone] ${PATH1_APPROVAL_HINT}`) && lines.includes(`      [phone] ${PATH1_PAYMENT_HINT}`) && lines.indexOf(`      [phone] ${PATH1_APPROVAL_HINT}`) < lines.indexOf(`      [phone] ${PATH1_PAYMENT_HINT}`),
+    );
+    check(
+      '  and the body says that the approval is handed in by POST /orders again with the Poppy-Approval header, before the payment is asked for',
+      lines.some((l) => l.includes('Handing the approval in: POST /orders again, with the same body and the approval in the Poppy-Approval header')) &&
+        lines.findIndex((l) => l.includes('Handing the approval in:')) < lines.indexOf(`      [phone] ${PATH1_PAYMENT_HINT}`),
+      lines.filter((l) => /Handing|\[phone\]/.test(l)).join('\n'),
     );
     check('the session was ended at the end of the run: one disconnect, the relay connection closed, every listener removed', client.log.disconnects.length === 1 && client.log.transportClosed >= 1 && client.listenerCount() === 0, JSON.stringify(client.log));
 
@@ -1088,7 +1237,7 @@ try {
     const checksImporting = files
       .filter((f) => f.includes(`${path.sep}checks${path.sep}`) && /(from|import\()\s*['"][^'"]*agent\/walletconnect-client\.mjs['"]/.test(fs.readFileSync(f, 'utf8')))
       .map((f) => path.relative(FOLDER, f));
-    check('  no check imports it', checksImporting.length === 0, checksImporting.join(', '));
+    check("  no check of the demonstration imports it (outside it, the community agent's check imports it for signClientOptions, which loads nothing)", checksImporting.length === 0, checksImporting.join(', '));
     check('  the library\'s client is made with telemetry off and its logger silent', /telemetryEnabled: false/.test(loader) && /logger: 'silent'/.test(loader) && !/relayUrl:/.test(loader));
     const appId = readAppProjectId();
     const relayHost = ['relay', 'walletconnect', 'org'].join('.');

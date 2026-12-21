@@ -14,16 +14,25 @@
 // import. The run with the agent is run.mjs, which needs the clone and is not
 // part of `npm test`.
 //
+// Slice p32-6g added the real mode's own parts (real-options.mjs, real-run.mjs,
+// stand-in-node.mjs, and the wallet poster of shim.mjs): the options, the
+// banner and the dry run (in a child process that counts every connection
+// and every process and records every module it loads), the name the
+// connection gives itself, the waits, the run's own reading of the payment
+// with its negative controls, and the pairing display. The real mode's whole
+// path, with the agent, runs offline in run.mjs's part B.
+//
 // Usage: node scripts/prototypes/personal-agent/community-agent/check-community-agent.mjs
 // It prints one line per check and ends with "N passed, M failed".
 
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createCounter } from '../../../../demo/agent-purchase/checks/harness.mjs';
 import { createStandInWorld, manualClock } from '../../../../demo/agent-purchase/stand-ins/world.mjs';
 import { labelAddress } from '../../../../demo/agent-purchase/stand-ins/chain.mjs';
@@ -33,7 +42,15 @@ import { REFUSED_BODY_WAIT_MS, createWalletInterface, purchaseMismatch, purchase
 import { PINNED_COMMIT, checkClone, compareWalletRequests, recordOf } from './compare.mjs';
 import { discoveryDocument, openApiDocument } from './documents.mjs';
 import { communityAgentProfile, networkOfProfile } from './profile.mjs';
-import { DISCOVERY_PATH, OPENAPI_PATH, createShopFetch } from './shim.mjs';
+import { DISCOVERY_PATH, OPENAPI_PATH, createShopFetch, postToWalletInterface } from './shim.mjs';
+import { SCOUT_METADATA, STATUS_POLLS, TIME_LIMITS } from '../../../../demo/agent-purchase/agent/walletconnect-wallet.mjs';
+import { visible, visiblePrinter } from './sandbox-kit.mjs';
+import { signClientOptions } from '../../../../demo/agent-purchase/agent/walletconnect-client.mjs';
+import { HAND_IN_WAIT } from '../../../../demo/agent-purchase/walletconnect-run.mjs';
+import { NODE_TIMEOUT_MS } from '../../../../demo/agent-purchase/shop/sepolia-node.mjs';
+import { createStandInWalletConnectClient } from '../../../../demo/agent-purchase/stand-ins/walletconnect-client.mjs';
+import { COMMUNITY_AGENT_METADATA, REAL_LIMITS, REQUIRED, bannerLines, checkRealOptions, mainCheckoutOf, parseRealArguments } from './real-options.mjs';
+import { DRIVER_MARGIN_MS, PAIRING_NOT_KEPT, REAL_WAITS, WAIT_MARGIN_MS, ownReading, pairingDisplay, pairingLines, realWaits } from './real-run.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const t = createCounter('check-community-agent');
@@ -531,7 +548,16 @@ for (const file of ['driver.mjs', 'shim.mjs', 'probe.mjs']) {
 const driverSource = fs.readFileSync(path.join(HERE, 'driver.mjs'), 'utf8');
 t.check('the driver turns the global fetch off before it loads the agent', driverSource.indexOf('globalThis.fetch = async') > 0 && driverSource.indexOf('globalThis.fetch = async') < driverSource.indexOf("path.join(plan.cloneDir, 'src', 'agent.ts')"));
 t.check('the driver loads only src/agent.ts and src/operations.ts of the clone, by absolute path from the plan', (driverSource.match(/path\.join\(plan\.cloneDir, 'src', '[a-z]+\.ts'\)/g) ?? []).join() === "path.join(plan.cloneDir, 'src', 'agent.ts'),path.join(plan.cloneDir, 'src', 'operations.ts')");
-t.check('the driver reaches the wallet interface with the platform fetch, never through the agent', /async function wallet\([\s\S]*?await realFetch\(`\$\{plan\.walletOrigin\}/.test(driverSource));
+t.check(
+  "the driver reaches the wallet interface with node:http (shim.mjs's postToWalletInterface, with the plan's wait for each purpose), never through the agent and never with fetch (slice p32-6g)",
+  /async function wallet\([\s\S]*?await postToWalletInterface\(plan\.walletOrigin, purpose, \{ scenario, answer \}, plan\.walletWaitMs\?\.\[purpose\]\)/.test(driverSource) &&
+    !/realFetch\(`\$\{plan\.walletOrigin\}/.test(driverSource) &&
+    /const realFetch = globalThis\.fetch;\nlet globalFetchCalls = 0;/.test(driverSource),
+);
+t.check(
+  "the driver hands the payment in again while the shop answers 409 with the order still approved, at most the plan's handInWait.attempts in all (slice p32-6g)",
+  /for \(let attempt = 2; attempt <= wait\.attempts && paid\.status === 409 && paid\.body\?\.state === 'approved'; attempt \+= 1\)/.test(driverSource) && driverSource.includes("emit('hand-in-again'"),
+);
 const runSource = fs.readFileSync(path.join(HERE, 'run.mjs'), 'utf8');
 const runScenarios = JSON.parse((/const SCENARIOS = (\[[^\]]+\])/.exec(runSource)?.[1] ?? '[]').replaceAll("'", '"'));
 const driverScenarios = [...driverSource.matchAll(/^ {2}(?:async )?'?([a-z-]+)'?(?:\(session\)|\(\)|: \(\) =>)/gm)].map((m) => m[1]);
@@ -540,6 +566,348 @@ t.check('the runner checks the clone before it starts anything, and stops when i
 t.check('the runner reads the clone again after the driver ended, and checks that the reading is from after it', /const driverEndedAt = process\.hrtime\.bigint\(\);/.test(runSource) && runSource.indexOf('const driverEndedAt') < runSource.indexOf('const afterClone = checkClone(CLONE);') && runSource.includes('afterClone.readAt > driverEndedAt'));
 t.check('the runner starts the driver only after the probe held', runSource.indexOf("sandboxed('probe'") < runSource.indexOf("sandboxed('driver'") && /if \(!probeOk\) \{[\s\S]*?process\.exit\(\);/.test(runSource));
 t.check('the files the runner copies into the run folder exist', ['driver.mjs', 'shim.mjs', 'probe.mjs'].every((f) => fs.existsSync(path.join(HERE, f))) && runSource.includes("const SANDBOXED_FILES = ['driver.mjs', 'shim.mjs', 'probe.mjs'];"));
+
+// ---------------------------------------------------------------------------
+t.section("The wallet poster (shim.mjs, postToWalletInterface): node:http, one deadline of its own (slice p32-6g)");
+// ---------------------------------------------------------------------------
+
+{
+  // A server with http.Server's own limits made short (requestTimeout and the check of them), to show that they do not end
+  // a request that has fully arrived while the answer takes longer; and that the poster's own deadline does end it.
+  const seen = [];
+  const slow = http.createServer({ requestTimeout: 1000, headersTimeout: 1000, connectionsCheckingInterval: 100 }, (req, res) => {
+    seen.push({ host: req.headers.host ?? null, origin: req.headers.origin ?? null, url: req.url, method: req.method });
+    req.resume();
+    req.on('end', () => setTimeout(() => res.end(JSON.stringify({ ok: true, late: true })), Number(req.url === '/approve' ? 1500 : 3000)));
+  });
+  await new Promise((resolve) => slow.listen(0, '127.0.0.1', resolve));
+  const origin = `http://127.0.0.1:${slow.address().port}`;
+  const started = Date.now();
+  const late = await postToWalletInterface(origin, 'approve', { scenario: 'x' }, 10_000);
+  const tookMs = Date.now() - started;
+  t.check('an answer that comes 1.5 seconds after the whole request, past the server\'s requestTimeout of 1 second, still arrives', late.status === 200 && JSON.parse(late.text).late === true && tookMs >= 1400, `${tookMs} ms`);
+  t.check('  the request carried Host 127.0.0.1:<port> and no Origin, as the wallet interface\'s rule needs', seen[0]?.host === `127.0.0.1:${slow.address().port}` && seen[0].origin === null && seen[0].method === 'POST' && seen[0].url === '/approve');
+  const cut = await rejects(postToWalletInterface(origin, 'pay', { scenario: 'x' }, 400));
+  t.check("the poster's own deadline ends a request whose answer takes longer, with its sentence", cut === 'the wallet interface did not answer the pay request within 0.4 seconds', cut);
+  t.check('  a request without a wait is refused before anything is sent', (await rejects(postToWalletInterface(origin, 'pay', {}, undefined))) === "no wait is given for the wallet interface's pay" && seen.length === 2);
+  slow.closeAllConnections();
+  await new Promise((resolve) => slow.close(resolve));
+}
+
+// ---------------------------------------------------------------------------
+t.section('The real mode: its waits and bounds (real-run.mjs, real-options.mjs)');
+// ---------------------------------------------------------------------------
+
+t.check('the bounds of the real mode: one approval, one payment, two requests in all', JSON.stringify(REAL_LIMITS) === JSON.stringify({ approvalsPerScenario: 1, paymentsPerScenario: 1, total: 2 }));
+t.check(
+  '  runRealMode hands exactly those bounds, and the statement, to the wallet interface',
+  /createWalletInterface\(\{ wallet: deferredWallet, clock, purchase: statement, limits: REAL_LIMITS, statusPolls \}\)/.test(fs.readFileSync(path.join(HERE, 'real-run.mjs'), 'utf8')),
+);
+t.check(
+  "the waits are made from Scout's limits, reused (TIME_LIMITS, STATUS_POLLS, HAND_IN_WAIT, NODE_TIMEOUT_MS)",
+  TIME_LIMITS.userRequestMs === 300_000 && TIME_LIMITS.readRequestMs === 60_000 && STATUS_POLLS.attempts === 60 && STATUS_POLLS.intervalMs === 3_000 && HAND_IN_WAIT.attempts === 10 && HAND_IN_WAIT.intervalMs === 3_000 && NODE_TIMEOUT_MS === 30_000,
+);
+t.check(
+  '  the approval: the wallet seam\'s limit for a request the user answers, plus one minute (6 minutes)',
+  REAL_WAITS.walletApproveMs === TIME_LIMITS.userRequestMs + WAIT_MARGIN_MS && REAL_WAITS.walletApproveMs === 360_000,
+  String(REAL_WAITS.walletApproveMs),
+);
+t.check(
+  '  the payment: that limit, then every status request at its own limit and interval, plus one minute (69 minutes, the worst case)',
+  REAL_WAITS.walletPayMs === TIME_LIMITS.userRequestMs + STATUS_POLLS.attempts * (TIME_LIMITS.readRequestMs + STATUS_POLLS.intervalMs) + WAIT_MARGIN_MS && REAL_WAITS.walletPayMs === 4_140_000,
+  String(REAL_WAITS.walletPayMs),
+);
+t.check(
+  "  the hand-in: Scout's HAND_IN_WAIT; the driver in all: both waits, every hand-in with the node's limit, and five minutes (85.5 minutes)",
+  JSON.stringify(REAL_WAITS.handInWait) === JSON.stringify(HAND_IN_WAIT) && REAL_WAITS.driverMs === 360_000 + 4_140_000 + 10 * (3_000 + 30_000) + DRIVER_MARGIN_MS && REAL_WAITS.driverMs === 5_130_000,
+  String(REAL_WAITS.driverMs),
+);
+t.check(
+  "  each wait outlasts the 300 seconds after which Node's fetch would give up waiting for an answer's headers",
+  REAL_WAITS.walletApproveMs > 300_000 && REAL_WAITS.walletPayMs > 300_000,
+);
+const shortWaits = realWaits({ limits: { userRequestMs: 1000, readRequestMs: 100 }, statusPolls: { attempts: 2, intervalMs: 10 }, handInWait: { attempts: 3, intervalMs: 5 }, nodeTimeoutMs: 50, margin: 7, driverMargin: 11 });
+t.check('realWaits follows its inputs (the offline run passes shorter ones)', shortWaits.walletApproveMs === 1007 && shortWaits.walletPayMs === 1000 + 2 * 110 + 7 && shortWaits.driverMs === 1007 + 1227 + 3 * 55 + 11, JSON.stringify(shortWaits));
+
+// ---------------------------------------------------------------------------
+t.section("The connection's name (COMMUNITY_AGENT_METADATA) and WalletConnect's client options");
+// ---------------------------------------------------------------------------
+
+t.check('the name, description, address and no icon, nothing else', JSON.stringify(Object.keys(COMMUNITY_AGENT_METADATA)) === JSON.stringify(['name', 'description', 'url', 'icons']) && COMMUNITY_AGENT_METADATA.icons.length === 0);
+t.check('  the name says what it is: the Personal Agent Protocol\'s community agent, a demonstration, and not Scout', COMMUNITY_AGENT_METADATA.name === 'Community agent (Personal Agent Protocol, demonstration)' && !/Scout/.test(COMMUNITY_AGENT_METADATA.name + COMMUNITY_AGENT_METADATA.description));
+t.check(
+  '  the description says it is the protocol\'s community agent run by this project\'s wrapper on a test network, and that the name is what the app says about itself',
+  /test network/.test(COMMUNITY_AGENT_METADATA.description) && /community agent/.test(COMMUNITY_AGENT_METADATA.description) && /wrapper/.test(COMMUNITY_AGENT_METADATA.description) && /this name is what the app says about itself/.test(COMMUNITY_AGENT_METADATA.description),
+);
+const agentHost = new URL(COMMUNITY_AGENT_METADATA.url).host;
+t.check('  its address is under .example (RFC 2606) and differs from Scout\'s', COMMUNITY_AGENT_METADATA.url.startsWith('https://') && agentHost.endsWith('.example') && COMMUNITY_AGENT_METADATA.url !== SCOUT_METADATA.url, agentHost);
+const wcOptions = signClientOptions({ projectId: '0'.repeat(32), metadata: COMMUNITY_AGENT_METADATA });
+t.check(
+  "signClientOptions hands WalletConnect's client the community agent's metadata, telemetry off, the logger silent, no relay address and no folder",
+  JSON.stringify(wcOptions.metadata) === JSON.stringify({ name: COMMUNITY_AGENT_METADATA.name, description: COMMUNITY_AGENT_METADATA.description, url: COMMUNITY_AGENT_METADATA.url, icons: [] }) && wcOptions.telemetryEnabled === false && wcOptions.logger === 'silent' && !('relayUrl' in wcOptions) && !('storageOptions' in wcOptions),
+);
+t.check("  without a name it gives Scout's, as before (Scout's runs are unchanged)", JSON.stringify(signClientOptions({ projectId: '0'.repeat(32) }).metadata) === JSON.stringify({ name: SCOUT_METADATA.name, description: SCOUT_METADATA.description, url: SCOUT_METADATA.url, icons: [] }));
+t.check("  importing that file for signClientOptions loaded none of WalletConnect's packages (CommonJS's module cache holds none)", !Object.keys(createRequire(import.meta.url).cache).some((f) => f.includes(`${path.sep}@walletconnect${path.sep}`)));
+t.check('  metadata without a name is refused', throws(() => signClientOptions({ projectId: '0'.repeat(32), metadata: { description: 'x', url: 'https://x.example' } })) === "The connecting app's metadata needs a name.");
+const namedClient = createStandInWalletConnectClient({ account: labelAddress('check: a smart account'), metadata: COMMUNITY_AGENT_METADATA });
+await namedClient.connect({ optionalNamespaces: {} });
+t.check("the stand-in client holds the metadata it is given and hands it with the proposal, as the library's connect does", namedClient.metadata.name === COMMUNITY_AGENT_METADATA.name && namedClient.log.proposers[0]?.name === COMMUNITY_AGENT_METADATA.name);
+{
+  // The app's purchase card and payment line, read at source: neither takes the dApp's name or address.
+  const appDemo = path.resolve(HERE, '../../../../app/src/demo/agent-purchase');
+  const sources = ['approval-card.ts', 'payment-line.ts', 'register.ts'].map((f) => fs.readFileSync(path.join(appDemo, f), 'utf8'));
+  t.check(
+    "the app's purchase card and payment line (approval-card.ts, payment-line.ts, register.ts) name no dApp metadata, name or address: what they show does not depend on what the connection calls itself",
+    sources.every((text) => !/metadata|dappName|dapp\.|proposer|\burl\b/i.test(text)),
+  );
+}
+
+// ---------------------------------------------------------------------------
+t.section("The wallet interface's record of payments, and the real mode's own reading of the payment (ownReading)");
+// ---------------------------------------------------------------------------
+
+{
+  const w = await freshWorld();
+  const made = makeInterface(w);
+  const offer2 = await startOrderAt(w);
+  const approval2 = await made.approve('purchase', offer2);
+  await handIn(w, '/orders', approval2.headers, ORDER);
+  const payment2 = await made.pay('purchase', offer2);
+  const paid2 = await handIn(w, '/orders/ord_0001', {}, JSON.stringify(payment2.json));
+  const [record] = made.payments;
+  t.check(
+    'the interface records the one payment it reported: the operation and its revision, the engine\'s reading of it, the payer and the transaction',
+    paid2.status === 200 && made.payments.length === 1 && record.scenario === 'purchase' && record.operationId === 'ord_0001' && record.revision === 'r1' && record.op.amount === BigInt(ITEM.price) && record.payer === w.wallet.account && record.transaction === payment2.json.transaction,
+  );
+  const statement = purchaseStatement(statementFor(w));
+  const base = { payments: made.payments, ledger: w.shop.orders(), transport: w.chain.transport, statement, expectedPayer: w.wallet.account };
+  const held = await ownReading(base);
+  t.check(
+    "the run's own reading holds: the order the shop accepted, the transaction the wallet reported, and the receipt read from the chain, judged by the engine's verifyPersonalAgentPayment",
+    held.valid && held.transaction === payment2.json.transaction.toLowerCase() && /^the shop accepted transaction 0x[0-9a-f]{64} for order ord_0001, and this run's own reading of its receipt from the node confirms it: block \d+, status success, a Transfer of exactly 250000 base units/.test(held.sentence),
+    held.sentence,
+  );
+  /** A transport that changes the receipt the chain gives. */
+  const receiptAs = (change) => async (method, params) => {
+    const answer = await w.chain.transport(method, params);
+    return method === 'eth_getTransactionReceipt' && answer ? change(structuredClone(answer)) : answer;
+  };
+  const otherTopic = `0x${'0'.repeat(24)}${labelAddress('check: another payee').slice(2).toLowerCase()}`;
+  const CONTROLS = [
+    ['the receipt names another payee', { transport: receiptAs((r) => ({ ...r, logs: r.logs.map((l) => (l.topics.length === 3 ? { ...l, topics: [l.topics[0], l.topics[1], otherTopic] } : l)) })) }, /fails the engine's verifyPersonalAgentPayment: The transaction holds no Transfer of exactly the amount, of the token, from the payer to the payee\.$/],
+    ['the receipt moves another amount', { transport: receiptAs((r) => ({ ...r, logs: r.logs.map((l) => (l.topics.length === 3 ? { ...l, data: `0x${(BigInt(ITEM.price) - 1n).toString(16).padStart(64, '0')}` } : l)) })) }, /The transaction holds no Transfer of exactly the amount/],
+    ['the Transfer comes from another contract', { transport: receiptAs((r) => ({ ...r, logs: r.logs.map((l) => ({ ...l, address: labelAddress('check: another token') })) })) }, /The transaction holds no Transfer of exactly the amount/],
+    ['the receipt shows a revert', { transport: receiptAs((r) => ({ ...r, status: '0x0' })) }, /does not show success \(status 0x0\)\.$/],
+    ['the node has no receipt', { transport: receiptAs(() => null) }, /the node has no receipt for 0x[0-9a-f]{64}\.$/],
+    ['the node answers with another transaction\'s receipt', { transport: receiptAs((r) => ({ ...r, transactionHash: `0x${'ab'.repeat(32)}` })) }, /the receipt of another transaction/],
+    ['the node cannot be asked', { transport: async () => Promise.reject(new Error('stand-in: the node timed out')) }, /could not be asked for the receipt of 0x[0-9a-f]{64} \(stand-in: the node timed out\)\.$/],
+    ['the shop accepted another transaction', { ledger: w.shop.orders().map((o) => ({ ...o, transaction: `0x${'cd'.repeat(32)}` })) }, /the shop accepted transaction 0x(cd){32}, but the wallet reported 0x[0-9a-f]{64}\.$/],
+    ['the shop shows two paid orders', { ledger: [...w.shop.orders(), { ...w.shop.orders()[0], order_id: 'ord_0099' }] }, /the shop's ledger shows 2 paid order\(s\)/],
+    ['the shop shows no paid order', { ledger: w.shop.orders().map((o) => ({ ...o, state: 'approved' })) }, /the shop's ledger shows 0 paid order\(s\)/],
+    ['the paid order is another one than the operation the wallet paid', { ledger: w.shop.orders().map((o) => ({ ...o, order_id: 'ord_0042' })) }, /the shop's paid order is ord_0042, but the wallet paid operation ord_0001/],
+    ['no payment was recorded', { payments: [] }, /the wallet interface recorded 0 payment\(s\)/],
+    ['two payments were recorded', { payments: [record, record] }, /the wallet interface recorded 2 payment\(s\)/],
+    ['the paid operation does not match what the run buys', { statement: purchaseStatement(statementFor(w, { payee: labelAddress('check: another payee') })) }, /the paid operation does not match what this run buys \(it names another payee\)/],
+    ['another payer was expected', { expectedPayer: labelAddress('check: another account') }, /The payer is not the account this order expects\.$/],
+  ];
+  for (const [what, change, expected] of CONTROLS) {
+    const verdict = await ownReading({ ...base, ...change });
+    t.check(`a negative control of the own reading, ${what}: it does not hold, and says why`, verdict.valid === false && verdict.sentence.startsWith("this run's own reading does NOT confirm the payment: ") && expected.test(verdict.sentence), verdict.sentence);
+  }
+  await w.close();
+}
+
+// ---------------------------------------------------------------------------
+t.section('The pairing display: the link on the console only');
+// ---------------------------------------------------------------------------
+
+{
+  const consoleLines = [];
+  const kept = [];
+  const link = `wc:${'0'.repeat(63)}1@2?relay-protocol=irn&symKey=${'ab'.repeat(32)}`;
+  await pairingDisplay({ toConsole: (l) => consoleLines.push(l), toLog: (l) => kept.push(l) })(link);
+  t.check('the link and the lines about the sheet go to the console, and the kept log gets the one line that says so, without the link', consoleLines.includes(link) && kept.length === 1 && kept[0] === PAIRING_NOT_KEPT && !kept.some((l) => l.includes(link)));
+  const lines = pairingLines(link);
+  t.check(
+    '  the lines name the agent and the methods the phone will list, and say to connect as the smart account',
+    lines.some((l) => l.includes(`names the dApp "${COMMUNITY_AGENT_METADATA.name}"`) && l.includes('eth_signTypedData_v4, wallet_sendCalls, wallet_getCallsStatus, wallet_getCapabilities')) && lines.some((l) => l === 'Under "Connect as", tap the smart account, then "Approve connection".'),
+  );
+}
+
+// ---------------------------------------------------------------------------
+t.section("The real mode's options, banner and dry run (real-options.mjs, real-run.mjs)");
+// ---------------------------------------------------------------------------
+
+const RTMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'p32-6g-check-')));
+try {
+  const PATH_MARK = 'path-that-stands-for-a-provider-key';
+  const runDir = path.join(RTMP, 'run');
+  fs.mkdirSync(runDir);
+  const nodeFile = path.join(RTMP, 'node-url.txt');
+  fs.writeFileSync(nodeFile, `https://sepolia.node.invalid/v1/${PATH_MARK}\n`);
+  const fakeClone = path.join(RTMP, 'clone');
+  fs.mkdirSync(path.join(fakeClone, 'src'), { recursive: true });
+  fs.mkdirSync(path.join(fakeClone, '.git'));
+  fs.writeFileSync(path.join(fakeClone, 'src', 'agent.ts'), '// not the agent: a file the dry run must not load\nthrow new Error("loaded");\n');
+  const TOKEN = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238';
+  const PAYEE = labelAddress('check: the payee');
+  const FAKE_PROJECT_ID = '0'.repeat(32);
+  const argv = ['--run-dir', runDir, '--node-url-file', nodeFile, '--token', TOKEN, '--payee', PAYEE, '--wc-project-id', FAKE_PROJECT_ID, '--clone', fakeClone];
+  const parsedR = parseRealArguments(argv);
+  t.check('the options are read', parsedR.ok && parsedR.options.account === null && parsedR.options.dryRun === false && parsedR.options.clone === fakeClone);
+  t.check('--dry-run takes no value', parseRealArguments([...argv, '--dry-run']).options?.dryRun === true);
+  t.check('an unknown option is refused (there is no option to send, settle or pay more)', /"--settle" is not an option/.test(parseRealArguments([...argv, '--settle']).reason ?? '') && /"--payer" is not an option/.test(parseRealArguments([...argv, '--payer', 'regular']).reason ?? ''));
+  t.check('an option given twice is refused', /--token is given twice/.test(parseRealArguments([...argv, '--token', TOKEN]).reason ?? ''));
+  t.check('an option without its value is refused', /--account needs a value/.test(parseRealArguments([...argv, '--account']).reason ?? '') && /--account needs a value/.test(parseRealArguments([...argv, '--account', '--dry-run']).reason ?? ''));
+  for (const name of REQUIRED) {
+    const at = argv.indexOf(name);
+    t.check(`${name} is required`, parseRealArguments([...argv.slice(0, at), ...argv.slice(at + 2)]).reason === `${name} must be given`);
+  }
+  const checkedR = checkRealOptions(parsedR.options);
+  t.check('the options are checked without contacting anything; the node is shown by its host only', checkedR.ok && checkedR.real.nodeHost === 'sepolia.node.invalid' && checkedR.real.clone === fakeClone && checkedR.real.projectIdSource === 'the project id given with --wc-project-id', JSON.stringify(checkedR.reason ?? checkedR.real?.nodeHost));
+  const faultR = (change, expected, name) => {
+    const r = checkRealOptions({ ...parsedR.options, ...change });
+    t.check(`refused: ${name}`, !r.ok && expected.test(r.reason) && !r.reason.includes(PATH_MARK), r.reason ?? 'accepted');
+  };
+  faultR({ runDir: '/Users/someone/community-run' }, /must lie outside \/Users/, 'a run folder under /Users');
+  faultR({ runDir: '/private/tmp' }, /must be a folder of its own/, 'a run folder too near /');
+  faultR({ runDir: path.join(RTMP, 'none') }, /there is no folder/, 'a run folder that does not exist');
+  faultR({ runDir: nodeFile }, /is not a folder/, 'a run folder that is a file');
+  const twoLinesR = path.join(RTMP, 'two.txt');
+  fs.writeFileSync(twoLinesR, 'https://a.invalid\nhttps://b.invalid\n');
+  faultR({ nodeUrlFile: twoLinesR }, /must hold exactly one line/, 'a node-address file of two lines');
+  const plainR = path.join(RTMP, 'plain.txt');
+  fs.writeFileSync(plainR, `http://node.invalid/${PATH_MARK}\n`);
+  faultR({ nodeUrlFile: plainR }, /uses http:\/\/ for node\.invalid/, 'http:// to a node not on this Mac');
+  faultR({ nodeUrlFile: path.join(RTMP, 'none.txt') }, /there is no file/, 'a node-address file that does not exist');
+  faultR({ token: 'usdc' }, /--token must be an address/, 'a token that is not an address');
+  faultR({ payee: '0x12' }, /--payee must be an address/, 'a payee that is not an address');
+  faultR({ account: '0x1' }, /--account must be an address/, 'an account that is not an address');
+  faultR({ clone: runDir }, /is not the community agent's clone/, 'a clone folder without src/agent.ts and .git');
+  const halfClone = path.join(RTMP, 'half-clone');
+  fs.mkdirSync(path.join(halfClone, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(halfClone, 'src', 'agent.ts'), '// not the agent\n');
+  faultR({ clone: halfClone }, /is not the community agent's clone/, 'a clone folder with src/agent.ts but no .git');
+  const gitOnly = path.join(RTMP, 'git-only');
+  fs.mkdirSync(path.join(gitOnly, '.git'), { recursive: true });
+  faultR({ clone: gitOnly }, /is not the community agent's clone/, 'a clone folder with .git but no src/agent.ts');
+  faultR({ wcProjectId: 'my-id' }, /--wc-project-id must be "app"/, 'a project id of another shape');
+  t.check('without --clone, the clone is looked for in the main checkout\'s .local/p30/third-party/poppy-agent', (() => {
+    const r = checkRealOptions({ ...parsedR.options, clone: null });
+    return r.ok ? r.real.clone === path.join(r.real.mainCheckout, '.local', 'p30', 'third-party', 'poppy-agent') : /\.local\/p30\/third-party\/poppy-agent is not the community agent's clone/.test(r.reason);
+  })());
+  // mainCheckoutOf, on throwaway folders shaped as a checkout and as a worktree.
+  const fakeMain = path.join(RTMP, 'main');
+  fs.mkdirSync(path.join(fakeMain, '.git', 'worktrees', 'wt'), { recursive: true });
+  fs.writeFileSync(path.join(fakeMain, '.git', 'worktrees', 'wt', 'commondir'), '../..\n');
+  const fakeWt = path.join(RTMP, 'wt');
+  fs.mkdirSync(fakeWt);
+  fs.writeFileSync(path.join(fakeWt, '.git'), `gitdir: ${path.join(fakeMain, '.git', 'worktrees', 'wt')}\n`);
+  t.check('mainCheckoutOf: a checkout is its own main checkout; a worktree\'s is read from its .git file and commondir; a folder without .git has none', mainCheckoutOf(fakeMain) === fakeMain && mainCheckoutOf(fakeWt) === fakeMain && mainCheckoutOf(RTMP) === null);
+  const banner = bannerLines(checkedR.real, REAL_WAITS);
+  t.check('the banner says the run asks for one approval and one REAL PAYMENT of test USDC from the smart account to the payee, through the bundler', banner.some((l) => l.includes('ONE APPROVAL AND ONE REAL PAYMENT of test USDC') && l.includes("SMART account") && l.includes(PAYEE) && l.includes('bundler')));
+  t.check('  that no key of this project is used, that it contacts WalletConnect\'s relay, and the node by its host only', banner.some((l) => l.includes('No key of this project is used')) && banner.some((l) => l.includes("WalletConnect's relay")) && banner.some((l) => l.includes('sepolia.node.invalid (only the host is shown)')) && !banner.some((l) => l.includes(PATH_MARK)));
+  t.check('  the agent\'s name on the phone, the pinned commit, the two ports, the bounds and the waits in minutes; never the project id', banner.some((l) => l.includes(COMMUNITY_AGENT_METADATA.name)) && banner.some((l) => l.includes(PINNED_COMMIT) && l.includes('two ports of 127.0.0.1')) && banner.some((l) => l.includes('at most 1 approval and 1 payment, 2 requests in all')) && banner.some((l) => l.includes('6 minutes for the approval and 69 minutes for the payment') && l.includes('after 86 minutes')) && !banner.some((l) => l.includes(FAKE_PROJECT_ID)));
+  t.check('  with --account, the account the connection must be for', bannerLines({ ...checkedR.real, account: PAYEE }, REAL_WAITS).some((l) => l.includes(`It must be for ${PAYEE}.`)));
+
+  // The dry run, in a child process that records every module it resolves, every connection it opens and every process it starts.
+  const probeFile = path.join(RTMP, 'dry-run-probe.mjs');
+  fs.writeFileSync(
+    probeFile,
+    [
+      "import { registerHooks, syncBuiltinESMExports } from 'node:module';",
+      "import net from 'node:net';",
+      "import cp from 'node:child_process';",
+      'const loaded = [];',
+      'registerHooks({ resolve(specifier, context, next) { const r = next(specifier, context); loaded.push(r.url); return r; } });',
+      'let connections = 0;',
+      'let processes = 0;',
+      'const original = net.Socket.prototype.connect;',
+      'net.Socket.prototype.connect = function (...a) { connections += 1; return original.apply(this, a); };',
+      'globalThis.fetch = async () => { connections += 1; throw new Error("no fetch in a dry run"); };',
+      "for (const name of ['spawn', 'spawnSync', 'exec', 'execSync', 'execFile', 'execFileSync', 'fork']) { const f = cp[name]; cp[name] = function (...a) { processes += 1; return f.apply(this, a); }; }",
+      'syncBuiltinESMExports();',
+      `const { main } = await import(${JSON.stringify(pathToFileURL(path.join(HERE, 'real-run.mjs')).href)});`,
+      'const code = await main(process.argv.slice(2));',
+      'console.log("PROBE " + JSON.stringify({ code, connections, processes, loaded }));',
+    ].join('\n'),
+  );
+  const runProbe = (args) => {
+    const r = spawnSync(process.execPath, [probeFile, ...args], { encoding: 'utf8', env: { PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin`, HOME: os.homedir(), LANG: 'en_US.UTF-8' } });
+    const lines = `${r.stdout}${r.stderr}`.split('\n').filter((l) => l !== '');
+    return { lines, report: JSON.parse((lines.find((l) => l.startsWith('PROBE ')) ?? 'PROBE {}').slice(6)), printed: lines.filter((l) => !l.startsWith('PROBE ')) };
+  };
+  const dry = runProbe([...argv, '--dry-run']);
+  const DRY_LAST =
+    'Dry run: the options are complete. The clone was looked at by its files only (src/agent.ts and .git); git was not run. ' +
+    "Nothing was contacted, no process was started, and none of the community agent's code nor WalletConnect's library was loaded.";
+  t.check('the dry run ends with 0 after the banner and its last line', dry.report.code === 0 && dry.printed[0]?.startsWith('THIS RUN USES THE REAL WALLET') && dry.printed.at(-1) === DRY_LAST, dry.printed.at(-1));
+  t.check('  it printed the banner as bannerLines makes it, word for word', JSON.stringify(dry.printed.slice(0, -1)) === JSON.stringify(banner.filter((l) => l !== '')), dry.printed.length);
+  t.check('  it opened no connection, called fetch never and started no process', dry.report.connections === 0 && dry.report.processes === 0, `${dry.report.connections} connection(s), ${dry.report.processes} process(es)`);
+  const dryFiles = (dry.report.loaded ?? []).filter((u) => u.startsWith('file:'));
+  const dryPackages = [...new Set(dryFiles.map((u) => /\/node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(u)?.[1]).filter(Boolean))].sort();
+  const repoRoot = path.resolve(HERE, '../../../..');
+  t.check(
+    "  it loaded none of the agent's code (nothing from the clone), not WalletConnect's library or the file that loads it, and nothing from the run folder",
+    dryFiles.length > 10 && !dryFiles.some((u) => u.startsWith(pathToFileURL(fakeClone).href) || u.startsWith(pathToFileURL(runDir).href) || u.endsWith('/walletconnect-client.mjs')) && !dryPackages.some((p) => /^@walletconnect\//.test(p)),
+    `packages: ${dryPackages.join(', ') || 'none'}`,
+  );
+  t.check('  every module it loaded is a built-in or a file of this repository', dryFiles.every((u) => u.startsWith(pathToFileURL(repoRoot).href) || u === pathToFileURL(probeFile).href), dryFiles.filter((u) => !u.startsWith(pathToFileURL(repoRoot).href)).join(', '));
+  t.check('  it printed neither the node address nor the project id', !dry.printed.some((l) => l.includes(PATH_MARK) || l.includes(FAKE_PROJECT_ID)));
+  const badDry = runProbe([...argv.filter((a) => a !== '--payee' && a !== PAYEE), '--dry-run']);
+  t.check('a missing option ends the command with 2 and the usage, before the banner', badDry.report.code === 2 && badDry.printed[0] === 'Not started: --payee must be given.' && badDry.printed[1]?.startsWith('usage: ') && !badDry.printed.some((l) => l.startsWith('THIS RUN')));
+  const badCheck = runProbe([...argv.map((a) => (a === TOKEN ? 'usdc' : a)), '--dry-run']);
+  t.check('an option that fails its check ends the command with 2, before the banner', badCheck.report.code === 2 && badCheck.printed[0] === 'Not started: --token must be an address (0x and 40 hex digits).' && badCheck.report.connections === 0 && badCheck.report.processes === 0);
+} finally {
+  fs.rmSync(RTMP, { recursive: true, force: true });
+}
+
+// ---------------------------------------------------------------------------
+t.section('The lines of sandboxed processes: their prefix kept, their control characters made visible (sandbox-kit.mjs)');
+// ---------------------------------------------------------------------------
+
+t.check(
+  'visible() replaces escape, carriage return, a bidirectional override, a line separator and a zero-width space by their code points',
+  visible('a\u001b[2Jb\rc\u202ed\u2028e\u200bf\u0007') === 'a[U+001B][2Jb[U+000D]c[U+202E]d[U+2028]e[U+200B]f[U+0007]',
+  visible('a\u001b[2Jb\rc\u202ed\u2028e\u200bf\u0007'),
+);
+t.check('  and leaves ordinary text, accents and other scripts included, as it is', visible('PASS | 17/17 — ok; é, ü, 日本') === 'PASS | 17/17 — ok; é, ü, 日本');
+{
+  const kit = fs.readFileSync(path.join(HERE, 'sandbox-kit.mjs'), 'utf8');
+  const realRun = fs.readFileSync(path.join(HERE, 'real-run.mjs'), 'utf8');
+  t.check(
+    "the runner keeps, logs and passes on each line only after visible(), and logs it behind '[sandboxed <name>] '",
+    /const text = visible\(raw\);\s*proc\.lines\.push\(text\);\s*log\.write\(`\[sandboxed \$\{name\}\] \$\{text\}\\n`\);\s*onLine\?\.\(text\);/.test(kit),
+  );
+  t.check(
+    '  the real mode prints the probe\'s and the driver\'s lines behind their prefix, and the shop\'s, the phone\'s and WalletConnect\'s behind theirs',
+    realRun.includes("print(`  [sandboxed probe] ${line}`)") && realRun.includes("onLine: (line) => print(`  [sandboxed driver] ${line}`)") && realRun.includes("print(`      [shop] ") && realRun.includes("print(`      [phone] ") && realRun.includes("print(`  [walletconnect] ${text}`)"),
+  );
+}
+{
+  // The CTO's review of slice p32-6g: text that reaches the run's own lines by way of a parsed EVENT line.
+  const escaped = 'EVENT {"kind":"scenario-error","error":"x\\u001b[2Jy\\u202ez\\u009bw"}';
+  const parsed = JSON.parse(visible(escaped).slice(6)).error;
+  t.check(
+    "an EVENT line that writes its control characters as JSON escapes passes visible() unchanged, and parsing it gives the characters themselves",
+    visible(escaped) === escaped && parsed === 'x\u001b[2Jy\u202ez\u009bw',
+  );
+  const shown = [];
+  const printer = visiblePrinter((line) => shown.push(line));
+  printer(`CHECK FAIL | the driver ran | ${parsed}`);
+  printer(`CHECK FAIL | the answer | ${JSON.stringify({ reason: 'y\u202ez\u009bw' })}`);
+  printer();
+  t.check(
+    '  visiblePrinter shows such text, alone or inside JSON.stringify (which leaves U+202E and U+009B as they are), by its code points, and an empty line as an empty line',
+    shown.length === 3 && shown[0] === 'CHECK FAIL | the driver ran | x[U+001B][2Jy[U+202E]z[U+009B]w' && shown[1] === 'CHECK FAIL | the answer | {"reason":"y[U+202E]z[U+009B]w"}' && shown[2] === '',
+    JSON.stringify(shown),
+  );
+  const realRun = fs.readFileSync(path.join(HERE, 'real-run.mjs'), 'utf8');
+  t.check(
+    '  the real mode prints every line of its own through visiblePrinter: the printer it is given is used for nothing else',
+    /export async function runRealMode\(\{ real, print: printAsGiven, [^)]*\}\) \{\n  const print = visiblePrinter\(printAsGiven\);\n/.test(realRun) && realRun.split('printAsGiven').length - 1 === 2,
+  );
+}
 
 t.finish();
 // demo:agent-purchase end
