@@ -1260,3 +1260,189 @@ connection is cut at the headers); a cut of a successful https
 connection (the checks have no trusted TLS server; only the failed
 handshake was tried); anything on a device.
 
+### p32-5c (2026-12-20): x402's reference facilitator and server take Scout's payment offline, in the sandbox (Part 2, item 5; stand-ins only)
+
+Commit 46c2d83 (an Opus builder in a worktree at d0313fe; the CTO read
+the sandbox-profile generator and the facilitator's policy file,
+resolved one conflict in scripts/ci/suites.mjs with p32-1f's line, ran
+the offline runner on the result on top of 922eaf6, repeated the
+sandboxed run once itself and committed that patch, patch-id
+913bac4dc0a8). Counts: engine 1,563 and app 13,668 across 74 suites
+(both unchanged); repo suites 1,343 across 11 (a new suite of 95
+checks, check-x402-reference.mjs, for this project's own parts, and
+three more checks in the removal check for the three new files with
+marked blocks).
+
+**What ran.** x402's packages as built in p32-5b at the pinned commit
+60254227619f7a4e9d4462db1d40e31f23f813fa, unchanged, loaded by path
+from the run folder outside the repository; nothing was installed or
+downloaded. Three processes on 127.0.0.1: this project's stand-in
+JSON-RPC node over the demonstration's stand-in chain (port 4123, not
+sandboxed: it is this project's code), x402's facilitator inside this
+project's wrapper (4122) and x402's Express server inside this
+project's wrapper (4121), the last two under sandbox-exec, each with a
+profile that names its own ports. Keys: the facilitator's was made by
+the runner, written with mode 0600 inside the run folder and deleted at
+the end; the payers' existed in memory only. The runner is a manual
+run: `node scripts/prototypes/personal-agent/x402-reference/run.mjs
+--run-dir <run folder>` (about three seconds). It is not part of npm
+test, and x402's code is not loaded by the offline suite.
+
+**The result.** The builder's three clean runs and the CTO's one each
+ended "RESULT: all 67 checks held", exit status 0. In each, x402's own
+code built the payment requirement (the 402 and its PAYMENT-REQUIRED
+header), verified Scout's payment, settled it and answered with
+PAYMENT-RESPONSE:
+
+- for a regular account: "signature 65 bytes: valid", by recovering
+  the signer (no isValidSignature call for an address without code),
+  settled through the token's (v, r, s) function (first four bytes
+  0xe3ee160e);
+- for a smart account (the stand-in Kernel account, deployed):
+  "signature 86 bytes, longer than 65: valid", by one eth_call of
+  isValidSignature on the account after eth_getCode found code,
+  settled through the bytes function (0xcf092995).
+
+Each time exactly 0.25 of the stand-in token moved from the payer to
+the payee, once, in one transaction of the facilitator's key.
+
+**Refused by x402's own code, nothing moved** (the reason is in the
+PAYMENT-REQUIRED header's `error` and in the body): an amount one unit
+short (`invalid_exact_evm_payload_authorization_value_mismatch`),
+another payee (`invalid_exact_evm_payload_recipient_mismatch`), an
+expired window (`invalid_exact_evm_payload_authorization_valid_before`),
+a signature of another key (`invalid_exact_evm_signature`), the high-s
+twin of a good signature, for the regular account
+(`invalid_exact_evm_non_canonical_signature`), and the same
+authorization twice (`invalid_exact_evm_nonce_already_used`, from
+x402's simulation of the transfer). Refused by this project's wrapper
+before anything was signed: a settlement whose worst-case fee was above
+the cap, and a third settlement beyond the run's limit of two; x402
+then reported `invalid_exact_evm_transaction_failed`.
+
+**The sandbox.** The probe passed 13 of 13 in each profile in every
+run: no read of the home folder, no write outside the run folder, no
+DNS; the named peer port connects; the other process's port, adb's
+5037, Metro's 8081, an unnamed port and an outside address are refused
+with EPERM. While the run was up, lsof showed the three listeners on
+127.0.0.1 only (in the CTO's run too), and none afterwards. A named
+port still allows a listener on every address of this Mac at that port,
+which is why the wrappers bind 127.0.0.1 themselves.
+
+**Findings.**
+
+1. Scout does not show x402's reason for a refusal. Given the high-s
+   twin, x402 answered with its precise reason and Scout said only "The
+   shop refused: the shop answered HTTP 402" (agent/body.mjs reads the
+   body's `reason` only, and reads PAYMENT-RESPONSE only on a 200). A
+   small change to Scout is needed before a run against x402's server
+   with the real wallet: read the `error` of the PAYMENT-REQUIRED header
+   on a refused hand-in, and the `errorReason` of PAYMENT-RESPONSE when
+   it comes with another status.
+2. x402's reference server does not tie a payment to an order. By the
+   builder's reading (x402ResourceServer.ts, the comparison of
+   `accepted` only) and by the run (a payload whose `resource` was
+   /orders was accepted at /orders/ord_0001), an authorization that has
+   not been settled could pay any open order of the same price; in the
+   replay control only the used nonce stopped it. The builder did not
+   search x402 for other uses of the payload's `resource`, so this is a
+   reading and one observation, not an audit. It follows from the
+   scheme: an ERC-3009 authorization names a payer, a payee, an amount,
+   a window and a nonce, and no order. This project's own shop is alike
+   in that: it accepts an authorization once and records which order it
+   paid (shop.mjs, usedAuthorizations), and the signed message names no
+   order either.
+3. Scout's parsers read x402's two headers as they are. Scout needs an
+   `order_id` in the first 402's body, which x402's server does not
+   give by itself: the adapter supplies it through x402's own hook for
+   the unpaid answer's body. The adapter writes none of x402's headers
+   and repeats none of its checks.
+4. x402's own check that the facilitator can pay the gas is inactive
+   with this wrapper's signer (it lacks three functions the check
+   needs), as it is in x402's own example by the builder's reading.
+
+Not verified: anything with a real node, the real token, a real Kernel
+account, the real wallet or a key of this project (the stand-in chain's
+models decided every simulation and settlement, so the real token's
+(v, r, s) function was not exercised here; the simulation of p32-3a
+asked the real token about it); an account that is not deployed (x402
+would need an ERC-6492 wrapper with an allow-listed factory, and this
+wrapper allows none and refuses sendTransaction); which JSON-RPC calls
+come from x402 and which from the wrapper, other than by reading; a
+slow node or a lost answer; Scout with a model brain.
+
+**What a run with the real wallet still needs** (the README of the
+folder lists it): a forwarder of this project's own, outside the
+sandbox, between the facilitator and a public Sepolia node, passing
+only the methods the run uses; the mock company's throwaway key by
+file; the fee cap; Scout's change of finding 1; then the regular
+account and the smart account on the emulator.
+
+### p32-3d (2026-12-20): the words the device passes found wrong, and the wait for every settling run (from p32-3c's findings 1 to 4 and p32-1f's proposals)
+
+Commit fa14eb8 (an Opus builder in a worktree at 922eaf6; the CTO read
+the two changes of behaviour, ran the offline runner on the patch on
+top of 46c2d83 after rebuilding the engine, and committed the same
+patch, patch-id 12b81b203b6e). Counts: engine 1,563 and app 13,668
+across 74 suites (both unchanged); repo suites 1,359 across 11 (sixteen
+more checks: cut-broadcast 62 to 71, regular-account 100 to 106,
+settlement 213 to 214).
+
+**The refusal when the connected account is not the one `--account`
+names** (p32-3c, finding 1). The check is where it was and refuses and
+ends every connection it refused before; only its sentence changed
+(agent/walletconnect-wallet.mjs, accountMismatchSentence). With the
+regular payer it says: "...the regular account it pays with. Another
+account was active on the phone, or "Smart account (Kernel v3.3
+(ERC-7579))" was chosen under "Connect as" (the smart account has an
+address of its own, not the regular account's), or both.", and what to
+do for each. Both causes are named because with a one-method proposal
+the granted methods cannot tell the two kinds of connection apart
+(p32-3b). With the smart payer the granted methods do tell: a
+connection without the smart-account methods was made as the regular
+account, and the sentence says to tap the smart-account entry; one with
+them was made for another account's smart account, and the sentence
+says to make the right owner active. Before, all three cases read "make
+the right account active".
+
+**Stale and incomplete words.** A run without `--settle` says "it was
+started without --settle ... The company's settlement submitter exists,
+and a run started with --settle uses it." in place of "is built in step
+8". The README's table and the `[phone]` line for the regular payer
+follow the sheet as p32-3c saw it (the unverified-origin line; one row
+"Signing account"; the card's rows with the full address in "From"; the
+window and the nonce; the recipient line; "Exactly what is signed"; the
+fingerprint at the connection and at the signature). The README,
+section 6 of docs/PERSONAL_AGENT_DEMO.md and the module comment of the
+engine's x402-exact.ts give the settlement of p32-3c where they said
+none had been sent, and list what is still not seen. The ordinary run's
+sentence for an unknown outcome says the transaction "was signed and
+its one broadcast was attempted". Sentences that said the wallet trials
+and the failure paths had never been seen on a device, or had run
+against a stand-in node only, say what p32-1e saw. Nothing was written
+about pass p32-1h, which was running.
+
+**One change of behaviour: every settling run waits.** The bounded wait
+of p32-1f (one lookup every five seconds until the transaction is found
+or until sixty seconds after the authorization's window has closed, at
+most 121 lookups; Ctrl-C stops it; nothing is signed or sent) applied
+to the trial only. It now applies to every run with `--settle` whose
+Path 2 order still waits for its settlement when Scout stops; its lines
+are marked `[run]` in an ordinary run and `[trial]` in the trial, and
+the banner of a `--settle` run says so. The closing line that told the
+presenter to look the hash up is gone, because an order that is still
+settling now always waits. An ordinary run in which the order is paid
+after Scout stopped still ends with exit status 1, because Scout did
+not complete the purchase (the builder's choice, kept).
+
+**Checks of the checks.** Ten of the builder's eleven removals failed a
+check. One did not: removing `settles &&` from the wait's condition
+changes nothing, because without `--settle` an order is refused before
+it can be settling; the condition is kept as a guard that no check
+exercises. The CTO's two removals (the regular payer's branch of the
+sentence: 2 checks failed; the `[run]` label: 6) did fail.
+
+Not verified: anything of this slice on a device (the new sentences and
+the ordinary run's wait have run on stand-ins only); the engine's
+source maps were not compared line by line (the built code is the same
+with comments removed, by the builder's comparison).

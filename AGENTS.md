@@ -423,6 +423,11 @@ Done so far (full entries in docs/phases/phase-32.md):
   wallet; repo suites 1,004 across 7. Not seen on a device yet. Two
   warning forms cannot be reached without an app change. The new suite
   failed one check once in the CTO's worktree, cause unknown.
+- p32-5c (46c2d83): OFFLINE, in the sandbox, x402's own facilitator
+  and server (pinned, loaded by path) verified and settled Scout's
+  payment for a regular and a smart account on stand-ins and refused
+  six altered ones (scripts/prototypes/personal-agent/x402-reference/).
+  Repo suites 1,343 across 11. No real node, key or wallet yet.
 - p32-1e (no code): the sixteen trials on the emulator: every warning
   appeared word for word, on the altered request only; three Rejects
   and the one-wei refusal as expected. THE LOST-ANSWER TRIAL SENT
@@ -431,8 +436,7 @@ Done so far (full entries in docs/phases/phase-32.md):
 - p32-1f (73f2b51): the lost-answer trial now cuts when the node begins
   to answer, tells "not sent" from unknown, keeps looking for the hash
   until the window closes and says how the order ended; repo suites
-  1,245 across 10. NOT yet run against a real node. Proposed, not
-  made: the same wait for ordinary --settle runs.
+  1,245 across 10. NOT yet run against a real node.
 - p32-1g (f97bfa4): the typed-data card, the purchase card and the
   sign-in card of the approval sheet read the time again every five
   seconds (p32-1e's finding 4); app 13,668 across 74 suites. Not seen
@@ -449,8 +453,11 @@ Done so far (full entries in docs/phases/phase-32.md):
 - p32-3c (no code): ON THE EMULATOR THE REGULAR ACCOUNT PAID BY PATH 2
   AND THE COMPANY SETTLED IT FOR REAL (0x59e4555b…41ae, block
   12380051, 0.25 test USDC, a 65-byte signature, v 27, low s). The
-  refusal, a trial and a Reject were seen too. Findings (a wrong
-  sentence with --account; stale words): phase-32.md; p32-3d.
+  refusal, a trial and a Reject were seen too.
+- p32-3d (fa14eb8): the words those passes found wrong are corrected
+  (the --account refusal names its real causes; stale sentences), and
+  EVERY --settle run now waits for its transaction as the trial does;
+  repo suites 1,359 across 11. Not seen on a device.
 - p32-6c (65e8634): on Path 1 the shop returns an operation only to a
   request that declares the Operations extension (Poppy-Extensions) and
   takes the approval on the repeated POST /orders; Scout does both.
