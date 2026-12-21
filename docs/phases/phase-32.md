@@ -1165,3 +1165,98 @@ expired, and by this project's earlier readings the token and the shop
 refuse an expired signature, so a tap that lands on Sign at that moment
 should move nothing; that is reasoning, not a test); what a screen
 reader does at a tick; timers while the app is in the background; iOS.
+
+### p32-1f (2026-12-20): the lost-answer trial is repaired (Part 1, item 2; from p32-1e's findings 1, 2, 3 and 5; stand-ins only)
+
+Commit 73f2b51 (an Opus builder in a worktree; the CTO read the new
+helper and the changes to the submitter, the sending node and the shop,
+ran the offline runner on the patch on top of d0313fe and committed the
+same patch, patch-id 24866cdf8595). Counts: engine 1,563 and app 13,668
+across 74 suites (both unchanged); repo suites 1,245 across 10 (a new
+suite of 62 checks, demo/agent-purchase/checks/check-agent-cut-broadcast.mjs,
+and two more checks in the settlement suite).
+
+**Where the connection is cut now.** `sendThenCut`
+(trials/cut-broadcast.mjs) closes the connection in the handler of
+Node's `response` event, which takes no argument: the status line and
+the headers of an answer to this request have arrived, and no status,
+header or byte of the body is read. The builder read this in the
+sources of the installed Node v24.21.0 (lib/_http_client.js: the
+`response` event is emitted when the headers are complete; a 1xx answer
+emits `information` instead). What it proves: whatever answers at the
+node's address (the node, or a provider's front end before it) received
+the request and began to answer. What it does not prove: that the node
+took the transaction or passed it on, or that a front end waited for
+the node before it answered. The old cut, on `finish`, meant only that
+the last write had been handed to the operating system.
+
+**Six outcomes, told apart.** "answer began"; "answered before the
+request was handed over"; "no answer in time"; "closed without an
+answer"; "cut while sending" (a connection was made but the request was
+not handed over whole; a failed TLS handshake counts here, because Node
+reports the connection before the handshake); and "not sent" (no
+connection was ever made, or the address is not an http or https
+address). The first five are an unknown outcome: the submitter signs
+and sends nothing more and the shop looks for the hash. "Not sent" is
+not unknown: the order is refused with "...was signed but never left
+this Mac...", the submitter still signs nothing more in the run, and
+the verdict is "did not run". An answer of the trial's function in any
+other shape is taken as unknown, never as "not sent".
+
+**The wait, and how an order ends.** In a run with the trial, when
+Scout has stopped and the order still waits for its settlement, the run
+keeps asking the shop's own lookup for the transaction: once every five
+seconds, until it is found or until sixty seconds after the
+authorization's window (validBefore) has closed, at most 121 times;
+Ctrl-C stops it; nothing is signed or sent while it looks. Four
+endings, each with its own lines: found and paid (the block and the
+receipt are named; exit status 0, the only ending whose verdict is
+"went as it should"); found but not paid; not found after the window
+closed ("the token refuses the authorisation from then on ... order ...
+can no longer be paid"; exit status 1; the verdict says the submitter's
+lost-answer path went as it should and that "a transaction included
+after its answer was lost was not shown"); and not found yet (the
+questions ran out or the run was interrupted).
+
+**Words.** The shop's "The trial run passed; submitting the transfer."
+is now "...handing the settlement to the company's submitter.". The
+company's lines were printed at once while the shop's were kept back
+until the next flush; they now go through one function that prints the
+shop's lines first, so the order on the screen is the order of the
+events.
+
+**Checks.** The suite runs the cut against local servers on 127.0.0.1:
+one that records the whole request and then answers slowly (the cut
+comes at the headers, with the request already recorded whole), one
+that never answers, one that closes, a closed port, a 32 MB body cut
+while it is sent, an early 413, https against a server that speaks no
+TLS, and a front end that drops a request whose connection closes
+before it answers. Against that front end the old cut (kept in the
+checks) leaves a request that is never acted on, and the new cut's
+request is acted on. That is the CTO's reading of p32-1e made into a
+check; it does not show that the real provider's front end behaved so.
+The submitter with the real cut through a forwarding stand-in node, the
+run's endings and every verdict are checked word for word. Sixteen
+existing checks changed their expectation with the words and the
+outcomes; the builder's report lists each. The builder's 23 removals of
+a condition each failed a check; the CTO's two (the cut back on
+`finish`: 7 checks failed; "cut while sending" removed: 2) did too.
+The new suite ran five times for the builder and four for the CTO, 62
+passed each time.
+
+**Proposed, not made.** An ordinary `--settle` run has the same short
+wait: after an unknown outcome or a slow inclusion it ends after the
+shop's sixty seconds with "look the hash up". The same bounded wait
+could apply to every settling run of Path 2. One sentence of the
+ordinary run says a transaction "was handed to the node" when the
+request failed before a connection was made, which fetch does not let
+the program tell apart; "its broadcast was attempted" would be true in
+both cases. The open item about a node's "not known" three times is not
+touched: the trial reads no answer.
+
+Not verified: the repaired trial against a real node (it is not known
+that a provider's front end passes the transaction on when its
+connection is cut at the headers); a cut of a successful https
+connection (the checks have no trusted TLS server; only the failed
+handshake was tried); anything on a device.
+

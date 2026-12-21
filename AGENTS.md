@@ -428,6 +428,11 @@ Done so far (full entries in docs/phases/phase-32.md):
   and the one-wei refusal as expected. THE LOST-ANSWER TRIAL SENT
   NOTHING: its transaction reached no node (p32-1f changes where the
   connection is cut). 0.50 test USDC paid. Findings: phase-32.md.
+- p32-1f (73f2b51): the lost-answer trial now cuts when the node begins
+  to answer, tells "not sent" from unknown, keeps looking for the hash
+  until the window closes and says how the order ended; repo suites
+  1,245 across 10. NOT yet run against a real node. Proposed, not
+  made: the same wait for ordinary --settle runs.
 - p32-1g (f97bfa4): the typed-data card, the purchase card and the
   sign-in card of the approval sheet read the time again every five
   seconds (p32-1e's finding 4); app 13,668 across 74 suites. Not seen
