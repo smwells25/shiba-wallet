@@ -484,6 +484,11 @@ Done so far (full entries in docs/phases/phase-32.md):
   card and its searches are about the party paid; every other case is
   the card of before. App 13,756 across 74 suites. Not seen on a
   device. Open: the multisig confirm; a batch's later calls.
+- p32-5d (0d1378b): x402's facilitator and server now run with NO KEY:
+  a forwarder of ours passes seven read methods to the node and a
+  signer of ours holds the company's key and settles only the run's one
+  payment; real-run.mjs is the mode for the real wallet. Offline only
+  (139 checks a run); repo suites 1,616 across 12. No real run yet.
 
 Answered by the Chairperson on 2026-12-20: x402's reference packages
 may be installed under the CTO's sandbox conditions (docs/phases/
@@ -492,7 +497,8 @@ phase-32.md, "Questions put to the Chairperson"). Answered on
 2026-12-21"): this phase's commits may be pushed once verified, after
 the pre-commit checks ("push approved if phase 32 is ready, please
 verify pre-commit checks (no secrets, etc)"; the CTO reads "ready" as
-verified, not as the phase closed); Sign and Reject stay at the bottom
+verified, not as the phase closed; the commits up to 68713a9 were
+pushed on 2026-12-21 and CI passed); Sign and Reject stay at the bottom
 of the approval sheet (slice p32-1k, in work); the shop does not verify
 Session tokens (the risk of not doing so is low). Not answered: the
 three decisions of part 3.

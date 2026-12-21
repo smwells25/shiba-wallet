@@ -1897,3 +1897,140 @@ what 3 decisions?".
 4. Part 3. The three decisions were named again for the Chairperson
    (items 7 to 9 of the plan above), with the CTO's recommendations;
    none is answered yet.
+
+### The first push of the phase (2026-12-21)
+
+After the Chairperson's answer the CTO pushed the 24 commits from
+4271839 (not included) to 68713a9 to the remote. Before the push, in
+the main checkout at 68713a9: the whole offline runner (engine 1,563;
+app 13,756 across 74 suites; repo suites 1,359 across 11; all green);
+the secret scan over the whole tree of each of the 24 commits (24
+clean); and the CTO's own search of every added line and every commit
+message of the range for pairing links, key material and addresses
+that embed a key (nothing found). CI for 68713a9 completed with
+success.
+
+### p32-5d (2026-12-21): x402's reference facilitator and server in a chain that can reach a real node, with the company's key outside the sandbox (Part 2, item 5; stand-ins only)
+
+Commit 0d1378b. Slice p32-5c ran x402's own facilitator and resource
+server offline, with a stand-in node and a key made for the run inside
+the sandboxed facilitator. A run with the real wallet needs a real node
+and the mock company's key, and neither may be handed to third-party
+code. This slice builds the arrangement for that run and proves it
+offline. No real node, key, wallet or emulator was used.
+
+**The chain of processes** (scripts/prototypes/personal-agent/
+x402-reference/, whose README has the full description):
+
+```
+phone -> the run (ours) -> x402's server [sandbox, 4121]
+                           -> x402's facilitator [sandbox, 4122, no key]
+                              -> the forwarder (ours, 4126) -> the node
+                              -> the signer (ours, 4127, the key) -> the node
+```
+
+- The facilitator holds no key. Its wrapper turns x402's one writing
+  call into a request to the signer and reads the chain only through
+  the forwarder. Each sandbox profile names the ports its process may
+  bind and reach and denies, by name, reading the key file and the
+  node-address file; the probe (17 trials) runs inside each profile
+  before x402's code does.
+- The forwarder passes on seven methods (eth_chainId, eth_getCode,
+  eth_call, eth_getTransactionReceipt, eth_blockNumber,
+  eth_getTransactionByHash, eth_getBlockByNumber) and refuses every
+  other, with limits on the size of a request (64 KiB) and of an answer
+  (8 MiB) and on the number of requests (5,000). It never shows the
+  node's address.
+- The signer has one operation, `POST /settle`. It asks the node for
+  the chain before it reads the key, and carries a request out only
+  when it is the one function (transferWithAuthorization, in either
+  form), the run's token, payee and amount, an authorization not seen
+  before, within the settlement limit and under the fee cap, after a
+  simulation from the company's account and a read of the token's
+  authorizationState. It decides one request at a time; if a decision
+  throws, it refuses that request and every later one. For an unknown
+  outcome of the broadcast it uses the rule of the demonstration's
+  submitter.
+- `real-run.mjs` is the mode for the real wallet: a dry run that checks
+  the options, shows what the run will do and contacts nothing; then
+  the chain, one Path 2 purchase by Scout through WalletConnect, and
+  the run's own reading of every settlement's receipt.
+
+**The CTO's review, before the slice was accepted,** found six things,
+and the builder corrected each with checks and mutations of its own:
+
+1. The WalletConnect pairing link was written to the run's log. It is
+   now shown on the console only; the log gets one line that says so.
+2. The signer and the forwarder answered any local request. A page in a
+   web browser on this Mac could have sent the signer a request (a
+   cross-origin POST, or a name the attacker controls that resolves to
+   the loopback address). Both now refuse, before reading the body, any
+   request whose Host header is not exactly `127.0.0.1:<port>` or that
+   carries an Origin header. The signer's policy would still have
+   limited such a request to the run's one payment.
+3. Text chosen inside the sandbox reached the console and the log as
+   it came: a method name with a line break, or a sandboxed process
+   printing a line that looks like the signer's "SENT". Such lines now
+   carry a `[sandboxed <name>]` prefix and lose their control and
+   direction characters.
+4. Scout showed a shop's refusal reason with hidden characters in it.
+   On this path it now shows the visible characters only.
+5. A decision that threw left the signer's queue in a rejected state.
+   The signer now answers that request and every later one with a
+   refusal, and says so once.
+6. The run believed x402's "paid". It now reads the receipt itself
+   (success, sent by the company's account, to the token, one Transfer
+   of exactly the amount from the payer to the payee) and says so; part
+   E of the offline run is the negative control.
+
+**The CTO's verification** (patch id 0b317d969584 as handed back,
+applied on 68713a9 in the verification worktree):
+
+- `npm test -- --skip-bundle`: engine 1,563; app 13,756 across 74
+  suites; repo suites 1,616 across 12 (was 1,359 across 11: the new
+  check-x402-chain.mjs with 227, check-agent-body.mjs 116 to 139,
+  check-removable-modules.mjs 41 to 48).
+- One run of `run.mjs` by the CTO: "RESULT: all 139 checks held", exit
+  code 0; afterwards `lsof` showed nothing listening on 4121 to 4127
+  and the run's secrets folder was gone. The one `CHECK FAIL` line in
+  its output is part E's expected result.
+- Five removals of the CTO's own, one at a time, each caught by
+  check-x402-chain.mjs and each restored: the signer's payee
+  comparison ("refused: another payee"); the Origin rule (9 checks);
+  `eth_sendRawTransaction` added to the forwarder's list (8 checks);
+  the pairing link written to the log (1 check); the queue's failed
+  state ignored (2 checks). The builder had made 31 others for the
+  corrections and 45 before them.
+
+**A false refusal of the secret scan.** The first commit was refused:
+one check's test labels ("first", "second", "third", beside "start"
+and "end") made thirteen words of the BIP-39 list in a row, which the
+scan reads as a possible recovery phrase. No secret was involved. The
+CTO renamed the labels (r1, r2, r3), showed that the check still fails
+when the expected order is altered, and committed that (patch id
+16cca85456cd); the scan and its allow list are unchanged.
+
+**What this does not prove** (the README's section of that name is the
+full list):
+
+- Anything on a real network: every https connection, the real token's
+  and the real Kernel account's answers, real fees and inclusion
+  times, x402's 60-second wait for a real receipt, and the real
+  WalletConnect pairing are lines no offline run executed.
+- Scout still ends a purchase on x402's word; the run's own reading
+  comes at the end, so a false "paid" is found, not prevented. Without
+  `--account` the payer the reading compares is the one the sandboxed
+  adapter reports.
+- If the wrapper's wait for the signer (240 seconds) runs out, x402
+  reports a failure while the signer may still send; the signer's own
+  lines are then the record.
+- The Host and Origin rule was exercised with hand-made requests, not
+  with a browser, and any process of this user can still ask the
+  signer and the forwarder, within the policy and the list.
+- The forwarder's list covers the EIP-3009 path only; x402's other
+  paths would be refused.
+- `shopReason` in Scout's body still passes a shop's reason as it came
+  on the paths other than the hand-in.
+
+Next for item 5: the real runs on the emulator with `real-run.mjs`,
+the dry run first, the regular account and then the smart account.
