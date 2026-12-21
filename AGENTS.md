@@ -547,15 +547,21 @@ checks (no secrets, etc)"; the CTO reads "ready" as verified, not as the
 phase closed; the commits up to 68713a9 were pushed on 2026-12-21 and CI
 passed; 0d1378b and 4d7f81f, and then the eight commits up to acaeac0,
 were pushed after them, then 732cec2, then the three commits up to
-8355ad9, and CI passed each time); Sign and Reject stay at the bottom of
-the approval sheet (slice p32-1k); the shop does not verify Session
-tokens (the risk of not doing so is low). Not answered: the three
-decisions of part 3; whether choosing "Smart account" on a connection
-request should go on asking for a second scroll through the request
-(p32-1l, finding 2; the CTO recommends keeping it for now); whether a
-bundler address may be entered into the throwaway wallet of the
-development build, so that the smart account can be seen in a real build
-(p32-4a).
+8355ad9, then the three up to 2c7bcc3, and CI passed each time); Sign
+and Reject stay at the bottom of the approval sheet (slice p32-1k); the
+shop does not verify Session tokens (the risk of not doing so is low).
+Not answered: the three decisions of part 3; whether choosing "Smart
+account" on a connection request should go on asking for a second scroll
+through the request (p32-1l, finding 2; the CTO recommends keeping it
+for now); whether a bundler address may be entered into the throwaway
+wallet of the development build, so that the smart account can be seen
+in a real build (p32-4a).
+
+Where the phase stands (2026-12-21, the table at the end of
+docs/phases/phase-32.md): every item of parts 1 and 2 has been run; the
+one remainder is the smart account in a development build, which waits
+for the bundler answer above. Nothing of the plan is open that the CTO
+can do without an answer from the Chairperson.
 
 The limits of phase 31 hold until a new plan says otherwise: test
 networks only; no hosted component; third-party code only at a pinned

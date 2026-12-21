@@ -3064,3 +3064,31 @@ facilitator and server were paid from the wallet by both kinds of
 account (p32-5e), the protocol's validator ran against the shop
 (p32-6b, p32-6d), and a second agent, not written by this project,
 bought from the shop and was paid for by the wallet.
+
+### The sixth push, and where parts 1 and 2 stand (2026-12-21)
+
+The sixth push (c1e1e9e, 12352a3 and 2c7bcc3: slice p32-7a, its record
+and the record of p32-6h) went out after the whole offline runner with
+the bundle in the main checkout (engine 1,563; app 13,803 across 74
+suites; repo suites 1,875 across 13; all green), the secret scan of
+each commit's tree and the CTO's search of the added lines, whose one
+match was the public transaction hash of p32-6h. CI completed with
+success for 2c7bcc3.
+
+Every item of parts 1 and 2 has now been run, with one remainder:
+
+| Item | Where it was seen | What is left |
+|---|---|---|
+| 1, the warning forms | p32-1e (sixteen forms on the emulator), p32-1h, p32-1l | nine forms no trial reaches (p32-1e lists them) |
+| 2, the failure paths with a real node | p32-1e (Reject, the refused settlement), p32-1h (the lost answer, paid once) | a node's own refusal, a reverted settlement, a late inclusion |
+| 3, the regular account under x402 | p32-3c, p32-5e | nothing |
+| 4, a development build | p32-4a | THE SMART ACCOUNT IN A BUILD: a throwaway wallet has no bundler, and entering one is the Chairperson's decision |
+| 5, x402's own facilitator and server | p32-5e, both kinds of account, settled for real | the smart account's connection now asks for two methods (p32-6g), not seen on a device |
+| 6, the validator and a second agent | p32-6b, p32-6d; p32-6e on stand-ins; p32-6h with the real wallet | the validator has no check of the approval exchange; a Reject at the payment, a payment handed in again |
+
+Waiting on the Chairperson: the three decisions of part 3 (items 7 to
+9); whether a bundler address may be entered into the development
+build's throwaway wallet; whether choosing "Smart account" on a
+connection request keeps asking for a second scroll; whether the phase
+closes. Nothing else of the plan is open that the CTO can do without
+one of those answers.
