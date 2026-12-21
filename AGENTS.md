@@ -489,19 +489,24 @@ Done so far (full entries in docs/phases/phase-32.md):
   signer of ours holds the company's key and settles only the run's one
   payment; real-run.mjs is the mode for the real wallet. Offline only
   (139 checks a run); repo suites 1,616 across 12. No real run yet.
+- p32-1k (ca28b7c, NOT PUSHED until seen on a device): the approval
+  sheet's buttons sit in a footer below the scrolling content; the
+  approving button works only once the top and the end of the content
+  have been on screen, and again after its height changed; Reject
+  always works. App 13,803 across 74 suites. Emulator pass p32-1l runs.
 
-Answered by the Chairperson on 2026-12-20: x402's reference packages
-may be installed under the CTO's sandbox conditions (docs/phases/
-phase-32.md, "Questions put to the Chairperson"). Answered on
-2026-12-21 (docs/phases/phase-32.md, "The Chairperson's answers of
-2026-12-21"): this phase's commits may be pushed once verified, after
-the pre-commit checks ("push approved if phase 32 is ready, please
-verify pre-commit checks (no secrets, etc)"; the CTO reads "ready" as
-verified, not as the phase closed; the commits up to 68713a9 were
-pushed on 2026-12-21 and CI passed); Sign and Reject stay at the bottom
-of the approval sheet (slice p32-1k, in work); the shop does not verify
-Session tokens (the risk of not doing so is low). Not answered: the
-three decisions of part 3.
+Answered by the Chairperson on 2026-12-20: x402's reference packages may
+be installed under the CTO's sandbox conditions (docs/phases/
+phase-32.md, "Questions put to the Chairperson"). Answered on 2026-12-21
+(docs/phases/phase-32.md, "The Chairperson's answers of 2026-12-21"):
+this phase's commits may be pushed once verified, after the pre-commit
+checks ("push approved if phase 32 is ready, please verify pre-commit
+checks (no secrets, etc)"; the CTO reads "ready" as verified, not as the
+phase closed; the commits up to 68713a9 were pushed on 2026-12-21 and CI
+passed; 0d1378b and 4d7f81f were pushed after them and CI passed); Sign
+and Reject stay at the bottom of the approval sheet (slice p32-1k); the
+shop does not verify Session tokens (the risk of not doing so is low).
+Not answered: the three decisions of part 3.
 
 The limits of phase 31 hold until a new plan says otherwise: test
 networks only; no hosted component; third-party code only at a pinned

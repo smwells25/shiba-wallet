@@ -2034,3 +2034,91 @@ full list):
 
 Next for item 5: the real runs on the emulator with `real-run.mjs`,
 the dry run first, the regular account and then the smart account.
+
+### p32-1k (2026-12-21): the approval sheet's buttons stay at the bottom while its content scrolls (an app change from p32-1h, finding 1; approved by the Chairperson)
+
+Commit ca28b7c. Pass p32-1h found that a warning which appears on an
+open card pushes Reject off the screen. The Chairperson approved the
+recommended remedy on 2026-12-21 ("reject jumping off screen:
+recommendation approved"): Sign and Reject stay at the bottom of the
+sheet while its content scrolls.
+
+**What changed** (app/src/components/WcApprovalSheet.tsx and the new
+app/src/wallet/approval-reach.ts):
+
+- Every request on the WalletConnect approval sheet (the connection
+  request, typed data, a message, a regular-account transaction, a
+  smart-account transaction or batch, a session permission request) is
+  laid out by one frame: the content scrolls, and below it, inside the
+  card and outside the scroll view, a footer holds a reason line, the
+  request's buttons or the busy indicator, and the busy line. The
+  footer is not laid over the content; the scroll view shrinks to the
+  room the footer leaves. Its bottom padding adds the bottom safe-area
+  inset.
+- One property of the old layout is kept on purpose. Before, the
+  buttons were the last thing in the content, so nobody could approve
+  without scrolling past the whole request. Now the approving button
+  can be pressed only once both the top and the end of the content
+  have been on screen during this request (within 25 points, the
+  content's padding plus one). When the content's measured height
+  changes by more than two points (a warning appears, a quote
+  arrives), what was seen is forgotten and both are needed again. A
+  request that fits on the screen is available at once.
+- While the button is held back, a line above the buttons says what is
+  missing ("Scroll to the end of this request to approve it." and two
+  others, with Spanish drafts); a screen reader is told once when the
+  button is taken away again; a tap that arrives after the content
+  changed and before the render that disables the button is refused as
+  well. Reject and Decline are never held back by any of this.
+- Unchanged: what any request shows, every warning, the signing and
+  sending code, the cards' clock, the risk card, the sent view and
+  every other screen.
+
+**The CTO's verification** (patch id c26c5a7bb6c0, applied on 0d1378b
+in the verification worktree): `npm test` with the bundle, engine
+1,563; app 13,803 across 74 suites (check-wc 371 to 415, check-i18n
+456 to 459); repo suites 1,616 across 12; the Android bundle builds.
+The CTO read the whole change and made fourteen removals of its own,
+one at a time, each caught by check-wc.mjs and each restored: the rule
+taken out of the lock; each of the two tap guards; the safe-area
+inset; the footer's parts drawn inside the scroll view; the scroll
+view's key; its content-size report; the forgetting on a change; the
+end not required; the top not required; the record read for another
+request; the record kept across requests; the slack ten times as
+large; the top's clamp. The builder had made forty of its own, all
+caught in the end; three first survived and got checks.
+
+**What the rule does not do.**
+
+- It goes by the content's measured height. Content that is replaced
+  by other content of the same height (within two points) does not ask
+  for another read. What a dApp asks for cannot change after a request
+  has opened; what changes on an open sheet is the wallet's own text
+  (a quote, the risk lines, the clock's row), and a new warning adds
+  lines and so changes the height.
+- "On screen" means the scroll position passed over it, not that the
+  user read it; that was true of the old layout as well.
+- It applies to the WalletConnect approval sheet only. The wallet's
+  own confirm screens are as before.
+
+**A slip of the builder's.** It ran two live-only app suites
+(check-balances.mjs and check-history.mjs) directly in its worktree.
+They made read-only requests to their default public endpoints about
+public test addresses, with no key (a worktree has no secrets folder);
+nothing was sent and nothing was written.
+
+Not seen on a device by this slice; pass p32-1l is the first look.
+Not pushed until that pass has been read.
+
+### The second push (2026-12-21)
+
+0d1378b (slice p32-5d) and 4d7f81f (its record) were pushed after the
+same checks as the first push: the whole offline runner in the main
+checkout at 4d7f81f (engine 1,563; app 13,756 across 74 suites; repo
+suites 1,616 across 12; all green), the secret scan over the whole
+tree of both commits (clean), and the CTO's search of the 5,476 added
+lines and the commit messages (no pairing link, no uuid-shaped string,
+no address with a long path, no name from the secrets folder; the one
+run of 64 hex digits is the public topic of the ERC-20 Transfer
+event). CI for 4d7f81f completed with success. ca28b7c (slice p32-1k)
+is held back until emulator pass p32-1l has been read.
