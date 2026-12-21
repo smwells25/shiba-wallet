@@ -23,11 +23,15 @@
  * except within five seconds of a change. The warnings that depend on the
  * time (a window or an approval that has just ended, an authorization that
  * has just become usable) appear or go at most five seconds late. These
- * texts are informational: none of them enables or disables the Sign
- * button, and the time recorded for a signed request is read when it is
- * signed, not from this clock. Five seconds is also the interval the
- * payment line used before this module existed, so the sheet keeps one
- * rhythm.
+ * texts are informational: none of them decides by itself whether a
+ * request may be signed, and the time recorded for a signed request is
+ * read when it is signed, not from this clock. Since slice p32-1k they
+ * can still take the approving button away for a moment: a warning that
+ * appears or goes changes the height of the sheet's content, and the
+ * sheet then asks the user to scroll through the request again
+ * (wallet/approval-reach.ts; seen on the emulator in pass p32-1l). Five
+ * seconds is also the interval the payment line used before this module
+ * existed, so the sheet keeps one rhythm.
  */
 export const APPROVAL_SHEET_CLOCK_MS = 5_000;
 
