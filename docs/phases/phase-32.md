@@ -2928,3 +2928,139 @@ string to the readiness table, which the CTO showed by reverting the
 English string alone (one check failed) and restoring it. Not seen on
 a device; Metro for Expo Go still serves the worktree of p32-1k, which
 has the old sentence.
+
+### p32-6h (2026-12-21): on the emulator, the community agent bought from the shop and the real wallet paid (Part 2, item 6; no code)
+
+One Opus agent ran `real-run.mjs` of p32-6g from a worktree at 8355ad9
+against the real wallet in Expo Go: the dry run, a run that was
+rejected on the phone, and the one purchase. No key of this project
+was used, no file of the repository was changed. The masked evidence
+(112 files: the three consoles, both run records, every screen as
+text) is in the git-ignored .local/p32/p32-6h/. Times are UTC on
+2026-12-21.
+
+**THE COMMUNITY AGENT'S PURCHASE WAS PAID BY THE REAL WALLET.**
+Transaction
+0x8492b0321adaf7fcb7e11bf0e9c71ede03e1c6a05c2337abc5c5a2339d2072d8,
+block 12382543: the bundler's handleOps to the EntryPoint, status
+success, one Transfer of 250000 base units of the test USDC from
+Account 1's smart account 0xD31c2C54F21684eE2026a6C41e391130BdEeD8FA
+to the payee. All 17 checks of the run PASS, the run's own reading of
+the receipt held, exit code 0. The CTO read the receipt and the
+balances afterwards from two public nodes, which agree: the smart
+account 18.482246 test USDC (was 18.732246), the payee 22.172598 (was
+21.922598), the regular account unchanged. The smart account's deposit
+at the EntryPoint fell by 14,117,488 wei (the sheet's worst case was
+43,264,116).
+
+**The dry run.** Exit code 0, the banner word for word as the README
+has it, the node by host only.
+
+**Run A, the demonstration switch off, rejected on the phone** (exit
+code 1; nothing paid).
+
+- The probe held 17 of 17 inside the profile; the pairing link went to
+  the console only.
+- The "Connection request" sheet named the dApp "Community agent
+  (Personal Agent Protocol, demonstration)" with its address under
+  .example and its description, the identity line "UNVERIFIED — the
+  dApp’s origin could not be confirmed. Its name and URL are what the
+  dApp says about itself.", the chain eip155:11155111 and the four
+  methods of Path 1, with the regular account ticked by default.
+  "Scout" appeared nowhere on the phone in the whole pass.
+- With the switch off the approval was the generic card "Typed data:
+  PersonalAgentApproval", its rows the message's fields as they are,
+  as the run's `[phone]` line says.
+- After Reject the run did what the README had only read at source:
+  the wallet interface answered "The wallet did not sign the approval:
+  User rejected.", the driver ended with an error, eight checks failed
+  (each one a step that did not happen), the own reading said "the
+  wallet interface recorded 0 payment(s), where this run makes exactly
+  one", and the end checks held: nothing listening, the processes
+  gone, the clone at the pinned commit and clean. The phone showed the
+  connection ended. The balances did not change.
+
+**Run B, the switch on, the purchase** (exit code 0).
+
+- The same connection request, word for word.
+- The approval was the card "Purchase approval (personal agent,
+  demonstration)" with "Signing approves this purchase on these terms.
+  It does not pay. ...", the rows Company and Shop (as the request
+  names them), Item Squeaky Bone, Quantity 1, Price 0.25 USDC, Token
+  contract, Payee, "Approval valid until 2026-12-21 11:10 UTC (in 10
+  min)", counting down, Order id, Revision and Terms digest; no
+  warning. The shop accepted the approval as the smart account's
+  (erc1271) on the agent's repeated `POST /orders`.
+- The payment was the "Batch request (1 call)" sheet, with, directly
+  under the account rows, "This payment matches the purchase you
+  approved on this connection: Squeaky Bone, 0.25 USDC to
+  0x16DA2CAeaDa26516F919C6872F6C38AB378CaC5C."; the risk card named
+  the payee and said the wallet cannot tell whether it was paid before
+  (p32-1i, p32-1j); no warning.
+- The shop accepted the payment at the first hand-in; the agent read
+  the receipt; the approval presented once more changed nothing.
+- The approval sheet's footer (the approving button, Reject, the
+  reason line) had the bounds of p32-1l on every sheet; each sheet
+  opened with the approving button held back until its end had been on
+  screen, and Reject worked from the top.
+
+**Findings.**
+
+1. None of the thirteen conditions the README lists as a finding
+   occurred, and no line of the run carried a control character (no
+   `[U+` marker in any console).
+2. The `[phone]` lines match the phone in both states of the switch.
+   The approval line's list of rows is shorter than the card: the card
+   also shows Company, Shop, Revision and Terms digest. Recorded only.
+3. The receipt holds a fourth log, at the address
+   0xfffffffffffffffffffffffffffffffffffffffe, with the Transfer topic,
+   from the EntryPoint to the bundler, of 14,117,488 wei, which equals
+   the fall of the deposit. The CTO saw it on both nodes. That it is a
+   log the network itself writes for a transfer of ETH is an
+   inference, not checked against the network's documentation. The
+   engine's verifier looks only at the token's own logs, so the own
+   reading is not affected; whether the receipts of earlier passes
+   held such a log was not looked at.
+4. The terms digest was the same in both runs although the expiry
+   differed. Read at source by the CTO: the shop's terms hold the
+   company, the shop, the item, the quantity and the payment, and the
+   expiry is a field of its own in the signed message
+   (demo/agent-purchase/shop/shop.mjs, personalAgentOffer), so this is
+   as designed.
+5. Choosing "Smart account" on the connection request took the
+   approving button away until the request had been scrolled through
+   again, in both runs (p32-1l's finding 2, still put to the
+   Chairperson).
+6. What a person waits for: about 10 seconds from the fingerprint to
+   the connection, about 20 to the approval's answer, about 26 to the
+   payment's answer (the bundler and the inclusion).
+7. The final Home screen shows an empty band above the test-network
+   banner; by the agent's inference the known item of phase 29, not
+   measured.
+
+**The agent's own mistakes, as it reported them.** Its masking helper
+wrote masked text over all 67 raw screenshots, so the kept evidence
+has every screen as text and one image only; nothing sensitive was
+involved. Its first paging of a sheet swiped outside the sheet. It
+printed public data in full into its own output (addresses, the
+transaction hash, the approval signature as the run prints it). No
+pairing link was printed or kept: the CTO's search of the 112 kept
+files for a link or a symmetric key found none.
+
+Not seen: a Reject at the payment; a payment handed in again; a
+warning on either card with this agent; the deadlines; Ctrl-C;
+TalkBack; a real phone.
+
+End state: the emulator and its caffeinate, Metro on 8081 and on 8082,
+Expo Go in front on the real wallet's Home, Account 1, Ethereum
+Sepolia, reloaded (the "Cannot connect to Expo CLI." notice is gone),
+no WalletConnect connection, the "Personal-agent demonstration" switch
+ON until the app next starts; no listener or process of a run; the
+clone at the pinned commit and clean; the worktree wt-p32-6h in the
+scratchpad.
+
+With this pass both items of Part 2 have run for real: x402's own
+facilitator and server were paid from the wallet by both kinds of
+account (p32-5e), the protocol's validator ran against the shop
+(p32-6b, p32-6d), and a second agent, not written by this project,
+bought from the shop and was paid for by the wallet.

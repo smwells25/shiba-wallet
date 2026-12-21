@@ -358,13 +358,13 @@ development build (port 8082, from wt-dev32 at 732cec2) were left
 running; the development build com.anonymous.shibawallet is installed
 beside Expo Go with a THROWAWAY wallet (regular account
 0xb61E7c3dB2798B4Ab1d4465CCFd24169484d7051, no funds, no bundler);
-Expo Go shows a "Cannot connect to Expo CLI." notice until it is
-reloaded; in Expo Go, the app in English on Home, Account 1, Ethereum Sepolia, with
-no WalletConnect connection and the "Personal-agent demonstration"
-switch on until the app next starts. The runs with Scout have paid 3.25
-test USDC in all from Account 1's smart account to the dev EOA (1.75 in
-phase 31, 0.50 in p32-1e, 0.50 in p32-1h, 0.25 in p32-1l, 0.25 in
-p32-5e; it held 18.732246 afterwards), and Account
+Expo Go was reloaded in pass p32-6h; in Expo Go, the app in English on
+Home, Account 1, Ethereum Sepolia, with no WalletConnect connection and
+the "Personal-agent demonstration" switch on until the app next starts.
+The runs with Scout have paid 3.25 test USDC in all from Account 1's
+smart account to the dev EOA (1.75 in phase 31, 0.50 in p32-1e, 0.50 in
+p32-1h, 0.25 in p32-1l, 0.25 in p32-5e) and the community agent's run
+of p32-6h paid 0.25 more (it held 18.482246 afterwards), and Account
 1's regular account 0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F paid
 0.25 there in p32-3c and 0.25 in p32-5e (it held 58.352201 afterwards
 and has no code). The
@@ -531,6 +531,11 @@ Done so far (full entries in docs/phases/phase-32.md):
 - p32-7a (c1e1e9e): the demonstration's readiness entry says the card
   and the line were seen "with some of their warnings but not all"
   (it said "without any"). Counts unchanged. Not seen on a device.
+- p32-6h (no code): ON THE EMULATOR THE COMMUNITY AGENT BOUGHT FROM
+  THE SHOP AND THE REAL WALLET PAID (0x8492b032…72d8, block 12382543,
+  0.25 test USDC, Path 1, the smart account); every check PASS; the
+  phone named the community agent, never Scout. A Reject ended the
+  run as the README said. Both items of Part 2 have now run for real.
 
 Answered by the Chairperson on 2026-12-20: x402's reference packages may
 be installed under the CTO's sandbox conditions (docs/phases/
