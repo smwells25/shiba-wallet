@@ -29,6 +29,13 @@
 //    word, for each ending; the shop's "verified" line comes before the
 //    company's "Signed" line; no line claims a transfer is being submitted
 //    before a transaction is signed.
+//  - An ordinary run with --settle (no trial; slice p32-3d): the same bounded
+//    wait after Scout stops while the order still waits for its transaction,
+//    with lines marked [run] that do not speak of a trial, for each ending
+//    (found and paid, also after an inclusion slower than the shop's own
+//    wait; found but not paid; not found after the window closed;
+//    interrupted), and no wait at all in a run that completes in time, a run
+//    without --settle, and a run whose order was refused or rejected.
 //
 // Robustness: no fixed sleep decides a check. Where the order of events
 // matters, the check waits for the event itself (a server's record, a
@@ -45,7 +52,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomBytes as nodeRandomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { CUT_TRIAL_WAIT, X402_TIME_LIMIT } from '../agent/walletconnect-options.mjs';
+import { SETTLEMENT_WAIT, X402_TIME_LIMIT } from '../agent/walletconnect-options.mjs';
 import { createScriptedBrain } from '../agent/brains/scripted.mjs';
 import { createAgentBody } from '../agent/body.mjs';
 import { runAgent } from '../agent/loop.mjs';
@@ -580,7 +587,7 @@ try {
    * the transaction when it receives it), 'later' (after `includeAfterSleeps` pauses of the run's wait), 'never', or
    * 'reverted later'. `advanceSeconds`: how far each pause of the run's wait moves the manual clock.
    */
-  async function trialRun({ include = 'at once', includeAfterSleeps = 2, advanceSeconds = 5, maxLookups = 20, unreachable = false, abortAtSleep = null, trial = true, behaviour: extra = {} } = {}) {
+  async function trialRun({ include = 'at once', includeAfterSleeps = 2, advanceSeconds = 5, maxLookups = 20, unreachable = false, abortAtSleep = null, trial = true, settle = true, behaviour: extra = {} } = {}) {
     const w = await createStandInWorld({ clock: manualClock(), withSubmitter: false });
     closers.push(() => w.close());
     let later = null;
@@ -619,7 +626,7 @@ try {
       x402TimeLimitSeconds: 300,
       cutBroadcastTrial: trial,
       shopReceiptWait: { attempts: 2, intervalMs: 0 },
-      trialWait: {
+      settlementWait: {
         intervalMs: 5000,
         marginSeconds: 60,
         maxLookups,
@@ -631,7 +638,9 @@ try {
           void ms;
         },
       },
-      createSettlement: async ({ onEvent }) =>
+      createSettlement: !settle
+        ? null
+        : async ({ onEvent }) =>
         createSettlementSubmitter({
           nodeUrl: node.url,
           keyFile,
@@ -642,6 +651,7 @@ try {
           repositoryRoot: ROOT,
           fetchImpl: node.fetchImpl,
           broadcastTimeoutMs: 10_000,
+          lookupsAfterError: { attempts: 3, intervalMs: 0 },
           onEvent,
           ...(trial ? { cutBroadcast: (url, body, options) => sendThenCut(address, body, options) } : {}),
         }),
@@ -779,18 +789,128 @@ try {
     );
   }
 
+  // -------------------------------------------------------------------------
+  section('An ordinary run with --settle (no trial, slice p32-3d): the same bounded wait, its lines marked [run], and no wait where none is needed');
+
+  /** The lines of an ordinary run that mention a trial (there must be none). */
+  const trialWords = (r) => r.lines.filter((l) => /trial/i.test(l) && !l.includes('The trial run passed'));
+  const unknownLine = (r) =>
+    `The company's settlement transaction ${r.hash} was signed and its one broadcast was attempted, but the node at sepolia.node.stand-in.invalid gave no usable answer to eth_sendRawTransaction (the connection failed), so whether the network received it is unknown.`;
   {
-    // Without the trial, an ordinary --settle run whose broadcast answer is lost: unchanged (no wait, no verdict).
-    const r = await trialRun({ trial: false, behaviour: { broadcast: 'answer lost, not received' } });
+    const r = await trialRun({ trial: false, include: 'later', includeAfterSleeps: 2, behaviour: { broadcast: 'answer lost, included' } });
+    const found = r.w.chain.receipts.get(r.hash)?.blockNumber;
+    const block = found === undefined ? 'none' : String(BigInt(found));
     check(
-      'without --trial-cut-broadcast, an unknown outcome is handled as before: no [trial] wait, no verdict, the old closing line, exit 1',
-      !r.lines.some((l) => l.includes('[trial]') || l.startsWith('The trial of a lost broadcast answer')) &&
-        r.lines.includes(
-          `The shop's order ord_0001 was still waiting for the settlement transaction ${r.hash} when Scout stopped. The shop closes with the run, so look that hash up on Ethereum Sepolia to see whether it was included; it is never sent again.`,
-        ) &&
+      'ordinary run, the broadcast\'s answer lost and the transaction included later: the run says, word for word, that it keeps looking, marked [run]',
+      r.lines.includes(
+        `  [run] Scout has stopped, but the shop's order ord_0001 still waits for the settlement transaction ${r.hash}. ` +
+          `The run keeps looking for it by its hash (the shop's own lookup: one question to the node every 5 seconds, at most 20 questions) until it is found or until ${DEADLINE}, 60 seconds after the authorisation's window closes at ${VALID_BEFORE}. Nothing is signed or sent again.`,
+      ) && r.text.includes(unknownLine(r)),
+      r.text.slice(-2500),
+    );
+    check(
+      '  found and paid, word for word, with the block and the receipt; Scout did not complete, so exit 1; no verdict and no word "trial" in any line',
+      r.lines.includes(`  [run] Found after 3 question(s) by its hash: the settlement transaction ${r.hash} was included in block ${block}, and the shop paid order ord_0001 (receipt rcpt_ord_0001).`) &&
+        r.lines.includes("Path 2 did not complete for Scout, which stopped before the settlement was found and did not read the receipt; the shop's order ord_0001 was paid afterwards (the [run] line above).") &&
+        r.done.outcomes[0].result === 'paid after Scout stopped' &&
         r.done.exitCode === 1 &&
-        r.sleeps === 0,
-      r.text.slice(-2000),
+        trialWords(r).length === 0 &&
+        r.sleeps === 2 &&
+        r.node.raws.length === 1 &&
+        r.done.settlement.transactions.length === 1,
+      JSON.stringify(trialWords(r)) + ' ' + r.text.slice(-1500),
+    );
+  }
+  {
+    // The node accepts the broadcast (its answer is read), but the inclusion is slower than the shop's own wait.
+    const r = await trialRun({ trial: false, include: 'later', includeAfterSleeps: 1 });
+    const found = r.w.chain.receipts.get(r.hash)?.blockNumber;
+    const block = found === undefined ? 'none' : String(BigInt(found));
+    check(
+      'ordinary run, a slow inclusion after an accepted broadcast: the run keeps looking and the order is found paid, marked [run]; one transaction, one broadcast',
+      r.text.includes(`The settlement ${r.hash} was submitted but not included while the shop waited; the order stays open until it is.`) &&
+        r.lines.includes(`  [run] Found after 2 question(s) by its hash: the settlement transaction ${r.hash} was included in block ${block}, and the shop paid order ord_0001 (receipt rcpt_ord_0001).`) &&
+        r.done.settlement.transactions[0]?.outcome === 'accepted by the node' &&
+        r.node.raws.length === 1 &&
+        r.done.exitCode === 1 &&
+        trialWords(r).length === 0,
+      r.text.slice(-2500),
+    );
+  }
+  {
+    const r = await trialRun({ trial: false, include: 'reverted later', includeAfterSleeps: 1, behaviour: { broadcast: 'answer lost, included' } });
+    check(
+      'ordinary run, found but reverted: the shop does not pay; the [run] line says so word for word; "did not complete", exit 1',
+      r.lines.includes(`  [run] Found after 2 question(s) by its hash, but the shop did not pay order ord_0001: The settlement transaction ${r.hash} reverted; no payment was taken.`) &&
+        r.lines.includes('Path 2 did not complete.') &&
+        r.done.exitCode === 1 &&
+        trialWords(r).length === 0,
+      r.text.slice(-2500),
+    );
+  }
+  {
+    const r = await trialRun({ trial: false, include: 'never', advanceSeconds: 200, behaviour: { broadcast: 'answer lost, not received' } });
+    check(
+      'ordinary run, never found: the run looks until the window has closed plus the margin, then says, word for word, that the order can no longer be paid; exit 1, no verdict',
+      r.lines.includes(
+        `  [run] Not found: the shop did not find the settlement transaction ${r.hash} after 3 question(s) by its hash, the last at 2026-12-19T12:06:40Z, after the authorisation's window closed at ${VALID_BEFORE}. ` +
+          'The token refuses the authorisation from then on: a transaction included now fails at the token and still costs the company its fee, so order ord_0001 can no longer be paid.',
+      ) &&
+        r.done.exitCode === 1 &&
+        trialWords(r).length === 0 &&
+        r.node.raws.length === 1,
+      r.text.slice(-2500),
+    );
+  }
+  {
+    const r = await trialRun({ trial: false, include: 'never', abortAtSleep: 1, behaviour: { broadcast: 'answer lost, not received' } });
+    check(
+      'ordinary run, interrupted while looking (Ctrl-C): the [run] line says so word for word, nothing more is asked, exit 1',
+      r.lines.includes(
+        `  [run] Not found yet: the run was interrupted after 1 question(s) by its hash, the last at 2026-12-19T12:00:05Z, before the authorisation's window closes at ${VALID_BEFORE}. ` +
+          'The transaction may still be included: look its hash up on Ethereum Sepolia. It is never sent again.',
+      ) &&
+        r.done.exitCode === 1 &&
+        r.sleeps === 1 &&
+        trialWords(r).length === 0,
+      r.text.slice(-2500),
+    );
+  }
+  {
+    const r = await trialRun({ trial: false, include: 'at once' });
+    check(
+      'ordinary run, included while the shop waits: Scout completes, no [run] wait, exit 0',
+      r.done.exitCode === 0 && r.done.outcomes[0].result === 'completed' && !r.lines.some((l) => l.includes('[run]')) && r.sleeps === 0,
+      r.text.slice(-1500),
+    );
+  }
+  {
+    const r = await trialRun({ trial: false, settle: false });
+    check(
+      'a run without --settle: signed, not settled, no wait, exit 0',
+      r.done.exitCode === 0 && r.done.outcomes[0].result === 'signed, not settled' && !r.lines.some((l) => l.includes('[run]') || l.includes('[trial]')) && r.sleeps === 0 && r.hash === null,
+      r.text.slice(-1500),
+    );
+  }
+  {
+    const r = await trialRun({ trial: false, behaviour: { gasEstimate: 'revert' } });
+    check(
+      'ordinary run, a refused settlement (the gas estimate fails): the order is refused before anything is signed, no wait, exit 1',
+      r.done.exitCode === 1 && r.hash === null && r.node.raws.length === 0 && !r.lines.some((l) => l.includes('[run]')) && r.sleeps === 0 && r.text.includes('Nothing was signed or sent.'),
+      r.text.slice(-1500),
+    );
+  }
+  {
+    const r = await trialRun({ trial: false, behaviour: { broadcast: 'rpc error' } });
+    check(
+      'ordinary run, a settlement the node rejects (an error answer, then "not known" three times): the order is refused, no wait, exit 1',
+      r.done.exitCode === 1 &&
+        r.done.settlement.transactions[0]?.outcome === 'rejected' &&
+        r.node.raws.length === 1 &&
+        !r.lines.some((l) => l.includes('[run]')) &&
+        r.sleeps === 0 &&
+        r.text.includes('the node said each time that it does not know it. It is not sent again.'),
+      r.text.slice(-1500),
     );
   }
 
@@ -811,8 +931,8 @@ try {
     check('  two transactions signed: not as it should, even with a paid order', !two.asItShould && two.sentence.includes('2 transaction(s) signed'), two.sentence);
     check(
       'the bounds of the wait: one question every 5 seconds, a margin of 60 seconds, and at most enough questions for the longest window a run allows plus the margin',
-      CUT_TRIAL_WAIT.intervalMs === 5000 && CUT_TRIAL_WAIT.marginSeconds === 60 && CUT_TRIAL_WAIT.maxLookups === Math.ceil(((X402_TIME_LIMIT.maxSeconds + 60) * 1000) / 5000) + 1 && CUT_TRIAL_WAIT.maxLookups === 121,
-      JSON.stringify(CUT_TRIAL_WAIT),
+      SETTLEMENT_WAIT.intervalMs === 5000 && SETTLEMENT_WAIT.marginSeconds === 60 && SETTLEMENT_WAIT.maxLookups === Math.ceil(((X402_TIME_LIMIT.maxSeconds + 60) * 1000) / 5000) + 1 && SETTLEMENT_WAIT.maxLookups === 121,
+      JSON.stringify(SETTLEMENT_WAIT),
     );
     const runSource = fs.readFileSync(path.join(FOLDER, 'run.mjs'), 'utf8');
     check(

@@ -392,8 +392,11 @@ export function checkCompanyKeyFile(file, { expectedAddress, repositoryRoot = RE
  *  - "rejected": the transaction was signed and handed to the node, the node
  *    answered with an error, and asked for the transaction by its hash it
  *    said every time that it does not know it;
- *  - "unknown": the transaction was signed and handed to the node, and no
- *    usable answer came back, or the node answered with an error but then
+ *  - "unknown": the transaction was signed and its one broadcast was
+ *    attempted, and no usable answer came back (the request may also have
+ *    failed before a connection was made: sepolia-sending-node.mjs reads
+ *    every failure of fetch as "the connection failed", whether or not a
+ *    connection was ever made), or the node answered with an error but then
  *    reported having the transaction, or could not be asked;
  *    `transactionHash` is the hash to look for;
  *  - "not sent" (the trial of a lost answer only, --trial-cut-broadcast): the
@@ -659,7 +662,7 @@ export async function createSettlementSubmitter({
           record.outcome = 'unknown';
           stoppedBecause = `the outcome of the earlier settlement transaction ${hash} is unknown, so this run signs and sends nothing more`;
           throw new SettlementError(
-            `The company's settlement transaction ${hash} was handed to the node, but ${error.message}, so whether the network received it is unknown. ` +
+            `The company's settlement transaction ${hash} was signed and its one broadcast was attempted, but ${error.message}, so whether the network received it is unknown. ` +
               'The submitter does not sign or send anything again in this run; the shop looks for this transaction by its hash.',
             { outcome: 'unknown', transactionHash: hash },
           );
@@ -712,7 +715,7 @@ export async function createSettlementSubmitter({
     maxSubmissions,
     balanceAtStart,
     host: node.host,
-    /** How many transactions were signed and handed to the node. */
+    /** How many transactions were signed (each one's single broadcast was then attempted). */
     get submissions() {
       return submissions;
     },

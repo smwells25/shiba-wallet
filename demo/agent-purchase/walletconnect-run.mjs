@@ -21,7 +21,7 @@ import { formatUnits } from './shop/catalogue.mjs';
 import { createAgentBody } from './agent/body.mjs';
 import { refusalForBrain, runAgent } from './agent/loop.mjs';
 import { PAYER_KINDS, STATUS_POLLS, TIME_LIMITS, connectWalletConnectWallet } from './agent/walletconnect-wallet.mjs';
-import { CUT_TRIAL_WAIT, X402_TIME_LIMIT } from './agent/walletconnect-options.mjs';
+import { SETTLEMENT_WAIT, X402_TIME_LIMIT } from './agent/walletconnect-options.mjs';
 import { addUsage, noUsage, orderSummaryLines, usageText } from './task.mjs';
 import { formatRfc3339Utc } from './engine.mjs';
 
@@ -29,12 +29,12 @@ import { formatRfc3339Utc } from './engine.mjs';
 export const HAND_IN_WAIT = Object.freeze({ attempts: 10, intervalMs: 3000 });
 
 /**
- * The trial of a lost answer: how long the run keeps looking for the
- * settlement transaction by its hash after Scout has stopped (its bounds and
- * their reasons: agent/walletconnect-options.mjs, where run.mjs reads them
- * for its banner without loading this file).
+ * A run with --settle: how long the run keeps looking for Path 2's settlement
+ * transaction by its hash after Scout has stopped (its bounds and their
+ * reasons: agent/walletconnect-options.mjs, where run.mjs reads them for its
+ * banner without loading this file).
  */
-export { CUT_TRIAL_WAIT };
+export { SETTLEMENT_WAIT };
 
 /** Waits `ms`, or less when the signal is aborted. */
 function pause(ms, signal) {
@@ -54,13 +54,16 @@ function pause(ms, signal) {
 }
 
 /**
- * The trial of a lost answer, after Scout has stopped while the shop's order
- * still waits for its settlement transaction: keeps looking for that
- * transaction by its hash, through the shop's own lookup (shop.mjs,
- * lookForSettlement: one eth_getTransactionReceipt, and the shop's own checks
- * of a receipt it finds), at the interval and within the bounds of `wait`
- * (CUT_TRIAL_WAIT). Only reads: nothing is signed or sent. Prints one line
- * before and one line after, and answers what happened:
+ * A run with --settle (since slice p32-3d; before it, only the trial of a lost
+ * answer, --trial-cut-broadcast), after Scout has stopped while the shop's
+ * Path 2 order still waits for its settlement transaction (an unknown
+ * outcome of the broadcast, or an inclusion slower than the shop's own wait):
+ * keeps looking for that transaction by its hash, through the shop's own
+ * lookup (shop.mjs, lookForSettlement: one eth_getTransactionReceipt, and the
+ * shop's own checks of a receipt it finds), at the interval and within the
+ * bounds of `wait` (SETTLEMENT_WAIT). Only reads: nothing is signed or sent.
+ * Prints one line before and one line after, each marked `[label]` ("trial"
+ * in the trial, "run" otherwise), and answers what happened:
  *
  *   { ended, lookups, failedLookups, state, transaction, block, receiptId, reason, validBefore, deadline, at }
  *
@@ -68,13 +71,13 @@ function pause(ms, signal) {
  * closed" (not found, and the last lookup was made after validBefore plus the
  * margin), "lookups used up" (not found, before that moment) or "interrupted".
  */
-async function waitForSettlement({ shop, orderId, clock, print, flushShop, signal, wait }) {
+async function waitForSettlement({ shop, orderId, clock, print, flushShop, signal, wait, label }) {
   const first = shop.settlementOf(orderId);
   const { transaction, validBefore } = first;
   const deadline = validBefore + wait.marginSeconds;
   const sleep = wait.sleep ?? ((ms) => pause(ms, signal));
   print(
-    `  [trial] Scout has stopped, but the shop's order ${orderId} still waits for the settlement transaction ${transaction}. ` +
+    `  [${label}] Scout has stopped, but the shop's order ${orderId} still waits for the settlement transaction ${transaction}. ` +
       `The run keeps looking for it by its hash (the shop's own lookup: one question to the node every ${Math.round(wait.intervalMs / 1000)} seconds, at most ${wait.maxLookups} questions) ` +
       `until it is found or until ${formatRfc3339Utc(deadline)}, ${wait.marginSeconds} seconds after the authorisation's window closes at ${formatRfc3339Utc(validBefore)}. Nothing is signed or sent again.`,
   );
@@ -112,18 +115,18 @@ async function waitForSettlement({ shop, orderId, clock, print, flushShop, signa
   const at = clock();
   const asked = `${lookups} question(s) by its hash${failedLookups ? `, ${failedLookups} of which the node did not answer` : ''}`;
   if (ended === 'found' && (seen.state === 'paid' || seen.state === 'receipt issued')) {
-    print(`  [trial] Found after ${asked}: the settlement transaction ${transaction} was included in block ${seen.block}, and the shop paid order ${orderId} (receipt ${seen.receiptId}).`);
+    print(`  [${label}] Found after ${asked}: the settlement transaction ${transaction} was included in block ${seen.block}, and the shop paid order ${orderId} (receipt ${seen.receiptId}).`);
   } else if (ended === 'found') {
-    print(`  [trial] Found after ${asked}, but the shop did not pay order ${orderId}: ${seen.reason}`);
+    print(`  [${label}] Found after ${asked}, but the shop did not pay order ${orderId}: ${seen.reason}`);
   } else if (ended === 'window closed') {
     print(
-      `  [trial] Not found: the shop did not find the settlement transaction ${transaction} after ${asked}, the last at ${formatRfc3339Utc(at)}, after the authorisation's window closed at ${formatRfc3339Utc(validBefore)}. ` +
+      `  [${label}] Not found: the shop did not find the settlement transaction ${transaction} after ${asked}, the last at ${formatRfc3339Utc(at)}, after the authorisation's window closed at ${formatRfc3339Utc(validBefore)}. ` +
         'The token refuses the authorisation from then on: a transaction included now fails at the token and still costs the company its fee, ' +
         `so order ${orderId} can no longer be paid.`,
     );
   } else {
     print(
-      `  [trial] Not found yet: the run ${ended === 'interrupted' ? 'was interrupted' : 'used up its questions'} after ${asked}, the last at ${formatRfc3339Utc(at)}, before the authorisation's window closes at ${formatRfc3339Utc(validBefore)}. ` +
+      `  [${label}] Not found yet: the run ${ended === 'interrupted' ? 'was interrupted' : 'used up its questions'} after ${asked}, the last at ${formatRfc3339Utc(at)}, before the authorisation's window closes at ${formatRfc3339Utc(validBefore)}. ` +
         'The transaction may still be included: look its hash up on Ethereum Sepolia. It is never sent again.',
     );
   }
@@ -154,16 +157,21 @@ export { X402_TIME_LIMIT };
  * (SigningAccountRows in WcApprovalSheet.tsx; the label is made in
  * WalletConnectContext.tsx with accountLabel of app/src/wallet/accounts.ts),
  * where a smart-account connection shows "Signing smart account" and
- * "Owner (signs)".
+ * "Owner (signs)". The ERC-3009 card's "From" row is the account's full
+ * address, not its name (signerRows in app/src/wallet/typed-data-summary.ts).
+ * The regular payer's sheet was seen so on the Android emulator in pass
+ * p32-3c (docs/phases/phase-32.md), with the fingerprint asked before the
+ * signature.
  */
 export function phoneHint(method, pathNumber, settles = false, payer = 'smart') {
   if (method === 'eth_signTypedData_v4' && pathNumber === 2 && payer === 'regular') {
     return (
-      'On the phone: the "Sign typed data" sheet, with the row "Signing account" naming the regular account (for example "Account 1 (0x1234…abcd)") and no smart-account rows, ' +
-      'summarised as "Token transfer authorization (ERC-3009)" with the warning that the signature moves tokens; its "From" row is the same regular account. ' +
+      'On the phone: the "Sign typed data" sheet, below the line that the dApp\'s origin is UNVERIFIED: "From dApp", one row "Signing account" naming the regular account ' +
+      '(for example "Account 1 (0x1234…abcd)") and no smart-account rows; then the card "Token transfer authorization (ERC-3009)", whose "From" row is the regular account\'s full address (not its name), ' +
+      'with the window ("Usable after", "Usable before") and the nonce, the warning that the signature moves tokens, the line that the recipient is a regular account with no contract code, and "Exactly what is signed". ' +
       (settles
-        ? 'Tap "Sign" to authorise the payment from the regular account, which the company then settles with a real transaction (or "Reject").'
-        : 'Tap "Sign" to see the rest of Path 2 (this run does not settle it), or "Reject".')
+        ? 'Tap "Sign" and pass the fingerprint to authorise the payment from the regular account, which the company then settles with a real transaction (or "Reject").'
+        : 'Tap "Sign" and pass the fingerprint to see the rest of Path 2 (this run does not settle it), or "Reject".')
     );
   }
   if (method === 'eth_signTypedData_v4' && pathNumber === 1) {
@@ -216,11 +224,12 @@ export function phoneHint(method, pathNumber, settles = false, payer = 'smart') 
  *   or, with --payer regular (Path 2 only), the regular account; the connection then proposes the one signature,
  *   and asks the node for the code at the connected account (agent/walletconnect-wallet.mjs)
  * @param {boolean} [options.cutBroadcastTrial] true only with --trial-cut-broadcast (run.mjs): the company's
- *   settlement submitter was made with the connection cut when the node begins to answer its broadcast; when Scout
- *   stops while the shop's order still waits for the transaction, the run keeps looking for it by its hash
- *   (waitForSettlement, `trialWait`), and the trial's verdict (cutBroadcastVerdict) decides the exit code
- * @param {{ intervalMs: number, marginSeconds: number, maxLookups: number, sleep?: (ms: number) => Promise<void> }} [options.trialWait]
- *   CUT_TRIAL_WAIT unless a check passes a shorter one
+ *   settlement submitter was made with the connection cut when the node begins to answer its broadcast, and the
+ *   trial's verdict (cutBroadcastVerdict) decides the exit code
+ * @param {{ intervalMs: number, marginSeconds: number, maxLookups: number, sleep?: (ms: number) => Promise<void> }} [options.settlementWait]
+ *   with createSettlement: when Scout stops while the shop's Path 2 order still waits for its settlement
+ *   transaction, the run keeps looking for it by its hash within these bounds (waitForSettlement); SETTLEMENT_WAIT
+ *   unless a check passes a shorter one
  * @param {{ attempts: number, intervalMs: number } | null} [options.shopReceiptWait] the shop's own wait for a
  *   settlement to be included (shop.mjs, receiptWait); the shop's default unless a check passes a shorter one
  *
@@ -248,7 +257,7 @@ function formatTestEthText(wei) {
  * answer was lost. Answers { asItShould, sentence }.
  *
  * @param {{ transactions: object[], methodsSent?: string[], broadcastTrial?: { outcome: string, reason: string } | null }} settlement
- * @param {{ order?: string | null, trialWait?: object | null } | null} outcome the purchase's outcome in the run
+ * @param {{ order?: string | null, settlementWait?: object | null } | null} outcome the purchase's outcome in the run
  * @param {{ settlementOf?: Function, orders?: Function } | null} shop
  */
 export function cutBroadcastVerdict(settlement, outcome, shop) {
@@ -302,7 +311,7 @@ export function cutBroadcastVerdict(settlement, outcome, shop) {
   if (state === 'refused') {
     return { asItShould: false, sentence: `${half}. The shop found the transaction, but refused order ${facts.orderId}: ${facts.reason}` };
   }
-  const wait = outcome?.trialWait ?? null;
+  const wait = outcome?.settlementWait ?? null;
   if (state === 'settling' && wait?.ended === 'window closed') {
     return {
       asItShould: false,
@@ -351,7 +360,7 @@ export async function runWithWalletConnect({
   summary = false,
   walletTrial = null,
   cutBroadcastTrial = false,
-  trialWait = CUT_TRIAL_WAIT,
+  settlementWait = SETTLEMENT_WAIT,
   shopReceiptWait = null,
   payer = 'smart',
 }) {
@@ -527,37 +536,32 @@ export async function runWithWalletConnect({
         usageEntry.printed = true;
       }
       const order = outcome.history.find((h) => h.tool === 'start_purchase' && h.outcome.ok)?.outcome.result.order_id;
-      // The trial of a lost answer: Scout stopped while the shop's order still waits for its transaction, so the
-      // run keeps looking for it by its hash (nothing is signed or sent again), and then says how the order ended.
-      let trialWaited = null;
-      if (cutBroadcastTrial && settles && pathNumber === 2 && order && shop.settlementOf(order)?.state === 'settling') {
-        trialWaited = await waitForSettlement({ shop, orderId: order, clock, print, flushShop, signal, wait: trialWait });
+      // A run with --settle (the trial of a lost answer or not): Scout stopped while the shop's order still waits for
+      // its transaction, so the run keeps looking for it by its hash (nothing is signed or sent again), and then says
+      // how the order ended.
+      let waited = null;
+      if (settles && pathNumber === 2 && order && shop.settlementOf(order)?.state === 'settling') {
+        waited = await waitForSettlement({ shop, orderId: order, clock, print, flushShop, signal, wait: settlementWait, label: cutBroadcastTrial ? 'trial' : 'run' });
       }
       const shopOrder = order ? shop.orders().find((o) => o.order_id === order) : null;
       const signedAuthorisation = outcome.history.some((h) => h.tool === 'ask_wallet_to_pay' && h.outcome.ok);
       let result;
       if (outcome.history.some((h) => h.tool === 'read_receipt' && h.outcome.ok)) result = 'completed';
       else if (!settles && pathNumber === 2 && signedAuthorisation && shopOrder?.state === 'refused' && String(shopOrder.reason).includes(NOT_SUBMITTED_SENTENCE)) result = 'signed, not settled';
-      else if (trialWaited && (shopOrder?.state === 'paid' || shopOrder?.state === 'receipt issued')) result = 'paid after Scout stopped';
+      else if (waited && (shopOrder?.state === 'paid' || shopOrder?.state === 'receipt issued')) result = 'paid after Scout stopped';
       else result = 'stopped';
-      outcomes.push({ path: pathNumber, result, order: order ?? null, message: outcome.message, history: outcome.history, trialWait: trialWaited });
+      outcomes.push({ path: pathNumber, result, order: order ?? null, message: outcome.message, history: outcome.history, settlementWait: waited });
       if (result === 'completed') {
         const receipt = outcome.history.find((h) => h.tool === 'read_receipt').outcome.result.receipt;
         print(`Path ${pathNumber} completed: ${receipt.quantity} x ${receipt.item} for ${receipt.amount_text}, paid in transaction ${receipt.transaction}.`);
       } else if (result === 'signed, not settled') {
-        print('Path 2 went as far as this slice allows: the wallet signed the authorisation, the shop verified it and made its trial run, and nothing was submitted.');
+        print('Path 2 went as far as a run without --settle goes: the wallet signed the authorisation, the shop verified it and made its trial run, and nothing was submitted.');
       } else if (result === 'paid after Scout stopped') {
         code = 1;
-        print(`Path 2 did not complete for Scout, which stopped before the settlement was found and did not read the receipt; the shop's order ${order} was paid afterwards (the [trial] line above).`);
+        print(`Path 2 did not complete for Scout, which stopped before the settlement was found and did not read the receipt; the shop's order ${order} was paid afterwards (the [${cutBroadcastTrial ? 'trial' : 'run'}] line above).`);
       } else {
         code = 1;
         print(`Path ${pathNumber} did not complete.`);
-        if (pathNumber === 2 && shopOrder?.state === 'settling' && !trialWaited) {
-          print(
-            `The shop's order ${shopOrder.order_id} was still waiting for the settlement transaction ${shopOrder.transaction} when Scout stopped. ` +
-              'The shop closes with the run, so look that hash up on Ethereum Sepolia to see whether it was included; it is never sent again.',
-          );
-        }
       }
     }
     if (walletTrial) {

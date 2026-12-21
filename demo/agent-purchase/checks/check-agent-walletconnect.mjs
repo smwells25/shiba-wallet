@@ -283,7 +283,7 @@ try {
     check('the run shows one pairing link of the form wc:…@2…', links.length === 1 && /^wc:[0-9a-f]{64}@2\?/.test(links[0]));
     check('Path 1 completes: approval signed, payment sent, receipt read', one?.result === 'completed', lines.join('\n'));
     check(
-      'Path 2 goes as far as this slice allows: the wallet signed, the shop verified and tried it, and refused with the no-settlement sentence',
+      'Path 2 goes as far as a run without --settle goes: the wallet signed, the shop verified and tried it, and refused with the no-settlement sentence',
       two?.result === 'signed, not settled' && lines.some((l) => l.includes(NOT_SUBMITTED_SENTENCE)),
       lines.join('\n'),
     );

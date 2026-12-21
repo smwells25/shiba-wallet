@@ -29,7 +29,12 @@
 //    and a regular-account connection without it are refused; a wallet that
 //    grants smart-account methods, an account with code, an undeployed smart
 //    account's longer signature, an unreadable node and another account than
-//    --account are refused; a signature of another key, the high-s twin, a v
+//    --account are refused; the refusal of another account than --account
+//    names the right causes for each payer and its mirror (slice p32-3d: with
+//    the regular payer, another active account or the smart-account choice;
+//    with the smart payer, the regular-account choice when the connection
+//    lacks the smart-account methods, otherwise another active account); a
+//    signature of another key, the high-s twin, a v
 //    of 0 or 1 and 64 bytes are refused by the shop with the engine's
 //    sentences, and nothing moves; the stand-in token refuses the same forms
 //    with ECRecover's texts, and a replay.
@@ -380,8 +385,15 @@ try {
     );
     const phone = r.lines.filter((l) => l.startsWith('      [phone] '));
     check(
-      'the [phone] line says what the sheet shows on a regular-account connection: "Signing account", the ERC-3009 card, its From row',
-      phone.length === 1 && phone[0].includes('the row "Signing account" naming the regular account') && phone[0].includes('"Token transfer authorization (ERC-3009)"') && phone[0].includes('this run does not settle it'),
+      'the [phone] line says what the sheet shows on a regular-account connection, as pass p32-3c saw it: "Signing account", the ERC-3009 card, its From row as the full address, the fingerprint',
+      phone.length === 1 &&
+        phone[0].includes('one row "Signing account" naming the regular account') &&
+        phone[0].includes('"Token transfer authorization (ERC-3009)"') &&
+        phone[0].includes('whose "From" row is the regular account\'s full address (not its name)') &&
+        !phone[0].includes('"From" row is the same regular account') &&
+        phone[0].includes('the line that the recipient is a regular account with no contract code') &&
+        phone[0].includes('Tap "Sign" and pass the fingerprint') &&
+        phone[0].includes('this run does not settle it'),
       phone.join('\n'),
     );
     check('nothing moved, and the session was ended at the end', w.chain.balanceOf(w.wallet.account) === before && client.log.disconnects.length === 1 && client.listenerCount() === 0);
@@ -413,7 +425,7 @@ try {
     check('  the payee received the amount from the regular account', w.chain.balanceOf(STAND_IN_PAYEE) - payeeBefore === 250_000n && w.chain.balanceOf(w.wallet.account) === 4_750_000n);
     check(
       '  the run says the company settles it and the test USDC moves from the regular account (the phone line)',
-      r.lines.some((l) => l.includes('Tap "Sign" to authorise the payment from the regular account, which the company then settles with a real transaction')),
+      r.lines.some((l) => l.includes('Tap "Sign" and pass the fingerprint to authorise the payment from the regular account, which the company then settles with a real transaction')),
       r.text,
     );
     const order = r.done.shop.orders()[0];
@@ -557,10 +569,92 @@ try {
     const w = await world();
     const { client } = appClient(w);
     const r = await seamRun(w, { client, expectedAccount: w.wallet.smartAccount });
-    check('--account naming another account (the smart account) with the regular option: refused, both accounts named', r.done.exitCode === 1 && r.text.includes(`The wallet connected the account ${w.wallet.account}, but this run expects ${w.wallet.smartAccount} (the --account option).`), r.text);
+    check('--account naming another account (the smart account) with the regular option: refused, both accounts named', r.done.exitCode === 1 && r.text.includes(`The wallet connected the account ${w.wallet.account}, but this run expects ${w.wallet.smartAccount} (the --account option), the regular account it pays with.`), r.text);
     const { client: c2 } = appClient(w);
     const right = await seamRun(w, { client: c2, expectedAccount: w.wallet.account.toLowerCase() });
     check('  the regular account itself, in lower case, is accepted', right.done.exitCode === 0 && right.done.outcomes[0]?.result === 'signed, not settled', right.text);
+  }
+  {
+    // Pass p32-3c, step A: --payer regular, --account the regular account, and "Smart account" chosen under "Connect as".
+    const w = await world();
+    const { client } = appClient(w, { approve: 'smart' });
+    const r = await seamRun(w, { client, expectedAccount: w.wallet.account });
+    const expected =
+      `Not completed: The wallet connected the account ${w.wallet.smartAccount}, but this run expects ${w.wallet.account} (the --account option), the regular account it pays with. ` +
+      `Another account was active on the phone, or "${SMART_ACCOUNT_CHOICE}" was chosen under "Connect as" (the smart account has an address of its own, not the regular account's), or both. ` +
+      `Run again, paste the new link, make the account whose regular address is ${w.wallet.account} the active account, and on the phone's "Connection request" sheet, under "Connect as", leave "${REGULAR_ACCOUNT_CHOICE}" chosen (it is the default; tap it if the smart account is chosen) before "Approve connection". ` +
+      'Scout has ended that connection.';
+    check(
+      'p32-3d, the device\'s case: the regular payer with --account, a connection made as the smart account: refused, word for word naming both causes and what to choose, the connection ended',
+      r.done.exitCode === 1 && r.lines.includes(expected) && client.log.disconnects.length === 1 && client.log.requests.length === 0,
+      r.text,
+    );
+    check('  the sentence no longer tells the presenter only to make the right account active, and no code was asked (the account check comes first, as before)', !r.text.includes('make the right account active') && r.codeAsked.length === 0);
+  }
+  {
+    // The mirror: --payer smart, --account the smart account, and "Regular account (EOA)" left chosen (the app grants only eth_signTypedData_v4).
+    const w = await world();
+    const { client } = appClient(w, { approve: 'regular' });
+    const r = await seamRun(w, { client, payer: 'smart', expectedAccount: w.wallet.smartAccount });
+    const expected =
+      `Not completed: The wallet connected the account ${w.wallet.account}, but this run expects ${w.wallet.smartAccount} (the --account option), the smart account it pays with. ` +
+      'The connection does not allow wallet_sendCalls, wallet_getCallsStatus, wallet_getCapabilities, which Shiba Wallet offers only on a connection made as the smart account, ' +
+      `so it was made as the regular account: "${REGULAR_ACCOUNT_CHOICE}" (the default) was left chosen under "Connect as". ` +
+      `Run again, paste the new link, make sure the owner of ${w.wallet.smartAccount} is the active account, and on the phone's "Connection request" sheet, under "Connect as", tap "${SMART_ACCOUNT_CHOICE}" before "Approve connection". ` +
+      'Scout has ended that connection.';
+    check(
+      'p32-3d, the mirror: the smart payer with --account, a connection made as the regular account: refused, word for word naming the regular-account choice, the connection ended, nothing asked of the wallet',
+      r.done.exitCode === 1 && r.lines.includes(expected) && client.log.disconnects.length === 1 && client.log.requests.length === 0 && r.codeAsked.length === 0,
+      r.text,
+    );
+  }
+  {
+    // The smart payer with --account naming another smart account, and a connection made as a smart account: another account was active.
+    const w = await world();
+    const { client } = appClient(w, { approve: 'smart' });
+    const other = labelAddress('another account\'s smart account (checks)');
+    const r = await seamRun(w, { client, payer: 'smart', expectedAccount: other });
+    check(
+      'p32-3d: the smart payer, --account another smart account, a smart-account connection: refused, word for word saying another account was active, the connection ended',
+      r.done.exitCode === 1 &&
+        r.lines.includes(
+          `Not completed: The wallet connected the account ${w.wallet.smartAccount}, but this run expects ${other} (the --account option), the smart account it pays with. ` +
+            `The connection was made as a smart account, so another account was active on the phone: make the owner of ${other} the active account before connecting. Scout has ended that connection.`,
+        ) &&
+        client.log.disconnects.length === 1 &&
+        client.log.requests.length === 0,
+      r.text,
+    );
+  }
+  {
+    // Without --account the same two connections are refused by the kind checks, as before slice p32-3d.
+    const w = await world();
+    const { client } = appClient(w, { approve: 'smart' });
+    const r = await seamRun(w, { client });
+    const { client: c2 } = appClient(w, { approve: 'regular' });
+    const r2 = await seamRun(w, { client: c2, payer: 'smart' });
+    check(
+      'p32-3d, without --account: the regular payer and a smart-account connection gets the code sentence; the smart payer and a regular-account connection gets the "needs the smart account" sentence; both ended',
+      r.done.exitCode === 1 &&
+        r.text.includes('but the node reports contract code at that address') &&
+        client.log.disconnects.length === 1 &&
+        r2.done.exitCode === 1 &&
+        r2.text.includes('but this demonstration needs the smart account') &&
+        c2.log.disconnects.length === 1 &&
+        !r.text.includes('(the --account option)') &&
+        !r2.text.includes('(the --account option)'),
+      `${r.text}\n${r2.text}`,
+    );
+  }
+  {
+    // The sentence on its own, for a session no app makes: a smart payer whose connection lacks eth_signTypedData_v4 too.
+    const session = { namespaces: { eip155: { chains: [SEPOLIA], methods: ['wallet_sendCalls'], events: [], accounts: [`${SEPOLIA}:0x${'aa'.repeat(20)}`] } }, expiry: 2e9 };
+    const odd = checkSession(session, { expectedAccount: '0x' + 'cc'.repeat(20), nowSeconds: 1, payer: 'smart' });
+    check(
+      '  a session that is neither kind, with another account: still refused, with the earlier sentence',
+      !odd.ok && odd.reason === `The wallet connected the account 0x${'aa'.repeat(20)}, but this run expects 0x${'cc'.repeat(20)} (the --account option). On the phone, make the right account active before connecting.`,
+      odd.reason,
+    );
   }
   {
     // A connection kept from an earlier run: one kept as the smart account is ended; one kept as the regular account is used again after the code check.

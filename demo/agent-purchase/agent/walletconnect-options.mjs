@@ -144,9 +144,11 @@ export function prepareStateFolder(option, { repositoryRoot = REPOSITORY_ROOT, c
 export const X402_TIME_LIMIT = Object.freeze({ defaultSeconds: 300, minSeconds: 120, maxSeconds: 540 });
 
 /**
- * The trial of a lost answer (--trial-cut-broadcast; phase 32, slice p32-1f):
- * how long the run keeps looking for the settlement transaction by its hash
- * after Scout has stopped while the shop's order still waits for it.
+ * A run with --settle: how long the run keeps looking for Path 2's settlement
+ * transaction by its hash after Scout has stopped while the shop's order
+ * still waits for it (made for the trial of a lost answer,
+ * --trial-cut-broadcast, in phase 32, slice p32-1f, and used by every run with
+ * --settle since slice p32-3d).
  *
  * The run keeps looking until the shop finds the transaction, or until the
  * authorisation's window has closed (its validBefore) plus `marginSeconds`,
@@ -165,7 +167,7 @@ export const X402_TIME_LIMIT = Object.freeze({ defaultSeconds: 300, minSeconds: 
  * plus the margin, at that interval, plus the first lookup. The bound holds
  * even if the clock were wrong.
  */
-export const CUT_TRIAL_WAIT = Object.freeze({
+export const SETTLEMENT_WAIT = Object.freeze({
   intervalMs: 5000,
   marginSeconds: 60,
   maxLookups: Math.ceil(((X402_TIME_LIMIT.maxSeconds + 60) * 1000) / 5000) + 1,

@@ -62,10 +62,15 @@ Slice 8a adds the company's real settlement submitter for Path 2
 (shop/settlement-submitter.mjs). Only a run with the real wallet and the
 switch `--settle` uses it; it then signs and sends one real transaction on
 Ethereum Sepolia per Path 2 purchase, from the company's throwaway account
-(see "Settling Path 2 for real"). One settlement has been sent with it,
-on Ethereum Sepolia on 2026-12-19 (docs/phases/phase-31.md, "p31-8b");
-its refusals and its handling of a lost or failed broadcast have been
-checked offline only, against a stand-in node.
+(see "Settling Path 2 for real"). Two settlements have been sent with it
+on Ethereum Sepolia: from the smart account on 2026-12-19
+(docs/phases/phase-31.md, "p31-8b"), and from the regular account on
+2026-12-20 (docs/phases/phase-32.md, "p32-3c"). With a real node it has
+also refused a settlement above a fee cap of one wei and taken its
+"outcome unknown" path once (docs/phases/phase-32.md, "p32-1e"; see "The
+failure paths with a real node"); its handling of an error answer, a
+node's refusal and a reverted settlement has been checked offline only,
+against a stand-in node.
 
 Not in this folder: the app's side of the demonstration (the purchase card
 and the payment line of step 7), which is app/src/demo/agent-purchase/.
@@ -124,7 +129,7 @@ node demo/agent-purchase/checks/check-agent-settlement.mjs     # the company's r
 node demo/agent-purchase/checks/check-agent-trials.mjs         # the wallet trials and a "Reject" in the middle of a purchase
 node demo/agent-purchase/checks/check-agent-regular-account.mjs  # the regular account as the payer of Path 2 (--payer regular)
 node demo/agent-purchase/checks/check-agent-operations.mjs       # Path 1 under the Operations extension: the declaration, and the approval on the repeated request
-node demo/agent-purchase/checks/check-agent-cut-broadcast.mjs    # --trial-cut-broadcast: the cut against servers on 127.0.0.1, the run's wait and its verdicts
+node demo/agent-purchase/checks/check-agent-cut-broadcast.mjs    # --trial-cut-broadcast: the cut against servers on 127.0.0.1, the run's wait (also in an ordinary --settle run) and its verdicts
 ```
 
 `npm test` runs all nine offline in the runner's "repo" group. None of
@@ -291,8 +296,9 @@ token's state is read instead.
 `submit` may throw an error whose `settlementOutcome` says what happened:
 `refused` (nothing was signed or sent: the order is refused with the
 sentence), `rejected` (the node refused the signed transaction: the order is
-refused) or `unknown` (the transaction was signed and handed to the node,
-but no usable answer came back: the shop looks for it by its hash, which
+refused) or `unknown` (the transaction was signed and its one broadcast
+was attempted, but no usable answer came back, and the request may even have
+failed before it reached the node: the shop looks for it by its hash, which
 the error carries, exactly as for an accepted one, and the order stays open
 if it is not found).
 
@@ -821,7 +827,8 @@ written here.
 | Nobody approves within 5 minutes | `Not completed: The wallet did not approve the connection within 5 minutes, and the pairing link has expired. Run again for a new link.` |
 | The user taps "Reject" on the connection | `Not completed: The wallet declined the connection: …` with the app's sentence |
 | The connection was made as the regular account | `Not completed: The wallet connected Scout to its regular account (…), but this demonstration needs the smart account. Scout has ended that connection. Run again, paste the new link, and … tap "Smart account (Kernel v3.3 (ERC-7579))" before "Approve connection".` |
-| The app is on another network, or another account than `--account` | a sentence naming the network or both accounts; the connection is ended |
+| The app is on another network | a sentence naming the network; the connection is ended |
+| Another account than `--account` | `Not completed: The wallet connected the account <address>, but this run expects <--account> (the --account option), the smart account it pays with.` and then the cause the connection shows: when it lacks `wallet_sendCalls`, `wallet_getCallsStatus` and `wallet_getCapabilities`, that it was made as the regular account, "Regular account (EOA)" (the default) having been left chosen under "Connect as", with what to tap; otherwise that another account was active on the phone. The connection is ended. (With `--payer regular`, see that section's table.) |
 | The user taps "Reject" on a card | the order stops with the app's own sentence, as the brain reads it |
 | Nobody answers a card within 5 minutes | `The wallet did not answer … within 5 minutes. The request may still be showing on the phone: decline it there. The program does not send it again.` (the sentences that reach the brain call the program "the program", as every sentence of the body does) |
 | The relay connection drops for more than 30 seconds while a card waits | `The connection to WalletConnect's relay dropped and did not come back within 30 seconds. …` |
@@ -831,11 +838,26 @@ written here.
 
 ### Paying with the regular account (`--payer regular`)
 
-Added in phase 32 (slice p32-3b). **Nothing of it has been seen on a
-device, and no real settlement from a regular account has been sent.**
-Everything below was read from the app's and the engine's code and is
-proved only by offline checks on the stand-ins
-(checks/check-agent-regular-account.mjs).
+Added in phase 32 (slice p32-3b) and checked offline on the stand-ins
+(checks/check-agent-regular-account.mjs). **Seen on the Android emulator,
+in Expo Go, on 2026-12-20** (docs/phases/phase-32.md, "p32-3c"): with
+`--settle`, the app signed the ERC-3009 authorisation with Account 1's
+regular account, 0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F; the shop
+printed that it verified it "as a regular account (no contract code at the
+address; the signature recovers to it)"; and the company's submitter sent
+transaction 0x59e4555b7b78f1f03a09678829656a053ee27b712ec32046e49a14e53bcc41ae,
+included in block 12380051 with status 1, which calls the bytes form of
+`transferWithAuthorization` (selector 0xcf092995) with a 65-byte signature
+whose v is 27 and whose s is in the lower half of the curve order, and moved
+0.25 test USDC from the regular account to the payee. The same pass saw a
+run without `--settle`, a "Reject" with `--settle`, the trial
+`authorization-other-from`, and the refusal of a connection made as the
+smart account, with and without `--account`. **Not seen:** the regular
+payer with a kept connection (`--wc-state`), with the one-wei fee cap or
+with `--trial-cut-broadcast`; a regular account with an EIP-7702
+delegation; a smart account that is not yet deployed (the 65-byte rule);
+anything on a real phone, on iOS or in a development build. Those are
+proved only by the offline checks.
 
 With `--payer regular`, Scout pays Path 2 from the user's regular account
 (an account without contract code, which signs with its own key) instead
@@ -932,19 +954,23 @@ regular account to the payee …".
   it if the smart account is chosen. The sheet offers "Connect as" only
   when the app has a verified smart-account configuration for the active
   network; without the choice, the connection is the regular account's.
-- Tap "Approve connection". The run prints "The node reports no contract
+- Tap "Approve connection" and pass the fingerprint (the app asked for it
+  in pass p32-3c). The run prints "The node reports no contract
   code at <account>: a regular account, as this run needs." and then
   "Connected to "<the wallet's name>" as the regular account <account> on
   Ethereum Sepolia."
 
-**What the phone shows.** Only the one request:
+**What the phone shows.** Only the one request, as pass p32-3c saw it on
+the Android emulator (docs/phases/phase-32.md, "p32-3c", and finding 3
+there):
 
-| Request | When | What the app shows (read from the app's code, not seen) |
+| Request | When | What the app shows |
 |---|---|---|
-| `eth_signTypedData_v4` | Path 2, the authorisation | the "Sign typed data" sheet: "From dApp", then one row "Signing account" with the regular account's name and short address, for example "Account 1 (0x1234…abcd)" (WcApprovalSheet.tsx, `SigningAccountRows`; the label is made in app/src/wallet/WalletConnectContext.tsx from `accountLabel` in app/src/wallet/accounts.ts), and none of the smart account's rows ("Signing smart account", "Owner (signs)") or its signing note; the summary "Token transfer authorization (ERC-3009)" whose "From" row is the same account, with the warning that the signature moves tokens; "Exactly what is signed"; "Sign" or "Reject" |
+| `eth_signTypedData_v4` | Path 2, the authorisation | the "Sign typed data" sheet, in this order: the line that the dApp's origin is UNVERIFIED; "Sign typed data"; "From dApp" with Scout's name; one row "Signing account" with the regular account's name and short address, on the device "Account 1 (0x772e…F44F)" (WcApprovalSheet.tsx, `SigningAccountRows`; the label is made in app/src/wallet/WalletConnectContext.tsx from `accountLabel` in app/src/wallet/accounts.ts), and none of the smart account's rows ("Signing smart account", "Owner (signs)") or its signing note; the card "Token transfer authorization (ERC-3009)" with its explanation (whoever holds the signature may move exactly the amount, once, inside the window); the rows "Token", "From" (the regular account's full address, not its name: `signerRows` in app/src/wallet/typed-data-summary.ts), "To (recipient)", "Amount", "Usable after", "Usable before" and "Nonce"; the warning that the signature MOVES TOKENS; the line "The recipient <address> is a regular account with no contract code on this network."; "Exactly what is signed", with the signing domain, the verifying contract, the type and the message; the general warning that typed-data signatures can authorise on-chain actions later; "Sign" and "Reject". "Sign" asks for the fingerprint. |
 
 The app signs it with the regular account's key and answers 65 bytes with
-a v of 27 or 28 (walletconnect.ts, `signDigest`).
+a v of 27 or 28 (walletconnect.ts, `signDigest`); the settled signature of
+pass p32-3c had a v of 27 and a low s.
 
 **What can go wrong, and what the run prints.**
 
@@ -954,6 +980,7 @@ a v of 27 or 28 (walletconnect.ts, `signDigest`).
 | The connection was made as the smart account (it has code), or the regular account has an EIP-7702 delegation | `Not completed: The wallet connected Scout to the account <account>, but the node reports contract code at that address (<n> bytes), so it is a smart account (the "Smart account" choice was tapped) or a regular account upgraded with EIP-7702, and this run pays with the regular account (--payer regular). Scout has ended that connection. Run again, paste the new link, and on the phone's "Connection request" sheet, under "Connect as", leave "Regular account (EOA)" chosen …` |
 | The wallet granted a smart-account method Scout did not ask for | the same sentence, with "but it allowed <methods>, which Scout did not ask for and which Shiba Wallet offers only on a connection made as the smart account" |
 | The node cannot say whether the account has code | `Not completed: Scout could not ask the node whether <account> has contract code (…), so it cannot tell whether the wallet connected the regular account. Scout has ended that connection. Run again.` |
+| `--account` names the regular account, but the connection is for another account (another account was active, or "Smart account (Kernel v3.3 (ERC-7579))" was chosen under "Connect as": seen in pass p32-3c) | `Not completed: The wallet connected the account <address>, but this run expects <--account> (the --account option), the regular account it pays with. Another account was active on the phone, or "Smart account (Kernel v3.3 (ERC-7579))" was chosen under "Connect as" (the smart account has an address of its own, not the regular account's), or both. Run again, paste the new link, make the account whose regular address is <--account> the active account, and on the phone's "Connection request" sheet, under "Connect as", leave "Regular account (EOA)" chosen …` and the connection is ended. This check comes before the code check, so with `--account` this sentence is printed in place of the contract-code sentence |
 | The signature is not 65 bytes (for example an undeployed smart account) | `The wallet's signature is <n> bytes long, not the 65 bytes of a regular account's signature, so the account it signed for is not a plain regular account (a smart account that is not yet deployed signs in a longer form). The program did not hand the signature to the shop.` |
 | A 65-byte signature the token would refuse (another key, a high s, a v of 0 or 1) | the shop refuses the order with the engine's sentence, for example `The signature's s value is zero or in the upper half of the curve order; the token accepts only the lower-half form.`; nothing is submitted |
 
@@ -964,16 +991,24 @@ with `--payer regular`; the Path 1 cases are refused with it. The app's
 ERC-3009 card shows the same warnings on a regular-account connection,
 read by the app's own functions in the checks;
 `authorization-other-from` names "the connected regular account" in its
-banner instead of the smart account.
+banner instead of the smart account. That case was run with the regular
+payer on the emulator in pass p32-3c: the warning appeared word for word,
+"Reject" ended it, and the verdict was that it went as it should. The other
+seven have been seen with the smart account only (pass p32-1e).
 
 ### Wallet trials: showing the wallet's warnings
 
 A wallet trial is a run in which the program plays a misbehaving agent or
 shop **once**, so that the presenter can see one of the wallet's warnings
-on the phone and tap "Reject". It was added in phase 32 (slice p32-1). None
-of it has been seen on a device: what the phone should show was read from
-the app's code, and the checks prove it from the app's own functions, not
-from its screen.
+on the phone and tap "Reject". It was added in phase 32 (slice p32-1). What
+the phone should show was read from the app's code, and the checks prove it
+from the app's own functions, not from its screen. All sixteen cases were
+then run with the emulator's wallet in Expo Go, with the smart account, on
+2026-12-20 (docs/phases/phase-32.md, "p32-1e"): in every one the warning
+below appeared on the altered request, word for word the app's string with
+the values filled in, the unaltered requests carried only the standing
+lines, and "Reject" ended the run with the verdict that it went as it
+should.
 
 ```
 node demo/agent-purchase/run.mjs --wallet walletconnect --path <1 or 2> --node-url-file <file> \
@@ -1010,7 +1045,9 @@ unchanged. Without `--wallet-trial`, the trial's file
   `{ code: 5000, message: "User rejected." }` (read from the app's code,
   WalletConnectContext.tsx and wc-controller.ts, and from the WalletConnect
   library's `USER_REJECTED` error). Only that exact answer counts; the app's
-  other refusals carry the same code with their own sentence.
+  other refusals carry the same code with their own sentence. In pass p32-1e
+  every trial's "Reject" gave the verdict that needs this exact answer; the
+  run prints the message only, so the code itself was not seen printed.
 - If the presenter signs an altered request by mistake, the program
   withholds the signature: it is not handed to the shop or anyone, it is
   never printed, and the order stops. If the presenter approves an altered
@@ -1076,10 +1113,15 @@ after its approval expired.
 
 ### Settling Path 2 for real
 
-One real settlement has been sent with it, on Ethereum Sepolia on
-2026-12-19 (docs/phases/phase-31.md, "p31-8b"). Its refusals and its
-handling of a lost, failed or refused broadcast have been checked only
-against a stand-in node (checks/check-agent-settlement.mjs).
+Two real settlements have been sent with it on Ethereum Sepolia: from the
+smart account on 2026-12-19 (docs/phases/phase-31.md, "p31-8b") and from the
+regular account on 2026-12-20 (docs/phases/phase-32.md, "p32-3c"). With a
+real node it has also refused a settlement above a fee cap of one wei, and
+taken its "outcome unknown" path in the first version of the lost-answer
+trial (p32-1e; see "The failure paths with a real node"). Its other
+refusals and its handling of an error answer, a node's refusal and a
+reverted settlement have been checked only against a stand-in node
+(checks/check-agent-settlement.mjs).
 
 With `--settle`, a run with the real wallet settles Path 2: after the user
 has signed the ERC-3009 authorisation and the shop has verified and tried
@@ -1206,8 +1248,8 @@ second settlement while the first is still being sent or not yet included.
 | The window ran out before the authorisation was handed in | the shop's expiry refusal, as before; nothing is signed |
 | The node answers the broadcast with an error (a JSON-RPC error, or an HTTP status from 400 to 499), and then, asked for the transaction by its hash three times, two seconds apart, says each time that it does not know it | first a `[company]` line that the node answered with an error and is being asked for the transaction by its hash; then `The node at <host> refused the company's settlement transaction <hash>: …. Asked for it by its hash 3 times, the node said each time that it does not know it. It is not sent again.`; the order is refused |
 | The node answers the broadcast with an error, but then reports that it has the transaction, or the question by hash fails or cannot be read | `The node at <host> answered the company's settlement transaction <hash> with an error (…), but then reported that it has the transaction (or why the question failed), so whether the network received it is unknown. The submitter does not sign or send anything again in this run; the shop looks for this transaction by its hash.` Then as in the next row |
-| The broadcast's outcome is unknown (no answer within 60 seconds, a dropped connection, a server error) | `The company's settlement transaction <hash> was handed to the node, but …, so whether the network received it is unknown. The submitter does not sign or send anything again in this run; the shop looks for this transaction by its hash.` If the shop finds it, the purchase completes; if not, the order stays open and the run says to look the hash up on Ethereum Sepolia (only with `--trial-cut-broadcast` does the run keep looking after Scout stops; see "The failure paths with a real node"). Nothing is ever sent twice |
-| The transaction is not included while the shop waits (about 60 seconds) | `The settlement <hash> was submitted but not included while the shop waited; the order stays open until it is.` |
+| The broadcast's outcome is unknown (no answer within 60 seconds, a dropped connection or a connection that could not be made, which the program does not tell apart, a server error) | `The company's settlement transaction <hash> was signed and its one broadcast was attempted, but …, so whether the network received it is unknown. The submitter does not sign or send anything again in this run; the shop looks for this transaction by its hash.` If the shop finds it within its own wait (about 60 seconds), the purchase completes; if not, Scout stops and the run keeps looking for the transaction by its hash, within bounds, and then says how the order ended (see "How long the run looks, and how an order ends" below). Nothing is ever sent twice |
+| The transaction is not included while the shop waits (about 60 seconds) | `The settlement <hash> was submitted but not included while the shop waited; the order stays open until it is.` Scout stops, and the run keeps looking for the transaction by its hash, as in the row above |
 | It is included but failed | `The settlement transaction <hash> reverted; no payment was taken.` The fee for the gas used is still paid |
 | The receipt does not show the payment | `The settlement transaction <hash> did not pay … from the buyer to the company as the shop requires: …` with the reason |
 
@@ -1295,17 +1337,25 @@ settlement:
 | "cut while sending": the connection was made, but ended before the whole request was handed over (also a failed TLS handshake) | part or all of the request may have left this Mac | outcome unknown, as above |
 | "not sent": the connection could never be made | no byte of the request left this Mac | the order is refused ("The company's settlement transaction <hash> was signed but never left this Mac: …"); the submitter signs and sends nothing more in this run; the authorisation was not used |
 
-**How long the run looks, and how an order ends.** The shop first looks for
-the transaction by its hash for about 60 seconds, inside Scout's hand-in. If
-it finds it there, Scout completes the purchase as usual. If not, Scout is
-told the shop could not take it yet and (with the scripted brain) stops; the
-shop does not close. The run then keeps looking for the transaction by its
-hash, through the shop's own lookup, once every 5 seconds, until the shop
-finds it or until 60 seconds after the authorisation's window closes (its
-validBefore), at most 121 lookups (enough for the longest window a run
-allows, 540 seconds, plus the margin). Nothing is signed or sent while it
-looks. It prints `[trial] Scout has stopped, but the shop's order <id> still
-waits for the settlement transaction <hash>. …` and then one of:
+**How long the run looks, and how an order ends.** This holds for every
+run with `--settle`, with or without the trial (slice p32-1f made it for the
+trial; slice p32-3d gave it to every run with `--settle`, whose order would
+otherwise have been left open when Scout stopped, with only the advice to
+look the hash up). The shop first looks for the transaction by its hash for
+about 60 seconds, inside Scout's hand-in. If it finds it there, Scout
+completes the purchase as usual. If not (an unknown outcome, or an inclusion
+slower than that), Scout is told the shop could not take it yet and (with
+the scripted brain) stops; the shop does not close. The run then keeps
+looking for the transaction by its hash, through the shop's own lookup,
+once every 5 seconds, until the shop finds it or until 60 seconds after the
+authorisation's window closes (its validBefore), at most 121 lookups (enough
+for the longest window a run allows, 540 seconds, plus the margin). Ctrl-C
+stops it. Nothing is signed or sent while it looks. A run that completes in
+time, a run without `--settle` and an order that was refused or rejected do
+not wait. The lines are marked `[trial]` in the trial and `[run]` in an
+ordinary run, and are otherwise the same. It prints `[trial] Scout has
+stopped, but the shop's order <id> still waits for the settlement
+transaction <hash>. …` and then one of:
 
 - `[trial] Found after <n> question(s) by its hash: the settlement transaction <hash> was included in block <block>, and the shop paid order <id> (receipt rcpt_<id>).`
 - `[trial] Found after <n> question(s) by its hash, but the shop did not pay order <id>: <the shop's reason, for example a reverted transaction>`
@@ -1326,12 +1376,19 @@ comment), so a transaction included after the window closed cannot pay.
 - `The trial of a lost broadcast answer did not run: the company's submitter signed one transaction, <hash>, but no byte of it left this Mac (…). Nothing was sent to the node, nothing was signed again, and the shop refused the order; the authorisation was not used.` Exit code 1.
 - `The trial of a lost broadcast answer did not go as it should: …` with what happened (more than one transaction or broadcast, or an answer that was read), exit code 1; or `… did not run: the company's submitter signed no transaction in this run …` when nothing was signed (for example the fee cap refused it).
 
+In an ordinary run the verdict is not printed: after a `[run] Found after …`
+line in which the shop paid the order, the run says `Path 2 did not complete
+for Scout, which stopped before the settlement was found and did not read
+the receipt; the shop's order <id> was paid afterwards (the [run] line
+above).` and exits with 1, because Scout did not complete the purchase; after
+every other ending it says `Path 2 did not complete.` and exits with 1.
+
 Its file, trials/cut-broadcast.mjs, is loaded only with the option, and not
 in a dry run. **The repaired trial has not yet been run against a real
 node**: everything above has run only against servers on 127.0.0.1 and the
 stand-ins (checks/check-agent-cut-broadcast.mjs and
-checks/check-agent-settlement.mjs). A run without the option is unchanged:
-its order stays open when Scout stops and the run says to look the hash up.
+checks/check-agent-settlement.mjs). The wait of an ordinary run with
+`--settle` has run only on the stand-ins too.
 
 ### What the library keeps and contacts
 
@@ -1374,11 +1431,13 @@ That the demonstration works anywhere but where it was tried: both paths
 have completed three times with the emulator's wallet in Expo Go on
 Ethereum Sepolia, at a low gas price and through one public node, and
 never in a development or release build, on iOS or on a phone. That the
-settlement submitter copes with a real node's failures (a lost answer, a
-refusal, an error answer followed by the question by hash, a reverted
-settlement and the fee cap have run only against a stand-in node, and
-which error answers a real node gives for a transaction it has passed on
-was not tried). Or that a model uses the tools well: a real model has made
+settlement submitter copes with a real node's failures: with a real node
+only the fee cap's refusal and one broadcast whose request was lost (the
+first version of the lost-answer trial) have run (p32-1e); a lost answer, a
+node's refusal, an error answer followed by the question by hash and a
+reverted settlement have run only against a stand-in node, and which error
+answers a real node gives for a transaction it has passed on was not
+tried. Or that a model uses the tools well: a real model has made
 fifteen runs on stand-ins and two with the real wallet, all correct, which
 measures nothing about how often it goes wrong (see "The three brains");
 the planted texts of the mischievous shop are plain and marked as tests,
@@ -1386,12 +1445,13 @@ and a skilful hostile text has not been tried. Nor, beyond the device pass of 20
 p32-1e, which saw the sixteen wallet trials, a "Reject" at each point and the
 one-wei fee cap with the real wallet), that the repaired
 `--trial-cut-broadcast` shows a transaction included after its answer was
-lost: it has run only against servers on 127.0.0.1 and the stand-ins. Nor that the regular account can pay (`--payer regular`): it has run
-only on the stand-ins, with a stand-in token that applies the real token's
-rules for a 65-byte signature as they were read and simulated on
-2026-12-20; it has not been seen on a device, the app's real signature has
-not been checked against the shop, and no real settlement from a regular
-account has been sent.
+lost: it has run only against servers on 127.0.0.1 and the stand-ins. Nor
+that the regular account (`--payer regular`) pays anywhere but where it was
+tried: one settled purchase on Ethereum Sepolia with Account 1's regular
+account, in Expo Go on the Android emulator (p32-3c); not with a kept
+connection, the one-wei fee cap or `--trial-cut-broadcast`, not from an
+account with an EIP-7702 delegation or a smart account that is not yet
+deployed, and not on a phone, on iOS or in a development build.
 
 ## Removing it
 

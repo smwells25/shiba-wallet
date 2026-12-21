@@ -409,11 +409,25 @@ place:
   ERC-3009 card with a "Signing account" row. demo/agent-purchase/
   README.md, "Paying with the regular account", has the details.
 
-Not yet proven for the regular account: **nothing of it has been seen on
-a device, and no real settlement from a regular account has been sent.**
-It has run only on the stand-ins, whose token applies the rules read and
-simulated above. The smart account's settlement has run live once, in
-Expo Go on the Android emulator only.
+- Pass p32-3c (2026-12-20, docs/phases/phase-32.md): the first real
+  settlement from a regular account. In Expo Go on the Android emulator,
+  the app signed the authorisation with Account 1's regular account,
+  0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F; the shop printed that it
+  verified it "as a regular account (no contract code at the address; the
+  signature recovers to it)"; the company's account sent transaction
+  0x59e4555b7b78f1f03a09678829656a053ee27b712ec32046e49a14e53bcc41ae,
+  included in block 12380051 with status 1, which calls the bytes form of
+  `transferWithAuthorization` with a 65-byte signature whose v is 27 and
+  whose s is in the lower half of the curve order, and 0.25 test USDC
+  moved from the regular account to the payee.
+
+Not yet proven for the regular account: a run with a kept connection, the
+one-wei fee cap or the lost-answer trial; an account with an EIP-7702
+delegation; a smart account that is not yet deployed (the 65-byte rule);
+a real phone, iOS or a development build. Those have run only on the
+stand-ins, whose token applies the rules read and simulated above. Each
+payer's settlement has run live once, in Expo Go on the Android emulator
+only (p31-8b for the smart account, p32-3c for the regular account).
 
 The fallback that was kept in reserve, and is not built:
 

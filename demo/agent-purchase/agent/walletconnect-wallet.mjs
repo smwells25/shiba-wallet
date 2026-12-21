@@ -251,6 +251,47 @@ export function smartAccountSentence(account, ended, why) {
   );
 }
 
+/**
+ * The refusal of a connection whose account is not the one --account names
+ * (phase 32, slice p32-3d; before it the sentence always said "make the right
+ * account active", which was wrong advice when the right account was active
+ * and the other entry of "Connect as" had been chosen, as pass p32-3c saw).
+ *
+ *  - Paying with the regular account: the granted methods cannot tell the two
+ *    kinds of connection apart (Scout asks for one method, which the app
+ *    grants to either), so the sentence names both causes, another active
+ *    account and the smart-account choice, and what to do.
+ *  - Paying with the smart account, and the connection lacks only methods the
+ *    app offers only on a smart-account connection: it was made as the
+ *    regular account, so the sentence says that the regular-account choice
+ *    was left chosen.
+ *  - Paying with the smart account, and every method was granted: it was made
+ *    as a smart account, so another account was active.
+ *  - Anything else: the earlier sentence.
+ * Every one of these connections is still refused and ended by the caller.
+ */
+export function accountMismatchSentence(account, expectedAccount, payer, methods, missing) {
+  const opening = `The wallet connected the account ${account}, but this run expects ${expectedAccount} (the --account option)`;
+  if (payer === 'regular') {
+    return (
+      `${opening}, the regular account it pays with. Another account was active on the phone, or "${SMART_ACCOUNT_CHOICE}" was chosen under "Connect as" ` +
+      '(the smart account has an address of its own, not the regular account\'s), or both. ' +
+      `Run again, paste the new link, make the account whose regular address is ${expectedAccount} the active account, and ${REGULAR_ACCOUNT_STEPS}.`
+    );
+  }
+  if (missing.length === 0) {
+    return `${opening}, the smart account it pays with. The connection was made as a smart account, so another account was active on the phone: make the owner of ${expectedAccount} the active account before connecting.`;
+  }
+  if (methods.includes('eth_signTypedData_v4') && missing.every((m) => SMART_ONLY_METHODS.includes(m))) {
+    return (
+      `${opening}, the smart account it pays with. The connection does not allow ${missing.join(', ')}, which Shiba Wallet offers only on a connection made as the smart account, ` +
+      `so it was made as the regular account: "${REGULAR_ACCOUNT_CHOICE}" (the default) was left chosen under "Connect as". ` +
+      `Run again, paste the new link, make sure the owner of ${expectedAccount} is the active account, and on the phone's "Connection request" sheet, under "Connect as", tap "${SMART_ACCOUNT_CHOICE}" before "Approve connection".`
+    );
+  }
+  return `${opening}. On the phone, make the right account active before connecting.`;
+}
+
 function plainObject(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -341,16 +382,11 @@ export function checkSession(session, { expectedAccount = null, nowSeconds, paye
   if (parts.length !== 3 || `${parts[0]}:${parts[1]}` !== SEPOLIA || !ADDRESS.test(account ?? '')) {
     return { ok: false, regular: false, account: null, reason: `The wallet connected the account "${accounts[0]}", which is not an address on Ethereum Sepolia.` };
   }
-  if (expectedAccount && account.toLowerCase() !== expectedAccount.toLowerCase()) {
-    return {
-      ok: false,
-      regular: false,
-      account,
-      reason: `The wallet connected the account ${account}, but this run expects ${expectedAccount} (the --account option). On the phone, make the right account active before connecting.`,
-    };
-  }
   const methods = Array.isArray(granted?.methods) ? granted.methods : [];
   const missing = (payer === 'regular' ? REGULAR_ACCOUNT_METHODS : REQUESTED_METHODS).filter((m) => !methods.includes(m));
+  if (expectedAccount && account.toLowerCase() !== expectedAccount.toLowerCase()) {
+    return { ok: false, regular: false, account, reason: accountMismatchSentence(account, expectedAccount, payer, methods, missing) };
+  }
   if (payer === 'regular' && missing.length === 0) {
     // Scout did not ask for these, and the app grants only what it was asked for.
     const smartGranted = SMART_ONLY_METHODS.filter((m) => methods.includes(m));

@@ -364,7 +364,7 @@ const taskFor = (p) => options.task ?? fixedTask({ item: options.item, quantity:
 let real = null;
 if (options.wallet === 'walletconnect') {
   const { parseNodeAddress } = await import('./shop/sepolia-node.mjs');
-  const { CUT_TRIAL_WAIT, X402_TIME_LIMIT, parseX402TimeLimit, prepareStateFolder, readNodeAddressFile, resolveProjectId } = await import('./agent/walletconnect-options.mjs');
+  const { SETTLEMENT_WAIT, X402_TIME_LIMIT, parseX402TimeLimit, prepareStateFolder, readNodeAddressFile, resolveProjectId } = await import('./agent/walletconnect-options.mjs');
   const notStarted = (reason) => {
     console.error(`Not started: ${reason}.`);
     process.exit(2);
@@ -450,8 +450,12 @@ if (options.wallet === 'walletconnect') {
         console.log('    That shows the request reached the node (or a provider\'s front end before it). Whether the node accepted the transaction and passed it on is NOT KNOWN:');
         console.log('    the answer that would say so is not read. The submitter then takes its "outcome unknown" path: it signs and sends nothing more in this run.');
         console.log('    Whether the network took the transaction is learned only by looking for its hash: the shop looks for it (about 60 seconds), and if Scout stops');
-        console.log(`    before it is found, the run keeps looking, once every ${CUT_TRIAL_WAIT.intervalMs / 1000} seconds, until it is found or until ${CUT_TRIAL_WAIT.marginSeconds} seconds after the authorisation's window closes`);
-        console.log(`    (at most ${CUT_TRIAL_WAIT.maxLookups} lookups). The run then says how the order ended: paid, with its block and receipt, or not found and no longer payable.`);
+        console.log(`    before it is found, the run keeps looking, once every ${SETTLEMENT_WAIT.intervalMs / 1000} seconds, until it is found or until ${SETTLEMENT_WAIT.marginSeconds} seconds after the authorisation's window closes`);
+        console.log(`    (at most ${SETTLEMENT_WAIT.maxLookups} lookups). The run then says how the order ended: paid, with its block and receipt, or not found and no longer payable.`);
+      } else {
+        console.log("    If the shop has not found the settlement included when Scout stops (the shop looks for about 60 seconds), the run keeps looking for it by its hash,");
+        console.log(`    once every ${SETTLEMENT_WAIT.intervalMs / 1000} seconds, until it is found or until ${SETTLEMENT_WAIT.marginSeconds} seconds after the authorisation's window closes (at most ${SETTLEMENT_WAIT.maxLookups} lookups).`);
+        console.log('    Nothing is signed or sent while it looks; the run then says how the order ended. Ctrl-C stops the looking.');
       }
     } else {
       console.log('  - Path 2 stops after the wallet has signed: this run never submits a settlement, and no test USDC moves on Path 2.');

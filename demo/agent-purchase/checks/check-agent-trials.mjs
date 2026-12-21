@@ -15,8 +15,9 @@
 // otherwise. So a trial that ends "as it should" here proves, from the app's
 // own code, that the altered request is the one that carries the warning the
 // banner announces, and that no honest request of the run carries one. It
-// proves nothing about the phone's screen itself: nothing here has been seen
-// on a device.
+// proves nothing about the phone's screen itself. The screen was seen in
+// pass p32-1e (docs/phases/phase-32.md), on the Android emulator, not by
+// these checks.
 //
 // What it proves:
 //  - Every case: the warning the app would show for the altered request, the

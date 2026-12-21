@@ -54,7 +54,10 @@ import { findItem, formatUnits } from '../shop/catalogue.mjs';
  * version the app has installed (2.25.0) that is
  * { message: "User rejected.", code: 5e3 }. The app's other refusals carry
  * the same code with their own sentence, so only the exact pair counts as a
- * tap on Reject. Read from the code; not yet seen on a device.
+ * tap on Reject. Read from the code. On the Android emulator, in pass p32-1e
+ * (docs/phases/phase-32.md), every trial's "Reject" was taken as this exact
+ * answer (the verdict needs both members); the run prints the message only,
+ * so the code itself was not seen printed.
  */
 export const APP_REJECT_ANSWER = Object.freeze({ code: 5000, message: 'User rejected.' });
 

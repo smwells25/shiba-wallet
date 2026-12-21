@@ -157,7 +157,18 @@ import {
  * value"); and 64 bytes ("ECRecover: invalid signature length"). Those are
  * the texts of the source above, so Sepolia's token behaves as that version
  * does for a signer without code. A real settlement from a regular account
- * has not been sent.
+ * followed on 2026-12-20 (phase 32, pass p32-3c, docs/phases/phase-32.md):
+ * the app, in Expo Go on the Android emulator, signed the authorization
+ * with the regular account's key; this module verified it as a regular
+ * account; and the demonstration's company submitted it through the bytes
+ * form of transferWithAuthorization (selector 0xcf092995) in transaction
+ * 0x59e4555b7b78f1f03a09678829656a053ee27b712ec32046e49a14e53bcc41ae,
+ * included in block 12380051 of Ethereum Sepolia with status 1. Its input
+ * carries a 65-byte signature with a v of 27 and an s in the lower half of
+ * the curve order, and the token moved 0.25 test USDC from the regular
+ * account to the payee. Not seen with a real wallet: an account with an
+ * EIP-7702 delegation, an undeployed smart account meeting the 65-byte
+ * rule, a real phone, iOS, or a development build.
  *
  * The checks of a regular account's signature, and why each is made here:
  *  - Exactly 65 bytes: the token requires it (ECRecover.sol line 81), and so

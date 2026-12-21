@@ -438,7 +438,7 @@ try {
       check(
         `"${mode}": the outcome is unknown; the shop is told the hash and looks for it`,
         w.node.raws.length === 1 && order?.transaction === hash && w.submitter.transactions[0]?.outcome === 'unknown' &&
-          order.history.some((h) => h.text.includes(`The company's settlement transaction ${hash} was handed to the node, but the node at sepolia.node.stand-in.invalid ${clause}, so whether the network received it is unknown.`)),
+          order.history.some((h) => h.text.includes(`The company's settlement transaction ${hash} was signed and its one broadcast was attempted, but the node at sepolia.node.stand-in.invalid ${clause}, so whether the network received it is unknown.`)),
         JSON.stringify(order?.history.map((h) => h.text)),
       );
       if (included) {
@@ -1383,6 +1383,14 @@ try {
         );
         const without = runCli([...base('2'), ...settleArgs, '--dry-run']);
         check('  without the option: no such lines, and the file is not loaded', without.status === 0 && !without.stdout.includes('LOST ANSWER') && !cutLoaded(without), without.all);
+        check(
+          '  without the option (slice p32-3d): the banner says that the run keeps looking for the settlement after Scout stops, within the same bounds, and signs or sends nothing while it looks',
+          without.stdout.includes('    If the shop has not found the settlement included when Scout stops (the shop looks for about 60 seconds), the run keeps looking for it by its hash,') &&
+            without.stdout.includes("    once every 5 seconds, until it is found or until 60 seconds after the authorisation's window closes (at most 121 lookups).") &&
+            without.stdout.includes('    Nothing is signed or sent while it looks; the run then says how the order ended. Ctrl-C stops the looking.') &&
+            !dry.stdout.includes('If the shop has not found the settlement included when Scout stops'),
+          without.all,
+        );
       }
     } catch (error) {
       check('the checks of item 2 ran to the end without an unexpected error', false, error?.stack ?? String(error));
