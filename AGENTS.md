@@ -528,6 +528,9 @@ Done so far (full entries in docs/phases/phase-32.md):
   one fixed purchase, its own reading of the receipt), proved on
   stand-ins only; a connection asks only for the methods its paths
   use. Repo suites 1,875 across 13. NOT RUN with the real wallet yet.
+- p32-7a (c1e1e9e): the demonstration's readiness entry says the card
+  and the line were seen "with some of their warnings but not all"
+  (it said "without any"). Counts unchanged. Not seen on a device.
 
 Answered by the Chairperson on 2026-12-20: x402's reference packages may
 be installed under the CTO's sandbox conditions (docs/phases/
@@ -538,15 +541,16 @@ checks ("push approved if phase 32 is ready, please verify pre-commit
 checks (no secrets, etc)"; the CTO reads "ready" as verified, not as the
 phase closed; the commits up to 68713a9 were pushed on 2026-12-21 and CI
 passed; 0d1378b and 4d7f81f, and then the eight commits up to acaeac0,
-were pushed after them and CI passed each time); Sign and Reject stay at
-the bottom of the approval sheet (slice p32-1k); the shop does not
-verify Session tokens (the risk of not doing so is low). Not answered:
-the three decisions of part 3; whether choosing "Smart account" on a
-connection request should go on asking for a second scroll through the
-request (p32-1l, finding 2; the CTO recommends keeping it for now);
-whether a bundler address may be entered into the throwaway wallet of
-the development build, so that the smart account can be seen in a real
-build (p32-4a).
+were pushed after them, then 732cec2, then the three commits up to
+8355ad9, and CI passed each time); Sign and Reject stay at the bottom of
+the approval sheet (slice p32-1k); the shop does not verify Session
+tokens (the risk of not doing so is low). Not answered: the three
+decisions of part 3; whether choosing "Smart account" on a connection
+request should go on asking for a second scroll through the request
+(p32-1l, finding 2; the CTO recommends keeping it for now); whether a
+bundler address may be entered into the throwaway wallet of the
+development build, so that the smart account can be seen in a real build
+(p32-4a).
 
 The limits of phase 31 hold until a new plan says otherwise: test
 networks only; no hosted component; third-party code only at a pinned

@@ -2898,3 +2898,33 @@ of the node.
 Next for item 6: the device pass with `real-run.mjs`, the dry run
 first; about 0.25 test USDC from Account 1's smart account and one
 operation's fee.
+
+### The fifth push, and p32-7a (2026-12-21): the demonstration's readiness entry says which warnings have been seen (an app wording change from p32-4a, finding 1)
+
+The fifth push (0cb2a52, bcf7c20 and 8355ad9: the record of p32-4a,
+slice p32-6g and its record) went out after the whole offline runner
+with the bundle in the main checkout on bcf7c20 (engine 1,563; app
+13,803 across 74 suites; repo suites 1,875 across 13; all green), the
+secret scan of each commit's tree and the CTO's search of the added
+lines, whose one match was the kept APK's SHA-256 in the p32-4a entry,
+a digest of a build and not a secret. CI completed with success for
+8355ad9.
+
+Commit c1e1e9e. The readiness entry of the personal-agent
+demonstration (app/src/config/readiness.ts, with its English string
+and Spanish draft) said the purchase card and the payment line had
+been seen "without any of their warnings". Pass p32-1e saw sixteen
+warning forms on the emulator and listed nine it did not see, so the
+entry now says "with some of their warnings but not all". The rest of
+the sentence, "never on a real phone or in a real build of the app",
+is still true of the purchase card and the line (the development build
+of p32-4a showed the ERC-3009 card only) and stays.
+
+Verification (patch id c3f7c6be6838, on 8355ad9 in the verification
+worktree): `npm test` with the bundle, all green, counts unchanged
+(engine 1,563; app 13,803 across 74 suites; repo suites 1,875 across
+13). No check was added: check-i18n.mjs already ties the English
+string to the readiness table, which the CTO showed by reverting the
+English string alone (one check failed) and restoring it. Not seen on
+a device; Metro for Expo Go still serves the worktree of p32-1k, which
+has the old sentence.
