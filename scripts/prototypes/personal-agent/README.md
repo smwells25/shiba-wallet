@@ -694,3 +694,39 @@ inclusion times, and the real bundle transaction hash. It also cannot show
 whether a public node serves call traces for that real transaction: the dry
 run asks each node with someone else's recent transaction, and only learns
 whether each method is served at all. These are what the live run is for.
+
+## A phase 32 question to the chain: `regular-account-authorization.mjs`
+
+One question, asked by read-only simulation: does Ethereum Sepolia's test
+USDC accept an ERC-3009 authorization signed by a regular account (an address
+without code) through the bytes form of `transferWithAuthorization`, the only
+settlement call the engine's x402 module builds? The source of the token says
+so (the module comment of
+`packages/chains-evm/src/agent-payments/x402-exact.ts` gives the lines), but
+reading a repository does not show which version a network's token runs.
+
+The script makes one `eth_simulateV1` request against the real token, through
+the endpoint in `NODE_URL` (by default the public, keyless publicnode
+endpoint), and sends only `eth_chainId`, `eth_call`, `eth_getBlockByNumber`
+and `eth_simulateV1`. The payer is the first account of the public BIP-39
+test phrase; state overrides set its code to empty and give it 10 test USDC,
+so the answer is about a signer without code and needs no funded account.
+Nothing is signed for broadcast, nothing is sent, and nothing is read from
+the project's secrets folder. It runs no third-party code.
+
+Run from the repository root after `npm run build`:
+
+```
+node scripts/prototypes/personal-agent/regular-account-authorization.mjs
+```
+
+It prints each simulated call with its result and exits with 0 when every
+expectation held. On 2026-12-20 all held: the bytes form and the v, r, s form
+each accepted the 65-byte signature and moved exactly 0.25 test USDC; a
+repeated authorization, a flipped v, an amount changed after signing, the
+high-s twin of a valid signature, a v of 0 or 1, and a 64-byte signature each
+reverted, with the token's own messages (docs/phases/phase-32.md, entry
+p32-3a).
+
+What it does not show: a real settlement. The balance and the empty code are
+simulated, and no transaction was sent.

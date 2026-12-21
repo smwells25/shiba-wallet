@@ -406,6 +406,22 @@ Done so far (full entries in docs/phases/phase-32.md):
   the shop (operations returned without the extension declared; the
   approval taken at another request); p32-6c is scheduled for them.
 
+- p32-5b (no commit): x402's four reference packages installed (611
+  packages, lock frozen, scripts off) and built under a proved macOS
+  sandbox in the session scratchpad (.local/p32/x402-ref/REPEAT.md).
+  Keyless smoke test only. A RUN WITH A KEY names its local ports in the
+  profile (the plain one reaches adb and Metro) and uses our forwarder.
+- p32-1 (0e89028): sixteen wallet trials (--wallet-trial) and the
+  lost-answer trial (--trial-cut-broadcast) for runs with the real
+  wallet; repo suites 1,004 across 7. Not seen on a device yet. Two
+  warning forms cannot be reached without an app change. The new suite
+  failed one check once in the CTO's worktree, cause unknown.
+- p32-3a (4ef3ebc): the engine verifies an x402 payment from a regular
+  account (65 bytes, low s, v 27 or 28, recovers to the payer); engine
+  1,563. A read-only simulation on Sepolia showed the token accepts
+  such a signature through both functions. Scout still refuses a
+  regular-account connection (p32-3b); no real settlement yet.
+
 Answered by the Chairperson on 2026-12-20: x402's reference packages
 may be installed under the CTO's sandbox conditions (docs/phases/
 phase-32.md, "Questions put to the Chairperson"). Not answered: whether

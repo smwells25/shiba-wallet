@@ -372,3 +372,279 @@ shop uses Session claims); the validator's tests; the draft 1.1 text.
 macOS's own curl could not complete a TLS 1.3 handshake with the layer;
 Node could, and the cause was not looked into. The result files of the
 CTO's repeat are kept in the git-ignored .local/p32/p32-6b/.
+
+### p32-5b (2026-12-20): x402's reference packages installed and built inside a sandbox, with a keyless smoke test (Part 2, item 5)
+
+No commit: nothing in the repository changed. One subagent (Opus) did
+the work in a folder of the session scratchpad (outside the repository;
+771 MB; erased by a reboot). What is needed to repeat it is kept in the
+git-ignored .local/p32/x402-ref/: every command in order (REPEAT.md),
+the three sandbox profiles and their wrapper, the proof outputs, the
+smoke files and the logs. The CTO read the profiles and repeated the
+proof of the run profile.
+
+**The sandbox was proved before anything was downloaded.** macOS
+26.7.3; `sandbox-exec` works. Three profiles (install, build, run),
+each tried with plain Node in a parent process and in a child it
+starts. In all three, reading the canary file (the repository's
+package.json), listing the home folder, and writing anywhere outside
+the run folder were refused with EPERM, and no program but Node and
+the binaries in the run folder could be started (no shell). In the
+build and run profiles a connection and a name lookup to an outside
+host were refused. The wrapper starts every command with an empty
+environment and points the home, cache, configuration and temporary
+folders inside the run folder, so no token in a shell variable or in a
+user-level npm file is passed on.
+
+**What the sandbox cannot do, and what follows.** Measured on this
+Mac:
+
+- A profile can name only "any host" or "this Mac", never one outside
+  host. The CTO's proposal to the Chairperson said the code would reach
+  "this Mac and one keyless public Sepolia node"; that cannot be
+  enforced as written. What will be done instead is stricter: the
+  third-party code gets no outside network at all, and reaches the
+  chain only through a small forwarder of this project's own, outside
+  the sandbox, on a local port, that passes JSON-RPC to one public node.
+- "This Mac" means every local port. The CTO's repeat showed the
+  sandboxed process connecting to port 5037 (adb's server, which can
+  drive the emulator) and port 8081 (Metro). The CTO then tried a
+  profile that names one local port: the named port connected, and
+  ports 4023, 5037 and 8081 were refused with EPERM. Every run that is
+  given a key will use a profile that names only the ports it needs.
+- A sandboxed program can listen on every interface; the profile
+  cannot prevent it. This project's own files bind 127.0.0.1, the
+  reference libraries listen nowhere outside their tests, and each run
+  checks its listeners with lsof before any key is used. Whether
+  another machine could reach such a listener was not tried; the macOS
+  firewall is off.
+- The install profile allows any host, because the registry is needed.
+  The hosts really contacted were observed, not enforced: addresses of
+  registry.npmjs.org only.
+
+**The install.** pnpm 11.1.1 through corepack, called directly and not
+enabled globally; its archive's integrity matched the registry's and
+the registry's signature verified. The source is the pinned
+`typescript/` tree (1,633 files, exported with git archive at 6025422;
+the lock file's SHA-256 begins 7c8d4e1d). Installed with the lock file
+frozen and lifecycle scripts off, filtered to @x402/core, @x402/evm,
+@x402/express and @x402/extensions (the optional peer @x402/paywall,
+which would have pulled in wallet and Solana libraries, was excluded):
+611 packages, not the 1,644 of the whole lock file. viem 2.48.11,
+express 4.22.3, zod 4.6.7, tsup 8.5.0, esbuild 0.25.12. Four packages
+have install scripts, none run: esbuild twice, bufferutil and
+utf-8-validate. The build of the four packages ran in the profile
+without any network and succeeded.
+
+**The keyless smoke test.** Two files of the helper's own, on
+127.0.0.1, Sepolia only, a signer that refuses every chain call, no
+key. The facilitator's `/supported` answered protocol version 2, scheme
+"exact", network eip155:11155111. An unpaid request to a priced route
+was answered 402 with a PAYMENT-REQUIRED header whose offer names the
+amount 1000, the test USDC 0x1c7D…7238, a five-minute limit and the
+extra members name "USDC" and version "2". No payment was sent. The
+server must be started after the facilitator, or its first priced
+request answers 500.
+
+Not verified: everything that needs a chain (verify, settle, viem's
+fees and simulation, both signature checks); whether another machine
+can reach a listener on every interface; whether git archive fetched
+blobs from GitHub; the host names behind the addresses the install
+contacted.
+
+### p32-1 (2026-12-20): wallet trials and the failure paths, the code (Part 1, items 1 and 2)
+
+Commit 0e89028. Ten files, all under demo/agent-purchase/ but the
+suite registry: two new files in a new folder trials/, a new check
+suite, and changes to run.mjs, walletconnect-run.mjs, the company's
+sending node, its submitter, the settlement checks and the README.
+Nothing under app/ or packages/. Repo suites 1,004 across 7 (was 756
+across 6): the new suite check-agent-trials has 214 checks and the
+settlement suite 211 (was 177). Engine and app counts unchanged.
+
+One subagent (Opus) built it in a worktree. The CTO read every source
+line of the two trial files and of the changes to the run scripts, the
+node and the submitter, ran trials and refusals on the stand-ins, and
+made three mutations of its own, each of which the new suite caught (a
+mistaken signature not withheld: five more failures; no bound when
+sending: one; any refusal counted as a tap on Reject: one).
+
+**Wallet trials (`--wallet-trial <case>`).** The program plays a
+misbehaving agent once: it alters exactly one request on its way to the
+wallet, after Scout's body has made its own checks, because the body
+would stop an altered offer before the wallet saw it. Sixteen cases:
+
+- the purchase card: an invisible character in the item's name; a token
+  the app does not track; an approval already expired; one valid for
+  two hours;
+- the payment line: another payee; another amount (0.01 more); the same
+  payment asked a second time; a further payment after every approved
+  purchase was paid. The last two make a real purchase first;
+- the built-in ERC-3009 card: another account named as the one the
+  tokens leave; no token contract; a window already passed, ending
+  before it starts, starting beyond any real date, not yet valid,
+  longer than 30 days, and never ending in practice.
+
+The rules each case keeps: the altered request is sent once; an address
+put in place of a real one comes only from `--trial-address`, which has
+no default and may not be the payee, the token or the connected
+account; a trial request moves or authorises at most 1.00 test USDC,
+checked when the options are read and again on the request itself; a
+signature given by mistake is withheld (not handed to the shop, not
+printed); a payment approved by mistake cannot be withheld, and the
+banner says so in capitals. The expected end is the app's exact answer
+to a tap on "Reject" (code 5000, "User rejected."), and only that gives
+exit status 0. The trial's file is loaded only with the option;
+`--shop-mischief` is unchanged and still refused with the real wallet.
+The checks pass every case through the app's own request parser, card
+and payment line, so they show from the app's code that the altered
+request, and only it, carries the announced warning.
+
+**Two warning forms cannot be reached without changing the app, and
+are left so.** The card's "another network" warning: the app refuses
+typed data for a chain other than the connection's before the card is
+built. The payment line's "another sender" reason: the app refuses a
+batch from any account but the connection's. Both sit behind an
+earlier, stricter refusal. No case was found for the line's
+"unexplained" form, and none was proved impossible. Reachable but
+without a case: the line's other-token, test-ETH-attached,
+not-a-plain-transfer and several-calls reasons.
+
+**Item 2.** A rejection by the user needed no new code: Scout prints
+"The wallet did not sign the approval: User rejected." or "The wallet
+did not pay: User rejected.", the run exits 1, the shop says nothing
+and the order stays open until its ten minutes end; the new suite runs
+it whole at each of the three points. A refused settlement needed no
+new code either: `--fee-cap 0.000000000000000001` (one wei) is accepted
+and refuses any settlement whose fee is not zero, before anything is
+signed. The lost answer is new: `--trial-cut-broadcast` (with
+`--settle` and `--path 2` only) really sends the signed settlement on a
+connection of its own and closes it as soon as the request's last bytes
+are handed to the operating system, reading no answer; the submitter
+then takes its "outcome unknown" path and the shop looks for the
+transaction by its hash. What it guarantees: the answer is never read
+and the transaction is sent once. What it does not: that the bytes
+reached the node, or what a node does with a request whose connection
+closed.
+
+**Recorded, not changed:** the submitter still takes "not known" three
+times, two seconds apart, as rejected (settlement-submitter.mjs,
+LOOKUPS_AFTER_ERROR and the rejected branch). The builder's proposal in
+the spirit of p31-10: keep the outcome unknown and the order open until
+the authorisation's validBefore has passed, after which a late
+inclusion cannot pay, and only then refuse.
+
+**One failure the CTO could not explain.** In the CTO's verify worktree
+the new suite once printed 213 passed, 1 failed, in a run that was also
+far slower than its usual 16 seconds, while another subagent was making
+a worktree. The CTO had cut the output to its last lines and did not
+see which check it was. Eleven more runs passed (six alone, two side by
+side, three under heavy processor load), and so did the full runner.
+The cause is not known. The suite starts about thirty child runs with a
+limit of 120 seconds each, which is a suspect and no more.
+
+Not verified: nothing of this slice has been seen on a device or run
+against a real node or the relay; that the app's "Reject" reaches Scout
+as exactly that answer was read from the code and the installed
+library; that the phone shows each warning as the banner says (the
+checks use the app's functions, not its screen); that a real node
+receives the bytes when the connection is cut; that Sepolia's base fee
+is never zero.
+
+### p32-3a (2026-12-20): the engine verifies an x402 payment from a regular account (Part 1, item 3, first half)
+
+Commit 4ef3ebc. Four files under packages/chains-evm/ (the module
+x402-exact.ts, types.ts and two test files). Engine 1,563 (was 1,551);
+app 13,634 across 74 suites and repo 1,004 across 7 unchanged, in the
+CTO's run of the full runner on 0e89028 with the patch.
+
+One subagent (Opus) built it. The CTO read the source change in full
+and checked the quoted lines of Circle's token source at the cited
+commit.
+
+**What changed.** verifyX402Payment used to refuse a payer without
+contract code. It now reads the payer's code once, strictly (an answer
+that is not hex bytes is an error, no longer read as "no code"), and
+for a payer without code requires a signature of exactly 65 bytes, r
+between 1 and n - 1, s between 1 and n / 2, v of 27 or 28, that
+recovers to the payer over the digest the module already computes from
+the merchant's own requirements. A payer with code goes to ERC-1271 as
+before; an account with an EIP-7702 delegation has code and is treated
+so. An ERC-6492 wrapper is refused before any chain read, for both
+kinds. The result says which kind was verified (`payerKind`, optional
+in the type so that other callers compile unchanged). The settlement
+call is unchanged.
+
+**Why the settlement call can stay the bytes form** (read in
+circlefin/stablecoin-evm at 574b947dfcfcb5fa05b46d8961ece29e06b14129,
+which the module's header now names in full): the token's bytes
+function passes the signature to SignatureChecker.isValidSignatureNow,
+which for a signer without code returns `ECRecover.recover(digest,
+signature) == signer` (SignatureChecker.sol, lines 43 to 46), and
+ECRecover requires 65 bytes, s in the lower half and v of 27 or 28
+(ECRecover.sol, lines 51 to 60 and 81). So each of the engine's new
+refusals mirrors a revert of the token. v of 0 or 1 is refused because
+the token reverts on it and the module passes the bytes unchanged.
+
+**Safety points recorded in the header:** verification is a pre-check
+only, because the token decides again at settlement by the code it
+finds then (code may appear or disappear in between; the loss is the
+fee of a reverted transaction); a high-s twin and a 64-byte compact
+signature are refused; replay is bound by the token's nonce; a
+signature for another chain, token, name or version recovers to
+another address.
+
+**Tests.** Twelve new engine tests: a positive case checked byte for
+byte against ethers (the signature, the recovery and the settlement
+data), and negative controls for every refusal, at the boundaries of r
+and s. The builder's twenty mutations of the new conditions each made
+at least one test fail.
+
+**The chain was then asked, by read-only simulation (the CTO,
+2026-12-20).** A new prototype script,
+scripts/prototypes/personal-agent/regular-account-authorization.mjs,
+makes one eth_simulateV1 request against the real token on Ethereum
+Sepolia through a keyless public node. The payer is the first account
+of the public test phrase, with its code set to empty and a balance of
+10 test USDC by state override; nothing is sent and nothing is read
+from the secrets folder. Every expectation held:
+
+- the bytes function accepted the regular account's 65-byte signature
+  and moved exactly 0.25 test USDC to the payee;
+- the v, r, s function accepted the same kind of signature (the form
+  x402's reference sends for 65 bytes);
+- the same authorization a second time reverted ("FiatTokenV2:
+  authorization is used or canceled"); a flipped v and an amount changed
+  after signing reverted ("FiatTokenV2: invalid signature"); the high-s
+  twin reverted ("ECRecover: invalid signature 's' value"); v of 0 or 1
+  reverted ("ECRecover: invalid signature 'v' value"); 64 bytes
+  reverted ("ECRecover: invalid signature length").
+
+The revert texts are those of the source the builder read, so Sepolia's
+token behaves as that version does for a signer without code, and each
+refusal the engine now makes matches a revert seen on the chain. The
+module's header still says "NOT verified on chain", as it was written
+before this run; p32-3b brings it into line.
+
+Not verified: a real settlement from a regular account (the above is a
+simulation; no transaction was sent); what viem does with a v of 0 or
+1 in x402's reference; the signature the app really produces on a
+device. Scout still refuses a regular-account connection, so Path 2
+with the regular account cannot yet run end to end (p32-3b).
+
+**Verifying this record and the script (the CTO, 2026-12-20).** The
+first full run of the offline runner on the record and the new script
+failed two steps. One was real: the removal check refused the script,
+because two of its comments named places of the removable demonstration
+(the engine's x402 module and the demonstration's folder) outside a
+marked block. The script imports nothing of the demonstration, so the
+two comments were reworded and the script needs no markers. The other
+was a time limit: one engine test in test/smart-account.test.ts
+("buildUnsignedOperation signs, byte for byte, ...") took 5,598 ms
+against vitest's limit of 5,000 ms, while the emulator pass and a
+builder were also running (load average over 20). On the corrected
+patch the engine and repo groups were run again and were green (engine
+1,563; repo suites 1,004 across 7); the app group was green in the
+first run and nothing it reads changed afterwards. This is the second
+failure under load in this phase (the first is in the p32-1 entry);
+neither has been reproduced on a quiet machine.
