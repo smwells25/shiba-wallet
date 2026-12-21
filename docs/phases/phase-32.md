@@ -885,3 +885,101 @@ End state: the emulator and its caffeinate running; Metro from the
 scratchpad worktree wt-app32 at 4ef3ebc; the app in English on Home,
 Account 1, Ethereum Sepolia; no WalletConnect connection; the
 demonstration switch on until the app next starts.
+
+### p32-6c (2026-12-20): the shop and Scout follow the Operations extension in two places (Part 2, item 6; stand-ins only)
+
+Commit 65e8634 (an Opus builder in a worktree; the CTO read the shop's
+and Scout's changes, changed one comment, ran the offline runner on the
+result on top of 16fdb35 and committed that patch, patch-id
+1922933fef53). Counts: engine 1,563 and app 13,634 across 74 suites
+(both unchanged); repo suites 1,181 across 9 (a new suite of 75 checks,
+demo/agent-purchase/checks/check-agent-operations.mjs, and two more
+checks in the body suite).
+
+**The text followed** is version 1.0 of the specification and version 3
+of the Operations extension, in the protocol's repository at
+b34f347ff3db8d9403cde67292febe4699620a71 (read, never run):
+content/versions/1.0/extensions/operations.mdx lines 51-55 and 62-66
+(the declaration; "A Company MUST NOT return operations in response to
+a request that doesn't declare it. It handles approval itself ... or
+refuses the request with `extension_required`"), spec.mdx lines 365-369
+and 406-409 (the 403 answer; the header is "an RFC 9651 List of
+Strings" with the version "as a String in the `v` parameter", and a
+value that fails to parse declares nothing), operations.mdx lines
+426-431 ("The Personal Agent sends the same request again, with the
+same method, target URI ..., and content, and the approval in the
+`Poppy-Approval` header"), 555-573 (the checks a Company must make, and
+"returns the operation with a revision for what the request asks"),
+626-628 (at most once; a repeated approval "gets the response the
+Company gave the first time, or one that says the same") and 636-638
+(503 with `Retry-After` while an operation is being performed). The
+same commit also holds a version 1.1; the CTO compared the two
+Operations documents: 1.1 adds a `requires` member (a one-time code)
+and other passages, and its declaration example is the same
+(`"operations";v="3"`). The other differences were not read through.
+
+**The exchange on Path 1, before and now.** Before: `POST /orders`
+returned 403 `approval_required` with the operation to any request;
+`POST /orders/<id>` with `Poppy-Approval` returned 200; `POST
+/orders/<id>` with the transaction returned 200 paid. Now: `POST
+/orders` without the declaration (or with a wrong one) returns 403
+`extension_required` with `extension: "operations"` and starts no
+order; with `Poppy-Extensions: "operations";v="3"` it returns the
+operation, member for member the one of phase 31; the same request
+again with the declaration and `Poppy-Approval` returns 200 approved;
+the payment is handed in at `/orders/<id>` as before. An approval sent
+to `/orders/<id>` is refused with 400 and a sentence that says where it
+goes; the order is unchanged. Path 2 is unchanged, and refuses a
+`Poppy-Approval` header with 400.
+
+**What an approval that does not hold gets.** For another item or
+quantity, an operation the shop never returned, a Path 2 order's id or
+an expired order: 403 `approval_required` with a new order for what the
+request asks. For the right order with a revision the shop never
+returned: that order's own operation. For an approval already accepted:
+the first answer again, and after the payment an answer that says the
+order is paid, so that an agent is never told to pay twice. While the
+same order's approval is still being checked: 503 with `Retry-After: 1`
+(Scout now tries again on 503). Scout stops when the shop answers an
+approval with an operation again, and when the answer names another
+order than its own.
+
+**Left as they were, open.** An approval whose signature does not
+verify, or that is for another amount, still gets the shop's own 422
+and ends the order: the extension's `approval_declined` (403) is a
+"MAY", and whether a signature that does not verify is a decline is not
+said. An approval of a refused order still gets 409; the text names no
+code. The shop compares the "same request" by its meaning (item,
+quantity, path), not by its bytes, and ignores a query string. Scout
+sends the declaration although it sends no Session header, where
+spec.mdx line 419 says that requests without the Session header do not
+carry these headers; the shop needs the declaration, so it is sent.
+
+**The header reader** (shop/poppy-extensions.mjs, about 290 lines) is
+this project's own reader of an RFC 9651 List. The builder wrote it
+without the RFC's text and said so. The CTO fetched the RFC's text from
+rfc-editor.org and compared the reader with sections 4.2, 4.2.1 to
+4.2.1.2 and 4.2.3.1 to 4.2.10 step by step; no difference was found
+other than the one the file names (a byte sequence is checked for
+base64 characters and not decoded; the shop uses none). The suite also
+compares it with the structured-headers package (an RFC 8941
+implementation already under app/node_modules) on 32 values.
+
+**Checks of the checks.** The builder's 25 removals of a condition each
+made at least one check fail (two only after it added checks for them).
+The CTO made three of its own choosing in the verify worktree: the
+declaration rule (13 checks failed), the revision rule (3) and Scout's
+refusal of an answer that names another order (2, in the body suite),
+and restored the source. Three checks of the purchase suite changed
+their expectation with the exchange (an approval handed in for another
+order; the same approval twice; an expired approval); the builder's
+report lists each before and after.
+
+Not verified: the new exchange on a device with the real wallet (Path 1
+of a run with the real wallet now goes through it; the pass p32-3c, in
+progress when this was written, uses Path 2 from an earlier commit);
+the protocol's validator against the changed shop (the earlier results
+touched only the catalogue and the two documents, and the description
+at /openapi.json has changed); the community agent, whose approval
+header does not carry this demonstration's signature members, so the
+shop should answer it with 422 unless a wrapper builds the header.

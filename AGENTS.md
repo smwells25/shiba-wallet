@@ -408,7 +408,7 @@ Done so far (full entries in docs/phases/phase-32.md):
   skipped. Says nothing about Path 1. Repo suites 756 across 6.
   Reading found two real differences from the Operations extension in
   the shop (operations returned without the extension declared; the
-  approval taken at another request); p32-6c is scheduled for them.
+  approval taken at another request); p32-6c removed both.
 
 - p32-5b (no commit): x402's four reference packages installed (611
   packages, lock frozen, scripts off) and built under a proved macOS
@@ -435,6 +435,11 @@ Done so far (full entries in docs/phases/phase-32.md):
   and a 65-byte signature; the shop prints the kind the engine
   verified. Repo suites 1,104 across 8. Stand-ins only: not seen on a
   device, nothing settled.
+- p32-6c (65e8634): on Path 1 the shop returns an operation only to a
+  request that declares the Operations extension (Poppy-Extensions) and
+  takes the approval on the repeated POST /orders; Scout does both.
+  What the wallet signs is unchanged. Repo suites 1,181 across 9. Not
+  run on a device, against the validator or with another agent.
 
 Answered by the Chairperson on 2026-12-20: x402's reference packages
 may be installed under the CTO's sandbox conditions (docs/phases/
