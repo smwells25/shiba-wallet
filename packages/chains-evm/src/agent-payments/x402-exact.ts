@@ -1,3 +1,4 @@
+import { secp256k1 } from '@noble/curves/secp256k1.js';
 import { utf8ToBytes } from '@noble/hashes/utils.js';
 import { encodeFunctionCall, selector } from '../abi.js';
 import { checksumAddress } from '../bridge/util.js';
@@ -6,13 +7,14 @@ import { toBytes, toHex, toWord } from '../encoding.js';
 import { decodeUint256, encodeErc20BalanceOf } from '../erc20.js';
 import { TRANSFER_TOPIC, addressTopic } from '../erc20-logs.js';
 import { isExecutionRevertError, verifyContractSignature } from '../erc1271.js';
-import { isErc6492Signature } from '../erc6492.js';
+import { ecrecoverMatches, isErc6492Signature } from '../erc6492.js';
 import type { JsonRpcTransport } from '../rpc.js';
 import type { Call } from '../smart-account.js';
 import type {
   AgentHandBack,
   AgentPaymentEvidence,
   AgentPaymentLog,
+  AgentPayerKind,
   AgentPaymentProtocol,
   AgentPaymentVerification,
   AgentReadCall,
@@ -99,14 +101,124 @@ import {
  * Supported, and nothing else (every other case is refused with a message):
  * x402Version 2; scheme "exact"; one configured eip155 network (Ethereum
  * Sepolia by default); asset and payTo as addresses; the eip3009 method;
- * the authorization payment flow; no extensions; a payer that is a
- * DEPLOYED contract account whose ERC-1271 check accepts the signature.
- * An externally owned payer, the specification's own case ("The 65-byte
- * signature", evm line 30), is refused by this module because the
- * demonstration pays from a smart account; ecrecover would be the check
- * for it. An ERC-6492-wrapped signature is refused: phase 30 saw in
+ * the authorization payment flow; no extensions; and a payer of one of two
+ * kinds, told apart by whether the payer's address has code:
+ *  - a regular account (no code at the address, an externally owned
+ *    account): the specification's own case ("The 65-byte signature", evm
+ *    line 30); the signature must be exactly 65 bytes, r || s || v, and
+ *    recover to the payer (added in phase 32, slice p32-3a);
+ *  - an account with code (a deployed smart account, or an externally owned
+ *    account with an EIP-7702 delegation): its ERC-1271 isValidSignature
+ *    must accept the signature.
+ * An ERC-6492-wrapped signature is refused for both kinds: phase 30 saw in
  * simulation that Sepolia's USDC does not unwrap it
  * (docs/phases/phase-30.md).
+ *
+ * How the token checks the signature, which this module mirrors. Read in
+ * circlefin/stablecoin-evm at commit
+ * 574b947dfcfcb5fa05b46d8961ece29e06b14129 (the "574b947d" above, resolved
+ * in a clone of the repository on 2026-12-20, unambiguous there):
+ *  - contracts/v2/FiatTokenV2_2.sol lines 116-134: the public bytes form of
+ *    transferWithAuthorization passes the signature unchanged to the
+ *    internal _transferWithAuthorization (sol lines 117-145), which calls
+ *    _requireValidSignature (sol lines 276-289):
+ *    `SignatureChecker.isValidSignatureNow(signer,
+ *    MessageHashUtils.toTypedDataHash(_domainSeparator(), dataHash),
+ *    signature)`.
+ *  - contracts/util/SignatureChecker.sol lines 43-46:
+ *    `if (!isContract(signer)) { return ECRecover.recover(digest,
+ *    signature) == signer; } return isValidERC1271SignatureNow(signer,
+ *    digest, signature);`, where isContract is `extcodesize(addr) > 0`
+ *    (lines 80-86).
+ *  - contracts/util/ECRecover.sol: the bytes form requires
+ *    `signature.length == 65` (line 81) and reads r, s and v from it in that
+ *    order (lines 90-94); the (v, r, s) form then reverts when
+ *    `uint256(s) > 0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0`
+ *    (lines 51-56) and when `v != 27 && v != 28` (lines 58-60), and requires
+ *    the recovered signer to be non-zero (line 64).
+ * So the bytes form, which is the only settlement call this module builds,
+ * accepts a regular account's plain 65-byte signature, and the settlement
+ * call, decodeX402SettlementCall and a submitter that relies on it need no
+ * change for that payer. Reading the repository does not show which version
+ * of the token a given network runs (as for the smart account, see the
+ * settlement function below); that Sepolia's USDC accepts a 65-byte
+ * signature through the bytes form is NOT verified on chain. The one
+ * read-only check that would show it: an eth_call (no transaction) of
+ * transferWithAuthorization(from, to, value, validAfter, validBefore, nonce,
+ * bytes signature) on Sepolia's USDC, with a real, unexpired, unused
+ * authorization signed by a regular account that holds the amount, which
+ * must succeed (and with the signature's last byte changed, must revert).
+ *
+ * The checks of a regular account's signature, and why each is made here:
+ *  - Exactly 65 bytes: the token requires it (ECRecover.sol line 81), and so
+ *    does x402's reference facilitator (verifySignature.ts lines 278-291 at
+ *    x402 commit 6025422). A 64-byte compact signature (EIP-2098) is
+ *    therefore refused; the token would revert on it.
+ *  - r between 1 and n - 1 (n the secp256k1 order): an r outside that range
+ *    recovers to no key; the precompile then yields the zero address, which
+ *    the token refuses (ECRecover.sol line 64).
+ *  - s between 1 and n / 2 (rounded down; this is the token's literal
+ *    above): a REQUIREMENT of the token (ECRecover.sol lines 51-56), the
+ *    low-s rule of EIP-2, and refused by x402's reference too
+ *    (verifySignature.ts lines 52-84). Accepting the high-s twin here would
+ *    only pass a payment the token then refuses.
+ *  - v of 27 or 28 only, not 0 or 1: the token reverts on any other v
+ *    (ECRecover.sol lines 58-60) and this module passes the signature bytes
+ *    to the token unchanged. x402's reference settles a 65-byte signature
+ *    through the (v, r, s) form instead, with the v that viem's
+ *    parseSignature returns, or yParity + 27 when it returns none
+ *    (eip3009-utils.ts lines 348-358 at x402 commit 6025422); what viem
+ *    returns for a v of 0 or 1 was not read (viem is in neither
+ *    repository). This module does not rewrite a signature, so it refuses
+ *    those forms. The wallet signs with 27 or 28.
+ *  - It recovers to the payer over exactly the digest computed below from
+ *    the merchant's OWN requirements: the token's name and version, this
+ *    module's chain id and the token's address (x402TokenDomain), which is
+ *    the domain the token rebuilds (EIP712.sol lines 33-48: name, version
+ *    "2", the chain id, address(this)). A signature made for another chain,
+ *    another token, another name or version, or another member of the
+ *    authorization recovers to another address and is refused.
+ *
+ * What allowing a regular account changes for safety, and what covers it:
+ *  - The payer's kind is read once, from eth_getCode at the block tag of
+ *    the other reads, and is NOT a promise about the settlement block. The
+ *    token decides again at settlement with extcodesize (SignatureChecker
+ *    lines 43-46). An address with no code when verified may have code when
+ *    settled (an EIP-7702 delegation, or a contract deployed at the
+ *    address); the token then asks the code's isValidSignature, which may
+ *    refuse the 65-byte signature, and the settlement reverts. The reverse
+ *    (a delegation cleared between the two) sends a smart-account signature
+ *    to ecrecover, which refuses any length but 65. In both cases the token
+ *    moves nothing unless its own check passes, so no one is paid by a
+ *    signature the token would not accept; the merchant's loss is the fee
+ *    of a reverted transaction. That is why verification is a pre-check
+ *    only: the caller simulates the returned settlement call just before
+ *    submitting it, and decides that the order is paid only from the
+ *    receipt (verifyX402SettlementReceipt), never from this result.
+ *  - An EIP-7702 account: its code is the 23-byte delegation indicator
+ *    0xef0100 || delegate, eth_getCode returns it, and EXTCODESIZE returns
+ *    23 (EIP-7702 as this package read it on 2026-10-01, quoted in
+ *    contract-risk.ts and eip7702.ts). So this module and the token both
+ *    take the ERC-1271 path for it, and the delegate decides; they cannot
+ *    disagree about the path while the code stays the same. x402's
+ *    reference says the same (verifySignature.ts lines 137-160: "7702-
+ *    delegated EOAs take the EIP-1271 path because they have code"). Such an
+ *    account is reported as a smart account.
+ *  - Malleability and replay: the token marks the (payer, nonce) pair used
+ *    before it transfers (sol lines 126-144) and refuses a used pair (sol
+ *    lines 296-304), so a second form of the same signature could not be
+ *    settled twice even if it were accepted; it is refused anyway (s above).
+ *    The nonce is read through authorizationState before this returns, and
+ *    the settlement carries that read again for the caller to make just
+ *    before submitting.
+ *  - An ERC-6492-wrapped signature is refused before the payer's code is
+ *    read, for either kind: the wrapper is recognised from the signature
+ *    alone (its last 32 bytes), ERC-6492 itself checks for the wrapper first
+ *    in its verifier order (erc6492.ts), and a wrapped signature is never 65
+ *    bytes long, so on an address without code it could never pass the
+ *    checks above anyway; checking it first gives the true reason. (A plain
+ *    65-byte signature never looks wrapped: its last byte would have to be
+ *    0x92, which is not a valid v.)
  */
 
 export const X402_EXACT_PROTOCOL_ID = 'x402-exact';
@@ -545,6 +657,49 @@ function sameRequirements(a: X402PaymentRequirements, b: X402PaymentRequirements
   return ke.every((k) => ea[k] === eb[k]);
 }
 
+/** The order of secp256k1, from @noble/curves. */
+const SECP256K1_N = secp256k1.Point.Fn.ORDER;
+/**
+ * n / 2 rounded down. It equals the literal the token compares s with
+ * (ECRecover.sol lines 52-53, see the module comment); the tests check that.
+ */
+export const X402_SECP256K1_HALF_N = SECP256K1_N >> 1n;
+
+/**
+ * Refuses, with a sentence, a regular account's signature that the token's
+ * bytes form of transferWithAuthorization would not accept for `payer` over
+ * `digest`: not exactly 65 bytes (r || s || v), r outside 1..n-1, s outside
+ * 1..n/2, v other than 27 or 28, or a signature that does not recover to
+ * the payer. The module comment gives the source of each rule.
+ */
+function requireRegularAccountSignature(payer: string, digest: Uint8Array, signature: Uint8Array): void {
+  if (signature.length !== 65) {
+    refuse(
+      `The payer has no contract code (a regular account), so its signature must be exactly 65 bytes (r, s, v); ` +
+        `this one is ${signature.length} bytes.`,
+    );
+  }
+  const r = BigInt(toHex(signature.slice(0, 32)));
+  const s = BigInt(toHex(signature.slice(32, 64)));
+  const v = signature[64]!;
+  if (r === 0n || r >= SECP256K1_N) refuse('The signature\'s r value is zero or not below the curve order, so it belongs to no account.');
+  if (s === 0n || s > X402_SECP256K1_HALF_N) {
+    refuse('The signature\'s s value is zero or in the upper half of the curve order; the token accepts only the lower-half form.');
+  }
+  if (v !== 27 && v !== 28) refuse(`The signature's v value is ${v}; the token accepts only 27 or 28.`);
+  const recovered = ecrecoverMatches(payer, digest, signature);
+  if (!recovered.valid) refuse(`The signature was not made by the payer's key (${recovered.detail ?? 'it does not recover'}).`);
+}
+
+/** eth_getCode of the payer, strictly: hex bytes or an Error (a malformed answer is not read as "no code"). */
+async function readPayerCode(transport: JsonRpcTransport, payer: string, blockTag: string): Promise<string> {
+  const code = await transport('eth_getCode', [payer, blockTag]);
+  if (typeof code !== 'string' || !/^0x([0-9a-fA-F]{2})*$/.test(code)) {
+    throw new Error(`eth_getCode for the payer ${payer} did not return hex bytes.`);
+  }
+  return code;
+}
+
 /**
  * Verifies a PAYMENT-SIGNATURE payload against the merchant's OWN
  * PaymentRequired (what it sent): the payload must name one of the
@@ -553,12 +708,16 @@ function sameRequirements(a: X402PaymentRequirements, b: X402PaymentRequirements
  * (the token requires now > validAfter and now < validBefore, sol lines
  * 319-323) and must not outlast maxTimeoutSeconds from now (OPEN, the
  * reading of buildX402Authorization); the signature must not be ERC-6492
- * wrapped; the payer must have code, hold the amount, and accept the
- * signature over the token's own digest through ERC-1271; and the nonce
- * must be unused (authorizationState). The specification's "Simulate
- * token.transferWithAuthorization(...)" (evm line 82) is NOT done here: the
- * caller simulates the returned settlement call before submitting it.
- * Transport failures propagate.
+ * wrapped; then, by the payer's code: a payer without code must give a
+ * 65-byte signature that recovers to it over the token's own digest
+ * (requireRegularAccountSignature), and a payer with code must accept the
+ * signature over that digest through ERC-1271; the payer must hold the
+ * amount; and the nonce must be unused (authorizationState). The result
+ * says which kind of payer was verified (payerKind). The specification's
+ * "Simulate token.transferWithAuthorization(...)" (evm line 82) is NOT done
+ * here: the caller simulates the returned settlement call before submitting
+ * it. Transport failures, and an eth_getCode answer that is not hex bytes,
+ * propagate as errors.
  */
 export async function verifyX402Payment(
   own: X402PaymentRequired,
@@ -597,12 +756,19 @@ export async function verifyX402Payment(
       );
     }
     const digest = x402TransferAuthorizationDigest(req, auth);
-    const check = await verifyContractSignature(context.transport, from, digest, signature, { blockTag });
-    if (!check.valid) {
-      if (check.reason === 'no-code') {
-        refuse('The payer has no contract code. This module accepts only a deployed smart account (an EOA is not supported here).');
+    let payerKind: AgentPayerKind;
+    if ((await readPayerCode(context.transport, from, blockTag)) === '0x') {
+      requireRegularAccountSignature(from, digest, signature);
+      payerKind = 'regular-account';
+    } else {
+      const check = await verifyContractSignature(context.transport, from, digest, signature, { blockTag });
+      if (!check.valid) {
+        if (check.reason === 'no-code') {
+          refuse('The node reported contract code at the payer and then none, so the signature was not checked.');
+        }
+        refuse(`The payer's account does not accept the signature (${check.reason}: ${check.detail}).`);
       }
-      refuse(`The payer's account does not accept the signature (${check.reason}: ${check.detail}).`);
+      payerKind = 'smart-account';
     }
     const balance = decodeUint256(
       (await context.transport('eth_call', [{ to: req.token, data: toHex(encodeErc20BalanceOf(from)) }, blockTag])) as string,
@@ -632,8 +798,12 @@ export async function verifyX402Payment(
       valid: true,
       what: 'authorization',
       payer: from,
+      payerKind,
       terms,
-      detail: 'The authorization pays exactly this merchant\'s amount to its payTo, and the payer\'s account accepts it.',
+      detail:
+        payerKind === 'regular-account'
+          ? 'The authorization pays exactly this merchant\'s amount to its payTo, and its signature recovers to the payer, a regular account.'
+          : 'The authorization pays exactly this merchant\'s amount to its payTo, and the payer\'s account accepts it.',
       settlement: {
         call: x402SettlementCall(req.token, auth, signature),
         checks: [stateCall],

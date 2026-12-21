@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { Interface, TypedDataEncoder, id } from 'ethers';
+import { Interface, TypedDataEncoder, Wallet, id, verifyTypedData } from 'ethers';
+import { secp256k1 } from '@noble/curves/secp256k1.js';
+import { keccak_256 } from '@noble/hashes/sha3.js';
+import { utf8ToBytes } from '@noble/hashes/utils.js';
+import { evmAccountFromPrivateKey, type DerivedAccount } from '@shiba-wallet/core';
 import {
   ERC3009_AUTHORIZATION_STATE_SELECTOR,
   ERC3009_AUTHORIZATION_STATE_SIGNATURE,
@@ -10,6 +14,7 @@ import {
   ERC3009_TRANSFER_WITH_AUTHORIZATION_TYPES,
   X402_EXACT_PROTOCOL_ID,
   X402_PAYMENT_SIGNATURE_HEADER,
+  X402_SECP256K1_HALF_N,
   TRANSFER_TOPIC,
   addressTopic,
   createAgentPaymentRegistry,
@@ -42,7 +47,8 @@ import {
   type X402SettlementReceipt,
 } from '../src/index.js';
 import { toBytes, toHex, toWord } from '../src/encoding.js';
-import { wrapErc6492Signature } from '../src/erc6492.js';
+import { ecrecoverMatches, wrapErc6492Signature } from '../src/erc6492.js';
+import type { JsonRpcTransport } from '../src/rpc.js';
 import { KERNEL_V3_3 } from '../src/kernel-account.js';
 import {
   FakeChain,
@@ -303,7 +309,7 @@ describe('x402-exact module: three sides against one another', () => {
   it('the merchant verifies through ERC-1271 and gets the settlement call and the nonce check', async () => {
     const { chain, back, signed, account } = await signPayment();
     const verification = await verifyWith(chain, back.headers);
-    expect(verification).toMatchObject({ valid: true, what: 'authorization', payer: KERNEL_ACCOUNT });
+    expect(verification).toMatchObject({ valid: true, what: 'authorization', payer: KERNEL_ACCOUNT, payerKind: 'smart-account' });
     if (!verification.valid) throw new Error('unreachable');
     expect(verification.terms).toMatchObject({ amount: 1_500_000n, payee: PAYEE, reference: null });
     const settlement = verification.settlement!;
@@ -418,10 +424,14 @@ describe('x402-exact module: negative controls', () => {
     expect(await verifyWith(chain, back.headers)).toMatchObject({ valid: false, reason: expect.stringMatching(/already been used/) });
   });
 
-  it('refuses a payer with no code (an EOA) and a payer without the amount', async () => {
+  it('refuses a smart-account signature for a payer that has no code, and a payer without the amount', async () => {
     const { chain, back } = await signPayment();
     chain.accounts.clear();
-    expect(await verifyWith(chain, back.headers)).toMatchObject({ valid: false, reason: expect.stringMatching(/no contract code/) });
+    // With no code at the payer the regular-account rules apply, and the 86-byte Kernel signature is not 65 bytes.
+    expect(await verifyWith(chain, back.headers)).toMatchObject({
+      valid: false,
+      reason: expect.stringMatching(/no contract code \(a regular account\), so its signature must be exactly 65 bytes .*this one is 86 bytes/),
+    });
     const poor = await signPayment({ balance: 1_499_999n });
     expect(await verifyWith(poor.chain, poor.back.headers)).toMatchObject({ valid: false, reason: expect.stringMatching(/does not hold/) });
   });
@@ -632,6 +642,230 @@ describe('x402-exact module: the settlement call read back, and the receipt (pha
         valid: false,
         reason: expect.stringMatching(reason),
       });
+    }
+  });
+});
+
+describe('x402-exact module: a regular account (no code) as the payer (phase 32, p32-3a)', () => {
+  /** Test-only keys made from labels here; they hold nothing anywhere. */
+  const REGULAR_KEY = keccak_256(utf8ToBytes('agent-payments test regular payer key'));
+  const INTRUDER_KEY = keccak_256(utf8ToBytes('agent-payments test intruder key'));
+  const regular = evmAccountFromPrivateKey(REGULAR_KEY, 'agent-payments test');
+  const intruder = evmAccountFromPrivateKey(INTRUDER_KEY, 'agent-payments test');
+  const N = secp256k1.Point.Fn.ORDER;
+
+  /**
+   * What the app does for a regular-account connection (app/src/wallet/walletconnect.ts
+   * signDigest): the core account signs r || s || recovery id, and v becomes 27 + recovery id.
+   */
+  function signAsRegular(account: DerivedAccount, digest: Uint8Array): Uint8Array {
+    const signed = new Uint8Array(account.sign(digest));
+    signed[64] = signed[64]! + 27;
+    return signed;
+  }
+
+  function digestOf(typed: AgentTypedData): Uint8Array {
+    return typedDataDigest(typed.domain, typed.types, typed.primaryType, typed.message);
+  }
+
+  /** Path 2 with the regular account: the agent builds, the wallet signs the 65-byte way, the agent hands back. */
+  function payAsRegular(options: { balance?: bigint; sign?: (typed: AgentTypedData) => Uint8Array } = {}) {
+    const chain = new FakeChain();
+    const payer = regular.address;
+    chain.balances.set(payer.toLowerCase(), options.balance ?? 10_000_000n);
+    const answer = answerWith();
+    const context = { payer, now: NOW, nonce: NONCE, window: WINDOW };
+    const [request] = protocol.buildWalletRequests(answer, context);
+    const typed = asWalletSees(request!);
+    const digest = digestOf(typed);
+    const signature = options.sign ? options.sign(typed) : signAsRegular(regular, digest);
+    const back = protocol.handBack(answer, request!, toHex(signature), context);
+    return { chain, payer, typed, digest, signature, back };
+  }
+
+  function withSignature(back: { headers: Readonly<Record<string, string>> }, signature: Uint8Array) {
+    return tampered(back, (p) => { p.payload.signature = toHex(signature); });
+  }
+
+  function refused(reason: RegExp) {
+    return { valid: false, reason: expect.stringMatching(reason) };
+  }
+
+  it("the token's s limit (ECRecover.sol lines 52-53 at 574b947d) is n / 2 rounded down", () => {
+    expect(X402_SECP256K1_HALF_N).toBe(BigInt('0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0'));
+    expect(X402_SECP256K1_HALF_N).toBe((N - 1n) / 2n);
+  });
+
+  it('verifies a 65-byte signature that recovers to the payer; ethers signs the same bytes and recovers the same address', async () => {
+    const { chain, payer, typed, signature, back } = payAsRegular();
+    // An independent implementation: ethers signs the same typed data with the same key (RFC 6979 on both sides).
+    const wallet = new Wallet(toHex(REGULAR_KEY));
+    expect(wallet.address).toBe(payer);
+    const { EIP712Domain: _domainType, ...types } = typed.types;
+    const domain = { ...typed.domain, chainId: typed.domain.chainId as bigint };
+    const theirs = await wallet.signTypedData(domain, types, typed.message);
+    expect(toHex(signature)).toBe(theirs);
+    expect(verifyTypedData(domain, types, typed.message, theirs)).toBe(payer);
+    expect(signature.length).toBe(65);
+    expect([27, 28]).toContain(signature[64]);
+    expect(BigInt(toHex(signature.slice(32, 64))) <= X402_SECP256K1_HALF_N).toBe(true);
+
+    const verification = await verifyWith(chain, back.headers);
+    expect(verification).toMatchObject({
+      valid: true,
+      what: 'authorization',
+      payer,
+      payerKind: 'regular-account',
+      detail: expect.stringMatching(/recovers to the payer, a regular account/),
+    });
+    if (!verification.valid) throw new Error('unreachable');
+    expect(verification.terms).toMatchObject({ payer, payee: PAYEE, amount: 1_500_000n, validAfter: WINDOW.validAfter, expiresAt: WINDOW.validBefore });
+    // One code read, then balanceOf and authorizationState: no isValidSignature call for a regular account.
+    expect(chain.methods).toEqual(['eth_getCode', 'eth_call', 'eth_call']);
+
+    // Settlement: the bytes form of transferWithAuthorization with the 65 bytes unchanged, as an independent encoder writes it.
+    const settlement = verification.settlement!;
+    expect(settlement.call.to).toBe(USDC);
+    expect(toHex(settlement.call.data).slice(0, 10)).toBe('0xcf092995');
+    const reference = new Interface([
+      'function transferWithAuthorization(address from, address to, uint256 value, uint256 validAfter, uint256 validBefore, bytes32 nonce, bytes signature)',
+    ]).encodeFunctionData('transferWithAuthorization', [payer, PAYEE, 1_500_000n, WINDOW.validAfter, WINDOW.validBefore, toHex(NONCE), toHex(signature)]);
+    expect(toHex(settlement.call.data)).toBe(reference);
+    const read = decodeX402SettlementCall(settlement.call.data);
+    expect(toHex(read.signature)).toBe(toHex(signature));
+    expect(read.authorization.from).toBe(payer);
+    expect(toHex(settlement.checks[0]!.data)).toBe(toHex(x402AuthorizationStateCall(USDC, payer, toHex(NONCE)).data));
+  });
+
+  it("refuses another key's signature over the same authorization", async () => {
+    const { chain, digest, back } = payAsRegular();
+    const result = await verifyWith(chain, withSignature(back, signAsRegular(intruder, digest)));
+    expect(result).toMatchObject(refused(new RegExp(`not made by the payer's key \\(signature recovers to ${intruder.address}\\)`)));
+  });
+
+  it('refuses the high-s twin, which recovers to the payer but which the token refuses', async () => {
+    const { chain, payer, digest, signature, back } = payAsRegular();
+    const s = BigInt(toHex(signature.slice(32, 64)));
+    const twin = new Uint8Array(signature);
+    twin.set(toWord(N - s), 32);
+    twin[64] = signature[64] === 27 ? 28 : 27;
+    // The twin is a valid ECDSA signature by the same key, so the refusal is the s rule and nothing else.
+    expect(ecrecoverMatches(payer, digest, twin).valid).toBe(true);
+    expect(await verifyWith(chain, withSignature(back, twin))).toMatchObject(refused(/s value is zero or in the upper half/));
+  });
+
+  it('refuses r of zero or not below n, and s of zero or above n / 2, at the exact boundaries', async () => {
+    const { chain, signature, back } = payAsRegular();
+    const withR = (r: bigint) => { const c = new Uint8Array(signature); c.set(toWord(r), 0); return c; };
+    const withS = (s: bigint) => { const c = new Uint8Array(signature); c.set(toWord(s), 32); return c; };
+    expect(await verifyWith(chain, withSignature(back, withR(0n)))).toMatchObject(refused(/r value is zero or not below the curve order/));
+    expect(await verifyWith(chain, withSignature(back, withR(N)))).toMatchObject(refused(/r value is zero or not below the curve order/));
+    // r = n - 1 passes the range rule and then fails recovery.
+    expect(await verifyWith(chain, withSignature(back, withR(N - 1n)))).toMatchObject(refused(/not made by the payer's key/));
+    expect(await verifyWith(chain, withSignature(back, withS(0n)))).toMatchObject(refused(/s value is zero or in the upper half/));
+    expect(await verifyWith(chain, withSignature(back, withS(X402_SECP256K1_HALF_N + 1n)))).toMatchObject(refused(/s value is zero or in the upper half/));
+    // s = n / 2 exactly is allowed by the token's rule; this one then fails recovery.
+    expect(await verifyWith(chain, withSignature(back, withS(X402_SECP256K1_HALF_N)))).toMatchObject(refused(/not made by the payer's key/));
+  });
+
+  it('refuses v of 0, 1 or 29, and the other of 27 and 28', async () => {
+    const { chain, payer, digest, signature, back } = payAsRegular();
+    const withV = (v: number) => { const c = new Uint8Array(signature); c[64] = v; return c; };
+    const recId = signature[64]! - 27;
+    // The 0 / 1 form of the same signature: refused for its form, although r and s are the payer's.
+    expect(await verifyWith(chain, withSignature(back, withV(recId)))).toMatchObject(refused(new RegExp(`v value is ${recId}; the token accepts only 27 or 28`)));
+    expect(await verifyWith(chain, withSignature(back, withV(1 - recId)))).toMatchObject(refused(/the token accepts only 27 or 28/));
+    expect(await verifyWith(chain, withSignature(back, withV(29)))).toMatchObject(refused(/v value is 29/));
+    expect(ecrecoverMatches(payer, digest, signature).valid).toBe(true);
+    expect(await verifyWith(chain, withSignature(back, withV(55 - signature[64]!)))).toMatchObject(refused(/not made by the payer's key/));
+  });
+
+  it('refuses any length but 65: the 64-byte compact form (EIP-2098), 66 bytes, and the 86-byte smart-account form', async () => {
+    const { chain, signature, back } = payAsRegular();
+    // EIP-2098: r || (yParity << 255 | s).
+    const compact = signature.slice(0, 64);
+    if (signature[64] === 28) compact[32] = compact[32]! | 0x80;
+    for (const [bytes, length] of [[compact, 64], [new Uint8Array([...signature, 0]), 66], [new Uint8Array(86).fill(1), 86]] as const) {
+      expect(await verifyWith(chain, withSignature(back, bytes))).toMatchObject(
+        refused(new RegExp(`no contract code \\(a regular account\\), so its signature must be exactly 65 bytes .*this one is ${length} bytes`)),
+      );
+    }
+  });
+
+  it('refuses a signature over another digest, member by member (the message and the token domain)', async () => {
+    const other = labelAddress('agent-payments test someone else');
+    const changes: [string, (typed: AgentTypedData) => AgentTypedData][] = [
+      ['from', (t) => ({ ...t, message: { ...t.message, from: intruder.address } })],
+      ['to', (t) => ({ ...t, message: { ...t.message, to: other } })],
+      ['value', (t) => ({ ...t, message: { ...t.message, value: '1500001' } })],
+      ['validAfter', (t) => ({ ...t, message: { ...t.message, validAfter: String(WINDOW.validAfter - 1) } })],
+      ['validBefore', (t) => ({ ...t, message: { ...t.message, validBefore: String(WINDOW.validBefore + 1) } })],
+      ['nonce', (t) => ({ ...t, message: { ...t.message, nonce: '0x' + '00'.repeat(32) } })],
+      ['domain name', (t) => ({ ...t, domain: { ...t.domain, name: 'USD Coin' } })],
+      ['domain version', (t) => ({ ...t, domain: { ...t.domain, version: '1' } })],
+      ['domain chain id (Ethereum mainnet)', (t) => ({ ...t, domain: { ...t.domain, chainId: 1n } })],
+      ['domain token (another contract)', (t) => ({ ...t, domain: { ...t.domain, verifyingContract: OTHER_TOKEN } })],
+    ];
+    for (const [what, change] of changes) {
+      const { chain, back } = payAsRegular({ sign: (typed) => signAsRegular(regular, digestOf(change(typed))) });
+      expect(await verifyWith(chain, back.headers), what).toMatchObject(refused(/not made by the payer's key/));
+    }
+    // Control: the same path with no change passes.
+    const { chain, back } = payAsRegular({ sign: (typed) => signAsRegular(regular, digestOf(typed)) });
+    expect((await verifyWith(chain, back.headers)).valid).toBe(true);
+  });
+
+  it('refuses an ERC-6492-wrapped signature before reading the payer code', async () => {
+    const { chain, signature, back } = payAsRegular();
+    const wrapped = wrapErc6492Signature({ factory: KERNEL_V3_3.metaFactory, factoryData: new Uint8Array([1]), signature });
+    expect(await verifyWith(chain, withSignature(back, wrapped))).toMatchObject(refused(/wrapped as ERC-6492/));
+    expect(chain.methods).toEqual([]);
+  });
+
+  it('a payer with code takes the ERC-1271 path with no fallback to recovery (an EIP-7702 delegated account)', async () => {
+    const { chain, payer, digest, signature, back } = payAsRegular();
+    const indicator = '0xef0100' + KERNEL_V3_3.implementation.slice(2).toLowerCase();
+    chain.codeOverrides.set(payer.toLowerCase(), { code: indicator, accepts: false });
+    // The 65-byte signature recovers to the payer, but the account's code decides, as the token's SignatureChecker does.
+    expect(ecrecoverMatches(payer, digest, signature).valid).toBe(true);
+    expect(await verifyWith(chain, back.headers)).toMatchObject(refused(/does not accept the signature \(rejected/));
+    chain.codeOverrides.set(payer.toLowerCase(), { code: indicator, accepts: true });
+    expect(await verifyWith(chain, back.headers)).toMatchObject({ valid: true, payer, payerKind: 'smart-account' });
+  });
+
+  it('refuses a regular account without the amount, outside the window, with a used nonce, or not the expected payer', async () => {
+    const poor = payAsRegular({ balance: 1_499_999n });
+    expect(await verifyWith(poor.chain, poor.back.headers)).toMatchObject(refused(/does not hold the amount/));
+    const { chain, payer, back } = payAsRegular();
+    expect(await verifyWith(chain, back.headers, WINDOW.validBefore)).toMatchObject(refused(/has expired/));
+    expect(await verifyWith(chain, back.headers, WINDOW.validAfter)).toMatchObject(refused(/not valid yet/));
+    const short = answerWith(paymentRequiredWith([requirementsWith({ maxTimeoutSeconds: 30 })]));
+    expect(await verifyWith(chain, tampered(back, (p) => { p.accepted.maxTimeoutSeconds = 30; }), NOW, short)).toMatchObject(
+      refused(/longer than this merchant allows/),
+    );
+    const expecting = (expectedPayer: string) =>
+      protocol.verify(answerWith(), { kind: 'headers', headers: back.headers }, { transport: chain.transport, now: NOW, expectedPayer });
+    expect(await expecting(KERNEL_ACCOUNT)).toMatchObject(refused(/not the account this order expects/));
+    expect((await expecting(payer)).valid).toBe(true);
+    chain.usedNonces.add(`${payer}:${toHex(NONCE)}`.toLowerCase());
+    expect(await verifyWith(chain, back.headers)).toMatchObject(refused(/already been used or cancelled/));
+  });
+
+  it('refuses when the node reports code and then none, and throws on a code answer that is not hex bytes', async () => {
+    const { chain, back } = await signPayment();
+    let codeReads = 0;
+    const flaky: JsonRpcTransport = async (method, params) => {
+      if (method === 'eth_getCode' && ++codeReads === 2) return '0x';
+      return chain.transport(method, params);
+    };
+    expect(await protocol.verify(answerWith(), { kind: 'headers', headers: back.headers }, { transport: flaky, now: NOW })).toMatchObject(
+      refused(/reported contract code at the payer and then none/),
+    );
+    for (const answer of [null, '0x0', 'none', 1]) {
+      const broken: JsonRpcTransport = async (method, params) => (method === 'eth_getCode' ? answer : chain.transport(method, params));
+      await expect(protocol.verify(answerWith(), { kind: 'headers', headers: back.headers }, { transport: broken, now: NOW }), String(answer)).rejects.toThrow(
+        /did not return hex bytes/,
+      );
     }
   });
 });

@@ -93,6 +93,12 @@ export class FakeChain {
   /** "authorizer:nonce", lower case. */
   readonly usedNonces = new Set<string>();
   readonly methods: string[] = [];
+  /**
+   * Other addresses with code, by lower-case address: the code eth_getCode
+   * returns (for example an EIP-7702 delegation indicator) and whether the
+   * code's isValidSignature accepts every signature or refuses every one.
+   */
+  readonly codeOverrides = new Map<string, { code: string; accepts: boolean }>();
 
   constructor(readonly token: string = USDC) {}
 
@@ -119,6 +125,11 @@ export class FakeChain {
   private call(to: string, dataHex: string): string {
     const data = toBytes(dataHex);
     const sel = toHex(data.slice(0, 4));
+    const override = this.codeOverrides.get(to.toLowerCase());
+    if (override) {
+      if (sel === ERC1271_SELECTOR) return override.accepts ? MAGIC_WORD : REJECT_WORD;
+      throw new Error(`execution reverted: unknown call ${sel}`);
+    }
     const account = this.accounts.get(to.toLowerCase());
     if (account) {
       if (!account.deployed) return '0x';
@@ -143,6 +154,8 @@ export class FakeChain {
     this.methods.push(method);
     if (method === 'eth_getCode') {
       const [address] = params as [string];
+      const override = this.codeOverrides.get(address.toLowerCase());
+      if (override) return override.code;
       const known = this.accounts.get(address.toLowerCase());
       if (known) return known.deployed ? '0x6001' : '0x';
       return address.toLowerCase() === this.token.toLowerCase() ? '0x6002' : '0x';

@@ -183,12 +183,27 @@ export interface AgentSettlement {
   description: string;
 }
 
+/**
+ * The kind of account whose signature a module verified: a regular account
+ * (no code at the address; its signature is checked by recovering the
+ * signer's key) or a smart account (code at the address, including an
+ * externally owned account with an EIP-7702 delegation; its signature is
+ * checked by the account's own ERC-1271 isValidSignature).
+ */
+export type AgentPayerKind = 'regular-account' | 'smart-account';
+
 export type AgentPaymentVerification =
   | {
       valid: true;
       /** What was verified. */
       what: 'approval' | 'payment' | 'authorization';
       payer: string;
+      /**
+       * The kind of payer whose signature was verified, for a caller or a log
+       * to show. Set by a module that verifies a signature of either kind
+       * (x402-exact always sets it); absent when a module does not say.
+       */
+      payerKind?: AgentPayerKind;
       terms: PurchaseTerms;
       detail: string;
       /** Present when the merchant must still submit a transaction to be paid. */
