@@ -479,13 +479,23 @@ Done so far (full entries in docs/phases/phase-32.md):
   of "none were found"; it reads nothing from the chain. App 13,699
   across 74 suites. Not seen on a device. Found: the WalletConnect
   sheets pass no payee to the risk card (p32-1j).
+- p32-1j (bdd54e0): for a dApp's transfer of a listed token the
+  WalletConnect sheets give the risk card the decoded recipient, so the
+  card and its searches are about the party paid; every other case is
+  the card of before. App 13,756 across 74 suites. Not seen on a
+  device. Open: the multisig confirm; a batch's later calls.
 
 Answered by the Chairperson on 2026-12-20: x402's reference packages
 may be installed under the CTO's sandbox conditions (docs/phases/
-phase-32.md, "Questions put to the Chairperson"). Not answered: whether
-this phase's commits may be pushed (until then they stay local and CI
-is not checked); whether the shop should verify Session tokens (the CTO
-recommends no).
+phase-32.md, "Questions put to the Chairperson"). Answered on
+2026-12-21 (docs/phases/phase-32.md, "The Chairperson's answers of
+2026-12-21"): this phase's commits may be pushed once verified, after
+the pre-commit checks ("push approved if phase 32 is ready, please
+verify pre-commit checks (no secrets, etc)"; the CTO reads "ready" as
+verified, not as the phase closed); Sign and Reject stay at the bottom
+of the approval sheet (slice p32-1k, in work); the shop does not verify
+Session tokens (the risk of not doing so is low). Not answered: the
+three decisions of part 3.
 
 The limits of phase 31 hold until a new plan says otherwise: test
 networks only; no hosted component; third-party code only at a pinned

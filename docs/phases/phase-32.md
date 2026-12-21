@@ -1758,3 +1758,142 @@ Not verified: anything on a device (the new sentence, how it wraps,
 how TalkBack reads it); whether an imported or a watch-only account can
 reach each smart-account path (the property follows the screen's way of
 sending, not the kind of account).
+
+### p32-1j (2026-12-21): the WalletConnect sheets name the party a token transfer pays to the risk card (an app fix from p32-1h, finding 2, first cause)
+
+Commit bdd54e0. One Opus builder in its own worktree (interrupted once
+by a usage limit and resumed); the CTO read the whole source change,
+ran the whole offline runner with the bundle on the builder's patch,
+made four removals of its own and added one check.
+
+**What was wrong.** For a transaction or a `wallet_sendCalls` request
+from a dApp, the two risk cards of the WalletConnect approval sheet were
+given the call's target and calldata and no counterparty. For an ERC-20
+transfer the card therefore described the token contract ("This
+transaction goes to a contract"), and the searches behind "have you sent
+to this address before" used the token contract as the recipient. The
+builder showed it on stand-ins for six cases (a listed token and an
+unlisted contract, each with a fresh, a contract and an own recipient):
+the same two lines about the target in all six.
+
+**What changed.** A pure function, `dappCallRiskTarget`
+(app/src/wallet/risk.ts), builds the card's target for both sheets. For
+exactly a transfer(recipient, amount) call by the app's existing strict
+decoder (calldata of exactly that size, a clean address word) and with
+no ETH value, it adds the decoded recipient as the counterparty and
+marks it `counterpartyOnlyForTokenTransfer`. `gatherRiskFacts` then
+uses that counterparty only when the card really describes a transfer
+of a listed token (tracked, or known on the active network, with code
+at its address) to it. The card then reads, for example, "This sends
+USDC through its token contract 0x1c7D…7238 to a regular account with
+no contract code on this network (0xfB69…d359)", an own recipient is
+named as one of the wallet's own accounts with no search, and the
+search looks for the recipient. In every other case the facts are
+exactly those gathered without a counterparty: a contract outside the
+token list (a recipient decoded from an unknown contract's calldata is
+only what the call claims, so it is neither searched for nor
+described), a listed address with no code or unreadable code, a target
+that is one of the wallet's own, and a listed token that the engine
+calls a new contract.
+
+**The builder's step beyond the brief, kept.** A card that describes a
+transfer by its recipient leaves out the lines about the token
+contract, by the Send screen's design. For a listed token with code the
+only WARNING among those lines is "new contract", so a tracked token
+deployed days ago would have lost it on a dApp's request. The gate
+therefore asks the engine's own age rule first and falls back to the
+card of before for such a token. The cost is a second gathering in the
+fallback cases and the age search of the target on every listed-token
+transfer, which the card of before made too.
+
+**Unchanged.** transferFrom, approvals, permits, native sends, other
+calls, the later calls of a batch, the demonstration's payment line,
+the engine, every string, and the Send and multisig screens, which do
+not pass the new option.
+
+**Checks.** check-approvals 353 to 410: the builder's 56 (the function
+with eleven non-cases, the cards for a listed token, the cards that
+must equal the card of before, the source of both sheets) and one of
+the CTO's. The builder's eleven mutants in the suite and four removals
+by hand were caught (one of them by the type checker); one guard it had
+written was removed because no check could tell it from its absence.
+The CTO's four: the fallback keeping the counterparty (10 checks
+failed); the regular sheet passing a value of zero (1); the age rule
+answering "new" for a target that is not a contract (none failed: the
+card falls back in that case anyway, so the change makes no
+difference); and the card component taking the option as on by default
+(NONE FAILED at first: nothing pinned that the Send and multisig
+screens keep their counterparty used as given; the CTO added a check,
+which fails for that removal). Counts: engine 1,563; app 13,756 across
+74 suites; repo suites 1,359 across 11. The whole runner ran on the
+builder's patch, and every app suite again after the CTO's check.
+
+**Found and not changed.**
+
+1. The multisig confirm passes a decoded recipient for a contract
+   outside the token list too (`multisigRiskTarget`, app/src/wallet/
+   multisig.ts). Its card then describes the contract while its
+   searches, and an own-account line, are about the recipient that only
+   the calldata names; the comment there says every generic warning
+   stays, which is true of warnings and not of the notice. Open.
+2. Only the first call of a batch reaches the risk card; the later
+   calls are listed, simulated together and annotated, and get no risk
+   check. Open.
+3. On the Send screen a young tracked token loses its "new contract"
+   warning in the same way; there the user chose the token. Open.
+4. Two more copies of the transfer decoding remain in multisig.ts; they
+   cannot use the new function because risk.ts imports multisig.ts.
+
+Not verified: anything on a device; any real node (how a pruned public
+node answers the age search, and what the extra requests cost in
+time); the Spanish lines of the new paths (no string changed); whether
+a listed token's transfer really pays the decoded recipient is not
+checked on the chain, the balance-change preview being the existing
+check for that.
+
+### The Chairperson's answers of 2026-12-21
+
+Word for word: "push approved if phase 32 is ready, please verify
+pre-commit checks (no secrets, etc)"; "reject jumping off screen:
+recommendation approved"; "session tokens: why Doge says no? is there a
+risk? if low proceed otherwise let me know what the risk is"; "part 3:
+what 3 decisions?".
+
+1. Pushing. The CTO reads "ready" as "verified and in a state to be
+   pushed", not as "the phase is closed": the standing rule pushes each
+   slice once it is verified, and the question put was whether this
+   phase's commits may be pushed. Before the first push the CTO runs
+   the whole offline runner on the commit to be pushed in the main
+   checkout, the secret scan over every commit that is not on the
+   remote yet, and its own search of that range for pairing links, key
+   material and addresses that embed a key, and checks CI afterwards.
+   Later commits of this phase are pushed the same way. The reading was
+   stated to the Chairperson with the push.
+2. The buttons that leave the screen (p32-1h, finding 1). Approved:
+   Sign and Reject stay at the bottom of the sheet while its content
+   scrolls. Slice p32-1k builds it, with one property of the present
+   layout kept that the recommendation had not named: today nobody can
+   approve without first scrolling past the whole request, so the
+   approving button can be pressed only once the end of the content has
+   been on screen; Reject always can.
+3. Session tokens. The CTO's answer: the risk of NOT verifying them is
+   low, so the shop stays as it is. A Session token tells a company
+   which agent is asking and for which user; it never reaches the
+   wallet. In the demonstration the shop listens on the loopback
+   address only, sells nothing real and has no sign-in, and what can
+   move is bounded by what the user signs in the wallet: the
+   approval of Path 1 names the order, the amount and the payee, and
+   the authorisation of Path 2 the payee, the amount and its window. A
+   caller that the shop cannot tell from Scout can start orders and
+   nothing else. What stays true is that the mock company is not a
+   conforming company in that respect (the validator's 18 warnings),
+   and that a real company would need Session verification in its own
+   system; "a real company" is outside this phase. Building it would
+   add an outgoing https fetch of an agent's metadata to a shop that
+   today contacts nothing but its node, which is new risk taken on for
+   no gain to the wallet. Not known: whether the pinned community agent
+   (item 6, second half) needs a company that verifies Sessions; if it
+   does, the question returns.
+4. Part 3. The three decisions were named again for the Chairperson
+   (items 7 to 9 of the plan above), with the CTO's recommendations;
+   none is answered yet.
