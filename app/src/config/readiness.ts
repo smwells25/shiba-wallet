@@ -628,8 +628,8 @@ export const FEATURE_READINESS: readonly FeatureReadiness[] = [
       'The personal-agent demonstration shows a purchase approval from a mock shop as a purchase card, and says whether a ' +
       'later payment request on the same connection matches the approval you signed. The shop and its agent run on a ' +
       'development computer, the approval format is this project’s own draft, and the card and the line have been ' +
-      'seen only on an Android emulator, without any of their warnings, and never on a real phone or in a real build ' +
-      'of the app. This wallet offers it only on test networks.',
+      'seen only on an Android emulator, with some of their warnings but not all, and never on a real phone or in a ' +
+      'real build of the app. This wallet offers it only on test networks.',
     evidence: ['C1', 'W9', 'W11', 'W12'],
     enforced: true,
   },
