@@ -350,20 +350,21 @@ Chairperson's approval. Account 2 was upgraded with EIP-7702 and revoked
 again on Ethereum Sepolia on 2026-12-19 and has no code. Account 1's
 smart account on Ethereum Sepolia has used root lanes 0 and 1. Simulator
 devices "shiba-ios3" and "shiba-ios-p28" exist, shut down. After the
-emulator pass p32-1e (2026-12-20) the emulator, its caffeinate
-and Metro (from this session's scratchpad worktree wt-app32 at 4ef3ebc,
-so with the app change of p31-10) were left
+emulator pass p32-1h (2026-12-20) the emulator, its caffeinate
+and Metro (from this session's scratchpad worktree wt-app34 at 922eaf6,
+so with the app change of p32-1g) were left
 running, the app in English on Home, Account 1, Ethereum Sepolia, with
 no WalletConnect connection and the "Personal-agent demonstration"
-switch on until the app next starts. The runs with Scout have paid 2.25
+switch on until the app next starts. The runs with Scout have paid 2.75
 test USDC in all from Account 1's smart account to the dev EOA (1.75 in
-phase 31, 0.50 in p32-1e; it held 19.732246 afterwards), and Account
+phase 31, 0.50 in p32-1e, 0.50 in p32-1h; it held 19.232246
+afterwards), and Account
 1's regular account 0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F paid
 0.25 there in p32-3c (it held 58.602201 afterwards and has no code). The
 mock company's account 0x3C62e97A58Ffd2937eC9f5f17C05022C99907dDb holds
-a little under 0.005 test ETH and has sent four transactions (the
-fourth settled p32-3c; the transaction of p32-1e's lost-answer trial
-never reached the network). A reboot
+a little under 0.005 test ETH and has sent five transactions (the
+fourth settled p32-3c, the fifth the lost-answer trial of p32-1h; the
+transaction of p32-1e's trial never reached the network). A reboot
 clears the
 scratchpad, and with it Metro's worktree and the kept pass evidence.
 
@@ -436,11 +437,11 @@ Done so far (full entries in docs/phases/phase-32.md):
 - p32-1f (73f2b51): the lost-answer trial now cuts when the node begins
   to answer, tells "not sent" from unknown, keeps looking for the hash
   until the window closes and says how the order ended; repo suites
-  1,245 across 10. NOT yet run against a real node.
+  1,245 across 10. Run against a real node once (p32-1h).
 - p32-1g (f97bfa4): the typed-data card, the purchase card and the
   sign-in card of the approval sheet read the time again every five
-  seconds (p32-1e's finding 4); app 13,668 across 74 suites. Not seen
-  on a device: a warning that appears moves Sign and Reject.
+  seconds (p32-1e's finding 4); app 13,668 across 74 suites. Seen on
+  the emulator in p32-1h, with the buttons' move as its finding 1.
 - p32-3a (4ef3ebc): the engine verifies an x402 payment from a regular
   account (65 bytes, low s, v 27 or 28, recovers to the payer); engine
   1,563. A read-only simulation on Sepolia showed the token accepts
@@ -461,8 +462,14 @@ Done so far (full entries in docs/phases/phase-32.md):
 - p32-6c (65e8634): on Path 1 the shop returns an operation only to a
   request that declares the Operations extension (Poppy-Extensions) and
   takes the approval on the repeated POST /orders; Scout does both.
-  What the wallet signs is unchanged. Repo suites 1,181 across 9. Not
-  run on a device, against the validator or with another agent.
+  What the wallet signs is unchanged. Repo suites 1,181 across 9. Run
+  on the emulator once (p32-1h); not against the validator or with
+  another agent, and its refusals not on a device.
+- p32-1h (no code): ON THE EMULATOR the cards' time counts down while
+  open; Path 1 paid for real through the new exchange; THE LOST-ANSWER
+  TRIAL CUT A REAL NODE'S ANSWER AND THE ORDER WAS STILL PAID ONCE
+  (0x91b71112…6015). Open: a warning that appears pushes Reject off
+  the screen; the earlier-transfers note is wrong for a smart account.
 
 Answered by the Chairperson on 2026-12-20: x402's reference packages
 may be installed under the CTO's sandbox conditions (docs/phases/

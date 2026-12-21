@@ -1446,3 +1446,181 @@ Not verified: anything of this slice on a device (the new sentences and
 the ordinary run's wait have run on stand-ins only); the engine's
 source maps were not compared line by line (the built code is the same
 with comments removed, by the builder's comparison).
+
+### p32-1h (2026-12-20): on the emulator, the cards' clock, Path 1 through the Operations exchange, and the repaired lost-answer trial against a real node (Part 1, items 1 and 2; Part 2, item 6; no code)
+
+One Opus agent drove the Android emulator (Expo Go, the emulator's real
+wallet). It made a worktree at 922eaf6 (wt-app34), stopped the Metro of
+p32-1e and started one from that worktree, so that the app ran with the
+clock change of p32-1g and Scout and the shop ran with p32-6c and
+p32-1f. That the new bundle was the one on the phone is shown by what
+only the new code does: a card's "(in N min)" counted down while the
+card was open, where p32-1e had seen it stay at "(in 5 min)". The kept
+evidence, masked, is in the git-ignored .local/p32/p32-1h/ (216 files).
+The CTO read both transactions, the four balances and the company's
+nonce again from two public nodes, looked at the readings table, the
+screenshot after the warning and the run logs, and searched the kept
+text for pairing links, identifiers and keyed addresses (none);
+everything agreed with the report. The times below are UTC on
+2026-12-21 (the evening of 2026-12-20 on the development Mac). The
+phone's clock was about 3.7 seconds behind the Mac's.
+
+**The clock (step A; slice p32-1g).** Three cards were left open
+without a touch and read about every six seconds.
+
+- A1, the ERC-3009 card of Path 2 with a window of 300 seconds: over 3
+  minutes 15 seconds (31 readings) the row "Usable until" went from
+  "2026-12-21 03:27 UTC (in 5 min)" through 4, 3 and 2 to "(in 1 min)",
+  each change within about a second of the moment the card's rounding
+  predicts. The absolute time never changed, the row never moved (the
+  same bounds in all 31 readings), and a screen recording of one change
+  shows only the row's own pixels changing, with no blank frame. Sign
+  and Reject were enabled at the end. The card was rejected after 4
+  minutes 14 seconds.
+- A2, the same card with the shortest window the option accepts (120
+  seconds), so that the window closed while the card was open: 0.9 to
+  3.3 seconds after the window's end, by the phone's clock, the row
+  read "2026-12-21 03:30 UTC (already passed)" and the card showed, word
+  for word, "The end of this window (2026-12-21 03:30 UTC) has already
+  passed: the token contract will refuse this signature. A request for
+  an authorization that has already expired is unusual — check what
+  this dApp is doing." Sign and Reject stayed enabled. See finding 1.
+- A3, the purchase card of Path 1 with ten minutes: over 3 minutes 18
+  seconds (39 readings) "Approval valid until 2026-12-21 03:44 UTC (in
+  10 min)" went through 9, 8 and 7 to "(in 6 min)"; the recording of
+  one change shows a box of 19 by 29 pixels changing, the digit, and
+  nothing else. The card was rejected after 4 minutes 27 seconds.
+
+**Path 1 through the new exchange, for real (step B; slice p32-6c).**
+The purchase card was signed with the fingerprint; the shop printed
+"Approved by the account 0xD31c2C54F21684eE2026a6C41e391130BdEeD8FA.
+The account approved revision r1 of operation ord_0001 (erc1271)." and
+Scout's hand-in answered "The shop accepted the approval and now
+expects the payment."; the payment sheet said "This payment matches the
+purchase you approved on this connection: Squeaky Bone, 0.25 USDC to
+0x16DA2CAeaDa26516F919C6872F6C38AB378CaC5C."; the shop printed "Paid by
+transaction
+0x8af3a5770de48d4dc0236e25b8c62bfc35ccc38a3c7b50762f1253428704cd46,
+included in block 12380496"; exit status 0. On both nodes that
+transaction has status 1 in block 12380496, is a handleOps call
+(0x765e827f) from the bundler to the EntryPoint
+0x0000000071727De22E5E9d8BAf0edAc6f37da032, and its one log of the
+token is a Transfer of 250000 base units from the smart account to the
+payee. So the approval taken on the repeated `POST /orders` with the
+declared extension works with the real wallet. The refusals of p32-6c
+(403 `extension_required`, 503 with `Retry-After`, a repeated approval)
+were not tried on the device.
+
+**The repaired lost-answer trial against a real node (step C; slice
+p32-1f).** The company's submitter signed one transaction,
+0x91b711129e00a646823860a005f5e5651834568ba3409d96413e82c260e36015
+(nonce 4, a gas limit of 258552, at most 58 wei per gas), and the trial
+ended its broadcast to the public node "so: the request was handed over
+whole, and the node began to answer (the status line and the headers of
+its answer arrived); the connection was then closed without reading the
+answer." The submitter took its "outcome unknown" path and signed
+nothing more; the shop looked for the hash and printed "Paid: the
+settlement 0x91b7…6015 was included in block 12380513" about nine
+seconds after the hand-over, inside Scout's own hand-in, so none of the
+later-search endings and no `[trial]` line was needed; the run's last
+line names the transaction as "(unknown)", which is the submitter's
+knowledge and is consistent; exit status 0. On both nodes: status 1,
+block 12380513, from the company's account to the token, nonce 4, first
+four bytes 0xcf092995, an input of 356 bytes, 204,054 gas used at 31
+wei (a fee of 6,325,674 wei), and two logs of the token: the
+authorization's use by the smart account and a Transfer of 250000 from
+the smart account to the payee. This is what p32-1e did not reach: a
+transaction that really left, an answer that was really not read, and
+an order that was still paid, once and only once. It is one run with
+one provider; the permitted repeat on a second endpoint was not needed
+and not made.
+
+**The chain afterwards (two nodes, block 12380561, read by the CTO).**
+The smart account holds 19.232246 test USDC (0.50 less: 0.25 in B and
+0.25 in C); the payee 21.172598 (0.50 more); the regular account
+58.602201 with nonce 58 and no code, unchanged; the company's account
+0.004999993258671252 test ETH with nonce 5, latest and pending. The fee
+of B came from the smart account's EntryPoint deposit.
+
+**Findings.**
+
+1. App, the approval sheet. When the passed-window warning appears on
+   an open card, everything below it moves down 370 px while the scroll
+   position holds: with the buttons in view, Reject leaves the screen
+   and 6 px of Sign stay at its lower edge, so the user has to scroll
+   again to reject or sign. A finger resting where either button was
+   lands on plain text (the typed-data note and the "Signed by your
+   smart account" sentence), and Sign cannot land where Reject was from
+   any scroll position, because the shift (370 px) is larger than the
+   distance from Sign's top to Reject's bottom (313 px). So no touch is
+   turned into a signature; what is lost is a reachable Reject at the
+   moment a warning appears. p32-1g had named this as not seen. Open: a
+   remedy is a choice about the sheet's layout (for example buttons
+   that stay at the bottom of the sheet while its content scrolls) and
+   touches every approval sheet, so it is put to the Chairperson and
+   not changed in this phase without a word.
+2. App, the "have you sent here before" note. The payment sheet of B
+   said "No earlier transfers from you to this address were found. This
+   may be your first time sending to it, so double-check every
+   character of the address. Searched: USDC, EURC, stETH, wstETH
+   transfers in blocks 12371490–12380489", while a read-only log query
+   over the same range shows nine transfers of 0.25 test USDC from the
+   smart account to the payee. The CTO found the cause at source: the
+   engine's `isFirstInteraction` (packages/chains-evm/src/
+   contract-risk.ts) accepts a Transfer log as evidence only when the
+   transaction's own sender is the account, because anyone can make a
+   log that names an account as the sender (address poisoning), and its
+   comment says the consequence, "for a smart-account `me`, whose
+   transactions are submitted by a bundler, nothing is confirmed and
+   the result stays known: false — an over-warning, never false
+   comfort." So the caution is deliberate and errs on the safe side,
+   but for a smart account the sentence on the screen is not true: such
+   transfers were found and could not be confirmed. The engine counts
+   them (`rejectedCandidates`) and nothing in app/src reads that count.
+   The same holds for a payment by Path 2, which the company's account
+   submits. Open, with the CTO's recommendation: when unconfirmed
+   candidates exist, the note says so in place of "none were found"
+   (the warning itself stays); confirming a smart account's own
+   transfers, for example by the EntryPoint's event in the same
+   transaction, would be a change to a security rule and is not
+   proposed without a review of its own.
+3. The demonstration's lines. No line of the run names the route by
+   which the approval was handed in (the repeated request is visible
+   only in agent/body.mjs); the phone hint for the Path 1 approval
+   still speaks of the "Sign typed data" sheet where the phone, with
+   the Developer switch on, shows the "Purchase approval (personal
+   agent, demonstration)" card, and the hint for the payment does not
+   mention the "matches the purchase you approved" line. Wording only;
+   to be taken up with the next change to those files.
+4. One screenshot showed the batch sheet's "Approved. Preparing your
+   signing key" line while the dump taken a moment later showed no
+   sheet; the two captures are not simultaneous. Recorded only.
+
+**The agent's own mistakes, as it reported them.** Reaching the
+Developer switch took about 75 slow swipes, and an entry of the
+readiness list was briefly mistaken for the switch until the screen was
+read. Before one "Approve connection" tap an extra check of its own did
+not run (Node was not on that shell's PATH); the helper still read the
+screen again immediately before the tap. One dump was lost to a
+collision with its own watcher. The readings were about six seconds
+apart, not five.
+
+Not seen: the five-second interval itself (the readings are coarser);
+the row at the moment it turned to "(already passed)" (it was off
+screen; the buttons' jump was timed); Sign and Reject during a tick in
+A1 and A3 (off screen; read enabled at the end); the purchase card's
+and the sign-in card's warnings appearing while open, the payment
+line's own clock and the session-key presets; the later-search endings
+of the trial and a second provider; whether the provider passes a
+transaction on every time the connection is cut at this point; the
+refusals of p32-6c with the real wallet; TalkBack, the app in the
+background, iOS, a development build.
+
+Spent: 0.50 test USDC from the smart account and one transaction of
+the company at the default fee cap, inside the pass's budget (0.75 and
+two transactions).
+
+End state: the emulator, its caffeinate and Metro (from wt-app34 at
+922eaf6, so with the app change of p32-1g) running; the app in English
+on Home, Account 1, Ethereum Sepolia; no WalletConnect connection; the
+"Personal-agent demonstration" switch on until the app next starts.
