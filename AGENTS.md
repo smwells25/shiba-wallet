@@ -494,6 +494,11 @@ Done so far (full entries in docs/phases/phase-32.md):
   approving button works only once the top and the end of the content
   have been on screen, and again after its height changed; Reject
   always works. App 13,803 across 74 suites. Emulator pass p32-1l runs.
+- p32-6e (ccfb066, not pushed: it follows p32-1k): the pinned community
+  agent, sandboxed and unedited, bought on Path 1 from the unchanged
+  shop on stand-ins; the wallet is asked to sign byte for byte what
+  Scout asks. It needs no Session verification. Repo suites 1,759
+  across 13. No real-wallet mode yet.
 
 Answered by the Chairperson on 2026-12-20: x402's reference packages may
 be installed under the CTO's sandbox conditions (docs/phases/

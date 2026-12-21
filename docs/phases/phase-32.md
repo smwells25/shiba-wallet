@@ -2122,3 +2122,127 @@ no address with a long path, no name from the secrets folder; the one
 run of 64 hex digits is the public topic of the ERC-20 Transfer
 event). CI for 4d7f81f completed with success. ca28b7c (slice p32-1k)
 is held back until emulator pass p32-1l has been read.
+
+### p32-6e (2026-12-21): the pinned community agent buys from the mock company as a second agent (Part 2, item 6, second half; stand-ins only)
+
+Commit ccfb066. The community agent of the Personal Agent Protocol
+(the clone in the git-ignored .local/p30/third-party/poppy-agent at
+91b685682f37190755e04694a8317497c130fefa, clean before and after every
+run, never edited, nothing installed) carried a Path 1 purchase from
+the demonstration's unchanged shop, offline. The folder is
+scripts/prototypes/personal-agent/community-agent/; its README has the
+full description.
+
+**How it runs.** The agent's code runs only inside a sandbox whose
+profile denies reads of the home folders and of the secrets folder,
+allows writes only in the run folder, allows no program but Node, and
+allows the network only as outgoing connections to two loopback
+ports: the shop's and the wallet interface's. A probe of 17 trials
+proves the profile in the same run before the agent is loaded
+(requests to an outside host fail by name lookup, by https and by
+address). Inside, a driver turns the global fetch off and gives the
+agent a fetch function that maps the name shiba-supply.example to the
+shop and serves a truthful discovery document and OpenAPI description.
+That function runs in the agent's own process, so it is a convenience
+for the agent and not a boundary; the boundary is the profile and the
+checks of the wallet interface and the shop.
+
+**The wallet interface** is the one way the agent's process gets what
+only the user's wallet may make. It runs outside the sandbox, on a
+loopback port, and in this slice the demonstration's stand-in wallet
+is behind it. The approval header is built by this project's engine:
+the builder confirmed at source (operations.ts:66-90 and 432-445 of
+the agent) that the agent's own approval call writes at most six
+standard members and cannot carry the signature, and that the agent
+overwrites a caller's header when its own option is used
+(session.ts:405-406).
+
+**The CTO's review** sent the first hand-back back for three things:
+
+1. The interface answered any local request. It now refuses, before
+   reading the body, a request whose Host header is not exactly its
+   own address and port or that carries an Origin header (the rule of
+   p32-5d, imported from x402-reference/loopback-policy.mjs).
+2. The interface signed whatever it was handed, and the sandboxed
+   process can reach it directly. It now takes a statement of what the
+   run buys, written by the runner from its own catalogue, and asks
+   the wallet only for an operation that matches it in amount, item,
+   quantity, token, payee, company and shop (the comparisons Scout's
+   body makes before it asks the wallet); it pays only an operation
+   the wallet approved through it, approves each operation once, and
+   bounds the requests per scenario and in all.
+3. One removal of the CTO's survived (the clone read again at the
+   end); the check now requires a reading taken after the agent's
+   process ended.
+
+**What the run showed** (43 checks; three runs by the builder and one
+by the CTO, each "RESULT: PASS (43 of 43 checks held)"):
+
+- The purchase: discovery with no issuer and the Operations extension
+  at version 3; `POST /orders` with the declaration, answered 403
+  `approval_required`; the engine-built approval on the repeated
+  request, answered 200; the payment, answered 200; the receipt for
+  one Squeaky Bone at 0.25 test USDC.
+- What the wallet is asked to sign is byte for byte what Scout asks
+  for the same order on a second world with the same clock: the typed
+  data of the approval (1,282 bytes) and the calls of the payment (340
+  bytes); the approval header the shop received is the same too.
+- Refused by the shop, in its own words: the agent's own approval
+  (422, "Poppy-Approval has no shibawallet.sig_kind member."); a
+  wallet that signs for another payee (422, the signature does not
+  verify); a wallet that pays another payee (422, no Transfer of
+  exactly the amount to the payee); an approval handed in at the
+  order's own address (400); a request without the declaration and one
+  from a company whose document does not list the extension (403
+  `extension_required`).
+- Refused by the wallet interface, with the wallet asked nothing: an
+  amount altered in transit; an operation for another payee and one
+  for a larger amount sent straight from the sandbox; a second
+  approval of the same operation; one request more than the bound; and
+  four requests such as a web page would send (two wrong Host headers,
+  an Origin header, `Origin: null`).
+- Unwrapped, the agent refuses the shop itself (plain http, a private
+  address), as p32-6a predicted.
+
+**Does the agent need a company that verifies Session tokens?** No
+(the open point of the Chairperson's answers of 2026-12-21). It signs
+a token for every request (session.ts:366-379) and reacts only to a
+400 `session_ended` or `version_unsupported`. What it needs and the
+shop lacks is supplied by the wrapper: a discovery document on the
+named host, an OpenAPI description whose server covers the routes,
+https with a public name, and the extension listed in the document.
+
+**The CTO's verification** (patch id aa5e5228a22b, applied on 134d903
+in the verification worktree): `npm test -- --skip-bundle`, engine
+1,563; app 13,803 across 74 suites; repo suites 1,759 across 13 (the
+new check-community-agent.mjs with 140, which runs without the clone,
+and check-removable-modules.mjs 48 to 51). Six removals of the CTO's
+own on the corrected code, each caught and restored: the comparison
+with the statement, the Host and Origin rule, the count of requests,
+the pay-only-what-was-approved rule (by the offline check; the run
+does not show it), the payee comparison, and the clone's second
+reading. On the first hand-back five others: four caught, the fifth
+is point 3 above. The builder's own tables hold 25 for the corrections
+and about 50 before them.
+
+**Slips.** The builder's first wrong-commit test failed to move a
+copy of the clone (the clone is shallow) and its command went on, so
+one whole run executed from that scratchpad copy; the copy was at the
+pinned commit with a clean tree and ran inside the proved sandbox, and
+was deleted. The brief asked for a wallet key made in the run; Scout's
+offline Path 1 uses the stand-in smart account of the public BIP-39
+test phrase, and so does this run.
+
+**What this does not prove.** Nothing ran with the real wallet, a real
+node, a bundler or TLS. The rule against web pages was tried with
+hand-made requests, not with a browser, and other processes of this
+user can still send the driver's exact headers; they are bounded by
+the statement, the per-operation rules and the bound in all. The
+profile's denial of Mach lookups is checked in its text only. The
+agent's sign-in, issuer, DPoP, task and renewal paths were not
+executed. Not built: the mode for the real wallet. It needs only the
+runner to change (Scout's WalletConnect wallet behind the interface,
+a shop with the read-only node, the statement from the run's options,
+bounds of one approval and one payment) and would cost about one Path
+1 purchase; on the phone the connection would carry Scout's name
+unless that is changed.
