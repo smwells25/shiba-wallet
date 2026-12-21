@@ -968,7 +968,7 @@ export function BridgeScreen({ navigation }: Props) {
             total is the worst-case network fee; the note says so. */}
         <Row label="Total (worst case)" value={`${exact18(eoaQuote.total)} ${symbol}`} sub={t('bridge.approve.totalNote', { symbol })} theme={theme} />
         <BalanceChangePreview url={quotedUrl} request={{ from: account.address, to: eoaQuote.to, value: 0n, ...(eoaQuote.data ? { data: eoaQuote.data } : {}) }} />
-        <RiskWarnings url={quotedUrl} wallet={account.address} to={eoaQuote.to} data={eoaQuote.data} />
+        <RiskWarnings url={quotedUrl} wallet={account.address} to={eoaQuote.to} data={eoaQuote.data} transfersSubmittedByOthers={false} />
         {eoaQuote.simulation.ok ? (
           <Text style={[styles.simulationOk, { color: theme.success }]}><T>Pre-flight simulation passed (eth_call).</T></Text>
         ) : (
@@ -1010,7 +1010,7 @@ export function BridgeScreen({ navigation }: Props) {
         })()}
         <Row label="Total (worst case)" value={`${exact18(eoaQuote.total)} ${symbol}`} theme={theme} />
         <BalanceChangePreview url={quotedUrl} request={{ from: account.address, to: eoaQuote.to, value: eoaQuote.amount, ...(eoaQuote.data ? { data: eoaQuote.data } : {}) }} />
-        <RiskWarnings url={quotedUrl} wallet={account.address} to={eoaQuote.to} data={eoaQuote.data} />
+        <RiskWarnings url={quotedUrl} wallet={account.address} to={eoaQuote.to} data={eoaQuote.data} transfersSubmittedByOthers={false} />
         <SpendingPolicyNotice owner={account.address} quote={eoaQuote} from={account.address} />
         {eoaQuote.simulation.ok ? (
           <Text style={[styles.simulationOk, { color: theme.success }]}><T>Pre-flight simulation passed (eth_call).</T></Text>
@@ -1068,7 +1068,7 @@ export function BridgeScreen({ navigation }: Props) {
           batch={aaQuote.calls.length > 1 ? aaQuote.calls.map((c) => ({ from: aaQuote.sender, to: c.to, value: c.value, data: c.data })) : undefined}
           note={PREVIEW_AA_NOTE}
         />
-        <RiskWarnings url={url} wallet={aaQuote.sender} to={plan.call.to} data={plan.call.data} />
+        <RiskWarnings url={url} wallet={aaQuote.sender} to={plan.call.to} data={plan.call.data} transfersSubmittedByOthers={true} />
         <SpendingPolicyNotice owner={account.address} quote={aaQuote} from={account.address} />
         <Text style={[styles.simulationOk, { color: theme.success }]}><T>Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).</T></Text>
         {phase === 'aa-sending' ? (
@@ -1496,7 +1496,7 @@ function MintPanel({
             );
           })()}
           <BalanceChangePreview url={quote.url} request={{ from: fromAddress, to: quote.q.to, value: 0n, ...(quote.q.data ? { data: quote.q.data } : {}) }} />
-          <RiskWarnings url={quote.url} wallet={fromAddress} to={quote.q.to} data={quote.q.data} />
+          <RiskWarnings url={quote.url} wallet={fromAddress} to={quote.q.to} data={quote.q.data} transfersSubmittedByOthers={false} />
           {quote.q.simulation.ok ? (
             <Text style={[styles.simulationOk, { color: theme.success }]}><T>Pre-flight simulation passed (eth_call).</T></Text>
           ) : (

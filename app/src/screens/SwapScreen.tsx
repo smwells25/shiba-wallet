@@ -1190,7 +1190,7 @@ export function SwapScreen({ navigation }: Props) {
           }))}
           note={batch ? PREVIEW_AA_BATCH_NOTE : PREVIEW_AA_NOTE}
         />
-        <RiskWarnings url={url} wallet={aaQuote.sender} to={aaQuote.calls[0]!.to} data={aaQuote.calls[0]!.data} />
+        <RiskWarnings url={url} wallet={aaQuote.sender} to={aaQuote.calls[0]!.to} data={aaQuote.calls[0]!.data} transfersSubmittedByOthers={true} />
         <SpendingPolicyNotice
           owner={account.address}
           quote={aaQuote}
@@ -1304,7 +1304,7 @@ export function SwapScreen({ navigation }: Props) {
             ...(approveQuote.data ? { data: approveQuote.data } : {}),
           }}
         />
-        <RiskWarnings url={confirmUrl} wallet={account.address} to={approveQuote.to} data={approveQuote.data} />
+        <RiskWarnings url={confirmUrl} wallet={account.address} to={approveQuote.to} data={approveQuote.data} transfersSubmittedByOthers={false} />
 
         {approveQuote.simulation.ok ? (
           <Text style={[styles.simulationOk, { color: theme.success }]}>
@@ -1420,7 +1420,7 @@ export function SwapScreen({ navigation }: Props) {
             ...(sendQuote.data ? { data: sendQuote.data } : {}),
           }}
         />
-        <RiskWarnings url={confirmUrl} wallet={account.address} to={sendQuote.to} data={sendQuote.data} />
+        <RiskWarnings url={confirmUrl} wallet={account.address} to={sendQuote.to} data={sendQuote.data} transfersSubmittedByOthers={false} />
         <SpendingPolicyNotice
           owner={account.address}
           quote={sendQuote}

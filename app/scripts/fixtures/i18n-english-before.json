@@ -25558,7 +25558,8 @@
   "wc.signingSmart",
   "broadcast.nonceUsed.title",
   "broadcast.tx.nonceUsed",
-  "broadcast.tx.nonceUsedUnlisted"
+  "broadcast.tx.nonceUsedUnlisted",
+  "risk.first.submittedByOthers"
  ],
  "changed": {
   "activity.note.privacy": {

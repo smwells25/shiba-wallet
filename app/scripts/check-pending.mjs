@@ -1920,7 +1920,7 @@ console.log('check-pending: the screens wire the gates in order (source)');
   check('Approve: endpoint pinning → still pending + fees → spending limits → device check (titled) → sign → record the fee', at.every((i) => i >= 0) && at.every((i, k) => k === 0 || i > at[k - 1]), at.join());
   check('the spending check passes no URL (no simulation of the value) and the replacement input', /calls: input\.calls,\s*fee: input\.fee,\s*url: null/.test(approve));
   check('Approve is disabled while the pre-flight fails', /disabled=\{!q\.simulation\.ok\}/.test(view));
-  check('the cancel confirm shows the "yourself" line, a speed-up the risk card', view.includes('cancelRiskLine(from)') && view.includes('<RiskWarnings url={s.url} wallet={from} to={q.to} data={q.data} />'));
+  check('the cancel confirm shows the "yourself" line, a speed-up the risk card', view.includes('cancelRiskLine(from)') && view.includes('<RiskWarnings url={s.url} wallet={from} to={q.to} data={q.data} transfersSubmittedByOthers={false} />'));
   check('smart-account rows show the sentence and Check status, never a replacement', view.includes('{SMART_ACCOUNT_NO_REPLACEMENT_SENTENCE}') && view.includes('title="Check status"') && !/sendUserOperation/.test(view));
   check('Send again asks the bundler once more first', /const sendAgain = async[\s\S]*checkUserOperation\([\s\S]*onSendAgain\?\.\(record\)/.test(view));
   // Pass p20b finding 10: after "Included in transaction …" the card kept

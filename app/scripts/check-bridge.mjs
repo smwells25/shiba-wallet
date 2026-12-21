@@ -2874,7 +2874,7 @@ console.log('check-bridge: pass p23-cctp-recheck — usedNonces decides the mint
     "<Row label={t('bridge.row.maxFeeMint', { symbol })} value={`${exact18(quote.q.fee)} ${symbol}`} theme={theme} />",
     'const mintFees = bridgeSourceFeeLines(quote.q, symbol);',
     '<BalanceChangePreview url={quote.url} request={{ from: fromAddress, to: quote.q.to, value: 0n, ...(quote.q.data ? { data: quote.q.data } : {}) }} />',
-    '<RiskWarnings url={quote.url} wallet={fromAddress} to={quote.q.to} data={quote.q.data} />',
+    '<RiskWarnings url={quote.url} wallet={fromAddress} to={quote.q.to} data={quote.q.data} transfersSubmittedByOthers={false} />',
     '<Text style={[styles.simulationOk, { color: theme.success }]}><T>Pre-flight simulation passed (eth_call).</T></Text>',
     // Pass p23-bridge-recheck finding 3: the button keeps the panel's wording; the device prompt keeps its title.
     "<Button title={t('bridge.mint.button', { destination: record.destinationLabel })} onPress={() => void send()} disabled={busy || !quote.q.simulation.ok} />",

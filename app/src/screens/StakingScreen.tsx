@@ -804,7 +804,7 @@ export function StakingScreen({ navigation }: Props) {
         <Row label="Token" value={plan.approval.token} mono theme={theme} />
         <Row label="Spender" value={plan.approval.spender} mono theme={theme} />
         <Row label={t('send.row.maxFeePaidIn', { symbol })} value={`${exact18(eoaQuote.fee)} ${symbol}`} theme={theme} />
-        <RiskWarnings url={quotedUrl} wallet={account.address} to={eoaQuote.to} data={eoaQuote.data} />
+        <RiskWarnings url={quotedUrl} wallet={account.address} to={eoaQuote.to} data={eoaQuote.data} transfersSubmittedByOthers={false} />
         {eoaQuote.simulation.ok ? (
           <Text style={[styles.simulationOk, { color: theme.success }]}><T>Pre-flight simulation passed (eth_call).</T></Text>
         ) : (
@@ -847,7 +847,7 @@ export function StakingScreen({ navigation }: Props) {
           request={{ from: account.address, to: eoaQuote.to, value: eoaQuote.amount, ...(eoaQuote.data ? { data: eoaQuote.data } : {}) }}
           rowNotes={!plan.rebasing}
         />
-        <RiskWarnings url={quotedUrl} wallet={account.address} to={eoaQuote.to} data={eoaQuote.data} />
+        <RiskWarnings url={quotedUrl} wallet={account.address} to={eoaQuote.to} data={eoaQuote.data} transfersSubmittedByOthers={false} />
         <SpendingPolicyNotice
           owner={account.address}
           quote={eoaQuote}
@@ -918,7 +918,7 @@ export function StakingScreen({ navigation }: Props) {
           note={batch ? PREVIEW_AA_BATCH_NOTE : PREVIEW_AA_NOTE}
           rowNotes={!plan.rebasing}
         />
-        <RiskWarnings url={url} wallet={aaQuote.sender} to={plan.main.to} data={plan.main.data} />
+        <RiskWarnings url={url} wallet={aaQuote.sender} to={plan.main.to} data={plan.main.data} transfersSubmittedByOthers={true} />
         <SpendingPolicyNotice
           owner={account.address}
           quote={aaQuote}

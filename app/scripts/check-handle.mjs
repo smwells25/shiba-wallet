@@ -760,9 +760,9 @@ console.log('check-handle: the fourteen findings of emulator pass p23-handle');
 
   // (5) The screen gives the risk card the name's owner (risk.ts derives the resolver; check-approvals pins the lines).
   check('(5) both confirm screens pass the name’s owner to the risk card, so it can name that owner’s own resolver',
-    screen.includes('<RiskWarnings url={quotedUrl} wallet={address} to={eoaQuote.to} data={eoaQuote.data} ensResolverOwner={jobNameOwner(job)} />') &&
+    screen.includes('<RiskWarnings url={quotedUrl} wallet={address} to={eoaQuote.to} data={eoaQuote.data} ensResolverOwner={jobNameOwner(job)} transfersSubmittedByOthers={false} />') &&
       // Since pass p26-emu2 finding 3 the smart-account card is aimed through aaRiskCall (a renewal's renew call); the owner is still passed.
-      screen.includes('<RiskWarnings url={url} wallet={aaQuote.sender} to={aaRiskCall(job).to} data={aaRiskCall(job).data} ensResolverOwner={jobNameOwner(job)} />'));
+      screen.includes('<RiskWarnings url={url} wallet={aaQuote.sender} to={aaRiskCall(job).to} data={aaRiskCall(job).data} ensResolverOwner={jobNameOwner(job)} transfersSubmittedByOthers={true} />'));
 
   // (6) The name's ownership token, not its 75–78-digit id.
   {
@@ -1162,7 +1162,7 @@ console.log('check-handle: renewing a name (phase 26 item 1, the app half)');
   check('finding 3 (screen): the smart-account confirm shows the heading for a renewal batch and aims RiskWarnings at aaRiskCall (renewalRiskCall for a renewal)',
     /\{job\.kind === 'renew' && job\.renewal && job\.calls\.length > 1 \? \(\s*<Text style=\{\[styles\.hint, \{ color: theme\.textMuted \}\]\}>\{renewalBatchHeading\(job\.renewal\.plan\)\}<\/Text>/.test(screen) &&
       screen.includes("const aaRiskCall = (j: Job): Call => (j.kind === 'renew' ? renewalRiskCall(j.calls) ?? j.calls[0]! : j.calls[0]!);") &&
-      screen.includes('<RiskWarnings url={url} wallet={aaQuote.sender} to={aaRiskCall(job).to} data={aaRiskCall(job).data} ensResolverOwner={jobNameOwner(job)} />') &&
+      screen.includes('<RiskWarnings url={url} wallet={aaQuote.sender} to={aaRiskCall(job).to} data={aaRiskCall(job).data} ensResolverOwner={jobNameOwner(job)} transfersSubmittedByOthers={true} />') &&
       !screen.includes('to={job.calls[0]!.to} data={job.calls[0]!.data}'));
   // Finding 5: "Your names" names the holder as Activity does, with the short address.
   const activitySrc = source('src/wallet/activity-sentences.ts');

@@ -1615,7 +1615,7 @@ console.log('check-token-gas: the ERC-7677 source (Pimlico’s ERC-20 paymaster 
         src.includes("? erc7677ChoiceHint(tokenGasOfferNow.source.vendor)\n                  : TOKEN_GAS_CHOICE_HINT}"));
     need('the circle-only lookup is gone', !src.includes('tokenGasPaymasterFor('));
     need('risk card, spending-policy hook and preview unchanged',
-      src.includes('<RiskWarnings url={confirmUrl} wallet={quote.sender} {...aaRiskWarningTarget(quote)} />') &&
+      src.includes('<RiskWarnings url={confirmUrl} wallet={quote.sender} {...aaRiskWarningTarget(quote)} transfersSubmittedByOthers={true} />') &&
         src.includes('<SpendingPolicyNotice owner={quotedFrom} quote={quote} from={quotedFrom} />') && src.includes('note={aaPreviewNote(quote)}'));
     return problems;
   }
@@ -1628,7 +1628,7 @@ console.log('check-token-gas: the ERC-7677 source (Pimlico’s ERC-20 paymaster 
     ['M-w4 the check key without the bundler', "|${aaNodeUrl}|${aaBundlerUrl ?? ''}`", '|${aaNodeUrl}`'],
     ['M-w5 the notes dropped', '{tgLines.notes.map((n) => (', '{[].map((n) => ('],
     ['M-w6 the check without the saved bundler', ', { acceptsErc7677: true, bundlerUrl: aaBundlerUrl })', ')'],
-    ['M-w7 the risk card removed', '<RiskWarnings url={confirmUrl} wallet={quote.sender} {...aaRiskWarningTarget(quote)} />', ''],
+    ['M-w7 the risk card removed', '<RiskWarnings url={confirmUrl} wallet={quote.sender} {...aaRiskWarningTarget(quote)} transfersSubmittedByOthers={true} />', ''],
   ];
   for (const [name, from, to] of mutants) {
     check(`mutation anchor present (${name})`, sendNow.includes(from));

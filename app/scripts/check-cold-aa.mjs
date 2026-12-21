@@ -803,7 +803,7 @@ console.log('check-cold-aa: the screen wiring (source)');
     screen.includes('accessibilityLabel={localize(COLD_AA_SWITCH_LABEL)}'));
   check('Review and Max follow the switch', screen.includes('onPress={() => void (aaActive ? onAaReview() : onReview())}') && screen.includes('if (aaActive) return onAaMax();'));
   check('the confirm shows the Send screen\'s smart-account rows: "Will deploy with this send", the deposit note, the preview with every call, the risk card, the spending notice',
-    ['Will deploy with this send', '<AaDepositNote', 'batch={quote.calls.map(', '<RiskWarnings url={url} wallet={quote.sender} {...aaRiskWarningTarget(quote)} />', '<SpendingPolicyNotice owner={owner} quote={quote} from={owner} />', '{localize(COLD_AA_ESTIMATE_PASSED)}'].every((s) => views.includes(s)));
+    ['Will deploy with this send', '<AaDepositNote', 'batch={quote.calls.map(', '<RiskWarnings url={url} wallet={quote.sender} {...aaRiskWarningTarget(quote)} transfersSubmittedByOthers={true} />', '<SpendingPolicyNotice owner={owner} quote={quote} from={owner} />', '{localize(COLD_AA_ESTIMATE_PASSED)}'].every((s) => views.includes(s)));
   check('"Bundler gas estimate passed" is byte-identical to the Send screen\'s line', send.includes(ca.COLD_AA_ESTIMATE_PASSED));
   check('the success view: "Sent to bundler ✓", the userOpHash, the receipt states, the note field with the userOpHash',
     screen.includes('Sent to bundler ✓') && screen.includes('<TransactionNoteField network={evmChain.caip2} txid={aaResult.txHash} userOpHash={aaResult.userOpHash} />') &&

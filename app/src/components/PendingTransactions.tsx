@@ -747,7 +747,7 @@ function ReplacementConfirm({
       {cancel ? (
         <Text style={[styles.text, { color: theme.text }]}>{cancelRiskLine(from)}</Text>
       ) : (
-        <RiskWarnings url={s.url} wallet={from} to={q.to} data={q.data} />
+        <RiskWarnings url={s.url} wallet={from} to={q.to} data={q.data} transfersSubmittedByOthers={false} />
       )}
       {q.simulation.ok ? (
         <Text style={[styles.text, { color: theme.success }]}><T>Pre-flight simulation passed (eth_call).</T></Text>

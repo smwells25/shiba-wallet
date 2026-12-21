@@ -29,7 +29,7 @@
 // The signing key derives from the standard BIP-39 test mnemonic
 // ("abandon ... about"), which is public knowledge.
 
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Interface, Transaction, id as ethersId, zeroPadValue, getAddress } from 'ethers';
@@ -107,6 +107,9 @@ import { walletAddressesFor } from '../src/wallet/activity-sentences.ts';
 import { KERNEL_V3_3 } from '@shiba-wallet/chains-evm';
 import { describeAssetChanges } from '../src/wallet/simulation.ts';
 import { USDC_MAINNET } from '../src/wallet/erc20.ts';
+import { en } from '../src/i18n/en.ts';
+import { es } from '../src/i18n/es.ts';
+import { setActiveLanguage } from '../src/i18n/index.ts';
 
 let passed = 0;
 let failed = 0;
@@ -1766,6 +1769,216 @@ console.log('pinned lending contract on the risk card (phase 26 item 2: Aave v3�
   check('MUTANT (chain not compared for Aave’s Pool) is caught', mChain.lendingContractAt('eip155:11155111', POOL) !== null && lendingContractAt('eip155:11155111', POOL) === null);
   const mSpender = await importRiskMutant('  const named: PinnedSpender | null = spender ?? lending;', '  const named: PinnedSpender | null = spender;');
   check('MUTANT (Aave’s Pool not accepted as a spender) is caught', mSpender.pinnedSpenderApprovalTarget(ARB_USDC, approveTo(POOL), ARB, []) === null);
+}
+
+// Slice p32-1i (pass p32-1h finding 2): the first-interaction notice for a sender whose transfers travel in another
+// party's transaction (a bundler's handleOps). The engine's isFirstInteraction confirms a Transfer only from a
+// transaction whose own sender is the wallet, so for such a sender nothing sent through the bundler is ever confirmed,
+// and "No earlier transfers from you to this address were found" was not true. The caller now says so
+// (transfersSubmittedByOthers); nothing read from the chain changes the sentence.
+{
+  console.log('first interaction, transfers submitted by others (slice p32-1i):');
+  const TRACKED = [{ address: USDC, symbol: 'USDC' }];
+  const NEW_EN = en['risk.first.submittedByOthers'];
+  const NO_INDEXER = '(Plain ETH transfers cannot be checked without a history indexer.)';
+  // The notice as it read before this slice, byte for byte (the 72,000-block search on the fake node).
+  const TODAY = 'No earlier transfers from you to this address were found. This may be your first time sending to it, so ' +
+    'double-check every character of the address. Searched: USDC transfers in blocks 928001–1000000 (the last 72,000 ' +
+    'blocks, about 10 days). ' + NO_INDEXER;
+  const firstLine = (lines) => lines.find((l) => /^first-interaction/.test(l.type));
+  const gather = (extra = {}, risk = { gatherRiskFacts, computeRiskLines }) =>
+    risk.gatherRiskFacts({ transport, url: RPC, wallet: ME, to: DRAINER, chainCaip2: MAINNET, trackedTokens: TRACKED, ...extra })
+      .then((facts) => ({ facts, lines: risk.computeRiskLines(facts) }));
+  // The candidate sets: none; one zero-value log; fifty zero-value logs; seven non-zero logs from transactions
+  // someone else sent (five looked up, two beyond maxTxLookups).
+  const sets = {
+    none: () => [],
+    oneZero: () => [transferLog(USDC, ME, DRAINER, 0n, HEAD - 3n, 300)],
+    fiftyZero: () => Array.from({ length: 50 }, (_, i) => transferLog(USDC, ME, DRAINER, 0n, HEAD - 1n - BigInt(i), 310 + i)),
+    sevenForeign: () => Array.from({ length: 7 }, (_, i) => transferLog(USDC, ME, DRAINER, 250_000n, HEAD - 100n - BigInt(i), 370 + i)),
+  };
+  const run = async (setName, extra, risk) => {
+    node = defaultNode();
+    node.logs = sets[setName]();
+    for (let i = 0; i < 7; i++) node.txFrom[hash(370 + i)] = ROUTER; // a bundler's or an attacker's transaction
+    return gather(extra, risk);
+  };
+  const outcomes = {};
+  for (const name of Object.keys(sets)) outcomes[name] = await run(name, { transfersSubmittedByOthers: true });
+  check('the four candidate sets give 0, 1, 50 and 7 rejected candidates and nothing confirmed',
+    outcomes.none.facts.firstInteraction?.rejectedCandidates === 0 && outcomes.oneZero.facts.firstInteraction?.rejectedCandidates === 1 &&
+      outcomes.fiftyZero.facts.firstInteraction?.rejectedCandidates === 50 && outcomes.sevenForeign.facts.firstInteraction?.rejectedCandidates === 7 &&
+      Object.values(outcomes).every((o) => o.facts.firstInteraction?.known === false),
+    Object.values(outcomes).map((o) => o.facts.firstInteraction?.rejectedCandidates).join(','));
+  const line = firstLine(outcomes.none.lines);
+  check('option set, token search ran, nothing confirmed: the new sentence replaces "none found" and the token scope; the ETH part stays',
+    line?.type === 'first-interaction-unknown' && line.tone === 'notice' && line.text === `${NEW_EN} ${NO_INDEXER}`, line?.text);
+  check('…the new sentence still says to double-check every character of the address, and never "No earlier transfers"',
+    line.text.includes('double-check every character of the address') && !line.text.includes('No earlier transfers') && !line.text.includes('Searched: USDC'));
+  const same = JSON.stringify(outcomes.none.lines);
+  check('…the whole card is byte-for-byte the same with 0, 1 or 50 zero-value candidates and with 7 candidates from another sender',
+    ['oneZero', 'fiftyZero', 'sevenForeign'].every((n) => JSON.stringify(outcomes[n].lines) === same));
+
+  // Without the option, or with it false: exactly as before.
+  const plain = {};
+  for (const name of Object.keys(sets)) plain[name] = await run(name, {});
+  const off = await run('sevenForeign', { transfersSubmittedByOthers: false });
+  check('option omitted: the notice is exactly the sentence of before, for every candidate set',
+    Object.values(plain).every((o) => firstLine(o.lines)?.type === 'first-interaction-unknown' && firstLine(o.lines).text === TODAY), firstLine(plain.none.lines)?.text);
+  check('option false: the facts and the card equal the option omitted (no new key in the facts)',
+    JSON.stringify(off.lines) === JSON.stringify(plain.sevenForeign.lines) && !('transfersSubmittedByOthers' in off.facts) && !('transfersSubmittedByOthers' in plain.none.facts) &&
+      outcomes.none.facts.transfersSubmittedByOthers === true);
+  check('option set: every line other than the first-interaction notice is the same as without it',
+    JSON.stringify(outcomes.none.lines.filter((l) => !/^first-interaction/.test(l.type))) === JSON.stringify(plain.none.lines.filter((l) => !/^first-interaction/.test(l.type))));
+
+  // A confirmed earlier transfer (an account that once sent from its own transaction, such as an EIP-7702 account
+  // that sent as a regular account): known, no notice, with the option exactly as without it.
+  const confirmed = async (extra) => {
+    node = defaultNode();
+    node.logs = [transferLog(USDC, ME, DRAINER, 0n, HEAD - 2n, 400), transferLog(USDC, ME, DRAINER, 9n, HEAD - 50n, 401)];
+    node.txFrom[hash(401)] = ME;
+    return gather(extra);
+  };
+  const cOn = await confirmed({ transfersSubmittedByOthers: true });
+  const cOff = await confirmed({});
+  check('a confirmed earlier transfer: known, no first-interaction line, the card the same with and without the option',
+    cOn.facts.firstInteraction?.known === true && !firstLine(cOn.lines) && JSON.stringify(cOn.lines) === JSON.stringify(cOff.lines));
+
+  // The token search did not run (no tokens on Base Sepolia, or every search refused): the option changes nothing.
+  const indexerOf = (transfers) => async (method) => {
+    if (method !== 'alchemy_getAssetTransfers') throw new Error('unexpected ' + method);
+    return { transfers };
+  };
+  const elsewhere = { from: ME.toLowerCase(), to: ROUTER.toLowerCase(), category: 'internal' };
+  const noTokens = async (extra) => {
+    node = defaultNode();
+    return gatherRiskFacts({ transport, url: RPC, wallet: ME, to: DRAINER, chainCaip2: 'eip155:84532', trackedTokens: [], indexerTransport: indexerOf([elsewhere]), ...extra })
+      .then((facts) => computeRiskLines(facts));
+  };
+  const ntOn = await noTokens({ transfersSubmittedByOthers: true });
+  const ntOff = await noTokens({});
+  check('no token search (no tokens), ETH searched: the option changes nothing ("none found" and the ETH scope as before)',
+    JSON.stringify(ntOn) === JSON.stringify(ntOff) && firstLine(ntOn)?.text === `${en['risk.first.noneFound']} ${en['risk.first.nativeComplete']}`, firstLine(ntOn)?.text);
+  const refused = async (extra) => {
+    node = defaultNode();
+    node.depth = 0n;
+    return gather({ indexerTransport: indexerOf([elsewhere]), ...extra }).then((o) => o.lines);
+  };
+  const rfOn = await refused({ transfersSubmittedByOthers: true });
+  const rfOff = await refused({});
+  check('token search refused, ETH searched: the option changes nothing',
+    JSON.stringify(rfOn) === JSON.stringify(rfOff) && firstLine(rfOn)?.text === `${en['risk.first.noneFound']} ${en['risk.first.tokensRefused']} ${en['risk.first.nativeComplete']}`, firstLine(rfOn)?.text);
+  // Both searches ran, nothing found: the new sentence, then the ETH search's own scope.
+  const both = await (async () => {
+    node = defaultNode();
+    return gather({ transfersSubmittedByOthers: true, indexerTransport: indexerOf([elsewhere]) });
+  })();
+  check('both searches ran, nothing found: the new sentence, then "Searched: every ETH transfer you sent…"',
+    firstLine(both.lines)?.text === `${NEW_EN} ${en['risk.first.nativeComplete']}`, firstLine(both.lines)?.text);
+  const nativeKnown = await (async () => {
+    node = defaultNode();
+    return gather({ transfersSubmittedByOthers: true, indexerTransport: indexerOf([{ from: ME.toLowerCase(), to: DRAINER.toLowerCase(), category: 'internal' }]) });
+  })();
+  check('an earlier ETH transfer listed by the indexer: no first-interaction line, option or not', nativeKnown.facts.nativeInteraction?.known === true && !firstLine(nativeKnown.lines));
+  const selfSend = await gatherRiskFacts({ transport, url: RPC, wallet: ME, to: ME, chainCaip2: MAINNET, trackedTokens: TRACKED, transfersSubmittedByOthers: true });
+  check('a send to the wallet itself: still no first-interaction line', !firstLine(computeRiskLines(selfSend)));
+
+  // Spanish: the same line in the Spanish draft, with the ETH part in Spanish.
+  setActiveLanguage('es');
+  const esLine = firstLine(computeRiskLines(outcomes.none.facts));
+  setActiveLanguage('en');
+  check('Spanish: the new sentence in the Spanish draft, then the ETH part',
+    esLine?.text === `${es['risk.first.submittedByOthers']} ${es['risk.first.nativeNeedsIndexer']}`, esLine?.text);
+
+  // Every caller of RiskWarnings states the option, by how its screen sends (source check).
+  const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
+  const EXPECTED_CALLERS = {
+    'screens/SendScreen.tsx': ['true', 'false', 'false', 'false'],
+    'screens/SwapScreen.tsx': ['true', 'false', 'false'],
+    'screens/StakingScreen.tsx': ['false', 'false', 'true'],
+    'screens/BridgeScreen.tsx': ['false', 'false', 'true', 'false'],
+    'screens/LendScreen.tsx': ['false', 'false', 'true'],
+    'screens/HandleScreen.tsx': ['false', 'true', "rp.payerKind === 'smart'"],
+    'screens/MultisigScreen.tsx': ['true'],
+    'screens/ColdSignScreen.tsx': ['false'],
+    'screens/ColdSignViews.tsx': ['true'],
+    'components/WcApprovalSheet.tsx': ['false', 'true'],
+    'components/PendingTransactions.tsx': ['false'],
+  };
+  const elementsOf = (src) => [...src.matchAll(/<RiskWarnings\b([\s\S]*?)\/>/g)].map((m) => m[1]);
+  const callerProblems = (read) => {
+    const p = [];
+    for (const [file, want] of Object.entries(EXPECTED_CALLERS)) {
+      const els = elementsOf(read(file));
+      const got = els.map((e) => e.match(/transfersSubmittedByOthers=\{([^}]*)\}/)?.[1] ?? '(none)');
+      if (JSON.stringify(got) !== JSON.stringify(want)) p.push(`${file}: ${got.join(', ')} (expected ${want.join(', ')})`);
+      // A true caller hands a bundler a quote's sender; a false one sends its own transaction.
+      els.forEach((e, i) => {
+        const wallet = e.match(/wallet=\{([^}]*)\}/)?.[1] ?? '';
+        if (want[i] === 'true' && !/\bsender$/.test(wallet)) p.push(`${file} #${i + 1}: true for wallet ${wallet}`);
+        if (want[i] === 'false' && /\bsender$/.test(wallet)) p.push(`${file} #${i + 1}: false for wallet ${wallet}`);
+      });
+    }
+    return p;
+  };
+  const readSrc = (file) => readFileSync(join(SRC, file), 'utf8');
+  const listed = Object.keys(EXPECTED_CALLERS);
+  const allFiles = (dir) => readdirSync(join(SRC, dir)).filter((f) => f.endsWith('.tsx')).map((f) => `${dir}/${f}`);
+  const rendering = [...allFiles('screens'), ...allFiles('components')].filter((f) => f !== 'components/RiskWarnings.tsx' && elementsOf(readSrc(f)).length > 0);
+  check('every file that renders RiskWarnings is listed, 26 elements in all',
+    JSON.stringify([...rendering].sort()) === JSON.stringify([...listed].sort()) && listed.reduce((n, f) => n + elementsOf(readSrc(f)).length, 0) === 26,
+    rendering.filter((f) => !listed.includes(f)).join(', '));
+  check('each caller passes the option its screen establishes (true where a bundler submits the quote’s sender)', callerProblems(readSrc).length === 0, callerProblems(readSrc).join(' | '));
+  const rw = readSrc('components/RiskWarnings.tsx');
+  const rwOk = (s) => /\n  transfersSubmittedByOthers: boolean;\n/.test(s) && /\n        transfersSubmittedByOthers,\n/.test(s) &&
+    /\|\$\{transfersSubmittedByOthers \? 'others' : 'own'\}`;/.test(s);
+  check('RiskWarnings requires the prop, passes it to gatherRiskFacts and keys the checks on it', rwOk(rw));
+
+  // Mutants: risk.ts rewritten, and the sources above altered in memory; each must be caught.
+  const HERE = dirname(fileURLToPath(import.meta.url));
+  const MUTANT_DIR = join(HERE, `.mutants-approvals-p32-1i-${process.pid}`);
+  process.on('exit', () => rmSync(MUTANT_DIR, { recursive: true, force: true }));
+  let mn = 0;
+  const importRiskMutant = async (from, to) => {
+    const original = readFileSync(join(HERE, '..', 'src/wallet/risk.ts'), 'utf8');
+    if (original.split(from).length !== 2) throw new Error(`mutation anchor not found once: ${from}`);
+    const originalDir = join(HERE, '..', 'src/wallet');
+    const rewritten = original
+      .replace(from, to)
+      .replace(/(from\s+)'(\.{1,2}\/[^']+)'/g, (_m, kw, spec) => `${kw}'${pathToFileURL(resolvePath(originalDir, spec)).href}'`);
+    mkdirSync(MUTANT_DIR, { recursive: true });
+    mn += 1;
+    const file = join(MUTANT_DIR, `p32-1i-m${mn}-risk.ts`);
+    writeFileSync(file, rewritten);
+    return import(pathToFileURL(file).href);
+  };
+  const BRANCH = 'if (facts.transfersSubmittedByOthers === true && facts.firstInteraction) {';
+  const GATHER = 'if (options.transfersSubmittedByOthers === true) facts.transfersSubmittedByOthers = true;';
+  const m1 = await importRiskMutant(BRANCH, 'if (facts.firstInteraction) {');
+  check('MUTANT (the option not required for the new sentence) is caught',
+    firstLine((await run('none', {}, m1)).lines)?.text !== TODAY);
+  const m2 = await importRiskMutant(BRANCH, 'if (facts.transfersSubmittedByOthers === true) {');
+  check('MUTANT (the new sentence without a token search) is caught',
+    JSON.stringify(await (async () => { node = defaultNode(); return m2.computeRiskLines(await m2.gatherRiskFacts({ transport, url: RPC, wallet: ME, to: DRAINER, chainCaip2: 'eip155:84532', trackedTokens: [], indexerTransport: indexerOf([elsewhere]), transfersSubmittedByOthers: true })); })()) !== JSON.stringify(ntOff));
+  const m3 = await importRiskMutant(GATHER, '');
+  check('MUTANT (gatherRiskFacts drops the option) is caught', firstLine((await run('none', { transfersSubmittedByOthers: true }, m3)).lines)?.text !== `${NEW_EN} ${NO_INDEXER}`);
+  const m4 = await importRiskMutant(GATHER, 'if (options.transfersSubmittedByOthers !== undefined) facts.transfersSubmittedByOthers = true;');
+  check('MUTANT (an explicit false taken as true) is caught', firstLine((await run('none', { transfersSubmittedByOthers: false }, m4)).lines)?.text !== TODAY);
+  const m5 = await importRiskMutant(BRANCH, 'if (facts.transfersSubmittedByOthers === true && facts.firstInteraction && facts.firstInteraction.rejectedCandidates === 0) {');
+  const m5a = await run('none', { transfersSubmittedByOthers: true }, m5);
+  const m5b = await run('fiftyZero', { transfersSubmittedByOthers: true }, m5);
+  check('MUTANT (the sentence depends on the rejected candidates) is caught', JSON.stringify(m5a.lines) !== JSON.stringify(m5b.lines));
+  const m6 = await importRiskMutant("parts.push(t('risk.first.submittedByOthers'));", "parts.push(t('risk.first.submittedByOthers'));\n    parts.push(firstInteractionScope(facts.firstInteraction, facts.firstInteractionTokens ?? [], facts.chainCaip2));");
+  check('MUTANT (the token scope kept beside the new sentence) is caught', firstLine((await run('none', { transfersSubmittedByOthers: true }, m6)).lines)?.text !== `${NEW_EN} ${NO_INDEXER}`);
+  const swapped = (file, from, to) => (f) => (f === file ? readSrc(f).replace(from, to) : readSrc(f));
+  check('MUTANT (the Send screen’s smart-account confirm passes false) is caught',
+    callerProblems(swapped('screens/SendScreen.tsx', '{...aaRiskWarningTarget(quote)} transfersSubmittedByOthers={true}', '{...aaRiskWarningTarget(quote)} transfersSubmittedByOthers={false}')).length > 0);
+  check('MUTANT (a regular-account confirm passes true) is caught',
+    callerProblems(swapped('screens/LendScreen.tsx', 'transfersSubmittedByOthers={false}', 'transfersSubmittedByOthers={true}')).length > 0);
+  check('MUTANT (the handle renewal passes true for every payer) is caught',
+    callerProblems(swapped('screens/HandleScreen.tsx', "transfersSubmittedByOthers={rp.payerKind === 'smart'}", 'transfersSubmittedByOthers={true}')).length > 0);
+  check('MUTANT (RiskWarnings does not pass the prop on) is caught', !rwOk(rw.replace('\n        transfersSubmittedByOthers,\n', '\n')));
+  check('MUTANT (RiskWarnings leaves the prop out of its key) is caught', !rwOk(rw.replace("|${transfersSubmittedByOthers ? 'others' : 'own'}`;", '`;')));
 }
 
 check('approximate durations', approxDuration(9000n) === 'about 30 hours' && approxDuration(72000n) === 'about 10 days' && approxDuration(1n) === 'about 1 minute' && approxDuration(64n) === 'about 13 minutes' && approxDuration(300n) === 'about 1 hour');

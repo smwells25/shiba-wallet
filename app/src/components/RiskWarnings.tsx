@@ -21,12 +21,18 @@ export const RISK_FOOTNOTE =
  * Risk warnings for an EVM confirm screen (phase 7, item 5). Drop-in, one
  * line, beside BalanceChangePreview:
  *
- *   <RiskWarnings url={url} wallet={from} to={txTo} data={calldata} />
+ *   <RiskWarnings url={url} wallet={from} to={txTo} data={calldata} transfersSubmittedByOthers={false} />
  *
  * and, when the paid party differs from the transaction's `to` (an ERC-20
  * or NFT transfer, where `to` is the token contract):
  *
- *   <RiskWarnings url={url} wallet={from} to={quote.contract} counterparty={quote.to} data={quote.data} />
+ *   <RiskWarnings url={url} wallet={from} to={quote.contract} counterparty={quote.to} data={quote.data} transfersSubmittedByOthers={false} />
+ *
+ * Every caller states transfersSubmittedByOthers (slice p32-1i): true on a
+ * confirm whose transaction is a UserOperation a bundler includes (the
+ * smart account, an account upgraded with EIP-7702 sending through the
+ * bundler, a multisig), false where `wallet` signs and sends its own
+ * transaction. It is required so that no screen leaves it to a default.
  *
  * The regular-account and smart-account token sends pass exactly these
  * three values (aa.ts aaRiskWarningTarget), so both get the same card: for
@@ -55,6 +61,7 @@ export function RiskWarnings({
   data,
   assetChanges,
   ensResolverOwner = null,
+  transfersSubmittedByOthers,
 }: {
   /** The active chain's endpoint (the same one the quote used); null = calldata-only checks. */
   url: string | null;
@@ -74,6 +81,13 @@ export function RiskWarnings({
    * (risk.ts ensContractAt derives its address; nothing else is trusted).
    */
   ensResolverOwner?: string | null;
+  /**
+   * True when this screen hands `wallet`'s transfer to a bundler, whose own
+   * transaction carries it (wallet/risk.ts GatherRiskOptions
+   * transfersSubmittedByOthers); false when `wallet` sends its own
+   * transaction. Decided by how the screen sends, never by reading the chain.
+   */
+  transfersSubmittedByOthers: boolean;
 }) {
   const theme = useTheme();
   useI18n();
@@ -91,7 +105,7 @@ export function RiskWarnings({
   const changesKey = assetChanges
     ? assetChanges.map((c) => JSON.stringify(c, (_k, v) => (typeof v === 'bigint' ? v.toString() : v))).join(';')
     : String(assetChanges);
-  const key = `${url ?? ''}|${evmChain.caip2}|${wallet}|${to}|${counterparty ?? ''}|${dataHex}|${changesKey}|${ownKey}|${ensResolverOwner ?? ''}`;
+  const key = `${url ?? ''}|${evmChain.caip2}|${wallet}|${to}|${counterparty ?? ''}|${dataHex}|${changesKey}|${ownKey}|${ensResolverOwner ?? ''}|${transfersSubmittedByOthers ? 'others' : 'own'}`;
 
   // New inputs clear the shown lines while rendering (React's "adjust state
   // when a prop changes" pattern), so the card goes back to its loading
@@ -141,6 +155,7 @@ export function RiskWarnings({
         ownAccounts,
         indexerUrl,
         ensResolverOwner,
+        transfersSubmittedByOthers,
         // Tracked tokens plus the known test-network tokens (tokens.ts).
         trackedTokens: approvalTokensForChain(tracked, evmChain.caip2).map((t) => ({
           address: t.address,
@@ -159,7 +174,7 @@ export function RiskWarnings({
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` serializes every input of the checks (url, chain, wallet, to, counterparty, calldata, the asset changes, the wallet's accounts and the ENS name's owner). ownAddresses and accountList are new arrays on every render and callers may pass assetChanges inline, so listing them would re-run the network checks without any input having changed. The AA configuration is read inside the effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` serializes every input of the checks (url, chain, wallet, to, counterparty, calldata, the asset changes, the wallet's accounts, the ENS name's owner and who submits the transfer). ownAddresses and accountList are new arrays on every render and callers may pass assetChanges inline, so listing them would re-run the network checks without any input having changed. The AA configuration is read inside the effect.
   }, [key]);
 
   if (lines === null) {

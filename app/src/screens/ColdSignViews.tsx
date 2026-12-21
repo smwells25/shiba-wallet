@@ -279,7 +279,7 @@ export function ColdAaConfirm({
         batch={quote.calls.map((c) => ({ from: quote.sender, to: c.to, value: c.value, data: c.data }))}
         note={aaPreviewNote(quote)}
       />
-      <RiskWarnings url={url} wallet={quote.sender} {...aaRiskWarningTarget(quote)} />
+      <RiskWarnings url={url} wallet={quote.sender} {...aaRiskWarningTarget(quote)} transfersSubmittedByOthers={true} />
       <SpendingPolicyNotice owner={owner} quote={quote} from={owner} />
       <Text style={[styles.body, { color: theme.success }]}>{localize(COLD_AA_ESTIMATE_PASSED)}</Text>
     </View>

@@ -507,7 +507,7 @@ console.log('check-multisig: honesty lines (exact text)');
   // quote's endpoint) and the risk card, before "Approve and submit".
   const confirm = screen.slice(screen.indexOf("if ((phase === 'confirm' || phase === 'sending') && selected && op && submission)"), screen.indexOf("if (phase === 'progress' && selected && progress)"));
   const previewAt = confirm.indexOf('<BalanceChangePreview');
-  const riskAt = confirm.indexOf('<RiskWarnings url={nodeUrl} wallet={q.sender} {...multisigRiskTarget(q.calls)} />');
+  const riskAt = confirm.indexOf('<RiskWarnings url={nodeUrl} wallet={q.sender} {...multisigRiskTarget(q.calls)} transfersSubmittedByOthers={true} />');
   const approveAt = confirm.indexOf('title="Approve and submit"');
   check('confirm: balance-change preview of every call from the multisig, with the multisig note (source)',
     previewAt > 0 && /batch=\{q\.calls\.map\(\(c\) => \(\{ from: q\.sender, to: c\.to, value: c\.value, data: c\.data \}\)\)\}/.test(confirm) &&

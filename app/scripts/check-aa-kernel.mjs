@@ -364,7 +364,7 @@ const RECIPIENT = '0x1111111111111111111111111111111111111111';
   check('control: a native smart-account send has no separate counterparty (to is the recipient)', same(nativeRisk.to, RECIPIENT) && nativeRisk.counterparty === undefined);
   const sendSrc = readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
   check('the Send confirm passes the helper\'s target to RiskWarnings (source)',
-    sendSrc.includes('<RiskWarnings url={confirmUrl} wallet={quote.sender} {...aaRiskWarningTarget(quote)} />') && !sendSrc.includes('to={quote.calls[0]!.to}'));
+    sendSrc.includes('<RiskWarnings url={confirmUrl} wallet={quote.sender} {...aaRiskWarningTarget(quote)} transfersSubmittedByOthers={true} />') && !sendSrc.includes('to={quote.calls[0]!.to}'));
   await sendAa(bundle, owner, quote);
   const exec = decodeKernelExecute(bundler.lastOp.callData);
   const erc20 = new ethers.Interface(['function transfer(address to, uint256 amount)', 'function approve(address spender, uint256 amount)']);

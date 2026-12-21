@@ -1134,7 +1134,7 @@ export function HandleScreen({ navigation }: Props) {
           url={quotedUrl}
           request={{ from: address, to: eoaQuote.to, value: eoaQuote.amount, ...(eoaQuote.data ? { data: eoaQuote.data } : {}) }}
         />
-        <RiskWarnings url={quotedUrl} wallet={address} to={eoaQuote.to} data={eoaQuote.data} ensResolverOwner={jobNameOwner(job)} />
+        <RiskWarnings url={quotedUrl} wallet={address} to={eoaQuote.to} data={eoaQuote.data} ensResolverOwner={jobNameOwner(job)} transfersSubmittedByOthers={false} />
         <SpendingPolicyNotice
           owner={address}
           quote={eoaQuote}
@@ -1184,7 +1184,7 @@ export function HandleScreen({ navigation }: Props) {
           batch={aaQuote.calls.map((c) => ({ from: aaQuote.sender, to: c.to, value: c.value, data: c.data }))}
         />
         {/* Pass p26-emu2 finding 3: a renewal's card describes the renew call to ENS's pinned registrar, not the batch's approval. */}
-        <RiskWarnings url={url} wallet={aaQuote.sender} to={aaRiskCall(job).to} data={aaRiskCall(job).data} ensResolverOwner={jobNameOwner(job)} />
+        <RiskWarnings url={url} wallet={aaQuote.sender} to={aaRiskCall(job).to} data={aaRiskCall(job).data} ensResolverOwner={jobNameOwner(job)} transfersSubmittedByOthers={true} />
         <SpendingPolicyNotice
           owner={address}
           quote={aaQuote}
@@ -1258,7 +1258,7 @@ export function HandleScreen({ navigation }: Props) {
           request={{ from: rp.plan.payer, to: rp.plan.renew.calls[0]!.to, value: 0n, data: rp.plan.renew.calls[0]!.data }}
           batch={rp.plan.renew.calls.map((c) => ({ from: rp.plan.payer, to: c.to, value: c.value, data: c.data }))}
         />
-        <RiskWarnings url={renewal.url} wallet={rp.plan.payer} to={rp.plan.renew.calls[1]!.to} data={rp.plan.renew.calls[1]!.data} />
+        <RiskWarnings url={renewal.url} wallet={rp.plan.payer} to={rp.plan.renew.calls[1]!.to} data={rp.plan.renew.calls[1]!.data} transfersSubmittedByOthers={rp.payerKind === 'smart'} />
         <Button title={t('handle.renew.continue')} onPress={() => void onRenewContinue()} disabled={preflight.kind !== 'ok'} />
         <Button
           title={t('send.back')}

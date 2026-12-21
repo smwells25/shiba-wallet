@@ -1206,6 +1206,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
             to={unsignedTx.to!}
             {...(quote.kind === 'erc20' ? { counterparty: quote.to } : {})}
             {...(unsignedTx.data ? { data: unsignedTx.data } : {})}
+            transfersSubmittedByOthers={false}
           />
         )}
         {replacement ? null : <SpendingPolicyNotice owner={from} quote={quote} from={from} />}

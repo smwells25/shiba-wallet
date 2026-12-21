@@ -1104,7 +1104,7 @@ function RequestBody({
               ...(txQuote.quote.data ? { data: txQuote.quote.data } : {}),
             }}
           />
-          <RiskWarnings url={txQuote.url} wallet={txQuote.from} to={txQuote.quote.to} data={txQuote.quote.data} />
+          <RiskWarnings url={txQuote.url} wallet={txQuote.from} to={txQuote.quote.to} data={txQuote.quote.data} transfersSubmittedByOthers={false} />
           <SpendingPolicyNotice owner={txQuote.from} quote={txQuote.quote} from={txQuote.from} />
           {txQuote.quote.simulation.ok ? (
             <Text style={[styles.simulationOk, { color: theme.success }]}>
@@ -1673,6 +1673,7 @@ function SmartAccountTxBody({
             wallet={ready.quote.sender}
             to={ready.quote.calls[0]!.to}
             data={ready.quote.calls[0]!.data}
+            transfersSubmittedByOthers={true}
           />
           <SpendingPolicyNotice owner={ready.owner} quote={ready.quote} from={ready.owner} />
           <Text style={[styles.simulationOk, { color: theme.success }]}>

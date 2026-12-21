@@ -64,7 +64,11 @@ import { knownStakingTokensForChain } from './tokens.ts';
  *    when one is configured (searchNativeInteraction). The notice always
  *    names what was searched; when nothing could be searched it says so
  *    ("could not be checked") instead of staying silent — the wallet never
- *    claims "first time" without having looked.
+ *    claims "first time" without having looked. For a sender whose screen
+ *    says its transfers travel in another party's transaction (a bundler's;
+ *    GatherRiskOptions transfersSubmittedByOthers), the token search can
+ *    never confirm such a transfer, so the notice says the wallet cannot
+ *    tell, in place of "No earlier transfers ... were found".
  *  - New contract (findCodeDeploymentBlock): needs historical eth_getCode,
  *    which free endpoints refuse beyond about 64 blocks (engine live probe,
  *    2026-10-01). The search is bounded to the per-chain threshold window
@@ -942,6 +946,13 @@ export interface RiskFacts {
   firstInteractionApplicable?: boolean;
   /** Why the token-log search did not produce a result. */
   tokenSearch?: 'searched' | 'no-tokens' | 'failed';
+  /**
+   * Set (true) only when the caller said so (GatherRiskOptions
+   * transfersSubmittedByOthers): the screen hands this sender's transfer to
+   * another party, whose transaction carries it. Never derived from the
+   * chain. See firstInteractionLine for what it changes.
+   */
+  transfersSubmittedByOthers?: true;
   /** The native-ETH search through the history indexer. */
   nativeInteraction?: NativeInteractionResult;
   /** Why the native search did not produce a result. */
@@ -1112,11 +1123,27 @@ function firstInteractionLine(facts: RiskFacts): RiskLine | null {
       text: why.length > 0 ? t('risk.first.uncheckedBecause', { reasons: why.join('; ') }) : t('risk.first.uncheckedPlain'),
     };
   }
-  const parts = [t('risk.first.noneFound')];
-  if (facts.firstInteraction) {
-    parts.push(firstInteractionScope(facts.firstInteraction, facts.firstInteractionTokens ?? [], facts.chainCaip2));
-  } else if (facts.tokenSearch === 'failed') {
-    parts.push(t('risk.first.tokensRefused'));
+  const parts: string[] = [];
+  if (facts.transfersSubmittedByOthers === true && facts.firstInteraction) {
+    // Slice p32-1i (pass p32-1h finding 2). The token search accepts a
+    // Transfer log only from a transaction whose own sender is the wallet
+    // (the engine's isFirstInteraction, which defends against address
+    // poisoning), and the caller said this sender's transfers travel in
+    // another party's transaction (a bundler's handleOps). Such a transfer
+    // can never be confirmed, so "No earlier transfers ... were found" would
+    // not be true; this sentence says why the wallet cannot tell instead,
+    // and keeps the advice. It does not read rejectedCandidates or any log:
+    // nothing an outsider puts on the chain changes it. The searched-range
+    // sentence is left out because no range would have confirmed such a
+    // transfer; the native-ETH part below is unchanged.
+    parts.push(t('risk.first.submittedByOthers'));
+  } else {
+    parts.push(t('risk.first.noneFound'));
+    if (facts.firstInteraction) {
+      parts.push(firstInteractionScope(facts.firstInteraction, facts.firstInteractionTokens ?? [], facts.chainCaip2));
+    } else if (facts.tokenSearch === 'failed') {
+      parts.push(t('risk.first.tokensRefused'));
+    }
   }
   if (facts.nativeInteraction) {
     parts.push(nativeInteractionScope(facts.nativeInteraction));
@@ -1362,6 +1389,18 @@ export interface GatherRiskOptions {
    * the owner). Omitted or null: no resolver is named.
    */
   ensResolverOwner?: string | null;
+  /**
+   * True when the screen sends `wallet`'s transfer inside another party's
+   * transaction: a smart account's (or an EIP-7702 account's, or a
+   * multisig's) operation that a bundler includes with its own handleOps
+   * transaction. The caller decides it from how it sends, never from the
+   * chain. The token search confirms an earlier transfer only from a
+   * transaction whose sender is `wallet` (isFirstInteraction), so for such
+   * a sender it cannot confirm one sent this way; with this set, the
+   * first-interaction notice says that instead of "No earlier transfers
+   * from you to this address were found". Omitted or false: unchanged.
+   */
+  transfersSubmittedByOthers?: boolean;
 }
 
 async function attempt<T>(fn: () => Promise<T>): Promise<T | undefined> {
@@ -1471,6 +1510,7 @@ export async function gatherRiskFacts(options: GatherRiskOptions): Promise<RiskF
   const assetChanges =
     options.assetChanges ?? approvalChangesFromCalldata(options.to, options.wallet, options.data);
   const facts: RiskFacts = { to: options.to, hasCalldata, assetChanges, chainCaip2: options.chainCaip2 };
+  if (options.transfersSubmittedByOthers === true) facts.transfersSubmittedByOthers = true;
   if (!ADDRESS.test(options.to) || !ADDRESS.test(options.wallet)) return facts;
   // The wallet's own multisig accounts on this chain (stored records, not
   // accounts, so the caller's ownAccounts may not list them).

@@ -659,7 +659,7 @@ export function LendScreen({ navigation }: Props) {
           url={quotedUrl}
           request={{ from: account.address, to: eoaQuote.to, value: eoaQuote.amount, ...(eoaQuote.data ? { data: eoaQuote.data } : {}) }}
         />
-        <RiskWarnings url={quotedUrl} wallet={account.address} to={eoaQuote.to} data={eoaQuote.data} />
+        <RiskWarnings url={quotedUrl} wallet={account.address} to={eoaQuote.to} data={eoaQuote.data} transfersSubmittedByOthers={false} />
         {eoaQuote.simulation.ok ? (
           <Text style={[styles.simulationOk, { color: theme.success }]}><T>Pre-flight simulation passed (eth_call).</T></Text>
         ) : (
@@ -703,7 +703,7 @@ export function LendScreen({ navigation }: Props) {
           url={quotedUrl}
           request={{ from: account.address, to: eoaQuote.to, value: eoaQuote.amount, ...(eoaQuote.data ? { data: eoaQuote.data } : {}) }}
         />
-        <RiskWarnings url={quotedUrl} wallet={account.address} to={eoaQuote.to} data={eoaQuote.data} />
+        <RiskWarnings url={quotedUrl} wallet={account.address} to={eoaQuote.to} data={eoaQuote.data} transfersSubmittedByOthers={false} />
         <SpendingPolicyNotice owner={account.address} quote={eoaQuote} from={account.address} {...(plan.tokenOutflow ? { quoteOutflows: [plan.tokenOutflow] } : {})} />
         {eoaQuote.simulation.ok ? (
           <Text style={[styles.simulationOk, { color: theme.success }]}><T>Pre-flight simulation passed (eth_call).</T></Text>
@@ -763,7 +763,7 @@ export function LendScreen({ navigation }: Props) {
           batch={aaQuote.calls.map((c) => ({ from: aaQuote.sender, to: c.to, value: c.value, data: c.data }))}
           note={batch ? PREVIEW_AA_BATCH_NOTE : PREVIEW_AA_NOTE}
         />
-        <RiskWarnings url={url} wallet={aaQuote.sender} to={plan.main.to} data={plan.main.data} />
+        <RiskWarnings url={url} wallet={aaQuote.sender} to={plan.main.to} data={plan.main.data} transfersSubmittedByOthers={true} />
         <SpendingPolicyNotice owner={account.address} quote={aaQuote} from={account.address} {...(plan.tokenOutflow ? { quoteOutflows: [plan.tokenOutflow] } : {})} />
         <Text style={[styles.simulationOk, { color: theme.success }]}>
           <T>Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).</T>

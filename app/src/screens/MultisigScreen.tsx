@@ -1088,7 +1088,7 @@ export function MultisigScreen() {
           batch={q.calls.map((c) => ({ from: q.sender, to: c.to, value: c.value, data: c.data }))}
           note={multisigPreviewNote(q.deployed)}
         />
-        <RiskWarnings url={nodeUrl} wallet={q.sender} {...multisigRiskTarget(q.calls)} />
+        <RiskWarnings url={nodeUrl} wallet={q.sender} {...multisigRiskTarget(q.calls)} transfersSubmittedByOthers={true} />
         {!q.deployed ? <WarningBox>This operation also deploys the multisig account (its first operation).</WarningBox> : null}
         <Text style={[styles.hint, { color: theme.text }]}>{multisigSubmitApprovalsLine(multisigWeightProgress(selected, op))}</Text>
         {errorBox}

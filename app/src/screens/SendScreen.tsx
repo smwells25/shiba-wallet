@@ -2243,7 +2243,7 @@ export function SendScreen({ route, navigation }: Props) {
           batch={quote.calls.map((c) => ({ from: quote.sender, to: c.to, value: c.value, data: c.data }))}
           note={aaPreviewNote(quote)}
         />
-        <RiskWarnings url={confirmUrl} wallet={quote.sender} {...aaRiskWarningTarget(quote)} />
+        <RiskWarnings url={confirmUrl} wallet={quote.sender} {...aaRiskWarningTarget(quote)} transfersSubmittedByOthers={true} />
         <SpendingPolicyNotice owner={quotedFrom} quote={quote} from={quotedFrom} />
         {tgLines && quote.tokenGas?.source === 'erc7677' ? (
           // The ERC-7677 quote ran the bundler estimate before the gate, with
@@ -2355,6 +2355,7 @@ export function SendScreen({ route, navigation }: Props) {
           to={quote.contract}
           counterparty={quote.to}
           data={quote.data}
+          transfersSubmittedByOthers={false}
         />
         <SpendingPolicyNotice owner={quotedFrom} quote={quote} from={quotedFrom} />
 
@@ -2464,6 +2465,7 @@ export function SendScreen({ route, navigation }: Props) {
           to={quote.contract}
           counterparty={quote.to}
           data={quote.data}
+          transfersSubmittedByOthers={false}
         />
         <SpendingPolicyNotice owner={quotedFrom} quote={quote} from={quotedFrom} />
 
@@ -2592,7 +2594,7 @@ export function SendScreen({ route, navigation }: Props) {
           />
         ) : null}
         {quote.kind === 'evm' ? (
-          <RiskWarnings url={confirmUrl} wallet={account.address} to={quote.to} data={quote.data} />
+          <RiskWarnings url={confirmUrl} wallet={account.address} to={quote.to} data={quote.data} transfersSubmittedByOthers={false} />
         ) : null}
         {quote.kind === 'evm' ? <SpendingPolicyNotice owner={quotedFrom} quote={quote} from={quotedFrom} /> : null}
 
