@@ -2744,3 +2744,157 @@ from wt-app35 and a second Metro on 8082 from wt-dev32; Expo Go in
 front on the real wallet's Home, Account 1, Ethereum Sepolia, no
 WalletConnect connection; the development build installed with the
 throwaway wallet, no WalletConnect connection; no Gradle process.
+
+### p32-6g (2026-12-21): the community agent's real-wallet mode, and a connection that asks only for the methods its path uses (Part 2, item 6; stand-ins only)
+
+Commit bcf7c20. Slice p32-6e ran the Personal Agent Protocol's
+community agent, pinned and unedited, against the shop on stand-ins.
+This slice builds the mode that runs it against the real wallet on
+Ethereum Sepolia, proves the mode's code offline, and corrects three
+things in the demonstration that the device passes had found. Nothing
+was run with the real wallet, a real node or a key; `real-run.mjs` has
+run with `--dry-run` only.
+
+**The real mode**
+(scripts/prototypes/personal-agent/community-agent/real-run.mjs, with
+real-options.mjs; the README's section "The real mode" is the full
+description):
+
+- It checks every option and prints what it will do before anything is
+  contacted; with `--dry-run` it stops there, having opened no
+  connection, started no process and loaded neither the agent's code
+  nor WalletConnect's library (a check runs the dry run in a child
+  process that records all three).
+- It then checks the clone (pinned commit, clean tree), asks the node
+  for its chain, starts the demonstration's shop with the read-only
+  node and the submitter that never submits, the wallet interface of
+  p32-6e and a decoy listener, all on 127.0.0.1, writes the profile
+  with exactly two ports and runs the probe of 17 trials inside it. If
+  a trial fails, WalletConnect is not started and the agent is not run.
+- The connection names the community agent to the phone ("Community
+  agent (Personal Agent Protocol, demonstration)", an address under
+  .example, a description that says what it is), not Scout. Nothing on
+  the purchase card or the payment line depends on that name (read in
+  app/src and pinned by a check); no app change was needed.
+- The run buys one fixed thing: one Squeaky Bone, 0.25 test USDC, by
+  Path 1 from the smart account. The wallet interface is given that
+  statement and the bounds of one approval, one payment and two
+  requests in all. There is no option to settle, to pay more or to
+  choose the item. No key of this project is used.
+- At the end, after every process has stopped, the run reads the
+  payment's receipt from the node itself and judges it with the
+  engine's own verifier (`ownReading`): exactly one payment recorded,
+  exactly one paid order with the same id and transaction, the
+  operation matching the statement, the receipt that transaction's
+  with status success and a Transfer of exactly the amount from the
+  payer to the payee.
+- The pairing link goes to the console only; the kept log gets one
+  line that says so.
+
+**Two changes the real wallet made necessary.** Node's fetch gives up
+on an answer after 300 seconds (read in the binary's bundled undici:
+`headersTimeout` and `bodyTimeout` of 3e5), and a person at the phone
+can take longer, so the driver now reaches the wallet interface with
+node:http and one deadline of its own (6 minutes for the approval, 69
+for the payment, from Scout's constants). And the driver hands a
+payment in again, up to Scout's ten times, while the shop's node
+cannot see the transaction yet.
+
+**The offline proof.** `run.mjs` part B calls the real mode's own code
+twice with the real sandbox, profile, probe, driver and agent, and
+stand-ins for the node, the WalletConnect client and the wallet. In
+the first, the node hides two receipt reads, the payment is handed in
+three times, and every check holds. In the second, the negative
+control, the node serves the shop the true receipt and afterwards one
+whose Transfer names another payee: the shop has accepted the payment,
+and the run's own reading refuses it and the run ends with 1. The
+README lists the lines no offline run executes (the real client, the
+real node, every early end, the deadlines during a real wait, the
+Ctrl-C handler).
+
+**In the demonstration** (demo/agent-purchase/):
+
+- A WalletConnect connection asks only for the methods the run's paths
+  send (p32-5e's open item). The smart account by Path 2 alone, which
+  is also the x402 real mode of p32-5d, now asks for
+  eth_signTypedData_v4 and wallet_getCapabilities in place of four
+  methods; a run that includes Path 1 asks for the four as before; the
+  regular account for the one as before. A regular-account connection
+  on such a run is still told apart, because it lacks
+  wallet_getCapabilities.
+- The lines that tell the presenter what the phone shows for Path 1
+  now cover both states of the app's "Personal-agent demonstration"
+  switch (p32-1h's finding 3), and Scout says which request carries
+  the approval.
+- What the wallet signs, the shop and the engine are unchanged.
+
+**The CTO's review found one thing and corrected it in the slice.**
+The runner made a sandboxed process's lines safe to show by replacing
+control and format characters with their code points. But the driver's
+event lines are JSON, in which such a character is written as plain
+text that the replacement leaves alone and that parsing turns back
+into the character; and the real mode then printed strings taken from
+those events (an error's text, a shop's reason, answers inside a
+check's detail), and text from the node and the wallet, to the console
+and the kept log as they came. The agent's code runs in the driver's
+process and can print any event line. Every line the real mode prints
+now goes through the same replacement (`visiblePrinter`), with three
+checks. The offline run (`run.mjs`) still does this for the sandboxed
+lines only.
+
+**The CTO's verification** (the builder's patch id 44e994b41067; with
+the CTO's correction 7eaa24917728, applied on 0cb2a52 in the
+verification worktree and compared on main):
+
+- `npm test -- --skip-bundle` there, and the whole runner with the
+  bundle in the main checkout on the commit: engine 1,563; app 13,803
+  across 74 suites; repo suites 1,875 across 13 (was 1,762:
+  check-community-agent 143 to 231, check-agent-walletconnect 133 to
+  155, check-removable-modules 51 to 54).
+- One sandboxed run of `run.mjs` by the CTO: "RESULT: PASS (57 of 57
+  checks held)", exit code 0; the one `CHECK FAIL` line in its output
+  is the negative control's expected result; afterwards no listener of
+  the run, the clone at the pinned commit and clean, and no pairing
+  link in the run's folder.
+- One dry run by the CTO with the real options: the banner, the node
+  by host only, exit code 0, nothing written to the run folder; and a
+  run folder under /Users refused.
+- Fourteen changes of the CTO's own, one at a time, each restored:
+  thirteen were caught by the suite that covers them (the real mode
+  printing raw; the printer not replacing; three requests in all; the
+  smart account by Path 2 asking for four methods; the own reading
+  without its comparison of the shop's transaction, without the
+  status, without the statement; no payment recorded; a run folder
+  under /Users; the pairing link in the log; no deadline on the
+  request to the wallet interface; the metadata ignored; the dry run
+  going on). The fourteenth, the session check ignoring the run's
+  paths, failed two checks of check-agent-walletconnect.mjs and then
+  left that suite waiting without an end, so a mistake of that kind
+  would show as a suite that hangs as well as one that fails.
+- The builder made 52 changes of its own, all caught in the end (one
+  first survived and got two checks; one was caught by a crash and got
+  a check), and ran eight suites thirty times each and `run.mjs` five
+  more times without a failure.
+
+**The builder's own mistakes, as it reported them,** all corrected
+before its last runs: a placeholder in place of the own reading at
+first; a `return` that skipped the end checks; a sentence that rounded
+0.4 seconds to "0 seconds"; an edit that wrote invisible characters
+into a check's source (now written as escapes, and the new files
+searched for others); needless background waits, stopped. One check it
+calls weak itself: "without --clone, the clone is looked for in the
+main checkout" accepts either outcome.
+
+**What this does not prove** (the README's section of that name is the
+full list): anything with the real wallet, relay, node or bundler;
+that the phone shows the community agent's name or the UNVERIFIED
+identity line (read at source and expected, as for Scout); the Reject
+path; the early ends; the deadlines during a real wait. The x402 real
+mode's smart-account connection now asks for two methods, which no
+device has seen. The run's own reading asks the node the shop asks: it
+is independent of the shop's code and of what the agent reports, not
+of the node.
+
+Next for item 6: the device pass with `real-run.mjs`, the dry run
+first; about 0.25 test USDC from Account 1's smart account and one
+operation's fee.

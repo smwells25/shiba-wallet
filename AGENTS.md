@@ -523,6 +523,11 @@ Done so far (full entries in docs/phases/phase-32.md):
   footer is as in Expo Go, a Path 2 card was signed (the shop refused:
   no funds). NOT REACHED: the smart account (no bundler in a throwaway
   wallet). The window does not resize for the keyboard in the build.
+- p32-6g (bcf7c20): the community agent's REAL-WALLET MODE
+  (community-agent/real-run.mjs: dry run, its own name on the phone,
+  one fixed purchase, its own reading of the receipt), proved on
+  stand-ins only; a connection asks only for the methods its paths
+  use. Repo suites 1,875 across 13. NOT RUN with the real wallet yet.
 
 Answered by the Chairperson on 2026-12-20: x402's reference packages may
 be installed under the CTO's sandbox conditions (docs/phases/
