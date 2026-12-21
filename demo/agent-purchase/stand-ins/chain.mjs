@@ -24,6 +24,14 @@
 //    transferWithAuthorization, with the checks the x402 module cites from
 //    Circle's EIP3009.sol (the window, an unused nonce, the signature,
 //    the balance). It is a model of those rules, not Circle's contract.
+//  - A regular account (an address the chain holds no code for) is checked
+//    the way the token's ECRecover library checks a signature (phase 32,
+//    slice p32-3b; the rules and their lines in circlefin/stablecoin-evm are
+//    quoted in the engine's x402-exact.ts): exactly 65 bytes, s in the lower
+//    half of the curve order, v of 27 or 28, a signature that recovers to
+//    some key, in that order and with ECRecover's own revert texts; then the
+//    recovered address must be the payer ("invalid signature", the
+//    stand-in's word for the token's "FiatTokenV2: invalid signature").
 //  - Every transaction is mined at once in a block of its own. Block
 //    timestamps come from the clock passed in.
 
@@ -36,6 +44,7 @@ import {
   ERC3009_TRANSFER_WITH_AUTHORIZATION_TYPES,
   KERNEL_V3_3,
   TRANSFER_TOPIC,
+  X402_SECP256K1_HALF_N,
   addressTopic,
   checksum,
   domainSeparator,
@@ -212,10 +221,32 @@ export class StandInChain {
     return ecrecoverMatches(known.owner, digest, signature.slice(21)).valid;
   }
 
-  /** What the token accepts as the signer's signature: ERC-1271 for a contract, ECDSA for an address without code. */
+  /**
+   * What the token accepts as the signer's signature: ERC-1271 for a
+   * contract; for an address without code, ECRecover's rules (which throw
+   * StandInRevert with ECRecover's text when the signature's form is refused).
+   */
   signatureAccepted(signer, hash, signature) {
     if (this.hasCode(signer)) return this.kernelAccepts(signer, hash, signature);
-    return ecrecoverMatches(signer, hash, signature).valid;
+    return this.regularAccountSignatureMatches(signer, hash, signature);
+  }
+
+  /**
+   * The token's check of a regular account's signature, as ECRecover.sol
+   * makes it: throws StandInRevert with ECRecover's own text for a length
+   * other than 65, an s in the upper half, a v other than 27 or 28, or a
+   * signature that recovers to no key; answers whether it recovers to the
+   * signer.
+   */
+  regularAccountSignatureMatches(signer, hash, signature) {
+    if (signature.length !== 65) throw new StandInRevert('ECRecover: invalid signature length');
+    const s = BigInt(toHex(signature.slice(32, 64)));
+    if (s > X402_SECP256K1_HALF_N) throw new StandInRevert("ECRecover: invalid signature 's' value");
+    const v = signature[64];
+    if (v !== 27 && v !== 28) throw new StandInRevert("ECRecover: invalid signature 'v' value");
+    const recovered = ecrecoverMatches(signer, hash, signature);
+    if (!recovered.valid && !String(recovered.detail ?? '').startsWith('signature recovers to ')) throw new StandInRevert('ECRecover: invalid signature');
+    return recovered.valid;
   }
 
   // -------------------------------------------------------------------------

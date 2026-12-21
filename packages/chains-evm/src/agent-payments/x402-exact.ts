@@ -141,13 +141,23 @@ import {
  * call, decodeX402SettlementCall and a submitter that relies on it need no
  * change for that payer. Reading the repository does not show which version
  * of the token a given network runs (as for the smart account, see the
- * settlement function below); that Sepolia's USDC accepts a 65-byte
- * signature through the bytes form is NOT verified on chain. The one
- * read-only check that would show it: an eth_call (no transaction) of
- * transferWithAuthorization(from, to, value, validAfter, validBefore, nonce,
- * bytes signature) on Sepolia's USDC, with a real, unexpired, unused
- * authorization signed by a regular account that holds the amount, which
- * must succeed (and with the signature's last byte changed, must revert).
+ * settlement function below), so Sepolia's USDC was asked on 2026-12-20 by
+ * read-only simulation: scripts/prototypes/personal-agent/
+ * regular-account-authorization.mjs, one eth_simulateV1 request against the
+ * real token through a public node, with the payer's code set to empty and
+ * its balance set by a state override. It was a simulation, not a
+ * settlement: no transaction was sent. In it, the bytes form of
+ * transferWithAuthorization accepted a regular account's 65-byte signature
+ * (r || s || v, v of 27 or 28) and moved the amount, and the (v, r, s) form
+ * accepted the same kind of signature. It reverted on: the same
+ * authorization a second time ("FiatTokenV2: authorization is used or
+ * canceled"); a flipped v and an amount changed after signing
+ * ("FiatTokenV2: invalid signature"); the high-s twin ("ECRecover: invalid
+ * signature 's' value"); a v of 0 or 1 ("ECRecover: invalid signature 'v'
+ * value"); and 64 bytes ("ECRecover: invalid signature length"). Those are
+ * the texts of the source above, so Sepolia's token behaves as that version
+ * does for a signer without code. A real settlement from a regular account
+ * has not been sent.
  *
  * The checks of a regular account's signature, and why each is made here:
  *  - Exactly 65 bytes: the token requires it (ECRecover.sol line 81), and so

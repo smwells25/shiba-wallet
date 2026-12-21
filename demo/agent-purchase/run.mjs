@@ -55,8 +55,9 @@
 //                  node's address, which may hold a key and is never
 //                  printed), --token <address>, --payee <address> and
 //                  --wc-project-id app|<32 hex digits>; it takes --account
-//                  <address> (the smart account the connection must be
-//                  for), --wc-state <folder> (keep WalletConnect's state there,
+//                  <address> (the account the connection must be for: the
+//                  smart account, or with --payer regular the regular
+//                  account), --wc-state <folder> (keep WalletConnect's state there,
 //                  outside the repository, and use a connection kept by an
 //                  earlier run), --wc-end-session (with --wc-state: end the
 //                  connection at the end anyway), --qr (also draw the pairing
@@ -86,6 +87,15 @@
 // --wallet walletconnect. Its file, trials/wallet-trial.mjs, is loaded only
 // when the option is given. See README.md, "Wallet trials".
 //
+// --payer regular (phase 32, slice p32-3b; with --wallet walletconnect and
+// --path 2 only) makes Scout pay with the user's REGULAR account (an account
+// without contract code, which signs with its own key) instead of the smart
+// account: Scout proposes only the one signature of Path 2, accepts only a
+// connection made as the regular account (the node must report no code at
+// it) and refuses one made as the smart account. --account then names the
+// regular account. --payer smart is the default and changes nothing. See
+// README.md, "Paying with the regular account".
+//
 // --trial-cut-broadcast (phase 32; with --settle and --path 2 only) makes the
 // company's settlement submitter REALLY SEND its signed transaction to the
 // node and close the connection without reading the answer, so that the
@@ -110,7 +120,7 @@ const USAGE =
   '                                             with the stand-in wallet only: the shop plants a test instruction for the agent\n' +
   '       [--wallet stand-in|walletconnect]\n' +
   '       --node-url-file <file> --token <address> --payee <address> --wc-project-id app|<32 hex digits>\n' +
-  '       [--account <address>] [--wc-state <folder>] [--wc-end-session] [--qr] [--dry-run] [--x402-time-limit <seconds>]\n' +
+  '       [--account <address>] [--wc-state <folder>] [--wc-end-session] [--qr] [--dry-run] [--x402-time-limit <seconds>] [--payer smart|regular]\n' +
   '                                             with --wallet walletconnect (which also needs --path)\n' +
   '       [--settle --company-key-file <file> --company-address <address> [--fee-cap <test ETH>] [--max-settlements 1|2]]\n' +
   '                                             with --wallet walletconnect and --path 2 or both: settle Path 2 for real\n' +
@@ -130,6 +140,7 @@ const WALLETCONNECT_OPTIONS = [
   '--qr',
   '--dry-run',
   '--x402-time-limit',
+  '--payer',
   '--settle',
   '--company-key-file',
   '--company-address',
@@ -171,6 +182,7 @@ function parseArgs(argv) {
     qr: false,
     dryRun: false,
     x402TimeLimit: null,
+    payer: 'smart',
     settle: false,
     companyKeyFile: null,
     companyAddress: null,
@@ -214,6 +226,7 @@ function parseArgs(argv) {
     else if (arg === '--qr') options.qr = true;
     else if (arg === '--dry-run') options.dryRun = true;
     else if (arg === '--x402-time-limit') options.x402TimeLimit = value();
+    else if (arg === '--payer') options.payer = value();
     else if (arg === '--settle') options.settle = true;
     else if (arg === '--company-key-file') options.companyKeyFile = value();
     else if (arg === '--company-address') options.companyAddress = value();
@@ -264,6 +277,10 @@ function parseArgs(argv) {
     if (!ADDRESS.test(options.payee)) usage('--payee must be an address (0x and 40 hex digits)');
     if (options.account !== null && !ADDRESS.test(options.account)) usage('--account must be an address (0x and 40 hex digits)');
     if (options.endSession && options.stateFolder === null) usage('--wc-end-session is for --wc-state only (without it, nothing is kept and the connection always ends with the run)');
+    if (!['smart', 'regular'].includes(options.payer)) usage('--payer must be smart or regular');
+    if (options.payer === 'regular' && !(options.paths.length === 1 && options.paths[0] === 2)) {
+      usage('--payer regular pays by Path 2 only: name --path 2. Path 1 pays with wallet_sendCalls, which the app does not offer on a connection made as the regular account');
+    }
     if (!options.settle) {
       const misplaced = SETTLE_OPTIONS.filter((name) => given.has(name));
       if (misplaced.length > 0) usage(`${misplaced.join(', ')} ${misplaced.length === 1 ? 'is' : 'are'} for --settle only`);
@@ -318,6 +335,7 @@ if (options.walletTrial !== null) {
   walletTrial = trialModule.createWalletTrial({
     name: options.walletTrial,
     trialAddress: options.trialAddress,
+    payer: options.payer,
     clock: () => Math.floor(Date.now() / 1000),
     print: (line) => console.log(line),
     ...(options.wallet === 'stand-in' ? { statusPolls: { attempts: 5, intervalMs: 0 } } : {}),
@@ -405,13 +423,24 @@ if (options.wallet === 'walletconnect') {
   console.log('THIS RUN USES THE REAL WALLET AND A REAL TEST NETWORK (Ethereum Sepolia).');
   console.log(`  - It connects to WalletConnect's relay over the internet, and the shop reads the Ethereum Sepolia node at ${real.nodeHost} (only the host is shown).`);
   console.log('  - It asks Shiba Wallet on the phone for real signatures, which the user approves there one by one.');
+  const payerWords = options.payer === 'regular' ? "the user's regular account" : "the user's smart account";
+  if (options.payer === 'regular') {
+    console.log("  - SCOUT PAYS WITH THE USER'S REGULAR ACCOUNT (--payer regular), not the smart account: it asks the wallet for one ERC-3009 signature, made by the regular account's own key.");
+    console.log('    Scout proposes only that one signature (eth_signTypedData_v4). On the phone, connect as the regular account: "Regular account (EOA)", the default choice.');
+    console.log("    Scout accepts the connection only if the node reports no contract code at the connected account, and refuses a connection made as the smart account.");
+    console.log(
+      options.account
+        ? `    The connection must be for ${options.account} (--account).`
+        : '    No --account was given: whichever regular account the phone connects is used; the run prints it.',
+    );
+  }
   if (options.paths.includes(1)) console.log(`  - Path 1 asks the wallet for a REAL PAYMENT of test USDC from the smart account to the payee ${options.payee}.`);
   if (options.paths.includes(2)) {
     if (settle) {
       const fee = settle.module.formatTestEth(settle.feeCapWei);
       console.log(`  - THIS RUN SENDS A REAL TRANSACTION on Ethereum Sepolia from the company's account ${settle.address}, to settle Path 2.`);
       console.log(`    The company pays that transaction's fee from its test ETH: at most ${fee} test ETH per settlement, at most ${settle.maxSubmissions} settlement(s).`);
-      console.log(`    Then the test USDC of the purchase moves from the user's smart account to the payee ${options.payee}.`);
+      console.log(`    Then the test USDC of the purchase moves from ${payerWords} to the payee ${options.payee}.`);
       console.log('    The key is read from the key file only to sign; it is never printed. Only the address above, derived from it, is shown.');
       if (options.cutBroadcast) {
         console.log("  - THIS RUN IS A TRIAL OF A LOST ANSWER (--trial-cut-broadcast). The company's signed settlement transaction IS REALLY SENT to the node at " + `${real.nodeHost},`);
@@ -502,6 +531,7 @@ if (real) {
   // library is loaded here, after every check above, and only here.
   const { createReadOnlyNode } = await import('./shop/sepolia-node.mjs');
   const { runWithWalletConnect } = await import('./walletconnect-run.mjs');
+  const { REGULAR_ACCOUNT_CHOICE } = await import('./agent/walletconnect-wallet.mjs');
   const { createScriptedBrain } = await import('./agent/brains/scripted.mjs');
   const node = createReadOnlyNode({ url: real.nodeUrl });
   const controller = new AbortController();
@@ -566,6 +596,7 @@ if (real) {
     ...(walletTrial ? { walletTrial } : {}),
     ...(cutBroadcast ? { cutBroadcastTrial: true } : {}),
     print: (line) => console.log(line),
+    payer: options.payer,
     showPairingLink: async (link) => {
       console.log('');
       console.log('PAIRING LINK (paste it on the phone: Settings, Connected apps, "WalletConnect pairing link", Connect):');
@@ -578,7 +609,11 @@ if (real) {
           console.log(`(No QR code: ${error?.message ?? String(error)})`);
         }
       }
-      console.log(`On the "Connection request" sheet, under "Connect as", tap the smart account, then "Approve connection".`);
+      console.log(
+        options.payer === 'regular'
+          ? `On the "Connection request" sheet, under "Connect as", leave "${REGULAR_ACCOUNT_CHOICE}" chosen (the default; tap it if the smart account is chosen), then "Approve connection". (The sheet offers "Connect as" only when the app has a verified smart-account configuration for the active network; without the choice, the connection is the regular account's.)`
+          : `On the "Connection request" sheet, under "Connect as", tap the smart account, then "Approve connection".`,
+      );
       console.log('');
     },
   });

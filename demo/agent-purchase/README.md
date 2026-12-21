@@ -122,14 +122,15 @@ node demo/agent-purchase/checks/check-agent-brains.mjs     # the model brain (ag
 node demo/agent-purchase/checks/check-agent-walletconnect.mjs  # the WalletConnect client (against a stand-in client) and the real-wallet options
 node demo/agent-purchase/checks/check-agent-settlement.mjs     # the company's real settlement submitter (against a stand-in node), --settle and --trial-cut-broadcast
 node demo/agent-purchase/checks/check-agent-trials.mjs         # the wallet trials and a "Reject" in the middle of a purchase
+node demo/agent-purchase/checks/check-agent-regular-account.mjs  # the regular account as the payer of Path 2 (--payer regular)
 ```
 
-`npm test` runs all six offline in the runner's "repo" group. None of
+`npm test` runs all seven offline in the runner's "repo" group. None of
 them loads Anthropic's software kit or sends anything to Anthropic, none
 loads the WalletConnect library or opens a connection, and none signs with
 a key other than one it makes itself (the settlement check makes a random
 key for each run and writes it to a temporary file outside the
-repository).
+repository, and so does the regular-account check).
 
 ## The folder
 
@@ -160,7 +161,7 @@ stand-ins/              the stand-in chain, wallet, settlement submitter, model 
                         wallet only), and world.mjs, which puts them together with a shop
 trials/                 the trials of phase 32, each loaded only with its option:
                         wallet-trial.mjs (--wallet-trial) and cut-broadcast.mjs (--trial-cut-broadcast)
-checks/                 the six check scripts and their small harness
+checks/                 the seven check scripts and their small harness
 ```
 
 ## The shop
@@ -604,7 +605,9 @@ not prove".
   `wallet_getCallsStatus` and `wallet_getCapabilities` only on a connection
   made as the smart account, so the methods the app grants say which kind
   of account the user chose. A connection made as the regular account is
-  refused and ended, with a sentence telling the presenter what to choose.
+  refused and ended, with a sentence telling the presenter what to choose
+  (unless the run pays with the regular account, `--payer regular`; see
+  "Paying with the regular account").
   The answer to `wallet_getCapabilities` (atomic batches supported on
   Sepolia, which the app gives only for a smart account) is a second
   confirmation. The app's code does not let Scout tell a Kernel v3.3 smart
@@ -645,7 +648,8 @@ And these may be added:
 
 | Option | What |
 |---|---|
-| `--account <address>` | the smart account the connection must be for; another is refused |
+| `--account <address>` | the smart account the connection must be for (with `--payer regular`, the regular account); another is refused |
+| `--payer smart` or `--payer regular` | which of the user's accounts pays: the smart account (the default, as in every run before phase 32) or the regular account, by Path 2 only; see "Paying with the regular account" |
 | `--wc-state <folder>` | keep WalletConnect's state in this folder (created private to the user, mode 700; refused when inside the repository or readable by others), so that a connection made once can be used by the next run without pairing again. Without it nothing is kept on disk and the connection always ends with the run. |
 | `--wc-end-session` | with `--wc-state`: end the connection at the end of this run anyway |
 | `--qr` | also draw the pairing link as a QR code in the terminal (with the qrcode package the app already has) |
@@ -772,6 +776,143 @@ written here.
 | The shop's node does not see the payment yet | `[body]` lines: the payment is handed in again every 3 seconds, at most 10 times; nothing is sent to the wallet again |
 | The relay does not confirm the end of the connection | `Scout could not confirm the end of the connection within 10 seconds; if the phone still lists it under Connected apps, disconnect it there.` |
 
+### Paying with the regular account (`--payer regular`)
+
+Added in phase 32 (slice p32-3b). **Nothing of it has been seen on a
+device, and no real settlement from a regular account has been sent.**
+Everything below was read from the app's and the engine's code and is
+proved only by offline checks on the stand-ins
+(checks/check-agent-regular-account.mjs).
+
+With `--payer regular`, Scout pays Path 2 from the user's regular account
+(an account without contract code, which signs with its own key) instead
+of the smart account. The engine accepts such a payment since slice p32-3a
+(packages/chains-evm/src/agent-payments/x402-exact.ts,
+`verifyX402Payment`). Without the option, or with `--payer smart`, a run is
+exactly as before.
+
+**Path 2 only.** `--payer regular` is refused with `--path 1` and `--path
+both`, before anything is contacted: Path 1 pays with `wallet_sendCalls`,
+which the app does not offer on a connection made as the regular account
+(app/src/wallet/walletconnect.ts, `WC_SUPPORTED_METHODS`, and the refusal
+"wallet_sendCalls is offered only on connections made with a smart
+account."). It is refused with the stand-in wallet too (`--payer is for
+--wallet walletconnect only`); the checks play the regular account on the
+stand-ins instead.
+
+**What Scout proposes.** Ethereum Sepolia only, the one method
+`eth_signTypedData_v4`, and no events. It never sends
+`wallet_getCapabilities`, and it asks for exactly one signature.
+
+**How Scout knows the connection is the regular account.** With a
+one-method proposal the methods the app grants cannot tell the two kinds
+apart: the WalletConnect library grants only the methods that were both
+asked for and offered, so the app grants `eth_signTypedData_v4` alone
+whichever kind the user chose (checked with the app's own
+`decideProposal`). Scout relies instead on three facts, in this order:
+
+1. The session: Ethereum Sepolia only, exactly one account (the one
+   `--account` names, when given), `eth_signTypedData_v4` granted, and none
+   of `wallet_sendCalls`, `wallet_getCallsStatus` and
+   `wallet_getCapabilities` granted. The app never grants a method it was
+   not asked for, so a wallet that grants them is refused.
+2. The code at the account: Scout asks the run's read-only node
+   `eth_getCode` at "latest" for the connected account. Any code (a deployed
+   smart account, or a regular account with an EIP-7702 delegation) is
+   refused, and the connection is ended. A node that fails, or answers
+   anything but hex bytes, is also a refusal.
+3. The signature: exactly 65 bytes (r, s, v). A smart account that is not
+   yet deployed has no code, so it passes fact 2, but the app signs for it
+   in a longer form; such a signature is withheld and never handed to the
+   shop.
+
+A wallet that lies about these facts can at most make Scout believe it is
+paying with a regular account. It gains nothing beyond what the user signs
+on the phone: Scout still asks for one authorisation of the exact amount
+to the exact payee, and the shop does not take Scout's word for the kind.
+The engine reads the code at the payer itself and decides from that: a
+payer without code must give a 65-byte signature with a low s and a v of
+27 or 28 that recovers to the payer; a payer with code is checked by its
+own ERC-1271 function. The shop prints which it verified ("verified as a
+regular account (no contract code at the address; the signature recovers
+to it)" or "verified as a smart account (…)", from the engine's
+`payerKind`), and with `--settle` the token decides again when the
+settlement is included.
+
+**What it needs.** The same options as any Path 2 run, plus `--payer
+regular`; `--account` then names the regular account. On the phone: the
+app in Sepolia test mode, the regular account as the active account, with
+enough test USDC for the item. The regular account needs no test ETH: the
+company pays the settlement's fee. The account must have no EIP-7702
+delegation on Ethereum Sepolia, or it is refused.
+
+```
+node demo/agent-purchase/run.mjs --wallet walletconnect --path 2 --payer regular \
+  --node-url-file <a file outside the repository> \
+  --token <SEPOLIA_TEST_USDC> --payee <the company's payee> \
+  --wc-project-id app --account <the user's regular account> --dry-run
+```
+
+Then the same without `--dry-run`. To settle it, add `--settle
+--company-key-file <the key file> --company-address <the company's
+account>` (and, for the trial of a lost answer, `--trial-cut-broadcast`);
+the company's submitter settles a 65-byte signature exactly as it settles
+the smart account's, through the token's `transferWithAuthorization` that
+takes the signature as bytes. The submitter needed no change for this: it
+checks the call, the payee, the window and the fee, never the signature's
+length.
+
+**What the banner adds.** "SCOUT PAYS WITH THE USER'S REGULAR ACCOUNT
+(--payer regular), not the smart account: …", that Scout proposes only
+the one signature, that the phone should connect as "Regular account
+(EOA)", the default choice, that the connection is accepted only if the
+node reports no contract code at the account, and the `--account` line.
+With `--settle`, "Then the test USDC of the purchase moves from the user's
+regular account to the payee …".
+
+**The pairing, for the presenter.** As in "The first pairing", except:
+
+- Make the regular account the active account before pasting the link.
+- On the "Connection request" sheet, under "Connect as", leave "Regular
+  account (EOA)" chosen. It is the default (app/src/components/
+  WcApprovalSheet.tsx, `ProposalBody`, `useState<ConnectAs>('eoa')`); tap
+  it if the smart account is chosen. The sheet offers "Connect as" only
+  when the app has a verified smart-account configuration for the active
+  network; without the choice, the connection is the regular account's.
+- Tap "Approve connection". The run prints "The node reports no contract
+  code at <account>: a regular account, as this run needs." and then
+  "Connected to "<the wallet's name>" as the regular account <account> on
+  Ethereum Sepolia."
+
+**What the phone shows.** Only the one request:
+
+| Request | When | What the app shows (read from the app's code, not seen) |
+|---|---|---|
+| `eth_signTypedData_v4` | Path 2, the authorisation | the "Sign typed data" sheet: "From dApp", then one row "Signing account" with the regular account's name and short address, for example "Account 1 (0x1234…abcd)" (WcApprovalSheet.tsx, `SigningAccountRows`; the label is made in app/src/wallet/WalletConnectContext.tsx from `accountLabel` in app/src/wallet/accounts.ts), and none of the smart account's rows ("Signing smart account", "Owner (signs)") or its signing note; the summary "Token transfer authorization (ERC-3009)" whose "From" row is the same account, with the warning that the signature moves tokens; "Exactly what is signed"; "Sign" or "Reject" |
+
+The app signs it with the regular account's key and answers 65 bytes with
+a v of 27 or 28 (walletconnect.ts, `signDigest`).
+
+**What can go wrong, and what the run prints.**
+
+| What | What the run prints |
+|---|---|
+| `--payer regular` with `--path 1` or `--path both` | `error: --payer regular pays by Path 2 only: name --path 2. Path 1 pays with wallet_sendCalls, which the app does not offer on a connection made as the regular account`, exit code 2 |
+| The connection was made as the smart account (it has code), or the regular account has an EIP-7702 delegation | `Not completed: The wallet connected Scout to the account <account>, but the node reports contract code at that address (<n> bytes), so it is a smart account (the "Smart account" choice was tapped) or a regular account upgraded with EIP-7702, and this run pays with the regular account (--payer regular). Scout has ended that connection. Run again, paste the new link, and on the phone's "Connection request" sheet, under "Connect as", leave "Regular account (EOA)" chosen …` |
+| The wallet granted a smart-account method Scout did not ask for | the same sentence, with "but it allowed <methods>, which Scout did not ask for and which Shiba Wallet offers only on a connection made as the smart account" |
+| The node cannot say whether the account has code | `Not completed: Scout could not ask the node whether <account> has contract code (…), so it cannot tell whether the wallet connected the regular account. Scout has ended that connection. Run again.` |
+| The signature is not 65 bytes (for example an undeployed smart account) | `The wallet's signature is <n> bytes long, not the 65 bytes of a regular account's signature, so the account it signed for is not a plain regular account (a smart account that is not yet deployed signs in a longer form). The program did not hand the signature to the shop.` |
+| A 65-byte signature the token would refuse (another key, a high s, a v of 0 or 1) | the shop refuses the order with the engine's sentence, for example `The signature's s value is zero or in the upper half of the curve order; the token accepts only the lower-half form.`; nothing is submitted |
+
+Every other row of "What can go wrong" applies as before.
+
+**Wallet trials.** The eight Path 2 cases (`authorization-*`) may be run
+with `--payer regular`; the Path 1 cases are refused with it. The app's
+ERC-3009 card shows the same warnings on a regular-account connection,
+read by the app's own functions in the checks;
+`authorization-other-from` names "the connected regular account" in its
+banner instead of the smart account.
+
 ### Wallet trials: showing the wallet's warnings
 
 A wallet trial is a run in which the program plays a misbehaving agent or
@@ -893,7 +1034,8 @@ it, the company's submitter signs an ordinary transaction that calls the
 token's `transferWithAuthorization` with that authorisation, from the
 company's own account, and sends it to Ethereum Sepolia. The company pays
 the transaction's fee in test ETH; the test USDC moves from the user's
-smart account to the payee. Nothing else changes: without `--settle` a run
+smart account (with `--payer regular`, the regular account) to the payee.
+Nothing else changes: without `--settle` a run
 is exactly as before, and the stand-in runs cannot use the real submitter
 at all (run.mjs refuses `--settle` without `--wallet walletconnect`, and
 loads the submitter's file only with `--settle`).
@@ -1129,7 +1271,12 @@ show on the phone what their banners say: every case, the "Reject" in the
 middle of a purchase, the one-wei fee cap and `--trial-cut-broadcast` have
 run only on the stand-ins, with the app's warnings read by the app's own
 functions in a check; none has been seen on a device or run against a real
-node.
+node. Nor that the regular account can pay (`--payer regular`): it has run
+only on the stand-ins, with a stand-in token that applies the real token's
+rules for a 65-byte signature as they were read and simulated on
+2026-12-20; it has not been seen on a device, the app's real signature has
+not been checked against the shop, and no real settlement from a regular
+account has been sent.
 
 ## Removing it
 

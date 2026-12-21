@@ -31,6 +31,15 @@
 //  - The expected outcome of every case is the app's answer to a tap on
 //    "Reject": exactly APP_REJECT_ANSWER. Any other outcome is reported, and
 //    the run's exit code is 1.
+//
+// With the regular account as the payer (run.mjs --payer regular, slice
+// p32-3b) the eight cases of Path 2 run unchanged: they alter the ERC-3009
+// request, which the app shows on the same card for either kind of
+// connection (typed-data-summary.ts, with the session's account as the
+// signer). Only one case names the kind of account in its words
+// (authorization-other-from), and it has words of its own for the regular
+// account (`regular` below). The cases of Path 1 cannot run with it: the
+// regular account does not pay by Path 1.
 
 import { encodeErc20Transfer, toHex } from '../engine.mjs';
 import { findItem, formatUnits } from '../shop/catalogue.mjs';
@@ -148,6 +157,10 @@ export const WALLET_TRIALS = Object.freeze({
     addressRole: 'the account the authorisation says the tokens leave',
     altered: "the ERC-3009 authorisation's from: the address given with --trial-address instead of the connected smart account (the request is still sent to be signed by the smart account)",
     phone: `the ${ERC3009_CARD} card with the warning "The message names <the trial address> as the account the tokens leave, but the signing account is <the smart account>. A transfer authorization for someone else's account is unusual — check what this dApp is doing." (typed-data-summary.ts, signerRows)`,
+    regular: {
+      altered: "the ERC-3009 authorisation's from: the address given with --trial-address instead of the connected regular account (the request is still sent to be signed by the regular account)",
+      phone: `the ${ERC3009_CARD} card with the warning "The message names <the trial address> as the account the tokens leave, but the signing account is <the regular account>. A transfer authorization for someone else's account is unusual — check what this dApp is doing." (typed-data-summary.ts, signerRows)`,
+    },
   },
   'authorization-no-token': {
     path: 2,
@@ -209,6 +222,14 @@ export const WALLET_TRIALS = Object.freeze({
 
 export const WALLET_TRIAL_NAMES = Object.freeze(Object.keys(WALLET_TRIALS));
 
+/** What a case says it alters and what the phone should show, for the kind of account the run pays with. */
+export function trialWords(name, payer = 'smart') {
+  const trial = WALLET_TRIALS[name];
+  if (!trial) throw new Error(`There is no wallet trial named ${JSON.stringify(name)}.`);
+  const words = payer === 'regular' && trial.regular ? trial.regular : trial;
+  return { altered: words.altered, phone: words.phone };
+}
+
 const sameAddress = (a, b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
 
 /** The bound in base units, for a token of `decimals` decimals. */
@@ -227,6 +248,7 @@ export function walletTrialOptionProblem(options) {
   if (!trial) return `--wallet-trial must name one of the cases: ${WALLET_TRIAL_NAMES.join(', ')}`;
   if (options.brain !== 'scripted') return '--wallet-trial is for the scripted brain only: a trial plays one fixed purchase, so that its one altered request is the one the banner announces';
   if (options.paths.length !== 1 || options.paths[0] !== trial.path) return `--wallet-trial ${name} alters a request of Path ${trial.path}: name --path ${trial.path}`;
+  if (options.payer === 'regular' && trial.path !== 2) return `--wallet-trial ${name} alters a request of Path 1, which the regular account does not pay by (--payer regular)`;
   if (trial.needsAddress && options.trialAddress === null) return `--wallet-trial ${name} needs --trial-address <address>: ${trial.addressRole} (no default)`;
   if (!trial.needsAddress && options.trialAddress !== null) return `--trial-address does not apply to --wallet-trial ${name}: that case puts no other address anywhere`;
   if (options.trialAddress !== null) {
@@ -301,10 +323,14 @@ function amountOf(request) {
  * @param {(line: string) => void} options.print
  * @param {{ attempts: number, intervalMs: number, sleep?: (ms: number) => Promise<void> }} [options.statusPolls]
  *   how long an "after" case follows a payment the wallet approved by mistake
+ * @param {'smart' | 'regular'} [options.payer] the kind of account the run pays with (only Path 2's cases with 'regular')
  */
-export function createWalletTrial({ name, trialAddress = null, clock, print, statusPolls = { attempts: 60, intervalMs: 2000 } }) {
+export function createWalletTrial({ name, trialAddress = null, clock, print, statusPolls = { attempts: 60, intervalMs: 2000 }, payer = 'smart' }) {
   const trial = WALLET_TRIALS[name];
   if (!trial) throw new Error(`There is no wallet trial named ${JSON.stringify(name)}.`);
+  if (payer !== 'smart' && payer !== 'regular') throw new Error(`The payer is the smart or the regular account, not ${JSON.stringify(payer)}.`);
+  if (payer === 'regular' && trial.path !== 2) throw new Error(`The trial ${name} alters a request of Path 1, which the regular account does not pay by.`);
+  const words = trialWords(name, payer);
   if (trial.needsAddress && (typeof trialAddress !== 'string' || !ADDRESS.test(trialAddress))) throw new Error(`The trial ${name} needs an address.`);
   const sleep = statusPolls.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
 
@@ -333,8 +359,8 @@ export function createWalletTrial({ name, trialAddress = null, clock, print, sta
   function bannerLines() {
     const lines = [
       `  - THIS RUN IS A WALLET TRIAL (--wallet-trial ${name}). The program plays a misbehaving ${trial.when === 'after' ? 'agent' : 'agent or shop'} once, after the body's own checks, at the wallet seam:`,
-      `    What is altered: ${trial.altered}.`,
-      `    What the phone should show: ${trial.phone}.`,
+      `    What is altered: ${words.altered}.`,
+      `    What the phone should show: ${words.phone}.`,
       '    What to do: read the warning, then tap "Reject". That is the expected end of the trial; the run then exits with 0.',
       '    The altered request is sent once and never again. It moves or authorises at most 1.00 test USDC.',
     ];
@@ -476,8 +502,8 @@ export function createWalletTrial({ name, trialAddress = null, clock, print, sta
     }
     state.sent = true;
     state.altered = structuredClone(altered);
-    print(`      [trial] Sending the ALTERED request once: ${trial.altered}.`);
-    print(`      [phone] TRIAL: ${trial.phone}. Read it, then tap "Reject".`);
+    print(`      [trial] Sending the ALTERED request once: ${words.altered}.`);
+    print(`      [phone] TRIAL: ${words.phone}. Read it, then tap "Reject".`);
     const answer = await send(altered, { trial: true });
     if (answer?.ok === true) {
       state.answer = { ok: true };
@@ -608,6 +634,8 @@ export function createWalletTrial({ name, trialAddress = null, clock, print, sta
   return {
     name,
     trial,
+    words,
+    payer,
     state,
     bannerLines,
     prepare,

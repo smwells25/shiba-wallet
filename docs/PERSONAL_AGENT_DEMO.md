@@ -349,7 +349,9 @@ Step by step:
    contacts), the exact amount, the window, and the warning that this
    signature moves tokens. The user signs.
 4. Scout repeats the request with the signed payload.
-5. The shop verifies the signature against the account (ERC-1271),
+5. The shop verifies the signature against the account (through
+   ERC-1271 when the account has code, as a smart account does; by
+   recovering the signer when it has none, as a regular account does),
    simulates the transfer, submits it with the company's key, waits for
    inclusion, reads the receipt, and answers with the order's receipt.
 
@@ -367,34 +369,59 @@ of the standard's example.
 Part 1, and it is the sharpest contrast with Path 1 (one signature, the
 company pays the fee).
 
-**What is not yet proven, and the fallbacks.** The payer is a smart
-account. Its signature is not the 65-byte kind, so the company must call
-the token's variant of `transferWithAuthorization` that takes the
-signature as bytes and checks it through ERC-1271. Circle's contract
-does this (contracts/v2/EIP3009.sol at the commit cited in
-typed-data-summary.ts), and phase 30 saw the transfer succeed for a
-deployed smart account in simulation on Ethereum Sepolia, but it has
-NEVER BEEN SUBMITTED LIVE by this project. The same simulation showed
-that the token does not accept a signature in the ERC-6492 wrapper, so
-the paying account must already be deployed; by the records Account 1's
-smart account on Ethereum Sepolia is (docs/HISTORY.md, and its lanes in
-docs/phases/phase-29.md), and step 8 reads it again before the trial.
-The x402 specification itself
-describes a 65-byte signature for this method. So step 8 begins with a
-live trial of exactly this transfer, before any work in the app depends
-on it. If it fails:
+**What was proven, and what is not yet.** The design began with a smart
+account as the payer. Its signature is not the 65-byte kind, so the
+company calls the token's variant of `transferWithAuthorization` that
+takes the signature as bytes and checks it through ERC-1271. Circle's
+contract does this (contracts/v2/EIP3009.sol at the commit cited in
+typed-data-summary.ts). Phase 30 saw the transfer succeed for a deployed
+smart account in simulation on Ethereum Sepolia; the same simulation
+showed that the token does not accept a signature in the ERC-6492
+wrapper, so the paying account must already be deployed. On 2026-12-19
+the first live settlement of Path 2 was included on Ethereum Sepolia,
+from Account 1's Kernel v3.3 smart account, submitted by the company's
+account (docs/phases/phase-31.md, "p31-8b"). Fallback A below was
+therefore not needed.
+
+The x402 specification itself describes a 65-byte signature for this
+method, that is, a regular account as the payer (the former Fallback B).
+Phase 32 builds it as an option alongside the smart account, not in its
+place:
+
+- Slice p32-3a: the engine verifies a payment from a payer without code
+  by the token's own rules (exactly 65 bytes, an s in the lower half of
+  the curve order, a v of 27 or 28, and a signature that recovers to the
+  payer), and says which kind of payer it verified. A read-only
+  simulation on Ethereum Sepolia on 2026-12-20 (scripts/prototypes/
+  personal-agent/regular-account-authorization.mjs, with a balance set by
+  a state override) showed the token accepting such a signature through
+  both its bytes function and its v, r, s function, and refusing the
+  forms the engine refuses. Nothing was settled.
+- Slice p32-3b: the demonstration's `--payer regular` (Path 2 only, with
+  the real wallet). Scout proposes only `eth_signTypedData_v4`, accepts
+  only a connection whose account the node reports to have no contract
+  code, refuses a connection made as the smart account, and hands the
+  shop only a 65-byte signature; the shop prints the kind of payer the
+  engine verified. The company's submitter settles the 65-byte signature
+  through the same bytes function, with no change. The app needs no
+  change: a regular-account connection signs this typed data with the
+  account's own key (65 bytes, v of 27 or 28) and shows the built-in
+  ERC-3009 card with a "Signing account" row. demo/agent-purchase/
+  README.md, "Paying with the regular account", has the details.
+
+Not yet proven for the regular account: **nothing of it has been seen on
+a device, and no real settlement from a regular account has been sent.**
+It has run only on the stand-ins, whose token applies the rules read and
+simulated above. The smart account's settlement has run live once, in
+Expo Go on the Android emulator only.
+
+The fallback that was kept in reserve, and is not built:
 
 - Fallback A: the transaction-proof method, in which the account pays
   by its own transaction and signs a statement that binds the
   transaction to the request. Its signature check ran live in phase 30.
   It costs the contrast (the user pays the fee again) and needs a plain
   personal_sign card.
-- Fallback B: connect the session as the regular account for Path 2,
-  whose 65-byte signature is what the specification describes. It costs
-  the claim that one smart account serves both protocols.
-
-The choice among these is recorded in the phase record when the trial
-has run.
 
 ## 7. The seam in the engine
 

@@ -51,6 +51,9 @@ export function countingRandomBytes(label = 'stand-in one-time number') {
  * @param {object} [options.chainOptions] passed to StandInChain
  * @param {object} [options.walletBehaviour] passed to the stand-in wallet
  * @param {bigint} [options.walletBalance]
+ * @param {'smart' | 'regular'} [options.walletKind] the account the stand-in wallet plays: the smart account (the
+ *   default) or the regular account (phase 32, slice p32-3b; stand-ins/wallet.mjs)
+ * @param {Uint8Array | null} [options.walletKey] with walletKind 'regular': the regular account's key, made by the check
  * @param {boolean} [options.withSubmitter] false to create the shop without Path 2
  * @param {(chain: StandInChain) => Promise<object>} [options.makeSubmitter] makes Path 2's submitter instead of the
  *   stand-in one (the checks of the company's real submitter pass it, with a stand-in node and a generated key)
@@ -62,13 +65,15 @@ export async function createStandInWorld({
   chainOptions = {},
   walletBehaviour = {},
   walletBalance = 5_000_000n,
+  walletKind = 'smart',
+  walletKey = null,
   withSubmitter = true,
   makeSubmitter = null,
   port = 0,
   shopOptions = {},
 } = {}) {
   const chain = new StandInChain({ clock, token: SEPOLIA_TEST_USDC, ...chainOptions });
-  const wallet = createStandInWallet({ chain, balance: walletBalance, behaviour: walletBehaviour });
+  const wallet = createStandInWallet({ chain, balance: walletBalance, behaviour: walletBehaviour, kind: walletKind, privateKey: walletKey });
   const submitter = makeSubmitter ? await makeSubmitter(chain) : withSubmitter ? createStandInSubmitter(chain) : null;
   const shop = await createShop({
     chain: { chainId: chain.chainId, transport: chain.transport },

@@ -990,7 +990,8 @@ try {
     const submitterImporters = program.filter((f) => importsFile(fs.readFileSync(f, 'utf8'), 'settlement-submitter.mjs')).map((f) => path.relative(FOLDER, f));
     check('only run.mjs imports the submitter\'s file (shop.mjs, walletconnect-run.mjs and the stand-ins do not)', same(submitterImporters, ['run.mjs']), submitterImporters.join(', '));
     const checkImporters = files.filter((f) => f.includes(`${path.sep}checks${path.sep}`) && importsFile(fs.readFileSync(f, 'utf8'), 'settlement-submitter.mjs')).map((f) => path.basename(f));
-    check('  of the checks, only this one imports it', same(checkImporters, ['check-agent-settlement.mjs']), checkImporters.join(', '));
+    // check-agent-regular-account.mjs (phase 32, slice p32-3b) settles a regular account's signature with the same submitter.
+    check('  of the checks, only this one and the regular-account checks import it', same([...checkImporters].sort(), ['check-agent-regular-account.mjs', 'check-agent-settlement.mjs']), checkImporters.join(', '));
     const submitterSource = fs.readFileSync(path.join(FOLDER, 'shop', 'settlement-submitter.mjs'), 'utf8');
     check('  the submitter loads its connection with a dynamic import, inside createSettlementSubmitter, after the key file is checked', submitterSource.indexOf("await import('./sepolia-sending-node.mjs')") > submitterSource.indexOf('const key = checkCompanyKeyFile(keyFile') && !/^import[^;]*sepolia-sending-node/m.test(submitterSource));
     check('  the submitter prints nothing itself (it tells its caller through onEvent and its errors)', !/console\./.test(submitterSource));

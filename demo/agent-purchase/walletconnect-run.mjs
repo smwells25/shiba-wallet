@@ -20,7 +20,7 @@ import { createNoSettlement, NOT_SUBMITTED_SENTENCE } from './shop/no-settlement
 import { formatUnits } from './shop/catalogue.mjs';
 import { createAgentBody } from './agent/body.mjs';
 import { refusalForBrain, runAgent } from './agent/loop.mjs';
-import { STATUS_POLLS, TIME_LIMITS, connectWalletConnectWallet } from './agent/walletconnect-wallet.mjs';
+import { PAYER_KINDS, STATUS_POLLS, TIME_LIMITS, connectWalletConnectWallet } from './agent/walletconnect-wallet.mjs';
 import { X402_TIME_LIMIT } from './agent/walletconnect-options.mjs';
 import { addUsage, noUsage, orderSummaryLines, usageText } from './task.mjs';
 
@@ -30,8 +30,27 @@ export const HAND_IN_WAIT = Object.freeze({ attempts: 10, intervalMs: 3000 });
 /** Path 2's time limit in a run with the real wallet (its bounds and their reasons: agent/walletconnect-options.mjs). */
 export { X402_TIME_LIMIT };
 
-/** What the presenter sees on the phone for each request (from app/src/components/WcApprovalSheet.tsx and the app's English strings). */
-export function phoneHint(method, pathNumber, settles = false) {
+/**
+ * What the presenter sees on the phone for each request (from
+ * app/src/components/WcApprovalSheet.tsx and the app's English strings).
+ * With the regular account as the payer (payer 'regular', Path 2 only) the
+ * typed-data sheet is the same one, but its account row reads "Signing
+ * account" with the regular account's name and short address
+ * (SigningAccountRows in WcApprovalSheet.tsx; the label is made in
+ * WalletConnectContext.tsx with accountLabel of app/src/wallet/accounts.ts),
+ * where a smart-account connection shows "Signing smart account" and
+ * "Owner (signs)".
+ */
+export function phoneHint(method, pathNumber, settles = false, payer = 'smart') {
+  if (method === 'eth_signTypedData_v4' && pathNumber === 2 && payer === 'regular') {
+    return (
+      'On the phone: the "Sign typed data" sheet, with the row "Signing account" naming the regular account (for example "Account 1 (0x1234…abcd)") and no smart-account rows, ' +
+      'summarised as "Token transfer authorization (ERC-3009)" with the warning that the signature moves tokens; its "From" row is the same regular account. ' +
+      (settles
+        ? 'Tap "Sign" to authorise the payment from the regular account, which the company then settles with a real transaction (or "Reject").'
+        : 'Tap "Sign" to see the rest of Path 2 (this run does not settle it), or "Reject".')
+    );
+  }
   if (method === 'eth_signTypedData_v4' && pathNumber === 1) {
     return 'On the phone: the "Sign typed data" sheet, with Bark & Mortar\'s exact terms (item, amount, payee, expiry) as typed data. Check them, then tap "Sign" (or "Reject").';
   }
@@ -77,6 +96,9 @@ export function phoneHint(method, pathNumber, settles = false) {
  * @param {object | null} [options.walletTrial] a wallet trial (trials/wallet-trial.mjs, createWalletTrial), which
  *   run.mjs makes only with --wallet-trial: it alters one request at the wallet seam, and its verdict decides the
  *   exit code. Without it nothing below differs from a run without trials.
+ * @param {'smart' | 'regular'} [options.payer] the kind of account Scout pays with: the smart account (the default)
+ *   or, with --payer regular (Path 2 only), the regular account; the connection then proposes the one signature,
+ *   and asks the node for the code at the connected account (agent/walletconnect-wallet.mjs)
  * @param {boolean} [options.cutBroadcastTrial] true only with --trial-cut-broadcast (run.mjs): the company's
  *   settlement submitter was made with the connection cut after its broadcast, and the run's exit code says whether
  *   the submitter took its "outcome unknown" path with exactly one transaction handed over
@@ -165,7 +187,12 @@ export async function runWithWalletConnect({
   summary = false,
   walletTrial = null,
   cutBroadcastTrial = false,
+  payer = 'smart',
 }) {
+  if (!PAYER_KINDS.includes(payer)) throw new Error(`The payer is the smart or the regular account, not ${JSON.stringify(payer)}.`);
+  if (payer === 'regular' && paths.includes(1)) {
+    throw new Error('The regular account pays by Path 2 only: Path 1 pays with wallet_sendCalls, which the app does not offer on a connection made as the regular account.');
+  }
   if (!Number.isInteger(x402TimeLimitSeconds) || x402TimeLimitSeconds < X402_TIME_LIMIT.minSeconds || x402TimeLimitSeconds > X402_TIME_LIMIT.maxSeconds) {
     throw new Error(`Path 2's time limit must be from ${X402_TIME_LIMIT.minSeconds} to ${X402_TIME_LIMIT.maxSeconds} seconds.`);
   }
@@ -249,6 +276,7 @@ export async function runWithWalletConnect({
       signal,
       limits,
       clock,
+      ...(payer === 'regular' ? { payer, readCode: (address) => node.transport('eth_getCode', [address, 'latest']) } : {}),
     });
     if (!connected.ok) return stopped(connected.reason);
     wallet = connected.wallet;
@@ -267,7 +295,7 @@ export async function runWithWalletConnect({
         // The run's own way to the wallet: the usual phone line, then the request.
         // A wallet trial's altered request comes with { trial: true } and prints its own line.
         const forward = (sent, { trial = false } = {}) => {
-          const hint = trial ? null : phoneHint(sent.method, currentPath, settles);
+          const hint = trial ? null : phoneHint(sent.method, currentPath, settles, payer);
           if (hint && sent.method !== 'wallet_getCallsStatus') print(`      [phone] ${hint}`);
           return wallet.request(sent);
         };

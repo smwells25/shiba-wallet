@@ -504,6 +504,18 @@ export async function createShop({
     event(order, `Paid: the settlement ${order.transaction} was included in block ${BigInt(raw.blockNumber)}. Receipt ${order.receipt.receipt_id} is ready.`);
   }
 
+  /**
+   * Which kind of payer the engine verified, in words, from its payerKind
+   * (phase 32, slice p32-3b). The engine decides it by the code at the
+   * payer's address, read from the shop's own node, whatever the agent
+   * believed about the connection.
+   */
+  function payerKindWords(kind) {
+    if (kind === 'regular-account') return 'verified as a regular account (no contract code at the address; the signature recovers to it)';
+    if (kind === 'smart-account') return "verified as a smart account (contract code at the address; its ERC-1271 check accepts the signature)";
+    return 'verified (the engine did not say which kind of payer)';
+  }
+
   async function acceptAuthorization(order, headerValue) {
     if (order.state !== 'offered') throw new HttpRefusal(409, `Order ${order.id} is ${order.state}; it takes no payment.`);
     // The shop's own record first: an authorisation is accepted once, whatever the token says.
@@ -546,13 +558,13 @@ export async function createShop({
     // A run that must not settle (slice 6c with the real wallet; see
     // no-settlement.mjs) stops here, before anything could be submitted.
     if (settlement.neverSubmits === true) {
-      throw refuseOrder(order, `Authorisation from ${verification.payer} verified: ${verification.detail} The trial run passed. ${settlement.notSubmittedSentence}`);
+      throw refuseOrder(order, `Authorisation from ${verification.payer} ${payerKindWords(verification.payerKind)}: ${verification.detail} The trial run passed. ${settlement.notSubmittedSentence}`);
     }
     usedAuthorizations.set(key, order.id);
     order.account = verification.payer;
     order.settlementCall = plan.call;
     order.state = 'settling';
-    event(order, `Authorisation from ${order.account} verified: ${verification.detail} The trial run passed; submitting the transfer.`);
+    event(order, `Authorisation from ${order.account} ${payerKindWords(verification.payerKind)}: ${verification.detail} The trial run passed; submitting the transfer.`);
     // The one call to the submitter for this order. Whatever it answers,
     // the shop never calls it again for this order.
     let outcomeUnknown = false;

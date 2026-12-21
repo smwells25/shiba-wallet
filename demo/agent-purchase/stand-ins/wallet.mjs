@@ -25,11 +25,31 @@
 // the first English test vector of BIP-39). It is public knowledge and must
 // never hold anything of value. It is assembled from its words here so that
 // no line holds the whole phrase.
+//
+// THE REGULAR ACCOUNT (phase 32, slice p32-3b; kind 'regular'). The stand-in
+// can also play a connection made as the regular account, as the app serves
+// one (app/src/wallet/walletconnect.ts and WalletConnectContext.tsx):
+//  - eth_signTypedData_v4 is signed by the regular account's own key over
+//    the EIP-712 digest, as 65 bytes r || s || v with v of 27 or 28: the
+//    app's signDigest, `toHex(withEthereumV(account.sign(digest)))`
+//    (walletconnect.ts), which the app calls for a typed-data request on a
+//    connection that is not bound to a smart account (WalletConnectContext.tsx,
+//    onApprove). The engine's withEthereumV is the function the app imports.
+//  - wallet_sendCalls is refused with the app's code (5101, the WalletConnect
+//    library's UNSUPPORTED_METHODS, WC_ERRORS.unsupportedMethods) and its
+//    sentence (parseWcRequest), and every other method of the three is
+//    refused the same way: the app offers none of them on such a connection.
+// The key is the first account of the public test phrase (the same key that
+// owns the stand-in smart account, as Account 1's key owns the real one), or
+// a private key a check passes in (made by the check itself). Its smart
+// account is registered on the stand-in chain too, deployed and empty, so
+// that a check can connect it by mistake and be refused.
 
 import {
   ChainRegistry,
   HdKeyring,
   createKernelAccountSpec,
+  evmAccountFromPrivateKey,
   evmKeyProvider,
   predictKernelAddress,
   signHashForSmartAccount,
@@ -37,7 +57,17 @@ import {
   toHex,
   toWord,
   typedDataDigest,
+  withEthereumV,
 } from '../engine.mjs';
+
+/** The kinds of account the stand-in can play: the smart account (the default) or the regular account. */
+export const STAND_IN_WALLET_KINDS = Object.freeze(['smart', 'regular']);
+
+/** The app's code for a method it does not offer on a connection (WC_ERRORS.unsupportedMethods: the library's UNSUPPORTED_METHODS, 5101). */
+export const UNSUPPORTED_METHODS = 5101;
+
+/** The app's refusal of wallet_sendCalls on a connection that is not a smart account's (parseWcRequest, app/src/wallet/walletconnect.ts). */
+export const APP_SEND_CALLS_REFUSAL = 'wallet_sendCalls is offered only on connections made with a smart account.';
 
 export const PUBLIC_TEST_PHRASE = [...Array(11).fill('abandon'), 'about'].join(' ');
 
@@ -64,12 +94,26 @@ function refusal(code, message) {
  *   - signOtherTerms: (typedData) => typedData, applied before signing
  *   - payOtherCalls: (calls) => calls, applied before paying
  *   - revertPayment: true to record the payment as reverted
+ *   - alterSignature: (signature: Uint8Array, { digest }) => Uint8Array, applied to the signature before it is
+ *       returned (the checks make a high-s twin, a v of 0 or 1, 64 bytes or another key's signature with it)
+ * @param {'smart' | 'regular'} [options.kind] the account the session is made as: the smart account (the default,
+ *   as before) or the regular account (see the header)
+ * @param {Uint8Array} [options.privateKey] with kind 'regular': the regular account's key, made by the check;
+ *   the first account of the public test phrase when absent
  */
-export function createStandInWallet({ chain, accountIndex = 0, balance = 5_000_000n, behaviour = {} }) {
+export function createStandInWallet({ chain, accountIndex = 0, balance = 5_000_000n, behaviour = {}, kind = 'smart', privateKey = null }) {
+  if (!STAND_IN_WALLET_KINDS.includes(kind)) throw new Error(`The stand-in wallet plays a smart or a regular account, not ${JSON.stringify(kind)}.`);
+  if (privateKey !== null && kind !== 'regular') throw new Error('A private key is for the regular account only.');
+  const regular = kind === 'regular';
   const registry = new ChainRegistry();
   registry.register(evmKeyProvider);
-  const owner = HdKeyring.fromMnemonic(PUBLIC_TEST_PHRASE, registry).getAccount('eip155:1', accountIndex);
-  const account = chain.addKernelAccount(owner.address, { deployed: true, balance });
+  const owner = privateKey
+    ? evmAccountFromPrivateKey(privateKey, 'stand-in regular account (a key made by the check)')
+    : HdKeyring.fromMnemonic(PUBLIC_TEST_PHRASE, registry).getAccount('eip155:1', accountIndex);
+  // The regular account holds the test USDC and pays; its smart account exists, deployed and empty.
+  const smartAccount = chain.addKernelAccount(owner.address, { deployed: true, balance: regular ? 0n : balance });
+  if (regular) chain.setBalance(owner.address, balance);
+  const account = regular ? owner.address : smartAccount;
   // The spec reads the factory's getAddress; this tiny node answers it with the
   // local prediction, which the spec then checks against its own.
   const spec = createKernelAccountSpec({
@@ -109,9 +153,12 @@ export function createStandInWallet({ chain, accountIndex = 0, balance = 5_000_0
     if (typed.domain?.chainId !== undefined) typed.domain.chainId = BigInt(typed.domain.chainId);
     if (behaviour.signOtherTerms) typed = behaviour.signOtherTerms(structuredClone(typed));
     const digest = typedDataDigest(typed.domain, typed.types, typed.primaryType, typed.message);
-    const signed = await signHashForSmartAccount(spec, owner, digest, { chainId: chain.chainId, node: chain.transport });
+    let signature = regular
+      ? withEthereumV(owner.sign(digest))
+      : (await signHashForSmartAccount(spec, owner, digest, { chainId: chain.chainId, node: chain.transport })).signature;
+    if (behaviour.alterSignature) signature = behaviour.alterSignature(signature.slice(), { digest });
     signedDigests.push(toHex(digest));
-    return { ok: true, result: toHex(signed.signature) };
+    return { ok: true, result: toHex(signature) };
   }
 
   function sendCalls(params) {
@@ -175,9 +222,14 @@ export function createStandInWallet({ chain, accountIndex = 0, balance = 5_000_0
 
   return {
     /** Says plainly what this is, for the story the command line prints. */
-    description: 'stand-in wallet: the Kernel v3.3 smart account of the public BIP-39 test phrase, on the stand-in chain',
+    description: regular
+      ? `stand-in wallet: the regular account (no contract code) of ${privateKey ? 'a key made by the check' : 'the public BIP-39 test phrase'}, on the stand-in chain`
+      : 'stand-in wallet: the Kernel v3.3 smart account of the public BIP-39 test phrase, on the stand-in chain',
+    kind,
     account,
     owner: owner.address,
+    /** The smart account of the same key (deployed; empty when the regular account pays). */
+    smartAccount,
     behaviour,
     log,
     signedDigests,
@@ -192,6 +244,8 @@ export function createStandInWallet({ chain, accountIndex = 0, balance = 5_000_0
       let answer;
       if (chainId !== activeChain) answer = refusal(INVALID_PARAMS, `This session serves only ${activeChain}.`);
       else if (method === 'eth_signTypedData_v4') answer = await signTypedData(params);
+      else if (regular && method === 'wallet_sendCalls') answer = refusal(UNSUPPORTED_METHODS, APP_SEND_CALLS_REFUSAL);
+      else if (regular) answer = refusal(UNSUPPORTED_METHODS, `The stand-in regular account does not offer ${method}.`);
       else if (method === 'wallet_sendCalls') answer = sendCalls(params);
       else if (method === 'wallet_getCallsStatus') answer = await callsStatus(params);
       else answer = refusal(4200, `The stand-in wallet does not support ${method}.`);

@@ -218,5 +218,10 @@ export const REPO_SCRIPTS = {
   // wallet seam, read by the app's own parser, card and payment line) and a
   // user's "Reject" in the middle of a purchase, on the stand-ins.
   'demo/agent-purchase/checks/check-agent-trials.mjs': { kind: 'offline', summary: 'counts' },
+  // Phase 32, slice p32-3b: the user's regular account as the payer of
+  // Path 2 (run.mjs --payer regular), with a stand-in regular account, the
+  // stand-in token's ECRecover rules and the company's real submitter
+  // against a stand-in node; no network, no WalletConnect library.
+  'demo/agent-purchase/checks/check-agent-regular-account.mjs': { kind: 'offline', summary: 'counts' },
   // demo:agent-purchase end
 };

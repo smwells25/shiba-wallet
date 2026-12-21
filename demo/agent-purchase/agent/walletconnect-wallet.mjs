@@ -68,6 +68,39 @@
 //    (decideGetCapabilities, and wc-controller.ts onRequest). Scout asks it
 //    once, right after the connection is made, as a second confirmation.
 //
+// THE REGULAR ACCOUNT AS THE PAYER (phase 32, slice p32-3b; payer 'regular',
+// run.mjs --payer regular, Path 2 only). Scout then proposes only
+// eth_signTypedData_v4, the one method Path 2 needs and the only one of
+// Scout's methods the app offers on a regular-account connection
+// (WC_SUPPORTED_METHODS), and never sends wallet_getCapabilities. With that
+// proposal the methods the wallet grants can no longer tell the two kinds
+// apart: the library grants the methods that were asked for AND are offered
+// (buildApprovedNamespaces in WalletConnect's "utils" package, version
+// 2.25.0, src/namespaces.ts, "methodsToAdd"), so the app grants eth_signTypedData_v4 alone whichever
+// kind the user chose. What Scout relies on instead, in order:
+//  1. the session: Ethereum Sepolia only, exactly one account (the one
+//     --account names, when given), eth_signTypedData_v4 granted, and none of
+//     wallet_sendCalls, wallet_getCallsStatus and wallet_getCapabilities
+//     granted (the app never grants a method it was not asked for, so a
+//     wallet that grants them is not behaving as the app does);
+//  2. the code at the account: the run's read-only node is asked
+//     eth_getCode at "latest" (readCode below). Code means a deployed smart
+//     account, or a regular account with an EIP-7702 delegation; either is
+//     refused, and the connection is ended;
+//  3. the signature: exactly 65 bytes, the length of a regular account's
+//     signature (r, s, v). A smart account that is not yet deployed has no
+//     code, so it passes 2, but the app signs for it in a longer form (the
+//     ERC-1271 envelope wrapped in ERC-6492, by the app's own words on the
+//     connection sheet, WcApprovalSheet.tsx); such a signature is not handed
+//     to the shop.
+// A wallet that lies about these facts can make Scout believe it is paying
+// with a regular account; it gains nothing beyond what the user then signs
+// on the phone. Scout sends only the one authorisation of the exact amount to
+// the exact payee, and the shop does not take Scout's word: the engine
+// (verifyX402Payment) reads the code at the payer itself, verifies a payer
+// without code by recovering the signer and a payer with code by ERC-1271,
+// and the token decides again when the settlement is included.
+//
 // Nothing is retried. A request that ends without the wallet's answer (a
 // time limit, a dropped connection, a session the wallet ended, an answer of
 // the wrong shape) ends with one plain sentence, because sending it again
@@ -124,6 +157,31 @@ export const SESSION_PROPOSAL = Object.freeze({
   }),
 });
 
+/** The kinds of account Scout can pay with: the smart account (the default) or the regular account (Path 2 only). */
+export const PAYER_KINDS = Object.freeze(['smart', 'regular']);
+
+/** The methods the app offers only on a connection made as the smart account (WC_5792_METHODS in app/src/wallet/walletconnect.ts). */
+export const SMART_ONLY_METHODS = Object.freeze(['wallet_sendCalls', 'wallet_getCallsStatus', 'wallet_getCapabilities']);
+
+/** Everything Scout asks the wallet to allow when it pays with the regular account: the one signature of Path 2. */
+export const REGULAR_ACCOUNT_METHODS = Object.freeze(['eth_signTypedData_v4']);
+
+/** The proposal Scout sends when it pays with the regular account: as SESSION_PROPOSAL, with that one method. */
+export const REGULAR_SESSION_PROPOSAL = Object.freeze({
+  optionalNamespaces: Object.freeze({
+    eip155: Object.freeze({ chains: Object.freeze([SEPOLIA]), methods: REGULAR_ACCOUNT_METHODS, events: REQUESTED_EVENTS }),
+  }),
+});
+
+/** The proposal for a kind of payer. */
+export function proposalFor(payer = 'smart') {
+  if (!PAYER_KINDS.includes(payer)) throw new Error(`The payer is the smart or the regular account, not ${JSON.stringify(payer)}.`);
+  return payer === 'regular' ? REGULAR_SESSION_PROPOSAL : SESSION_PROPOSAL;
+}
+
+/** The length of a regular account's signature: r, s and v (65 bytes). */
+export const REGULAR_SIGNATURE_BYTES = 65;
+
 /**
  * The time limits, in milliseconds. Each request to the wallet goes out once;
  * when its limit passes, it ends with a sentence and is not sent again.
@@ -167,6 +225,29 @@ export function regularAccountSentence(account, ended) {
       ? 'Scout has ended that connection. '
       : 'Scout tried to end that connection; if the phone still lists it under Connected apps, disconnect it there. ') +
     `Run again, paste the new link, and on the phone's "Connection request" sheet, under "Connect as", tap "${SMART_ACCOUNT_CHOICE}" before "Approve connection".`
+  );
+}
+
+/** The label of the regular-account choice on the app's sheet, which is also its default (app/src/components/WcApprovalSheet.tsx, ProposalBody). */
+export const REGULAR_ACCOUNT_CHOICE = 'Regular account (EOA)';
+
+const ENDED = 'Scout has ended that connection. ';
+const NOT_ENDED = 'Scout tried to end that connection; if the phone still lists it under Connected apps, disconnect it there. ';
+
+/** What to do on the phone to connect the regular account, for the sentences below and the run's pairing instructions. */
+export const REGULAR_ACCOUNT_STEPS =
+  `on the phone's "Connection request" sheet, under "Connect as", leave "${REGULAR_ACCOUNT_CHOICE}" chosen (it is the default; tap it if the smart account is chosen) before "Approve connection"`;
+
+/**
+ * The refusal of a connection made as the smart account (or as an account
+ * with contract code) when the run pays with the regular account.
+ * `why` says what showed it.
+ */
+export function smartAccountSentence(account, ended, why) {
+  return (
+    `The wallet connected Scout to ${account ? `the account ${account}` : 'an account'}, but ${why}, and this run pays with the regular account (--payer regular). ` +
+    (ended ? ENDED : NOT_ENDED) +
+    `Run again, paste the new link, and ${REGULAR_ACCOUNT_STEPS}. A regular account upgraded with EIP-7702 has code too and cannot pay as a regular account here.`
   );
 }
 
@@ -220,12 +301,18 @@ export function resultProblem(method, result) {
 
 /**
  * Checks a settled session against what Scout asked for. Answers
- * { ok: true, account } or { ok: false, regular, account, reason }.
+ * { ok: true, account } or { ok: false, regular, smart, account, reason }:
+ * `regular` when a run that pays with the smart account got a
+ * regular-account connection, `smart` when a run that pays with the regular
+ * account got a session that grants a smart-account method (both with
+ * reason null: the caller says it), otherwise reason is the sentence.
  *
  * @param {object} session the library's session (SessionTypes.Struct)
- * @param {{ expectedAccount?: string | null, nowSeconds: number }} context
+ * @param {{ expectedAccount?: string | null, nowSeconds: number, payer?: 'smart' | 'regular' }} context
  */
-export function checkSession(session, { expectedAccount = null, nowSeconds }) {
+export function checkSession(session, { expectedAccount = null, nowSeconds, payer = 'smart' }) {
+  if (!PAYER_KINDS.includes(payer)) throw new Error(`The payer is the smart or the regular account, not ${JSON.stringify(payer)}.`);
+  const kindWords = payer === 'regular' ? 'the regular account' : 'the smart account';
   const namespaces = session?.namespaces;
   if (!plainObject(namespaces)) return { ok: false, regular: false, account: null, reason: 'The wallet settled the connection without saying what it allows.' };
   const keys = Object.keys(namespaces);
@@ -247,7 +334,7 @@ export function checkSession(session, { expectedAccount = null, nowSeconds }) {
     };
   }
   if (accounts.length !== 1) {
-    return { ok: false, regular: false, account: null, reason: `The wallet connected ${accounts.length} accounts; Scout expects exactly one, the smart account, on Ethereum Sepolia.` };
+    return { ok: false, regular: false, account: null, reason: `The wallet connected ${accounts.length} accounts; Scout expects exactly one, ${kindWords}, on Ethereum Sepolia.` };
   }
   const parts = String(accounts[0]).split(':');
   const account = parts[2];
@@ -263,10 +350,14 @@ export function checkSession(session, { expectedAccount = null, nowSeconds }) {
     };
   }
   const methods = Array.isArray(granted?.methods) ? granted.methods : [];
-  const missing = REQUESTED_METHODS.filter((m) => !methods.includes(m));
+  const missing = (payer === 'regular' ? REGULAR_ACCOUNT_METHODS : REQUESTED_METHODS).filter((m) => !methods.includes(m));
+  if (payer === 'regular' && missing.length === 0) {
+    // Scout did not ask for these, and the app grants only what it was asked for.
+    const smartGranted = SMART_ONLY_METHODS.filter((m) => methods.includes(m));
+    if (smartGranted.length > 0) return { ok: false, regular: false, smart: true, account, granted: smartGranted, reason: null };
+  }
   if (missing.length > 0) {
-    const smartOnly = ['wallet_sendCalls', 'wallet_getCallsStatus', 'wallet_getCapabilities'];
-    if (methods.includes('eth_signTypedData_v4') && missing.every((m) => smartOnly.includes(m))) {
+    if (payer === 'smart' && methods.includes('eth_signTypedData_v4') && missing.every((m) => SMART_ONLY_METHODS.includes(m))) {
       return { ok: false, regular: true, account, reason: null };
     }
     return {
@@ -294,12 +385,17 @@ export function capabilitiesSaySmartAccount(result) {
  * @param {object} options.client WalletConnect's client for a connecting app (or the checks' stand-in)
  * @param {(link: string) => void | Promise<void>} [options.onPairingLink] told the pairing link to show the presenter
  * @param {(event: { text: string }) => void} [options.onEvent] told what the connection does
- * @param {string | null} [options.expectedAccount] the smart account the session must connect, when the caller knows it
+ * @param {string | null} [options.expectedAccount] the account the session must connect, when the caller knows it: the
+ *   smart account, or with payer 'regular' the regular account
  * @param {boolean} [options.reuseStored] first look for a connection the client has kept from an earlier run
  * @param {AbortSignal} [options.signal] ends the waiting when the run is interrupted
  * @param {object} [options.limits] TIME_LIMITS, or shorter ones for the checks
  * @param {{ setTimeout: Function, clearTimeout: Function }} [options.timers]
  * @param {() => number} [options.clock] Unix seconds
+ * @param {'smart' | 'regular'} [options.payer] the kind of account Scout pays with: the smart account (the default)
+ *   or the regular account (Path 2 only; see the header)
+ * @param {((address: string) => Promise<unknown>) | null} [options.readCode] with payer 'regular' (required there):
+ *   asks the run's read-only node for the code at an address (eth_getCode at "latest"); answers its hex
  * @returns {Promise<{ ok: true, wallet: object } | { ok: false, reason: string }>}
  */
 export async function connectWalletConnectWallet({
@@ -312,7 +408,13 @@ export async function connectWalletConnectWallet({
   limits = TIME_LIMITS,
   timers = { setTimeout, clearTimeout },
   clock = () => Math.floor(Date.now() / 1000),
+  payer = 'smart',
+  readCode = null,
 }) {
+  if (!PAYER_KINDS.includes(payer)) throw new Error(`The payer is the smart or the regular account, not ${JSON.stringify(payer)}.`);
+  const regularPayer = payer === 'regular';
+  if (regularPayer && typeof readCode !== 'function') throw new Error('A run that pays with the regular account needs readCode, to ask the node for the code at the connected account.');
+  const kindWords = regularPayer ? 'the regular account' : 'the smart account';
   const say = (text) => onEvent({ text });
   /** Every request the connection sent to the client, in order (for the story and the checks). */
   const sent = [];
@@ -536,12 +638,25 @@ export async function connectWalletConnectWallet({
 
   /** Checks a settled session; on a problem ends it and answers the sentence. */
   async function accept(candidate) {
-    const checked = checkSession(candidate, { expectedAccount, nowSeconds: clock() });
+    const checked = checkSession(candidate, { expectedAccount, nowSeconds: clock(), payer });
     if (checked.ok) return { ok: true, account: checked.account };
     session = candidate;
-    const confirmed = await disconnect(checked.regular ? 'Scout needs the smart account; this connection was made as the regular account.' : 'Scout cannot use this connection.');
+    const confirmed = await disconnect(
+      checked.regular
+        ? 'Scout needs the smart account; this connection was made as the regular account.'
+        : checked.smart
+          ? 'Scout pays with the regular account; this connection allows smart-account methods.'
+          : 'Scout cannot use this connection.',
+    );
     session = null;
-    return { ok: false, reason: checked.regular ? regularAccountSentence(checked.account, confirmed) : `${checked.reason} ${confirmed ? 'Scout has ended that connection.' : 'Scout tried to end that connection; if the phone still lists it under Connected apps, disconnect it there.'}` };
+    if (checked.regular) return { ok: false, reason: regularAccountSentence(checked.account, confirmed) };
+    if (checked.smart) {
+      return {
+        ok: false,
+        reason: smartAccountSentence(checked.account, confirmed, `it allowed ${checked.granted.join(', ')}, which Scout did not ask for and which Shiba Wallet offers only on a connection made as the smart account`),
+      };
+    }
+    return { ok: false, reason: `${checked.reason} ${confirmed ? 'Scout has ended that connection.' : 'Scout tried to end that connection; if the phone still lists it under Connected apps, disconnect it there.'}` };
   }
 
   /** The second confirmation: the wallet's own answer to wallet_getCapabilities. */
@@ -556,6 +671,42 @@ export async function connectWalletConnectWallet({
     };
   }
 
+  /**
+   * With payer 'regular', in place of the second confirmation: the node is
+   * asked for the code at the connected account. No code: a regular account
+   * (or a smart account not yet deployed, whose longer signature is refused
+   * later). Code: a deployed smart account, or a regular account with an
+   * EIP-7702 delegation; the connection is ended.
+   */
+  async function confirmRegularAccount(account) {
+    let code;
+    let problem = null;
+    try {
+      code = await readCode(account);
+      if (typeof code !== 'string' || !/^0x([0-9a-fA-F]{2})*$/.test(code)) problem = 'the node did not answer with hex bytes';
+    } catch (error) {
+      problem = error?.message ?? String(error);
+    }
+    if (!problem && code === '0x') {
+      say(`The node reports no contract code at ${account}: a regular account, as this run needs.`);
+      return { ok: true };
+    }
+    const confirmed = await disconnect(problem ? 'Scout could not confirm the regular account.' : 'Scout pays with the regular account; this account has contract code.');
+    if (problem) {
+      return {
+        ok: false,
+        reason: `Scout could not ask the node whether ${account} has contract code (${problem}), so it cannot tell whether the wallet connected the regular account. ${confirmed ? ENDED : NOT_ENDED}Run again.`,
+      };
+    }
+    return {
+      ok: false,
+      reason: smartAccountSentence(account, confirmed, `the node reports contract code at that address (${(code.length - 2) / 2} bytes), so it is a smart account (the "Smart account" choice was tapped) or a regular account upgraded with EIP-7702`),
+    };
+  }
+
+  /** The confirmation of the account's kind, after the session itself was checked. */
+  const confirmKind = (account) => (regularPayer ? confirmRegularAccount(account) : confirmSmartAccount(account));
+
   // ---------------------------------------------------------------------------
   // A connection kept from an earlier run, when the caller asked for one
   // ---------------------------------------------------------------------------
@@ -567,7 +718,7 @@ export async function connectWalletConnectWallet({
       .sort((a, b) => b.expiry - a.expiry);
     let chosen = null;
     for (const candidate of stored) {
-      const checked = checkSession(candidate, { expectedAccount, nowSeconds: clock() });
+      const checked = checkSession(candidate, { expectedAccount, nowSeconds: clock(), payer });
       if (!checked.ok || chosen) {
         // Not usable, or one is already chosen: ended, so that no stale
         // connection stays listed on the phone.
@@ -581,7 +732,7 @@ export async function connectWalletConnectWallet({
       const ping = await race(Promise.resolve().then(() => client.ping({ topic: candidate.topic })), limits.pingMs, () => ({ timedOut: true }));
       if (ping.interrupted) return fail('The run was interrupted while Scout waited for the wallet.');
       if ('value' in ping) {
-        const capable = await confirmSmartAccount(checked.account);
+        const capable = await confirmKind(checked.account);
         if (!capable.ok) return fail(capable.reason);
         chosen = candidate;
         say('The wallet still has the kept connection; Scout uses it. No new pairing is needed.');
@@ -604,7 +755,7 @@ export async function connectWalletConnectWallet({
   // ---------------------------------------------------------------------------
 
   if (!reused) {
-    const proposal = { optionalNamespaces: { eip155: { chains: [SEPOLIA], methods: [...REQUESTED_METHODS], events: [...REQUESTED_EVENTS] } } };
+    const proposal = { optionalNamespaces: { eip155: { chains: [SEPOLIA], methods: [...(regularPayer ? REGULAR_ACCOUNT_METHODS : REQUESTED_METHODS)], events: [...REQUESTED_EVENTS] } } };
     const published = await race(
       Promise.resolve().then(() => client.connect(proposal)),
       limits.publishProposalMs,
@@ -633,17 +784,18 @@ export async function connectWalletConnectWallet({
     const accepted = await accept(answer.value);
     if (!accepted.ok) return fail(accepted.reason);
     session = answer.value;
-    const capable = await confirmSmartAccount(accepted.account);
+    const capable = await confirmKind(accepted.account);
     if (!capable.ok) return fail(capable.reason);
   }
 
   const account = session.namespaces.eip155.accounts[0].split(':')[2];
   const grantedMethods = [...session.namespaces.eip155.methods];
-  say(`Connected to ${typeof session.peer?.metadata?.name === 'string' ? `"${session.peer.metadata.name}"` : 'the wallet'} as the smart account ${account} on Ethereum Sepolia.`);
+  say(`Connected to ${typeof session.peer?.metadata?.name === 'string' ? `"${session.peer.metadata.name}"` : 'the wallet'} as ${kindWords} ${account} on Ethereum Sepolia.`);
 
   const wallet = {
-    description: `Shiba Wallet over WalletConnect, as the smart account ${account} on Ethereum Sepolia`,
+    description: `Shiba Wallet over WalletConnect, as ${kindWords} ${account} on Ethereum Sepolia`,
     account,
+    payer,
     reused,
     /** Every request this connection sent to the client, in order (method and chain only). */
     sent,
@@ -668,7 +820,16 @@ export async function connectWalletConnectWallet({
       if (chainId !== SEPOLIA) return refusal(null, `This connection serves only Ethereum Sepolia (${SEPOLIA}); the program did not send the request.`);
       if (!BODY_METHODS.includes(method)) return refusal(null, `The program does not send ${method} over this connection.`);
       if (!grantedMethods.includes(method)) return refusal(null, `The wallet did not allow ${method} on this connection; the program did not send it.`);
-      return send(method, params, { chainId });
+      const answer = await send(method, params, { chainId });
+      if (regularPayer && method === 'eth_signTypedData_v4' && answer.ok && (answer.result.length - 2) / 2 !== REGULAR_SIGNATURE_BYTES) {
+        // Not a regular account's signature (a smart account not yet deployed signs in a longer form). Withheld.
+        return refusal(
+          null,
+          `The wallet's signature is ${(answer.result.length - 2) / 2} bytes long, not the ${REGULAR_SIGNATURE_BYTES} bytes of a regular account's signature, so the account it signed for is not a plain regular account ` +
+            '(a smart account that is not yet deployed signs in a longer form). The program did not hand the signature to the shop.',
+        );
+      }
+      return answer;
     },
 
     /**
