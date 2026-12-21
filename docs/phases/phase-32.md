@@ -2407,3 +2407,47 @@ End state: the emulator, its caffeinate and Metro (from wt-app35 at
 ca28b7c) running; the app in English on Home, Account 1, Ethereum
 Sepolia; no WalletConnect connection; the font scale as found; the
 "Personal-agent demonstration" switch on until the app next starts.
+
+### p32-6f (2026-12-21): a request the wallet interface refuses gets its answer, not a reset connection (a correction to p32-6e, found by the pre-push runner)
+
+The whole offline runner, run in the main checkout before the push of
+p32-1k and p32-6e, failed one check of check-community-agent.mjs: "the
+Host and Origin rule refuses Host localhost:<port> with 403", with
+`read ECONNRESET` in place of the answer. The CTO's own runs of that
+suite in the verification worktree had all passed; forty repeats then
+failed once in the same way.
+
+**The cause, at source.** The wallet interface answered a request
+refused for its Host or Origin header at once, with `Connection:
+close`, and Node then closed the socket. The check's hand-made client
+wrote the headers and the body in two writes; when the body arrived
+after the close, the operating system reset the connection, and the
+client took the error for the answer. So the slip had two halves: a
+server that closes on a request whose body is still on its way, and a
+check client that let an error hide an answer already received.
+
+**The correction, by the CTO.** The refusal is still decided on the
+headers alone and the runner is told before any byte of the body is
+taken; the 403 is sent once the announced body has arrived and been
+thrown away, or after 300 ms, whichever comes first. The sentence now
+ends "Its body was not looked at, and the wallet was not asked." The
+check's client keeps what arrived before an error, and three new
+checks send the body 30 and 60 ms after the headers and require the
+403 after the body and before the wait's end; the check of a body
+that never arrives now also requires that the answer came only after
+the wait.
+
+**Verification.** Forty repeats of the suite without a failure (143
+checks); three runs of the sandboxed run.mjs, each 43 of 43; the
+runner in the verification worktree, engine 1,563, app 13,803 across
+74 suites, repo suites 1,762 across 13. Five removals in the new
+code, each caught and restored: the wait set to nothing, the answer
+at the body's end, the timer, the taking of the body, the report to
+the runner. Patch id f7c2f9cb803d.
+
+**Open.** The settlement signer and the forwarder of p32-5d answer a
+request they refuse for its Host or Origin header in the old way (at
+once, then close). Their checks send each request in one write and
+have not failed (fifteen repeats here, and CI), and their honest
+callers are never refused by that rule, so they are left as they are
+and named here.

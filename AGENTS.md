@@ -498,6 +498,8 @@ Done so far (full entries in docs/phases/phase-32.md):
   bought on Path 1 from the unchanged shop on stand-ins; the wallet is
   asked to sign byte for byte what Scout asks. It needs no Session
   verification. Repo suites 1,759 across 13. No real-wallet mode yet.
+  p32-6f (e158b6a) stopped one of its checks failing now and then
+  (a refused request's answer lost to a reset); 1,762 across 13.
 - p32-1l (no code): ON THE EMULATOR the buttons stay put when a warning
   appears, Sign is taken away until the request is scrolled through
   again, Reject always works; the risk card names the payee and says
