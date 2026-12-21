@@ -25559,7 +25559,10 @@
   "broadcast.nonceUsed.title",
   "broadcast.tx.nonceUsed",
   "broadcast.tx.nonceUsedUnlisted",
-  "risk.first.submittedByOthers"
+  "risk.first.submittedByOthers",
+  "wc.reach.end",
+  "wc.reach.top",
+  "wc.reach.both"
  ],
  "changed": {
   "activity.note.privacy": {

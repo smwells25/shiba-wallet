@@ -340,7 +340,9 @@ check('nothing registered: no annotator, no line', !hasSendCallsAnnotators() && 
       at('<SendCallsAnnotations') < at("'wc.batch.askedOne'") && at('<SendCallsAnnotations') < at('<TxFields') &&
       at('<SendCallsAnnotations') < at('<BalanceChangePreview') && at('<SendCallsAnnotations') < at('<RiskWarnings') &&
       at('<SendCallsAnnotations') < at('<Button title={batch'));
-  check('the sheet opens each request at the top (its scroll view is keyed by the request)', sheet.includes('<ScrollView key={item.key}'));
+  // Slice p32-1k: the scroll view is drawn by ApprovalFrame, keyed by the request's key that the sheet hands it.
+  check('the sheet opens each request at the top (its scroll view is keyed by the request)',
+    sheet.includes('<ScrollView\n        key={frame.itemKey}') && sheet.includes('    itemKey: item.key,\n'));
   check('the sheet asks the annotators only for a wallet_sendCalls batch', /\{parsed\.kind === 'calls' \? \(\s*<SendCallsAnnotations/.test(body));
   const comp = sheet.slice(sheet.indexOf('function SendCallsAnnotations('), sheet.indexOf('\n}\n', sheet.indexOf('function SendCallsAnnotations(')));
   check('the sheet shows a line only as text: a warning box for a warning, a plain box otherwise; the annotators\' answers reach nothing else',

@@ -4060,4 +4060,9 @@ export const en = {
   // ---- BEGIN phase 32, slice p32-1i: the first-interaction notice for a sender whose transfers travel in a bundler's transaction (wallet/risk.ts firstInteractionLine)
   'risk.first.submittedByOthers': 'The wallet cannot tell whether you have sent to this address before: anyone can fake the record of a token transfer, so the wallet trusts such a record only in a transaction your account sent itself, and transfers made through a bundler are in the bundler’s transaction. Treat this as your first time sending to it and double-check every character of the address.',
   // ---- END phase 32, slice p32-1i ----
+  // ---- BEGIN phase 32, slice p32-1k: why the approval sheet's approving button cannot be pressed yet (components/WcApprovalSheet.tsx, wallet/approval-reach.ts)
+  'wc.reach.end': 'Scroll to the end of this request to approve it.',
+  'wc.reach.top': 'This request changed while it was open. Scroll back up to its top to approve it.',
+  'wc.reach.both': 'This request changed while it was open. Scroll back up to its top, then down to its end, to approve it.',
+  // ---- END phase 32, slice p32-1k ----
 } as const;

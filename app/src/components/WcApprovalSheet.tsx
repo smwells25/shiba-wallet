@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   BackHandler,
   Keyboard,
@@ -9,6 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScrollView } from './ScrollView';
 import {
   classifyRecipient,
@@ -32,6 +34,15 @@ import { usePrefs } from '../wallet/PrefsContext';
 import { listTokens } from '../wallet/tokens';
 import { listContacts, matchRecipient, type Contact } from '../wallet/contacts';
 import { startApprovalClock } from '../wallet/approval-clock';
+import {
+  observeReach,
+  reachStatus,
+  sameReachStatus,
+  startReach,
+  type ReachObservation,
+  type ReachState,
+  type ReachStatus,
+} from '../wallet/approval-reach';
 import {
   spenderRiskWarnings,
   summarizeTypedData,
@@ -272,7 +283,44 @@ export function WcApprovalSheet({
     setIdentityKey(item.key);
     setIdentityAck(false);
   }
-  const approveLocked = !identityApprovalAllowed(item.identity, identityAck);
+  const identityLocked = !identityApprovalAllowed(item.identity, identityAck);
+  // Slice p32-1k: the request's buttons sit in a footer below the scrolling
+  // content (ApprovalFrame), so the approving button may be pressed only once
+  // the whole content has been on screen during this request, and again after
+  // the content changed (wallet/approval-reach.ts). The full record lives in a
+  // ref, because every scroll event updates it; the status that the footer
+  // draws is state, and changes only when it differs. Both start unread for
+  // each new request. Reject is never held back by it.
+  const reachRecord = useRef<ReachState>(startReach(item.key));
+  const [reach, setReach] = useState<ReachStatus>(() => reachStatus(startReach(item.key), item.key));
+  const [reachKey, setReachKey] = useState(item.key);
+  if (reachKey !== item.key) {
+    setReachKey(item.key);
+    setReach(reachStatus(startReach(item.key), item.key));
+  }
+  const observeContent = useCallback(
+    (observation: ReachObservation) => {
+      const next = observeReach(reachRecord.current, item.key, observation);
+      reachRecord.current = next;
+      const status = reachStatus(next, item.key);
+      setReach((shown) => (sameReachStatus(shown, status) ? shown : status));
+    },
+    [item.key],
+  );
+  // A tap that arrives after the content changed but before the render that
+  // disables the button is refused here as well.
+  const endReachedNow = () => reachStatus(reachRecord.current, item.key).allowed;
+  const reachLine =
+    reach.missing === 'end' || reach.missing === 'top' || reach.missing === 'both' ? t(REACH_LINE_IDS[reach.missing]) : null;
+  // When the content changes after the approving button became available, a
+  // screen reader is told once why it is not available any more (the line in
+  // the footer says the same and stays reachable).
+  const wasAllowed = useRef(false);
+  useEffect(() => {
+    if (wasAllowed.current && !reach.allowed && reachLine !== null) AccessibilityInfo.announceForAccessibility(reachLine);
+    wasAllowed.current = reach.allowed;
+  }, [reach, reachLine]);
+  const approveLocked = identityLocked || !reach.allowed;
   const [messageSigner, setMessageSigner] = useState<MessageSigner>('owner');
   const [txQuote, setTxQuote] = useState<TxQuoteState | null>(null);
   const [overrideSimulation, setOverrideSimulation] = useState(false);
@@ -520,6 +568,7 @@ export function WcApprovalSheet({
    * moves the stage). Other requests run as before, with no guard or line.
    */
   const approveRequestTap = () => {
+    if (!endReachedNow()) return;
     if (item.type !== 'proposal' && item.smart && (txQuote?.status === 'ready-aa' || txQuote?.status === 'ready-permission')) {
       void prePrompt.guard.run((step) => approveRequest(step));
     } else {
@@ -564,55 +613,161 @@ export function WcApprovalSheet({
     if (smartQuote && currentItemKey.current === key) setAaQuoteGeneration((g) => g + 1);
   };
 
+  // What every request body puts around its own content and buttons
+  // (ApprovalFrame): the identity banner and the imported-key notice at the
+  // top of the scrolling content, and the busy line under the buttons in the
+  // footer, so that it is on screen whenever it appears.
+  const frame: ApprovalFrameSlots = {
+    itemKey: item.key,
+    top: (
+      <>
+        <IdentityBanner identity={item.identity} acknowledged={identityAck} setAcknowledged={setIdentityAck} theme={theme} />
+        <ImportedKeyNotice show={importedKey} />
+      </>
+    ),
+    // Once the device prompt has approved, the line says so while the signing key is prepared ('approved',
+    // pre-prompt-guard.ts afterDeviceApproval); once the provider holds the request (busy) it is gone.
+    after: <PrePromptCheckNote stage={busy ? 'idle' : prePrompt.stage} />,
+    reachLine,
+    observe: observeContent,
+  };
+
   return (
     <View style={styles.backdrop}>
       <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
-        <ScrollView key={item.key} contentContainerStyle={styles.content}>
-          <IdentityBanner identity={item.identity} acknowledged={identityAck} setAcknowledged={setIdentityAck} theme={theme} />
-          <ImportedKeyNotice show={importedKey} />
-          {item.type === 'proposal' ? (
-            <ProposalBody
-              event={item.event}
-              summary={item.summary}
-              address={address}
-              accountLabel={accountLabel}
-              theme={theme}
-              busy={busy}
-              activeChain={evmChain.caip2}
-              smartOption={smartOption}
-              approveLocked={approveLocked}
-              onApprove={(connectAs) => onApprove(null, false, connectAs, undefined, identityAck)}
-              onReject={onReject}
-            />
-          ) : (
-            <RequestBody
-              item={item}
-              smart={item.smart}
-              dappName={dappName}
-              accountLabel={accountLabel}
-              theme={theme}
-              busy={busy || requoting || prePrompt.stage !== 'idle'}
-              evmChain={evmChain}
-              txQuote={txQuote}
-              overrideSimulation={overrideSimulation}
-              setOverrideSimulation={setOverrideSimulation}
-              permissionGrant={permissionGrant}
-              setPermissionGrant={setPermissionGrant}
-              messageSigner={messageSigner}
-              setMessageSigner={setMessageSigner}
-              approveLocked={approveLocked}
-              onApprove={approveRequestTap}
-              onReject={onReject}
-            />
-          )}
-          {/* Once the device prompt has approved, the line says so while the signing key is prepared ('approved',
-              pre-prompt-guard.ts afterDeviceApproval); once the provider holds the request (busy) it is gone. */}
-          <PrePromptCheckNote stage={busy ? 'idle' : prePrompt.stage} />
-        </ScrollView>
+        {item.type === 'proposal' ? (
+          <ProposalBody
+            frame={frame}
+            event={item.event}
+            summary={item.summary}
+            address={address}
+            accountLabel={accountLabel}
+            theme={theme}
+            busy={busy}
+            activeChain={evmChain.caip2}
+            smartOption={smartOption}
+            approveLocked={approveLocked}
+            onApprove={(connectAs) => {
+              if (endReachedNow()) void onApprove(null, false, connectAs, undefined, identityAck);
+            }}
+            onReject={onReject}
+          />
+        ) : (
+          <RequestBody
+            frame={frame}
+            item={item}
+            smart={item.smart}
+            dappName={dappName}
+            accountLabel={accountLabel}
+            theme={theme}
+            busy={busy || requoting || prePrompt.stage !== 'idle'}
+            evmChain={evmChain}
+            txQuote={txQuote}
+            overrideSimulation={overrideSimulation}
+            setOverrideSimulation={setOverrideSimulation}
+            permissionGrant={permissionGrant}
+            setPermissionGrant={setPermissionGrant}
+            messageSigner={messageSigner}
+            setMessageSigner={setMessageSigner}
+            approveLocked={approveLocked}
+            onApprove={approveRequestTap}
+            onReject={onReject}
+          />
+        )}
       </View>
     </View>
   );
 }
+
+/** The ids of the footer line that says why the approving button cannot be pressed yet. */
+const REACH_LINE_IDS = {
+  end: 'wc.reach.end',
+  top: 'wc.reach.top',
+  both: 'wc.reach.both',
+} as const;
+
+/** What the sheet hands every request body for its frame (see ApprovalFrame). */
+interface ApprovalFrameSlots {
+  /** The request's key. The scroll view is keyed by it, so every request opens at its top. */
+  itemKey: string;
+  /** Shown first in the scrolling content. */
+  top: React.ReactNode;
+  /** Shown last in the footer, under the buttons. */
+  after: React.ReactNode;
+  /** Why the approving button cannot be pressed yet, shown above the buttons; null when it can or while measuring. */
+  reachLine: string | null;
+  /** Hands each measurement of the scroll view to the sheet (wallet/approval-reach.ts). */
+  observe: (observation: ReachObservation) => void;
+}
+
+/**
+ * Marks the part of a request body that belongs in the footer: its buttons,
+ * or the busy indicator that replaces them. It must be a direct child of
+ * ApprovalFrame, which takes its children out and draws them in the footer;
+ * rendered anywhere else it draws nothing.
+ */
+const ApprovalFooter: React.FC<{ children: React.ReactNode }> = () => null;
+
+function isApprovalFooter(node: React.ReactNode): node is React.ReactElement<{ children: React.ReactNode }> {
+  return React.isValidElement(node) && node.type === ApprovalFooter;
+}
+
+/**
+ * The layout of every request on the sheet (slice p32-1k): the request's
+ * content scrolls, and below it, inside the card and outside the scroll view,
+ * a footer holds the line that says why the approving button cannot be
+ * pressed yet, the request's buttons (its ApprovalFooter child) and the busy
+ * line. The footer is not laid over the content: the card is a column with a
+ * maximum height, the scroll view shrinks to the room the footer leaves
+ * (React Native's ScrollView has flexShrink 1, react-native 0.86.3
+ * Libraries/Components/ScrollView/ScrollView.js styles.baseVertical), so the
+ * content's last line can always be scrolled into view above the footer. The
+ * footer's bottom padding adds the bottom safe-area inset
+ * (react-native-safe-area-context 5.7.0 useSafeAreaInsets), because the app
+ * draws edge to edge under Android's navigation bar and iOS's home indicator.
+ *
+ * The scroll view reports its own height (onLayout), its content's height
+ * (onContentSizeChange, which React Native measures with an onLayout on the
+ * content container, ScrollView.js _handleContentOnLayout) and every scroll
+ * offset (onScroll with scrollEventThrottle 16, which the type file says
+ * disables throttling, ScrollView.d.ts scrollEventThrottle) to the sheet,
+ * which decides from them whether the approving button may be pressed.
+ */
+function ApprovalFrame({ frame, children }: { frame: ApprovalFrameSlots; children: React.ReactNode }) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const parts = React.Children.toArray(children);
+  const footer = parts.filter(isApprovalFooter);
+  const content = parts.filter((part) => !isApprovalFooter(part));
+  const { observe } = frame;
+  return (
+    <>
+      <ScrollView
+        key={frame.itemKey}
+        contentContainerStyle={styles.content}
+        scrollEventThrottle={16}
+        onLayout={(e) => observe({ kind: 'viewport', height: e.nativeEvent.layout.height })}
+        onContentSizeChange={(_width, height) => observe({ kind: 'content', height })}
+        onScroll={(e) => observe({ kind: 'scroll', offset: e.nativeEvent.contentOffset.y })}
+      >
+        {frame.top}
+        {content}
+      </ScrollView>
+      <View style={[styles.footer, { borderColor: theme.border, paddingBottom: FOOTER_PADDING + insets.bottom }]}>
+        {frame.reachLine !== null ? (
+          <Text style={[styles.hint, { color: theme.text }]}>{frame.reachLine}</Text>
+        ) : null}
+        {footer.map((part) => (
+          <React.Fragment key={part.key}>{part.props.children}</React.Fragment>
+        ))}
+        {frame.after}
+      </View>
+    </>
+  );
+}
+
+/** The footer's top padding, and its bottom padding above the bottom safe-area inset. */
+const FOOTER_PADDING = 16;
 
 // The sent view's content (WcSentResult) and its sentences live in
 // wallet/wc-sent.ts, which the check scripts load directly.
@@ -694,6 +849,7 @@ export function WcSentView({ result, onDone }: { result: WcSentResult; onDone: (
 }
 
 function ProposalBody({
+  frame,
   event,
   summary,
   address,
@@ -706,6 +862,7 @@ function ProposalBody({
   onApprove,
   onReject,
 }: {
+  frame: ApprovalFrameSlots;
   event: { id: number; params: unknown };
   summary: WcProposalSummary;
   address: string | null;
@@ -715,7 +872,10 @@ function ProposalBody({
   /** CAIP-2 id of the active EVM chain (mainnet or Sepolia test mode). */
   activeChain: string;
   smartOption: () => Promise<SmartAccountOption | null>;
-  /** True while the WalletConnect Verify risk switch is required and off. */
+  /**
+   * True while the WalletConnect Verify risk switch is required and off, or while the whole request has
+   * not been on screen since it opened or last changed (slice p32-1k, wallet/approval-reach.ts).
+   */
   approveLocked: boolean;
   onApprove: (connectAs: ConnectAs) => void;
   onReject: () => void;
@@ -757,7 +917,7 @@ function ProposalBody({
     [event, address, activeChain, asSmart, smart],
   );
   return (
-    <>
+    <ApprovalFrame frame={frame}>
       <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}><T>Connection request</T></Text>
       <Field label="dApp" value={summary.name} theme={theme} />
       {summary.url ? <Field label="URL" value={summary.url} theme={theme} /> : null}
@@ -850,25 +1010,28 @@ function ProposalBody({
       ) : (
         <WarningBox>{decision.reason}</WarningBox>
       )}
-      {busy ? (
-        <ActivityIndicator color={theme.accent} />
-      ) : decision.ok ? (
-        <>
-          <Button
-            title="Approve connection"
-            onPress={() => onApprove(asSmart ? 'smart' : 'eoa')}
-            disabled={smart === undefined || approveLocked}
-          />
-          <Button title="Reject" variant="secondary" onPress={onReject} />
-        </>
-      ) : (
-        <Button title="Decline" variant="secondary" onPress={onReject} />
-      )}
-    </>
+      <ApprovalFooter>
+        {busy ? (
+          <ActivityIndicator color={theme.accent} />
+        ) : decision.ok ? (
+          <>
+            <Button
+              title="Approve connection"
+              onPress={() => onApprove(asSmart ? 'smart' : 'eoa')}
+              disabled={smart === undefined || approveLocked}
+            />
+            <Button title="Reject" variant="secondary" onPress={onReject} />
+          </>
+        ) : (
+          <Button title="Decline" variant="secondary" onPress={onReject} />
+        )}
+      </ApprovalFooter>
+    </ApprovalFrame>
   );
 }
 
 function RequestBody({
+  frame,
   item,
   smart,
   dappName,
@@ -887,6 +1050,7 @@ function RequestBody({
   onApprove,
   onReject,
 }: {
+  frame: ApprovalFrameSlots;
   item: {
     event: WcRequestEvent;
     parsed: ParsedWcRequest;
@@ -914,7 +1078,10 @@ function RequestBody({
   /** Message requests on Kernel smart-account sessions: owner key (default) or passkey. */
   messageSigner: MessageSigner;
   setMessageSigner: (signer: MessageSigner) => void;
-  /** True while the WalletConnect Verify risk switch is required and off. */
+  /**
+   * True while the WalletConnect Verify risk switch is required and off, or while the whole request has
+   * not been on screen since it opened or last changed (slice p32-1k, wallet/approval-reach.ts).
+   */
   approveLocked: boolean;
   onApprove: () => void;
   onReject: () => void;
@@ -924,6 +1091,7 @@ function RequestBody({
   if (parsed.kind === 'permissions') {
     return (
       <PermissionRequestBody
+        frame={frame}
         parsed={parsed}
         smart={smart}
         dappName={dappName}
@@ -944,6 +1112,7 @@ function RequestBody({
   if (parsed.kind === 'personal_sign') {
     return (
       <PersonalSignBody
+        frame={frame}
         item={item}
         parsed={parsed}
         smart={smart}
@@ -963,7 +1132,7 @@ function RequestBody({
   if (parsed.kind === 'typed_data') {
     const { typedData } = parsed;
     return (
-      <>
+      <ApprovalFrame frame={frame}>
         <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}><T>Sign typed data</T></Text>
         <Field label="From dApp" value={dappName} theme={theme} />
         <SigningAccountRows smart={smart} accountLabel={accountLabel} messageSigner={messageSigner} theme={theme} />
@@ -996,21 +1165,24 @@ function RequestBody({
           permits, orders). Only approve if you understand what this dApp
           does with it.
         </WarningBox>
-        {busy ? (
-          <ActivityIndicator color={theme.accent} />
-        ) : (
-          <>
-            <Button title="Sign" onPress={onApprove} disabled={approveLocked} />
-            <Button title="Reject" variant="secondary" onPress={onReject} />
-          </>
-        )}
-      </>
+        <ApprovalFooter>
+          {busy ? (
+            <ActivityIndicator color={theme.accent} />
+          ) : (
+            <>
+              <Button title="Sign" onPress={onApprove} disabled={approveLocked} />
+              <Button title="Reject" variant="secondary" onPress={onReject} />
+            </>
+          )}
+        </ApprovalFooter>
+      </ApprovalFrame>
     );
   }
 
   if (smart || parsed.kind === 'calls') {
     return (
       <SmartAccountTxBody
+        frame={frame}
         parsed={parsed}
         smart={smart}
         connection={connectionRefOf({ event: item.event, chain: item.chain, address: item.address, smart })}
@@ -1037,7 +1209,7 @@ function RequestBody({
     ? wcOpStackFeeLines(txQuote.quote.opStack, (wei) => `${formatUnits(wei, 18, 18)} ${evmChain.displaySymbol}`)
     : null;
   return (
-    <>
+    <ApprovalFrame frame={frame}>
       <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}><T>Transaction request</T></Text>
       {evmChain.testnet ? (
         <View style={[styles.mainnetBadge, { backgroundColor: theme.testnetFill, borderColor: theme.testnetFill }]}>
@@ -1132,15 +1304,17 @@ function RequestBody({
           )}
         </>
       ) : null}
-      {busy ? (
-        <ActivityIndicator color={theme.accent} />
-      ) : (
-        <>
-          <Button title="Approve & send" onPress={onApprove} disabled={approveBlocked || approveLocked} />
-          <Button title="Reject" variant="secondary" onPress={onReject} />
-        </>
-      )}
-    </>
+      <ApprovalFooter>
+        {busy ? (
+          <ActivityIndicator color={theme.accent} />
+        ) : (
+          <>
+            <Button title="Approve & send" onPress={onApprove} disabled={approveBlocked || approveLocked} />
+            <Button title="Reject" variant="secondary" onPress={onReject} />
+          </>
+        )}
+      </ApprovalFooter>
+    </ApprovalFrame>
   );
 }
 
@@ -1263,6 +1437,7 @@ function PasskeySignerChoice({
  * button is never disabled by the card.
  */
 function PersonalSignBody({
+  frame,
   item,
   parsed,
   smart,
@@ -1276,6 +1451,7 @@ function PersonalSignBody({
   onApprove,
   onReject,
 }: {
+  frame: ApprovalFrameSlots;
   item: { address: string; chain: string; identity?: WcDappIdentity };
   parsed: Extract<ParsedWcRequest, { kind: 'personal_sign' }>;
   smart: WcSmartBinding | null;
@@ -1300,7 +1476,7 @@ function PersonalSignBody({
     [parsed, item.identity, item.address, item.chain, smart, nowMs],
   );
   return (
-    <>
+    <ApprovalFrame frame={frame}>
       <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>
         {siwe.kind === 'siwe' ? siwe.summary.title : tx('Sign message')}
       </Text>
@@ -1325,15 +1501,17 @@ function PersonalSignBody({
         nothing and moves no funds, but only sign messages from dApps you
         trust.</T>
       </Text>
-      {busy ? (
-        <ActivityIndicator color={theme.accent} />
-      ) : (
-        <>
-          <Button title="Sign" onPress={onApprove} disabled={approveLocked} />
-          <Button title="Reject" variant="secondary" onPress={onReject} />
-        </>
-      )}
-    </>
+      <ApprovalFooter>
+        {busy ? (
+          <ActivityIndicator color={theme.accent} />
+        ) : (
+          <>
+            <Button title="Sign" onPress={onApprove} disabled={approveLocked} />
+            <Button title="Reject" variant="secondary" onPress={onReject} />
+          </>
+        )}
+      </ApprovalFooter>
+    </ApprovalFrame>
   );
 }
 
@@ -1424,10 +1602,12 @@ function SigningAccountRows({
  * nothing when none is registered or none has anything to say.
  *
  * Where: directly under the account rows, above the calls, the fee, the
- * simulation, the risk warnings and the buttons. The sheet's scroll view is
- * keyed by the request, so every request opens scrolled to the top, and
- * the Approve button is the last thing in the sheet: the line is on screen
- * when the sheet opens, and every way down to Approve passes it.
+ * simulation and the risk warnings. The sheet's scroll view is keyed by the
+ * request, so every request opens scrolled to the top and the line is on
+ * screen when the sheet opens. The buttons stay in the footer below the
+ * scrolling content (slice p32-1k), and Approve can be pressed only once the
+ * whole content, this line included, has been on screen since the request
+ * opened or last changed (wallet/approval-reach.ts).
  *
  * Informational only: what an annotator returns is shown as text and read
  * by nothing else. The time is read again every five seconds
@@ -1522,6 +1702,7 @@ function SmartSigningNote({ smart, theme }: { smart: WcSmartBinding; theme: Them
  * gate: approval is possible only once it succeeded.
  */
 function SmartAccountTxBody({
+  frame,
   parsed,
   smart,
   connection,
@@ -1535,6 +1716,7 @@ function SmartAccountTxBody({
   onApprove,
   onReject,
 }: {
+  frame: ApprovalFrameSlots;
   parsed: ParsedWcRequest;
   smart: WcSmartBinding | null;
   /** The request's connection, for the wallet_sendCalls annotators. */
@@ -1554,7 +1736,7 @@ function SmartAccountTxBody({
   const batch = parsed.kind === 'calls';
   const ready = txQuote?.status === 'ready-aa' ? txQuote : null;
   return (
-    <>
+    <ApprovalFrame frame={frame}>
       <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>
         {batch ? t(txs.length === 1 ? 'wc.batch.titleOne' : 'wc.batch.titleMany', { count: txs.length }) : tx('Transaction request')}
       </Text>
@@ -1693,15 +1875,17 @@ function SmartAccountTxBody({
           ) : null}
         </>
       ) : null}
-      {busy ? (
-        <ActivityIndicator color={theme.accent} />
-      ) : (
-        <>
-          <Button title={batch ? 'Approve & send batch' : 'Approve & send'} onPress={onApprove} disabled={!ready || approveLocked} />
-          <Button title="Reject" variant="secondary" onPress={onReject} />
-        </>
-      )}
-    </>
+      <ApprovalFooter>
+        {busy ? (
+          <ActivityIndicator color={theme.accent} />
+        ) : (
+          <>
+            <Button title={batch ? 'Approve & send batch' : 'Approve & send'} onPress={onApprove} disabled={!ready || approveLocked} />
+            <Button title="Reject" variant="secondary" onPress={onReject} />
+          </>
+        )}
+      </ApprovalFooter>
+    </ApprovalFrame>
   );
 }
 
@@ -1714,6 +1898,7 @@ function SmartAccountTxBody({
  * operation.
  */
 function PermissionRequestBody({
+  frame,
   parsed,
   smart,
   dappName,
@@ -1728,6 +1913,7 @@ function PermissionRequestBody({
   onApprove,
   onReject,
 }: {
+  frame: ApprovalFrameSlots;
   parsed: Extract<ParsedWcRequest, { kind: 'permissions' }>;
   smart: WcSmartBinding | null;
   dappName: string;
@@ -1761,7 +1947,7 @@ function PermissionRequestBody({
     }
   };
   return (
-    <>
+    <ApprovalFrame frame={frame}>
       <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}><T>Session permission request</T></Text>
       {evmChain.testnet ? (
         <View style={[styles.mainnetBadge, { backgroundColor: theme.testnetFill, borderColor: theme.testnetFill }]}>
@@ -1867,15 +2053,17 @@ function PermissionRequestBody({
           </Text>
         </>
       ) : null}
-      {busy ? (
-        <ActivityIndicator color={theme.accent} />
-      ) : (
-        <>
-          <Button title="Grant & install" onPress={onApprove} disabled={!ready || approveLocked} />
-          <Button title="Decline" variant="secondary" onPress={onReject} />
-        </>
-      )}
-    </>
+      <ApprovalFooter>
+        {busy ? (
+          <ActivityIndicator color={theme.accent} />
+        ) : (
+          <>
+            <Button title="Grant & install" onPress={onApprove} disabled={!ready || approveLocked} />
+            <Button title="Decline" variant="secondary" onPress={onReject} />
+          </>
+        )}
+      </ApprovalFooter>
+    </ApprovalFrame>
   );
 }
 
@@ -2107,6 +2295,16 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 24,
+    gap: 14,
+  },
+  // The approval sheet's footer (ApprovalFrame): it keeps its own height and
+  // the scroll view above it gives way. Its bottom padding is set where it is
+  // drawn (FOOTER_PADDING plus the bottom safe-area inset).
+  footer: {
+    flexShrink: 0,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 24,
+    paddingTop: FOOTER_PADDING,
     gap: 14,
   },
   center: {

@@ -1907,14 +1907,220 @@ console.log('check-wc: the sent view after a dApp transaction, batch or browser 
   const guardProvider = readGuardSrc(new URL('../src/wallet/WalletConnectContext.tsx', import.meta.url), 'utf8');
   check('phase 27 item 2: the sheet holds the guard, runs only smart-account requests under it, and passes its step to the provider',
     ["  const prePrompt = usePrePromptGuard();\n", "    if (item.type !== 'proposal' && item.smart && (txQuote?.status === 'ready-aa' || txQuote?.status === 'ready-permission')) {\n      void prePrompt.guard.run((step) => approveRequest(step));\n    } else {\n      void approveRequest();\n    }", "    await onApprove(txQuote, overrideSimulation, undefined, messageSigner, identityAck, prePromptStep);\n"].every((s) => guardSheet.includes(s)));
+  // Slice p32-1k moved the bodies out of the parent's scroll view (two spaces less indentation) and the busy line into
+  // the footer of ApprovalFrame (the frame's `after`, drawn under the buttons).
   check('phase 27 item 2: the request body is busy (Approve gone, a second tap impossible) while the guard is not idle; the busy line is rendered, idle once the provider holds the request',
-    ["              busy={busy || requoting || prePrompt.stage !== 'idle'}\n", "              onApprove={approveRequestTap}\n", "          <PrePromptCheckNote stage={busy ? 'idle' : prePrompt.stage} />\n"].every((s) => guardSheet.includes(s)) && !guardSheet.includes('onApprove={() => void approveRequest()}'));
+    ["            busy={busy || requoting || prePrompt.stage !== 'idle'}\n", "            onApprove={approveRequestTap}\n", "    after: <PrePromptCheckNote stage={busy ? 'idle' : prePrompt.stage} />,\n", "        {frame.after}\n      </View>\n"].every((s) => guardSheet.includes(s)) && !guardSheet.includes('onApprove={() => void approveRequest()}'));
   const pc = guardProvider.indexOf("await checkAaQuoteBeforeApproval(txQuote.bundle.bundler, txQuote.quote);");
   const pBefore = guardProvider.lastIndexOf("prePromptStep?.(aaQuoteHasPrePromptEstimate(txQuote.quote) ? 'bundler' : 'final');", pc);
   const pFinal = guardProvider.indexOf("prePromptStep?.('final');", pc);
   const pGate = guardProvider.indexOf('requireLocalAuth(promptTitle)', pc);
   check('phase 27 item 2: the provider names the gas estimate only when the check runs one, then "final" after the check and before the device prompt',
     pBefore > 0 && pc - pBefore < 200 && pFinal > pc && pGate > pFinal);
+}
+
+
+// ---------------------------------------------------------------------------
+// Slice p32-1k (pass p32-1h, finding 1): the approval sheet keeps every
+// request's buttons in a footer below its scrolling content, and the
+// approving button can be pressed only once the whole content has been on
+// screen since the request opened or last changed (wallet/approval-reach.ts).
+// Reject is never held back by it. The pure rule first, then pins on the
+// sheet's source.
+// ---------------------------------------------------------------------------
+{
+  const {
+    REACH_CHANGE_TOLERANCE,
+    REACH_EDGE_SLACK,
+    observeReach,
+    reachStatus,
+    sameReachStatus,
+    startReach,
+  } = await import('../src/wallet/approval-reach.ts');
+  const { readFileSync: readReachSrc } = await import('node:fs');
+  const sheet = readReachSrc(new URL('../src/components/WcApprovalSheet.tsx', import.meta.url), 'utf8');
+  const reachSrc = readReachSrc(new URL('../src/wallet/approval-reach.ts', import.meta.url), 'utf8');
+
+  // Runs measurements on a fresh record of request "r1" and returns the last status (and the record).
+  const run = (steps, key = 'r1', from = startReach(key)) => {
+    let state = from;
+    for (const [kind, value] of steps) {
+      state = observeReach(state, key, kind === 'scroll' ? { kind, offset: value } : { kind, height: value });
+    }
+    return { state, status: reachStatus(state, key) };
+  };
+  const V = (h) => ['viewport', h];
+  const C = (h) => ['content', h];
+  const S = (y) => ['scroll', y];
+  const allowed = (r) => r.status.allowed === true && r.status.missing === null;
+  const missing = (r, why) => r.status.allowed === false && r.status.missing === why;
+
+  check('p32-1k: the slack is the content padding (24) plus one point, and the sheet’s content padding is 24; a change counts above 2 points',
+    REACH_EDGE_SLACK === 25 && REACH_CHANGE_TOLERANCE === 2 && /\n {2}content: \{\n {4}padding: 24,\n {4}gap: 14,\n {2}\},/.test(sheet));
+  check('p32-1k: a new request is unread: nothing measured, the button not available, no line yet (measuring)',
+    missing({ status: reachStatus(startReach('r1'), 'r1') }, 'measuring'));
+  check('p32-1k: content that fits without scrolling makes the button available at once, in either order of the two measurements',
+    allowed(run([V(600), C(400)])) && allowed(run([C(400), V(600)])) && allowed(run([V(600), C(600)])));
+  check('p32-1k: content taller than the view by the slack still fits (its last line is on screen); one point more does not',
+    allowed(run([V(500), C(525)])) && missing(run([V(500), C(526)]), 'end'));
+  check('p32-1k: only one of the two heights known is still measuring', missing(run([V(500)]), 'measuring') && missing(run([C(500)]), 'measuring'));
+  check('p32-1k: tall content is not available until its end has been on screen (only at the end, within the slack)',
+    missing(run([V(500), C(1500)]), 'end') && missing(run([V(500), C(1500), S(900)]), 'end') &&
+      missing(run([V(500), C(1500), S(974)]), 'end') && allowed(run([V(500), C(1500), S(975)])) && allowed(run([V(500), C(1500), S(1000)])));
+  check('p32-1k: once the end has been on screen, scrolling back up keeps the button available',
+    allowed(run([V(500), C(1500), S(1000), S(0)])) && allowed(run([V(500), C(1500), S(1000), S(400)])));
+  check('p32-1k: bounces past either edge (an iOS overscroll) count as the edge, never beyond it',
+    allowed(run([V(500), C(1500), S(-60), S(1100)])) && missing(run([V(500), C(1500), S(-60)]), 'end'));
+  // Pass p32-1h's case: the end on screen, a 370-point warning appears somewhere, the scroll offset holds. The view now
+  // shows content that may have moved, the new end is below it and the warning may be above it: both are needed.
+  check('p32-1k: content that grows after the end was reached, while the end is on screen: not available until the new end and the top have been on screen',
+    missing(run([V(500), C(1500), S(1000), C(1870)]), 'both') && missing(run([V(500), C(1500), S(1000), C(1870), S(1370)]), 'top') &&
+      missing(run([V(500), C(1500), S(1000), C(1870), S(1370), S(900)]), 'top') && allowed(run([V(500), C(1500), S(1000), C(1870), S(1370), S(0)])) &&
+      missing(run([V(500), C(1500), S(1000), C(1870), S(0)]), 'end') && allowed(run([V(500), C(1500), S(1000), C(1870), S(0), S(1370)])));
+  check('p32-1k: …the same 370-point warning when the view is at the top: not available until the new end has been on screen',
+    missing(run([V(500), C(1000), S(0), C(1370)]), 'end') && missing(run([V(500), C(1000), S(0), C(1370), S(500)]), 'end') &&
+      allowed(run([V(500), C(1000), S(0), C(1370), S(870)])));
+  check('p32-1k: …and when the view is in the middle: both the top and the end again, in either order',
+    missing(run([V(500), C(1500), S(1000), S(400), C(1870)]), 'both') &&
+      missing(run([V(500), C(1500), S(1000), S(400), C(1870), S(1370)]), 'top') &&
+      allowed(run([V(500), C(1500), S(1000), S(400), C(1870), S(1370), S(0)])) &&
+      missing(run([V(500), C(1500), S(1000), S(400), C(1870), S(0)]), 'end') &&
+      allowed(run([V(500), C(1500), S(1000), S(400), C(1870), S(0), S(1370)])));
+  check('p32-1k: content that grows before the end was ever reached clears what was seen too (the new part may be above the view)',
+    missing(run([V(500), C(1500), S(600), C(1600)]), 'both'));
+  check('p32-1k: content that fits and then grows past the view needs its new end; one that still fits stays available',
+    missing(run([V(600), C(400), C(900)]), 'end') && allowed(run([V(600), C(400), C(600)])));
+  check('p32-1k: a change within the tolerance is rounding; one point more is a change',
+    allowed(run([V(500), C(1500), S(1000), C(1500 + REACH_CHANGE_TOLERANCE)])) &&
+      !run([V(500), C(1500), S(1000), C(1500 + REACH_CHANGE_TOLERANCE + 1)]).status.allowed &&
+      !run([V(500), C(1500), S(1000), C(1500 - REACH_CHANGE_TOLERANCE - 1)]).status.allowed);
+  check('p32-1k: content that shrinks is a change as well (something was replaced), measured against the scroll view’s own clamp',
+    missing(run([V(500), C(1500), S(1000), C(1100)]), 'top') && allowed(run([V(500), C(1500), S(1000), C(1100), S(0)])));
+  check('p32-1k: content that shrinks until it fits is available at once (the scroll view shows all of it from its top)',
+    allowed(run([V(500), C(1500), S(1000), C(450)])));
+  check('p32-1k: a change while the view is bounced above its top counts from the top edge, not from above it',
+    allowed(run([V(500), C(400), S(-60), C(525)])) && missing(run([V(500), C(400), S(-60), C(1525)]), 'end'));
+  check('p32-1k: a record with both heights but nothing recorded as seen is still measuring, never available',
+    missing({ status: reachStatus({ ...startReach('r1'), contentHeight: 400, lastValidContentHeight: 400, viewportHeight: 600 }, 'r1') }, 'measuring') &&
+      missing({ status: reachStatus({ ...startReach('r1'), contentHeight: 400, lastValidContentHeight: 400, viewportHeight: 600, seenTop: 0 }, 'r1') }, 'measuring'));
+  check('p32-1k: a change across a nonsense content measurement is still a change',
+    missing(run([V(500), C(1500), S(1000), C(0), C(1870)]), 'both') && allowed(run([V(500), C(1500), S(1000), C(0), C(1500)])));
+  check('p32-1k: a change of the view’s own height (the footer line coming or going) is not a change of the content',
+    allowed(run([V(500), C(1500), S(1000), V(560)])) && allowed(run([V(560), C(1500), S(940), V(500)])));
+  const seenR1 = run([V(500), C(1500), S(1000)]).state;
+  check('p32-1k: a new request resets the record: another key discards it, and a record is never read for another request',
+    missing({ status: reachStatus(seenR1, 'r2') }, 'measuring') &&
+      missing({ status: reachStatus(observeReach(seenR1, 'r2', { kind: 'scroll', offset: 1000 }), 'r2') }, 'measuring') &&
+      missing(run([V(500), C(1500)], 'r2', seenR1), 'end') && allowed({ status: reachStatus(seenR1, 'r1') }));
+  const nonsense = [0, -1, -500, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, undefined, null, '600'];
+  check('p32-1k: nonsense heights (zero, negative, not a number, infinite, missing) never make the button available',
+    nonsense.every((bad) => !run([V(bad), C(400)]).status.allowed && !run([V(600), C(bad)]).status.allowed &&
+      !run([V(bad), C(bad), S(0)]).status.allowed && !run([V(500), C(bad), S(1000)]).status.allowed && !run([V(bad), C(1500), S(1000)]).status.allowed));
+  check('p32-1k: …and one that arrives after the button was available takes it away until a valid measurement returns',
+    nonsense.every((bad) => !run([V(600), C(400), V(bad)]).status.allowed && !run([V(600), C(400), C(bad)]).status.allowed) &&
+      allowed(run([V(600), C(400), V(0), V(600)])));
+  check('p32-1k: a scroll offset that is not a finite number is ignored (it neither reaches the end nor moves the view)',
+    missing(run([V(500), C(1500), S(Number.NaN)]), 'end') && missing(run([V(500), C(1500), S(Number.POSITIVE_INFINITY)]), 'end') &&
+      missing(run([V(500), C(1500), S(undefined)]), 'end') && allowed(run([V(500), C(1500), S(1000), S(Number.NaN)])));
+  check('p32-1k: a tall request with no scroll at all is never available, however often it is measured',
+    missing(run([V(500), C(1500), V(500), C(1500), S(0), S(0)]), 'end'));
+  check('p32-1k: the footer’s state changes only when the status does (scroll events between leave it as it was)',
+    sameReachStatus(run([V(500), C(1500), S(10)]).status, run([V(500), C(1500), S(300)]).status) &&
+      !sameReachStatus(run([V(500), C(1500), S(10)]).status, run([V(500), C(1500), S(1000)]).status) &&
+      !sameReachStatus({ allowed: false, missing: 'top' }, { allowed: false, missing: 'end' }));
+  check('p32-1k: the rule is plain TypeScript with no import (no React, no React Native)', !/^import\b/m.test(reachSrc) && !/react/i.test(reachSrc.replace(/React Native|React or React Native/g, '')));
+
+  // ---- The sheet's source.
+  const fnSrc = (name) => {
+    const start = sheet.indexOf(`\nfunction ${name}(`);
+    const end = sheet.indexOf('\nfunction ', start + 1);
+    return start < 0 ? '' : sheet.slice(start, end < 0 ? undefined : end);
+  };
+  const footerBlocks = [...sheet.matchAll(/<ApprovalFooter>([\s\S]*?)<\/ApprovalFooter>/g)].map((m) => m[1]);
+  const outsideFooters = sheet.replace(/<ApprovalFooter>[\s\S]*?<\/ApprovalFooter>/g, '');
+  const sheetFooterOk = (src) => {
+    const blocks = [...src.matchAll(/<ApprovalFooter>([\s\S]*?)<\/ApprovalFooter>/g)].map((m) => m[1]);
+    const rest = src.replace(/<ApprovalFooter>[\s\S]*?<\/ApprovalFooter>/g, '');
+    const inFooter = (s) => blocks.some((b) => b.includes(s));
+    const bodies = ['ProposalBody', 'PersonalSignBody', 'SmartAccountTxBody', 'PermissionRequestBody'];
+    return blocks.length === 6 &&
+      (src.match(/<ApprovalFrame frame=\{frame\}>/g) ?? []).length === 6 &&
+      (src.match(/<\/ApprovalFooter>\n\s*<\/ApprovalFrame>/g) ?? []).length === 6 &&
+      bodies.every((b) => { const f = src.slice(src.indexOf(`\nfunction ${b}(`), src.indexOf('\nfunction ', src.indexOf(`\nfunction ${b}(`) + 1)); return f.includes('<ApprovalFrame frame={frame}>') && f.includes('<ApprovalFooter>'); }) &&
+      ['title="Approve connection"', '<Button title="Sign" onPress={onApprove} disabled={approveLocked} />',
+        '<Button title="Approve & send" onPress={onApprove} disabled={approveBlocked || approveLocked} />',
+        "<Button title={batch ? 'Approve & send batch' : 'Approve & send'} onPress={onApprove} disabled={!ready || approveLocked} />",
+        '<Button title="Grant & install" onPress={onApprove} disabled={!ready || approveLocked} />',
+        '<Button title="Reject" variant="secondary" onPress={onReject} />', '<Button title="Decline" variant="secondary" onPress={onReject} />'].every(inFooter) &&
+      !/onPress=\{onApprove\}|onPress=\{onReject\}|onApprove\(asSmart/.test(rest);
+  };
+  check('p32-1k: every request kind (connection, typed data, message and sign-in, regular-account transaction, smart-account transaction and batch, permission grant) draws its frame with exactly one footer, the frame’s last child',
+    sheetFooterOk(sheet), `${footerBlocks.length} footers`);
+  check('p32-1k: every approving and every Reject or Decline button is in a footer, and no button that answers the request is left in the scrolling content',
+    footerBlocks.length === 6 && !/onPress=\{onApprove\}|onPress=\{onReject\}/.test(outsideFooters));
+  check('p32-1k: in each footer the busy indicator replaces the buttons exactly as before (busy first)',
+    footerBlocks.every((b) => /^\s*\{busy \? \(\s*<ActivityIndicator color=\{theme\.accent\} \/>\s*\) : /.test(b)));
+  check('p32-1k (mutant): a Reject left in the scrolling content is caught',
+    !sheetFooterOk(sheet.replace("        </ApprovalFooter>\n      </ApprovalFrame>", "        </ApprovalFooter>\n        <Button title=\"Reject\" variant=\"secondary\" onPress={onReject} />\n      </ApprovalFrame>")));
+  check('p32-1k (mutant): a footer wrapped in a fragment (so not a direct child of the frame) is caught',
+    !sheetFooterOk(sheet.replace('      </ApprovalFooter>\n    </ApprovalFrame>', '      </ApprovalFooter>\n      </>\n    </ApprovalFrame>')));
+  const frameFn = fnSrc('ApprovalFrame');
+  const frameOk = (src) => {
+    const scrollAt = src.indexOf('<ScrollView');
+    const scrollEnd = src.indexOf('</ScrollView>');
+    const footerAt = src.indexOf('<View style={[styles.footer');
+    const lineAt = src.indexOf('{frame.reachLine !== null ? (');
+    const partsAt = src.indexOf('{footer.map((part) => (');
+    const afterAt = src.indexOf('{frame.after}');
+    return scrollAt > 0 && scrollEnd > scrollAt && src.indexOf('{content}') > scrollAt && src.indexOf('{content}') < scrollEnd &&
+      src.indexOf('{frame.top}') > scrollAt && src.indexOf('{frame.top}') < src.indexOf('{content}') &&
+      footerAt > scrollEnd && lineAt > footerAt && partsAt > lineAt && afterAt > partsAt &&
+      src.includes('const footer = parts.filter(isApprovalFooter);') && src.includes('const content = parts.filter((part) => !isApprovalFooter(part));');
+  };
+  check('p32-1k: the footer is outside the scroll view and inside the card: the content (the banner first) scrolls, then the footer holds the line, the buttons and the busy line',
+    frameOk(frameFn));
+  check('p32-1k (mutant): the footer parts drawn inside the scroll view are caught',
+    !frameOk(frameFn.replace('        {content}\n      </ScrollView>', '        {content}\n        {footer.map((part) => (<React.Fragment key={part.key}>{part.props.children}</React.Fragment>))}\n      </ScrollView>').replace('        {footer.map((part) => (\n', '        {(\n')));
+  check('p32-1k: a footer marker drawn anywhere else draws nothing, and the frame takes only the marker’s children',
+    sheet.includes('const ApprovalFooter: React.FC<{ children: React.ReactNode }> = () => null;') &&
+      sheet.includes('return React.isValidElement(node) && node.type === ApprovalFooter;') &&
+      sheet.includes('<React.Fragment key={part.key}>{part.props.children}</React.Fragment>'));
+  check('p32-1k: the scroll view reports its height, its content’s height and every offset, unthrottled, to the sheet; it is keyed by the request',
+    frameFn.includes('scrollEventThrottle={16}') &&
+      frameFn.includes("onLayout={(e) => observe({ kind: 'viewport', height: e.nativeEvent.layout.height })}") &&
+      frameFn.includes("onContentSizeChange={(_width, height) => observe({ kind: 'content', height })}") &&
+      frameFn.includes("onScroll={(e) => observe({ kind: 'scroll', offset: e.nativeEvent.contentOffset.y })}") &&
+      frameFn.includes('key={frame.itemKey}') && sheet.includes('    itemKey: item.key,\n') && sheet.includes('    observe: observeContent,\n'));
+  check('p32-1k: the footer keeps its height and clears the bottom safe-area inset; the card keeps its maximum height',
+    frameFn.includes('const insets = useSafeAreaInsets();') && frameFn.includes('paddingBottom: FOOTER_PADDING + insets.bottom') &&
+      sheet.includes("import { useSafeAreaInsets } from 'react-native-safe-area-context';") &&
+      /\n {2}footer: \{\n {4}flexShrink: 0,/.test(sheet) && /\n {2}card: \{\n {4}maxHeight: '88%',/.test(sheet));
+  const ruleOk = (src) =>
+    src.includes('const approveLocked = identityLocked || !reach.allowed;') &&
+      src.includes('const identityLocked = !identityApprovalAllowed(item.identity, identityAck);') &&
+      src.includes('const next = observeReach(reachRecord.current, item.key, observation);') &&
+      src.includes('const status = reachStatus(next, item.key);') &&
+      src.includes('setReach((shown) => (sameReachStatus(shown, status) ? shown : status));') &&
+      src.includes('const endReachedNow = () => reachStatus(reachRecord.current, item.key).allowed;');
+  check('p32-1k: every approving button is tied to the rule through approveLocked, which now also holds until the whole request has been on screen',
+    ruleOk(sheet) && (sheet.match(/approveLocked=\{approveLocked\}/g) ?? []).length === 5);
+  check('p32-1k: no Reject or Decline button is disabled by anything (as before: they are only replaced by the busy indicator)',
+    (sheet.match(/<Button title="(?:Reject|Decline)" variant="secondary" onPress=\{onReject\} \/>/g) ?? []).length === 7 &&
+      !/<Button title="(?:Reject|Decline)"[^>]*disabled/.test(sheet));
+  check('p32-1k: a tap that arrives before the render that disables the button is refused too (both approve paths)',
+    sheet.includes('  const approveRequestTap = () => {\n    if (!endReachedNow()) return;\n') &&
+      sheet.includes('if (endReachedNow()) void onApprove(null, false, connectAs, undefined, identityAck);'));
+  check('p32-1k: the status starts unread for each request (state and the record both keyed by the request)',
+    sheet.includes('const reachRecord = useRef<ReachState>(startReach(item.key));') &&
+      sheet.includes('const [reach, setReach] = useState<ReachStatus>(() => reachStatus(startReach(item.key), item.key));') &&
+      /if \(reachKey !== item\.key\) \{\s*setReachKey\(item\.key\);\s*setReach\(reachStatus\(startReach\(item\.key\), item\.key\)\);/.test(sheet));
+  check('p32-1k: the footer line says why (end, top, or both) and is drawn above the buttons; while measuring there is none',
+    sheet.includes("reach.missing === 'end' || reach.missing === 'top' || reach.missing === 'both' ? t(REACH_LINE_IDS[reach.missing]) : null") &&
+      frameFn.includes('<Text style={[styles.hint, { color: theme.text }]}>{frame.reachLine}</Text>') && sheet.includes('    reachLine,\n'));
+  check('p32-1k: a screen reader is told once when the button stops being available because the content changed',
+    sheet.includes('if (wasAllowed.current && !reach.allowed && reachLine !== null) AccessibilityInfo.announceForAccessibility(reachLine);') &&
+      sheet.includes('wasAllowed.current = reach.allowed;'));
+  check('p32-1k (mutant): approveLocked without the rule is caught', !ruleOk(sheet.replace('identityLocked || !reach.allowed', 'identityLocked')));
 }
 console.log('');
 console.log(`check-wc: ${passed} passed, ${failed} failed`);

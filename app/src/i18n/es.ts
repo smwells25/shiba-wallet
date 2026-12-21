@@ -4054,4 +4054,9 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   // ---- BEGIN phase 32, slice p32-1i: the first-interaction notice for a sender whose transfers travel in a bundler's transaction (wallet/risk.ts firstInteractionLine)
   'risk.first.submittedByOthers': 'La billetera no puede saber si ya has enviado antes a esta dirección: cualquiera puede falsificar el registro de una transferencia de tokens, así que la billetera solo se fía de ese registro en una transacción que tu cuenta envió ella misma, y las transferencias hechas a través de un bundler van en la transacción del bundler. Trátalo como la primera vez que le envías algo y revisa cada carácter de la dirección.',
   // ---- END phase 32, slice p32-1i ----
+  // ---- BEGIN phase 32, slice p32-1k: why the approval sheet's approving button cannot be pressed yet (components/WcApprovalSheet.tsx, wallet/approval-reach.ts)
+  'wc.reach.end': 'Desplaza esta solicitud hasta el final para poder aprobarla.',
+  'wc.reach.top': 'Esta solicitud cambió mientras estaba abierta. Desplázala de nuevo hasta el principio para poder aprobarla.',
+  'wc.reach.both': 'Esta solicitud cambió mientras estaba abierta. Desplázala de nuevo hasta el principio y después hasta el final para poder aprobarla.',
+  // ---- END phase 32, slice p32-1k ----
 };
