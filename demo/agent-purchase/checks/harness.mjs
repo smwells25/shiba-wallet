@@ -54,11 +54,28 @@ export async function http(url, method = 'GET', { headers = {}, json, text } = {
 export const personalAgent = createPersonalAgentProtocol();
 export const x402 = createX402ExactProtocol();
 
-/** Starts an order directly, as any HTTP client could. */
+/**
+ * The declaration of version 3 of the Operations extension, which the shop
+ * needs on Path 1 since phase 32 slice p32-6c (shop/poppy-extensions.mjs).
+ */
+export const DECLARES_OPERATIONS = Object.freeze({ 'Poppy-Extensions': '"operations";v="3"' });
+
+/** Starts an order directly, as any HTTP client could, declaring the Operations extension. */
 export async function startOrder(world, itemId, quantity, path) {
-  const answer = await http(`${world.url}/orders`, 'POST', { json: { item_id: itemId, quantity, path } });
+  const request = { item_id: itemId, quantity, path };
+  const answer = await http(`${world.url}/orders`, 'POST', { headers: DECLARES_OPERATIONS, json: request });
   const id = path === 1 ? answer.body?.operation?.operation_id : answer.body?.order_id;
-  return { id, answer };
+  return { id, answer, request };
+}
+
+/**
+ * Path 1, handing in an approval as the Operations extension has it: the
+ * request that started the order (`started`, from startOrder), repeated with
+ * the approval's headers. `request` replaces the repeated body when a check
+ * sends another one.
+ */
+export async function handInApproval(world, started, approval, { request = started.request, headers = DECLARES_OPERATIONS } = {}) {
+  return http(`${world.url}/orders`, 'POST', { headers: { ...headers, ...approval }, json: request });
 }
 
 /** Asks the (stand-in) wallet, as an agent would, and returns the result or throws with the refusal. */

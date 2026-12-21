@@ -37,7 +37,7 @@ import { SHOP_HOST } from '../shop/shop.mjs';
 import { labelAddress } from '../stand-ins/chain.mjs';
 import { createStandInWallet } from '../stand-ins/wallet.mjs';
 import { createStandInWorld } from '../stand-ins/world.mjs';
-import { approvalHeaders, authorizationHeaders, createCounter, http, payWithWallet, startOrder } from './harness.mjs';
+import { approvalHeaders, authorizationHeaders, createCounter, handInApproval, http, payWithWallet, startOrder } from './harness.mjs';
 
 const { check, section, finish } = createCounter('check-agent-purchase');
 const OTHER_ADDRESS = labelAddress('check: some other address');
@@ -150,26 +150,40 @@ try {
       ['another expiry', (op) => (op.expires_at = '2026-12-19T12:59:00Z')],
     ];
     for (const [what, change] of cases) {
-      const { id, answer } = await startOrder(w, 'squeaky-bone', 2, 1);
-      const handed = await http(`${w.url}/orders/${id}`, 'POST', { headers: await approvalHeaders(w, offerBodyWith(answer, change)) });
+      const started = await startOrder(w, 'squeaky-bone', 2, 1);
+      const { id, answer } = started;
+      const handed = await handInApproval(w, started, await approvalHeaders(w, offerBodyWith(answer, change)));
       const r = await refusedFor(w, id, handed, /does not verify/);
       check(`an approval signed over ${what}: refused ("does not verify"), the order ends, no receipt`, r.ok, r.detail);
     }
-    // An approval of one order handed in for another (a replay across orders).
+    // Two orders of the same terms: an approval names its own operation, so
+    // repeated with the request of the other order (the same body), it is
+    // taken for the order it names, never for the other. (Before phase 32
+    // slice p32-6c the approval was handed in at /orders/<id>, and this case
+    // was an approval handed to the other order's address, refused with
+    // "names another operation".)
     const a = await startOrder(w, 'squeaky-bone', 2, 1);
     const b = await startOrder(w, 'squeaky-bone', 2, 1);
     const headersA = await approvalHeaders(w, a.answer.body);
-    const handed = await http(`${w.url}/orders/${b.id}`, 'POST', { headers: headersA });
-    const r = await refusedFor(w, b.id, handed, /names another operation/);
-    check('the approval of one order handed in for another with the same terms: refused, no receipt', r.ok, r.detail);
-    // The same approval again on its own order, after it was accepted.
-    const first = await http(`${w.url}/orders/${a.id}`, 'POST', { headers: headersA });
-    const replay = await http(`${w.url}/orders/${a.id}`, 'POST', { headers: headersA });
-    check('the same approval handed in twice: accepted once, then refused as out of order; the order stays approved', first.status === 200 && replay.status === 409 && /accepted once/.test(replay.body.reason) && (await orderOf(w, a.id)).state === 'approved', JSON.stringify(replay.body));
+    const first = await handInApproval(w, b, headersA);
+    check(
+      'the approval of one order, repeated with the request of another order of the same terms: taken for the order it names, and the other stays offered with nothing paid',
+      first.status === 200 && first.body.order_id === a.id && (await orderOf(w, a.id)).state === 'approved' && (await orderOf(w, b.id)).state === 'offered' && (await noReceipt(w, b.id)),
+      JSON.stringify(first.body),
+    );
+    // The same approval again, after it was accepted: the first answer again,
+    // and nothing done twice (Operations 7). (Before p32-6c: refused with 409.)
+    const replay = await handInApproval(w, a, headersA);
+    const approvals = (await orderOf(w, a.id)).history.filter((h) => /^Approved/.test(h.text)).length;
+    check(
+      'the same approval handed in twice: the second gets the first answer again, the order stays approved and was approved once',
+      replay.status === 200 && JSON.stringify(replay.body) === JSON.stringify(first.body) && (await orderOf(w, a.id)).state === 'approved' && approvals === 1,
+      JSON.stringify(replay.body),
+    );
     // An approval whose approver member is not "user", carrying markup: refused, and the presenter's page shows it escaped.
     const c = await startOrder(w, 'squeaky-bone', 1, 1);
     const hostile = (await approvalHeaders(w, c.answer.body))[POPPY_APPROVAL_HEADER].replace('approver="user"', 'approver="<script>alert(1)</script>"');
-    const hostileAnswer = await http(`${w.url}/orders/${c.id}`, 'POST', { headers: { [POPPY_APPROVAL_HEADER]: hostile } });
+    const hostileAnswer = await handInApproval(w, c, { [POPPY_APPROVAL_HEADER]: hostile });
     const r2 = await refusedFor(w, c.id, hostileAnswer, /approver <script>/);
     check('an approval naming another approver: refused with the module\'s reason, no receipt', r2.ok, r2.detail);
     const page = await http(`${w.url}/`);
@@ -181,8 +195,9 @@ try {
   {
     const w = await world();
     const approved = async () => {
-      const { id, answer } = await startOrder(w, 'squeaky-bone', 2, 1);
-      const ok = await http(`${w.url}/orders/${id}`, 'POST', { headers: await approvalHeaders(w, answer.body) });
+      const started = await startOrder(w, 'squeaky-bone', 2, 1);
+      const { id, answer } = started;
+      const ok = await handInApproval(w, started, await approvalHeaders(w, answer.body));
       if (ok.status !== 200) throw new Error(`approval failed: ${JSON.stringify(ok.body)}`);
       return { id, answer };
     };
@@ -241,7 +256,7 @@ try {
     // A transaction included before the approval.
     o = await startOrder(w, 'squeaky-bone', 2, 1);
     const tooEarly = await payWithWallet(w, o.answer.body);
-    await http(`${w.url}/orders/${o.id}`, 'POST', { headers: await approvalHeaders(w, o.answer.body) });
+    await handInApproval(w, o, await approvalHeaders(w, o.answer.body));
     r = await refusedFor(w, o.id, await handTx(o.id, tooEarly), /not after the approval/);
     check('a transaction included before the approval: refused, no receipt', r.ok, r.detail);
 
@@ -318,8 +333,17 @@ try {
     const p2 = await startOrder(w, 'walkies-lead', 1, 2);
     const headers1 = await approvalHeaders(w, p1.answer.body);
     w.clock.advance(601);
-    const late1 = await http(`${w.url}/orders/${p1.id}`, 'POST', { headers: headers1 });
-    check('path 1: an approval after the order\'s ten minutes: refused (410, expired), no receipt', late1.status === 410 && /expired/.test(late1.body.reason) && (await orderOf(w, p1.id)).state === 'expired' && (await noReceipt(w, p1.id)));
+    // Since phase 32 slice p32-6c the approval comes on the repeated request,
+    // where an expired revision fails the extension's check 3: the answer is
+    // an operation for what the request asks, a new order (before: 410 at
+    // /orders/<id>).
+    const late1 = await handInApproval(w, p1, headers1);
+    const fresh = late1.body?.operation?.operation_id;
+    check(
+      'path 1: an approval after the order\'s ten minutes: not taken; answered 403 approval_required with a new order, the old one expired, no receipt',
+      late1.status === 403 && late1.body.error === 'approval_required' && typeof fresh === 'string' && fresh !== p1.id && (await orderOf(w, p1.id)).state === 'expired' && (await orderOf(w, fresh)).state === 'offered' && (await noReceipt(w, p1.id)),
+      JSON.stringify(late1.body),
+    );
     const late2 = await http(`${w.url}/orders/${p2.id}`, 'POST', { headers: { [X402_PAYMENT_SIGNATURE_HEADER]: 'e30=' } });
     check('path 2: a payment after the order\'s ten minutes: refused (410, expired), no receipt', late2.status === 410 && (await orderOf(w, p2.id)).state === 'expired' && (await noReceipt(w, p2.id)));
     const bodyRun = await scriptedRun(w, { path: 1 });

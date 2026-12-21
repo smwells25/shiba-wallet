@@ -223,5 +223,10 @@ export const REPO_SCRIPTS = {
   // stand-in token's ECRecover rules and the company's real submitter
   // against a stand-in node; no network, no WalletConnect library.
   'demo/agent-purchase/checks/check-agent-regular-account.mjs': { kind: 'offline', summary: 'counts' },
+  // Phase 32, slice p32-6c: the shop and Scout follow version 3 of the
+  // Personal Agent Protocol's Operations extension (the declaration in
+  // Poppy-Extensions, and the approval on the same request repeated), with
+  // every negative control on the stand-ins; no network.
+  'demo/agent-purchase/checks/check-agent-operations.mjs': { kind: 'offline', summary: 'counts' },
   // demo:agent-purchase end
 };

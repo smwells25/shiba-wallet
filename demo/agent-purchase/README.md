@@ -123,6 +123,7 @@ node demo/agent-purchase/checks/check-agent-walletconnect.mjs  # the WalletConne
 node demo/agent-purchase/checks/check-agent-settlement.mjs     # the company's real settlement submitter (against a stand-in node), --settle and --trial-cut-broadcast
 node demo/agent-purchase/checks/check-agent-trials.mjs         # the wallet trials and a "Reject" in the middle of a purchase
 node demo/agent-purchase/checks/check-agent-regular-account.mjs  # the regular account as the payer of Path 2 (--payer regular)
+node demo/agent-purchase/checks/check-agent-operations.mjs       # Path 1 under the Operations extension: the declaration, and the approval on the repeated request
 ```
 
 `npm test` runs all seven offline in the runner's "repo" group. None of
@@ -161,7 +162,7 @@ stand-ins/              the stand-in chain, wallet, settlement submitter, model 
                         wallet only), and world.mjs, which puts them together with a shop
 trials/                 the trials of phase 32, each loaded only with its option:
                         wallet-trial.mjs (--wallet-trial) and cut-broadcast.mjs (--trial-cut-broadcast)
-checks/                 the seven check scripts and their small harness
+checks/                 the eight check scripts and their small harness
 ```
 
 ## The shop
@@ -178,8 +179,8 @@ paths):
 |---|---|
 | `GET /` | The presenter's page. |
 | `GET /catalogue` | The catalogue: items, prices in base units and in words, the largest quantity, the paths offered, the token and the payee. |
-| `POST /orders` with `{ "item_id", "quantity", "path" }` | Starts an order. Any other member (an amount, a payee, a token) is refused. Path 1 answers 403 with the operation; Path 2 answers 402 with the `PAYMENT-REQUIRED` header. |
-| `POST /orders/<id>` | The order's request repeated with what its protocol asks for: Path 1 the `Poppy-Approval` header, later the body `{ "transaction": "0x..." }`; Path 2 the `PAYMENT-SIGNATURE` header. With nothing, it answers with the offer again. |
+| `POST /orders` with `{ "item_id", "quantity", "path" }` | Starts an order. Any other member (an amount, a payee, a token) is refused. Path 1 answers 403 with the operation, but only to a request that declares the Operations extension (`Poppy-Extensions: "operations";v="3"`); without the declaration it answers 403 `extension_required` and starts no order. Path 2 answers 402 with the `PAYMENT-REQUIRED` header. Path 1's approval is taken here too: the same request repeated, with the same body and the approval in the `Poppy-Approval` header (see "Path 1 and the Operations extension" below). |
+| `POST /orders/<id>` | The order's next step: for Path 1, after its approval, the body `{ "transaction": "0x..." }`; for Path 2 the `PAYMENT-SIGNATURE` header (with nothing, a Path 2 order answers with its offer again). An approval sent here is refused (400) and the order is left as it was. |
 | `GET /orders`, `GET /orders/<id>` | The orders, with their states and histories. |
 | `GET /orders/<id>/receipt` | The receipt of a paid order. |
 
@@ -188,6 +189,55 @@ An order is in one of these states: offered, approved (Path 1), settling
 minutes. Every refusal is a JSON body whose `reason` is one plain sentence.
 A refusal of an approval or a payment that does not hold (HTTP 422) ends the
 order; a step out of order (409) leaves it open.
+
+### Path 1 and the Operations extension
+
+Since phase 32 (slice p32-6c), Path 1 follows version 3 of the Personal
+Agent Protocol's Operations extension in the two places where the shop used
+to differ from it (found while the protocol's validator was run, slice
+p32-6b; the extension's text is
+content/versions/1.0/extensions/operations.mdx in the protocol's repository
+at b34f347):
+
+- **The declaration.** "A Company MUST NOT return operations in response to
+  a request that doesn't declare it" (lines 64-65). A request declares the
+  extension with the header `Poppy-Extensions: "operations";v="3"`, an
+  RFC 9651 List of Strings with the version in the `v` parameter (lines
+  51-56; spec.mdx lines 406-409). The shop reads the header with its own
+  strict reader (shop/poppy-extensions.mjs): a value that does not parse, a
+  name or a version that is not a String, or another version declares
+  nothing. A Path 1 `POST /orders` that does not declare it is answered with
+  HTTP 403 `{"error": "extension_required", "extension": "operations",
+  "reason": ...}` and starts no order (lines 65-66; spec.mdx lines 365-372).
+  Scout sends the declaration on every request. Path 2 needs none.
+- **The approval on the same request.** "The Personal Agent sends the same
+  request again, with the same method, target URI [...], and content, and
+  the approval in the `Poppy-Approval` header" (lines 426-431). So the
+  approval goes to `POST /orders` again, with the body that started the
+  order and the declaration. The shop finds the order by the approval's
+  `operation_id` (an order's id is its operation's id) and answers as the
+  extension's checks say (lines 553-573 and section 7):
+
+| The approval | The answer |
+|---|---|
+| of an order still offered, whose revision it names, with a request for exactly what that order describes (the same item, quantity and path; the members' order does not matter) | the engine's module verifies it against the shop's own operation; 200 `approved`, as before |
+| the same approval again, once accepted | the first answer again; nothing is done twice. After the payment the answer says that the approval was accepted earlier and what state the order is in now, and never asks for a payment |
+| while the same order's approval is still being checked | 503 with `Retry-After: 1` (section 7) |
+| of an operation the shop never returned on Path 1, with a request for something else than the named order, or of an order that has expired | 403 `approval_required` with a new order for what the request asks ("returns the operation with a revision for what the request asks", lines 571-572); the named order is not touched |
+| naming a revision the shop never returned, with the order's own request | 403 `approval_required` with that order's own operation (revision `r1`, never the revision named) |
+| whose signature does not verify (other terms, another account, another approver) | the shop's own 422, which ends the order, as before |
+| of an order that was refused before its approval was accepted | 409 |
+| a `Poppy-Approval` that cannot be read, or without `operation_id` and `revision` as Strings | 400; no order is started |
+| at `POST /orders/<id>`, the phase 31 route | 400 with a sentence that names the right request; the order is left as it was |
+
+Two answers stay the shop's own where the extension would use another,
+because the extension's text leaves them to the Company or to this
+project's signature extension: an approval whose signature does not verify
+gets 422 and ends the order (the extension's answer for an approval a
+Company will not act on is 403 `approval_declined`, which it "MAY" give,
+lines 577-593), and a refused order gets 409. Nothing that the wallet is
+asked to sign changed: the operation, and so the approval's typed data, the
+payment and the x402 authorisation, are exactly those of phase 31.
 
 The shop reads the token's EIP-712 name and version from the token itself
 (`name()` and `version()`), and when the token has `DOMAIN_SEPARATOR()` it
@@ -1239,8 +1289,9 @@ connection. It carries the project id; the run never prints it.
 
 The shop implements only the approval exchange of the Personal Agent
 Protocol's Operations extension: an order answered with HTTP 403
-`approval_required` and an operation, a signed approval of that exact
-operation handed back in the `Poppy-Approval` header, and then the payment.
+`approval_required` and an operation (to a request that declares the
+extension), a signed approval of that exact operation handed back in the
+`Poppy-Approval` header on the same request repeated, and then the payment.
 It implements no sessions, no joins and no discovery, and nothing else of
 the protocol. A real company would also need, at least: those other parts if
 it wants agents to find it and keep a session with it; orders kept in a

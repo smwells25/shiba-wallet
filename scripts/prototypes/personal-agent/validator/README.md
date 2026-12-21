@@ -8,7 +8,9 @@ key of this project. It is item 6 of the phase 32 plan
 (`docs/phases/phase-32.md`). Like the rest of `scripts/prototypes/`, nothing
 here is part of the app or the engine, no dependency was added, nothing is
 registered in `scripts/ci/suites.mjs`, and `npm test` does not run it. The shop
-itself was not changed: it is imported read-only. Because `start-shop.mjs`
+itself was not changed in this slice: it is imported read-only. (Slice p32-6c
+changed it later, on Path 1 only; see "Since slice p32-6c" at the end of
+"What the reading found that the validator does not test".) Because `start-shop.mjs`
 and `edge.mjs` import from the removable demonstration, each of them is one
 `demo:agent-purchase` marked block from its first line to its last, as
 `scripts/ci/check-removable-modules.mjs` requires; removing the
@@ -200,9 +202,11 @@ nothing else, written from `shop.mjs`'s `route()` (lines 720-767) and the
 refusals it throws: `GET /catalogue`, `GET` and `POST /orders`, `GET` and
 `POST /orders/{order_id}`, `GET /orders/{order_id}/receipt`, with the status
 codes the shop really answers on each (the list in `edge.mjs`). It describes
-no security scheme, because the shop has none, and no `Poppy-Session`,
-`Poppy-Version` or `Poppy-Extensions` header, because the shop reads none of
-them. The presenter's HTML page at `/` is a web page, not an API, and is left
+no security scheme, because the shop has none, and no `Poppy-Session` or
+`Poppy-Version` header, because the shop reads neither. (In the runs of this
+slice it described no `Poppy-Extensions` header either; since slice p32-6c
+the shop reads that header on Path 1, and the description names it and the
+approval on the repeated `POST /orders`.) The presenter's HTML page at `/` is a web page, not an API, and is left
 out.
 
 **`/validator-agent/agent.json` and `/validator-agent/jwks.json`.** The
@@ -350,6 +354,23 @@ from reading only. None was changed.
    operation already performed. In the shop the approval does not itself
    perform the purchase (the payment does), so whether this rule applies at
    that step is also a judgement.
+
+**Since slice p32-6c (2026-12-20).** Points 1 and 2 were removed in the shop
+and in Scout (`demo/agent-purchase/README.md`, "Path 1 and the Operations
+extension"): a Path 1 `POST /orders` that does not declare
+`Poppy-Extensions: "operations";v="3"` is answered 403 `extension_required`
+with no operation, and the approval is taken on the same `POST /orders`
+repeated with the same body and the `Poppy-Approval` header, and refused at
+`POST /orders/<id>`. Of point 4, the approval's step now follows the
+extension's section 7 (a repeated approval gets the first answer again).
+Point 3 is unchanged: an approval whose signature does not verify still gets
+the shop's own 422 and ends the order, and a refused order 409; an expired
+order's approval, on the repeated request, now gets a new operation (403
+`approval_required`). The line numbers of `shop.mjs` quoted above are those
+of commit b82260b. The validator has not been run again: none of its checks
+sends a `POST /orders`, so its results above should not change, except that
+the OpenAPI description it loads (`openapi.loads`, `openapi.version`) is now
+a longer document.
 
 ## What the runs do not show
 

@@ -26,10 +26,18 @@
 //                              Answers as the chosen protocol asks: Path 1 with HTTP 403
 //                              approval_required and the operation; Path 2 with HTTP 402
 //                              and the PAYMENT-REQUIRED header.
-//   POST /orders/<id>          the order's own request, repeated with what the protocol asks for:
-//                              Path 1: the Poppy-Approval header, then later the JSON body
-//                              { "transaction": "0x…" }; Path 2: the PAYMENT-SIGNATURE header.
-//                              Repeated with nothing, it answers with the order's offer again.
+//                              Path 1 follows version 3 of the Personal Agent Protocol's
+//                              Operations extension (phase 32, slice p32-6c): the request must
+//                              declare the extension (Poppy-Extensions: "operations";v="3"), or
+//                              it is refused with HTTP 403 extension_required and no operation;
+//                              and the approval is taken on the SAME request repeated, with the
+//                              same body and the approval in the Poppy-Approval header
+//                              (approvalRequest below says how it is matched and answered).
+//   POST /orders/<id>          the order's next step: Path 1, after its approval, the JSON body
+//                              { "transaction": "0x…" }; Path 2 the PAYMENT-SIGNATURE header
+//                              (repeated with nothing, a Path 2 order answers with its offer
+//                              again). An approval sent here is refused, and the order stays
+//                              as it was.
 //   GET  /orders               every order (JSON)
 //   GET  /orders/<id>          one order (JSON)
 //   GET  /orders/<id>/receipt  the order's receipt, once it is paid (JSON)
@@ -45,10 +53,15 @@
 // choice: 400 a malformed request, 404 an unknown order or item, 409 a step
 // out of order, 410 an expired order, 422 an approval or payment that does
 // not hold, 413 a body over 64 KiB, 502 a settlement the network did not
-// confirm in time.
+// confirm in time. Three answers on Path 1 are the Operations extension's own,
+// not the shop's: 403 extension_required (a request that does not declare the
+// extension), 403 approval_required with an operation (also the answer to an
+// approval that does not match the request it came with), and 503 with
+// Retry-After (an approval of an order whose approval is still being checked).
 
 import http from 'node:http';
 import {
+  AgentPaymentRefusal,
   ERC3009_AUTHORIZATION_STATE_SELECTOR,
   PERSONAL_AGENT_APPROVAL_REQUIRED_ERROR,
   PERSONAL_AGENT_APPROVAL_REQUIRED_STATUS,
@@ -73,6 +86,7 @@ import {
   formatRfc3339Utc,
   isExecutionRevertError,
   parsePersonalAgentApprovalRequired,
+  parseSfDictionary,
   parseX402PaymentPayload,
   selector,
   checksum,
@@ -80,6 +94,7 @@ import {
   verifyX402SettlementReceipt,
 } from '../engine.mjs';
 import { CATALOGUE, COMPANY, MAX_QUANTITY, SHOP, TAGLINE, findItem, formatUnits } from './catalogue.mjs';
+import { OPERATIONS_EXTENSION, OPERATIONS_VERSION, POPPY_EXTENSIONS_HEADER, declaresOperations } from './poppy-extensions.mjs';
 import { PRESENTER_PAGE_CSP, renderPresenterPage } from './presenter-page.mjs';
 
 /** The only address the shop ever listens on. */
@@ -93,11 +108,22 @@ const MAX_BODY_BYTES = 64 * 1024;
 const TERMINAL = new Set(['paid', 'receipt issued', 'refused', 'expired']);
 
 class HttpRefusal extends Error {
-  constructor(status, reason) {
+  /**
+   * @param {number} status
+   * @param {string} reason one plain sentence
+   * @param {{ order?: object, headers?: Record<string, string> }} [options] the order the refusal is about, when the
+   *   request's address does not name it (an approval at POST /orders), and headers to send with it
+   */
+  constructor(status, reason, { order = null, headers = {} } = {}) {
     super(reason);
     this.status = status;
+    this.order = order;
+    this.headers = headers;
   }
 }
+
+/** The one revision each order's operation has: the shop never changes an order's terms (it starts a new order). */
+const REVISION = 'r1';
 
 /** Reads the token's facts through the transport. Path 2 depends on its EIP-712 name and version. */
 async function readTokenFacts(transport, token, chainId) {
@@ -223,7 +249,7 @@ export async function createShop({
     order.state = 'refused';
     order.reason = reason;
     event(order, `Refused: ${reason}`);
-    return new HttpRefusal(422, reason);
+    return new HttpRefusal(422, reason, { order });
   }
 
   function makeReceipt(order) {
@@ -278,7 +304,7 @@ export async function createShop({
       error: PERSONAL_AGENT_APPROVAL_REQUIRED_ERROR,
       operation: {
         operation_id: order.id,
-        revision: 'r1',
+        revision: REVISION,
         summary: `Buy ${order.quantity} x ${order.item.name} from ${SHOP} for ${money(order.amount)}.`,
         terms: {
           company: COMPANY,
@@ -328,7 +354,8 @@ export async function createShop({
     };
   }
 
-  function startOrder(input) {
+  /** Reads the body of POST /orders strictly: { item_id, quantity, path } and nothing else. */
+  function readOrderRequest(input) {
     if (!plainObject(input)) throw new HttpRefusal(400, 'Start an order with a JSON object: { "item_id", "quantity", "path" }.');
     const extra = Object.keys(input).filter((k) => !['item_id', 'quantity', 'path'].includes(k));
     if (extra.length > 0) {
@@ -346,32 +373,40 @@ export async function createShop({
       throw new HttpRefusal(400, 'The path must be 1 (the Personal Agent Protocol) or 2 (x402).');
     }
     if (input.path === 2 && path2Unavailable) throw new HttpRefusal(409, `Path 2 (x402) is not available at this shop: ${path2Unavailable}.`);
+    return { item, quantity: input.quantity, path: input.path };
+  }
+
+  /** Starts an order for a request readOrderRequest has read. `why`, when given, is added to its first event. */
+  function startOrder(request, why = null) {
     orderCount += 1;
     const now = clock();
+    const { item } = request;
     const order = {
       id: `ord_${String(orderCount).padStart(4, '0')}`,
-      path: input.path,
-      protocolId: PATHS[input.path],
+      path: request.path,
+      protocolId: PATHS[request.path],
+      revision: REVISION,
       item,
-      quantity: input.quantity,
-      amount: item.price * BigInt(input.quantity),
+      quantity: request.quantity,
+      amount: item.price * BigInt(request.quantity),
       createdAt: now,
       expiresAt: now + orderLifetimeSeconds,
       state: 'offered',
       reason: null,
       account: null,
       approvalBlock: null,
+      approvalAnswer: null,
       transaction: null,
       paidAt: null,
       receipt: null,
       busy: false,
       history: [],
     };
-    order.offer = input.path === 1 ? personalAgentOffer(order) : x402Offer(order);
+    order.offer = request.path === 1 ? personalAgentOffer(order) : x402Offer(order);
     orders.set(order.id, order);
     event(
       order,
-      `Offered ${order.quantity} x ${item.name} for ${money(order.amount)} by ${PATH_NAMES[order.path]}; open until ${formatRfc3339Utc(order.expiresAt)}.`,
+      `Offered ${order.quantity} x ${item.name} for ${money(order.amount)} by ${PATH_NAMES[order.path]}; open until ${formatRfc3339Utc(order.expiresAt)}.${why ? ` ${why}` : ''}`,
     );
     return order;
   }
@@ -381,9 +416,6 @@ export async function createShop({
   // -------------------------------------------------------------------------
 
   async function acceptApproval(order, headerValue) {
-    if (order.state !== 'offered') {
-      throw new HttpRefusal(409, `Order ${order.id} is already ${order.state}; an approval is accepted once.`);
-    }
     const module = registry.require(order.protocolId);
     const verification = await module.verify(
       order.offer,
@@ -397,20 +429,22 @@ export async function createShop({
     order.account = verification.payer;
     order.state = 'approved';
     event(order, `Approved by the account ${order.account}. ${verification.detail} The shop now accepts one payment of ${money(order.amount)} from that account, included after block ${order.approvalBlock}.`);
-    return {
+    // Kept, because a repeat of the same approval gets this answer again (Operations 7).
+    order.approvalAnswer = {
       status: 200,
       body: {
         order_id: order.id,
         state: order.state,
         account: order.account,
-        message: `Approved. Pay ${money(order.amount)} from ${order.account} to ${payee}, then hand in the transaction.`,
+        message: `Approved. Pay ${money(order.amount)} from ${order.account} to ${payee}, then hand in the transaction at /orders/${order.id}.`,
       },
     };
+    return order.approvalAnswer;
   }
 
   async function acceptPayment(order, body) {
     if (order.state === 'offered') {
-      throw new HttpRefusal(409, `Order ${order.id} has no approval yet; hand in the approval before the payment.`);
+      throw new HttpRefusal(409, `Order ${order.id} has no approval yet; hand in the approval before the payment, by repeating POST /orders with it.`);
     }
     if (order.state !== 'approved') throw new HttpRefusal(409, `Order ${order.id} is ${order.state}; it takes no payment.`);
     if (!plainObject(body) || Object.keys(body).length !== 1 || typeof body.transaction !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(body.transaction)) {
@@ -636,6 +670,156 @@ export async function createShop({
     return { status: order.offer.status, headers: order.offer.headers, body: order.offer.body };
   }
 
+  /**
+   * The answer to a Path 1 request that does not declare the Operations
+   * extension: "A Company MUST NOT return operations in response to a request
+   * that doesn't declare it. It handles approval itself [...] or refuses the
+   * request with `extension_required` and `extension` set to `operations`"
+   * (operations.mdx lines 64-66), which is HTTP 403 "with the extension's name
+   * in `extension`, in a JSON body" (spec.mdx lines 365-368). The shop has no
+   * approval of its own, so it refuses. No order is started. The `reason`
+   * member is the shop's own sentence; "Personal Agents [...] MUST ignore
+   * [...] fields they don't recognize" (spec.mdx lines 360-361).
+   */
+  function extensionRequired() {
+    return {
+      status: 403,
+      body: {
+        error: 'extension_required',
+        extension: OPERATIONS_EXTENSION,
+        reason:
+          `Path 1 needs the Operations extension, version ${OPERATIONS_VERSION}: declare it with the header ${POPPY_EXTENSIONS_HEADER}: "${OPERATIONS_EXTENSION}";v="${OPERATIONS_VERSION}". ` +
+          'The shop returns the terms to approve only to a request that declares it, and takes an approval in no other way. No order was started.',
+      },
+    };
+  }
+
+  /** The members of a Poppy-Approval value the shop matches on before it verifies anything (Operations 6). */
+  function namedOperation(headerValue) {
+    let members;
+    try {
+      members = parseSfDictionary(headerValue);
+    } catch (error) {
+      if (!(error instanceof AgentPaymentRefusal)) throw error;
+      throw new HttpRefusal(400, `The Poppy-Approval header cannot be read: ${error.message}`);
+    }
+    const operationId = members.get('operation_id');
+    const revision = members.get('revision');
+    if (operationId?.type !== 'string' || revision?.type !== 'string') {
+      throw new HttpRefusal(400, 'The Poppy-Approval header must name the operation_id and the revision, each as a String.');
+    }
+    return { operationId: operationId.value, revision: revision.value };
+  }
+
+  /** Whether a request asks for exactly what an order describes: the same item, quantity and path (Operations 6, check 3). */
+  function asksFor(order, request) {
+    return order.item.id === request.item.id && order.quantity === request.quantity && order.path === request.path;
+  }
+
+  /**
+   * The answer to a repeat of an approval the shop has already accepted
+   * (Operations 6, check 2, and 7: "A request with the approval of an
+   * operation already performed gets the response the Company gave the first
+   * time, or one that says the same"). Nothing is done again. While the order
+   * still waits for its payment the first answer is given unchanged; after
+   * that it says the same with the order's state of now, so that an agent is
+   * never told to pay an order that is already paid.
+   */
+  function repeatedApproval(order) {
+    event(order, 'The accepted approval was presented again; nothing was done again, and the first answer was repeated.');
+    const first = order.approvalAnswer;
+    if (order.state === 'approved') return { status: first.status, body: first.body };
+    return {
+      status: first.status,
+      body: { ...first.body, state: order.state, message: `The approval of operation ${order.id} was accepted earlier, and nothing was done again. The order is now ${order.state}.` },
+    };
+  }
+
+  /**
+   * POST /orders for Path 1 with a Poppy-Approval header: the approval, on
+   * the same request repeated, as the Operations extension has it (operations.mdx
+   * lines 426-431: "The Personal Agent sends the same request again, with the
+   * same method, target URI [...], and content, and the approval in the
+   * `Poppy-Approval` header"). The shop finds the order by the approval's
+   * operation_id (an order's id is its operation's id) and makes the
+   * extension's checks 2 and 3 (lines 555-573; check 1, the Session, does not
+   * apply: the shop verifies no Session):
+   *
+   *  - check 2, performed already: an approval of an order whose approval was
+   *    accepted gets the first answer again (repeatedApproval); one that
+   *    arrives while the same order's approval is still being checked gets
+   *    HTTP 503 with Retry-After (Operations 7: "An API or MCP server responds
+   *    with HTTP 503 and a `Retry-After` header");
+   *  - check 3, the revision is one the shop returned for this operation, it
+   *    has not expired, and the request asks for exactly what it describes.
+   *    When it fails, the shop "performs nothing and returns the operation with
+   *    a revision for what the request asks, as in section 4" (lines 571-572):
+   *    the named order's own operation when the request asks for what that
+   *    order describes and only the revision differs; otherwise a new order
+   *    for what the request asks (another item, quantity or path, an operation
+   *    the shop never returned, an order that has expired). Either way the
+   *    revision answered is never the one the approval named.
+   *
+   * When both hold, the engine's module verifies the approval against the
+   * order's own operation (acceptApproval). An approval that does not verify
+   * is refused with the shop's own 422 and ends the order, as before this
+   * slice: the extension's answer for an approval the Company will not act on
+   * would be 403 approval_declined (lines 575-593), but that is a "MAY", and
+   * whether a signature that does not verify is a decline is this project's
+   * own question (its signature is its own extension). An order refused
+   * before its approval was accepted takes no approval (409).
+   */
+  async function approvalRequest(request, headerValue) {
+    const named = namedOperation(headerValue);
+    const order = orders.get(named.operationId);
+    const known = order !== undefined && order.path === 1;
+    if (known) {
+      refreshExpiry(order);
+      if (order.busy && order.state === 'offered') {
+        throw new HttpRefusal(503, `The shop is still checking an approval of order ${order.id}; send the same request again in a moment.`, {
+          order,
+          headers: { 'Retry-After': '1' },
+        });
+      }
+      if (order.approvalAnswer && order.state !== 'expired') return repeatedApproval(order);
+      if (order.state === 'refused') throw new HttpRefusal(409, `Order ${order.id} was refused and takes no approval: ${order.reason}`, { order });
+    }
+    if (known && order.state === 'offered' && asksFor(order, request)) {
+      if (named.revision !== order.revision) {
+        event(order, `An approval of revision ${JSON.stringify(named.revision)}, which the shop never returned for this order, was answered with the order's operation (revision ${order.revision}); nothing was done.`);
+        return offerAnswer(order);
+      }
+      order.busy = true;
+      try {
+        return await acceptApproval(order, headerValue);
+      } finally {
+        order.busy = false;
+      }
+    }
+    const why = !known
+      ? `It answers an approval of operation ${JSON.stringify(named.operationId)}, which this shop never returned on Path 1; nothing was done for that approval.`
+      : order.state === 'expired'
+        ? `It answers an approval of order ${order.id}, which had expired; nothing was done for that approval.`
+        : `It answers an approval of order ${order.id} that came with a request for something else (${request.quantity} x ${request.item.name} by Path ${request.path}); nothing was done for that approval.`;
+    if (known) event(order, `An approval of this order came with a request it does not hold for (${order.state === 'expired' ? 'the order had expired' : 'the request asks for something else'}); nothing was done, and the request was answered with a new order.`);
+    return offerAnswer(startOrder(request, why));
+  }
+
+  /** POST /orders: starts an order, or on Path 1 takes the approval of one (approvalRequest). */
+  async function orderRequest(input, headers) {
+    const request = readOrderRequest(input);
+    const approval = headers[POPPY_APPROVAL_HEADER.toLowerCase()];
+    if (request.path === 2) {
+      if (approval !== undefined) {
+        throw new HttpRefusal(400, 'A Path 2 (x402) order takes no Poppy-Approval header; the approval belongs to Path 1. No order was started.');
+      }
+      return offerAnswer(startOrder(request));
+    }
+    if (!declaresOperations(headers[POPPY_EXTENSIONS_HEADER.toLowerCase()])) return extensionRequired();
+    if (approval === undefined) return offerAnswer(startOrder(request));
+    return approvalRequest(request, approval);
+  }
+
   async function handOrder(order, headers, bodyText) {
     refreshExpiry(order);
     if (order.state === 'expired') throw new HttpRefusal(410, order.reason);
@@ -647,18 +831,24 @@ export async function createShop({
     order.busy = true;
     try {
       if (order.path === 1) {
-        const approval = headers[POPPY_APPROVAL_HEADER.toLowerCase()];
-        if (approval !== undefined && body !== undefined) {
-          throw new HttpRefusal(400, 'Hand in one thing at a time: an approval or a payment, not both.');
+        if (headers[POPPY_APPROVAL_HEADER.toLowerCase()] !== undefined) {
+          // Phase 31 took the approval here. The Operations extension has the
+          // agent repeat the request that returned the operation, so the shop
+          // takes it only there (approvalRequest), and refuses it here
+          // without touching the order.
+          throw new HttpRefusal(
+            400,
+            `The approval is not taken at /orders/${order.id}: repeat the request that returned the operation (POST /orders with the same body) with the Poppy-Approval header, as the Operations extension says. Order ${order.id} is unchanged.`,
+          );
         }
-        if (approval !== undefined) return await acceptApproval(order, approval);
         if (body !== undefined) return await acceptPayment(order, body);
         if (headers[X402_PAYMENT_SIGNATURE_HEADER.toLowerCase()] !== undefined) {
           throw new HttpRefusal(409, `Order ${order.id} was started on Path 1; it takes a Poppy-Approval, not an x402 payment.`);
         }
-        return order.state === 'offered'
-          ? offerAnswer(order)
-          : { status: 200, body: { order_id: order.id, state: order.state, message: 'Approved; waiting for the payment.' } };
+        if (order.state === 'offered') {
+          throw new HttpRefusal(409, `Order ${order.id} waits for its approval, which the shop takes on a repeat of POST /orders with the same body and the Poppy-Approval header.`);
+        }
+        return { status: 200, body: { order_id: order.id, state: order.state, message: 'Approved; waiting for the payment.' } };
       }
       const signature = headers[X402_PAYMENT_SIGNATURE_HEADER.toLowerCase()];
       if (signature !== undefined) {
@@ -750,8 +940,7 @@ export async function createShop({
       if (parts.length === 1) {
         if (method === 'GET') return { status: 200, body: { orders: [...orders.values()].map(orderView) } };
         only('POST');
-        const order = startOrder(readJsonBody(bodyText));
-        return offerAnswer(order);
+        return orderRequest(readJsonBody(bodyText), headers);
       }
       const order = orders.get(parts[1]);
       if (!order) throw new HttpRefusal(404, `There is no order ${JSON.stringify(parts[1])}.`);
@@ -805,9 +994,10 @@ export async function createShop({
       } catch (error) {
         if (error instanceof HttpRefusal) {
           const orderId = new URL(req.url, 'http://shop.invalid').pathname.split('/').filter(Boolean)[1];
-          const order = orderId ? orders.get(orderId) : undefined;
+          const order = error.order ?? (orderId ? orders.get(orderId) : undefined);
           send(res, {
             status: error.status,
+            headers: error.headers,
             body: { error: 'refused', ...(order ? { order_id: order.id, state: order.state } : {}), reason: error.message },
           });
         } else {

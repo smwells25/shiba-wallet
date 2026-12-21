@@ -40,6 +40,7 @@
 
 import {
   AgentPaymentRefusal,
+  POPPY_APPROVAL_HEADER,
   X402_PAYMENT_REQUIRED_HEADER,
   X402_PAYMENT_RESPONSE_HEADER,
   createAgentPaymentRegistry,
@@ -57,6 +58,21 @@ import { assertWallet, readWalletAnswer } from './wallet-seam.mjs';
 
 /** Path number to the engine module's id (the same mapping the shop uses). */
 const PATH_PROTOCOLS = { 1: 'personal-agent-protocol', 2: 'x402-exact' };
+
+/**
+ * Scout's declaration of version 3 of the Personal Agent Protocol's
+ * Operations extension, sent on every request to the shop (phase 32, slice
+ * p32-6c). The extension: "A Personal Agent that supports this extension
+ * declares it in `Poppy-Extensions`" with the value `"operations";v="3"`, and
+ * "The extension is used only when the Company lists `operations` with
+ * `version` `"3"` and the request declares that version"
+ * (content/versions/1.0/extensions/operations.mdx, lines 51-56 and 62-64, in
+ * the protocol's repository at b34f347). The specification asks for "the same
+ * values on every request in a Session" (spec.mdx line 410); Scout keeps no
+ * Session, so it sends the same value on every request instead.
+ */
+export const POPPY_EXTENSIONS_HEADER = 'Poppy-Extensions';
+export const OPERATIONS_DECLARATION = '"operations";v="3"';
 
 /** The next_step of a refusal after which nothing more can be done for the purchase in this run. */
 export const PURCHASE_ENDED = 'none: the purchase has ended';
@@ -139,7 +155,7 @@ export function createAgentBody({
   async function shop(method, path, { headers = {}, json } = {}) {
     const response = await fetchImpl(`${shopUrl}${path}`, {
       method,
-      headers: { ...headers, ...(json !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+      headers: { ...headers, [POPPY_EXTENSIONS_HEADER]: OPERATIONS_DECLARATION, ...(json !== undefined ? { 'Content-Type': 'application/json' } : {}) },
       body: json !== undefined ? JSON.stringify(json) : undefined,
     });
     const text = await response.text();
@@ -243,10 +259,12 @@ export function createAgentBody({
     if (quantity > catalogue.max_quantity) refuse(`The catalogue allows at most ${catalogue.max_quantity} of an item in one order.`);
     const offered = catalogue.paths.find((p) => p.path === path);
     if (!offered?.available) refuse(`The shop does not offer path ${path}${offered?.unavailable_because ? `: ${offered.unavailable_because}` : ''}.`);
-    const answer = await shop('POST', '/orders', { json: { item_id: itemId, quantity, path } });
+    // Kept: Path 1's approval is handed in by repeating exactly this request.
+    const request = { item_id: itemId, quantity, path };
+    const answer = await shop('POST', '/orders', { json: request });
     const module = registry.require(PATH_PROTOCOLS[path]);
     const amount = BigInt(item.price) * BigInt(quantity);
-    const order = { path, module, item, quantity, amount, answer, payee: catalogue.payee, stopped: null, pending: null };
+    const order = { path, module, item, quantity, amount, answer, request, payee: catalogue.payee, stopped: null, pending: null };
     const mismatch = (what) =>
       refuse(`The shop's offer does not match the catalogue (${what}); the program will not take it to the wallet.`, PURCHASE_ENDED);
     if (path === 1) {
@@ -350,11 +368,18 @@ export function createAgentBody({
   async function handIn({ order_id: orderId }) {
     const order = orderFor(orderId);
     requireStep(order, 'hand_in');
+    // Path 1's approval goes back on the request that returned the operation,
+    // repeated with the same method, address and body and the approval in the
+    // Poppy-Approval header (Operations 6, operations.mdx lines 426-431). The
+    // payments of both paths go to the order's own address.
+    const approving = order.path === 1 && order.pending.headers?.[POPPY_APPROVAL_HEADER] !== undefined;
     const handOver = () =>
-      shop('POST', `/orders/${encodeURIComponent(order.id)}`, {
-        headers: order.pending.headers,
-        json: order.pending.json,
-      });
+      approving
+        ? shop('POST', '/orders', { headers: order.pending.headers, json: order.request })
+        : shop('POST', `/orders/${encodeURIComponent(order.id)}`, {
+            headers: order.pending.headers,
+            json: order.pending.json,
+          });
     let answer = await handOver();
     // Path 1's payment, which the shop cannot see yet: handed in again, a few
     // times, when the caller allows it (handInWait).
@@ -364,10 +389,17 @@ export function createAgentBody({
       answer = await handOver();
     }
     const shopState = answer.body?.state;
+    if (approving && answer.status === 403 && answer.body?.error === 'approval_required') {
+      // The extension's answer to an approval that does not hold for the
+      // request: an operation again, with other terms or for another order.
+      // The user approved neither, so the program goes no further.
+      stop(order, 'The shop did not take the approval: it answered with an operation again (other terms, or another order), which the user has not approved. Nothing was paid.');
+    }
     if (answer.status !== 200) {
       // A refusal that leaves the order open at the shop (for example a
-      // transaction the shop cannot see yet) may be handed in again.
-      if ((answer.status === 409 || answer.status === 502) && (shopState === 'approved' || shopState === 'offered' || shopState === 'settling')) {
+      // transaction the shop cannot see yet, or an approval the shop is still
+      // checking) may be handed in again.
+      if ((answer.status === 409 || answer.status === 502 || answer.status === 503) && (shopState === 'approved' || shopState === 'offered' || shopState === 'settling')) {
         // The order stays open, and the body would take a further hand_in;
         // the program names hand_in as the next step a few times only.
         order.notYet = (order.notYet ?? 0) + 1;
@@ -381,6 +413,7 @@ export function createAgentBody({
       }
       stop(order, `The shop refused: ${shopReason(answer)}`);
     }
+    if (approving && answer.body?.order_id !== order.id) stop(order, `The shop's answer to the approval names another order than ${order.id}; the program does not pay for it.`);
     order.pending = null;
     if (order.path === 1 && shopState === 'approved') {
       order.next = 'ask_wallet_to_pay';

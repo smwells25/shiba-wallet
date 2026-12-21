@@ -246,8 +246,12 @@ try {
     const ITEMS = CATALOGUE.map((i) => i.id).join(', ');
     const isGet = (init) => (init?.method ?? 'GET') === 'GET';
     const isCatalogue = (url, init) => isGet(init) && url.endsWith('/catalogue');
-    const isStart = (url, init, path) => init?.method === 'POST' && url.endsWith('/orders') && (path === undefined || JSON.parse(init.body).path === path);
-    const isHandIn = (url, init) => init?.method === 'POST' && /\/orders\/[^/]+$/.test(url);
+    // Since phase 32 slice p32-6c, Path 1's approval is handed in on a repeat
+    // of POST /orders with a Poppy-Approval header; a start carries none.
+    const carriesApproval = (init) => new Headers(init?.headers ?? {}).has('poppy-approval');
+    const isStart = (url, init, path) => init?.method === 'POST' && url.endsWith('/orders') && !carriesApproval(init) && (path === undefined || JSON.parse(init.body).path === path);
+    const isApprovalHandIn = (url, init) => init?.method === 'POST' && url.endsWith('/orders') && carriesApproval(init);
+    const isHandIn = (url, init) => init?.method === 'POST' && (/\/orders\/[^/]+$/.test(url) || isApprovalHandIn(url, init));
     const isReceipt = (url, init) => isGet(init) && url.endsWith('/receipt');
     const jsonResponse = (status, value, headers = {}) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json', ...headers } });
     /** The shop's own answer to a path 1 start, with its operation changed. */
@@ -355,7 +359,9 @@ try {
       ['`The shop refused: ', 'the shop refuses a hand-in (a hostile reason)', () => play(P1.slice(0, 4), { change: (u, i) => (isHandIn(u, i) ? jsonResponse(422, { state: 'refused', reason: HOSTILE }) : null) }), `The shop refused: ${HOSTILE}`, PURCHASE_ENDED],
       ['without a PAYMENT-RESPONSE header', 'path 2: the shop answers without PAYMENT-RESPONSE', () => play(P2.slice(0, 4), { change: p2Settled(null) }), 'The shop answered without a PAYMENT-RESPONSE header.', PURCHASE_ENDED],
       ['the payment did not settle', 'path 2: the shop says the payment did not settle', () => play(P2.slice(0, 4), { change: p2Settled((s) => { s.success = false; s.errorReason = 'insufficient_funds'; }) }), 'The shop says the payment did not settle: insufficient_funds.', PURCHASE_ENDED],
-      ['a state the program does not expect', 'path 1: the shop answers with a state the program does not expect', () => play(P1.slice(0, 4), { change: (u, i) => (isHandIn(u, i) ? jsonResponse(200, { state: 'weird' }) : null) }), 'The shop answered with a state the program does not expect (weird).', PURCHASE_ENDED],
+      ['The shop did not take the approval', 'path 1: the shop answers the approval with an operation again (here with a hostile summary)', () => play(P1.slice(0, 4), { change: async (u, i) => { if (!isApprovalHandIn(u, i)) return null; const r = await fetch(u, { ...i, headers: { 'Poppy-Extensions': '"operations";v="3"', 'Content-Type': 'application/json' } }); const b = await r.json(); b.operation.summary = HOSTILE; return jsonResponse(403, b); } }), 'The shop did not take the approval: it answered with an operation again (other terms, or another order), which the user has not approved. Nothing was paid.', PURCHASE_ENDED],
+      ['names another order than', "path 1: the shop's answer to the approval names another order", () => play(P1.slice(0, 4), { change: (u, i) => (isApprovalHandIn(u, i) ? jsonResponse(200, { order_id: 'ord_0002', state: 'approved', message: HOSTILE }) : null) }), "The shop's answer to the approval names another order than ord_0001; the program does not pay for it.", PURCHASE_ENDED],
+      ['a state the program does not expect', 'path 1: the shop answers with a state the program does not expect', () => play(P1.slice(0, 4), { change: (u, i) => (isHandIn(u, i) ? jsonResponse(200, { order_id: 'ord_0001', state: 'weird' }) : null) }), 'The shop answered with a state the program does not expect (weird).', PURCHASE_ENDED],
       ['The shop gave no receipt', 'the shop gives no receipt', () => play(P2, { change: (u, i) => (isReceipt(u, i) ? jsonResponse(404, { reason: HOSTILE }) : null) }), `The shop gave no receipt: ${HOSTILE}.`, PURCHASE_ENDED],
       ['tool calls this run allows have been used', 'a call after the limit', () => play([cat, cat, cat, cat], { bodyOptions: { maxCalls: 3 } }), 'All 3 tool calls this run allows have been used; the program carries out no more.', PURCHASE_ENDED],
       ['There is no tool named', 'a tool that does not exist', () => play([['send_money', {}]]), `There is no tool named "send_money". The tools are: ${TOOL_DEFINITIONS.map((t) => t.name).join(', ')}.`, undefined],
@@ -399,8 +405,8 @@ try {
       });
     });
     check(
-      `body.mjs refuses in ${starts.length} places (42 when this check was written), and the cases below cover every one`,
-      starts.length === 42 && uncovered.length === 0 && markers.every((m) => code.split(m).length === 2),
+      `body.mjs refuses in ${starts.length} places (42 when this check was written, 44 since phase 32 slice p32-6c), and the cases below cover every one`,
+      starts.length === 44 && uncovered.length === 0 && markers.every((m) => code.split(m).length === 2),
       `${starts.length} places; uncovered: ${uncovered.map((at) => code.slice(at, code.indexOf('\n', at)).trim()).join(' | ')}; markers not found once: ${markers.filter((m) => code.split(m).length !== 2).join(' | ')}`,
     );
     const toolsCode = fs.readFileSync(fileURLToPath(new URL('../agent/tools.mjs', import.meta.url)), 'utf8');
