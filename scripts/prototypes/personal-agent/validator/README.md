@@ -367,10 +367,9 @@ Point 3 is unchanged: an approval whose signature does not verify still gets
 the shop's own 422 and ends the order, and a refused order 409; an expired
 order's approval, on the repeated request, now gets a new operation (403
 `approval_required`). The line numbers of `shop.mjs` quoted above are those
-of commit b82260b. The validator has not been run again: none of its checks
-sends a `POST /orders`, so its results above should not change, except that
-the OpenAPI description it loads (`openapi.loads`, `openapi.version`) is now
-a longer document.
+of commit b82260b. The validator was run again against the changed shop
+later that day (slice p32-6d, at commit 6611815): none of its checks sends a
+`POST /orders`, and all 133 verdicts of both runs were the same as above.
 
 ## What the runs do not show
 

@@ -1578,12 +1578,22 @@ of B came from the smart account's EntryPoint deposit.
    transfers were found and could not be confirmed. The engine counts
    them (`rejectedCandidates`) and nothing in app/src reads that count.
    The same holds for a payment by Path 2, which the company's account
-   submits. Open, with the CTO's recommendation: when unconfirmed
-   candidates exist, the note says so in place of "none were found"
-   (the warning itself stays); confirming a smart account's own
-   transfers, for example by the EntryPoint's event in the same
-   transaction, would be a change to a security rule and is not
-   proposed without a review of its own.
+   submits. Corrected later on the same day (slices p32-1i and p32-1j):
+   this was only the second of two causes. The first is that the
+   WalletConnect sheets pass no payee to the risk card, so on that
+   sheet the search looked for transfers from the account to the token
+   contract, and the nine transfers to the payee were never looked for
+   (found by the builder of p32-1i; confirmed by the CTO at
+   app/src/components/WcApprovalSheet.tsx and at `tokenTransferTarget`
+   in app/src/wallet/risk.ts). And the remedy first written here, a
+   note that says unconfirmed candidates exist, was wrong: that count
+   includes zero-value logs and logs from other senders' transactions,
+   so an address-poisoner could have used it to soften the warning for
+   a look-alike address. Slice p32-1i words the note without reading
+   anything from the chain. Confirming a smart account's own transfers,
+   for example by the EntryPoint's event in the same transaction, would
+   be a change to a security rule and is not proposed without a review
+   of its own.
 3. The demonstration's lines. No line of the run names the route by
    which the approval was handed in (the repeated request is visible
    only in agent/body.mjs); the phone hint for the Path 1 approval
@@ -1624,3 +1634,127 @@ End state: the emulator, its caffeinate and Metro (from wt-app34 at
 922eaf6, so with the app change of p32-1g) running; the app in English
 on Home, Account 1, Ethereum Sepolia; no WalletConnect connection; the
 "Personal-agent demonstration" switch on until the app next starts.
+
+### p32-6d (2026-12-20): the protocol's validator run again against the shop as slice p32-6c left it (Part 2, item 6; no code)
+
+The CTO repeated the two runs of p32-6b
+(scripts/prototypes/personal-agent/validator/README.md, "How to repeat
+the runs") from the verification worktree at 6611815, so against the
+shop with the Operations changes of p32-6c, with the validator at the
+pinned commit b34f347ff3db8d9403cde67292febe4699620a71 (the clone's
+status was clean), from a new run folder outside any git work tree, and
+with the shop, the outside layer and the validator all under the
+loopback-only sandbox profile. Before the runs a request to an outside
+host from inside the sandbox was tried and failed (the name did not
+resolve).
+
+- Run 1, the shop as it is: refused at the first check, as before
+  (`discovery.https`: the shop speaks plain HTTP); 1 pass, 1 fail, 131
+  skipped.
+- Run 2, behind the outside TLS layer: 21 pass, 0 fail, 18 warnings, 94
+  skipped. Compared check by check with the kept results of p32-6b
+  (.local/p32/p32-6b/run2.json), all 133 verdicts are the same.
+
+So p32-6c changed nothing that the validator looks at, which is what
+the README predicted, because none of its checks sends a `POST
+/orders`. As before, the runs say nothing about Path 1: the validator
+has no check of the approval exchange. The results, which hold no key,
+are kept in the git-ignored .local/p32/p32-6d/; the run folder, with
+its throwaway TLS key and the validator's test identity, was deleted.
+
+**A slip of the CTO's, found here.** The first attempt at these runs
+reached an old shop: two processes that the CTO had started at 12:36
+for its own verification of p32-6b (the shop of that time on
+127.0.0.1:18402 and the outside layer on 127.0.0.1:18443) were still
+listening about ten and a half hours later, because the shell's process
+id for a function started in the background is that of a subshell, and
+stopping it left the Node process running. Both listened on the
+loopback address only, ran on the stand-in chain under the sandbox
+profile and held no key of this project (the layer held its throwaway
+TLS key). The CTO identified them by their command lines, stopped
+them, discarded the attempt's results and ran again; after the second
+run the two new processes were stopped by the process ids that `lsof`
+names, and `lsof` then showed nothing listening on either port. Since
+then a run's listeners are stopped by the ids `lsof` gives, not by the
+shell's.
+
+Not done: the pinned community agent as a second agent (the other half
+of item 6).
+
+### p32-1i (2026-12-20): the earlier-transfers note says what the wallet cannot know when a bundler submits the transfer (an app fix from p32-1h, finding 2)
+
+Commit 370a97e. One Opus builder in its own worktree; the CTO read the
+whole patch, ran the whole offline runner with the bundle in the
+verification worktree and made four removals of its own.
+
+**What changed.** The risk card's component (`RiskWarnings`) has a new
+required property, `transfersSubmittedByOthers`, which each of the 26
+places that render the card sets from how its own screen sends: true
+where the screen hands the operation to a bundler (the smart-account
+confirms of Send, Swap, Staking, Bridge, Lend and Wallet handle, the
+multisig confirm, the cold-signing smart-account confirm, the
+WalletConnect smart-account sheet, and the handle renewal when the
+payer is the smart account), false where the account signs and sends
+its own transaction. It is passed to `gatherRiskFacts` as an option of
+the same name and is never derived from the chain. When it is true and
+the token search ran and confirmed nothing, the note's first sentence
+is no longer "No earlier transfers from you to this address were
+found." but:
+
+"The wallet cannot tell whether you have sent to this address before:
+anyone can fake the record of a token transfer, so the wallet trusts
+such a record only in a transaction your account sent itself, and
+transfers made through a bundler are in the bundler’s transaction.
+Treat this as your first time sending to it and double-check every
+character of the address."
+
+The sentence about the searched block range is left out in that form
+(no range would have confirmed such a transfer); the part about plain
+ETH transfers follows unchanged, because that search asks the history
+indexer for value the account itself moved and can confirm a smart
+account's transfers (`searchNativeInteraction` in app/src/wallet/
+risk.ts; the builder cites the observation of 2026-10-11 recorded in
+indexer-history.ts and did not repeat it). The note keeps its type and
+its tone. The Spanish sentence is a draft.
+
+**What did not change.** The engine, and the rule by which
+`isFirstInteraction` accepts a transfer. With the option false or
+omitted every line is exactly as before, and the facts object gets no
+new key. A confirmed earlier transfer still removes the note: this can
+happen for an account upgraded with EIP-7702, whose address also sends
+its own transactions. The new sentence reads neither the engine's count
+of rejected candidates nor any log, so nothing an outsider puts on a
+chain makes the note softer: a check holds the whole card byte for
+byte the same with 0, 1 or 50 zero-value candidates and with 7
+candidates from another sender.
+
+**Checks.** check-approvals 325 to 353, check-i18n 453 to 456; seven
+suites that pin the JSX of a caller were updated with the same counts.
+The builder's eleven mutants in the suite and eight removals by hand
+each failed a check. The CTO's four: the WalletConnect smart-account
+sheet set to false, the multisig confirm set to false, the advice
+removed from the English sentence, and a sentence added that depends on
+the count of rejected candidates; each failed one check. Counts: engine
+1,563; app 13,699 across 74 suites; repo suites 1,359 across 11.
+
+**Found and not changed here.**
+
+1. The WalletConnect sheets pass no payee to the risk card, so for a
+   token transfer that a dApp asks for, the card describes the token
+   contract and the searches look for transfers to the token contract
+   (see the correction under p32-1h, finding 2). Slice p32-1j takes it
+   up.
+2. For a regular account, earlier transfers made by a signature that
+   another party submitted (an ERC-3009 payment by Path 2, a permit)
+   are never confirmed either, and those screens keep "No earlier
+   transfers … were found". Open.
+3. The native search does not exclude zero-value entries; whether an
+   outsider can make a zero-value "internal" entry from a smart account
+   to an address of its choice appear in the indexer's answer was not
+   examined. Open; it would matter, because a match there removes the
+   note.
+
+Not verified: anything on a device (the new sentence, how it wraps,
+how TalkBack reads it); whether an imported or a watch-only account can
+reach each smart-account path (the property follows the screen's way of
+sending, not the kind of account).

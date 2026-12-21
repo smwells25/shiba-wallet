@@ -470,6 +470,15 @@ Done so far (full entries in docs/phases/phase-32.md):
   TRIAL CUT A REAL NODE'S ANSWER AND THE ORDER WAS STILL PAID ONCE
   (0x91b71112…6015). Open: a warning that appears pushes Reject off
   the screen; the earlier-transfers note is wrong for a smart account.
+- p32-6d (no code): the validator run again against the shop of
+  p32-6c: all 133 verdicts as in p32-6b. Two listeners of the CTO's own
+  p32-6b check had been left running for ten hours (loopback, stand-in
+  chain, no key of this project); stopped.
+- p32-1i (370a97e): where a bundler submits the transfer, the
+  earlier-transfers note says the wallet cannot tell and why, in place
+  of "none were found"; it reads nothing from the chain. App 13,699
+  across 74 suites. Not seen on a device. Found: the WalletConnect
+  sheets pass no payee to the risk card (p32-1j).
 
 Answered by the Chairperson on 2026-12-20: x402's reference packages
 may be installed under the CTO's sandbox conditions (docs/phases/
