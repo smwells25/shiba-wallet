@@ -287,11 +287,12 @@ working without the names.
 Carried open from phase 31, none needing outside input unless it says so
 (the full list is the closing status in docs/phases/phase-31.md):
 
-- Never seen on a device: any warning form of the purchase card or of
-  the payment line; the refusals of p31-2 and p31-2b; a revocation on a
-  free lane or by the owner's direct transaction (p31-3a, p31-3b). The
-  demonstration has run in Expo Go on the Android emulator only, with
-  the smart account as the payer only.
+- Never seen on a device: the warning forms of the purchase card and
+  of the payment line that no wallet trial reaches (p32-1e lists them;
+  sixteen others were seen on 2026-12-20); the refusals of p31-2 and
+  p31-2b; a revocation on a free lane or by the owner's direct
+  transaction (p31-3a, p31-3b). The demonstration has run in Expo Go on
+  the Android emulator only, with the smart account as the payer only.
 - The rule of p31-10 (an error answer to a broadcast) has run against
   stand-in nodes only; a null from the one lookup is still believed;
   the EIP-7702 set-code and guardian approveWithSig transactions go
@@ -348,15 +349,18 @@ Chairperson's approval. Account 2 was upgraded with EIP-7702 and revoked
 again on Ethereum Sepolia on 2026-12-19 and has no code. Account 1's
 smart account on Ethereum Sepolia has used root lanes 0 and 1. Simulator
 devices "shiba-ios3" and "shiba-ios-p28" exist, shut down. After the
-final rehearsal (p31-9f, 2026-12-19) the emulator, its caffeinate
-and Metro (from the scratchpad worktree wt-app at b3e4a28, so without
-the app change of p31-10) were left
+emulator pass p32-1e (2026-12-20) the emulator, its caffeinate
+and Metro (from this session's scratchpad worktree wt-app32 at 4ef3ebc,
+so with the app change of p31-10) were left
 running, the app in English on Home, Account 1, Ethereum Sepolia, with
 no WalletConnect connection and the "Personal-agent demonstration"
-switch on until the app next starts. The four runs with Scout paid 1.75
-test USDC in all from Account 1's smart account to the dev EOA. The
+switch on until the app next starts. The runs with Scout have paid 2.25
+test USDC in all from Account 1's smart account to the dev EOA (1.75 in
+phase 31, 0.50 in p32-1e; it held 19.732246 afterwards). The
 mock company's account 0x3C62e97A58Ffd2937eC9f5f17C05022C99907dDb holds
-a little under 0.005 test ETH and has sent three transactions. A reboot
+a little under 0.005 test ETH and has sent three transactions (its
+nonce is still 3: the transaction of p32-1e's lost-answer trial never
+reached the network). A reboot
 clears the
 scratchpad, and with it Metro's worktree and the kept pass evidence.
 
@@ -416,6 +420,11 @@ Done so far (full entries in docs/phases/phase-32.md):
   wallet; repo suites 1,004 across 7. Not seen on a device yet. Two
   warning forms cannot be reached without an app change. The new suite
   failed one check once in the CTO's worktree, cause unknown.
+- p32-1e (no code): the sixteen trials on the emulator: every warning
+  appeared word for word, on the altered request only; three Rejects
+  and the one-wei refusal as expected. THE LOST-ANSWER TRIAL SENT
+  NOTHING: its transaction reached no node (p32-1f changes where the
+  connection is cut). 0.50 test USDC paid. Findings: phase-32.md.
 - p32-3a (4ef3ebc): the engine verifies an x402 payment from a regular
   account (65 bytes, low s, v 27 or 28, recovers to the payer); engine
   1,563. A read-only simulation on Sepolia showed the token accepts

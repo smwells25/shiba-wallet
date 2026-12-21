@@ -742,3 +742,146 @@ that the signature the app makes on a device is 65 bytes with a low s;
 whether the regular account to be used holds test USDC and has no
 EIP-7702 delegation on Ethereum Sepolia today (to be read from a public
 node before the device run); the exact text of the account label.
+
+### p32-1e (2026-12-20): the wallet trials and the failure paths on the emulator (Part 1, items 1 and 2; no code)
+
+One Opus agent drove the Android emulator (Expo Go, the emulator's real
+wallet, Account 1's smart account 0xD31c2C54F21684eE2026a6C41e391130BdEeD8FA
+on Ethereum Sepolia), with Metro restarted from a new worktree at
+4ef3ebc (so the app includes the change of p31-10) and the
+"Personal-agent demonstration" switch on. The kept evidence, masked, is
+in the git-ignored .local/p32/p32-1e/ (429 files: a screenshot and the
+screen's text for every page of every sheet, each run's log, the
+readings of the chain). The CTO looked at two of the screenshots, read
+the file of warnings as read from the screen, searched the folder for
+unmasked secrets (none), and read the balances, the company's nonce and
+the three transaction hashes again from two public nodes; all agreed
+with the report.
+
+**Item 1, the warnings: seen.** All sixteen trials of p32-1 were run.
+In every one the warning the trial is meant to raise appeared on the
+altered request, word for word the app's string with the values filled
+in, and "Reject" ended the run with "User rejected.", the verdict "went
+as it should" and exit status 0. The unaltered sheets of the same runs
+carried only the standing lines (on the purchase card: the names line
+and the line about the recipient having no contract code; on the
+ERC-3009 card: the line that the signature moves tokens and the
+recipient line), and the first, unaltered payment of the three runs
+that had one carried the "matches the purchase you approved" line. The
+strings seen: on the purchase card, the invisible-characters warning
+(the item shown with a plain space), the untracked-token warning (the
+price in base units), "This approval expired at ... (already passed)",
+and "stays valid until ... (in 2 h), more than an hour from now"; on
+the payment line, another payee, another amount (0.26 against the
+approved 0.25), "already sent ... Approving this one pays a second
+time", and "does not match any purchase still open on this connection";
+on the ERC-3009 card, another account as "from", no token contract, a
+window that has passed, a window that ends before it starts, a start
+beyond any real date, not yet valid "(in 10 min)", more than 30 days,
+and never expires. Six connections were paired fresh (every case that
+alters a payment had its own, because the app remembers a signed
+approval per connection); ten cases reused one, and none differed.
+Nothing altered was approved.
+
+The two "after" cases each made one real purchase of 0.25 test USDC
+first: transactions
+0x8ad89d7b86324102fe196f58f9306862e19e099dee9a9063c55058a8df44f02d
+(block 12379793) and
+0x64681c2620c2c64fc785a620bba5f0887c08e943f3dd1abbf238fce8ab03a781
+(block 12379816), each with status 1 and one transfer of 0.25 test
+USDC from the smart account to the payee on both nodes.
+
+**Item 2, a rejection by the user: seen.** Three ordinary runs:
+"Reject" on the Path 1 purchase card, on the Path 1 payment after a
+signed approval, and on the Path 2 ERC-3009 card. Each time the sheet
+closed, Scout printed "Stopped at ...: The wallet did not sign the
+approval: User rejected." or "The wallet did not pay: User rejected.",
+the path "did not complete", the shop printed nothing more, the exit
+status was 1, and Activity showed nothing for the run. The numeric code
+of the rejection was not seen (the run prints the text only).
+
+**Item 2, a refused settlement: seen.** With a fee cap of one wei the
+user signed the ERC-3009 card, the shop verified the authorization, and
+the company's submitter refused before signing: "its worst-case fee is
+0.000000000013962618 test ETH (a gas limit of 258567 at most 54 wei per
+gas), above the cap of 0.000000000000000001 test ETH. Nothing was
+signed or sent." The company's nonce was 3 before and after, on both
+nodes.
+
+**Item 2, a lost answer: NOT shown; the trial lost the request, not
+the answer.** With `--trial-cut-broadcast` the submitter signed the
+settlement transaction
+0x9447e32caf54df3c5be90757294519ba44f44990f7f6486db063ba24d326e39c
+(nonce 3, at most 0.000000000014996886 test ETH in fees), handed it to
+the public node and cut the connection; the run took the "outcome
+unknown" path, signed nothing again, and its verdict was "went as it
+should", exit status 0. But the transaction is known to neither node
+(looked up three times by the agent over four minutes and once more by
+the CTO at 01:45 UTC), the company's nonce is still 3 and no test USDC
+moved. The helper (trials/cut-broadcast.mjs, sendThenCut) closes the
+connection when the request has been handed to the operating system;
+with a real node behind a provider's front end that evidently means the
+request is dropped before the node acts on it. That is the CTO's
+reading of the cause, not a measurement: the run cannot tell "never
+received" from "received and dropped". What the run does show: with a
+real node, a broadcast whose answer never comes makes the submitter
+stop without signing or sending again. What it does not show: an order
+whose settlement was included although its answer was lost, found later
+by its hash and paid. The authorization's window closed at 01:42 UTC,
+so nothing of this run can move money now.
+
+**What was spent.** 0.50 test USDC from the smart account to the payee
+(the project's development account): 20.232246 to 19.732246 and
+19.922598 to 20.422598. The company's account: unchanged
+(0.004999993270885310 test ETH, nonce 3). The smart account's fees came
+from its EntryPoint deposit (about 1.6e-11 test ETH).
+
+**Findings, for later slices.**
+
+1. The lost-answer trial cuts too early (above). p32-1f: cut after the
+   node has begun to answer (the first byte of the response), never
+   reading the answer, so that the transaction is really broadcast; the
+   offline checks must then tell the two kinds of cut apart.
+2. In the cut trial the shop tells the agent to "Call hand_in again in
+   a little while", but the shop ends with the run, so the advice
+   cannot be followed. p32-1f: the run with the cut keeps looking for
+   the transaction by its hash until the authorization's window has
+   closed, and then says how the order ended.
+3. In the refused settlement the shop prints "The trial run passed;
+   submitting the transfer." just before "Nothing was signed or sent."
+   The first line is printed before the submitter has decided. p32-1f
+   rewords it.
+4. An app finding, confirmed in the code by the CTO: the typed-data
+   card fixes its clock when it opens (WcApprovalSheet.tsx,
+   TypedDataSummaryCard, `const [nowSec] = useState(...)` at line 1936),
+   where the payment line refreshes every five seconds
+   (SendCallsAnnotations, line 1461). A card left open three minutes
+   still read "(in 5 min)" for a time two minutes away, and a card left
+   open past the end of a window would not gain the "has already
+   passed" warning. The absolute time beside it is right. A small app
+   change (refresh the card's clock as the payment line does) is
+   proposed as p32-1g; it is not made yet.
+5. In the cut trial the `[company]` line about the signed transaction
+   is printed before the shop's "verified" line. Order of printing
+   only.
+
+**The agent's own mistakes, as it reported them.** It skipped the dry
+run before five of the trials (T02 to T06). One screenshot and screen
+dump were taken while a pairing link was in the field; both were
+deleted within a minute and that connection has since been ended. Some
+Settings dumps showed the row of an API key field that was not open
+for editing; those files were deleted. One card stayed open about four
+minutes (inside the five-minute limit) because a capture helper hung.
+
+Not seen: the warning forms no trial reaches (the card's other-chain
+warning; the payment line's other-sender, unexplained,
+several-approvals, other-token, ETH-attached, not-a-plain-transfer,
+several-calls and approval-expired-at-payment forms); a node's own
+refusal of a settlement, a reverted settlement and a late inclusion; a
+run in B without a kept connection; anything with TalkBack; the regular
+account as the payer; a development build.
+
+End state: the emulator and its caffeinate running; Metro from the
+scratchpad worktree wt-app32 at 4ef3ebc; the app in English on Home,
+Account 1, Ethereum Sepolia; no WalletConnect connection; the
+demonstration switch on until the app next starts.
