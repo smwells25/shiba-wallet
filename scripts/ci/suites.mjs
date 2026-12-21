@@ -233,5 +233,10 @@ export const REPO_SCRIPTS = {
   // answer, tells apart how a broadcast ended, and the run keeps looking for
   // the transaction by its hash; servers on 127.0.0.1 only, no other network.
   'demo/agent-purchase/checks/check-agent-cut-broadcast.mjs': { kind: 'offline', summary: 'counts' },
+  // Phase 32, slice p32-5c: this project's own parts of the run with x402's
+  // reference facilitator and server (the stand-in JSON-RPC node, the
+  // adapter for Scout's routes, the facilitator wrapper's refusals and the
+  // sandbox profile); x402's code is not loaded and no network is used.
+  'scripts/prototypes/personal-agent/x402-reference/check-x402-reference.mjs': { kind: 'offline', summary: 'counts' },
   // demo:agent-purchase end
 };
