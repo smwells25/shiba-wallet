@@ -350,20 +350,22 @@ Chairperson's approval. Account 2 was upgraded with EIP-7702 and revoked
 again on Ethereum Sepolia on 2026-12-19 and has no code. Account 1's
 smart account on Ethereum Sepolia has used root lanes 0 and 1. Simulator
 devices "shiba-ios3" and "shiba-ios-p28" exist, shut down. After the
-emulator pass p32-1l (2026-12-21) the emulator, its caffeinate
+emulator pass p32-5e (2026-12-21) the emulator, its caffeinate
 and Metro (from this session's scratchpad worktree wt-app35 at ca28b7c,
 so with the app changes up to p32-1k) were left
 running, the app in English on Home, Account 1, Ethereum Sepolia, with
 no WalletConnect connection and the "Personal-agent demonstration"
-switch on until the app next starts. The runs with Scout have paid 3.00
+switch on until the app next starts. The runs with Scout have paid 3.25
 test USDC in all from Account 1's smart account to the dev EOA (1.75 in
-phase 31, 0.50 in p32-1e, 0.50 in p32-1h, 0.25 in p32-1l; it held
-18.982246 afterwards), and Account
+phase 31, 0.50 in p32-1e, 0.50 in p32-1h, 0.25 in p32-1l, 0.25 in
+p32-5e; it held 18.732246 afterwards), and Account
 1's regular account 0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F paid
-0.25 there in p32-3c (it held 58.602201 afterwards and has no code). The
+0.25 there in p32-3c and 0.25 in p32-5e (it held 58.352201 afterwards
+and has no code). The
 mock company's account 0x3C62e97A58Ffd2937eC9f5f17C05022C99907dDb holds
-a little under 0.005 test ETH and has sent five transactions (the
-fourth settled p32-3c, the fifth the lost-answer trial of p32-1h; the
+a little under 0.005 test ETH and has sent seven transactions (the
+fourth settled p32-3c, the fifth the lost-answer trial of p32-1h, the
+sixth and seventh the two settlements of p32-5e; the
 transaction of p32-1e's trial never reached the network). A reboot
 clears the
 scratchpad, and with it Metro's worktree and the kept pass evidence.
@@ -505,6 +507,11 @@ Done so far (full entries in docs/phases/phase-32.md):
   again, Reject always works; the risk card names the payee and says
   what the wallet cannot know. Open: choosing "Smart account" asks for
   a second scroll; a hardware keyboard reaches behind a sheet; TalkBack.
+- p32-5e (no code): ON THE EMULATOR THE WALLET PAID x402's OWN
+  FACILITATOR AND SERVER, the regular account (0xb2f55295…3af7, block
+  12381840) and then the smart account (0x441db8cc…b3ac, block
+  12381864), 0.25 test USDC each, settled for real by the keyless
+  chain of p32-5d; every check PASS, no finding of the README's list.
 
 Answered by the Chairperson on 2026-12-20: x402's reference packages may
 be installed under the CTO's sandbox conditions (docs/phases/
@@ -514,10 +521,13 @@ this phase's commits may be pushed once verified, after the pre-commit
 checks ("push approved if phase 32 is ready, please verify pre-commit
 checks (no secrets, etc)"; the CTO reads "ready" as verified, not as the
 phase closed; the commits up to 68713a9 were pushed on 2026-12-21 and CI
-passed; 0d1378b and 4d7f81f were pushed after them and CI passed); Sign
-and Reject stay at the bottom of the approval sheet (slice p32-1k); the
-shop does not verify Session tokens (the risk of not doing so is low).
-Not answered: the three decisions of part 3.
+passed; 0d1378b and 4d7f81f, and then the eight commits up to acaeac0,
+were pushed after them and CI passed each time); Sign and Reject stay at
+the bottom of the approval sheet (slice p32-1k); the shop does not
+verify Session tokens (the risk of not doing so is low). Not answered:
+the three decisions of part 3; whether choosing "Smart account" on a
+connection request should go on asking for a second scroll through the
+request (p32-1l, finding 2; the CTO recommends keeping it for now).
 
 The limits of phase 31 hold until a new plan says otherwise: test
 networks only; no hosted component; third-party code only at a pinned

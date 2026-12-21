@@ -2451,3 +2451,156 @@ once, then close). Their checks send each request in one write and
 have not failed (fifteen repeats here, and CI), and their honest
 callers are never refused by that rule, so they are left as they are
 and named here.
+
+### p32-5e (2026-12-21): on the emulator, the wallet pays x402's own reference facilitator and server, with the regular account and then the smart account, and both settlements are real (Part 2, item 5; no code)
+
+The third push (ca28b7c to acaeac0: slices p32-1k, p32-6e and p32-6f
+and their records) went out before this pass, after the whole offline
+runner in the main checkout at acaeac0 (engine 1,563; app 13,803
+across 74 suites; repo suites 1,762 across 13; all green), the secret
+scan over each of the eight commits and the CTO's search of the added
+lines; CI for acaeac0 completed with success.
+
+One Opus agent drove the Android emulator (Expo Go, the emulator's
+real wallet, Metro from wt-app35 at ca28b7c) and ran the real mode of
+slice p32-5d, `real-run.mjs`, from that worktree: x402's facilitator
+and resource server at the pinned commit inside their sandboxes with
+no key, this project's forwarder in front of a public Sepolia node
+that needs no key, and this project's signer with the mock company's
+key, given by the path of its file only. Each run was made as a dry
+run first. The masked evidence (134 files) is in the git-ignored
+.local/p32/p32-5e/. The CTO read both transactions, decoded both
+signatures, and read the balances, the regular account's nonce and
+code and the company's balance and nonce again on two public nodes,
+read the second run's check lines, and searched the kept text for
+pairing links, long hex runs and address paths (none); everything
+agreed with the report. Times are UTC on 2026-12-21.
+
+**Run 1, the regular account** (08:28:47 to 08:31:50, exit code 0).
+
+- Before the phone: "The node serves Ethereum Sepolia."; the four
+  READY lines (the forwarder with its seven methods, the signer with
+  the company's account and its test ETH, x402's facilitator saying
+  "holds no key ... sendTransaction: refused", x402's server
+  protecting `POST /orders`); both probes "PROBE DONE 17/17", among
+  them the key file under /Users refused with EPERM; `lsof` with
+  exactly 127.0.0.1:4121, 4122, 4126 and 4127.
+- The phone: the connection request asked for `eth_signTypedData_v4`
+  only and was approved as "Regular account (EOA)"; the run found no
+  code at 0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F. The "Sign typed
+  data" card had one signing-account row and the ERC-3009 card: the
+  token, from the regular account, to the payee, 0.25 USDC, usable
+  before "2026-12-21 08:35 UTC (in 5 min)", and "This signature MOVES
+  TOKENS out of your account ...". Token, amount, payee and window
+  agreed with the order, and it was signed.
+- x402 and the signer: the facilitator "verify: ... signature 65
+  bytes: valid"; the signer "request 1: transferWithAuthorization in
+  the (v, r, s) form from x402 ... the simulation from the company's
+  account did not revert and the token reports the authorization
+  unused; asking the submitter to sign and send it in the bytes form",
+  then "SENT request 1"; the server "paid: x402's PAYMENT-RESPONSE
+  says success". About seven seconds from the hand-in to paid; no
+  `settlement_pending`. The forwarder passed on 20 requests and
+  refused none; the signer refused nothing.
+- The run's own reading confirmed the order x402 reported paid; 13
+  check lines, all PASS; nothing listening afterwards; the key in none
+  of the 15 files the run wrote; no pairing link in any of them.
+- On both nodes: transaction
+  0xb2f55295120d68d3f0eaa47ee06617ceb4ea4e1509ea6c4eb6d132a144cb3af7,
+  status 1, block 12381840, from the company's account to the token,
+  nonce 5, first four bytes 0xcf092995, 184,024 gas at 114 wei (a fee
+  of 20,978,736 wei), a signature of 65 bytes with v 27 and a low s,
+  the authorization's log for the regular account and one Transfer of
+  250000 base units from the regular account to the payee.
+
+**Run 2, the smart account** (08:33:41 to 08:37:02, exit code 0). The
+same lines throughout, with these differences: the connection was
+approved as the smart account 0xD31c2C54F21684eE2026a6C41e391130BdEeD8FA
+(the request asks for four methods on this path; only
+`eth_signTypedData_v4` was used); the card had the rows "Signing smart
+account" and "Owner (signs)" and the sentence "Signed by your smart
+account ... through its validator (ERC-1271; ERC-6492-wrapped if the
+account is not deployed yet) ..."; the facilitator said "signature 86
+bytes, longer than 65: valid" and the signer "in the bytes form from
+x402"; the forwarder passed on 37 requests; about sixteen seconds from
+the hand-in to paid. On both nodes: transaction
+0x441db8cc1b5873e752ab33dc555ab499ccec46c78c024d5713f40eb9d311b3ac,
+status 1, block 12381864, from the company's account to the token,
+nonce 6, first four bytes 0xcf092995, 204,066 gas at 80 wei (a fee of
+16,325,280 wei), a signature of 86 bytes, the authorization's log for
+the smart account and one Transfer of 250000 base units from the smart
+account to the payee.
+
+**The chain afterwards (two nodes, block 12381909, read by the CTO).**
+The regular account holds 58.352201 test USDC with nonce 58 and no
+code; the smart account 18.732246; the payee 21.922598; the company's
+account 0.004999993221367236 test ETH with nonce 7.
+
+So item 5 of the plan is done as far as a test network can show it:
+code that is not this project's, x402's own facilitator and resource
+server, verified and settled a payment that the wallet's user approved
+on the phone, for a regular account and for a Kernel smart account,
+and neither held a key or reached the node except through this
+project's forwarder and signer.
+
+**Findings.**
+
+1. A slip in the CTO's brief, not a defect: the brief expected the
+   regular account's settlement to start 0xe3ee160e (the v, r, s
+   form). x402 asks for that form, and the signer sends the bytes form
+   in both cases, as the README of p32-5d says ("The signer's one
+   operation"); the token accepted the 65-byte signature through it.
+   The CTO wrote the expectation without reading that section again.
+2. None of the things the README lists as a finding occurred in
+   either run: no method refused by the forwarder, no refusal by the
+   signer (so the honest path's Host header is what the rule expects
+   and it carries no Origin), no `settlement_pending`, no transaction
+   the signer did not send, no line on another address or port, no
+   node address printed, no difference between card and order.
+3. The run asks the node which chain it serves twice (the real mode's
+   own start, and again where the demonstration's WalletConnect run
+   begins, by the agent's inference). Harmless; recorded.
+4. With `--payer smart` the connection asks for `wallet_sendCalls`,
+   `wallet_getCallsStatus` and `wallet_getCapabilities` as well, which
+   Path 2 does not use. Not read at source by the agent; to be looked
+   at with the next change to the demonstration, since a connection
+   should ask for no more than it uses.
+5. As p32-1l's finding 2: choosing "Smart account" on the connection
+   request took the approving button away until the request had been
+   scrolled through again.
+
+**Lines of the real mode run for the first time, all as written:**
+the output folder and the WalletConnect client; the pairing link on
+the console only, with the one line in run.log; every https
+connection (the run's reads, the signer's reads and its broadcast,
+the forwarder's fetch); the real token's facts ("USDC", version "2",
+6 decimals), Kernel's ERC-1271 answer through x402's `eth_call`, real
+gas estimates and fees, and x402's 60-second wait for a real receipt
+(the receipt came after 10 and 23 polls of the block number); the
+profiles' denial of a key file that lies under /Users. Not run: the
+Ctrl-C handler; the branches for unreadable token facts, packages not
+built, and a chain that fails to start.
+
+**The agent's own mistakes, as it reported them.** A syntax error in
+its first run script, corrected before any run. Its scrolling on the
+first card took about 70 of the window's 300 seconds. It dismissed an
+in-app notice ("Scout ... disconnected.") that lay over a button. It
+printed public data in full into its own output (addresses, nonces of
+the authorizations, transaction hashes); no pairing link, key or node
+path.
+
+Not seen: any refusal on this path with the real wallet (the signer's,
+the forwarder's, x402's, a Reject on the card); `settlement_pending`
+and the long lookup; an account that is not deployed (ERC-6492); a
+regular account with an EIP-7702 delegation; a second provider; a
+model brain.
+
+Spent: 0.25 test USDC from the regular account and 0.25 from the smart
+account, both to the payee; 37,304,016 wei of the company's test ETH
+in two transactions (the worst cases the signer accepted were
+52,729,190 and 43,439,256 wei, far under the cap of 0.002 test ETH).
+
+End state: the emulator, its caffeinate and Metro (from wt-app35 at
+ca28b7c) running; the app in English on Home, Account 1, Ethereum
+Sepolia; no WalletConnect connection; nothing listening on 4121 to
+4127.
