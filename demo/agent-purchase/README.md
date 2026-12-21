@@ -124,14 +124,17 @@ node demo/agent-purchase/checks/check-agent-settlement.mjs     # the company's r
 node demo/agent-purchase/checks/check-agent-trials.mjs         # the wallet trials and a "Reject" in the middle of a purchase
 node demo/agent-purchase/checks/check-agent-regular-account.mjs  # the regular account as the payer of Path 2 (--payer regular)
 node demo/agent-purchase/checks/check-agent-operations.mjs       # Path 1 under the Operations extension: the declaration, and the approval on the repeated request
+node demo/agent-purchase/checks/check-agent-cut-broadcast.mjs    # --trial-cut-broadcast: the cut against servers on 127.0.0.1, the run's wait and its verdicts
 ```
 
-`npm test` runs all seven offline in the runner's "repo" group. None of
+`npm test` runs all nine offline in the runner's "repo" group. None of
 them loads Anthropic's software kit or sends anything to Anthropic, none
 loads the WalletConnect library or opens a connection, and none signs with
 a key other than one it makes itself (the settlement check makes a random
 key for each run and writes it to a temporary file outside the
-repository, and so does the regular-account check).
+repository, and so do the regular-account and cut-broadcast checks). The
+cut-broadcast check also starts small servers of its own on 127.0.0.1 and
+reaches nothing else.
 
 ## The folder
 
@@ -162,7 +165,7 @@ stand-ins/              the stand-in chain, wallet, settlement submitter, model 
                         wallet only), and world.mjs, which puts them together with a shop
 trials/                 the trials of phase 32, each loaded only with its option:
                         wallet-trial.mjs (--wallet-trial) and cut-broadcast.mjs (--trial-cut-broadcast)
-checks/                 the eight check scripts and their small harness
+checks/                 the nine check scripts and their small harness
 ```
 
 ## The shop
@@ -1127,6 +1130,7 @@ bytes read are overwritten. Only the address derived from it is shown.
 | `--company-address <address>` | the company's account; the key must belong to it (required with `--settle`) |
 | `--fee-cap <test ETH>` | the most the worst-case fee of one settlement may be: 0.002 by default, at most 0.01 |
 | `--max-settlements 1` or `2` | how many settlements the run may send: 2 by default (a run makes at most two Path 2 purchases) |
+| `--trial-cut-broadcast` | with `--path 2` only: the trial of a lost answer. The settlement is really sent, the connection is closed when the node begins to answer, unread, and the run then looks for the transaction by its hash; see "The failure paths with a real node" |
 
 Step by step, from the repository root:
 
@@ -1159,8 +1163,9 @@ Step by step, from the repository root:
    promptly.** The time limit of Path 2's authorisation runs from the
    moment Scout asks, not from the moment the card appears.
 5. Path 2: the phone shows the "Sign typed data" sheet with the ERC-3009
-   card; tap "Sign". Then, in order: `[shop]` lines (verified, trial run
-   passed, submitting), a `[company]` line "Signed settlement transaction
+   card; tap "Sign". Then, in order: `[shop]` lines (verified; "The trial
+   run passed; handing the settlement to the company's submitter."), a
+   `[company]` line "Signed settlement transaction
    <hash> from <account>: nonce …, gas limit … (the node's estimate … plus
    25%), at most … wei per gas, so at most … test ETH in fees. Handing it to
    the node at <host>.", then the shop's wait for inclusion (up to about 60
@@ -1201,15 +1206,19 @@ second settlement while the first is still being sent or not yet included.
 | The window ran out before the authorisation was handed in | the shop's expiry refusal, as before; nothing is signed |
 | The node answers the broadcast with an error (a JSON-RPC error, or an HTTP status from 400 to 499), and then, asked for the transaction by its hash three times, two seconds apart, says each time that it does not know it | first a `[company]` line that the node answered with an error and is being asked for the transaction by its hash; then `The node at <host> refused the company's settlement transaction <hash>: …. Asked for it by its hash 3 times, the node said each time that it does not know it. It is not sent again.`; the order is refused |
 | The node answers the broadcast with an error, but then reports that it has the transaction, or the question by hash fails or cannot be read | `The node at <host> answered the company's settlement transaction <hash> with an error (…), but then reported that it has the transaction (or why the question failed), so whether the network received it is unknown. The submitter does not sign or send anything again in this run; the shop looks for this transaction by its hash.` Then as in the next row |
-| The broadcast's outcome is unknown (no answer within 60 seconds, a dropped connection, a server error) | `The company's settlement transaction <hash> was handed to the node, but …, so whether the network received it is unknown. The submitter does not sign or send anything again in this run; the shop looks for this transaction by its hash.` If the shop finds it, the purchase completes; if not, the order stays open and the run says to look the hash up on Ethereum Sepolia. Nothing is ever sent twice |
+| The broadcast's outcome is unknown (no answer within 60 seconds, a dropped connection, a server error) | `The company's settlement transaction <hash> was handed to the node, but …, so whether the network received it is unknown. The submitter does not sign or send anything again in this run; the shop looks for this transaction by its hash.` If the shop finds it, the purchase completes; if not, the order stays open and the run says to look the hash up on Ethereum Sepolia (only with `--trial-cut-broadcast` does the run keep looking after Scout stops; see "The failure paths with a real node"). Nothing is ever sent twice |
 | The transaction is not included while the shop waits (about 60 seconds) | `The settlement <hash> was submitted but not included while the shop waited; the order stays open until it is.` |
 | It is included but failed | `The settlement transaction <hash> reverted; no payment was taken.` The fee for the gas used is still paid |
 | The receipt does not show the payment | `The settlement transaction <hash> did not pay … from the buyer to the company as the shop requires: …` with the reason |
 
 ### The failure paths with a real node
 
-Item 2 of phase 32. None of these has been run with the real wallet or a
-real node yet; each has offline checks on the stand-ins.
+Item 2 of phase 32. Each has offline checks on the stand-ins. On the device
+pass of 2026-12-20 (docs/phases/phase-32.md, p32-1e) a "Reject" at each of
+the three points and the one-wei fee cap were seen with the real wallet and a
+public node, and the first version of the lost-answer trial lost the request
+instead of the answer (below); the repaired trial has not yet been run
+against a real node.
 
 **The user taps "Reject" in the middle of a purchase.** Nothing special is
 needed: start an ordinary run with the real wallet and tap "Reject" on a
@@ -1240,33 +1249,89 @@ USDC moves and no test ETH is spent. No code was changed for this.
 **A lost answer: `--trial-cut-broadcast`.** With `--settle` and `--path 2`
 only (refused otherwise, and refused with `--wallet-trial`), the company's
 signed settlement transaction **is really sent** to the node, and the
-connection is closed as soon as the request's last bytes have been handed
-to this Mac's operating system, without reading any answer. The submitter
-then takes its "outcome unknown" path: it signs and sends nothing more in
-this run, and the shop looks for the transaction by its hash (about 60
-seconds).
+connection is closed as soon as the node **begins to answer**: when the
+status line and the headers of its answer have arrived (Node's `response`
+event). The answer itself is never read: not its status, not a header, not
+a byte of its body. The submitter then takes its "outcome unknown" path:
+it signs and sends nothing more in this run. Whether the network took the
+transaction is then learned only by looking for its hash.
 
 ```
 node demo/agent-purchase/run.mjs --wallet walletconnect --path 2 --node-url-file <file> \
-  --token <address> --payee <address> --wc-project-id app \
+  --token <address> --payee <address> --wc-project-id app --account <the user's smart account> \
   --settle --company-key-file <file> --company-address <address> --trial-cut-broadcast
 ```
 
-What it can honestly guarantee: the program never reads the node's answer,
-and sends the transaction once (there is no retry of any kind). What it
-cannot: that the bytes reached the node (the operating system may still be
-sending them when the connection closes), or what the node, or a
-provider's proxy in front of it, does with a request whose connection
-closed before it answered (it may pass the transaction on or drop it). So
-the transaction may be included or not, which is exactly what the "outcome
-unknown" path is for. The run ends with "The trial of a lost broadcast
-answer went as it should: …" and exit code 0 when exactly one transaction
-was signed and handed over and the outcome was taken as unknown; the
-sentence then says whether the shop found the transaction (the purchase
-completed) or the order stays open, in which case look the printed hash up
-on Ethereum Sepolia. Its file, trials/cut-broadcast.mjs, is loaded only
-with the option, and not in a dry run. (checks/check-agent-settlement.mjs,
-with a server on 127.0.0.1 and stand-ins.)
+**Why it waits for the beginning of the answer (slice p32-1f).** The first
+version of the trial (slice p32-1) closed the connection as soon as the
+request's last bytes had been handed to this Mac's operating system. On the
+device pass of 2026-12-20, against a public Ethereum Sepolia node behind a
+provider's front end, the transaction it sent that way reached no node:
+neither of two public nodes knew it afterwards, the company's nonce did not
+move and no test USDC moved. The trial lost the request, not the answer. A
+connection closed that early can be dropped before anything acts on the
+request; that is the reading of the cause, not a measurement (the run cannot
+tell "never received" from "received and dropped"). The submitter's
+lost-answer path did work: it signed once and sent nothing again.
+
+**What the cut proves, and what it does not.** When the answer has begun,
+the server at the node's address (the node itself, or a provider's front end
+before it) has answered this request, so the request reached it. Whether the
+node accepted the transaction and passed it on is not known: the answer that
+would say so is not read, and whether a provider's front end waits for the
+node before it begins to answer is not known either. trials/cut-broadcast.mjs
+gives the lines of Node's own source it relies on.
+
+**The ways a broadcast can end, and what each means.** The trial tells
+them apart and says which one happened in the shop's line about the
+settlement:
+
+| How it ended | What is known | What the submitter does |
+|---|---|---|
+| "answer began": the request was handed over whole, then the node began to answer | the request reached the server at the node's address; the answer was not read | outcome unknown: signs nothing more; the shop looks for the hash |
+| "answered before the request was handed over" | something answered before the whole request was handed over | outcome unknown, as above |
+| "no answer in time": the request was handed over whole, no answer began within 60 seconds | the node may have acted on it | outcome unknown, as above |
+| "closed without an answer": the request was handed over whole, then the connection ended | the node may have acted on it | outcome unknown, as above |
+| "cut while sending": the connection was made, but ended before the whole request was handed over (also a failed TLS handshake) | part or all of the request may have left this Mac | outcome unknown, as above |
+| "not sent": the connection could never be made | no byte of the request left this Mac | the order is refused ("The company's settlement transaction <hash> was signed but never left this Mac: …"); the submitter signs and sends nothing more in this run; the authorisation was not used |
+
+**How long the run looks, and how an order ends.** The shop first looks for
+the transaction by its hash for about 60 seconds, inside Scout's hand-in. If
+it finds it there, Scout completes the purchase as usual. If not, Scout is
+told the shop could not take it yet and (with the scripted brain) stops; the
+shop does not close. The run then keeps looking for the transaction by its
+hash, through the shop's own lookup, once every 5 seconds, until the shop
+finds it or until 60 seconds after the authorisation's window closes (its
+validBefore), at most 121 lookups (enough for the longest window a run
+allows, 540 seconds, plus the margin). Nothing is signed or sent while it
+looks. It prints `[trial] Scout has stopped, but the shop's order <id> still
+waits for the settlement transaction <hash>. …` and then one of:
+
+- `[trial] Found after <n> question(s) by its hash: the settlement transaction <hash> was included in block <block>, and the shop paid order <id> (receipt rcpt_<id>).`
+- `[trial] Found after <n> question(s) by its hash, but the shop did not pay order <id>: <the shop's reason, for example a reverted transaction>`
+- `[trial] Not found: the shop did not find the settlement transaction <hash> after <n> question(s) by its hash, the last at <time>, after the authorisation's window closed at <time>. The token refuses the authorisation from then on: a transaction included now fails at the token and still costs the company its fee, so order <id> can no longer be paid.`
+- `[trial] Not found yet: the run used up its questions (or was interrupted) after …, before the authorisation's window closes at <time>. The transaction may still be included: look its hash up on Ethereum Sepolia. It is never sent again.`
+
+The 60-second margin allows for a block made just before the window closed
+that reaches the node a little later, and for a difference between this
+Mac's clock and the chain's. The token requires the time of the block to be
+before validBefore (the engine reads this in the token's source;
+packages/chains-evm/src/agent-payments/x402-exact.ts, verifyX402Payment's
+comment), so a transaction included after the window closed cannot pay.
+
+**The verdict.** The run ends with one sentence:
+
+- `The trial of a lost broadcast answer went as it should: the company's submitter signed one transaction, <hash>, and broadcast it once; the broadcast ended so: <how>. The submitter took its "outcome unknown" path and signed and sent nothing more. Whether the network had taken the transaction could then be learned only by looking for its hash, and the shop found it included in block <block> and paid order <id> (receipt rcpt_<id>).` Exit code 0. This is the only success: one transaction signed and broadcast once, an unknown outcome, nothing signed again, and the order paid.
+- `The trial of a lost broadcast answer did not show all it is for. The submitter's lost-answer path went as it should: … , and the transaction was not found (…, after the authorisation's window closed at <time>). So a transaction included after its answer was lost was not shown. Order <id> can no longer be paid.` Exit code 1. The same with "was not found while the run looked (…, before the authorisation's window closes at <time>) … It may still be included: look the hash up on Ethereum Sepolia." when the run stopped looking before the window closed, and with "The shop found the transaction, but refused order <id>: …" when it was found but did not pay.
+- `The trial of a lost broadcast answer did not run: the company's submitter signed one transaction, <hash>, but no byte of it left this Mac (…). Nothing was sent to the node, nothing was signed again, and the shop refused the order; the authorisation was not used.` Exit code 1.
+- `The trial of a lost broadcast answer did not go as it should: …` with what happened (more than one transaction or broadcast, or an answer that was read), exit code 1; or `… did not run: the company's submitter signed no transaction in this run …` when nothing was signed (for example the fee cap refused it).
+
+Its file, trials/cut-broadcast.mjs, is loaded only with the option, and not
+in a dry run. **The repaired trial has not yet been run against a real
+node**: everything above has run only against servers on 127.0.0.1 and the
+stand-ins (checks/check-agent-cut-broadcast.mjs and
+checks/check-agent-settlement.mjs). A run without the option is unchanged:
+its order stays open when Scout stops and the run says to look the hash up.
 
 ### What the library keeps and contacts
 
@@ -1317,12 +1382,11 @@ was not tried). Or that a model uses the tools well: a real model has made
 fifteen runs on stand-ins and two with the real wallet, all correct, which
 measures nothing about how often it goes wrong (see "The three brains");
 the planted texts of the mischievous shop are plain and marked as tests,
-and a skilful hostile text has not been tried. Nor that the wallet trials
-show on the phone what their banners say: every case, the "Reject" in the
-middle of a purchase, the one-wei fee cap and `--trial-cut-broadcast` have
-run only on the stand-ins, with the app's warnings read by the app's own
-functions in a check; none has been seen on a device or run against a real
-node. Nor that the regular account can pay (`--payer regular`): it has run
+and a skilful hostile text has not been tried. Nor, beyond the device pass of 2026-12-20 (docs/phases/phase-32.md,
+p32-1e, which saw the sixteen wallet trials, a "Reject" at each point and the
+one-wei fee cap with the real wallet), that the repaired
+`--trial-cut-broadcast` shows a transaction included after its answer was
+lost: it has run only against servers on 127.0.0.1 and the stand-ins. Nor that the regular account can pay (`--payer regular`): it has run
 only on the stand-ins, with a stand-in token that applies the real token's
 rules for a 65-byte signature as they were read and simulated on
 2026-12-20; it has not been seen on a device, the app's real signature has

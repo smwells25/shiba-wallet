@@ -228,5 +228,10 @@ export const REPO_SCRIPTS = {
   // Poppy-Extensions, and the approval on the same request repeated), with
   // every negative control on the stand-ins; no network.
   'demo/agent-purchase/checks/check-agent-operations.mjs': { kind: 'offline', summary: 'counts' },
+  // Phase 32, slice p32-1f: the trial of a lost broadcast answer
+  // (--trial-cut-broadcast) cuts the connection when the node begins to
+  // answer, tells apart how a broadcast ended, and the run keeps looking for
+  // the transaction by its hash; servers on 127.0.0.1 only, no other network.
+  'demo/agent-purchase/checks/check-agent-cut-broadcast.mjs': { kind: 'offline', summary: 'counts' },
   // demo:agent-purchase end
 };

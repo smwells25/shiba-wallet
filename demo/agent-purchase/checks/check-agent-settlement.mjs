@@ -30,12 +30,14 @@
 //  - Every rule of the key file, in a child process, with the generated key
 //    searched for in all of its output; the expected address; the published
 //    test keys.
-//  - Item 2 of phase 32 (slice p32-1): a fee cap of one wei refuses the
-//    settlement before anything is signed; the trial of a lost answer
-//    (--trial-cut-broadcast) sends the broadcast once through its own
-//    function, never reads an answer, and takes the "outcome unknown" path,
-//    with that function against a server on 127.0.0.1 and stand-ins of it;
-//    its options and its banner.
+//  - Item 2 of phase 32 (slices p32-1 and p32-1f): a fee cap of one wei
+//    refuses the settlement before anything is signed; the trial of a lost
+//    answer (--trial-cut-broadcast) sends the broadcast once through its own
+//    function, never reads an answer, and takes the "outcome unknown" path
+//    (or, when nothing left this Mac, the "not sent" path), with that
+//    function against a server on 127.0.0.1 and stand-ins of it; its options
+//    and its banner. The full checks of the cut, the run's wait and the
+//    verdicts are in check-agent-cut-broadcast.mjs.
 //  - The node connection's method list; only the submitter loads it; a run
 //    without --settle loads no file of the submitter; the stand-in runs cannot
 //    settle for real; the dry run; Path 2's time limit option.
@@ -89,7 +91,7 @@ import { labelAddress } from '../stand-ins/chain.mjs';
 import { createStandInSendingNode } from '../stand-ins/sending-node.mjs';
 import { createStandInWalletConnectClient } from '../stand-ins/walletconnect-client.mjs';
 import { STAND_IN_PAYEE, createStandInWorld, manualClock } from '../stand-ins/world.mjs';
-import { CUT_BROADCAST_OPTION, sendThenCut } from '../trials/cut-broadcast.mjs';
+import { CUT_BROADCAST_OPTION, CUT_OUTCOMES, sendThenCut } from '../trials/cut-broadcast.mjs';
 import { cutBroadcastVerdict, runWithWalletConnect } from '../walletconnect-run.mjs';
 import { authorizationHeaders, createCounter, http, startOrder } from './harness.mjs';
 
@@ -990,8 +992,13 @@ try {
     const submitterImporters = program.filter((f) => importsFile(fs.readFileSync(f, 'utf8'), 'settlement-submitter.mjs')).map((f) => path.relative(FOLDER, f));
     check('only run.mjs imports the submitter\'s file (shop.mjs, walletconnect-run.mjs and the stand-ins do not)', same(submitterImporters, ['run.mjs']), submitterImporters.join(', '));
     const checkImporters = files.filter((f) => f.includes(`${path.sep}checks${path.sep}`) && importsFile(fs.readFileSync(f, 'utf8'), 'settlement-submitter.mjs')).map((f) => path.basename(f));
-    // check-agent-regular-account.mjs (phase 32, slice p32-3b) settles a regular account's signature with the same submitter.
-    check('  of the checks, only this one and the regular-account checks import it', same([...checkImporters].sort(), ['check-agent-regular-account.mjs', 'check-agent-settlement.mjs']), checkImporters.join(', '));
+    // check-agent-regular-account.mjs (phase 32, slice p32-3b) settles a regular account's signature with the same
+    // submitter, and check-agent-cut-broadcast.mjs (slice p32-1f) runs it with the real cut of the trial of a lost answer.
+    check(
+      '  of the checks, only this one, the regular-account checks and the cut-broadcast checks import it',
+      same([...checkImporters].sort(), ['check-agent-cut-broadcast.mjs', 'check-agent-regular-account.mjs', 'check-agent-settlement.mjs']),
+      checkImporters.join(', '),
+    );
     const submitterSource = fs.readFileSync(path.join(FOLDER, 'shop', 'settlement-submitter.mjs'), 'utf8');
     check('  the submitter loads its connection with a dynamic import, inside createSettlementSubmitter, after the key file is checked', submitterSource.indexOf("await import('./sepolia-sending-node.mjs')") > submitterSource.indexOf('const key = checkCompanyKeyFile(keyFile') && !/^import[^;]*sepolia-sending-node/m.test(submitterSource));
     check('  the submitter prints nothing itself (it tells its caller through onEvent and its errors)', !/console\./.test(submitterSource));
@@ -1106,10 +1113,13 @@ try {
         holder.w = w;
         return Object.assign(w, { cutCalls: calls });
       };
+      // What the real function answers when the node began to answer (trials/cut-broadcast.mjs); the stand-ins
+      // below answer the same shape with a reason of their own, so that the sentence's path can be followed.
+      const BEGAN = { outcome: CUT_OUTCOMES.ANSWER_BEGAN, connected: true, handedOver: true, answerBegan: true, reason: 'the stand-in cut began to be answered' };
       const forward = async (w, url, body) => {
         // Hands the request to the stand-in node and drops its answer unread.
         await w.node.fetchImpl(url, { method: 'POST', body });
-        return { handedOver: true };
+        return BEGAN;
       };
       {
         const w = await cutWorld(forward);
@@ -1125,8 +1135,8 @@ try {
           w.node.raws.length === 1 &&
             w.submitter.transactions.length === 1 &&
             w.submitter.transactions[0].outcome === 'unknown' &&
-            same(w.submitter.broadcastTrial, { handedOver: true, reason: null }) &&
-            order?.history.some((h) => h.text.includes(`The company's settlement transaction ${hash} was handed to the node, but the trial ${CUT_BROADCAST_OPTION} closed the connection to the node at sepolia.node.stand-in.invalid as soon as the request's last bytes had been handed to this Mac's operating system, without reading any answer, so whether the network received it is unknown.`)) &&
+            same(w.submitter.broadcastTrial, { outcome: CUT_OUTCOMES.ANSWER_BEGAN, reason: BEGAN.reason }) &&
+            order?.history.some((h) => h.text.includes(`The company's settlement transaction ${hash} was signed, and the trial ${CUT_BROADCAST_OPTION} ended its broadcast to the node at sepolia.node.stand-in.invalid so: ${BEGAN.reason}. So whether the network received it is unknown, and is learned only by looking for its hash.`)) &&
             completed &&
             order.state === 'receipt issued',
           JSON.stringify(order?.history.map((h) => h.text)),
@@ -1136,10 +1146,14 @@ try {
         check('  a further settlement in this run is refused without signing', later?.settlementOutcome === 'refused' && /is unknown, so this run signs and sends nothing more/.test(later.message) && w.cutCalls.length === 1 && w.node.raws.length === 1, later?.message);
         check('  the node\'s address and its key part appear in none of the order\'s text', !JSON.stringify(order).includes('StandInKey') && !JSON.stringify(order).includes('/v3/'));
         const verdict = cutBroadcastVerdict(w.submitter, { result: completed ? 'completed' : 'refused', order: order.order_id }, w.shop);
-        check('  the verdict: as it should, the shop found the transaction', verdict.asItShould && verdict.sentence.includes(`signed one transaction, ${hash}, handed it to the node once`) && verdict.sentence.endsWith('The shop then found the transaction by its hash, and the purchase completed: the node had received it.'), verdict.sentence);
+        check(
+          '  the verdict: as it should, the shop found the transaction and paid the order, with its block and receipt',
+          verdict.asItShould && verdict.sentence.includes(`signed one transaction, ${hash}, and broadcast it once; the broadcast ended so: ${BEGAN.reason}.`) && /, and the shop found it included in block \d+ and paid order ord_0001 \(receipt rcpt_ord_0001\)\.$/.test(verdict.sentence),
+          verdict.sentence,
+        );
       }
       {
-        const w = await cutWorld(async () => ({ handedOver: true }));
+        const w = await cutWorld(async () => BEGAN);
         const { order, completed } = await buyByPath2(w);
         check(
           'a broadcast that never reached the node: the outcome is unknown, the order stays open ("settling"), nothing is sent again',
@@ -1147,32 +1161,62 @@ try {
           `${order?.state}`,
         );
         const verdict = cutBroadcastVerdict(w.submitter, { result: 'refused', order: order.order_id }, w.shop);
-        check('  the verdict: as it should, and the order stays open; it says the hash is to be looked up', verdict.asItShould && verdict.sentence.endsWith('The shop did not find the transaction while it waited, and the order stays open. Whether the node received it is not known; look the hash up on Ethereum Sepolia.'), verdict.sentence);
+        check(
+          '  the verdict: NOT as it should; the submitter\'s path went as it should, the transaction was not found, and the hash is to be looked up',
+          !verdict.asItShould &&
+            verdict.sentence.startsWith("The trial of a lost broadcast answer did not show all it is for. The submitter's lost-answer path went as it should:") &&
+            verdict.sentence.endsWith('and the transaction was not found while the run looked. So a transaction included after its answer was lost was not shown. It may still be included: look the hash up on Ethereum Sepolia.'),
+          verdict.sentence,
+        );
       }
       {
-        const w = await cutWorld(async () => {
-          const error = new Error('connect ECONNREFUSED https://sepolia.node.stand-in.invalid/v3/StandInKeyStandInKey');
-          error.trialReason = 'the connection failed';
-          throw error;
-        });
+        const NOT_SENT = { outcome: CUT_OUTCOMES.NOT_SENT, connected: false, handedOver: false, answerBegan: false, reason: 'the connection to the node could not be made, so no byte of the request left this Mac' };
+        const w = await cutWorld(async () => NOT_SENT);
         const { order } = await buyByPath2(w);
+        const hash = w.submitter.transactions[0]?.hash;
         check(
-          'a connection that failed before the request was handed over: still "outcome unknown" (nothing more is sent), with the trial\'s fixed reason and not the platform\'s text',
-          w.submitter.transactions[0]?.outcome === 'unknown' &&
-            same(w.submitter.broadcastTrial, { handedOver: false, reason: 'the connection failed' }) &&
-            order?.history.some((h) => h.text.includes("saw the connection to the node at sepolia.node.stand-in.invalid end before the request's last bytes were handed to this Mac's operating system (the connection failed)")) &&
+          'a connection that could not be made: "not sent" (not an unknown outcome); the order is refused with the trial\'s fixed reason; nothing reached the node',
+          w.submitter.transactions.length === 1 &&
+            w.submitter.transactions[0].outcome === 'not sent' &&
+            same(w.submitter.broadcastTrial, { outcome: CUT_OUTCOMES.NOT_SENT, reason: NOT_SENT.reason }) &&
+            order?.state === 'refused' &&
+            order.reason ===
+              `The company's settlement transaction ${hash} was signed but never left this Mac: the trial ${CUT_BROADCAST_OPTION} could not hand it to the node at sepolia.node.stand-in.invalid (${NOT_SENT.reason}). ` +
+                'It is not sent again, and the submitter signs and sends nothing more in this run; the authorisation was not used.' &&
+            w.node.raws.length === 0 &&
             !JSON.stringify(order).includes('StandInKey'),
           JSON.stringify(order?.history.map((h) => h.text)),
         );
+        const later = await submitError(w.submitter, await signedCall(w, 72));
+        check('  a further settlement in this run is refused without signing', later?.settlementOutcome === 'refused' && /was signed but could not be sent, so this run signs and sends nothing more/.test(later.message) && w.submitter.transactions.length === 1 && w.cutCalls.length === 1, later?.message);
         const verdict = cutBroadcastVerdict(w.submitter, { result: 'refused', order: order.order_id }, w.shop);
-        check('  the verdict: not as it should, with the reason', !verdict.asItShould && verdict.sentence.includes('the connection to the node failed before the request\'s last bytes were handed over (the connection failed)'), verdict.sentence);
+        check('  the verdict: the trial did not run, with the reason', !verdict.asItShould && verdict.sentence.startsWith(`The trial of a lost broadcast answer did not run: the company's submitter signed one transaction, ${hash}, but no byte of it left this Mac (${NOT_SENT.reason}).`), verdict.sentence);
       }
       {
         const w = await cutWorld(async () => {
-          throw new Error('no reason of the trial\'s own');
+          throw new Error('connect ECONNREFUSED https://sepolia.node.stand-in.invalid/v3/StandInKeyStandInKey');
+        });
+        const { order } = await buyByPath2(w);
+        check(
+          '  a function that throws (it never should): taken as an unknown outcome with a fixed sentence, never the error\'s text',
+          w.submitter.transactions[0]?.outcome === 'unknown' &&
+            same(w.submitter.broadcastTrial, { outcome: 'not told', reason: "the trial's function did not say how the broadcast ended, so whether anything was sent is not known" }) &&
+            !JSON.stringify(order).includes('StandInKey'),
+          JSON.stringify(w.submitter.broadcastTrial),
+        );
+      }
+      {
+        // The answer of the first version of the function (slice p32-1), { handedOver: true }, names no outcome.
+        const w = await cutWorld(async (cw, url, body) => {
+          await cw.node.fetchImpl(url, { method: 'POST', body });
+          return { handedOver: true };
         });
         await buyByPath2(w);
-        check('  an error without the trial\'s reason is reported as "the connection failed"', same(w.submitter.broadcastTrial, { handedOver: false, reason: 'the connection failed' }));
+        check(
+          '  an answer that names none of the known outcomes (the first version\'s { handedOver: true }): taken as an unknown outcome, "not told"',
+          w.submitter.transactions[0]?.outcome === 'unknown' && w.submitter.broadcastTrial?.outcome === 'not told',
+          JSON.stringify(w.submitter.broadcastTrial),
+        );
       }
       {
         let thrown = null;
@@ -1186,9 +1230,9 @@ try {
         check('  without the option, the submitter reports no trial (broadcastTrial is null)', plain.submitter.broadcastTrial === null);
         const none = cutBroadcastVerdict({ transactions: [], methodsSent: [], broadcastTrial: null }, null, null);
         check('  the verdict when nothing was signed: the trial did not run', !none.asItShould && none.sentence.startsWith('The trial of a lost broadcast answer did not run'));
-        const twice = cutBroadcastVerdict({ transactions: [{ hash: '0xab', outcome: 'unknown' }], methodsSent: ['eth_sendRawTransaction', 'eth_sendRawTransaction'], broadcastTrial: { handedOver: true, reason: null } }, null, null);
+        const twice = cutBroadcastVerdict({ transactions: [{ hash: '0xab', outcome: 'unknown' }], methodsSent: ['eth_sendRawTransaction', 'eth_sendRawTransaction'], broadcastTrial: { outcome: 'answer began', reason: 'r' } }, null, null);
         check('  the verdict when the broadcast went twice: not as it should', !twice.asItShould && twice.sentence.includes('2 broadcast(s)'));
-        const accepted = cutBroadcastVerdict({ transactions: [{ hash: '0xab', outcome: 'accepted by the node' }], methodsSent: ['eth_sendRawTransaction'], broadcastTrial: { handedOver: true, reason: null } }, null, null);
+        const accepted = cutBroadcastVerdict({ transactions: [{ hash: '0xab', outcome: 'accepted by the node' }], methodsSent: ['eth_sendRawTransaction'], broadcastTrial: { outcome: 'answer began', reason: 'r' } }, null, null);
         check('  the verdict when an answer was read (accepted by the node): not as it should', !accepted.asItShould);
       }
 
@@ -1226,13 +1270,13 @@ try {
               fetchImpl: node.fetchImpl,
               cutBroadcast: async (url, body) => {
                 await node.fetchImpl(url, { method: 'POST', body });
-                return { handedOver: true };
+                return { outcome: CUT_OUTCOMES.ANSWER_BEGAN, reason: 'the stand-in cut began to be answered' };
               },
             }),
         });
         check(
           'through the WalletConnect seam: Path 2 completes after the lost answer, the run prints the verdict and exits 0',
-          done.exitCode === 0 && node.raws.length === 1 && lines.some((l) => l.startsWith('The trial of a lost broadcast answer went as it should:') && l.endsWith('the node had received it.')),
+          done.exitCode === 0 && node.raws.length === 1 && lines.some((l) => l.startsWith('The trial of a lost broadcast answer went as it should:') && / and paid order ord_0001 \(receipt rcpt_ord_0001\)\.$/.test(l)),
           lines.slice(-12).join('\n'),
         );
         check('  the key appears in none of the lines', !leaksKey(lines.join('\n')));
@@ -1255,14 +1299,11 @@ try {
         const port = server.address().port;
         const url = `http://127.0.0.1:${port}/v3/StandInKeyStandInKey`;
         const body = JSON.stringify({ jsonrpc: '2.0', id: 9, method: 'eth_sendRawTransaction', params: ['0x02' + 'ab'.repeat(150)] });
-        const started = Date.now();
-        const first = await sendThenCut(url, body, { timeoutMs: 5000 });
-        const tookMs = Date.now() - started;
-        for (let i = 0; i < 50 && received.length < 1; i += 1) await sleep(20);
+        const first = await sendThenCut(url, body, { timeoutMs: 400 });
         check(
-          'sendThenCut against a server that never answers: it resolves at once (handed over) without waiting for an answer',
-          same(first, { handedOver: true }) && tookMs < 2000,
-          `${tookMs} ms`,
+          'sendThenCut against a server that never answers: after its time limit, "no answer in time" (an unknown outcome), the request handed over whole',
+          first.outcome === CUT_OUTCOMES.NO_ANSWER_IN_TIME && first.connected && first.handedOver && !first.answerBegan && /did not begin to answer within 0 seconds/.test(first.reason),
+          JSON.stringify(first),
         );
         check(
           '  the server received the request once, whole: POST, the path, JSON, the exact body',
@@ -1271,34 +1312,22 @@ try {
         );
         answerMode = 'answer';
         const second = await sendThenCut(url, body, { timeoutMs: 5000 });
-        for (let i = 0; i < 50 && received.length < 2; i += 1) await sleep(20);
-        check('  against a server that answers: also handed over, once more, with nothing read', same(second, { handedOver: true }) && received.length === 2);
+        check('  against a server that answers: "answer began", once more, with nothing of the answer in what it returns', second.outcome === CUT_OUTCOMES.ANSWER_BEGAN && received.length === 2 && same(Object.keys(second).sort(), ['answerBegan', 'connected', 'handedOver', 'outcome', 'reason']), JSON.stringify(second));
         await new Promise((resolve) => server.close(resolve));
         server.closeAllConnections?.();
-        let refused = null;
-        try {
-          await sendThenCut(url, body, { timeoutMs: 5000 });
-        } catch (error) {
-          refused = error;
-        }
+        const refused = await sendThenCut(url, body, { timeoutMs: 5000 });
         check(
-          'against a closed port: it rejects with the fixed reason "the connection failed", and the reason does not repeat the address',
-          refused?.trialReason === 'the connection failed' && !String(refused?.trialReason).includes('StandInKey') && received.length === 2,
-          String(refused?.trialReason),
+          'against a closed port: "not sent" with a fixed reason that does not repeat the address',
+          refused.outcome === CUT_OUTCOMES.NOT_SENT && !refused.connected && refused.reason === 'the connection to the node could not be made, so no byte of the request left this Mac' && received.length === 2,
+          JSON.stringify(refused),
         );
         const reasons = [];
-        for (const bad of ['ftp://127.0.0.1/', 'not an address']) {
-          try {
-            await sendThenCut(bad, body);
-          } catch (error) {
-            reasons.push(error.trialReason);
-          }
-        }
-        check('  an address that is not http or https, or not one at all: refused with a fixed reason, nothing sent', same(reasons, ['the node address is neither http nor https', 'the node address is not a URL']));
+        for (const bad of ['ftp://127.0.0.1/', 'not an address']) reasons.push((await sendThenCut(bad, body)).reason);
+        check('  an address that is not http or https, or not one at all: "not sent" with a fixed reason', same(reasons, ['the node address is neither http nor https, so nothing was sent', 'the node address is not a URL, so nothing was sent']));
         const cutSource = fs.readFileSync(path.join(FOLDER, 'trials', 'cut-broadcast.mjs'), 'utf8');
         check(
-          '  the function has no retry: it calls request() once and end() once, and closes the request on every way out',
-          cutSource.split('library.request(').length === 2 && cutSource.split('request.end(').length === 2 && /request\.on\('response', \(response\) => response\.destroy\(\)\)/.test(cutSource) && cutSource.includes('request.destroy();'),
+          '  the function has no retry: it calls request() once and end() once, its \'response\' handler takes no argument (nothing of the answer is read), and it closes the request on every way out',
+          cutSource.split('library.request(').length === 2 && cutSource.split('request.end(').length === 2 && cutSource.split("request.on('response', () => {").length === 2 && cutSource.split(".on('response'").length === 2 && cutSource.includes('request?.destroy();'),
         );
       }
 
@@ -1338,11 +1367,14 @@ try {
         }
         const dry = runCli([...base('2'), ...settleArgs, CUT_BROADCAST_OPTION, '--fee-cap', '0.000000000000000001', '--dry-run']);
         check(
-          'a dry run with the option: the banner says the transaction IS REALLY SENT, the connection is closed unread, and what is NOT KNOWN; the file is not loaded in a dry run',
+          'a dry run with the option: the banner says the transaction IS REALLY SENT, the connection is closed when the node begins to answer, unread, what is NOT KNOWN and how long the run looks; the file is not loaded in a dry run',
           dry.status === 0 &&
             dry.stdout.includes(`  - THIS RUN IS A TRIAL OF A LOST ANSWER (${CUT_BROADCAST_OPTION}). The company's signed settlement transaction IS REALLY SENT to the node at sepolia.node.stand-in.invalid,`) &&
-            dry.stdout.includes("    and the connection is closed as soon as the request's last bytes are handed to this Mac's operating system, without reading any answer.") &&
+            dry.stdout.includes('    and the connection is closed as soon as the node BEGINS TO ANSWER (the status line and headers of its answer arrive), without reading the answer.') &&
             dry.stdout.includes('is NOT KNOWN') &&
+            dry.stdout.includes('    Whether the network took the transaction is learned only by looking for its hash') &&
+            dry.stdout.includes("the run keeps looking, once every 5 seconds, until it is found or until 60 seconds after the authorisation's window closes") &&
+            dry.stdout.includes('(at most 121 lookups).') &&
             dry.stdout.includes('at most 0.000000000000000001 test ETH per settlement') &&
             !dry.stdout.includes('StandInKey') &&
             !cutLoaded(dry) &&

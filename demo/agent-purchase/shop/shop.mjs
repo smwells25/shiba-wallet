@@ -80,6 +80,7 @@ import {
   decodeAuthorizationState,
   decodeUint256,
   decodeX402Header,
+  decodeX402SettlementCall,
   domainSeparator,
   encodeX402Header,
   encodeX402SettlementResponse,
@@ -397,6 +398,7 @@ export async function createShop({
       approvalBlock: null,
       approvalAnswer: null,
       transaction: null,
+      settledBlock: null,
       paidAt: null,
       receipt: null,
       busy: false,
@@ -534,8 +536,9 @@ export async function createShop({
     }
     order.paidAt = clock();
     order.state = 'paid';
+    order.settledBlock = BigInt(raw.blockNumber);
     order.receipt = makeReceipt(order);
-    event(order, `Paid: the settlement ${order.transaction} was included in block ${BigInt(raw.blockNumber)}. Receipt ${order.receipt.receipt_id} is ready.`);
+    event(order, `Paid: the settlement ${order.transaction} was included in block ${order.settledBlock}. Receipt ${order.receipt.receipt_id} is ready.`);
   }
 
   /**
@@ -598,7 +601,7 @@ export async function createShop({
     order.account = verification.payer;
     order.settlementCall = plan.call;
     order.state = 'settling';
-    event(order, `Authorisation from ${order.account} ${payerKindWords(verification.payerKind)}: ${verification.detail} The trial run passed; submitting the transfer.`);
+    event(order, `Authorisation from ${order.account} ${payerKindWords(verification.payerKind)}: ${verification.detail} The trial run passed; handing the settlement to the company's submitter.`);
     // The one call to the submitter for this order. Whatever it answers,
     // the shop never calls it again for this order.
     let outcomeUnknown = false;
@@ -628,7 +631,7 @@ export async function createShop({
       throw new HttpRefusal(
         502,
         outcomeUnknown
-          ? `The settlement transaction ${order.transaction} was signed and handed to the node, but the node's answer did not show whether it was received, and the shop did not find the transaction while it waited (about ${waited} seconds). ` +
+          ? `The settlement transaction ${order.transaction} was signed and its one broadcast was made, but whether the network received it is unknown, and the shop did not find the transaction while it waited (about ${waited} seconds). ` +
               'It may still be included, or it may never have reached the network; nothing will be sent again. The order stays open and is paid if the transaction is included and settles it.'
           : `The settlement ${order.transaction} was submitted but not included while the shop waited; the order stays open until it is.`,
       );
@@ -648,6 +651,36 @@ export async function createShop({
         }),
       },
       body: { order_id: order.id, state: order.state, receipt: order.receipt },
+    };
+  }
+
+  /**
+   * What the shop knows of a Path 2 order's settlement, for the run (the trial
+   * of a lost answer, walletconnect-run.mjs): its state, the transaction, the
+   * block it was included in once the shop paid the order, the receipt's id,
+   * the order's reason, and the authorisation's validBefore (Unix seconds,
+   * read from the settlement call the shop verified), after which the token
+   * refuses the authorisation. Null for an unknown order or a Path 1 order.
+   */
+  function settlementOf(orderId) {
+    const order = orders.get(orderId);
+    if (!order || order.path !== 2) return null;
+    let validBefore = null;
+    if (order.settlementCall) {
+      try {
+        validBefore = Number(decodeX402SettlementCall(order.settlementCall.data).authorization.validBefore);
+      } catch {
+        validBefore = null;
+      }
+    }
+    return {
+      orderId: order.id,
+      state: order.state,
+      transaction: order.transaction,
+      block: order.settledBlock === null ? null : String(order.settledBlock),
+      receiptId: order.receipt?.receipt_id ?? null,
+      reason: order.reason,
+      validBefore,
     };
   }
 
@@ -1035,5 +1068,19 @@ export async function createShop({
     },
     /** A JSON view of every order (for the command line and the checks). */
     orders: () => [...orders.values()].map(orderView),
+    /** What the shop knows of a Path 2 order's settlement (settlementOf above), without asking the node. */
+    settlementOf,
+    /**
+     * Looks once for a settling Path 2 order's transaction by its hash, with
+     * the same lookup a GET of the order makes (one eth_getTransactionReceipt;
+     * when the receipt is there, the shop's own checks of it), and answers
+     * settlementOf. Only reads; nothing is signed or sent. A failure of the
+     * node is thrown.
+     */
+    async lookForSettlement(orderId) {
+      const order = orders.get(orderId);
+      if (order && order.path === 2) await refreshSettling(order);
+      return settlementOf(orderId);
+    },
   };
 }

@@ -143,6 +143,34 @@ export function prepareStateFolder(option, { repositoryRoot = REPOSITORY_ROOT, c
  */
 export const X402_TIME_LIMIT = Object.freeze({ defaultSeconds: 300, minSeconds: 120, maxSeconds: 540 });
 
+/**
+ * The trial of a lost answer (--trial-cut-broadcast; phase 32, slice p32-1f):
+ * how long the run keeps looking for the settlement transaction by its hash
+ * after Scout has stopped while the shop's order still waits for it.
+ *
+ * The run keeps looking until the shop finds the transaction, or until the
+ * authorisation's window has closed (its validBefore) plus `marginSeconds`,
+ * whichever comes first. The token refuses an authorisation once its window
+ * has closed (it requires now < validBefore, as the engine's x402-exact.ts
+ * reads the token's source, verifyX402Payment's comment), so a transaction
+ * included after that moment cannot pay the order. The margin, 60 seconds or five of
+ * Ethereum's twelve-second slots (the same figure as the submitter's
+ * MIN_WINDOW_LEFT_SECONDS), allows for a block made just before validBefore
+ * that reaches the shop's node a little later, and for a clock on this Mac
+ * that differs a little from the chain's.
+ *
+ * One lookup every `intervalMs` (5 seconds: one question to the node, less
+ * than one per Ethereum slot), and never more than `maxLookups`: enough for
+ * the longest window a run allows (X402_TIME_LIMIT.maxSeconds, 540 seconds)
+ * plus the margin, at that interval, plus the first lookup. The bound holds
+ * even if the clock were wrong.
+ */
+export const CUT_TRIAL_WAIT = Object.freeze({
+  intervalMs: 5000,
+  marginSeconds: 60,
+  maxLookups: Math.ceil(((X402_TIME_LIMIT.maxSeconds + 60) * 1000) / 5000) + 1,
+});
+
 /** Reads --x402-time-limit: whole seconds within X402_TIME_LIMIT. Answers { ok: true, seconds } or { ok: false, reason }. */
 export function parseX402TimeLimit(text) {
   const { minSeconds, maxSeconds } = X402_TIME_LIMIT;

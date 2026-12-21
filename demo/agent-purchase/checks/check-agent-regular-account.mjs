@@ -458,13 +458,14 @@ try {
         realSubmitter(w, sending, {
           cutBroadcast: async (url, body) => {
             await sending.fetchImpl(url, { method: 'POST', body });
-            return { handedOver: true };
+            // The shape the real function answers when the node began to answer (trials/cut-broadcast.mjs).
+            return { outcome: 'answer began', reason: 'the stand-in cut began to be answered' };
           },
         }),
     });
     check(
       '--trial-cut-broadcast with the regular account: one transaction handed over, the outcome taken as unknown, found by its hash, exit 0',
-      r.done.exitCode === 0 && sending.raws.length === 1 && r.lines.some((l) => l.startsWith('The trial of a lost broadcast answer went as it should:') && l.endsWith('the node had received it.')),
+      r.done.exitCode === 0 && sending.raws.length === 1 && r.lines.some((l) => l.startsWith('The trial of a lost broadcast answer went as it should:') && / and paid order ord_0001 \(receipt rcpt_ord_0001\)\.$/.test(l)),
       r.text.slice(-2000),
     );
   }

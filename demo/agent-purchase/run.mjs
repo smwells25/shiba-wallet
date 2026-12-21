@@ -96,12 +96,14 @@
 // regular account. --payer smart is the default and changes nothing. See
 // README.md, "Paying with the regular account".
 //
-// --trial-cut-broadcast (phase 32; with --settle and --path 2 only) makes the
-// company's settlement submitter REALLY SEND its signed transaction to the
-// node and close the connection without reading the answer, so that the
-// "outcome unknown" path runs against a real node. Its file,
-// trials/cut-broadcast.mjs, is loaded only when the option is given. See
-// README.md, "The failure paths with a real node".
+// --trial-cut-broadcast (phase 32, slices p32-1 and p32-1f; with --settle and
+// --path 2 only) makes the company's settlement submitter REALLY SEND its
+// signed transaction to the node and close the connection when the node
+// begins to answer, without reading the answer, so that the "outcome unknown"
+// path runs against a real node; the run then keeps looking for the
+// transaction by its hash until it is found or the authorisation's window has
+// closed. Its file, trials/cut-broadcast.mjs, is loaded only when the option
+// is given. See README.md, "The failure paths with a real node".
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -124,7 +126,7 @@ const USAGE =
   '                                             with --wallet walletconnect (which also needs --path)\n' +
   '       [--settle --company-key-file <file> --company-address <address> [--fee-cap <test ETH>] [--max-settlements 1|2]]\n' +
   '                                             with --wallet walletconnect and --path 2 or both: settle Path 2 for real\n' +
-  '       [--trial-cut-broadcast]                with --settle and --path 2: send the settlement for real, then close the connection unread\n' +
+  '       [--trial-cut-broadcast]                with --settle and --path 2: send the settlement for real, close the connection when the node begins to answer, unread\n' +
   '       [--wallet-trial <case> [--trial-address <address>]]\n' +
   '                                             with --path 1 or 2 and the scripted brain: alter one request once, to show a warning of the wallet';
 
@@ -362,7 +364,7 @@ const taskFor = (p) => options.task ?? fixedTask({ item: options.item, quantity:
 let real = null;
 if (options.wallet === 'walletconnect') {
   const { parseNodeAddress } = await import('./shop/sepolia-node.mjs');
-  const { X402_TIME_LIMIT, parseX402TimeLimit, prepareStateFolder, readNodeAddressFile, resolveProjectId } = await import('./agent/walletconnect-options.mjs');
+  const { CUT_TRIAL_WAIT, X402_TIME_LIMIT, parseX402TimeLimit, prepareStateFolder, readNodeAddressFile, resolveProjectId } = await import('./agent/walletconnect-options.mjs');
   const notStarted = (reason) => {
     console.error(`Not started: ${reason}.`);
     process.exit(2);
@@ -444,11 +446,12 @@ if (options.wallet === 'walletconnect') {
       console.log('    The key is read from the key file only to sign; it is never printed. Only the address above, derived from it, is shown.');
       if (options.cutBroadcast) {
         console.log("  - THIS RUN IS A TRIAL OF A LOST ANSWER (--trial-cut-broadcast). The company's signed settlement transaction IS REALLY SENT to the node at " + `${real.nodeHost},`);
-        console.log("    and the connection is closed as soon as the request's last bytes are handed to this Mac's operating system, without reading any answer.");
-        console.log('    Whether those bytes reach the node, and whether the node passes the transaction on, is NOT KNOWN: the operating system may still be sending them when the');
-        console.log('    connection closes, and a node may carry out or drop a request whose connection closed before it answered. The transaction may therefore be included or not.');
-        console.log('    The submitter then takes its "outcome unknown" path: it signs and sends nothing more in this run, and the shop looks for the transaction by its hash');
-        console.log('    (about 60 seconds). Included: the purchase completes and the test USDC moves. Not found: the order stays open; look the printed hash up on Ethereum Sepolia.');
+        console.log('    and the connection is closed as soon as the node BEGINS TO ANSWER (the status line and headers of its answer arrive), without reading the answer.');
+        console.log('    That shows the request reached the node (or a provider\'s front end before it). Whether the node accepted the transaction and passed it on is NOT KNOWN:');
+        console.log('    the answer that would say so is not read. The submitter then takes its "outcome unknown" path: it signs and sends nothing more in this run.');
+        console.log('    Whether the network took the transaction is learned only by looking for its hash: the shop looks for it (about 60 seconds), and if Scout stops');
+        console.log(`    before it is found, the run keeps looking, once every ${CUT_TRIAL_WAIT.intervalMs / 1000} seconds, until it is found or until ${CUT_TRIAL_WAIT.marginSeconds} seconds after the authorisation's window closes`);
+        console.log(`    (at most ${CUT_TRIAL_WAIT.maxLookups} lookups). The run then says how the order ended: paid, with its block and receipt, or not found and no longer payable.`);
       }
     } else {
       console.log('  - Path 2 stops after the wallet has signed: this run never submits a settlement, and no test USDC moves on Path 2.');
@@ -580,7 +583,7 @@ if (real) {
     port: options.port,
     x402TimeLimitSeconds: real.x402TimeLimitSeconds,
     createSettlement: real.settle
-      ? () =>
+      ? ({ onEvent }) =>
           real.settle.module.createSettlementSubmitter({
             nodeUrl: real.nodeUrl,
             keyFile: real.settle.keyFile,
@@ -589,7 +592,8 @@ if (real) {
             payee: options.payee,
             feeCapWei: real.settle.feeCapWei,
             maxSubmissions: real.settle.maxSubmissions,
-            onEvent: (text) => console.log(`      [company] ${text}`),
+            // The run prints these lines in order with the shop's (walletconnect-run.mjs, companyLine).
+            onEvent,
             ...(cutBroadcast ? { cutBroadcast } : {}),
           })
       : null,

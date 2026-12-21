@@ -19,7 +19,10 @@
 // A transaction whose broadcast ended with no usable answer is never signed
 // or sent again: the submitter reports its hash (known because it is computed
 // from the signed bytes), the shop looks for that hash, and the submitter
-// refuses every further submission in the run.
+// refuses every further submission in the run. In the trial of a lost answer
+// (--trial-cut-broadcast) a broadcast of which no byte left this Mac is
+// reported as "not sent" instead; the submitter then refuses every further
+// submission in the run too.
 //
 // An error answer to the broadcast is not believed on its own word either: a
 // node may answer with an error and still have the transaction (for example
@@ -392,7 +395,12 @@ export function checkCompanyKeyFile(file, { expectedAddress, repositoryRoot = RE
  *  - "unknown": the transaction was signed and handed to the node, and no
  *    usable answer came back, or the node answered with an error but then
  *    reported having the transaction, or could not be asked;
- *    `transactionHash` is the hash to look for.
+ *    `transactionHash` is the hash to look for;
+ *  - "not sent" (the trial of a lost answer only, --trial-cut-broadcast): the
+ *    transaction was signed, but the connection to the node could not be
+ *    made, so no byte of it left this Mac (sepolia-sending-node.mjs,
+ *    BroadcastNotSent). It is not sent again, and the submitter signs nothing
+ *    more in the run; the authorisation was not used.
  */
 export class SettlementError extends Error {
   constructor(message, { outcome, transactionHash = null }) {
@@ -432,7 +440,8 @@ function refused(reason) {
  * @param {(text: string) => void} [options.onEvent] told of every step
  * @param {Function | null} [options.cutBroadcast] the trial of a lost answer only (--trial-cut-broadcast): the
  *   function of trials/cut-broadcast.mjs, passed on to the node connection, which then really sends the broadcast
- *   and closes the connection without reading the answer (see sepolia-sending-node.mjs). Null in every other run.
+ *   and closes the connection when the node begins to answer, without reading the answer (see
+ *   sepolia-sending-node.mjs). Null in every other run.
  */
 export async function createSettlementSubmitter({
   nodeUrl,
@@ -624,6 +633,28 @@ export async function createSettlementSubmitter({
       try {
         answer = await node.transport('eth_sendRawTransaction', [signed.rawHex]);
       } catch (error) {
+        if (error?.notSent === true) {
+          // The trial of a lost answer only: the connection was never made, so
+          // nothing left this Mac. Not an unknown outcome; still never sent again.
+          record.outcome = 'not sent';
+          stoppedBecause = `the earlier settlement transaction ${hash} was signed but could not be sent, so this run signs and sends nothing more`;
+          throw new SettlementError(
+            `The company's settlement transaction ${hash} was signed but never left this Mac: ${error.message}. ` +
+              'It is not sent again, and the submitter signs and sends nothing more in this run; the authorisation was not used.',
+            { outcome: 'not sent', transactionHash: hash },
+          );
+        }
+        if (error?.outcomeUnknown === true && typeof error.cutOutcome === 'string') {
+          // The trial of a lost answer: the broadcast was cut on purpose (sepolia-sending-node.mjs).
+          record.outcome = 'unknown';
+          stoppedBecause = `the outcome of the earlier settlement transaction ${hash} is unknown, so this run signs and sends nothing more`;
+          throw new SettlementError(
+            `The company's settlement transaction ${hash} was signed, and ${error.message}. ` +
+              'So whether the network received it is unknown, and is learned only by looking for its hash. ' +
+              'The submitter does not sign or send anything again in this run; the shop looks for this transaction by its hash.',
+            { outcome: 'unknown', transactionHash: hash },
+          );
+        }
         if (error?.outcomeUnknown === true) {
           record.outcome = 'unknown';
           stoppedBecause = `the outcome of the earlier settlement transaction ${hash} is unknown, so this run signs and sends nothing more`;
@@ -693,7 +724,7 @@ export async function createSettlementSubmitter({
     get methodsSent() {
       return node.sent;
     },
-    /** With the trial of a lost answer: what became of the broadcast ({ handedOver, reason }); null otherwise. */
+    /** With the trial of a lost answer: how the broadcast ended ({ outcome, reason }, sepolia-sending-node.mjs); null otherwise. */
     get broadcastTrial() {
       return cutBroadcast ? node.cutRecord : null;
     },

@@ -24,14 +24,16 @@
 // (settlement-submitter.mjs). This connection never sends anything twice: it
 // has no retry of any kind.
 //
-// The trial of a lost answer (--trial-cut-broadcast, phase 32): when the
-// connection is made with `cutBroadcast` (the function of
-// trials/cut-broadcast.mjs, which only run.mjs loads, and only with that
-// option), eth_sendRawTransaction is really sent, by that function, and the
-// connection is closed as soon as the request has been handed to the
-// operating system, without reading any answer. The broadcast is then raised
-// as an outcome that is UNKNOWN, exactly as a lost answer is. Every other
-// method, and every broadcast without that option, is sent as before.
+// The trial of a lost answer (--trial-cut-broadcast, phase 32, slices p32-1
+// and p32-1f): when the connection is made with `cutBroadcast` (the function
+// sendThenCut of trials/cut-broadcast.mjs, which only run.mjs loads, and only
+// with that option), eth_sendRawTransaction is really sent, by that function,
+// which closes the connection when the node begins to answer, without reading
+// the answer. The function says how the broadcast ended (CUT_OUTCOMES below).
+// When no byte of the request can have left this Mac ("not sent"), the
+// broadcast is raised as NOT SENT (BroadcastNotSent); in every other case it
+// is raised as an outcome that is UNKNOWN, exactly as a lost answer is. Every
+// other method, and every broadcast without that option, is sent as before.
 
 import { BROADCAST_TIMEOUT_MS } from '../engine.mjs';
 import { NODE_TIMEOUT_MS, NodeError, READ_METHODS, SEPOLIA_CHAIN_ID_HEX, nodeAddressRedactor, parseNodeAddress } from './sepolia-node.mjs';
@@ -74,6 +76,37 @@ export class BroadcastOutcomeUnknown extends Error {
 }
 
 /**
+ * A broadcast of which no byte left this Mac: the trial of a lost answer
+ * (--trial-cut-broadcast) could not make the connection to the node. The
+ * signed transaction was not sent. Its message is a clause about the node at
+ * its host, never the address. Only the trial raises it: the connection's own
+ * transport (fetch) cannot tell a request that never left from one that did.
+ */
+export class BroadcastNotSent extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'BroadcastNotSent';
+    this.notSent = true;
+  }
+}
+
+/**
+ * How the trial's function says a cut broadcast ended: the strings of
+ * CUT_OUTCOMES in trials/cut-broadcast.mjs, which this file must not load (it
+ * is loaded only with --trial-cut-broadcast); a check compares the two lists.
+ * Every one but "not sent" leaves the outcome unknown.
+ */
+export const CUT_OUTCOME_NAMES = Object.freeze([
+  'answer began',
+  'answered before the request was handed over',
+  'no answer in time',
+  'closed without an answer',
+  'cut while sending',
+  'not sent',
+]);
+const CUT_NOT_SENT = 'not sent';
+
+/**
  * @param {object} options
  * @param {string} options.url the node address (kept inside; never shown)
  * @param {typeof fetch} [options.fetchImpl]
@@ -89,7 +122,7 @@ export function createSendingNode({ url, fetchImpl = globalThis.fetch, timeoutMs
   let id = 0;
   /** The methods sent, in order (no parameters; for the checks and the run's summary). */
   const sent = [];
-  /** With cutBroadcast: what became of the one broadcast ({ handedOver, reason }), or null before it. */
+  /** With cutBroadcast: how the one broadcast ended ({ outcome, reason }, outcome one of CUT_OUTCOME_NAMES), or null before it. */
   let cutRecord = null;
 
   async function transport(method, params) {
@@ -100,20 +133,26 @@ export function createSendingNode({ url, fetchImpl = globalThis.fetch, timeoutMs
     const limit = broadcast ? broadcastTimeoutMs : timeoutMs;
     sent.push(method);
     if (broadcast && cutBroadcast) {
-      // The trial: sent for real, then the connection is closed without reading an answer.
+      // The trial: sent for real, then the connection is closed when the node begins to answer, unread.
       const body = JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params });
+      let ended = null;
       try {
-        await cutBroadcast(parsed.url, body, { timeoutMs: limit });
-        cutRecord = { handedOver: true, reason: null };
-      } catch (error) {
-        // The reason is the trial's own fixed sentence; the platform's text, which may repeat the address, is not used.
-        cutRecord = { handedOver: false, reason: typeof error?.trialReason === 'string' ? error.trialReason : 'the connection failed' };
+        ended = await cutBroadcast(parsed.url, body, { timeoutMs: limit });
+      } catch {
+        // The function never throws by design; if it does, whether anything was sent is not known.
+        ended = null;
       }
-      throw new BroadcastOutcomeUnknown(
-        cutRecord.handedOver
-          ? `the trial --trial-cut-broadcast closed the connection to the node at ${host} as soon as the request's last bytes had been handed to this Mac's operating system, without reading any answer`
-          : `the trial --trial-cut-broadcast saw the connection to the node at ${host} end before the request's last bytes were handed to this Mac's operating system (${cutRecord.reason})`,
-      );
+      // Only the function's own outcome and fixed sentence are kept; anything else counts as unknown.
+      cutRecord =
+        ended && typeof ended === 'object' && CUT_OUTCOME_NAMES.includes(ended.outcome) && typeof ended.reason === 'string'
+          ? { outcome: ended.outcome, reason: ended.reason }
+          : { outcome: 'not told', reason: "the trial's function did not say how the broadcast ended, so whether anything was sent is not known" };
+      if (cutRecord.outcome === CUT_NOT_SENT) {
+        throw new BroadcastNotSent(`the trial --trial-cut-broadcast could not hand it to the node at ${host} (${cutRecord.reason})`);
+      }
+      const error = new BroadcastOutcomeUnknown(`the trial --trial-cut-broadcast ended its broadcast to the node at ${host} so: ${cutRecord.reason}`);
+      error.cutOutcome = cutRecord.outcome;
+      throw error;
     }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), limit);
@@ -165,7 +204,7 @@ export function createSendingNode({ url, fetchImpl = globalThis.fetch, timeoutMs
     get sent() {
       return [...sent];
     },
-    /** With cutBroadcast: what became of the broadcast ({ handedOver, reason }), or null. */
+    /** With cutBroadcast: how the broadcast ended ({ outcome, reason }), or null. */
     get cutRecord() {
       return cutRecord ? { ...cutRecord } : null;
     },
