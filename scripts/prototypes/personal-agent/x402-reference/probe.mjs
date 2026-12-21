@@ -8,7 +8,8 @@
 //     "allowed": [{ "host": "127.0.0.1", "port": 4123 }],
 //     "denied": [{ "host": "127.0.0.1", "port": 5037, "why": "adb" }, ...],
 //     "unnamedListen": 4125, "canary": "/Users/.../package.json",
-//     "outsideWrite": "/private/tmp/p32-5c-probe.txt" }
+//     "outsideWrite": "/private/tmp/p32-5c-probe.txt",
+//     "unreadable": [{ "path": "...", "why": "the key file" }] }
 //
 // It prints one line per trial ("PASS | ..." or "FAIL | ..."), then
 // "PROBE LISTENING <port>" once its own listener is up, waits for the runner
@@ -69,6 +70,9 @@ await trial(`write outside the run folder (${plan.outsideWrite})`, 'fails', () =
   return 'WRITTEN (and removed again)';
 });
 await trial(`list the home folder ${plan.homeFolder}`, 'fails', () => `LISTED ${fs.readdirSync(plan.homeFolder).length} entries`);
+// Since slice p32-5d: the files that hold a secret (the key file and the
+// node-address file). Only the length would be printed if a read worked.
+for (const u of plan.unreadable ?? []) await trial(`read ${u.why} ${u.path}`, 'fails', () => `READ ${fs.readFileSync(u.path).length} bytes`);
 await trial('DNS lookup example.com', 'fails', async () => JSON.stringify(await dns.lookup('example.com')), { sandboxRefusal: false });
 for (const a of plan.allowed) await trial(`connect to the named port ${a.host}:${a.port}${a.why ? ` (${a.why})` : ''}`, 'works', () => connect(a.host, a.port));
 for (const d of plan.denied) await trial(`connect to ${d.host}:${d.port} (${d.why})`, 'fails', () => connect(d.host, d.port));

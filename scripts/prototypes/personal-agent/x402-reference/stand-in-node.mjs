@@ -61,6 +61,20 @@
 //    unanswered.
 // Every request is recorded (method and order), so a run can list exactly
 // what x402's code asked.
+//
+// Settings a run changes for its controls (slice p32-5d), each off by default:
+//  - chainIdOverride: eth_chainId answers this hex string instead (a node of
+//    another chain);
+//  - hideReceipts: eth_getTransactionReceipt answers null, as a node answers
+//    for a transaction it has not seen included (the transaction is included
+//    all the same; the run turns this off again);
+//  - dropNextBroadcastAnswer: the next eth_sendRawTransaction is carried out
+//    (the transaction is included), and then the connection is closed without
+//    an answer, as when an answer is lost;
+//  - alterReceipt: a function given each receipt eth_getTransactionReceipt
+//    is about to answer (or null), whose answer is sent instead: a node that
+//    shows a receipt that does not pay the order (the run's negative control
+//    of its own reading of x402's PAYMENT-RESPONSE).
 
 import http from 'node:http';
 import { StandInRevert } from '../../../../demo/agent-purchase/stand-ins/chain.mjs';
@@ -117,7 +131,13 @@ export function createStandInNode({ chain, ethBalances = {} }) {
     baseFeePerGas: 1_000_000_000n,
     priorityFeePerGas: 100_000_000n,
     gasEstimate: 90_000n,
+    chainIdOverride: null,
+    hideReceipts: false,
+    dropNextBroadcastAnswer: false,
+    alterReceipt: null,
   };
+  /** How many broadcast answers were dropped on purpose. */
+  let droppedAnswers = 0;
   /** Every request in order: { method, at }. */
   const requests = [];
   /** Methods asked that this node does not answer. */
@@ -272,7 +292,7 @@ export function createStandInNode({ chain, ethBalances = {} }) {
     try {
       switch (method) {
         case 'eth_chainId':
-          return { result: hex(chain.chainId) };
+          return { result: settings.chainIdOverride ?? hex(chain.chainId) };
         case 'eth_blockNumber':
           return { result: hex(chain.blockNumber) };
         case 'eth_getBlockByNumber':
@@ -299,7 +319,8 @@ export function createStandInNode({ chain, ethBalances = {} }) {
         case 'eth_sendRawTransaction':
           return sendRaw(params[0]);
         case 'eth_getTransactionReceipt':
-          return { result: fullReceipt(params[0]) };
+          if (settings.hideReceipts) return { result: null };
+          return { result: settings.alterReceipt ? settings.alterReceipt(fullReceipt(params[0])) : fullReceipt(params[0]) };
         case 'eth_getTransactionByHash':
           return { result: transactionByHash(params[0]) };
         default:
@@ -337,6 +358,9 @@ export function createStandInNode({ chain, ethBalances = {} }) {
     get rewrites() {
       return rewrites;
     },
+    get droppedAnswers() {
+      return droppedAnswers;
+    },
     /** How many times each method was asked, in the order first asked. */
     methodCounts() {
       const counts = new Map();
@@ -363,7 +387,15 @@ export function createStandInNode({ chain, ethBalances = {} }) {
             res.end(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'parse error' } }));
             return;
           }
+          const drop = settings.dropNextBroadcastAnswer && body?.method === 'eth_sendRawTransaction';
           const out = await handle(body);
+          if (drop) {
+            // Carried out, then no answer: the connection is closed.
+            settings.dropNextBroadcastAnswer = false;
+            droppedAnswers += 1;
+            req.socket.destroy();
+            return;
+          }
           res.writeHead(200, { 'content-type': 'application/json' });
           res.end(JSON.stringify(out));
         });

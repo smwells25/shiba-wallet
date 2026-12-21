@@ -33,6 +33,18 @@
 //    sent, the adapter READS that header (it never writes or changes it) to
 //    learn whether the order was paid and by which transaction, for the
 //    receipt.
+//  - Since slice p32-5d: it READS the authorization in the PAYMENT-SIGNATURE
+//    header of a hand-in (never changes it), to know the payer and the
+//    window of the order's authorization; when x402 answers a hand-in with
+//    the failure "settlement_pending" and a transaction hash (x402 broadcast
+//    the settlement but did not see it included within its wait;
+//    mechanisms/evm/src/shared/settleReceipt.ts, and the resource server's
+//    one retry, core/src/server/x402ResourceServer.ts lines 1672-1708), it
+//    keeps the order "settling" with that transaction instead of opening it
+//    again; and it shows an order's state at GET /orders/<id> (and every
+//    order at GET /orders), so that a run can look for that transaction.
+//    x402's server is never told of a transaction included after it
+//    answered, so the adapter never pays such an order itself.
 //
 // What the adapter does NOT do: it builds no payment requirement, verifies no
 // payment, settles nothing, and writes none of the three x402 headers. Those
@@ -118,7 +130,7 @@ export function createOrderBook(config, { now = () => Math.floor(Date.now() / 10
       company: c.company,
       shop: c.shop,
       tagline: c.tagline,
-      notice: 'A demonstration on stand-ins: x402\'s reference server and facilitator, offline. Nothing real is sold.',
+      notice: typeof c.notice === 'string' ? c.notice : 'A demonstration on stand-ins: x402\'s reference server and facilitator, offline. Nothing real is sold.',
       currency: { symbol: c.symbol, decimals: c.decimals, token: c.token, chain: c.network },
       payee: c.payee,
       max_quantity: 1,
@@ -153,7 +165,7 @@ export function createOrderBook(config, { now = () => Math.floor(Date.now() / 10
   function openOrder() {
     count += 1;
     const id = `ord_${String(count).padStart(4, '0')}`;
-    const order = { id, item: c.item.name, quantity: 1, amount: c.price, state: 'offered', openedAt: now(), transaction: null, payer: null, failures: [] };
+    const order = { id, item: c.item.name, quantity: 1, amount: c.price, state: 'offered', openedAt: now(), transaction: null, payer: null, failures: [], authorization: null, reason: null };
     orders.set(id, order);
     sayOrder(order, `opened for 1 x ${c.item.name} at ${formatUnits(c.price, c.decimals)} ${c.symbol}; x402's middleware answers 402 with its PAYMENT-REQUIRED header.`);
     return order;
@@ -201,6 +213,24 @@ export function createOrderBook(config, { now = () => Math.floor(Date.now() / 10
   }
 
   /**
+   * Told the PAYMENT-SIGNATURE header of a hand-in before x402's middleware
+   * reads it (read, never changed): keeps the authorization's members when
+   * each has its exact shape, or null. Nothing is decided from it.
+   */
+  function handInReceived(id, paymentSignatureHeader) {
+    const order = orders.get(id);
+    if (!order || order.state !== 'offered') return null;
+    const auth = readX402Header(paymentSignatureHeader)?.payload?.authorization;
+    const address = (v) => typeof v === 'string' && /^0x[0-9a-fA-F]{40}$/.test(v);
+    const digits = (v) => typeof v === 'string' && /^(0|[1-9][0-9]{0,77})$/.test(v);
+    order.authorization =
+      auth && address(auth.from) && address(auth.to) && digits(auth.value) && digits(auth.validAfter) && digits(auth.validBefore) && typeof auth.nonce === 'string' && /^0x[0-9a-fA-F]{64}$/.test(auth.nonce)
+        ? { from: auth.from, to: auth.to, value: auth.value, validAfter: auth.validAfter, validBefore: auth.validBefore, nonce: auth.nonce }
+        : null;
+    return order.authorization;
+  }
+
+  /**
    * Told what was sent for a hand-in, after it was sent: the status and
    * x402's PAYMENT-RESPONSE header, which is read and never changed.
    */
@@ -216,11 +246,39 @@ export function createOrderBook(config, { now = () => Math.floor(Date.now() / 10
       sayOrder(order, `paid: x402's PAYMENT-RESPONSE says success, transaction ${settled.transaction}, payer ${order.payer}.`);
       return order;
     }
+    if (settled?.errorReason === 'settlement_pending' && typeof settled.transaction === 'string' && /^0x[0-9a-fA-F]{64}$/.test(settled.transaction)) {
+      // x402 broadcast the settlement but did not see it included in its wait: the order is not open again.
+      order.transaction = settled.transaction.toLowerCase();
+      order.reason = `x402 answered settlement_pending: it broadcast transaction ${order.transaction} but did not see it included within its wait. x402's server is not told if it is included later.`;
+      order.failures.push('settlement_pending');
+      sayOrder(order, `still settling: x402's PAYMENT-RESPONSE says settlement_pending, transaction ${order.transaction}; the order stays settling, waiting for that transaction.`);
+      return order;
+    }
     order.state = 'offered';
     const reason = settled?.errorReason ?? `HTTP ${status} without a readable PAYMENT-RESPONSE`;
     order.failures.push(reason);
     sayOrder(order, `not paid: ${reason}; the order stays open.`);
     return order;
+  }
+
+  /** What the adapter knows of an order, as GET /orders/<id> shows it; null for an unknown order. */
+  function view(id) {
+    const order = orders.get(id);
+    if (!order) return null;
+    return {
+      order_id: order.id,
+      state: order.state,
+      item: order.item,
+      quantity: order.quantity,
+      path: 2,
+      amount: order.amount.toString(),
+      amount_text: formatUnits(order.amount, c.decimals),
+      transaction: order.transaction,
+      payer: order.payer,
+      authorization: order.authorization,
+      failures: [...order.failures],
+      reason: order.reason,
+    };
   }
 
   function receipt(id) {
@@ -249,7 +307,7 @@ export function createOrderBook(config, { now = () => Math.floor(Date.now() / 10
           path: 2,
           protocol: 'x402 exact scheme, settled by x402\'s reference facilitator (this receipt is the adapter\'s, built from x402\'s PAYMENT-RESPONSE)',
           paid_at: new Date(order.paidAt * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z'),
-          note: 'Offline, on stand-ins. Nothing real was sold.',
+          note: typeof c.receiptNote === 'string' ? c.receiptNote : 'Offline, on stand-ins. Nothing real was sold.',
         },
       },
     };
@@ -262,7 +320,10 @@ export function createOrderBook(config, { now = () => Math.floor(Date.now() / 10
     orderIdOf,
     handInRefusal,
     paidHandler,
+    handInReceived,
     handInSent,
+    view,
+    views: () => [...orders.keys()].map(view),
     receipt,
     order: (id) => orders.get(id),
     orders: () => [...orders.values()],

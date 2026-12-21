@@ -3,12 +3,13 @@
 // demonstration leaves it empty, and it should then be deleted.
 // demo:agent-purchase begin
 //
-// The offline check of slice p32-5c (see README.md in this folder). It tests
-// this project's own parts only and loads none of x402's code (nor viem nor
-// Express): the stand-in JSON-RPC node against the stand-in chain, the
-// adapter's mapping of Scout's routes, the facilitator wrapper's rules (the
-// key file, the one network, the fee cap, the settlement limit, the one
-// function), and the sandbox profile's ports. The run with x402's reference
+// The offline check of slices p32-5c and p32-5d (see README.md in this
+// folder). It tests this project's own parts only and loads none of x402's
+// code (nor viem nor Express): the stand-in JSON-RPC node against the stand-in
+// chain, the adapter's mapping of Scout's routes, the facilitator wrapper's
+// rules (the one network, the one chain; since p32-5d it holds no key and
+// asks the settlement signer, whose rules check-x402-chain.mjs tests), and the
+// sandbox profile's ports and denied files. The run with x402's reference
 // code is run.mjs, which needs the p32-5b run folder and is not part of
 // `npm test`.
 //
@@ -17,7 +18,6 @@
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { StandInChain, labelAddress } from '../../../../demo/agent-purchase/stand-ins/chain.mjs';
@@ -38,10 +38,8 @@ import {
   SEPOLIA,
   bodyRefusal,
   chainIdRefusal,
-  createSettlementGuard,
   formatEth,
   networkRefusal,
-  readKeyFile,
   settleLine,
   signatureKind,
   verifyLine,
@@ -60,6 +58,7 @@ function newKey() {
 }
 const word = (n) => BigInt(n).toString(16).padStart(64, '0');
 const addressWord = (a) => a.slice(2).toLowerCase().padStart(64, '0');
+const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64');
 const throws = (fn) => {
   try {
     fn();
@@ -170,6 +169,19 @@ t.check('the node listens on 127.0.0.1 only', listening.address.address === '127
 const overHttp = await fetch(listening.url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'eth_chainId' }) }).then((r) => r.json());
 t.check('JSON-RPC over HTTP POST works', overHttp.result === SEPOLIA.chainIdHex && overHttp.id === 3);
 t.check('a GET is refused', (await fetch(listening.url)).status === 405);
+node.settings.chainIdOverride = '0x1';
+t.check('chainIdOverride: eth_chainId answers another chain', (await rpc('eth_chainId')).result === '0x1');
+node.settings.chainIdOverride = null;
+node.settings.hideReceipts = true;
+t.check('hideReceipts: a receipt is answered as null, as for a transaction not yet included', (await rpc('eth_getTransactionReceipt', [sent.result])).result === null);
+node.settings.hideReceipts = false;
+node.settings.dropNextBroadcastAnswer = true;
+const droppedRaw = rawTx({ nonce: 2n, data: new Uint8Array(Buffer.from(`${BYTES_SELECTOR.slice(2)}00`, 'hex')) });
+const dropped = await fetch(listening.url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'eth_sendRawTransaction', params: [droppedRaw] }) }).then(
+  () => 'answered',
+  (error) => error?.cause?.code ?? 'failed',
+);
+t.check('dropNextBroadcastAnswer: the broadcast is carried out, then the connection closes without an answer, once', dropped !== 'answered' && node.droppedAnswers === 1 && node.transactions.length === 3 && node.settings.dropNextBroadcastAnswer === false, `${dropped}, ${node.transactions.length} transactions`);
 await node.close();
 t.check('every request was recorded by method', node.methodCounts().some(([m, n]) => m === 'eth_chainId' && n >= 3));
 
@@ -234,6 +246,29 @@ t.check('a 200 without a success header does not make an order paid', (() => {
   book.handInSent('ord_0002', 200, undefined);
   return book.order('ord_0002').state === 'offered';
 })());
+routes['POST /orders'].unpaidResponseBody({ path: '/orders' });
+const auth3 = { from: payer.address, to: PAYEE, value: '250000', validAfter: '1', validBefore: '2000000000', nonce: `0x${'cd'.repeat(32)}` };
+const kept = book.handInReceived('ord_0003', encode({ x402Version: 2, payload: { signature: '0x00', authorization: { ...auth3, extra: 'not kept' } } }));
+t.check("handInReceived keeps the authorization's six members, each of its exact shape, and nothing else", JSON.stringify(kept) === JSON.stringify(auth3) && book.view('ord_0003').authorization.nonce === auth3.nonce);
+t.check('handInReceived keeps nothing of an authorization of another shape, or of an unreadable header', book.handInReceived('ord_0003', encode({ payload: { authorization: { ...auth3, value: '0x10' } } })) === null && book.handInReceived('ord_0003', 'not base64!') === null && book.view('ord_0003').authorization === null);
+t.check('handInReceived ignores an order that is not open', book.handInReceived('ord_0001', encode({ payload: { authorization: auth3 } })) === null && book.handInReceived('ord_9999', undefined) === null);
+book.handInReceived('ord_0003', encode({ payload: { authorization: auth3 } }));
+book.paidHandler('ord_0003');
+const pendingHash = `0x${'EF'.repeat(32)}`;
+book.handInSent('ord_0003', 402, encode({ success: false, errorReason: 'settlement_pending', errorMessage: 'Timed out', transaction: pendingHash, network: SEPOLIA.caip2 }));
+const pendingView = book.view('ord_0003');
+t.check(
+  "x402's settlement_pending with a transaction keeps the order settling, with that transaction (lower case) and the reason",
+  pendingView.state === 'settling' && pendingView.transaction === pendingHash.toLowerCase() && pendingView.failures.join() === 'settlement_pending' && /x402's server is not told/.test(pendingView.reason),
+  JSON.stringify(pendingView),
+);
+t.check('a second hand-in while it waits is refused (409)', book.handInRefusal('ord_0003')?.status === 409);
+routes['POST /orders'].unpaidResponseBody({ path: '/orders' });
+book.paidHandler('ord_0004');
+book.handInSent('ord_0004', 402, encode({ success: false, errorReason: 'settlement_pending', transaction: '' }));
+t.check('settlement_pending without a transaction hash opens the order again', book.view('ord_0004').state === 'offered');
+t.check('view: the order as GET /orders/<id> shows it; null for an unknown order', book.view('ord_0001').state === 'paid' && book.view('ord_0001').amount_text === '0.25' && book.view('ord_9999') === null);
+t.check('views: every order', Array.isArray(book.views()) && book.views().length === 4);
 t.check('readX402Header reads base64 JSON and nothing else', readX402Header(okHeader)?.success === true && readX402Header('not base64!') === null && readX402Header(undefined) === null);
 t.check('formatUnits writes 250000 at 6 decimals as 0.25 and 1000000 as 1.00', formatUnits(250_000n, 6) === '0.25' && formatUnits(1_000_000n, 6) === '1.00');
 
@@ -248,50 +283,7 @@ t.check('a request naming no network is refused', /names no network/.test(networ
 t.check("a node reporting Sepolia's chain id is accepted", chainIdRefusal('0xaa36a7') === null);
 t.check('a node reporting another chain stops the start', /does not start/.test(chainIdRefusal('0x1') ?? '') && chainIdRefusal(undefined) !== null);
 
-const guard = createSettlementGuard({ token: TOKEN, maxFeeWei: 250_000_000_000_000n, maxSettlements: 2 });
-const good = { address: TOKEN, functionName: 'transferWithAuthorization' };
-t.check('transferWithAuthorization on the token may be signed', guard.callRefusal(good) === null);
-t.check('another function is refused (no general "send a transaction")', /signs transferWithAuthorization only, not transfer\./.test(guard.callRefusal({ ...good, functionName: 'transfer' }) ?? ''));
-t.check('another contract is refused', /to the token .* only/.test(guard.callRefusal({ ...good, address: PAYEE }) ?? ''));
-t.check('appended data is refused', /appends no data/.test(guard.callRefusal({ ...good, dataSuffix: '0xdead' }) ?? ''));
-t.check('a fee at the cap is allowed', guard.feeRefusal(100_000n, 2_500_000_000n) === null);
-t.check(
-  'a fee above the cap is refused, with the figures',
-  guard.feeRefusal(108_000n, 3_100_000_000n) === "The settlement's worst-case fee is 0.0003348 test ETH (a gas limit of 108000 at most 3100000000 wei per gas), above the cap of 0.00025 test ETH. Nothing was signed or sent.",
-);
-t.check('a fee that cannot be worked out is refused', guard.feeRefusal(0n, 1n) !== null && guard.feeRefusal(1n, undefined) !== null);
-guard.take();
-guard.take();
-t.check('after the limit, settlement is refused', /has signed 2 settlements, the limit for this run/.test(guard.callRefusal(good) ?? '') && guard.signed === 2);
-t.check('a guard without a cap cannot be made', /fee cap/.test(throws(() => createSettlementGuard({ token: TOKEN, maxFeeWei: 0n, maxSettlements: 1 })) ?? ''));
 t.check('formatEth keeps every digit', formatEth(226_800_000_000_000n) === '0.0002268' && formatEth(5n * 10n ** 18n) === '5');
-
-const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'p32-5c-check-')));
-try {
-  const runDir = path.join(tmp, 'run');
-  fs.mkdirSync(runDir);
-  const keyHex = toHex(newKey());
-  const keyFile = path.join(runDir, 'facilitator.key');
-  fs.writeFileSync(keyFile, `${keyHex}\n`, { mode: 0o600 });
-  t.check('a key file inside the run folder, mode 0600, is read', readKeyFile(keyFile, runDir) === keyHex.toLowerCase());
-  fs.chmodSync(keyFile, 0o644);
-  const opened = throws(() => readKeyFile(keyFile, runDir)) ?? '';
-  t.check('a key file others may read is refused, and the refusal holds no key', /mode 644/.test(opened) && !opened.includes(keyHex.slice(2)));
-  fs.chmodSync(keyFile, 0o600);
-  t.check('a relative path is refused', /absolute path/.test(throws(() => readKeyFile('facilitator.key', runDir)) ?? ''));
-  const outside = path.join(tmp, 'outside.key');
-  fs.writeFileSync(outside, `${keyHex}\n`, { mode: 0o600 });
-  t.check('a key file outside the run folder is refused', /outside the run folder/.test(throws(() => readKeyFile(outside, runDir)) ?? ''));
-  const link = path.join(runDir, 'link.key');
-  fs.symlinkSync(outside, link);
-  t.check('a link is refused', /is a link/.test(throws(() => readKeyFile(link, runDir)) ?? ''));
-  const two = path.join(runDir, 'two.key');
-  fs.writeFileSync(two, `${keyHex}\n${keyHex}\n`, { mode: 0o600 });
-  const twoRefusal = throws(() => readKeyFile(two, runDir)) ?? '';
-  t.check('a file with anything but one key is refused, and the refusal holds no key', /exactly one key/.test(twoRefusal) && !twoRefusal.includes(keyHex.slice(2)));
-} finally {
-  fs.rmSync(tmp, { recursive: true, force: true });
-}
 
 t.check('signatureKind tells 65 bytes from a longer smart-account signature', signatureKind(`0x${'11'.repeat(65)}`) === '65 bytes' && signatureKind(`0x${'11'.repeat(86)}`) === '86 bytes, longer than 65');
 const logBody = {
@@ -310,7 +302,15 @@ const facilitatorSource = fs.readFileSync(path.join(HERE, 'facilitator.mjs'), 'u
 const serverSource = fs.readFileSync(path.join(HERE, 'server.mjs'), 'utf8');
 t.check('both wrappers bind 127.0.0.1 and read nothing from the environment', [facilitatorSource, serverSource].every((s) => s.includes("const HOST = '127.0.0.1';") && /app\.listen\(config\.port, HOST,/.test(s) && !/process\.env/.test(s)));
 t.check('the facilitator registers no ERC-6492 factory and refuses sendTransaction', facilitatorSource.includes('eip6492AllowedFactories: []') && /sendTransaction: refuseAlways\(/.test(facilitatorSource));
-t.check('the facilitator checks the chain before it reads the key', facilitatorSource.indexOf('chainIdRefusal(reported)') < facilitatorSource.indexOf('readKeyFile(config.keyFile'));
+t.check(
+  'the facilitator holds no key: no key file, no local account, no signing of its own',
+  !/keyFile|privateKey|privateKeyToAccount|createWalletClient|signTransaction|viem\/accounts/.test(facilitatorSource.replace(/^\s*\/\/.*$/gm, '')),
+);
+t.check(
+  "its writeContract only forwards the call to the signer's /settle and hands back what the signer answered",
+  /async function writeContract\(args\) \{[\s\S]*signerRequest\(args\)[\s\S]*fetch\(`\$\{config\.signerUrl\}\/settle`[\s\S]*readSignerAnswer\(response\.status, body\)/.test(facilitatorSource),
+);
+t.check('the facilitator checks the chain before anything else', facilitatorSource.indexOf('chainIdRefusal(reported)') > 0 && facilitatorSource.indexOf('chainIdRefusal(reported)') < facilitatorSource.indexOf('toFacilitatorEvmSigner('));
 t.check("the server's facilitator is always the local one given (never the library's hosted default)", /new HTTPFacilitatorClient\(\{ url: config\.facilitatorUrl/.test(serverSource));
 
 // ---------------------------------------------------------------------------
@@ -326,6 +326,13 @@ t.check('writes only in the run folder; programs only from Node and the run fold
 t.check('a server profile allows only its peer', portsOfProfile(sandboxProfile({ runDir: '/private/tmp/r', nodeDir: '/opt/node', listenPort: 4121, connectPorts: [4122], label: 'server' })).connect.join() === '4122');
 t.check('a run folder under /Users is refused', /outside \/Users/.test(throws(() => sandboxProfile({ runDir: '/Users/someone/run', nodeDir: '/opt/node', listenPort: 4121, label: 'x' })) ?? ''));
 t.check('a port below 1024 or not a number is refused', throws(() => sandboxProfile({ runDir: '/private/tmp/r', nodeDir: '/opt/node', listenPort: 80, label: 'x' })) !== null && throws(() => sandboxProfile({ runDir: '/private/tmp/r', nodeDir: '/opt/node', connectPorts: ['*'], label: 'x' })) !== null);
+const denying = sandboxProfile({ runDir: '/private/tmp/r', nodeDir: '/opt/node', listenPort: 4122, connectPorts: [4126, 4127], label: 'x', denyRead: ['/private/tmp/r/secrets/company.key', '/private/tmp/r/secrets/node-url.txt'] });
+t.check(
+  'denyRead: the files are denied after every allow line, so the deny wins inside the run folder',
+  denying.includes('(deny file-read* (subpath "/private/tmp/r/secrets/company.key") (subpath "/private/tmp/r/secrets/node-url.txt"))') &&
+    denying.lastIndexOf('(allow file-read*') < denying.indexOf('(deny file-read* (subpath "/private/tmp/r/secrets/company.key")'),
+);
+t.check('denyRead: a path with a quote, or not a list, is refused', throws(() => sandboxProfile({ runDir: '/private/tmp/r', nodeDir: '/opt/node', label: 'x', denyRead: ['/a"b'] })) !== null && throws(() => sandboxProfile({ runDir: '/private/tmp/r', nodeDir: '/opt/node', label: 'x', denyRead: '/a' })) !== null);
 t.check('a path with a quote is refused', throws(() => sandboxProfile({ runDir: '/private/tmp/r")(allow default', nodeDir: '/opt/node', label: 'x' })) !== null);
 
 t.finish();

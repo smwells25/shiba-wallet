@@ -23,6 +23,13 @@
 // wrappers therefore bind 127.0.0.1 themselves, and the runner records lsof's
 // lines while they run. That a named port is enforced is proved by the probe
 // before each run, not taken on trust.
+//
+// Since slice p32-5d a profile can also deny reading named files and folders
+// (`denyRead`): the runner names the key file and the node-address file
+// there, wherever they lie, also inside the run folder, so that no sandboxed
+// process can read them. The deny lines come after the allow lines, and that
+// they take effect is proved by the probe (it tries to read each one), not
+// taken on trust.
 
 import path from 'node:path';
 
@@ -58,14 +65,16 @@ const quoted = (p) => {
  * @param {number | null} options.listenPort the one port this process may accept connections on, or null for none
  * @param {number[]} options.connectPorts the ports this process may connect to (on this Mac only)
  * @param {string} options.label one line naming the process, written as a comment
+ * @param {string[]} [options.denyRead] absolute paths of files or folders no read may reach, also inside the run folder
  */
-export function sandboxProfile({ runDir, nodeDir, listenPort = null, connectPorts = [], label }) {
+export function sandboxProfile({ runDir, nodeDir, listenPort = null, connectPorts = [], label, denyRead = [] }) {
   if (typeof runDir !== 'string' || !path.isAbsolute(runDir)) throw new Error('The profile needs the run folder as an absolute path.');
   if (runDir === '/Users' || runDir.startsWith('/Users/')) throw new Error('The run folder must lie outside /Users.');
   if (typeof label !== 'string' || /\n/.test(label)) throw new Error('The profile needs a one-line label.');
   if (listenPort !== null) port(listenPort, 'the listening port');
   if (!Array.isArray(connectPorts)) throw new Error('The profile needs the ports to connect to as a list.');
   connectPorts.forEach((p) => port(p, 'each port to connect to'));
+  if (!Array.isArray(denyRead)) throw new Error('The profile needs the paths to deny as a list.');
   const lines = [
     '(version 1)',
     `;; slice p32-5c: ${label}`,
@@ -79,6 +88,9 @@ export function sandboxProfile({ runDir, nodeDir, listenPort = null, connectPort
     ')',
     `(allow file-read* (subpath ${quoted(nodeDir)}))`,
     `(allow file-read* (subpath ${quoted(runDir)}))`,
+    ...(denyRead.length > 0
+      ? [';; ---- Files no sandboxed process may read, wherever they lie (the key file and the node-address file).', `(deny file-read* ${denyRead.map((p) => `(subpath ${quoted(p)})`).join(' ')})`]
+      : []),
     '',
     ';; ---- File writes: only inside the run folder (plus the null and tty devices).',
     '(deny file-write*)',

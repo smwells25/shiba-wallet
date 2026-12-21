@@ -238,5 +238,11 @@ export const REPO_SCRIPTS = {
   // adapter for Scout's routes, the facilitator wrapper's refusals and the
   // sandbox profile); x402's code is not loaded and no network is used.
   'scripts/prototypes/personal-agent/x402-reference/check-x402-reference.mjs': { kind: 'offline', summary: 'counts' },
+  // Phase 32, slice p32-5d: the settlement signer's and the forwarder's
+  // rules, both run as processes against the stand-in node on 127.0.0.1,
+  // the outside shop, and the real mode's options and dry run; x402's code,
+  // viem, Express and WalletConnect's library are not loaded, no other
+  // network is used, and the keys are made by the check.
+  'scripts/prototypes/personal-agent/x402-reference/check-x402-chain.mjs': { kind: 'offline', summary: 'counts' },
   // demo:agent-purchase end
 };

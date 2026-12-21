@@ -24,9 +24,11 @@ export const TASK_MAX_CHARACTERS = 400;
  * Mongolian free variation selectors and the variation selectors). It covers
  * every character of the set the app's demonstration card treats as hidden
  * or direction-changing (app/src/demo/agent-purchase/text.ts), which this
- * folder does not import; check-agent-brains.mjs compares the two.
+ * folder does not import; check-agent-brains.mjs compares the two. Scout's
+ * body uses the same set to make such characters visible in a shop's reason
+ * for a refused hand-in (agent/body.mjs, shopWords).
  */
-const HIDDEN_OR_CONTROL =
+export const HIDDEN_OR_CONTROL =
   /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\u034f\u115f\u1160\u180b-\u180d\u3164\ufe00-\ufe0f\uffa0\u{e0100}-\u{e01ef}]/u;
 
 /**

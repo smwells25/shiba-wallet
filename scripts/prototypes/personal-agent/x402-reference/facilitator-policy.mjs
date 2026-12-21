@@ -1,26 +1,24 @@
-// This project's own rules for the facilitator wrapper of slice p32-5c (see
-// README.md in this folder). Plain Node, no third-party code: the wrapper
-// (facilitator.mjs) imports these functions, and the offline check
-// (check-x402-reference.mjs) tests them without loading any of x402's
-// packages.
+// This project's own rules for the facilitator wrapper of slices p32-5c and
+// p32-5d (see README.md in this folder). Plain Node, no third-party code: the
+// wrapper (facilitator.mjs) imports these functions, and the offline check
+// (check-x402-reference.mjs and check-x402-chain.mjs) tests them without
+// loading any of x402's packages. This file is copied into the run folder with the wrapper and runs
+// inside its sandbox, so it imports nothing of this repository.
 //
 // What the rules are, and why (the reading of x402's reference facilitator in
 // phase 32, slice p32-5a, found each one missing from its published example):
-//  - The settlement key comes from a FILE inside the run folder, readable by
-//    its owner only, never from an environment variable or the command line.
 //  - The facilitator serves one network, the one it was started for, and
 //    refuses any other by its id before x402's code is asked.
-//  - Before anything is signed, the worst-case fee of a settlement (its gas
-//    limit times its maximum fee per gas) must be at or below a cap, and the
-//    number of settlements signed in this process must be below a limit.
-//  - It signs one kind of transaction only: transferWithAuthorization on the
-//    one token it was started for, with no data appended. Nothing else can be
-//    sent through it (no general "send a transaction").
+//  - It holds NO key (since slice p32-5d). Its signer's writeContract only
+//    forwards the call x402 hands it to the settlement signer (signer.mjs, a
+//    process outside the sandbox), as JSON (serializeContractArgs), and reads
+//    the signer's answer strictly (readSignerAnswer). The signer applies every
+//    rule on what may be signed: the one function, the one token, no appended
+//    data, the payee and the amount, the fee cap, the settlement limit, one
+//    signature per authorization (signer-policy.mjs and the demonstration's
+//    settlement submitter).
 //  - It prints one plain line per verification and per settlement, never a
 //    key.
-
-import fs from 'node:fs';
-import path from 'node:path';
 
 /** The one network of this slice: Ethereum Sepolia, by its CAIP-2 id and chain id. */
 export const SEPOLIA = Object.freeze({ caip2: 'eip155:11155111', chainId: 11155111, chainIdHex: '0xaa36a7' });
@@ -37,39 +35,6 @@ export function formatEth(wei) {
   const abs = negative ? -wei : wei;
   const fraction = (abs % WEI_PER_ETH).toString().padStart(18, '0').replace(/0+$/, '');
   return `${negative ? '-' : ''}${abs / WEI_PER_ETH}${fraction ? `.${fraction}` : ''}`;
-}
-
-/**
- * Reads the settlement key from its file, with these rules, and answers it as
- * 0x-hex. Throws with a sentence (which never contains the key) when a rule
- * fails:
- *  - the path is absolute and the file lies inside `runDir` (after resolving
- *    every link of both), and the file itself is not a link;
- *  - only the owner may read or write it (no permission bit for the group or
- *    others: mode & 0o077 is 0);
- *  - it holds exactly "0x" and 64 hex digits, with at most one line ending.
- */
-export function readKeyFile(file, runDir) {
-  if (typeof file !== 'string' || !path.isAbsolute(file)) throw new Error('The key file must be given by an absolute path.');
-  if (typeof runDir !== 'string' || !path.isAbsolute(runDir)) throw new Error('The run folder must be given by an absolute path.');
-  let stat;
-  try {
-    stat = fs.lstatSync(file);
-  } catch (error) {
-    throw new Error(`The key file cannot be read (${error.code ?? 'error'}).`);
-  }
-  if (stat.isSymbolicLink()) throw new Error('The key file is a link; it must be a plain file inside the run folder.');
-  if (!stat.isFile()) throw new Error('The key file is not a plain file.');
-  const realRun = fs.realpathSync(runDir);
-  const realFile = fs.realpathSync(file);
-  if (!realFile.startsWith(realRun + path.sep)) throw new Error('The key file lies outside the run folder.');
-  if ((stat.mode & 0o077) !== 0) {
-    throw new Error(`The key file may be read by others (mode ${(stat.mode & 0o777).toString(8)}); it must be readable by its owner only (0600).`);
-  }
-  const text = fs.readFileSync(realFile, 'utf8');
-  const match = /^(0x[0-9a-fA-F]{64})\r?\n?$/.exec(text);
-  if (!match) throw new Error('The key file does not hold exactly one key (0x and 64 hex digits).');
-  return match[1].toLowerCase();
 }
 
 /**
@@ -92,57 +57,41 @@ export function chainIdRefusal(reportedHex, expected = SEPOLIA) {
 }
 
 /**
- * The guard on everything the wrapper signs.
- *
- * @param {object} options
- * @param {string} options.token the one token whose transferWithAuthorization may be sent
- * @param {bigint} options.maxFeeWei the most a settlement may cost at worst (gas limit x max fee per gas)
- * @param {number} options.maxSettlements how many settlements this process may sign in all
+ * Writes the arguments x402 hands writeContract as JSON values, for the
+ * request to the signer: a bigint becomes its decimal digits, a number stays a
+ * number, a string stays a string. Anything else is refused.
  */
-export function createSettlementGuard({ token, maxFeeWei, maxSettlements }) {
-  if (typeof token !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(token)) throw new Error('The guard needs the token address.');
-  if (typeof maxFeeWei !== 'bigint' || maxFeeWei <= 0n) throw new Error('The fee cap must be a positive number of wei.');
-  if (!Number.isSafeInteger(maxSettlements) || maxSettlements < 0) throw new Error('The settlement limit must be a whole number.');
-  let signed = 0;
-  return {
-    get signed() {
-      return signed;
-    },
-    maxFeeWei,
-    maxSettlements,
-    /**
-     * The refusal of a call the wrapper never signs, or null: another
-     * function, another contract, data appended to the call, or a settlement
-     * beyond the limit.
-     */
-    callRefusal({ address, functionName, dataSuffix }) {
-      if (functionName !== SETTLEMENT_FUNCTION) return `The facilitator wrapper signs ${SETTLEMENT_FUNCTION} only, not ${String(functionName)}.`;
-      if (typeof address !== 'string' || address.toLowerCase() !== token.toLowerCase()) {
-        return `The facilitator wrapper sends ${SETTLEMENT_FUNCTION} to the token ${token} only, not to ${String(address)}.`;
-      }
-      if (dataSuffix !== undefined && dataSuffix !== null && dataSuffix !== '0x') return 'The facilitator wrapper appends no data to a settlement call.';
-      if (signed >= maxSettlements) {
-        return `The facilitator wrapper has signed ${signed} settlement${signed === 1 ? '' : 's'}, the limit for this run; it signs no more.`;
-      }
-      return null;
-    },
-    /** The refusal of a fee above the cap, or null. gas and maxFeePerGas are bigints. */
-    feeRefusal(gas, maxFeePerGas) {
-      if (typeof gas !== 'bigint' || typeof maxFeePerGas !== 'bigint' || gas <= 0n || maxFeePerGas <= 0n) {
-        return 'The facilitator wrapper could not work out the worst-case fee of the settlement.';
-      }
-      const worst = gas * maxFeePerGas;
-      if (worst > maxFeeWei) {
-        return `The settlement's worst-case fee is ${formatEth(worst)} test ETH (a gas limit of ${gas} at most ${maxFeePerGas} wei per gas), above the cap of ${formatEth(maxFeeWei)} test ETH. Nothing was signed or sent.`;
-      }
-      return null;
-    },
-    /** Counts one settlement as signed. Called after both refusals were null, just before signing. */
-    take() {
-      signed += 1;
-      return signed;
-    },
-  };
+export function serializeContractArgs(args) {
+  if (!Array.isArray(args)) throw new Error('The arguments of the call are not a list.');
+  return args.map((value, i) => {
+    if (typeof value === 'bigint') return value.toString(10);
+    if (typeof value === 'number' && Number.isSafeInteger(value)) return value;
+    if (typeof value === 'string') return value;
+    throw new Error(`Argument ${i} of the call is neither a whole number nor a string.`);
+  });
+}
+
+/**
+ * The request the wrapper's writeContract sends the signer: the members x402
+ * gave it (eip3009-utils.ts lines 447-453 at x402 commit 6025422) except the
+ * ABI, which the signer does not take (it knows the one function itself).
+ */
+export function signerRequest({ address, functionName, args, dataSuffix }) {
+  return { address, functionName, args: serializeContractArgs(args), ...(dataSuffix === undefined ? {} : { dataSuffix }) };
+}
+
+/**
+ * Reads the signer's answer strictly. Answers the transaction hash to hand
+ * back to x402 (also for an outcome that is unknown, so that x402 looks for
+ * that transaction), or throws an Error with the signer's refusal.
+ */
+export function readSignerAnswer(status, body) {
+  if (status !== 200 || body === null || typeof body !== 'object') throw new Error(`The settlement signer answered HTTP ${status} without a readable answer; nothing is known to be signed.`);
+  if (body.ok === true && typeof body.transaction === 'string' && /^0x[0-9a-fA-F]{64}$/.test(body.transaction) && (body.outcome === 'accepted by the node' || body.outcome === 'unknown')) {
+    return body.transaction;
+  }
+  const refusal = typeof body.refusal === 'string' ? body.refusal.slice(0, 600) : 'no reason given';
+  throw new Error(`The settlement signer did not settle (${typeof body.outcome === 'string' ? body.outcome.slice(0, 40) : 'no outcome'}): ${refusal}`);
 }
 
 /** The kind of signature a payment carries, for the log line: "65 bytes" or "<n> bytes, longer than 65". */

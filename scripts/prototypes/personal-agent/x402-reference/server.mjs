@@ -27,7 +27,7 @@
 //
 // It is run only inside the macOS sandbox of this slice, from a copy in the
 // run folder, with its configuration file as the one argument:
-//   node server.mjs <run folder>/p32-5c/config/server.json
+//   node server.mjs <run folder>/p32-5d/config/server.json
 
 import fs from 'node:fs';
 import express from 'express';
@@ -65,12 +65,22 @@ app.post('/orders', (req, res, next) => {
 app.post('/orders/:id', (req, res, next) => {
   const refusal = book.handInRefusal(req.params.id);
   if (refusal) return res.status(refusal.status).json(refusal.body);
-  // Read x402's PAYMENT-RESPONSE header once the answer has been sent; never change it.
+  // Read the authorization in PAYMENT-SIGNATURE (never changed), then x402's
+  // PAYMENT-RESPONSE header once the answer has been sent (never changed).
+  book.handInReceived(req.params.id, req.get('payment-signature'));
   res.on('finish', () => {
     const header = res.getHeader('PAYMENT-RESPONSE');
     book.handInSent(req.params.id, res.statusCode, typeof header === 'string' ? header : undefined);
   });
   return next();
+});
+
+// The adapter's view of the orders (slice p32-5d), for a run that looks for a settling order's transaction.
+app.get('/orders', (req, res) => res.json({ orders: book.views() }));
+app.get('/orders/:id', (req, res) => {
+  const view = book.view(req.params.id);
+  if (!view) return res.status(404).json({ reason: `There is no order "${req.params.id}".` });
+  return res.json(view);
 });
 
 // x402's middleware, unchanged: the 402, verification, settlement, PAYMENT-RESPONSE.

@@ -361,6 +361,17 @@ refuses, with one plain sentence, a call with any argument the tool does not
 define, an unknown order, a step out of order, any step on an order that has
 stopped, and every call after a fixed limit.
 
+When a shop refuses a hand-in, the refusal states the shop's `reason`
+member, unchanged, as before; this shop always sends one. For a shop that
+sends none, such as x402's reference server (phase 32, slice p32-5d;
+scripts/prototypes/personal-agent/x402-reference/), it states x402's own
+reason instead: the `error` of PAYMENT-REQUIRED on a 402, the `errorReason`
+and `errorMessage` of PAYMENT-RESPONSE when the status is not 200, and the
+body's `error`. Each is cut to 200 characters, has its control and invisible
+characters written as `[U+XXXX]`, is quoted, and is introduced as "the
+shop's own words for the reason, quoted as data"; the order stops whatever
+they say (agent/body.mjs, `handInRefusalReason`).
+
 The **wallet seam** (agent/wallet-seam.mjs) is `accounts()` and
 `request({ chainId, method, params })`, answering `{ ok: true, result }` or
 `{ ok: false, code, message }`. It is shaped so that a WalletConnect client
@@ -689,6 +700,12 @@ not prove".
 - Nothing is retried. A request that ends without the wallet's answer ends
   the order with one sentence; if the phone still shows the card, decline
   it there.
+- The same run can buy from x402's reference resource server in place of
+  this shop, by Path 2 only, with the run's `outsideShop` option
+  (walletconnect-run.mjs). Only the real mode of
+  scripts/prototypes/personal-agent/x402-reference/real-run.mjs uses it
+  (phase 32, slice p32-5d; see that folder's README); run.mjs has no option
+  for it, and every option of run.mjs behaves as before.
 
 ### What it needs
 

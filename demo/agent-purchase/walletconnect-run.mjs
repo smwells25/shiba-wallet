@@ -72,13 +72,14 @@ function pause(ms, signal) {
  * margin), "lookups used up" (not found, before that moment) or "interrupted".
  */
 async function waitForSettlement({ shop, orderId, clock, print, flushShop, signal, wait, label }) {
-  const first = shop.settlementOf(orderId);
+  // Awaited: an outside shop (the outsideShop option) answers by asking it over HTTP.
+  const first = await shop.settlementOf(orderId);
   const { transaction, validBefore } = first;
   const deadline = validBefore + wait.marginSeconds;
   const sleep = wait.sleep ?? ((ms) => pause(ms, signal));
   print(
     `  [${label}] Scout has stopped, but the shop's order ${orderId} still waits for the settlement transaction ${transaction}. ` +
-      `The run keeps looking for it by its hash (the shop's own lookup: one question to the node every ${Math.round(wait.intervalMs / 1000)} seconds, at most ${wait.maxLookups} questions) ` +
+      `The run keeps looking for it by its hash (${shop.lookupDescription ?? "the shop's own lookup"}: one question to the node every ${Math.round(wait.intervalMs / 1000)} seconds, at most ${wait.maxLookups} questions) ` +
       `until it is found or until ${formatRfc3339Utc(deadline)}, ${wait.marginSeconds} seconds after the authorisation's window closes at ${formatRfc3339Utc(validBefore)}. Nothing is signed or sent again.`,
   );
   let lookups = 0;
@@ -232,6 +233,16 @@ export function phoneHint(method, pathNumber, settles = false, payer = 'smart') 
  *   unless a check passes a shorter one
  * @param {{ attempts: number, intervalMs: number } | null} [options.shopReceiptWait] the shop's own wait for a
  *   settlement to be included (shop.mjs, receiptWait); the shop's default unless a check passes a shorter one
+ * @param {object | null} [options.outsideShop] (phase 32, slice p32-5d) a shop that is NOT this run's own: Scout
+ *   buys from the shop at outsideShop.listen()'s URL instead of the demonstration's shop, which is then not made
+ *   (scripts/prototypes/personal-agent/x402-reference/outside-shop.mjs makes one for x402's reference server). It
+ *   has the members of createShop's answer that this function reads: listen, describeLines (printed in place of the
+ *   shop's own lines), shop, company, token, payee, tokenFacts, path2Unavailable, settlementOf and
+ *   lookForSettlement (either may answer a promise), orders and close, lookupDescription (the words for its
+ *   lookup in the bounded wait's first line, in place of "the shop's own lookup"), and `settles`: true when the outside shop
+ *   settles Path 2 itself, which turns on the settling run's phone lines and its bounded wait. With it this run
+ *   makes no settlement submitter, so createSettlement, a wallet trial and the trial of a lost answer are refused,
+ *   and so is Path 1. Without it nothing below differs from a run without the option.
  *
  * A brain that reports token figures (the model brain's `usage`) has them
  * printed after its purchase ("Model usage for this purchase: …") and, added
@@ -363,17 +374,24 @@ export async function runWithWalletConnect({
   settlementWait = SETTLEMENT_WAIT,
   shopReceiptWait = null,
   payer = 'smart',
+  outsideShop = null,
 }) {
   if (!PAYER_KINDS.includes(payer)) throw new Error(`The payer is the smart or the regular account, not ${JSON.stringify(payer)}.`);
+  if (outsideShop !== null) {
+    if (createSettlement !== null) throw new Error('A run against an outside shop makes no settlement submitter of its own: the outside shop settles, or nothing does.');
+    if (walletTrial !== null || cutBroadcastTrial) throw new Error('A wallet trial and the trial of a lost answer need the demonstration\'s own shop; a run against an outside shop takes neither.');
+    if (paths.includes(1)) throw new Error('A run against an outside shop buys by Path 2 (x402) only.');
+  }
   if (payer === 'regular' && paths.includes(1)) {
     throw new Error('The regular account pays by Path 2 only: Path 1 pays with wallet_sendCalls, which the app does not offer on a connection made as the regular account.');
   }
   if (!Number.isInteger(x402TimeLimitSeconds) || x402TimeLimitSeconds < X402_TIME_LIMIT.minSeconds || x402TimeLimitSeconds > X402_TIME_LIMIT.maxSeconds) {
     throw new Error(`Path 2's time limit must be from ${X402_TIME_LIMIT.minSeconds} to ${X402_TIME_LIMIT.maxSeconds} seconds.`);
   }
-  const settles = createSettlement !== null;
-  // Without --settle: the submitter that never submits, as in slice 6c.
-  let settlement = settles ? null : createNoSettlement({ address: payee });
+  const settles = createSettlement !== null || outsideShop?.settles === true;
+  // Without --settle: the submitter that never submits, as in slice 6c. An
+  // outside shop is given none: it is not this run's to give.
+  let settlement = settles || outsideShop !== null ? null : createNoSettlement({ address: payee });
   const outcomes = [];
   /** The brains that report token figures, each with whether its purchase's line was printed. */
   const counted = [];
@@ -406,7 +424,7 @@ export async function runWithWalletConnect({
     const wrongChain = await node.checkChain();
     if (wrongChain) return stopped(wrongChain);
     print('The node serves Ethereum Sepolia.');
-    if (settles) {
+    if (createSettlement !== null) {
       // The company's settlement submitter, before WalletConnect is started:
       // it opens its own node connection and asks it which chain it serves.
       print("Preparing the company's settlement submitter (its own connection to the node).");
@@ -418,20 +436,26 @@ export async function runWithWalletConnect({
       print(`The company's account ${settlement.address} holds ${formatTestEthText(settlement.balanceAtStart)} test ETH for fees.`);
       print(`  Each settlement's worst-case fee may be at most ${formatTestEthText(settlement.feeCapWei)} test ETH; at most ${settlement.maxSubmissions} settlement(s) in this run.`);
     }
-    shop = await createShop({
-      chain: { chainId: 11155111n, transport: node.transport },
-      token,
-      payee,
-      clock,
-      settlement,
-      x402MaxTimeoutSeconds: x402TimeLimitSeconds,
-      ...(shopReceiptWait ? { receiptWait: shopReceiptWait } : {}),
-      onEvent: ({ order, text }) => shopLines.push(`      [shop] ${order ? `${order}: ` : ''}${text}`),
-    });
+    shop =
+      outsideShop ??
+      (await createShop({
+        chain: { chainId: 11155111n, transport: node.transport },
+        token,
+        payee,
+        clock,
+        settlement,
+        x402MaxTimeoutSeconds: x402TimeLimitSeconds,
+        ...(shopReceiptWait ? { receiptWait: shopReceiptWait } : {}),
+        onEvent: ({ order, text }) => shopLines.push(`      [shop] ${order ? `${order}: ` : ''}${text}`),
+      }));
     const { url } = await shop.listen(port);
-    print(`Shop: ${shop.shop} (${shop.company}), listening on ${url} (loopback only; the presenter's page is ${url}/ while the run lasts).`);
-    print(`Token: ${shop.token}, read from the node as "${shop.tokenFacts.name ?? 'no name'}" version "${shop.tokenFacts.version ?? 'none'}" with ${shop.tokenFacts.decimals} decimals.`);
-    print(`Payee: ${shop.payee}.`);
+    if (outsideShop) {
+      for (const line of outsideShop.describeLines()) print(line);
+    } else {
+      print(`Shop: ${shop.shop} (${shop.company}), listening on ${url} (loopback only; the presenter's page is ${url}/ while the run lasts).`);
+      print(`Token: ${shop.token}, read from the node as "${shop.tokenFacts.name ?? 'no name'}" version "${shop.tokenFacts.version ?? 'none'}" with ${shop.tokenFacts.decimals} decimals.`);
+      print(`Payee: ${shop.payee}.`);
+    }
     if (shop.path2Unavailable) print(`The shop does not offer Path 2 with this token: ${shop.path2Unavailable}.`);
     if (walletTrial) {
       const problem = walletTrial.prepare({ token: shop.token, payee: shop.payee, decimals: shop.tokenFacts.decimals });
@@ -540,7 +564,7 @@ export async function runWithWalletConnect({
       // its transaction, so the run keeps looking for it by its hash (nothing is signed or sent again), and then says
       // how the order ended.
       let waited = null;
-      if (settles && pathNumber === 2 && order && shop.settlementOf(order)?.state === 'settling') {
+      if (settles && pathNumber === 2 && order && (await shop.settlementOf(order))?.state === 'settling') {
         waited = await waitForSettlement({ shop, orderId: order, clock, print, flushShop, signal, wait: settlementWait, label: cutBroadcastTrial ? 'trial' : 'run' });
       }
       const shopOrder = order ? shop.orders().find((o) => o.order_id === order) : null;

@@ -6,22 +6,20 @@
 // It is modelled on x402's published example,
 // examples/typescript/facilitator/basic/index.ts at that commit, and differs
 // from it only as follows (each difference is a condition of the p32-5a
-// reading):
+// reading, or of slice p32-5d):
 //  - Ethereum Sepolia (eip155:11155111) only, no Solana, no "upto" scheme; a
 //    request naming another network is refused by this wrapper before x402's
 //    code is asked, and the facilitator does not start unless the node reports
 //    Sepolia's chain id.
 //  - It listens on 127.0.0.1 only (the example gives no host).
-//  - The key comes from a file inside the run folder, readable by its owner
-//    only (facilitator-policy.mjs, readKeyFile), never from an environment
-//    variable or a .env file.
-//  - The signer's writeContract is this wrapper's own: it signs only
-//    transferWithAuthorization on the one token, works out the worst-case fee
-//    and refuses one above the cap, and refuses after the settlement limit,
-//    all BEFORE anything is signed. It encodes the call with viem's
-//    encodeFunctionData, signs it with viem's local account and hands it to
-//    the node with eth_sendRawTransaction; it does not use viem's
-//    writeContract, so viem's own gas and fee defaults are not involved.
+//  - It holds NO key (since slice p32-5d). Its node is the forwarder
+//    (forwarder.mjs), which passes reads on to one node and refuses every
+//    method that sends or signs; its signer's address is the company's,
+//    given in its configuration; and its signer's writeContract only forwards
+//    the call x402 hands it to the settlement signer (signer.mjs), a process
+//    outside the sandbox, and hands x402 back the transaction hash the signer
+//    answers (facilitator-policy.mjs, signerRequest and readSignerAnswer). It
+//    does not use viem's writeContract or any local account.
 //  - sendTransaction and verifyTypedData refuse: x402's EIP-3009 path uses
 //    sendTransaction only to deploy an undeployed smart account through an
 //    allow-listed ERC-6492 factory (eip3009.ts lines 525-576), and the list is
@@ -31,26 +29,17 @@
 //
 // It is run only inside the macOS sandbox of this slice, from a copy in the
 // run folder, with its configuration file as the one argument:
-//   node facilitator.mjs <run folder>/p32-5c/config/facilitator.json
+//   node facilitator.mjs <run folder>/p32-5d/config/facilitator.json
+// Its sandbox profile lets it accept connections on its own port and connect
+// to the forwarder's port and the signer's port only.
 
 import fs from 'node:fs';
 import express from 'express';
 import { x402Facilitator } from '@x402/core/facilitator';
 import { toFacilitatorEvmSigner } from '@x402/evm';
 import { ExactEvmScheme } from '@x402/evm/exact/facilitator';
-import { createPublicClient, defineChain, encodeFunctionData, http } from 'viem';
-import { privateKeyToAccount } from 'viem/accounts';
-import {
-  SEPOLIA,
-  bodyRefusal,
-  chainIdRefusal,
-  createSettlementGuard,
-  formatEth,
-  networkRefusal,
-  readKeyFile,
-  settleLine,
-  verifyLine,
-} from './facilitator-policy.mjs';
+import { createPublicClient, defineChain, http } from 'viem';
+import { SEPOLIA, bodyRefusal, chainIdRefusal, networkRefusal, readSignerAnswer, settleLine, signerRequest, verifyLine } from './facilitator-policy.mjs';
 
 const configFile = process.argv[2];
 if (!configFile) {
@@ -62,22 +51,23 @@ const HOST = '127.0.0.1';
 
 const chain = defineChain({
   id: SEPOLIA.chainId,
-  name: 'Ethereum Sepolia (served by the stand-in node of this run)',
+  name: 'Ethereum Sepolia (through the forwarder of this run)',
   nativeCurrency: { name: 'test ETH', symbol: 'ETH', decimals: 18 },
   rpcUrls: { default: { http: [config.nodeUrl] } },
 });
 const client = createPublicClient({ chain, transport: http(config.nodeUrl, { timeout: 15_000, retryCount: 0 }), pollingInterval: 500 });
 
-// The chain first: no key is read for a node that is not Sepolia's.
+// The chain first: the facilitator does not start for a node that is not Sepolia's.
 const reported = await client.request({ method: 'eth_chainId' });
 const wrongChain = chainIdRefusal(reported);
 if (wrongChain) {
   console.error(`[facilitator] ${wrongChain}`);
   process.exit(1);
 }
-
-const account = privateKeyToAccount(readKeyFile(config.keyFile, config.runDir));
-const guard = createSettlementGuard({ token: config.token, maxFeeWei: BigInt(config.maxFeeWei), maxSettlements: config.maxSettlements });
+if (typeof config.signerAddress !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(config.signerAddress)) {
+  console.error('[facilitator] the configuration names no signer address; the facilitator does not start');
+  process.exit(1);
+}
 
 function refuseAlways(name, why) {
   return async () => {
@@ -86,51 +76,40 @@ function refuseAlways(name, why) {
   };
 }
 
-/** This wrapper's writeContract: the only way anything is signed. */
+/** This wrapper's writeContract: forwards the call to the settlement signer and hands back its transaction hash. */
 async function writeContract(args) {
-  const refusal = guard.callRefusal(args);
-  if (refusal) {
-    console.log(`[facilitator] REFUSED before signing: ${refusal}`);
-    throw new Error(refusal);
+  let request;
+  try {
+    request = signerRequest(args);
+  } catch (error) {
+    console.log(`[facilitator] REFUSED before asking the signer: ${error.message}`);
+    throw error;
   }
-  const data = encodeFunctionData({ abi: args.abi, functionName: args.functionName, args: args.args });
-  const estimate = BigInt(await client.request({ method: 'eth_estimateGas', params: [{ from: account.address, to: args.address, data }] }));
-  // A margin of one fifth over the node's estimate; the stand-in's figures are made up.
-  const gas = estimate + estimate / 5n;
-  const block = await client.request({ method: 'eth_getBlockByNumber', params: ['latest', false] });
-  const baseFee = BigInt(block.baseFeePerGas);
-  const maxPriorityFeePerGas = BigInt(await client.request({ method: 'eth_maxPriorityFeePerGas' }));
-  const maxFeePerGas = baseFee * 2n + maxPriorityFeePerGas;
-  const feeRefusal = guard.feeRefusal(gas, maxFeePerGas);
-  if (feeRefusal) {
-    console.log(`[facilitator] REFUSED before signing: ${feeRefusal}`);
-    throw new Error(`The facilitator wrapper refused to sign: ${feeRefusal}`);
-  }
-  const nonce = Number(BigInt(await client.request({ method: 'eth_getTransactionCount', params: [account.address, 'pending'] })));
-  const count = guard.take();
-  const serializedTransaction = await account.signTransaction({
-    type: 'eip1559',
-    chainId: SEPOLIA.chainId,
-    nonce,
-    to: args.address,
-    data,
-    value: 0n,
-    gas,
-    maxFeePerGas,
-    maxPriorityFeePerGas,
+  const response = await fetch(`${config.signerUrl}/settle`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(request),
+    signal: AbortSignal.timeout(config.signerTimeoutMs),
   });
-  const hash = await client.request({ method: 'eth_sendRawTransaction', params: [serializedTransaction] });
-  console.log(
-    `[facilitator] signed and sent settlement ${count} of at most ${guard.maxSettlements}: ${args.functionName} on ${args.address}, ` +
-      `selector ${data.slice(0, 10)}, nonce ${nonce}, gas limit ${gas}, at most ${maxFeePerGas} wei per gas ` +
-      `(worst case ${formatEth(gas * maxFeePerGas)} test ETH), transaction ${hash}`,
-  );
-  return hash;
+  let body = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+  try {
+    const hash = readSignerAnswer(response.status, body);
+    console.log(`[facilitator] the signer settled ${args.functionName} on ${args.address} (its outcome: ${body.outcome}), transaction ${hash}`);
+    return hash;
+  } catch (error) {
+    console.log(`[facilitator] the signer did not settle: ${error.message.split('\n')[0].slice(0, 400)}`);
+    throw error;
+  }
 }
 
 const signer = toFacilitatorEvmSigner(
   {
-    address: account.address,
+    address: config.signerAddress,
     getCode: (args) => client.getCode(args),
     readContract: (args) => client.readContract({ ...args, args: args.args || [] }),
     verifyTypedData: refuseAlways('verifyTypedData', 'the EIP-3009 path of x402 does not use it'),
@@ -211,15 +190,14 @@ app.get('/supported', (req, res) => {
 const server = app.listen(config.port, HOST, () => {
   const a = server.address();
   console.log(
-    `FACILITATOR READY: listening on ${a.address}:${a.port} (pid ${process.pid}); signer ${account.address}; ` +
-      `network ${SEPOLIA.caip2} (the node reports chain id ${BigInt(reported)}); ` +
-      `fee cap ${formatEth(guard.maxFeeWei)} test ETH per settlement; at most ${guard.maxSettlements} settlements; ` +
+    `FACILITATOR READY: listening on ${a.address}:${a.port} (pid ${process.pid}); holds no key; signer ${config.signerAddress} at ${config.signerUrl}; ` +
+      `node ${config.nodeUrl} (the forwarder; the node reports chain id ${BigInt(reported)}); network ${SEPOLIA.caip2}; ` +
       'ERC-6492 factories allowed: none; sendTransaction: refused',
   );
 });
 const stop = (signal) => {
   server.close(() => {
-    console.log(`[facilitator] stopped on ${signal}; settlements signed: ${guard.signed}`);
+    console.log(`[facilitator] stopped on ${signal}`);
     process.exit(0);
   });
   server.closeAllConnections?.();

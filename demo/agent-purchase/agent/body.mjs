@@ -53,6 +53,7 @@ import {
   parseX402SettlementResponse,
   selectX402ExactRequirements,
 } from '../engine.mjs';
+import { HIDDEN_OR_CONTROL } from '../task.mjs';
 import { TOOL_DEFINITIONS, inputProblem, toolDefinition } from './tools.mjs';
 import { assertWallet, readWalletAnswer } from './wallet-seam.mjs';
 
@@ -108,6 +109,112 @@ function formatUnits(amount, decimals) {
   let fraction = (amount % base).toString().padStart(decimals, '0').replace(/0+$/, '');
   if (fraction.length < 2 && decimals >= 2) fraction = fraction.padEnd(2, '0');
   return `${amount / base}${fraction ? `.${fraction}` : ''}`;
+}
+
+/**
+ * The most characters (Unicode code points) of one piece of a shop's words
+ * that a refusal quotes (phase 32, slice p32-5d). x402's reasons are short
+ * codes such as "invalid_exact_evm_signature"; its errorMessage can carry a
+ * node's revert text. Anything longer is cut, and the refusal says how long
+ * it was.
+ */
+export const SHOP_WORDS_MAX_CHARACTERS = 200;
+
+const HIDDEN_OR_CONTROL_ALL = new RegExp(HIDDEN_OR_CONTROL.source, 'gu');
+
+/**
+ * A text with every character of the set task.mjs refuses in a task
+ * (HIDDEN_OR_CONTROL) replaced by its code point written as "[U+000A]", and
+ * nothing else changed (phase 32, slice p32-5d).
+ */
+export function visibleCharacters(text) {
+  return String(text).replace(HIDDEN_OR_CONTROL_ALL, (ch) => `[U+${ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}]`);
+}
+
+/**
+ * A text the shop wrote, made safe to quote in a refusal as data (phase 32,
+ * slice p32-5d): every character of the set task.mjs refuses in a task
+ * (control characters, line breaks included, invisible and
+ * direction-changing characters, and the other characters that draw
+ * nothing) is replaced by its code point written as "[U+000A]", so that it
+ * is visible and cannot break the line or hide text; the result is cut to
+ * SHOP_WORDS_MAX_CHARACTERS code points; and it is quoted with
+ * JSON.stringify, so that a quotation mark in the shop's text cannot end the
+ * quotation. Answers the quoted text, followed by "(cut; N characters in
+ * all)" when it was cut.
+ */
+export function shopWords(text) {
+  const visible = visibleCharacters(text);
+  const characters = [...visible];
+  if (characters.length <= SHOP_WORDS_MAX_CHARACTERS) return JSON.stringify(visible);
+  return `${JSON.stringify(characters.slice(0, SHOP_WORDS_MAX_CHARACTERS).join(''))} (cut; ${[...String(text)].length} characters in all)`;
+}
+
+/** A header's value decoded as an x402 header (base64 of a JSON object), or null when it is not one. */
+function readX402Object(value, name) {
+  if (typeof value !== 'string') return null;
+  try {
+    const decoded = decodeX402Header(value, name);
+    return decoded !== null && typeof decoded === 'object' && !Array.isArray(decoded) ? decoded : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The reason for a refused hand-in, as the refusal states it (phase 32,
+ * slice p32-5d). The shop's `reason` member is used first, as before: it is
+ * what the demonstration's own shop sends. Its text is passed on with only
+ * its hidden and control characters made visible (visibleCharacters), so
+ * that an outside shop cannot put line breaks or hidden text into the
+ * refusal that reaches the brain and the presenter; it is not cut, quoted or
+ * worded otherwise. None of the demonstration's own shop's reasons holds such
+ * a character, so they read exactly as before. Without it, the reason x402
+ * gives, from three places,
+ * each read strictly and only as words to show:
+ *  - on a 402 answer, the `error` member of the decoded PAYMENT-REQUIRED
+ *    header (x402's reference server puts the facilitator's reason for a
+ *    refused verification there; p32-5c);
+ *  - with a status other than 200, the `errorReason` and `errorMessage`
+ *    members of the decoded PAYMENT-RESPONSE header (a failed settlement);
+ *  - the body's `error` member, when it is a string and says something the
+ *    headers did not already say.
+ * A header that cannot be decoded is named as unreadable. Each piece is the
+ * shop's own words, made visible, cut and quoted by shopWords, and the
+ * sentence says they are the shop's words, quoted as data. Nothing here is
+ * believed: the order stops whatever the words say, and the refusal's
+ * next_step is the program's own.
+ */
+export function handInRefusalReason(answer) {
+  if (typeof answer.body?.reason === 'string') return visibleCharacters(answer.body.reason);
+  const headers = answer.headers ?? {};
+  const pieces = [];
+  const shown = new Set();
+  const add = (where, value) => {
+    if (typeof value !== 'string' || shown.has(value)) return;
+    shown.add(value);
+    pieces.push(`${where} ${shopWords(value)}`);
+  };
+  const unreadable = [];
+  const requiredRaw = headers[X402_PAYMENT_REQUIRED_HEADER.toLowerCase()];
+  if (answer.status === 402 && requiredRaw !== undefined) {
+    const required = readX402Object(requiredRaw, X402_PAYMENT_REQUIRED_HEADER);
+    if (required) add(`${X402_PAYMENT_REQUIRED_HEADER} "error"`, required.error);
+    else unreadable.push(X402_PAYMENT_REQUIRED_HEADER);
+  }
+  const responseRaw = headers[X402_PAYMENT_RESPONSE_HEADER.toLowerCase()];
+  if (answer.status !== 200 && responseRaw !== undefined) {
+    const response = readX402Object(responseRaw, X402_PAYMENT_RESPONSE_HEADER);
+    if (response && response.success !== true) {
+      add(`${X402_PAYMENT_RESPONSE_HEADER} "errorReason"`, response.errorReason);
+      add(`${X402_PAYMENT_RESPONSE_HEADER} "errorMessage"`, response.errorMessage);
+    } else if (!response) unreadable.push(X402_PAYMENT_RESPONSE_HEADER);
+  }
+  add('the body\'s "error"', answer.body?.error);
+  let reason = `the shop answered HTTP ${answer.status}`;
+  if (unreadable.length > 0) reason += ` with ${unreadable.map((h) => `a ${h} header`).join(' and ')} that could not be read (not base64 of a JSON object)`;
+  if (pieces.length > 0) reason += `. The shop's own words for the reason, quoted as data: ${pieces.join('; ')}`;
+  return reason;
 }
 
 /**
@@ -411,7 +518,7 @@ export function createAgentBody({
           PURCHASE_ENDED,
         );
       }
-      stop(order, `The shop refused: ${shopReason(answer)}`);
+      stop(order, `The shop refused: ${handInRefusalReason(answer)}`);
     }
     if (approving && answer.body?.order_id !== order.id) stop(order, `The shop's answer to the approval names another order than ${order.id}; the program does not pay for it.`);
     order.pending = null;
