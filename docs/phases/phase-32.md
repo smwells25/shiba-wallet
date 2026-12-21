@@ -1106,3 +1106,62 @@ development build.
 End state: the emulator, its caffeinate and Metro (from wt-app32 at
 4ef3ebc) running; the app in English on Home, Account 1, Ethereum
 Sepolia; no WalletConnect connection.
+
+### p32-1g (2026-12-20): the approval sheet's cards read the time again while they are open (an app fix from p32-1e, finding 4)
+
+Commit f97bfa4 (an Opus builder in a worktree; the CTO read the source
+change, ran the whole offline runner with the bundle on the patch on
+top of e7a0e30 and committed the same patch, patch-id e4b1468d8935).
+Counts: engine 1,563 and repo suites 1,181 across 9 (both unchanged);
+app 13,668 across 74 suites (34 more checks, in the typed-data, SIWE
+and purchase-card suites).
+
+**The change.** A new helper without React imports,
+app/src/wallet/approval-clock.ts (`startApprovalClock`, every 5,000
+ms), and three places in app/src/components/WcApprovalSheet.tsx: the
+typed-data card (TypedDataSummaryCard), which took the time once when
+it opened; the Sign-In with Ethereum card (PersonalSignBody), which did
+the same; and the payment line (SendCallsAnnotations), which already
+refreshed every five seconds and now uses the helper. The
+demonstration's purchase card is drawn by the typed-data card with that
+card's time, so it is fixed by the same change. No new string and no
+new dependency.
+
+**What a tick does and does not do** (the builder's reading of the
+code, with lines in its report; the CTO read the changed lines and the
+two effects). It recomputes the summary: the relative part of a time
+("(in 5 min)", "(already passed)") and the warnings that depend on the
+time (an ERC-3009 window that has passed, one that has not started, the
+more-than-30-days line, the purchase card's expired and far-expiry
+warnings, the sign-in card's expired and not-yet-valid warnings). It
+does not read the token and contact lists again (their effect depends
+on the chain only) and makes no network lookup (the recipient lookups
+depend on the set of addresses only). Nothing that enables or disables
+the Sign button depends on the time. Five seconds because the texts are
+in whole minutes and none of them blocks anything.
+
+**Left as it is.** The session-key grant's expiry presets take the time
+once: a stale preset stays offered after it would no longer shorten the
+grant, and pressing it is refused by the engine ("The expiry can only
+be shortened."). At the exact second a window ends, the row can read
+"(in 1 min)" while the ERC-3009 warning already says the window has
+passed (typed-data-summary.ts, the relative part's rounding); the
+purchase card treats that second as still valid, so it was not changed.
+
+**Checks.** The same request summarised at two times (the device's
+case: "(in 5 min)" at opening, "(in 2 min)" three minutes later, and
+nothing else changed; one second past the end, "(already passed)" and
+the passed-window warning); the helper under fake and real timers
+(ticks, hands over the time, stops); and pins on the source (each card
+starts the clock in an effect that returns its stop; the two data
+effects do not depend on the time; no other interval in the sheet). The
+builder's seven removals each failed a check; the CTO's own (the card's
+clock fixed at open again) failed one.
+
+Not verified: anything on a device. Above all: that a tick causes no
+flash or scroll jump; how far Sign and Reject move when a warning
+appears or goes (a warning that appears says something has just
+expired, and by this project's earlier readings the token and the shop
+refuse an expired signature, so a tap that lands on Sign at that moment
+should move nothing; that is reasoning, not a test); what a screen
+reader does at a tick; timers while the app is in the background; iOS.

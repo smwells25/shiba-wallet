@@ -428,6 +428,10 @@ Done so far (full entries in docs/phases/phase-32.md):
   and the one-wei refusal as expected. THE LOST-ANSWER TRIAL SENT
   NOTHING: its transaction reached no node (p32-1f changes where the
   connection is cut). 0.50 test USDC paid. Findings: phase-32.md.
+- p32-1g (f97bfa4): the typed-data card, the purchase card and the
+  sign-in card of the approval sheet read the time again every five
+  seconds (p32-1e's finding 4); app 13,668 across 74 suites. Not seen
+  on a device: a warning that appears moves Sign and Reject.
 - p32-3a (4ef3ebc): the engine verifies an x402 payment from a regular
   account (65 bytes, low s, v 27 or 28, recovers to the payer); engine
   1,563. A read-only simulation on Sepolia showed the token accepts
