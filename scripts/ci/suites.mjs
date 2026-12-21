@@ -244,5 +244,11 @@ export const REPO_SCRIPTS = {
   // viem, Express and WalletConnect's library are not loaded, no other
   // network is used, and the keys are made by the check.
   'scripts/prototypes/personal-agent/x402-reference/check-x402-chain.mjs': { kind: 'offline', summary: 'counts' },
+  // Phase 32, slice p32-6e: this project's own parts of the run with the
+  // Personal Agent Protocol's community agent as a second agent (the fetch
+  // function in place of the network, the two documents, the wallet
+  // interface, the comparison with Scout, the clone check and the sandbox
+  // profile); the agent's code is not loaded and no network is used.
+  'scripts/prototypes/personal-agent/community-agent/check-community-agent.mjs': { kind: 'offline', summary: 'counts' },
   // demo:agent-purchase end
 };
