@@ -320,6 +320,30 @@ console.log('check-siwe: summary card and warnings');
   check('no gate (informational only): no origin, other account, other chain, expired, not yet valid', [none, otherAccount, chain, expired, early, lowerAddr].every((x) => x.gate === null));
   const all = describe(msg({ chainId: 5, address: EIP_ADDRESS, expirationTime: new Date(now - 1000) }), ctx({ origin: { url: 'https://evil.example', source: 'verify' } }));
   check('several problems → several warnings (domain, account, chain, expiry)', all.warnings.length === 4);
+
+  // Slice p32-1g: the sheet reads the time again while a sign-in is shown
+  // (wallet/approval-clock.ts), so the same message at a later time must
+  // read differently, exactly in its time-dependent parts.
+  const at = (text, ms) => describe(text, ctx({ nowMs: ms }));
+  const timeRow = (s, label) => s.rows.find((r) => r.label === label)?.value;
+  const later = at(msg(), now + 9 * 60_000);
+  check('p32-1g: nine minutes later the same sign-in says "(in 1 min)" and "(10 min ago)", the absolute times unchanged',
+    timeRow(later, 'Expires') === '2026-10-03 12:10:00 UTC (in 1 min)' && timeRow(later, 'Issued') === '2026-10-03 11:59:00 UTC (10 min ago)' && later.warnings.length === 0,
+    `${timeRow(later, 'Expires')} / ${timeRow(later, 'Issued')}`);
+  check('p32-1g: …and no other row changes',
+    JSON.stringify(later.rows.filter((r) => r.label !== 'Expires' && r.label !== 'Issued')) === JSON.stringify(clean.rows.filter((r) => r.label !== 'Expires' && r.label !== 'Issued')));
+  const lapsed = at(msg(), now + 11 * 60_000);
+  check('p32-1g: once the expiry has passed, the row says "ago" and the expired warning appears',
+    timeRow(lapsed, 'Expires') === '2026-10-03 12:10:00 UTC (1 min ago)' && lapsed.warnings.length === 1 && /expired 1 min ago \(2026-10-03 12:10:00 UTC\)/.test(lapsed.warnings[0]) && lapsed.gate === null,
+    JSON.stringify(lapsed.warnings));
+  const atExpiry = at(msg(), Date.parse('2026-10-03T12:10:00Z'));
+  check('p32-1g: at the expiry millisecond the warning is already there (expirationTime <= now)', atExpiry.warnings.length === 1 && /expired just now/.test(atExpiry.warnings[0]), JSON.stringify(atExpiry.warnings));
+  const notBefore = msg({ notBefore: new Date(now + 2 * 3_600_000), expirationTime: new Date(now + 3 * 3_600_000) });
+  const startsLater = at(notBefore, now);
+  const started = at(notBefore, now + 2 * 3_600_000 + 1000);
+  check('p32-1g: a sign-in that is not yet valid loses its warning once its start has passed',
+    startsLater.warnings.length === 1 && /only becomes valid in 2 h/.test(startsLater.warnings[0]) && started.warnings.length === 0 && timeRow(started, 'Not before') === '2026-10-03 14:00:00 UTC (just now)',
+    `${JSON.stringify(startsLater.warnings)} / ${JSON.stringify(started.warnings)} / ${timeRow(started, 'Not before')}`);
 }
 
 console.log('');

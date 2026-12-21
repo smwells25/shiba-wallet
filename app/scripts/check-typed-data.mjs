@@ -649,5 +649,135 @@ console.log('check-typed-data: wiring (sources)');
   }
 }
 
+// ---------------------------------------------------------------------------
+// Slice p32-1g: the card's clock. On the device (2026-12-20) a card left
+// open three minutes still read "(in 5 min)" for a time two minutes away,
+// because the card read the time once, when it opened. The summary itself
+// was right for the time it was given; these checks pin (1) that the same
+// request summarised at a later time differs exactly in its time-dependent
+// parts, (2) the clock helper's behaviour with fake and with real timers,
+// and (3) that every card on the sheet takes its time from that clock and
+// stops it when it goes away.
+console.log('check-typed-data: the card’s clock (slice p32-1g)');
+{
+  const p = fixture('TransferWithAuthorization ending in five minutes', USDC_DOMAIN, TWA_TYPES, 'TransferWithAuthorization', auth({ validBefore: BigInt(NOW + 300) }));
+  const at = (sec) => summarizeTypedData(p, opts({ nowSec: sec }));
+  const opened = at(NOW);
+  const threeMinutes = at(NOW + 180);
+  const passedEnd = at(NOW + 301);
+  const end = formatUtc(BigInt(NOW + 300));
+  const others = (s, label) => JSON.stringify(s.rows.filter((r) => r.label !== label));
+  check('p32-1g: at opening the end reads "(in 5 min)"', row(opened, 'Usable before') === `${end} (in 5 min)`, row(opened, 'Usable before'));
+  check('p32-1g: three minutes later the same request reads "(in 2 min)", same absolute time (the device case)',
+    row(threeMinutes, 'Usable before') === `${end} (in 2 min)`, row(threeMinutes, 'Usable before'));
+  check('p32-1g: …with every other row, the explanation and the warnings unchanged',
+    others(threeMinutes, 'Usable before') === others(opened, 'Usable before') && threeMinutes.explanation === opened.explanation &&
+      JSON.stringify(threeMinutes.warnings) === JSON.stringify(opened.warnings) && JSON.stringify(opened.warnings) === JSON.stringify([ERC3009_MOVES_TOKENS_WARNING]));
+  check('p32-1g: one second after the end the row reads "(already passed)"', row(passedEnd, 'Usable before') === `${end} (already passed)`, row(passedEnd, 'Usable before'));
+  check('p32-1g: …and the passed-window warning appears, word for word, after the standing one',
+    JSON.stringify(passedEnd.warnings) === JSON.stringify([
+      ERC3009_MOVES_TOKENS_WARNING,
+      `The end of this window (${end}) has already passed: the token contract will refuse this signature. A request for an authorization that has already expired is unusual — check what this dApp is doing.`,
+    ]) && others(passedEnd, 'Usable before') === others(opened, 'Usable before'),
+    JSON.stringify(passedEnd.warnings));
+  check('p32-1g: at the end second itself the warning is already there (the contract needs now < validBefore)',
+    at(NOW + 300).warnings.some((w) => /has already passed/.test(w)));
+
+  const q = fixture('TransferWithAuthorization usable in ten minutes', USDC_DOMAIN, TWA_TYPES, 'TransferWithAuthorization', auth({ validAfter: BigInt(NOW + 600), validBefore: BigInt(NOW + 3600) }));
+  const start = formatUtc(BigInt(NOW + 600));
+  const notYet = summarizeTypedData(q, opts());
+  const atStart = summarizeTypedData(q, opts({ nowSec: NOW + 600 }));
+  const usable = summarizeTypedData(q, opts({ nowSec: NOW + 601 }));
+  check('p32-1g: not yet valid at opening: "(in 10 min)" and the not-yet-usable warning',
+    row(notYet, 'Usable after') === `${start} (in 10 min)` && notYet.warnings.length === 2 && notYet.warnings[1].startsWith(`This authorization cannot be used until after ${start} (in 10 min)`), JSON.stringify(notYet.warnings));
+  check('p32-1g: at the start second it is still not usable (the contract needs now > validAfter)', atStart.warnings.some((w) => /cannot be used until after/.test(w)));
+  check('p32-1g: one second later the start reads "(already passed)" and only the standing warning is left',
+    row(usable, 'Usable after') === `${start} (already passed)` && JSON.stringify(usable.warnings) === JSON.stringify([ERC3009_MOVES_TOKENS_WARNING]) &&
+      row(usable, 'Usable before') === `${formatUtc(BigInt(NOW + 3600))} (in 50 min)`,
+    `${row(usable, 'Usable after')} / ${JSON.stringify(usable.warnings)}`);
+
+  const permit = fixture('permit with a two-minute deadline', USDC_DOMAIN, PERMIT_TYPES, 'Permit', { owner: SIGNER, spender: ROUTER, value: 1n, nonce: 0n, deadline: BigInt(NOW + 120) });
+  check('p32-1g: a permit deadline turns from "(in 2 min)" to "(already passed)" (permits carry no passed-deadline warning)',
+    row(summarizeTypedData(permit, opts()), 'Signature usable until') === `${formatUtc(BigInt(NOW + 120))} (in 2 min)` &&
+      row(summarizeTypedData(permit, opts({ nowSec: NOW + 121 })), 'Signature usable until') === `${formatUtc(BigInt(NOW + 120))} (already passed)`);
+}
+{
+  const { APPROVAL_SHEET_CLOCK_MS, startApprovalClock } = await import('../src/wallet/approval-clock.ts');
+  check('p32-1g: the sheet clock reads the time every five seconds', APPROVAL_SHEET_CLOCK_MS === 5_000);
+  // Fake timers: one interval at a time, fired by hand.
+  let clock = 1_000_000;
+  const intervals = new Map();
+  let nextHandle = 1;
+  const cleared = [];
+  const timers = {
+    now: () => clock,
+    setInterval: (run, ms) => {
+      const handle = nextHandle++;
+      intervals.set(handle, { run, ms });
+      return handle;
+    },
+    clearInterval: (handle) => {
+      cleared.push(handle);
+      intervals.delete(handle);
+    },
+  };
+  const fire = () => {
+    for (const { run } of [...intervals.values()]) run();
+  };
+  const seen = [];
+  const stop = startApprovalClock((ms) => seen.push(ms), undefined, timers);
+  const [only] = [...intervals.entries()];
+  check('p32-1g: starting the clock sets one interval of APPROVAL_SHEET_CLOCK_MS and calls nothing at once',
+    intervals.size === 1 && only[1].ms === APPROVAL_SHEET_CLOCK_MS && seen.length === 0);
+  clock += 5_000;
+  fire();
+  clock += 5_000;
+  fire();
+  check('p32-1g: each tick hands over the current time', JSON.stringify(seen) === JSON.stringify([1_005_000, 1_010_000]), JSON.stringify(seen));
+  stop();
+  clock += 5_000;
+  fire();
+  check('p32-1g: stopping clears exactly the interval it set, and no tick follows', JSON.stringify(cleared) === JSON.stringify([only[0]]) && intervals.size === 0 && seen.length === 2,
+    `${JSON.stringify(cleared)} / ${seen.length}`);
+  // Real timers: the default timer functions are the system's.
+  const real = [];
+  const stopReal = startApprovalClock((ms) => real.push(ms), 10);
+  // Wait for two ticks (at most two seconds, so a busy machine cannot make it flaky).
+  for (let waited = 0; real.length < 2 && waited < 2_000; waited += 5) await new Promise((resolve) => setTimeout(resolve, 5));
+  stopReal();
+  const atStop = real.length;
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  check('p32-1g: with the system timers it ticks, with the time of each tick, and stops when told',
+    atStop >= 2 && real.length === atStop && real.every((ms, i) => typeof ms === 'number' && Math.abs(ms - Date.now()) < 5_000 && (i === 0 || ms >= real[i - 1])),
+    `${atStop} ticks before stop, ${real.length} after`);
+}
+{
+  const sheet = readFileSync(new URL('../src/components/WcApprovalSheet.tsx', import.meta.url), 'utf8');
+  const fnBody = (name) => {
+    const start = sheet.indexOf(`\nfunction ${name}(`);
+    const end = sheet.indexOf('\nfunction ', start + 1);
+    return start < 0 ? '' : sheet.slice(start, end < 0 ? undefined : end);
+  };
+  const card = fnBody('TypedDataSummaryCard');
+  check('p32-1g: the typed-data card keeps its time in state with a setter, started from the sheet clock in an effect that returns its stop',
+    card.includes('const [nowMs, setNowMs] = useState(() => Date.now());') && card.includes('useEffect(() => startApprovalClock(setNowMs), []);') &&
+      card.includes('const nowSec = Math.floor(nowMs / 1000);') && !/const \[nowSec\] = useState/.test(card));
+  check('p32-1g: the card’s summary is recomputed from that clock', /summarizeTypedData\(typedData, \{\s*signer,\s*nowSec,/.test(card) && card.includes('[typedData, signer, nowSec, evmChain.caip2, tracked, hideAmounts],'));
+  check('p32-1g: a tick fetches nothing: the token and contact reads depend on the chain only, the recipient lookups on the addresses and the chain',
+    card.includes('}, [evmChain.caip2]);') && card.includes('}, [spenderKey, evmChain.caip2]);') && (card.match(/\}, \[[^\]]*\]\);/g) ?? []).length === 2 &&
+      !/\}, \[[^\]]*now[^\]]*\]\);/i.test(card.replace('useEffect(() => startApprovalClock(setNowMs), []);', '')),
+    JSON.stringify(card.match(/\}, \[[^\]]*\]\);/g)));
+  check('p32-1g: the recipient lookups are keyed by a string of the addresses, which a tick does not change', card.includes("const spenderKey = summary.spenders.join(',');"));
+  const siwe = fnBody('PersonalSignBody');
+  check('p32-1g: the sign-in card reads the time from the same clock', siwe.includes('const [nowMs, setNowMs] = useState(() => Date.now());') && siwe.includes('useEffect(() => startApprovalClock(setNowMs), []);'));
+  const line = fnBody('SendCallsAnnotations');
+  check('p32-1g: the payment line uses the same clock while annotators are registered, and its effect returns the stop',
+    /if \(!active\) return;\s*return startApprovalClock\(\(ms\) => setNowSec\(Math\.floor\(ms \/ 1000\)\)\);\s*\}, \[active\]\);/.test(line));
+  check('p32-1g: the sheet sets no interval of its own (every clock is the helper, which clears what it set)', !/setInterval\(|clearInterval\(/.test(sheet));
+  const fixed = sheet.match(/const \[\w+\] = useState\(\(\) =>[^;]*Date\.now\(\)[^;]*\);/g) ?? [];
+  check('p32-1g: the only time read once and kept is the session-key form’s, which only chooses the shorter-expiry buttons',
+    fixed.length === 1 && fixed[0] === 'const [nowSeconds] = useState(() => Math.floor(Date.now() / 1000));', JSON.stringify(fixed));
+}
+
 console.log(`\ncheck-typed-data: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

@@ -31,6 +31,7 @@ import { formatUnits } from '../wallet/balances';
 import { usePrefs } from '../wallet/PrefsContext';
 import { listTokens } from '../wallet/tokens';
 import { listContacts, matchRecipient, type Contact } from '../wallet/contacts';
+import { startApprovalClock } from '../wallet/approval-clock';
 import {
   spenderRiskWarnings,
   summarizeTypedData,
@@ -1281,7 +1282,12 @@ function PersonalSignBody({
   onApprove: () => void;
   onReject: () => void;
 }) {
-  const [nowMs] = useState(() => Date.now());
+  // The time is read again while the request is shown (wallet/approval-clock.ts),
+  // so the relative times and the expired and not-yet-valid warnings stay true.
+  // It changes only what the card shows: the identity gate that can lock the
+  // Sign button comes from item.identity, computed when the request was queued.
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => startApprovalClock(setNowMs), []);
   const siwe: SiweSheetState = useMemo(
     () => siweSheetState({ parsed, identity: item.identity, address: item.address, chain: item.chain, smart }, nowMs),
     [parsed, item.identity, item.address, item.chain, smart, nowMs],
@@ -1417,8 +1423,9 @@ function SigningAccountRows({
  * when the sheet opens, and every way down to Approve passes it.
  *
  * Informational only: what an annotator returns is shown as text and read
- * by nothing else. The time is read again every five seconds, so a line
- * about an expiry changes while the sheet is open.
+ * by nothing else. The time is read again every five seconds
+ * (wallet/approval-clock.ts), so a line about an expiry changes while the
+ * sheet is open.
  */
 function SendCallsAnnotations({
   calls,
@@ -1458,8 +1465,7 @@ function SendCallsAnnotations({
 
   useEffect(() => {
     if (!active) return;
-    const timer = setInterval(() => setNowSec(Math.floor(Date.now() / 1000)), 5_000);
-    return () => clearInterval(timer);
+    return startApprovalClock((ms) => setNowSec(Math.floor(ms / 1000)));
   }, [active]);
 
   const lines: SendCallsAnnotation[] = useMemo(
@@ -1916,7 +1922,8 @@ function IdentityBanner({
  * contacts exact-match rule (RecipientContactNotice: name plus full address
  * for an exact match, the look-alike warning otherwise) and checked with
  * the engine's classifyRecipient on the active chain's endpoint; a failed
- * lookup raises nothing.
+ * lookup raises nothing. Additional summaries (the personal-agent
+ * demonstration's purchase card) are shown here too, with the same clock.
  */
 function TypedDataSummaryCard({
   typedData,
@@ -1933,7 +1940,15 @@ function TypedDataSummaryCard({
   const [tracked, setTracked] = useState<TrackedTokenRef[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [classes, setClasses] = useState<Record<string, RecipientClass | null>>({});
-  const [nowSec] = useState(() => Math.floor(Date.now() / 1000));
+  // The time is read again while the card is shown (wallet/approval-clock.ts,
+  // slice p32-1g), so "(in 5 min)", "(already passed)" and the warnings about
+  // a window that has passed or not yet started stay true while the sheet is
+  // open. A tick recomputes only the summary below: the token and contact
+  // lists are read once per chain and the recipient lookups once per set of
+  // addresses (the two effects), neither of which depends on the time.
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => startApprovalClock(setNowMs), []);
+  const nowSec = Math.floor(nowMs / 1000);
 
   useEffect(() => {
     let cancelled = false;

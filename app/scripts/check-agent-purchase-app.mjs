@@ -258,6 +258,23 @@ check('the class line the sheet adds for a regular-account payee (spenderRiskWar
     same(far.warnings, [NAMES_WARNING, 'This approval stays valid until 2026-09-21 15:13 UTC (in 1 h), more than an hour from now. The demonstration shop’s orders last ten minutes, so a longer approval is unusual.']),
     json(far.warnings));
   check('valid for exactly an hour: no such warning', same(hour.warnings, [NAMES_WARNING]));
+  // Slice p32-1g: the approval sheet reads the time again while the card is
+  // shown (wallet/approval-clock.ts), so the same card at a later time must
+  // differ exactly in its time-dependent parts.
+  const others = (s) => s.rows.filter((r) => r.label !== 'Approval valid until');
+  const sixMinutes = summarizeTypedData(APPROVAL, opts({ nowSec: NOW + 360 }));
+  check('p32-1g: six minutes after opening the card reads "(in 4 min)", every other row and the warnings unchanged',
+    row(sixMinutes, 'Approval valid until') === '2026-09-21 14:23 UTC (in 4 min)' && same(others(sixMinutes), others(CARD)) && same(sixMinutes.warnings, CARD.warnings),
+    row(sixMinutes, 'Approval valid until'));
+  check('p32-1g: one second past the expiry the row reads "(already passed)" and the expired warning appears',
+    row(after, 'Approval valid until') === '2026-09-21 14:23 UTC (already passed)' && same(others(after), others(CARD)) && after.warnings.length === 2);
+  const twoHours = approvalOf(requestsFor({ expiresAt: NOW + 7200 }));
+  const farAtOpen = summarizeTypedData(twoHours, opts());
+  const farLater = summarizeTypedData(twoHours, opts({ nowSec: NOW + 3600 }));
+  check('p32-1g: an approval for two hours warns at opening "(in 2 h)", and no longer once an hour or less is left',
+    farAtOpen.warnings.some((w) => /stays valid until 2026-09-21 16:13 UTC \(in 2 h\), more than an hour from now/.test(w)) && same(farLater.warnings, [NAMES_WARNING]) &&
+      row(farLater, 'Approval valid until') === '2026-09-21 16:13 UTC (in 1 h)',
+    `${json(farAtOpen.warnings)} / ${json(farLater.warnings)}`);
 }
 {
   const sneaky = summarizeTypedData(approvalOf(requestsFor({ item: 'Squeaky\u200bBone', shop: 'Bark \u202e& Mortar' })), opts());
