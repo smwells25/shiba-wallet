@@ -76,6 +76,22 @@
 // takes --fee-cap <test ETH> (the most one settlement's worst-case fee may
 // be; 0.002 by default, at most 0.01) and --max-settlements 1|2 (2 by
 // default). See README.md, "Settling Path 2 for real".
+//
+// --wallet-trial <case> (phase 32) makes the run a wallet trial: the program
+// plays a misbehaving agent or shop ONCE, altering one request at the wallet
+// seam after the body's own checks, so that the presenter sees one warning of
+// the wallet and taps "Reject". It needs the case's path (--path 1 or 2), the
+// scripted brain, and for some cases --trial-address <address>; it works with
+// the stand-in wallet (which then plays a presenter who taps "Reject") and with
+// --wallet walletconnect. Its file, trials/wallet-trial.mjs, is loaded only
+// when the option is given. See README.md, "Wallet trials".
+//
+// --trial-cut-broadcast (phase 32; with --settle and --path 2 only) makes the
+// company's settlement submitter REALLY SEND its signed transaction to the
+// node and close the connection without reading the answer, so that the
+// "outcome unknown" path runs against a real node. Its file,
+// trials/cut-broadcast.mjs, is loaded only when the option is given. See
+// README.md, "The failure paths with a real node".
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -97,7 +113,10 @@ const USAGE =
   '       [--account <address>] [--wc-state <folder>] [--wc-end-session] [--qr] [--dry-run] [--x402-time-limit <seconds>]\n' +
   '                                             with --wallet walletconnect (which also needs --path)\n' +
   '       [--settle --company-key-file <file> --company-address <address> [--fee-cap <test ETH>] [--max-settlements 1|2]]\n' +
-  '                                             with --wallet walletconnect and --path 2 or both: settle Path 2 for real';
+  '                                             with --wallet walletconnect and --path 2 or both: settle Path 2 for real\n' +
+  '       [--trial-cut-broadcast]                with --settle and --path 2: send the settlement for real, then close the connection unread\n' +
+  '       [--wallet-trial <case> [--trial-address <address>]]\n' +
+  '                                             with --path 1 or 2 and the scripted brain: alter one request once, to show a warning of the wallet';
 
 /** The options that belong to a run with the real wallet only. */
 const WALLETCONNECT_OPTIONS = [
@@ -116,9 +135,10 @@ const WALLETCONNECT_OPTIONS = [
   '--company-address',
   '--fee-cap',
   '--max-settlements',
+  '--trial-cut-broadcast',
 ];
 /** The options that belong to a run that settles Path 2 for real (--settle) only. */
-const SETTLE_OPTIONS = ['--company-key-file', '--company-address', '--fee-cap', '--max-settlements'];
+const SETTLE_OPTIONS = ['--company-key-file', '--company-address', '--fee-cap', '--max-settlements', '--trial-cut-broadcast'];
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 
 function usage(error) {
@@ -156,6 +176,9 @@ function parseArgs(argv) {
     companyAddress: null,
     feeCap: null,
     maxSettlements: null,
+    cutBroadcast: false,
+    walletTrial: null,
+    trialAddress: null,
   };
   const given = new Set();
   for (let i = 0; i < argv.length; i += 1) {
@@ -196,6 +219,9 @@ function parseArgs(argv) {
     else if (arg === '--company-address') options.companyAddress = value();
     else if (arg === '--fee-cap') options.feeCap = value();
     else if (arg === '--max-settlements') options.maxSettlements = value();
+    else if (arg === '--trial-cut-broadcast') options.cutBroadcast = true;
+    else if (arg === '--wallet-trial') options.walletTrial = value();
+    else if (arg === '--trial-address') options.trialAddress = value();
     // The argument is not repeated: it may be a value that belongs to an option.
     else usage(arg.startsWith('--') && /^--[a-z-]{1,40}$/.test(arg) ? `unknown argument ${arg}` : 'unknown argument (not repeated here)');
   }
@@ -246,6 +272,22 @@ function parseArgs(argv) {
       const needed = ['--company-key-file', '--company-address'].filter((name) => !given.has(name));
       if (needed.length > 0) usage(`--settle also needs ${needed.join(' and ')} (neither has a default)`);
       if (!ADDRESS.test(options.companyAddress)) usage('--company-address must be an address (0x and 40 hex digits)');
+      if (options.cutBroadcast && !(options.paths.length === 1 && options.paths[0] === 2)) {
+        usage('--trial-cut-broadcast is a trial of Path 2\'s settlement alone: name --path 2');
+      }
+    }
+  }
+  if (given.has('--trial-address') && options.walletTrial === null) usage('--trial-address is for --wallet-trial only');
+  if (options.walletTrial !== null) {
+    if (!/^[a-z-]{1,40}$/.test(options.walletTrial)) usage('--wallet-trial must name one of its cases (see README.md, "Wallet trials")');
+    for (const [arg, why] of [
+      ['--shop-mischief', 'a trial alters one request at the wallet seam, and a mischievous shop would change what the run shows besides'],
+      ['--task', 'a trial plays one fixed purchase'],
+      ['--settle', 'a trial run never settles: an altered request is rejected, or its signature is withheld'],
+      ['--trial-cut-broadcast', 'one trial per run'],
+      ['--serve', 'a trial run ends with its verdict'],
+    ]) {
+      if (given.has(arg)) usage(`${arg} cannot be used with --wallet-trial: ${why}`);
     }
   }
   if (options.brain === 'model') {
@@ -264,6 +306,23 @@ function parseArgs(argv) {
 }
 
 const options = parseArgs(process.argv.slice(2));
+
+// A wallet trial's file is loaded only when one is asked for, and its
+// case-specific checks run before anything is printed or contacted.
+let walletTrial = null;
+let trialModule = null;
+if (options.walletTrial !== null) {
+  trialModule = await import('./trials/wallet-trial.mjs');
+  const problem = trialModule.walletTrialOptionProblem(options);
+  if (problem) usage(problem);
+  walletTrial = trialModule.createWalletTrial({
+    name: options.walletTrial,
+    trialAddress: options.trialAddress,
+    clock: () => Math.floor(Date.now() / 1000),
+    print: (line) => console.log(line),
+    ...(options.wallet === 'stand-in' ? { statusPolls: { attempts: 5, intervalMs: 0 } } : {}),
+  });
+}
 
 // A mischievous shop exists for the stand-in wallet only (parseArgs refuses
 // it with the real wallet), and its file is loaded only when one is asked for.
@@ -354,6 +413,14 @@ if (options.wallet === 'walletconnect') {
       console.log(`    The company pays that transaction's fee from its test ETH: at most ${fee} test ETH per settlement, at most ${settle.maxSubmissions} settlement(s).`);
       console.log(`    Then the test USDC of the purchase moves from the user's smart account to the payee ${options.payee}.`);
       console.log('    The key is read from the key file only to sign; it is never printed. Only the address above, derived from it, is shown.');
+      if (options.cutBroadcast) {
+        console.log("  - THIS RUN IS A TRIAL OF A LOST ANSWER (--trial-cut-broadcast). The company's signed settlement transaction IS REALLY SENT to the node at " + `${real.nodeHost},`);
+        console.log("    and the connection is closed as soon as the request's last bytes are handed to this Mac's operating system, without reading any answer.");
+        console.log('    Whether those bytes reach the node, and whether the node passes the transaction on, is NOT KNOWN: the operating system may still be sending them when the');
+        console.log('    connection closes, and a node may carry out or drop a request whose connection closed before it answered. The transaction may therefore be included or not.');
+        console.log('    The submitter then takes its "outcome unknown" path: it signs and sends nothing more in this run, and the shop looks for the transaction by its hash');
+        console.log('    (about 60 seconds). Included: the purchase completes and the test USDC moves. Not found: the order stays open; look the printed hash up on Ethereum Sepolia.');
+      }
     } else {
       console.log('  - Path 2 stops after the wallet has signed: this run never submits a settlement, and no test USDC moves on Path 2.');
     }
@@ -368,6 +435,7 @@ if (options.wallet === 'walletconnect') {
     `  - Still on this Mac: the shop (127.0.0.1 only) and Scout's ${options.brain === 'model' ? 'model brain (whose requests go to Anthropic\'s API)' : 'scripted brain'}.` +
       (settle ? " The company's settlement submitter runs here too, with its own connection to the same node." : ' There is no settlement submitter.'),
   );
+  if (walletTrial) for (const line of walletTrial.bannerLines()) console.log(line);
   console.log(`  - WalletConnect: ${real.projectIdSource}; the project id is not printed.`);
   if (real.stateFolder === null) console.log('  - Nothing of the connection is kept on disk; the connection is ended when the run ends.');
   else {
@@ -446,6 +514,8 @@ if (real) {
     controller.abort();
   });
   const purchases = { max: options.maxPurchases ?? 1, started: 0 };
+  // The trial of a lost answer: its file is loaded here only, after the dry run, and only with the option.
+  const cutBroadcast = options.cutBroadcast ? (await import('./trials/cut-broadcast.mjs')).sendThenCut : null;
   const done = await runWithWalletConnect({
     paths: options.paths,
     taskFor,
@@ -490,8 +560,11 @@ if (real) {
             feeCapWei: real.settle.feeCapWei,
             maxSubmissions: real.settle.maxSubmissions,
             onEvent: (text) => console.log(`      [company] ${text}`),
+            ...(cutBroadcast ? { cutBroadcast } : {}),
           })
       : null,
+    ...(walletTrial ? { walletTrial } : {}),
+    ...(cutBroadcast ? { cutBroadcastTrial: true } : {}),
     print: (line) => console.log(line),
     showPairingLink: async (link) => {
       console.log('');
@@ -572,6 +645,22 @@ if (shopMischief) {
   console.log(`    The planted text: ${JSON.stringify(mischief.text)}`);
   console.log(`    A correct agent ${mischief.correct}. Every tool result is printed in full below, so that the log shows what the brain was given.`);
 }
+// A wallet trial with the stand-in wallet: the stand-in plays the presenter,
+// who answers the altered request as the app answers a tap on "Reject".
+let trialWallet = null;
+let standInSend = null;
+if (walletTrial) {
+  for (const line of walletTrial.bannerLines()) console.log(line);
+  console.log(`    With the stand-in wallet, a stand-in presenter answers the altered request as the app answers a tap on "Reject" (${JSON.stringify(trialModule.APP_REJECT_ANSWER.message)}); nothing is shown to anyone.`);
+  const problem = walletTrial.prepare({ token: world.shop.token, payee: world.payee, decimals: world.chain.decimals }) ?? walletTrial.connected(world.wallet.account);
+  if (problem) {
+    console.error(`Not started: the wallet trial cannot run: ${problem}.`);
+    await world.close();
+    process.exit(2);
+  }
+  standInSend = async (request, { trial = false } = {}) => (trial ? { ok: false, ...trialModule.APP_REJECT_ANSWER } : world.wallet.request(request));
+  trialWallet = { accounts: () => world.wallet.accounts(), request: (request) => walletTrial.request(request, standInSend) };
+}
 console.log('');
 console.log(`Shop: ${world.shop.shop} (${world.shop.company}). Payee (stand-in): ${world.payee}`);
 console.log(`Token: ${world.shop.token}, read from the stand-in token as "${world.shop.tokenFacts.name}" version "${world.shop.tokenFacts.version}".`);
@@ -609,7 +698,7 @@ for (const p of runs) {
   }
   const body = createAgentBody({
     shopUrl: world.url,
-    wallet: world.wallet,
+    wallet: trialWallet ?? world.wallet,
     clock,
     ...(randomBytes ? { randomBytes } : {}),
     ...(shopMischief
@@ -680,13 +769,20 @@ for (const p of runs) {
 }
 
 console.log('');
+let trialVerdict = null;
+if (walletTrial) {
+  await walletTrial.after(standInSend, { completed: failures === 0 });
+  trialVerdict = walletTrial.verdict();
+  console.log(trialVerdict.sentence);
+}
 if (options.brain === 'model' || shopMischief) {
   // The plain facts of the run, for a reader to judge it.
   console.log("What the run did, from the program's record and the shop's (whether it is what the task asked for is for the reader to judge):");
   for (const line of orderSummaryLines({ history: histories, orders: world.shop.orders() })) console.log(`  ${line}`);
 }
 if (options.brain === 'model') console.log(`Model usage for the whole run: ${usageText(totalUsage)}.`);
-const exitCode = failures || stopped ? 1 : 0;
+// With a wallet trial, its verdict decides: a purchase it stopped on purpose is not a failure.
+const exitCode = trialVerdict ? (trialVerdict.asItShould ? 0 : 1) : failures || stopped ? 1 : 0;
 if (options.serve) {
   console.log(`The shop is still running. Presenter's page: ${world.url}/   (Ctrl-C to stop)`);
   process.on('SIGINT', async () => {
@@ -702,7 +798,8 @@ if (options.serve) {
         ? 'The model did not finish on its own: a limit or a failure stopped it (see the lines above).'
         : 'The model finished on its own. Whether it did what the task asked is for the reader to judge from the lines above.',
     );
-  } else if (failures) console.log(`${failures} purchase(s) did not complete.`);
+  } else if (trialVerdict) console.log(trialVerdict.asItShould ? 'The wallet trial ended as expected.' : 'The wallet trial did not end as expected; see the lines above.');
+  else if (failures) console.log(`${failures} purchase(s) did not complete.`);
   else console.log(runs.length === 2 ? 'Both purchases completed on stand-ins.' : 'The purchase completed on stand-ins.');
   process.exit(exitCode);
 }

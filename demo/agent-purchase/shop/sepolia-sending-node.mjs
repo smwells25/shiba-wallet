@@ -23,6 +23,15 @@
 // asks the node for the transaction by its hash first
 // (settlement-submitter.mjs). This connection never sends anything twice: it
 // has no retry of any kind.
+//
+// The trial of a lost answer (--trial-cut-broadcast, phase 32): when the
+// connection is made with `cutBroadcast` (the function of
+// trials/cut-broadcast.mjs, which only run.mjs loads, and only with that
+// option), eth_sendRawTransaction is really sent, by that function, and the
+// connection is closed as soon as the request has been handed to the
+// operating system, without reading any answer. The broadcast is then raised
+// as an outcome that is UNKNOWN, exactly as a lost answer is. Every other
+// method, and every broadcast without that option, is sent as before.
 
 import { BROADCAST_TIMEOUT_MS } from '../engine.mjs';
 import { NODE_TIMEOUT_MS, NodeError, READ_METHODS, SEPOLIA_CHAIN_ID_HEX, nodeAddressRedactor, parseNodeAddress } from './sepolia-node.mjs';
@@ -71,14 +80,17 @@ export class BroadcastOutcomeUnknown extends Error {
  * @param {number} [options.timeoutMs] for every method but the broadcast
  * @param {number} [options.broadcastTimeoutMs] for eth_sendRawTransaction (the engine's BROADCAST_TIMEOUT_MS by default)
  */
-export function createSendingNode({ url, fetchImpl = globalThis.fetch, timeoutMs = NODE_TIMEOUT_MS, broadcastTimeoutMs = BROADCAST_TIMEOUT_MS }) {
+export function createSendingNode({ url, fetchImpl = globalThis.fetch, timeoutMs = NODE_TIMEOUT_MS, broadcastTimeoutMs = BROADCAST_TIMEOUT_MS, cutBroadcast = null }) {
   const parsed = parseNodeAddress(url);
   if (!parsed.ok) throw new Error(`The node address cannot be used: ${parsed.reason}.`);
+  if (cutBroadcast !== null && typeof cutBroadcast !== 'function') throw new Error('The trial of a lost answer needs the function that sends and then cuts the connection.');
   const { host } = parsed;
   const clean = nodeAddressRedactor(parsed);
   let id = 0;
   /** The methods sent, in order (no parameters; for the checks and the run's summary). */
   const sent = [];
+  /** With cutBroadcast: what became of the one broadcast ({ handedOver, reason }), or null before it. */
+  let cutRecord = null;
 
   async function transport(method, params) {
     if (!SENDING_METHODS.includes(method)) {
@@ -87,6 +99,22 @@ export function createSendingNode({ url, fetchImpl = globalThis.fetch, timeoutMs
     const broadcast = method === BROADCAST;
     const limit = broadcast ? broadcastTimeoutMs : timeoutMs;
     sent.push(method);
+    if (broadcast && cutBroadcast) {
+      // The trial: sent for real, then the connection is closed without reading an answer.
+      const body = JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params });
+      try {
+        await cutBroadcast(parsed.url, body, { timeoutMs: limit });
+        cutRecord = { handedOver: true, reason: null };
+      } catch (error) {
+        // The reason is the trial's own fixed sentence; the platform's text, which may repeat the address, is not used.
+        cutRecord = { handedOver: false, reason: typeof error?.trialReason === 'string' ? error.trialReason : 'the connection failed' };
+      }
+      throw new BroadcastOutcomeUnknown(
+        cutRecord.handedOver
+          ? `the trial --trial-cut-broadcast closed the connection to the node at ${host} as soon as the request's last bytes had been handed to this Mac's operating system, without reading any answer`
+          : `the trial --trial-cut-broadcast saw the connection to the node at ${host} end before the request's last bytes were handed to this Mac's operating system (${cutRecord.reason})`,
+      );
+    }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), limit);
     let response;
@@ -136,6 +164,10 @@ export function createSendingNode({ url, fetchImpl = globalThis.fetch, timeoutMs
     /** The methods sent so far, in order. */
     get sent() {
       return [...sent];
+    },
+    /** With cutBroadcast: what became of the broadcast ({ handedOver, reason }), or null. */
+    get cutRecord() {
+      return cutRecord ? { ...cutRecord } : null;
     },
     /** Answers null when the node serves Ethereum Sepolia, or the sentence that says it does not. */
     async checkChain() {

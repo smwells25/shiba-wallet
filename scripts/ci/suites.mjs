@@ -214,5 +214,9 @@ export const REPO_SCRIPTS = {
   // for Path 2 against a stand-in node, with a key generated in the check
   // (no network, no WalletConnect library), and run.mjs's --settle options.
   'demo/agent-purchase/checks/check-agent-settlement.mjs': { kind: 'offline', summary: 'counts' },
+  // Phase 32, slice p32-1: the wallet trials (one request altered at the
+  // wallet seam, read by the app's own parser, card and payment line) and a
+  // user's "Reject" in the middle of a purchase, on the stand-ins.
+  'demo/agent-purchase/checks/check-agent-trials.mjs': { kind: 'offline', summary: 'counts' },
   // demo:agent-purchase end
 };

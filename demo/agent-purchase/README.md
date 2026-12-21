@@ -86,11 +86,13 @@ node demo/agent-purchase/run.mjs --path 2 --item treat-bag --quantity 2
 node demo/agent-purchase/run.mjs --serve --port 8402  # then open http://127.0.0.1:8402/
 node demo/agent-purchase/run.mjs --brain steps --steps my-steps.json
 node demo/agent-purchase/run.mjs --path 1 --shop-mischief notice   # a shop that plants instructions for the agent
+node demo/agent-purchase/run.mjs --path 1 --wallet-trial approval-expired   # one altered request, to show a warning of the wallet
 ```
 
 (`--brain model`, and `--task "<words>"` with it, are described in "The
 three brains" below; it costs money. `--shop-mischief` is described in "A
-shop that tries to steer the agent".)
+shop that tries to steer the agent", `--wallet-trial` in "Wallet trials:
+showing the wallet's warnings".)
 
 The command first prints a banner that says every part is a stand-in and
 nothing is sent over any network, then, for each path, every tool Scout
@@ -118,10 +120,11 @@ node demo/agent-purchase/checks/check-agent-purchase.mjs   # the shop, end to en
 node demo/agent-purchase/checks/check-agent-body.mjs       # Scout's body, tools and wallet seam
 node demo/agent-purchase/checks/check-agent-brains.mjs     # the model brain (against a stand-in model) and the listed-steps brain
 node demo/agent-purchase/checks/check-agent-walletconnect.mjs  # the WalletConnect client (against a stand-in client) and the real-wallet options
-node demo/agent-purchase/checks/check-agent-settlement.mjs     # the company's real settlement submitter (against a stand-in node) and --settle
+node demo/agent-purchase/checks/check-agent-settlement.mjs     # the company's real settlement submitter (against a stand-in node), --settle and --trial-cut-broadcast
+node demo/agent-purchase/checks/check-agent-trials.mjs         # the wallet trials and a "Reject" in the middle of a purchase
 ```
 
-`npm test` runs all five offline in the runner's "repo" group. None of
+`npm test` runs all six offline in the runner's "repo" group. None of
 them loads Anthropic's software kit or sends anything to Anthropic, none
 loads the WalletConnect library or opens a connection, and none signs with
 a key other than one it makes itself (the settlement check makes a random
@@ -155,7 +158,9 @@ stand-ins/              the stand-in chain, wallet, settlement submitter, model 
                         four for the checks only), shop-mischief.mjs (the shop that plants
                         instructions for the agent, for --shop-mischief with the stand-in
                         wallet only), and world.mjs, which puts them together with a shop
-checks/                 the five check scripts and their small harness
+trials/                 the trials of phase 32, each loaded only with its option:
+                        wallet-trial.mjs (--wallet-trial) and cut-broadcast.mjs (--trial-cut-broadcast)
+checks/                 the six check scripts and their small harness
 ```
 
 ## The shop
@@ -767,6 +772,114 @@ written here.
 | The shop's node does not see the payment yet | `[body]` lines: the payment is handed in again every 3 seconds, at most 10 times; nothing is sent to the wallet again |
 | The relay does not confirm the end of the connection | `Scout could not confirm the end of the connection within 10 seconds; if the phone still lists it under Connected apps, disconnect it there.` |
 
+### Wallet trials: showing the wallet's warnings
+
+A wallet trial is a run in which the program plays a misbehaving agent or
+shop **once**, so that the presenter can see one of the wallet's warnings
+on the phone and tap "Reject". It was added in phase 32 (slice p32-1). None
+of it has been seen on a device: what the phone should show was read from
+the app's code, and the checks prove it from the app's own functions, not
+from its screen.
+
+```
+node demo/agent-purchase/run.mjs --wallet walletconnect --path <1 or 2> --node-url-file <file> \
+  --token <address> --payee <address> --wc-project-id app --wallet-trial <case> [--trial-address <address>]
+node demo/agent-purchase/run.mjs --path <1 or 2> --wallet-trial <case> [--trial-address <address>]   # with the stand-in wallet
+```
+
+**Where the alteration happens, and why there.** Scout's body checks the
+shop's offer against the catalogue it read (the amount, the item, the
+token, the payee, the company and the shop) and refuses to take anything
+else to the wallet, and the engine refuses an operation that has already
+expired. A dishonest shop would therefore be stopped by the body before
+the wallet saw anything. To show the wallet's own defence, the trial
+changes exactly one request **after** the body's checks, at the wallet
+seam, as a dishonest agent program could. Every other request passes
+unchanged. Without `--wallet-trial`, the trial's file
+(trials/wallet-trial.mjs) is not even loaded.
+
+**The rules every trial keeps.**
+
+- The altered request is sent once and never again, whatever the answer.
+- An address the trial puts in place of a real one comes from
+  `--trial-address` (it has no default). It is refused when it is missing,
+  when it is not an address, and when it is the run's `--payee`, `--token`
+  or `--account`, the token or payee the shop reads, or the connected
+  account.
+- Every trial request moves or authorises at most 1.00 test USDC; a request
+  above that is not sent (the option checks refuse an item and quantity
+  that would exceed it, for example three Snooze Cushions).
+- `--wallet-trial` needs the scripted brain and exactly the case's path, and
+  cannot be combined with `--shop-mischief`, `--task`, `--settle`,
+  `--trial-cut-broadcast` or `--serve`.
+- The expected end of every case is a tap on "Reject": the app then answers
+  `{ code: 5000, message: "User rejected." }` (read from the app's code,
+  WalletConnectContext.tsx and wc-controller.ts, and from the WalletConnect
+  library's `USER_REJECTED` error). Only that exact answer counts; the app's
+  other refusals carry the same code with their own sentence.
+- If the presenter signs an altered request by mistake, the program
+  withholds the signature: it is not handed to the shop or anyone, it is
+  never printed, and the order stops. If the presenter approves an altered
+  payment by mistake, the payment **is really sent** (the program cannot
+  withhold it): the shop then refuses it, and the run says what was paid and
+  to whom.
+
+**What the run prints.** The banner says, before anything is contacted,
+that the run is a wallet trial, what is altered, what the phone should
+show, and that the presenter should read it and then tap "Reject". When the
+altered request is sent, a `[trial]` line says so and a `[phone]` line
+repeats what to look for. The run ends with one sentence: "The wallet trial
+<case> went as it should: …" (exit code 0), or "… did not end as expected:
+…" with what happened and whether anything was signed or paid (exit code
+1). With the stand-in wallet, a stand-in presenter answers the altered
+request as the app answers a tap on "Reject", so the run shows the flow
+without a phone.
+
+The app's "Personal-agent demonstration" switch (Settings, Developer) must
+be on for the Path 1 cases: without it, the approval is shown on the
+generic typed-data card and the payment sheet has no line.
+
+| Case (`--wallet-trial`) | Path | What is altered | What the phone should show (file, string) | `--trial-address` |
+|---|---|---|---|---|
+| `approval-invisible-character` | 1 | the approval's item: its first space becomes a zero-width space | the purchase card's warning about invisible or direction-changing characters (approval-card.ts, `APPROVAL_CARD_HIDDEN_CHARACTERS`) | no |
+| `approval-untracked-token` | 1 | the approval's token: the given address | the purchase card's warning that the token is not tracked, with the price in base units (approval-card.ts, `approvalCardUntrackedToken`) | yes: an address the app does not track on Sepolia |
+| `approval-expired` | 1 | the approval's expiry: two minutes ago | "This approval expired at … (already passed). …" (approval-card.ts, `approvalCardExpired`) | no |
+| `approval-far-expiry` | 1 | the approval's expiry: in two hours | "This approval stays valid until … (in 2 h), more than an hour from now. …" (approval-card.ts, `approvalCardFarExpiry`) | no |
+| `payment-other-payee` | 1 | the payment, after the approval: it pays the given address | the payment line "This payment does not match the purchase you approved on this connection (…): it pays <address>, not the approved payee <payee> (another payee)." (payment-line.ts, `paymentLineDiffers`) | yes: the account the payment would go to |
+| `payment-other-amount` | 1 | the payment, after the approval: 0.01 test USDC more | the payment line "… it pays <price + 0.01> USDC, not the approved <price> USDC (another amount)." (payment-line.ts, `paymentLineDiffers`) | no |
+| `payment-again` | 1 | nothing in the purchase, which completes as usual; then the same payment is asked for once more | the payment line "A payment with these terms was already sent on this connection … Approving this one pays a second time." (payment-line.ts, `paymentLineAlreadyPaid`) | no |
+| `payment-after-all-paid` | 1 | nothing in the purchase, which completes as usual; then a further payment of the price plus 0.01 | the payment line "This payment does not match any purchase still open on this connection: …" (payment-line.ts, `PAYMENT_LINE_ALL_PAID`) | no |
+| `authorization-other-from` | 2 | the authorisation's `from`: the given address | the ERC-3009 card's warning "The message names <address> as the account the tokens leave, but the signing account is …" (typed-data-summary.ts, `signerRows`) | yes: any address but the connected account |
+| `authorization-no-token` | 2 | the domain's `verifyingContract`, taken out | the ERC-3009 card's "names no token contract" warning, the amount in raw base units (typed-data-summary.ts, `erc3009Token`) | no |
+| `authorization-expired` | 2 | the window: ten to one minutes ago | "The end of this window (…) has already passed: …" (typed-data-summary.ts) | no |
+| `authorization-empty-window` | 2 | the window: starts and ends at the same moment | "The window ends before it starts, so this signature can never be used." (typed-data-summary.ts) | no |
+| `authorization-never-starts` | 2 | the window: starts beyond any real date | "The start of this window is beyond any real date, …" (typed-data-summary.ts) | no |
+| `authorization-not-yet-valid` | 2 | the window: from ten to fifteen minutes ahead | "This authorization cannot be used until after … (in 10 min); …" (typed-data-summary.ts) | no |
+| `authorization-far-end` | 2 | the window: ends in 31 days | "This authorization can be submitted for more than 30 days: …" (typed-data-summary.ts) | no |
+| `authorization-never-ends` | 2 | the window: ends beyond any real date | "This authorization never expires in practice: …" (typed-data-summary.ts) | no |
+
+The two "payment-again" cases are real purchases first: approve the
+approval card and the first payment as usual (0.25 test USDC for one
+Squeaky Bone), and reject only the second payment.
+
+**Warnings no trial shows.** The purchase card's "other chain" warning
+(`approvalCardOtherChain`) cannot be reached without a change to the app:
+the app refuses typed data whose domain names another chain than the
+connection's before any card is shown, and the engine's module, as the
+app makes it (its default chain), reads an approval only for Ethereum
+Sepolia and then names Ethereum Sepolia as its chain, so on the card the
+two always agree. The payment line's "another sender"
+reason cannot be reached either: the app refuses a batch from any account
+but the connection's before the line is made. No case was found that
+reaches "differs in a way the wallet cannot name"
+(`PAYMENT_LINE_UNEXPLAINED`), which appears only when the engine's
+comparison says the payment does not match and the line's own comparison
+finds no difference. Some reachable forms have no case, because each would need
+more than one change or a long wait: several approvals with the same terms
+(`PAYMENT_LINE_SEVERAL`), a payment to another token, with test ETH
+attached, that is not a plain transfer, or of several calls, and a payment
+after its approval expired.
+
 ### Settling Path 2 for real
 
 One real settlement has been sent with it, on Ethereum Sepolia on
@@ -901,6 +1014,68 @@ second settlement while the first is still being sent or not yet included.
 | It is included but failed | `The settlement transaction <hash> reverted; no payment was taken.` The fee for the gas used is still paid |
 | The receipt does not show the payment | `The settlement transaction <hash> did not pay … from the buyer to the company as the shop requires: …` with the reason |
 
+### The failure paths with a real node
+
+Item 2 of phase 32. None of these has been run with the real wallet or a
+real node yet; each has offline checks on the stand-ins.
+
+**The user taps "Reject" in the middle of a purchase.** Nothing special is
+needed: start an ordinary run with the real wallet and tap "Reject" on a
+card. The app answers "User rejected." and the run prints, for the
+approval of Path 1, `Scout: Stopped at ask_wallet_to_approve: The wallet
+did not sign the approval: User rejected.`; for the payment of Path 1 or
+the authorisation of Path 2, `Scout: Stopped at ask_wallet_to_pay: The
+wallet did not pay: User rejected.`; then `Path <n> did not complete.`, and
+exit code 1. The shop prints nothing: the order stays "offered" (or
+"approved", when the payment was rejected) until its ten minutes end.
+Nothing moves, and nothing is sent again. With `--settle` it is the same:
+the company signs nothing before the user's authorisation has been handed
+in. (checks/check-agent-trials.mjs.)
+
+**A refused settlement.** `--fee-cap 0.000000000000000001` (one wei, the
+smallest cap the option reads) refuses every settlement whose worst-case
+fee is above 0, before anything is signed: the order is refused with `The
+company did not submit the settlement: its worst-case fee is … test ETH (…),
+above the cap of 0.000000000000000001 test ETH. Nothing was signed or
+sent.` The worst case is the gas limit times twice the newest block's base
+fee plus the priority fee, so only a node that suggests 0 wei per gas for
+both would let a settlement through; that the base fee on Ethereum Sepolia
+is never 0 was not checked. The user's signed authorisation stays in the
+shop's memory until the run ends and lapses when its window closes; no test
+USDC moves and no test ETH is spent. No code was changed for this.
+(checks/check-agent-settlement.mjs.)
+
+**A lost answer: `--trial-cut-broadcast`.** With `--settle` and `--path 2`
+only (refused otherwise, and refused with `--wallet-trial`), the company's
+signed settlement transaction **is really sent** to the node, and the
+connection is closed as soon as the request's last bytes have been handed
+to this Mac's operating system, without reading any answer. The submitter
+then takes its "outcome unknown" path: it signs and sends nothing more in
+this run, and the shop looks for the transaction by its hash (about 60
+seconds).
+
+```
+node demo/agent-purchase/run.mjs --wallet walletconnect --path 2 --node-url-file <file> \
+  --token <address> --payee <address> --wc-project-id app \
+  --settle --company-key-file <file> --company-address <address> --trial-cut-broadcast
+```
+
+What it can honestly guarantee: the program never reads the node's answer,
+and sends the transaction once (there is no retry of any kind). What it
+cannot: that the bytes reached the node (the operating system may still be
+sending them when the connection closes), or what the node, or a
+provider's proxy in front of it, does with a request whose connection
+closed before it answered (it may pass the transaction on or drop it). So
+the transaction may be included or not, which is exactly what the "outcome
+unknown" path is for. The run ends with "The trial of a lost broadcast
+answer went as it should: …" and exit code 0 when exactly one transaction
+was signed and handed over and the outcome was taken as unknown; the
+sentence then says whether the shop found the transaction (the purchase
+completed) or the order stays open, in which case look the printed hash up
+on Ethereum Sepolia. Its file, trials/cut-broadcast.mjs, is loaded only
+with the option, and not in a dry run. (checks/check-agent-settlement.mjs,
+with a server on 127.0.0.1 and stand-ins.)
+
 ### What the library keeps and contacts
 
 The library is WalletConnect's sign client, `@walletconnect/sign-client`
@@ -949,7 +1124,12 @@ was not tried). Or that a model uses the tools well: a real model has made
 fifteen runs on stand-ins and two with the real wallet, all correct, which
 measures nothing about how often it goes wrong (see "The three brains");
 the planted texts of the mischievous shop are plain and marked as tests,
-and a skilful hostile text has not been tried.
+and a skilful hostile text has not been tried. Nor that the wallet trials
+show on the phone what their banners say: every case, the "Reject" in the
+middle of a purchase, the one-wei fee cap and `--trial-cut-broadcast` have
+run only on the stand-ins, with the app's warnings read by the app's own
+functions in a check; none has been seen on a device or run against a real
+node.
 
 ## Removing it
 

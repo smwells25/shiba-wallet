@@ -74,6 +74,12 @@ export function phoneHint(method, pathNumber, settles = false) {
  * @param {number} [options.x402TimeLimitSeconds] Path 2's time limit (X402_TIME_LIMIT)
  * @param {boolean} [options.summary] print, at the end, the plain facts of every purchase (task.mjs,
  *   orderSummaryLines); run.mjs asks for it with the model brain
+ * @param {object | null} [options.walletTrial] a wallet trial (trials/wallet-trial.mjs, createWalletTrial), which
+ *   run.mjs makes only with --wallet-trial: it alters one request at the wallet seam, and its verdict decides the
+ *   exit code. Without it nothing below differs from a run without trials.
+ * @param {boolean} [options.cutBroadcastTrial] true only with --trial-cut-broadcast (run.mjs): the company's
+ *   settlement submitter was made with the connection cut after its broadcast, and the run's exit code says whether
+ *   the submitter took its "outcome unknown" path with exactly one transaction handed over
  *
  * A brain that reports token figures (the model brain's `usage`) has them
  * printed after its purchase ("Model usage for this purchase: …") and, added
@@ -84,6 +90,54 @@ export function phoneHint(method, pathNumber, settles = false) {
 /** wei as test ETH in decimal. */
 function formatTestEthText(wei) {
   return formatUnits(wei, 18);
+}
+
+/**
+ * Whether the trial of a lost broadcast answer (--trial-cut-broadcast) went as
+ * it should: the submitter signed exactly one transaction, handed it to the
+ * node once (the request's last bytes went to this Mac's operating system
+ * before the connection was closed), took its "outcome unknown" path, and the
+ * shop then either found the transaction by its hash (the purchase completed)
+ * or kept the order open for it. Answers { asItShould, sentence }.
+ */
+export function cutBroadcastVerdict(settlement, outcome, shop) {
+  const sent = settlement.transactions;
+  const cut = settlement.broadcastTrial ?? null;
+  const broadcasts = (settlement.methodsSent ?? []).filter((m) => m === 'eth_sendRawTransaction').length;
+  if (sent.length === 0) {
+    const order = outcome?.order && shop ? shop.orders().find((o) => o.order_id === outcome.order) : null;
+    return {
+      asItShould: false,
+      sentence:
+        'The trial of a lost broadcast answer did not run: the company\'s submitter signed no transaction in this run' +
+        (order?.reason ? ` (the shop's order ended: ${order.reason})` : '') +
+        '. Nothing was sent to the node.',
+    };
+  }
+  const [first] = sent;
+  if (sent.length !== 1 || broadcasts !== 1 || first.outcome !== 'unknown' || !cut) {
+    return {
+      asItShould: false,
+      sentence: `The trial of a lost broadcast answer did not go as it should: ${sent.length} transaction(s) signed, ${broadcasts} broadcast(s), outcome "${first.outcome}". Look the hash ${first.hash} up on Ethereum Sepolia.`,
+    };
+  }
+  if (!cut.handedOver) {
+    return {
+      asItShould: false,
+      sentence:
+        `The trial of a lost broadcast answer did not go as it should: the connection to the node failed before the request's last bytes were handed over (${cut.reason}). ` +
+        `The submitter took its "outcome unknown" path for ${first.hash} all the same, and sends nothing more in this run; look the hash up on Ethereum Sepolia.`,
+    };
+  }
+  const found = outcome?.result === 'completed';
+  return {
+    asItShould: true,
+    sentence:
+      `The trial of a lost broadcast answer went as it should: the company's submitter signed one transaction, ${first.hash}, handed it to the node once, closed the connection without reading any answer, and took its "outcome unknown" path (nothing more was signed or sent). ` +
+      (found
+        ? 'The shop then found the transaction by its hash, and the purchase completed: the node had received it.'
+        : 'The shop did not find the transaction while it waited, and the order stays open. Whether the node received it is not known; look the hash up on Ethereum Sepolia.'),
+  };
 }
 
 export async function runWithWalletConnect({
@@ -109,6 +163,8 @@ export async function runWithWalletConnect({
   createSettlement = null,
   x402TimeLimitSeconds = X402_TIME_LIMIT.defaultSeconds,
   summary = false,
+  walletTrial = null,
+  cutBroadcastTrial = false,
 }) {
   if (!Number.isInteger(x402TimeLimitSeconds) || x402TimeLimitSeconds < X402_TIME_LIMIT.minSeconds || x402TimeLimitSeconds > X402_TIME_LIMIT.maxSeconds) {
     throw new Error(`Path 2's time limit must be from ${X402_TIME_LIMIT.minSeconds} to ${X402_TIME_LIMIT.maxSeconds} seconds.`);
@@ -167,6 +223,10 @@ export async function runWithWalletConnect({
     print(`Token: ${shop.token}, read from the node as "${shop.tokenFacts.name ?? 'no name'}" version "${shop.tokenFacts.version ?? 'none'}" with ${shop.tokenFacts.decimals} decimals.`);
     print(`Payee: ${shop.payee}.`);
     if (shop.path2Unavailable) print(`The shop does not offer Path 2 with this token: ${shop.path2Unavailable}.`);
+    if (walletTrial) {
+      const problem = walletTrial.prepare({ token: shop.token, payee: shop.payee, decimals: shop.tokenFacts.decimals });
+      if (problem) return stopped(`The wallet trial ${walletTrial.name} cannot run: ${problem}.`);
+    }
     if (paths.includes(2)) print(`Path 2's signed authorisation is valid for ${x402TimeLimitSeconds} seconds from the moment Scout asks the wallet.`);
     if (signal?.aborted) return stopped('the run was interrupted.');
 
@@ -192,6 +252,10 @@ export async function runWithWalletConnect({
     });
     if (!connected.ok) return stopped(connected.reason);
     wallet = connected.wallet;
+    if (walletTrial) {
+      const problem = walletTrial.connected(wallet.account);
+      if (problem) return stopped(`The wallet trial ${walletTrial.name} cannot run: ${problem}. Nothing was asked of the wallet.`);
+    }
 
     // 3. One purchase per path, through the wallet seam.
     let currentPath = null;
@@ -200,9 +264,14 @@ export async function runWithWalletConnect({
       account: wallet.account,
       accounts: () => wallet.accounts(),
       async request(request) {
-        const hint = phoneHint(request.method, currentPath, settles);
-        if (hint && request.method !== 'wallet_getCallsStatus') print(`      [phone] ${hint}`);
-        return wallet.request(request);
+        // The run's own way to the wallet: the usual phone line, then the request.
+        // A wallet trial's altered request comes with { trial: true } and prints its own line.
+        const forward = (sent, { trial = false } = {}) => {
+          const hint = trial ? null : phoneHint(sent.method, currentPath, settles);
+          if (hint && sent.method !== 'wallet_getCallsStatus') print(`      [phone] ${hint}`);
+          return wallet.request(sent);
+        };
+        return walletTrial ? walletTrial.request(request, forward) : forward(request);
       },
     };
     for (const pathNumber of paths) {
@@ -278,6 +347,22 @@ export async function runWithWalletConnect({
           );
         }
       }
+    }
+    if (walletTrial) {
+      // The "after" cases ask once more after the purchase; then the trial's verdict decides the exit code.
+      if (!signal?.aborted && !wallet.goneBecause) {
+        await walletTrial.after((sent) => wallet.request(sent), { completed: outcomes[0]?.result === 'completed' });
+      }
+      const said = walletTrial.verdict();
+      print('');
+      print(said.sentence);
+      code = said.asItShould ? 0 : 1;
+    }
+    if (cutBroadcastTrial && settlement) {
+      const said = cutBroadcastVerdict(settlement, outcomes[0] ?? null, shop);
+      print('');
+      print(said.sentence);
+      code = said.asItShould ? 0 : 1;
     }
     if (signal?.aborted) code = 1;
     return code;

@@ -430,6 +430,9 @@ function refused(reason) {
  * @param {{ attempts: number, intervalMs: number, sleep?: (ms: number) => Promise<void> }} [options.lookupsAfterError]
  *   LOOKUPS_AFTER_ERROR unless a check passes a shorter wait
  * @param {(text: string) => void} [options.onEvent] told of every step
+ * @param {Function | null} [options.cutBroadcast] the trial of a lost answer only (--trial-cut-broadcast): the
+ *   function of trials/cut-broadcast.mjs, passed on to the node connection, which then really sends the broadcast
+ *   and closes the connection without reading the answer (see sepolia-sending-node.mjs). Null in every other run.
  */
 export async function createSettlementSubmitter({
   nodeUrl,
@@ -446,6 +449,7 @@ export async function createSettlementSubmitter({
   nodeTimeoutMs,
   lookupsAfterError = LOOKUPS_AFTER_ERROR,
   onEvent = () => {},
+  cutBroadcast = null,
 }) {
   if (!Number.isInteger(lookupsAfterError?.attempts) || lookupsAfterError.attempts < 1 || !Number.isInteger(lookupsAfterError.intervalMs) || lookupsAfterError.intervalMs < 0) {
     throw new Error('The lookups after an error answer need a whole number of attempts (at least 1) and of milliseconds between them.');
@@ -468,6 +472,7 @@ export async function createSettlementSubmitter({
     ...(fetchImpl ? { fetchImpl } : {}),
     ...(broadcastTimeoutMs ? { broadcastTimeoutMs } : {}),
     ...(nodeTimeoutMs ? { timeoutMs: nodeTimeoutMs } : {}),
+    ...(cutBroadcast ? { cutBroadcast } : {}),
   });
   const sleep = lookupsAfterError.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
 
@@ -687,6 +692,10 @@ export async function createSettlementSubmitter({
     /** The methods sent to the node, in order (no parameters). */
     get methodsSent() {
       return node.sent;
+    },
+    /** With the trial of a lost answer: what became of the broadcast ({ handedOver, reason }); null otherwise. */
+    get broadcastTrial() {
+      return cutBroadcast ? node.cutRecord : null;
     },
     submit,
   };
