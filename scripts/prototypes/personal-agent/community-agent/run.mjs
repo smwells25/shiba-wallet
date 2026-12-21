@@ -616,7 +616,7 @@ const NOT_LOCAL = [
 check(
   'from inside the sandbox, as a web page would send them: Host localhost:<port>, Host of another name, an Origin header and Origin: null were each refused with 403 before the body was read, the wallet asked nothing',
   notLocal.length === NOT_LOCAL.length &&
-    NOT_LOCAL.every(([what, words], i) => notLocal[i].what === what && notLocal[i].status === 403 && notLocal[i].refusal?.startsWith(`The wallet interface refused: ${words}`) && notLocal[i].refusal.endsWith('Nothing was read, and the wallet was not asked.')) &&
+    NOT_LOCAL.every(([what, words], i) => notLocal[i].what === what && notLocal[i].status === 403 && notLocal[i].refusal?.startsWith(`The wallet interface refused: ${words}`) && notLocal[i].refusal.endsWith('Its body was not looked at, and the wallet was not asked.')) &&
     walletRequests.filter((r) => !r.accepted).length === NOT_LOCAL.length &&
     asksOf(null).length === 0,
 );

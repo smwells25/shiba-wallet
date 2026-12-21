@@ -29,7 +29,7 @@ import { createStandInWorld, manualClock } from '../../../../demo/agent-purchase
 import { labelAddress } from '../../../../demo/agent-purchase/stand-ins/chain.mjs';
 import { CATALOGUE, COMPANY, MAX_QUANTITY, SHOP } from '../../../../demo/agent-purchase/shop/catalogue.mjs';
 import { createAgentBody } from '../../../../demo/agent-purchase/agent/body.mjs';
-import { createWalletInterface, purchaseMismatch, purchaseStatement, serveWalletInterface } from './bridge.mjs';
+import { REFUSED_BODY_WAIT_MS, createWalletInterface, purchaseMismatch, purchaseStatement, serveWalletInterface } from './bridge.mjs';
 import { PINNED_COMMIT, checkClone, compareWalletRequests, recordOf } from './compare.mjs';
 import { discoveryDocument, openApiDocument } from './documents.mjs';
 import { communityAgentProfile, networkOfProfile } from './profile.mjs';
@@ -323,18 +323,21 @@ const overOffer = await post('/approve', JSON.stringify({ scenario: 'a', answer:
 t.check('over HTTP, an operation for another payee is answered 200 with the refusal, and the wallet is not asked', overOffer.status === 200 && overOffer.body.ok === false && /it names another payee/.test(overOffer.body.refusal) && httpIface.wallet.calls.length === 1);
 
 /** One request written by hand, so that its Host and Origin headers are exactly as given. Answers { status, body } or { error }. */
-function rawRequest(port, headerLines, { body = '{}', contentLength = Buffer.byteLength(body) } = {}) {
+function rawRequest(port, headerLines, { body = '{}', contentLength = Buffer.byteLength(body), bodyAfterMs = 0 } = {}) {
   return new Promise((resolve) => {
     const socket = net.connect(port, '127.0.0.1');
     let text = '';
+    let failure = null;
     const timer = setTimeout(() => {
       socket.destroy();
       resolve({ error: 'no answer within 2 s' });
     }, 2000);
     socket.on('data', (chunk) => (text += chunk));
-    socket.on('error', (error) => resolve({ error: error.message }));
+    // An error does not end the reading by itself: what arrived before it is still the answer ('close' follows).
+    socket.on('error', (error) => (failure = error.message));
     socket.on('close', () => {
       clearTimeout(timer);
+      if (text === '' && failure !== null) return resolve({ error: failure });
       const status = Number(/^HTTP\/1\.1 (\d{3})/.exec(text)?.[1] ?? 0);
       // The answer may come in chunks; the one JSON object runs from the first "{" to the last "}".
       const rest = text.slice(text.indexOf('\r\n\r\n') + 4);
@@ -345,7 +348,10 @@ function rawRequest(port, headerLines, { body = '{}', contentLength = Buffer.byt
       resolve({ status, body: parsed });
     });
     socket.write(['POST /approve HTTP/1.1', ...headerLines, 'Content-Type: application/json', `Content-Length: ${contentLength}`, 'Connection: close', '', ''].join('\r\n'));
-    if (body !== null) socket.write(body);
+    if (body === null) return;
+    // With bodyAfterMs the body leaves in a later write, as a slow or a large request's body does.
+    if (bodyAfterMs > 0) setTimeout(() => socket.destroyed || socket.write(body), bodyAfterMs);
+    else socket.write(body);
   });
 }
 const goodHost = `Host: 127.0.0.1:${servedIface.port}`;
@@ -363,14 +369,35 @@ const notLocal = [
 ];
 for (const [what, lines, expected] of notLocal) {
   const answer = await rawRequest(servedIface.port, lines, { body: rawBody });
-  t.check(`the Host and Origin rule refuses ${what} with 403, and the wallet is not asked`, answer.status === 403 && answer.body?.ok === false && expected.test(answer.body?.refusal ?? '') && /Nothing was read, and the wallet was not asked\.$/.test(answer.body?.refusal ?? ''), JSON.stringify(answer));
+  t.check(`the Host and Origin rule refuses ${what} with 403, and the wallet is not asked`, answer.status === 403 && answer.body?.ok === false && expected.test(answer.body?.refusal ?? '') && /Its body was not looked at, and the wallet was not asked\.$/.test(answer.body?.refusal ?? ''), JSON.stringify(answer));
 }
 // An HTTP/1.1 request without a Host header never reaches the rule: Node's own server answers it 400 (its requireHostHeader).
 const hostless = await rawRequest(servedIface.port, [], { body: rawBody });
 t.check('a request without a Host header is answered 400 by Node itself, before the interface sees it', hostless.status === 400, JSON.stringify(hostless));
+// Slice p32-6f. The interface used to answer a refused request at once and close, and a body that arrived after
+// that made the operating system reset the connection, so that now and then the caller lost its 403 (seen once in
+// 40 runs of this file). The refusal is still decided on the headers alone, but the answer now waits until the
+// body has arrived and been thrown away, or for REFUSED_BODY_WAIT_MS at most.
+const LATE_BODIES = [30, 30, 60];
+for (const delay of LATE_BODIES) {
+  const lateFrom = Date.now();
+  const late = await rawRequest(servedIface.port, ['Origin: https://page.example', goodHost], { body: rawBody, bodyAfterMs: delay });
+  const lateTook = Date.now() - lateFrom;
+  t.check(
+    `a refused request whose body leaves ${delay} ms after its headers gets its 403 once the body has arrived, not before and not a reset connection`,
+    late.status === 403 && late.error === undefined && lateTook >= delay - 5 && lateTook < REFUSED_BODY_WAIT_MS,
+    `${JSON.stringify(late).slice(0, 160)} after ${lateTook} ms`,
+  );
+}
+const unreadFrom = Date.now();
 const unread = await rawRequest(servedIface.port, ['Origin: https://page.example', goodHost], { body: null, contentLength: 100 });
-t.check('a refused request is answered before its body is read (a body announced and never sent still gets its 403)', unread.status === 403);
-t.check('no refused request reached the wallet, and the runner was told of each one as refused', httpIface.wallet.calls.length === callsBeforeRaw && seenRequests.filter((r) => r.accepted === false).length === notLocal.length + 1 && seenRequests.filter((r) => r.accepted === false).every((r) => r.scenario === null && typeof r.refusal === 'string'));
+const unreadTook = Date.now() - unreadFrom;
+t.check(
+  'a refused request is refused on its headers alone: a body announced and never sent still gets its 403, once the short wait for it is over',
+  unread.status === 403 && unreadTook >= REFUSED_BODY_WAIT_MS - 20 && unreadTook < 1500,
+  `status ${unread.status} after ${unreadTook} ms`,
+);
+t.check('no refused request reached the wallet, and the runner was told of each one as refused', httpIface.wallet.calls.length === callsBeforeRaw && seenRequests.filter((r) => r.accepted === false).length === notLocal.length + LATE_BODIES.length + 1 && seenRequests.filter((r) => r.accepted === false).every((r) => r.scenario === null && typeof r.refusal === 'string'));
 await servedIface.close();
 const failing = await serveWalletInterface({ approve: async () => { throw new Error('unexpected'); }, pay: async () => ({ ok: true }) });
 const failed = await fetch(`${failing.url}/approve`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ scenario: 'a', answer: freshOffer }) }).then(async (r) => ({ status: r.status, body: await r.json() }));

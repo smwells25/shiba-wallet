@@ -61,8 +61,13 @@ asks the wallet only when every one of these holds, in this order:
 
 1. **Only local, only this project's processes.** The request carries
    exactly one Host header, exactly `127.0.0.1:<its port>`, and no Origin
-   header. This is slice p32-5d's rule (`loopbackRefusal`), applied before
-   the body is read. A web page on this Mac could otherwise send a
+   header. This is slice p32-5d's rule (`loopbackRefusal`), decided on the
+   headers alone. The body of a refused request is thrown away without
+   being looked at, and the 403 is sent once that body has arrived or
+   after 300 ms, whichever comes first (slice p32-6f: answering at once
+   and closing made the operating system reset the connection when the
+   body arrived afterwards, so that a caller now and then lost its 403).
+   A web page on this Mac could otherwise send a
    cross-origin POST to the port, or reach it through a name of its own
    that resolves to 127.0.0.1, and with the real wallet that would raise a
    signing card on the user's phone. Node's own fetch sends
@@ -334,7 +339,7 @@ for exactly eight approvals and payments, which is its bound in all.
     `Host: rebind.example:<port>`: "The wallet interface refused: the
     request's Host header is "localhost:<port>", not "127.0.0.1:<port>" (a
     request made through another name, as in DNS rebinding, is not read).
-    Nothing was read, and the wallet was not asked." (and the same with
+    Its body was not looked at, and the wallet was not asked." (and the same with
     rebind.example). For an Origin header and for `Origin: null`: "... the
     request carries an Origin header, which a web browser sends and this
     project's own processes do not; a request from a web page is not

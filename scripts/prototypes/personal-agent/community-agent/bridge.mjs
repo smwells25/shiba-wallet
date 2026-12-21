@@ -16,9 +16,10 @@
 // this order:
 //  1. (HTTP only) the request carries exactly one Host header, exactly
 //     "127.0.0.1:<its port>", and no Origin header (loopbackRefusal, the rule
-//     of slice p32-5d), checked before the body is read: a web page on this Mac
+//     of slice p32-5d), decided on the headers alone: a web page on this Mac
 //     cannot reach it, either by a cross-origin POST or through a name that
-//     resolves to 127.0.0.1;
+//     resolves to 127.0.0.1. The body of a refused request is thrown away
+//     without being looked at (slice p32-6f, see serveWalletInterface);
 //  2. the answer is a 403 approval_required that the engine's strict parser
 //     reads (parsePersonalAgentApprovalRequired, on the chain of the run);
 //  3. the operation matches the run's statement of what it buys, compared as
@@ -53,6 +54,12 @@ import { loopbackRefusal } from '../x402-reference/loopback-policy.mjs';
 import { recordOf } from './compare.mjs';
 
 const MAX_BODY_BYTES = 64 * 1024;
+/**
+ * How long a request refused for its Host or Origin header is given to
+ * deliver the body it announced, before it is answered (slice p32-6f; see
+ * serveWalletInterface).
+ */
+export const REFUSED_BODY_WAIT_MS = 300;
 const SCENARIO = /^[a-z0-9-]{1,64}$/;
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const sameAddress = (a, b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
@@ -239,11 +246,30 @@ export async function serveWalletInterface(walletInterface, { beforeRequest = ()
       res.end(JSON.stringify(body));
     };
     const seen = { host: req.headers.host ?? null, origin: req.headers.origin ?? null };
-    // Before anything else, and before the body is read: the Host and Origin rule (x402-reference/loopback-policy.mjs).
+    // Before anything else, on the headers alone: the Host and Origin rule (x402-reference/loopback-policy.mjs).
     const notLocal = loopbackRefusal(req.rawHeaders, port);
     if (notLocal) {
       onRequest({ accepted: false, ...seen, purpose: null, scenario: null, refusal: notLocal });
-      return send(403, { ok: false, refusal: `The wallet interface refused: ${notLocal}. Nothing was read, and the wallet was not asked.` }, { Connection: 'close' });
+      // Slice p32-6f. The refusal is decided, and the runner told, before any
+      // byte of the body is taken. The 403 itself is sent only once the body
+      // the request announced has arrived and been thrown away, or after
+      // REFUSED_BODY_WAIT_MS, whichever comes first: answering at once and
+      // closing made the operating system reset the connection when the body
+      // arrived afterwards, and the caller could then lose the 403 (the
+      // offline check met that once in 40 runs). No byte of the body is kept
+      // or looked at.
+      let answered = false;
+      const answer = () => {
+        if (answered) return;
+        answered = true;
+        clearTimeout(timer);
+        send(403, { ok: false, refusal: `The wallet interface refused: ${notLocal}. Its body was not looked at, and the wallet was not asked.` }, { Connection: 'close' });
+      };
+      const timer = setTimeout(answer, REFUSED_BODY_WAIT_MS);
+      req.resume();
+      req.on('end', answer);
+      req.on('error', answer);
+      return;
     }
     const chunks = [];
     let size = 0;
