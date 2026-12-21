@@ -471,6 +471,39 @@ export function tokenTransferTarget(
   return tokens.find((t) => ADDRESS.test(t.address) && t.address.toLowerCase() === to.toLowerCase()) ?? null;
 }
 
+/**
+ * What the risk card checks for one call a dApp asked for through
+ * WalletConnect (slice p32-1j, pass p32-1h finding 2): the call's `to` and
+ * calldata, and, when the call is exactly an ERC-20 transfer(recipient,
+ * amount) by erc20TransferRecipientFromCalldata's strict rule and carries no
+ * ETH value, the decoded recipient as the counterparty. Without it the card
+ * described the token contract and searched for earlier transfers to the
+ * token contract, while the party actually paid was never checked.
+ *
+ * The counterparty goes with counterpartyOnlyForTokenTransfer, because the
+ * sheet does not know whether `to` is a token the wallet tracks or knows,
+ * and for any other contract a recipient decoded from the calldata is only
+ * what the call claims: the card would keep describing that contract while
+ * its "sent here before" searches looked for someone else, and an own
+ * recipient would replace the notice about the contract with a sentence
+ * about the recipient that nothing has checked. gatherRiskFacts therefore
+ * uses the counterparty only when the card describes the call as a transfer
+ * of a listed token to it (see GatherRiskOptions); otherwise the card is
+ * exactly the one gathered without it. Every other call (any ETH value,
+ * transferFrom, approvals, permits, calldata of any other length or with a
+ * dirty address word) gets `to` and `data` only, as before.
+ */
+export function dappCallRiskTarget(call: { to: string; value: bigint; data?: Uint8Array }): {
+  to: string;
+  data?: Uint8Array;
+  counterparty?: string;
+  counterpartyOnlyForTokenTransfer?: true;
+} {
+  const recipient = call.value === 0n ? erc20TransferRecipientFromCalldata(call.data) : null;
+  const target = call.data !== undefined ? { to: call.to, data: call.data } : { to: call.to };
+  return recipient ? { ...target, counterparty: recipient, counterpartyOnlyForTokenTransfer: true } : target;
+}
+
 // ---------------------------------------------------------------------------
 // Facts -> lines (pure)
 // ---------------------------------------------------------------------------
@@ -1401,6 +1434,21 @@ export interface GatherRiskOptions {
    * from you to this address were found". Omitted or false: unchanged.
    */
   transfersSubmittedByOthers?: boolean;
+  /**
+   * True when `counterparty` was decoded from the calldata of a call the
+   * wallet did not build (dappCallRiskTarget, the WalletConnect sheets): it
+   * is then used only when the card describes the call as a transfer of a
+   * listed token to it (tokenTransferTarget accepts it and `to` was seen to
+   * hold code, so RiskFacts.tokenTransfer is set). In every other case the
+   * facts are exactly those gathered without a counterparty, so a contract
+   * outside the token list, a listed address without code or whose code
+   * could not be read, a `to` that is one of the wallet's own addresses, and
+   * a listed token that is a new contract by the chain's threshold (its
+   * "new contract" warning would otherwise be left out) keep every line
+   * they had. Omitted or false: the counterparty is used as given (the Send
+   * and multisig screens).
+   */
+  counterpartyOnlyForTokenTransfer?: boolean;
 }
 
 async function attempt<T>(fn: () => Promise<T>): Promise<T | undefined> {
@@ -1506,6 +1554,49 @@ export async function searchNativeInteraction(
  * (recipient class, contract age, first interaction), never a guessed value.
  */
 export async function gatherRiskFacts(options: GatherRiskOptions): Promise<RiskFacts> {
+  if (options.counterpartyOnlyForTokenTransfer !== true) return gatherFacts(options);
+  // Slice p32-1j: either the card that describes a listed token's transfer
+  // by its recipient, or exactly the card without the counterparty. The
+  // token list is checked first, so the recipient of a contract outside it
+  // is never searched for. A listed address whose code is missing or could
+  // not be read, a `to` that is the wallet's own, and a listed token the
+  // engine calls a new contract are gathered a second time without the
+  // counterparty; the first gathering's searches for the recipient are then
+  // not used.
+  const { counterparty, ...without } = options;
+  // The same list gatherFacts matches (tokenTransferTarget skips malformed entries itself).
+  const tokens = withStakingTokens(options.trackedTokens, options.chainCaip2);
+  if (tokenTransferTarget(options.to, counterparty, options.data, tokens)) {
+    const [asTransfer, toIsNew] = await Promise.all([gatherFacts({ ...without, counterparty }), isNewContract(options)]);
+    if (asTransfer.tokenTransfer && !toIsNew) return asTransfer;
+  }
+  return gatherFacts(without);
+}
+
+/**
+ * True when the engine's riskSignals raises 'new-contract' for `to` (its
+ * age searched exactly as gatherFacts searches it, contractAgeFacts with the
+ * chain's threshold). The card that describes a token transfer by its
+ * recipient leaves out every line about the token contract, and for a
+ * listed token with code this is the only warning about `to` that the card
+ * without a counterparty can show (its class line, age notices and
+ * first-interaction line are notices; a transfer call grants no approval).
+ * A tracked token deployed days ago would otherwise lose that warning on a
+ * dApp's request (slice p32-1j). False when nothing could be checked.
+ */
+async function isNewContract(options: GatherRiskOptions): Promise<boolean> {
+  const transport = options.transport ?? (options.url ? simulationTransport(options.url) : null);
+  const threshold = newContractThresholdBlocks(options.chainCaip2);
+  if (!transport || threshold === undefined) return false;
+  const toClass = await attempt(() => classifyRecipient(transport, options.to));
+  if (toClass?.kind !== 'contract') return false;
+  // An age that could not be established gives no signal (the neutral line of the card without a counterparty is a notice).
+  const { contractAge } = await contractAgeFacts(transport, options.to, threshold);
+  return riskSignals({ recipient: { address: options.to, class: toClass }, contractAge }).some((s) => s.type === 'new-contract');
+}
+
+/** gatherRiskFacts with the counterparty used as given (counterpartyOnlyForTokenTransfer is not read here). */
+async function gatherFacts(options: GatherRiskOptions): Promise<RiskFacts> {
   const hasCalldata = dataToHex(options.data).length > 2;
   const assetChanges =
     options.assetChanges ?? approvalChangesFromCalldata(options.to, options.wallet, options.data);

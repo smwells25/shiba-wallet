@@ -58,6 +58,7 @@ import {
   type AaSendQuote,
 } from '../wallet/aa';
 import { PREVIEW_AA_NOTE, simulationTransport } from '../wallet/simulation';
+import { dappCallRiskTarget } from '../wallet/risk';
 import {
   ERC7715_LIMITATION_NOTE,
   SESSIONS_AUDIT_NOTE,
@@ -1104,7 +1105,13 @@ function RequestBody({
               ...(txQuote.quote.data ? { data: txQuote.quote.data } : {}),
             }}
           />
-          <RiskWarnings url={txQuote.url} wallet={txQuote.from} to={txQuote.quote.to} data={txQuote.quote.data} transfersSubmittedByOthers={false} />
+          {/* Slice p32-1j: for a plain transfer(recipient, amount) call, the recipient too (dappCallRiskTarget). */}
+          <RiskWarnings
+            url={txQuote.url}
+            wallet={txQuote.from}
+            {...dappCallRiskTarget({ to: txQuote.quote.to, value: txQuote.quote.amount, data: txQuote.quote.data })}
+            transfersSubmittedByOthers={false}
+          />
           <SpendingPolicyNotice owner={txQuote.from} quote={txQuote.quote} from={txQuote.from} />
           {txQuote.quote.simulation.ok ? (
             <Text style={[styles.simulationOk, { color: theme.success }]}>
@@ -1671,8 +1678,7 @@ function SmartAccountTxBody({
           <RiskWarnings
             url={ready.url}
             wallet={ready.quote.sender}
-            to={ready.quote.calls[0]!.to}
-            data={ready.quote.calls[0]!.data}
+            {...dappCallRiskTarget(ready.quote.calls[0]!)}
             transfersSubmittedByOthers={true}
           />
           <SpendingPolicyNotice owner={ready.owner} quote={ready.quote} from={ready.owner} />

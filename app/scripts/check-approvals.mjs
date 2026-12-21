@@ -77,6 +77,7 @@ import {
   approvalChangesFromCalldata,
   erc20TransferRecipientFromCalldata,
   tokenTransferTarget,
+  dappCallRiskTarget,
   approxDuration,
   classifyAddresses,
   computeRiskLines,
@@ -1979,6 +1980,232 @@ console.log('pinned lending contract on the risk card (phase 26 item 2: Aave v3�
     callerProblems(swapped('screens/HandleScreen.tsx', "transfersSubmittedByOthers={rp.payerKind === 'smart'}", 'transfersSubmittedByOthers={true}')).length > 0);
   check('MUTANT (RiskWarnings does not pass the prop on) is caught', !rwOk(rw.replace('\n        transfersSubmittedByOthers,\n', '\n')));
   check('MUTANT (RiskWarnings leaves the prop out of its key) is caught', !rwOk(rw.replace("|${transfersSubmittedByOthers ? 'others' : 'own'}`;", '`;')));
+}
+
+// Slice p32-1j (pass p32-1h finding 2): the WalletConnect sheets passed the risk card only the call's `to` and data,
+// so a dApp's token transfer was described as a call to the token contract and the "sent here before" searches
+// looked for the token contract. They now spread dappCallRiskTarget: for exactly a transfer(recipient, amount) call
+// with no ETH value, the recipient, used only when the card describes a listed token's transfer to it.
+{
+  console.log('dApp token transfers on the risk card (slice p32-1j):');
+  const transferIface = new Interface([
+    'function transfer(address to, uint256 value) returns (bool)',
+    'function transferFrom(address from, address to, uint256 value) returns (bool)',
+    'function permit(address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s)',
+  ]);
+  const bytes = (hex) => Uint8Array.from(Buffer.from(hex.slice(2), 'hex'));
+  const transferTo = (r, n = 5n) => bytes(transferIface.encodeFunctionData('transfer', [r, n]));
+  const SEP_USDC = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238';
+  const UNLISTED = COLL; // a contract outside the token list
+  const OWN = '0xD31c2C54F21684eE2026a6C41e391130BdEeD8FA';
+  const ownAccounts = [{ address: OWN, label: 'Account 2' }];
+  const sepKnown = approvalTokensForChain([], SEPOLIA).map((t) => ({ address: t.address, symbol: t.symbol }));
+  const fresh = () => {
+    node = defaultNode();
+    node.chainId = '0xaa36a7';
+    for (const a of [SEP_USDC, UNLISTED, ROUTER]) node.codes[a.toLowerCase()] = '0x6080604052';
+  };
+  const topicTargets = () => calls.filter((c) => c.method === 'eth_getLogs').map((c) => c.params[0].topics?.[2]);
+  // One card: the facts, the lines and the recipients the token search asked for.
+  const cardOf = async (target, extra = {}, risk = { gatherRiskFacts, computeRiskLines }) => {
+    calls = [];
+    const facts = await risk.gatherRiskFacts({ transport, url: RPC, wallet: ME, chainCaip2: SEPOLIA, trackedTokens: sepKnown, ownAccounts, loadOwnMultisigs: null, transfersSubmittedByOthers: false, ...target, ...extra });
+    return { facts, lines: risk.computeRiskLines(facts), searched: topicTargets() };
+  };
+  // Today's card: `to` and data only, exactly as both sheets passed them before this slice.
+  const today = (call, extra) => cardOf({ to: call.to, ...(call.data !== undefined ? { data: call.data } : {}) }, extra);
+  const viaSheet = (call, extra, risk) => cardOf(risk?.dappCallRiskTarget(call) ?? dappCallRiskTarget(call), extra, risk);
+  const same = (a, b) => JSON.stringify(a.lines) === JSON.stringify(b.lines) && JSON.stringify(a.searched) === JSON.stringify(b.searched);
+  // The card only: a listed address that turns out to have no code is gathered twice (see risk.ts gatherRiskFacts).
+  const sameLines = (a, b) => JSON.stringify(a.lines) === JSON.stringify(b.lines);
+  const text = (c) => c.lines.map((l) => l.text).join(' | ');
+
+  // The pure function.
+  const t1 = dappCallRiskTarget({ to: SEP_USDC, value: 0n, data: transferTo(DRAINER) });
+  check('dappCallRiskTarget: transfer(recipient, amount) with no value -> the recipient (EIP-55), restricted to a token transfer',
+    t1.to === SEP_USDC && t1.counterparty === DRAINER && t1.counterpartyOnlyForTokenTransfer === true && toHex(t1.data) === toHex(transferTo(DRAINER)), JSON.stringify({ ...t1, data: undefined }));
+  const plain = (r) => r.counterparty === undefined && !('counterpartyOnlyForTokenTransfer' in r);
+  const dirty = transferTo(DRAINER);
+  dirty[4] = 1; // a non-zero byte in the address word's top 12 bytes
+  const NON_CASES = {
+    'a transfer with ETH value': { to: SEP_USDC, value: 1n, data: transferTo(DRAINER) },
+    'a transfer with a trailing byte': { to: SEP_USDC, value: 0n, data: bytes(toHex(transferTo(DRAINER)) + '00') },
+    'a transfer one byte short': { to: SEP_USDC, value: 0n, data: transferTo(DRAINER).slice(0, 67) },
+    'a transfer with a dirty address word': { to: SEP_USDC, value: 0n, data: dirty },
+    'transferFrom': { to: SEP_USDC, value: 0n, data: bytes(transferIface.encodeFunctionData('transferFrom', [ME, DRAINER, 5n])) },
+    'approve': { to: SEP_USDC, value: 0n, data: bytes(erc20Iface.encodeFunctionData('approve', [DRAINER, 5n])) },
+    'setApprovalForAll': { to: UNLISTED, value: 0n, data: bytes(nftIface.encodeFunctionData('setApprovalForAll', [MARKET, true])) },
+    'permit': { to: SEP_USDC, value: 0n, data: bytes(transferIface.encodeFunctionData('permit', [ME, DRAINER, 5n, 9n, 27, '0x' + '11'.repeat(32), '0x' + '22'.repeat(32)])) },
+    'a native send (no data)': { to: DRAINER, value: 7n },
+    'a native send (empty data)': { to: DRAINER, value: 7n, data: new Uint8Array(0) },
+    'another contract call': { to: ROUTER, value: 0n, data: bytes('0xd0e30db0') },
+  };
+  for (const [name, call] of Object.entries(NON_CASES)) {
+    const r = dappCallRiskTarget(call);
+    check(`dappCallRiskTarget: ${name} -> \`to\` and data only, as before`, plain(r) && r.to === call.to && (call.data === undefined ? !('data' in r) : r.data === call.data), JSON.stringify(Object.keys(r)));
+  }
+
+  // A listed token (Sepolia USDC, known) with code: the card is about the recipient, and so are the searches.
+  fresh();
+  const listedFresh = await viaSheet({ to: SEP_USDC, value: 0n, data: transferTo(DRAINER) });
+  check('listed token to a fresh address: the card opens with the transfer and names the recipient',
+    listedFresh.lines[0]?.text === `This sends USDC through its token contract ${SEP_USDC} to a regular account with no contract code on this network (${DRAINER}).` &&
+      !listedFresh.lines.some((l) => /goes to a contract/.test(l.text)), text(listedFresh));
+  check('…the token search asks for transfers TO THE RECIPIENT, never to the token contract',
+    listedFresh.searched.length > 0 && listedFresh.searched.every((t) => t === topicOf(DRAINER)), listedFresh.searched.join(','));
+  const listedFreshToday = await today({ to: SEP_USDC, value: 0n, data: transferTo(DRAINER) });
+  check('…(before this slice the same request described the token contract and searched for it)',
+    listedFreshToday.lines[0]?.text === `This transaction goes to a contract (${SEP_USDC}).` && listedFreshToday.searched.every((t) => t === topicOf(SEP_USDC)), text(listedFreshToday));
+  const listedContract = await viaSheet({ to: SEP_USDC, value: 0n, data: transferTo(ROUTER) });
+  check('listed token to a contract: "to a contract (recipient)", searched for the recipient',
+    listedContract.lines.some((l) => l.text === `This sends USDC through its token contract ${SEP_USDC} to a contract (${ROUTER}).`) && listedContract.searched.every((t) => t === topicOf(ROUTER)), text(listedContract));
+  const listedOwn = await viaSheet({ to: SEP_USDC, value: 0n, data: transferTo(OWN) });
+  check('listed token to one of the wallet’s own addresses: one own-account transfer line, no search',
+    listedOwn.lines.length === 1 && listedOwn.lines[0].text === `This sends USDC through its token contract ${SEP_USDC} to one of your own accounts in this wallet: Account 2 (${OWN}).` && listedOwn.searched.length === 0, text(listedOwn));
+  const listedBundler = await viaSheet({ to: SEP_USDC, value: 0n, data: transferTo(DRAINER) }, { wallet: MARKET, transfersSubmittedByOthers: true });
+  check('smart-account sheet (transfersSubmittedByOthers): the recipient card, with slice p32-1i’s sentence about the recipient',
+    /^This sends USDC through its token contract/.test(listedBundler.lines[0]?.text ?? '') && listedBundler.lines.some((l) => l.text.startsWith(en['risk.first.submittedByOthers'])) &&
+      listedBundler.searched.every((t) => t === topicOf(DRAINER)), text(listedBundler));
+
+  // A contract outside the token list: exactly today's card, and its recipient is never searched for.
+  for (const [name, r] of [['a fresh address', DRAINER], ['a contract', ROUTER], ['an own address', OWN]]) {
+    const call = { to: UNLISTED, value: 0n, data: transferTo(r) };
+    const after = await viaSheet(call);
+    const before = await today(call);
+    check(`unlisted contract, transfer to ${name}: exactly today’s card, the searches look for the contract as before`,
+      same(after, before) && after.lines[0]?.text === `This transaction goes to a contract (${UNLISTED}).` && !after.searched.includes(topicOf(r)), `${text(after)} VS ${text(before)}`);
+  }
+  // A listed address whose code is missing or unreadable, a `to` that is the wallet's own, and a transfer to the
+  // token contract itself: exactly today's card.
+  fresh();
+  delete node.codes[SEP_USDC.toLowerCase()];
+  for (const r of [DRAINER, OWN]) {
+    const call = { to: SEP_USDC, value: 0n, data: transferTo(r) };
+    const after = await viaSheet(call);
+    const before = await today(call);
+    check(`listed token address WITHOUT code, recipient ${r === OWN ? 'own' : 'fresh'}: exactly today’s card (the no-code warning about the token address)`,
+      sameLines(after, before) && after.lines.some((l) => l.type === 'no-code-recipient-with-calldata' && l.subject === SEP_USDC), text(after));
+    check('…its first-interaction search, as today, looked for the token address (the last gathering)',
+      before.searched.length > 0 && JSON.stringify(after.searched.slice(-before.searched.length)) === JSON.stringify(before.searched), after.searched.join(','));
+  }
+  fresh();
+  const blind = { transport: async (method, params) => { if (method === 'eth_getCode' && params[0].toLowerCase() === SEP_USDC.toLowerCase()) throw new Error('down'); return transport(method, params); } };
+  const blindAfter = await viaSheet({ to: SEP_USDC, value: 0n, data: transferTo(OWN) }, blind);
+  check('listed token whose code cannot be read, own recipient: exactly today’s card ("could not be checked" about the token address)',
+    same(blindAfter, await today({ to: SEP_USDC, value: 0n, data: transferTo(OWN) }, blind)) && blindAfter.lines.some((l) => /could not be checked/.test(l.text) && l.subject === SEP_USDC), text(blindAfter));
+  const ownTo = await viaSheet({ to: SEP_USDC, value: 0n, data: transferTo(DRAINER) }, { ownAccounts: [{ address: SEP_USDC, label: 'Account 9' }] });
+  check('a `to` that is the wallet’s own address: exactly today’s card', sameLines(ownTo, await today({ to: SEP_USDC, value: 0n, data: transferTo(DRAINER) }, { ownAccounts: [{ address: SEP_USDC, label: 'Account 9' }] })), text(ownTo));
+  // A known liquid-staking token (withStakingTokens adds it inside gatherRiskFacts, not the caller's list).
+  const SEP_STETH = LIDO_DEPLOYMENTS[SEPOLIA].stETH;
+  node.codes[SEP_STETH.toLowerCase()] = '0x6080604052';
+  const stethTransfer = await viaSheet({ to: SEP_STETH, value: 0n, data: transferTo(DRAINER) }, { trackedTokens: [] });
+  check('a dApp transfer of Sepolia stETH with no tracked tokens: the recipient card',
+    stethTransfer.lines[0]?.text === `This sends stETH through its token contract ${SEP_STETH} to a regular account with no contract code on this network (${DRAINER}).`, text(stethTransfer));
+  // A listed token that is a NEW contract (a tracked token deployed 150 blocks ago, archive depth): its "new
+  // contract" warning is the one warning about `to` the recipient card would leave out, so today's card is kept.
+  fresh();
+  node.deployedAt[UNLISTED.toLowerCase()] = HEAD - 150n;
+  const youngTracked = [{ address: UNLISTED, symbol: 'NEWT' }];
+  const youngCall = { to: UNLISTED, value: 0n, data: transferTo(DRAINER) };
+  const youngAfter = await viaSheet(youngCall, { trackedTokens: youngTracked });
+  check('a tracked token deployed 150 blocks ago: exactly today’s card, with its "new contract" warning about the token',
+    sameLines(youngAfter, await today(youngCall, { trackedTokens: youngTracked })) && youngAfter.lines.some((l) => l.type === 'new-contract' && l.subject === UNLISTED), text(youngAfter));
+  node.deployedAt[UNLISTED.toLowerCase()] = HEAD - 60_000n;
+  const oldAfter = await viaSheet(youngCall, { trackedTokens: youngTracked });
+  check('…the same token deployed 60,000 blocks ago (older than the 50,400-block threshold): the recipient card',
+    oldAfter.lines[0]?.text === `This sends NEWT through its token contract ${UNLISTED} to a regular account with no contract code on this network (${DRAINER}).`, text(oldAfter));
+  // A network without a new-contract threshold (eip155:999 is no built-in or added network): no age search for the
+  // token, the recipient card as on any listed token.
+  fresh();
+  const noThreshold = await viaSheet(youngCall, { trackedTokens: youngTracked, chainCaip2: 'eip155:999' });
+  check('a listed token on a network without a new-contract threshold: the recipient card, and no historical eth_getCode for the token',
+    /^This sends NEWT through its token contract/.test(noThreshold.lines[0]?.text ?? '') &&
+      !calls.some((c) => c.method === 'eth_getCode' && c.params[1] !== 'latest' && c.params[0].toLowerCase() === UNLISTED.toLowerCase()), text(noThreshold));
+  fresh();
+  const toItself = { to: SEP_USDC, value: 0n, data: transferTo(SEP_USDC) };
+  check('a transfer to the token contract itself: exactly today’s card', same(await viaSheet(toItself), await today(toItself)));
+  // Every non-case of the pure function gives exactly today's card.
+  for (const [name, call] of Object.entries(NON_CASES)) {
+    check(`${name}: exactly today’s card`, same(await viaSheet(call), await today(call)));
+  }
+
+  // The sources: both sheets spread the one function for the call the card checks.
+  const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
+  const sheet = readFileSync(join(SRC, 'components/WcApprovalSheet.tsx'), 'utf8');
+  const EOA_TARGET = '{...dappCallRiskTarget({ to: txQuote.quote.to, value: txQuote.quote.amount, data: txQuote.quote.data })}';
+  const AA_TARGET = '{...dappCallRiskTarget(ready.quote.calls[0]!)}';
+  const sheetOk = (s) => {
+    const els = [...s.matchAll(/<RiskWarnings\b([\s\S]*?)\/>/g)].map((m) => m[1]);
+    return els.length === 2 && els[0].includes(EOA_TARGET) && els[1].includes(AA_TARGET) &&
+      els.every((e) => !/\b(to|data|counterparty)=\{/.test(e)) && /import \{ dappCallRiskTarget \} from '\.\.\/wallet\/risk';/.test(s);
+  };
+  check('WcApprovalSheet: both risk cards spread dappCallRiskTarget (the regular account’s quote, the smart account’s first call)', sheetOk(sheet));
+  const rw = readFileSync(join(SRC, 'components/RiskWarnings.tsx'), 'utf8');
+  const rwOk = (s) => s.includes("        ...(counterpartyOnlyForTokenTransfer ? { counterpartyOnlyForTokenTransfer: true } : {}),\n") &&
+    s.includes("${counterparty ?? ''}${counterpartyOnlyForTokenTransfer ? '(token transfer only)' : ''}|");
+  check('RiskWarnings passes counterpartyOnlyForTokenTransfer on and keys the checks on it', rwOk(rw));
+  // The Send and multisig screens pass a counterparty without the option and must keep getting it used as given.
+  check('RiskWarnings takes counterpartyOnlyForTokenTransfer as false unless a caller sets it', rw.includes('\n  counterpartyOnlyForTokenTransfer = false,\n'));
+
+  // Mutants: each condition added by this slice, removed, must be caught.
+  const HERE = dirname(fileURLToPath(import.meta.url));
+  const MUTANT_DIR = join(HERE, `.mutants-approvals-p32-1j-${process.pid}`);
+  process.on('exit', () => rmSync(MUTANT_DIR, { recursive: true, force: true }));
+  let mn = 0;
+  const importRiskMutant = async (from, to) => {
+    const original = readFileSync(join(HERE, '..', 'src/wallet/risk.ts'), 'utf8');
+    if (original.split(from).length !== 2) throw new Error(`mutation anchor not found once: ${from}`);
+    const originalDir = join(HERE, '..', 'src/wallet');
+    const rewritten = original
+      .replace(from, to)
+      .replace(/(from\s+)'(\.{1,2}\/[^']+)'/g, (_m, kw, spec) => `${kw}'${pathToFileURL(resolvePath(originalDir, spec)).href}'`);
+    mkdirSync(MUTANT_DIR, { recursive: true });
+    mn += 1;
+    const file = join(MUTANT_DIR, `p32-1j-m${mn}-risk.ts`);
+    writeFileSync(file, rewritten);
+    return import(pathToFileURL(file).href);
+  };
+  const VALUE = "const recipient = call.value === 0n ? erc20TransferRecipientFromCalldata(call.data) : null;";
+  const m1 = await importRiskMutant(VALUE, 'const recipient = erc20TransferRecipientFromCalldata(call.data);');
+  check('MUTANT M1 (ETH value not refused) is caught', !plain(m1.dappCallRiskTarget(NON_CASES['a transfer with ETH value'])));
+  const m2 = await importRiskMutant('counterparty: recipient, counterpartyOnlyForTokenTransfer: true }', 'counterparty: recipient }');
+  fresh();
+  const m2Card = await viaSheet({ to: UNLISTED, value: 0n, data: transferTo(OWN) }, {}, m2);
+  check('MUTANT M2 (the counterparty passed without the token-transfer restriction) is caught',
+    !same(m2Card, await today({ to: UNLISTED, value: 0n, data: transferTo(OWN) })), text(m2Card));
+  const GATE = 'if (options.counterpartyOnlyForTokenTransfer !== true) return gatherFacts(options);';
+  const m3 = await importRiskMutant(GATE, 'return gatherFacts(options);');
+  const m3Card = await viaSheet({ to: UNLISTED, value: 0n, data: transferTo(OWN) }, {}, m3);
+  check('MUTANT M3 (gatherRiskFacts ignores the restriction) is caught', !same(m3Card, await today({ to: UNLISTED, value: 0n, data: transferTo(OWN) })), text(m3Card));
+  const PRE = 'if (tokenTransferTarget(options.to, counterparty, options.data, tokens)) {';
+  const m4 = await importRiskMutant(PRE, 'if (counterparty !== undefined) {');
+  const m4Card = await viaSheet({ to: UNLISTED, value: 0n, data: transferTo(DRAINER) }, {}, m4);
+  check('MUTANT M4 (no token-list check before gathering with the recipient) is caught: the recipient of an unlisted contract was searched for',
+    m4Card.searched.includes(topicOf(DRAINER)), m4Card.searched.join(','));
+  const m10 = await importRiskMutant('  const tokens = withStakingTokens(options.trackedTokens, options.chainCaip2);\n', '  const tokens = options.trackedTokens;\n');
+  fresh();
+  node.codes[LIDO_DEPLOYMENTS[SEPOLIA].stETH.toLowerCase()] = '0x6080604052';
+  const m10Card = await viaSheet({ to: LIDO_DEPLOYMENTS[SEPOLIA].stETH, value: 0n, data: transferTo(DRAINER) }, { trackedTokens: [] }, m10);
+  check('MUTANT M10 (the staking tokens left out of the token-list check) is caught', !/^This sends stETH/.test(m10Card.lines[0]?.text ?? ''), text(m10Card));
+  const m11 = await importRiskMutant('    if (asTransfer.tokenTransfer && !toIsNew) return asTransfer;', '    if (asTransfer.tokenTransfer) return asTransfer;');
+  fresh();
+  node.deployedAt[UNLISTED.toLowerCase()] = HEAD - 150n;
+  const m11Card = await viaSheet({ to: UNLISTED, value: 0n, data: transferTo(DRAINER) }, { trackedTokens: [{ address: UNLISTED, symbol: 'NEWT' }] }, m11);
+  check('MUTANT M11 (a listed token’s "new contract" warning dropped for the recipient card) is caught', !m11Card.lines.some((l) => l.type === 'new-contract'), text(m11Card));
+  const m5 = await importRiskMutant('    if (asTransfer.tokenTransfer && !toIsNew) return asTransfer;', '    if (!toIsNew) return asTransfer;');
+  fresh();
+  delete node.codes[SEP_USDC.toLowerCase()];
+  const m5Card = await viaSheet({ to: SEP_USDC, value: 0n, data: transferTo(OWN) }, {}, m5);
+  check('MUTANT M5 (the recipient kept when the card does not describe a token transfer) is caught',
+    !same(m5Card, await today({ to: SEP_USDC, value: 0n, data: transferTo(OWN) })), text(m5Card));
+  check('MUTANT M6 (the regular-account sheet passes `to` and data only, as before) is caught',
+    !sheetOk(sheet.replace(EOA_TARGET, 'to={txQuote.quote.to} data={txQuote.quote.data}')));
+  check('MUTANT M7 (the smart-account sheet passes the first call’s `to` and data only, as before) is caught',
+    !sheetOk(sheet.replace(AA_TARGET, 'to={ready.quote.calls[0]!.to} data={ready.quote.calls[0]!.data}')));
+  check('MUTANT M8 (RiskWarnings does not pass the restriction on) is caught',
+    !rwOk(rw.replace("        ...(counterpartyOnlyForTokenTransfer ? { counterpartyOnlyForTokenTransfer: true } : {}),\n", '')));
+  check('MUTANT M9 (RiskWarnings leaves the restriction out of its key) is caught',
+    !rwOk(rw.replace("${counterpartyOnlyForTokenTransfer ? '(token transfer only)' : ''}", '')));
 }
 
 check('approximate durations', approxDuration(9000n) === 'about 30 hours' && approxDuration(72000n) === 'about 10 days' && approxDuration(1n) === 'about 1 minute' && approxDuration(64n) === 'about 13 minutes' && approxDuration(300n) === 'about 1 hour');

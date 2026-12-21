@@ -42,6 +42,12 @@ export const RISK_FOOTNOTE =
  * contract's own class or age; any other contract keeps those lines (see
  * wallet/risk.ts tokenTransferTarget).
  *
+ * The WalletConnect sheets spread wallet/risk.ts dappCallRiskTarget for the
+ * call the card checks: for exactly a transfer(recipient, amount) call with
+ * no ETH value it adds the recipient as `counterparty` together with
+ * `counterpartyOnlyForTokenTransfer`, so the recipient is used only when the
+ * card describes a listed token's transfer to it (slice p32-1j).
+ *
  * Pass `assetChanges` when the caller already holds the balance-change
  * preview's changes; without them, direct approve / setApprovalForAll calls
  * are decoded from the calldata (see wallet/risk.ts). Purely informational:
@@ -58,6 +64,7 @@ export function RiskWarnings({
   wallet,
   to,
   counterparty,
+  counterpartyOnlyForTokenTransfer = false,
   data,
   assetChanges,
   ensResolverOwner = null,
@@ -71,6 +78,12 @@ export function RiskWarnings({
   to: string;
   /** The party being paid, when different from `to`. */
   counterparty?: string;
+  /**
+   * True when `counterparty` was decoded from a dApp's calldata
+   * (dappCallRiskTarget): it is then used only for a listed token's transfer
+   * (wallet/risk.ts GatherRiskOptions counterpartyOnlyForTokenTransfer).
+   */
+  counterpartyOnlyForTokenTransfer?: boolean;
   /** Calldata (bytes or 0x hex); absent or empty for a plain transfer. */
   data?: Uint8Array | string;
   /** The preview's asset changes, when the caller has them. */
@@ -105,7 +118,7 @@ export function RiskWarnings({
   const changesKey = assetChanges
     ? assetChanges.map((c) => JSON.stringify(c, (_k, v) => (typeof v === 'bigint' ? v.toString() : v))).join(';')
     : String(assetChanges);
-  const key = `${url ?? ''}|${evmChain.caip2}|${wallet}|${to}|${counterparty ?? ''}|${dataHex}|${changesKey}|${ownKey}|${ensResolverOwner ?? ''}|${transfersSubmittedByOthers ? 'others' : 'own'}`;
+  const key = `${url ?? ''}|${evmChain.caip2}|${wallet}|${to}|${counterparty ?? ''}${counterpartyOnlyForTokenTransfer ? '(token transfer only)' : ''}|${dataHex}|${changesKey}|${ownKey}|${ensResolverOwner ?? ''}|${transfersSubmittedByOthers ? 'others' : 'own'}`;
 
   // New inputs clear the shown lines while rendering (React's "adjust state
   // when a prop changes" pattern), so the card goes back to its loading
@@ -148,6 +161,7 @@ export function RiskWarnings({
         wallet,
         to,
         ...(counterparty ? { counterparty } : {}),
+        ...(counterpartyOnlyForTokenTransfer ? { counterpartyOnlyForTokenTransfer: true } : {}),
         data: dataHex,
         ...(assetChanges !== undefined ? { assetChanges } : {}),
         chainCaip2: evmChain.caip2,
@@ -174,7 +188,7 @@ export function RiskWarnings({
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` serializes every input of the checks (url, chain, wallet, to, counterparty, calldata, the asset changes, the wallet's accounts, the ENS name's owner and who submits the transfer). ownAddresses and accountList are new arrays on every render and callers may pass assetChanges inline, so listing them would re-run the network checks without any input having changed. The AA configuration is read inside the effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` serializes every input of the checks (url, chain, wallet, to, counterparty and whether it is for a token transfer only, calldata, the asset changes, the wallet's accounts, the ENS name's owner and who submits the transfer). ownAddresses and accountList are new arrays on every render and callers may pass assetChanges inline, so listing them would re-run the network checks without any input having changed. The AA configuration is read inside the effect.
   }, [key]);
 
   if (lines === null) {
