@@ -983,3 +983,126 @@ touched only the catalogue and the two documents, and the description
 at /openapi.json has changed); the community agent, whose approval
 header does not carry this demonstration's signature members, so the
 shop should answer it with 422 unless a wrapper builds the header.
+
+### p32-3c (2026-12-20): on the emulator, the regular account pays by Path 2 and the settlement is real (Part 1, item 3; no code)
+
+One Opus agent drove the Android emulator (Expo Go, the emulator's real
+wallet, Metro unchanged from p32-1e) and ran Scout from a worktree at
+16fdb35 with `--payer regular` (slice p32-3b). The payer was Account
+1's regular account, 0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F (read
+from the app's Receive screen; no code on Ethereum Sepolia before and
+after, by eth_getCode on two public nodes). It already held 58.852201
+test USDC, so no top-up was made. The kept evidence, masked, is in the
+git-ignored .local/p32/p32-3c/ (143 files). The CTO read the settlement
+transaction, the balances and the company's nonce again from two public
+nodes and decoded the transaction's input itself; everything agreed
+with the report.
+
+**The settlement (step D).** The user signed the ERC-3009 card with the
+fingerprint; the shop printed "Authorisation from 0x772e... verified as
+a regular account (no contract code at the address; the signature
+recovers to it)"; the company's submitter signed and sent one
+transaction,
+0x59e4555b7b78f1f03a09678829656a053ee27b712ec32046e49a14e53bcc41ae,
+which was included in block 12380051 with status 1; the shop issued
+receipt rcpt_ord_0001 and Scout reported the purchase; exit status 0.
+On both nodes: the transaction is from the company's account to the
+token, its first four bytes are 0xcf092995 (the bytes form of
+transferWithAuthorization), and its input carries from = the regular
+account, to = the payee, value 250000 and a signature of 65 bytes with
+v = 27 and s in the lower half of the curve order (the CTO's own
+decoding). The token's Transfer log moves 0.25 test USDC from the
+regular account to the payee. The company paid 5,888,384 wei of fees
+(gas used 184,012); its nonce went from 3 to 4. This is the first real
+settlement of an x402 payment from a regular account in this project,
+and the first time the app's signature on a device was shown to be what
+the engine and the token require.
+
+**The other steps.**
+
+- B, a run without `--settle`: the "Connection request" sheet listed
+  one requested method (eth_signTypedData_v4) and, under "Connect as",
+  "Regular account (EOA)" chosen by default beside "Smart account
+  (Kernel v3.3 (ERC-7579))"; the "Sign typed data" sheet had the one
+  account row "Signing account: Account 1 (0x772e...F44F)" and no
+  smart-account rows, the card "Token transfer authorization
+  (ERC-3009)" with the moves-tokens warning and the recipient line; the
+  shop verified the payer as a regular account and submitted nothing;
+  exit status 0.
+- A, the refusal of a connection made as the smart account: seen in two
+  forms. Without `--account`, Scout printed the sentence of p32-3b
+  ("the node reports contract code at that address (61 bytes) ...
+  leave "Regular account (EOA)" chosen ...") and ended the connection.
+  With `--account` naming the regular account, the older check came
+  first and printed "...but this run expects 0x772e... (the --account
+  option). On the phone, make the right account active before
+  connecting." The refusal is right; its advice is wrong for this case,
+  because the right account was active and the wrong entry of "Connect
+  as" was chosen (finding 1 below).
+- C, the trial `authorization-other-from`: the warning appeared word
+  for word ("The message names 0x3C62... as the account the tokens
+  leave, but the signing account is 0x772e.... A transfer authorization
+  for someone else's account is unusual — check what this dApp is
+  doing."); "Reject"; "went as it should"; exit status 0.
+- E, "Reject" on the card of a run with `--settle`: "The wallet did not
+  pay: User rejected.", "The company's settlement submitter signed no
+  transaction in this run.", exit status 1; the company's nonce stayed
+  4.
+
+**In the app afterwards.** Home showed 58.602201 USDC for Account 1,
+as the chain does. Activity gained the row "Sent 0.25 USDC", "−0.25
+USDC", with no recipient named; the smart account's rows were
+unchanged.
+
+**What was spent.** 0.25 test USDC from the regular account to the
+payee (the project's development account), and 5,888,384 wei of test
+ETH from the company's account. Nothing from the smart account.
+
+**Findings, for slice p32-3d (words and one sentence; no change of
+behaviour).**
+
+1. With `--payer regular` and `--account`, a connection made as the
+   smart account is refused with the account-mismatch sentence, whose
+   advice ("make the right account active") is wrong here. The sentence
+   should say what to choose under "Connect as" when the payer is the
+   regular account.
+2. A run without `--settle` still prints "the company's settlement
+   submitter is built in step 8", which has been untrue since phase 31.
+3. The README's table of what the phone shows leaves out rows that are
+   on the card (the unverified-origin line, "Usable after", "Usable
+   before", "Nonce", the recipient line, the message box and the
+   general typed-data warning) and says the "From" row shows the same
+   account, where the card shows the full address and not the label.
+4. The sentences written in p32-3b that say nothing was seen on a
+   device and no real settlement from a regular account was sent (the
+   README, section 6 of docs/PERSONAL_AGENT_DEMO.md, the module comment
+   of the engine's x402-exact.ts) are now out of date.
+5. The `[company]` line is printed before the shop's "verified" line
+   (as in p32-1e; p32-1f looks at it).
+6. App observations, not changed: the regular account's Activity row
+   names no recipient, where a smart-account row does; the message box
+   of the typed-data sheet and one note on Activity were on the screen
+   but not in the screen's text as the automation reads it, so whether
+   a screen reader reads them is not known.
+
+**The agent's own mistakes, as it reported them.** Its first tap in
+step A landed on "Approve connection" instead of the smart-account
+entry (the sheet had moved since the screen was read); a fingerprint
+prompt appeared with the regular account still chosen, it cancelled,
+and nothing was connected or signed. It added step A2 (the refusal
+without `--account`), which the brief did not ask for and in which
+nothing is signed. One misplaced tap opened the read-only "Wallet
+handle" page. Tapping the Activity row opened the transaction on a
+public explorer in the device's browser, so the device contacted that
+site; the tab was left in the background.
+
+Not seen: the regular payer with a kept connection, with the one-wei
+fee cap or with `--trial-cut-broadcast`; a regular account with an
+EIP-7702 delegation and an undeployed smart account (the 65-byte
+rule); the state of the demonstration switch at the end (not needed for
+Path 2); anything with TalkBack; x402's reference facilitator; a
+development build.
+
+End state: the emulator, its caffeinate and Metro (from wt-app32 at
+4ef3ebc) running; the app in English on Home, Account 1, Ethereum
+Sepolia; no WalletConnect connection.

@@ -292,7 +292,8 @@ Carried open from phase 31, none needing outside input unless it says so
   sixteen others were seen on 2026-12-20); the refusals of p31-2 and
   p31-2b; a revocation on a free lane or by the owner's direct
   transaction (p31-3a, p31-3b). The demonstration has run in Expo Go on
-  the Android emulator only, with the smart account as the payer only.
+  the Android emulator only; the regular account has paid by Path 2
+  once (p32-3c).
 - The rule of p31-10 (an error answer to a broadcast) has run against
   stand-in nodes only; a null from the one lookup is still believed;
   the EIP-7702 set-code and guardian approveWithSig transactions go
@@ -356,11 +357,13 @@ running, the app in English on Home, Account 1, Ethereum Sepolia, with
 no WalletConnect connection and the "Personal-agent demonstration"
 switch on until the app next starts. The runs with Scout have paid 2.25
 test USDC in all from Account 1's smart account to the dev EOA (1.75 in
-phase 31, 0.50 in p32-1e; it held 19.732246 afterwards). The
+phase 31, 0.50 in p32-1e; it held 19.732246 afterwards), and Account
+1's regular account 0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F paid
+0.25 there in p32-3c (it held 58.602201 afterwards and has no code). The
 mock company's account 0x3C62e97A58Ffd2937eC9f5f17C05022C99907dDb holds
-a little under 0.005 test ETH and has sent three transactions (its
-nonce is still 3: the transaction of p32-1e's lost-answer trial never
-reached the network). A reboot
+a little under 0.005 test ETH and has sent four transactions (the
+fourth settled p32-3c; the transaction of p32-1e's lost-answer trial
+never reached the network). A reboot
 clears the
 scratchpad, and with it Metro's worktree and the kept pass evidence.
 
@@ -429,12 +432,16 @@ Done so far (full entries in docs/phases/phase-32.md):
   account (65 bytes, low s, v 27 or 28, recovers to the payer); engine
   1,563. A read-only simulation on Sepolia showed the token accepts
   such a signature through both functions (script committed in
-  6383be5). No real settlement from a regular account yet.
+  6383be5).
 - p32-3b (d616e7c): run.mjs --payer regular (Path 2 only): Scout pays
   from a regular account, told by the session, no code at the account
   and a 65-byte signature; the shop prints the kind the engine
-  verified. Repo suites 1,104 across 8. Stand-ins only: not seen on a
-  device, nothing settled.
+  verified. Repo suites 1,104 across 8.
+- p32-3c (no code): ON THE EMULATOR THE REGULAR ACCOUNT PAID BY PATH 2
+  AND THE COMPANY SETTLED IT FOR REAL (0x59e4555b…41ae, block
+  12380051, 0.25 test USDC, a 65-byte signature, v 27, low s). The
+  refusal, a trial and a Reject were seen too. Findings (a wrong
+  sentence with --account; stale words): phase-32.md; p32-3d.
 - p32-6c (65e8634): on Path 1 the shop returns an operation only to a
   request that declares the Operations extension (Poppy-Extensions) and
   takes the approval on the repeated POST /orders; Scout does both.
