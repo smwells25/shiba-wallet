@@ -350,15 +350,15 @@ Chairperson's approval. Account 2 was upgraded with EIP-7702 and revoked
 again on Ethereum Sepolia on 2026-12-19 and has no code. Account 1's
 smart account on Ethereum Sepolia has used root lanes 0 and 1. Simulator
 devices "shiba-ios3" and "shiba-ios-p28" exist, shut down. After the
-emulator pass p32-1h (2026-12-20) the emulator, its caffeinate
-and Metro (from this session's scratchpad worktree wt-app34 at 922eaf6,
-so with the app change of p32-1g) were left
+emulator pass p32-1l (2026-12-21) the emulator, its caffeinate
+and Metro (from this session's scratchpad worktree wt-app35 at ca28b7c,
+so with the app changes up to p32-1k) were left
 running, the app in English on Home, Account 1, Ethereum Sepolia, with
 no WalletConnect connection and the "Personal-agent demonstration"
-switch on until the app next starts. The runs with Scout have paid 2.75
+switch on until the app next starts. The runs with Scout have paid 3.00
 test USDC in all from Account 1's smart account to the dev EOA (1.75 in
-phase 31, 0.50 in p32-1e, 0.50 in p32-1h; it held 19.232246
-afterwards), and Account
+phase 31, 0.50 in p32-1e, 0.50 in p32-1h, 0.25 in p32-1l; it held
+18.982246 afterwards), and Account
 1's regular account 0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F paid
 0.25 there in p32-3c (it held 58.602201 afterwards and has no code). The
 mock company's account 0x3C62e97A58Ffd2937eC9f5f17C05022C99907dDb holds
@@ -489,16 +489,20 @@ Done so far (full entries in docs/phases/phase-32.md):
   signer of ours holds the company's key and settles only the run's one
   payment; real-run.mjs is the mode for the real wallet. Offline only
   (139 checks a run); repo suites 1,616 across 12. No real run yet.
-- p32-1k (ca28b7c, NOT PUSHED until seen on a device): the approval
-  sheet's buttons sit in a footer below the scrolling content; the
-  approving button works only once the top and the end of the content
-  have been on screen, and again after its height changed; Reject
-  always works. App 13,803 across 74 suites. Emulator pass p32-1l runs.
-- p32-6e (ccfb066, not pushed: it follows p32-1k): the pinned community
-  agent, sandboxed and unedited, bought on Path 1 from the unchanged
-  shop on stand-ins; the wallet is asked to sign byte for byte what
-  Scout asks. It needs no Session verification. Repo suites 1,759
-  across 13. No real-wallet mode yet.
+- p32-1k (ca28b7c): the approval sheet's buttons sit in a footer below
+  the scrolling content; the approving button works only once the top
+  and the end of the content have been on screen, and again after its
+  height changed; Reject always works. App 13,803 across 74 suites.
+  Seen on the emulator in p32-1l.
+- p32-6e (ccfb066): the pinned community agent, sandboxed and unedited,
+  bought on Path 1 from the unchanged shop on stand-ins; the wallet is
+  asked to sign byte for byte what Scout asks. It needs no Session
+  verification. Repo suites 1,759 across 13. No real-wallet mode yet.
+- p32-1l (no code): ON THE EMULATOR the buttons stay put when a warning
+  appears, Sign is taken away until the request is scrolled through
+  again, Reject always works; the risk card names the payee and says
+  what the wallet cannot know. Open: choosing "Smart account" asks for
+  a second scroll; a hardware keyboard reaches behind a sheet; TalkBack.
 
 Answered by the Chairperson on 2026-12-20: x402's reference packages may
 be installed under the CTO's sandbox conditions (docs/phases/

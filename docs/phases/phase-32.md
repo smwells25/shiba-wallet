@@ -2246,3 +2246,164 @@ a shop with the read-only node, the statement from the run's options,
 bounds of one approval and one payment) and would cost about one Path
 1 purchase; on the phone the connection would carry Scout's name
 unless that is changed.
+
+### p32-1l (2026-12-21): on the emulator, the buttons that stay at the bottom, and the risk card of the payment sheet (slices p32-1k, p32-1i and p32-1j seen for the first time; no code)
+
+One Opus agent drove the Android emulator (Expo Go, the emulator's
+real wallet). It made the worktree wt-app35 at ca28b7c, stopped the
+Metro of p32-1h by the process id `lsof` named and started one from the
+new worktree; the first sheet showed what only ca28b7c has, the footer
+and the line "Scroll to the end of this request to approve it." Five
+runs of the demonstration, each after its dry run: three of Path 2
+that were rejected or left to end (no settlement, no company key), one
+of Path 2 at the largest font size, and one of Path 1 that paid for
+real. The masked evidence (393 files, with a table of the buttons'
+bounds at every step) is in the git-ignored .local/p32/p32-1l/. The
+CTO read the transaction, the balances and the company's nonce again
+on two public nodes, looked at the screenshots of the warning and of
+the payment sheet, and searched the kept text for pairing links,
+identifiers and keyed addresses (none); everything agreed with the
+report. Times are UTC on 2026-12-21. The screen is 1080 by 2400 px.
+
+**The buttons (slice p32-1k).** The builder's twelve statements:
+
+1. Confirmed for the four kinds the demonstration reaches (the
+   connection request, the ERC-3009 card of Path 2, the purchase card
+   and the payment sheet of Path 1): the approving button at
+   [66,1979,1014,2117] and Reject at [66,2154,1014,2292] in every
+   reading, under a hairline, the content scrolling above. Not
+   reached: a message, Sign-In with Ethereum, a regular-account
+   transaction, a permission request, the in-app browser.
+2. Confirmed at the default font size and at a font scale of 1.3: the
+   last line of each kind comes fully into view above the footer. The
+   footer takes 464, 551 or 601 px (no reason line, one line, two
+   lines) at the default size and 496, 593 or 653 px at 1.3, the 63 px
+   of the navigation bar included; the scroll view keeps 1,344 px or
+   more.
+3. Confirmed: Reject and the busy line end at y 2292, above the
+   navigation bar at 2337, at both sizes.
+4. Not reached, and refuted for the connection request: no request of
+   the demonstration fits on this screen, so each opened with the
+   approving button held back.
+5. Confirmed: all four kinds opened with the reason line and a
+   disabled approving button, and both cleared at the step at which
+   the last line came into view (the swipes were 300 to 400 px).
+   Reject from the top of a tall card, without scrolling, ended the
+   run with the wallet's rejection.
+6. Confirmed, the case of p32-1h's finding 1: the ERC-3009 card with
+   a window of 120 seconds, scrolled to its end and left alone. Sign
+   stayed enabled through 30 readings; at the reading after the window
+   closed the card showed the passed-window warning word for word as
+   in p32-1h, Sign was disabled with "This request changed while it
+   was open. Scroll back up to its top, then down to its end, to
+   approve it.", and Sign and Reject had exactly the bounds of before,
+   Reject enabled. Two taps on the disabled Sign did nothing (no
+   device prompt, no line in the run). After the top the line asked
+   for the end only, and Sign worked again at the new end; the card
+   was then rejected. The other order (end, then top) after a clock
+   warning was not reached; it was seen four times on the connection
+   request.
+7. Not reached (the demonstration has no regular-account transaction).
+8. Not judged: the emulator draws with a software renderer and
+   reports nearly every frame as late.
+9. Confirmed for "Approved. Preparing your signing key; this can take
+   several seconds. Nothing has been signed yet.", which appeared in
+   the footer under the spinner; the bundler check line was not seen.
+10. Not reached (TalkBack was not turned on, by the brief). Read from
+    the UI dump only, and so not a finding yet: the reason line comes
+    after the approving button in the dump's order, the text of the
+    test-network banner behind the sheet sits between the footer's
+    nodes, and the disabled button's description does not say that it
+    is unavailable.
+11. Not reached.
+12. Refuted in part: see finding 1.
+
+No moment was seen at which an approving button was enabled while part
+of the request had not been on screen; no content stayed under the
+footer; the buttons never moved. No tick of the cards' clock took the
+button away; only the warning did.
+
+**The risk card of the payment sheet (slices p32-1i and p32-1j), on
+Path 1 with the smart account.** The card now speaks of the party
+paid: "This sends USDC through its token contract
+0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238 to a regular account with
+no contract code on this network
+(0x16DA2CAeaDa26516F919C6872F6C38AB378CaC5C)." Its second line begins
+with the sentence of p32-1i exactly as in en.ts ("The wallet cannot
+tell whether you have sent to this address before: ...") and ends
+"Searched: every ETH transfer you sent, through your history indexer."
+The old "No earlier transfers from you to this address were found"
+appears nowhere. The purchase card, the payment sheet and the order
+agreed in token, amount and payee, so the payment was approved once:
+transaction
+0x516f67eb82270927e3dc79c8b2b154a6c9f4acd61e69d247c784baa945e655fb,
+status 1 in block 12381554, a handleOps call from the bundler to the
+EntryPoint, 257,216 gas at 43 wei (11,060,288 wei from the account's
+EntryPoint deposit), with one Transfer of 250000 base units from the
+smart account to the payee. Afterwards (both nodes): the smart account
+18.982246 test USDC, the payee 21.422598, the regular account
+58.602201 with nonce 58, the company's account unchanged at nonce 5.
+
+**Findings.**
+
+1. App, older than this phase: a hardware keyboard reaches the screen
+   behind an open approval sheet. Tab moved the focus from the card to
+   the pairing field of Connected apps behind it, and one typed key
+   put a character into that field (removed again). No on-screen
+   keyboard came up and taps on what lies behind did nothing. The
+   sheet is a positioned view and not a modal window
+   (WcApprovalSheet.tsx, styles.backdrop). A request cannot be
+   approved that way, since the buttons are in the sheet; what can
+   happen is typing into a field the user does not see. Open; a remedy
+   touches every sheet and needs a look with TalkBack as well.
+2. App, the cost of the rule on the connection request: choosing
+   "Smart account" changes the content's height, so the approving
+   button is taken away and the user must scroll to the top and to the
+   end again, on every connection as a smart account (5 of 5). The
+   rule cannot tell a change the user made from one the wallet made.
+   Open, put to the Chairperson.
+3. App, not confirmed (statement 10): the order in which a screen
+   reader meets the footer, and how the disabled button is announced.
+   Needs TalkBack.
+4. App, a comment in approval-clock.ts said no time-dependent text
+   enables or disables Sign; corrected (comment only).
+5. App, wording: on a smart account's sheet the sentence "The wallet
+   cannot tell ..." is followed by "Searched: every ETH transfer you
+   sent, through your history indexer.", which is the unchanged part
+   about ETH transfers. Whether that search sees ETH a smart account
+   sends through a bundler has not been examined (already open from
+   p32-1i).
+6. One UI dump caught the sheet between two layouts (Sign disabled, no
+   reason line yet); the screenshot taken next showed the line.
+   Recorded only.
+7. Expo Go's floating "Tools" button lies over the sheet's content and
+   caught one tap. Not the app's.
+8. For later passes: changing the font scale restarts the app in Expo
+   Go (locked, the demonstration switch off again), and the setting
+   had to be deleted twice to read `null` as before.
+
+**The agent's own mistakes, as it reported them.** Two scroll loops
+ran without Node on the shell's PATH, so their stop checks never
+fired and they swiped to the end of Settings, where the Danger zone
+is; they made no taps and nothing was triggered. It printed one
+pairing link into its own tool output by reading an unmasked run log;
+the link is in no kept file and ended with that run. One tap opened
+Expo's developer menu, closed again without a reload. The first run of
+statement 6 was scrolled too slowly and the run's own five-minute wait
+closed the sheet; it was repeated.
+
+Not seen: a request that fits without scrolling; end-then-top after a
+clock warning; the bundler check line; a re-lock while a quote was
+still loading (the agent waited for it before scrolling); TalkBack;
+smoothness; a message, Sign-In with Ethereum, a regular-account
+transaction and a permission request on the new layout; p32-1j for a
+regular account's transfer (the demonstration has none); iOS, a
+development build, a real phone.
+
+Spent: 0.25 test USDC from Account 1's smart account and its fee from
+the EntryPoint deposit; no company transaction.
+
+End state: the emulator, its caffeinate and Metro (from wt-app35 at
+ca28b7c) running; the app in English on Home, Account 1, Ethereum
+Sepolia; no WalletConnect connection; the font scale as found; the
+"Personal-agent demonstration" switch on until the app next starts.
