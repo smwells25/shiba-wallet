@@ -419,8 +419,13 @@ Done so far (full entries in docs/phases/phase-32.md):
 - p32-3a (4ef3ebc): the engine verifies an x402 payment from a regular
   account (65 bytes, low s, v 27 or 28, recovers to the payer); engine
   1,563. A read-only simulation on Sepolia showed the token accepts
-  such a signature through both functions. Scout still refuses a
-  regular-account connection (p32-3b); no real settlement yet.
+  such a signature through both functions (script committed in
+  6383be5). No real settlement from a regular account yet.
+- p32-3b (d616e7c): run.mjs --payer regular (Path 2 only): Scout pays
+  from a regular account, told by the session, no code at the account
+  and a 65-byte signature; the shop prints the kind the engine
+  verified. Repo suites 1,104 across 8. Stand-ins only: not seen on a
+  device, nothing settled.
 
 Answered by the Chairperson on 2026-12-20: x402's reference packages
 may be installed under the CTO's sandbox conditions (docs/phases/

@@ -648,3 +648,97 @@ patch the engine and repo groups were run again and were green (engine
 first run and nothing it reads changed afterwards. This is the second
 failure under load in this phase (the first is in the p32-1 entry);
 neither has been reproduced on a quiet machine.
+
+### p32-3b (2026-12-20): the demonstration can pay Path 2 from a regular account (Part 1, item 3, second half; stand-ins only)
+
+Commit d616e7c (an Opus builder in a worktree; the CTO read the code
+changes line by line, ran the offline runner on the patch on top of
+6383be5 and committed the same patch, patch-id 192bd0b0e9ae). Counts:
+engine 1,563 (unchanged); app 13,634 across 74 suites (unchanged); repo
+suites 1,104 across 8 (one new suite of 100 checks,
+demo/agent-purchase/checks/check-agent-regular-account.mjs).
+
+**What it adds.** `run.mjs --payer smart|regular` for a run with the
+real wallet. The default, `smart`, changes nothing, by the builder's
+comparison before and after: the dry-run output is byte for byte the
+same, and an ordinary run on the stand-ins differs
+in one line (the shop's "verified" line now names the kind of payer).
+`--payer regular` is refused with `--path 1`, `--path both`, a Path 1
+wallet trial or the stand-in wallet, each with a sentence and exit
+status 2. With it Scout proposes one method, eth_signTypedData_v4,
+never sends wallet_getCapabilities, and asks for the one ERC-3009
+signature; `--account` then names the regular account.
+
+**How Scout knows the kind of connection.** The granted methods cannot
+tell: the WalletConnect library grants the methods that were asked for
+and are offered, so with a one-method proposal the app grants the same
+method whichever entry of "Connect as" the user chose (the suite runs
+the app's own decideProposal for both). Scout relies on three facts, in
+order:
+
+1. the session: Ethereum Sepolia only, exactly one account, the method
+   granted, and none of wallet_sendCalls, wallet_getCallsStatus and
+   wallet_getCapabilities granted;
+2. the code at the account, asked of the run's read-only node at
+   "latest": any code is refused and the connection is ended, which
+   covers a deployed smart account and a regular account with an
+   EIP-7702 delegation; a node that fails or answers something that is
+   not hex is refused too;
+3. the signature: exactly 65 bytes. A smart account that is not yet
+   deployed has no code but signs in a longer form; such a signature is
+   withheld and never handed to the shop.
+
+A wallet that lied about these facts would only make Scout believe it
+pays with a regular account; Scout still sends one authorization of the
+exact amount to the exact payee, which the user signs on the phone. The
+shop relies on none of it: the engine reads the code itself (p32-3a),
+and the shop now prints "verified as a regular account (no contract
+code at the address; the signature recovers to it)" or "verified as a
+smart account (...)", from the engine's `payerKind`.
+
+**What needed no change.** The app, by the builder's reading (a
+regular-account connection signs typed data with 65 bytes,
+walletconnect.ts signDigest; the sheet shows one row, "Signing
+account", WcApprovalSheet.tsx SigningAccountRows; the default of
+"Connect as" is the regular account). The company's settlement
+submitter: it has no rule about the signature's length, and the suite
+settles a regular account's signature through the real submitter
+against the stand-in node. One existing check was widened for that (the
+settlement suite's "only this check imports the submitter").
+
+**The stand-ins.** The stand-in wallet can play a regular account with
+a key the check makes; the stand-in token checks an address without
+code by ECRecover's rules and texts (65 bytes, low s, v of 27 or 28,
+recovers to a key), then that the signer is the payer. A wrong signer
+and a replay keep the stand-in's own shorter texts, without the real
+token's "FiatTokenV2: " prefix.
+
+**Wallet trials.** The eight `authorization-*` cases are allowed with
+the regular payer; `authorization-other-from` has words of its own for
+it. `--trial-cut-broadcast` and the one-wei fee cap work with either
+payer (checked on the stand-ins).
+
+**Checks of the checks.** The builder removed each of nineteen new
+conditions in turn; each removal made at least one check fail. The CTO
+repeated three of its own choosing in the verify worktree (the 65-byte
+rule in Scout: 1 check failed; the code rule: 2; the stand-in token's v
+rule: 2) and restored the source. The new suite ran five times for the
+builder and four times for the CTO, 100 passed each time; no
+intermittent failure was seen in this slice.
+
+**Documents.** demo/agent-purchase/README.md has a new section, "Paying
+with the regular account (`--payer regular`)"; section 6 of
+docs/PERSONAL_AGENT_DEMO.md is brought up to date (it also still said
+that a settlement had never been submitted live, which p31-8b had
+made untrue); the module comment of the engine's x402-exact.ts reports
+the simulation of 2026-12-20 in place of "NOT verified on chain" (a
+comment-only change; the built files differ in comments and source
+maps only).
+
+Not verified: anything of `--payer regular` on a device (the pairing,
+"Connect as", the "Signing account" row and every `[phone]` line come
+from reading the app's code); a real settlement from a regular account;
+that the signature the app makes on a device is 65 bytes with a low s;
+whether the regular account to be used holds test USDC and has no
+EIP-7702 delegation on Ethereum Sepolia today (to be read from a public
+node before the device run); the exact text of the account label.
