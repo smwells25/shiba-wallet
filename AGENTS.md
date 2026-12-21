@@ -350,10 +350,16 @@ Chairperson's approval. Account 2 was upgraded with EIP-7702 and revoked
 again on Ethereum Sepolia on 2026-12-19 and has no code. Account 1's
 smart account on Ethereum Sepolia has used root lanes 0 and 1. Simulator
 devices "shiba-ios3" and "shiba-ios-p28" exist, shut down. After the
-emulator pass p32-5e (2026-12-21) the emulator, its caffeinate
-and Metro (from this session's scratchpad worktree wt-app35 at ca28b7c,
-so with the app changes up to p32-1k) were left
-running, the app in English on Home, Account 1, Ethereum Sepolia, with
+pass p32-4a (2026-12-21), which closed and restarted the emulator for
+a Gradle build, the emulator, its caffeinate, Metro for Expo Go (port
+8081, from this session's scratchpad worktree wt-app35 at ca28b7c, so
+with the app changes up to p32-1k) and a second Metro for the
+development build (port 8082, from wt-dev32 at 732cec2) were left
+running; the development build com.anonymous.shibawallet is installed
+beside Expo Go with a THROWAWAY wallet (regular account
+0xb61E7c3dB2798B4Ab1d4465CCFd24169484d7051, no funds, no bundler);
+Expo Go shows a "Cannot connect to Expo CLI." notice until it is
+reloaded; in Expo Go, the app in English on Home, Account 1, Ethereum Sepolia, with
 no WalletConnect connection and the "Personal-agent demonstration"
 switch on until the app next starts. The runs with Scout have paid 3.25
 test USDC in all from Account 1's smart account to the dev EOA (1.75 in
@@ -512,6 +518,11 @@ Done so far (full entries in docs/phases/phase-32.md):
   12381840) and then the smart account (0x441db8cc…b3ac, block
   12381864), 0.25 test USDC each, settled for real by the keyless
   chain of p32-5d; every check PASS, no finding of the README's list.
+- p32-4a (no code): A DEVELOPMENT BUILD at 732cec2 built in 5 minutes,
+  runs beside Expo Go with a throwaway wallet; the approval sheet's
+  footer is as in Expo Go, a Path 2 card was signed (the shop refused:
+  no funds). NOT REACHED: the smart account (no bundler in a throwaway
+  wallet). The window does not resize for the keyboard in the build.
 
 Answered by the Chairperson on 2026-12-20: x402's reference packages may
 be installed under the CTO's sandbox conditions (docs/phases/
@@ -527,7 +538,10 @@ the bottom of the approval sheet (slice p32-1k); the shop does not
 verify Session tokens (the risk of not doing so is low). Not answered:
 the three decisions of part 3; whether choosing "Smart account" on a
 connection request should go on asking for a second scroll through the
-request (p32-1l, finding 2; the CTO recommends keeping it for now).
+request (p32-1l, finding 2; the CTO recommends keeping it for now);
+whether a bundler address may be entered into the throwaway wallet of
+the development build, so that the smart account can be seen in a real
+build (p32-4a).
 
 The limits of phase 31 hold until a new plan says otherwise: test
 networks only; no hosted component; third-party code only at a pinned

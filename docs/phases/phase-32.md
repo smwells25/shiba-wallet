@@ -2604,3 +2604,143 @@ End state: the emulator, its caffeinate and Metro (from wt-app35 at
 ca28b7c) running; the app in English on Home, Account 1, Ethereum
 Sepolia; no WalletConnect connection; nothing listening on 4121 to
 4127.
+
+### p32-4a (2026-12-21): a local development build on the emulator in place of Expo Go, with a throwaway wallet (Part 1, item 4; no code)
+
+The fourth push (732cec2, the record of p32-5e) went out after the
+whole offline runner in the main checkout (engine 1,563; app 13,803
+across 74 suites; repo suites 1,762 across 13; all green), the secret
+scan and the CTO's search of the added lines; CI completed with
+success.
+
+One Opus agent built the Android development build at 732cec2,
+installed it beside Expo Go, and ran the demonstration in it with a
+new throwaway wallet. It spent nothing, used no key of the secrets
+folder, entered no endpoint or key into the app, and did not touch the
+real wallet, which lives in Expo Go's own storage. The masked evidence
+(459 files, with the bounds beside Expo Go's) is in the git-ignored
+.local/p32/p32-4a/. The CTO checked afterwards that the main checkout
+is clean, that the kept APK has the digest reported, that the build
+log ends "BUILD SUCCESSFUL in 5m 18s", that the emulator, both
+packages, both Metros and both port mappings are as reported with no
+Gradle process left, and that the kept text holds no pairing link.
+Times are UTC on 2026-12-21.
+
+**The build.** A worktree at 732cec2 (wt-dev32); `expo prebuild` for
+Android without install; the emulator closed gracefully first (its
+snapshot saved); then `./gradlew assembleDebug` for x86_64 with the
+development server on port 8082 and no daemon, as docs/RELEASE.md
+section 11.3 gives it: 801 tasks in 5 minutes 18 seconds, nothing
+downloaded (the SDK folders unchanged, no new entry in Gradle's
+cache). The APK is 97,894,296 bytes, SHA-256
+595717d2bc68b8304c5822ca6e2a6630ca3620936045186dff1d4bd2a00eae52,
+package com.anonymous.shibawallet, version 0.1.0, x86_64 only, kept as
+the git-ignored .local/builds/shiba-devclient-732cec2-debug.apk. The
+warnings about the app's own configuration are three merged-manifest
+notes of the debug manifest, Gradle's deprecation notice, and
+react-native-quick-crypto's "Has libsodium disabled!". The emulator
+was started again as the rule file says and quick-booted, with no
+keyguard; no development build had been on the device, so it was a
+first install. A second Metro serves it on port 8082 from wt-dev32.
+
+**The throwaway wallet.** Made with "Create a new wallet"; its
+recovery phrase was never captured, written or printed (a script read
+the quiz from the screen into memory and tapped the answers). No app
+PIN, no endpoint, no bundler. Its regular account is
+0xb61E7c3dB2798B4Ab1d4465CCFd24169484d7051. The screenshot protection
+of Settings, on by default, was turned off for the pass, and auto-lock
+was set to one minute and left so.
+
+**What the build does, beside Expo Go.**
+
+- It starts from the development launcher, bundles once (2,487
+  modules), unlocks with the device prompt at the same place, and
+  showed no red screen, no missing native module and no crash.
+- Edge to edge: the app's root is the whole screen ([0,0,1080,2400];
+  in Expo Go [0,136,1080,2337]), the status bar is light with its
+  icons visible, the test-network banner runs down under the gesture
+  bar with its text above it, and Home's scroll view ends at y 2228
+  where Expo Go's ends at 2071, so the blank band above the banner in
+  Expo Go is not there in the build.
+- The approval sheet of p32-1k has exactly Expo Go's footer: the
+  approving button at [66,1979,1014,2117], Reject at
+  [66,2154,1014,2292], the reason line at [66,1892,1016,1942], above
+  the navigation bar; the sheet's scroll view starts 112 px higher
+  than in Expo Go. The approving button was disabled with "Scroll to
+  the end of this request to approve it." and enabled at the end, on
+  the connection request and on the ERC-3009 card; "(in 5 min)"
+  counted down to "(in 4 min)" while the card was open.
+- Path 2 with the throwaway wallet's regular account, no settlement:
+  one card rejected from the top ("The wallet did not pay: User
+  rejected."); one signed with the fingerprint, after which the shop
+  refused in its own words, "The payer does not hold the amount.",
+  and nothing was submitted. The signature reached the run about ten
+  seconds after the touch; in that time the footer held neither
+  buttons nor a line in the two dumps taken, and the app was still
+  drawing frames. Whether a tap is handled in that time was not
+  tried.
+- The keyboard: with the keyboard up on the pairing field of
+  Connected apps the window did not resize (the scroll view and the
+  banner kept their bounds under the keyboard), although the manifest
+  asks for it. The field and its button stayed visible only because
+  they lie above the keyboard. No field low enough to need the fix of
+  app/src/components/ScrollView.tsx was found, so whether that fix
+  works in a build is still not seen.
+- The development build has a floating "Tools" button of its own
+  (expo-dev-menu), which at first lies over the Settings gear.
+
+**Not reached: the smart account (step C3 of the brief).** Without a
+bundler address the connection request offers no "Connect as" choice
+(WalletConnectContext.tsx: the choice is shown only when the account-
+abstraction settings are complete), and Settings says "BUNDLER URL
+(ERC-4337 RPC): Not configured". So the smart-account connection, the
+purchase card, an approval by an account that has no code yet (the
+ERC-6492 form, which the shop has never been shown) and the payment
+sheet were not seen in a build. Entering a bundler address means
+putting a keyed endpoint into a throwaway app, which the brief did
+not allow; it is put to the Chairperson.
+
+**Findings.**
+
+1. App, a sentence that is out of date: the readiness entry of the
+   demonstration (app/src/config/readiness.ts and en.ts) says the card
+   and the line were seen "without any of their warnings"; sixteen
+   warning forms were seen in p32-1e. That they were "never" seen "on
+   a real phone or in a real build" is still true of the purchase card
+   and the line. To be corrected in the next app slice.
+2. App or build: edge to edge, the window does not resize for the
+   keyboard. Open, as AGENTS.md already lists it; now seen.
+3. In the build's favour: the blank band above the banner on Home
+   exists in Expo Go only. Whether it is the "136 px short" frame that
+   AGENTS.md lists is the agent's inference.
+4. The ERC-3009 card does not say that the account holds less than
+   the amount it authorises (it held none); the shop said so.
+   Recorded only: the card states what is signed, and a balance read
+   on that card would be a new feature.
+5. After the emulator's restart Expo Go shows its own notice "Cannot
+   connect to Expo CLI." on every screen although its Metro runs and
+   the port mapping is set. Not examined; the next pass that uses Expo
+   Go reloads it first.
+6. The device prompt in the build offers "Use PIN" where Expo Go's
+   offered "Cancel"; by the agent's inference this follows from the
+   throwaway wallet's phrase not being protected with biometrics, not
+   from the build.
+
+**The agent's own mistakes, as it reported them.** Its quiz script
+first tapped a title in place of the button. Two taps meant for the
+Settings gear opened the developer menu, and its paging script then
+swiped through that menu (swipes only). A `monkey` start opened Expo
+Go's home as a second task, which still exists. It first wrote wrong
+build times into a kept file and corrected them.
+
+Not seen: everything of the smart account in a build; a low form
+field with the keyboard up; a tap during the busy time after the
+device prompt; the "Approved. Preparing your signing key" line in the
+build; TalkBack; a release build; a real phone; iOS.
+
+End state: the emulator (restarted, quick-booted) with its caffeinate
+and the port mappings for 8081 and 8082; Metro for Expo Go on 8081
+from wt-app35 and a second Metro on 8082 from wt-dev32; Expo Go in
+front on the real wallet's Home, Account 1, Ethereum Sepolia, no
+WalletConnect connection; the development build installed with the
+throwaway wallet, no WalletConnect connection; no Gradle process.
