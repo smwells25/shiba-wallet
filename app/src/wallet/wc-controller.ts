@@ -35,6 +35,7 @@ import {
 } from './walletconnect.ts';
 import type { KeyValueStore } from './tokens.ts';
 import { notifyWcEvent } from './wc-extensions.ts';
+import { WC_UNKNOWN_DAPP_NAME } from './wc-sent.ts';
 
 /**
  * App-wide WalletConnect request queue (phase 6, item 5). Pure TypeScript
@@ -326,7 +327,7 @@ export class WcController {
   }
 
   dappName(topic: string): string {
-    return this.sessions.find((s) => s.topic === topic)?.name ?? 'A dApp';
+    return this.sessions.find((s) => s.topic === topic)?.name ?? WC_UNKNOWN_DAPP_NAME;
   }
 
   /** The requesting dApp's URL from the live session (the ERC-5792 app scope). */

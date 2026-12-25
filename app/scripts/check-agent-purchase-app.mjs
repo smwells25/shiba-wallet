@@ -761,16 +761,17 @@ console.log('check-agent-purchase-app: the strings (slice p32-7b: the switch\'s 
 
   const reason = featureReadiness('agent-purchase-demo').reason;
   check('the English entry is the readiness table\'s reason, word for word', en['readiness.agent-purchase-demo.reason'] === reason);
-  check('the reason says: test networks only; this project\'s own draft; any app on a test network can use it; names as the request gives them',
+  check('the reason says: test networks only; this project\'s own draft; any app on a test network can use it; the company, shop and item names as the request gives them',
     reason.startsWith('On test networks only, this wallet shows a purchase approval') && reason.includes('this project’s own draft format') &&
-      reason.includes('any app connected on a test network can use it') && reason.includes('only as the request gives them'), reason);
+      reason.includes('any app connected on a test network can use it') && reason.includes('the card shows the company, shop and item names only as the request gives them'), reason);
   check('the reason says where the card and the line have been seen, and where not',
     reason.includes('seen only on an Android emulator, with some of their warnings but not all, and never on a real phone or in a real build of the app'), reason);
   check('the reason no longer describes something the user switches on', !/switch|Settings|Developer|turn(?:ed)? (?:it )?(?:on|off)|off by default|offers it/i.test(reason), reason);
   const spanish = es['readiness.agent-purchase-demo.reason'];
-  check('the Spanish draft says the same: test networks only; own draft; any app; emulator only, never a real phone or build',
+  check('the Spanish draft says the same: test networks only; own draft; any app; the company, shop and item names as the request gives them; emulator only, never a real phone or build',
     spanish.startsWith('Solo en redes de prueba, esta billetera muestra una aprobación de compra') && spanish.includes('formato borrador propio de este proyecto') &&
       spanish.includes('cualquier aplicación conectada en una red de prueba puede usarlo') &&
+      spanish.includes('la tarjeta muestra los nombres de la empresa, de la tienda y del artículo solo tal como los da la solicitud') &&
       spanish.includes('solo se han visto en un emulador de Android, con algunas de sus advertencias pero no todas, y nunca en un teléfono real ni en una versión real de la aplicación'), spanish);
   check('the Spanish draft names no switch either', !/interruptor|Ajustes|Desarrollador|activad|desactiv|la ofrece/i.test(spanish), spanish);
 }

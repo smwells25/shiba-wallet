@@ -929,8 +929,8 @@ try {
   {
     const reasons = Object.fromEntries(SUBMISSION_METHODS);
     check(
-      'the sending connection sends the read-only list plus exactly seven methods, each with its reason (the last, eth_getTransactionByHash, a read after an error answer to the broadcast)',
-      same(SENDING_METHODS, [...READ_METHODS, 'eth_getTransactionCount', 'eth_estimateGas', 'eth_getBlockByNumber', 'eth_maxPriorityFeePerGas', 'eth_getBalance', 'eth_sendRawTransaction', 'eth_getTransactionByHash']) &&
+      'the sending connection sends the read-only list (less eth_getLogs, which only the payment search of phase 32 slice p32-7e reads) plus exactly seven methods, each with its reason (the last, eth_getTransactionByHash, a read after an error answer to the broadcast)',
+      same(SENDING_METHODS, [...READ_METHODS.filter((m) => m !== 'eth_getLogs'), 'eth_getTransactionCount', 'eth_estimateGas', 'eth_getBlockByNumber', 'eth_maxPriorityFeePerGas', 'eth_getBalance', 'eth_sendRawTransaction', 'eth_getTransactionByHash']) &&
         Object.values(reasons).every((r) => typeof r === 'string' && r.length > 20),
       SENDING_METHODS.join(', '),
     );

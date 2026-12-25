@@ -57,8 +57,13 @@ export const SUBMISSION_METHODS = Object.freeze([
   ]),
 ]);
 
-/** Every method this connection sends: the read-only list, then the submission methods. */
-export const SENDING_METHODS = Object.freeze([...READ_METHODS, ...SUBMISSION_METHODS.map(([method]) => method)]);
+/**
+ * Every method this connection sends: the read-only list, then the submission
+ * methods. eth_getLogs, which the read-only list holds since slice p32-7e for
+ * Scout's search for a lost payment answer (shop/sepolia-node.mjs), is left
+ * out: the submitter never needs it.
+ */
+export const SENDING_METHODS = Object.freeze([...READ_METHODS.filter((method) => method !== 'eth_getLogs'), ...SUBMISSION_METHODS.map(([method]) => method)]);
 
 const BROADCAST = 'eth_sendRawTransaction';
 

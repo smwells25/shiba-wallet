@@ -112,6 +112,21 @@ export async function sentOrOpen<T>(
   }
 }
 
+/**
+ * The name the app gives a dApp whose own name it does not have
+ * (wc-controller.ts, dappName: the connection is not in the app's list of
+ * sessions). It is written to stand at the start of a sentence ("A dApp
+ * disconnected."), so the sent view, whose line would put it after a word
+ * ("Sent for A dApp."), says so in a sentence of its own (wc.sent.forUnknown;
+ * phase 32, slice p32-7e, from pass p32-7d's finding 2). A dApp that calls
+ * itself exactly this gets that sentence too; its name is its own claim
+ * either way.
+ */
+export const WC_UNKNOWN_DAPP_NAME = 'A dApp';
+
+/** The inbox's line for a sent request of a dApp whose name the app does not have (English, as the other inbox line). */
+export const WC_SENT_FOR_UNKNOWN_INBOX = 'Sent for a dApp whose name is not known.';
+
 export const WC_TX_SENT_TITLE = 'Transaction sent';
 export const WC_TX_SENT_NOT_NOTIFIED_TITLE = 'Transaction sent, dApp not notified';
 export const WC_BATCH_SENT_TITLE = 'Batch sent to the bundler';

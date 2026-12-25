@@ -145,7 +145,7 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   // Phase 31 step 7: the personal-agent demonstration (app/src/demo/agent-purchase/): its readiness row. Slice p32-7b removed
   // its Settings switch and the switch's two notes.
   'readiness.agent-purchase-demo.title': 'Demostración del agente personal',
-  'readiness.agent-purchase-demo.reason': 'Solo en redes de prueba, esta billetera muestra una aprobación de compra escrita en el formato borrador propio de este proyecto como una tarjeta de compra, y dice si una solicitud de pago posterior en la misma conexión coincide con una aprobación que firmaste. El formato procede de la demostración del agente personal, cuya tienda simulada y cuyo agente se ejecutan en un ordenador de desarrollo; cualquier aplicación conectada en una red de prueba puede usarlo, y la tarjeta muestra los nombres de la empresa y de la tienda solo tal como los da la solicitud. La tarjeta y la línea solo se han visto en un emulador de Android, con algunas de sus advertencias pero no todas, y nunca en un teléfono real ni en una versión real de la aplicación.',
+  'readiness.agent-purchase-demo.reason': 'Solo en redes de prueba, esta billetera muestra una aprobación de compra escrita en el formato borrador propio de este proyecto como una tarjeta de compra, y dice si una solicitud de pago posterior en la misma conexión coincide con una aprobación que firmaste. El formato procede de la demostración del agente personal, cuya tienda simulada y cuyo agente se ejecutan en un ordenador de desarrollo; cualquier aplicación conectada en una red de prueba puede usarlo, y la tarjeta muestra los nombres de la empresa, de la tienda y del artículo solo tal como los da la solicitud. La tarjeta y la línea solo se han visto en un emulador de Android, con algunas de sus advertencias pero no todas, y nunca en un teléfono real ni en una versión real de la aplicación.',
   // demo:agent-purchase end
   'readiness.blockers': 'la protección biométrica de la frase de recuperación es opcional en lugar de estar activada por defecto, y la billetera todavía no se ha probado como una versión real en teléfonos reales',
   'readiness.blockers.protected': 'tu frase de recuperación está protegida con biometría en este teléfono, pero esa protección y la propia billetera todavía no se han probado como una versión real en teléfonos reales',
@@ -4058,4 +4058,7 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   'wc.reach.top': 'Esta solicitud cambió mientras estaba abierta. Desplázala de nuevo hasta el principio para poder aprobarla.',
   'wc.reach.both': 'Esta solicitud cambió mientras estaba abierta. Desplázala de nuevo hasta el principio y después hasta el final para poder aprobarla.',
   // ---- END phase 32, slice p32-1k ----
+  // ---- BEGIN phase 32, slice p32-7e: the sent view's line for a dApp whose name the app does not have (components/WcApprovalSheet.tsx, wallet/wc-sent.ts WC_UNKNOWN_DAPP_NAME)
+  'wc.sent.forUnknown': 'Enviado a petición de una dApp cuyo nombre no se conoce.',
+  // ---- END phase 32, slice p32-7e ----
 };

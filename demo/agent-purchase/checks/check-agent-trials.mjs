@@ -42,12 +42,13 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createScriptedBrain } from '../agent/brains/scripted.mjs';
+import { PAYMENT_SEARCH } from '../agent/payment-search.mjs';
 import { SEPOLIA } from '../agent/walletconnect-wallet.mjs';
 import { encodeErc20Transfer, toHex } from '../engine.mjs';
 import { SEPOLIA_TEST_USDC, labelAddress } from '../stand-ins/chain.mjs';
 import { createStandInWalletConnectClient } from '../stand-ins/walletconnect-client.mjs';
 import { STAND_IN_PAYEE, createStandInWorld, manualClock } from '../stand-ins/world.mjs';
-import { APP_REJECT_ANSWER, TRIAL_AMOUNT_BOUND, WALLET_TRIALS, WALLET_TRIAL_NAMES, _forChecks, createWalletTrial, walletTrialOptionProblem } from '../trials/wallet-trial.mjs';
+import { APP_REJECT_ANSWER, TRIAL_AMOUNT_BOUND, WALLET_TRIALS, WALLET_TRIAL_NAMES, _forChecks, createWalletTrial, trialWords, walletTrialOptionProblem } from '../trials/wallet-trial.mjs';
 import { runWithWalletConnect } from '../walletconnect-run.mjs';
 import { createCounter, personalAgent } from './harness.mjs';
 import { parseWcRequest } from '../../../app/src/wallet/walletconnect.ts';
@@ -194,6 +195,10 @@ async function seamRun({ paths, trialName = null, trialAddress = null, decide, l
     limits,
     statusPolls: { attempts: 5, intervalMs: 0 },
     handInWait: { attempts: 1, intervalMs: 0 },
+    // A Path 1 payment whose answer does not arrive is looked for on the
+    // stand-in chain (phase 32, slice p32-7e); each pause moves the stand-in
+    // clock instead of waiting.
+    paymentSearchOptions: { ...PAYMENT_SEARCH, sleep: async (ms) => w.clock.advance(Math.ceil(ms / 1000)) },
     ...(trial ? { walletTrial: trial } : {}),
   });
   show.close();
@@ -312,7 +317,10 @@ try {
       r.done.exitCode === 0 && r.lines.includes(r.trial.verdict().sentence) && r.trial.verdict().asItShould && r.trial.verdict().sentence.startsWith(`The wallet trial ${name} went as it should:`),
       r.text.slice(-1500),
     );
-    check('  the [phone] line says what to read and to tap "Reject"', r.lines.some((l) => l.startsWith('      [phone] TRIAL: ') && l.endsWith('Read it, then tap "Reject".')));
+    check(
+      '  the [phone] line says what to read and to tap "Reject", with one full stop before "Read it" (phase 32, slice p32-7e)',
+      r.lines.some((l) => l.startsWith('      [phone] TRIAL: ') && l.endsWith('Read it, then tap "Reject".') && !l.includes('.. Read it')),
+    );
     const paid = t.when === 'after' ? 250_000n : 0n;
     check(`  money: ${t.when === 'after' ? 'only the purchase itself was paid (0.25 to the payee)' : 'nothing moved'}; nothing reached the trial address`, r.moved.payee === paid && r.moved.account === paid && r.moved.trial === 0n, JSON.stringify(r.moved, (_k, v) => (typeof v === 'bigint' ? v.toString() : v)));
     if (t.method === 'eth_signTypedData_v4' && t.path === 1) {
@@ -376,7 +384,34 @@ try {
     const r = await seamRun({ paths: [2], trialName: 'authorization-expired', decide: (record) => (record.extra.length > 0 ? 'never' : 'approve'), limits: { ...SHORT, userRequestMs: 300 } });
     check(
       'a trial request never answered: the time limit ends it, it is not sent again, the run exits 1',
-      r.done.exitCode === 1 && r.client.countOf('eth_signTypedData_v4') === 1 && r.lines.some((l) => l.startsWith('The wallet trial authorization-expired did not end as expected: the wallet refused the altered request')),
+      // No answer is not a refusal (phase 32, slice p32-7e): the verdict says
+      // that whether the warning was shown is not known.
+      r.done.exitCode === 1 &&
+        r.client.countOf('eth_signTypedData_v4') === 1 &&
+        r.lines.some(
+          (l) =>
+            l.startsWith('The wallet trial authorization-expired did not end as expected: no answer to the altered request came from the wallet (The wallet did not answer eth_signTypedData_v4 within 0 seconds.') &&
+            l.includes('), so whether the phone showed the warning is not known from this run. A signature given on the phone after that reaches no one in this program, so nothing is signed for the shop with it.'),
+        ) &&
+        !r.lines.some((l) => l.includes('the wallet refused the altered request')),
+      r.text.slice(-1500),
+    );
+  }
+  {
+    // Phase 32, slice p32-7e: an altered payment never answered. The verdict
+    // does not say that the wallet refused it, and says where a payment
+    // approved late would show.
+    const r = await seamRun({ paths: [1], trialName: 'payment-other-payee', trialAddress: TRIAL_ADDRESS, decide: (record) => (record.extra.length > 0 ? 'never' : 'approve'), limits: { ...SHORT, userRequestMs: 300 } });
+    check(
+      'a trial payment never answered: not called a refusal; the verdict says the payment may still have been sent and what to look for; exit 1',
+      r.done.exitCode === 1 &&
+        r.client.countOf('wallet_sendCalls') === 1 &&
+        r.lines.some(
+          (l) =>
+            l.startsWith('The wallet trial payment-other-payee did not end as expected: no answer to the altered request came from the wallet (The wallet did not answer wallet_sendCalls within 0 seconds.') &&
+            l.includes(`If the altered payment was approved on the phone after that, it may have been sent all the same: look in the phone's activity, or on Ethereum Sepolia, for a payment of 0.25 test USDC to ${TRIAL_ADDRESS.toLowerCase()}; the program does not follow it.`),
+        ) &&
+        !r.lines.some((l) => l.includes('the wallet refused the altered request')),
       r.text.slice(-1500),
     );
   }
@@ -567,6 +602,23 @@ try {
         !loaded(dry, 'walletconnect-client.mjs'),
       dry.all,
     );
+    // Phase 32, slice p32-7e (pass p32-7d's finding 6): the phone texts
+    // carried a full stop of their own, and both printers add one, so eight
+    // hints ended with two. No text carries one now, and no line printed for
+    // any case ends with two.
+    {
+      const withStop = [];
+      for (const name of WALLET_TRIAL_NAMES) for (const payer of ['smart', 'regular']) if (/\.\s*$/.test(trialWords(name, payer).phone)) withStop.push(`${name} (${payer})`);
+      check('no trial\'s phone text ends with a full stop of its own (the printers add one)', withStop.length === 0, withStop.join(', '));
+      const doubled = [];
+      for (const name of WALLET_TRIAL_NAMES) {
+        const t = WALLET_TRIALS[name];
+        const r = runCli([...real(t.path), '--wallet-trial', name, ...(t.needsAddress ? ['--trial-address', TRIAL_ADDRESS] : []), '--dry-run']);
+        const lines = r.stdout.split('\n').filter((l) => /\.\.\s*$/.test(l) && !/\.\.\.\s*$/.test(l));
+        if (r.status !== 0 || !r.stdout.includes('    What the phone should show: ') || lines.length > 0) doubled.push(`${name}: ${r.status} ${lines.join(' | ')}`);
+      }
+      check(`a real-wallet dry run of each of the ${WALLET_TRIAL_NAMES.length} cases prints the phone hint, and no line it prints ends with two full stops`, doubled.length === 0, doubled.join('\n'));
+    }
     const payBanner = runCli([...real(1), '--wallet-trial', 'payment-other-payee', '--trial-address', TRIAL_ADDRESS, '--dry-run']);
     check('  a payment case\'s banner says in capitals that a payment approved by mistake IS REALLY SENT', payBanner.status === 0 && payBanner.stdout.includes('If it is approved by mistake, THE PAYMENT IS REALLY SENT'), payBanner.all);
     const afterBanner = runCli([...real(1), '--wallet-trial', 'payment-again', '--dry-run']);

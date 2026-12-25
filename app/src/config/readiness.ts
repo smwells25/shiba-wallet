@@ -629,8 +629,8 @@ export const FEATURE_READINESS: readonly FeatureReadiness[] = [
       'On test networks only, this wallet shows a purchase approval written in this project’s own draft format as a ' +
       'purchase card, and says whether a later payment request on the same connection matches an approval you signed. ' +
       'The format comes from the personal-agent demonstration, whose mock shop and agent run on a development ' +
-      'computer; any app connected on a test network can use it, and the card shows the company and shop names only ' +
-      'as the request gives them. The card and the line have been seen only on an Android emulator, with some of ' +
+      'computer; any app connected on a test network can use it, and the card shows the company, shop and item names ' +
+      'only as the request gives them. The card and the line have been seen only on an Android emulator, with some of ' +
       'their warnings but not all, and never on a real phone or in a real build of the app.',
     evidence: ['C1', 'W9', 'W11', 'W12'],
     enforced: true,

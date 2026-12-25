@@ -718,6 +718,12 @@ export function WalletConnectProvider({ children }: { children: React.ReactNode 
             await declineWith('There is already a batch submitted with this id.', ERC5792_ERRORS.duplicateId);
             return;
           }
+          // The dApp's name for the sent view, read before the send: the
+          // dApp may end its connection while the operation is being sent,
+          // and the name is then no longer in the session list (pass
+          // p32-7d saw "Sent for A dApp."). It is the dApp's own claim, the
+          // same name the sheet showed as "From dApp".
+          const batchDapp = controller.dappName(item.event.topic);
           // An open outcome (no answer in time, a server error, a dropped
           // connection) completes the request like an accepted one, with the
           // userOpHash computed on this phone: the request never returns to
@@ -750,7 +756,6 @@ export function WalletConnectProvider({ children }: { children: React.ReactNode 
           }).catch(() => undefined);
           // The dApp is answered first, exactly as before; the sent view
           // (with the note field) follows. A failed reply is not a failed send.
-          const batchDapp = controller.dappName(item.event.topic);
           await answerDappThenShow({
             respond: () => respondApproved(composite, item.event.topic, item.event.id, { id }),
             complete: () => controller.complete(item.key),
@@ -792,6 +797,9 @@ export function WalletConnectProvider({ children }: { children: React.ReactNode 
         // An open outcome is completed like an accepted operation (the
         // receipt is awaited by the userOpHash computed on this phone), never
         // put back in the queue.
+        // The dApp's name is read before the send and the wait for inclusion,
+        // during which the dApp may end its connection (as for a batch above).
+        const txDapp = controller.dappName(item.event.topic);
         const txSent = await sentOrOpen(
           () => signWith(EVM_CHAIN_ID, smart.owner, (signer) => sendAa(bundle, signer, quote, aaSentMetaFor(item.event.topic))),
           'userop',
@@ -809,7 +817,6 @@ export function WalletConnectProvider({ children }: { children: React.ReactNode 
         } catch {
           txHash = null;
         }
-        const txDapp = controller.dappName(item.event.topic);
         if (!txHash) {
           await respondRejected(composite, item.event.topic, item.event.id, {
             code: -32603,
@@ -1079,6 +1086,9 @@ export function WalletConnectProvider({ children }: { children: React.ReactNode 
         // phone before the broadcast, as an accepted one is: the request never
         // returns to the queue, where a second approval would re-quote at the
         // next nonce and could send twice.
+        // The dApp's name is read before the send, during which the dApp may
+        // end its connection (as for a smart account's batch).
+        const eoaDapp = controller.dappName(item.event.topic);
         const eoaSent = await sentOrOpen(
           () => signWith(EVM_CHAIN_ID, item.address, (signer) => sendEvm(url, signer, quote, evmChain.explorerTxBase)),
           'tx',
@@ -1088,7 +1098,6 @@ export function WalletConnectProvider({ children }: { children: React.ReactNode 
         // reply must not be reported as a failed send, and the item must not
         // return to the queue as if nothing had happened. The dApp is
         // answered first; the sent view (with the note field) follows.
-        const eoaDapp = controller.dappName(item.event.topic);
         await answerDappThenShow({
           respond: () => respondApproved(composite, item.event.topic, item.event.id, broadcast.txid),
           complete: () => controller.complete(item.key),

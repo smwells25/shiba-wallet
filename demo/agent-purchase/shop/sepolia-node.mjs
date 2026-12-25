@@ -18,9 +18,17 @@
  *    (ERC-1271) and Path 2's trial run;
  *  - eth_simulateV1, which the engine uses only for a signature of an account
  *    that is not deployed yet (ERC-6492, packages/chains-evm/src/erc6492.ts);
- *  - eth_blockNumber and eth_getTransactionReceipt, for Path 1's payment.
+ *  - eth_blockNumber and eth_getTransactionReceipt, for Path 1's payment;
+ *  - eth_getLogs (phase 32, slice p32-7e), for Scout's search for a Path 1
+ *    payment whose answer from the wallet was lost
+ *    (agent/payment-search.mjs). It is the only read that finds a
+ *    transaction by the parties of a token transfer when its hash is not
+ *    known: eth_getTransactionReceipt needs the hash, and eth_call can read a
+ *    balance but names no transaction, which the shop needs. The run hands
+ *    this same connection to the search, so the search reads through the
+ *    same allow list.
  */
-export const READ_METHODS = Object.freeze(['eth_chainId', 'eth_blockNumber', 'eth_call', 'eth_getCode', 'eth_getTransactionReceipt', 'eth_simulateV1']);
+export const READ_METHODS = Object.freeze(['eth_chainId', 'eth_blockNumber', 'eth_call', 'eth_getCode', 'eth_getTransactionReceipt', 'eth_simulateV1', 'eth_getLogs']);
 
 export const SEPOLIA_CHAIN_ID_HEX = '0xaa36a7';
 

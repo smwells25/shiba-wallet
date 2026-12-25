@@ -34,6 +34,14 @@
 //    stand-in's word for the token's "FiatTokenV2: invalid signature").
 //  - Every transaction is mined at once in a block of its own. Block
 //    timestamps come from the clock passed in.
+//  - eth_getLogs (phase 32, slice p32-7e, for Scout's search for a payment
+//    whose answer was lost) answers the logs of the receipts it holds, in
+//    the order they were mined, filtered by an address, a block range (hex
+//    numbers, "latest" or absent) and topics (each a hex string, null for any
+//    value, or a list of alternatives), the way a node's filter works; a
+//    range ending before it starts answers an empty list. `mineEmptyBlock`
+//    moves the chain on by one block with no transaction, as time passes on
+//    a real network.
 
 import { keccak_256 } from '@noble/hashes/sha3.js';
 import { utf8ToBytes } from '@noble/hashes/utils.js';
@@ -338,6 +346,39 @@ export class StandInChain {
     return hash;
   }
 
+  /** One block with no transaction in it (time passing on the network). */
+  mineEmptyBlock() {
+    this.blockNumber += 1n;
+  }
+
+  /** The logs of eth_getLogs for one filter object (see the header). */
+  logsFor(filter = {}) {
+    const block = (value, otherwise) => {
+      if (value === undefined || value === null || value === 'latest') return otherwise;
+      if (typeof value !== 'string' || !/^0x[0-9a-fA-F]+$/.test(value)) throw new Error(`The stand-in chain reads block numbers as hex quantities, not ${JSON.stringify(value)}.`);
+      return BigInt(value);
+    };
+    const from = block(filter.fromBlock, this.blockNumber);
+    const to = block(filter.toBlock, this.blockNumber);
+    const topics = Array.isArray(filter.topics) ? filter.topics : [];
+    const out = [];
+    for (const receipt of this.receipts.values()) {
+      const number = BigInt(receipt.blockNumber);
+      if (number < from || number > to) continue;
+      for (const log of receipt.logs) {
+        if (filter.address !== undefined && String(log.address).toLowerCase() !== String(filter.address).toLowerCase()) continue;
+        const matches = topics.every((wanted, i) => {
+          if (wanted === null || wanted === undefined) return true;
+          const have = String(log.topics[i] ?? '').toLowerCase();
+          return Array.isArray(wanted) ? wanted.some((w) => String(w).toLowerCase() === have) : String(wanted).toLowerCase() === have;
+        });
+        if (!matches) continue;
+        out.push({ ...structuredClone(log), transactionIndex: receipt.transactionIndex, removed: false });
+      }
+    }
+    return out;
+  }
+
   /**
    * What the stand-in wallet's smart account does for wallet_sendCalls: runs
    * the calls in order, all or nothing, and records one transaction. Only
@@ -461,6 +502,10 @@ export class StandInChain {
         if (!receipt) return null;
         const { timestamp: _t, ...shape } = receipt;
         return structuredClone(shape);
+      }
+      case 'eth_getLogs': {
+        const [filter] = params ?? [];
+        return this.logsFor(filter ?? {});
       }
       default:
         throw new Error(`The stand-in chain does not answer ${method}.`);

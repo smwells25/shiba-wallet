@@ -160,7 +160,8 @@ agent/                  Scout: tools.mjs (the six tool definitions), body.mjs,
                         loop.mjs (the brain seam), wallet-seam.mjs;
                         walletconnect-wallet.mjs (the wallet seam over WalletConnect),
                         walletconnect-client.mjs (the only file that loads the WalletConnect
-                        library), walletconnect-options.mjs (the checks of the real-wallet options)
+                        library), walletconnect-options.mjs (the checks of the real-wallet options),
+                        payment-search.mjs (the search for a Path 1 payment whose answer was lost)
 agent/brains/           scripted.mjs, listed-steps.mjs, model.mjs (the model brain),
                         anthropic-client.mjs (the only file that loads the software kit)
 stand-ins/              the stand-in chain, wallet, settlement submitter, model service,
@@ -1082,11 +1083,96 @@ written here.
 | The app is on another network | a sentence naming the network; the connection is ended |
 | Another account than `--account` | `Not completed: The wallet connected the account <address>, but this run expects <--account> (the --account option), the smart account it pays with.` and then the cause the connection shows: when it lacks the smart-account methods the run asked for (`wallet_sendCalls`, `wallet_getCallsStatus` and `wallet_getCapabilities` with Path 1; `wallet_getCapabilities` alone with Path 2 only), that it was made as the regular account, "Regular account (EOA)" (the default) having been left chosen under "Connect as", with what to tap; otherwise that another account was active on the phone. The connection is ended. (With `--payer regular`, see that section's table.) |
 | The user taps "Reject" on a card | the order stops with the app's own sentence, as the brain reads it |
-| Nobody answers a card within 5 minutes | `The wallet did not answer … within 5 minutes. The request may still be showing on the phone: decline it there. The program does not send it again.` (the sentences that reach the brain call the program "the program", as every sentence of the body does) |
+| Nobody answers a card within 5 minutes | `The wallet did not answer … within 5 minutes. The request may still be showing on the phone: decline it there. The program does not send it again.` (the sentences that reach the brain call the program "the program", as every sentence of the body does). Since slice p32-7e this is not called a refusal: for Path 1's approval the order stops with `No answer to the approval came from the wallet: … An approval signed on the phone after this is not used: the program hands nothing more to the shop for this order, and an approval moves no money.`; for Path 2's authorisation with `No answer to the payment authorisation came from the wallet: … An authorisation signed on the phone after this is not used: the program hands nothing to the shop for this order, so nothing is paid with it.`; for Path 1's payment the program looks for the payment on the network (next section) |
+| The answer to Path 1's payment request did not arrive (a time limit, a relay that dropped, the wallet ending the connection, an answer that cannot be used), or the wallet accepted the payment but its transaction was not learnt | one of the endings in "A Path 1 payment whose answer did not arrive" below; a `[run]` line after `Path 1 …` says which |
 | The relay connection drops for more than 30 seconds while a card waits | `The connection to WalletConnect's relay dropped and did not come back within 30 seconds. …` |
 | The user disconnects Scout on the phone | `The wallet ended the connection before answering …`; nothing more is sent |
 | The shop's node does not see the payment yet | `[body]` lines: the payment is handed in again every 3 seconds, at most 10 times; nothing is sent to the wallet again |
 | The relay does not confirm the end of the connection | `Scout could not confirm the end of the connection within 10 seconds; if the phone still lists it under Connected apps, disconnect it there.` |
+
+### A Path 1 payment whose answer did not arrive
+
+Added in phase 32 (slice p32-7e), from pass p32-7d's finding 1, and
+checked offline on the stand-ins only (checks/check-agent-walletconnect.mjs,
+"A Path 1 payment whose answer did not arrive"); **it has not been run with
+the real wallet or a real node yet.** In pass p32-7d the user approved
+Path 1's payment on the phone shortly before the run's 5-minute wait ended;
+the app sent it and it was included, but its answer reached a run that had
+already said "The wallet did not pay" and stopped, so the shop never heard
+of it.
+
+**Why the phone can still act.** The run waits 5 minutes for the user
+(`TIME_LIMITS.userRequestMs`) and gives each request an expiry 30 seconds
+later, 330 seconds (`requestExpirySeconds` in agent/walletconnect-wallet.mjs,
+which cites the library's source). The library keeps a request on the
+wallet's side until that expiry and only then lets the app drop it; and the
+app carries on with a payment the user approved whether or not the run
+still waits. The run's limit is kept below the expiry so that its own plain
+sentence ends the wait; it was not changed, because the search below covers
+the gap whatever the limit is.
+
+**What the program does.** Just before it asks for the payment, the body
+reads the node's newest block. When the answer to wallet_sendCalls does not
+arrive (or cannot be used), or the wallet accepted the payment but the
+program did not learn its transaction, the body does not say that the
+wallet did not pay. It looks for the payment on the run's read-only node,
+reading only `eth_blockNumber` and `eth_getLogs` (the second added to
+shop/sepolia-node.mjs's list for this; the company's sending connection
+does not send it), once every 10 seconds, until 180 seconds after the
+request's expiry (at most 52 lookups), at most 10 blocks per `eth_getLogs`
+and 300 blocks in all (`PAYMENT_SEARCH` in agent/payment-search.mjs, whose
+header gives the reasons). It takes a payment only when exactly one
+transaction holds a Transfer log of exactly the order's amount, of the
+order's token, from the paying account to the order's payee, in a block
+after the one read before the request, and not already handed in for
+another order. Every log the node returns is checked again, so a node that
+ignores the filter cannot make another transfer pass. What is found is
+handed in like any payment, and the shop checks it against its own record
+of the order (the same checks as always). Nothing is asked of the wallet
+again.
+
+**What the run prints.** A `[body]` line says why the program looks, what
+for, after which block and until when. Then one of these endings, each with
+a `[run]` line after `Path 1 …`:
+
+- found, and the shop completed the order: `[run] The wallet's answer to
+  the payment request did not arrive, but the program found the payment on
+  the network (transaction <hash>, block <n>), handed it in, and the shop
+  completed order <id> with a receipt.` Exit code 0. When the shop refuses
+  it (for example because the order's ten minutes have ended), the line
+  quotes the shop's reason and says that the payment was made all the same.
+- not found by the deadline: `[run] The wallet's answer to the payment
+  request did not arrive, and no matching payment was found on the network
+  by <time> (<n> lookup(s)). A payment approved on the phone may still be
+  included: look on Ethereum Sepolia (or in the phone's activity) for a
+  transfer of exactly <amount> test USDC of the token <token> from
+  <account> to <payee> in a block after <n>. Nothing more is asked of the
+  wallet, and this run's shop stops when the run ends, so a payment
+  included after that cannot complete order <id>.` Exit code 1.
+- the node could not be asked: `[run] The wallet's answer to the payment
+  request did not arrive, and the node could not be asked whether the
+  payment was made: it answered none of <n> lookup(s) (the last failure:
+  <reason>).` followed by the same "A payment approved on the phone may
+  still be included: …" and "Nothing more is asked of the wallet, …"
+  sentences. Exit code 1.
+
+Rarer endings read the same way: more than one matching transaction (both
+named, none handed in), an interruption, and the case where the node
+cannot give its newest block before the payment is asked for, in which the
+program stops before asking the wallet: `The program could not ask the
+node for its newest block before asking the wallet to pay (<reason>), so it
+could not look for the payment if the wallet's answer were lost. Nothing
+was asked of the wallet, and nothing was paid.`
+
+**What it cannot tell apart.** A transfer with the same terms made in the
+same minutes for another reason (the user paying the company by hand)
+looks exactly like the requested payment on the chain. When it is the only
+match it is taken; it is still a payment of exactly this order's terms by
+the account that approved them.
+
+The stand-in client plays a late answer with the behaviour `{ late: ms }`
+(the wallet acts at once; the answer arrives `ms` later, or never with
+`null`); no command-line option was added.
 
 ### Paying with the regular account (`--payer regular`)
 
@@ -1314,7 +1400,11 @@ altered request is sent, a `[trial]` line says so and a `[phone]` line
 repeats what to look for. The run ends with one sentence: "The wallet trial
 <case> went as it should: …" (exit code 0), or "… did not end as expected:
 …" with what happened and whether anything was signed or paid (exit code
-1). With the stand-in wallet, a stand-in presenter answers the altered
+1). When no answer to the altered request arrived, that sentence says so
+and that whether the phone showed the warning is not known from the run;
+for a payment case it adds that a payment approved on the phone after the
+run stopped waiting may have been sent all the same, and what to look for
+(since slice p32-7e; before it, such a run said the wallet had refused). With the stand-in wallet, a stand-in presenter answers the altered
 request as the app answers a tap on "Reject", so the run shows the flow
 without a phone.
 

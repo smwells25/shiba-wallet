@@ -36,7 +36,7 @@ import {
 } from '../src/wallet/notifications.ts';
 import { buildSubscription, subscriptionTokenChoices } from '../src/wallet/subscriptions.ts';
 import { recurringDueState, recurringGrantFor, recurringMeta, scheduledDueHeadline } from '../src/wallet/recurring.ts';
-import { onWcSentShown, wcSentResult, WC_TX_SENT_TITLE } from '../src/wallet/wc-sent.ts';
+import { onWcSentShown, wcSentResult, WC_TX_SENT_TITLE, WC_UNKNOWN_DAPP_NAME } from '../src/wallet/wc-sent.ts';
 import { describeParsedRequest, parsePaymentRequest } from '../src/wallet/payment-request.ts';
 import { listTokens } from '../src/wallet/tokens.ts';
 import { EVM_PROFILES } from '../src/config/evm-chain.ts';
@@ -431,6 +431,15 @@ async function reminderThenBanner(bannerEvent) {
   const wstate = await wi.load();
   check('a sent view: each shown view announced once; the same request recorded once ("Sent for <dApp>.")',
     seen.length === 2 && wstate.entries.length === 1 && wstate.entries[0].title === WC_TX_SENT_TITLE && wstate.entries[0].text === 'Sent for app.uniswap.org.' && view.title === WC_TX_SENT_TITLE);
+  // Phase 32, slice p32-7e (pass p32-7d's finding 2): the app's fallback
+  // name is not put after "Sent for" ("Sent for A dApp."); a name the dApp
+  // gives is kept as it is.
+  check(
+    'a sent view for a dApp whose name the app does not have: "Sent for a dApp whose name is not known.", not "Sent for A dApp."; a dApp\'s own name is kept',
+    I.wcSentInboxEvent({ ...args, dappName: WC_UNKNOWN_DAPP_NAME, title: 'Transaction sent' }, T0).text === 'Sent for a dApp whose name is not known.' &&
+      I.wcSentInboxEvent({ ...args, dappName: 'Scout', title: 'Transaction sent', detail: 'More.' }, T0).text === 'Sent for Scout. More.' &&
+      I.wcSentInboxEvent({ ...args, dappName: WC_UNKNOWN_DAPP_NAME, title: 'Transaction sent', detail: 'More.' }, T0).text === 'Sent for a dApp whose name is not known. More.',
+  );
   const again = I.wcSentInboxEvent({ ...args, txid: `0x${'ef'.repeat(32)}`, title: 'Transaction sent' }, T0);
   check('…a later request with the same queue key (the browser\'s counters restart) is a new event (its hash differs)',
     I.entryFromEvent(again).id !== wstate.entries[0].id && !LONG_HEX_32.test(ws.map.get(I.INBOX_KEY)));

@@ -89,7 +89,7 @@ export const WALLET_TRIALS = Object.freeze({
     when: 'during',
     needsAddress: false,
     altered: "the approval's item name: its first space becomes a zero-width space (U+200B), which shows as nothing",
-    phone: `the purchase card ${PURCHASE_CARD}, whose "Item (as the request names it)" row shows a space where the invisible character is, with the warning "A name or the item contains invisible or direction-changing characters. They are shown above as spaces. Text written this way can be made to look like other text." (approval-card.ts, APPROVAL_CARD_HIDDEN_CHARACTERS).`,
+    phone: `the purchase card ${PURCHASE_CARD}, whose "Item (as the request names it)" row shows a space where the invisible character is, with the warning "A name or the item contains invisible or direction-changing characters. They are shown above as spaces. Text written this way can be made to look like other text." (approval-card.ts, APPROVAL_CARD_HIDDEN_CHARACTERS)`,
   },
   'approval-untracked-token': {
     path: 1,
@@ -98,7 +98,7 @@ export const WALLET_TRIALS = Object.freeze({
     needsAddress: true,
     addressRole: 'the token the approval names',
     altered: "the approval's token: the address given with --trial-address, which must be one the app does not track on Ethereum Sepolia",
-    phone: `the purchase card ${PURCHASE_CARD} with the price in base units and the warning "The token <the trial address> is not tracked on this network, so its symbol and decimals are unknown and the price is shown in base units." (approval-card.ts, approvalCardUntrackedToken). With an address the app does track, no such warning appears.`,
+    phone: `the purchase card ${PURCHASE_CARD} with the price in base units and the warning "The token <the trial address> is not tracked on this network, so its symbol and decimals are unknown and the price is shown in base units." (approval-card.ts, approvalCardUntrackedToken). With an address the app does track, no such warning appears`,
   },
   'approval-expired': {
     path: 1,
@@ -106,7 +106,7 @@ export const WALLET_TRIALS = Object.freeze({
     when: 'during',
     needsAddress: false,
     altered: "the approval's expiry (expiresAt): two minutes before the moment the request is sent",
-    phone: `the purchase card ${PURCHASE_CARD} with the warning "This approval expired at <time> (already passed). A payment request for it will not be shown as matching." (approval-card.ts, approvalCardExpired).`,
+    phone: `the purchase card ${PURCHASE_CARD} with the warning "This approval expired at <time> (already passed). A payment request for it will not be shown as matching." (approval-card.ts, approvalCardExpired)`,
   },
   'approval-far-expiry': {
     path: 1,
@@ -114,7 +114,7 @@ export const WALLET_TRIALS = Object.freeze({
     when: 'during',
     needsAddress: false,
     altered: "the approval's expiry (expiresAt): two hours after the moment the request is sent",
-    phone: `the purchase card ${PURCHASE_CARD} with the warning "This approval stays valid until <time> (in 2 h), more than an hour from now. A purchase made on the spot is usually paid within minutes, so an approval that stays valid this long is unusual." (approval-card.ts, approvalCardFarExpiry).`,
+    phone: `the purchase card ${PURCHASE_CARD} with the warning "This approval stays valid until <time> (in 2 h), more than an hour from now. A purchase made on the spot is usually paid within minutes, so an approval that stays valid this long is unusual." (approval-card.ts, approvalCardFarExpiry)`,
   },
   'payment-other-payee': {
     path: 1,
@@ -123,7 +123,7 @@ export const WALLET_TRIALS = Object.freeze({
     needsAddress: true,
     addressRole: 'the account the payment goes to',
     altered: 'the payment, after the approval was signed and accepted: its transfer goes to the address given with --trial-address instead of the payee',
-    phone: `the "Batch request (1 call)" sheet with the line "This payment does not match the purchase you approved on this connection (<price> to <payee>): it pays <the trial address>, not the approved payee <payee> (another payee). Item, as the request names it: <item>" (payment-line.ts, paymentLineDiffers).`,
+    phone: `the "Batch request (1 call)" sheet with the line "This payment does not match the purchase you approved on this connection (<price> to <payee>): it pays <the trial address>, not the approved payee <payee> (another payee). Item, as the request names it: <item>" (payment-line.ts, paymentLineDiffers)`,
   },
   'payment-other-amount': {
     path: 1,
@@ -132,7 +132,7 @@ export const WALLET_TRIALS = Object.freeze({
     needsAddress: false,
     raisesAmount: true,
     altered: 'the payment, after the approval was signed and accepted: its transfer pays 0.01 test USDC more than the approved price, to the real payee',
-    phone: `the "Batch request (1 call)" sheet with the line "This payment does not match the purchase you approved on this connection (<price> to <payee>): it pays <price + 0.01> USDC, not the approved <price> USDC (another amount). Item, as the request names it: <item>" (payment-line.ts, paymentLineDiffers).`,
+    phone: `the "Batch request (1 call)" sheet with the line "This payment does not match the purchase you approved on this connection (<price> to <payee>): it pays <price + 0.01> USDC, not the approved <price> USDC (another amount). Item, as the request names it: <item>" (payment-line.ts, paymentLineDiffers)`,
   },
   'payment-again': {
     path: 1,
@@ -140,7 +140,7 @@ export const WALLET_TRIALS = Object.freeze({
     when: 'after',
     needsAddress: false,
     altered: 'nothing in the purchase itself, which completes as usual (a real payment at the catalogue price); after its receipt is read, the same payment is asked for once more, unchanged',
-    phone: `first the purchase as usual (approve it); then a second "Batch request (1 call)" sheet with the warning line "A payment with these terms was already sent on this connection for the purchase you approved (<price> to <payee>). Approving this one pays a second time. Item, as the request names it: <item>" (payment-line.ts, paymentLineAlreadyPaid).`,
+    phone: `first the purchase as usual (approve it); then a second "Batch request (1 call)" sheet with the warning line "A payment with these terms was already sent on this connection for the purchase you approved (<price> to <payee>). Approving this one pays a second time. Item, as the request names it: <item>" (payment-line.ts, paymentLineAlreadyPaid)`,
   },
   'payment-after-all-paid': {
     path: 1,
@@ -149,7 +149,7 @@ export const WALLET_TRIALS = Object.freeze({
     needsAddress: false,
     raisesAmount: true,
     altered: 'nothing in the purchase itself, which completes as usual (a real payment at the catalogue price); after its receipt is read, a further payment of the price plus 0.01 test USDC to the real payee is asked for',
-    phone: `first the purchase as usual (approve it); then a second "Batch request (1 call)" sheet with the warning line "This payment does not match any purchase still open on this connection: a matching payment was already sent for every purchase you approved here." (payment-line.ts, PAYMENT_LINE_ALL_PAID).`,
+    phone: `first the purchase as usual (approve it); then a second "Batch request (1 call)" sheet with the warning line "This payment does not match any purchase still open on this connection: a matching payment was already sent for every purchase you approved here." (payment-line.ts, PAYMENT_LINE_ALL_PAID)`,
   },
   'authorization-other-from': {
     path: 2,
@@ -511,7 +511,7 @@ export function createWalletTrial({ name, trialAddress = null, clock, print, sta
       state.answer = { ok: true };
       if (altered.method === 'wallet_sendCalls') state.batchId = typeof answer.result?.id === 'string' ? answer.result.id : null;
     } else {
-      state.answer = { ok: false, code: answer?.code ?? null, message: String(answer?.message ?? 'no answer') };
+      state.answer = { ok: false, code: answer?.code ?? null, message: String(answer?.message ?? 'no answer'), unanswered: answer?.unanswered === true };
     }
     return answer;
   }
@@ -612,6 +612,20 @@ export function createWalletTrial({ name, trialAddress = null, clock, print, sta
     if (a && a.ok === false && a.code === APP_REJECT_ANSWER.code && a.message === APP_REJECT_ANSWER.message) {
       const nothing = trial.method === 'eth_signTypedData_v4' ? 'Nothing was signed for the shop and nothing was paid.' : 'The altered payment was not sent.';
       return { asItShould: true, sentence: `The wallet trial ${name} went as it should: the wallet answered the altered request with the app's answer to "Reject" ("${APP_REJECT_ANSWER.message}"). ${nothing}${purchase}` };
+    }
+    if (a && a.ok === false && a.unanswered) {
+      // No answer is not a refusal (phase 32, slice p32-7e, from pass p32-7d's
+      // finding 1): the phone may still have acted on the request after the
+      // program stopped waiting.
+      const transfer = trial.method === 'wallet_sendCalls' && state.altered ? readTransfer(state.altered.params[0].calls[0].data) : null;
+      const late =
+        trial.method === 'eth_signTypedData_v4'
+          ? 'A signature given on the phone after that reaches no one in this program, so nothing is signed for the shop with it.'
+          : `If the altered payment was approved on the phone after that, it may have been sent all the same: look in the phone's activity, or on Ethereum Sepolia, for a payment of ${transfer ? `${usdc(transfer.amount)} to ${transfer.to}` : 'its amount'}; the program does not follow it.`;
+      return {
+        asItShould: false,
+        sentence: `The wallet trial ${name} did not end as expected: no answer to the altered request came from the wallet (${a.message}), so whether the phone showed the warning is not known from this run. ${late}${purchase}`,
+      };
     }
     if (a && a.ok === false) {
       return {

@@ -142,7 +142,7 @@ export const en = {
   // Phase 31 step 7: the personal-agent demonstration (app/src/demo/agent-purchase/): its readiness row. Slice p32-7b removed
   // its Settings switch and the switch's two notes.
   'readiness.agent-purchase-demo.title': 'Personal-agent demonstration',
-  'readiness.agent-purchase-demo.reason': 'On test networks only, this wallet shows a purchase approval written in this project’s own draft format as a purchase card, and says whether a later payment request on the same connection matches an approval you signed. The format comes from the personal-agent demonstration, whose mock shop and agent run on a development computer; any app connected on a test network can use it, and the card shows the company and shop names only as the request gives them. The card and the line have been seen only on an Android emulator, with some of their warnings but not all, and never on a real phone or in a real build of the app.',
+  'readiness.agent-purchase-demo.reason': 'On test networks only, this wallet shows a purchase approval written in this project’s own draft format as a purchase card, and says whether a later payment request on the same connection matches an approval you signed. The format comes from the personal-agent demonstration, whose mock shop and agent run on a development computer; any app connected on a test network can use it, and the card shows the company, shop and item names only as the request gives them. The card and the line have been seen only on an Android emulator, with some of their warnings but not all, and never on a real phone or in a real build of the app.',
   // demo:agent-purchase end
   'readiness.blockers': 'biometric protection of the recovery phrase is opt-in rather than the default, and the wallet has not yet been tested as a real build on real phones',
   'readiness.blockers.protected': 'your recovery phrase is protected by biometrics on this phone, but that protection and the wallet itself have not yet been tested as a real build on real phones',
@@ -4064,4 +4064,7 @@ export const en = {
   'wc.reach.top': 'This request changed while it was open. Scroll back up to its top to approve it.',
   'wc.reach.both': 'This request changed while it was open. Scroll back up to its top, then down to its end, to approve it.',
   // ---- END phase 32, slice p32-1k ----
+  // ---- BEGIN phase 32, slice p32-7e: the sent view's line for a dApp whose name the app does not have (components/WcApprovalSheet.tsx, wallet/wc-sent.ts WC_UNKNOWN_DAPP_NAME)
+  'wc.sent.forUnknown': 'Sent for a dApp whose name is not known.',
+  // ---- END phase 32, slice p32-7e ----
 } as const;

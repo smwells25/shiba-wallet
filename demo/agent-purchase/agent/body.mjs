@@ -233,6 +233,11 @@ export function handInRefusalReason(answer) {
  *   the wallet's, passes more. Each further attempt is told through onEvent; nothing is sent to the wallet again.
  * @param {bigint} [options.chainId]
  * @param {(event: { text: string }) => void} [options.onEvent] told what the body does between the brain's calls
+ * @param {ReturnType<import('./payment-search.mjs').createPaymentSearch> | null} [options.paymentSearch] (phase 32,
+ *   slice p32-7e) the search for a Path 1 payment whose answer from the wallet was lost, over the run's read-only
+ *   node. A run with the real wallet passes one; without it (the stand-in wallet, which always answers) a payment
+ *   request that ends without the wallet's answer stops the order with a sentence that says the payment may still
+ *   be sent and that the program cannot look for it. See askWalletToPay.
  */
 export function createAgentBody({
   shopUrl,
@@ -245,6 +250,7 @@ export function createAgentBody({
   handInWait = { attempts: 1, intervalMs: 0 },
   chainId = 11155111n,
   onEvent = () => {},
+  paymentSearch = null,
 }) {
   assertWallet(wallet);
   const chain = `eip155:${chainId}`;
@@ -254,6 +260,10 @@ export function createAgentBody({
   let catalogue = null;
   let payer = null;
   let callsMade = 0;
+  /** Path 1 transactions the shop accepted as the payment of an order of this run (lower case). */
+  const handedIn = new Set();
+  /** Every search for a payment whose answer was lost, in order (see askWalletToPay). */
+  const paymentSearches = [];
 
   // ---------------------------------------------------------------------------
   // Talking to the shop and the wallet
@@ -428,10 +438,120 @@ export function createAgentBody({
     const { requests, context } = walletRequests(order, account);
     const request = requests.find((r) => r.purpose === 'approve');
     const answer = await askWallet(request);
-    if (!answer.ok) stop(order, `The wallet did not sign the approval: ${answer.message}`);
+    if (!answer.ok) {
+      // A request that ended without the wallet's answer may still be signed
+      // on the phone (phase 32, slice p32-7e): the sentence says what then
+      // happens to such a signature instead of saying that none was given.
+      if (answer.unanswered) {
+        stop(order, `No answer to the approval came from the wallet: ${answer.message} An approval signed on the phone after this is not used: the program hands nothing more to the shop for this order, and an approval moves no money.`);
+      }
+      if (answer.unusable) stop(order, `The program has no approval from the wallet that it can use: ${answer.message}`);
+      stop(order, `The wallet did not sign the approval: ${answer.message}`);
+    }
     order.pending = order.module.handBack(order.answer, request, answer.result, context);
     order.next = 'hand_in';
     return { order_id: order.id, wallet: `The user signed an approval of ${describe(order)}. Nothing is paid yet.`, next_step: order.next };
+  }
+
+  /**
+   * Path 1's payment when the program did not learn its transaction (phase 32,
+   * slice p32-7e, from pass p32-7d's finding 1): the wallet did not answer
+   * wallet_sendCalls in time (or the connection ended, or its answer could not
+   * be used), or it answered with a batch id but the program did not learn
+   * the batch's transaction. The wallet may have sent the payment all the
+   * same, so the program does not say that it did not pay. With a payment
+   * search (a run with the real wallet) it looks for the payment on the
+   * network, reading only (agent/payment-search.mjs), and answers the
+   * transaction hash it found, which is then handed in like any payment;
+   * otherwise the order stops with a sentence that says which ending it was.
+   *
+   * `lost` is the full sentence of what was not learned (it holds the seam's
+   * own sentence), `lostShort` its opening words for the run's closing line.
+   * Each search is recorded (paymentSearches) with `headline`, the ending in
+   * one sentence, and `howToCheck`, what the presenter can look for.
+   */
+  async function findLostPayment(order, account, { lost, lostShort, start, askedAt, interrupted }) {
+    const amountText = `${formatUnits(order.amount, catalogue.currency.decimals)} test USDC`;
+    const transfer = `Transfer of exactly ${amountText} of the token ${catalogue.currency.token} from ${account} to ${order.payee}`;
+    const after = start ? ` in a block after ${start.block}` : '';
+    const howToCheck =
+      `A payment approved on the phone may still be included: look on Ethereum Sepolia (or in the phone's activity) for a transfer of exactly ${amountText} ` +
+      `of the token ${catalogue.currency.token} from ${account} to ${order.payee}${after}.`;
+    const noMore = `The program asks nothing more of the wallet and hands no payment in for order ${order.id}.`;
+    const end = (headline, detail, search) => {
+      const sentence = `${lost} ${detail} ${howToCheck} ${noMore}`;
+      paymentSearches.push({ orderId: order.id, lost, lostShort, headline, howToCheck, sentence, ...search });
+      stop(order, sentence);
+    };
+    if (interrupted) {
+      end(
+        `${lostShort}, and the run was interrupted, so the program did not look for the payment.`,
+        'The run was interrupted, so the program does not look for the payment.',
+        { ended: 'interrupted', lookups: 0, failedLookups: 0 },
+      );
+    }
+    if (!paymentSearch || !start) {
+      end(
+        `${lostShort}, and this program has no node to look for the payment with.`,
+        'This program has no node to look for the payment with.',
+        { ended: 'not looked for', lookups: 0, failedLookups: 0 },
+      );
+    }
+    const fromBlock = start.block + 1n;
+    const deadline = askedAt + paymentSearch.lifetimeSeconds + paymentSearch.marginSeconds;
+    onEvent({
+      text:
+        `${lost} A payment approved on the phone may still be sent, so the program does not take this as a refusal: it now looks for the payment on the network, reading only: ` +
+        `a ${transfer}${after} (the newest block when the payment was asked for), until ${formatRfc3339Utc(deadline)}. Nothing is asked of the wallet again.`,
+    });
+    const found = await paymentSearch.search({
+      token: catalogue.currency.token,
+      payer: account,
+      payee: order.payee,
+      amount: order.amount,
+      fromBlock,
+      deadline,
+      exclude: handedIn,
+    });
+    const record = { ...found, fromBlock, deadline };
+    const asked = `${found.lookups} lookup(s)${found.failedLookups ? `, ${found.failedLookups} of which the node did not answer` : ''}`;
+    if (found.ended === 'found') {
+      const sentence =
+        `${lost} The program then found the payment on the network: transaction ${found.transaction}, included in block ${found.block}, holds a ${transfer}, ` +
+        `after the payment was asked for (${asked}).`;
+      paymentSearches.push({ orderId: order.id, lost, lostShort, headline: null, howToCheck, sentence, ...record });
+      onEvent({ text: `${sentence} It is handed in like any payment; the shop checks it against its own record of the order.` });
+      return found.transaction;
+    }
+    if (found.ended === 'several') {
+      const list = found.candidates.map((c) => `${c.transaction} (block ${c.block})`).join(', ');
+      end(
+        `${lostShort}, and ${found.candidates.length} transactions on the network each match the payment (${list}); the program handed none of them in.`,
+        `The program then found ${found.candidates.length} transactions that each hold a ${transfer}${after}: ${list}. It cannot tell which one, if any, answers its request, so it hands none of them in.`,
+        record,
+      );
+    }
+    if (found.ended === 'interrupted') {
+      end(
+        `${lostShort}, and the run was interrupted while the program looked for the payment (${asked}), before anything was found.`,
+        `The run was interrupted while the program looked for the payment (${asked}), before anything was found.`,
+        record,
+      );
+    }
+    if (found.ended === 'node failed') {
+      end(
+        `${lostShort}, and the node could not be asked whether the payment was made: it answered none of ${found.lookups} lookup(s) (the last failure: ${found.lastFailure}).`,
+        `The program then tried to look for the payment on the network until ${formatRfc3339Utc(found.at)}, but the node answered none of its ${found.lookups} lookup(s) ` +
+          `(the last failure: ${found.lastFailure}), so whether the payment was sent is not known.`,
+        record,
+      );
+    }
+    end(
+      `${lostShort}, and no matching payment was found on the network by ${formatRfc3339Utc(found.at)} (${asked}).`,
+      `The program then looked for the payment on the network until ${formatRfc3339Utc(found.at)} (${asked}) and found no ${transfer}${after}.`,
+      record,
+    );
+    return null;
   }
 
   async function askWalletToPay({ order_id: orderId }) {
@@ -440,34 +560,99 @@ export function createAgentBody({
     const account = await payerAddress();
     const { requests, context } = walletRequests(order, account);
     const request = requests.find((r) => r.purpose === 'pay');
+    if (request.method !== 'wallet_sendCalls') {
+      // Path 2: one signature, which moves nothing until the shop collects it.
+      const answer = await askWallet(request);
+      if (!answer.ok) {
+        if (answer.unanswered) {
+          stop(
+            order,
+            `No answer to the payment authorisation came from the wallet: ${answer.message} An authorisation signed on the phone after this is not used: the program hands nothing to the shop for this order, so nothing is paid with it.`,
+          );
+        }
+        if (answer.unusable) stop(order, `The program has no payment authorisation from the wallet that it can use: ${answer.message}`);
+        stop(order, `The wallet did not pay: ${answer.message}`);
+      }
+      order.pending = order.module.handBack(order.answer, request, answer.result, context);
+      order.next = 'hand_in';
+      return {
+        order_id: order.id,
+        wallet: `The user signed an authorisation to pay ${describe(order)}. Nothing has moved yet: the shop collects it when it is handed in.`,
+        next_step: order.next,
+      };
+    }
+    // Path 1: the newest block before the payment is asked for, so that a
+    // payment whose answer is lost can be looked for after it (a run with
+    // the real wallet only; see findLostPayment).
+    let start = null;
+    if (paymentSearch) {
+      const read = await paymentSearch.startingBlock();
+      if (!read.ok) {
+        stop(
+          order,
+          `The program could not ask the node for its newest block before asking the wallet to pay (${read.reason}), so it could not look for the payment if the wallet's answer were lost. ` +
+            'Nothing was asked of the wallet, and nothing was paid.',
+        );
+      }
+      start = read;
+    }
+    const askedAt = clock();
     const answer = await askWallet(request);
-    if (!answer.ok) stop(order, `The wallet did not pay: ${answer.message}`);
-    let walletResult = answer.result;
+    if (!answer.ok && !answer.unanswered && !answer.unusable) stop(order, `The wallet did not pay: ${answer.message}`);
+    let transaction = null;
     let said;
-    if (request.method === 'wallet_sendCalls') {
+    if (!answer.ok) {
+      transaction = await findLostPayment(order, account, {
+        lost: answer.unanswered ? `No answer to the payment request came from the wallet: ${answer.message}` : `The program cannot use the wallet's answer to the payment request: ${answer.message}`,
+        lostShort: answer.unanswered ? "The wallet's answer to the payment request did not arrive" : "The wallet's answer to the payment request could not be used",
+        start,
+        askedAt,
+        interrupted: answer.interrupted === true,
+      });
+    } else {
+      // From here the wallet has accepted the payment: a batch exists, and
+      // its transaction may be on the chain even when the program does not
+      // learn it.
       const id = answer.result?.id;
-      if (typeof id !== 'string') stop(order, 'The wallet accepted the payment but gave no batch id to follow it by.');
+      let lost = null;
       let status = null;
-      for (let attempt = 0; attempt < statusPolls.attempts; attempt += 1) {
+      let interrupted = false;
+      if (typeof id !== 'string') lost = 'The wallet accepted the payment but gave no batch id to follow it by.';
+      for (let attempt = 0; lost === null && attempt < statusPolls.attempts; attempt += 1) {
         const polled = await askWallet({ method: 'wallet_getCallsStatus', params: [id] });
-        if (!polled.ok) stop(order, `The wallet could not say what became of the payment: ${polled.message}`);
+        if (!polled.ok) {
+          lost = `The wallet accepted the payment (batch ${id}), but could not say what became of it: ${polled.message}`;
+          interrupted = polled.interrupted === true;
+          break;
+        }
         if (polled.result?.status === 200 || polled.result?.status === 500) {
           status = polled.result;
           break;
         }
         await sleep(statusPolls.intervalMs);
       }
-      if (!status) stop(order, 'The payment was not included while the program waited for it.');
-      walletResult = status.receipts?.[0]?.transactionHash;
-      if (typeof walletResult !== 'string') stop(order, 'The wallet reported the payment without its transaction.');
-      said =
-        status.status === 200
-          ? `The user confirmed the payment of ${describe(order)}; it was included in transaction ${walletResult}.`
-          : `The wallet reports that the payment transaction ${walletResult} was included but failed. The shop will check it when it is handed in.`;
-    } else {
-      said = `The user signed an authorisation to pay ${describe(order)}. Nothing has moved yet: the shop collects it when it is handed in.`;
+      if (lost === null && !status) lost = `The wallet accepted the payment (batch ${id}), but it was not included while the program waited for it.`;
+      if (lost === null && typeof status.receipts?.[0]?.transactionHash !== 'string') lost = `The wallet reported the payment (batch ${id}) without its transaction.`;
+      if (lost === null) {
+        transaction = status.receipts[0].transactionHash;
+        said =
+          status.status === 200
+            ? `The user confirmed the payment of ${describe(order)}; it was included in transaction ${transaction}.`
+            : `The wallet reports that the payment transaction ${transaction} was included but failed. The shop will check it when it is handed in.`;
+      } else {
+        transaction = await findLostPayment(order, account, {
+          lost,
+          lostShort: 'The wallet accepted the payment, but the program did not learn its transaction',
+          start,
+          askedAt,
+          interrupted,
+        });
+      }
     }
-    order.pending = order.module.handBack(order.answer, request, walletResult, context);
+    if (said === undefined) {
+      said = `${paymentSearches[paymentSearches.length - 1].sentence} The shop checks it itself when it is handed in.`;
+    }
+    order.pending = order.module.handBack(order.answer, request, transaction, context);
     order.next = 'hand_in';
     return { order_id: order.id, wallet: said, next_step: order.next };
   }
@@ -532,6 +717,7 @@ export function createAgentBody({
       return { order_id: order.id, shop: 'The shop accepted the approval and now expects the payment.', next_step: order.next };
     }
     if (order.path === 1 && shopState === 'paid') {
+      if (typeof answer.body.transaction === 'string') handedIn.add(answer.body.transaction.toLowerCase());
       order.next = 'read_receipt';
       return { order_id: order.id, shop: `The shop accepted the payment (transaction ${answer.body.transaction}).`, next_step: order.next };
     }
@@ -574,6 +760,15 @@ export function createAgentBody({
     /** True once a call has been refused because the limit was reached. */
     get exhausted() {
       return callsMade > maxCalls;
+    },
+    /**
+     * Every search for a Path 1 payment whose answer from the wallet was lost
+     * (phase 32, slice p32-7e), in order: { orderId, lost, sentence, ended, ... }
+     * with `ended` "found", "several", "not found", "node failed",
+     * "interrupted" or "not looked for".
+     */
+    get paymentSearches() {
+      return paymentSearches.map((entry) => ({ ...entry }));
     },
 
     /** Carries out one tool call. Never throws for anything the brain did. */

@@ -55,6 +55,10 @@ const NEVER = () => new Promise(() => {});
  *   - answer: (method, params) => undefined (pass to the wallet) | 'never' | 'delete' (the wallet ends the session)
  *       | { result } (answer this result) | { error: { code, message } } (refuse) | { throw: Error } (a library error)
  *       | { promise } (answer when the promise settles)
+ *       | { late: ms } (phase 32, slice p32-7e: the wallet acts on the request at once, as a user who approves on
+ *         the phone does, so a payment is recorded on the stand-in chain, but its answer reaches the connecting
+ *         app only `ms` milliseconds later, or never when `ms` is null: the answer that pass p32-7d saw arrive
+ *         after the run had stopped waiting)
  *   - disconnect: 'ok' (default) | 'never'
  *   - ping: 'ok' (default) | 'never' | { error }
  *   - peerName: the wallet's name in its metadata
@@ -78,7 +82,7 @@ export function createStandInWalletConnectClient({
   let topicCount = 0;
   let requestCount = 0;
   /** Everything the client was asked to do, in order (for the checks). */
-  const log = { proposals: [], proposers: [], requests: [], disconnects: [], pings: 0, transportClosed: 0, heartbeatStopped: 0 };
+  const log = { proposals: [], proposers: [], requests: [], disconnects: [], pings: 0, transportClosed: 0, heartbeatStopped: 0, lateAnswers: [] };
 
   for (const stored of behaviour.stored ?? []) sessions.set(stored.topic, stored);
 
@@ -179,6 +183,15 @@ export function createStandInWalletConnectClient({
         throw { code: 6000, message: 'User disconnected.' };
       }
       if (scripted?.promise) return scripted.promise;
+      if (scripted && typeof scripted === 'object' && 'late' in scripted) {
+        if (!wallet) throw { code: 4200, message: `The stand-in has no wallet to answer ${request.method}.` };
+        const acted = await wallet.request({ chainId, method: request.method, params: request.params });
+        log.lateAnswers.push({ method: request.method, ms: scripted.late, answer: structuredClone(acted) });
+        if (scripted.late === null) return NEVER();
+        return new Promise((resolve, reject) => {
+          setTimeout(() => (acted.ok ? resolve(acted.result) : reject({ code: acted.code, message: acted.message })), scripted.late);
+        });
+      }
       if (scripted?.throw) throw scripted.throw;
       if (scripted && 'error' in scripted) throw scripted.error;
       if (scripted && 'result' in scripted) return scripted.result;

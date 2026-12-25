@@ -20,7 +20,15 @@
 //  - Every way a request can end (a refusal, a time limit, a dropped relay,
 //    a session the wallet ended or that expired, an answer of the wrong
 //    shape, a library error, an interruption) ends it with a sentence, and
-//    nothing is sent twice.
+//    nothing is sent twice. Each such ending carries the flag the body
+//    reads: no answer arrived, the answer could not be used, or neither.
+//  - A Path 1 payment whose answer did not arrive (phase 32, slice p32-7e):
+//    the program looks for it on the run's node and hands it in when exactly
+//    one transfer with the order's terms is found after the request; it says
+//    so when none is found by the deadline, when the node fails, when more
+//    than one matches and when the run is interrupted. The search reads only
+//    eth_blockNumber and eth_getLogs, checks every log it is given again, and
+//    is bounded in time, lookups and blocks.
 //  - The session is ended at the end of a run and on an interruption, kept
 //    only when asked, and a kept one is used again only after the wallet
 //    answers.
@@ -45,6 +53,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { createAgentBody } from '../agent/body.mjs';
 import { createModelBrain } from '../agent/brains/model.mjs';
 import { createScriptedBrain } from '../agent/brains/scripted.mjs';
+import { PAYMENT_SEARCH, createPaymentSearch } from '../agent/payment-search.mjs';
 import { runAgent } from '../agent/loop.mjs';
 import { assertWallet } from '../agent/wallet-seam.mjs';
 import {
@@ -64,18 +73,19 @@ import {
   checkSession,
   connectWalletConnectWallet,
   proposalFor,
+  requestExpirySeconds,
   requestedMethodsFor,
 } from '../agent/walletconnect-wallet.mjs';
 import { prepareStateFolder, readAppProjectId, resolveProjectId } from '../agent/walletconnect-options.mjs';
-import { PERSONAL_AGENT_APPROVAL_PRIMARY_TYPE, isExecutionRevertError } from '../engine.mjs';
+import { PERSONAL_AGENT_APPROVAL_PRIMARY_TYPE, encodeErc20Transfer, isExecutionRevertError } from '../engine.mjs';
 import { NOT_SUBMITTED_SENTENCE, createNoSettlement } from '../shop/no-settlement.mjs';
 import { READ_METHODS, createReadOnlyNode, parseNodeAddress } from '../shop/sepolia-node.mjs';
 import { createStandInModelService, lastOrderId, reply, text, toolUse, usage } from '../stand-ins/model-service.mjs';
 import { createStandInWalletConnectClient } from '../stand-ins/walletconnect-client.mjs';
 import { STAND_IN_PAYEE, createStandInWorld, manualClock } from '../stand-ins/world.mjs';
-import { SEPOLIA_TEST_USDC } from '../stand-ins/chain.mjs';
+import { SEPOLIA_TEST_USDC, labelAddress } from '../stand-ins/chain.mjs';
 import { addUsage, noUsage, usageText } from '../task.mjs';
-import { HAND_IN_WAIT, PATH1_APPROVAL_HINT, PATH1_PAYMENT_HINT, phoneHint, runWithWalletConnect } from '../walletconnect-run.mjs';
+import { HAND_IN_WAIT, PATH1_APPROVAL_HINT, PATH1_PAYMENT_HINT, lostPaymentLine, phoneHint, runWithWalletConnect } from '../walletconnect-run.mjs';
 import { createCounter } from './harness.mjs';
 import {
   WC_SMART_ACCOUNT_METHODS,
@@ -696,8 +706,13 @@ try {
      * is Scout).
      */
     const seamMessages = [];
+    /** The seam's refusals themselves, with their flags (phase 32, slice p32-7e). */
+    const seamAnswers = [];
     const keep = (answer) => {
-      if (answer && answer.ok === false) seamMessages.push(answer.message);
+      if (answer && answer.ok === false) {
+        seamMessages.push(answer.message);
+        seamAnswers.push(answer);
+      }
     };
     async function oneRequest(behaviour, { method = 'eth_signTypedData_v4', params, after } = {}) {
       const w = await world();
@@ -827,8 +842,10 @@ try {
       const body = createAgentBody({ shopUrl: w.url, wallet: outcome.wallet, clock: w.clock, statusPolls: { attempts: 5, intervalMs: 0 } });
       const run = await runAgent({ body, brain: createScriptedBrain({ itemId: 'squeaky-bone', path: 1 }), task: 'x' });
       check(
-        'through the body: a payment the user never answers stops the order with the time-limit sentence; wallet_sendCalls went out once',
-        /^Stopped at ask_wallet_to_pay: The wallet did not pay: The wallet did not answer wallet_sendCalls within/.test(run.message) && client.countOf('wallet_sendCalls') === 1,
+        'through the body: a payment the user never answers stops the order with the time-limit sentence, not called a refusal (slice p32-7e); wallet_sendCalls went out once',
+        /^Stopped at ask_wallet_to_pay: No answer to the payment request came from the wallet: The wallet did not answer wallet_sendCalls within/.test(run.message) &&
+          !run.message.includes('The wallet did not pay') &&
+          client.countOf('wallet_sendCalls') === 1,
         run.message,
       );
       const refused = run.history.find((h) => !h.outcome.ok)?.outcome.refusal ?? '';
@@ -853,8 +870,38 @@ try {
       /^This connection serves only Ethereum Sepolia/,
       /^The program does not send personal_sign over this connection\./,
       /^The run was interrupted; the program sends nothing more to the wallet\./,
-      /^The wallet did not pay: The wallet did not answer wallet_sendCalls within/,
+      /^No answer to the payment request came from the wallet: The wallet did not answer wallet_sendCalls within/,
     ];
+    // Phase 32, slice p32-7e: which refusals say that no answer arrived
+    // (unanswered: the phone may still act on the request), which say that
+    // the answer could not be used (unusable), and which are the program's
+    // own refusals before anything was sent (no flag). The body reads only
+    // these flags to tell a refusal by the wallet from an answer that was lost.
+    const flagsOf = (a) => ['unanswered', 'interrupted', 'unusable'].filter((f) => a[f] === true).join('+') || 'none';
+    // A connection that ended refuses every later request with the same
+    // sentence, without sending it: those carry no flag, and the request that
+    // was waiting when it ended carries unanswered.
+    const expectedFlags = [
+      [/^The wallet did not answer /, ['unanswered']],
+      [/^The connection to WalletConnect's relay dropped/, ['unanswered']],
+      [/^The connection to WalletConnect's relay failed/, ['unanswered', 'none']],
+      [/^The wallet ended the connection before answering/, ['unanswered', 'none']],
+      [/^The program got no answer to/, ['unanswered']],
+      [/with something the program cannot use:/, ['unusable']],
+      [/^The run was interrupted; the program sends nothing more to the wallet\./, ['unanswered+interrupted']],
+      [/^This connection serves only Ethereum Sepolia/, ['none']],
+      [/^The program does not send personal_sign over this connection\./, ['none']],
+    ];
+    const wrongFlags = [];
+    for (const [re, flags] of expectedFlags) {
+      const seenFlags = new Set(seamAnswers.filter((a) => re.test(a.message)).map(flagsOf));
+      if (!same([...seenFlags].sort(), [...flags].sort())) wrongFlags.push(`${re}: seen ${[...seenFlags].join(', ') || 'nothing'}, expected ${flags.join(', ')}`);
+    }
+    check(
+      "the seam's refusals carry the flags the body reads: unanswered for a time limit, a relay or session that ended while the request waited and a library error; unusable for an answer of the wrong shape; interrupted with unanswered for an interruption; none for a request never sent",
+      wrongFlags.length === 0,
+      wrongFlags.join(' | '),
+    );
     const missingKinds = expectedKinds.filter((re) => !seamMessages.some((m) => re.test(m)));
     check(
       `the refusal sentences the seam gives a brain (${seamMessages.length}, every kind above) never call the program "Scout": the model reads them as tool results and is told that it is Scout`,
@@ -1020,6 +1067,384 @@ try {
   }
 
   // -------------------------------------------------------------------------
+  section("A Path 1 payment whose answer did not arrive (slice p32-7e, from pass p32-7d's finding 1)");
+  {
+    /**
+     * One Path 1 run with the real-wallet flow on stand-ins, with the search's
+     * real bounds; each pause of the search moves the stand-in clock by its
+     * interval instead of waiting. `onPay` is the presenter's answer to
+     * wallet_sendCalls; `wrap` may change the node the run reads.
+     */
+    async function lostRun({ onPay, wrap = (t) => t, signal = null, options = {} }) {
+      const w = await world();
+      const { client } = clientFor(w, { answer: (m) => (m === 'wallet_sendCalls' ? onPay(w) : undefined) });
+      const lines = [];
+      const reads = [];
+      const transport = wrap(async (method, params) => {
+        reads.push(method);
+        return w.chain.transport(method, params);
+      }, w);
+      const balanceBefore = w.chain.balanceOf(STAND_IN_PAYEE);
+      const done = await runWithWalletConnect({
+        paths: [1],
+        makeBrain: (p) => createScriptedBrain({ itemId: 'squeaky-bone', quantity: 1, path: p }),
+        taskFor: (p) => `Buy 1 x squeaky-bone by path ${p}.`,
+        createClient: async () => ({ client, relayHost: 'stand-in relay' }),
+        node: { transport, host: 'stand-in chain', checkChain: async () => null },
+        token: w.chain.token,
+        payee: STAND_IN_PAYEE,
+        print: (line) => lines.push(line),
+        showPairingLink: async () => {},
+        clock: w.clock,
+        limits: SHORT,
+        signal,
+        statusPolls: { attempts: 5, intervalMs: 0 },
+        handInWait: { attempts: 1, intervalMs: 0 },
+        paymentSearchOptions: { ...PAYMENT_SEARCH, sleep: async (ms) => w.clock.advance(Math.ceil(ms / 1000)), ...options },
+      });
+      const paid = w.chain.balanceOf(STAND_IN_PAYEE) - balanceBefore;
+      return { w, client, lines, reads, done, paid, outcome: done.outcomes[0], text: lines.join('\n') };
+    }
+    const lifetime = requestExpirySeconds(SHORT.userRequestMs);
+    const js = (value) => JSON.stringify(value, (_k, v) => (typeof v === 'bigint' ? v.toString() : v));
+    /** Which eth_blockNumber call of a run is the body's read just before the payment request (found in part 1). */
+    let startingBlockRead = 0;
+    const maxLookups = Math.ceil(((lifetime + PAYMENT_SEARCH.marginSeconds) * 1000) / PAYMENT_SEARCH.intervalMs) + 1;
+
+    // 1. The answer comes after the run stopped waiting, and the payment is on the chain.
+    {
+      const r = await lostRun({ onPay: () => ({ late: SHORT.userRequestMs + 400 }) });
+      const search = r.outcome?.paymentSearch;
+      const receipt = r.outcome?.history.find((h) => h.tool === 'read_receipt' && h.outcome.ok)?.outcome.result.receipt;
+      check(
+        'an answer that arrives after the time limit, for a payment that is on the chain: the program does not say the wallet did not pay, looks for the payment, finds it in its first lookup and hands it in; the order completes; exit 0',
+        r.done.exitCode === 0 &&
+          r.outcome.result === 'completed' &&
+          search?.ended === 'found' &&
+          search.lookups === 1 &&
+          receipt?.transaction === search.transaction &&
+          r.paid === 250_000n &&
+          !r.text.includes('The wallet did not pay'),
+        r.text.slice(-3000),
+      );
+      check(
+        '  the body says why it looks, what it looks for, after which block and until when, and that nothing is asked of the wallet again',
+        r.lines.some(
+          (l) =>
+            /^ {6}\[body\] No answer to the payment request came from the wallet: The wallet did not answer wallet_sendCalls within \d+ seconds?\./.test(l) &&
+            l.includes(
+              `A payment approved on the phone may still be sent, so the program does not take this as a refusal: it now looks for the payment on the network, reading only: a Transfer of exactly 0.25 test USDC of the token ${r.w.chain.token} from ${r.w.wallet.account} to ${STAND_IN_PAYEE} in a block after ${search.fromBlock - 1n} (the newest block when the payment was asked for), until `,
+            ) &&
+            l.endsWith('Nothing is asked of the wallet again.'),
+        ),
+        r.text.slice(-3000),
+      );
+      // The newest block read just before the payment request is the
+      // eth_blockNumber before the first lookup's own (used in part 3).
+      startingBlockRead = r.reads.slice(0, r.reads.indexOf('eth_getLogs')).filter((m) => m === 'eth_blockNumber').length - 1;
+      check(
+        '  the run ends with the [run] line: the answer did not arrive, the payment was found (transaction, block), handed in, and the shop completed the order',
+        r.lines.includes(
+          `  [run] The wallet's answer to the payment request did not arrive, but the program found the payment on the network (transaction ${search.transaction}, block ${search.block}), handed it in, and the shop completed order ${search.orderId} with a receipt.`,
+        ),
+        r.text.slice(-1500),
+      );
+      check(
+        '  wallet_sendCalls went out once, no status was asked for, and the late answer, when it came, changed nothing',
+        r.client.countOf('wallet_sendCalls') === 1 && r.client.countOf('wallet_getCallsStatus') === 0 && r.client.log.lateAnswers.length === 1 && r.client.log.lateAnswers[0].answer.ok === true,
+        JSON.stringify(r.client.log.requests.map((x) => x.method)),
+      );
+      check(
+        "  the run's node was asked only the read-only list's methods, eth_getLogs among them",
+        r.reads.filter((m) => m === 'eth_getLogs').length >= 1 && r.reads.every((m) => ['eth_chainId', 'eth_blockNumber', 'eth_call', 'eth_getCode', 'eth_getTransactionReceipt', 'eth_simulateV1', 'eth_getLogs'].includes(m)),
+        [...new Set(r.reads)].join(', '),
+      );
+    }
+
+    // 2. The wallet never answers, and nothing is paid.
+    {
+      const r = await lostRun({ onPay: () => 'never' });
+      const search = r.outcome?.paymentSearch;
+      check(
+        `no answer and no payment: the search ends at its deadline (the request's expiry, ${lifetime} seconds, plus ${PAYMENT_SEARCH.marginSeconds}) after at most ${maxLookups} lookups, finds nothing, hands nothing in; exit 1`,
+        r.done.exitCode === 1 &&
+          r.outcome.result === 'stopped' &&
+          search?.ended === 'not found' &&
+          search.lookups >= 2 &&
+          search.lookups <= maxLookups &&
+          search.at >= search.deadline &&
+          r.paid === 0n &&
+          !r.text.includes('The wallet did not pay'),
+        r.text.slice(-3000),
+      );
+      check(
+        '  the [run] line says the answer did not arrive, that no matching payment was found by then, what to look for, and that a later payment cannot complete the order',
+        r.lines.some(
+          (l) =>
+            l.startsWith("  [run] The wallet's answer to the payment request did not arrive, and no matching payment was found on the network by ") &&
+            l.includes(`A payment approved on the phone may still be included: look on Ethereum Sepolia (or in the phone's activity) for a transfer of exactly 0.25 test USDC of the token ${r.w.chain.token} from ${r.w.wallet.account} to ${STAND_IN_PAYEE} in a block after `) &&
+            l.endsWith(`Nothing more is asked of the wallet, and this run's shop stops when the run ends, so a payment included after that cannot complete order ${search.orderId}.`),
+        ),
+        r.text.slice(-1500),
+      );
+      check(
+        "  the refusal Scout gets starts with the lost answer and says the program looked until the deadline and found no such Transfer, and asks nothing more of the wallet",
+        /^Stopped at ask_wallet_to_pay: No answer to the payment request came from the wallet: The wallet did not answer wallet_sendCalls within \d+ seconds?\. .* The program then looked for the payment on the network until \S+ \(\d+ lookup\(s\)\) and found no Transfer of exactly 0\.25 test USDC .* The program asks nothing more of the wallet and hands no payment in for order ord_0001\.$/.test(r.outcome.message),
+        r.outcome.message,
+      );
+      check('  wallet_sendCalls went out once and was not sent again', r.client.countOf('wallet_sendCalls') === 1);
+    }
+
+    // 3. The node fails while the program looks.
+    {
+      const failing = (t) => async (method, params) => {
+        if (method === 'eth_getLogs') throw new Error('stand-in node: eth_getLogs is not answered');
+        return t(method, params);
+      };
+      const r = await lostRun({ onPay: () => ({ late: null }), wrap: failing });
+      const search = r.outcome?.paymentSearch;
+      check(
+        'the node fails: every lookup fails, the search ends at its deadline, and the run says that whether the payment was made is not known (it was, on the stand-in chain); exit 1',
+        r.done.exitCode === 1 &&
+          search?.ended === 'node failed' &&
+          search.failedLookups === search.lookups &&
+          search.lookups <= maxLookups &&
+          search.at >= search.deadline &&
+          r.paid === 250_000n &&
+          r.lines.some(
+            (l) =>
+              l.startsWith("  [run] The wallet's answer to the payment request did not arrive, and the node could not be asked whether the payment was made: it answered none of ") &&
+              l.includes('(the last failure: stand-in node: eth_getLogs is not answered).') &&
+              l.includes('A payment approved on the phone may still be included'),
+          ) &&
+          /so whether the payment was sent is not known\./.test(r.outcome.message),
+        r.text.slice(-2000),
+      );
+      let blockReads = 0;
+      const before = await lostRun({
+        onPay: () => ({ late: null }),
+        wrap: (t) => async (method, params) => {
+          if (method === 'eth_blockNumber' && (blockReads += 1) >= startingBlockRead) throw new Error('stand-in node: no newest block');
+          return t(method, params);
+        },
+      });
+      check(
+        '  the node cannot give its newest block before the payment is asked for: nothing is asked of the wallet and nothing is paid',
+        before.done.exitCode === 1 &&
+          before.client.countOf('wallet_sendCalls') === 0 &&
+          before.paid === 0n &&
+          before.outcome.message ===
+            "Stopped at ask_wallet_to_pay: The program could not ask the node for its newest block before asking the wallet to pay (stand-in node: no newest block), so it could not look for the payment if the wallet's answer were lost. Nothing was asked of the wallet, and nothing was paid.",
+        `${startingBlockRead} ${before.text.slice(-1500)}`,
+      );
+    }
+
+    // 3b. A transfer with the same terms in the block read just before the
+    // request (so before the request) is not taken for the payment.
+    {
+      let blockReads = 0;
+      const r = await lostRun({
+        onPay: () => ({ late: null }),
+        wrap: (t, w) => async (method, params) => {
+          if (method === 'eth_blockNumber' && (blockReads += 1) === startingBlockRead) {
+            w.chain.executeBatch(w.wallet.account, [{ to: w.chain.token, value: 0n, data: encodeErc20Transfer(STAND_IN_PAYEE, 250_000n) }]);
+          }
+          return t(method, params);
+        },
+      });
+      const search = r.outcome?.paymentSearch;
+      check(
+        'a transfer with the same terms in the newest block when the payment was asked for is not taken: only the payment after it is found, and the order completes',
+        r.done.exitCode === 0 && search?.ended === 'found' && search.block === search.fromBlock && r.paid === 500_000n,
+        js(search) + r.text.slice(-1500),
+      );
+    }
+
+    // 4. Two transfers with the order's terms: neither is handed in.
+    {
+      const r = await lostRun({
+        onPay: (w) => {
+          // The user also pays the company by hand, with the same terms.
+          w.chain.executeBatch(w.wallet.account, [{ to: w.chain.token, value: 0n, data: encodeErc20Transfer(STAND_IN_PAYEE, 250_000n) }]);
+          return { late: null };
+        },
+      });
+      const search = r.outcome?.paymentSearch;
+      check(
+        'two transactions with the order\'s exact terms after the request: the program cannot tell which one answers it, names both and hands none in; exit 1',
+        r.done.exitCode === 1 &&
+          search?.ended === 'several' &&
+          search.candidates.length === 2 &&
+          r.paid === 500_000n &&
+          r.lines.some((l) => l.startsWith("  [run] The wallet's answer to the payment request did not arrive, and 2 transactions on the network each match the payment (") && l.includes('the program handed none of them in.')) &&
+          r.done.shop.orders()[0]?.state === 'approved',
+        r.text.slice(-2000),
+      );
+    }
+
+    // 5. The run is interrupted while the program looks.
+    {
+      // Ctrl-C during the second pause between lookups.
+      const controller = new AbortController();
+      let pauses = 0;
+      let paying = null;
+      const r = await lostRun({
+        onPay: (w) => {
+          paying = w;
+          return 'never';
+        },
+        signal: controller.signal,
+        options: {
+          sleep: async (ms) => {
+            paying.clock.advance(Math.ceil(ms / 1000));
+            if ((pauses += 1) === 2) controller.abort();
+          },
+        },
+      });
+      const search = r.outcome?.paymentSearch;
+      check(
+        'an interruption while the program looks ends the search at once, and the run says the payment was not found before it',
+        r.done.exitCode === 1 && search?.ended === 'interrupted' && search.lookups === 2 && r.lines.some((l) => l.startsWith("  [run] The wallet's answer to the payment request did not arrive, and the run was interrupted while the program looked for the payment (2 lookup(s)), before anything was found.")),
+        r.text.slice(-2000),
+      );
+    }
+
+    // 6. The search itself, against a node that returns what it likes.
+    {
+      const token = SEPOLIA_TEST_USDC;
+      const payer = labelAddress('check: payer');
+      const payee = labelAddress('check: payee');
+      const other = labelAddress('check: someone else');
+      const topic = (a) => `0x${'0'.repeat(24)}${a.slice(2).toLowerCase()}`;
+      const TRANSFER = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+      const amountWord = (n) => `0x${n.toString(16).padStart(64, '0')}`;
+      const hashOf = (i) => `0x${i.toString(16).padStart(64, '0')}`;
+      const good = (i, block, extra = {}) => ({ address: token, topics: [TRANSFER, topic(payer), topic(payee)], data: amountWord(250_000n), transactionHash: hashOf(i), blockNumber: `0x${block.toString(16)}`, removed: false, ...extra });
+      const nodeWith = (logs, { newest = 110n, calls = [] } = {}) => async (method, params) => {
+        calls.push([method, params]);
+        if (method === 'eth_blockNumber') return `0x${newest.toString(16)}`;
+        if (method === 'eth_getLogs') {
+          const { fromBlock, toBlock } = params[0];
+          return logs.filter((l) => BigInt(l.blockNumber) >= BigInt(fromBlock) && BigInt(l.blockNumber) <= BigInt(toBlock));
+        }
+        throw new Error(`unexpected ${method}`);
+      };
+      let now = 1_000;
+      const searchWith = (transport, extra = {}) =>
+        createPaymentSearch({ transport, lifetimeSeconds: 30, clock: () => now, marginSeconds: 10, intervalMs: 10_000, sleep: async () => { now += 10; }, ...extra });
+      const look = (search, extra = {}) => search.search({ token, payer, payee, amount: 250_000n, fromBlock: 101n, deadline: now + 40, exclude: new Set(), ...extra });
+
+      // A node that ignores the filter: every log that differs in one respect is passed over.
+      const decoys = [
+        good(1, 105, { data: amountWord(250_001n) }),
+        good(2, 105, { topics: [TRANSFER, topic(payer), topic(other)] }),
+        good(3, 105, { topics: [TRANSFER, topic(other), topic(payee)] }),
+        good(4, 105, { address: labelAddress('check: another token') }),
+        good(5, 105, { topics: ['0x' + '1'.repeat(64), topic(payer), topic(payee)] }),
+        good(6, 100),
+        good(7, 105, { removed: true }),
+        good(8, 105, { transactionHash: '0x1234' }),
+        good(9, 105, { topics: [TRANSFER, topic(payer), topic(payee), topic(other)] }),
+        good(10, 105),
+      ];
+      const ignoring = (logs) => async (method, params) => {
+        if (method === 'eth_blockNumber') return '0x6e';
+        if (method === 'eth_getLogs') return logs;
+        throw new Error(`unexpected ${method}`);
+      };
+      now = 1_000;
+      let found = await look(searchWith(ignoring(decoys)), { exclude: new Set([hashOf(10)]) });
+      check(
+        'a node that ignores the filter cannot make another transfer pass: another amount, payee, payer, token or event, a block before the request, a removed log, a bad hash, a fourth topic and a transaction already handed in are all passed over',
+        found.ended === 'not found' && found.lookups >= 2,
+        js(found),
+      );
+      now = 1_000;
+      found = await look(searchWith(ignoring(decoys)));
+      check('  the one log with every term the same is found', found.ended === 'found' && found.transaction === hashOf(10) && found.block === 105n, js(found));
+
+      // The ranges asked for: [fromBlock, newest] in pieces of blocksPerQuery.
+      const calls = [];
+      now = 1_000;
+      found = await look(searchWith(nodeWith([good(11, 125)], { newest: 125n, calls }), { blocksPerQuery: 10 }));
+      const ranges = calls.filter(([m]) => m === 'eth_getLogs').map(([, p]) => `${BigInt(p[0].fromBlock)}-${BigInt(p[0].toBlock)}`);
+      check(
+        '  it reads [the block after the request, the newest] in ranges of blocksPerQuery, with the token and the three topics in the filter',
+        found.ended === 'found' &&
+          same(ranges, ['101-110', '111-120', '121-125']) &&
+          calls.filter(([m]) => m === 'eth_getLogs').every(([, p]) => p[0].address === token && same(p[0].topics, [TRANSFER, topic(payer), topic(payee)])),
+        ranges.join(', '),
+      );
+
+      // A node that is behind at first: found at a later lookup.
+      let behind = 2;
+      now = 1_000;
+      found = await look(
+        searchWith(async (method, params) => {
+          if (method === 'eth_blockNumber') return behind-- > 0 ? '0x64' : '0x6e';
+          return nodeWith([good(12, 108)])(method, params);
+        }),
+      );
+      check('  a node that is behind at first: the payment is found at a later lookup', found.ended === 'found' && found.lookups === 3, js(found));
+
+      // An absurd newest block: refused, not thousands of requests.
+      now = 1_000;
+      const many = [];
+      found = await look(searchWith(nodeWith([], { newest: 10_000_000n, calls: many })));
+      check(
+        `  a node that reports far more new blocks than the search reads (${PAYMENT_SEARCH.maxBlocks}): every lookup fails with a sentence, and no eth_getLogs is sent`,
+        found.ended === 'node failed' && /more than the 300 this search reads/.test(found.lastFailure) && many.every(([m]) => m !== 'eth_getLogs'),
+        js(found),
+      );
+
+      // A clock that does not move: the number of lookups is still bounded.
+      const frozen = createPaymentSearch({ transport: nodeWith([]), lifetimeSeconds: 30, clock: () => 1_000, marginSeconds: 10, intervalMs: 10_000, sleep: async () => {} });
+      found = await frozen.search({ token, payer, payee, amount: 250_000n, fromBlock: 101n, deadline: 1_040, exclude: new Set() });
+      check(`  a clock that does not move cannot make it look for ever: at most ${frozen.maxLookups} lookups (the window at the interval, plus one)`, found.ended === 'not found' && found.lookups === frozen.maxLookups && frozen.maxLookups === 5, js(found));
+    }
+
+    // 7. The bounds, and the expiry the run gives a request.
+    check(
+      'the search\'s bounds: a lookup every 10 seconds, until 180 seconds after the request\'s expiry, at most 10 blocks per eth_getLogs and 300 blocks in all',
+      same({ ...PAYMENT_SEARCH }, { intervalMs: 10_000, marginSeconds: 180, blocksPerQuery: 10, maxBlocks: 300 }),
+    );
+    check(
+      "a request's expiry is 30 seconds after the run's own limit, never below the library's 300 seconds: 330 seconds for the 5 minutes a payment may take",
+      requestExpirySeconds(TIME_LIMITS.userRequestMs) === 330 && requestExpirySeconds(600) === LIBRARY_MIN_EXPIRY_SECONDS && requestExpirySeconds(400_000) === 430,
+    );
+    {
+      const real = createPaymentSearch({ transport: async () => '0x1', lifetimeSeconds: requestExpirySeconds(TIME_LIMITS.userRequestMs) });
+      check('  with the run\'s real limits a search makes at most 52 lookups (510 seconds at one every 10 seconds, plus the first)', real.maxLookups === 52, String(real.maxLookups));
+    }
+
+    // 8. The approval's answer lost, through the seam and the body.
+    {
+      const w = await world();
+      const { client } = clientFor(w, { answer: (m) => (m === 'eth_signTypedData_v4' ? { late: null } : undefined) });
+      const { outcome } = await connect(w, client);
+      const body = createAgentBody({ shopUrl: w.url, wallet: outcome.wallet, clock: w.clock, statusPolls: { attempts: 5, intervalMs: 0 } });
+      const run = await runAgent({ body, brain: createScriptedBrain({ itemId: 'squeaky-bone', path: 1 }), task: 'x' });
+      check(
+        "an approval signed on the phone whose answer never arrives: the order stops with what is true (an approval signed later is not used and moves no money), not with \"did not sign\"",
+        /^Stopped at ask_wallet_to_approve: No answer to the approval came from the wallet: The wallet did not answer eth_signTypedData_v4 within \d+ seconds?\. The request may still be showing on the phone: decline it there\. The program does not send it again\. An approval signed on the phone after this is not used: the program hands nothing more to the shop for this order, and an approval moves no money\.$/.test(
+          run.message,
+        ) &&
+          client.countOf('wallet_sendCalls') === 0,
+        run.message,
+      );
+      await outcome.wallet.end();
+    }
+
+    // 9. lostPaymentLine for an order that did not complete although the payment was found.
+    check(
+      'a found payment whose order did not complete: the [run] line quotes the shop\'s reason and says the payment was made all the same',
+      lostPaymentLine({ ended: 'found', lostShort: 'X', transaction: '0xab', block: 7n, orderId: 'ord_0001' }, 'stopped', { state: 'refused', reason: 'the order expired' }) ===
+        '  [run] X; the program found the payment on the network (transaction 0xab, block 7), but order ord_0001 did not complete (the shop\'s reason, quoted: "the order expired"). The payment was made all the same: it is on the network.',
+    );
+    check('  and no [run] line when no search was made', lostPaymentLine(null, 'stopped', null) === null);
+  }
+
+  // -------------------------------------------------------------------------
   section('No settlement can be submitted with the real wallet');
   {
     let fetches = 0;
@@ -1033,7 +1458,10 @@ try {
       }
       check(`the shop's node connection refuses ${method} without sending anything`, message === `The shop's node connection is read-only and does not send ${method}; nothing was sent to node.stand-in.invalid.` && fetches === 0, message);
     }
-    check('it sends only read methods', same(READ_METHODS, ['eth_chainId', 'eth_blockNumber', 'eth_call', 'eth_getCode', 'eth_getTransactionReceipt', 'eth_simulateV1']));
+    check(
+      'it sends only read methods (eth_getLogs since slice p32-7e, for the search for a payment whose answer was lost)',
+      same(READ_METHODS, ['eth_chainId', 'eth_blockNumber', 'eth_call', 'eth_getCode', 'eth_getTransactionReceipt', 'eth_simulateV1', 'eth_getLogs']),
+    );
     const noSettlement = createNoSettlement({ address: STAND_IN_PAYEE });
     let thrown = null;
     try {

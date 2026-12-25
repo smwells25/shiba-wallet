@@ -20,7 +20,8 @@ import { createNoSettlement, NOT_SUBMITTED_SENTENCE } from './shop/no-settlement
 import { formatUnits } from './shop/catalogue.mjs';
 import { createAgentBody } from './agent/body.mjs';
 import { refusalForBrain, runAgent } from './agent/loop.mjs';
-import { PAYER_KINDS, STATUS_POLLS, TIME_LIMITS, connectWalletConnectWallet } from './agent/walletconnect-wallet.mjs';
+import { PAYER_KINDS, STATUS_POLLS, TIME_LIMITS, connectWalletConnectWallet, requestExpirySeconds } from './agent/walletconnect-wallet.mjs';
+import { PAYMENT_SEARCH, createPaymentSearch } from './agent/payment-search.mjs';
 import { SETTLEMENT_WAIT, X402_TIME_LIMIT } from './agent/walletconnect-options.mjs';
 import { addUsage, noUsage, orderSummaryLines, usageText } from './task.mjs';
 import { formatRfc3339Utc } from './engine.mjs';
@@ -29,12 +30,54 @@ import { formatRfc3339Utc } from './engine.mjs';
 export const HAND_IN_WAIT = Object.freeze({ attempts: 10, intervalMs: 3000 });
 
 /**
- * A run with --settle: how long the run keeps looking for Path 2's settlement
- * transaction by its hash after Scout has stopped (its bounds and their
- * reasons: agent/walletconnect-options.mjs, where run.mjs reads them for its
- * banner without loading this file).
+ * The bounds of the search for a Path 1 payment whose answer from the wallet
+ * was lost (phase 32, slice p32-7e; agent/payment-search.mjs, where they and
+ * their reasons are).
  */
-export { SETTLEMENT_WAIT };
+export { PAYMENT_SEARCH };
+
+/**
+ * The closing line of a Path 1 purchase whose payment answer was lost (phase
+ * 32, slice p32-7e), from the body's record of its search (body.mjs,
+ * findLostPayment) and how the order ended. Answers null when no payment
+ * answer was lost. The three endings the slice was asked for read:
+ *  - found and handed in: "... found the payment on the network (transaction
+ *    <hash>, block <n>), handed it in, and the shop completed order <id> with
+ *    a receipt." or, when the shop did not complete it, the shop's reason,
+ *    quoted;
+ *  - no payment found: the body's headline ("..., and no matching payment
+ *    was found on the network by <time> (<n> lookup(s)).") and what to look
+ *    for;
+ *  - the node could not be asked: the body's headline ("..., and the node
+ *    could not be asked whether the payment was made: ...") and what to look
+ *    for.
+ * The other endings (several matches, an interruption, no node) read the
+ * same way, with their own headline.
+ *
+ * @param {object | null} search an entry of body.paymentSearches
+ * @param {string} result the purchase's result in the run ("completed", "stopped", ...)
+ * @param {{ state?: string, reason?: string | null } | null} shopOrder the shop's record of the order
+ */
+export function lostPaymentLine(search, result, shopOrder) {
+  if (!search) return null;
+  if (search.ended === 'found' && result === 'completed') {
+    return (
+      `  [run] ${search.lostShort}, but the program found the payment on the network (transaction ${search.transaction}, block ${search.block}), ` +
+      `handed it in, and the shop completed order ${search.orderId} with a receipt.`
+    );
+  }
+  if (search.ended === 'found') {
+    const why = shopOrder?.reason ? `the shop's reason, quoted: ${JSON.stringify(shopOrder.reason)}` : `the shop's order is ${JSON.stringify(shopOrder?.state ?? 'not known to the run')}`;
+    return (
+      `  [run] ${search.lostShort}; the program found the payment on the network (transaction ${search.transaction}, block ${search.block}), ` +
+      `but order ${search.orderId} did not complete (${why}). The payment was made all the same: it is on the network.`
+    );
+  }
+  return (
+    `  [run] ${search.headline} ${search.howToCheck} Nothing more is asked of the wallet, and this run's shop stops when the run ends, ` +
+    `so a payment included after that cannot complete order ${search.orderId}.`
+  );
+}
 
 /** Waits `ms`, or less when the signal is aborted. */
 function pause(ms, signal) {
@@ -264,6 +307,9 @@ export function phoneHint(method, pathNumber, settles = false, payer = 'smart') 
  *   unless a check passes a shorter one
  * @param {{ attempts: number, intervalMs: number } | null} [options.shopReceiptWait] the shop's own wait for a
  *   settlement to be included (shop.mjs, receiptWait); the shop's default unless a check passes a shorter one
+ * @param {object} [options.paymentSearchOptions] the bounds of the search for a Path 1 payment whose answer was lost
+ *   (PAYMENT_SEARCH; the checks pass shorter ones and a sleep that moves their clock); the search reads the node of
+ *   `node`, and the request's lifetime is requestExpirySeconds(limits.userRequestMs)
  * @param {object | null} [options.outsideShop] (phase 32, slice p32-5d) a shop that is NOT this run's own: Scout
  *   buys from the shop at outsideShop.listen()'s URL instead of the demonstration's shop, which is then not made
  *   (scripts/prototypes/personal-agent/x402-reference/outside-shop.mjs makes one for x402's reference server). It
@@ -406,6 +452,7 @@ export async function runWithWalletConnect({
   shopReceiptWait = null,
   payer = 'smart',
   outsideShop = null,
+  paymentSearchOptions = PAYMENT_SEARCH,
 }) {
   if (!PAYER_KINDS.includes(payer)) throw new Error(`The payer is the smart or the regular account, not ${JSON.stringify(payer)}.`);
   if (outsideShop !== null) {
@@ -562,6 +609,19 @@ export async function runWithWalletConnect({
         statusPolls,
         handInWait,
         onEvent: ({ text }) => print(`      [body] ${text}`),
+        // Path 1 pays with wallet_sendCalls; when its answer is lost, the body
+        // looks for the payment through the run's read-only node (slice p32-7e).
+        ...(pathNumber === 1
+          ? {
+              paymentSearch: createPaymentSearch({
+                transport: node.transport,
+                lifetimeSeconds: requestExpirySeconds(limits.userRequestMs),
+                clock,
+                signal,
+                ...paymentSearchOptions,
+              }),
+            }
+          : {}),
       });
       const inner = makeBrain(pathNumber);
       const usageEntry = reportsUsage(inner) ? { brain: inner, path: pathNumber, printed: false } : null;
@@ -606,7 +666,8 @@ export async function runWithWalletConnect({
       else if (!settles && pathNumber === 2 && signedAuthorisation && shopOrder?.state === 'refused' && String(shopOrder.reason).includes(NOT_SUBMITTED_SENTENCE)) result = 'signed, not settled';
       else if (waited && (shopOrder?.state === 'paid' || shopOrder?.state === 'receipt issued')) result = 'paid after Scout stopped';
       else result = 'stopped';
-      outcomes.push({ path: pathNumber, result, order: order ?? null, message: outcome.message, history: outcome.history, settlementWait: waited });
+      const lostSearch = order ? (body.paymentSearches.find((entry) => entry.orderId === order) ?? null) : null;
+      outcomes.push({ path: pathNumber, result, order: order ?? null, message: outcome.message, history: outcome.history, settlementWait: waited, paymentSearch: lostSearch });
       if (result === 'completed') {
         const receipt = outcome.history.find((h) => h.tool === 'read_receipt').outcome.result.receipt;
         print(`Path ${pathNumber} completed: ${receipt.quantity} x ${receipt.item} for ${receipt.amount_text}, paid in transaction ${receipt.transaction}.`);
@@ -619,6 +680,8 @@ export async function runWithWalletConnect({
         code = 1;
         print(`Path ${pathNumber} did not complete.`);
       }
+      const lostLine = lostPaymentLine(lostSearch, result, shopOrder);
+      if (lostLine) print(lostLine);
     }
     if (walletTrial) {
       // The "after" cases ask once more after the purchase; then the trial's verdict decides the exit code.

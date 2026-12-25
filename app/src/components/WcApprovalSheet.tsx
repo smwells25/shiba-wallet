@@ -105,6 +105,7 @@ import {
   WC_SENT_PENDING_LINE,
   WC_SENT_REVERTED_LINE,
   WC_SENT_TIMEOUT_LINE,
+  WC_UNKNOWN_DAPP_NAME,
   type WcSentResult,
 } from '../wallet/wc-sent';
 import { passkeyRecordForAccount } from '../wallet/passkeys';
@@ -796,7 +797,7 @@ export function WcSentView({ result, onDone }: { result: WcSentResult; onDone: (
       <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
         <ScrollView key={result.key} contentContainerStyle={styles.content} {...NOTE_VIEW_SCROLL_PROPS}>
           <Text accessibilityRole="header" style={[styles.modalTitle, { color: result.outcomeUnknown ? theme.warningText : theme.success }]}>{result.title}</Text>
-          <Text style={[styles.hint, { color: theme.textMuted }]}>{t('wc.sent.for', { name: result.dappName })}</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}>{result.dappName === WC_UNKNOWN_DAPP_NAME ? t('wc.sent.forUnknown') : t('wc.sent.for', { name: result.dappName })}</Text>
           {result.detail ? <Text style={[styles.hint, { color: theme.text }]}>{result.detail}</Text> : null}
           {result.txid ? (
             <>

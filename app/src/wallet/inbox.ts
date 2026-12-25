@@ -45,6 +45,7 @@ import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 // Explicit .ts extensions: loaded by the check scripts under Node's type stripping.
 import { STRIPPED_NAME_CHARS } from './names.ts';
 import { t, type StringId } from '../i18n/index.ts';
+import { WC_SENT_FOR_UNKNOWN_INBOX, WC_UNKNOWN_DAPP_NAME } from './wc-sent.ts';
 import {
   AsyncStorage,
   STORE_KEYS,
@@ -639,7 +640,7 @@ export function wcSentInboxEvent(
     via: 'in-app',
     at: nowMs,
     title: result.title,
-    text: `Sent for ${result.dappName}.${result.detail ? ` ${result.detail}` : ''}`,
+    text: `${result.dappName === WC_UNKNOWN_DAPP_NAME ? WC_SENT_FOR_UNKNOWN_INBOX : `Sent for ${result.dappName}.`}${result.detail ? ` ${result.detail}` : ''}`,
   };
 }
 

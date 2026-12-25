@@ -1851,6 +1851,34 @@ console.log('check-wc: the sent view after a dApp transaction, batch or browser 
   check('provider: the "Transaction sent", "Batch sent to the bundler", "… dApp not notified" and "Submitted, not yet included" alerts are gone', alertsGone(provider));
   check('the sent view renders the note field and the receipt lines', /<TransactionNoteField\s+key=\{result\.key\}/.test(sheetSrc) &&
     sheetSrc.includes('{WC_SENT_PENDING_LINE}') && sheetSrc.includes('{WC_SENT_TIMEOUT_LINE}') && sheetSrc.includes('<WarningBox>{WC_SENT_REVERTED_LINE}</WarningBox>'));
+  /** The controller's name for a topic it does not know is the sent view's fallback constant. */
+  const realControllerFallback = () => {
+    const controllerSrc = readFileSync(new URL('../src/wallet/wc-controller.ts', import.meta.url), 'utf8');
+    return controllerSrc.includes('return this.sessions.find((s) => s.topic === topic)?.name ?? WC_UNKNOWN_DAPP_NAME;');
+  };
+  // Phase 32, slice p32-7e (pass p32-7d's finding 2, "Sent for A dApp."):
+  // each send path reads the dApp's name before it sends, because the dApp
+  // may end its connection while the send and the wait run, and the name is
+  // then no longer in the controller's list of sessions.
+  const nameBeforeSendOk = (src) =>
+    [
+      ['const batchDapp = controller.dappName(item.event.topic);', 'const batchSent = await sentOrOpen('],
+      ['const txDapp = controller.dappName(item.event.topic);', 'const txSent = await sentOrOpen('],
+      ['const eoaDapp = controller.dappName(item.event.topic);', 'const eoaSent = await sentOrOpen('],
+    ].every(([name, send]) => src.split(name).length === 2 && src.indexOf(name) >= 0 && src.indexOf(name) < src.indexOf(send) && src.indexOf(send) - src.indexOf(name) < 1500);
+  check('provider: the batch, smart-account and regular-account paths each read the dApp\'s name before sending (slice p32-7e)', nameBeforeSendOk(provider));
+  {
+    const moved = provider
+      .replace('        const txDapp = controller.dappName(item.event.topic);\n', '')
+      .replace('        if (!txHash) {\n          await respondRejected(', '        const txDapp = controller.dappName(item.event.topic);\n        if (!txHash) {\n          await respondRejected(');
+    check('mutant caught: the smart-account transaction path reading the name after the send again', moved !== provider && !nameBeforeSendOk(moved));
+  }
+  check(
+    'the sent view says "a dApp whose name is not known" for the app\'s fallback name, and keeps any other name as the dApp gives it (the inbox line: check-inbox.mjs)',
+    sheetSrc.includes("{result.dappName === WC_UNKNOWN_DAPP_NAME ? t('wc.sent.forUnknown') : t('wc.sent.for', { name: result.dappName })}") &&
+      sheetSrc.includes('  WC_UNKNOWN_DAPP_NAME,\n') &&
+      realControllerFallback(),
+  );
   // Source mutants of the provider.
   check('mutant caught: the old success alert restored', !alertsGone(provider.replace("        const includedTx = txHash;", "        Alert.alert('Transaction sent', txHash);\n        const includedTx = txHash;")));
   check('mutant caught: the EOA path showing the view before answering the dApp',

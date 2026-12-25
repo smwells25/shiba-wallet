@@ -105,6 +105,18 @@
 // time limit, a dropped connection, a session the wallet ended, an answer of
 // the wrong shape) ends with one plain sentence, because sending it again
 // could show the user a second card.
+//
+// What such a refusal says about the request (phase 32, slice p32-7e, from
+// pass p32-7d's finding 1). A request that was handed to the library and
+// ended without the wallet's answer may still be acted on by the phone: it
+// lives on the wallet's side until its expiry (requestExpirySeconds below),
+// and a payment approved before then is still sent. Such a refusal carries
+// `unanswered: true` (and `interrupted: true` when the run was interrupted),
+// and one that ends with an answer the program cannot use carries
+// `unusable: true`, so that the body can say that the wallet may still have
+// acted, in place of saying that it did not, and look for a payment on the
+// chain (agent/payment-search.mjs). A refusal the wallet itself gave (its
+// JSON-RPC error) and a request that was never handed over carry neither.
 
 /** Ethereum Sepolia, the only chain this demonstration uses (CAIP-2). */
 export const SEPOLIA = 'eip155:11155111';
@@ -246,6 +258,44 @@ export const TIME_LIMITS = Object.freeze({
 /** The library's lower bound for a request's expiry, in seconds (SESSION_REQUEST_EXPIRY_BOUNDARIES.min). */
 export const LIBRARY_MIN_EXPIRY_SECONDS = 300;
 
+/**
+ * The expiry this program gives a request whose own time limit is `limitMs`,
+ * in seconds: 30 seconds after the limit, and never below the library's lower
+ * bound. Read in WalletConnect's sign client, version 2.25.0, as installed
+ * for the app (the TypeScript source carried in the sign client package's
+ * dist/index.cjs.map under app/node_modules; this file does not name the
+ * package itself, see walletconnect-client.mjs):
+ *  - src/constants/engine.ts, line 67: a request's default lifetime is
+ *    FIVE_MINUTES * 3 (900 seconds), used when no expiry is given (engine.ts,
+ *    request, line 709); this program always gives one;
+ *  - src/constants/engine.ts, lines 138 to 141: SESSION_REQUEST_EXPIRY_BOUNDARIES,
+ *    300 seconds to seven days, checked by validateRequestExpiry
+ *    (engine.ts, lines 3219 to 3226), which isValidRequest calls;
+ *  - src/controllers/engine.ts, lines 717 to 720: the connecting app's own
+ *    wait for the answer is a delayed promise of exactly that expiry, which
+ *    rejects with "Request expired. Please try again." (utils src/misc.ts,
+ *    createDelayedPromise, lines 308 to 331);
+ *  - src/controllers/engine.ts, lines 739 and 761: the request carries
+ *    `expiryTimestamp`, its moment of expiry; on the wallet's side the
+ *    library sets its expirer to that moment (setPendingSessionRequest, lines
+ *    1670 to 1676) and, when it passes (the expirer's handler, lines 2773
+ *    to 2776), deletes the pending request and emits
+ *    session_request_expire (deletePendingSessionRequest, lines 1617 to
+ *    1632), on which the app drops the request from its queue
+ *    (app/src/wallet/wc-controller.ts, onRequestExpire and dropExpired).
+ * So the phone can show a request until this expiry, 30 seconds after the
+ * program has stopped waiting, and the app carries on with a request the
+ * user has approved whether or not the program still waits for it (in pass
+ * p32-7d a payment approved 77 seconds before the program's limit was sent
+ * and included, and its answer came too late). The program's own limit is
+ * kept below this expiry, so that its plain sentence, not the library's,
+ * ends the wait; the body instead looks for a payment whose answer did not
+ * arrive (agent/payment-search.mjs) until this expiry plus a margin.
+ */
+export function requestExpirySeconds(limitMs) {
+  return Math.max(LIBRARY_MIN_EXPIRY_SECONDS, Math.ceil(limitMs / 1000) + 30);
+}
+
 /** How the body waits for a payment to be included (wallet_getCallsStatus every 3 seconds, at most 60 times). */
 export const STATUS_POLLS = Object.freeze({ attempts: 60, intervalMs: 3000 });
 
@@ -350,9 +400,12 @@ function minutesOrSeconds(ms) {
   return s >= 120 && s % 60 === 0 ? `${s / 60} minutes` : `${s} seconds`;
 }
 
-function refusal(code, message) {
-  return { ok: false, code, message };
+function refusal(code, message, flags = {}) {
+  return { ok: false, code, message, ...flags };
 }
+
+/** The flag of a request that was handed over and ended without the wallet's answer. */
+const UNANSWERED = Object.freeze({ unanswered: true });
 
 /** Checks the shape of a wallet's result for one method; answers null when it is usable, or what is wrong. */
 export function resultProblem(method, result) {
@@ -518,7 +571,7 @@ export async function connectWalletConnectWallet({
 
   function endWith(sentence) {
     if (!ended) ended = sentence;
-    settleAll(refusal(null, sentence));
+    settleAll(refusal(null, sentence, UNANSWERED));
   }
 
   function goneWith(sentence) {
@@ -547,7 +600,7 @@ export async function connectWalletConnectWallet({
     relayDown = { fatal: false, graceTimer: null };
     say("The connection to WalletConnect's relay dropped; the library is reconnecting.");
     relayDown.graceTimer = timers.setTimeout(() => {
-      if (relayDown) settleAll(refusal(null, droppedSentence()));
+      if (relayDown) settleAll(refusal(null, droppedSentence(), UNANSWERED));
     }, limits.reconnectGraceMs);
   });
   listen(client.core.relayer, 'relayer_connect', () => {
@@ -575,7 +628,7 @@ export async function connectWalletConnectWallet({
   // An interruption ends every waiting request at once; the session itself is
   // ended by the caller (wallet.end), which still can.
   if (signal) {
-    const onInterrupt = () => settleAll(refusal(null, interruptedSentence));
+    const onInterrupt = () => settleAll(refusal(null, interruptedSentence, { unanswered: true, interrupted: true }));
     signal.addEventListener('abort', onInterrupt, { once: true });
     listeners.push(() => signal.removeEventListener('abort', onInterrupt));
   }
@@ -656,12 +709,13 @@ export async function connectWalletConnectWallet({
             USER_METHODS.has(method)
               ? `The wallet did not answer ${method} within ${minutesOrSeconds(limit)}. The request may still be showing on the phone: decline it there. The program does not send it again.`
               : `The wallet did not answer ${method} within ${minutesOrSeconds(limit)}. The program does not ask again.`,
+            UNANSWERED,
           ),
         );
       }, limit);
       // The library's own expiry for the request is set a little after this
       // program's limit, so that the plain sentence below is what ends it.
-      const expiry = Math.max(LIBRARY_MIN_EXPIRY_SECONDS, Math.ceil(limit / 1000) + 30);
+      const expiry = requestExpirySeconds(limit);
       sent.push({ method, chainId });
       let answer;
       try {
@@ -673,19 +727,19 @@ export async function connectWalletConnectWallet({
       Promise.resolve(answer).then(
         (result) => {
           const problem = resultProblem(method, result);
-          entry.finish(problem ? refusal(null, `The wallet answered ${method} with something the program cannot use: ${problem}.`) : { ok: true, result });
+          entry.finish(problem ? refusal(null, `The wallet answered ${method} with something the program cannot use: ${problem}.`, { unusable: true }) : { ok: true, result });
         },
         (error) => {
           if (isWalletError(error)) {
             if (error.code === USER_DISCONNECTED_CODE) {
               goneWith(endedByWalletSentence);
-              entry.finish(refusal(null, endedByWalletSentence));
+              entry.finish(refusal(null, endedByWalletSentence, UNANSWERED));
               return;
             }
             entry.finish(refusal(error.code, error.message.trim() || `The wallet refused without giving a reason (code ${error.code}).`));
             return;
           }
-          entry.finish(refusal(null, `The program got no answer to ${method} through WalletConnect's relay: ${error?.message ?? String(error)}`));
+          entry.finish(refusal(null, `The program got no answer to ${method} through WalletConnect's relay: ${error?.message ?? String(error)}`, UNANSWERED));
         },
       );
     });

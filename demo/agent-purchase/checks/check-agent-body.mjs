@@ -19,6 +19,11 @@
 //    calls the program "Scout". A hand_in the shop could not take yet names
 //    hand_in as its next step at most HAND_IN_AGAIN_LIMIT times, and the body
 //    still carries out a further hand_in (the limit is guidance only).
+//  - An answer from the wallet that did not arrive, or could not be used, is
+//    not said to be a refusal (phase 32, slice p32-7e): the approval's and
+//    Path 2's authorisation's sentences say that one signed later is not
+//    used, and a Path 1 payment's sentence says what to look for on the
+//    network (the search itself is checked in check-agent-walletconnect.mjs).
 //  - What the body sends the wallet passes the app's own WalletConnect
 //    request parser unchanged (parseWcRequest in
 //    app/src/wallet/walletconnect.ts, for a Kernel v3.3 smart-account
@@ -33,6 +38,7 @@ import { fileURLToPath } from 'node:url';
 import { HAND_IN_AGAIN_LIMIT, PURCHASE_COMPLETE, PURCHASE_ENDED, SHOP_WORDS_MAX_CHARACTERS, createAgentBody, handInRefusalReason, shopWords } from '../agent/body.mjs';
 import { createScriptedBrain } from '../agent/brains/scripted.mjs';
 import { runAgent } from '../agent/loop.mjs';
+import { createPaymentSearch } from '../agent/payment-search.mjs';
 import { TOOL_DEFINITIONS, inputProblem, toolDefinition } from '../agent/tools.mjs';
 import { readWalletAnswer } from '../agent/wallet-seam.mjs';
 import { decodeX402Header, encodeX402Header, toHex, X402_PAYMENT_REQUIRED_HEADER, X402_PAYMENT_RESPONSE_HEADER } from '../engine.mjs';
@@ -319,6 +325,21 @@ try {
     const SEP = 'eip155:11155111';
     const notYetReason = `The shop cannot see that transaction yet. ${HOSTILE}`;
 
+    const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    /** A payment search whose node answers nothing (phase 32, slice p32-7e). */
+    const failingSearch = () =>
+      createPaymentSearch({
+        transport: async () => {
+          throw new Error(HOSTILE);
+        },
+        lifetimeSeconds: 330,
+      });
+    /** The words of a lost answer when the body has no node to look with (phase 32, slice p32-7e). */
+    const lostWithoutNode = (lost, detail = 'This program has no node to look for the payment with.') =>
+      new RegExp(
+        `^${escapeRegExp(`${lost} ${detail} A payment approved on the phone may still be included: look on Ethereum Sepolia (or in the phone's activity) for a transfer of exactly 0.25 test USDC of the token `)}` +
+          `0x[0-9a-fA-F]{40}${escapeRegExp(' from ')}0x[0-9a-fA-F]{40}${escapeRegExp(' to ')}0x[0-9a-fA-F]{40}${escapeRegExp('. The program asks nothing more of the wallet and hands no payment in for order ord_0001.')}$`,
+      );
     // [marker in body.mjs, what, outcome, exact words or a RegExp, next_step (undefined: none)]
     const cases = [
       ['The wallet has no account on', 'the wallet has no account on the chain', () => play(P1.slice(0, 3), { wallet: walletWith({}, async () => []) }), `The wallet has no account on ${SEP} in this session.`, PURCHASE_ENDED],
@@ -348,12 +369,27 @@ try {
       ['which this run already has.', 'path 2: the shop answers with an order id this run already has', () => play([cat, start(2), start(2)], { change: p2Offer(() => {}, (b) => (b.order_id = 'ord_0001')) }), 'The shop answered with order ord_0001, which this run already has.', PURCHASE_ENDED],
       ['which has no separate approval', 'path 2: ask_wallet_to_approve', () => play([cat, start(2), on('ask_wallet_to_approve')]), 'Order ord_0001 is on path 2 (x402), which has no separate approval; the next step is ask_wallet_to_pay.', 'ask_wallet_to_pay'],
       ['The wallet did not sign the approval', 'path 1: the user declines the approval', () => play(P1.slice(0, 3), { worldOptions: { walletBehaviour: { refuse: { eth_signTypedData_v4: true } } } }), 'The wallet did not sign the approval: The user declined to sign.', PURCHASE_ENDED],
-      ['The wallet did not pay', 'path 1: the user declines the payment', () => play(P1.slice(0, 5), { worldOptions: { walletBehaviour: { refuse: { wallet_sendCalls: true } } } }), 'The wallet did not pay: The user declined the payment.', PURCHASE_ENDED],
-      ['The wallet did not pay', '  path 2: the user declines the authorisation', () => play(P2.slice(0, 3), { worldOptions: { walletBehaviour: { refuse: { eth_signTypedData_v4: true } } } }), 'The wallet did not pay: The user declined to sign.', PURCHASE_ENDED],
-      ['gave no batch id', 'path 1: the wallet gives no batch id', () => play(P1.slice(0, 5), { wallet: walletWith({ wallet_sendCalls: async () => ({ ok: true, result: {} }) }) }), 'The wallet accepted the payment but gave no batch id to follow it by.', PURCHASE_ENDED],
-      ['could not say what became of the payment', 'path 1: the wallet cannot report the payment', () => play(P1.slice(0, 5), { wallet: walletWith({ wallet_getCallsStatus: async () => ({ ok: false, code: 5730, message: HOSTILE }) }) }), `The wallet could not say what became of the payment: ${HOSTILE}`, PURCHASE_ENDED],
-      ['was not included while the program waited', 'path 1: the payment is not included in time', () => play(P1.slice(0, 5), { wallet: walletWith({ wallet_getCallsStatus: async () => ({ ok: true, result: { status: 100 } }) }) }), 'The payment was not included while the program waited for it.', PURCHASE_ENDED],
-      ['without its transaction', 'path 1: the payment is reported without its transaction', () => play(P1.slice(0, 5), { wallet: walletWith({ wallet_getCallsStatus: async () => ({ ok: true, result: { status: 200, receipts: [] } }) }) }), 'The wallet reported the payment without its transaction.', PURCHASE_ENDED],
+      ['!answer.unusable) stop(order, `The wallet did not pay', 'path 1: the user declines the payment', () => play(P1.slice(0, 5), { worldOptions: { walletBehaviour: { refuse: { wallet_sendCalls: true } } } }), 'The wallet did not pay: The user declined the payment.', PURCHASE_ENDED],
+      // The region of Path 2's refusal ends with its success sentence, which
+      // is the marker that is found there once.
+      ['The user signed an authorisation to pay', '  path 2: the user declines the authorisation', () => play(P2.slice(0, 3), { worldOptions: { walletBehaviour: { refuse: { eth_signTypedData_v4: true } } } }), 'The wallet did not pay: The user declined to sign.', PURCHASE_ENDED],
+      // Phase 32, slice p32-7e: an answer that did not arrive, or could not be
+      // used, is not said to be a refusal (pass p32-7d's finding 1).
+      ['No answer to the approval came from the wallet', 'path 1: no answer to the approval arrives', () => play(P1.slice(0, 3), { wallet: walletWith({ eth_signTypedData_v4: async () => ({ ok: false, code: 5000, message: HOSTILE, unanswered: true }) }) }), `No answer to the approval came from the wallet: ${HOSTILE} An approval signed on the phone after this is not used: the program hands nothing more to the shop for this order, and an approval moves no money.`, PURCHASE_ENDED],
+      ['The program has no approval from the wallet that it can use', "path 1: the wallet's answer to the approval cannot be used", () => play(P1.slice(0, 3), { wallet: walletWith({ eth_signTypedData_v4: async () => ({ ok: false, code: 5000, message: HOSTILE, unusable: true }) }) }), `The program has no approval from the wallet that it can use: ${HOSTILE}`, PURCHASE_ENDED],
+      ['No answer to the payment authorisation came', 'path 2: no answer to the authorisation arrives', () => play(P2.slice(0, 3), { wallet: walletWith({ eth_signTypedData_v4: async () => ({ ok: false, code: 5000, message: HOSTILE, unanswered: true }) }) }), `No answer to the payment authorisation came from the wallet: ${HOSTILE} An authorisation signed on the phone after this is not used: the program hands nothing to the shop for this order, so nothing is paid with it.`, PURCHASE_ENDED],
+      ['The program has no payment authorisation from the wallet that it can use', "path 2: the wallet's answer to the authorisation cannot be used", () => play(P2.slice(0, 3), { wallet: walletWith({ eth_signTypedData_v4: async () => ({ ok: false, code: 5000, message: HOSTILE, unusable: true }) }) }), `The program has no payment authorisation from the wallet that it can use: ${HOSTILE}`, PURCHASE_ENDED],
+      ['before asking the wallet to pay (', 'path 1: the node cannot tell its newest block before the payment is asked for', () => play(P1.slice(0, 5), { bodyOptions: { paymentSearch: failingSearch() } }), `The program could not ask the node for its newest block before asking the wallet to pay (${HOSTILE}), so it could not look for the payment if the wallet's answer were lost. Nothing was asked of the wallet, and nothing was paid.`, PURCHASE_ENDED],
+      // Without a node (the body's default), a lost answer ends with what to
+      // look for; the endings with a node are checked in
+      // check-agent-walletconnect.mjs.
+      ['this program has no node to look for the payment with', 'path 1: no answer to the payment request arrives, and the body has no node', () => play(P1.slice(0, 5), { wallet: walletWith({ wallet_sendCalls: async () => ({ ok: false, code: 5000, message: HOSTILE, unanswered: true }) }) }), lostWithoutNode(`No answer to the payment request came from the wallet: ${HOSTILE}`), PURCHASE_ENDED],
+      ["The program cannot use the wallet's answer to the payment request", "path 1: the wallet's answer to the payment request cannot be used, and the body has no node", () => play(P1.slice(0, 5), { wallet: walletWith({ wallet_sendCalls: async () => ({ ok: false, code: 5000, message: HOSTILE, unusable: true }) }) }), lostWithoutNode(`The program cannot use the wallet's answer to the payment request: ${HOSTILE}`), PURCHASE_ENDED],
+      ['run was interrupted, so the program did not look', 'path 1: the run is interrupted while the payment request waits', () => play(P1.slice(0, 5), { wallet: walletWith({ wallet_sendCalls: async () => ({ ok: false, code: 5000, message: HOSTILE, unanswered: true, interrupted: true }) }) }), lostWithoutNode(`No answer to the payment request came from the wallet: ${HOSTILE}`, 'The run was interrupted, so the program does not look for the payment.'), PURCHASE_ENDED],
+      ['gave no batch id', 'path 1: the wallet gives no batch id', () => play(P1.slice(0, 5), { wallet: walletWith({ wallet_sendCalls: async () => ({ ok: true, result: {} }) }) }), lostWithoutNode('The wallet accepted the payment but gave no batch id to follow it by.'), PURCHASE_ENDED],
+      ['but could not say what became of it', 'path 1: the wallet cannot report the payment', () => play(P1.slice(0, 5), { wallet: walletWith({ wallet_getCallsStatus: async () => ({ ok: false, code: 5730, message: HOSTILE }) }) }), new RegExp(`^${escapeRegExp(`The wallet accepted the payment (batch 0x`)}[0-9a-f]+${escapeRegExp(`), but could not say what became of it: ${HOSTILE} This program has no node`)}`), PURCHASE_ENDED],
+      ['was not included while the program waited', 'path 1: the payment is not included in time', () => play(P1.slice(0, 5), { wallet: walletWith({ wallet_getCallsStatus: async () => ({ ok: true, result: { status: 100 } }) }) }), /^The wallet accepted the payment \(batch 0x[0-9a-f]+\), but it was not included while the program waited for it\. This program has no node/, PURCHASE_ENDED],
+      ['without its transaction', 'path 1: the payment is reported without its transaction', () => play(P1.slice(0, 5), { wallet: walletWith({ wallet_getCallsStatus: async () => ({ ok: true, result: { status: 200, receipts: [] } }) }) }), /^The wallet reported the payment \(batch 0x[0-9a-f]+\) without its transaction\. This program has no node/, PURCHASE_ENDED],
       ['Call hand_in again in a little while.', 'path 1: the shop cannot take the payment yet (a hostile reason)', () => play(P1.slice(0, 6), { change: (u, i) => (isHandIn(u, i) && i.body?.includes('transaction') ? jsonResponse(409, { state: 'approved', reason: notYetReason }) : null) }), `The shop could not take it yet: ${notYetReason} Call hand_in again in a little while.`, 'hand_in'],
       ['hand_in has now been refused', `path 1: the shop cannot take it yet a ${HAND_IN_AGAIN_LIMIT + 1}th time`, () => play([...P1.slice(0, 6), ...Array.from({ length: HAND_IN_AGAIN_LIMIT }, () => on('hand_in'))], { change: (u, i) => (isHandIn(u, i) && i.body?.includes('transaction') ? jsonResponse(409, { state: 'approved', reason: notYetReason }) : null) }), `The shop could not take it yet: ${notYetReason} hand_in has now been refused ${HAND_IN_AGAIN_LIMIT + 1} times for this reason, so the program stops here; the order is still open at the shop.`, PURCHASE_ENDED],
       ['`The shop refused: ', 'the shop refuses a hand-in (a hostile reason)', () => play(P1.slice(0, 4), { change: (u, i) => (isHandIn(u, i) ? jsonResponse(422, { state: 'refused', reason: HOSTILE }) : null) }), `The shop refused: ${HOSTILE}`, PURCHASE_ENDED],
@@ -405,8 +441,8 @@ try {
       });
     });
     check(
-      `body.mjs refuses in ${starts.length} places (42 when this check was written, 44 since phase 32 slice p32-6c), and the cases below cover every one`,
-      starts.length === 44 && uncovered.length === 0 && markers.every((m) => code.split(m).length === 2),
+      `body.mjs refuses in ${starts.length} places (42 when this check was written, 44 since phase 32 slice p32-6c, 47 since slice p32-7e), and the cases below cover every one`,
+      starts.length === 47 && uncovered.length === 0 && markers.every((m) => code.split(m).length === 2),
       `${starts.length} places; uncovered: ${uncovered.map((at) => code.slice(at, code.indexOf('\n', at)).trim()).join(' | ')}; markers not found once: ${markers.filter((m) => code.split(m).length !== 2).join(' | ')}`,
     );
     const toolsCode = fs.readFileSync(fileURLToPath(new URL('../agent/tools.mjs', import.meta.url)), 'utf8');
@@ -433,7 +469,10 @@ try {
     );
     check(
       'a hostile shop\'s words shaped like a next step (a tool name, an instruction, a JSON fragment) never become a refusal\'s next_step',
-      seen.filter((o) => o.refusal.includes(HOSTILE)).length === 9 &&
+      // 9 such refusals before phase 32 slice p32-7e, which added 8 (the
+      // answers that did not arrive or could not be used, and the node's
+      // failure before the payment is asked for).
+      seen.filter((o) => o.refusal.includes(HOSTILE)).length === 17 &&
         seen.filter((o) => o.refusal.includes(HOSTILE)).every((o) => o.next_step === undefined || o.next_step === PURCHASE_ENDED || o.next_step === 'hand_in'),
     );
 
@@ -580,6 +619,87 @@ try {
     check('a wallet answer { ok: true, result } is read as a result', readWalletAnswer({ ok: true, result: '0x01' }).result === '0x01');
     check('a wallet refusal keeps its code and message', readWalletAnswer({ ok: false, code: 4001, message: 'no' }).message === 'no');
     check('anything else becomes a refusal that says it was unreadable', /cannot read/.test(readWalletAnswer({ result: '0x01' }).message) && readWalletAnswer(undefined).ok === false);
+    // Phase 32, slice p32-7e: the flags that tell a refusal from an answer
+    // that did not arrive or could not be used.
+    {
+      const flagged = readWalletAnswer({ ok: false, code: 5000, message: 'late', unanswered: true, interrupted: true, unusable: true, other: true });
+      check(
+        'a refusal keeps unanswered, interrupted and unusable when they are exactly true, and nothing else',
+        flagged.unanswered === true && flagged.interrupted === true && flagged.unusable === true && Object.keys(flagged).sort().join(',') === 'code,interrupted,message,ok,unanswered,unusable',
+        JSON.stringify(flagged),
+      );
+      const loose = readWalletAnswer({ ok: false, code: 4001, message: 'no', unanswered: 'yes', interrupted: 1, unusable: {} });
+      check('a flag that is not exactly true is dropped, so the refusal reads as the wallet declining', Object.keys(loose).sort().join(',') === 'code,message,ok', JSON.stringify(loose));
+    }
+    // Phase 32, slice p32-7e: what the body gives the search. Two orders in
+    // one body: the first is paid and accepted in the ordinary way, and the
+    // answer to the second's payment request does not arrive. The search for
+    // the second is told not to take the first's transaction, looks from the
+    // block after the one read just before the request, and is given a
+    // deadline of the request's lifetime plus the margin after the moment
+    // the wallet was asked. The search itself is a stand-in that records
+    // what it is given (the real one is checked in
+    // check-agent-walletconnect.mjs).
+    {
+      const w = await world();
+      const given = [];
+      let paymentRequests = 0;
+      const recordingSearch = {
+        lifetimeSeconds: 330,
+        marginSeconds: 180,
+        maxLookups: 1,
+        async startingBlock() {
+          return { ok: true, block: 700n };
+        },
+        async search(terms) {
+          given.push({ ...terms, exclude: [...terms.exclude] });
+          return { ended: 'not found', transaction: null, block: null, candidates: [], lookups: 1, failedLookups: 0, lastFailure: null, at: w.clock() };
+        },
+      };
+      const wallet = {
+        accounts: () => w.wallet.accounts(),
+        async request(request) {
+          if (request.method === 'wallet_sendCalls' && (paymentRequests += 1) === 2) return { ok: false, code: null, message: 'The answer did not arrive.', unanswered: true };
+          return w.wallet.request(request);
+        },
+      };
+      const body = bodyFor(w, { wallet, paymentSearch: recordingSearch });
+      const steps = (id) => ['ask_wallet_to_approve', 'hand_in', 'ask_wallet_to_pay', 'hand_in'].map((tool) => [tool, { order_id: id }]);
+      const outcomes = [];
+      for (const [tool, input] of [
+        ['look_at_catalogue', {}],
+        ['start_purchase', { item_id: 'squeaky-bone', quantity: 1, path: 1 }],
+        ...steps('ord_0001'),
+        ['read_receipt', { order_id: 'ord_0001' }],
+        ['start_purchase', { item_id: 'squeaky-bone', quantity: 1, path: 1 }],
+        ...steps('ord_0002').slice(0, 3),
+      ]) {
+        outcomes.push(await body.call(tool, input));
+      }
+      const firstTransaction = outcomes[6]?.result?.receipt?.transaction;
+      const last = outcomes[outcomes.length - 1];
+      const [account] = await w.wallet.accounts();
+      check(
+        'two orders in one body, the second payment answer lost: the first order completed without a search, and the second stops with what the search found',
+        outcomes.slice(0, 10).every((o) => o.ok === true) && typeof firstTransaction === 'string' && given.length === 1 && last.ok === false && /found no Transfer of exactly 0\.25 test USDC/.test(last.refusal),
+        JSON.stringify(outcomes.map((o) => o.refusal ?? o.ok)),
+      );
+      check(
+        "  the search is told not to take the first order's transaction (and nothing else)",
+        given.length === 1 && given[0].exclude.length === 1 && given[0].exclude[0] === firstTransaction.toLowerCase(),
+        JSON.stringify(given[0]?.exclude),
+      );
+      check(
+        '  it looks from the block after the one read before the request, for the exact amount, from the paying account',
+        given.length === 1 && given[0].fromBlock === 701n && given[0].amount === 250_000n && String(given[0].payer).toLowerCase() === String(account).split(':').pop().toLowerCase(),
+        `${given[0]?.fromBlock} ${given[0]?.amount} ${given[0]?.payer}`,
+      );
+      check(
+        "  its deadline is the request's lifetime plus the margin (330 + 180 seconds) after the wallet was asked",
+        given.length === 1 && given[0].deadline === w.clock() + 510,
+        `${given[0]?.deadline} against ${w.clock() + 510}`,
+      );
+    }
     let threw = false;
     try {
       createAgentBody({ shopUrl: 'http://127.0.0.1:1', wallet: { request() {} } });
