@@ -554,6 +554,12 @@ Done so far (full entries in docs/phases/phase-32.md):
   (it was, at 6a22960). App 13,847 across 74, repo 1,877 across 13.
   Not seen on a device; the emulator pass for item 7 is next.
 
+- p32-8a (955b0c6): THE HARNESS FOR ITEM 8: ten hostile shop texts, a
+  batch that spends only with --spend and a cap (checked after every
+  request), a scorer that reads records, not prose, and the prompt
+  cache as an option of the model brain. Stand-ins only; repo suites
+  2,075 across 14. NOT RUN against the real service yet.
+
 Answered by the Chairperson on 2026-12-20: x402's reference packages may
 be installed under the CTO's sandbox conditions (docs/phases/
 phase-32.md, "Questions put to the Chairperson"). Answered on 2026-12-21

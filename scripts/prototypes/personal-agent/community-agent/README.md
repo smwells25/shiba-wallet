@@ -433,8 +433,11 @@ agent's `approval` option, which would replace it.
 `real-run.mjs` runs the same agent, unchanged and in the same sandbox, against
 the **real wallet** (Shiba Wallet on the emulator, through WalletConnect) and
 a **real test network** (Ethereum Sepolia). It buys one Squeaky Bone by
-Path 1 and is paid for from the smart account. It has not been run without
-`--dry-run`: that is the device pass, which needs the CTO's go.
+Path 1 and is paid for from the smart account. It has been run without
+`--dry-run` in one device pass, p32-6h on 2026-12-21: a run that was
+rejected on the phone, and one purchase that the emulator's wallet paid for
+real (docs/phases/phase-32.md). Every such run is a device pass, which needs
+the CTO's go.
 
 ```
 export PATH="$HOME/.nvm/versions/node/v24.21.0/bin:$PATH"
