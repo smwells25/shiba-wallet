@@ -48,6 +48,36 @@
 // of version 1.23.0 (interfaces MessageCreateParamsBase, Message,
 // ThinkingConfigAdaptive, ToolChoiceAuto, OutputConfig, ToolResultBlockParam,
 // Usage, RefusalStopDetails and the type StopReason).
+//
+// The prompt cache (phase 32, slice p32-8a), an option that is OFF unless the
+// caller turns it on (createModelBrain's `promptCache`). Off, every request is
+// exactly what it was before the option existed: the same fields, in the same
+// order, with the system prompt as one string. On, the request carries two
+// more things and nothing else, the "robust combination for agent loops" of
+// the claude-api skill (shared/prompt-caching.md, "Automatic vs explicit
+// breakpoints"): one explicit breakpoint on the last block of the static
+// system prompt, and the top-level automatic breakpoint, which the service
+// places on the last cacheable block and moves forward as the conversation
+// grows. Read in the installed kit's type definitions,
+// node_modules/@anthropic-ai/sdk/resources/messages/messages.d.mts of version
+// 1.23.0:
+//  - MessageCreateParamsBase.cache_control?: CacheControlEphemeral | null,
+//    "Top-level cache control automatically applies a cache_control marker to
+//    the last cacheable block in the request" (lines 5879-5882);
+//  - MessageCreateParamsBase.system?: string | Array<TextBlockParam>
+//    (line 5956), so the same text may be sent as a list of one text block;
+//  - TextBlockParam { text: string; type: 'text'; cache_control?:
+//    CacheControlEphemeral | null, "Create a cache control breakpoint at this
+//    content block" } (lines 4292-4298);
+//  - CacheControlEphemeral { type: 'ephemeral'; ttl?: '5m' | '1h' }, whose ttl
+//    "Defaults to `5m`" (lines 2182-2196). No ttl is sent: the five-minute
+//    lifetime is the one the skill prescribes for an agent loop whose turns
+//    come well within five minutes of each other.
+// The words the model reads are the same with the option on or off: the
+// system block's text is exactly SCOUT_SYSTEM_PROMPT, and the tools and the
+// messages are untouched. The usage the brain adds up already includes the
+// two cache counts the service reports (Usage.cache_creation_input_tokens and
+// Usage.cache_read_input_tokens, lines 4917-4929).
 
 import { refusalForBrain } from '../loop.mjs';
 import { TOOL_DEFINITIONS } from '../tools.mjs';
@@ -96,6 +126,9 @@ export const EFFORT = 'medium';
  * costs.
  */
 export const THINKING = Object.freeze({ type: 'adaptive', display: 'summarized' });
+
+/** The cache breakpoint of the prompt cache, when it is on: CacheControlEphemeral with its default lifetime of five minutes. */
+export const CACHE_CONTROL = Object.freeze({ type: 'ephemeral' });
 
 /** Ask for one tool call at a time: "at most one tool use" (ToolChoiceAuto in the installed types). */
 export const TOOL_CHOICE = Object.freeze({ type: 'auto', disable_parallel_tool_use: true });
@@ -194,6 +227,9 @@ export function toolResultText(outcome) {
  *   refuses it.
  * @param {(event: object) => void} [options.onReply] told of every reply of
  *   the model: { request, stop_reason, text, thinking, usage }, for printing.
+ * @param {boolean} [options.promptCache] true to turn the prompt cache on (see
+ *   the module comment); false, the default, sends every request exactly as
+ *   before the option existed.
  */
 export function createModelBrain({
   client,
@@ -202,6 +238,7 @@ export function createModelBrain({
   purchases = { max: 1, started: 0 },
   paths = [1, 2],
   onReply = () => {},
+  promptCache = false,
 }) {
   if (!client?.messages || typeof client.messages.create !== 'function') {
     throw new Error('The model brain needs a client with messages.create(params).');
@@ -214,6 +251,9 @@ export function createModelBrain({
     throw new Error('The paths a run allows must be a list of 1, 2 or both.');
   }
   const allowedPaths = [...new Set(paths)].sort();
+  if (typeof promptCache !== 'boolean') throw new Error('The prompt cache option must be true or false.');
+  /** With the cache on, the system prompt as one text block whose text is exactly SCOUT_SYSTEM_PROMPT, with the explicit breakpoint. */
+  const system = promptCache ? [{ type: 'text', text: SCOUT_SYSTEM_PROMPT, cache_control: CACHE_CONTROL }] : SCOUT_SYSTEM_PROMPT;
 
   /** The conversation, exactly as it is sent: only ever appended to. */
   const messages = [];
@@ -272,17 +312,19 @@ export function createModelBrain({
       return stop(`the model brain reached its limit of ${maxRequests} requests to the model for one purchase.`);
     }
 
-    // One request. The fields are those of the module comment; nothing else is sent.
+    // One request. The fields are those of the module comment; nothing else
+    // is sent, but for the top-level breakpoint when the prompt cache is on.
     const params = {
       model,
       max_tokens: MAX_OUTPUT_TOKENS,
-      system: SCOUT_SYSTEM_PROMPT,
+      system,
       tools: TOOL_DEFINITIONS,
       tool_choice: TOOL_CHOICE,
       thinking: THINKING,
       output_config: { effort: EFFORT },
       messages,
     };
+    if (promptCache) params.cache_control = CACHE_CONTROL;
     usage.requests += 1;
     let reply;
     try {

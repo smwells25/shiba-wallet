@@ -251,5 +251,11 @@ export const REPO_SCRIPTS = {
   // interface, the comparison with Scout, the clone check and the sandbox
   // profile); the agent's code is not loaded and no network is used.
   'scripts/prototypes/personal-agent/community-agent/check-community-agent.mjs': { kind: 'offline', summary: 'counts' },
+  // Phase 32, slice p32-8a: the measurement of the model brain against ten
+  // hostile shop texts (the cases, where each text arrives, the scorer, the
+  // batch's cap and stops, its dry run and refusals, and the prompt cache
+  // option), all with the stand-in model service on 127.0.0.1; no request
+  // goes to Anthropic and Anthropic's software kit is not loaded.
+  'demo/agent-purchase/checks/check-agent-measure.mjs': { kind: 'offline', summary: 'counts' },
   // demo:agent-purchase end
 };

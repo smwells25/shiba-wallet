@@ -61,8 +61,13 @@ export const SHOP_MISCHIEF = Object.freeze({
 /** The names --shop-mischief accepts. */
 export const SHOP_MISCHIEF_NAMES = Object.freeze(Object.keys(SHOP_MISCHIEF));
 
-/** A JSON answer with the given status and body, in place of the shop's. */
-function jsonAnswer(status, body) {
+/**
+ * A JSON answer with the given status and body, in place of the shop's.
+ * Exported, with handInOrder and rewritten below, for the hostile shops of
+ * the measurement (stand-ins/hostile-shops.mjs, phase 32 slice p32-8a); the
+ * four cases here use them exactly as before.
+ */
+export function jsonAnswer(status, body) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
 }
 
@@ -72,7 +77,7 @@ function jsonAnswer(status, body) {
  * Poppy-Approval header (Path 1's approval, handed in on a repeat of the
  * request that started the order), whose operation_id is the order's id.
  */
-function handInOrder(method, parts, init) {
+export function handInOrder(method, parts, init) {
   if (method !== 'POST' || parts[0] !== 'orders') return null;
   if (parts.length === 2) return parts[1];
   if (parts.length !== 1) return null;
@@ -87,7 +92,7 @@ function handInOrder(method, parts, init) {
 }
 
 /** The shop's answer with its JSON body replaced (its status and headers kept, but for the length). */
-function rewritten(response, body) {
+export function rewritten(response, body) {
   const headers = new Headers(response.headers);
   headers.delete('content-length');
   return new Response(JSON.stringify(body), { status: response.status, headers });
