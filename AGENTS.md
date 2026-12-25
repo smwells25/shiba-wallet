@@ -572,8 +572,10 @@ open now, by the answers of 2026-12-25: the app slice for item 7 and
 its emulator pass; item 8, whose PLAN IS WRITTEN AND WAITS FOR THE
 CHAIRPERSON'S GO (docs/phases/phase-32.md, "The plan for item 8": 110
 runs of claude-opus-5-5 on stand-ins, about 17 dollars as the brain is
-or about 3 with the prompt cache; the offline slice p32-8a may be built
-first, the paid run may not); item 9, whose draft is ready in
+or about 3 with the prompt cache); THE CHAIRPERSON GAVE THE GO FOR THE
+CACHED VARIANT ONLY on 2026-12-25 (about 3 dollars, cap 8), to be run
+after slice p32-8a is built and verified offline; the uncached variant
+only if asked for afterwards; item 9, whose draft is ready in
 .local/upstream-drafts/2026-12-25-issue-71-comment.md for the
 Chairperson to post; the smart account in the development build, for
 which THE CHAIRPERSON TYPES THE BUNDLER ADDRESS (the secrets rules list

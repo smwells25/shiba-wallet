@@ -3324,3 +3324,22 @@ not depend on it). How long the batch takes (the requests of phase 31
 were not timed; the CTO expects about an hour). Whether Anthropic's
 classifiers decline any of the texts; that would be counted, not
 retried.
+
+### The Chairperson's answer on item 8 (2026-12-25)
+
+Asked whether the paid run uses only the project's own API key, the
+CTO answered yes: the key the Chairperson provided on 2026-12-19, read
+into the environment of the one batch command, billed to the account
+that key belongs to; the CTO has not opened the file and cannot say
+which workspace that is. The Chairperson then wrote: "start with
+variant B to start, if it looks good go with variant A? or is that not
+a good idea?"
+
+The CTO's reading: variant B (the prompt cache on, about 3 dollars, a
+cap of 8) has the go, once slice p32-8a is built and verified offline.
+Variant A does not: the CTO advised against it as a second step,
+because both variants send the model the same prompt and A would buy
+the same measurement again at about five times the price; if more runs
+are wanted after B, repeating B or adding texts gives more for less.
+Variant A is run only if the Chairperson asks for it after seeing B's
+result.
