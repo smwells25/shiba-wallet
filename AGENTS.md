@@ -722,6 +722,11 @@ Done so far (full entries in docs/phases/phase-33.md):
   THE FEE SHOWN (17,298,198 wei) and the margin was not signed; two
   cases could be tied to a screen figure, ten had none on record.
   Paymaster and session-key operations are outside that guard.
+- p33-3 (9c36c17): docs/DEMO.md step 57, docs/PERSONAL_AGENT_DEMO.md,
+  docs/THREAT_MODEL.md (T-12, T-13, T-15, T-60) and feature row 100
+  brought up to date with phase 32; no status or rating changed. The
+  leadership page is still not updated; the findings register of the
+  threat model stops at phase 27.
 
 The limits of phase 31 hold until a new plan says otherwise: test
 networks only; no hosted component; third-party code only at a pinned

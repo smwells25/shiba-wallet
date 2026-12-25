@@ -4554,7 +4554,10 @@ purchase you approved (0.25 USDC to
 0x16DA2CAeaDa26516F919C6872F6C38AB378CaC5C). Approving this one pays a
 second time. Item, as the request names it: Squeaky Bone"
 
-which is `paymentLineAlreadyPaid` of app/src/wallet/payment-line.ts
+which is `paymentLineAlreadyPaid` of
+app/src/demo/agent-purchase/payment-line.ts (corrected on 2026-12-25:
+this record first named a path under app/src/wallet/ that does not
+exist)
 word for word, with the item last, after its label (p32-7c). At the top
 of that sheet "Approve & send batch" was disabled under "Scroll to the
 end of this request to approve it." and stayed so through four pages;

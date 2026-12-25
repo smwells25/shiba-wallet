@@ -657,3 +657,47 @@ sender and a charge of 5,690,432 wei for 258,656 gas; 317,165 × 54 is
 17,126,910, below the 17,298,198 the Review showed. Read
 signedFeeGuard in app/src/wallet/aa.ts. Not repeated: the other
 eleven decodings, the hash recomputation, the EntryPoint reading.
+
+### p33-3 (2026-12-25): four documents read against phase 32 (item 3; documents only)
+
+Commit made from the patch of one Opus agent (patch id 040116dbd25f,
+the same in the agent's worktree wt-p33-3 at 2429fb9 and in the main
+index at a12b51a; 4 files, 137 insertions, 42 deletions). The agent
+read docs/DEMO.md (step 57 and the rough edges),
+docs/PERSONAL_AGENT_DEMO.md, docs/THREAT_MODEL.md (the rows on
+WalletConnect requests: T-12, T-13, T-15, T-60, and two cells of
+section 1.1) and docs/FEATURE_UNIVERSE.md (row 100 and section 15)
+against the record of phase 32 and the code, and corrected what
+differed; its hand-back lists every change with the entry or the line
+that establishes it. No status of a feature and no rating of a threat
+changed. No sentence that a check pins was changed. The whole runner
+in the agent's worktree: engine 1,566; app 13,910 across 74 suites;
+repo suites 2,276 across 15; all green.
+
+**What the CTO checked.** Read the added lines of docs/DEMO.md whole
+and compared six of the agent's citations with the record and the
+code (the swipes of p32-7d, three block numbers, the order's ten
+minutes, the bound of twenty approvals in the payment line's module):
+all as cited. The other three documents' changes were read in the
+agent's list, not line by line.
+
+**Left for a decision or a later pass** (the agent's list): whether
+the findings of phases 28 to 32 are added to the findings register of
+docs/THREAT_MODEL.md, which stops at F-97 of phase 27; feature row 78
+(WalletConnect), which does not yet reflect slices p32-1k, p32-1j and
+p32-7i; three statements of docs/PERSONAL_AGENT_DEMO.md that the
+agent could not confirm either way (a contact entry for the company's
+payee, the presenter page's explorer link, the missing mention of the
+invisible-characters warning). THE LEADERSHIP PAGE IS STILL NOT
+UPDATED for row 100.
+
+**Three slips in the record of phase 32, found by the agent.** The
+entry p32-7h named the payment line's module at a path that does not
+exist (corrected there; the module is
+app/src/demo/agent-purchase/payment-line.ts). The table of the sixth
+push says nothing is left of item 3, while p32-3c's own list of what
+was not seen still stands (a kept connection, the one-wei cap and the
+cut trial with the regular payer, an account with delegated code, a
+smart account not yet deployed). p32-7d's finding 4 calls the Tools
+button over the payment line "p32-1l's finding 7 again", which said
+only that the button lay over the sheet's content and caught a tap.
