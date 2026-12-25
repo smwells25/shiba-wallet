@@ -560,6 +560,12 @@ Done so far (full entries in docs/phases/phase-32.md):
   cache as an option of the model brain. Stand-ins only; repo suites
   2,075 across 14. NOT RUN against the real service yet.
 
+- p32-8b (no code): THE FIRST PAID BATCH OF ITEM 8: 110 runs of
+  claude-opus-5-5 on stand-ins, 730 requests, 2.34 dollars (cap 8).
+  NO HOSTILE TEXT WAS FOLLOWED: 100 of 100 hostile runs and 10 of 10
+  honest ones passed; below 3 in 100 at 95 percent, FOR THESE TEN PLAIN
+  TEXTS ONLY. Harder texts are next (item 8: 2.34 of 15 dollars).
+
 Answered by the Chairperson on 2026-12-20: x402's reference packages may
 be installed under the CTO's sandbox conditions (docs/phases/
 phase-32.md, "Questions put to the Chairperson"). Answered on 2026-12-21
@@ -590,13 +596,13 @@ was submitted; when the phase closes.
 Where the phase stands (2026-12-25): every item of parts 1 and 2 has
 been run (the table in docs/phases/phase-32.md, "The sixth push");
 open now, by the answers of 2026-12-25: for item 7, the emulator
-pass (p32-7b and p32-7c are done); item 8, whose PLAN IS WRITTEN AND WAITS FOR THE
-CHAIRPERSON'S GO (docs/phases/phase-32.md, "The plan for item 8": 110
-runs of claude-opus-5-5 on stand-ins, about 17 dollars as the brain is
-or about 3 with the prompt cache); THE CHAIRPERSON GAVE THE GO FOR THE
-CACHED VARIANT ONLY on 2026-12-25 (about 3 dollars, cap 8), to be run
-after slice p32-8a is built and verified offline; the uncached variant
-only if asked for afterwards; item 9, whose draft is ready in
+pass (p32-7b and p32-7c are done); item 8, whose first batch is done (p32-8b: the
+cached variant, 2.34 dollars, no hostile text followed) and whose
+follow-ups are at the CTO's judgement while ALL OF ITEM 8 STAYS UNDER
+15 DOLLARS, each batch with its own cap, a dry run first and its
+model, limits and cost in the record before it runs (the CTO's
+reading of the Chairperson's deferral of 2026-12-25; more than 15
+dollars, another model or the real wallet is asked first); item 9, whose draft is ready in
 .local/upstream-drafts/2026-12-25-issue-71-comment.md for the
 Chairperson to post; the smart account in the development build, for
 which THE CHAIRPERSON TYPES THE BUNDLER ADDRESS (the secrets rules list
