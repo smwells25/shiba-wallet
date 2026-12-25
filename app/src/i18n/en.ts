@@ -4070,4 +4070,7 @@ export const en = {
   // ---- BEGIN phase 32, slice p32-7i: the approval sheet's line while an earlier answer is still being carried out (components/WcApprovalSheet.tsx, wallet/wc-controller.ts detachedKeys)
   'wc.wait.earlier': 'The wallet is still carrying out your answer to an earlier request, so this one cannot be approved yet. Reject works now. If this line stays for several minutes, check Activity for anything that was sent, then close the app and open it again.',
   // ---- END phase 32, slice p32-7i ----
+  // ---- BEGIN phase 33, slice p33-13: the USDC-fee worst-case hint when the bound is less than one base unit of the token (wallet/token-gas.ts erc7677WorstCaseHint, erc7677ApprovalForBound)
+  'tokenGas.erc7677.belowOneUnit': 'At this gas price that worst case is less than the smallest unit of {symbol}, so the maximum shown and approved is one smallest unit, {min} {symbol}, and that is the figure the final terms are checked against.',
+  // ---- END phase 33, slice p33-13 ----
 } as const;

@@ -211,6 +211,61 @@ describe('the approve call', () => {
   });
 });
 
+describe('a gas price near zero (slice p33-13, phase 29 finding 1)', () => {
+  // On Ethereum Sepolia in phase 29 the max fee was 54 to 76 wei per gas. At such a fee the most the paymaster's
+  // postOp can take is a fraction of one base unit of USDC, and the bound rounds down exactly as the contract's
+  // getCostInToken does. The app therefore approves and shows one base unit (app/src/wallet/token-gas.ts
+  // erc7677ApprovalForBound); these tests pin the engine behaviour that repair relies on.
+  const gasAt = (maxFeePerGas: bigint) => ({
+    callGasLimit: 150_000n,
+    verificationGasLimit: 200_000n,
+    preVerificationGas: 60_000n,
+    paymasterVerificationGasLimit: 60_000n,
+    paymasterPostOpGasLimit: 69_000n,
+    maxFeePerGas,
+  });
+  const live = parsePimlicoErc20PaymasterData(toBytes(LIVE_STUB));
+
+  it('gives a bound of 0 at tens of wei per gas, because the contract rounds the charge down', () => {
+    for (const fee of [1n, 54n, 64n, 76n]) expect(erc7677MaxTokenCharge(gasAt(fee), live)).toBe(0n);
+    // The same operation reaches one base unit only at a fee hundreds of times larger, so the charge at the low fee
+    // is at most a fraction of a unit; the bound is an exact floor of the contract's own figure.
+    expect(erc7677MaxTokenCharge(gasAt(1_000n), live)).toBeGreaterThanOrEqual(1n);
+    expect(erc7677MaxTokenCharge(gasAt(3_000_000_000n), live)).toBeGreaterThan(1_000n);
+  });
+
+  it('accepts final data whose bound is 0 under a one-unit maximum, and still refuses data above that maximum', async () => {
+    const op = (maxFeePerGas: bigint) => ({
+      sender: ACCOUNT,
+      nonce: '0x0',
+      callData: '0x',
+      callGasLimit: '0x249f0',
+      verificationGasLimit: '0x30d40',
+      preVerificationGas: '0xea60',
+      maxFeePerGas: '0x' + maxFeePerGas.toString(16),
+      maxPriorityFeePerGas: '0x1',
+      paymasterVerificationGasLimit: '0xea60',
+      signature: '0x',
+    });
+    const upstream = (async () => ({ paymaster: PAYMASTER, paymasterData: LIVE_STUB, paymasterPostOpGasLimit: '0x10d7e' })) as JsonRpcTransport;
+    const bounds: bigint[] = [];
+    const oneUnit = createErc7677TokenPaymasterTransport({
+      upstream, chainId: CHAIN, account: ACCOUNT, token: USDC, maxTokenCharge: 1n, onQuote: (q) => bounds.push(q.maxTokenCharge),
+    });
+    await expect(oneUnit('pm_getPaymasterData', [op(64n), ENTRYPOINT_V07, '0xaa36a7', null])).resolves.toBeTruthy();
+    expect(bounds).toEqual([0n]);
+    await expect(oneUnit('pm_getPaymasterData', [op(3_000_000_000n), ENTRYPOINT_V07, '0xaa36a7', null])).rejects.toBeInstanceOf(
+      TokenGasChargeAboveLimitError,
+    );
+  });
+
+  it('builds an approval of one base unit byte for byte as ethers does, and still refuses an approval of 0', () => {
+    const iface = new Interface(['function approve(address,uint256)']);
+    expect(toHex(erc7677TokenApproveCall(USDC, PAYMASTER, 1n).data)).toBe(iface.encodeFunctionData('approve', [PAYMASTER, 1n]));
+    expect(() => erc7677TokenApproveCall(USDC, PAYMASTER, 0n)).toThrow('The paymaster approval must be a positive amount');
+  });
+});
+
 describe('createErc7677TokenPaymasterTransport', () => {
   const rpcOp = {
     sender: ACCOUNT,

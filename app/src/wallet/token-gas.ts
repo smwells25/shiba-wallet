@@ -207,6 +207,37 @@ export const ERC7677_TOKEN_GAS_VENDOR = 'Pimlico';
  */
 export const ERC7677_TOKEN_GAS_HEADROOM_PERCENT = 25n;
 
+/**
+ * The smallest maximum the ERC-7677 source shows and approves: one base unit
+ * of the fee token (0.000001 USDC). Slice p33-13, phase 29 finding 1: on
+ * Ethereum Sepolia the max fee was some tens of wei per gas, so the most the
+ * paymaster's postOp could take was a fraction of one base unit and the
+ * engine's bound (erc7677MaxTokenCharge, which rounds down exactly as the
+ * contract does) was 0. The headroom of 0 is still 0, and the engine refuses
+ * an approval of 0 (erc7677TokenApproveCall), so every Review failed. One base
+ * unit keeps both rules of this source: the approval equals the maximum
+ * shown, and both are at least the true charge, because the charge is at most
+ * the bound. The deployed paymaster's postOp always calls transferFrom, even
+ * for a charge of 0 (SingletonPaymasterV7._postOp, the verified source named
+ * in packages/chains-evm/src/erc7677-token-paymaster.ts). Read-only eth_calls
+ * on Ethereum Sepolia at block 12412479, with a postOp context built for the
+ * test and the allowance set by a state override, showed that postOp at a
+ * charge of 0 succeeds with an allowance of 0 or 1, and that at a charge of 1
+ * it needs an allowance of 1, which this approval gives.
+ */
+export const ERC7677_MIN_APPROVAL_BASE_UNITS = 1n;
+
+/**
+ * The displayed maximum, and the exact approval, for an engine bound: the
+ * bound plus ERC7677_TOKEN_GAS_HEADROOM_PERCENT, rounded up, and never below
+ * ERC7677_MIN_APPROVAL_BASE_UNITS. A bound of 1 or more already gives 2 or
+ * more after the headroom, so the floor changes only a bound of 0.
+ */
+export function erc7677ApprovalForBound(bound: bigint): bigint {
+  const maxTokenCharge = (bound * (100n + ERC7677_TOKEN_GAS_HEADROOM_PERCENT) + 99n) / 100n;
+  return maxTokenCharge < ERC7677_MIN_APPROVAL_BASE_UNITS ? ERC7677_MIN_APPROVAL_BASE_UNITS : maxTokenCharge;
+}
+
 // ---------------------------------------------------------------------------
 // Sentences (pinned by scripts/check-token-gas.mjs)
 // ---------------------------------------------------------------------------
@@ -471,13 +502,22 @@ export function erc7677WorstCaseHint(tokenGas: AaTokenGas, maxFeePerGas: bigint)
   const vendor = tokenGas.erc7677?.vendor ?? ERC7677_TOKEN_GAS_VENDOR;
   const headroom = tokenGas.erc7677?.headroomPercent ?? ERC7677_TOKEN_GAS_HEADROOM_PERCENT;
   const gas = tokenGas.estimationGasCeiling + tokenGas.paymasterVerificationGasLimit + tokenGas.paymasterPostOpGasLimit;
-  return t('tokenGas.erc7677.worstCase', {
+  const hint = t('tokenGas.erc7677.worstCase', {
     gwei: formatUnits(maxFeePerGas, 9, 9),
     gas: gas.toString(),
     fixed: tokenGas.additionalGasCharge.toString(),
     headroom: String(headroom),
     vendor,
   });
+  // Slice p33-13: when the bound is 0 the maximum is not "the worst case plus
+  // the headroom" but one base unit (erc7677ApprovalForBound), so the hint
+  // says so, and says that the final terms are checked against that figure.
+  if (tokenGas.erc7677?.boundAtQuote !== 0n) return hint;
+  const unit = t('tokenGas.erc7677.belowOneUnit', {
+    symbol: tokenGas.symbol,
+    min: formatUnits(tokenGas.maxTokenCharge, tokenGas.decimals, tokenGas.decimals),
+  });
+  return `${hint} ${unit}`;
 }
 
 /** Confirm: the rate and who sets it. `rate` = token base units per 1 ETH (1e18 wei). */
@@ -1199,7 +1239,8 @@ async function readTokenDecimals(node: JsonRpcTransport, token: string): Promise
  * client keeps the stub's postOp limit and pads the estimate's paymaster
  * verification limit with the verification percentage), and computes the
  * engine's bound (erc7677MaxTokenCharge) at the quote's fees and the stub's
- * terms, plus ERC7677_TOKEN_GAS_HEADROOM_PERCENT. The placeholder approval
+ * terms, plus ERC7677_TOKEN_GAS_HEADROOM_PERCENT, and never less than one
+ * base unit (erc7677ApprovalForBound). The placeholder approval
  * (the account's whole fee-token balance) only lets the bundler's
  * simulation run postOp; the real operation approves the result.
  */
@@ -1287,7 +1328,7 @@ async function erc7677Price(
     { ...gas, paymasterVerificationGasLimit, paymasterPostOpGasLimit: postOpLimit, maxFeePerGas: facts.fees.maxFeePerGas },
     stub,
   );
-  const maxTokenCharge = (bound * (100n + ERC7677_TOKEN_GAS_HEADROOM_PERCENT) + 99n) / 100n;
+  const maxTokenCharge = erc7677ApprovalForBound(bound);
   const limits = gas.callGasLimit + gas.verificationGasLimit + gas.preVerificationGas;
   const requiredPrefundWei = (limits + paymasterVerificationGasLimit + postOpLimit) * facts.fees.maxFeePerGas;
   const penaltyGas = ((gas.callGasLimit + postOpLimit) * 10n) / 100n;

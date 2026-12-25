@@ -1045,8 +1045,10 @@ console.log('check-token-gas: the ERC-7677 source (Pimlico’s ERC-20 paymaster 
         calls.push({ method, params });
         return state.code;
       }
-      if (method === 'eth_getBlockByNumber') return { baseFeePerGas: '0x3b9aca00' };
-      if (method === 'eth_maxPriorityFeePerGas') return '0xf4240';
+      // A node can be told to report a base fee and a tip near zero, as Ethereum Sepolia's did in phase 29
+      // (a max fee of 54 to 76 wei per gas), so the USDC bound rounds down to nothing (slice p33-13).
+      if (method === 'eth_getBlockByNumber') return { baseFeePerGas: opts.baseFeeHex ?? '0x3b9aca00' };
+      if (method === 'eth_maxPriorityFeePerGas') return opts.priorityFeeHex ?? '0xf4240';
       if (method === 'eth_call') {
         const [{ to, data }] = params;
         if (same(to, PIM) && data === sel('entryPoint()')) return pad32(state.entryPoint);
@@ -1449,6 +1451,98 @@ console.log('check-token-gas: the ERC-7677 source (Pimlico’s ERC-20 paymaster 
     bundler2.terms.finalRate = (RATE * 120n) / 100n;
     await sendAa(bundle2, owner, quote2);
     check('final rate +20 % (inside the 25 % headroom): sent', bundler2.sent.length === 1);
+  }
+  {
+    // Slice p33-13 (phase 29, finding 1). On Ethereum Sepolia the max fee was some tens of wei per gas, so the most the
+    // paymaster's postOp could take was less than one base unit of USDC and the engine's bound rounded down to 0. The
+    // headroom of 0 is still 0, and the engine refuses an approval of 0, so every Review failed with "The paymaster
+    // approval must be a positive amount". The wallet now approves, and shows, one base unit in that case: still at
+    // least the true charge (a read-only eth_call of the deployed postOp at a charge of 0 succeeded with an allowance
+    // of 0 and of 1), and the approval stays equal to the maximum shown.
+    const lowFees = { baseFeeHex: '0x1b', priorityFeeHex: '0x1' };
+    const node = pimNode(lowFees);
+    const bundler = pimBundler(node);
+    const { bundle } = pimBundle({ node, bundler });
+    const failure = await rejection(() => tg.prepareAaTokenGasSend(bundle, OWNER_0, RECIPIENT, 0n, { acceptsErc7677: true }));
+    check('p33-13: at a near-zero gas price the USDC-fee Review is prepared instead of refused', failure === null, failure?.message);
+    const q0 = await tg.prepareAaTokenGasSend(bundle, OWNER_0, RECIPIENT, 0n, { acceptsErc7677: true });
+    const bound0 = expectedBound({ ...PADDED, postOpLimit: POST_OP_LIMIT, maxFee: q0.maxFeePerGas });
+    check('p33-13: the quote is priced at tens of wei per gas, where the contract formula gives a bound of 0',
+      q0.maxFeePerGas > 0n && q0.maxFeePerGas < 100n && bound0 === 0n && q0.tokenGas.erc7677.boundAtQuote === 0n, `${q0.maxFeePerGas} wei per gas, bound ${bound0}`);
+    check('p33-13: the maximum shown and the approval are one base unit, and the operation starts by approving exactly that',
+      q0.tokenGas.maxTokenCharge === 1n && same(q0.calls[0].to, SEP_USDC) && q0.calls[0].value === 0n &&
+        toHex(q0.calls[0].data) === approveIface.encodeFunctionData('approve', [PIM, 1n]) && q0.calls.length === 2 && same(q0.calls[1].to, RECIPIENT));
+    check('p33-13: the quote passes the send-time approval check (the approval equals the maximum shown)', (() => {
+      try {
+        aa.assertErc7677ApprovalCall(q0);
+        return true;
+      } catch {
+        return false;
+      }
+    })());
+    await sendAa(bundle, owner, q0);
+    const op = bundler.sent[0];
+    const exec = op ? decodeKernelExecute(op.callData) : null;
+    check('p33-13: the send goes out with the one-unit approval first and the final terms accepted against it',
+      bundler.sent.length === 1 && exec !== null && ethers.hexlify(exec.calls[0].data) === approveIface.encodeFunctionData('approve', [PIM, 1n]) &&
+        BigInt(op.maxFeePerGas) === q0.maxFeePerGas);
+    const signedBound = expectedBound({
+      call: BigInt(op.callGasLimit), verification: BigInt(op.verificationGasLimit), pvg: BigInt(op.preVerificationGas),
+      pmVerification: BigInt(op.paymasterVerificationGasLimit), postOpLimit: BigInt(op.paymasterPostOpGasLimit), maxFee: BigInt(op.maxFeePerGas),
+    });
+    check('p33-13: the bound of what was signed is within the one-unit approval', signedBound <= 1n, `${signedBound}`);
+
+    // What the Review says about a one-unit maximum, in English and in the Spanish draft.
+    const ctx = { chainCaip2: SEPOLIA, nativeSymbol: 'test ETH', maxFeePerGas: q0.maxFeePerGas };
+    const l0 = tg.tokenGasConfirmLines(q0.tokenGas, ctx);
+    check('p33-13: the fee row, the fee sentence and the grant name 0.000001 USDC',
+      l0.feeValue === 'up to 0.000001 USDC' && l0.feeSentence.includes('approves Pimlico’s paymaster for exactly 0.000001 USDC;') &&
+        l0.grantSentence.startsWith('This operation approves Pimlico’s paymaster to take up to 0.000001 USDC from your smart account.'), `${l0.feeValue} | ${l0.feeSentence}`);
+    check('p33-13: the worst-case hint says why the maximum is one smallest unit and what the final terms are checked against',
+      l0.worstCaseHint.endsWith('If Pimlico’s final terms would cost more than this, nothing is signed. At this gas price that worst case is less than ' +
+        'the smallest unit of USDC, so the maximum shown and approved is one smallest unit, 0.000001 USDC, and that is the figure the final terms are checked against.'),
+      l0.worstCaseHint);
+    const usualHint = tg.tokenGasConfirmLines(q.tokenGas, ctx).worstCaseHint;
+    check('p33-13: a quote whose bound is above 0 keeps the worst-case hint it had (no smallest-unit sentence)',
+      q.tokenGas.erc7677.boundAtQuote > 0n && !usualHint.includes('smallest unit') &&
+        usualHint.endsWith('If Pimlico’s final terms would cost more than this, nothing is signed.'), usualHint);
+    const i18n = await import('../src/i18n/index.ts');
+    i18n.setActiveLanguage('es');
+    let esHint;
+    try {
+      esHint = tg.tokenGasConfirmLines(q0.tokenGas, ctx).worstCaseHint;
+    } finally {
+      i18n.setActiveLanguage('en');
+    }
+    check('p33-13: the Spanish draft of the hint carries the same sentence',
+      esHint.endsWith('Si las condiciones finales de Pimlico costaran más que esto, no se firma nada. Con este precio del gas, ese peor caso es menor que la unidad ' +
+        'más pequeña de USDC, así que el máximo mostrado y aprobado es una unidad mínima, 0.000001 USDC, y esa es la cifra con la que se comparan las condiciones finales.'),
+      esHint);
+
+    // Max of the fee token and a balance of exactly one unit.
+    const usdcTarget = { contract: SEP_USDC, recipient: RECIPIENT, symbol: 'USDC', decimals: 6, chainCaip2: SEPOLIA };
+    const max0 = await tg.maxAaTokenGasErc20Send(bundle, OWNER_0, usdcTarget, { acceptsErc7677: true });
+    check('p33-13: USDC Max at a near-zero gas price leaves the one-unit maximum aside', max0 === 5_000_000n - 1n, `${max0}`);
+    const oneUnit = pimNode({ ...lowFees, usdc: 1n });
+    const { bundle: oneBundle } = pimBundle({ node: oneUnit });
+    const qOne = await rejection(() => tg.prepareAaTokenGasSend(oneBundle, OWNER_0, RECIPIENT, 0n, { acceptsErc7677: true }));
+    check('p33-13: a smart account holding exactly 0.000001 USDC can pay that maximum', qOne === null, qOne?.message);
+
+    // Bounds above 0 are unchanged: the headroom rounded up, as before; the floor only lifts 0.
+    check('p33-13: erc7677ApprovalForBound lifts only a bound of 0; above it, the bound plus 25 % rounded up as before',
+      tg.erc7677ApprovalForBound(0n) === 1n && tg.erc7677ApprovalForBound(1n) === 2n && tg.erc7677ApprovalForBound(3n) === 4n &&
+        tg.erc7677ApprovalForBound(4n) === 5n && tg.erc7677ApprovalForBound(100n) === 125n && tg.erc7677ApprovalForBound(101n) === 127n &&
+        [1n, 2n, 7n, 999n, 760_363n].every((b) => tg.erc7677ApprovalForBound(b) === (b * 125n + 99n) / 100n));
+
+    // Without the floor the phase 29 failure comes back word for word.
+    const tgSrc = readFileSync(new URL('../src/wallet/token-gas.ts', import.meta.url), 'utf8');
+    const floorAnchor = '  return maxTokenCharge < ERC7677_MIN_APPROVAL_BASE_UNITS ? ERC7677_MIN_APPROVAL_BASE_UNITS : maxTokenCharge;';
+    check('mutation anchor present (the one-unit floor)', tgSrc.includes(floorAnchor));
+    const noFloor = await importMutantTg('src/wallet/token-gas.ts', tgSrc.replace(floorAnchor, '  return maxTokenCharge;'));
+    const { bundle: mb } = pimBundle({ node: pimNode(lowFees) });
+    const mErr = await rejection(() => noFloor.prepareAaTokenGasSend(mb, OWNER_0, RECIPIENT, 0n, { acceptsErc7677: true }));
+    check('M-p33-13 caught: without the floor the Review fails with "The paymaster approval must be a positive amount"',
+      mErr !== null && mErr.message === 'The paymaster approval must be a positive amount', mErr?.message);
   }
   {
     // Final data with a recipient or a preFund is refused before signing.

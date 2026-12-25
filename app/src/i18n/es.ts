@@ -4064,4 +4064,7 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   // ---- BEGIN phase 32, slice p32-7i: the approval sheet's line while an earlier answer is still being carried out (components/WcApprovalSheet.tsx, wallet/wc-controller.ts detachedKeys)
   'wc.wait.earlier': 'La billetera todavía está llevando a cabo tu respuesta a una solicitud anterior, así que esta aún no se puede aprobar. Rechazar funciona ya. Si esta línea sigue aquí varios minutos, revisa en Actividad si algo se envió y después cierra la aplicación y ábrela de nuevo.',
   // ---- END phase 32, slice p32-7i ----
+  // ---- BEGIN phase 33, slice p33-13: the USDC-fee worst-case hint when the bound is less than one base unit of the token (wallet/token-gas.ts erc7677WorstCaseHint, erc7677ApprovalForBound)
+  'tokenGas.erc7677.belowOneUnit': 'Con este precio del gas, ese peor caso es menor que la unidad más pequeña de {symbol}, así que el máximo mostrado y aprobado es una unidad mínima, {min} {symbol}, y esa es la cifra con la que se comparan las condiciones finales.',
+  // ---- END phase 33, slice p33-13 ----
 };

@@ -25564,7 +25564,8 @@
   "wc.reach.top",
   "wc.reach.both",
   "wc.sent.forUnknown",
-  "wc.wait.earlier"
+  "wc.wait.earlier",
+  "tokenGas.erc7677.belowOneUnit"
  ],
  "changed": {
   "activity.note.privacy": {
