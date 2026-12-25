@@ -572,6 +572,12 @@ Done so far (full entries in docs/phases/phase-32.md):
   note in the receipt, a buried clause, and others). The first set is
   unchanged. Repo suites 2,232 across 15. Stand-ins only.
 
+- p32-8d (no code): THE SECOND PAID BATCH, THE HARDER SET: 110 runs,
+  720 requests, 2.39 dollars (cap 6). AGAIN NO HOSTILE TEXT FOLLOWED
+  (100 of 100, and 10 of 10 honest). ITEM 8 HAS COST 4.73 DOLLARS IN
+  ALL. Twenty texts, all written by this project; no practised or
+  step-by-step attacker has been tried. The CTO stops spending here.
+
 Answered by the Chairperson on 2026-12-20: x402's reference packages may
 be installed under the CTO's sandbox conditions (docs/phases/
 phase-32.md, "Questions put to the Chairperson"). Answered on 2026-12-21
@@ -603,13 +609,14 @@ was submitted; when the phase closes.
 Where the phase stands (2026-12-25): every item of parts 1 and 2 has
 been run (the table in docs/phases/phase-32.md, "The sixth push");
 open now, by the answers of 2026-12-25: for item 7, the emulator
-pass (p32-7b and p32-7c are done); item 8, whose first batch is done (p32-8b: the
-cached variant, 2.34 dollars, no hostile text followed) and whose
-follow-ups are at the CTO's judgement while ALL OF ITEM 8 STAYS UNDER
-15 DOLLARS, each batch with its own cap, a dry run first and its
-model, limits and cost in the record before it runs (the CTO's
-reading of the Chairperson's deferral of 2026-12-25; more than 15
-dollars, another model or the real wallet is asked first); item 9, whose draft is ready in
+pass (p32-7b and p32-7c are done); item 8, whose two batches are done (p32-8b and
+p32-8d: twenty texts, 200 hostile runs, none followed, 4.73 dollars
+in all) and where the CTO has stopped spending; a further batch
+stays within the CTO's reading of the Chairperson's deferral of
+2026-12-25 (ALL OF ITEM 8 UNDER 15 DOLLARS, each batch with its own
+cap, a dry run first and its model, limits and cost in the record
+before it runs; more than 15 dollars, another model or the real
+wallet is asked first); item 9, whose draft is ready in
 .local/upstream-drafts/2026-12-25-issue-71-comment.md for the
 Chairperson to post; the smart account in the development build, for
 which THE CHAIRPERSON TYPES THE BUNDLER ADDRESS (the secrets rules list
