@@ -552,18 +552,25 @@ were pushed after them, then 732cec2, then the three commits up to
 8355ad9, then the three up to 2c7bcc3, and CI passed each time); Sign
 and Reject stay at the bottom of the approval sheet (slice p32-1k); the
 shop does not verify Session tokens (the risk of not doing so is low).
-Not answered: the three decisions of part 3; whether choosing "Smart
-account" on a connection request should go on asking for a second scroll
-through the request (p32-1l, finding 2; the CTO recommends keeping it
-for now); whether a bundler address may be entered into the throwaway
-wallet of the development build, so that the smart account can be seen
-in a real build (p32-4a).
+Answered on 2026-12-25 (docs/phases/phase-32.md, "The Chairperson's
+answers of 2026-12-25"): item 7, YES, the purchase card and the payment
+line leave the Developer switch on test networks only, still one
+removable module; item 8, YES, PLAN FIRST: the CTO writes the exact plan
+(model, runs, limits, cost) and waits for the go before anything is
+spent; item 9, the CTO updates the draft for issue 71 and the
+Chairperson posts it (THE CTO STILL POSTS NOTHING); a bundler address
+MAY be entered into the throwaway wallet of the development build (if
+the secrets rules give an agent no permitted way, the Chairperson types
+it). Not answered: whether choosing "Smart account" on a connection
+request should go on asking for a second scroll through the request
+(p32-1l, finding 2; the CTO keeps it for now); whether the x402 issue
+was submitted; when the phase closes.
 
-Where the phase stands (2026-12-21, the table at the end of
-docs/phases/phase-32.md): every item of parts 1 and 2 has been run; the
-one remainder is the smart account in a development build, which waits
-for the bundler answer above. Nothing of the plan is open that the CTO
-can do without an answer from the Chairperson.
+Where the phase stands (2026-12-25): every item of parts 1 and 2 has
+been run (the table in docs/phases/phase-32.md, "The sixth push");
+open now, by the answers of 2026-12-25: the app slice for item 7 and
+its emulator pass; the plan for item 8; the draft for item 9; the
+smart account in the development build.
 
 The limits of phase 31 hold until a new plan says otherwise: test
 networks only; no hosted component; third-party code only at a pinned

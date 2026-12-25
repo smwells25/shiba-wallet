@@ -3107,3 +3107,32 @@ the plan is open that can be done without one of the answers listed
 in the entry before this one. The emulator has not been started, so
 the state of its two apps is as passes p32-4a and p32-6h left it and
 was not looked at again.
+
+### The Chairperson's answers of 2026-12-25
+
+The CTO put four questions in a dialog, each with its options, after
+the push of b2bfe30 (CI success). The Chairperson chose:
+
+1. Item 7, whether the purchase card and the payment line leave the
+   Developer switch and become an ordinary feature on test networks
+   only, still one removable module: "Yes, test networks".
+2. Item 8, whether the model is measured (about 100 runs on stand-ins
+   against shops with hostile text, about 10 dollars by the earlier
+   estimate): "Yes, plan first". The CTO writes the exact plan (model,
+   number of runs, limits, cost) and waits for the Chairperson's go
+   before anything is spent.
+3. Item 9, the comment on the Personal Agent Protocol's issue 71:
+   "Update draft, I post". The CTO brings the draft in
+   .local/upstream-drafts/ up to date with what phase 32 found and
+   hands over the text; the Chairperson submits it from the
+   Chairperson's own account. The CTO still posts nothing.
+4. Whether a bundler address may be entered into the throwaway wallet
+   of the development build, so that the smart account can be seen in
+   a real build: "Yes, enter it". The question said that it was not
+   yet checked whether the secrets rules give an agent a permitted way
+   to enter a keyed endpoint; if they do not, the Chairperson types it.
+
+Not asked again and still open: whether choosing "Smart account" on a
+connection request keeps asking for a second scroll (the CTO keeps it
+until told otherwise); whether the x402 issue was submitted; when the
+phase closes.
