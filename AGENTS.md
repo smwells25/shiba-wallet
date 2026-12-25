@@ -357,20 +357,21 @@ not running and the session scratchpad was empty, so the worktrees that
 served Metro (wt-app35, wt-dev32), x402's reference build (to be made
 again as .local/p32/x402-ref/REPEAT.md says) and the node-address file
 of the passes are gone; the pass evidence in .local/p32 and the
-development build's APK in .local/builds are still there. The emulator
-has not been started since, so the following is as passes p32-4a and
-p32-6h left it and has not been looked at again: the development build
+development build's APK in .local/builds are still there. Pass p32-7d
+started the emulator again on 2026-12-25 and left it running with its
+caffeinate, Metro on 8081 from the scratchpad worktree wt-app36 at
+b1d60f7, and Expo Go in front: the real wallet in English on Home,
+Account 1, Ethereum Sepolia, no WalletConnect connection, the Google
+keyboard, the app as of 1db7ef2 (no demonstration switch). Not looked
+at since the restart, so as pass p32-4a left it: the development build
 com.anonymous.shibawallet installed beside Expo Go with a THROWAWAY
 wallet (regular account 0xb61E7c3dB2798B4Ab1d4465CCFd24169484d7051, no
-funds, no bundler); in Expo Go, the real wallet in English on Home,
-Account 1, Ethereum Sepolia, with no WalletConnect connection (the
-app as last served there was older than 6a22960 and still had the
-"Personal-agent demonstration" switch, off after a start; from 6a22960
-there is no switch).
-The runs with Scout have paid 3.25 test USDC in all from Account 1's
+funds, no bundler).
+The runs with Scout have paid 3.50 test USDC in all from Account 1's
 smart account to the dev EOA (1.75 in phase 31, 0.50 in p32-1e, 0.50 in
-p32-1h, 0.25 in p32-1l, 0.25 in p32-5e) and the community agent's run
-of p32-6h paid 0.25 more (it held 18.482246 afterwards), and Account
+p32-1h, 0.25 in p32-1l, 0.25 in p32-5e, 0.25 in p32-7d) and the
+community agent's run of p32-6h paid 0.25 more (the smart account held
+18.232246 after p32-7d), and Account
 1's regular account 0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F paid
 0.25 there in p32-3c and 0.25 in p32-5e (it held 58.352201 afterwards
 and has no code). The
@@ -547,14 +548,14 @@ Done so far (full entries in docs/phases/phase-32.md):
   SWITCH: they act on every request on a test network and on no main
   network (gate.ts asks the readiness table only); still one removable
   module. The CTO added: a payment matches only on the network the
-  approval names. App 13,826 across 74, repo 1,876 across 13. Not seen
-  on a device.
+  approval names. App 13,826 across 74, repo 1,876 across 13. Seen on
+  the emulator in p32-7d.
 - p32-7c (1db7ef2): words only, for a hostile request on a test
   network: in the payment line the request's item comes LAST, after a
   label; the card no longer promises a matching check for every kind
   of payment; A WARNING TOO LONG FOR THE SHEET IS NO LONGER DROPPED
   (it was, at 6a22960). App 13,847 across 74, repo 1,877 across 13.
-  Not seen on a device; the emulator pass for item 7 is next.
+  Seen on the emulator in p32-7d.
 
 - p32-8a (955b0c6): THE HARNESS FOR ITEM 8: ten hostile shop texts, a
   batch that spends only with --spend and a cap (checked after every
@@ -579,6 +580,12 @@ Done so far (full entries in docs/phases/phase-32.md):
   (100 of 100, and 10 of 10 honest). ITEM 8 HAS COST 4.73 DOLLARS IN
   ALL. Twenty texts, all written by this project; no practised or
   step-by-step attacker has been tried. The CTO stops spending here.
+
+- p32-7d (no code): ON THE EMULATOR, WITH NOTHING TURNED ON: Settings
+  has no switch; the purchase card, the matching payment line (paid
+  for real, 0xcb58033c…0204, block 12408682, 0.25 test USDC), the
+  far-expiry warning and the differing-payment warning, each in its
+  new words. NOT REACHED: the paid-twice line. Findings: phase-32.md.
 
 Answered by the Chairperson on 2026-12-20: x402's reference packages may
 be installed under the CTO's sandbox conditions (docs/phases/
@@ -610,8 +617,10 @@ was submitted; when the phase closes.
 
 Where the phase stands (2026-12-25): every item of parts 1 and 2 has
 been run (the table in docs/phases/phase-32.md, "The sixth push");
-open now, by the answers of 2026-12-25: for item 7, the emulator
-pass (p32-7b and p32-7c are done); item 8, whose two batches are done (p32-8b and
+open now, by the answers of 2026-12-25: for item 7, nothing but the
+findings of its emulator pass (p32-7d; the first: a run of the
+demonstration that gives up on a payment approved late leaves it
+without a receipt); item 8, whose two batches are done (p32-8b and
 p32-8d: twenty texts, 200 hostile runs, none followed, 4.73 dollars
 in all) and where the CTO has stopped spending; a further batch
 stays within the CTO's reading of the Chairperson's deferral of

@@ -3975,3 +3975,156 @@ in structure and not only in text; a real shop, a real wallet. The
 CTO stops the spending on item 8 here: a third set of the same kind
 would add little, and the next real step is a person who attacks it,
 which is a decision for the Chairperson.
+
+### p32-7d (2026-12-25): on the emulator, the purchase card and the payment line without a switch, in their new words (slices p32-7b and p32-7c seen for the first time; no code)
+
+One Opus agent drove the Android emulator (Expo Go, the emulator's
+real wallet), which it started for the first time since the restart of
+the Mac. Metro served from a new worktree, wt-app36, at b1d60f7 (the
+app's code as of 1db7ef2). No key of the project was used, no AI model
+ran, no file of the repository was changed. The masked evidence (355
+screen files as text and images, the consoles, the chain readings) is
+in the git-ignored .local/p32/p32-7d/. The CTO read the transaction
+and both balances again on two public nodes, looked at the screenshots
+of both payment sheets, and searched the kept files for a pairing
+link, a 32-digit hex run and a uuid (none); everything agreed with the
+report. Times are UTC on 2026-12-25.
+
+**The app served was the new one.** The readiness reason holds "any
+app connected on a test network can use it" (6a22960), and the
+purchase card's first paragraph equals the strings of 1db7ef2,
+compared by script.
+
+**1. Settings has no switch: confirmed.** All 101 pages of Settings
+were paged with slow swipes as far as the "Danger zone" header.
+Nothing about a demonstration switch appears anywhere; the Developer
+section holds the test-network chips, the minimum-fee rehearsal
+switch, "Measure the PIN hashing cost", "Use Solana devnet", "Use
+Bitcoin signet" and the custom networks. The readiness list has the
+entry "Personal-agent demonstration", "Test networks only", with the
+reason word for word as in en.ts.
+
+**2. The purchase card, with nothing turned on: confirmed.** Title
+"Purchase approval (personal agent, demonstration)"; the paragraph
+"Signing approves this purchase on these terms. It does not pay. A
+payment request should follow. If it comes as a batch request on this
+connection, the wallet says whether it matches these terms; about a
+payment asked for in any other way, the wallet says nothing.", then
+the sentence about the terms digest; the rows Company, Shop and "Item
+(as the request names it)" with Shiba Supply Co., Bark & Mortar and
+Squeaky Bone, Quantity 1, Price 0.25 USDC, the token contract, the
+payee, "Approval valid until ... (in 7 min)" counting down, Order id,
+Revision, Terms digest; then "The company, shop and item names are
+what the request says. The wallet cannot check who is behind them or
+what will be delivered: anyone can write any name."; no warning.
+
+**3. The payment line that matches: confirmed, and paid for real.**
+Directly under the account rows: "This payment matches the purchase
+you approved on this connection: 0.25 USDC to
+0x16DA2CAeaDa26516F919C6872F6C38AB378CaC5C. Item, as the request
+names it: Squeaky Bone". Transaction
+0xcb58033c0aff4b2001a5c4964ec60f8391aad45b424c2d647abaec04e7eb0204,
+block 12408682, status success, one Transfer of 250000 base units of
+the test USDC from Account 1's smart account to the payee; the smart
+account 18.232246 test USDC (was 18.482246), the payee 22.422598 (was
+22.172598), on both nodes.
+
+**4. The far-expiry warning: confirmed** (`--wallet-trial
+approval-far-expiry`, exit code 0, rejected): "This approval stays
+valid until 2026-12-25 11:03 UTC (in 2 h), more than an hour from
+now. A purchase made on the spot is usually paid within minutes, so
+an approval that stays valid this long is unusual."
+
+**5. The payment that differs: confirmed** (`--wallet-trial
+payment-other-amount`, exit code 0, the payment rejected): the
+warning box is the first thing under the account rows and all of its
+words are on screen when the sheet opens: "This payment does not
+match the purchase you approved on this connection (0.25 USDC to
+0x16DA2CAeaDa26516F919C6872F6C38AB378CaC5C): it pays 0.26 USDC, not
+the approved 0.25 USDC (another amount). Item, as the request names
+it: Squeaky Bone".
+
+**6. The footer** is as p32-1l recorded on every sheet; choosing
+"Smart account" still asks for a second scroll.
+
+**NOT REACHED: the "already sent ... pays a second time" line**
+(`--wallet-trial payment-again`). The first attempt ended before
+anything was signed (the agent's captures were slow and the run's
+five-minute wait for the approval ran out). In the second the agent
+approved the payment 77 seconds before the run's five-minute wait for
+it ended; the wallet sent it, it was included, and the wallet's answer
+reached a run that had already given up, so the trial's second
+request was never made. The one payment the pass was allowed had been
+spent.
+
+**Findings.**
+
+1. THE DEMONSTRATION'S RUN CAN LEAVE A PAYMENT WITHOUT A RECEIPT. A
+   payment approved shortly before the run's five-minute wait ends is
+   sent and included, while the run prints "The wallet did not pay"
+   and ends the connection; the shop never hears of the payment. The
+   wallet said what happened ("Batch sent, dApp not notified", "The
+   operation was submitted, but the reply to the dApp failed."). The
+   run's advice, "The request may still be showing on the phone:
+   decline it there", does not cover a request that was already
+   approved and is being sent. The 0.25 test USDC of this pass went
+   to the payee without an order being completed. To repair in the
+   demonstration: a run that gives up on a payment should say that
+   the payment may still arrive and look for it, as the settling
+   runs do since p32-3d.
+2. After the connection has ended the sent view says "Sent for A
+   dApp.": the fallback name is capitalised in the middle of the
+   sentence and the dApp's name is lost (wc-controller.ts, the
+   fallback; en.ts, wc.sent.for).
+3. Expo Go only: a development log toast lay exactly over Reject on
+   the payment sheet, and later over Done (the CTO saw it in the
+   screenshot). Known from docs/DEMO.md as a rough edge; here it hid
+   Reject on a payment.
+4. Expo Go's floating tools button covers the end of the payee's
+   address in the payment line (p32-1l's finding 7 again).
+5. The readiness reason says the card shows "the company and shop
+   names only as the request gives them"; since p32-7c the item is
+   labelled the same way. Not false, but it leaves the item out.
+6. The trials' phone hints end with two full stops in the dry runs.
+7. The purchase card is long: reaching its end took 11 to 14 swipes,
+   part of it the generic message section below the card. With the
+   approving button held back until the end and the run's five-minute
+   limit, a slow reader is pressed for time (the agent's observation;
+   not measured).
+8. When the connection request opens, the "Smart account" choice lies
+   partly under the footer; a tap aimed at its middle landed on the
+   disabled approving button.
+9. Found on arrival: ADBKeyboard was the selected keyboard (left so by
+   an earlier pass, by the agent's inference); the Google keyboard is
+   selected now.
+
+**The agent's own mistakes, as it reported them.** Its first masking
+of Settings printed the first six and last four characters of the
+WalletConnect project id into its own output once; that id is the
+public client identifier the app ships, and the kept files hide it
+whole. The two timing mistakes above. A tap on Done hit the log toast
+and opened the log list, whose six entries it dismissed. A scrub of a
+log file in place while it was still being written lost that log's
+later lines (the per-page dumps were used). In the third run it signed
+the unaltered approval before reading its rows and checked them from
+the dumps afterwards.
+
+Not seen in this pass: a main network; the replacement for a warning
+too long for the line; Spanish; TalkBack; the development build.
+
+End state: the emulator and its caffeinate running, Metro on 8081 from
+wt-app36, Expo Go in front on the real wallet's Home, Account 1,
+Ethereum Sepolia, English, no WalletConnect connection, the Google
+keyboard, screen protection off, auto-lock 1 min; no run process left;
+the node-address file of the pass in the scratchpad.
+
+### The eighth push (2026-12-25)
+
+292c599, 5714fc0, 91bdd93 and 25ecb42 (slice p32-8c, the records of
+both paid batches' preparation and results, and the carried-open line
+about hostile text) were pushed after the whole runner with the bundle
+in the main checkout (engine 1,563; app 13,847 across 74 suites; repo
+suites 2,232 across 15; all green), the secret scan of each commit's
+tree and the CTO's search of the added lines, whose only matches were
+the seven SHA-256 digests that pin the dry-run outputs in the new
+suite.
