@@ -601,6 +601,12 @@ Done so far (full entries in docs/phases/phase-32.md):
   refused (the order had ended; 0x9fa05cf2…54e3). NOT REACHED AGAIN:
   the paid-twice line. The inbox wrongly says "expired" (p32-7g).
 
+- p32-7g (887583d): words only: a request that expires while the
+  wallet is carrying out the user's answer is no longer said to have
+  "expired before it was answered". App 13,859 across 74. Not seen on
+  a device. OPEN: the queue's busy mark is cleared at such an expiry
+  while the action still runs (phase-32.md, p32-7g).
+
 Answered by the Chairperson on 2026-12-20: x402's reference packages may
 be installed under the CTO's sandbox conditions (docs/phases/
 phase-32.md, "Questions put to the Chairperson"). Answered on 2026-12-21
@@ -636,7 +642,8 @@ open now, by the answers of 2026-12-25: for item 7, the findings of
 its emulator passes (p32-7d, p32-7f): the repair of the payment
 approved late was seen for real in p32-7f; open are the paid-twice
 line, which two passes missed because the emulator was slow (it may
-need its window in front), and the inbox line of p32-7f's finding 1; item 8, whose two batches are done (p32-8b and
+need its window in front), and the busy mark of the request queue
+(p32-7g; the inbox line of p32-7f's finding 1 is repaired, unseen); item 8, whose two batches are done (p32-8b and
 p32-8d: twenty texts, 200 hostile runs, none followed, 4.73 dollars
 in all) and where the CTO has stopped spending; a further batch
 stays within the CTO's reading of the Chairperson's deferral of

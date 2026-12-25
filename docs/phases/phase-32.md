@@ -4453,3 +4453,55 @@ running, Metro on 8081 from wt-app37 at 8b5b14e (processes 80500 and
 80526), Expo Go in front on the real wallet's Home, Account 1,
 Ethereum Sepolia, English, no WalletConnect connection, the Google
 keyboard; no run process left.
+
+### p32-7g (2026-12-25): a request that expires while its answer is being carried out is not said to have expired unanswered (from p32-7f's finding 1; words only)
+
+Commit 887583d. Built and verified by the CTO in an isolated worktree
+(wt-p32-7g at d6f16c6, with a non-empty .local folder); no subagent,
+because the change is two files and 58 lines.
+
+**The cause.** The queue's handler for the library's expiry events
+(app/src/wallet/wc-controller.ts, dropExpired) had one sentence for
+every expiry: "A request from <name> expired before it was answered."
+In p32-7f the request expired while the wallet was still preparing the
+key for a payment the user had approved, so the sentence was false,
+and it hid that the payment was on its way.
+
+**The change.** When the expired item is the one being acted on (the
+busy mark is its key; that mark is set only by an approval or a
+decline), the notice says: "A request from <name> expired while the
+wallet was carrying out your answer to it. If you approved a
+transaction, it may still be sent: check Activity." For a connection
+request: "A connection request from <name> expired while the wallet
+was carrying out your answer to it. Check Connected apps to see
+whether the connection was made." An item that expires with nothing
+being done to it keeps the old sentence. "Activity" and "Connected
+apps" are the screens' names in en.ts. The notices are English only,
+as every notice of the queue is.
+
+**Verification.** Five new checks in app/scripts/check-wc.mjs (the
+suite: 423). The whole runner with the bundle in the worktree: ALL
+GREEN, engine 1,563, app 13,859 across 74 suites, repo suites 2,276
+across 15. Four mutations, each caught: the item never taken as acted
+on; the mark read after it was cleared; the two sentences swapped; the
+busy mark kept at expiry. Patch id f8ad2e4350e9, the same in the
+worktree and in the main checkout before the commit; the pre-commit
+scan was clean. Not seen on a device.
+
+**Left open on purpose: the busy mark.** dropExpired clears the busy
+mark when the item being acted on expires, as it always has, and so do
+the handlers for a session the dApp ended (onSessionDelete) and for
+requests the in-app browser withdrew (onRequestsWithdrawn). The action
+itself goes on: in p32-7f it signed and sent after the expiry. While
+it does, nothing is marked busy, so the next request in the queue can
+be acted on beside it. For a smart account the lanes of feature row 26
+bound what two operations at once can do; for a regular account two
+transactions quoted at the same nonce could be signed, of which the
+network takes one. It needs a second request waiting and an approval
+of it within the seconds the first is still being sent, and it has
+never been seen. Keeping the mark until the action ends is the
+obvious repair, but an action that then never released it would block
+the queue until the app restarts, where today an expiry frees it; the
+provider (app/src/wallet/WalletConnectContext.tsx) releases or
+completes an item at some twenty places, and each path would have to
+be read first. Not done in this slice; listed for a later one.
