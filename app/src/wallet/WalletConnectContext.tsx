@@ -888,7 +888,11 @@ export function WalletConnectProvider({ children }: { children: React.ReactNode 
       prePromptStep?: PrePromptStep,
     ) => {
       if (!controller) return;
-      if (!controller.canAct(item.key)) return;
+      // canApprove, not canAct: nothing is approved while an earlier answer
+      // is still being carried out for an item that has left the queue
+      // (slice p32-7i, wc-controller.ts detachedKeys). The sheet disables its
+      // approving buttons and says why (earlierAnswerRunning).
+      if (!controller.canApprove(item.key)) return;
       // WalletConnect Verify (N-06): a scam-flagged or origin-mismatched
       // proposal or request is approvable only after the explicit risk
       // switch. Re-checked here (defense in depth: the sheet also disables
@@ -909,7 +913,7 @@ export function WalletConnectProvider({ children }: { children: React.ReactNode 
           Alert.alert('Not connected', auth.message);
           return;
         }
-        if (!controller.begin(item.key)) return; // locked or gone meanwhile
+        if (!controller.beginApproval(item.key)) return; // locked, gone, or an earlier answer still running
         try {
           const activeChain = contextRef.current.activeChain;
           let connectAddress = address;
@@ -1017,8 +1021,17 @@ export function WalletConnectProvider({ children }: { children: React.ReactNode 
       // key is prepared (pre-prompt-guard.ts afterDeviceApproval); other
       // requests carry no step and go on at once, as before.
       if (prePromptStep) await afterDeviceApproval(prePromptStep);
-      if (!controller.begin(item.key)) return; // locked or gone meanwhile
-      const stale = controller.staleChainError(item) ?? controller.staleAccountError(item);
+      if (!controller.beginApproval(item.key)) return; // locked, gone, or an earlier answer still running
+      let stale: { code: number; message: string } | null;
+      try {
+        stale = controller.staleChainError(item) ?? controller.staleAccountError(item);
+      } catch (e) {
+        // A claim is never left held (slice p32-7i): from here on an item
+        // that leaves the queue keeps approvals back until its claim ends.
+        controller.release(item.key);
+        Alert.alert('Not approved', e instanceof Error ? e.message : String(e));
+        return;
+      }
       if (stale) {
         // Release and immediately re-claim through decline() (same tick, so
         // nothing can interleave) to answer with the stale error
@@ -1258,6 +1271,7 @@ export function WalletConnectProvider({ children }: { children: React.ReactNode 
               head.type === 'request' ? controller.dappName(head.event.topic) : head.summary.name
             }
             busy={snapshot.busyKey === head.key}
+            earlierAnswerRunning={snapshot.answerOutstanding}
             evmChain={evmChain}
             address={head.type === 'request' ? head.address : ethAddress}
             accountLabel={(() => {

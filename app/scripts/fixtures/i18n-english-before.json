@@ -25563,7 +25563,8 @@
   "wc.reach.end",
   "wc.reach.top",
   "wc.reach.both",
-  "wc.sent.forUnknown"
+  "wc.sent.forUnknown",
+  "wc.wait.earlier"
  ],
  "changed": {
   "activity.note.privacy": {

@@ -112,7 +112,7 @@ import {
 } from '../src/wallet/walletconnect.ts';
 import { forgetDefaultEndpointChoices } from '../src/config/networks.ts';
 import { DEFAULT_NETWORKS } from '../src/config/defaults.ts';
-import { WcController } from '../src/wallet/wc-controller.ts';
+import { WcController, sessionEndedNotice, withdrawnNotice } from '../src/wallet/wc-controller.ts';
 import { EVM_MAINNET, EVM_SEPOLIA } from '../src/config/evm-chain.ts';
 import { prepareEvmSend, sendEvm } from '../src/wallet/send.ts';
 import { spawnSync } from 'node:child_process';
@@ -1344,6 +1344,10 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
   await kit.fire('session_delete', { id: 1, topic: 'T1' });
   let snap = ctl.getSnapshot();
   check('session_delete drops that session\'s queued requests (incl. the busy one)', JSON.stringify(snap.queue.map((i) => i.key)) === JSON.stringify(['r:41']) && snap.busyKey === null);
+  // Slice p32-7i: the busy one's action is still running, so its key is held until that action ends.
+  const heldAfterDelete = snap.answerOutstanding === true && ctl.canApprove('r:41') === false;
+  ctl.complete('r:40');
+  check('  … the busy one\'s answer is still outstanding until its action ends (slice p32-7i)', heldAfterDelete && ctl.getSnapshot().answerOutstanding === false && ctl.canApprove('r:41') === true);
   check('session_delete refreshes the session list', snap.sessions.length === 1 && snap.sessions[0].topic === 'T2');
   check('session_delete notice names the dApp', (snap.notices[0]?.text ?? '').includes('Uniswap disconnected'));
   check('session_delete sends no responses (the SDK already failed them)', kit.calls.respond.length === 0);
@@ -1371,7 +1375,10 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
       !snap.notices[0].text.includes('before it was answered'),
     snap.notices[0]?.text,
   );
-  check('  … it leaves the queue without an answer, and the busy mark is cleared as before', JSON.stringify(snap.queue.map((i) => i.key)) === JSON.stringify(['r:44']) && snap.busyKey === null && kit.calls.respond.length === 0);
+  ctl.release('r:43');
+  check('  … it leaves the queue without an answer; the busy mark leaves the item, and its answer stays outstanding until the action ends (slice p32-7i)',
+    JSON.stringify(snap.queue.map((i) => i.key)) === JSON.stringify(['r:44']) && snap.busyKey === null && snap.answerOutstanding === true && kit.calls.respond.length === 0 &&
+      ctl.getSnapshot().answerOutstanding === false);
   await kit.fire('session_request_expire', { id: 44 });
   snap = ctl.getSnapshot();
   check('a request that expires while nothing is being done with it: "expired before it was answered", as before', snap.notices[0]?.text === 'A request from Other expired before it was answered.', snap.notices[0]?.text);
@@ -1385,9 +1392,147 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
     snap.notices[0]?.text === `A connection request from ${proposalName} expired while the wallet was carrying out your answer to it. Check Connected apps to see whether the connection was made.` && snap.queue.length === 0 && snap.busyKey === null,
     snap.notices[0]?.text,
   );
+  ctl.complete('p:702');
   await kit.fire('session_proposal', { id: 703, params: proposalWith({}, eip([M])) });
   await kit.fire('proposal_expire', { id: 703 });
   check('a connection request that expires unanswered: as before', ctl.getSnapshot().notices[0]?.text === `A connection request from ${proposalName} expired before it was answered.`, ctl.getSnapshot().notices[0]?.text);
+
+  // Phase 32, slice p32-7i (slice p32-7g's open question): an item that leaves the queue while the user's answer to it
+  // is being carried out keeps approvals back until that action ends. Before the slice the busy mark was simply
+  // cleared, and the next request could be approved beside an action that was still signing or sending.
+  {
+    const kit2 = fakeKit({ ...session('T1', M), ...session('T2', M, 'Other') });
+    const ctl2 = new WcController(kit2, () => ({ address: ADDRESS, activeChain: M }));
+    ctl2.attach();
+    let emits = 0;
+    ctl2.subscribe(() => { emits += 1; });
+    await kit2.fire('session_request', signReq(60, 'a', M, 'T1'));
+    await kit2.fire('session_request', signReq(61, 'b', M, 'T2'));
+    await kit2.fire('session_request', signReq(62, 'c', M, 'T2'));
+    await kit2.fire('session_request', signReq(63, 'd', M, 'T2'));
+    check('p32-7i: with nothing outstanding the head can be approved, and only the head', ctl2.getSnapshot().answerOutstanding === false && ctl2.canApprove('r:60') === true && ctl2.canApprove('r:61') === false && ctl2.beginApproval('r:61') === null);
+    const first = ctl2.beginApproval('r:60');
+    check('p32-7i: an approval claims the head as begin does', first?.key === 'r:60' && ctl2.getSnapshot().busyKey === 'r:60' && ctl2.getSnapshot().answerOutstanding === false && ctl2.beginApproval('r:60') === null);
+    await kit2.fire('session_request_expire', { id: 60 });
+    let s2 = ctl2.getSnapshot();
+    check('p32-7i: the request expires while it is being acted on: it leaves the queue, the busy mark leaves it, and its answer is outstanding',
+      JSON.stringify(s2.queue.map((i) => i.key)) === JSON.stringify(['r:61', 'r:62', 'r:63']) && s2.head?.key === 'r:61' && s2.busyKey === null && s2.answerOutstanding === true);
+    check('p32-7i: THE NEXT REQUEST CANNOT BE APPROVED while that answer is outstanding (canApprove false, beginApproval null, nothing claimed)',
+      ctl2.canApprove('r:61') === false && ctl2.beginApproval('r:61') === null && ctl2.getSnapshot().busyKey === null);
+    check('p32-7i: a decline is not held back (canAct is as before)', ctl2.canAct('r:61') === true);
+    const declined = await ctl2.decline('r:61');
+    s2 = ctl2.getSnapshot();
+    check('p32-7i: Reject works while an answer is outstanding: the dApp is answered USER_REJECTED and the queue advances',
+      declined === true && kit2.calls.respond.length === 1 && kit2.calls.respond[0]?.response?.id === 61 && kit2.calls.respond[0]?.response?.error?.code === 5000 &&
+        s2.head?.key === 'r:62' && s2.busyKey === null);
+    check('p32-7i: … and the decline does not end the outstanding answer', s2.answerOutstanding === true && ctl2.beginApproval('r:62') === null);
+    ctl2.release('r:999');
+    ctl2.complete('r:998');
+    check('p32-7i: ending some other key does not end it either', ctl2.getSnapshot().answerOutstanding === true && ctl2.canApprove('r:62') === false);
+    const before = emits;
+    ctl2.complete('r:60');
+    s2 = ctl2.getSnapshot();
+    check('p32-7i: when the action ends with complete, the answer is no longer outstanding, listeners are told, and the head can be approved',
+      s2.answerOutstanding === false && emits === before + 1 && ctl2.canApprove('r:62') === true && JSON.stringify(s2.queue.map((i) => i.key)) === JSON.stringify(['r:62', 'r:63']));
+    // The action can also end with release (a failed send): the item is gone, so nothing returns to the queue.
+    check('p32-7i: a second approval is claimed', ctl2.beginApproval('r:62')?.key === 'r:62');
+    await kit2.fire('session_request_expire', { id: 62 });
+    const before2 = emits;
+    check('p32-7i: outstanding again after its expiry', ctl2.getSnapshot().answerOutstanding === true && ctl2.beginApproval('r:63') === null);
+    ctl2.release('r:62');
+    s2 = ctl2.getSnapshot();
+    check('p32-7i: when the action ends with release, the same: not outstanding, listeners told, nothing back in the queue',
+      s2.answerOutstanding === false && emits === before2 + 1 && JSON.stringify(s2.queue.map((i) => i.key)) === JSON.stringify(['r:63']) && ctl2.canApprove('r:63') === true);
+    const before3 = emits;
+    ctl2.release('r:62');
+    check('p32-7i: a release for a key that is neither busy nor outstanding still does nothing', emits === before3);
+    // A locked wallet: nothing can be approved, as before; the outstanding flag is independent of the lock.
+    ctl2.beginApproval('r:63');
+    await kit2.fire('session_request_expire', { id: 63 });
+    ctl2.setLocked(true);
+    check('p32-7i: the flag is kept across a lock', ctl2.getSnapshot().answerOutstanding === true && ctl2.getSnapshot().head === null);
+    ctl2.setLocked(false);
+    ctl2.complete('r:63');
+    check('p32-7i: and ends when the action ends', ctl2.getSnapshot().answerOutstanding === false);
+  }
+  // The dApp ends the connection while one of its requests is being acted on.
+  {
+    const kit3 = fakeKit({ ...session('T1', M), ...session('T2', M, 'Other') });
+    const ctl3 = new WcController(kit3, () => ({ address: ADDRESS, activeChain: M }));
+    ctl3.attach();
+    await kit3.fire('session_request', signReq(70, 'a', M, 'T1'));
+    await kit3.fire('session_request', signReq(71, 'b', M, 'T1'));
+    await kit3.fire('session_request', signReq(72, 'c', M, 'T2'));
+    ctl3.beginApproval('r:70');
+    delete kit3.sessions.T1;
+    await kit3.fire('session_delete', { id: 1, topic: 'T1' });
+    let s3 = ctl3.getSnapshot();
+    check('p32-7i: a connection ended while one of its requests is being acted on: the notice does not say "cancelled" and says an approved transaction may still be sent',
+      s3.notices[0]?.text === 'Uniswap disconnected; its 2 pending request(s) were removed. The wallet was carrying out your answer to one of them. If you approved a transaction, it may still be sent: check Activity.' &&
+        !s3.notices[0].text.includes('cancelled'),
+      s3.notices[0]?.text);
+    const held3 = s3.answerOutstanding === true && s3.busyKey === null && s3.head?.key === 'r:72' && ctl3.beginApproval('r:72') === null;
+    ctl3.complete('r:70');
+    check('p32-7i: … its answer is outstanding, and the other dApp\'s request cannot be approved until the action ends',
+      held3 && ctl3.getSnapshot().answerOutstanding === false && ctl3.beginApproval('r:72')?.key === 'r:72');
+    ctl3.release('r:72');
+    delete kit3.sessions.T2;
+    await kit3.fire('session_delete', { id: 2, topic: 'T2' });
+    s3 = ctl3.getSnapshot();
+    check('p32-7i: a connection ended with requests nobody was acting on: "cancelled", as before, and nothing outstanding',
+      s3.notices[0]?.text === 'Other disconnected; its 1 pending request(s) were cancelled.' && s3.answerOutstanding === false, s3.notices[0]?.text);
+    check('p32-7i: the three sentences of the notice', sessionEndedNotice('X', 0, false) === 'X disconnected.' && sessionEndedNotice('X', 0, true) === 'X disconnected.' &&
+      sessionEndedNotice('X', 3, false) === 'X disconnected; its 3 pending request(s) were cancelled.' && sessionEndedNotice('X', 1, true).startsWith('X disconnected; its 1 pending request(s) were removed. '));
+  }
+  // The in-app browser withdraws a request that is being acted on (onRequestsWithdrawn; its ids are negative).
+  {
+    const kit4 = fakeKit({ ...session('T1', M) });
+    const ctl4 = new WcController(kit4, () => ({ address: ADDRESS, activeChain: M }));
+    ctl4.attach();
+    await kit4.fire('session_request', signReq(-7, 'a', M, 'T1'));
+    await kit4.fire('session_request', signReq(80, 'b', M, 'T1'));
+    const claimed4 = ctl4.beginApproval('r:-7');
+    ctl4.onRequestsWithdrawn({ ids: [-7], notice: 'The page was left.' });
+    let s4 = ctl4.getSnapshot();
+    const held4 = claimed4?.key === 'r:-7' && JSON.stringify(s4.queue.map((i) => i.key)) === JSON.stringify(['r:80']) && s4.busyKey === null && s4.answerOutstanding === true &&
+      ctl4.beginApproval('r:80') === null;
+    check('p32-7i: a withdrawn request that was being acted on: the notice does not say "Nothing was signed" and says an approved transaction may still be sent',
+      s4.notices[0]?.text === 'The page was left. The wallet was carrying out your answer to one of them. If you approved a transaction, it may still be sent: check Activity.' &&
+        !s4.notices[0].text.includes('Nothing was signed'), s4.notices[0]?.text);
+    // The same id delivered again while the first delivery's answer is still being carried out is not queued: a
+    // decline of the copy would end the hold of the original.
+    await kit4.fire('session_request', signReq(-7, 'a', M, 'T1'));
+    check('p32-7i: a request delivered again while its answer is outstanding is not queued again',
+      JSON.stringify(ctl4.getSnapshot().queue.map((i) => i.key)) === JSON.stringify(['r:80']) && ctl4.getSnapshot().answerOutstanding === true);
+    ctl4.complete('r:-7');
+    check('p32-7i: a withdrawn request that is being acted on: gone from the queue, its answer outstanding, the next request not approvable until the action ends',
+      held4 && ctl4.beginApproval('r:80')?.key === 'r:80');
+    ctl4.release('r:80');
+    await kit4.fire('session_request', signReq(-8, 'c', M, 'T1'));
+    ctl4.onRequestsWithdrawn({ ids: [-8], notice: 'The page was left.' });
+    s4 = ctl4.getSnapshot();
+    check('p32-7i: a withdrawn request nobody was acting on: "Nothing was signed for them.", and nothing outstanding',
+      s4.notices[0]?.text === 'The page was left. Nothing was signed for them.' && s4.answerOutstanding === false && JSON.stringify(s4.queue.map((i) => i.key)) === JSON.stringify(['r:80']), s4.notices[0]?.text);
+    check('p32-7i: the two endings of the withdrawal notice', withdrawnNotice('B.', false) === 'B. Nothing was signed for them.' && withdrawnNotice('B.', true).startsWith('B. The wallet was carrying out your answer to one of them. '));
+    const bridgeText = readFileSync(new URL('../src/wallet/browser-bridge.ts', import.meta.url), 'utf8');
+    check('p32-7i: the bridge no longer claims that nothing was signed (only the controller knows); its sentence ends at "without an answer."',
+      !bridgeText.includes('Nothing was signed') && bridgeText.includes('waiting request(s) were withdrawn without an answer.`,'));
+  }
+  // The provider claims every approval with beginApproval and asks canApprove first; only the controller's own decline
+  // claims with begin. The sheet is told while an answer is outstanding.
+  {
+    const providerText = readFileSync(new URL('../src/wallet/WalletConnectContext.tsx', import.meta.url), 'utf8');
+    const controllerText = readFileSync(new URL('../src/wallet/wc-controller.ts', import.meta.url), 'utf8');
+    check('p32-7i: the provider never claims with begin or asks canAct; it asks canApprove once and claims with beginApproval at both approval points',
+      !providerText.includes('controller.begin(') && !providerText.includes('controller.canAct(') &&
+        providerText.split('controller.canApprove(item.key)').length === 2 && providerText.split('controller.beginApproval(item.key)').length === 3);
+    check('p32-7i: the provider tells the sheet while an answer is outstanding', providerText.includes('earlierAnswerRunning={snapshot.answerOutstanding}'));
+    check('p32-7i: the re-checks after the claim cannot leave it held: if one throws, the claim is released before anything else',
+      /let stale: \{ code: number; message: string \} \| null;\s*try \{\s*stale = controller\.staleChainError\(item\) \?\? controller\.staleAccountError\(item\);\s*\} catch \(e\) \{[^}]*?controller\.release\(item\.key\);/.test(providerText));
+    check('p32-7i: in the controller only decline claims with begin, and nothing clears the busy mark of an item that leaves the queue without detaching it',
+      controllerText.split('this.begin(key)').length === 3 && controllerText.includes('const item = this.begin(key);') && controllerText.includes('return this.begin(key);') &&
+        controllerText.split('this.detachBusy()').length === 4 && !/this\.busyKey\)\) this\.busyKey = null/.test(controllerText) && !controllerText.includes('if (actedOn) this.busyKey = null;'));
+  }
 
   // Unservable proposal declined from the sheet carries its specific code.
   ctx.activeChain = S;
@@ -2156,7 +2301,7 @@ console.log('check-wc: the sent view after a dApp transaction, batch or browser 
       sheet.includes("import { useSafeAreaInsets } from 'react-native-safe-area-context';") &&
       /\n {2}footer: \{\n {4}flexShrink: 0,/.test(sheet) && /\n {2}card: \{\n {4}maxHeight: '88%',/.test(sheet));
   const ruleOk = (src) =>
-    src.includes('const approveLocked = identityLocked || !reach.allowed;') &&
+    src.includes('const approveLocked = identityLocked || !reach.allowed || earlierAnswerRunning;') &&
       src.includes('const identityLocked = !identityApprovalAllowed(item.identity, identityAck);') &&
       src.includes('const next = observeReach(reachRecord.current, item.key, observation);') &&
       src.includes('const status = reachStatus(next, item.key);') &&
@@ -2168,8 +2313,9 @@ console.log('check-wc: the sent view after a dApp transaction, batch or browser 
     (sheet.match(/<Button title="(?:Reject|Decline)" variant="secondary" onPress=\{onReject\} \/>/g) ?? []).length === 7 &&
       !/<Button title="(?:Reject|Decline)"[^>]*disabled/.test(sheet));
   check('p32-1k: a tap that arrives before the render that disables the button is refused too (both approve paths)',
-    sheet.includes('  const approveRequestTap = () => {\n    if (!endReachedNow()) return;\n') &&
-      sheet.includes('if (endReachedNow()) void onApprove(null, false, connectAs, undefined, identityAck);'));
+    // Slice p32-7i added the second condition to both lines (an earlier answer still being carried out).
+    sheet.includes('  const approveRequestTap = () => {\n    if (!endReachedNow() || earlierAnswerRunning) return;\n') &&
+      sheet.includes('if (endReachedNow() && !earlierAnswerRunning) void onApprove(null, false, connectAs, undefined, identityAck);'));
   check('p32-1k: the status starts unread for each request (state and the record both keyed by the request)',
     sheet.includes('const reachRecord = useRef<ReachState>(startReach(item.key));') &&
       sheet.includes('const [reach, setReach] = useState<ReachStatus>(() => reachStatus(startReach(item.key), item.key));') &&

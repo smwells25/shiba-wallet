@@ -4067,4 +4067,7 @@ export const en = {
   // ---- BEGIN phase 32, slice p32-7e: the sent view's line for a dApp whose name the app does not have (components/WcApprovalSheet.tsx, wallet/wc-sent.ts WC_UNKNOWN_DAPP_NAME)
   'wc.sent.forUnknown': 'Sent for a dApp whose name is not known.',
   // ---- END phase 32, slice p32-7e ----
+  // ---- BEGIN phase 32, slice p32-7i: the approval sheet's line while an earlier answer is still being carried out (components/WcApprovalSheet.tsx, wallet/wc-controller.ts detachedKeys)
+  'wc.wait.earlier': 'The wallet is still carrying out your answer to an earlier request, so this one cannot be approved yet. Reject works now. If this line stays for several minutes, check Activity for anything that was sent, then close the app and open it again.',
+  // ---- END phase 32, slice p32-7i ----
 } as const;

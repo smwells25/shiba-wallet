@@ -4061,4 +4061,7 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   // ---- BEGIN phase 32, slice p32-7e: the sent view's line for a dApp whose name the app does not have (components/WcApprovalSheet.tsx, wallet/wc-sent.ts WC_UNKNOWN_DAPP_NAME)
   'wc.sent.forUnknown': 'Enviado a petición de una dApp cuyo nombre no se conoce.',
   // ---- END phase 32, slice p32-7e ----
+  // ---- BEGIN phase 32, slice p32-7i: the approval sheet's line while an earlier answer is still being carried out (components/WcApprovalSheet.tsx, wallet/wc-controller.ts detachedKeys)
+  'wc.wait.earlier': 'La billetera todavía está llevando a cabo tu respuesta a una solicitud anterior, así que esta aún no se puede aprobar. Rechazar funciona ya. Si esta línea sigue aquí varios minutos, revisa en Actividad si algo se envió y después cierra la aplicación y ábrela de nuevo.',
+  // ---- END phase 32, slice p32-7i ----
 };

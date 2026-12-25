@@ -2176,7 +2176,7 @@ await (async () => {
       check(`${name}: before the biometric prompt`, src.includes(start) && before(src.slice(src.indexOf(start)), gate));
     }
     const wc = read('../src/wallet/WalletConnectContext.tsx');
-    const wcApprove = handler(wc, "item.parsed.kind === 'permissions') &&\n        !txApprovalAllowed(txQuote, overrideSimulation)", 'if (!controller.begin(item.key)) return;');
+    const wcApprove = handler(wc, "item.parsed.kind === 'permissions') &&\n        !txApprovalAllowed(txQuote, overrideSimulation)", 'if (!controller.beginApproval(item.key)) return;');
     check('WalletConnect sheet (smart-account transactions, batches and grants): before the biometric prompt',
       /item\.smart && \(txQuote\?\.status === 'ready-aa' \|\| txQuote\?\.status === 'ready-permission'\)/.test(wcApprove) && before(wcApprove, 'requireLocalAuth(promptTitle)'));
     check('sendAa, the passkey submit and the guardian submit keep the send-time floor check (last line of defence)',

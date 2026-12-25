@@ -50,6 +50,35 @@ export function expiredNotice(label: string, who: string, actedOn: boolean, isRe
 }
 
 /**
+ * The notice for a connection the dApp ended (onSessionDelete). `dropped` is
+ * the number of its requests that left the queue; `actedOn` is true when the
+ * user had already answered one of them and the wallet was still carrying
+ * that answer out, in which case "cancelled" would be false for it: an
+ * approved transaction may still be sent.
+ */
+export function sessionEndedNotice(name: string, dropped: number, actedOn: boolean): string {
+  if (dropped === 0) return `${name} disconnected.`;
+  if (!actedOn) return `${name} disconnected; its ${dropped} pending request(s) were cancelled.`;
+  return (
+    `${name} disconnected; its ${dropped} pending request(s) were removed. The wallet was carrying out your answer ` +
+    'to one of them. If you approved a transaction, it may still be sent: check Activity.'
+  );
+}
+
+/**
+ * The notice for requests the in-app browser withdrew (onRequestsWithdrawn).
+ * `base` is the bridge's sentence, which says whose requests they were and
+ * why they were withdrawn. "Nothing was signed for them." is true only when
+ * the wallet was not carrying out the user's answer to one of them; the
+ * bridge cannot know that, so the controller adds the ending.
+ */
+export function withdrawnNotice(base: string, actedOn: boolean): string {
+  return actedOn
+    ? `${base} The wallet was carrying out your answer to one of them. If you approved a transaction, it may still be sent: check Activity.`
+    : `${base} Nothing was signed for them.`;
+}
+
+/**
  * App-wide WalletConnect request queue (phase 6, item 5). Pure TypeScript
  * with no React or React Native imports, so scripts/check-wc.mjs drives it
  * against a fake WalletKit client exactly as the app does.
@@ -150,6 +179,13 @@ export interface WcControllerSnapshot {
   locked: boolean;
   /** Key of the item currently being acted on (spinner), or null. */
   busyKey: string | null;
+  /**
+   * True while the wallet is still carrying out the user's answer to an item
+   * that has left the queue: it expired, its dApp ended the connection, or
+   * the in-app browser withdrew it. Until that ends nothing else can be
+   * approved (a decline still works); see WcController.detachedKeys.
+   */
+  answerOutstanding: boolean;
   sessions: readonly WcSessionSummary[];
   /** Newest first, at most MAX_NOTICES. */
   notices: readonly WcNotice[];
@@ -205,6 +241,22 @@ export class WcController {
   queue: WcQueueItem[] = [];
   locked: boolean;
   busyKey: string | null = null;
+  /**
+   * Items that left the queue while the user's answer to them was being
+   * carried out (an expiry, a session the dApp ended, a request the in-app
+   * browser withdrew). The action itself goes on: in pass p32-7f a payment
+   * was signed and sent after its request had expired. The busy mark cannot
+   * stay on such an item, because the sheet draws the queue's new head, so
+   * the key moves here, and while this set is not empty nothing can be
+   * approved (canApprove). Without it the next request could be approved
+   * beside an action that is still signing or sending; for a regular
+   * account that could be two transactions quoted at the same nonce. A key
+   * leaves the set when its action ends (release or complete), and only
+   * then. An action that never ends therefore blocks approvals until the
+   * app is restarted; the sheet says so (wc.wait.earlier). A decline is
+   * not held back: it signs nothing.
+   */
+  detachedKeys = new Set<string>();
   sessions: WcSessionSummary[] = [];
   /** The topics of the last successful read of the active connections; null before the first. */
   knownTopics: Set<string> | null = null;
@@ -250,6 +302,7 @@ export class WcController {
         head: this.locked ? null : (this.queue[0] ?? null),
         locked: this.locked,
         busyKey: this.busyKey,
+        answerOutstanding: this.detachedKeys.size > 0,
         sessions: [...this.sessions],
         notices: [...this.notices],
         smartBindings: [...this.smartBindings.values()],
@@ -418,10 +471,13 @@ export class WcController {
    */
   async onRequest(event: WcRequestEvent): Promise<void> {
     const key = `r:${event.id}`;
-    if (this.queue.some((i) => i.key === key)) return; // at-least-once delivery
+    // A request delivered again while the answer to its first delivery is
+    // still being carried out (detachedKeys) is not queued: declining the
+    // copy would end the hold of the original (complete removes the key).
+    if (this.queue.some((i) => i.key === key) || this.detachedKeys.has(key)) return; // at-least-once delivery
     if (this.bindingStore) {
       await this.bindingsReady;
-      if (this.queue.some((i) => i.key === key)) return; // redelivered while waiting
+      if (this.queue.some((i) => i.key === key) || this.detachedKeys.has(key)) return; // redelivered while waiting
     }
     const context = this.getContext();
     const { address, activeChain, labelFor } = context;
@@ -655,12 +711,9 @@ export class WcController {
       const name = this.dappName(topic);
       const dropped = this.queue.filter((i) => i.type === 'request' && i.event.topic === topic);
       this.queue = this.queue.filter((i) => !(i.type === 'request' && i.event.topic === topic));
-      if (this.busyKey && dropped.some((i) => i.key === this.busyKey)) this.busyKey = null;
-      this.addNotice(
-        dropped.length > 0
-          ? `${name} disconnected; its ${dropped.length} pending request(s) were cancelled.`
-          : `${name} disconnected.`,
-      );
+      const actedOn = this.busyKey !== null && dropped.some((i) => i.key === this.busyKey);
+      if (actedOn) this.detachBusy();
+      this.addNotice(sessionEndedNotice(name, dropped.length, actedOn));
     }
     this.refreshSessions();
   }
@@ -679,9 +732,10 @@ export class WcController {
     const keys = new Set(ids.flatMap((id) => [`p:${id}`, `r:${id}`]));
     const before = this.queue.length;
     this.queue = this.queue.filter((i) => !keys.has(i.key));
-    if (this.busyKey && keys.has(this.busyKey)) this.busyKey = null;
+    const actedOn = this.busyKey !== null && keys.has(this.busyKey);
+    if (actedOn) this.detachBusy();
     if (this.queue.length === before) return;
-    if (typeof event.notice === 'string' && event.notice !== '') this.addNotice(event.notice);
+    if (typeof event.notice === 'string' && event.notice !== '') this.addNotice(withdrawnNotice(event.notice, actedOn));
     else this.emit();
   }
 
@@ -706,10 +760,10 @@ export class WcController {
     // the inbox said the request had expired unanswered).
     const actedOn = this.busyKey === key;
     this.queue = this.queue.filter((i) => i.key !== key);
-    // The busy mark is cleared here, as it always was, also when the action
-    // is still running; whether it should stay until that action ends is an
-    // open question (docs/phases/phase-32.md, p32-7g).
-    if (actedOn) this.busyKey = null;
+    // The action is still running: the key moves from the busy mark to the
+    // detached set, which holds approvals back until the action ends
+    // (slice p32-7i; see detachedKeys).
+    if (actedOn) this.detachBusy();
     const who = item.type === 'request' ? this.dappName(item.event.topic) : item.summary.name;
     this.addNotice(expiredNotice(label, who, actedOn, item.type === 'request'));
   }
@@ -724,9 +778,28 @@ export class WcController {
 
   // ------------------------------------------------------- user actions
 
+  /**
+   * The item being acted on has left the queue while its action is still
+   * running: its key moves from the busy mark to the detached set (see
+   * detachedKeys). The caller emits (every caller adds a notice or emits).
+   */
+  detachBusy(): void {
+    if (this.busyKey === null) return;
+    this.detachedKeys.add(this.busyKey);
+    this.busyKey = null;
+  }
+
   /** True when `key` is the visible head, unlocked, and nothing is busy. */
   canAct(key: string): boolean {
     return !this.locked && this.busyKey === null && this.queue[0]?.key === key;
+  }
+
+  /**
+   * True when `key` may be approved: canAct, and no earlier answer is still
+   * being carried out for an item that has left the queue (detachedKeys).
+   */
+  canApprove(key: string): boolean {
+    return this.detachedKeys.size === 0 && this.canAct(key);
   }
 
   /**
@@ -741,17 +814,36 @@ export class WcController {
     return this.queue[0]!;
   }
 
-  /** Ends an action without removing the item (e.g. a send failed). */
+  /**
+   * Claims the head for an approval: as begin, and also refused while an
+   * earlier answer is still being carried out for an item that has left the
+   * queue (detachedKeys). Every approval path of the provider claims with
+   * this; a decline claims with begin.
+   */
+  beginApproval(key: string): WcQueueItem | null {
+    if (!this.canApprove(key)) return null;
+    return this.begin(key);
+  }
+
+  /**
+   * Ends an action without removing the item (e.g. a send failed). Also ends
+   * the action of an item that left the queue meanwhile (detachedKeys).
+   */
   release(key: string): void {
-    if (this.busyKey !== key) return;
-    this.busyKey = null;
+    const detached = this.detachedKeys.delete(key);
+    if (this.busyKey !== key && !detached) return;
+    if (this.busyKey === key) this.busyKey = null;
     this.emit();
   }
 
-  /** Removes a finished item and clears busy. */
+  /**
+   * Removes a finished item and clears busy. Also ends the action of an item
+   * that left the queue meanwhile (detachedKeys).
+   */
   complete(key: string): void {
     this.queue = this.queue.filter((i) => i.key !== key);
     if (this.busyKey === key) this.busyKey = null;
+    this.detachedKeys.delete(key);
     this.emit();
   }
 

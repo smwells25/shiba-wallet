@@ -803,7 +803,7 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
       ['src/screens/SessionsScreen.tsx', 'const onRevoke = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('sending');"],
       ['src/screens/ApproveRecoveryScreen.tsx', 'const onSubmit = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('sending');"],
       ['src/screens/MultisigScreen.tsx', 'const requireLocalAuthAfterChecks = async (title: string) => {', 'await requireLocalAuth(title);', "setPhase('sending');"],
-      ['src/wallet/WalletConnectContext.tsx', "prePromptStep?.('final');\n      const dapp", 'const auth = await requireLocalAuth(promptTitle);', 'if (!controller.begin(item.key)) return;'],
+      ['src/wallet/WalletConnectContext.tsx', "prePromptStep?.('final');\n      const dapp", 'const auth = await requireLocalAuth(promptTitle);', 'if (!controller.beginApproval(item.key)) return;'],
     ];
     const sitesOk = (readFile) => {
       const bad = [];

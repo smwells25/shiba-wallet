@@ -800,9 +800,10 @@ export class BrowserBridgeClient implements WcClient {
       const host = parseWebOrigin(origin)?.host ?? origin;
       this.emitEvent('browser_requests_withdrawn', {
         ids,
-        notice:
-          `The page from ${host} ${why}, so its ${ids.length} waiting request(s) were withdrawn ` +
-          'without an answer. Nothing was signed for them.',
+        // The controller adds the ending (wc-controller.ts withdrawnNotice):
+        // that nothing was signed, unless it was carrying out the user's
+        // answer to one of them.
+        notice: `The page from ${host} ${why}, so its ${ids.length} waiting request(s) were withdrawn without an answer.`,
       });
     }
   }

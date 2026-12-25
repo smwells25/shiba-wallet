@@ -222,6 +222,7 @@ export function WcApprovalSheet({
   item,
   dappName,
   busy,
+  earlierAnswerRunning = false,
   evmChain,
   address,
   accountLabel,
@@ -234,6 +235,13 @@ export function WcApprovalSheet({
   item: WcQueueItem;
   dappName: string;
   busy: boolean;
+  /**
+   * True while the wallet is still carrying out the user's answer to an
+   * earlier request that has left the queue (wc-controller.ts
+   * detachedKeys): this request cannot be approved until that ends, and the
+   * footer says so. Reject is not held back.
+   */
+  earlierAnswerRunning?: boolean;
   /** Active EVM chain profile (badge, amount labels, namespace decision). */
   evmChain: EvmChainProfile;
   /**
@@ -321,7 +329,14 @@ export function WcApprovalSheet({
     if (wasAllowed.current && !reach.allowed && reachLine !== null) AccessibilityInfo.announceForAccessibility(reachLine);
     wasAllowed.current = reach.allowed;
   }, [reach, reachLine]);
-  const approveLocked = identityLocked || !reach.allowed;
+  // Slice p32-7i: while an earlier answer is still being carried out, the
+  // approving button is held back too, and the footer says why. A screen
+  // reader is told when the line appears.
+  const waitLine = earlierAnswerRunning ? t('wc.wait.earlier') : null;
+  useEffect(() => {
+    if (waitLine !== null) AccessibilityInfo.announceForAccessibility(waitLine);
+  }, [waitLine]);
+  const approveLocked = identityLocked || !reach.allowed || earlierAnswerRunning;
   const [messageSigner, setMessageSigner] = useState<MessageSigner>('owner');
   const [txQuote, setTxQuote] = useState<TxQuoteState | null>(null);
   const [overrideSimulation, setOverrideSimulation] = useState(false);
@@ -569,7 +584,7 @@ export function WcApprovalSheet({
    * moves the stage). Other requests run as before, with no guard or line.
    */
   const approveRequestTap = () => {
-    if (!endReachedNow()) return;
+    if (!endReachedNow() || earlierAnswerRunning) return;
     if (item.type !== 'proposal' && item.smart && (txQuote?.status === 'ready-aa' || txQuote?.status === 'ready-permission')) {
       void prePrompt.guard.run((step) => approveRequest(step));
     } else {
@@ -629,6 +644,7 @@ export function WcApprovalSheet({
     // Once the device prompt has approved, the line says so while the signing key is prepared ('approved',
     // pre-prompt-guard.ts afterDeviceApproval); once the provider holds the request (busy) it is gone.
     after: <PrePromptCheckNote stage={busy ? 'idle' : prePrompt.stage} />,
+    waitLine,
     reachLine,
     observe: observeContent,
   };
@@ -649,7 +665,7 @@ export function WcApprovalSheet({
             smartOption={smartOption}
             approveLocked={approveLocked}
             onApprove={(connectAs) => {
-              if (endReachedNow()) void onApprove(null, false, connectAs, undefined, identityAck);
+              if (endReachedNow() && !earlierAnswerRunning) void onApprove(null, false, connectAs, undefined, identityAck);
             }}
             onReject={onReject}
           />
@@ -695,6 +711,8 @@ interface ApprovalFrameSlots {
   top: React.ReactNode;
   /** Shown last in the footer, under the buttons. */
   after: React.ReactNode;
+  /** That an earlier answer is still being carried out, so nothing can be approved yet; shown first in the footer; null otherwise. */
+  waitLine: string | null;
   /** Why the approving button cannot be pressed yet, shown above the buttons; null when it can or while measuring. */
   reachLine: string | null;
   /** Hands each measurement of the scroll view to the sheet (wallet/approval-reach.ts). */
@@ -755,6 +773,9 @@ function ApprovalFrame({ frame, children }: { frame: ApprovalFrameSlots; childre
         {content}
       </ScrollView>
       <View style={[styles.footer, { borderColor: theme.border, paddingBottom: FOOTER_PADDING + insets.bottom }]}>
+        {frame.waitLine !== null ? (
+          <Text style={[styles.hint, { color: theme.text }]}>{frame.waitLine}</Text>
+        ) : null}
         {frame.reachLine !== null ? (
           <Text style={[styles.hint, { color: theme.text }]}>{frame.reachLine}</Text>
         ) : null}
