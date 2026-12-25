@@ -4630,3 +4630,127 @@ running, Metro on 8081 from wt-app37 at 8b5b14e (processes 80500 and
 80526), Expo Go in front on the real wallet's Home, Account 1,
 Ethereum Sepolia, English, no WalletConnect connection, the Google
 keyboard (read by the CTO after the pass); no run process left.
+
+### The eleventh push (2026-12-25)
+
+764cea3 and 8e1ea0a (the records of the tenth push and of pass p32-7h)
+were pushed after the whole runner with the bundle in the main checkout
+on 8e1ea0a (engine 1,563; app 13,859 across 74 suites; repo suites
+2,276 across 15; all green), the secret scan of each commit's tree
+(clean) and the CTO's search of the 155 added lines and of the commit
+messages with nine patterns, whose only match was the transaction hash
+of pass p32-7h. CI completed with success for 8e1ea0a.
+
+### p32-7i (2026-12-25): a request that leaves the queue while its answer is being carried out keeps approvals back until that action ends (the open question of p32-7g)
+
+Commit c30828d. Built and verified by the CTO in an isolated worktree
+(wt-p32-7i at 8e1ea0a, with a non-empty .local folder), then read by
+one Opus agent that was given the patch and the problem but not the
+CTO's reasoning.
+
+**The fault.** The queue of dApp requests lets one item be acted on at
+a time, by a busy mark on its head (app/src/wallet/wc-controller.ts).
+When the item being acted on left the queue for an outside reason (its
+request expired, its dApp ended the connection, the in-app browser
+withdrew it), the mark was cleared although the action went on: in
+p32-7f a payment was signed and sent after its request had expired.
+From that moment the next request in the queue could be approved
+beside an action that was still signing or sending. For a smart
+account the lanes of feature row 26 bound what two operations at once
+can do; for a regular account it could have been two transactions
+quoted at the same nonce. It has never been seen to happen.
+
+**The change.**
+
+- The key of such an item moves from the busy mark to a set of
+  outstanding answers (detachedKeys). While the set is not empty
+  nothing can be approved: the provider asks canApprove before the
+  device prompt and claims with beginApproval after it, at both of its
+  approval points (a connection, a request of any kind). A key leaves
+  the set only when its action ends, by release or complete, which
+  every exit of the provider's approval code calls (the CTO read each
+  one, and so did the reviewer).
+- A decline is not held back: it signs nothing, and "Reject" must
+  always work (p32-1k). It claims with begin, as before.
+- The approval sheet is told (earlierAnswerRunning): its approving
+  buttons are disabled and its footer says, above the scroll line,
+  "The wallet is still carrying out your answer to an earlier request,
+  so this one cannot be approved yet. Reject works now. If this line
+  stays for several minutes, check Activity for anything that was
+  sent, then close the app and open it again." (wc.wait.earlier, with a
+  Spanish draft). A screen reader is told when the line appears.
+- The notice for a connection the dApp ended no longer says its
+  requests "were cancelled" when one of them was being acted on: "…
+  its 2 pending request(s) were removed. The wallet was carrying out
+  your answer to one of them. If you approved a transaction, it may
+  still be sent: check Activity."
+
+**What the review found, and what was done.** The reviewer traced both
+approval paths and every exit, and read WalletConnect's core 2.25.0
+for the bound on an answer to a dApp. It found the hole closed on
+every path, every exit ending its claim, no regression, and three
+things, all taken up:
+
+1. The in-app browser's notice for withdrawn requests still ended
+   "Nothing was signed for them." when one of them was being acted on.
+   The bridge cannot know that, so its sentence now ends at "without
+   an answer." and the controller adds the ending: "Nothing was signed
+   for them." or the sentence about the answer being carried out.
+2. A request id delivered a second time while the answer to its first
+   delivery was outstanding would have been queued again, and a
+   decline of the copy would have ended the hold of the original. Such
+   a delivery is now not queued. Whether WalletConnect's library ever
+   delivers an expired id again was not established; the in-app
+   browser's ids never repeat.
+3. The two re-checks directly after the claim (the chain, the account)
+   ran outside any try; had one thrown, the claim would have been held
+   until a restart. They now release the claim and say "Not approved".
+
+Also from the review: two colons in one sentence of the new notice
+(reworded); the clean-up steps of three checks moved out of the
+checks' own expressions.
+
+**Known limits, stated plainly.**
+
+- AN ACTION THAT NEVER ENDS NOW BLOCKS APPROVALS UNTIL THE APP IS
+  RESTARTED, where before an expiry freed the queue. This is the price
+  of the repair and the reason for the footer's last sentence. By the
+  reviewer's reading of the code, bounded: a broadcast (60 seconds), the wait for a receipt (120
+  seconds), the wait for a session install (two minutes), an answer to
+  a dApp through WalletConnect (the library's publish expires). Not
+  bounded: the key store's
+  signing call, the passkey calls, storage reads, and node reads other
+  than a broadcast (app/src/wallet/rpc.ts gives them no time limit).
+  Declines still work in that state.
+- The second guard against a redelivered id (after the stored bindings
+  have loaded) has no check of its own.
+- Open, older than this slice and not changed by it: for a request the
+  in-app browser withdrew, the bridge's answer call returns without an
+  error, so the sent view says the page was answered when it could not
+  be (app/src/wallet/browser-bridge.ts, respondSessionRequest;
+  app/src/wallet/wc-sent.ts, answerDappThenShow).
+- Nothing is announced to a screen reader when the footer line goes
+  away again; the line is drawn in the ordinary text colour, not as a
+  warning.
+
+**Verification.** The whole runner with the bundle in the worktree on
+the final patch: ALL GREEN, engine 1,563, app 13,892 across 74 suites,
+repo suites 2,276 across 15 (it was green on the patch before the
+review's changes as well, with app 13,886). Twenty-three mutations, each caught by at
+least one check: the hold ignored by canApprove and by beginApproval;
+each of the three outside events clearing the mark as before; complete
+and release not ending the hold; a decline held back too; the provider
+claiming with begin at either point or asking canAct; the sheet not
+disabling its buttons, not told, or not drawing the line; the snapshot
+never reporting the hold; the notices ignoring the answer in progress;
+a redelivered id queued; the re-check's release removed; the bridge's
+old sentence put back; and two smaller ones (the busy mark left set
+when an item is detached; a release for an unknown key telling the
+listeners). The provider's two claim
+points, its first question and the sheet's wiring are pinned by source
+text, not by behaviour (the provider is a React component that the
+plain-Node checks cannot run); the controller's part is tested by
+behaviour against the fake client. Patch id fc5eb5db7e5a, the same in the
+worktree and in the main checkout before the commit; the pre-commit
+scan was clean. NOT SEEN ON A DEVICE: neither the footer line nor the
+hold has been produced with a real request.

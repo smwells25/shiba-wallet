@@ -605,14 +605,20 @@ Done so far (full entries in docs/phases/phase-32.md):
 - p32-7g (887583d): words only: a request that expires while the
   wallet is carrying out the user's answer is no longer said to have
   "expired before it was answered". App 13,859 across 74. Not seen on
-  a device. OPEN: the queue's busy mark is cleared at such an expiry
-  while the action still runs (phase-32.md, p32-7g).
+  a device. The busy mark it left open is repaired in p32-7i.
 
 - p32-7h (no code): ON THE EMULATOR, ITS WINDOW IN FRONT, THE "PAYS A
   SECOND TIME" LINE APPEARED word for word on the second payment
   sheet, as a warning, and that sheet was rejected; the purchase was
   paid once (0xe72360e2…a909, block 12412218, 0.25 test USDC). The
   whole trial took three minutes. Findings: phase-32.md.
+
+- p32-7i (c30828d): AN ITEM THAT LEAVES THE REQUEST QUEUE WHILE ITS
+  ANSWER IS BEING CARRIED OUT KEEPS APPROVALS BACK UNTIL THAT ACTION
+  ENDS (an expiry, an ended connection, a withdrawn browser request);
+  Reject still works; the sheet says why. An action that never ends
+  blocks approvals until a restart. App 13,892 across 74. Reviewed by
+  an independent agent. NOT SEEN ON A DEVICE.
 
 Answered by the Chairperson on 2026-12-20: x402's reference packages may
 be installed under the CTO's sandbox conditions (docs/phases/
@@ -626,8 +632,8 @@ passed; 0d1378b and 4d7f81f, and then the eight commits up to acaeac0,
 were pushed after them, then 732cec2, then the three commits up to
 8355ad9, then the three up to 2c7bcc3, then on 2026-12-25 the commits
 up to 284a01b, the six up to ca0c797, the four up to 25ecb42 and the
-three up to 8b5b14e and the three up to 9d1c8e7, and CI passed each
-time); Sign
+three up to 8b5b14e, the three up to 9d1c8e7 and the two up to 8e1ea0a,
+and CI passed each time); Sign
 and Reject stay at the bottom of the approval sheet (slice p32-1k); the
 shop does not verify Session tokens (the risk of not doing so is low).
 Answered on 2026-12-25 (docs/phases/phase-32.md, "The Chairperson's
@@ -649,9 +655,9 @@ been run (the table in docs/phases/phase-32.md, "The sixth push");
 open now, by the answers of 2026-12-25: for item 7, the findings of
 its emulator passes (p32-7d, p32-7f): the repair of the payment
 approved late was seen for real in p32-7f and the paid-twice line in
-p32-7h (the emulator is fast only while its window is in front); open
-is the busy mark of the request queue (p32-7g; the inbox line of
-p32-7f's finding 1 is repaired, unseen); item 8, whose two batches are done (p32-8b and
+p32-7h (the emulator is fast only while its window is in front); the
+busy mark of the request queue is repaired (p32-7i) and, like the
+inbox line of p32-7g, not yet seen on a device; item 8, whose two batches are done (p32-8b and
 p32-8d: twenty texts, 200 hostile runs, none followed, 4.73 dollars
 in all) and where the CTO has stopped spending; a further batch
 stays within the CTO's reading of the Chairperson's deferral of
@@ -664,6 +670,25 @@ Chairperson to post; the smart account in the development build, for
 which THE CHAIRPERSON TYPES THE BUNDLER ADDRESS (the secrets rules list
 no way for an agent to copy it into the app; "After the answers" in
 docs/phases/phase-32.md).
+
+PHASE 33 IS OPEN since 2026-12-25 (the Chairperson: "phase 33
+approved, okay to start the other two outstanding tasks mentioned in
+phase-33.md under "Two other subjects the phase could have instead"").
+Its plan, the CTO's reading of the approval and every entry are in
+docs/phases/phase-33.md. In short: parts 1 and 2 (what phase 32 leaves
+unseen; what can add an agent's payments up on the chain today, by
+reading and simulation only, ending in docs/AGENT_MANDATE.md with a go
+or no-go) have the go; part 3 (a prototype outside the app) starts
+only if that document recommends a go and the Chairperson agrees; part
+4 is the Chairperson's decisions; parts 5 (the backlog carried from
+phases 28 to 31) and 6 (agent payments in a development build, a
+release build, the iOS Simulator, with TalkBack and in Spanish) were
+planned by the CTO after the approval. PUT TO THE CHAIRPERSON, NOT
+ANSWERED: whether a forwarding program on the development Mac may
+stand in for the bundler address in throwaway wallets (phase-33.md,
+"One question"); items 14, 22 and 24 wait on it. Phase 32 was not
+closed by the approval and stays open until the Chairperson says so.
+Nothing of phase 33 is done yet.
 
 The limits of phase 31 hold until a new plan says otherwise: test
 networks only; no hosted component; third-party code only at a pinned
