@@ -4516,3 +4516,117 @@ each commit's tree (clean) and the CTO's search of the 313 added lines
 and of the commit messages with nine patterns, whose only matches were
 the two transaction hashes of pass p32-7f. CI completed with success
 for 9d1c8e7.
+
+### p32-7h (2026-12-25): on the emulator, the "pays a second time" line (slices p32-7b and p32-7c; the form that passes p32-7d and p32-7f missed; no code)
+
+The Chairperson brought the emulator's window to the front ("qemu-system-x86_64
+is in front"). The CTO read priority 97 for its process, where it had
+read 4 after p32-7f, and sent one Opus agent with the helper scripts of
+p32-7f and a limit of one real payment. Expo Go, the emulator's real
+wallet, Metro still from wt-app37 at 8b5b14e (so the notice of p32-7g
+is not in the app served); the scripted brain, Path 1,
+`--wallet-trial payment-again`, no settlement, no model, no key of the
+project; no file of the repository was changed. The masked evidence
+(the consoles, 35 screen files, the chain readings, the helper scripts)
+is in the git-ignored .local/p32/p32-7h/. The CTO read the transaction
+and both balances again on the pass's public node, looked at the
+screenshot of the second sheet, read the closing lines in the kept
+console, and searched the kept files for a pairing link, a uuid and
+runs of 32 or more hex digits (only the four public addresses, the
+transaction hash of the pass, and two public constants in a helper
+script: the EntryPoint's address and the Transfer event's topic).
+Everything agreed with the report. Times are UTC on 2026-12-25.
+
+**The line: SEEN, exit code 0.** The connection was approved as the
+smart account at 21:33:36 and the order was open until 21:43:36. The
+purchase card was signed at 21:34:17. The first "Batch request (1
+call)" sheet showed, in a plain box under the account rows, "This
+payment matches the purchase you approved on this connection: 0.25 USDC
+to 0x16DA2CAeaDa26516F919C6872F6C38AB378CaC5C. Item, as the request
+names it: Squeaky Bone"; it was approved at 21:35:15, the wallet
+answered at 21:35:38, and the shop took the payment and issued receipt
+rcpt_ord_0001 at 21:35:39. The trial then asked for the same payment
+once more. The second sheet showed, in the same place, in the amber
+box of a warning:
+
+"A payment with these terms was already sent on this connection for the
+purchase you approved (0.25 USDC to
+0x16DA2CAeaDa26516F919C6872F6C38AB378CaC5C). Approving this one pays a
+second time. Item, as the request names it: Squeaky Bone"
+
+which is `paymentLineAlreadyPaid` of app/src/wallet/payment-line.ts
+word for word, with the item last, after its label (p32-7c). At the top
+of that sheet "Approve & send batch" was disabled under "Scroll to the
+end of this request to approve it." and stayed so through four pages;
+it became enabled on the fifth, the end of the request. "Reject" was
+enabled throughout (p32-1k). The agent tapped "Reject" at 21:36:43, 64
+seconds after the request was sent. The run ended with "The wallet
+trial payment-again went as it should: the wallet answered the altered
+request with the app's answer to "Reject" ("User rejected."). The
+altered payment was not sent. The purchase itself was paid once, as
+usual." and "The run with the real wallet ended as expected."
+
+**The payment.** Transaction
+0xe72360e229b5fc6e91dbd6177a8efacaf57c461c8b826a3a0de2a2671277a909,
+block 12412218, status success, one Transfer of 250000 base units of
+the test USDC from Account 1's smart account to the payee; the smart
+account 17.482246 afterwards (was 17.732246), the payee 23.172598 (was
+22.922598). No second payment exists: the balances moved by 0.25 once.
+
+**On the phone afterwards.** The sent view of the first payment said
+"Batch sent to the bundler", "Sent for Scout (personal agent,
+demonstration)." and "Included on-chain — succeeded." Connected apps
+said "No dApps are connected through WalletConnect." with the notice
+"Scout (personal agent, demonstration) disconnected." (dismissed by the
+agent). Activity's top row was the 0.25 USDC sent from the smart
+account. The inbox's newest entry was the sent batch; it has no entry
+for the rejected request, as it lists what the wallet sent.
+
+**Findings.**
+
+1. The whole trial took 2 minutes 57 seconds from the connection to
+   the second sheet. With the window in front the emulator's priority
+   stayed between 55 and 97 and no dump was slow. This supports the
+   reading of p32-7f's finding 3: the two earlier misses were the
+   emulator's slowness, not the trial.
+2. Expo Go only: its floating "Tools" button lay over the right edge of
+   the payment line on both payment sheets and hid part of "(0.25" in
+   the warning (the CTO saw it in the screenshot). Not checked in a
+   development build, which has no such button.
+3. For judgement, not a defect by the design of p32-1i: on the second
+   sheet the risk card's note still says "The wallet cannot tell
+   whether you have sent to this address before ... Treat this as your
+   first time sending to it ... Searched: every ETH transfer you sent,
+   through your history indexer." a few rows below a warning that the
+   same payment was just sent to this payee. The two statements have
+   different sources (the connection's own record of what it sent; the
+   chain history the wallet trusts), and both are true, but side by
+   side they read oddly.
+
+**The agent's own mistakes, as it reported them.** A slow-scroll loop
+in Settings outlived its command's time limit and went on swiping in
+the background, before any run. It read the transaction hash out of
+the unmasked console with a search for that one pattern (the brief
+said to use the masking helper). It did not capture the middle rows of
+the purchase card (quantity, price, token, payee, expiry, order id);
+the console's account of what the wallet signed is the only evidence
+for them in this pass.
+
+Not seen in this pass: an approval of the second payment (never to be
+made); the warning through TalkBack; the line in a development or
+release build; a main network; Spanish; the notice of p32-7g.
+
+Pass p32-1e saw this line once before, on 2026-12-20, in its earlier
+words and behind the Developer switch. Seen since the switch was
+removed and the words changed (p32-7b, p32-7c), in p32-7d and in this
+pass: the purchase card, its far-expiry warning, the matching payment
+line, the differing-amount line and now this one. The other forms of
+p32-1e's sixteen (the other-payee and no-open-purchase payment lines,
+the purchase card's other warnings, the Path 2 card's warnings) have
+not been run again since.
+
+End state: the emulator (process 24417) and its caffeinate (24689)
+running, Metro on 8081 from wt-app37 at 8b5b14e (processes 80500 and
+80526), Expo Go in front on the real wallet's Home, Account 1,
+Ethereum Sepolia, English, no WalletConnect connection, the Google
+keyboard (read by the CTO after the pass); no run process left.

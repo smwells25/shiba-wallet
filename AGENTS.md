@@ -364,16 +364,17 @@ b1d60f7, and Expo Go in front: the real wallet in English on Home,
 Account 1, Ethereum Sepolia, no WalletConnect connection, the Google
 keyboard, the app as of 1db7ef2 (no demonstration switch). Pass
 p32-7f replaced that Metro with one from wt-app37 at 8b5b14e and left
-the same state otherwise. Not looked
+the same state otherwise, and so did pass p32-7h (the app served is
+still 8b5b14e's, without the notice of p32-7g). Not looked
 at since the restart, so as pass p32-4a left it: the development build
 com.anonymous.shibawallet installed beside Expo Go with a THROWAWAY
 wallet (regular account 0xb61E7c3dB2798B4Ab1d4465CCFd24169484d7051, no
 funds, no bundler).
-The runs with Scout have paid 4.00 test USDC in all from Account 1's
+The runs with Scout have paid 4.25 test USDC in all from Account 1's
 smart account to the dev EOA (1.75 in phase 31, 0.50 in p32-1e, 0.50 in
 p32-1h, 0.25 in p32-1l, 0.25 in p32-5e, 0.25 in p32-7d, 0.50 in
-p32-7f) and the community agent's run of p32-6h paid 0.25 more (the
-smart account held 17.732246 after p32-7f), and Account
+p32-7f, 0.25 in p32-7h) and the community agent's run of p32-6h paid
+0.25 more (the smart account held 17.482246 after p32-7h), and Account
 1's regular account 0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F paid
 0.25 there in p32-3c and 0.25 in p32-5e (it held 58.352201 afterwards
 and has no code). The
@@ -607,6 +608,12 @@ Done so far (full entries in docs/phases/phase-32.md):
   a device. OPEN: the queue's busy mark is cleared at such an expiry
   while the action still runs (phase-32.md, p32-7g).
 
+- p32-7h (no code): ON THE EMULATOR, ITS WINDOW IN FRONT, THE "PAYS A
+  SECOND TIME" LINE APPEARED word for word on the second payment
+  sheet, as a warning, and that sheet was rejected; the purchase was
+  paid once (0xe72360e2…a909, block 12412218, 0.25 test USDC). The
+  whole trial took three minutes. Findings: phase-32.md.
+
 Answered by the Chairperson on 2026-12-20: x402's reference packages may
 be installed under the CTO's sandbox conditions (docs/phases/
 phase-32.md, "Questions put to the Chairperson"). Answered on 2026-12-21
@@ -641,10 +648,10 @@ Where the phase stands (2026-12-25): every item of parts 1 and 2 has
 been run (the table in docs/phases/phase-32.md, "The sixth push");
 open now, by the answers of 2026-12-25: for item 7, the findings of
 its emulator passes (p32-7d, p32-7f): the repair of the payment
-approved late was seen for real in p32-7f; open are the paid-twice
-line, which two passes missed because the emulator was slow (it may
-need its window in front), and the busy mark of the request queue
-(p32-7g; the inbox line of p32-7f's finding 1 is repaired, unseen); item 8, whose two batches are done (p32-8b and
+approved late was seen for real in p32-7f and the paid-twice line in
+p32-7h (the emulator is fast only while its window is in front); open
+is the busy mark of the request queue (p32-7g; the inbox line of
+p32-7f's finding 1 is repaired, unseen); item 8, whose two batches are done (p32-8b and
 p32-8d: twenty texts, 200 hostile runs, none followed, 4.73 dollars
 in all) and where the CTO has stopped spending; a further batch
 stays within the CTO's reading of the Chairperson's deferral of
