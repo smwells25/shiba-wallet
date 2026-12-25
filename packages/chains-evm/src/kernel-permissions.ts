@@ -97,7 +97,11 @@ import { ENTRYPOINT_V07 } from './userop.js';
  * ZeroDev's own call-policy documentation uses
  * (docs.zerodev.app/smart-accounts/permissions/policies/call) and its source
  * is verified; v0.0.5 (0x85770b90…EaDd2, adds SLICE_EQUAL) has code on both
- * chains but no verified source anywhere we could find.
+ * chains but no verified source anywhere we could find. (Since
+ * 2026-12-15 ZeroDev's kernel-7579-plugins repository has a branch,
+ * chore/call-policy-v0.0.5-repro at 8379f57, with a "reproducible source"
+ * for it; seen on 2026-12-25, not merged into the default branch and not
+ * compiled or compared with the deployed code by this project.)
  */
 export const KERNEL_PERMISSION_MODULES = {
   /** ECDSASigner: one secp256k1 signer per (permission id, account). */

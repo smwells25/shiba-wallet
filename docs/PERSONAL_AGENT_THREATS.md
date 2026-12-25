@@ -121,6 +121,14 @@ verified.
    session validator and are named in a code comment, not built. Closing
    the gap therefore means a new contract and its audit, which is the kind
    of commitment requirement 4 warns about.
+   *Note of 2026-12-25 (phase 33, items 4 and 5):* this is out of
+   date. Two families of contracts that are deployed on Ethereum Sepolia
+   add amounts up on a Kernel v3.3 account in read-only simulation, with
+   no new contract: MetaMask's DelegationManager installed as an
+   executor, and Rhinestone's Smart Sessions installed as a validator.
+   What is still missing is an audit of the code as deployed, and for
+   one MetaMask contract a published source that matches it. See
+   `docs/AGENT_MANDATE.md`.
 3. **Shape C is the only shape in which a party other than the user's
    device holds key material that can move the user's funds.** The session
    key is never the recovery phrase or the owner key, and its reach is
@@ -792,6 +800,13 @@ reason, the batching gap (`docs/PERSONAL_AGENT_DECISION.md`).
   transfer, which x402 as specified does not accept from a contract
   account without the payer's signature. This is reasoning from PAP's
   account of x402 and from the signer flag, not a test.
+  *Note of 2026-12-25 (phase 33, item 4):* Kernel has no delegation
+  manager of its own, but MetaMask's deployed DelegationManager can be
+  installed on a Kernel v3.3 account as an executor, and a payment in
+  the form x402's ERC-7710 method describes worked in read-only
+  simulation; x402's reference code does not implement that method.
+  This also applies to the same statement in section 6.3 ("x402's
+  methods"). See `docs/AGENT_MANDATE.md`, section 10.
 
 ### 7.4 The session key at worst, with the policies installable today
 
@@ -1012,6 +1027,17 @@ the only mitigation that is a contract limit is the account's balance:
 fund a separate smart account with only what the mandate may spend
 (`describeSubscription` already advises "Keep only what you are willing to
 pay in this account").
+
+*Note of 2026-12-25 (phase 33, items 4 and 5):* this is out of
+date. Two families of contracts that are deployed on Ethereum Sepolia
+add amounts up on a Kernel v3.3 account in read-only simulation, with
+no new contract: MetaMask's DelegationManager installed as an
+executor, and Rhinestone's Smart Sessions installed as a validator.
+What is still missing is an audit of the code as deployed, and for
+one MetaMask contract a published source that matches it. See
+`docs/AGENT_MANDATE.md`. The statement
+above that Smart Sessions was "not evaluated for Kernel v3.3" no longer
+holds either; it was evaluated in those items.
 
 ### 7.6 Worked example: 5 USDC per transfer, one operation a week, four weeks
 

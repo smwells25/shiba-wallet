@@ -82,6 +82,8 @@ docs/                      Plain-English documents for leadership & engineers
   PERSONAL_AGENT_PROTOCOL.md / _THREATS.md / _DECISION.md
                            The phase 30 evaluation of the Personal Agent Protocol
   PERSONAL_AGENT_DEMO.md   The design of the phase 31 demonstration
+  AGENT_MANDATE.md         A spending limit for an agent that the chain
+                           enforces: design and recommendation (phase 33)
   DEMO.md                  Presenter's walkthrough on the emulator
   RELEASE.md / STORE_LISTING.md / PRIVACY.md / DEVICE_BUILDS.md /
   CONTRIBUTING.md
@@ -317,9 +319,9 @@ Carried open from phase 29, none needing outside input unless it says so
   needed. The session-key paths are not guarded. Every smart-account path
   other than Send takes a dropped lane-0 operation's place without saying
   so. An old unchecked operation counts as free.
-- The fee margin: the signed limits were not decoded against the fee
-  shown; no main network; its review before production is listed in
-  docs/MAINNET_READINESS.md.
+- The fee margin: the signed limits were decoded against the fee shown
+  for the recorded case in p33-12 (at or below it); no main network;
+  its review before production is listed in docs/MAINNET_READINESS.md.
 - The "Pay the network fee in USDC" Review failed on Ethereum Sepolia
   while the gas price was near zero; repaired offline in p33-13
   (fe14882), not yet run against the real paymaster service.
@@ -632,8 +634,9 @@ passed; 0d1378b and 4d7f81f, and then the eight commits up to acaeac0,
 were pushed after them, then 732cec2, then the three commits up to
 8355ad9, then the three up to 2c7bcc3, then on 2026-12-25 the commits
 up to 284a01b, the six up to ca0c797, the four up to 25ecb42 and the
-three up to 8b5b14e, the three up to 9d1c8e7, the two up to 8e1ea0a
-and the two up to 579c518, and CI passed each time); Sign
+three up to 8b5b14e, the three up to 9d1c8e7, the two up to 8e1ea0a,
+the two up to 579c518 and then 3de385e alone, and CI passed each
+time); Sign
 and Reject stay at the bottom of the approval sheet (slice p32-1k); the
 shop does not verify Session tokens (the risk of not doing so is low).
 Answered on 2026-12-25 (docs/phases/phase-32.md, "The Chairperson's
@@ -686,8 +689,12 @@ release build, the iOS Simulator, with TalkBack and in Spanish) were
 planned by the CTO after the approval. PUT TO THE CHAIRPERSON, NOT
 ANSWERED: whether a forwarding program on the development Mac may
 stand in for the bundler address in throwaway wallets (phase-33.md,
-"One question"); items 14, 22 and 24 wait on it. Phase 32 was not
-closed by the approval and stays open until the Chairperson says so.
+"One question"); items 14, 22 and 24 wait on it; the three decisions
+of docs/AGENT_MANDATE.md, section 12; WHETHER PHASE 33's COMMITS MAY
+BE PUSHED once verified, as phase 32's may (the approval of
+2026-12-21 named phase 32; fe14882 and the commits after it are local
+until answered). Phase 32 was not closed by the approval and stays
+open until the Chairperson says so.
 Done so far (full entries in docs/phases/phase-33.md):
 
 - p33-4 (no code): TWO DEPLOYED FAMILIES OF CONTRACTS ADD AN AGENT'S
@@ -700,6 +707,21 @@ Done so far (full entries in docs/phases/phase-33.md):
   base unit of the token. Engine 1,566, app 13,910 across 74, repo
   2,276 across 15. NOT RUN against the real paymaster service or on a
   device.
+- p33-5 (no code): the threat analysis of the three shapes. A
+  SIGNATURE OVER A DELEGATION OR A SESSION, MADE FOR A dApp TODAY,
+  WOULD BECOME A POWER OVER THE ACCOUNT IF THAT MODULE WERE EVER
+  INSTALLED ON IT (simulated); the app signs both kinds today on a
+  smart-account connection. Neither module is installed anywhere.
+- p33-6 (docs/AGENT_MANDATE.md): THE CTO RECOMMENDS a prototype
+  outside the app with MetaMask's DelegationManager on a throwaway
+  account, no feature in the app now, and a refusal of the two kinds
+  of typed data whatever is decided. PART 3 WAITS FOR THE
+  CHAIRPERSON'S ANSWER (its section 12).
+- p33-12 (no code): the signed limits of real operations decoded:
+  IN THE RECORDED CASE THE SIGNED MAXIMUM (17,126,910 wei) IS BELOW
+  THE FEE SHOWN (17,298,198 wei) and the margin was not signed; two
+  cases could be tied to a screen figure, ten had none on record.
+  Paymaster and session-key operations are outside that guard.
 
 The limits of phase 31 hold until a new plan says otherwise: test
 networks only; no hosted component; third-party code only at a pinned

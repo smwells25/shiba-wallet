@@ -174,6 +174,11 @@ would propose it. All are judgement:
 5. For a real fix, a policy contract that sums amounts over a period.
    None is deployed. A new one would need its own audit, and the project
    has not yet chosen a firm for the audit already planned.
+   *Note of 2026-12-25 (phase 33):* "None is deployed" is out of date.
+   Contracts by MetaMask and by Rhinestone that sum amounts are
+   deployed on Ethereum Sepolia and held a total on a Kernel v3.3
+   account in read-only simulation. The design that follows from this,
+   with what is still not established, is `docs/AGENT_MANDATE.md`.
 
 ## 5. What the evaluation established and what it did not
 

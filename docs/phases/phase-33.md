@@ -477,3 +477,183 @@ token-gas-smoke.mjs computes its own displayed amount with the old
 formula, so it would meet the same refusal at such a gas price. The
 worst-case hint gives the max fee in gwei, which at these prices reads
 "0.000000056 gwei".
+
+### The thirteenth push, of one commit (2026-12-25)
+
+3de385e (the record of the twelfth push, a record of phase 32) was
+pushed alone, after the whole runner with the bundle in the main
+checkout on 2429fb9 (engine 1,566; app 13,910 across 74 suites; repo
+suites 2,276 across 15; all green), the secret scan of the trees of
+3de385e, fe14882 and 2429fb9 (clean) and the CTO's search of the 487
+added lines and of the commit messages with nine patterns, which
+matched nothing. CI completed with success for 3de385e. THE COMMITS OF
+PHASE 33 ARE NOT PUSHED: the Chairperson's approval of 2026-12-21 was
+for phase 32's commits, and whether it extends to this phase has been
+put to the Chairperson.
+
+### p33-5 (2026-12-25): the threat analysis of the three shapes (item 5; reading and read-only simulation; no code)
+
+Done by one Opus agent under the limits of item 4. Its analysis, in
+the form of docs/PERSONAL_AGENT_THREATS.md (seven questions for each
+shape, threat tables MA-, MB- and MC-, a comparison that includes
+doing nothing more), is the git-ignored .local/p33/p33-5-threats.md;
+its four scripts and their outputs are in .local/p33/p33-5/.
+
+**What it adds to item 4.**
+
+- MetaMask's DelegationManager as an executor: the mandate account's
+  ETH is out of the agent's reach (a transfer carrying 1 wei and a
+  plain ETH payment were refused); a payment placed before the owner's
+  disable in the same block goes through, so what an ending can lose
+  is the current period's remainder; with the manager's pause set by a
+  state override, payments stop and the owner's disable and uninstall
+  still work; a signature cannot cross from one account to another of
+  the same owner, and a raw signature of the owner key is refused.
+- A SIGNATURE MADE BEFORE A MODULE IS INSTALLED WAKES WHEN IT IS
+  INSTALLED, in both families: a delegation without conditions signed
+  for an account that had no executor was refused, and the same
+  signature moved 90 of 100 test USDC after the executor was installed
+  there; the same for a Smart Sessions "enable mode" digest. The app
+  today signs both kinds of typed data for a dApp on a smart-account
+  connection with the general card (app/src/wallet/walletconnect.ts,
+  eth_signTypedData_v4: it refuses guardian data only), and refuses a
+  dApp's request that the account call itself, so a dApp cannot
+  install either module.
+- In x402's ERC-7710 form the agent's onward delegation to the
+  facilitator was redeemed three times; with a limit of one use the
+  second was refused.
+- Smart Sessions: the fee drain is real (two operations that moved no
+  USDC sent 0.93 of the account's 1 ETH to an address the key holder
+  chose) and has a deployed remedy (SimpleGasPolicy, which item 4 had
+  not found; with it the same operations were refused); the owner's
+  removal of a session placed FIRST in a bundle did not stop a session
+  payment placed after it.
+- x402's batch settlement: a Kernel account's deposit by ERC-1271
+  works; the shop can claim the whole deposit while the user's
+  withdrawal waits; an old voucher also covered a later top-up; the
+  agent's key can occupy the one withdrawal slot so that the user
+  cannot start a withdrawal (the shop's refund still worked).
+- Eight places where item 4's report was wrong or imprecise, the first
+  being that SimpleGasPolicy exists on Sepolia.
+
+**Its recommendation:** the MetaMask shape to a prototype; the channel
+as a fallback for x402 alone; Smart Sessions not taken further.
+
+**Not established** beyond item 4's list: the deployed
+ERC20TransferAmountEnforcer, which holds the mandate's total, matches
+no published source (not verified on Etherscan for Sepolia, no
+Sourcify match on Sepolia or chain 1); every rating of likelihood and
+impact is a judgement.
+
+**What the CTO checked.** Read the imports of the four scripts, then
+ran 02, 03 and 04 again (on blocks 12412687 and after): every outcome
+named above came out as reported. Read at source: the lines of
+walletconnect.ts that decide what typed data is signed, the comment
+and rule that refuse a dApp's self-call (ADR D6, slice p31-2), and,
+in the DelegationManager's source, that a disabled delegation can be
+enabled again by a call from the account (enableDelegation), which
+the agent's analysis did not name and which became rule 6 of the
+design document. Not repeated by the CTO: script 01 (the policy
+addresses), the verification pages, the readings of the enforcers and
+of x402's specification.
+
+### p33-6 (2026-12-25): the design document and the recommendation (item 6)
+
+docs/AGENT_MANDATE.md, written by the CTO from items 4 and 5. Its
+recommendation: GO for a prototype outside the app (part 3) with
+MetaMask's DelegationManager on a throwaway mandate account on
+Ethereum Sepolia, under six rules; NO-GO for a feature in the app
+now; and, whatever is decided, a repair to the app that refuses the
+two kinds of typed data on every dApp connection. It says that item 8
+of the plan (the same against x402's own reference facilitator and
+server) cannot be done with this shape, because x402's reference does
+not implement the ERC-7710 method. The three decisions it asks of the
+Chairperson are its section 12. Part 3 does not start before the
+Chairperson's answer.
+
+With it, dated notes in docs/PERSONAL_AGENT_THREATS.md (section 1,
+point 2; section 7.5; section 7.3, the bullet on x402) and
+docs/PERSONAL_AGENT_DECISION.md (section 4, condition 5) say that
+"no deployed contract adds amounts up" is out of date, and the
+comment in packages/chains-evm/src/kernel-permissions.ts on call
+policy v0.0.5 names the branch on which ZeroDev has since published a
+source for it (the CTO saw the branch and its commit 8379f57 in the
+cloned repository; nothing was compiled).
+
+### p33-12 (2026-12-25): what was signed, against the fee the Review showed (item 12; read-only; no code)
+
+Done by one Opus agent with reading methods only on a public keyless
+Ethereum Sepolia node; its report, scripts and outputs are in the
+git-ignored .local/p33/p33-12/. It closes "NOT VERIFIED: the signed
+limits against the displayed fee (the handleOps calldata was not
+decoded)" of phase 29.
+
+**The answer: in every case that can be tied to a Review, what was
+signed is at or below the fee shown, and the margin was not signed.**
+The agent found the twelve self-paid operations of Account 1's smart
+account 0xD31c2C54F21684eE2026a6C41e391130BdEeD8FA in blocks 12,365,000
+to 12,372,000 (root lane 0, sequences 43 to 53, and lane 1, sequence
+0), each a send of 0.00001 test ETH to the Burn contact, decoded each
+handleOps call by hand, and recomputed each operation's hash by hand
+and with the engine (equal to the hash in the event for all twelve).
+
+| Operation | Transaction, block | Signed gas (verification / call / pre-verification) | Max fee | Signed maximum | Fee shown | Charged |
+|---|---|---|---|---|---|---|
+| lane 0, sequence 43 (p29-emu1, the recorded case) | 0xe7ebef0078669e2468d9f982b2c49dca6722de1398bac59d6175cc5669b9771a, 12367650 | 317,165 (221,170 / 23,647 / 72,348) | 54 wei | 17,126,910 wei | 17,298,198 wei | 5,690,432 wei |
+| lane 0, sequence 52 (p29-emu2) | 0xc444dfe9493af1ede9dc26607d65ecdee1a5e697d96684ab7f3612c28c56b7ca, 12368210 | 317,165 | 84 wei | 26,641,860 wei | 26,908,308 wei (worked out from the recorded sentence; the figure itself was not recorded) | 10,087,584 wei |
+| lane 1, sequence 0 | 0x374f4bdc6511ad9cf55441954c04966ecf3fc09d24bf7d0f0d1bf07b6857a2a7, 12367878 | 490,466 | 60 wei | 29,427,960 wei | not recorded | 9,270,976 wei |
+
+In the recorded case the signed gas is exactly the "bundler's
+estimate" of the sentence (317,165), not the estimate plus the margin
+(320,337), and the signed max fee is the 54 wei shown; the difference
+between shown and signed, 171,288 wei, is the margin of 3,172 gas at
+54 wei. So the sentence's promise held: "Nothing above this amount is
+ever signed. The margin is not part of the signed operation, so it is
+never charged." The nine other operations carry the same 317,165 gas
+at 54 to 76 wei, but no Review figure was recorded for them (the pass
+evidence was lost with the scratchpad on 2026-12-24), so they have no
+verdict.
+
+**The most the EntryPoint can charge** (the agent's reading of
+EntryPoint v0.7 as verified on Sourcify): the prefund is the sum of
+the signed gas limits times the max fee; the 10 per cent penalty on
+unused execution gas is added to the gas used, and the charge is
+capped at the prefund, so the penalty cannot lift the charge above the
+signed maximum.
+
+**Why, from the code** (the agent's reading, with lines; the CTO read
+the guard itself): the fee shown is (estimate + 1 per cent, rounded
+up) × max fee (app/src/wallet/aa.ts, aaQuoteGasFromEstimate); the
+limits signed come from the estimate made at sending, without the
+margin; before signing, signedFeeGuard refuses when the fees differ
+from the reviewed ones or when the EntryPoint's own prefund formula
+gives more than the fee shown. The same guard is on the passkey,
+recovery, cold-signing and multisig paths.
+
+**Found.**
+
+1. Two kinds of operation are outside that guard, by design: one with
+   a paymaster (the guard returns early; the token-fee paths have a
+   bound of their own, not examined here) and one signed by a session
+   key (no fee is shown for it at all, and whether the grant's policy
+   bounds its gas was not examined).
+2. The sentence's "gas limits from the bundler's estimate" can include
+   the wallet's own 40,000 gas of headroom for the deposit (by reading
+   the code; for the lane-1 send the signed 394,471 would be the
+   bundler's 354,471 plus 40,000). A point of wording only: the figure
+   is still what was signed.
+
+**Not established:** the Review figures of the ten operations without
+a record; the deposit before each operation (the public node refuses
+historical state); any operation with a paymaster, a passkey, a
+guardian, a multisig or cold signing as it is on the chain; any main
+network.
+
+**What the CTO checked.** On the same public node: the recorded
+transaction is in block 12367650 with status 1, its call data holds
+the three signed gas fields and the fee field of the table (221,170
+and 23,647; 72,348; priority 4 and max 54), and its event gives the
+sender and a charge of 5,690,432 wei for 258,656 gas; 317,165 × 54 is
+17,126,910, below the 17,298,198 the Review showed. Read
+signedFeeGuard in app/src/wallet/aa.ts. Not repeated: the other
+eleven decodings, the hash recomputation, the EntryPoint reading.
