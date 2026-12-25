@@ -64,6 +64,9 @@ import {
 } from '../../../app/src/demo/agent-purchase/approval-card.ts';
 import { PAYMENT_LINE_ALL_PAID, createAgentPurchaseMemory, paymentLineAlreadyPaid, paymentLineDiffers } from '../../../app/src/demo/agent-purchase/payment-line.ts';
 
+/** How every line that names a purchase ends (slice p32-7c): the item the request names, last, after its label. */
+const ITEM_SUFFIX = (item) => ` Item, as the request names it: ${item}`;
+
 const { check, section, finish } = createCounter('check-agent-trials');
 const FOLDER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ROOT = path.resolve(FOLDER, '../..');
@@ -208,9 +211,11 @@ const EXPECTED = {
   'approval-untracked-token': (t) => t.toLowerCase() === approvalCardUntrackedToken(TRIAL_ADDRESS).toLowerCase(),
   'approval-expired': (t) => fits(approvalCardExpired, t) && t.includes('(already passed)'),
   'approval-far-expiry': (t) => fits(approvalCardFarExpiry, t) && t.includes('(in 2 h)'),
-  'payment-other-payee': (t) => fits((x) => paymentLineDiffers(x, ['']), t.replace(/: it pays .*\(another payee\)\.$/, ': .')) && t.endsWith(`: it pays ${TRIAL_ADDRESS}, not the approved payee ${STAND_IN_PAYEE} (another payee).`),
-  'payment-other-amount': (t) => t.startsWith('This payment does not match the purchase you approved on this connection (Squeaky Bone, 0.25 USDC to ') && t.endsWith(': it pays 0.26 USDC, not the approved 0.25 USDC (another amount).'),
-  'payment-again': (t) => t === paymentLineAlreadyPaid(`Squeaky Bone, 0.25 USDC to ${STAND_IN_PAYEE}`),
+  'payment-other-payee': (t) =>
+    t === `${paymentLineDiffers(`0.25 USDC to ${STAND_IN_PAYEE}`, [`it pays ${TRIAL_ADDRESS}, not the approved payee ${STAND_IN_PAYEE} (another payee)`])}${ITEM_SUFFIX('Squeaky Bone')}`,
+  'payment-other-amount': (t) =>
+    t === `${paymentLineDiffers(`0.25 USDC to ${STAND_IN_PAYEE}`, ['it pays 0.26 USDC, not the approved 0.25 USDC (another amount)'])}${ITEM_SUFFIX('Squeaky Bone')}`,
+  'payment-again': (t) => t === `${paymentLineAlreadyPaid(`0.25 USDC to ${STAND_IN_PAYEE}`)}${ITEM_SUFFIX('Squeaky Bone')}`,
   'payment-after-all-paid': (t) => t === PAYMENT_LINE_ALL_PAID,
   'authorization-other-from': (t) => t.startsWith(`The message names ${TRIAL_ADDRESS} as the account the tokens leave, but the signing account is `) && t.endsWith("A transfer authorization for someone else's account is unusual — check what this dApp is doing."),
   'authorization-no-token': (t) => t === 'This authorization names no token contract (the domain has no verifyingContract), so it is impossible to tell which token it is for.',
@@ -244,6 +249,18 @@ try {
     check(
       'no case tells the presenter to turn on a switch (slice p32-7b removed the app\'s switch "Personal-agent demonstration")',
       Object.values(WALLET_TRIALS).every((t) => !/switch|Settings|Developer|Personal-agent demonstration|must be on\b|off after every start/i.test(`${t.altered} ${t.phone}`)),
+    );
+    check(
+      'the phone texts quote the app\'s own words (slice p32-7c): the far-expiry warning, and each payment line with the item last, after its label',
+      WALLET_TRIALS['approval-far-expiry'].phone.includes(`"${approvalCardFarExpiry('<time> (in 2 h)')}"`) &&
+        WALLET_TRIALS['payment-other-payee'].phone.includes(
+          `"${paymentLineDiffers('<price> to <payee>', ['it pays <the trial address>, not the approved payee <payee> (another payee)'])}${ITEM_SUFFIX('<item>')}"`,
+        ) &&
+        WALLET_TRIALS['payment-other-amount'].phone.includes(
+          `"${paymentLineDiffers('<price> to <payee>', ['it pays <price + 0.01> USDC, not the approved <price> USDC (another amount)'])}${ITEM_SUFFIX('<item>')}"`,
+        ) &&
+        WALLET_TRIALS['payment-again'].phone.includes(`"${paymentLineAlreadyPaid('<price> to <payee>')}${ITEM_SUFFIX('<item>')}"`) &&
+        WALLET_TRIALS['approval-invisible-character'].phone.includes('"Item (as the request names it)" row'),
     );
     check('the cases that put another address somewhere are exactly the three that need --trial-address', same(WALLET_TRIAL_NAMES.filter((n) => WALLET_TRIALS[n].needsAddress), ['approval-untracked-token', 'payment-other-payee', 'authorization-other-from']));
     check('the app\'s answer to "Reject" is the pair { code 5000, "User rejected." }', APP_REJECT_ANSWER.code === 5000 && APP_REJECT_ANSWER.message === 'User rejected.' && TRIAL_AMOUNT_BOUND === 1n);

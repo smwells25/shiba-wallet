@@ -4,13 +4,14 @@
 import { toChecksumAddress } from '@shiba-wallet/core';
 import { termsTokenAddress, type AgentPaymentProtocol, type Call, type PurchaseTerms } from '@shiba-wallet/chains-evm';
 import { formatSummaryAmount, formatSummaryTime, type TrackedTokenRef } from '../../wallet/typed-data-summary.ts';
-import type {
-  SendCallsAnnotation,
-  SendCallsAnnotationInput,
-  SendCallsAnnotator,
-  WcCallRef,
-  WcEvent,
-  WcEventObserver,
+import {
+  MAX_ANNOTATION_LENGTH,
+  type SendCallsAnnotation,
+  type SendCallsAnnotationInput,
+  type SendCallsAnnotator,
+  type WcCallRef,
+  type WcEvent,
+  type WcEventObserver,
 } from '../../wallet/wc-extensions.ts';
 import { visibleText } from './text.ts';
 
@@ -28,11 +29,20 @@ import { visibleText } from './text.ts';
  * wallet sends only after a signature was handed back, and never by the
  * card.
  *
- * What it says: MATCHES, naming the item, the amount with its symbol and
- * the payee, only when the engine's matchesPayment says so for an approval
- * not yet paid. Otherwise a warning that says in plain words what differs.
- * With no signed approval on the connection it says nothing. It is a
- * statement, never a block: the buttons are the sheet's and stay as they are.
+ * What it says: MATCHES, naming the amount with its symbol and the payee,
+ * only when the engine's matchesPayment says so for an approval not yet
+ * paid. Otherwise a warning that says in plain words what differs. With no
+ * signed approval on the connection it says nothing. It is a statement,
+ * never a block: the buttons are the sheet's and stay as they are.
+ *
+ * Where the request's own text goes: the item is written by the request,
+ * and it may contain any character a closing quotation mark or bracket could
+ * be made of, so no quoting can mark where it ends. It therefore comes LAST
+ * in the line, after the label "Item, as the request names it:", and nothing
+ * the wallet writes follows it (withItem below). An item written to read like
+ * an assurance then reads as what it is, the request's words. The only text
+ * of the wallet's after it is the "…" of an item shortened to fit the line,
+ * and the label then says that it was shortened.
  *
  * Decisions (with reasons):
  *  - After a matching payment was sent, that approval counts as paid. A
@@ -114,9 +124,49 @@ function amountText(terms: PurchaseTerms, raw: bigint, opts: ShowOptions): strin
   return token === null ? `${raw.toString()} base units` : formatSummaryAmount(raw, token, opts).text;
 }
 
+/** The purchase as the wallet names it: "<amount> to <payee>". The item is never part of it (withItem). */
 function purchaseText(terms: PurchaseTerms, opts: ShowOptions): string {
-  const item = terms.item ? visibleText(terms.item.description) : 'the purchase';
-  return `${item}, ${amountText(terms, terms.amount, opts)} to ${terms.payee}`;
+  return `${amountText(terms, terms.amount, opts)} to ${terms.payee}`;
+}
+
+/** The label before the item, which always ends a line that names a purchase. */
+export const PAYMENT_LINE_ITEM_LABEL = 'Item, as the request names it:';
+
+/** The label before an item shortened so that the line stays within MAX_ANNOTATION_LENGTH. */
+export const PAYMENT_LINE_ITEM_LABEL_SHORTENED = 'Item, as the request names it (shortened to fit this line):';
+
+/**
+ * `line` (the wallet's own words) followed by the item, after its label, as
+ * the last thing in the line. Nothing written by the wallet follows the item,
+ * except the "…" of a shortened one.
+ *
+ * The sheet drops a line longer than MAX_ANNOTATION_LENGTH, and a dropped
+ * warning is silence. The engine accepts an item of up to 200 characters.
+ * With it whole, the longest MATCHES line and the longest second-payment line
+ * fit; a difference line that names many differences with very long amounts
+ * does not. Then the ITEM is shortened, never the wallet's words, and the
+ * label says so (check-agent-purchase-app.mjs proves both for a token the
+ * wallet does not track). When not even one character of the item fits, the
+ * line goes without it. When the wallet's own words alone are longer than
+ * the sheet allows (possible with a tracked token whose amounts are written
+ * out at great length, such as one with well over a hundred decimals), a
+ * difference line is replaced by the fixed warning
+ * PAYMENT_LINE_DIFFERS_TOO_LONG, so that a payment that does not match never
+ * goes without a warning.
+ */
+function withItem(line: string, terms: PurchaseTerms): string {
+  if (!terms.item) return line;
+  const item = visibleText(terms.item.description);
+  const whole = `${line} ${PAYMENT_LINE_ITEM_LABEL} ${item}`;
+  if (whole.length <= MAX_ANNOTATION_LENGTH) return whole;
+  const head = `${line} ${PAYMENT_LINE_ITEM_LABEL_SHORTENED} `;
+  const room = MAX_ANNOTATION_LENGTH - head.length - 1; // 1: the "…"
+  if (room < 1) return line;
+  let kept = item.slice(0, room);
+  // Never end on the first half of a surrogate pair.
+  const last = kept.charCodeAt(kept.length - 1);
+  if (last >= 0xd800 && last <= 0xdbff) kept = kept.slice(0, -1);
+  return kept.length === 0 ? line : `${head}${kept}…`;
 }
 
 export const paymentLineMatches = (purchase: string): string =>
@@ -137,6 +187,16 @@ export const PAYMENT_LINE_UNEXPLAINED =
 /** The difference named first when the batch is on another network than the one the approval names. */
 export const paymentLineOtherNetwork = (here: string, named: string): string =>
   `it is on the network ${here}, and the approval names the network ${named}`;
+
+/**
+ * Said in place of a difference line whose own words are longer than the
+ * sheet shows (MAX_ANNOTATION_LENGTH): the sheet would drop that line, and
+ * for a payment that does not match, silence is the worst answer. It names
+ * no purchase and no difference, so its length does not depend on the
+ * request.
+ */
+export const PAYMENT_LINE_DIFFERS_TOO_LONG =
+  'This payment does not match the purchase you approved on this connection. What differs is too long to show in this line: compare the token, the payee and the amount of this request with what you approved.';
 
 export const PAYMENT_LINE_ALL_PAID =
   'This payment does not match any purchase still open on this connection: a matching payment was already sent for every purchase you approved here.';
@@ -265,8 +325,9 @@ export function createAgentPurchaseMemory(
     const unpaid = list.filter((a) => !a.paid);
     const openMatches = matching(unpaid, calls, connection.account, nowSec, connection.chain);
     if (openMatches.length > 0) {
-      const text = paymentLineMatches(purchaseText(mostRecent(openMatches).terms, show));
-      return { tone: 'statement', text: openMatches.length > 1 ? `${text} ${PAYMENT_LINE_SEVERAL}` : text };
+      const terms = mostRecent(openMatches).terms;
+      const text = paymentLineMatches(purchaseText(terms, show));
+      return { tone: 'statement', text: withItem(openMatches.length > 1 ? `${text} ${PAYMENT_LINE_SEVERAL}` : text, terms) };
     }
     const paidMatches = matching(
       list.filter((a) => a.paid),
@@ -276,7 +337,8 @@ export function createAgentPurchaseMemory(
       connection.chain,
     );
     if (paidMatches.length > 0) {
-      return { tone: 'warning', text: paymentLineAlreadyPaid(purchaseText(mostRecent(paidMatches).terms, show)) };
+      const terms = mostRecent(paidMatches).terms;
+      return { tone: 'warning', text: withItem(paymentLineAlreadyPaid(purchaseText(terms, show)), terms) };
     }
     if (unpaid.length === 0) return { tone: 'warning', text: PAYMENT_LINE_ALL_PAID };
 
@@ -294,7 +356,9 @@ export function createAgentPurchaseMemory(
     }
     const chosen = best!;
     const differences = chosen.differences.length > 0 ? chosen.differences : [PAYMENT_LINE_UNEXPLAINED];
-    return { tone: 'warning', text: paymentLineDiffers(purchaseText(chosen.approval.terms, show), differences) };
+    const terms = chosen.approval.terms;
+    const text = withItem(paymentLineDiffers(purchaseText(terms, show), differences), terms);
+    return { tone: 'warning', text: text.length <= MAX_ANNOTATION_LENGTH ? text : PAYMENT_LINE_DIFFERS_TOO_LONG };
   };
 
   return {

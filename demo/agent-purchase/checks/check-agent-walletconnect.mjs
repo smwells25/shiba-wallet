@@ -379,9 +379,10 @@ try {
       "  it no longer says that the terms are shown \"as typed data\" in every case",
       !approval.includes('exact terms (item, amount, payee, expiry) as typed data'),
     );
-    const stem = paymentLineMatches('<item>, <amount> to <payee>');
+    // Slice p32-7c: the line names the amount and the payee; the item the request names comes last, after its label.
+    const stem = `${paymentLineMatches('<amount> to <payee>')} Item, as the request names it: <item>`;
     check(
-      "the payment line quotes the app's matching line (payment-line.ts paymentLineMatches) and says what no line means",
+      "the payment line quotes the app's matching line (payment-line.ts paymentLineMatches), with the item last after its label, and says what no line means",
       payment.includes(`"${stem}"`) && payment.includes('no line means the app knows of no approval signed on this connection') && payment.includes('"Batch request (1 call)"') && payment.includes('"Approve & send batch"'),
       payment,
     );

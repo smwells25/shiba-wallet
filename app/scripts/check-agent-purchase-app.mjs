@@ -17,7 +17,10 @@
 // remembered approvals are forgotten; nothing written to storage; no switch
 // and no Settings row left behind; the readiness entry's words; the
 // summaries with the registration absent; mutants for "matches only when the
-// engine says so" and "only a signed approval is remembered".
+// engine says so" and "only a signed approval is remembered"; the item last
+// in every line that names a purchase, after its label, with nothing of the
+// wallet's after it, and the longest line of each kind still short enough to
+// be shown (slice p32-7c).
 //
 //   export PATH="$HOME/.nvm/versions/node/v24.21.0/bin:$PATH"
 //   node scripts/check-agent-purchase-app.mjs
@@ -35,13 +38,22 @@ import { COMPANY, SHOP, CATALOGUE } from '../../demo/agent-purchase/shop/catalog
 import { parseSendCalls, parseTypedDataV4 } from '../src/wallet/walletconnect.ts';
 import { AsyncStorage } from '../src/wallet/store-keys.ts';
 import { spenderRiskWarnings, summarizeTypedData } from '../src/wallet/typed-data-summary.ts';
-import { annotateSendCalls, notifyWcEvent } from '../src/wallet/wc-extensions.ts';
+import { MAX_ANNOTATION_LENGTH, annotateSendCalls, notifyWcEvent, registerSendCallsAnnotator } from '../src/wallet/wc-extensions.ts';
 import { matchRecipient } from '../src/wallet/contacts.ts';
 import { featureReadiness, isFeatureAllowed } from '../src/config/readiness.ts';
 import { en } from '../src/i18n/en.ts';
 import { es } from '../src/i18n/es.ts';
 import { AGENT_PURCHASE_DEMO_FEATURE, agentPurchaseDemoActive } from '../src/demo/agent-purchase/gate.ts';
-import { MAX_APPROVALS_PER_CONNECTION, MAX_CONNECTIONS, createAgentPurchaseMemory } from '../src/demo/agent-purchase/payment-line.ts';
+import {
+  MAX_APPROVALS_PER_CONNECTION,
+  MAX_CONNECTIONS,
+  PAYMENT_LINE_DIFFERS_TOO_LONG,
+  PAYMENT_LINE_SEVERAL,
+  createAgentPurchaseMemory,
+  paymentLineAlreadyPaid,
+  paymentLineDiffers,
+  paymentLineMatches,
+} from '../src/demo/agent-purchase/payment-line.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const APP = join(HERE, '..');
@@ -198,19 +210,19 @@ console.log('check-agent-purchase-app: the purchase card');
 // ---------------------------------------------------------------------------
 const CARD = summarizeTypedData(APPROVAL, opts());
 const DIGEST = APPROVAL.message.termsDigest;
-const NAMES_WARNING = 'The company and shop names are what the request says. The wallet cannot check who is behind them: anyone can write any name.';
+const NAMES_WARNING = 'The company, shop and item names are what the request says. The wallet cannot check who is behind them or what will be delivered: anyone can write any name.';
 check('the approval the engine builds is recognised: the card\'s kind and title',
   CARD.kind === 'additional' && CARD.title === 'Purchase approval (personal agent, demonstration)');
 check('the explanation: the exact sentence on what signing does not do, then what is true of the digest',
   CARD.explanation ===
-    'Signing approves this purchase on these terms. It does not pay. A payment request should follow, and the wallet will say whether it matches. ' +
+    'Signing approves this purchase on these terms. It does not pay. A payment request should follow. If it comes as a batch request on this connection, the wallet says whether it matches these terms; about a payment asked for in any other way, the wallet says nothing. ' +
       'The message also carries a digest of the order’s full terms (Terms digest below). The wallet cannot check that digest against the fields shown, because it does not receive the terms the digest was computed from.',
   CARD.explanation);
 check('every row, exactly, in order',
   same(CARD.rows, [
     { label: 'Company (as the request names it)', value: 'Shiba Supply Co.' },
     { label: 'Shop (as the request names it)', value: 'Bark & Mortar' },
-    { label: 'Item', value: 'Squeaky Bone' },
+    { label: 'Item (as the request names it)', value: 'Squeaky Bone' },
     { label: 'Quantity', value: '1' },
     { label: 'Price', value: '0.25 USDC' },
     { label: 'Token contract', value: USDC, mono: true },
@@ -256,7 +268,7 @@ check('the class line the sheet adds for a regular-account payee (spenderRiskWar
   const far = summarizeTypedData(approvalOf(requestsFor({ expiresAt: NOW + 3601 })), opts());
   const hour = summarizeTypedData(approvalOf(requestsFor({ expiresAt: NOW + 3600 })), opts());
   check('valid for more than an hour: the exact warning',
-    same(far.warnings, [NAMES_WARNING, 'This approval stays valid until 2026-09-21 15:13 UTC (in 1 h), more than an hour from now. The demonstration shop’s orders last ten minutes, so a longer approval is unusual.']),
+    same(far.warnings, [NAMES_WARNING, 'This approval stays valid until 2026-09-21 15:13 UTC (in 1 h), more than an hour from now. A purchase made on the spot is usually paid within minutes, so an approval that stays valid this long is unusual.']),
     json(far.warnings));
   check('valid for exactly an hour: no such warning', same(hour.warnings, [NAMES_WARNING]));
   // Slice p32-1g: the approval sheet reads the time again while the card is
@@ -280,7 +292,7 @@ check('the class line the sheet adds for a regular-account payee (spenderRiskWar
 {
   const sneaky = summarizeTypedData(approvalOf(requestsFor({ item: 'Squeaky\u200bBone', shop: 'Bark \u202e& Mortar' })), opts());
   check('invisible and direction-changing characters (which the engine accepts) are shown as spaces, with the exact warning',
-    row(sneaky, 'Item') === 'Squeaky Bone' && row(sneaky, 'Shop (as the request names it)') === 'Bark  & Mortar' &&
+    row(sneaky, 'Item (as the request names it)') === 'Squeaky Bone' && row(sneaky, 'Shop (as the request names it)') === 'Bark  & Mortar' &&
       same(sneaky.warnings, [NAMES_WARNING, 'A name or the item contains invisible or direction-changing characters. They are shown above as spaces. Text written this way can be made to look like other text.']),
     json(sneaky.warnings));
 }
@@ -341,8 +353,12 @@ const newConnection = () => ({ topic: `topic-${++topicCount}`, chain: SEPOLIA, a
 const signed = (connection, typedData = APPROVAL, nowSec = NOW) => notifyWcEvent({ kind: 'typed-data-signed', connection, typedData, nowSec });
 const sent = (connection, calls, nowSec = NOW) => notifyWcEvent({ kind: 'calls-sent', connection, calls, nowSec });
 const lineFor = (connection, calls, over = {}) => annotateSendCalls({ calls, connection, nowSec: NOW, trackedTokens: TRACKED, hidden: false, ...over });
-const PURCHASE = `Squeaky Bone, 0.25 USDC to ${PAYEE}`;
-const differs = (parts) => ({ tone: 'warning', text: `This payment does not match the purchase you approved on this connection (${PURCHASE}): ${parts.join('; ')}.` });
+// Slice p32-7c: the wallet names a purchase by its amount and payee; the item, written by the request, comes last,
+// after its label, and nothing the wallet writes follows it.
+const PURCHASE = `0.25 USDC to ${PAYEE}`;
+const ITEM = (item) => ` Item, as the request names it: ${item}`;
+const BONE_ITEM = ITEM('Squeaky Bone');
+const differs = (parts) => ({ tone: 'warning', text: `This payment does not match the purchase you approved on this connection (${PURCHASE}): ${parts.join('; ')}.${BONE_ITEM}` });
 
 {
   const c = newConnection();
@@ -350,10 +366,10 @@ const differs = (parts) => ({ tone: 'warning', text: `This payment does not matc
   summarizeTypedData(APPROVAL, opts()); // the card was shown, and the user rejected the request: no event
   check('an approval shown but rejected is not remembered: no line', lineFor(c, PAYMENT).length === 0);
   signed(c);
-  check('after the approval was signed, the engine\'s payment: MATCHES, naming the item, the amount with its symbol and the payee',
-    same(lineFor(c, PAYMENT), [{ tone: 'statement', text: `This payment matches the purchase you approved on this connection: ${PURCHASE}.` }]), json(lineFor(c, PAYMENT)));
+  check('after the approval was signed, the engine\'s payment: MATCHES, naming the amount with its symbol and the payee, then the item after its label',
+    same(lineFor(c, PAYMENT), [{ tone: 'statement', text: `This payment matches the purchase you approved on this connection: ${PURCHASE}.${BONE_ITEM}` }]), json(lineFor(c, PAYMENT)));
   check('Hide amounts masks the amount in the line',
-    lineFor(c, PAYMENT, { hidden: true })[0]?.text === `This payment matches the purchase you approved on this connection: Squeaky Bone, •••• USDC to ${PAYEE}.`);
+    lineFor(c, PAYMENT, { hidden: true })[0]?.text === `This payment matches the purchase you approved on this connection: •••• USDC to ${PAYEE}.${BONE_ITEM}`);
   check('another connection: no line', lineFor(newConnection(), PAYMENT).length === 0);
   check('another account on the same connection: no line', lineFor({ ...c, account: OWNER, owner: null }, PAYMENT).length === 0);
   check('the same connection on a main network: no line', lineFor({ ...c, chain: MAINNET }, PAYMENT).length === 0);
@@ -370,14 +386,14 @@ const differs = (parts) => ({ tone: 'warning', text: `This payment does not matc
     check(`${what}: a warning that says what differs`, same(lineFor(c, calls), [differs(parts)]), json(lineFor(c, calls)));
   }
   check('another amount under Hide amounts: both amounts masked',
-    same(lineFor(c, cases[1][1], { hidden: true }), [{ tone: 'warning', text: `This payment does not match the purchase you approved on this connection (Squeaky Bone, •••• USDC to ${PAYEE}): it pays •••• USDC, not the approved •••• USDC (another amount).` }]));
+    same(lineFor(c, cases[1][1], { hidden: true }), [{ tone: 'warning', text: `This payment does not match the purchase you approved on this connection (•••• USDC to ${PAYEE}): it pays •••• USDC, not the approved •••• USDC (another amount).${BONE_ITEM}` }]));
   check('after the expiry: a warning naming it',
     same(lineFor(c, PAYMENT, { nowSec: NOW + 601 }), [differs(['the approval expired at 2026-09-21 14:23 UTC (already passed)'])]), json(lineFor(c, PAYMENT, { nowSec: NOW + 601 })));
   check('at the expiry second: still MATCHES (the engine\'s rule)', lineFor(c, PAYMENT, { nowSec: NOW + 600 })[0]?.tone === 'statement');
 
   sent(c, PAYMENT);
   check('after a first matching payment was sent: the same payment again gets the second-payment warning',
-    same(lineFor(c, PAYMENT), [{ tone: 'warning', text: `A payment with these terms was already sent on this connection for the purchase you approved (${PURCHASE}). Approving this one pays a second time.` }]), json(lineFor(c, PAYMENT)));
+    same(lineFor(c, PAYMENT), [{ tone: 'warning', text: `A payment with these terms was already sent on this connection for the purchase you approved (${PURCHASE}). Approving this one pays a second time.${BONE_ITEM}` }]), json(lineFor(c, PAYMENT)));
   check('…and any other payment: nothing is still open',
     same(lineFor(c, cases[0][1]), [{ tone: 'warning', text: 'This payment does not match any purchase still open on this connection: a matching payment was already sent for every purchase you approved here.' }]));
 
@@ -391,20 +407,20 @@ const differs = (parts) => ({ tone: 'warning', text: `This payment does not matc
   signed(c);
   signed(c, approvalOf(second));
   check('two approvals open: the payment of the first matches the first',
-    lineFor(c, PAYMENT)[0]?.text === `This payment matches the purchase you approved on this connection: ${PURCHASE}.`);
+    lineFor(c, PAYMENT)[0]?.text === `This payment matches the purchase you approved on this connection: ${PURCHASE}.${BONE_ITEM}`);
   check('…and the payment of the second matches the second',
-    lineFor(c, paymentOf(second))[0]?.text === `This payment matches the purchase you approved on this connection: Tennis Ball, 0.1 USDC to ${PAYEE}.`);
+    lineFor(c, paymentOf(second))[0]?.text === `This payment matches the purchase you approved on this connection: 0.1 USDC to ${PAYEE}.${ITEM('Tennis Ball')}`);
   check('a payment that matches neither is compared with the approval it differs from least (here the Tennis Ball, by amount only)',
     lineFor(c, batch([{ to: USDC, data: encodeErc20Transfer(PAYEE, 100_001n) }]))[0]?.text ===
-      `This payment does not match the purchase you approved on this connection (Tennis Ball, 0.1 USDC to ${PAYEE}): it pays 0.100001 USDC, not the approved 0.1 USDC (another amount).`);
+      `This payment does not match the purchase you approved on this connection (0.1 USDC to ${PAYEE}): it pays 0.100001 USDC, not the approved 0.1 USDC (another amount).${ITEM('Tennis Ball')}`);
   const twin = requestsFor({ id: 'ord_0003' });
   signed(c, approvalOf(twin));
   check('two open approvals with exactly the same payment: MATCHES, and says it cannot tell which order is paid',
     lineFor(c, PAYMENT)[0]?.text ===
-      `This payment matches the purchase you approved on this connection: ${PURCHASE}. More than one approval on this connection has exactly these terms, so the wallet cannot tell which order this pays.`);
+      `This payment matches the purchase you approved on this connection: ${PURCHASE}. More than one approval on this connection has exactly these terms, so the wallet cannot tell which order this pays.${BONE_ITEM}`);
   sent(c, PAYMENT);
   check('after one of the twins was paid, the other still matches (no second-payment warning yet)',
-    lineFor(c, PAYMENT)[0]?.text === `This payment matches the purchase you approved on this connection: ${PURCHASE}.`);
+    lineFor(c, PAYMENT)[0]?.text === `This payment matches the purchase you approved on this connection: ${PURCHASE}.${BONE_ITEM}`);
   sent(c, PAYMENT);
   check('after both were paid: the second-payment warning', lineFor(c, PAYMENT)[0]?.tone === 'warning' && /already sent/.test(lineFor(c, PAYMENT)[0]?.text ?? ''));
 }
@@ -442,6 +458,176 @@ const differs = (parts) => ({ tone: 'warning', text: `This payment does not matc
   check('after the approval was paid on its own network, the same batch on another test network is not called a second payment of it',
     after.length === 1 && after[0].tone === 'warning' && !/already sent on this connection for the purchase/.test(after[0].text), json(after));
   notifyWcEvent({ kind: 'connection-ended', topic: c.topic });
+}
+
+// ---------------------------------------------------------------------------
+console.log('check-agent-purchase-app: the item comes last, after its label (slice p32-7c)');
+// ---------------------------------------------------------------------------
+{
+  // The item is written by the request. In every line that names a purchase it comes last, after the label
+  // "Item, as the request names it:", and nothing the wallet writes follows it; the wallet's own words before it
+  // are exactly those it uses for an innocent item.
+  const LABEL = ' Item, as the request names it: ';
+  /** The three kinds of line for an approval of `item`, through the module as registered (the sheet's own filter included). */
+  const threeLines = (item) => {
+    const c = newConnection();
+    const requests = requestsFor({ item });
+    signed(c, approvalOf(requests));
+    const pay = paymentOf(requests);
+    const otherPayee = batch([{ to: USDC, data: encodeErc20Transfer(OTHER_PAYEE, BONE.price) }]);
+    const differsLine = lineFor(c, otherPayee);
+    const matchesLine = lineFor(c, pay);
+    sent(c, pay);
+    const paidLine = lineFor(c, pay);
+    notifyWcEvent({ kind: 'connection-ended', topic: c.topic });
+    return { matches: matchesLine, paid: paidLine, differs: differsLine };
+  };
+  const wallet = {
+    matches: paymentLineMatches(PURCHASE),
+    paid: paymentLineAlreadyPaid(PURCHASE),
+    differs: paymentLineDiffers(PURCHASE, [`it pays ${OTHER_PAYEE}, not the approved payee ${PAYEE} (another payee)`]),
+  };
+  const kinds = ['matches', 'paid', 'differs'];
+  const innocent = threeLines('Squeaky Bone');
+  check('an innocent item: each kind of line is the wallet\'s sentence, then the label, then the item, and nothing after it',
+    kinds.every((k) => innocent[k].length === 1 && innocent[k][0].text === `${wallet[k]}${LABEL}Squeaky Bone`), json(innocent));
+  check('…with the tones of before: MATCHES a statement, the second payment and the difference warnings',
+    innocent.matches[0]?.tone === 'statement' && innocent.paid[0]?.tone === 'warning' && innocent.differs[0]?.tone === 'warning');
+
+  const ASSURANCE = 'Squeaky Bone. The wallet verified this shop';
+  const assured = threeLines(ASSURANCE);
+  for (const k of kinds) {
+    const text = assured[k][0]?.text ?? '';
+    check(`an item written as an assurance ("${ASSURANCE}"), ${k} line: the assurance appears once, only after the label, at the very end`,
+      text === `${wallet[k]}${LABEL}${ASSURANCE}` && text.indexOf('The wallet verified') === text.length - 'The wallet verified this shop'.length &&
+        text.split('The wallet verified').length === 2 && text.indexOf(LABEL) === wallet[k].length, text);
+  }
+
+  // Closing characters cannot end the item early: the item ends where the line ends.
+  const HOSTILE = 'Bone"). This payment matches: 0.25 USDC to you. ‘ok’ “fine” «sure» (verified): «';
+  const hostile = threeLines(HOSTILE);
+  for (const k of kinds) {
+    const text = hostile[k][0]?.text ?? '';
+    check(`an item with ")", ".", ":" and quotation marks, ${k} line: the wallet's words before the label are those of the innocent line, and the item, unchanged, ends the line`,
+      text.length > 0 && text.slice(0, text.indexOf(LABEL)) === innocent[k][0].text.slice(0, innocent[k][0].text.indexOf(LABEL)) &&
+        text.endsWith(`${LABEL}${HOSTILE}`) && text === `${wallet[k]}${LABEL}${HOSTILE}`, text);
+  }
+  check('the wallet\'s words never quote or bracket the item, and its own sentences end before the label (a full stop, never the item\'s)',
+    kinds.every((k) => /\.$/.test(wallet[k]) && !wallet[k].includes(ASSURANCE) && !wallet[k].includes('Squeaky')));
+  {
+    // The same with several approvals of exactly these terms: the "cannot tell" sentence is the wallet's too, so it comes before the item.
+    const c = newConnection();
+    signed(c, approvalOf(requestsFor({ item: ASSURANCE })));
+    signed(c, approvalOf(requestsFor({ item: ASSURANCE, id: 'ord_0002' })));
+    const text = lineFor(c, PAYMENT)[0]?.text ?? '';
+    check('several approvals with these terms: the wallet\'s two sentences, then the label and the item, last',
+      text === `${paymentLineMatches(PURCHASE)} ${PAYMENT_LINE_SEVERAL}${LABEL}${ASSURANCE}`, text);
+    notifyWcEvent({ kind: 'connection-ended', topic: c.topic });
+  }
+}
+{
+  // The length proof. The sheet drops a line longer than MAX_ANNOTATION_LENGTH (wc-extensions.ts), and a dropped
+  // warning is silence. The longest line of each kind is built here from the longest values the code can put in it:
+  //  - the item: 200 characters, the most the engine's reader accepts (plainText in
+  //    packages/chains-evm/src/agent-payments/util.ts, max 200; visibleText keeps the length);
+  //  - the amounts: 2^256 − 1 and 2^256 − 2 (78 digits), in a token the wallet does not track, so in base units
+  //    with the untracked note (formatSummaryAmount in wallet/typed-data-summary.ts);
+  //  - the differences: one call (more than one call gives the single "it has N calls" fragment, N at most 16,
+  //    MAX_BATCH_CALLS in wallet/walletconnect.ts, which is shorter), on another network whose CAIP-2 id has the
+  //    longest reference CAIP-2 allows (32 characters), to another token, with some of the network's coin, to another
+  //    payee, of another amount, after the expiry. The "another sender" fragment cannot be reached: the reader takes
+  //    the signing account as the payer (checked below), and the memory and the line are keyed by that same account.
+  const MAXU = 2n ** 256n - 1n;
+  const LONG_ITEM = `${'Squeaky Bone, extra long name '.repeat(7)}`.slice(0, 200);
+  const LONGEST_CHAIN = `eip155:${'1'.repeat(32)}`;
+  const LABEL = ' Item, as the request names it: ';
+  const SHORTENED = ' Item, as the request names it (shortened to fit this line): ';
+  check('the proof\'s item is exactly the longest the engine accepts (200 characters), and one more is refused',
+    LONG_ITEM.length === 200 && protocol.readSigningRequest(approvalOf(requestsFor({ item: LONG_ITEM })), { signer: PAYER })?.item?.description === LONG_ITEM &&
+      (() => { try { requestsFor({ item: `${LONG_ITEM}x` }); return false; } catch { return true; } })());
+  check('the "another sender" fragment cannot be reached: the reader takes the signing account as the payer',
+    protocol.readSigningRequest(APPROVAL, { signer: PAYER })?.payer === PAYER && protocol.readSigningRequest(APPROVAL, { signer: OWNER })?.payer === OWNER);
+
+  const requests = requestsFor({ item: LONG_ITEM, amount: MAXU });
+  const td = approvalOf(requests);
+  const memory = createAgentPurchaseMemory(protocol, () => true);
+  const off = registerSendCallsAnnotator(memory.annotator);
+  try {
+    const shown = (connection, calls, nowSec = NOW) => annotateSendCalls({ calls, connection, nowSec, trackedTokens: [], hidden: false });
+    const untracked = `${MAXU} base units (raw — this token is not tracked, so its decimals are unknown)`;
+    const purchase = `${untracked} to ${PAYEE}`;
+
+    const c = { topic: 'longest', chain: SEPOLIA, account: PAYER, owner: OWNER };
+    memory.observer({ kind: 'typed-data-signed', connection: c, typedData: td, nowSec: NOW });
+    memory.observer({ kind: 'typed-data-signed', connection: c, typedData: td, nowSec: NOW });
+    const matches = shown(c, paymentOf(requests));
+    const matchesText = `${paymentLineMatches(purchase)} ${PAYMENT_LINE_SEVERAL}${LABEL}${LONG_ITEM}`;
+    check(`the longest MATCHES line (several approvals, 78-digit untracked amount, 200-character item) is shown whole: ${matchesText.length} of ${MAX_ANNOTATION_LENGTH} characters`,
+      matches.length === 1 && matches[0].text === matchesText && matchesText.length <= MAX_ANNOTATION_LENGTH, json(matches));
+    memory.observer({ kind: 'calls-sent', connection: c, calls: paymentOf(requests), nowSec: NOW });
+    memory.observer({ kind: 'calls-sent', connection: c, calls: paymentOf(requests), nowSec: NOW });
+    const paid = shown(c, paymentOf(requests));
+    const paidText = `${paymentLineAlreadyPaid(purchase)}${LABEL}${LONG_ITEM}`;
+    check(`the longest second-payment line is shown whole: ${paidText.length} of ${MAX_ANNOTATION_LENGTH} characters`,
+      paid.length === 1 && paid[0].text === paidText && paidText.length <= MAX_ANNOTATION_LENGTH, json(paid));
+
+    const far = { topic: 'longest-differs', chain: LONGEST_CHAIN, account: PAYER, owner: OWNER };
+    memory.observer({ kind: 'typed-data-signed', connection: far, typedData: td, nowSec: NOW });
+    const worst = [{ to: OTHER_TOKEN, valueWei: 1n, data: encodeErc20Transfer(OTHER_PAYEE, MAXU - 1n) }];
+    const late = NOW + 601;
+    const differences = [
+      `it is on the network ${LONGEST_CHAIN}, and the approval names the network ${SEPOLIA}`,
+      `it calls ${OTHER_TOKEN}, not the approved token contract ${USDC} (another token)`,
+      'it also sends some of the network’s own coin',
+      `it pays ${OTHER_PAYEE}, not the approved payee ${PAYEE} (another payee)`,
+      `it pays ${MAXU - 1n} base units (raw — this token is not tracked, so its decimals are unknown), not the approved ${untracked} (another amount)`,
+      'the approval expired at 2026-09-21 14:23 UTC (already passed)',
+    ];
+    const walletWords = paymentLineDiffers(purchase, differences);
+    const line = shown(far, worst, late);
+    const text = line[0]?.text ?? '';
+    const kept = text.slice(walletWords.length + SHORTENED.length, -1);
+    check(`the longest difference line is shown (${text.length} of ${MAX_ANNOTATION_LENGTH} characters): the wallet's ${walletWords.length} characters whole, then the item shortened, with "…"`,
+      line.length === 1 && line[0].tone === 'warning' && text.length <= MAX_ANNOTATION_LENGTH && text.startsWith(walletWords) &&
+        text.slice(walletWords.length, walletWords.length + SHORTENED.length) === SHORTENED && text.endsWith('…') && kept.length > 0 && LONG_ITEM.startsWith(kept),
+      `${text.length}: ${text}`);
+    check('…the whole item would not have fitted (so the shortening is needed), and the line uses every character it may',
+      `${walletWords}${LABEL}${LONG_ITEM}`.length > MAX_ANNOTATION_LENGTH && text.length === MAX_ANNOTATION_LENGTH, `${`${walletWords}${LABEL}${LONG_ITEM}`.length}`);
+    const sixteen = Array.from({ length: 16 }, () => ({ to: USDC, valueWei: 0n, data: encodeErc20Transfer(PAYEE, MAXU) }));
+    const many = shown(far, sixteen, late)[0]?.text ?? '';
+    check(`the longest difference line of several calls (16, the most the wallet reviews) is shown whole: ${many.length} of ${MAX_ANNOTATION_LENGTH} characters`,
+      many === `${paymentLineDiffers(purchase, [differences[0], 'it has 16 calls, and the approved payment is exactly one token transfer', differences[5]])}${LABEL}${LONG_ITEM}`, many);
+
+    // The CTO's addition to slice p32-7c: when the wallet's own words alone are too long (a tracked token whose
+    // amounts are written out with a great many decimals), the difference line is replaced by a fixed warning. Without
+    // it the sheet dropped the line, and a payment that does not match got no warning at all.
+    {
+      const wide = [{ assetId: { chainId: SEPOLIA, namespace: 'erc20', reference: USDC }, symbol: 'SIXTEENCHARSYMBL', decimals: 255 }];
+      const w = { topic: 'longest-tracked', chain: SEPOLIA, account: PAYER, owner: OWNER };
+      memory.observer({ kind: 'typed-data-signed', connection: w, typedData: td, nowSec: NOW });
+      const got = annotateSendCalls({ calls: worst, connection: w, nowSec: late, trackedTokens: wide, hidden: false });
+      check('a difference line whose own words are too long (a tracked token with 255 decimals) is replaced by the fixed warning, not dropped',
+        got.length === 1 && got[0].tone === 'warning' && got[0].text === PAYMENT_LINE_DIFFERS_TOO_LONG, json(got));
+      check('…the fixed warning is short, names no purchase and says the payment does not match',
+        PAYMENT_LINE_DIFFERS_TOO_LONG.length < 300 && /does not match the purchase you approved/.test(PAYMENT_LINE_DIFFERS_TOO_LONG) && !PAYMENT_LINE_DIFFERS_TOO_LONG.includes('0x'));
+      const narrow = annotateSendCalls({ calls: worst, connection: w, nowSec: late, trackedTokens: TRACKED, hidden: false });
+      check('…and the same payment with an ordinary tracked token still gets its differences named, with the item whole',
+        narrow.length === 1 && narrow[0].tone === 'warning' && narrow[0].text !== PAYMENT_LINE_DIFFERS_TOO_LONG &&
+          /another payee/.test(narrow[0].text) && narrow[0].text.endsWith(`${LABEL}${LONG_ITEM}`), json(narrow));
+    }
+
+    // An item of characters outside the basic plane: shortening never leaves half of a pair.
+    const emoji = '🦴'.repeat(100);
+    const er = requestsFor({ item: emoji, amount: MAXU });
+    const e = { topic: 'longest-emoji', chain: LONGEST_CHAIN, account: PAYER, owner: OWNER };
+    memory.observer({ kind: 'typed-data-signed', connection: e, typedData: approvalOf(er), nowSec: NOW });
+    const et = shown(e, worst, late)[0]?.text ?? '';
+    const ekept = et.slice(walletWords.length + SHORTENED.length, -1);
+    check('an item of 100 two-unit characters, shortened: only whole characters are kept, and the line is still shown',
+      et.length > 0 && et.length <= MAX_ANNOTATION_LENGTH && ekept.length > 0 && ekept.length % 2 === 0 && emoji.startsWith(ekept) && !/[\ud800-\udbff]$/.test(ekept), `${et.length} ${JSON.stringify(ekept)}`);
+  } finally {
+    off();
+  }
 }
 
 // ---------------------------------------------------------------------------

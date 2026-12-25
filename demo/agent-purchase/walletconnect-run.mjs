@@ -180,7 +180,7 @@ export const PATH1_APPROVAL_HINT =
 
 export const PATH1_PAYMENT_HINT =
   'On the phone: the "Batch request (1 call)" sheet: one transfer of test USDC to the company\'s payee, with the network fee. ' +
-  'Directly under the account rows: "This payment matches the purchase you approved on this connection: <item>, <amount> to <payee>." ' +
+  'Directly under the account rows: "This payment matches the purchase you approved on this connection: <amount> to <payee>. Item, as the request names it: <item>" ' +
   '(a warning in its place says how the payment differs, or that it was already paid; no line means the app knows of no approval ' +
   'signed on this connection). Check it, then tap "Approve & send batch" (or "Reject").';
 

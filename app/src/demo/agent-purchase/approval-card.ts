@@ -32,23 +32,26 @@ import { hasHiddenCharacters, visibleText } from './text.ts';
 export const APPROVAL_CARD_TITLE = 'Purchase approval (personal agent, demonstration)';
 
 export const APPROVAL_CARD_DOES_NOT_PAY =
-  'Signing approves this purchase on these terms. It does not pay. A payment request should follow, and the wallet will say whether it matches.';
+  'Signing approves this purchase on these terms. It does not pay. A payment request should follow. If it comes as a batch request on this connection, the wallet says whether it matches these terms; about a payment asked for in any other way, the wallet says nothing.';
 
 export const APPROVAL_CARD_DIGEST_NOTE =
   'The message also carries a digest of the order’s full terms (Terms digest below). The wallet cannot check that digest against the fields shown, because it does not receive the terms the digest was computed from.';
 
 export const APPROVAL_CARD_NAMES_UNVERIFIED =
-  'The company and shop names are what the request says. The wallet cannot check who is behind them: anyone can write any name.';
+  'The company, shop and item names are what the request says. The wallet cannot check who is behind them or what will be delivered: anyone can write any name.';
 
 export const APPROVAL_CARD_HIDDEN_CHARACTERS =
   'A name or the item contains invisible or direction-changing characters. They are shown above as spaces. Text written this way can be made to look like other text.';
 
 /**
- * An approval valid for longer than this from now gets a warning. The
- * demonstration shop's orders last ten minutes (demo/agent-purchase/shop/shop.mjs,
- * orderLifetimeSeconds 600); one hour leaves room for a slow presenter and a
- * clock that is a few minutes off, and is still far shorter than anything
- * a real order would need for a purchase made on the spot.
+ * An approval valid for longer than this from now gets a warning. A purchase
+ * made on the spot is paid within minutes of its approval; the demonstration
+ * shop, for example, keeps an order open for ten minutes
+ * (demo/agent-purchase/shop/shop.mjs, orderLifetimeSeconds 600). One hour
+ * leaves room for a slow payer and a clock that is a few minutes off, and is
+ * still far shorter than an on-the-spot purchase needs. The warning itself
+ * names no shop, because any app connected on a test network can ask for an
+ * approval.
  */
 export const APPROVAL_FAR_EXPIRY_SECONDS = 60 * 60;
 
@@ -59,7 +62,7 @@ export const approvalCardExpired = (time: string): string =>
   `This approval expired at ${time}. A payment request for it will not be shown as matching.`;
 
 export const approvalCardFarExpiry = (time: string): string =>
-  `This approval stays valid until ${time}, more than an hour from now. The demonstration shop’s orders last ten minutes, so a longer approval is unusual.`;
+  `This approval stays valid until ${time}, more than an hour from now. A purchase made on the spot is usually paid within minutes, so an approval that stays valid this long is unusual.`;
 
 export const approvalCardOtherChain = (named: string, connected: string): string =>
   `This approval names the network ${named}, not the connected network ${connected}.`;
@@ -92,7 +95,7 @@ export function createApprovalCardSummarizer(
     const rows: SummaryRow[] = [
       { label: 'Company (as the request names it)', value: visibleText(company) },
       { label: 'Shop (as the request names it)', value: visibleText(shop) },
-      { label: 'Item', value: visibleText(item) },
+      { label: 'Item (as the request names it)', value: visibleText(item) },
       { label: 'Quantity', value: terms.item.quantity.toString() },
       { label: 'Price', value: price.text },
       { label: 'Token contract', value: token, mono: true },

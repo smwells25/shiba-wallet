@@ -289,17 +289,20 @@ already follow. Anything else gets the generic card.
 ### 5.2 What the approval card says
 
 - The title: "Purchase approval (personal agent, demonstration)".
-- The company and the shop, with a plain statement that the names are
-  what the request says and that the wallet cannot check who is behind
-  them; the connected app's identity from WalletConnect is shown by the
-  sheet as for every request.
-- The item and the quantity.
+- The company, the shop and the item, each labelled as what the request
+  names (slice p32-7c), with a plain statement that the names are what
+  the request says and that the wallet cannot check who is behind them or
+  what will be delivered; the connected app's identity from WalletConnect
+  is shown by the sheet as for every request.
+- The quantity.
 - The price in the token's units, and the payee in full, with the
   contact's name when it matches a saved contact exactly.
 - The expiry, and a warning when it has passed or is far away.
 - What signing does and does not do: "Signing approves this purchase on
-  these terms. It does not pay. A payment request should follow, and the
-  wallet will say whether it matches."
+  these terms. It does not pay. A payment request should follow. If it
+  comes as a batch request on this connection, the wallet says whether it
+  matches these terms; about a payment asked for in any other way, the
+  wallet says nothing."
 - A warning when the token is one the wallet does not track.
 
 ### 5.3 What ties the payment to the approval, and what does not
@@ -309,7 +312,14 @@ connected app, the terms it approved. When a wallet_sendCalls request
 arrives it says "matches" only when the request is exactly one call, to
 the approved token, encoding a transfer of the approved amount to the
 approved payee, before the expiry. This is a statement on the card, not
-a block: the user decides, as everywhere in the sheet.
+a block: the user decides, as everywhere in the sheet. The line names the
+amount and the payee in the wallet's own words; the item, which the
+request wrote, comes last, after the label "Item, as the request names
+it:", and nothing the wallet writes follows it (slice p32-7c), so an item
+written to read like an assurance from the wallet still reads as the
+request's words. A line too long for the sheet is never left out: the
+item is shortened first, and a list of differences that is itself too
+long is replaced by a fixed warning that the payment does not match.
 
 On the shop's side the payment is tied to the order by the account, the
 token, the amount, the payee, the time, and by accepting a transaction

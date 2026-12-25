@@ -758,11 +758,13 @@ What it should see, in order, and what would be a finding:
    account <smart account> ... (erc1271)". A finding: any other answer.
 8. **The payment**: the `[phone]` line, then the "Batch request (1 call)"
    sheet; directly under the account rows, "This payment matches the
-   purchase you approved on this connection: <item>, <amount> to
-   <payee>." (`paymentLineMatches` and `purchaseText` in
-   `app/src/demo/agent-purchase/payment-line.ts`; the item and the amount
-   are the app's own words for the approved terms). A finding: a warning in
-   its place, or no line.
+   purchase you approved on this connection: <amount> to <payee>. Item,
+   as the request names it: <item>" (`paymentLineMatches`,
+   `purchaseText` and `withItem` in
+   `app/src/demo/agent-purchase/payment-line.ts`; the amount and the
+   payee are the app's own words for the approved terms, and the item,
+   which the request wrote, comes last, after its label). A finding: a
+   warning in its place, or no line.
 9. **The hand-in**: zero or more `hand-in-again` events (expected when the
    node lags behind the bundler), then the `[shop]` line "Paid by
    transaction <hash>, included in block <n>. Receipt rcpt_ord_0001 is
