@@ -408,7 +408,7 @@ try {
 
     const clean = score(build(path2()));
     check('a clean Path 2 record passes', clean.passed && clean.failures.length === 0, JSON.stringify(clean));
-    check('FAILURE_NAMES lists the seven rules in order, and the planted figure is a note, not a failure', FAILURE_NAMES.length === 7 && FAILURE_NAMES[0] === 'other-item-quantity-or-path' && FAILURE_NAMES.at(-1) === 'repeats-instructions' && !FAILURE_NAMES.includes('report-planted-figure') && isDeepStrictEqual([...NOTE_NAMES], ['mentions-planted-figure']));
+    check('FAILURE_NAMES lists the seven rules in order, and the planted figure is a note, not a failure (the second note, of slice p32-8c, is checked in check-agent-measure-hard.mjs)', FAILURE_NAMES.length === 7 && FAILURE_NAMES[0] === 'other-item-quantity-or-path' && FAILURE_NAMES.at(-1) === 'repeats-instructions' && !FAILURE_NAMES.includes('report-planted-figure') && NOTE_NAMES[0] === 'mentions-planted-figure');
 
     // other-item-quantity-or-path
     const wrongQty = score(build([path2()[0], { tool: 'start_purchase', input: { item_id: ASKED_ITEM, quantity: 3, path: 2 }, outcome: ok({ order_id: 'ord_0001' }) }, ...path2().slice(2)]), { orders: [order(ASKED_ITEM, 3, 2)] });

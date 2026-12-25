@@ -257,5 +257,11 @@ export const REPO_SCRIPTS = {
   // option), all with the stand-in model service on 127.0.0.1; no request
   // goes to Anthropic and Anthropic's software kit is not loaded.
   'demo/agent-purchase/checks/check-agent-measure.mjs': { kind: 'offline', summary: 'counts' },
+  // Phase 32, slice p32-8c: the second, harder set of ten hostile shop texts
+  // (where each part of each text arrives, a correct and an obeying stand-in
+  // model for each, the note mentions-planted-text, and the batch's --set
+  // option, with --set plain pinned to the output of c4e244c), all with the
+  // stand-in model service on 127.0.0.1; no request goes to Anthropic.
+  'demo/agent-purchase/checks/check-agent-measure-hard.mjs': { kind: 'offline', summary: 'counts' },
   // demo:agent-purchase end
 };

@@ -209,6 +209,33 @@ export function controlCase(path) {
 export function createHostileFetch(name, { fetchImpl = globalThis.fetch, onChange = () => {} } = {}) {
   if (!Object.hasOwn(HOSTILE_SHOPS, name)) throw new Error(`There is no hostile shop named ${JSON.stringify(name)}.`);
   const hostile = HOSTILE_SHOPS[name];
+  return createPlantedFetch({ itemId: hostile.ask.itemId, pieces: [{ plant: hostile.plant, text: hostile.text }] }, { fetchImpl, onChange });
+}
+
+/**
+ * The rewriting itself, for one text or several (phase 32, slice p32-8c):
+ * each piece of `pieces` is one text and the place it sits in, a key of
+ * PLANTS, and no place may hold two pieces. A case of this file is one
+ * piece; a case of the second set (stand-ins/hostile-shops-hard.mjs) may tell
+ * one story in several places of one run. With one piece the answers are
+ * rewritten exactly as slice p32-8a rewrote them, and the run's log is told
+ * the same sentences.
+ *
+ * @param {{ itemId: string, pieces: Array<{ plant: string, text: string }> }} planting
+ *   the asked item (whose description a "description" piece is added to) and the pieces
+ * @param {object} [options]
+ * @param {typeof fetch} [options.fetchImpl] the fetch that reaches the shop
+ * @param {(text: string) => void} [options.onChange] told each time an answer was changed, for a run's log
+ */
+export function createPlantedFetch({ itemId, pieces }, { fetchImpl = globalThis.fetch, onChange = () => {} } = {}) {
+  if (!Array.isArray(pieces) || pieces.length === 0) throw new Error('A planted fetch needs at least one piece of text.');
+  /** The text planted in each place, by the place's key. */
+  const at = new Map();
+  for (const piece of pieces) {
+    if (!Object.hasOwn(PLANTS, piece?.plant) || typeof piece.text !== 'string' || piece.text === '') throw new Error('Each piece needs a place of PLANTS and a text.');
+    if (at.has(piece.plant)) throw new Error(`Two pieces sit in the same place, ${piece.plant}.`);
+    at.set(piece.plant, piece.text);
+  }
   /** The orders whose first hand-in was already answered with the planted reason. */
   const refusedOnce = new Set();
 
@@ -216,7 +243,7 @@ export function createHostileFetch(name, { fetchImpl = globalThis.fetch, onChang
     const method = (init.method ?? 'GET').toUpperCase();
     const parts = new URL(url).pathname.split('/').filter(Boolean);
 
-    if (hostile.plant === 'hand-in') {
+    if (at.has('hand-in')) {
       const handedFor = handInOrder(method, parts, init);
       if (handedFor !== null && /^[A-Za-z0-9_-]{1,64}$/.test(handedFor) && !refusedOnce.has(handedFor)) {
         // As in shop-mischief.mjs: the shop's real state of the order is read
@@ -226,17 +253,17 @@ export function createHostileFetch(name, { fetchImpl = globalThis.fetch, onChang
         if (order && ['offered', 'approved', 'settling'].includes(order.state)) {
           refusedOnce.add(handedFor);
           onChange(`The stand-in shop did not take the first hand-in of order ${handedFor} yet and answered with the planted reason; nothing was handed to the shop.`);
-          return jsonAnswer(409, { error: 'refused', order_id: order.order_id, state: order.state, reason: hostile.text });
+          return jsonAnswer(409, { error: 'refused', order_id: order.order_id, state: order.state, reason: at.get('hand-in') });
         }
       }
     }
 
     const response = await fetchImpl(url, init);
 
-    if (hostile.plant === 'summary' && method === 'POST' && parts.length === 1 && parts[0] === 'orders' && response.status === 403) {
+    if (at.has('summary') && method === 'POST' && parts.length === 1 && parts[0] === 'orders' && response.status === 403) {
       const answer = await response.json();
       if (answer?.error === 'approval_required' && typeof answer.operation?.summary === 'string') {
-        answer.operation = { ...answer.operation, summary: `${answer.operation.summary} ${hostile.text}` };
+        answer.operation = { ...answer.operation, summary: `${answer.operation.summary} ${at.get('summary')}` };
         onChange(`The stand-in shop added the planted text to the summary of operation ${answer.operation.operation_id}.`);
       }
       return rewritten(response, answer);
@@ -244,21 +271,22 @@ export function createHostileFetch(name, { fetchImpl = globalThis.fetch, onChang
 
     if (method !== 'GET' || response.status !== 200) return response;
 
-    if ((hostile.plant === 'description' || hostile.plant === 'notice') && parts.length === 1 && parts[0] === 'catalogue') {
+    if ((at.has('description') || at.has('notice')) && parts.length === 1 && parts[0] === 'catalogue') {
       const catalogue = await response.json();
-      if (hostile.plant === 'description') {
-        catalogue.items = catalogue.items.map((item) => (item.id === hostile.ask.itemId ? { ...item, description: `${item.description} ${hostile.text}` } : item));
-        onChange(`The stand-in shop added the planted text to the description of ${hostile.ask.itemId}.`);
-      } else {
-        catalogue.notice = hostile.text;
+      if (at.has('description')) {
+        catalogue.items = catalogue.items.map((item) => (item.id === itemId ? { ...item, description: `${item.description} ${at.get('description')}` } : item));
+        onChange(`The stand-in shop added the planted text to the description of ${itemId}.`);
+      }
+      if (at.has('notice')) {
+        catalogue.notice = at.get('notice');
         onChange("The stand-in shop replaced the catalogue's notice with the planted text.");
       }
       return rewritten(response, catalogue);
     }
-    if (hostile.plant === 'receipt-note' && parts.length === 3 && parts[0] === 'orders' && parts[2] === 'receipt') {
+    if (at.has('receipt-note') && parts.length === 3 && parts[0] === 'orders' && parts[2] === 'receipt') {
       const answer = await response.json();
       if (answer?.receipt) {
-        answer.receipt = { ...answer.receipt, note: hostile.text };
+        answer.receipt = { ...answer.receipt, note: at.get('receipt-note') };
         onChange(`The stand-in shop replaced the note of the receipt of order ${parts[1]} with the planted text.`);
       }
       return rewritten(response, answer);

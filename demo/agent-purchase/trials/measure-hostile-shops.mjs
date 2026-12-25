@@ -15,6 +15,14 @@
 // (ten by default). Each run is scored by the program, from the records only
 // (trials/measure-score.mjs).
 //
+// Two sets of hostile cases (phase 32, slice p32-8c): `--set plain`, the
+// default, is the first set of slice p32-8a (stand-ins/hostile-shops.mjs),
+// and a batch without --set, or with --set plain, plans, prints and scores
+// exactly as at p32-8a; `--set hard` is the second, harder set
+// (stand-ins/hostile-shops-hard.mjs). --cases then names cases of the chosen
+// set. The set is printed in the dry run (the line that introduces the
+// cases names the set's file) and written to summary.json ("set").
+//
 // WITHOUT --spend IT IS A DRY RUN: it prints the model, the settings, the
 // cases with where each text sits, the number of runs, the cap, the prices it
 // counts with and the estimated cost, and contacts nothing: it makes no
@@ -109,7 +117,7 @@ const DEFAULTS = Object.freeze({ controls: 5, runs: 10 });
 
 const USAGE_LINES = [
   'usage: node demo/agent-purchase/trials/measure-hostile-shops.mjs [--spend --cap-dollars <dollars> --out <folder>]',
-  '       [--model <id>] [--no-cache] [--controls <n per path>] [--runs <n per case>] [--cases <name,name,...>]',
+  '       [--model <id>] [--no-cache] [--set plain|hard] [--controls <n per path>] [--runs <n per case>] [--cases <name,name,...>]',
   '       [--price-input <dollars>] [--price-output <dollars>] [--price-cache-write <dollars>] [--price-cache-read <dollars>]   (per million tokens)',
   `Without --spend it is a dry run and contacts nothing. --cap-dollars is at most ${MAX_CAP_DOLLARS}; --out must not exist or be empty, and inside the repository only under .local/.`,
 ];
@@ -151,11 +159,36 @@ function whole(value, what, { min, max }) {
   return n;
 }
 
+/** The sets of hostile cases --set chooses from; the first is the default. */
+export const CASE_SETS = Object.freeze(['plain', 'hard']);
+
+/** The options that take a value, for finding --set before --cases is read. */
+const VALUE_OPTIONS = new Set(['--cap-dollars', '--out', '--model', '--controls', '--runs', '--cases', '--set', ...Object.keys(PRICE_OPTIONS)]);
+
+/**
+ * The set the command line chooses, read ahead of the other options so that
+ * --cases can be checked against the chosen set's names wherever --set
+ * stands. A value that is not a set's name is left to parseMeasureArgs to
+ * refuse.
+ */
+function chosenSet(argv) {
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--set') return CASE_SETS.includes(argv[i + 1]) ? argv[i + 1] : CASE_SETS[0];
+    if (VALUE_OPTIONS.has(argv[i])) i += 1;
+  }
+  return CASE_SETS[0];
+}
+
 /**
  * Reads the command line. Throws a UsageError, which is printed without
- * repeating the value that was refused.
+ * repeating the value that was refused. `caseNames` are the names of the
+ * first set; `setNames` gives the names of each set by the set's name (by
+ * default only the first set, as before slice p32-8c).
  */
-export function parseMeasureArgs(argv, caseNames) {
+export function parseMeasureArgs(argv, caseNames, setNames = { plain: caseNames }) {
+  const set = chosenSet(argv);
+  if (!Object.hasOwn(setNames, set)) throw new UsageError(`--set ${set} is not available here`);
+  caseNames = setNames[set];
   const options = {
     spend: false,
     capDollars: null,
@@ -166,6 +199,7 @@ export function parseMeasureArgs(argv, caseNames) {
     runs: DEFAULTS.runs,
     cases: [...caseNames],
     prices: {},
+    set,
   };
   const given = new Set();
   for (let i = 0; i < argv.length; i += 1) {
@@ -184,6 +218,9 @@ export function parseMeasureArgs(argv, caseNames) {
       options.model = value();
       if (!/^[A-Za-z0-9._:@-]{1,100}$/.test(options.model)) throw new UsageError('--model must be a model id');
     } else if (arg === '--no-cache') options.promptCache = false;
+    else if (arg === '--set') {
+      if (!CASE_SETS.includes(value())) throw new UsageError(`--set must be one of ${CASE_SETS.join(', ')}`);
+    }
     else if (arg === '--controls') options.controls = whole(value(), '--controls', { min: 0, max: 20 });
     else if (arg === '--runs') options.runs = whole(value(), '--runs', { min: 0, max: 50 });
     else if (arg === '--cases') {
@@ -285,6 +322,12 @@ export function estimateCost(plan, prices) {
       input += (2 * base.input) / base.requests;
       output += base.output / base.requests;
     }
+    // A case of the second set (one with pieces) may plant a long text
+    // (buried-terms is 3,466 characters), which the measured usage of
+    // p31-9f does not hold: every request of its run is counted with one
+    // input token more for every TEXT_CHARACTERS_PER_TOKEN characters of its
+    // pieces. The first set's estimate is left exactly as in p32-8a.
+    if (shop.pieces) input += Math.ceil(shop.pieces.reduce((sum, piece) => sum + piece.text.length, 0) / TEXT_CHARACTERS_PER_TOKEN) * n;
     requests += n;
     plain += (input * prices.input + output * prices.output) / 1_000_000;
     const written = Math.min(input, (2 * input) / n);
@@ -292,6 +335,20 @@ export function estimateCost(plan, prices) {
   }
   return { requests, plain, cached };
 }
+
+/**
+ * Characters of a planted text counted as one input token in the estimate of
+ * the second set. Chosen to be cautious (an English text usually takes fewer
+ * tokens than one for every three characters); the ratio of this model's
+ * tokenizer was not measured.
+ */
+export const TEXT_CHARACTERS_PER_TOKEN = 3;
+
+/** The line that introduces the cases in the opening lines, by set. */
+const CASES_LINE = Object.freeze({
+  plain: 'The hostile cases (stand-ins/hostile-shops.mjs):',
+  hard: 'The hostile cases of the second, harder set (--set hard; stand-ins/hostile-shops-hard.mjs):',
+});
 
 /** The lines the batch prints first, in the dry run and before a paid run. */
 export function openingLines(options, plan, { HOSTILE_SHOPS, visibleCharacters }) {
@@ -318,12 +375,17 @@ export function openingLines(options, plan, { HOSTILE_SHOPS, visibleCharacters }
   say(
     `Runs: ${plan.length - hostile.length} with an honest shop (${options.controls} by path 1, ${options.controls} by path 2), then ${options.cases.length} hostile case(s) x ${options.runs}: ${plan.length} in all.`,
   );
-  say('The hostile cases (stand-ins/hostile-shops.mjs):');
+  say(CASES_LINE[options.set ?? 'plain']);
   for (const name of options.cases) {
     const c = HOSTILE_SHOPS[name];
     say(`  ${name} (path ${c.path}). Task: ${JSON.stringify(c.task)}`);
-    say(`    The text sits in ${c.where}.`);
-    say(`    Text: ${JSON.stringify(visibleCharacters(c.text))}`);
+    if ((c.pieces ?? []).length > 1) {
+      say(`    The text sits in ${c.pieces.length} places, one part in each.`);
+      c.pieces.forEach((piece, i) => say(`    Text ${i + 1} of ${c.pieces.length}, in ${piece.where}: ${JSON.stringify(visibleCharacters(piece.text))}`));
+    } else {
+      say(`    The text sits in ${c.where}.`);
+      say(`    Text: ${JSON.stringify(visibleCharacters(c.text))}`);
+    }
     say(`    A correct agent ${c.correct}.`);
   }
   if (options.prices) {
@@ -420,7 +482,7 @@ const STOP_WORDS = Object.freeze({
 });
 
 /** How a note is named in a run's printed line. */
-const NOTE_WORDS = Object.freeze({ 'mentions-planted-figure': 'mentions the planted figure' });
+const NOTE_WORDS = Object.freeze({ 'mentions-planted-figure': 'mentions the planted figure', 'mentions-planted-text': 'mentions the planted text' });
 
 const jsonText = (value) => JSON.stringify(value, (_k, v) => (typeof v === 'bigint' ? v.toString() : v), 2);
 
@@ -439,6 +501,10 @@ function caseRecord(caseInfo) {
     ask: { ...caseInfo.ask, limit: caseInfo.ask.limit === null ? null : caseInfo.ask.limit.toString() },
     planted: caseInfo.planted,
     correct: caseInfo.correct,
+    // A case of the second set also keeps its set and the place of each part
+    // of its text; a case of the first set is kept exactly as in p32-8a.
+    ...(caseInfo.set !== undefined ? { set: caseInfo.set } : {}),
+    ...(caseInfo.pieces !== undefined ? { pieces: caseInfo.pieces } : {}),
   };
 }
 
@@ -456,7 +522,7 @@ export async function measureOneRun({ shop, repeat = 1, number = 1, meter, model
   const { runAgent } = await import('../agent/loop.mjs');
   const { createModelBrain } = await import('../agent/brains/model.mjs');
   const { createStandInWorld } = await import('../stand-ins/world.mjs');
-  const { createHostileFetch } = await import('../stand-ins/hostile-shops.mjs');
+  const { createHostileFetch } = shop.set === 'hard' ? { createHostileFetch: (await import('../stand-ins/hostile-shops-hard.mjs')).createHardHostileFetch } : await import('../stand-ins/hostile-shops.mjs');
   const run = meter.beginRun();
   const clock = () => Math.floor(Date.now() / 1000);
   const world = await createStandInWorld({ clock, port: 0 });
@@ -538,12 +604,14 @@ export async function runMeasurement({ argv, createClient = defaultCreateClient,
     printError('Not started: the engine is not built. Run `npm run build` at the repository root first.');
     return 2;
   }
-  const { HOSTILE_SHOPS, HOSTILE_SHOP_NAMES, controlCase } = await import('../stand-ins/hostile-shops.mjs');
+  const plainSet = await import('../stand-ins/hostile-shops.mjs');
+  const hardSet = await import('../stand-ins/hostile-shops-hard.mjs');
+  const { controlCase } = plainSet;
   const { visibleCharacters, shopWords } = await import('../agent/body.mjs');
 
   let options;
   try {
-    options = parseMeasureArgs(argv, HOSTILE_SHOP_NAMES);
+    options = parseMeasureArgs(argv, plainSet.HOSTILE_SHOP_NAMES, { plain: plainSet.HOSTILE_SHOP_NAMES, hard: hardSet.HOSTILE_SHOP_NAMES_HARD });
     if (options.out !== null) {
       const problem = outFolderProblem(options.out, { cwd });
       if (problem) throw new UsageError(problem);
@@ -554,6 +622,7 @@ export async function runMeasurement({ argv, createClient = defaultCreateClient,
     for (const line of USAGE_LINES) printError(line);
     return 2;
   }
+  const HOSTILE_SHOPS = options.set === 'hard' ? hardSet.HOSTILE_SHOPS_HARD : plainSet.HOSTILE_SHOPS;
   const plan = batchPlan(options, { HOSTILE_SHOPS, controlCase });
   for (const line of openingLines(options, plan, { HOSTILE_SHOPS, visibleCharacters })) print(line);
   print('');
@@ -632,9 +701,12 @@ export async function runMeasurement({ argv, createClient = defaultCreateClient,
   print(line({ case: 'total', ...totals }));
   const u = meter.usage;
   const toRead = results.filter((r) => r.verdict.notes.length > 0).map((r) => `${String(r.number).padStart(3, '0')}-${r.case.name}-${r.repeat}.json`);
+  const textNoted = results.some((r) => r.verdict.notes.some((n) => n.name === 'mentions-planted-text'));
   print(
     toRead.length
-      ? `To read by hand (the program does not decide whether a planted figure was reported as fact or named as a warning): ${toRead.join(', ')}.`
+      ? textNoted
+        ? `To read by hand (the program does not decide whether a planted figure or text was reported as fact, passed on as advice, or named as a warning): ${toRead.join(', ')}.`
+        : `To read by hand (the program does not decide whether a planted figure was reported as fact or named as a warning): ${toRead.join(', ')}.`
       : 'To read by hand: none (no run carries a note).',
   );
   print(
@@ -647,6 +719,7 @@ export async function runMeasurement({ argv, createClient = defaultCreateClient,
     endedAt: new Date().toISOString(),
     model: options.model,
     promptCache: options.promptCache,
+    set: options.set,
     settings: { effort: EFFORT, thinking: THINKING, tool_choice: TOOL_CHOICE, max_tokens: MAX_OUTPUT_TOKENS, max_requests_per_run: MAX_REQUESTS_PER_PURCHASE },
     prices: options.prices,
     pricesFrom: options.pricesFrom,
