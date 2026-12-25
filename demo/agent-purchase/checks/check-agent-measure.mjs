@@ -650,7 +650,19 @@ try {
     check('--out naming a folder that is not empty: refused with exit 2 before anything is made', nonEmpty === 2 && /not empty/.test(lines.err.join('\n')) && fs.readdirSync(full).length === 1);
     const aFile = path.join(full, 'earlier.json');
     check('  --out naming a file: refused', /names a file/.test(outFolderProblem(aFile) ?? ''));
-    check('  --out inside the repository but not under .local/: refused (a new folder under demo/, .local itself; the root is refused as not empty)', [path.join(ROOT, 'demo', 'records'), path.join(ROOT, '.local')].every((f) => /inside the repository/.test(outFolderProblem(f) ?? '')) && /not empty/.test(outFolderProblem(ROOT) ?? ''));
+    // ".local itself" is tried on a root that this check makes. In a checkout
+    // whose own .local/ holds files (the main checkout does) the answer for
+    // the repository's .local/ is "not empty": a refusal too, but not the one
+    // this check is about, and it made the check fail there.
+    const standInRoot = scratch('root');
+    fs.mkdirSync(path.join(standInRoot, '.local'), { recursive: true });
+    check(
+      '  --out inside the repository but not under .local/: refused (a new folder under demo/; on a stand-in root, .local itself; the root is refused as not empty)',
+      /inside the repository/.test(outFolderProblem(path.join(ROOT, 'demo', 'records')) ?? '') &&
+        /inside the repository/.test(outFolderProblem(path.join(standInRoot, '.local'), { root: standInRoot }) ?? '') &&
+        outFolderProblem(path.join(standInRoot, '.local', 'records'), { root: standInRoot }) === null &&
+        /not empty/.test(outFolderProblem(ROOT) ?? ''),
+    );
     check('  --out under the repository\'s .local/: accepted', outFolderProblem(path.join(ROOT, '.local', 'p32', 'p32-8', 'not-made-by-this-check')) === null);
     check('  --out given relative to the working folder: resolved there', outFolderProblem('records', { cwd: path.join(ROOT, 'demo') }) !== null && outFolderProblem('records', { cwd: scratch('rel') }) === null);
 
