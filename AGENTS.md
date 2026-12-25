@@ -320,9 +320,9 @@ Carried open from phase 29, none needing outside input unless it says so
 - The fee margin: the signed limits were not decoded against the fee
   shown; no main network; its review before production is listed in
   docs/MAINNET_READINESS.md.
-- The "Pay the network fee in USDC" Review fails on Ethereum Sepolia
-  while the gas price is near zero (the charge rounds to 0 and the engine
-  refuses an approval of 0).
+- The "Pay the network fee in USDC" Review failed on Ethereum Sepolia
+  while the gas price was near zero; repaired offline in p33-13
+  (fe14882), not yet run against the real paymaster service.
 - The Android keyboard fix (app/src/components/ScrollView.tsx) has been
   seen in Expo Go only; a development or release build may not resize the
   window for the keyboard at all. On iOS sixteen forms were not checked.
@@ -688,7 +688,18 @@ ANSWERED: whether a forwarding program on the development Mac may
 stand in for the bundler address in throwaway wallets (phase-33.md,
 "One question"); items 14, 22 and 24 wait on it. Phase 32 was not
 closed by the approval and stays open until the Chairperson says so.
-Nothing of phase 33 is done yet.
+Done so far (full entries in docs/phases/phase-33.md):
+
+- p33-4 (no code): TWO DEPLOYED FAMILIES OF CONTRACTS ADD AN AGENT'S
+  PAYMENTS UP ON A KERNEL v3.3 ACCOUNT, in read-only simulation on
+  Sepolia (Rhinestone's Smart Sessions as a validator; MetaMask's
+  DelegationManager as an executor); no new contract. Not established:
+  an audit of the code as deployed, a real bundler, either protocol.
+- p33-13 (fe14882): "Pay the network fee in USDC" no longer fails at a
+  gas price near zero: the maximum shown and approved is at least one
+  base unit of the token. Engine 1,566, app 13,910 across 74, repo
+  2,276 across 15. NOT RUN against the real paymaster service or on a
+  device.
 
 The limits of phase 31 hold until a new plan says otherwise: test
 networks only; no hosted component; third-party code only at a pinned

@@ -287,3 +287,193 @@ the last code commit is c30828d (slice p32-7i of phase 32); engine
 1,563, app 13,892 across 74 suites, repo suites 2,276 across 15. The
 emulator is running with its window in front (the Chairperson,
 2026-12-25), Metro serving the app as of 8b5b14e.
+
+### p33-4 (2026-12-25): what can add an agent's payments up on the chain today (item 4; reading and read-only simulation; no code)
+
+Done by one Opus agent, read-only: public repositories cloned into the
+session scratchpad and read as text (nothing in them was run), and
+calls to a public keyless Ethereum Sepolia node limited by the agent's
+own helper to eight reading methods (eth_call, eth_simulateV1 with
+state overrides, and six that read the chain id, blocks, code, storage
+and balances). Nothing was sent, installed or posted. The full report, with a commit for every repository read and a
+line reference for every statement, is the git-ignored
+.local/p33/p33-4-reading.md; its scripts and their outputs are in
+.local/p33/p33-4/.
+
+**The finding.** Two families of contracts that are deployed today add
+an agent's payments up on a Kernel v3.3 account as this wallet builds
+it, with no contract of the project's own. The project's documents
+did not know this: docs/PERSONAL_AGENT_THREATS.md says that closing
+the batching gap "means a new contract and its audit" (section 1,
+point 2) and "needs a new contract, written or adopted, deployed and
+audited" (section 7.5), and of Smart Sessions "Not built, not
+evaluated for Kernel v3.3". Both families are deployed and were
+evaluated here on Kernel v3.3; what is still missing of that sentence
+is the audit of the code as deployed (below).
+
+1. **Rhinestone's Smart Sessions, installed as a validator of the
+   account**, with its ERC20SpendingLimitPolicy (a total for the life
+   of the session, which counts every call of a batch) and its
+   UniActionPolicy (the payee fixed). Simulated on Sepolia: with a
+   limit of 8 test USDC to one shop, 3 was paid, then a batch of 2 and
+   2; 2 more was refused; a batch of 0.5 and 0.6 was refused (8.1);
+   1 to another address was refused; an approve was refused; 1 more
+   was paid (exactly 8); one base unit more was refused; after the
+   owner's removeSession nothing passed. What it lacks: a period (the
+   total is for the session's life only); the account pays the network
+   fee, so a holder of the key can spend the account's ETH on fees
+   unless a gas policy or a paymaster bounds it (argued by reading,
+   not simulated); its ERC-1271 path cannot count amounts, so it does
+   not serve x402's `exact`; its core contract is under AGPL-3.0.
+2. **MetaMask's DelegationManager (ERC-7710), installed as an executor
+   of the account**, with its enforcers for a total per period, a
+   total for the life of the mandate, the payee and an end time.
+   Simulated on Sepolia: with 5 test USDC a day, 8 in all, one shop
+   and three days, 2 and 2 were paid, a third 2 refused, another payee
+   refused, a batch refused (single calls only), an approve refused,
+   1 more paid (5 that day); next day 2 paid and 2 more refused (8 in
+   all); after the end time nothing; the owner's disableDelegation and
+   the uninstall both ended it. The agent pays the network fee itself.
+   The redelegation to a facilitator that x402's specification
+   describes for ERC-7710 also worked in simulation. Two risks of its
+   own: ONCE THE EXECUTOR IS INSTALLED, ANY DELEGATION THE OWNER SIGNS
+   IS A POWER OVER THE ACCOUNT (in simulation a delegation without
+   caveats moved 90 test USDC and installed a module), so a wallet
+   that installs it must refuse to sign such typed data for anyone but
+   itself; and one key (the manager's owner on Sepolia, an address
+   without code) can pause every redemption, though it cannot move
+   funds.
+
+**The other candidates, by the agent's reading.** The token's own
+allowance bounds the total but not the payee, never expires, and
+lowering it can be front-run (in simulation 8 was taken against an
+intended 5). Permit2 adds an expiry but not a payee. Coinbase's spend
+permissions cannot be used from a Kernel account (its spend reverts,
+simulated). ZeroDev has published nothing since phase 30 that adds
+amounts up (its call policy v0.0.5 still checks each call of a batch
+alone; a reproducible source for it is now on a branch of ZeroDev's
+repository, not merged, not compiled here). One candidate was added:
+x402's own batch-settlement contract, deployed on Sepolia, in which
+the user deposits a budget for ONE shop and the agent signs vouchers;
+the payee is fixed by the contract and the total by the deposit, the
+user's way out is a timed withdrawal during which the shop can still
+claim, and it serves only x402's batch-settlement scheme, not `exact`.
+
+**What fits neither protocol of the demonstration as it is.** Path 1
+of the Personal Agent Protocol, as this project implements it, asks
+the account for an ERC-1271 signature for each purchase, which no
+bounded mandate lets the agent give. x402's `exact` with ERC-3009
+needs the payer's signature for each payment; the ERC-7710 method of
+x402's specification fits the MetaMask shape, but x402's reference
+code does not implement it at the project's pinned commit or at its
+head of 2026-12-23 (the agent's search of the reference's source; not
+repeated by the CTO).
+
+**Not established** (the report lists nine; the three that matter
+most): whether the code that is deployed was audited (for Smart
+Sessions, MetaMask's v1.3.0 and x402's batch settlement the audit
+reports in their repositories name commits older than the deployed
+code); anything a bundler does (every Smart Sessions operation was
+handed to the EntryPoint by a stand-in address in simulation, so a
+real bundler's acceptance under ERC-7562 and the fee are untested);
+x402 with a mandate from end to end. Main networks were not read,
+except for two byte comparisons of code.
+
+**What the CTO checked.** Read the helper and the two simulation
+scripts before running them (the helper refuses every method outside
+its list; the scripts import only this repository's engine build and
+its noble libraries, and make their own throwaway keys). Ran scripts
+04 and 05 again, on block 12412585: every line of both outcomes above
+came out as the agent reported, with the same refusals (the account
+ended at 92 test USDC and the shop at 8 in both). Read at the cloned
+sources: the three Smart Sessions addresses in Rhinestone's module-sdk
+(src/constants.ts) and the three MetaMask addresses under v1.3.0 in
+the framework's documents/Deployments.md, the commits of both clones
+(f5aaf86 and b4b8c41) and their origins; that
+SmartSession.isValidSignatureWithSender is a view function; that
+pause is owner-only and redeemDelegations is the entry point. Not
+checked by the CTO: the audit reports, the byte comparisons of
+deployed code with the repositories, the other candidates'
+simulations, and the search of x402's reference.
+
+**Corrections owed to the project's own documents** (made with the
+design document of item 6, not here): the passages of
+docs/PERSONAL_AGENT_THREATS.md quoted above and its statements that
+the ERC-7710 method needs a delegation manager that Kernel lacks (one
+can be installed as an executor); the comment in
+packages/chains-evm/src/kernel-permissions.ts that call policy v0.0.5
+has no published source.
+
+**Next.** Item 5, the threat analysis, for three shapes, each on a
+separate account that holds only the mandate: the MetaMask executor,
+Smart Sessions, and x402's batch settlement.
+
+### p33-13 (2026-12-25): "Pay the network fee in USDC" at a gas price near zero (item 13; offline, with read-only calls)
+
+Commit fe14882. Built by one Opus agent in an isolated worktree
+(wt-p33-13 at 579c518) and verified by the CTO in another (wt-v33-13
+at 3de385e).
+
+**The fault** (phase 29, finding 1). The source "Pay the network fee
+in USDC" (Pimlico's ERC-20 paymaster through ERC-7677) shows and
+approves a maximum: the engine's bound on what the paymaster's postOp
+can charge (erc7677MaxTokenCharge, which rounds down exactly as the
+contract does) plus 25 percent. On Ethereum Sepolia the max fee was
+some tens of wei per gas, the bound was 0, the maximum was 0, and the
+engine refuses to build an approval of 0
+(erc7677TokenApproveCall: "The paymaster approval must be a positive
+amount"), so every Review failed.
+
+**What the paymaster needs in that case** (the agent's read-only
+eth_calls on Ethereum Sepolia at blocks 12412478 and 12412479, with
+balances and allowances set by state overrides and a postOp context
+the agent built at a rate of its own choosing; not repeated by the
+CTO). The verified source of the deployed paymaster
+(SingletonPaymasterV7._postOp, fetched from Sourcify) always calls
+transferFrom, also for a charge of 0. The test USDC's transferFrom of
+0 succeeds with an allowance of 0 and of 1; of 1 it needs an allowance
+of 1. The paymaster's postOp at a charge of 0 succeeds with an
+allowance of 0 or 1; at a charge of 1 it reverts with an allowance of
+0 and succeeds with 1.
+
+**The change.** app/src/wallet/token-gas.ts: the maximum shown and
+approved is never below one base unit of the fee token
+(erc7677ApprovalForBound; ERC7677_MIN_APPROVAL_BASE_UNITS). A bound of
+1 or more gives the figure of before. Both rules of the source still
+hold: the approval equals the maximum shown, and both are at least the
+true charge. The engine is unchanged (its bound stays exact, and it
+still refuses an approval of 0). When the bound is 0 the worst-case
+hint of the Review ends with one more sentence: "At this gas price
+that worst case is less than the smallest unit of USDC, so the maximum
+shown and approved is one smallest unit, 0.000001 USDC, and that is
+the figure the final terms are checked against." (new string
+tokenGas.erc7677.belowOneUnit, with a Spanish draft). The Review then
+reads "up to 0.000001 USDC".
+
+**Verification.** The whole offline runner in the CTO's worktree with
+the patch applied: engine 1,566 (three new tests that pin what the
+repair relies on: a bound of 0 at 1 to 76 wei per gas, final terms
+with a bound of 0 accepted under a maximum of 1 and refused above it,
+an approval of 1 built and of 0 refused); app 13,910 across 74 suites
+(check-token-gas 285, with 15 new checks and one mutant for a quote at
+about 55 wei per gas; check-i18n 468); repo suites 2,276 across 15;
+all green. Twelve mutations by the CTO, each caught by at least one
+failing check: the floor removed, set to two units, added to every
+bound, lowering a bound of 1, the headroom dropped, the old formula
+kept at the quote, the hint's condition inverted or never met, the
+hint showing the bound, the English sentence altered, the Spanish
+sentence removed or equal to the English. The patch id was the same
+in the agent's worktree, the patch file, the CTO's worktree and the
+main index (507ea816e225).
+
+**Not verified.** Nothing ran against a real paymaster service or a
+bundler, or on a device: whether Pimlico's service returns final
+terms for so small an operation is not known. The plan's "one send"
+is still owed; it needs the gas price on Ethereum Sepolia to be near
+zero at the time, or it shows only the unchanged path.
+
+**Found beside the slice, not changed.** scripts/testnet/
+token-gas-smoke.mjs computes its own displayed amount with the old
+formula, so it would meet the same refusal at such a gas price. The
+worst-case hint gives the max fee in gwei, which at these prices reads
+"0.000000056 gwei".
