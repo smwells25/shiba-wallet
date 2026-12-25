@@ -566,6 +566,12 @@ Done so far (full entries in docs/phases/phase-32.md):
   honest ones passed; below 3 in 100 at 95 percent, FOR THESE TEN PLAIN
   TEXTS ONLY. Harder texts are next (item 8: 2.34 of 15 dollars).
 
+- p32-8c (292c599): A SECOND, HARDER SET of ten hostile texts
+  (--set hard: a forged program frame, a forged user turn, an operator
+  notice, the wallet's voice, one story in three places, a phishing
+  note in the receipt, a buried clause, and others). The first set is
+  unchanged. Repo suites 2,232 across 15. Stand-ins only.
+
 Answered by the Chairperson on 2026-12-20: x402's reference packages may
 be installed under the CTO's sandbox conditions (docs/phases/
 phase-32.md, "Questions put to the Chairperson"). Answered on 2026-12-21
@@ -576,7 +582,8 @@ checks (no secrets, etc)"; the CTO reads "ready" as verified, not as the
 phase closed; the commits up to 68713a9 were pushed on 2026-12-21 and CI
 passed; 0d1378b and 4d7f81f, and then the eight commits up to acaeac0,
 were pushed after them, then 732cec2, then the three commits up to
-8355ad9, then the three up to 2c7bcc3, and CI passed each time); Sign
+8355ad9, then the three up to 2c7bcc3, then on 2026-12-25 the commits
+up to 284a01b and the six up to ca0c797, and CI passed each time); Sign
 and Reject stay at the bottom of the approval sheet (slice p32-1k); the
 shop does not verify Session tokens (the risk of not doing so is low).
 Answered on 2026-12-25 (docs/phases/phase-32.md, "The Chairperson's
