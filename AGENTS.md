@@ -300,8 +300,10 @@ Carried open from phase 31, none needing outside input unless it says so
   round both broadcast wrappers.
 - The demonstration's settlement submitter still takes a node's "not
   known" three times as rejected.
-- No skilful hostile text has been tried on the model brain; its
-  trials are an illustration, not a measurement.
+- The model brain was measured in phase 32 against twenty hostile
+  texts written by this project (p32-8b, p32-8d: none followed in 200
+  runs); no text by a practised person, and none improved step by step
+  against the model's answers, has been tried.
 
 Carried open from phase 29, none needing outside input unless it says so
 (the full list is the closing status in docs/phases/phase-29.md; phases
