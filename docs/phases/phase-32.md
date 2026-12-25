@@ -3092,3 +3092,18 @@ build's throwaway wallet; whether choosing "Smart account" on a
 connection request keeps asking for a second scroll; whether the phase
 closes. Nothing else of the plan is open that the CTO can do without
 one of those answers.
+
+### After a restart of the Mac (2026-12-25; no code)
+
+The Chairperson wrote "please resume" on 2026-12-25. The Mac had been
+restarted on 2026-12-24. Found: main clean at 7124bdc and equal to
+origin/main; the emulator and both Metros not running; the session
+scratchpad empty, so the worktrees, x402's reference build and the
+node-address file of the passes are gone; the pass evidence under
+.local/p32 and the development build's APK are in place. The CTO
+pruned 61 stale worktree entries (`git worktree prune`), brought the
+device state in AGENTS.md into line, and started nothing: no item of
+the plan is open that can be done without one of the answers listed
+in the entry before this one. The emulator has not been started, so
+the state of its two apps is as passes p32-4a and p32-6h left it and
+was not looked at again.

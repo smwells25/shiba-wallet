@@ -349,18 +349,20 @@ the watch-only account "Dev EOA watch", both added on 2026-11-30 with the
 Chairperson's approval. Account 2 was upgraded with EIP-7702 and revoked
 again on Ethereum Sepolia on 2026-12-19 and has no code. Account 1's
 smart account on Ethereum Sepolia has used root lanes 0 and 1. Simulator
-devices "shiba-ios3" and "shiba-ios-p28" exist, shut down. After the
-pass p32-4a (2026-12-21), which closed and restarted the emulator for
-a Gradle build, the emulator, its caffeinate, Metro for Expo Go (port
-8081, from this session's scratchpad worktree wt-app35 at ca28b7c, so
-with the app changes up to p32-1k) and a second Metro for the
-development build (port 8082, from wt-dev32 at 732cec2) were left
-running; the development build com.anonymous.shibawallet is installed
-beside Expo Go with a THROWAWAY wallet (regular account
-0xb61E7c3dB2798B4Ab1d4465CCFd24169484d7051, no funds, no bundler);
-Expo Go was reloaded in pass p32-6h; in Expo Go, the app in English on
-Home, Account 1, Ethereum Sepolia, with no WalletConnect connection and
-the "Personal-agent demonstration" switch on until the app next starts.
+devices "shiba-ios3" and "shiba-ios-p28" exist, shut down. THE MAC WAS
+RESTARTED on 2026-12-24: on 2026-12-25 the emulator and both Metros were
+not running and the session scratchpad was empty, so the worktrees that
+served Metro (wt-app35, wt-dev32), x402's reference build (to be made
+again as .local/p32/x402-ref/REPEAT.md says) and the node-address file
+of the passes are gone; the pass evidence in .local/p32 and the
+development build's APK in .local/builds are still there. The emulator
+has not been started since, so the following is as passes p32-4a and
+p32-6h left it and has not been looked at again: the development build
+com.anonymous.shibawallet installed beside Expo Go with a THROWAWAY
+wallet (regular account 0xb61E7c3dB2798B4Ab1d4465CCFd24169484d7051, no
+funds, no bundler); in Expo Go, the real wallet in English on Home,
+Account 1, Ethereum Sepolia, with no WalletConnect connection; the
+"Personal-agent demonstration" switch is off after a start.
 The runs with Scout have paid 3.25 test USDC in all from Account 1's
 smart account to the dev EOA (1.75 in phase 31, 0.50 in p32-1e, 0.50 in
 p32-1h, 0.25 in p32-1l, 0.25 in p32-5e) and the community agent's run
@@ -373,8 +375,8 @@ a little under 0.005 test ETH and has sent seven transactions (the
 fourth settled p32-3c, the fifth the lost-answer trial of p32-1h, the
 sixth and seventh the two settlements of p32-5e; the
 transaction of p32-1e's trial never reached the network). A reboot
-clears the
-scratchpad, and with it Metro's worktree and the kept pass evidence.
+clears the scratchpad, and with it Metro's worktrees and everything
+else kept only there; the pass evidence under .local/ survives.
 
 ## Current phase
 
