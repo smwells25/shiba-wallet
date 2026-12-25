@@ -3479,3 +3479,99 @@ under /tmp, removed.
 the row, the card with nothing turned on, the line. The Spanish reason
 is an unreviewed draft. The emulator pass waits for slice p32-7c, so
 that it sees the final words.
+
+### p32-7c (2026-12-25): words a hostile request could borrow from the purchase card and the payment line (from p32-7b's list, points 2, 3, 4 and 8)
+
+Commit 1db7ef2. Built by a builder in a scratchpad worktree at 6a22960
+(patch id b27d92d383e7), reviewed by the CTO, who added one correction
+(the patch as committed: da6d3b4fe8d5), verified in a fresh worktree
+at 284a01b. Words only: which requests get the card, what matches and
+what is remembered are unchanged. Nothing was seen on a device.
+
+**The words, before and after.**
+
+- The card's sentence on what signing does. Before: "... It does not
+  pay. A payment request should follow, and the wallet will say whether
+  it matches." After: "... It does not pay. A payment request should
+  follow. If it comes as a batch request on this connection, the wallet
+  says whether it matches these terms; about a payment asked for in any
+  other way, the wallet says nothing."
+- The row "Item" is now "Item (as the request names it)".
+- The names warning. Before: "The company and shop names are what the
+  request says. The wallet cannot check who is behind them: anyone can
+  write any name." After: "The company, shop and item names are what
+  the request says. The wallet cannot check who is behind them or what
+  will be delivered: anyone can write any name."
+- The far-expiry warning's second sentence. Before: "The demonstration
+  shop's orders last ten minutes, so a longer approval is unusual."
+  After: "A purchase made on the spot is usually paid within minutes,
+  so an approval that stays valid this long is unusual."
+- The payment line. The purchase is now named as "<amount> to <payee>"
+  in the wallet's words, and every line that names a purchase ends
+  with " Item, as the request names it: <item>", with no full stop of
+  the wallet's after it. Matches: "This payment matches the purchase
+  you approved on this connection: <amount> to <payee>. Item, as the
+  request names it: <item>". The second-payment and the difference
+  lines are built the same way. Before, the item stood inside the
+  wallet's sentence ("...: <item>, <amount> to <payee>."), where an
+  item written as an assurance read as the wallet's words, and no
+  quoting could have marked its end, because the item may hold any
+  closing character.
+- These are English constants of the module, not translated strings;
+  no i18n file changed.
+
+**A line that was dropped, found by the length proof.** The sheet
+leaves out an annotation longer than 1,200 characters (wc-extensions.ts),
+and for a warning that is silence. The engine accepts an item of up to
+200 characters. Measured through the sheet's own filter with the
+longest values the code can produce: the longest matching line 614,
+the longest second-payment line 565, the longest difference line of
+sixteen calls 756; the longest difference line of one call with all
+six differences 1,200 with the item shortened. In that last case the
+code as it stood at 6a22960 made a line of about 1,329 characters,
+which the sheet dropped: a payment that differed in every way got no
+warning at all. Now the item is shortened, never the wallet's words,
+under the label "Item, as the request names it (shortened to fit this
+line):", ending in "…" (the one case in which something of the wallet's
+follows the item).
+
+**The CTO's correction: a difference line is never dropped.** The
+builder reported a gap it had left because the brief forbade
+shortening the wallet's words: with a token the user tracks, amounts
+are written out with all its decimals, and from about 137 decimals
+(the registry accepts up to 255) the wallet's own words alone pass
+1,200 characters, so the line was still dropped. Such a line is now
+replaced by a fixed warning: "This payment does not match the purchase
+you approved on this connection. What differs is too long to show in
+this line: compare the token, the payee and the amount of this request
+with what you approved." Three checks; without the replacement the
+first of them fails with an empty list, which is the silence.
+
+**What the differences are made of** (read by the builder at source,
+on the CTO's request): checksummed addresses, amounts formatted by the
+wallet, the number of calls (at most 16), the two networks' ids and
+formatted times. No free text written by the request.
+
+**Counts.** App 13,847 across 74 suites (was 13,826: the module's
+suite 108 to 129, of which three are the CTO's); repo suites 1,877
+across 13 (check-agent-trials 215 to 216: the trials' phone texts now
+quote the app's own functions); engine 1,563. The whole runner with
+the bundle: ALL GREEN in the builder's worktree and in the CTO's on
+the committed patch.
+
+**Mutations.** The builder's nine, each caught (each old sentence
+back; the item back in the middle, 30 checks; wallet text after the
+item, 27; the label dropped, 27; no shortening, 3; no guard for a
+character of two units, 1). The CTO's one: no replacement for a line
+that is too long (1).
+
+**Not verified, and left as it is.** Nothing on a device. When not
+even one character of the item fits, the line goes without the item
+and does not say so; with a token the wallet does not track this
+cannot happen. The longest network id was taken as CAIP-2's own limit
+of 32 characters; what the app allows for a custom network was not
+checked, and a line that is too long for that reason is now caught by
+the replacement all the same. The builder's two mistakes, as reported:
+a measuring stub whose terms named a network that did not match their
+asset, and a comment that said the worst line fits whole; both
+corrected before the final run.

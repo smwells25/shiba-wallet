@@ -546,8 +546,13 @@ Done so far (full entries in docs/phases/phase-32.md):
   network (gate.ts asks the readiness table only); still one removable
   module. The CTO added: a payment matches only on the network the
   approval names. App 13,826 across 74, repo 1,876 across 13. Not seen
-  on a device; slice p32-7c (words a hostile request could borrow)
-  comes before the emulator pass.
+  on a device.
+- p32-7c (1db7ef2): words only, for a hostile request on a test
+  network: in the payment line the request's item comes LAST, after a
+  label; the card no longer promises a matching check for every kind
+  of payment; A WARNING TOO LONG FOR THE SHEET IS NO LONGER DROPPED
+  (it was, at 6a22960). App 13,847 across 74, repo 1,877 across 13.
+  Not seen on a device; the emulator pass for item 7 is next.
 
 Answered by the Chairperson on 2026-12-20: x402's reference packages may
 be installed under the CTO's sandbox conditions (docs/phases/
@@ -578,8 +583,8 @@ was submitted; when the phase closes.
 
 Where the phase stands (2026-12-25): every item of parts 1 and 2 has
 been run (the table in docs/phases/phase-32.md, "The sixth push");
-open now, by the answers of 2026-12-25: for item 7, slice p32-7c and
-then the emulator pass (p32-7b is done); item 8, whose PLAN IS WRITTEN AND WAITS FOR THE
+open now, by the answers of 2026-12-25: for item 7, the emulator
+pass (p32-7b and p32-7c are done); item 8, whose PLAN IS WRITTEN AND WAITS FOR THE
 CHAIRPERSON'S GO (docs/phases/phase-32.md, "The plan for item 8": 110
 runs of claude-opus-5-5 on stand-ins, about 17 dollars as the brain is
 or about 3 with the prompt cache); THE CHAIRPERSON GAVE THE GO FOR THE
