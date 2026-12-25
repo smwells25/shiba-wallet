@@ -361,8 +361,10 @@ p32-6h left it and has not been looked at again: the development build
 com.anonymous.shibawallet installed beside Expo Go with a THROWAWAY
 wallet (regular account 0xb61E7c3dB2798B4Ab1d4465CCFd24169484d7051, no
 funds, no bundler); in Expo Go, the real wallet in English on Home,
-Account 1, Ethereum Sepolia, with no WalletConnect connection; the
-"Personal-agent demonstration" switch is off after a start.
+Account 1, Ethereum Sepolia, with no WalletConnect connection (the
+app as last served there was older than 6a22960 and still had the
+"Personal-agent demonstration" switch, off after a start; from 6a22960
+there is no switch).
 The runs with Scout have paid 3.25 test USDC in all from Account 1's
 smart account to the dev EOA (1.75 in phase 31, 0.50 in p32-1e, 0.50 in
 p32-1h, 0.25 in p32-1l, 0.25 in p32-5e) and the community agent's run
@@ -539,6 +541,14 @@ Done so far (full entries in docs/phases/phase-32.md):
   phone named the community agent, never Scout. A Reject ended the
   run as the README said. Both items of Part 2 have now run for real.
 
+- p32-7b (6a22960): THE PURCHASE CARD AND THE PAYMENT LINE HAVE NO
+  SWITCH: they act on every request on a test network and on no main
+  network (gate.ts asks the readiness table only); still one removable
+  module. The CTO added: a payment matches only on the network the
+  approval names. App 13,826 across 74, repo 1,876 across 13. Not seen
+  on a device; slice p32-7c (words a hostile request could borrow)
+  comes before the emulator pass.
+
 Answered by the Chairperson on 2026-12-20: x402's reference packages may
 be installed under the CTO's sandbox conditions (docs/phases/
 phase-32.md, "Questions put to the Chairperson"). Answered on 2026-12-21
@@ -568,8 +578,8 @@ was submitted; when the phase closes.
 
 Where the phase stands (2026-12-25): every item of parts 1 and 2 has
 been run (the table in docs/phases/phase-32.md, "The sixth push");
-open now, by the answers of 2026-12-25: the app slice for item 7 and
-its emulator pass; item 8, whose PLAN IS WRITTEN AND WAITS FOR THE
+open now, by the answers of 2026-12-25: for item 7, slice p32-7c and
+then the emulator pass (p32-7b is done); item 8, whose PLAN IS WRITTEN AND WAITS FOR THE
 CHAIRPERSON'S GO (docs/phases/phase-32.md, "The plan for item 8": 110
 runs of claude-opus-5-5 on stand-ins, about 17 dollars as the brain is
 or about 3 with the prompt cache); THE CHAIRPERSON GAVE THE GO FOR THE

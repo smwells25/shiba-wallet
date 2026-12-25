@@ -3356,3 +3356,126 @@ the limits and the cost of each batch are stated in the record before
 it runs. Anything beyond 15 dollars, another model, or a run with the
 real wallet is asked first as before. The uncached variant in full is
 not planned.
+
+### p32-7b (2026-12-25): the purchase card and the payment line leave the Developer switch (Part 3, item 7; the Chairperson's answer of 2026-12-25)
+
+Commit 6a22960. Built by a builder in a scratchpad worktree at 7f5a5ae
+(patch id 0164829129ef), reviewed by the CTO, who added one correction
+(the patch as committed: 1d1d5b8aab82), verified in a fresh worktree
+at 61c1474. Nothing was seen on a device.
+
+**What changed.**
+
+- The switch is gone: app/src/demo/agent-purchase/switch.ts and
+  SettingsSwitch.tsx are deleted, with the two marked blocks in
+  SettingsScreen.tsx and the two notes of the switch in the English
+  and Spanish strings. A new gate.ts holds no state: the card and the
+  line act for a request exactly when the readiness table allows the
+  row "agent-purchase-demo" on the request's network. The row is
+  unchanged in its id, title, status ("test networks only"), evidence
+  and enforcement; only its reason is reworded. So they act on every
+  request on a test network and on no main network, with nothing to
+  turn on, and nothing is stored.
+- The module stays removable: the builder removed it for real on a
+  copy (59 files deleted, marked blocks cut in 27 files) and the build
+  and the whole runner passed without it (engine 1,492; app 13,714
+  across 73; the bundle 2,351 modules).
+- When a remembered approval is forgotten now: when its connection
+  ends (the wallet tells the module when it next reads its list of
+  connections; an expired connection is noticed at that read), when
+  the app restarts (nothing is stored), and by the two bounds (20
+  approvals for one connection and account, 50 connections and
+  accounts, the oldest first). Not at its expiry, by design: a late
+  payment gets the expiry named instead of silence. The forget-all
+  that the switch used is removed with it, with no substitute. A wipe
+  of the wallet does not forget them and did not before; a hook for
+  that would touch code outside the module and was not added.
+- The words that named the switch: the readiness reason (three
+  sentences; it now says that any app connected on a test network can
+  use the format and that the card shows the company and shop names
+  only as the request gives them); the two hints the demonstration's
+  runs print for Path 1 (the generic card now "would mean the app did
+  not read the request as a purchase approval"; "no line means the app
+  knows of no approval signed on this connection"); the sentence
+  removed from eight wallet-trial texts; demo/agent-purchase/README.md,
+  the community agent's README, docs/DEMO.md step 57,
+  docs/PERSONAL_AGENT_DEMO.md and row 100 of docs/FEATURE_UNIVERSE.md.
+  The published Feature Universe page is NOT updated (the page service
+  could not be reached in this session).
+
+**The CTO's correction: a payment matches only on the network the
+approval names.** The engine's comparison (matchesPayment) checks the
+terms' network against the module's own, never against the network of
+the batch, and the line took its answer as it was. So the same call on
+another test network, where the token's address may be another
+contract or nothing, was called "This payment matches the purchase you
+approved", and sending it there marked the approval as paid. Shown
+first by four new checks that failed on the builder's patch. Now such
+a batch gets a warning whose first difference reads "it is on the
+network <here>, and the approval names the network <named>", and is
+never marked as the approval's payment. How reachable it was: the
+wallet serves a connection on the active network only and refuses
+typed data whose domain names another network, so the user would have
+had to change network with the connection alive and the connection
+would have had to carry a request for the new network; whether the
+WalletConnect library lets a connection carry a request for a network
+it was not approved for was not checked. The correction does not
+depend on that.
+
+**Counts.** App 13,826 across 74 suites (was 13,803: the module's
+suite 85 to 108, of which four are the CTO's); repo suites 1,876
+across 13 (check-agent-trials 214 to 215, check-agent-walletconnect
+155 to 156, check-removable-modules 54 to 53); engine 1,563. The
+whole runner with the bundle (2,358 modules): ALL GREEN in the
+builder's worktree and again in the CTO's on the committed patch.
+
+**Mutations.** The builder's 25, each caught (the gate on a main
+network, the row's status and enforcement, a leftover switch in the
+strings, the hints, a trial, Settings, the folder, each moment of
+forgetting, the markers). The CTO's five: matching without the
+network (4 checks fail), the difference not named (1), a batch sent
+elsewhere marks the approval paid (1), the two networks swapped in
+the sentence (1), and a gate that acts everywhere but on Ethereum's
+main network (4).
+
+**What a hostile request could borrow from the card and the line,
+now that any app on a test network can trigger them** (the builder's
+list, read by the CTO at source):
+
+1. The title and the card's order give any request of this shape the
+   look of a known merchant flow. Against it: the names warning that
+   is always there, and the "(as the request names it)" labels.
+2. "It does not pay ... the wallet will say whether it matches" is a
+   promise the wallet keeps only for a batch on a smart-account
+   connection; after any other kind of payment request it says
+   nothing, and silence can be read as a match.
+3. The Item row is labelled plainly "Item", and the names warning
+   does not cover it.
+4. The item's text is put inside the wallet's own sentence in the
+   payment line, so an item written as an assurance reads as the
+   wallet's words.
+5. "Matches" only says that two requests from the same app agree. An
+   app that asks for an approval and then for a matching payment to
+   its own payee gets a calm statement. Against it: the line names
+   the payee in full, and the sheet's own payee and risk lines.
+6. The network of the batch was not compared: corrected above.
+7. The digest row looks like assurance; its note says the wallet
+   cannot check it.
+8. The far-expiry warning speaks of "the demonstration shop's orders",
+   which is wrong for another shop.
+
+Slice p32-7c takes 2, 3, 4 and 8 as changes of words only: text
+written by the request comes last in the payment line, after a label,
+with nothing of the wallet's after it. 1, 5 and 7 stay as they are,
+answered by what is already on the sheets.
+
+**The builder's mistakes, as reported.** A check that matched "must be
+one" as "must be on"; a first reason of four sentences (the readiness
+check allows three); a check that compared a value with itself; a
+mutation that looped without end and was killed; a temporary file
+under /tmp, removed.
+
+**Not verified.** Nothing on a device or in a build: Settings without
+the row, the card with nothing turned on, the line. The Spanish reason
+is an unreviewed draft. The emulator pass waits for slice p32-7c, so
+that it sees the final words.
