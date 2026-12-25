@@ -531,11 +531,14 @@ Three things, all small, and two extension points that stay.
 
 3. A folder of its own under app/src/ that registers one summariser
    (the Path 1 approval card) and one annotator (the "matches the
-   purchase you approved" line), both through the engine's seam. It is
-   switched on by one switch in the Developer section of Settings,
-   "Personal-agent demonstration", off by default, and available on test
-   networks only through the existing readiness table
-   (app/src/config/readiness.ts).
+   purchase you approved" line), both through the engine's seam. In
+   phase 31 they acted only while one switch in the Developer section of
+   Settings, "Personal-agent demonstration", was on (off by default).
+   Since phase 32 (slice p32-7b, the Chairperson's decision of
+   2026-12-25) there is no switch: they act on every request on a
+   network where the existing readiness table
+   (app/src/config/readiness.ts) allows them, that is on test networks
+   only, and on no main network.
 
 No new screen is planned for the first version. The demonstration
 happens in the approval sheet the user already knows, which is the more
@@ -563,7 +566,8 @@ check of its own.
   registry.ts, util.ts and agent-payments.test.ts) stays.
 - Outside those places, every line that refers to the demonstration sits
   between a pair of marker comments. There are few: the registration in
-  the app, the switch in Settings with its readiness entry, the
+  the app, its readiness entry (and, until slice p32-7b, the switch in
+  Settings), the
   registration of the checks in the runner, and the modules' export
   lines in the engine.
 - A check in the runner proves it statically: no file outside the

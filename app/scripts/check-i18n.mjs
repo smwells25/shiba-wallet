@@ -467,8 +467,9 @@ const P32_1K_NEW = ['wc.reach.end', 'wc.reach.top', 'wc.reach.both'];
 // the fixture's list of new entries, between its own markers below, so that removing the module removes them too.
 const REMOVABLE_MODULE_NEW = [];
 // demo:agent-purchase begin
-// The personal-agent demonstration (phase 31 step 7): its readiness row and the two notes of its Settings switch.
-const AGENT_PURCHASE_DEMO_NEW = ['readiness.agent-purchase-demo.title', 'readiness.agent-purchase-demo.reason', 'settings.agentDemo.onNote', 'settings.agentDemo.offNote'];
+// The personal-agent demonstration (phase 31 step 7): its readiness row. The two notes of its Settings switch went with
+// the switch in slice p32-7b.
+const AGENT_PURCHASE_DEMO_NEW = ['readiness.agent-purchase-demo.title', 'readiness.agent-purchase-demo.reason'];
 REMOVABLE_MODULE_NEW.push(...AGENT_PURCHASE_DEMO_NEW);
 FIXTURE.new.push(...AGENT_PURCHASE_DEMO_NEW);
 // demo:agent-purchase end

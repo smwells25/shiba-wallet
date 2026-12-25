@@ -42,7 +42,11 @@ import { visibleText } from './text.ts';
  *    gets a warning naming the expiry rather than no line at all (which
  *    would look like "nothing approved").
  *  - When the connection ends, everything remembered for its topic is
- *    forgotten: a new connection is a new agent session.
+ *    forgotten: a new connection is a new agent session. The wallet tells
+ *    the observer when it next reads its list of connections
+ *    (wc-controller.ts refreshSessions), so a connection that expired is
+ *    noticed at that read. The installed WalletConnect library deletes an
+ *    expired session itself, so no request is expected on it in between.
  *  - Several approvals open on one connection: each is kept (up to
  *    MAX_APPROVALS_PER_CONNECTION, the oldest dropped first). A payment
  *    matches when it matches any unpaid one; when more than one has exactly
@@ -50,7 +54,17 @@ import { visibleText } from './text.ts';
  *    payment sent marks the most recent matching one as paid. A payment that
  *    matches none is compared with the unpaid approval it differs from
  *    least (the most recent one on a tie).
- *  - Turning the switch off, or a restart of the app, forgets everything.
+ *  - A restart of the app forgets everything (nothing is stored). There is
+ *    no other way to forget everything at once: the switch that did so was
+ *    removed in slice p32-7b, and an approval stays while the connection
+ *    that holds its signature lasts, because the dApp still holds that
+ *    signature.
+ *  - A payment matches an approval only on the network the approval names.
+ *    The same batch on another network gets a warning that names both
+ *    networks, and sending it there does not mark the approval as paid.
+ *  - On a network the readiness table does not allow (gate.ts), nothing is
+ *    remembered and nothing is said; what was remembered on a test network
+ *    stays until one of the moments above.
  */
 
 /** At most this many approvals are kept per connection and account; the oldest goes first. */
@@ -120,12 +134,17 @@ export const paymentLineDiffers = (purchase: string, differences: readonly strin
 export const PAYMENT_LINE_UNEXPLAINED =
   'it differs in a way the wallet cannot name (the engine’s comparison says it does not match)';
 
+/** The difference named first when the batch is on another network than the one the approval names. */
+export const paymentLineOtherNetwork = (here: string, named: string): string =>
+  `it is on the network ${here}, and the approval names the network ${named}`;
+
 export const PAYMENT_LINE_ALL_PAID =
   'This payment does not match any purchase still open on this connection: a matching payment was already sent for every purchase you approved here.';
 
 /** The differences between `calls` and `terms`, in plain words, as sentence fragments. */
 function differencesOf(terms: PurchaseTerms, calls: readonly WcCallRef[], sender: string, nowSec: number, opts: ShowOptions): string[] {
   const out: string[] = [];
+  if (terms.chain !== opts.chainCaip2) out.push(paymentLineOtherNetwork(opts.chainCaip2, terms.chain));
   if (calls.length !== 1) {
     out.push(`it has ${calls.length} calls, and the approved payment is exactly one token transfer`);
   } else {
@@ -157,16 +176,14 @@ export interface AgentPurchaseMemory {
   annotator: SendCallsAnnotator;
   /** The observer of signed approvals, sent payments and ended connections (register with registerWcEventObserver). */
   observer: WcEventObserver;
-  /** Forgets everything (the switch turned off). */
-  forgetAll(): void;
   /** How many approvals are remembered, over all connections (for the checks). */
   size(): number;
 }
 
 /**
  * The memory, the annotator and the observer. `isActive(caip2)` is the
- * switch and the readiness check (switch.ts agentPurchaseDemoActive): when it
- * is false nothing is remembered and nothing is said.
+ * readiness check (gate.ts agentPurchaseDemoActive: test networks only): when
+ * it is false nothing is remembered and nothing is said.
  */
 export function createAgentPurchaseMemory(
   protocol: AgentPaymentProtocol,
@@ -189,9 +206,18 @@ export function createAgentPurchaseMemory(
     }
   }
 
-  function matching(list: readonly Remembered[], calls: readonly WcCallRef[], sender: string, nowSec: number): Remembered[] {
+  /**
+   * The approvals of `list` this batch pays: those the engine says it
+   * matches AND whose terms name the network the batch is on. The engine's
+   * comparison knows the terms' network but not the batch's, so the second
+   * condition is made here; without it the same call on another network,
+   * where the token's address may be another contract, would be called a
+   * match.
+   */
+  function matching(list: readonly Remembered[], calls: readonly WcCallRef[], sender: string, nowSec: number, chain: string): Remembered[] {
     const engineCalls = toEngineCalls(calls);
     return list.filter((a) => {
+      if (a.terms.chain !== chain) return false;
       try {
         return protocol.matchesPayment(a.terms, engineCalls, { sender, now: nowSec });
       } catch {
@@ -224,6 +250,7 @@ export function createAgentPurchaseMemory(
       event.calls,
       account,
       event.nowSec,
+      event.connection.chain,
     );
     if (open.length > 0) mostRecent(open).paid = true;
   };
@@ -236,7 +263,7 @@ export function createAgentPurchaseMemory(
     const show: ShowOptions = { chainCaip2: connection.chain, trackedTokens: input.trackedTokens, hidden: input.hidden };
 
     const unpaid = list.filter((a) => !a.paid);
-    const openMatches = matching(unpaid, calls, connection.account, nowSec);
+    const openMatches = matching(unpaid, calls, connection.account, nowSec, connection.chain);
     if (openMatches.length > 0) {
       const text = paymentLineMatches(purchaseText(mostRecent(openMatches).terms, show));
       return { tone: 'statement', text: openMatches.length > 1 ? `${text} ${PAYMENT_LINE_SEVERAL}` : text };
@@ -246,6 +273,7 @@ export function createAgentPurchaseMemory(
       calls,
       connection.account,
       nowSec,
+      connection.chain,
     );
     if (paidMatches.length > 0) {
       return { tone: 'warning', text: paymentLineAlreadyPaid(purchaseText(mostRecent(paidMatches).terms, show)) };
@@ -272,7 +300,6 @@ export function createAgentPurchaseMemory(
   return {
     annotator,
     observer,
-    forgetAll: () => approvals.clear(),
     size: () => [...approvals.values()].reduce((n, list) => n + list.length, 0),
   };
 }

@@ -360,19 +360,19 @@ try {
   }
 
   // -------------------------------------------------------------------------
-  section("The phone's lines for Path 1, for both states of the app's switch (slice p32-6g, from pass p32-1h's finding 3)");
+  section("The phone's lines for Path 1 (slice p32-6g, from pass p32-1h's finding 3; one state since slice p32-7b removed the app's switch)");
   {
     const approval = phoneHint('eth_signTypedData_v4', 1);
     const payment = phoneHint('wallet_sendCalls', 1);
     check('phoneHint gives the two Path 1 lines', approval === PATH1_APPROVAL_HINT && payment === PATH1_PAYMENT_HINT);
     check(
-      "the approval line names the purchase card the app shows with the switch on, by the app's own title and explanation (approval-card.ts)",
-      approval.includes(`"${APPROVAL_CARD_TITLE}"`) && approval.includes(`"${APPROVAL_CARD_DOES_NOT_PAY.split(' It does not pay.')[0]} It does not pay. ..."`) && approval.includes('switch "Personal-agent demonstration" on'),
+      "the approval line names the purchase card the app shows on a test network, by the app's own title and explanation (approval-card.ts)",
+      approval.includes(`On a test network its card is "${APPROVAL_CARD_TITLE}"`) && approval.includes(`"${APPROVAL_CARD_DOES_NOT_PAY.split(' It does not pay.')[0]} It does not pay. ..."`),
       approval,
     );
     check(
-      "  and the generic card with the switch off, by the title the app's generic summary gives the engine's primary type",
-      approval.includes(`"Typed data: ${PERSONAL_AGENT_APPROVAL_PRIMARY_TYPE}"`) && approval.includes('with the switch off'),
+      "  and the generic card, by the title the app's generic summary gives the engine's primary type, as a sign that the app did not read the request as an approval",
+      approval.includes(`the generic card "Typed data: ${PERSONAL_AGENT_APPROVAL_PRIMARY_TYPE}"`) && approval.includes('would mean the app did not read the request as a purchase approval'),
       approval,
     );
     check(
@@ -381,9 +381,14 @@ try {
     );
     const stem = paymentLineMatches('<item>, <amount> to <payee>');
     check(
-      "the payment line quotes the app's matching line (payment-line.ts paymentLineMatches) for the switch on, and says there is none with the switch off",
-      payment.includes(`"${stem}"`) && payment.includes('with the switch off there is no such line') && payment.includes('"Batch request (1 call)"') && payment.includes('"Approve & send batch"'),
+      "the payment line quotes the app's matching line (payment-line.ts paymentLineMatches) and says what no line means",
+      payment.includes(`"${stem}"`) && payment.includes('no line means the app knows of no approval signed on this connection') && payment.includes('"Batch request (1 call)"') && payment.includes('"Approve & send batch"'),
       payment,
+    );
+    check(
+      '  neither line tells the presenter about a switch any more (slice p32-7b)',
+      ![approval, payment].some((line) => /switch|Settings|Developer|Personal-agent demonstration/i.test(line)),
+      `${approval} / ${payment}`,
     );
     // Where the line is drawn: SendCallsAnnotations right after the account rows of the batch sheet.
     const sheet = fs.readFileSync(path.join(ROOT, 'app/src/components/WcApprovalSheet.tsx'), 'utf8');

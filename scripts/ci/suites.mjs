@@ -151,7 +151,8 @@ export const APP_SCRIPTS = {
   'check-wc-extensions.mjs': { kind: 'offline', summary: 'counts' },
   // demo:agent-purchase begin
   // Phase 31 step 7: the personal-agent demonstration in the app: the
-  // purchase card, the matching line, the switch (fakes only, no network).
+  // purchase card, the matching line, the gate (test networks only; no
+  // switch since slice p32-7b); fakes only, no network.
   'check-agent-purchase-app.mjs': { kind: 'offline', summary: 'counts' },
   // demo:agent-purchase end
   // Phase 14 item 6: watch-only accounts (feature 10): the id range, the

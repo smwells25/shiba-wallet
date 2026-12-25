@@ -834,11 +834,11 @@ written here.
 
 ### What the phone shows for each request
 
-| Request | When | What the app shows (read from app/src for both states of the app's switch "Personal-agent demonstration", Settings, Developer, which the run cannot see; the run prints these as its `[phone]` lines) |
+| Request | When | What the app shows (read from app/src; the app shows the purchase card and the payment line on test networks only, with no switch since slice p32-7b; the run prints these as its `[phone]` lines) |
 |---|---|---|
 | `wallet_getCapabilities` | once, after the connection | nothing: the app answers it by itself |
-| `eth_signTypedData_v4` | Path 1, the approval | the "Sign typed data" sheet. With the switch on (test networks only), its card is "Purchase approval (personal agent, demonstration)" with Bark & Mortar's terms as rows (item, quantity, price, token contract, payee, "Approval valid until", order id) and the sentence "Signing approves this purchase on these terms. It does not pay. …"; with the switch off, the generic card "Typed data: PersonalAgentApproval", whose rows are the message's fields. "Sign" or "Reject". Scout then hands the approval in by repeating `POST /orders` with the same body and the approval in the `Poppy-Approval` header, and says so in a `[body]` line |
-| `wallet_sendCalls` | Path 1, the payment | the "Batch request (1 call)" sheet: one transfer of test USDC to the payee, with the fee. With the switch on, directly under the account rows: "This payment matches the purchase you approved on this connection: <item>, <amount> to <payee>." (a warning in its place says how the payment differs, or that it was already paid); with the switch off, no such line. "Approve & send batch" or "Reject" |
+| `eth_signTypedData_v4` | Path 1, the approval | the "Sign typed data" sheet. On a test network its card is "Purchase approval (personal agent, demonstration)" with Bark & Mortar's terms as rows (item, quantity, price, token contract, payee, "Approval valid until", order id) and the sentence "Signing approves this purchase on these terms. It does not pay. …"; the generic card "Typed data: PersonalAgentApproval", whose rows are the message's fields, would mean the app did not read the request as a purchase approval. "Sign" or "Reject". Scout then hands the approval in by repeating `POST /orders` with the same body and the approval in the `Poppy-Approval` header, and says so in a `[body]` line |
+| `wallet_sendCalls` | Path 1, the payment | the "Batch request (1 call)" sheet: one transfer of test USDC to the payee, with the fee. Directly under the account rows: "This payment matches the purchase you approved on this connection: <item>, <amount> to <payee>." (a warning in its place says how the payment differs, or that it was already paid; no line means the app knows of no approval signed on this connection). "Approve & send batch" or "Reject" |
 | `wallet_getCallsStatus` | Path 1, every 3 seconds until the payment is included (at most 3 minutes) | nothing: the app answers it by itself |
 | `eth_signTypedData_v4` | Path 2, the authorisation | the "Sign typed data" sheet, summarised as "Token transfer authorization (ERC-3009)" with the warning that the signature moves tokens; "Sign" or "Reject" |
 
@@ -1092,9 +1092,9 @@ repeats what to look for. The run ends with one sentence: "The wallet trial
 request as the app answers a tap on "Reject", so the run shows the flow
 without a phone.
 
-The app's "Personal-agent demonstration" switch (Settings, Developer) must
-be on for the Path 1 cases: without it, the approval is shown on the
-generic typed-data card and the payment sheet has no line.
+The Path 1 cases need nothing turned on in the app: since slice p32-7b
+the purchase card and the payment line act on every request on a test
+network (Ethereum Sepolia for these runs) and on no main network.
 
 | Case (`--wallet-trial`) | Path | What is altered | What the phone should show (file, string) | `--trial-address` |
 |---|---|---|---|---|

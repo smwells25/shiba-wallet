@@ -615,7 +615,8 @@ export const FEATURE_READINESS: readonly FeatureReadiness[] = [
     enforced: true,
   },
   // demo:agent-purchase begin
-  // Phase 31 step 7: the personal-agent demonstration (app/src/demo/agent-purchase/switch.ts is the gate).
+  // Phase 31 step 7: the personal-agent demonstration's purchase card and payment line (app/src/demo/agent-purchase/gate.ts
+  // is the gate; since slice p32-7b this row alone decides where they act, with no switch in Settings).
   // C1: the payment goes through the Kernel v3.3 smart account, which has no
   // published audit. W11 and W12: the card is a typed-data summary and the
   // agent connects through WalletConnect, whose dApp identity signal is only
@@ -625,11 +626,12 @@ export const FEATURE_READINESS: readonly FeatureReadiness[] = [
     title: 'Personal-agent demonstration',
     status: 'testnet-only',
     reason:
-      'The personal-agent demonstration shows a purchase approval from a mock shop as a purchase card, and says whether a ' +
-      'later payment request on the same connection matches the approval you signed. The shop and its agent run on a ' +
-      'development computer, the approval format is this project’s own draft, and the card and the line have been ' +
-      'seen only on an Android emulator, with some of their warnings but not all, and never on a real phone or in a ' +
-      'real build of the app. This wallet offers it only on test networks.',
+      'On test networks only, this wallet shows a purchase approval written in this project’s own draft format as a ' +
+      'purchase card, and says whether a later payment request on the same connection matches an approval you signed. ' +
+      'The format comes from the personal-agent demonstration, whose mock shop and agent run on a development ' +
+      'computer; any app connected on a test network can use it, and the card shows the company and shop names only ' +
+      'as the request gives them. The card and the line have been seen only on an Android emulator, with some of ' +
+      'their warnings but not all, and never on a real phone or in a real build of the app.',
     evidence: ['C1', 'W9', 'W11', 'W12'],
     enforced: true,
   },

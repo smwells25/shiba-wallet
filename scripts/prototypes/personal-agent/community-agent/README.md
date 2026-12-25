@@ -746,23 +746,23 @@ What it should see, in order, and what would be a finding:
    catalogue and order; the `[shop]` line "Offered 1 x Squeaky Bone for
    0.25 test USDC by Path 1 ...".
 6. **The approval**: the `[phone]` line, then the "Sign typed data" sheet
-   with "From dApp" the community agent's name; with the switch
-   "Personal-agent demonstration" on, the card "Purchase approval
-   (personal agent, demonstration)" with Bark & Mortar's terms and "It
-   does not pay"; with it off, "Typed data: PersonalAgentApproval". A
-   finding: terms other than one Squeaky Bone for 0.25 test USDC to the
-   payee, a warning on the card, or the sheet not appearing while the run
-   says it asked.
+   with "From dApp" the community agent's name and the card "Purchase
+   approval (personal agent, demonstration)" with Bark & Mortar's terms
+   and "It does not pay" (the app shows it on test networks only, with
+   no switch since slice p32-7b). A finding: terms other than one Squeaky
+   Bone for 0.25 test USDC to the payee, a warning on the card, the
+   generic card "Typed data: PersonalAgentApproval" in its place, or the
+   sheet not appearing while the run says it asked.
 7. **The approval handed in**: the agent's repeated `POST /orders` with
    the `Poppy-Approval` header, and the `[shop]` line "Approved by the
    account <smart account> ... (erc1271)". A finding: any other answer.
 8. **The payment**: the `[phone]` line, then the "Batch request (1 call)"
-   sheet; with the switch on, directly under the account rows, "This
-   payment matches the purchase you approved on this connection: <item>,
-   <amount> to <payee>." (`paymentLineMatches` and `purchaseText` in
+   sheet; directly under the account rows, "This payment matches the
+   purchase you approved on this connection: <item>, <amount> to
+   <payee>." (`paymentLineMatches` and `purchaseText` in
    `app/src/demo/agent-purchase/payment-line.ts`; the item and the amount
    are the app's own words for the approved terms). A finding: a warning in
-   its place, or no line while the switch is on.
+   its place, or no line.
 9. **The hand-in**: zero or more `hand-in-again` events (expected when the
    node lags behind the bundler), then the `[shop]` line "Paid by
    transaction <hash>, included in block <n>. Receipt rcpt_ord_0001 is

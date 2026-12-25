@@ -65,9 +65,9 @@ export const approvalCardOtherChain = (named: string, connected: string): string
   `This approval names the network ${named}, not the connected network ${connected}.`;
 
 /**
- * The summariser. `isActive(chainCaip2)` is the switch and the readiness
- * check (switch.ts agentPurchaseDemoActive); when it is false the summariser
- * answers null and the generic card is shown.
+ * The summariser. `isActive(chainCaip2)` is the readiness check (gate.ts
+ * agentPurchaseDemoActive: test networks only); when it is false the
+ * summariser answers null and the generic card is shown.
  */
 export function createApprovalCardSummarizer(
   protocol: AgentPaymentProtocol,

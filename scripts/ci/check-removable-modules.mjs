@@ -89,10 +89,10 @@ const MODULES = [
       'agent-payments-helpers',
       'PERSONAL_AGENT_DEMO',
       'check-agent-purchase-app',
-      // The app's feature id and string ids, and its Settings switch's component name.
+      // The app's feature id, which is also in its string ids. (Its Settings
+      // switch, with the string ids settings.agentDemo.* and the component
+      // AgentPurchaseDemoSwitch, was removed in slice p32-7b.)
       'agent-purchase-demo',
-      'settings.agentDemo',
-      'AgentPurchaseDemo',
     ],
     engineFiles: ['packages/chains-evm/src/agent-payments/personal-agent.ts', 'packages/chains-evm/src/agent-payments/x402-exact.ts'],
   },

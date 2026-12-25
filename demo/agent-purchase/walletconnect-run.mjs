@@ -150,33 +150,39 @@ async function waitForSettlement({ shop, orderId, clock, print, flushShop, signa
 export { X402_TIME_LIMIT };
 
 /**
- * The Path 1 lines on the phone, for both states of the app's switch
- * "Personal-agent demonstration" (Settings, Developer), which the run cannot
- * see (phase 32, slice p32-6g, from pass p32-1h's finding 3). Read from
- * app/src: with the switch on and on a test network the readiness table
- * allows (agentPurchaseDemoActive in app/src/demo/agent-purchase/switch.ts),
- * the approval's card is APPROVAL_CARD_TITLE with the explanation
- * APPROVAL_CARD_DOES_NOT_PAY (app/src/demo/agent-purchase/approval-card.ts);
- * otherwise the summariser answers null and the generic card of
- * app/src/wallet/typed-data-summary.ts is shown, titled "Typed data: " and
- * the primary type (PersonalAgentApproval, PERSONAL_AGENT_APPROVAL_PRIMARY_TYPE
- * of the engine). The payment line paymentLineMatches of
- * app/src/demo/agent-purchase/payment-line.ts is drawn by
- * SendCallsAnnotations in app/src/components/WcApprovalSheet.tsx, directly
- * after the account rows; with the switch off no line is drawn. A line that
- * differs, or a payment already made, is a warning box in its place.
+ * The Path 1 lines on the phone (phase 32, slice p32-6g, from pass p32-1h's
+ * finding 3; since slice p32-7b the app has no switch for them). Read from
+ * app/src: on a test network the readiness table allows
+ * (agentPurchaseDemoActive in app/src/demo/agent-purchase/gate.ts; the run's
+ * connection is on Ethereum Sepolia, and the app's parseTypedDataV4 in
+ * app/src/wallet/walletconnect.ts refuses typed data whose domain names
+ * another network than the active one), the approval's card is APPROVAL_CARD_TITLE
+ * with the explanation APPROVAL_CARD_DOES_NOT_PAY
+ * (app/src/demo/agent-purchase/approval-card.ts); the generic card of
+ * app/src/wallet/typed-data-summary.ts, titled "Typed data: " and the
+ * primary type (PersonalAgentApproval, PERSONAL_AGENT_APPROVAL_PRIMARY_TYPE
+ * of the engine), appears in its place only where the card's summariser
+ * answers null: on a network the readiness table does not allow, or for a
+ * request the engine does not read as an approval (or that lacks a field the
+ * card shows). The
+ * payment line paymentLineMatches of app/src/demo/agent-purchase/payment-line.ts
+ * is drawn by SendCallsAnnotations in app/src/components/WcApprovalSheet.tsx,
+ * directly after the account rows. A line that differs, or a payment already
+ * made, is a warning box in its place; with no approval signed on the
+ * connection there is no line.
  */
 export const PATH1_APPROVAL_HINT =
-  'On the phone: the "Sign typed data" sheet. With the app\'s switch "Personal-agent demonstration" on (Settings, Developer; test networks only), ' +
-  'its card is "Purchase approval (personal agent, demonstration)", with Bark & Mortar\'s terms as rows (item, quantity, price, token contract, payee, ' +
-  '"Approval valid until", order id) and the sentence "Signing approves this purchase on these terms. It does not pay. ..."; with the switch off, ' +
-  'the card is the generic "Typed data: PersonalAgentApproval", whose rows are the message\'s fields as they are. Check them, then tap "Sign" (or "Reject").';
+  'On the phone: the "Sign typed data" sheet. On a test network its card is "Purchase approval (personal agent, demonstration)", ' +
+  'with Bark & Mortar\'s terms as rows (item, quantity, price, token contract, payee, "Approval valid until", order id) and the ' +
+  'sentence "Signing approves this purchase on these terms. It does not pay. ..."; the generic card "Typed data: PersonalAgentApproval", ' +
+  'whose rows are the message\'s fields as they are, would mean the app did not read the request as a purchase approval. Check them, ' +
+  'then tap "Sign" (or "Reject").';
 
 export const PATH1_PAYMENT_HINT =
-  'On the phone: the "Batch request (1 call)" sheet: one transfer of test USDC to the company\'s payee, with the network fee. With the switch ' +
-  '"Personal-agent demonstration" on, directly under the account rows: "This payment matches the purchase you approved on this connection: ' +
-  '<item>, <amount> to <payee>." (a warning in its place says how the payment differs, or that it was already paid); with the switch off there is ' +
-  'no such line. Check it, then tap "Approve & send batch" (or "Reject").';
+  'On the phone: the "Batch request (1 call)" sheet: one transfer of test USDC to the company\'s payee, with the network fee. ' +
+  'Directly under the account rows: "This payment matches the purchase you approved on this connection: <item>, <amount> to <payee>." ' +
+  '(a warning in its place says how the payment differs, or that it was already paid; no line means the app knows of no approval ' +
+  'signed on this connection). Check it, then tap "Approve & send batch" (or "Reject").';
 
 /**
  * What the presenter sees on the phone for each request (from

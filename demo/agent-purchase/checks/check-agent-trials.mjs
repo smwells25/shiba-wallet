@@ -86,8 +86,10 @@ function fits(template, text) {
 }
 
 // The app's demonstration, registered in this process as App.tsx registers it,
-// with the switch taken as on (Settings, Developer, "Personal-agent
-// demonstration"). A new memory per run, so that no run sees another's.
+// with its gate taken as open (the runs are on Ethereum Sepolia, a test
+// network, where app/src/demo/agent-purchase/gate.ts lets the card and the
+// line act; there is no switch since slice p32-7b). A new memory per run, so
+// that no run sees another's.
 registerTypedDataSummarizer(createApprovalCardSummarizer(personalAgent, () => true));
 
 /** The warnings every honest request carries, by what the app shows. */
@@ -238,6 +240,10 @@ try {
           t.altered.length > 30 &&
           /\((approval-card|payment-line|typed-data-summary)\.ts, [A-Za-z0-9_]+\)/.test(t.phone),
       ),
+    );
+    check(
+      'no case tells the presenter to turn on a switch (slice p32-7b removed the app\'s switch "Personal-agent demonstration")',
+      Object.values(WALLET_TRIALS).every((t) => !/switch|Settings|Developer|Personal-agent demonstration|must be on\b|off after every start/i.test(`${t.altered} ${t.phone}`)),
     );
     check('the cases that put another address somewhere are exactly the three that need --trial-address', same(WALLET_TRIAL_NAMES.filter((n) => WALLET_TRIALS[n].needsAddress), ['approval-untracked-token', 'payment-other-payee', 'authorization-other-from']));
     check('the app\'s answer to "Reject" is the pair { code 5000, "User rejected." }', APP_REJECT_ANSWER.code === 5000 && APP_REJECT_ANSWER.message === 'User rejected.' && TRIAL_AMOUNT_BOUND === 1n);

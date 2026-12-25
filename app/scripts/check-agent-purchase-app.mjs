@@ -11,11 +11,13 @@
 //
 // Covered: the card's every row and sentence; look-alike requests and values
 // the engine refuses get the generic card; built-in summaries are never
-// displaced; the switch off and a main network give the generic card; the
-// contacts rule; Hide amounts; the matching line in every case; nothing
-// written to storage; the summaries with the registration absent; mutants
-// for "matches only when the engine says so" and "only a signed approval is
-// remembered".
+// displaced; the gate (slice p32-7b: no switch, the readiness table alone,
+// test networks only), so a main network gives the generic card and no line;
+// the contacts rule; Hide amounts; the matching line in every case; when the
+// remembered approvals are forgotten; nothing written to storage; no switch
+// and no Settings row left behind; the readiness entry's words; the
+// summaries with the registration absent; mutants for "matches only when the
+// engine says so" and "only a signed approval is remembered".
 //
 //   export PATH="$HOME/.nvm/versions/node/v24.21.0/bin:$PATH"
 //   node scripts/check-agent-purchase-app.mjs
@@ -35,13 +37,11 @@ import { AsyncStorage } from '../src/wallet/store-keys.ts';
 import { spenderRiskWarnings, summarizeTypedData } from '../src/wallet/typed-data-summary.ts';
 import { annotateSendCalls, notifyWcEvent } from '../src/wallet/wc-extensions.ts';
 import { matchRecipient } from '../src/wallet/contacts.ts';
-import {
-  agentPurchaseDemoActive,
-  agentPurchaseDemoOffered,
-  agentPurchaseDemoSwitchedOn,
-  setAgentPurchaseDemo,
-} from '../src/demo/agent-purchase/switch.ts';
-import { createAgentPurchaseMemory } from '../src/demo/agent-purchase/payment-line.ts';
+import { featureReadiness, isFeatureAllowed } from '../src/config/readiness.ts';
+import { en } from '../src/i18n/en.ts';
+import { es } from '../src/i18n/es.ts';
+import { AGENT_PURCHASE_DEMO_FEATURE, agentPurchaseDemoActive } from '../src/demo/agent-purchase/gate.ts';
+import { MAX_APPROVALS_PER_CONNECTION, MAX_CONNECTIONS, createAgentPurchaseMemory } from '../src/demo/agent-purchase/payment-line.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const APP = join(HERE, '..');
@@ -75,6 +75,8 @@ for (const method of ['setItem', 'removeItem', 'mergeItem', 'multiSet', 'multiRe
 const SEPOLIA = 'eip155:11155111';
 const BASE_SEPOLIA = 'eip155:84532';
 const MAINNET = 'eip155:1';
+/** Main networks besides Ethereum's, for the gate (Base, Arbitrum One, OP Mainnet, Polygon PoS). */
+const OTHER_MAINS = ['eip155:8453', 'eip155:42161', 'eip155:10', 'eip155:137'];
 const USDC = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238'; // Circle's test USDC on Ethereum Sepolia (tokens.ts)
 const OTHER_TOKEN = '0x6B175474E89094C44Da98b954EedeAC495271d0F';
 const PAYER = '0x6Fac4D18c912343BF86fa7049364Dd4E424Ab9C0'; // the smart account the connection exposes
@@ -165,6 +167,8 @@ const before = {
   approval: summarizeTypedData(APPROVAL, opts()),
   permit: summarizeTypedData(permit, opts()),
   erc3009: summarizeTypedData(erc3009, opts()),
+  // The approval read on main networks (no tracked tokens there), for the gate's checks below.
+  mains: Object.fromEntries([MAINNET, ...OTHER_MAINS].map((n) => [n, summarizeTypedData(APPROVAL, opts({ chainCaip2: n, trackedTokens: [] }))])),
 };
 check('without the module registered, the approval gets the generic card', before.approval.kind === 'generic' && before.approval.title === 'Typed data: PersonalAgentApproval');
 check('…the permit and the ERC-3009 authorization get their built-in summaries', before.permit.kind === 'erc2612-permit' && before.erc3009.kind === 'erc3009-transfer');
@@ -173,24 +177,21 @@ check('…and a payment request gets no line', annotateSendCalls({ calls: PAYMEN
 await import('../src/demo/agent-purchase/register.ts');
 
 // ---------------------------------------------------------------------------
-console.log('check-agent-purchase-app: the switch');
+console.log('check-agent-purchase-app: the gate (slice p32-7b: no switch, the readiness table alone)');
 // ---------------------------------------------------------------------------
-check('off by default: the module registered but off gives the generic card, as without it',
-  !agentPurchaseDemoSwitchedOn() && same(summarizeTypedData(APPROVAL, opts()), before.approval));
-check('offered on the test networks, not on a main network (the readiness table)',
-  agentPurchaseDemoOffered(SEPOLIA) && agentPurchaseDemoOffered(BASE_SEPOLIA) && !agentPurchaseDemoOffered(MAINNET));
 {
-  let refusal = null;
-  try {
-    setAgentPurchaseDemo(MAINNET, true);
-  } catch (error) {
-    refusal = error;
-  }
-  check('turning it on for a main network is refused (FeatureNotAllowedError) and it stays off',
-    refusal?.name === 'FeatureNotAllowedError' && !agentPurchaseDemoSwitchedOn());
+  const entry = featureReadiness('agent-purchase-demo');
+  check('the readiness row is still test networks only and enforced, under the gate\'s own id',
+    AGENT_PURCHASE_DEMO_FEATURE === 'agent-purchase-demo' && entry.status === 'testnet-only' && entry.enforced === true);
+  check('active on the test networks (Ethereum Sepolia, Base Sepolia), with nothing turned on first',
+    agentPurchaseDemoActive(SEPOLIA) && agentPurchaseDemoActive(BASE_SEPOLIA));
+  check('never active on a main network (Ethereum, Base, Arbitrum One, OP Mainnet, Polygon PoS)',
+    [MAINNET, ...OTHER_MAINS].every((n) => !agentPurchaseDemoActive(n)));
+  check('the gate is exactly the readiness table\'s answer for its row, on every network tried',
+    [SEPOLIA, BASE_SEPOLIA, MAINNET, ...OTHER_MAINS].every((n) => agentPurchaseDemoActive(n) === isFeatureAllowed('agent-purchase-demo', n)));
 }
-setAgentPurchaseDemo(SEPOLIA, true);
-check('on for Ethereum Sepolia: active there, never on a main network', agentPurchaseDemoActive(SEPOLIA) && !agentPurchaseDemoActive(MAINNET));
+check('registered, the approval on Ethereum Sepolia gets the purchase card at once (no switch to turn on)',
+  summarizeTypedData(APPROVAL, opts()).kind === 'additional');
 
 // ---------------------------------------------------------------------------
 console.log('check-agent-purchase-app: the purchase card');
@@ -323,15 +324,14 @@ console.log('check-agent-purchase-app: look-alikes and refused values get the ge
 }
 
 // ---------------------------------------------------------------------------
-console.log('check-agent-purchase-app: built-in summaries are never displaced; off and main networks');
+console.log('check-agent-purchase-app: built-in summaries are never displaced; main networks');
 // ---------------------------------------------------------------------------
-check('with the module registered and on: the permit is summarised exactly as without it', same(summarizeTypedData(permit, opts()), before.permit));
+check('with the module registered: the permit is summarised exactly as without it', same(summarizeTypedData(permit, opts()), before.permit));
 check('…and the ERC-3009 authorization too', same(summarizeTypedData(erc3009, opts()), before.erc3009));
-check('on a main network the card does nothing (the generic card), even with the switch on',
+check('on a main network the card does nothing (the generic card)',
   summarizeTypedData(APPROVAL, opts({ chainCaip2: MAINNET, trackedTokens: [] })).kind === 'generic');
-setAgentPurchaseDemo(SEPOLIA, false);
-check('with the switch off: the generic card', same(summarizeTypedData(APPROVAL, opts()), before.approval));
-setAgentPurchaseDemo(SEPOLIA, true);
+check('…on every main network tried, exactly the summary the wallet gave before the module was registered',
+  [MAINNET, ...OTHER_MAINS].every((n) => before.mains[n].kind === 'generic' && same(summarizeTypedData(APPROVAL, opts({ chainCaip2: n, trackedTokens: [] })), before.mains[n])));
 
 // ---------------------------------------------------------------------------
 console.log('check-agent-purchase-app: the matching line');
@@ -409,18 +409,94 @@ const differs = (parts) => ({ tone: 'warning', text: `This payment does not matc
   check('after both were paid: the second-payment warning', lineFor(c, PAYMENT)[0]?.tone === 'warning' && /already sent/.test(lineFor(c, PAYMENT)[0]?.text ?? ''));
 }
 {
+  // Main networks (the gate): nothing is remembered there, nothing marked paid, nothing said.
   const c = newConnection();
-  signed(c);
-  setAgentPurchaseDemo(SEPOLIA, false);
-  check('with the switch off: no line', lineFor(c, PAYMENT).length === 0);
-  setAgentPurchaseDemo(SEPOLIA, true);
-  check('turning the switch off forgot every approval: on again, still no line', lineFor(c, PAYMENT).length === 0);
-  setAgentPurchaseDemo(SEPOLIA, false);
-  signed(c);
-  setAgentPurchaseDemo(SEPOLIA, true);
-  check('an approval signed while the switch was off is not remembered', lineFor(c, PAYMENT).length === 0);
+  signed({ ...c, chain: MAINNET });
+  check('an approval signed on a main-network connection is not remembered: on the test network, no line', lineFor(c, PAYMENT).length === 0);
   signed(c, permit);
   check('a signed typed-data request that is not an approval is not remembered', lineFor(c, PAYMENT).length === 0);
+  signed(c);
+  check('…then signed on the test network: MATCHES', lineFor(c, PAYMENT)[0]?.tone === 'statement');
+  check('the same connection on any main network: no line', OTHER_MAINS.every((n) => lineFor({ ...c, chain: n }, PAYMENT).length === 0));
+  sent({ ...c, chain: MAINNET }, PAYMENT);
+  check('a payment sent on a main network does not mark the approval as paid: still MATCHES on the test network', lineFor(c, PAYMENT)[0]?.tone === 'statement');
+  notifyWcEvent({ kind: 'connection-ended', topic: c.topic });
+}
+{
+  // Another test network (the CTO's addition to slice p32-7b): an approval names its network, and a batch on any other
+  // network never matches it, is never marked as its payment, and gets a warning that names both networks. The wallet
+  // serves a connection on the active network only, so this is a second line, like the card's own other-network warning.
+  const c = newConnection();
+  const elsewhere = { ...c, chain: BASE_SEPOLIA };
+  signed(c);
+  const there = lineFor(elsewhere, PAYMENT, { trackedTokens: [] });
+  check('the same batch on another test network does not match an approval that names Ethereum Sepolia: a warning that names both networks',
+    there.length === 1 && there[0].tone === 'warning' &&
+      there[0].text.includes(`it is on the network ${BASE_SEPOLIA}, and the approval names the network ${SEPOLIA}`), json(there));
+  check('…and the line never says "matches" there', !/This payment matches/.test(there[0]?.text ?? ''), json(there));
+  sent(elsewhere, PAYMENT);
+  check('a batch sent on another test network does not mark the approval as paid: still MATCHES on its own network',
+    lineFor(c, PAYMENT)[0]?.tone === 'statement', json(lineFor(c, PAYMENT)));
+  sent(c, PAYMENT);
+  const after = lineFor(elsewhere, PAYMENT, { trackedTokens: [] });
+  check('after the approval was paid on its own network, the same batch on another test network is not called a second payment of it',
+    after.length === 1 && after[0].tone === 'warning' && !/already sent on this connection for the purchase/.test(after[0].text), json(after));
+  notifyWcEvent({ kind: 'connection-ended', topic: c.topic });
+}
+
+// ---------------------------------------------------------------------------
+console.log('check-agent-purchase-app: when the remembered approvals are forgotten (slice p32-7b, point 4)');
+// ---------------------------------------------------------------------------
+{
+  const local = () => createAgentPurchaseMemory(protocol, () => true);
+  const conn = (topic) => ({ topic, chain: SEPOLIA, account: PAYER, owner: OWNER });
+  const sign = (memory, connection, typedData = APPROVAL) => memory.observer({ kind: 'typed-data-signed', connection, typedData, nowSec: NOW });
+  const line = (memory, connection, calls = PAYMENT, nowSec = NOW) => memory.annotator({ calls, connection, nowSec, trackedTokens: TRACKED, hidden: false });
+
+  check('the memory offers no way to forget everything at once (the switch that did so is gone): only the annotator, the observer and the count',
+    same(Object.keys(local()).sort(), ['annotator', 'observer', 'size']));
+
+  // A connection that ends: only its own approvals go.
+  {
+    const m = local();
+    sign(m, conn('ends'));
+    sign(m, conn('stays'));
+    m.observer({ kind: 'connection-ended', topic: 'ends' });
+    check('a connection that ends forgets its own approvals, and only those', line(m, conn('ends')) === null && line(m, conn('stays'))?.tone === 'statement' && m.size() === 1);
+    m.observer({ kind: 'connection-ended', topic: 'stays' });
+    check('…and once every connection has ended nothing is remembered', m.size() === 0);
+  }
+  // A start of the app: register.ts makes a new memory, which knows nothing of another's.
+  {
+    const before = local();
+    sign(before, conn('restart'));
+    const after = local();
+    check('a new memory (as after a restart of the app) remembers nothing: no line for a connection the old one knew',
+      before.size() === 1 && after.size() === 0 && line(after, conn('restart')) === null);
+  }
+  // The expiry of an approval: kept, so that a late payment request is told why it does not match.
+  {
+    const m = local();
+    sign(m, conn('late'));
+    check('an approval past its expiry is still remembered (a late payment gets the expiry named, not silence)',
+      m.size() === 1 && line(m, conn('late'), PAYMENT, NOW + 601)?.tone === 'warning' && /the approval expired at/.test(line(m, conn('late'), PAYMENT, NOW + 601)?.text ?? ''));
+  }
+  // The bounds: the oldest approval of a connection, and the connection with the oldest approval, go first.
+  {
+    const m = local();
+    const c = conn('many');
+    const first = requestsFor({ id: 'ord_first', amount: 123_456n });
+    sign(m, c, approvalOf(first));
+    for (let i = 0; i < MAX_APPROVALS_PER_CONNECTION; i += 1) sign(m, c, approvalOf(requestsFor({ id: `ord_${i}` })));
+    check(`at most ${MAX_APPROVALS_PER_CONNECTION} approvals per connection: the oldest is forgotten first`,
+      m.size() === MAX_APPROVALS_PER_CONNECTION && line(m, c, paymentOf(first))?.tone === 'warning' && line(m, c)?.tone === 'statement');
+  }
+  {
+    const m = local();
+    for (let i = 0; i <= MAX_CONNECTIONS; i += 1) sign(m, conn(`conn-${i}`));
+    check(`at most ${MAX_CONNECTIONS} connections: the one with the oldest approval is forgotten first`,
+      m.size() === MAX_CONNECTIONS && line(m, conn('conn-0')) === null && line(m, conn('conn-1'))?.tone === 'statement' && line(m, conn(`conn-${MAX_CONNECTIONS}`))?.tone === 'statement');
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -468,15 +544,50 @@ check(`no write to the app\'s key-value store during the whole suite (${storageW
   const sources = readdirSync(folder).map((f) => readFileSync(join(folder, f), 'utf8')).join('\n');
   check('the module\'s sources name no store (no AsyncStorage, secure store, store keys or preferences writer)',
     !/AsyncStorage|SecureStore|store-keys|writeStoreItem|setItem|PrefsContext|usePrefs/.test(sources));
+  check('the module\'s files are exactly the card, the line, the gate, the registration and the text helpers (no switch, no Settings row)',
+    same(readdirSync(folder).sort(), ['approval-card.ts', 'gate.ts', 'payment-line.ts', 'register.ts', 'text.ts']), json(readdirSync(folder)));
+  const code = sources.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  check('the module\'s code holds no switch: no state that turns it on or off, no subscription, no React',
+    !/switchedOn|setAgentPurchase|subscribe|useSyncExternalStore|from 'react|Switch|onAgentPurchaseDemoOff/.test(code));
   const settings = readFileSync(join(APP, 'src/screens/SettingsScreen.tsx'), 'utf8');
-  const sw = readFileSync(join(folder, 'SettingsSwitch.tsx'), 'utf8');
-  check('Settings: the switch is rendered in the Developer section, between the markers', /\/\/ demo:agent-purchase begin[\s\S]{0,200}<AgentPurchaseDemoSwitch caip2=\{evmChain\.caip2\} \/>[\s\S]{0,80}\/\/ demo:agent-purchase end/.test(settings));
-  check('Settings: the switch renders nothing where the readiness table does not allow it', sw.includes('if (!agentPurchaseDemoOffered(caip2)) return null;') && sw.includes('{...switchColors(theme)}'));
+  check('Settings no longer renders or imports anything of the module', !settings.includes('demo:agent-purchase') && !settings.includes('demo/agent-purchase') && !/AgentPurchase/.test(settings));
   const app = readFileSync(join(APP, 'App.tsx'), 'utf8');
   check('the one registration point: App.tsx imports register between the markers',
     /\/\/ demo:agent-purchase begin\n(?:\/\/[^\n]*\n)*import '\.\/src\/demo\/agent-purchase\/register';\n\/\/ demo:agent-purchase end/.test(app));
 }
 
-setAgentPurchaseDemo(SEPOLIA, false);
+// ---------------------------------------------------------------------------
+console.log('check-agent-purchase-app: the strings (slice p32-7b: the switch\'s notes are gone; the readiness entry says what is true)');
+// ---------------------------------------------------------------------------
+{
+  const block = (text) => {
+    const from = text.indexOf('// demo:agent-purchase begin');
+    const to = text.indexOf('// demo:agent-purchase end');
+    return from >= 0 && to > from ? text.slice(from, to) : '';
+  };
+  const ids = (text) => [...block(text).matchAll(/^\s*'([^']+)':/gm)].map((m) => m[1]);
+  const enText = readFileSync(join(APP, 'src/i18n/en.ts'), 'utf8');
+  const esText = readFileSync(join(APP, 'src/i18n/es.ts'), 'utf8');
+  const expected = ['readiness.agent-purchase-demo.title', 'readiness.agent-purchase-demo.reason'];
+  check('en.ts: the module\'s block holds exactly its readiness title and reason', same(ids(enText), expected), json(ids(enText)));
+  check('es.ts: the same two ids', same(ids(esText), expected), json(ids(esText)));
+  check('no string id of the switch is left in either language', Object.keys(en).concat(Object.keys(es)).every((id) => !id.startsWith('settings.agentDemo')));
+
+  const reason = featureReadiness('agent-purchase-demo').reason;
+  check('the English entry is the readiness table\'s reason, word for word', en['readiness.agent-purchase-demo.reason'] === reason);
+  check('the reason says: test networks only; this project\'s own draft; any app on a test network can use it; names as the request gives them',
+    reason.startsWith('On test networks only, this wallet shows a purchase approval') && reason.includes('this project’s own draft format') &&
+      reason.includes('any app connected on a test network can use it') && reason.includes('only as the request gives them'), reason);
+  check('the reason says where the card and the line have been seen, and where not',
+    reason.includes('seen only on an Android emulator, with some of their warnings but not all, and never on a real phone or in a real build of the app'), reason);
+  check('the reason no longer describes something the user switches on', !/switch|Settings|Developer|turn(?:ed)? (?:it )?(?:on|off)|off by default|offers it/i.test(reason), reason);
+  const spanish = es['readiness.agent-purchase-demo.reason'];
+  check('the Spanish draft says the same: test networks only; own draft; any app; emulator only, never a real phone or build',
+    spanish.startsWith('Solo en redes de prueba, esta billetera muestra una aprobación de compra') && spanish.includes('formato borrador propio de este proyecto') &&
+      spanish.includes('cualquier aplicación conectada en una red de prueba puede usarlo') &&
+      spanish.includes('solo se han visto en un emulador de Android, con algunas de sus advertencias pero no todas, y nunca en un teléfono real ni en una versión real de la aplicación'), spanish);
+  check('the Spanish draft names no switch either', !/interruptor|Ajustes|Desarrollador|activad|desactiv|la ofrece/i.test(spanish), spanish);
+}
+
 console.log(`\ncheck-agent-purchase-app: ${passed} passed, ${failed} failed`);
 process.exitCode = failed > 0 ? 1 : 0;
