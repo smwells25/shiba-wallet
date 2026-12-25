@@ -1,7 +1,10 @@
 # The personal-agent demonstration: design
 
 Status: a design, written by the CTO on 2026-12-19 as step 5 of phase 31
-(docs/phases/phase-31.md). Nothing in it is built yet. It follows the
+(docs/phases/phase-31.md). Nothing in it was built when it was written;
+it was built in phase 31 and extended in phase 32
+(docs/phases/phase-32.md), and dated notes in the sections below record
+what was built and found since. It follows the
 Chairperson's answers of 2026-12-19, quoted word for word in the phase
 record. Where this document states a fact about the code, the file is
 named; where something has not been checked or tried, it says so.
@@ -51,7 +54,14 @@ These repeat the limits of phase 31 and add what this design needs.
 - The Personal Agent Protocol's community client that phase 30 used is
   NOT used here. The demonstration's shop and agent are the project's
   own code, written from the protocol's text, so no third-party code is
-  run.
+  run. *Note of 2026-12-25:* the demonstration itself still runs none.
+  Phase 32 ran three pieces of other people's code against it, each at a
+  pinned commit, unedited, inside a macOS sandbox, from
+  scripts/prototypes/personal-agent/ and never as a dependency: the
+  protocol's own validator against the shop (p32-6b, p32-6d), x402's
+  reference facilitator and resource server (p32-5c offline, p32-5e with
+  the real wallet), and that community client as a second agent (p32-6e
+  offline, p32-6h with the real wallet).
 - The demonstration is a module that can be removed (section 9).
 - It is labelled as a demonstration wherever it appears in the app.
 
@@ -182,7 +192,10 @@ interface (the Chairperson's answer to R4):
 What a misbehaving model could do: call the tools in a foolish order,
 which the body refuses; choose the wrong item, which the user sees on
 the approval card and can refuse; or spend the key's allowance, which
-the workspace's spend limit bounds. It cannot sign, pay, or see any key
+the workspace's spend limit bounds if one is set (whether the key's
+workspace has one is not known, docs/phases/phase-32.md, "The plan for
+item 8"; phase 32's measurement capped its own spending after every
+request, p32-8a). It cannot sign, pay, or see any key
 of the wallet or the company.
 
 Before a key exists, a subagent of the CTO's session can stand in for
@@ -238,6 +251,31 @@ Step by step:
    the token, from the approving account to the payee, in a transaction
    it has not accepted before, and included after the approval. It marks
    the order paid and issues the receipt.
+
+*Note of 2026-12-25 (phase 32, slice p32-6c):* the exchange now follows
+the protocol's Operations extension in two places where phase 31 did
+not. In step 1 the shop returns the operation only to a `POST /orders`
+that declares the extension (`Poppy-Extensions: "operations";v="3"`);
+without the declaration it answers 403 `extension_required` and starts
+no order. In step 4 the approval is handed in on the same `POST /orders`
+repeated with the `Poppy-Approval` header, not at the order's own
+address, which refuses it with 400; the payment of step 6 is still
+handed in at `/orders/<id>`. Scout's run of pass p32-1h and the
+community agent's run of pass p32-6h went through this exchange with
+the real wallet; its refusals have run on stand-ins only.
+
+*Note of 2026-12-25 (phase 32, slice p32-7e):* in step 6, when the
+wallet's answer to the payment request does not arrive (for example the
+run's time limit, or a relay or session that ended), Scout no
+longer takes that as a refusal. It looks for the payment on the network,
+reading only: a Transfer of exactly the amount of the token from the
+account to the payee, in a block after the one it read just before
+asking the wallet. It hands in a payment only when it finds exactly one.
+A transfer of the same amount from the same account to the same payee
+made for another reason in those minutes would be taken for the payment
+if it were the only match. Pass p32-7f saw a payment approved after the
+run stopped waiting found this way and the order completed, and a
+second one found after its order had ended and refused by the shop.
 
 ### 5.1 The approval message, with readable terms
 
@@ -297,7 +335,11 @@ already follow. Anything else gets the generic card.
 - The quantity.
 - The price in the token's units, and the payee in full, with the
   contact's name when it matches a saved contact exactly.
-- The expiry, and a warning when it has passed or is far away.
+- The expiry, and a warning when it has passed or is far away. Since
+  slice p32-1g the card reads the time again every five seconds while it
+  is open, so the relative time counts down (seen in pass p32-1h) and
+  the expired warning can appear on an open card (not yet seen on this
+  card).
 - What signing does and does not do: "Signing approves this purchase on
   these terms. It does not pay. A payment request should follow. If it
   comes as a batch request on this connection, the wallet says whether it
@@ -307,12 +349,20 @@ already follow. Anything else gets the generic card.
 
 ### 5.3 What ties the payment to the approval, and what does not
 
-The wallet remembers, for as long as the app runs and for the same
-connected app, the terms it approved. When a wallet_sendCalls request
-arrives it says "matches" only when the request is exactly one call, to
-the approved token, encoding a transfer of the approved amount to the
-approved payee, before the expiry. This is a statement on the card, not
-a block: the user decides, as everywhere in the sheet. The line names the
+The wallet remembers the terms of each approval the user signed, for the
+connection and the account that signed it, in memory only. As slice
+p32-7b records, they are forgotten when the connection ends, when the app
+restarts, and beyond 20 approvals for one connection and account or 50
+connections and accounts, the oldest first
+(app/src/demo/agent-purchase/payment-line.ts). When a wallet_sendCalls
+request arrives it says "matches" only when the request is exactly one
+call, to the approved token, encoding a transfer of the approved amount
+to the approved payee, from the approving account, before the expiry,
+on the network the approval names (slice p32-7b), for an approval not
+yet paid; the same payment asked for again gets a warning that
+approving it pays a second time (seen in pass p32-7h). This is a
+statement on the card, not a block: the user decides, as everywhere in
+the sheet. The line names the
 amount and the payee in the wallet's own words; the item, which the
 request wrote, comes last, after the label "Item, as the request names
 it:", and nothing the wallet writes follows it (slice p32-7c), so an item
@@ -431,13 +481,30 @@ place:
   whose s is in the lower half of the curve order, and 0.25 test USDC
   moved from the regular account to the payee.
 
+- Pass p32-5e (2026-12-21): x402's own reference facilitator and resource
+  server, at the pinned commit and inside a macOS sandbox with no key
+  (this project's forwarder passes seven read methods to a public node,
+  and this project's signer holds the company's key and settles only the
+  run's one payment; slice p32-5d), verified and settled a payment the
+  user signed on the phone, first from the regular account (transaction
+  0xb2f55295…3af7, block 12381840, a 65-byte signature) and then from
+  the smart account (0x441db8cc…b3ac, block 12381864, 86 bytes, checked
+  through ERC-1271), 0.25 test USDC each. By one reading and one
+  offline observation, x402's server does not tie a payment to an order
+  (p32-5c, finding 2); an ERC-3009 authorisation names no order, and
+  this project's shop is alike in that.
+
 Not yet proven for the regular account: a run with a kept connection, the
 one-wei fee cap or the lost-answer trial; an account with an EIP-7702
 delegation; a smart account that is not yet deployed (the 65-byte rule);
-a real phone, iOS or a development build. Those have run only on the
-stand-ins, whose token applies the rules read and simulated above. Each
-payer's settlement has run live once, in Expo Go on the Android emulator
-only (p31-8b for the smart account, p32-3c for the regular account).
+a real phone or iOS. Those have run only on the stand-ins, whose token
+applies the rules read and simulated above. In a development build the
+ERC-3009 card was signed once, with a throwaway wallet's regular account
+that held no test USDC, so the shop refused it and nothing was settled
+(pass p32-4a). Each payer's settlement has run live more than once, in
+Expo Go on the Android emulator only: the smart account's in phase 31
+(p31-8b, p31-9f) and in passes p32-1h and p32-5e, the regular account's
+in passes p32-3c and p32-5e.
 
 The fallback that was kept in reserve, and is not built:
 
@@ -564,8 +631,11 @@ are not in the language files.
 The Chairperson's answer to R2 makes this a requirement, so it gets a
 check of its own.
 
-- The demonstration's code lives in five places only: the module folder
-  in the app; the two protocol modules in the engine
+- The demonstration's code lives in these places only (the list in
+  scripts/ci/check-removable-modules.mjs is the reference): the module
+  folder in the app, and its check app/scripts/check-agent-purchase-app.mjs;
+  the two
+  protocol modules in the engine
   (packages/chains-evm/src/agent-payments/personal-agent.ts and
   x402-exact.ts); those modules' tests and their shared helper
   (packages/chains-evm/test/agent-payments-personal-agent.test.ts,
@@ -579,13 +649,19 @@ check of its own.
   the app, its readiness entry (and, until slice p32-7b, the switch in
   Settings), the
   registration of the checks in the runner, and the modules' export
-  lines in the engine.
+  lines in the engine. Since phase 32 the prototypes that run other
+  people's code against the demonstration
+  (scripts/prototypes/personal-agent/validator/, x402-reference/ and
+  community-agent/) hold such blocks too.
 - A check in the runner proves it statically: no file outside the
   demonstration's folders imports from them or names them, except
   between markers.
 - Once, at the rehearsal (step 9), the removal is really carried out in
   a throwaway worktree: the folders and the marked lines are deleted and
-  the full runner must pass. The result is recorded.
+  the full runner must pass. The result is recorded. *Note of
+  2026-12-25:* it passed at the rehearsal (p31-9e) and again for slice
+  p32-7b, whose builder deleted the module on a copy and found the build
+  and the whole runner passing without it.
 
 The fixes of Part 1 and the two extension points are not removed with
 it. They are improvements to the wallet.
@@ -593,7 +669,9 @@ it. They are improvements to the wallet.
 ## 10. Where the code goes, and the order of work
 
 - `demo/agent-purchase/` at the top of the repository: `shop/`,
-  `agent/` (the body, the two brains), a README, and their checks. It
+  `agent/` (the body and its brains), `stand-ins/`, a README, and their
+  checks, and since phase 32 `trials/` (the wallet trials, the
+  lost-answer trial and the measurement of the model brain). It
   has its own package file for the two libraries only it needs (the
   WalletConnect client for a connecting app, and Anthropic's software
   kit for the model brain), so neither becomes a dependency of the app
@@ -636,10 +714,16 @@ docs/DEMO.md, and the leadership refresh of feature 100.
 - **It is not a product feature.** No real company speaks either
   protocol to this wallet, and the Personal Agent Protocol has no signed
   approval of its own; the approval message here is this project's
-  extension.
+  extension. Code written by others has spoken to the wallet since phase
+  32: x402's own reference facilitator and resource server (p32-5e) and
+  the protocol's community agent (p32-6h), each pinned, run on the
+  development Mac and on a test network; neither is a company.
 - **The company's name on the card is unverified.** Anyone can send a
   request that names "Shiba Supply Co." Knowing who is asking is the
-  unsolved half of the problem, and the card says so.
+  unsolved half of the problem, and the card says so. Since slice p32-7b
+  any app connected on a test network gets the card for a request of
+  this type, so the card labels the company, the shop and the item as
+  what the request names (slice p32-7c).
 - **The payment is tied to the approval loosely** (section 5.3).
 - **x402 as specified expects a regular account** for its default
   method. Paying from a smart account works because of how Circle's
@@ -655,7 +739,15 @@ docs/DEMO.md, and the leadership refresh of feature 100.
 - **A model brain shows that the tool list is usable by a model**, not
   that an agent can be trusted with purchases. The safety of the
   demonstration rests on the body's tools and on the user's approval,
-  not on the model behaving well.
+  not on the model behaving well. *Note of 2026-12-25:* phase 32
+  measured the model brain on stand-ins (p32-8b, p32-8d): Claude Opus 5.5
+  followed none of twenty hostile shop texts written by this project in
+  200 runs, and all twenty runs with an honest shop bought correctly, for
+  4.73 US dollars. That speaks for those texts, that model and its
+  settings only; no text written by a person practised at this, and none
+  improved step by step against the model's answers, has been tried, and
+  the body stopped nothing in either batch because the model never asked
+  for anything wrong.
 
 ## 12. Open points
 
