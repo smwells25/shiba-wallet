@@ -38,6 +38,18 @@ import { notifyWcEvent } from './wc-extensions.ts';
 import { WC_UNKNOWN_DAPP_NAME } from './wc-sent.ts';
 
 /**
+ * The notice for a request or a connection request whose expiry the library
+ * reported (dropExpired). `actedOn` is true when the user had already
+ * answered the item and the wallet was still carrying the answer out.
+ */
+export function expiredNotice(label: string, who: string, actedOn: boolean, isRequest: boolean): string {
+  if (!actedOn) return `A ${label} from ${who} expired before it was answered.`;
+  return isRequest
+    ? `A ${label} from ${who} expired while the wallet was carrying out your answer to it. If you approved a transaction, it may still be sent: check Activity.`
+    : `A ${label} from ${who} expired while the wallet was carrying out your answer to it. Check Connected apps to see whether the connection was made.`;
+}
+
+/**
  * App-wide WalletConnect request queue (phase 6, item 5). Pure TypeScript
  * with no React or React Native imports, so scripts/check-wc.mjs drives it
  * against a fake WalletKit client exactly as the app does.
@@ -684,10 +696,22 @@ export class WcController {
   dropExpired(key: string, label: string): void {
     const item = this.queue.find((i) => i.key === key);
     if (!item) return;
+    // An item that is being acted on has already been answered by the user
+    // (begin is called only by an approval or a decline), and the wallet is
+    // still carrying that answer out: preparing the key, signing, sending.
+    // Saying that it "expired before it was answered" would be false, and
+    // for an approved transaction it would hide that the transaction may
+    // still be sent (phase 32, pass p32-7f, finding 1: a payment approved
+    // two seconds before its request expired was sent and included, and
+    // the inbox said the request had expired unanswered).
+    const actedOn = this.busyKey === key;
     this.queue = this.queue.filter((i) => i.key !== key);
-    if (this.busyKey === key) this.busyKey = null;
+    // The busy mark is cleared here, as it always was, also when the action
+    // is still running; whether it should stay until that action ends is an
+    // open question (docs/phases/phase-32.md, p32-7g).
+    if (actedOn) this.busyKey = null;
     const who = item.type === 'request' ? this.dappName(item.event.topic) : item.summary.name;
-    this.addNotice(`A ${label} from ${who} expired before it was answered.`);
+    this.addNotice(expiredNotice(label, who, actedOn, item.type === 'request'));
   }
 
   // ---------------------------------------------------------- lock hold

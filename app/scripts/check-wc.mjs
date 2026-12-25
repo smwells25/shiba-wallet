@@ -1357,6 +1357,38 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
   await kit.fire('session_request_expire', { id: 999 });
   check('expiry for an unknown id is a no-op', ctl.getSnapshot().queue.length === 0);
 
+  // Phase 32, slice p32-7g (pass p32-7f, finding 1): an item that expires
+  // while the user's answer to it is being carried out is not said to have
+  // expired "before it was answered".
+  await kit.fire('session_request', signReq(43, 'd', M, 'T2'));
+  await kit.fire('session_request', signReq(44, 'e', M, 'T2'));
+  ctl.begin('r:43');
+  await kit.fire('session_request_expire', { id: 43 });
+  snap = ctl.getSnapshot();
+  check(
+    'a request that expires while it is being acted on: the notice says the wallet was carrying out the answer and that an approved transaction may still be sent',
+    snap.notices[0]?.text === 'A request from Other expired while the wallet was carrying out your answer to it. If you approved a transaction, it may still be sent: check Activity.' &&
+      !snap.notices[0].text.includes('before it was answered'),
+    snap.notices[0]?.text,
+  );
+  check('  … it leaves the queue without an answer, and the busy mark is cleared as before', JSON.stringify(snap.queue.map((i) => i.key)) === JSON.stringify(['r:44']) && snap.busyKey === null && kit.calls.respond.length === 0);
+  await kit.fire('session_request_expire', { id: 44 });
+  snap = ctl.getSnapshot();
+  check('a request that expires while nothing is being done with it: "expired before it was answered", as before', snap.notices[0]?.text === 'A request from Other expired before it was answered.', snap.notices[0]?.text);
+  await kit.fire('session_proposal', { id: 702, params: proposalWith({}, eip([M])) });
+  const proposalName = ctl.getSnapshot().queue[0].summary.name;
+  ctl.begin('p:702');
+  await kit.fire('proposal_expire', { id: 702 });
+  snap = ctl.getSnapshot();
+  check(
+    'a connection request that expires while it is being acted on: the notice points at Connected apps and does not speak of a transaction',
+    snap.notices[0]?.text === `A connection request from ${proposalName} expired while the wallet was carrying out your answer to it. Check Connected apps to see whether the connection was made.` && snap.queue.length === 0 && snap.busyKey === null,
+    snap.notices[0]?.text,
+  );
+  await kit.fire('session_proposal', { id: 703, params: proposalWith({}, eip([M])) });
+  await kit.fire('proposal_expire', { id: 703 });
+  check('a connection request that expires unanswered: as before', ctl.getSnapshot().notices[0]?.text === `A connection request from ${proposalName} expired before it was answered.`, ctl.getSnapshot().notices[0]?.text);
+
   // Unservable proposal declined from the sheet carries its specific code.
   ctx.activeChain = S;
   await kit.fire('session_proposal', { id: 701, params: proposalWith({}, eip([M])) });
