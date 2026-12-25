@@ -3343,3 +3343,16 @@ the same measurement again at about five times the price; if more runs
 are wanted after B, repeating B or adding texts gives more for less.
 Variant A is run only if the Chairperson asks for it after seeing B's
 result.
+
+After the CTO's advice the Chairperson wrote: "I think you know best
+bang for our buck, I'll defer judgement regarding credit spend". The
+CTO's reading, kept narrow on purpose: it concerns the measurement of
+item 8 only. The CTO runs the cached variant, and may follow it,
+without asking again, with what gives the most for the money (a second
+cached batch, more texts, or a small uncached sample), as long as
+everything spent on item 8 from the API key stays under 15 dollars in
+all, each batch has its own cap and its dry run first, and the model,
+the limits and the cost of each batch are stated in the record before
+it runs. Anything beyond 15 dollars, another model, or a run with the
+real wallet is asked first as before. The uncached variant in full is
+not planned.
