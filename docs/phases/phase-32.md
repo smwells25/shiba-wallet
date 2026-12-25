@@ -4277,3 +4277,179 @@ which could also have stopped a matching process that was not its
 own; it does not know whether one existed. Its search first slept ten
 real seconds a lookup inside a check, which made the check hang until
 it gave the search a sleep that moves the stand-in clock.
+
+**Added after the commit (2026-12-25): the search against a real
+node, reading only.** The CTO ran the search of this slice, unchanged,
+through the read-only connection to the public Ethereum Sepolia node
+of pass p32-7d, aimed at that pass's own lost payment (transaction
+0xcb58033c…0204, block 12408682; the token, payer and payee were taken
+from its receipt). Only the newest block was fixed by the script, so
+that the ranges lay around that block; every eth_getLogs went to the
+node. Results: with the payment inside a 6-block range and inside the
+second of three 10-block ranges the search ended "found" with that
+same transaction; a range ending one block before it and a range
+starting one block after it ended "not found"; the widest lookup the
+search allows (300 blocks, 30 queries) found exactly one match in 2.7
+seconds with no failed request. 40 requests in all, no key, nothing
+sent. This measures the first item of the list above on that node, for
+blocks some hours old (the newest blocks, which a real search reads,
+were not asked for); it says nothing about another provider.
+
+### The ninth push (2026-12-25)
+
+e889408, 18ec359 and 8b5b14e (the record of pass p32-7d, slice p32-7e
+and its record) were pushed after the whole runner with the bundle in
+the main checkout on 8b5b14e (engine 1,563; app 13,854 across 74
+suites; repo suites 2,276 across 15; all green), the secret scan of
+each commit's tree (clean) and the CTO's search of the 1,878 added
+lines and of the commit messages with eight patterns. The only matches
+were two runs of 64 hex digits, both public: the Transfer event's
+topic in a check, and the transaction hash of pass p32-7d in the
+record. CI completed with success for 8b5b14e.
+
+### p32-7f (2026-12-25): on the emulator, a payment approved after the run stopped waiting is found and the order completes (slice p32-7e seen for the first time; no code)
+
+One Opus agent drove the Android emulator (Expo Go, the emulator's
+real wallet). Metro served from a new worktree, wt-app37, at 8b5b14e.
+The scripted brain, Path 1, no settlement, no model, no key of the
+project; no file of the repository was changed. The masked evidence
+(the consoles of every run, 62 screen files, the chain readings, the
+helper scripts) is in the git-ignored .local/p32/p32-7f/. The CTO read
+both transactions and both balances again on the pass's public node,
+looked at the screenshots of the payment sheet before the late tap and
+of the sent view, read the closing lines in the kept consoles, and
+searched the kept files for a pairing link, a uuid and runs of 32 or
+more hex digits (only the four public addresses and the two
+transaction hashes of the pass; three helper scripts hold the search
+pattern itself). Everything agreed with the report. Times are UTC on
+2026-12-25.
+
+**The app served was the new one, and the readiness reason is the new
+one (p32-7d's finding 5): confirmed.** The entry "Personal-agent
+demonstration" says "... and the card shows the company, shop and item
+names only as the request gives them."
+
+**A. The late payment: CONFIRMED, exit code 0.** The run asked the
+wallet to pay at 11:20:11 (the newest block read before it: 12409349).
+The agent scrolled the payment sheet until "Approve & send batch" was
+enabled and did not press it. At 11:25:11 the run printed the body's
+line: "No answer to the payment request came from the wallet: The
+wallet did not answer wallet_sendCalls within 5 minutes. ... A payment
+approved on the phone may still be sent, so the program does not take
+this as a refusal: it now looks for the payment on the network,
+reading only: a Transfer of exactly 0.25 test USDC of the token ...
+from ... to ... in a block after 12409349 (the newest block when the
+payment was asked for), until 2026-12-25T11:28:41Z. Nothing is asked
+of the wallet again." A script tapped the button at 11:25:12; the
+fingerprint prompt was answered at 11:25:39, two seconds before the
+request's expiry on the phone (11:25:41). The payment was included in
+block 12409378 (block time 11:26:00). The search found it at 11:26:05,
+at its sixth lookup; the shop accepted it at once, seven seconds
+before the order's own end (11:26:12), and issued receipt
+rcpt_ord_0001. The run ended with "Path 1 completed: 1 x Squeaky Bone
+for 0.25 test USDC, paid in transaction 0x4e52...2cde.", then "  [run]
+The wallet's answer to the payment request did not arrive, but the
+program found the payment on the network (transaction 0x4e52...2cde,
+block 12409378), handed it in, and the shop completed order ord_0001
+with a receipt.", then "The run with the real wallet ended as
+expected." Transaction
+0x4e5284145173517eb099d600418b08669017b7d0ccb89eca1b4206795c282cde,
+status success, one Transfer of 250000 base units of the test USDC
+from Account 1's smart account to the payee; the smart account
+17.982246 afterwards (was 18.232246), the payee 22.672598 (was
+22.422598). The search's real eth_getLogs for the newest blocks were
+answered by the node throughout.
+
+On the phone the sent view said "Batch sent, dApp not notified", "Sent
+for Scout (personal agent, demonstration).", "The operation was
+submitted, but the reply to the dApp failed. Check it in an ERC-4337
+explorer before retrying anything." and "Included on-chain —
+succeeded."; Activity's top row was the 0.25 USDC sent from the smart
+account. The dApp's name was shown although the reply to it had
+failed; whether the session had already ended when the view opened
+was not established, so this does not by itself show finding 2's
+repair.
+
+**B. The "pays a second time" line: NOT REACHED, for the second
+pass running** (`--wallet-trial payment-again`). The trial's first,
+ordinary payment was approved late (the request was sent at 11:39:30,
+the button tapped at 11:42:36, the fingerprint prompt answered some
+time after 11:44:06) and was included in block 12409473 at 11:45:36,
+after the order's end (11:44:53). The search found it at its eighth
+lookup and handed it in; the shop refused it. The run printed "  [run]
+The wallet's answer to the payment request did not arrive; the program
+found the payment on the network (transaction 0x9fa0...54e3, block
+12409473), but order ord_0001 did not complete (the shop's reason,
+quoted: "The order expired at 2026-12-25T11:44:53Z before the shop
+accepted a payment."). The payment was made all the same: it is on the
+network.", then that the trial's request was not sent, and exited 1.
+So the slice's second ending for a found payment was seen for real,
+and the trial's second request was never made. Transaction
+0x9fa05cf252afa2b31e6d8b5f30df383cf782bc8e4739f424afca6609aad254e3,
+status success, the same Transfer; the smart account 17.732246, the
+payee 22.922598. This 0.25 test USDC went to the payee without an
+order being completed. The pass's limit of two payments was reached,
+so no third was made.
+
+**Two earlier attempts ended before anything was signed.** In the
+first attempt at A the connection request expired (the agent's swipes
+missed the sheet's scroll view). In the first attempt at B a
+mis-aimed tap left "Regular account (EOA)" chosen and the connection
+was approved as that; the run refused it with the sentence of p32-3d,
+which names the cause.
+
+**D. One full stop: confirmed** in the dry run's "What the phone
+should show: ..." line and, in a stand-in run, in the "[phone] TRIAL:
+..." line (a real-wallet dry run does not print the second).
+
+**Findings.**
+
+1. THE PHONE'S INBOX SAYS A REQUEST "expired before it was answered"
+   THAT THE USER HAD APPROVED AND THAT WAS SENT AND INCLUDED (both
+   runs). The request's expiry arrived while the approval was being
+   signed. The CTO read the cause in app/src/wallet/wc-controller.ts,
+   dropExpired: an expiry drops the item and clears the busy mark even
+   when that item is the one being acted on. The words are then
+   wrong, and the mark that keeps a second request from being acted on
+   while one is being signed and sent is cleared early. Slice p32-7g
+   repairs both.
+2. The late path completes only inside the order's ten minutes: A had
+   seven seconds to spare and B missed it. The search can end after
+   the order has ended, so a payment it finds can be refused. Known
+   from p32-7e; now seen.
+3. THE EMULATOR WAS SLOW FOR THE WHOLE PASS: screen dumps took 15 to
+   100 seconds on the approval sheets and "Preparing your signing key"
+   stayed for minutes. The agent's reading, not proved: macOS gives
+   the emulator's process a low priority while its window is not in
+   front (the CTO read priority 4 for it afterwards; the agent could
+   not bring the window forward from a script). This, with the
+   agent's own slips, is what made B's payment late.
+4. Expo Go only: the development log toast again lay over the footer
+   and over Done (p32-7d's finding 3); the CTO saw it in both
+   screenshots.
+5. The relay connection dropped once in each run, and the approval's
+   answer reached the run one and a half to two minutes after the
+   signature, which used up part of the order's ten minutes.
+6. The search line keeps the seam's advice "The request may still be
+   showing on the phone: decline it there." directly before "A payment
+   approved on the phone may still be sent". Both are true; side by
+   side they read oddly.
+
+**The agent's own mistakes, as it reported them.** The two mis-aimed
+gestures above. Its script touched the fingerprint sensor before the
+prompt had appeared, so it answered A's prompt by hand two seconds
+before the expiry. A tap on Done hit the log toast and opened the log
+list. In both runs it signed the purchase card without reading its
+middle rows on screen. In B its scrolling began before the card had
+arrived and slow dumps delayed the first payment by three minutes.
+
+Not seen in this pass: the "pays a second time" line; the ending "no
+matching payment was found"; the ending "the node could not be
+asked"; finding 2's repair with a session known to have ended; a main
+network; Spanish; TalkBack; the development build.
+
+End state: the emulator (process 24417) and its caffeinate (24689)
+running, Metro on 8081 from wt-app37 at 8b5b14e (processes 80500 and
+80526), Expo Go in front on the real wallet's Home, Account 1,
+Ethereum Sepolia, English, no WalletConnect connection, the Google
+keyboard; no run process left.

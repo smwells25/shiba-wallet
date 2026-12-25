@@ -362,16 +362,18 @@ started the emulator again on 2026-12-25 and left it running with its
 caffeinate, Metro on 8081 from the scratchpad worktree wt-app36 at
 b1d60f7, and Expo Go in front: the real wallet in English on Home,
 Account 1, Ethereum Sepolia, no WalletConnect connection, the Google
-keyboard, the app as of 1db7ef2 (no demonstration switch). Not looked
+keyboard, the app as of 1db7ef2 (no demonstration switch). Pass
+p32-7f replaced that Metro with one from wt-app37 at 8b5b14e and left
+the same state otherwise. Not looked
 at since the restart, so as pass p32-4a left it: the development build
 com.anonymous.shibawallet installed beside Expo Go with a THROWAWAY
 wallet (regular account 0xb61E7c3dB2798B4Ab1d4465CCFd24169484d7051, no
 funds, no bundler).
-The runs with Scout have paid 3.50 test USDC in all from Account 1's
+The runs with Scout have paid 4.00 test USDC in all from Account 1's
 smart account to the dev EOA (1.75 in phase 31, 0.50 in p32-1e, 0.50 in
-p32-1h, 0.25 in p32-1l, 0.25 in p32-5e, 0.25 in p32-7d) and the
-community agent's run of p32-6h paid 0.25 more (the smart account held
-18.232246 after p32-7d), and Account
+p32-1h, 0.25 in p32-1l, 0.25 in p32-5e, 0.25 in p32-7d, 0.50 in
+p32-7f) and the community agent's run of p32-6h paid 0.25 more (the
+smart account held 17.732246 after p32-7f), and Account
 1's regular account 0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F paid
 0.25 there in p32-3c and 0.25 in p32-5e (it held 58.352201 afterwards
 and has no code). The
@@ -591,7 +593,13 @@ Done so far (full entries in docs/phases/phase-32.md):
   CALLED A REFUSAL: the run looks for it on the network (reads only),
   hands in exactly one match and says how it ended; "Sent for A dApp."
   and two wordings repaired (p32-7d's findings 1, 2, 5, 6). App 13,854
-  across 74, repo 2,276 across 15. NOT SEEN on a device or a real node.
+  across 74, repo 2,276 across 15. Seen on the emulator in p32-7f.
+
+- p32-7f (no code): ON THE EMULATOR A PAYMENT APPROVED AFTER THE RUN
+  STOPPED WAITING WAS FOUND ON THE NETWORK AND THE ORDER COMPLETED
+  (0x4e528414…2cde, block 12409378). A second, later one was found but
+  refused (the order had ended; 0x9fa05cf2…54e3). NOT REACHED AGAIN:
+  the paid-twice line. The inbox wrongly says "expired" (p32-7g).
 
 Answered by the Chairperson on 2026-12-20: x402's reference packages may
 be installed under the CTO's sandbox conditions (docs/phases/
@@ -604,7 +612,8 @@ phase closed; the commits up to 68713a9 were pushed on 2026-12-21 and CI
 passed; 0d1378b and 4d7f81f, and then the eight commits up to acaeac0,
 were pushed after them, then 732cec2, then the three commits up to
 8355ad9, then the three up to 2c7bcc3, then on 2026-12-25 the commits
-up to 284a01b and the six up to ca0c797, and CI passed each time); Sign
+up to 284a01b, the six up to ca0c797, the four up to 25ecb42 and the
+three up to 8b5b14e, and CI passed each time); Sign
 and Reject stay at the bottom of the approval sheet (slice p32-1k); the
 shop does not verify Session tokens (the risk of not doing so is low).
 Answered on 2026-12-25 (docs/phases/phase-32.md, "The Chairperson's
@@ -624,10 +633,10 @@ was submitted; when the phase closes.
 Where the phase stands (2026-12-25): every item of parts 1 and 2 has
 been run (the table in docs/phases/phase-32.md, "The sixth push");
 open now, by the answers of 2026-12-25: for item 7, the findings of
-its emulator pass (p32-7d), of which the first (a payment approved
-late was left without a receipt) and three of wording were repaired
-offline in p32-7e and have not been seen on a device, and the
-paid-twice line, which no pass has reached; item 8, whose two batches are done (p32-8b and
+its emulator passes (p32-7d, p32-7f): the repair of the payment
+approved late was seen for real in p32-7f; open are the paid-twice
+line, which two passes missed because the emulator was slow (it may
+need its window in front), and the inbox line of p32-7f's finding 1; item 8, whose two batches are done (p32-8b and
 p32-8d: twenty texts, 200 hostile runs, none followed, 4.73 dollars
 in all) and where the CTO has stopped spending; a further batch
 stays within the CTO's reading of the Chairperson's deferral of
