@@ -4128,3 +4128,152 @@ suites 2,232 across 15; all green), the secret scan of each commit's
 tree and the CTO's search of the added lines, whose only matches were
 the seven SHA-256 digests that pin the dry-run outputs in the new
 suite.
+Added afterwards: CI completed with success for 25ecb42 (read on
+2026-12-25 with .local/helpers/ci-check.sh).
+
+### p32-7e (2026-12-25): a payment whose answer did not arrive is looked for on the network, not called a refusal (from p32-7d's findings 1, 2, 5 and 6; offline only)
+
+Commit 18ec359. Built by a subagent in an isolated worktree at e889408
+and verified by the CTO in a second one (wt-v7e, with a non-empty
+.local folder). Nothing in this slice has run with the real wallet, a
+real node or a device.
+
+**Finding 1, the payment without a receipt.** The cause was one
+sentence: the body said "The wallet did not pay" for every ending of a
+payment request that was not a result, and the run's own time limit is
+one of those endings. The phone can still act on the request after the
+run has stopped waiting: the run waits 300 seconds and gives the
+request an expiry of 330 (requestExpirySeconds), and the app carries
+on with a request the user approved whether or not the program still
+waits. The request's lifetime was read in WalletConnect's sign client
+2.25.0 as installed for the app (its TypeScript source in the package's
+source map): a default of 900 seconds when no expiry is given, bounds
+of 300 seconds to seven days, the connecting side's own wait a delayed
+promise of exactly the expiry, and on the wallet's side an expirer that
+deletes the pending request and emits session_request_expire, on which
+the app drops it (wc-controller.ts, dropExpired). The line numbers are
+in the comment above requestExpirySeconds in
+demo/agent-purchase/agent/walletconnect-wallet.mjs. No limit was
+changed: a longer wait would only move the gap.
+
+What changed:
+
+- The seam marks a refusal that is not the wallet's own: `unanswered`
+  (a time limit, a relay or session that ended while the request
+  waited, a library error after the request was sent), `interrupted`
+  with it for Ctrl-C, `unusable` for an answer of the wrong shape. The
+  wallet's own JSON-RPC refusal (a Reject) and a request never handed
+  over carry none. "The wallet did not sign the approval" and "The
+  wallet did not pay" remain for the wallet's own refusal only.
+- An approval or a Path 2 authorisation whose answer did not arrive
+  ends with a sentence that says a signature made on the phone
+  afterwards is not used and moves nothing.
+- For a Path 1 payment the body reads the newest block
+  (eth_blockNumber) just before wallet_sendCalls; when that read fails
+  it stops before asking the wallet. When the answer is lost or cannot
+  be used, or the wallet accepted the batch but its transaction was
+  not learned (no batch id, a failed status question, not included in
+  time, a status without its transaction), the body looks for the
+  payment (agent/payment-search.mjs) with eth_blockNumber and
+  eth_getLogs only: the token's address and the three topics (Transfer,
+  payer, payee) in the filter, and every returned log checked again
+  (address, exactly three topics, data equal to the exact amount, a
+  well-formed hash, inside the range asked for, not removed, not a
+  transaction this run already handed in). It looks from the block
+  after the one read before the request, once every 10 seconds, 10
+  blocks a query, at most 300 blocks, until the request's expiry plus
+  180 seconds (the app's own bounds on that path: 60 seconds for the
+  broadcast, 120 for the receipt), which with the real limits is about
+  three and a half minutes after the run stopped waiting. Exactly one
+  match is handed in like any payment, and the shop's own checks of it
+  are unchanged; two or more are named and none is handed in.
+- The run ends with one `[run]` line: the answer did not arrive but
+  the payment was found (transaction, block), handed in, and the shop
+  completed the order; or no matching payment was found by a stated
+  time; or the node could not be asked. The last two say what to look
+  for on Ethereum Sepolia and that this run's shop stops with the run.
+  The full wording of each is in the README and in the checks.
+- eth_getLogs joins the read-only node's list (shop/sepolia-node.mjs)
+  and is filtered out of the sending node's. The forwarder that x402's
+  reference code reads through keeps its own list, which still refuses
+  eth_getLogs (check-x402-chain.mjs). A node's failure sentence cannot
+  repeat the node's address: the read-only node never shows the
+  platform's error text and redacts the node's own.
+
+**Finding 2, "Sent for A dApp.".** The app read the dApp's name after
+the send and the wait for inclusion; Scout's run had ended the session
+meanwhile, so the name fell back to "A dApp". The name is now read
+before the send in all three paths (a batch, a smart account's
+transaction, a regular account's), and when the name is not known the
+sent view and the inbox say "Sent for a dApp whose name is not known."
+(Spanish draft: "Enviado a petición de una dApp cuyo nombre no se
+conoce."). A dApp that names itself exactly "A dApp" gets that sentence
+too.
+
+**Finding 5.** The readiness reason says "the company, shop and item
+names only as the request gives them" (Spanish: "los nombres de la
+empresa, de la tienda y del artículo"). The earlier entries of this
+file that quote the old sentence are left as they were.
+
+**Finding 6.** Eight phone texts of the trials ended with a full stop
+and both printers add one; the texts' own are removed.
+
+**Verification by the CTO.** The builder's patch (patch id
+e8a1fc3e373c) applied to e889408 in wt-v7e with the same id; the whole
+runner with the bundle: ALL GREEN, engine 1,563, app 13,854 across 74
+suites, repo suites 2,272 across 15, 2,358 modules bundled. The CTO
+read the search, the body, the seam, the run's closing line, the node
+lists and the app changes. Nine mutations of the CTO's own: six were
+caught as the patch stood (a log with a fourth topic taken; the
+wallet's own refusal starting a search; the name read after the send in
+the regular-account path and in the smart-account transaction path; a
+found payment of an order that did not complete reported as completed;
+the old English sentence). THREE WERE NOT CAUGHT, though the behaviour
+was right in each: the 180-second margin left out of the search's
+deadline; an accepted transaction not remembered as handed in; the
+unanswered flag left off the refusal of a session the wallet ended. The
+third is an equivalent change (the waiting request is settled, with
+the flag, before that line runs; taking the flag off the line that
+settles it is caught). For the first two the CTO added four checks to
+check-agent-body.mjs (two orders in one body, the second payment's
+answer lost: what the search is told to leave out, where it starts,
+for what amount and payer, and its deadline), after which both are
+caught. The final patch id is ff3e113a5802, the same in wt-v7e and in
+the main checkout before the commit; the pre-commit scan was clean.
+The body suite alone was run after that addition (153 passed); the
+whole runner on the final commit is the pre-push run. Counts: engine
+1,563; app 13,854 across 74 suites; repo suites 2,276 across 15. The
+builder's own 28 mutations were all caught, and each changed suite ran
+ten times with identical output.
+
+**Not verified, and known limits.**
+
+- Whether the demonstration's node answers eth_getLogs for these
+  ranges, and its range limit: 10 blocks a query was chosen, not
+  measured.
+- A transfer of the same amount from the same account to the same
+  payee, made for another reason in the same minutes, would be taken
+  for the payment if it were the only match. The shop would complete
+  the order with it; it would still be a payment of exactly the
+  order's terms by the account that approved them.
+- A found payment can still be refused by the shop when the order's
+  ten minutes have passed; the run then quotes the shop's reason and
+  says the payment was made all the same.
+- In a wallet trial that alters the payment (another payee or amount)
+  and gets no answer, the body looks for the order's own terms, which
+  the altered payment cannot match: a true sentence after a wait of
+  about three and a half minutes for nothing.
+- The community agent's bridge
+  (scripts/prototypes/personal-agent/community-agent/bridge.mjs) still
+  says the wallet did not pay when its answer does not arrive; it is
+  unchanged.
+- An approval prompt left open on the phone has no bound, so a payment
+  can still arrive after the search has ended; the closing line says
+  what to look for.
+
+**The builder's own mistakes, as it reported them.** It stopped its
+own slow run of the trials suite by matching the suite's file name,
+which could also have stopped a matching process that was not its
+own; it does not know whether one existed. Its search first slept ten
+real seconds a lookup inside a check, which made the check hang until
+it gave the search a sleep that moves the stand-in clock.

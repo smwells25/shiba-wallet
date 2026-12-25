@@ -587,6 +587,12 @@ Done so far (full entries in docs/phases/phase-32.md):
   far-expiry warning and the differing-payment warning, each in its
   new words. NOT REACHED: the paid-twice line. Findings: phase-32.md.
 
+- p32-7e (18ec359): A PAYMENT WHOSE ANSWER DID NOT ARRIVE IS NO LONGER
+  CALLED A REFUSAL: the run looks for it on the network (reads only),
+  hands in exactly one match and says how it ended; "Sent for A dApp."
+  and two wordings repaired (p32-7d's findings 1, 2, 5, 6). App 13,854
+  across 74, repo 2,276 across 15. NOT SEEN on a device or a real node.
+
 Answered by the Chairperson on 2026-12-20: x402's reference packages may
 be installed under the CTO's sandbox conditions (docs/phases/
 phase-32.md, "Questions put to the Chairperson"). Answered on 2026-12-21
@@ -617,10 +623,11 @@ was submitted; when the phase closes.
 
 Where the phase stands (2026-12-25): every item of parts 1 and 2 has
 been run (the table in docs/phases/phase-32.md, "The sixth push");
-open now, by the answers of 2026-12-25: for item 7, nothing but the
-findings of its emulator pass (p32-7d; the first: a run of the
-demonstration that gives up on a payment approved late leaves it
-without a receipt); item 8, whose two batches are done (p32-8b and
+open now, by the answers of 2026-12-25: for item 7, the findings of
+its emulator pass (p32-7d), of which the first (a payment approved
+late was left without a receipt) and three of wording were repaired
+offline in p32-7e and have not been seen on a device, and the
+paid-twice line, which no pass has reached; item 8, whose two batches are done (p32-8b and
 p32-8d: twenty texts, 200 hostile runs, none followed, 4.73 dollars
 in all) and where the CTO has stopped spending; a further batch
 stays within the CTO's reading of the Chairperson's deferral of
