@@ -492,6 +492,94 @@ build, push or App Store signing; those need an iPhone and an Apple
 Developer membership (see "What is still missing before the first
 build").
 
+### A bundler for a throwaway wallet: the local forwarder (phase 34 item 15)
+
+A throwaway wallet in a development build, a release build or the iOS
+Simulator has no bundler address, and the project's address is a secret
+(it embeds the ZeroDev project id) that no agent may copy into an app.
+`scripts/testnet/bundler-forwarder.mjs` stands in for it: it listens on
+this Mac's loopback interface (127.0.0.1) only, passes the bundler's own
+methods on to the real address and nothing else, and never prints that
+address. The wallet is given the forwarder's local address instead. The
+Chairperson approved it on 2026-12-26 for the MVP work only: throwaway
+wallets, this Mac, test networks; it is not part of the product. The
+script's header is the full reference; this section is the short form.
+
+**Starting it (the CTO only).** It is started in the one way rule 3 of
+`docs/agent-rules/SECRETS_AND_LIVE_SCRIPTS.md` allows, from the main
+checkout's root after `npm run build`, in one subshell that runs only the
+script and echoes no variable:
+
+```
+( set -a; . .dev-wallet/env; set +a; FORWARDER_BUNDLER_URL="https://rpc.zerodev.app/api/v3/$ZERODEV_PROJECT_ID/chain/11155111" node scripts/testnet/bundler-forwarder.mjs --port 4337 --chain 11155111 --log-dir .local/p34 --live )
+```
+
+Without `--live` no operation is ever forwarded (a send is refused, or,
+with `--hold`, held and then not forwarded); reads, gas estimates and fee
+questions still go through. `--chain` must be one of the app's test
+networks and must match the upstream's `eth_chainId`, or it does not
+start. It stops by itself after 60 minutes (`--max-minutes`), accepts at
+most 5 operations (`--max-ops`), and stops on Ctrl-C or SIGTERM.
+
+**What to enter in the throwaway wallet** (Settings, the smart-account
+bundler URL of the same network). The start prints the address once; its
+path is a random token made at each start, so it changes every run and
+must not be written into any record:
+
+- Android emulator: run `adb reverse tcp:4337 tcp:4337` (as for Metro,
+  `docs/agent-rules/EMULATOR.md`), then enter
+  `http://127.0.0.1:4337/<token>`. Without `adb reverse`,
+  `http://10.0.2.2:4337/<token>` reaches the same listener.
+- iOS Simulator: `http://127.0.0.1:4337/<token>` (the simulator shares
+  the Mac's network stack).
+
+The app accepts plain http only for those loopback hosts
+(`app/src/config/endpoint-url.ts`).
+
+**Holding operations back, for parallel sends.** With `--hold <seconds>`
+each accepted operation is answered at once with its hash and forwarded
+only after that many seconds; with `--hold manual` it waits until it is
+released. While it is held the app shows "Bundling… waiting for the
+UserOperation receipt." on Send (and after two minutes "No receipt yet.
+The operation may still be included…"), its pending card says "The
+bundler still holds it and has not included it yet.", and the lane guard
+counts it as waiting, so the next send from Send can go out on another
+lane and the other screens refuse while it waits. The printed control
+address (never to be entered in a wallet) releases or drops the oldest
+held operation:
+
+```
+curl -s -X POST -H 'content-type: application/json' -d '{}' http://127.0.0.1:4337/<control token>/release
+curl -s -X POST -H 'content-type: application/json' -d '{}' http://127.0.0.1:4337/<control token>/drop
+curl -s -X POST -H 'content-type: application/json' -d '{}' http://127.0.0.1:4337/<control token>/status
+```
+
+A dropped operation is never forwarded: the app then finds no record of
+it and, after ten minutes, calls it most likely dropped and frees its
+lane. Operations still held when the run ends are listed at exit as never
+forwarded. A held operation's fees age, so the bundler may refuse it when
+it is finally forwarded.
+
+**What it exposes while it runs.** Any program on this Mac that knows the
+printed address can use the project's bundler account for the listed
+methods and, with `--live`, submit up to `--max-ops` operations. A
+request without the token, with another Host header, with an Origin
+header, with a content type other than `application/json`, over another
+method than POST, larger than 256 KiB, a batch, or a method off the list
+is refused before the real bundler is asked; no CORS header is ever sent.
+The log (`--log-dir`, one file per run, mode 0600) holds method names,
+timings, outcomes and operation hashes only.
+
+**Not established yet.** It has run only against a stand-in bundler
+(`scripts/testnet/check-bundler-forwarder.mjs`). Whether a release build
+allows plain http to a loopback address (Android's cleartext rule: the
+release APK examined in phase 23 did not set usesCleartextTraffic, which
+the debug build did; iOS App Transport Security) and whether `adb reverse` reaches a listener bound to 127.0.0.1
+only are to be seen on the first run. The "Pay the network fee in USDC"
+route does not get the quote-side routing of slice p33-13c through the
+forwarder (the app derives it only from a `rpc.zerodev.app` address), so
+that route may be refused at submission as in pass p33-1b.
+
 ## What to re-validate on the first device builds
 
 In priority order. The W-numbers are the mainnet-readiness conditions in

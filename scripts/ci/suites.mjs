@@ -285,4 +285,12 @@ export const REPO_SCRIPTS = {
   // and the live program's steps and refusals against stand-in nodes in this
   // process, with keys made at run time. No network; nothing is sent.
   'scripts/prototypes/agent-mandate/check-agent-mandate.mjs': { kind: 'offline', summary: 'counts' },
+  // Phase 34, slice p34-15: the local bundler forwarder for throwaway wallets
+  // (scripts/testnet/bundler-forwarder.mjs), run in-process and as a process
+  // against a stand-in bundler on 127.0.0.1 whose errors quote its own
+  // address: the redaction, the token, the Host, Origin and content-type
+  // rules, the allow-list, the bounds, the test-network check and the
+  // hold-back mode, read through the app's own lookup functions. No other
+  // network and no key.
+  'scripts/testnet/check-bundler-forwarder.mjs': { kind: 'offline', summary: 'counts' },
 };
