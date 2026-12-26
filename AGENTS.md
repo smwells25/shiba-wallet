@@ -390,11 +390,14 @@ language setting is "System", English in use, as that pass found
 it; pass p33-25a left that Metro and ONE WalletConnect CONNECTION TO
 SCOUT LISTED ON THE PHONE, which would not disconnect while the
 relay was unreachable, TalkBack off and every accessibility setting
-as found); the older Metro worktrees were removed. Not looked
-at since the restart, so as pass p32-4a left it: the development build
-com.anonymous.shibawallet installed beside Expo Go with a THROWAWAY
-wallet (regular account 0xb61E7c3dB2798B4Ab1d4465CCFd24169484d7051, no
-funds, no bundler).
+as found); the older Metro worktrees were removed. THE DEVELOPMENT BUILD com.anonymous.shibawallet AND ITS THROWAWAY
+WALLET ARE NO LONGER ON THE EMULATOR (found by pass p33-22a on
+2026-12-26; that wallet's account 0xb61E7c3d…7051 held nothing and
+cannot be restored). Inferred, not confirmed: the quick boot of
+2026-12-25 brought the device back as of its snapshot of 2026-12-21
+04:00 local time, so what Expo Go stored after that and before the
+restart may be gone too (keys and accounts are older and are there).
+Pass p33-22b reinstalls the kept build and renews the snapshot.
 The runs with Scout have paid 4.25 test USDC in all from Account 1's
 smart account to the dev EOA (1.75 in phase 31, 0.50 in p32-1e, 0.50 in
 p32-1h, 0.25 in p32-1l, 0.25 in p32-5e, 0.25 in p32-7d, 0.50 in
@@ -814,6 +817,10 @@ Done so far (full entries in docs/phases/phase-33.md):
   request sheet opens without a word, focus stays on the screen behind
   it and is thrown back there while reading; the button's state and
   the warnings are not announced. Two signatures, no payment.
+- p33-22a (no code): STOPPED: the development build and its throwaway
+  wallet are gone from the emulator (see "Device state"); nothing was
+  signed or spent. The Scout connection still will not disconnect,
+  and the app says nothing about it. p33-22b follows.
 - p33-21c (3c99d48): A KEYLESS PROBE HANDED TWO PUBLIC NODES A
   TRANSACTION THEY HAD ALREADY INCLUDED: both answered "nonce too low"
   and THE APP'S RULE TOOK IT AS SENT, rightly. One case only; "already

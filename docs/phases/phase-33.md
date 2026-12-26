@@ -2220,3 +2220,49 @@ timeline: one finger touch sent while no prompt showed, TalkBack's
 reading control changed and set back (one flag remains in TalkBack's
 own preference file), one reload of Expo Go beyond the brief.
 Evidence: .local/p33/p33-25a/ (git-ignored, masked).
+
+### p33-22a (2026-12-26 UTC): the development build is no longer on the emulator (item 22, the regular-account half; stopped after its first steps; no code)
+
+The pass was to show the regular account of the development build's
+throwaway wallet paying by Path 2 with a real settlement. It stopped
+before anything was signed, sent or spent, because THE DEVELOPMENT
+BUILD com.anonymous.shibawallet IS NOT INSTALLED ON THE EMULATOR, and
+its throwaway wallet's data is gone with it. AGENTS.md said it was
+there "as pass p32-4a left it", not looked at since the restart of the
+Mac on 2026-12-24.
+
+**What was found.** The package manager lists only Expo Go and the adb
+keyboard; no package is kept with its data either. The emulator's
+quick-boot snapshot is dated 2026-12-21 04:00 local time, six minutes
+before the kept build's file. The agent's inference, not confirmed:
+that snapshot was saved when p32-4a closed the emulator for Gradle,
+before the install; the Mac's restart left no later one; and the quick
+boot of 2026-12-25 brought back the device as of that snapshot. If so,
+EXPO GO'S STORAGE ALSO WENT BACK TO 2026-12-21, about 09:00 UTC: the
+real wallet's keys and accounts are older than that and are there,
+but what the app stored on the phone after it (its records of the
+later payments of phase 32, its settings) would be as of then. This is
+not confirmed either; pass p33-22b looks.
+
+The throwaway wallet's phrase was never kept, so its regular account
+0xb61E7c3dB2798B4Ab1d4465CCFd24169484d7051 cannot be restored; it held
+nothing. The installed build would still have fitted: nothing that
+changes native code differs between 732cec2 and cd9aa26, and the kept
+file has the SHA-256 recorded in p32-4a.
+
+The leftover connection to Scout (p33-25a) was still listed after one
+more Disconnect, with no message on screen. A connection that will not
+end and says nothing is a finding of its own; its cause is not
+examined.
+
+**What the CTO checked.** The package is absent (the package
+manager's own answer); the snapshot's files carry that date; the kept
+build's SHA-256. The chain readings before and after agree on two
+public nodes: nothing moved.
+
+**What follows.** Pass p33-22b installs the kept build again without
+Gradle, makes a new throwaway wallet, funds it with 0.50 test USDC
+from Account 1's regular account, runs the pass, and at the end closes
+the emulator gracefully and starts it again so that the snapshot is
+fresh. A snapshot that is days old is a standing risk: every crash or
+restart of the Mac returns the device to it.
