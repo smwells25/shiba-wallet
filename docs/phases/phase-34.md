@@ -292,3 +292,115 @@ engine 1,566; app 14,336 across 75 suites; repo suites 2,660 across
 "Device state").
 
 ## Entries
+
+### p34-4 (2026-12-26): the deployed contracts matched to source without a build, what the audits cover, and the main network (items 4, 5 and 6; reading and read-only calls; no code)
+
+One Opus agent read MetaMask's delegation framework in a read-only
+clone and made keyless read-only calls on public nodes of Ethereum
+Sepolia and Ethereum mainnet. Nothing was installed or built, no
+script of the framework was run, no transaction was sent and no file
+of the repository changed. Its report, with repository, commit, file
+and line or node, method and block for every statement, and its
+scripts and outputs are in the git-ignored .local/p34/p34-4/.
+
+What the CTO checked directly afterwards: with a script of the CTO's
+own on two nodes per network (Sepolia block 12418098, mainnet block
+26716312), the code hashes of the five contracts, the owner, the
+pending owner and the pause state of the DelegationManager, all as
+the report says; and, in a read-only clone, that commit 2125bb6
+exists, that the tag v1.3.0 points at bfbdf97, that the deployment
+records of both networks name 2125bb6, and that the DelegationManager,
+the four enforcers, their base contract and foundry.toml are the same
+git blobs at 2125bb6 and at b4b8c41. The rest of this entry is the
+agent's finding, read by the CTO in its report and not done again.
+
+**The deployed code was built from commit 2125bb6 (2025-03-27), not
+from b4b8c41 and not from the tag v1.3.0.** "1.3.0" is the version
+string in the source and the heading of the framework's deployment
+list. docs/AGENT_MANDATE.md says the framework was "read at commit
+b4b8c41"; that stays true and is harmless, because every file the five
+contracts compile from is identical at the two commits. The document
+is corrected when slice p34-14, which also edits it, has landed.
+
+**Item 4, matched without a build.** The repository holds no build
+output, but its deployment records hold the full creation code of
+each contract. For the DelegationManager and the four enforcers the
+mandate uses:
+
+- the creation code, with the recorded salt and the deterministic
+  deployer, gives exactly the address the deployment list names;
+- the code on Sepolia and on mainnet is, for the four enforcers, a
+  byte-for-byte part of that creation code, and the two networks hold
+  the same bytes; the DelegationManager differs from its creation code
+  and between the networks only in its immutable values (its own
+  address, the chain id, the cached EIP-712 domain separator, the
+  hashed name and version), each of which the agent recomputed;
+- Sourcify holds an exact match for the same creation code on other
+  chains (not on Sepolia or mainnet for the enforcers); the metadata
+  hash at the end of the deployed code equals the hash of the metadata
+  Sourcify serves; and every source file that metadata names (27 for
+  the manager, 8 to 10 for each enforcer) has the same hash as the
+  file in the framework's repository at 2125bb6, or in its submodules
+  at their pinned commits. None differs.
+
+Outcome in the plan's terms: "the same", the manager differing only
+in parts that are named and explained. What this rests on: that this
+source with these settings compiles to this bytecode is Sourcify's
+recompilation, which nobody here repeated.
+
+**Item 4, a build of our own does NOT fit the conditions as they
+stand.** The framework is built with Foundry and the Solidity compiler
+0.8.23 (optimizer on, 200 runs, EVM version london). That compiler is
+not on the Mac, and Foundry would download it during the build.
+Everything else fits: there is no package manager, lock file or
+install script; the five contracts need three submodules pinned by
+commit. A build would need, beyond the conditions: the compiler
+fetched once beforehand from the Solidity project's own list and
+checked against its published hashes (the WebAssembly build runs
+under Node inside the sandbox profile of phase 32 unchanged); the
+files of the three submodules fetched at their pinned commits; and a
+small driver of this project's own, so that neither Foundry nor any
+script of the framework runs. By the opening's decision 1 the work
+stops here: the CTO put the question to the Chairperson on 2026-12-26
+and fetches nothing before the answer.
+
+**Item 5, what the audits cover (this is not an audit).** Two reports
+by Cyfrin cover these contracts: one of March 2025 at commit d522a38
+(the manager, the amount, calldata and timestamp enforcers) and one
+of April 2025 at cdd39c6 (the period enforcer). The deployed source is
+not byte-identical to either audited commit. Between them and the
+deployed commit: in the manager, six lines removed, by which a
+delegation with an empty signature is no longer refused by the manager
+itself and reaches the account's own signature check (done so that a
+Safe's pre-approved hashes work; the report records it as resolved);
+in the enforcers, a requirement of the default execution mode and
+smaller changes, most of them fix commits the same reports record as
+reviewed. The agent lists six places an auditor would look at again
+(REPORT.md, section 2); the first matters to the prototype at once:
+with the manager's check gone, a mandate is only as strong as the
+account's own refusal of a forged signature, which has NOT been
+checked. The CTO added forged signatures to the prototype's dry run
+(slice p34-16a) the same hour.
+
+**Item 6, the main network.** The wallet reads one main network,
+Ethereum mainnet. The five contracts stand there at the same
+addresses with the same code (the manager's immutables apart). The
+DelegationManager is not paused. Its owner, the address that can
+pause every payment, is on both networks the same plain key, the
+deployer; on mainnet a transfer of ownership to a 2-of-3 Safe has
+been started and NOT accepted, so the single key can still pause
+there. The owner has no function that moves funds or changes a
+delegation (read at source).
+
+**Where docs/AGENT_MANDATE.md, section 9, needs correcting.** Point 1
+holds, with the correction about the commit. Point 2: the facts hold
+(no Sourcify match on Sepolia or mainnet for the enforcers; Etherscan
+was not read again), but its conclusion, that the contract holding
+the total "rests on bytecode nobody here has matched to source", no
+longer does. Point 4 is answered for Ethereum mainnet.
+
+Not established: a compilation of our own; how Kernel v3.3 answers a
+forged signature; when the transfer of ownership on mainnet was started
+and whether the manager was ever paused (keyless nodes refused the log
+queries); Etherscan's pages today; a custom network a user adds.
+Nothing here is an audit.

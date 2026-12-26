@@ -555,7 +555,12 @@ says they may be (see "Open decisions and holds").
 
 Done so far (full entries in docs/phases/phase-34.md):
 
-- Nothing yet.
+- p34-4 (no code): THE FIVE DEPLOYED CONTRACTS OF THE MANDATE ARE
+  MATCHED TO PUBLISHED SOURCE WITHOUT A BUILD (creation code in the
+  framework's own records, Sourcify's metadata, every source hash), on
+  Sepolia and on mainnet; built from commit 2125bb6, not the tag. A
+  build of our own needs a compiler fetched first (ASKED). The manager
+  no longer refuses an empty signature itself.
 
 The limits of phase 31 hold until a new plan says otherwise: test
 networks only; no hosted component; third-party code only at a pinned
