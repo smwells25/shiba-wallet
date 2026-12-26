@@ -1539,3 +1539,107 @@ decide anything and could be reduced to one.
 **Still open of item 21.** The rule of p31-10 against a real node's
 error answer (the app's broadcast code and this submitter have both
 run against stand-in nodes only).
+
+### p33-26 (2026-12-26): the purchase card and the payment line in Spanish (item 26; offline)
+
+Commit a6a2303. One Opus builder in a worktree of its own; offline.
+
+**What was established first.** None of the card's or the line's
+sentences was translated: they were English literals in the removable
+module app/src/demo/agent-purchase/ (approval-card.ts,
+payment-line.ts), and text.ts said so on purpose ("the demonstration
+is not translated"). Only the module's readiness title and reason were
+in the string tables. Around the card, already translated: the Sign
+and Reject buttons, the footer lines (wc.reach.*, wc.wait.earlier),
+the "Signing smart account" row, the payment sheet's risk card with
+its earlier-transfers note, the contact notice. Not translated: the
+typed-data sheet's line on the recipient's class, the generic
+typed-data card, the built-in permit and ERC-3009 cards, and the
+shared formatters of times and amounts.
+
+**What changed.** The card's and the line's sentences and row labels
+are 38 new entries of app/src/i18n/en.ts and es.ts, inside the
+module's marked block ("demo:agent-purchase"), so that removing the
+module removes them; two texts reuse general entries
+(send.row.tokenContract, aa.lanes.baseUnits). The summariser and the
+annotator read the app's language once at the start of each call
+(text.ts, sentencesNow, through the same accessor t() uses), never
+when the module loads, so one card or one line is in one language.
+The English entries are the English of e5451df word for word, and the
+English constants and functions the module exports, which the
+demonstration's trials import, are unchanged. The Spanish entries are
+DRAFTS THAT NO NATIVE SPEAKER HAS REVIEWED (a reviewer is on hold by
+the Chairperson). Terms the builder chose, where es.ts had none:
+"beneficiario" (payee), "solicitud de lote" (batch request), "Resumen
+de las condiciones" (Terms digest, with "resumen (digest)" in the
+explanation), "tal como la/lo nombra la solicitud" (as the request
+names it), "ID del pedido", "Revisión", "Cantidad", "Precio", "red
+conectada", "coincidente", "llamadas", and "(acortado)" for
+"(shortened to fit this line)", shortened on purpose because the
+longer draft made the worst Spanish difference line leave the item
+out.
+
+**The safety properties, in Spanish as in English.** Text written by
+the request (company, shop, item) is in rows whose labels say "as the
+request names it"; in the payment line the item comes last, after its
+label; hidden and direction-changing characters are replaced; a line
+too long is replaced by the too-long warning, in Spanish; "will not be
+shown as matching" is "Ninguna solicitud de pago para ella se mostrará
+como coincidente", not a statement about paying. Placeholders are
+filled in one pass (i18n fill), so a value that contains braces is not
+expanded again; the CTO read this at source.
+
+**Checks.** check-agent-purchase-app 129 to 180; check-i18n 472 (the
+same number; its removable-module check now covers 40 entries);
+check-removable-modules 53 and check-agent-trials 219 unchanged. App
+14,107 across 74 suites (was 14,056); engine 1,566; repo suites 2,291
+across 15. The new checks: every English entry equals the English of
+e5451df written out in the check; every Spanish entry word for word
+with the same placeholders; the whole card and every warning in
+Spanish; every form of the line in Spanish; the item after its label
+and last with a hostile Spanish item (direction marks, an imitation of
+the wallet's sentence, closing quotation marks); the Spanish lengths
+(matching line 646 characters, second-payment line 573, the worst
+difference line 1,200 with the item shortened); the language read at
+use and English exact again after switching back; removal leaving no
+id of the module behind.
+
+**What was checked by the CTO.** The builder's patch (patch id
+a24f6320911e) applied in a fresh worktree at 8c51774: the whole
+offline runner ALL GREEN with the counts above. The CTO read every
+changed source line and all 38 pairs of entries. Thirteen mutations by
+the CTO, all caught: the Spanish card without "No paga."; the item
+label left English in Spanish; the module always English; the Spanish
+purchase text with amount and payee swapped; an English sentence
+without its full stop; the title always the English constant; the
+too-long replacement always English; the two networks swapped in the
+Spanish warning; sender and payer swapped; the Spanish item row
+without "as the request names it"; the two amounts swapped; the
+names-unverified warning dropped; the language read when the memory is
+made. The patch id in the main index is the same. The builder reports
+43 checks failing with its source reverted, sixteen mutations of its
+own, all caught, and the module removed for real in a throwaway copy
+(engine build, tsc and five suites passed there; not the whole
+runner).
+
+**Known limits and findings, not changed.**
+
+1. A SPANISH CARD OR LINE STILL CARRIES ENGLISH FRAGMENTS: the times
+   and the untracked amounts come from the shared formatters, for
+   example "caducó el 2026-09-21 14:23 UTC (already passed)". The CTO
+   leaves this as it is for now: the formatters serve the built-in
+   typed-data cards, which are English too, and translating those is
+   the larger work of item 18.
+2. An open card follows a change of language only at the next
+   five-second tick, and for that moment the warning boxes (which
+   translate English entries themselves) can be Spanish under an
+   English title. The language changes only at launch or in Settings.
+3. The new English entries without placeholders ("Price", "Quantity",
+   "Payee", "Revision", …) are now translated wherever a shared
+   component passes caller text through localize(); no such use was
+   found. This is the tables' existing behaviour for every entry.
+4. The base-units fallback of the line ignores "Hide amounts"; it did
+   before the slice.
+5. NOT SEEN ON A DEVICE. The demonstration's trials compare the
+   phone's English words and assume the emulator's wallet is in
+   English, as it is.

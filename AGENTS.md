@@ -775,6 +775,11 @@ Done so far (full entries in docs/phases/phase-33.md):
   when asked by hash ("not known" three times was "rejected"); the
   order stays open until the authorisation's window has closed. Repo
   suites 2,291 across 15. Stand-in nodes only.
+- p33-26 (a6a2303): THE PURCHASE CARD AND THE PAYMENT LINE SPEAK
+  SPANISH WHEN THE APP DOES (38 entries inside the module's block;
+  English word for word as before; the item still last). Unreviewed
+  drafts; times and untracked amounts stay English. App 14,107 across
+  74. Offline only; NOT SEEN ON A DEVICE.
 - p33-1c (no code): ON THE EMULATOR, the app as of 8f8418c: THE
   USDC-FEE SEND WENT THROUGH AT THE FIRST APPROVAL (0x8426f80e…1eaa,
   block 12413607): "up to 0.396647 USDC" shown and approved, 0.09744
