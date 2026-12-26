@@ -597,6 +597,88 @@ console.log('\ncheck-direct-revoke: 5. the whole path against fakes: offer → q
     w.stop();
   }
 }
+{
+  // Slice p33-15c: a node that answers a NULL receipt for an included transaction while still listing it with its
+  // block (a public Sepolia node did so for transactions about 32,000 blocks old, p33-21c). The lookup alone never
+  // makes the record revoked: the permission read back from the chain decides.
+  console.log('\ncheck-direct-revoke: 5b. a null receipt for an included revoking transaction (p33-15c)');
+  const TX = H(0xd5);
+  const run = async ({ receipt = null, byHash, installed, wrap = null, pendingRecords = [] }) => {
+    const w = await world();
+    try {
+      const st = memStore();
+      const record = sessionRecord({ localStatus: 'revoking', keyHeld: false, revokeTxHash: TX });
+      await sessions.saveSessionRecord(record, st);
+      if (receipt) w.state.receipts.set(TX, receipt);
+      if (byHash !== undefined) w.state.byHash.set(TX, byHash);
+      w.state.installed = installed;
+      const node = wrap ? wrap(w.node) : w.node;
+      const out = await sessions.finalizeSessionDirectRevoke(node, record, st, { pollMs: 1, timeoutMs: 0, pendingRecords }).then((v) => ({ v }), (e) => ({ e }));
+      const stored = (await sessions.loadSessions(st)).records[0];
+      return { ...out, stored, calls: w.state.calls, record };
+    } finally {
+      w.stop();
+    }
+  };
+  const asked = (r, method) => r.calls.filter((m) => m === method).length;
+  const a = await run({ receipt: { blockNumber: '0x64', status: '0x1' }, byHash: { blockNumber: '0x64' }, installed: false });
+  check('5b: a receipt (status 1) and the permission read back as removed → "revoked" as before; the transaction lookup is not asked',
+    a.v?.record.localStatus === 'revoked' && a.v.receipt.success === true && a.v.receipt.blockNumber === 100n && a.stored.localStatus === 'revoked' &&
+      asked(a, 'eth_getTransactionByHash') === 0, a.e?.message);
+  const b = await run({ byHash: { blockNumber: '0x64' }, installed: false });
+  check('5b: a NULL receipt, the transaction listed in block 100, and the permission read back as removed → included with its success unknown, "revoked", the hash kept, the usual line',
+    b.v?.record.localStatus === 'revoked' && b.v.receipt.success === null && b.v.receipt.blockNumber === 100n && b.v.receipt.txHash === TX &&
+      b.v.status.kind === 'revoked' && b.stored.localStatus === 'revoked' && b.stored.revokeTxHash === TX &&
+      sessions.sessionLocalStatusText(b.stored) === en['sessions.local.revocationIncluded'] && sessions.pendingDirectRevocation(b.stored) === null,
+    b.e?.message);
+  const c = await run({ byHash: { blockNumber: '0x64' }, installed: true });
+  check('5b: a null receipt, the transaction in a block, but the permission STILL INSTALLED (a reverted revocation is included too) → NOT revoked: the record is left as it is, the outcome returned with success unknown',
+    c.v?.record.localStatus === 'revoking' && c.v.receipt.success === null && c.v.status.kind === 'active' && c.stored.localStatus === 'revoking' &&
+      c.stored.revokeTxHash === TX && sessions.pendingDirectRevocation(c.stored)?.txHash === TX, c.e?.message);
+  const d = await run({ byHash: { blockNumber: null }, installed: false });
+  check('5b: a null receipt and the transaction listed WITHOUT a block (still waiting) → not included yet, as before, even with the permission removed; the record unchanged',
+    d.e?.message === 'The revoking transaction is not included yet.' && d.stored.localStatus === 'revoking', d.e?.message);
+  const e = await run({ byHash: null, installed: false });
+  check('5b: a null receipt and a null lookup (the node does not know it) → not included yet, as before; the record unchanged',
+    e.e?.message === 'The revoking transaction is not included yet.' && e.stored.localStatus === 'revoking', e.e?.message);
+  const failingLookup = (node) => async (method, params) => {
+    if (method === 'eth_getTransactionByHash') throw new Error('fake: lookup timed out');
+    return node(method, params);
+  };
+  const f = await run({ byHash: { blockNumber: '0x64' }, installed: false, wrap: failingLookup });
+  check('5b: a null receipt and a lookup that FAILS → the failure is thrown (not "not included yet", not revoked); the record unchanged',
+    f.e?.message === 'fake: lookup timed out' && f.stored.localStatus === 'revoking', f.e?.message);
+  const failingReceipt = (node) => async (method, params) => {
+    if (method === 'eth_getTransactionReceipt') throw new Error('fake: receipt timed out');
+    return node(method, params);
+  };
+  const g = await run({ byHash: { blockNumber: '0x64' }, installed: false, wrap: failingReceipt });
+  check('5b: a receipt read that FAILS → thrown as before, the lookup not asked in its place; the record unchanged',
+    g.e?.message === 'fake: receipt timed out' && asked(g, 'eth_getTransactionByHash') === 0 && g.stored.localStatus === 'revoking', g.e?.message);
+  // A speed-up from Activity, its receipt null but listed in a block; the original unknown to the node.
+  const txRec = (hash, action, replaces = null) => ({
+    kind: 'tx', chain: CHAIN, hash, nonce: '3', from: owner.address.toLowerCase(), to: ACCOUNT.toLowerCase(), value: '0',
+    data: sessions.directRevokeData(sessionRecord()), maxFeePerGas: '3000000000', maxPriorityFeePerGas: '1000000000', gasLimit: '250000', sentAt: Date.now(), action, replaces,
+  });
+  const speedUp = H(0xd6);
+  const listSpeedUp = (node) => async (method, params) => {
+    if (method === 'eth_getTransactionByHash' && same(params[0], speedUp)) return { blockNumber: '0x63' };
+    return node(method, params);
+  };
+  const h = await run({ byHash: null, installed: false, wrap: listSpeedUp, pendingRecords: [txRec(TX, 'send'), txRec(speedUp, 'speed-up', TX)] });
+  check('5b: a speed-up of it, its receipt null but listed in block 99, the permission removed → followed: "revoked" with the speed-up\'s hash',
+    h.v?.record.localStatus === 'revoked' && h.v.receipt.txHash === speedUp && h.v.receipt.success === null && h.v.receipt.blockNumber === 99n && h.stored.revokeTxHash === speedUp,
+    h.e?.message);
+  // The permission's state as of the including block decides, as after a successful receipt (readAtInclusionBlock).
+  const pinnedReads = [];
+  const recordPinned = (node) => async (method, params) => {
+    if (method === 'eth_call') pinnedReads.push(params[1]);
+    return node(method, params);
+  };
+  const i = await run({ byHash: { blockNumber: '0x64' }, installed: false, wrap: recordPinned });
+  check('5b: with success unknown the permission is read as of the including block (eth_call at 0x64), as after a successful receipt',
+    i.v?.record.localStatus === 'revoked' && pinnedReads.length > 0 && pinnedReads.every((tag) => tag === '0x64'), JSON.stringify(pinnedReads));
+}
 
 // ---------------------------------------------------------------------------
 // 6. Dropped, and waiting

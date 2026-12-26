@@ -503,6 +503,55 @@ console.log('check-pending: where a nonce stands');
   st = await groupStatus(nodeReader(nullReceipt.transport), single);
   check('a null receipt for a transaction listed in a block still counts as included (success unknown)', st.state === 'mined' && st.block === 80n && st.success === null);
 
+  // Slice p33-15c: the fallback groupStatus uses, shared with the inheritance scan and the direct session revocation
+  // (pending.transactionInclusion). A reader that records which reads were made, each answer set per case.
+  {
+    const reader = (receipt, transaction) => {
+      const asked = [];
+      return {
+        asked,
+        async receipt() {
+          asked.push('receipt');
+          if (receipt instanceof Error) throw receipt;
+          return receipt;
+        },
+        async transaction() {
+          asked.push('transaction');
+          if (transaction instanceof Error) throw transaction;
+          return transaction;
+        },
+      };
+    };
+    const inc = (r) => pending.transactionInclusion(r, H(1)).then((v) => ({ v }), (e) => ({ e }));
+    const ok = reader({ blockNumber: 70n, success: true }, { blockNumber: 70n });
+    const a = await inc(ok);
+    check('p33-15c inclusion: a receipt decides it as it is (block, success) and the transaction lookup is not asked',
+      a.v?.blockNumber === 70n && a.v.success === true && ok.asked.join() === 'receipt');
+    const reverted = reader({ blockNumber: 71n, success: false }, null);
+    const b = await inc(reverted);
+    check('p33-15c inclusion: a reverted receipt stays reverted (success false, not unknown)', b.v?.blockNumber === 71n && b.v.success === false && reverted.asked.join() === 'receipt');
+    const listed = reader(null, { blockNumber: 80n });
+    const c = await inc(listed);
+    check('p33-15c inclusion: a null receipt and the transaction listed in block 80 → included in block 80, success unknown (null, not true)',
+      c.v?.blockNumber === 80n && c.v.success === null && listed.asked.join() === 'receipt,transaction');
+    const waiting = reader(null, { blockNumber: null });
+    const d = await inc(waiting);
+    check('p33-15c inclusion: a null receipt and the transaction listed without a block (waiting) → not included (null)', d.v === null && !('e' in d));
+    const unknownTx = reader(null, null);
+    const e = await inc(unknownTx);
+    check('p33-15c inclusion: a null receipt and a null lookup → not included (null)', e.v === null && !('e' in e));
+    const lookupFails = reader(null, new Error('lookup timed out'));
+    const f = await inc(lookupFails);
+    check('p33-15c inclusion: a lookup that fails is thrown, not taken as "not included"', f.e?.message === 'lookup timed out' && !('v' in f));
+    const receiptFails = reader(new Error('receipt timed out'), { blockNumber: 80n });
+    const g = await inc(receiptFails);
+    check('p33-15c inclusion: a receipt read that fails is thrown, and the lookup is not asked in its place',
+      g.e?.message === 'receipt timed out' && receiptFails.asked.join() === 'receipt');
+    const zero = reader(null, { blockNumber: 0n });
+    const z = await inc(zero);
+    check('p33-15c inclusion: block 0 is a block (not read as "no block")', z.v?.blockNumber === 0n && z.v.success === null);
+  }
+
   const used = fakeNode({ latestNonce: 6n });
   st = await groupStatus(nodeReader(used.transport), group);
   check('no receipt but the latest nonce is past it → "nonce-used"', st.state === 'nonce-used' && st.latestNonce === 6n);

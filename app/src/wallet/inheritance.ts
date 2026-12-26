@@ -22,6 +22,7 @@ import { eip155Caip2, isFeatureAllowed, isTestNetwork } from '../config/readines
 // stores holds no sentence.
 import { t } from '../i18n/index.ts';
 import type { AaClientBundle } from './aa.ts';
+import { nodeReader, transactionInclusion } from './pending-transactions.ts';
 import {
   addWatchedProposal,
   buildGuardianSet,
@@ -491,13 +492,27 @@ export async function resetTakeoverScanStates(store: RemovableKeyValueStore = As
   else await writeStoreItem(store, INHERITANCE_STORE_KEY, JSON.stringify({ version: STORE_VERSION, entries: {} }));
 }
 
-/** The block of the heir set's install transaction, when the record names one and the node returns its receipt. */
+/**
+ * The block of the heir set's install transaction, when the record names one
+ * and the node shows it in a block: from its receipt, or, when the node
+ * answers a null receipt for it, from eth_getTransactionByHash's block number
+ * (pending-transactions.ts transactionInclusion; slice p33-15c: a public
+ * Sepolia node answered null receipts for included transactions about
+ * 32,000 blocks old, and the start chosen here is stored for good). Only the
+ * block is taken, never the outcome: the record names a transaction only
+ * after its operation succeeded and the chain showed the heirs installed
+ * (recovery.ts finalizeGuardianOperation), and what this block decides is
+ * where the scan starts, not whether heirs are installed.
+ * Null when the record names no transaction, when neither read shows it in a
+ * block, or when a read fails; checkTakeoverAttempts then starts at the
+ * blocks just before the first check, as before.
+ */
 async function installBlockOf(node: JsonRpcTransport, entry: RecoveryRecordEntry | null): Promise<bigint | null> {
   const tx = entry?.metadata.guardians?.installTxHash ?? null;
   if (!tx) return null;
   try {
-    const receipt = (await node('eth_getTransactionReceipt', [tx])) as { blockNumber?: string } | null;
-    return receipt?.blockNumber ? BigInt(receipt.blockNumber) : null;
+    const included = await transactionInclusion(nodeReader(node), tx);
+    return included ? included.blockNumber : null;
   } catch {
     return null;
   }

@@ -79,6 +79,7 @@ import {
   groupForHash,
   nodeReader,
   nonceGroups,
+  transactionInclusion,
   type PendingRecord,
   type PendingUserOpRecord,
 } from './pending-transactions.ts';
@@ -2405,13 +2406,27 @@ export function pendingDirectRevocation(record: SessionRecord): { txHash: string
  * bundler path ends (readAtInclusionBlock with definiteSessionStatus). The
  * record becomes 'revoked' only when the transaction succeeded AND the
  * permission reads back as removed. Throws while nothing is included yet.
+ *
+ * Slice p33-15c: a node may answer a null receipt for a transaction it lists
+ * as included (a public Sepolia node did for transactions about 32,000
+ * blocks old, p33-21c), which this function read as "not included yet" for
+ * ever. Now a null receipt is followed by eth_getTransactionByHash
+ * (pending-transactions.ts transactionInclusion): a transaction listed with a
+ * block number is included with its success unknown (receipt.success null).
+ * The lookup alone never makes the record 'revoked', since a reverted
+ * revocation is included too: the permission's state read back decides,
+ * exactly as after a successful receipt (as of that block, or at the latest
+ * block when that one cannot be read in time). When it still reads as
+ * installed, the record is left as it is (as after a reverted receipt).
+ * A transaction the node does not know, or lists without a block, is not
+ * included yet; a read that fails throws, as before.
  */
 export async function finalizeSessionDirectRevoke(
   node: JsonRpcTransport,
   record: SessionRecord,
   store: KeyValueStore,
   options: { timeoutMs?: number; pollMs?: number; pendingRecords?: readonly PendingRecord[] } = {},
-): Promise<{ record: SessionRecord; receipt: { txHash: string; success: boolean; blockNumber: bigint }; status: SessionChainStatus }> {
+): Promise<{ record: SessionRecord; receipt: { txHash: string; success: boolean | null; blockNumber: bigint }; status: SessionChainStatus }> {
   if (!record.revokeTxHash) throw new Error('This session has no revoking transaction to wait for.');
   const hashes = [record.revokeTxHash.toLowerCase()];
   const group = groupForHash(nonceGroups(options.pendingRecords ?? [], record.chain, record.owner), record.revokeTxHash);
@@ -2421,21 +2436,34 @@ export async function finalizeSessionDirectRevoke(
   }
   const deadline = Date.now() + (options.timeoutMs ?? 120_000);
   const pollMs = options.pollMs ?? 3_000;
+  // The receipt is read as before (a block number given as a string counts; status 0x1 is success); a null one is
+  // followed by the transaction lookup.
+  const reader = {
+    async receipt(hash: string) {
+      const raw = (await node('eth_getTransactionReceipt', [hash])) as Record<string, unknown> | null;
+      return raw && typeof raw === 'object' && typeof raw.blockNumber === 'string'
+        ? { blockNumber: BigInt(raw.blockNumber), success: raw.status === '0x1' }
+        : null;
+    },
+    transaction: nodeReader(node).transaction,
+  };
   for (;;) {
     for (const hash of hashes) {
-      const raw = (await node('eth_getTransactionReceipt', [hash])) as Record<string, unknown> | null;
-      if (raw && typeof raw === 'object' && typeof raw.blockNumber === 'string') {
-        const success = raw.status === '0x1';
-        const status = success
-          ? await readAtInclusionBlock(node, raw, (n) => definiteSessionStatus(n, record), {
-              ...(options.pollMs !== undefined ? { pollMs: options.pollMs } : {}),
-            }).catch(() => readSessionStatus(node, record))
-          : await readSessionStatus(node, record);
+      const included = await transactionInclusion(reader, hash);
+      if (included) {
+        const { success } = included;
+        // Success or unknown: read back as of the including block. Reverted: read at 'latest', as before.
+        const status =
+          success !== false
+            ? await readAtInclusionBlock(node, { blockNumber: `0x${included.blockNumber.toString(16)}` }, (n) => definiteSessionStatus(n, record), {
+                ...(options.pollMs !== undefined ? { pollMs: options.pollMs } : {}),
+              }).catch(() => readSessionStatus(node, record))
+            : await readSessionStatus(node, record);
         const next =
-          success && status.kind === 'revoked'
+          success !== false && status.kind === 'revoked'
             ? await updateRecord(record, { localStatus: 'revoked', revokeTxHash: hash }, store)
             : record;
-        return { record: next, receipt: { txHash: hash, success, blockNumber: BigInt(raw.blockNumber) }, status };
+        return { record: next, receipt: { txHash: hash, success, blockNumber: included.blockNumber }, status };
       }
     }
     if (Date.now() >= deadline) throw new Error('The revoking transaction is not included yet.');

@@ -539,6 +539,81 @@ console.log('check-inheritance: install (owner-signed), record role "heirs"');
   await freshRecord(store2);
   const noInstall = await checkTakeoverAttempts({ node, chain: M, chainId: CHAIN_ID, account: ACCOUNT, threshold: 1, store: store2, now });
   check('without an install transaction: starts 60 blocks before the head and says so', !noInstall.startsAtInstall && noInstall.startBlock === node.head - 59n && /the first check; earlier blocks were not scanned/.test(takeoverCoverageText(noInstall)));
+
+  // Slice p33-15c: the first check long after the install, on a node that answers a null receipt for the install
+  // transaction while still listing it with its block (a public Sepolia node did so for transactions about 32,000
+  // blocks old, p33-21c). The head is 1,000 blocks past the install, so a start at the head minus one window
+  // (60 blocks) would never reach the approval in block INSTALL_BLOCK + 10, and that start is stored for good.
+  {
+    const FAR_HEAD = INSTALL_BLOCK + 1000n;
+    const hex = (n) => '0x' + n.toString(16);
+    const scanNode = ({ receipt, byHash }) => {
+      const asked = [];
+      const transport = async (method, params) => {
+        if (method === 'eth_blockNumber') return hex(FAR_HEAD);
+        if (method === 'eth_getBlockByNumber' && params[0] !== 'latest') {
+          const n = BigInt(params[0]);
+          if (n > node.head && n <= FAR_HEAD) return { number: params[0], transactions: [] };
+        }
+        if (method === 'eth_getTransactionReceipt' || method === 'eth_getTransactionByHash') {
+          asked.push(method === 'eth_getTransactionReceipt' ? 'receipt' : 'byHash');
+          const answer = method === 'eth_getTransactionReceipt' ? receipt : byHash;
+          if (answer instanceof Error) throw answer;
+          return same(params[0], INSTALL_TX) ? answer : null;
+        }
+        return node(method, params);
+      };
+      transport.asked = asked;
+      return transport;
+    };
+    // The installed heirs' record (with its install transaction), without any scan state yet.
+    const recordOnly = () => {
+      const s = memoryStore();
+      for (const [k, v] of store._map) if (k !== INHERITANCE_STORE_KEY) s._map.set(k, v);
+      return s;
+    };
+    const firstCheck = async (answers) => {
+      const s = recordOnly();
+      const n = scanNode(answers);
+      const result = await checkTakeoverAttempts({ node: n, chain: M, chainId: CHAIN_ID, account: ACCOUNT, threshold: 1, store: s, now });
+      return { result, stored: await getTakeoverScanState(M, ACCOUNT, s), asked: n.asked, store: s, node: n };
+    };
+    const foundApproval = (r) => r.newlyFound.some((a) => a.proposalHash === request.callDataAndNonceHash.toLowerCase());
+    const fromInstall = (c) =>
+      c.result.startsAtInstall && c.result.startBlock === INSTALL_BLOCK && c.result.scannedFrom === INSTALL_BLOCK && foundApproval(c.result) &&
+      c.stored.startBlock === INSTALL_BLOCK.toString() && c.stored.startsAtInstall === true &&
+      takeoverCoverageText(c.result).startsWith(`Scanning from block ${INSTALL_BLOCK} (when the heirs were installed).`);
+    const fromHead = (c) =>
+      !c.result.startsAtInstall && c.result.startBlock === FAR_HEAD - 59n && !foundApproval(c.result) &&
+      c.stored.startBlock === (FAR_HEAD - 59n).toString() && c.stored.startsAtInstall === false &&
+      takeoverCoverageText(c.result).startsWith(`Scanning from block ${FAR_HEAD - 59n} (the first check; earlier blocks were not scanned).`);
+    const receiptOk = { status: '0x1', blockNumber: hex(INSTALL_BLOCK) };
+
+    const a = await firstCheck({ receipt: receiptOk, byHash: new Error('fake: not to be asked') });
+    check('p33-15c scan: the install receipt present → starts at its block, finds the approval, stored as from the install; the lookup is not asked (as before)',
+      fromInstall(a) && a.asked.join() === 'receipt', JSON.stringify(a.asked));
+    const b = await firstCheck({ receipt: { status: '0x0', blockNumber: hex(INSTALL_BLOCK) }, byHash: null });
+    check('p33-15c scan: a receipt with status 0 still gives the start block, as before (the outcome is not what decides the start)',
+      fromInstall(b) && b.asked.join() === 'receipt');
+    const c = await firstCheck({ receipt: null, byHash: { hash: INSTALL_TX, blockNumber: hex(INSTALL_BLOCK) } });
+    check('p33-15c scan: a NULL receipt but the transaction listed in the install block → starts at the install block, finds the approval made after it, and stores that start',
+      fromInstall(c) && c.asked.join() === 'receipt,byHash', `${c.result.startBlock} ${c.result.startsAtInstall} ${JSON.stringify(c.asked)}`);
+    const c2 = await checkTakeoverAttempts({ node: c.node, chain: M, chainId: CHAIN_ID, account: ACCOUNT, threshold: 1, store: c.store, now: now + 60_000 });
+    check('p33-15c scan: …the next check continues from the install block\'s window (the stored start was the install block, not the head)',
+      c2.scannedFrom === INSTALL_BLOCK + 60n && c2.startsAtInstall && c2.startBlock === INSTALL_BLOCK);
+    const d = await firstCheck({ receipt: null, byHash: { hash: INSTALL_TX, blockNumber: null } });
+    check('p33-15c scan: a null receipt and the transaction listed WITHOUT a block → the existing fallback: the blocks just before the first check, said so',
+      fromHead(d));
+    const e = await firstCheck({ receipt: null, byHash: null });
+    check('p33-15c scan: a null receipt and a null lookup → the existing fallback', fromHead(e));
+    const f = await firstCheck({ receipt: null, byHash: new Error('fake: lookup timed out') });
+    check('p33-15c scan: a null receipt and a lookup that FAILS → the existing fallback, as for any failed read', fromHead(f));
+    check('p33-15c scan: …in each of those three the transaction lookup WAS asked after the null receipt (the fallback ran and found no block)',
+      [d, e, f].every((x) => x.asked.join() === 'receipt,byHash'));
+    const g = await firstCheck({ receipt: new Error('fake: receipt timed out'), byHash: { hash: INSTALL_TX, blockNumber: hex(INSTALL_BLOCK) } });
+    check('p33-15c scan: a receipt read that FAILS → the existing fallback, and the lookup is not asked in its place (a failed read is not a null one)',
+      fromHead(g) && g.asked.join() === 'receipt', JSON.stringify(g.asked));
+  }
   // A shared request (the heir told the owner) is watched too: the hidden approval becomes visible.
   const { addWatchedProposal } = await import('../src/wallet/recovery.ts');
   await addWatchedProposal(M, ACCOUNT, hiddenRequest.callDataAndNonceHash, store, now);

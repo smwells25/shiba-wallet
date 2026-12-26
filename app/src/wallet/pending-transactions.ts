@@ -1569,6 +1569,31 @@ export function resolvedOriginalFor(group: NonceGroup, mined: PendingTxRecord, o
 }
 
 /**
+ * Whether one endpoint shows a transaction as included, and with what
+ * outcome. The receipt decides it when the endpoint returns one. Some
+ * endpoints answer a null receipt for a transaction they list as included
+ * (the phase 18 finding: one backend of the Sepolia default endpoint does;
+ * phase 33 slice p33-21c saw a public Sepolia node do it for transactions
+ * about 32,000 blocks old), so when the receipt is null, a transaction that
+ * eth_getTransactionByHash lists with a block number counts as included too,
+ * its success then unknown (null). Null when neither read shows it in a
+ * block: the endpoint does not know it, or lists it as still waiting. A read
+ * that fails throws, so a caller can tell "the endpoint does not know" from
+ * "the endpoint did not answer". A caller that needs the outcome must decide
+ * a null success from the chain's state, never from this lookup alone: a
+ * reverted transaction is included too.
+ */
+export async function transactionInclusion(
+  reader: Pick<ChainReader, 'receipt' | 'transaction'>,
+  hash: string,
+): Promise<{ blockNumber: bigint; success: boolean | null } | null> {
+  const receipt = await reader.receipt(hash);
+  if (receipt) return receipt;
+  const listed = await reader.transaction(hash);
+  return listed && listed.blockNumber !== null ? { blockNumber: listed.blockNumber, success: null } : null;
+}
+
+/**
  * Where one nonce stands: a receipt for any of its broadcasts decides it
  * ('mined', with the outcome from minedOutcome); without one, a 'latest'
  * nonce above it means the nonce was used by something this wallet has no
@@ -1579,12 +1604,8 @@ export async function groupStatus(reader: ChainReader, group: NonceGroup): Promi
     // A receipt decides it. Some endpoints answer a null receipt for a
     // transaction they list as included (the phase 18 finding: one backend
     // of the Sepolia default endpoint does), so a transaction with a block
-    // number counts as included too, its success then unknown.
-    let receipt: { blockNumber: bigint; success: boolean | null } | null = await reader.receipt(tx.hash);
-    if (!receipt) {
-      const listed = await reader.transaction(tx.hash);
-      if (listed && listed.blockNumber !== null) receipt = { blockNumber: listed.blockNumber, success: null };
-    }
+    // number counts as included too, its success then unknown (transactionInclusion).
+    const receipt = await transactionInclusion(reader, tx.hash);
     if (receipt) {
       const outcome = minedOutcome(group, tx);
       return { state: 'mined', hash: tx.hash, block: receipt.blockNumber, success: receipt.success, outcome, action: tx.action };
