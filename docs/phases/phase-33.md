@@ -1161,3 +1161,126 @@ is on, and for these two transactions they do not.
 **Still open of item 21:** the rule of p31-10 against a real node's
 error answer; the demonstration's settlement submitter and a node's
 "not known".
+
+### p33-13c (2026-12-26): the USDC-fee quote asks its fee floor and its gas estimates of the bundler that judges the submission (item 13; offline)
+
+Commit 8f8418c. Built by one Opus agent in an isolated worktree
+(wt-p33-13c at fc42f54) and verified by the CTO in another
+(wt-v33-13c at 879f689), with one check added by the CTO. 5 files,
+820 insertions, 3 deletions. No engine change, no string change.
+
+**The fault** is what the probe measured (entry p33-13c-probe): behind
+a ZeroDev project RPC the fee floor and the gas estimate of a "Pay the
+network fee in USDC" operation came from one bundler, and its
+submission was judged by another, Pimlico's, with a fee floor about
+forty times higher at the time and a higher requirement for
+preVerificationGas. The repair of p33-13b could price the next quote
+over a stated fee minimum, but nothing could repair the estimate.
+
+**The decision** (the CTO's): ask the quote-side questions of the
+bundler that judges. ZeroDev documents a ?provider= parameter on its
+project RPC, and the probe showed that the address with
+provider=PIMLICO answers with the judging bundler's figures. The
+alternatives were weighed and not taken: remembering each stated
+requirement from a refusal (generic, but it costs the user two or
+three refused approvals at every send); a larger fixed padding of
+preVerificationGas (it is charged in full, and the fee floor would
+still be wrong); leaving it to the user to add the parameter to the
+bundler address in Settings (every operation would then take that
+route, and a user cannot be expected to know).
+
+**The change.**
+
+- A new module, app/src/wallet/zerodev-provider-route.ts, with one
+  pure function that derives the provider route from the configured
+  bundler address, only when the address is printable ASCII without a
+  backslash or a fragment, begins with https://rpc.zerodev.app (scheme
+  and host in any letter case; a host that only contains the name,
+  another scheme, user-info or an explicit port derive nothing), has a
+  path that begins with /api/v3/, and names no provider parameter
+  already (in any letter case, also percent-encoded). The result is
+  the configured text with provider=PIMLICO added.
+- createAaClient calls it once and keeps the result only as a
+  transport on the bundle (erc7677QuoteBundler), made on its first
+  request; the derived address, which holds the same key as the
+  configured one, is never kept as text. The key of the stated-fee
+  memory of p33-13b is still the hash of the configured address.
+- For the ERC-7677 USDC-fee route only: the fee floor the quote is
+  priced over (erc7677Facts) and every gas estimate (the quote's in
+  erc7677Price; the one before the device prompt and the one at send
+  time, through erc7677TokenGasClient, whose bundler transport sends
+  eth_estimateUserOperationGas to the route and every other method to
+  the configured address). The paymaster's stub and final data, the
+  submission and every lookup stay on the configured address, on
+  purpose: operations of this route submitted there have been found by
+  the app's lookups before, and whether one submitted through the
+  route would be is not known.
+- A route that gives no floor (an error, no usable answer) falls back
+  to the configured address's floor, which gives the quote of before.
+  A failed estimate on the route is reported as estimate failures
+  always were and is not retried on the configured address: an
+  estimate error can be a real revert, and the other bundler's answer
+  is the one that led to the refusals.
+- Every other address, an address that names a provider, and every
+  other kind of operation (self-paid, sponsored, Circle's USDC fee,
+  session keys, passkeys, guardians, cold signing) behave as before.
+
+Nothing is signed that a Review did not show: signedFeeGuard, the
+final-terms check of the ERC-7677 transport, "the approval equals the
+maximum shown", the one-base-unit floor of p33-13 and the learning of
+p33-13b are unchanged.
+
+**Verification.** The whole offline runner in the CTO's worktree with
+the agent's patch applied: engine 1,566; app 14,055 across 74 suites
+(check-token-gas from 320 to 357, check-aa from 542 to 552); repo
+suites 2,276 across 15; all green, lint, type check and bundle
+included. The agent reports that with its source change reverted and
+its checks kept, 32 checks of check-token-gas and 6 of check-aa fail,
+among them "THE FIRST APPROVAL GOES THROUGH", which then gets the
+first refusal of pass p33-1b word for word. The CTO read every changed
+source line. Thirteen mutations by the CTO: twelve caught (the path
+rule loosened; a space accepted; the parameter appended without a
+separator; the special case for an address ending in "?" or "&"
+removed; the submission sent to the route; the route's floor asked of
+the configured address; a new transport for every request; the route
+derived from the node address; a route field on every bundle; the
+quote's floor and the quote's estimate taken from the configured
+address again; an existing provider parameter found only when first).
+ONE WAS MISSED: sending everything but the submission to the route,
+lookups included. The app makes no lookup through that client today,
+so nothing in the scenario could tell the difference. The CTO added
+one check (a lookup made through the routed client itself goes to the
+configured address and the route is asked nothing), saw the mutation
+caught by it, and ran check-token-gas (358) and the lint again; the
+whole runner was not repeated after that one check was added, so the
+app count at the commit is 14,056 by addition. The agent reports
+twenty-eight mutations of its own, all caught, two of them only after
+it strengthened its checks. The final patch id is dc1c71b1063a in the
+CTO's worktree and in the main index (the agent's patch alone:
+d7176d7423a6).
+
+**Known limits.**
+
+- THE ROUTING IS AN OBSERVATION, NOT DOCUMENTED BEHAVIOUR: five
+  refusals out of five in Pimlico's wording, on one day. If the
+  configured address stops sending these submissions to Pimlico's
+  bundler, the quote is priced and estimated for a bundler that does
+  not judge it, and the refusals of p33-1b can come back (with the
+  learning of p33-13b for the fee).
+- The slice asks the stub of the configured address and the estimate
+  of the route for one operation. The probe asked both of each route
+  and got the same stub from both, but that mix has not been measured.
+- The checks before the prompt and at send time that compare the
+  quote's fees with the bundler's floor still read the configured
+  address's floor, so a rise of the judging bundler's floor between
+  Review and send is found only by its refusal.
+- The existing headroom of 100 per cent over a floor applies to the
+  priority fee too; on this route that is the price actually charged
+  and not only a limit (about 46,200,000 wei per gas at the measured
+  floor). To be looked at before any main network.
+- A refusal that states a required preVerificationGas is still not
+  learnt from, and the sentence "its minimum fee rose after you
+  reviewed it" can still be untrue when a refusal follows a quote that
+  was below the floor from the start.
+- NOT RUN against the real bundler and not seen on a device at the
+  time of this entry (pass p33-1c).

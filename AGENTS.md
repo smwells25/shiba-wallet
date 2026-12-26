@@ -751,7 +751,12 @@ Done so far (full entries in docs/phases/phase-33.md):
   BUNDLER ADDRESS THE PRICES AND THE ESTIMATE COME FROM ONE BUNDLER
   AND THE SUBMISSION IS JUDGED BY ANOTHER (Pimlico's; its own estimate,
   107,845, would have met its requirement). The routing rule is not
-  documented; observed only. Slice p33-13c is being built on it.
+  documented; observed only.
+- p33-13c (8f8418c): FOR THE USDC-FEE ROUTE ON A ZeroDev BUNDLER
+  ADDRESS, THE QUOTE'S FEE FLOOR AND GAS ESTIMATES ARE ASKED OF THE
+  SAME ADDRESS WITH provider=PIMLICO (derived in one place, kept as a
+  transport only); stubs, submission and lookups stay put; every other
+  address and operation as before. App 14,056 across 74. Offline only.
 - p33-21a (162ce9d): THE EIP-7702 SET-CODE AND GUARDIAN approveWithSig
   TRANSACTIONS FOLLOW THE BROADCAST RULES OF p31-10 (unknown outcome,
   "not sent" only without evidence, no second hand-over), without a
