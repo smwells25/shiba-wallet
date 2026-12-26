@@ -2895,3 +2895,14 @@ is still the known 136 px short.
 THROWAWAY WALLET HOLDS NO TEST USDC NOW (a further run needs a top-up).
 Expo Go in front on the real wallet's Home, Account 1, Ethereum
 Sepolia, no WalletConnect connection in either app.
+
+### The fifteenth push, of three commits (2026-12-26)
+
+7e36fab, ec3b7eb and 248895e (the records of the fourteenth push and
+of the passes p33-25e and p33-22d) were pushed, after the whole offline
+runner with the bundle in the main checkout on 248895e (engine 1,566;
+app 14,336 across 75 suites; repo suites 2,632 across 16; all green),
+the secret scan of the three trees (clean) and the CTO's search of the
+148 added lines and of the commit messages with nine patterns, whose
+one match is the settlement transaction's hash of p33-22d. CI completed
+with success for 248895e. This record is local until the next push.
