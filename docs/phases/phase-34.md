@@ -1390,3 +1390,160 @@ heavy, the engine moderate. It comes from growth without a cleanup, not
 from carelessness: the same census found no `any`, no static import
 cycle, one funnel for every broadcast and no skipped engine test. The
 proposal for phase 35 gives the findings and the order of work.
+
+### The Chairperson's answers of 2026-12-26 (second message), and what followed
+
+The Chairperson answered the proposal for phase 35 the same day. The
+five numbered answers and the last paragraph concern phase 35 and are
+recorded in docs/phases/phase-35.md, "The opening". Point 5 and the
+middle paragraph concern this phase. Point 5, word for word: "always
+try to recover testnet coins unless there is a good reason not to (tx
+fees too high would eat up recovered funds, UTXO dust, etc)". The middle
+paragraph, word for word except for its first sentence, which is
+described in brackets: "[A sentence here says that one finding on
+third-party code stays private for now; its words are kept in the
+private findings file.] you are approved to push phase 34. Doge may
+download any solidity compiler required, there may be other pragma
+you'll need in the future." ("Doge" is the name the Chairperson uses
+for the CTO.)
+
+**The CTO's reading.**
+
+1. The finding stays private, and the push of phase 34 is approved.
+   The two together mean that the finding must not be in what is
+   pushed, so the unpushed commits were rebuilt without it first (see
+   "The commits rebuilt" below). This answers entry A2 of the sheet of
+   open questions. Pushing as the commits stood could not have been
+   undone, which is why the CTO took the reading that publishes less.
+2. The compiler: read as approval of the whole question put with pass
+   p34-4, that is the Solidity compiler 0.8.23 from the Solidity
+   project's own list and the source files of the framework and of its
+   three pinned submodules from public GitHub, into an isolated
+   scratch folder, with nothing installed and nothing run but the
+   compiler. A later need for another compiler version is covered by
+   the same words; each download is still recorded with its hashes.
+3. The test coins: a standing rule from now on (AGENTS.md, "Standing
+   rules"), applied at once to the prototype's two throwaway accounts.
+   The CTO also reads it as approval to delete their two key files once
+   the coins are back, which had been asked.
+
+**The test coins returned, and the two key files deleted.** With a
+small program kept outside the repository (it reads one key file, works
+on Ethereum Sepolia only, sends only to the dev EOA, and re-reads every
+receipt on the second node), run once per key file as rule 3 of the
+secrets rules requires, first without sending:
+
+| What | Transaction | Block | Result |
+|---|---|---|---|
+| The owner's 0.30 test USDC to the dev EOA | 0x4d6ffed8…3243 | 12419335 | included, 43,088 gas; the dev EOA's token balance rose by 0.30 in that block |
+| The owner's test ETH, less the fee, to the dev EOA | 0x17edc658…c0ed | 12419336 | included; 0.002112 test ETH sent |
+| The agent's test ETH, less the fee, to the dev EOA | 0x601d947f…9aa9 | 12419337 | included; 0.002797 test ETH sent |
+
+The second node agreed on each receipt. Read by the CTO afterwards on
+both nodes at block 12419337: the dev EOA holds 23.122598 test USDC and
+0.031107 test ETH, which is exactly its earlier balance plus the three
+amounts. Each throwaway account keeps less than 0.000001 test ETH (the
+margin left for the fee), which a further transaction would cost more
+to move than it is worth. The three mandate accounts were already
+empty. The two key files were then deleted from the secrets folder; no
+key was opened, printed or copied at any point. The accounts can no
+longer sign, and the mandate accounts they owned have no executor
+installed.
+
+**A build of our own of the five contracts (p34-4b; no code).** Pass
+p34-4 matched the five deployed contracts of the mandate to published
+source by the framework's own deployment records, Sourcify's metadata
+and every source hash, and left "a compilation of our own" open. An
+agent (Opus) made it on 2026-12-26:
+
+- Fetched, with no credentials and no project detail in any request:
+  the compiler `soljson-v0.8.23+commit.f704f362.js` from
+  binaries.soliditylang.org (8,656,105 bytes; its sha256 and keccak256
+  equal the values in both of the project's published lists, and the
+  two lists are byte for byte the copies pass p34-4 kept), and 34
+  source files from raw.githubusercontent.com at full commit hashes
+  (MetaMask/delegation-framework `2125bb63`, OpenZeppelin's contracts
+  `105fa4e1`, erc7579-implementation `16138d1a`, account-abstraction
+  `7af70c89`; the pins are those of the framework's own `lib/` folder
+  at that commit). Before compiling, the keccak256 of every file was
+  checked against the metadata of every contract that names it (64
+  pairs, no mismatch).
+- Compiled with the settings of each contract's metadata, with the
+  network cut off twice over (a macOS sandbox profile that denies all
+  network access, and the repository's offline guard), both shown to
+  be in force. Nothing was installed, no dependency added, and no
+  script, package manager or build tool of the fetched material was
+  run.
+- THE RESULT: for the four enforcers, the creation code and the
+  runtime code are byte for byte the deployed code on Ethereum Sepolia
+  (block 12419361) and on Ethereum mainnet (block 26717642), two
+  public nodes agreeing on each network. For the DelegationManager the
+  creation code is identical and the runtime differs only inside the
+  seven immutable ranges the compiler itself reports; each of the
+  seven values was decoded on both networks and equals what it must be
+  (the contract's own address, the chain id, the EIP-712 domain
+  separator recomputed independently, the hashed name and version, the
+  two short strings). The metadata our compiler emitted is byte for
+  byte the metadata the deployed code commits to, for all five.
+- What this changes: the sentence of p34-4 that "this source with
+  these settings compiles to this bytecode" was Sourcify's claim; it
+  is now verified by a compilation of our own. The deployed
+  DelegationManager and the four enforcers are the published source at
+  commit 2125bb6 with the three pinned submodules.
+- Limits, stated by the agent and kept: the compiler's two published
+  hashes come from the same host as the compiler, so they show that
+  the file is the one the Solidity project lists, not that the list is
+  honest; a negative control (one contract compiled again with the
+  optimizer's run count changed by one, and again with one newline
+  added to its source) gave code that differs from the deployed code
+  only in the metadata hash at its end, so for a small contract the
+  match rests on that hash, which is what binds the code to the exact
+  sources and settings.
+  The CTO read the report and its comparison output and did not repeat
+  the build. The evidence is in the git-ignored .local/p34/p34-4-build/.
+
+**The commits rebuilt before the push.** The fourteen commits of this
+phase that were on main and not pushed (after 651b923) were rebuilt on
+2026-12-26 so that the finding named in reading 1 is in none of them,
+neither in a file nor in a commit message. Two commits needed no change
+and keep their hashes (c82be50, 8e7f055); twelve were rewritten, with
+their dates and authorship kept. EVERY COMMIT HASH OF PHASE 34 IN THIS
+FILE AND IN AGENTS.md IS THE REWRITTEN ONE. The earlier hashes were
+never pushed; a map from them, and the earlier commits themselves, are
+kept outside the repository.
+
+- What was removed: one step of the prototype's story and its trial in
+  the dry run; a small mechanism in the live program that only that
+  step used; the checks of the step; and the passages that described
+  the finding, in the prototype's README and comments, in
+  docs/AGENT_MANDATE.md (section 9), in row F-118 of the findings
+  register (now a pointer to the private findings file) and in the
+  entries above. Totals that had included the step were replaced by
+  totals of the steps that are published, and say so where they stand.
+  The published story therefore has thirty steps where the run had
+  thirty-one, and the published suite has five checks fewer than the
+  counts the entries above record for it (250, 268 and 531 where they
+  say 253, 273 and 536).
+- What this means for a reader: the published programs are not byte
+  for byte the programs that ran on 2026-12-26; every run recorded
+  above was made with the unpublished version. Nothing else was
+  changed, and every other step, trial, figure and finding stands as
+  recorded.
+- How it was checked. By the agent that rebuilt the commits (Opus): a
+  search of every rewritten commit's whole tree and message for the
+  finding's words and figures, and for every sum or difference of the
+  published figures that would give one of them back; the secret scan
+  of every rewritten commit's whole tree (clean, all twelve); the
+  prototype's suite at every commit that holds it (0 failed); the
+  whole offline runner at the new tip 5421b0e (ALL GREEN: engine 1,566;
+  app 14,364 across 75 suites; repository suites 3,466 across 19); and
+  that the new tip differs from the old one in eleven files, all of
+  them the prototype's or the documents named above. By the CTO: the
+  first rebuilt version was sent back, because a total still allowed
+  the omitted figure to be found by subtraction; on the second, the
+  CTO's own search of every commit's tree and message, a reading of
+  every line the rebuild added, and a check of ancestry, authorship
+  and the closing line of every message. The private findings file
+  holds the finding and everything removed, word for word.
+- F-118 stays in the findings register as an open row that points to
+  the private file; its rating is unchanged.

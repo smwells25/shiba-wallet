@@ -1,7 +1,10 @@
-# Phase 35 (proposed): a cleanup of the technical debt, with a review of the user experience
+# Phase 35: a cleanup of the technical debt, with a review of the user experience
 
-This file is a PROPOSAL. Phase 35 is not open. The CTO wrote it on
-2026-12-26 after the Chairperson's message of that day, word for word:
+PHASE 35 IS OPEN since 2026-12-26 ("The opening", after the plan, gives
+the Chairperson's answers and what they change in the plan; the entries
+follow it). The sections up to the opening are the proposal as the CTO
+wrote it on 2026-12-26, before the phase was open, after the
+Chairperson's message of that day, word for word:
 
 "when we get to phase 35 I think we might want to consider doing some
 cleanup... what do you think? I don't recall us ever doing any cleanup
@@ -18,7 +21,8 @@ of work so plan the order of operations accordingly."
 
 The CTO's reading of the message is recorded in docs/phases/phase-34.md
 ("The Chairperson's message of 2026-12-26 on cleaning up"). One part of
-it is not certain and is question 1 at the end of this file.
+it was not certain and is question 1 of the proposal; the opening
+answers it.
 
 ## Is the debt significant?
 
@@ -300,3 +304,167 @@ is on hold.
    as soon as the phase opens, with only the proposed changes to the
    user experience coming to the Chairperson first (the CTO's
    recommendation)?
+
+
+## The opening (2026-12-26)
+
+The Chairperson answered the plan's questions and three older ones the
+same day, word for word except for one sentence, which is described in
+brackets:
+
+"1. yeah let's reduce scope of phase 35 to cleanup
+2. keep through cleanup
+3. let's build the layer later as new work and note such in the
+documentation, also evaluate whether we should implement that now since
+we're doing tech debt review
+4. absolutely, you don't necessarily need to come to be regarding UX
+changes... if it is very significant please ask for review but most of
+the time I will defer to the Expert UXD Shibas.
+5. always try to recover testnet coins unless there is a good reason not
+to (tx fees too high would eat up recovered funds, UTXO dust, etc)
+
+[A sentence here says that one finding on third-party code stays
+private for now; its words are kept in the private findings file.] you
+are approved to push phase 34. Doge may download any solidity compiler
+required, there may be other pragma you'll need in the future.
+
+please open and begin phase 35. when complete begin preparing phase 36
+as new iteration to follow 35 or whether new functionality can be added.
+if new iteration then you're approved to begin phase 36 too!"
+
+("Doge" is the name the Chairperson uses for the CTO.) PHASE 35 IS OPEN
+since 2026-12-26. The CTO's reading of each answer, and what it changes
+in the plan above:
+
+1. Phase 35 is the cleanup alone. New work waits for the phase after
+   the cleanup is done.
+2. The demonstration and the prototypes stay through the cleanup. The
+   cleanup may still touch them where a shared piece changes under
+   them, and must keep their suites green.
+3. The adapter layer of decision D3 is built later, as new work, and
+   the documentation says so (stage 1, item 5 corrects
+   docs/ARCHITECTURE.md accordingly). The Chairperson also asked for an
+   evaluation of building it now, during the cleanup; the architect's
+   first report gives it, and the CTO puts the result to the
+   Chairperson only if it argues for building now.
+4. Structural repairs that change nothing a user sees start at once.
+   CHANGES TO THE USER EXPERIENCE NO LONGER WAIT FOR THE CHAIRPERSON:
+   the team's proposals are made as the reviewers recommend, and only a
+   very significant one comes to the Chairperson first. The CTO's
+   working meaning of "very significant", given to the reviewers: a
+   change to a flow that moves funds or handles keys, the removal or
+   renaming of something users rely on, a change of the product's look
+   as a whole, or anything that contradicts a recorded decision of the
+   Chairperson. Stage 4 of the plan is changed accordingly, and
+   question 4 is answered more widely than it was asked.
+5. A standing rule from now on, for every phase: when a throwaway test
+   account's work is over, its test coins are sent back before its key
+   is deleted, unless the fee would eat the amount or what is left is
+   dust. Applied the same day to the mandate prototype's two throwaway
+   accounts (docs/phases/phase-34.md, "The Chairperson's answers of
+   2026-12-26 (second message), and what followed").
+
+The remaining sentences concern phase 34 and are recorded there. The
+last one is read as: when phase 35 is complete, the CTO prepares phase
+36; if the cleanup needs a further iteration, phase 36 is that iteration
+and may begin without a further word; if the cleanup is done, phase 36
+would be new functionality, and that plan is put to the Chairperson
+before it begins.
+
+**How the phase began.** On 2026-12-26 the CTO started stage 2 and the
+checking half of stage 1 together, since neither changes the
+repository: four reviewing agents (the flows, on the Android emulator;
+the words; the look; access) and the architect on the first part of its
+work (the evaluation of the adapter layer, the census's main findings
+checked in the code, and a first design for checks that survive a
+change of structure). All run on Opus. Their reports go to the
+git-ignored .local/p35/. The entries below record what follows.
+
+## Entries
+
+### p35-0 (2026-12-26): the architect's first report, and the reviews of the words, the look and access (no code)
+
+**The adapter layer of decision D3: the evaluation the Chairperson
+asked for.** The architect read the code and the document side by side.
+What exists: a key provider per chain family in core, registered by
+CAIP-2 id; one engine package per family with its own interface; narrow
+shared interfaces that are implemented and used (history, prices,
+bridges, swap quotes, NFT ownership, token discovery); EVM networks as
+data. What docs/ARCHITECTURE.md describes and the code does not have: a
+single `ChainAdapter` interface with capabilities that every chain
+implements (in the code a five-method stub that nothing uses). The
+recommendation, which the CTO takes: DO NOT BUILD THE LAYER DURING THE
+CLEANUP. Building it now makes no repair of the cleanup cheaper and
+makes two dearer (the transports' typed errors and the split of Send);
+it is a new contract, not a cleanup; it cannot be done safely before
+the checks are made ready; and its benefit lies in adding a chain
+family, which no current plan does. Instead: the documents are
+corrected to what exists and name the layer as planned new work, the
+unused type is removed, and three rules are followed in the repairs
+the phase makes anyway, so that the later layer costs less (the
+transports of all three families throw one typed error; the reader for
+"was this transaction included?" returns a result that does not depend
+on the family; Send's choices by family are gathered in one module).
+This agrees with the Chairperson's "later", so nothing is put back to
+the Chairperson.
+
+**The census's main findings, checked in the code by the architect.**
+Confirmed, several of them wider than the census had them: five
+places that each decide alone what a missing receipt means; the
+account list overwritten at launch after an unknown version of its
+store (inferred from the code, not run); the guardian recovery's
+submission outside the lane guard; of thirty source-text checks
+sampled, twenty-one would fail wrongly under a harmless restructuring
+and six could pass wrongly when the forbidden code moves to another
+file; a deadline that none of the four callers of the settlement read
+passes on; the offline guard's partial cover of the secrets folder;
+the two unnamed switches of the dApp approval sheet; the engine's
+transport dropping the node's error code and data; a hand-written
+base64 beside the audited library. The architect ran nothing; every
+statement is from reading.
+
+**The first design for checks that survive a restructuring,** and the
+first three builder slices that follow from it: one shared harness for
+the suites; a helper that answers questions about the source by its
+structure (functions, calls followed across files, JSX elements and
+their attributes) with the switch labels as its first user; and the
+seventeen "this text never mentions X" safety checks of six suites
+rewritten to follow calls.
+
+**The three reviews that need no device** (each an agent on Opus,
+reading the app's strings, styles and components; their reports are in
+the git-ignored .local/p35/uxd/). In short:
+
+- The words. The safety habits of the text are strong (what is at
+  stake is said before a signature; an unknown outcome is not called a
+  failure). The debts: no fixed names for the product's core concepts,
+  protocol terms in about 310 entries, about 400 entries longer than
+  200 characters, button labels and device-prompt titles without a
+  common form. A glossary and a voice guide are proposed.
+- The look. No scale for type, spacing or corner radii; the same row,
+  badge and notice built many times; Home is fifteen links of equal
+  weight, and Receive has no visible control of its own; every notice
+  is the same amber box whatever its weight. Tokens and nineteen
+  shared components are proposed.
+- Access. Two consent switches without a spoken name (repaired in
+  p35-2); gaps in the recovery-phrase grid and quiz for a screen
+  reader; changes of phase that are not announced (13 of 125 progress
+  indicators carry a label); a swap quote that refreshes silently;
+  live regions that work on Android only; one badge in the dark theme
+  below the contrast the guidelines ask for.
+
+**What the reviewers marked "very significant",** which by the
+Chairperson's answer 4 comes to the Chairperson before it is built:
+the test-network banner, which says "not real funds" on a screen that
+also lists Bitcoin, Dogecoin and Solana on their main networks
+(CONFIRMED IN THE CODE BY THE CTO: the banner is built from the
+Ethereum network's profile alone, app/src/i18n/banner.ts, and the
+app's own Bitcoin send note says so); moving the choice of network out
+of Settings, Developer; renaming the Sessions link and the sections of
+Settings; Home rebuilt around a few main actions; one margin for every
+form screen; a rule for how a failed send is shown; Settings
+regrouped; and a native change so that a hardware keyboard cannot
+reach the screen behind a request sheet. Everything else the team
+proposes is made as proposed and reported afterwards. The fourth
+review, of the flows on the Android emulator, was still running when
+this entry was written.

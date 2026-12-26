@@ -180,6 +180,17 @@ These apply to every task:
   AVD is being driven, or send keyguard-clearing input without first
   reading `adb shell dumpsys window | grep isKeyguardShowing`
   (adb is at ~/Library/Android/sdk/platform-tools/adb).
+- Test coins are recovered (the Chairperson, 2026-12-26): when a
+  throwaway test account's work is over, its test coins are sent back
+  before its key is deleted, unless the fee would eat the amount or
+  what is left is dust. Record what was sent and what was left.
+- Changes to the user experience (the Chairperson, 2026-12-26): the
+  proposals of the reviewing team are made without waiting for the
+  Chairperson and reported afterwards; only a very significant one is
+  put to the Chairperson first (the CTO's working meaning: a change to
+  a flow that moves funds or handles keys, the removal or renaming of
+  something users rely on, a change of the product's look as a whole,
+  or anything that contradicts a recorded decision of the Chairperson).
 - Record keeping: a completed slice or pass gets at most five lines here
   (what, commit, counts, what is unverified). Its full record goes in
   docs/phases/phase-NN.md. When a phase closes, its plan and status move
@@ -306,26 +317,41 @@ refusal, for now. Standing from 2026-12-25: the Chairperson may also
 type a bundler address into a throwaway wallet.
 PUSHING: the answers of 2026-12-21 and 2026-12-26 allow the verified
 commits of phases 32 and 33 to be pushed, each time after the pre-push
-checks recorded with every push in docs/phases/phase-33.md. NO ANSWER
-NAMES PHASE 34: its commits stay local until the Chairperson says so
-(asked on 2026-12-26).
+checks recorded with every push in docs/phases/phase-33.md, and the
+second message of 2026-12-26 (below) allows the same for phase 34. NO
+ANSWER NAMES PHASE 35: its commits stay local until the Chairperson
+says so (asked on 2026-12-26).
 ONE SHEET OF EVERY OPEN QUESTION, with the CTO's recommendation and
 what each blocks, was written on 2026-12-26 (p34-3): the git-ignored
 .local/p34/OPEN_QUESTIONS.md, with the recorded facts beside it. Its
-entry A2 is new and holds the push: whether a finding of phase 34 on
-third-party code falls under the disclosure hold is the Chairperson's
-to say.
+entry A2 (whether a finding of phase 34 on third-party code falls
+under the disclosure hold) was answered the same day: the finding
+stays private.
 THE CHAIRPERSON'S MESSAGE OF 2026-12-26 ON THE SECRET SCAN AND ON
 CLEANING UP (the words and the CTO's readings are in
 docs/phases/phase-34.md, entry p34-17 and the section after it): the
 scan question is answered and a change made (p34-17; undone by a word).
 A census of the technical debt by five reading agents was approved and
-taken (.local/p35/, git-ignored): THE DEBT IS SIGNIFICANT. Phase 35 is
-PROPOSED as the cleanup, with a review of the user experience by a team
-and an architect (docs/phases/phase-35.md); IT IS NOT OPEN, and nothing
-is cleaned up before the Chairperson opens it. Not certain, and asked:
-whether "the next iterable amongst the additional enhancements" means
-that the new work moves to phase 36.
+taken (.local/p35/, git-ignored): THE DEBT IS SIGNIFICANT. Phase 35 was
+proposed as the cleanup, with a review of the user experience by a team
+and an architect (docs/phases/phase-35.md).
+THE CHAIRPERSON'S SECOND MESSAGE OF 2026-12-26 (the words and the
+CTO's readings are in docs/phases/phase-35.md, "The opening", and in
+docs/phases/phase-34.md, "The Chairperson's answers of 2026-12-26
+(second message), and what followed"): phase 35 is the cleanup alone
+and IS OPEN; the demonstration and the prototypes stay through it; the
+adapter layer of decision D3 is built later as new work and the
+documents say so (the architect's evaluation, asked for, agrees: not
+during the cleanup); changes to the user experience follow the
+reviewers, the very significant ones apart ("Standing rules"); test
+coins are recovered ("Standing rules"); one finding of phase 34 on
+third-party code stays private, and the push of phase 34 is approved,
+so its unpushed commits were rebuilt without the finding first; a
+Solidity compiler may be downloaded when a build needs one, each
+download recorded with its hashes. When phase 35 is complete the CTO
+prepares phase 36: a further iteration of the cleanup may begin
+without a further word; new functionality is put to the Chairperson
+first.
 Put to the Chairperson in phases 32 and 33, not answered: whether
 choosing "Smart account" on a connection request keeps asking for a
 second scroll (kept); whether the x402 issue was submitted and whether
@@ -582,17 +608,18 @@ every entry are in docs/phases/phase-34.md. In short:
 
 A feature in the app that grants, shows or ends a mandate is NOT
 approved, and no module is installed on any account of the emulator's
-real wallet. PHASE 34'S COMMITS ARE NOT PUSHED until the Chairperson
-says they may be (see "Open decisions and holds").
+real wallet. THE PUSH OF PHASE 34 WAS APPROVED on 2026-12-26; its
+commits were first rebuilt to leave one finding out, so every hash of
+phase 34 recorded here is the rebuilt one (docs/phases/phase-34.md,
+"The commits rebuilt before the push"; each push is recorded there).
 
 Done so far (full entries in docs/phases/phase-34.md):
 
 - p34-4 (no code): THE FIVE DEPLOYED CONTRACTS OF THE MANDATE ARE
   MATCHED TO PUBLISHED SOURCE WITHOUT A BUILD (creation code in the
   framework's own records, Sourcify's metadata, every source hash), on
-  Sepolia and on mainnet; built from commit 2125bb6, not the tag. A
-  build of our own needs a compiler fetched first (ASKED). The manager
-  no longer refuses an empty signature itself.
+  Sepolia and on mainnet; built from commit 2125bb6, not the tag. The
+  manager no longer refuses an empty signature itself.
 - p34-14 (b300931): THE APP REFUSES A METAMASK DELEGATION AND A SMART
   SESSIONS ENABLE DIGEST ON EVERY dApp CONNECTION, by type hash, in
   parseWcRequest; the governance "Delegation" is still signed.
@@ -623,8 +650,7 @@ Done so far (full entries in docs/phases/phase-34.md):
   records, the code not read again.
 - p34-3 (no code): THE SHEET OF OPEN QUESTIONS for the Chairperson
   (.local/p34/OPEN_QUESTIONS.md, git-ignored; 46 traced entries). It
-  raised entry A2: THE PUSH OF PHASE 34 WAITS on whether a finding on
-  third-party code is inside the disclosure hold.
+  raised entry A2, since answered (the finding stays private).
 - p34-7a (d56396b, and a live pass): THE PROTOTYPE RECOVERS A MANDATE
   FROM THE CHAIN'S LOGS, AND ITS SECOND STORY RAN FOR REAL on Ethereum
   Sepolia: a restored wallet ended a mandate by its recovered hash; a
@@ -634,22 +660,54 @@ Done so far (full entries in docs/phases/phase-34.md):
   checksum only when 12 in a row hold at least 9 different ones; its
   first suite (26 checks, 12 mutations caught). Whole-tree scan about
   29 s, nearly all of it one process per file (not changed).
+- p34-4b (no code): A BUILD OF OUR OWN OF THE FIVE CONTRACTS, with the
+  official compiler 0.8.23 and the sources at their pinned commits,
+  offline: the four enforcers are byte for byte the deployed code on
+  Sepolia and on mainnet; the manager differs only in its seven
+  immutables, each recomputed. The CTO read the report, not the build.
+- The rebuild before the push (no code of its own): twelve of the
+  fourteen unpushed commits rewritten so that one finding on
+  third-party code is in none of them; the published prototype has
+  thirty steps where the run had thirty-one, and its suite 531 checks
+  where the entries say 536. Runner at the rebuilt tip 5421b0e: green.
 
 Counts after these: engine 1,566; app 14,364 across 75 suites; repo
-suites 3,471 across 19; the last code commit is cc6ec52 (all
-local). The published prototype suite has fewer checks than the counts
-recorded here, because of the omitted trial.
-The prototype's two throwaway key files lie directly in .dev-wallet/
-(never opened or printed; item 7's runs are done, and whether they are
-deleted is asked). Their accounts: the
-owner 0x815a818355b8E6395Fe141eFbb363b2241a27D8a (0.30 test USDC,
-0.002119 test ETH), the agent
-0x0bE9150C1e3BfDB2094907c1fAE2C48f8D85d6b3 (0.002799 test ETH); the
-mandate accounts of index 0, 1 and 2 are empty, no executor installed
-(index 2: 0xe7b7bf9D3647FB79aB80333915aA5a60eEB79D19; its unused
-second mandate ran out by its own end time on 2026-12-26, 22:41 UTC).
-The dev EOA holds 22.822598 test USDC and 0.026198 test ETH; the mock
-company holds 0.80 test USDC.
+suites 3,466 across 19 (five fewer than before the rebuild, the
+omitted trial's checks); the last code commit of phase 34 is cc6ec52.
+STILL OPEN IN PHASE 34: item 8 (the design of a mandate feature, as a
+document; it must take up where a delegation is kept, since public
+nodes keep too little history, and must assume that a payment can win
+a race against an ending); items 10 and 11 are taken up by phase 35's
+work on the documents; the forwarder's first real start and parallel
+sends for real wait until after the cleanup.
+The prototype's two throwaway key files WERE DELETED on 2026-12-26,
+after their test coins had been sent back to the dev EOA (0.30 test
+USDC and 0.004909 test ETH in three transactions). Their accounts, the
+owner 0x815a818355b8E6395Fe141eFbb363b2241a27D8a and the agent
+0x0bE9150C1e3BfDB2094907c1fAE2C48f8D85d6b3, keep less than 0.000001
+test ETH each and can no longer sign; the mandate accounts of index 0,
+1 and 2 are empty, no executor installed (index 2:
+0xe7b7bf9D3647FB79aB80333915aA5a60eEB79D19).
+The dev EOA holds 23.122598 test USDC and 0.031107 test ETH (block
+12419337, both nodes); the mock company holds 0.80 test USDC.
+
+PHASE 35 IS OPEN since 2026-12-26: the cleanup of the technical debt
+alone, with a review of the user experience by a team and an architect
+(the plan, the opening and every entry: docs/phases/phase-35.md). Its
+rules: no new feature; a change that is meant to leave behaviour as it
+is shows it by the runner before and after and by mutations; the key
+vault is not restructured; no dependency upgrade; nothing cited as
+evidence is removed. ITS COMMITS ARE LOCAL until the Chairperson says
+they may be pushed. Done so far:
+
+- p35-0 (no code): the architect's first report (the adapter layer is
+  NOT built during the cleanup; the census's main findings confirmed in
+  the code; a design for checks that survive a restructuring) and the
+  reviews of the words, the look and access (.local/p35/, git-ignored).
+  The review of the flows on the emulator is not finished. Eight
+  proposals are marked very significant and wait for the Chairperson;
+  one is confirmed in the code: the test-network banner says "not real
+  funds" above Bitcoin, Dogecoin and Solana rows on main networks.
 
 The limits of phase 31 hold until a new plan says otherwise: test
 networks only; no hosted component; third-party code only at a pinned
