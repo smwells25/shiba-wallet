@@ -937,3 +937,54 @@ in F-97. AGENTS.md said that every path other than Send takes a
 dropped lane-0 operation's place without saying so; reading p33-15a
 says the line exists on Send and on the revocation confirm, and T-100
 follows the reading.
+
+### p34-3 (2026-12-26): one sheet of the open questions for the Chairperson (item 3; no code)
+
+**What it is.** Two files in the project's git-ignored working folder
+(.local/p34/), outside the public repository because some entries
+touch private things. One Opus agent, reading only, traced every open
+question and hold named in AGENTS.md to the record where it was first
+put: 46 entries, each with the words used, the recommendation recorded
+at the time if any, what stands as the default today, what it blocks,
+and whether a later record has overtaken it. The CTO read all of it
+and wrote the sheet from it: every question with a short code, the
+CTO's recommendation, and what happens if it is never answered, in
+five groups (needs an answer for work to go on; only the Chairperson
+knows; product choices with a working default; inputs nobody else can
+supply; on hold). The recommendations are the CTO's; where one rests
+on reasoning that was not checked in code or on a device, the sheet
+says so.
+
+**A question the sheet brought up, which holds the push.** The
+unpushed commits of this phase, as first written, describe in the
+prototype, in docs/AGENT_MANDATE.md and in row F-118 of the findings
+register a finding on a third party's code, and the decision about
+disclosing findings on third-party code is on hold with the
+Chairperson. No record says whether the hold covers an observation of
+this kind, which the CTO judges to be of low risk. The CTO did not weigh
+this when the text was written and committed. It is put to the
+Chairperson as entry A2 of the sheet, and nothing of phase 34 is
+pushed before the answer, whatever the answer to the question about
+pushing.
+
+**What the tracing found in the records themselves, corrected with
+this entry.** AGENTS.md still said that the comment on issue 71 "waits
+for the Chairperson's word", although the Chairperson answered "Update
+draft, I post" on 2026-12-25; it said that every path other than Send
+replaces a dropped operation silently, where the revocation confirm
+has the line too (reading p33-15a); and it left out one of the two
+questions of p33-15b (an old record without a stored nonce).
+docs/BITCOIN_ASSETS.md still said that the test-network switch does
+not exist; it was built in phase 28.
+
+**Found and not changed.** For several questions that AGENTS.md calls
+"put to the Chairperson" (those of the phase 29 close and of p33-15a,
+p33-15b, p33-15c, p33-22c and p33-25b) no record holds a message in
+which they were put; the entries record them as the CTO's answers
+until the Chairperson says otherwise. The sheet is the first place
+where they are all put together. The six pending-card strings that say
+"nonce" are named in no record. Older lists of inputs (the audit
+scope's decisions 4 to 8, the release document's step 1, the off-ramp
+document's other decisions, the iOS decisions of phase 23) are not on
+the sheet and are named at its end.
+

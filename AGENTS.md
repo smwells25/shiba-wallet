@@ -255,8 +255,9 @@ Spanish text. The readings R1 to R5 of the phase 31 plan were
 answered on 2026-12-19 (docs/phases/phase-31.md, "The Chairperson's
 answers to R1 to R5"). Posting upstream (the Chairperson, 2026-12-20):
 only the issue for x402 for now, without a link to this repository; the
-comment on the Personal Agent Protocol's issue 71 waits for the
-Chairperson's word. THE CTO POSTS NOTHING: the Chairperson was given a
+comment on the Personal Agent Protocol's issue 71 waited, and on
+2026-12-25 the Chairperson chose "Update draft, I post"
+(docs/phases/phase-32.md). THE CTO POSTS NOTHING: the Chairperson was given a
 link that opens x402's new-issue form with the exact text, to submit
 from the Chairperson's own account; whether it has been submitted is
 not known to the CTO. Both texts are kept outside the repository, in
@@ -307,6 +308,12 @@ commits of phases 32 and 33 to be pushed, each time after the pre-push
 checks recorded with every push in docs/phases/phase-33.md. NO ANSWER
 NAMES PHASE 34: its commits stay local until the Chairperson says so
 (asked on 2026-12-26).
+ONE SHEET OF EVERY OPEN QUESTION, with the CTO's recommendation and
+what each blocks, was written on 2026-12-26 (p34-3): the git-ignored
+.local/p34/OPEN_QUESTIONS.md, with the recorded facts beside it. Its
+entry A2 is new and holds the push: whether a finding of phase 34 on
+third-party code falls under the disclosure hold is the Chairperson's
+to say.
 Put to the Chairperson in phases 32 and 33, not answered: whether
 choosing "Smart account" on a connection request keeps asking for a
 second scroll (kept); whether the x402 issue was submitted and whether
@@ -316,8 +323,9 @@ attacking language models for the model brain; from the reading
 p33-15a, whether the ten-minute rule stays, whether the spending count
 of an operation whose place was used is released, and whether such
 records leave the list; whether a "Send again" pin naming another
-sender is refused and in what words, and whether the race-case wording
-is made exact (p33-15b); the session card's words when a direct
+sender is refused and in what words, whether an old record without a
+stored nonce is offered "Send again" at all, and whether the race-case
+wording is made exact (p33-15b); the session card's words when a direct
 revocation is mined and the permission is still installed (p33-15c);
 for screen readers (p33-25b), the two new sentences and their Spanish
 drafts, merged rows or an explicit "Copy" action, the footer's reason
@@ -411,8 +419,8 @@ Carried open from phase 29, none needing outside input unless it says so
   test bundler includes within seconds; a slow or scripted bundler is
   needed. The session-key paths are guarded since p33-15d (stand-ins
   only; the ten-minute rule holds there too). Every smart-account path
-  other than Send takes a dropped lane-0 operation's place without saying
-  so. An old unchecked operation counts as free. "Send again" is held
+  other than Send and the revocation confirm takes a dropped lane-0
+  operation's place without saying so (p33-15a). An old unchecked operation counts as free. "Send again" is held
   to the earlier operation's own nonce on every route since p33-15b
   (567b77b; never offered on a device); a pin naming another sender is
   ignored and a record without a stored nonce gives no pin.
@@ -597,6 +605,10 @@ Done so far (full entries in docs/phases/phase-34.md):
 - p34-9 (documents): docs/THREAT_MODEL.md's register continued, F-98
   to F-121 and T-100, ratings confirmed by the CTO; written from the
   records, the code not read again.
+- p34-3 (no code): THE SHEET OF OPEN QUESTIONS for the Chairperson
+  (.local/p34/OPEN_QUESTIONS.md, git-ignored; 46 traced entries). It
+  raised entry A2: THE PUSH OF PHASE 34 WAITS on whether a finding on
+  third-party code is inside the disclosure hold.
 
 Counts after these: engine 1,566; app 14,364 across 75 suites; repo
 suites 3,182 across 18; the last code commit is 26deea9 (all local).
