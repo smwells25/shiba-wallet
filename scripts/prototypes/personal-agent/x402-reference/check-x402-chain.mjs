@@ -27,7 +27,10 @@
 //    mode's reading of the signer's own output only, and the pairing link
 //    shown on the console only;
 //  - the outside shop the real mode hands the demonstration's run
-//    (outside-shop.mjs), with a stand-in for the adapter's answers;
+//    (outside-shop.mjs), with a stand-in for the adapter's answers; since
+//    phase 33, slice p33-22e, also its read of the token's state as of the
+//    receipt's own block, against the demonstration's stand-in for a node
+//    whose servers are not at the same block (stand-ins/lagging-node.mjs);
 //  - the real mode's options, their checks, its banner and its dry run
 //    (real-options.mjs, real-run.mjs), the dry run in a child process that
 //    records every module it loads and every connection it opens.
@@ -44,7 +47,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { StandInChain, labelAddress } from '../../../../demo/agent-purchase/stand-ins/chain.mjs';
 import { createCounter } from '../../../../demo/agent-purchase/checks/harness.mjs';
-import { evmAccountFromPrivateKey, isValidEvmPrivateKey, toHex, withEthereumV, x402SettlementCall, x402TransferAuthorizationDigest } from '../../../../demo/agent-purchase/engine.mjs';
+import { ERC3009_AUTHORIZATION_STATE_SELECTOR, evmAccountFromPrivateKey, isValidEvmPrivateKey, toHex, withEthereumV, x402SettlementCall, x402TransferAuthorizationDigest } from '../../../../demo/agent-purchase/engine.mjs';
 import { VRS_SELECTOR, bytesFormOf, createStandInNode } from './stand-in-node.mjs';
 import { FAILED_WHILE_DECIDING, SIGNATURE_MAX_BYTES, SIGNER_BODY_MAX_BYTES, authorizationKey, createAuthorizationLedger, createDecisionQueue, readSettleRequest } from './signer-policy.mjs';
 import { loopbackRefusal } from './loopback-policy.mjs';
@@ -63,6 +66,9 @@ import {
   refusalAnswer,
 } from './forwarder-policy.mjs';
 import { createOutsideShop } from './outside-shop.mjs';
+import { HEADER_NOT_FOUND, createLaggingNode } from '../../../../demo/agent-purchase/stand-ins/lagging-node.mjs';
+import { STATE_READ_WAIT } from '../../../../demo/agent-purchase/shop/shop.mjs';
+import { READ_METHODS, createReadOnlyNode } from '../../../../demo/agent-purchase/shop/sepolia-node.mjs';
 import { REQUIRED, bannerLines, checkRealOptions, keyFileMetadataProblem, parseRealArguments } from './real-options.mjs';
 import { LINE_HIDDEN_OR_CONTROL, X402_COMMIT, createKit, sandboxedPrefix, visibleLine } from './processes.mjs';
 import { PAIRING_NOT_KEPT, pairingDisplay, transactionsSentBySigner } from './real-run.mjs';
@@ -668,7 +674,7 @@ const transport = async (method, params) => {
   if (answer.error) throw Object.assign(new Error(answer.error.message), { code: answer.error.code, data: answer.error.data });
   return answer.result;
 };
-function shopWith(views) {
+function shopWith(views, extra = {}) {
   const asked = [];
   const fetchImpl = async (url, init) => {
     asked.push(`${init?.method ?? 'GET'} ${new URL(url).pathname}`);
@@ -688,6 +694,7 @@ function shopWith(views) {
     describe: ['a line'],
     transport,
     fetchImpl,
+    ...extra,
   });
   return { shop, asked };
 }
@@ -755,6 +762,311 @@ t.check(
   !(await p1.shop.confirmPaid('ord_0001', { payer: labelAddress('p32-5d check another payer') })).valid &&
     !(await shopWith({ ord_0001: settlingView }).shop.confirmPaid('ord_0001')).valid,
 );
+
+// The token's state is read as of the block that included the transaction, never at 'latest' (phase 33, slice
+// p33-22e; the demonstration's shop has the same rules since slice p33-22c). The demonstration's stand-in for a node
+// whose servers are not at the same block (stand-ins/lagging-node.mjs) is put in front of this check's node, over a
+// view of the stand-in chain that holds the one settlement (settledHash) and whose newest block is its block, as in
+// pass p33-22b: 'latest' answers the authorization's state as of the block before, a read at a block number as of
+// that block, and it can refuse such reads ("header not found") or report an older newest block for a while.
+const settledRaw = chain.receipts.get(settledHash.toLowerCase());
+const SETTLED_AT = BigInt(settledRaw.blockNumber);
+const SETTLED_TAG = '0x' + SETTLED_AT.toString(16);
+const laggingChainView = {
+  token: TOKEN,
+  receipts: new Map([[settledHash.toLowerCase(), settledRaw]]),
+  get blockNumber() {
+    return SETTLED_AT;
+  },
+  transport,
+};
+/** An outside shop reading through a lagging node; its waits between attempts are recorded, never slept. */
+function laggingShop(views, nodeOptions = {}, wait = STATE_READ_WAIT) {
+  const lag = createLaggingNode(nodeOptions);
+  const pauses = [];
+  const { shop } = shopWith(views, { transport: lag.make(laggingChainView), stateReadWait: { ...wait, sleep: async (ms) => void pauses.push(ms) } });
+  return { shop, record: lag.record, pauses };
+}
+const atReceiptBlock = (record, tag = SETTLED_TAG) => record.stateReads.length > 0 && record.stateReads.every((r) => r.tag === tag);
+const NOT_A_REFUSAL = /refus|not found|can no longer be paid|does not pay|did not pay|did not settle/i;
+/** The words of a sentence outside the node's own error text it quotes ("header not found"). */
+const ownWords = (sentence) => String(sentence).split(HEADER_NOT_FOUND).join('');
+const authorizationStateData = (nonce) => ERC3009_AUTHORIZATION_STATE_SELECTOR + addressWord(auth1.from) + nonce.slice(2);
+const latestWord = await laggingShopTransportRead('latest');
+const atBlockWord = await laggingShopTransportRead(SETTLED_TAG);
+async function laggingShopTransportRead(tag) {
+  const lag = createLaggingNode();
+  return BigInt(await lag.make(laggingChainView)('eth_call', [{ to: TOKEN, data: authorizationStateData(auth1.nonce) }, tag]));
+}
+t.check(
+  "the stand-in plays the case of pass p33-22b: through it the authorization reads unused at 'latest' and used as of the settlement's block",
+  latestWord === 0n && atBlockWord === 1n,
+  `latest ${latestWord}, at block ${SETTLED_AT} ${atBlockWord}`,
+);
+
+// 'latest' one block behind, the receipt's block served: confirmed and paid, each read at the receipt's block.
+const lagPaid = laggingShop({ ord_0001: paidView });
+await lagPaid.shop.settlementOf('ord_0001');
+const lagConfirmed = await lagPaid.shop.confirmPaid('ord_0001', { payer: payer.address });
+t.check(
+  "with 'latest' a block behind, confirmPaid confirms x402's paid order: the state was read once, as of the receipt's block, without waiting",
+  lagConfirmed.valid && lagPaid.record.stateReads.length === 1 && atReceiptBlock(lagPaid.record) && lagPaid.pauses.length === 0 && new RegExp(`block ${SETTLED_AT}, sent by the company's account`).test(lagConfirmed.sentence),
+  `${lagConfirmed.sentence} | ${show(lagPaid.record)}`,
+);
+const lagSettling = laggingShop({ ord_0001: settlingView });
+const lagFound = await lagSettling.shop.lookForSettlement('ord_0001');
+t.check(
+  "with 'latest' a block behind, a transaction x402 left settling is found and the order paid, its state read as of the receipt's block",
+  lagFound.state === 'paid' && lagFound.block === String(SETTLED_AT) && lagFound.includedIn === null && atReceiptBlock(lagSettling.record),
+  `${show(lagFound)} | ${show(lagSettling.record)}`,
+);
+t.check('the node is asked for its newest block before each read of the state', lagPaid.record.headQuestions === 1 && lagSettling.record.headQuestions === 1, show([lagPaid.record, lagSettling.record]));
+
+// "header not found" three times, then served.
+const lagHeader = laggingShop({ ord_0001: paidView }, { cannotServe: (r) => r.refusedReads < 3 });
+await lagHeader.shop.settlementOf('ord_0001');
+const headerConfirmed = await lagHeader.shop.confirmPaid('ord_0001');
+t.check(
+  'a node that answers "header not found" three times and then serves the block: confirmPaid confirms the order, after three waits of 2 seconds, every read at the receipt\'s block',
+  headerConfirmed.valid && lagHeader.record.refusedReads === 3 && lagHeader.record.stateReads.length === 4 && atReceiptBlock(lagHeader.record) && lagHeader.pauses.join() === '2000,2000,2000',
+  `${headerConfirmed.sentence} | ${show(lagHeader.record)} | ${lagHeader.pauses.join()}`,
+);
+
+// The node's newest block behind, then caught up: no read while it is behind.
+const lagHead = laggingShop({ ord_0001: paidView }, { headBehind: (r) => r.headQuestions <= 2 });
+await lagHead.shop.settlementOf('ord_0001');
+const headConfirmed = await lagHead.shop.confirmPaid('ord_0001');
+t.check(
+  "a node whose newest block is behind the receipt's for two questions: the state is not read until it has caught up, then the order is confirmed",
+  headConfirmed.valid && lagHead.record.headQuestions === 3 && lagHead.record.stateReads.length === 1 && atReceiptBlock(lagHead.record) && lagHead.pauses.join() === '2000,2000',
+  `${headConfirmed.sentence} | ${show(lagHead.record)} | ${lagHead.pauses.join()}`,
+);
+const lagHeadLook = laggingShop({ ord_0001: settlingView }, { headBehind: () => true });
+const headLook = await lagHeadLook.shop.lookForSettlement('ord_0001');
+t.check(
+  "...and at a look while the node's newest block is behind, no read is made and the order stays settling, included in the receipt's block",
+  headLook.state === 'settling' && headLook.includedIn === String(SETTLED_AT) && lagHeadLook.record.stateReads.length === 0 && /newest block was \d+, before block \d+/.test(headLook.unconfirmed ?? ''),
+  `${show(headLook)} | ${show(lagHeadLook.record)}`,
+);
+
+// Never served within the bound: not refused, nothing kept as a refusal, a later reading pays.
+let serving = false;
+const lagNever = laggingShop({ ord_0001: paidView }, { cannotServe: () => !serving });
+await lagNever.shop.settlementOf('ord_0001');
+const neverConfirmed = await lagNever.shop.confirmPaid('ord_0001');
+t.check(
+  `a block the node never serves within the bound: confirmPaid tries ${STATE_READ_WAIT.attempts} times, ${STATE_READ_WAIT.intervalMs} ms apart, and does not confirm the order`,
+  !neverConfirmed.valid && lagNever.record.refusedReads === STATE_READ_WAIT.attempts && lagNever.pauses.length === STATE_READ_WAIT.attempts - 1 && lagNever.pauses.every((ms) => ms === STATE_READ_WAIT.intervalMs) && atReceiptBlock(lagNever.record),
+  `${show(lagNever.record)} | ${lagNever.pauses.length}`,
+);
+t.check(
+  "...and its words say the transaction was included and the reading is not established, never that it was refused, not found or did not pay",
+  new RegExp(`included in block ${SETTLED_AT} with a receipt that shows success`).test(neverConfirmed.sentence) &&
+    /could not read the token's state of the authorization as of that block \(16 attempt\(s\) over about 30 seconds; the last reason: RPC error -32000: header not found \(eth_call\)\)/.test(neverConfirmed.sentence) &&
+    /whether it is paid is not established/.test(neverConfirmed.sentence) &&
+    !NOT_A_REFUSAL.test(ownWords(neverConfirmed.sentence)),
+  neverConfirmed.sentence,
+);
+serving = true;
+const laterConfirmed = await lagNever.shop.confirmPaid('ord_0001');
+t.check('...and once the node serves the block, the same order is confirmed by the next reading', laterConfirmed.valid, laterConfirmed.sentence);
+
+serving = false;
+const lagNeverLook = laggingShop({ ord_0001: settlingView }, { cannotServe: () => !serving });
+const look1 = await lagNeverLook.shop.lookForSettlement('ord_0001');
+const look2 = await lagNeverLook.shop.lookForSettlement('ord_0001');
+const viewNotYet = await lagNeverLook.shop.settlementOf('ord_0001');
+t.check(
+  "a look at an order x402 left settling, whose block the node does not serve: one read at the receipt's block, no wait, the order still settling with includedIn and the last reason, as the run's wait reads them",
+  look1.state === 'settling' && look1.includedIn === String(SETTLED_AT) && look1.unconfirmed === HEADER_NOT_FOUND && look1.block === null &&
+    look2.state === 'settling' && look2.includedIn === String(SETTLED_AT) &&
+    viewNotYet.state === 'settling' && viewNotYet.includedIn === String(SETTLED_AT) &&
+    lagNeverLook.record.refusedReads === 2 && lagNeverLook.pauses.length === 0 && atReceiptBlock(lagNeverLook.record),
+  `${show(look1)} | ${show(lagNeverLook.record)}`,
+);
+t.check(
+  "...and the order's reason says it was found included and is not established yet, not that it was refused",
+  new RegExp(`found transaction ${settledHash} included in block ${SETTLED_AT}`).test(look1.reason) && /not established yet: it is neither paid nor shown unpaid/.test(look1.reason) && !NOT_A_REFUSAL.test(ownWords(look1.reason)) &&
+    lagNeverLook.shop.orders()[0].state === 'settling',
+  look1.reason,
+);
+{
+  // "Included in block N" is said only of an order x402's own view still shows settling.
+  const views = { ord_0001: settlingView };
+  const lag = createLaggingNode({ cannotServe: () => true });
+  const { shop } = shopWith(views, { transport: lag.make(laggingChainView), stateReadWait: { ...STATE_READ_WAIT, sleep: async () => {} } });
+  const before = await shop.lookForSettlement('ord_0001');
+  views.ord_0001 = { ...paidView };
+  const after = await shop.settlementOf('ord_0001');
+  t.check(
+    "...and once x402's own view no longer shows the order settling, the run's facts no longer say it was included and not confirmed",
+    before.includedIn === String(SETTLED_AT) && after.state === 'paid' && after.includedIn === null && after.unconfirmed === null && after.receiptId === 'rcpt_ord_0001',
+    show([before, after]),
+  );
+}
+serving = true;
+const look3 = await lagNeverLook.shop.lookForSettlement('ord_0001');
+t.check(
+  '...and nothing was kept as a refusal: the next look, once the block is served, pays the order, and includedIn is gone',
+  look3.state === 'paid' && look3.block === String(SETTLED_AT) && look3.includedIn === null && look3.unconfirmed === null && /engine's checks of its receipt held/.test(look3.reason) && atReceiptBlock(lagNeverLook.record),
+  show(look3),
+);
+
+// A node that answers the state read with something that is not one 32-byte word (the engine's
+// decodeAuthorizationState then throws): a read not made, as in the demonstration's shop; never a refusal, never thrown.
+{
+  let garbled = true;
+  const lag = createLaggingNode();
+  const inner = lag.make(laggingChainView);
+  const garbling = async (method, params) => {
+    const answer = await inner(method, params);
+    return garbled && method === 'eth_call' ? '0x' : answer;
+  };
+  const pauses = [];
+  const wait = { ...STATE_READ_WAIT, sleep: async (ms) => void pauses.push(ms) };
+  const { shop: lookShop } = shopWith({ ord_0001: settlingView }, { transport: garbling, stateReadWait: wait });
+  const garbledLook = await lookShop.lookForSettlement('ord_0001');
+  const { shop: paidShop } = shopWith({ ord_0001: paidView }, { transport: garbling, stateReadWait: wait });
+  await paidShop.settlementOf('ord_0001');
+  const garbledConfirm = await paidShop.confirmPaid('ord_0001');
+  garbled = false;
+  const garbledLater = await lookShop.lookForSettlement('ord_0001');
+  t.check(
+    'a state read answered with something that is not one 32-byte word is not established yet: the look leaves the order settling, included in its block, confirmPaid says it is not established, and a later look pays',
+    garbledLook.state === 'settling' && garbledLook.includedIn === String(SETTLED_AT) && /did not return one 32-byte word/.test(garbledLook.unconfirmed ?? '') &&
+      !garbledConfirm.valid && /whether it is paid is not established/.test(garbledConfirm.sentence) && !NOT_A_REFUSAL.test(garbledConfirm.sentence) && pauses.length === STATE_READ_WAIT.attempts - 1 &&
+      garbledLater.state === 'paid' && atReceiptBlock(lag.record),
+    `${show(garbledLook)} | ${garbledConfirm.sentence} | ${show(garbledLater)}`,
+  );
+}
+
+// A node that does not answer the question for its newest block (an error, twice), then does: a read not made, tried
+// again within the bound; never thrown and never a refusal.
+{
+  let failures = 2;
+  const lag = createLaggingNode();
+  const inner = lag.make(laggingChainView);
+  const headFailing = async (method, params) => {
+    if (method === 'eth_blockNumber' && failures > 0) {
+      failures -= 1;
+      throw new Error('the node did not answer eth_blockNumber');
+    }
+    return inner(method, params);
+  };
+  const pauses = [];
+  const { shop } = shopWith({ ord_0001: paidView }, { transport: headFailing, stateReadWait: { ...STATE_READ_WAIT, sleep: async (ms) => void pauses.push(ms) } });
+  await shop.settlementOf('ord_0001');
+  let thrown = null;
+  const confirmed = await shop.confirmPaid('ord_0001').catch((error) => { thrown = String(error?.message ?? error); return null; });
+  t.check(
+    'a node that fails the question for its newest block twice, then answers: confirmPaid does not throw, waits twice and confirms the order, with one state read, at the receipt\'s block',
+    thrown === null && confirmed?.valid === true && pauses.length === 2 && pauses.every((ms) => ms === STATE_READ_WAIT.intervalMs) && lag.record.stateReads.length === 1 && atReceiptBlock(lag.record),
+    `${thrown} | ${confirmed?.sentence} | ${show(pauses)}`,
+  );
+}
+
+// A state that is really unused at that block is still refused, at once. The order's authorization has another
+// nonce, which the token never marked used, so the receipt passes every other check and the read says unused.
+const unusedAuth = { ...auth1, nonce: toHex(new Uint8Array(crypto.randomBytes(32))) };
+const lagUnused = laggingShop({ ord_0001: { ...paidView, authorization: unusedAuth } });
+await lagUnused.shop.settlementOf('ord_0001');
+const unusedConfirmed = await lagUnused.shop.confirmPaid('ord_0001');
+const lagUnusedLook = laggingShop({ ord_0001: { ...settlingView, authorization: unusedAuth } });
+const unusedLook = await lagUnusedLook.shop.lookForSettlement('ord_0001');
+t.check(
+  "a state that is unused as of the receipt's block is not taken as payment, at the first read, without waiting: confirmPaid does not confirm it and a look refuses the order",
+  !unusedConfirmed.valid && /does not pay the order: The token does not report the authorization as used/.test(unusedConfirmed.sentence) && lagUnused.record.stateReads.length === 1 && atReceiptBlock(lagUnused.record) && lagUnused.pauses.length === 0 &&
+    unusedLook.state === 'refused' && /does not report the authorization as used/.test(unusedLook.reason) && atReceiptBlock(lagUnusedLook.record),
+  `${unusedConfirmed.sentence} | ${show(unusedLook)}`,
+);
+// The same, for a receipt that names the block before the one whose state holds the settlement.
+node.settings.alterReceipt = (r) => r && { ...r, blockNumber: '0x' + (SETTLED_AT - 1n).toString(16) };
+const lagEarly = laggingShop({ ord_0001: paidView });
+await lagEarly.shop.settlementOf('ord_0001');
+const earlyConfirmed = await lagEarly.shop.confirmPaid('ord_0001');
+node.settings.alterReceipt = null;
+t.check(
+  "the read is made at the block the receipt names: one that names the block before reads the authorization unused there and is not confirmed",
+  !earlyConfirmed.valid && /The token does not report the authorization as used/.test(earlyConfirmed.sentence) && atReceiptBlock(lagEarly.record, '0x' + (SETTLED_AT - 1n).toString(16)),
+  `${earlyConfirmed.sentence} | ${show(lagEarly.record)}`,
+);
+// A receipt that fails the engine's checks is answered at once: the state is not read at all.
+node.settings.alterReceipt = (r) => r && { ...r, status: '0x0' };
+const lagReverted = laggingShop({ ord_0001: paidView }, { cannotServe: () => true });
+await lagReverted.shop.settlementOf('ord_0001');
+const revertedLag = await lagReverted.shop.confirmPaid('ord_0001');
+node.settings.alterReceipt = null;
+t.check(
+  'a reverted receipt is not confirmed at the first attempt, with no state read and no wait, even from a node that serves no block',
+  !revertedLag.valid && /reverted, so it moved nothing/.test(revertedLag.sentence) && lagReverted.record.stateReads.length === 0 && lagReverted.record.headQuestions === 0 && lagReverted.pauses.length === 0,
+  revertedLag.sentence,
+);
+
+// A receipt that does not name its block is taken as not found yet: no read, nothing kept.
+for (const [label, value] of [['null', null], ['missing', undefined], ['a decimal string', String(SETTLED_AT)], ["'latest'", 'latest'], ['a bare "0x"', '0x']]) {
+  node.settings.alterReceipt = (r) => {
+    if (!r) return r;
+    const copy = { ...r, blockNumber: value };
+    if (value === undefined) delete copy.blockNumber;
+    return copy;
+  };
+  const lagNoBlock = laggingShop({ ord_0001: settlingView });
+  const noBlockLook = await lagNoBlock.shop.lookForSettlement('ord_0001');
+  const lagNoBlockPaid = laggingShop({ ord_0001: paidView });
+  await lagNoBlockPaid.shop.settlementOf('ord_0001');
+  const noBlockConfirmed = await lagNoBlockPaid.shop.confirmPaid('ord_0001');
+  node.settings.alterReceipt = null;
+  const afterLook = await lagNoBlock.shop.lookForSettlement('ord_0001');
+  t.check(
+    `a receipt whose block number is ${label} is taken as not found yet: the order stays settling with no includedIn, confirmPaid does not confirm it, no state is read, and a later look with a full receipt pays`,
+    noBlockLook.state === 'settling' && noBlockLook.includedIn === null && noBlockLook.block === null &&
+      !noBlockConfirmed.valid && /receipt for transaction 0x[0-9a-f]{64} does not name its block, so it is taken as not found yet$/.test(noBlockConfirmed.sentence) &&
+      lagNoBlockPaid.record.stateReads.length === 0 && lagNoBlockPaid.record.headQuestions === 0 &&
+      afterLook.state === 'paid' && atReceiptBlock(lagNoBlock.record),
+    `${show(noBlockLook)} | ${noBlockConfirmed.sentence} | ${show(afterLook)}`,
+  );
+}
+
+// The default bound is the demonstration's (16 attempts, 2 seconds apart): one real wait of about 2 seconds.
+{
+  const lag = createLaggingNode({ cannotServe: (r) => r.refusedReads < 1 });
+  const { shop } = shopWith({ ord_0001: paidView }, { transport: lag.make(laggingChainView) });
+  await shop.settlementOf('ord_0001');
+  const started = Date.now();
+  const answer = await shop.confirmPaid('ord_0001');
+  const waited = Date.now() - started;
+  t.check(
+    `without a stateReadWait the bound is the demonstration's STATE_READ_WAIT (${STATE_READ_WAIT.attempts} attempts, ${STATE_READ_WAIT.intervalMs} ms apart): a block refused once is read again after about 2 seconds`,
+    STATE_READ_WAIT.attempts === 16 && STATE_READ_WAIT.intervalMs === 2000 && answer.valid && lag.record.refusedReads === 1 && waited >= 1900 && waited < 10_000,
+    `${waited} ms`,
+  );
+  t.check('a stateReadWait without an attempt is refused', /needs at least one attempt/.test(String((() => { try { shopWith({}, { stateReadWait: { attempts: 0, intervalMs: 1 } }); return ''; } catch (error) { return error.message; } })())));
+}
+
+// The connections that carry these reads: the run's read-only node connection (the outside shop's transport) sends
+// eth_blockNumber and an eth_call at a block number as they are; x402's forwarder, which the outside shop does not
+// use, would pass both too.
+{
+  const sent = [];
+  const readOnly = createReadOnlyNode({
+    url: 'http://127.0.0.1:1',
+    fetchImpl: async (_url, init) => {
+      const body = JSON.parse(init.body);
+      sent.push(body);
+      return new Response(JSON.stringify({ jsonrpc: '2.0', id: body.id, result: body.method === 'eth_blockNumber' ? SETTLED_TAG : '0x' + word(1) }), { status: 200 });
+    },
+  });
+  const head = await readOnly.transport('eth_blockNumber', []);
+  await readOnly.transport('eth_call', [{ to: TOKEN, data: authorizationStateData(auth1.nonce) }, SETTLED_TAG]);
+  t.check(
+    "the run's read-only node connection allows eth_blockNumber and eth_call, and sends an eth_call's block number unchanged",
+    READ_METHODS.includes('eth_blockNumber') && READ_METHODS.includes('eth_call') && head === SETTLED_TAG && sent.length === 2 && sent[1].method === 'eth_call' && sent[1].params[1] === SETTLED_TAG,
+    show(sent),
+  );
+  const forwardedCall = readForwardRequest(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: TOKEN, data: '0x' }, SETTLED_TAG] }));
+  const forwardedHead = readForwardRequest(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'eth_blockNumber', params: [] }));
+  t.check("x402's forwarder passes eth_blockNumber and an eth_call at a block number on unchanged (it is not on the outside shop's path)", forwardedCall.ok && forwardedCall.request.params[1] === SETTLED_TAG && forwardedHead.ok, show([forwardedCall, forwardedHead]));
+}
 await node.close();
 
 // ---------------------------------------------------------------------------

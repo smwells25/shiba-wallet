@@ -338,7 +338,21 @@ the payer to the payee, be the receipt of the transaction x402 named, and the
 token must report the authorization as used; with `--account`, the order's
 authorization must be that account's. The run prints the result as its own
 finding (`[run] This run's own reading: ...`), counts it as a check, and ends
-non-zero when it does not hold. Every existing option of the demonstration keeps its behaviour; the
+non-zero when it does not hold.
+
+Since phase 33, slice p33-22e, `readAndCheck` reads the token's
+`authorizationState` as of the receipt's own block, never at `latest`, with
+the rules of the demonstration's shop (slice p33-22c): no read while the
+node reports an older newest block; a receipt that names no block is not
+found yet; a state unused at that block is still not payment; a read that
+cannot be made is never a refusal and never kept as one. A look after
+`settlement_pending` tries once and leaves the order settling, included in
+its block, so the run's wait keeps asking; `confirmPaid` tries 16 times,
+2 seconds apart (`STATE_READ_WAIT`), then says the payment is not
+established and its check fails. Offline checks only; not run against a
+real node.
+
+Every existing option of the demonstration keeps its behaviour; the
 option is refused together with `createSettlement`, the wallet trials and
 Path 1.
 
