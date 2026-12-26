@@ -278,4 +278,11 @@ export const REPO_SCRIPTS = {
   // run time: the proof of the bytes, the dry run, the allow-list, the send
   // count and what is reported for each kind of answer. No other network.
   'scripts/testnet/check-broadcast-error-probe.mjs': { kind: 'offline', summary: 'counts' },
+  // Phase 34, slice p34-16a: the agent-mandate prototype (a spending limit
+  // for an agent that the chain enforces, with MetaMask's DelegationManager
+  // as an executor on a throwaway Kernel v3.3 account): its encodings pinned
+  // to a keyless dry run on Ethereum Sepolia, the digest and signature forms,
+  // and the live program's steps and refusals against stand-in nodes in this
+  // process, with keys made at run time. No network; nothing is sent.
+  'scripts/prototypes/agent-mandate/check-agent-mandate.mjs': { kind: 'offline', summary: 'counts' },
 };

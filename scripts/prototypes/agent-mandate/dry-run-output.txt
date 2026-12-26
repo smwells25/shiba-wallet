@@ -1,0 +1,210 @@
+Agent-mandate dry run (phase 34, slice p34-16a). Nothing is sent; every key is a throwaway made in memory.
+Chain: Ethereum Sepolia (11155111). Node A: ethereum-sepolia-rpc.publicnode.com. Node B: eth-sepolia-testnet.api.pocket.network.
+Simulated on top of block 12418132 (time 1798310172, base fee 243931 wei), on both nodes.
+
+== The deployed contracts (eth_getCode and eth_call at that block)
+  DelegationManager ("1.3.0", built from 2125bb6) 0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3: 11503 bytes of code, keccak 0x49c7f94924ffb533...; node B the same
+  ERC20PeriodTransferEnforcer 0x474e3Ae7E169e940607cC624Da8A15Eb120139aB: 3346 bytes of code, keccak 0xd9a721435a13aaa5...; node B the same
+  ERC20TransferAmountEnforcer 0xf100b0819427117EcF76Ed94B358B1A5b5C6D2Fc: 2078 bytes of code, keccak 0xa9104d82ccfcdb25...; node B the same
+  AllowedCalldataEnforcer 0xc2b0d624c1c4319760C96503BA27C347F3260f55: 1756 bytes of code, keccak 0x26a87ea53c698e47...; node B the same
+  TimestampEnforcer 0x1046bb45C8d673d4ea75321280DB34899413c069: 1255 bytes of code, keccak 0x1da3538337660813...; node B the same
+  test USDC 0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238: 1798 bytes of code, keccak 0xcd3f29e2ea9c61da...; node B the same
+  Kernel v3.3 factory 0x2577507b78c2008Ff367261CB6285d44ba5eF2E9: 950 bytes of code, keccak 0xcc4b1b98f5716bf6...; node B the same
+  Kernel v3.3 implementation 0xd6CEDDe84be40893d153Be9d467CD6aD37875b28: 24469 bytes of code, keccak 0x1cacd781072bcb65...; node B the same
+  Kernel ECDSA validator 0x845ADb2C711129d4f3966735eD98a9F09fC4cE57: 1819 bytes of code, keccak 0x2f8b585e669feb67...; node B the same
+  DelegationManager.paused() = false; owner() = 0xb0403b32f54d0bd752113f4009e8b534c6669f44 (the one key that can pause every redemption)
+  getDomainHash(): contract 0x994d0679c1c7b99494c58021faa3299c993405a79baaf76c00260de639f64dba; computed here 0x994d0679c1c7b99494c58021faa3299c993405a79baaf76c00260de639f64dba; equal
+
+== Who is who (throwaway keys made in memory from fixed labels; none holds anything on the chain)
+  owner 0x70509393D6209EB637D18ba5537ab5218532ac38; agent 0x25Fc52E1a78575bfFC1a4b2135167beD80008276; mandate account 0xEd17104D28685C89Ed88F0aa992b50B03D7824Fe (Kernel v3.3, index 0, predicted locally)
+  payee: the mock company 0x3C62e97A58Ffd2937eC9f5f17C05022C99907dDb; token: test USDC 0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238
+  mandate account code before the simulation: none (it is deployed only inside the simulation)
+
+== The mandate
+  start 1798310184 (the first simulated block's time), period 900 s, at most 0.5 test USDC a period, 0.8 in all, end 1798312884 (start + 2700 s), salt 1
+  delegation hash: computed here 0x2e7b199b80d16d3f7b59c95a2a47c579311c3e4f639e06b0f592378c8fc78921; DelegationManager.getDelegationHash() 0x2e7b199b80d16d3f7b59c95a2a47c579311c3e4f639e06b0f592378c8fc78921; equal
+  EIP-712 digest the DelegationManager hands to the account: 0x6e6287248da53ef81488067584b70a5133dee616fc7602de06a84cf222754d5a
+  digest the owner signs (Kernel's wrapper, bound to the account and the chain): 0xf8328e9e4313844bf5c09226c572a3b270ddbcabd317d2f5f687e6e0c35107f3
+  the account's ERC-1271 signature (0x01, validator, r, s, v): 0x01845adb2c711129d4f3966735ed98a9f09fc4ce5715b6a72e19fba1532f8707f8d4721ca8c8c7f86dd8e6e7a44673750bd02c74953d1208e73fa3fd4253f04c3ec13f96a01be52bd1618e95cb5f4b2a958f60a25c1b
+  caveat 1: enforcer 0x474e3Ae7E169e940607cC624Da8A15Eb120139aB, terms 0x1c7d4b196cb0c7b01d743fbc6116a902379c7238000000000000000000000000000000000000000000000000000000000007a1200000000000000000000000000000000000000000000000000000000000000384000000000000000000000000000000000000000000000000000000006b300928
+  caveat 2: enforcer 0xf100b0819427117EcF76Ed94B358B1A5b5C6D2Fc, terms 0x1c7d4b196cb0c7b01d743fbc6116a902379c723800000000000000000000000000000000000000000000000000000000000c3500
+  caveat 3: enforcer 0xc2b0d624c1c4319760C96503BA27C347F3260f55, terms 0x00000000000000000000000000000000000000000000000000000000000000040000000000000000000000003c62e97a58ffd2937ec9f5f17c05022c99907ddb
+  caveat 4: enforcer 0x1046bb45C8d673d4ea75321280DB34899413c069, terms 0x000000000000000000000000000000000000000000000000000000006b3013b4
+
+== The story (each step: who acts, what the step expects, what node A and node B answered, gas used)
+  -- simulated block 12418133, time 1798310184 (start of the mandate)
+    deploy [owner] The owner deploys the mandate account through the Kernel v3.3 factory.
+      expected ok; node A: ok; node B: ok; gas 767070
+    fund-usdc [owner] The owner moves the mandate total, and no more, to the mandate account.
+      expected ok; node A: ok; node B: ok; gas 140151
+    fund-eth [owner] The owner places 0.0001 test ETH in the mandate account, only so that the ETH refusals below mean something.
+      expected ok; node A: ok; node B: ok; gas 27539
+    refuse-not-installed [agent] Before the executor is installed, the signed mandate moves nothing.
+      expected refused: InvalidExecutor(); node A: refused: InvalidExecutor(); node B: refused: InvalidExecutor(); gas 203204
+      read: the account's isValidSignature(EIP-712 digest, signature): 0x1626ba7e00000000000000000000000000000000000000000000000000000000
+      read: mandate account test USDC: 0.8 test USDC
+      read: spent in all (ERC20TransferAmountEnforcer.spentMap): 0 test USDC
+    install [owner] The owner installs the DelegationManager on the mandate account as an executor (module type 2), by a plain transaction.
+      expected ok; node A: ok; node B: ok; gas 151251
+    pay-1 [agent] The agent pays 0.20 to the mock company by its own transaction, without any prompt.
+      expected ok; node A: ok; node B: ok; gas 981006
+      read: mandate account test USDC: 0.6 test USDC
+      read: spent in all (ERC20TransferAmountEnforcer.spentMap): 0.2 test USDC
+    pay-2 [agent] The agent pays 0.20 more (0.40 this period).
+      expected ok; node A: ok; node B: ok; gas 254928
+      read: mandate account test USDC: 0.4 test USDC
+      read: spent in all (ERC20TransferAmountEnforcer.spentMap): 0.4 test USDC
+    refuse-period [agent] A third 0.20 in the same period would make 0.60, more than 0.50 a period.
+      expected refused: ERC20PeriodTransferEnforcer:transfer-amount-exceeded; node A: refused: ERC20PeriodTransferEnforcer:transfer-amount-exceeded; node B: refused: ERC20PeriodTransferEnforcer:transfer-amount-exceeded; gas 142232
+      read: mandate account test USDC: 0.4 test USDC
+      read: spent in all (ERC20TransferAmountEnforcer.spentMap): 0.4 test USDC
+    pay-3 [agent] The agent pays 0.10 (exactly 0.50 this period).
+      expected ok; node A: ok; node B: ok; gas 254928
+      read: mandate account test USDC: 0.3 test USDC
+      read: spent in all (ERC20TransferAmountEnforcer.spentMap): 0.5 test USDC
+      end of block: mandate account test USDC: 0.3 test USDC
+      end of block: mock company test USDC: 0.5 test USDC
+      end of block: executor installed: true
+      end of block: account owner (ECDSA validator): 0x70509393d6209eb637d18ba5537ab5218532ac38
+      end of block: spent in all (ERC20TransferAmountEnforcer.spentMap): 0.5 test USDC
+      end of block: period state (ERC20PeriodTransferEnforcer.periodicAllowances): last period used 1, 0.5 transferred in it (start 1798310184, every 900 s, 0.5 a period)
+      end of block: available this period (getAvailableAmount): 0 test USDC in period 1
+      end of block: disabled (DelegationManager.disabledDelegations): false
+  -- simulated block 12418134, time 1798311096
+    pay-4 [agent] In the next period the agent pays 0.20 (0.70 in all): the period rolled over.
+      expected ok; node A: ok; node B: ok; gas 265136
+      read: mandate account test USDC: 0.1 test USDC
+      read: spent in all (ERC20TransferAmountEnforcer.spentMap): 0.7 test USDC
+    refuse-total [agent] One more purchase than the total holds: 0.20 more would make 0.90, more than 0.80 in all.
+      expected refused: ERC20TransferAmountEnforcer:allowance-exceeded; node A: refused: ERC20TransferAmountEnforcer:allowance-exceeded; node B: refused: ERC20TransferAmountEnforcer:allowance-exceeded; gas 146200
+      read: mandate account test USDC: 0.1 test USDC
+      read: spent in all (ERC20TransferAmountEnforcer.spentMap): 0.7 test USDC
+    refuse-payee [agent] A payee the mandate does not name (here the agent's own address).
+      expected refused: AllowedCalldataEnforcer:invalid-calldata; node A: refused: AllowedCalldataEnforcer:invalid-calldata; node B: refused: AllowedCalldataEnforcer:invalid-calldata; gas 154081
+      read: mandate account test USDC: 0.1 test USDC
+      read: spent in all (ERC20TransferAmountEnforcer.spentMap): 0.7 test USDC
+    refuse-approve [agent] An approve in place of a transfer.
+      expected refused: ERC20PeriodTransferEnforcer:invalid-method; node A: refused: ERC20PeriodTransferEnforcer:invalid-method; node B: refused: ERC20PeriodTransferEnforcer:invalid-method; gas 142232
+      read: mandate account test USDC: 0.1 test USDC
+      read: spent in all (ERC20TransferAmountEnforcer.spentMap): 0.7 test USDC
+    refuse-batch [agent] A batch of two transfers to the mock company (the enforcers accept single calls only).
+      expected refused: CaveatEnforcer:invalid-call-type; node A: refused: CaveatEnforcer:invalid-call-type; node B: refused: CaveatEnforcer:invalid-call-type; gas 170904
+      read: mandate account test USDC: 0.1 test USDC
+      read: spent in all (ERC20TransferAmountEnforcer.spentMap): 0.7 test USDC
+    refuse-value [agent] A transfer to the mock company carrying 1 wei of the account's ETH (the token's transfer is not payable).
+      expected refused: reverted without data; node A: refused: reverted without data; node B: refused: reverted without data; gas 182913
+      read: mandate account test USDC: 0.1 test USDC
+      read: spent in all (ERC20TransferAmountEnforcer.spentMap): 0.7 test USDC
+    refuse-eth [agent] A plain payment of 0.000001 of the account's ETH to the mock company.
+      expected refused: ERC20PeriodTransferEnforcer:invalid-execution-length; node A: refused: ERC20PeriodTransferEnforcer:invalid-execution-length; node B: refused: ERC20PeriodTransferEnforcer:invalid-execution-length; gas 138136
+      read: mandate account test USDC: 0.1 test USDC
+      read: spent in all (ERC20TransferAmountEnforcer.spentMap): 0.7 test USDC
+    refuse-other-redeemer [owner] Another address (here the owner's own, which holds test ETH) presents the agent's mandate.
+      expected refused: InvalidDelegate(); node A: refused: InvalidDelegate(); node B: refused: InvalidDelegate(); gas 142232
+      read: mandate account test USDC: 0.1 test USDC
+      read: spent in all (ERC20TransferAmountEnforcer.spentMap): 0.7 test USDC
+    refuse-sig-zeros [agent] The mandate presented with a signature of the right length (86 bytes) whose every byte is zero.
+      expected refused: InvalidSignature(); node A: refused: InvalidSignature(); node B: refused: InvalidSignature(); gas 142232
+      read: mandate account test USDC: 0.1 test USDC
+      read: spent in all (ERC20TransferAmountEnforcer.spentMap): 0.7 test USDC
+    refuse-sig-other-signer [agent] The mandate signed, in the account's own form, by a key that is not the owner's.
+      expected refused: InvalidERC1271Signature(); node A: refused: InvalidERC1271Signature(); node B: refused: InvalidERC1271Signature(); gas 142232
+      read: mandate account test USDC: 0.1 test USDC
+      read: spent in all (ERC20TransferAmountEnforcer.spentMap): 0.7 test USDC
+    refuse-sig-other-terms [agent] The owner's real signature on a mandate whose period amount and total were raised tenfold.
+      expected refused: InvalidERC1271Signature(); node A: refused: InvalidERC1271Signature(); node B: refused: InvalidERC1271Signature(); gas 142232
+      read: mandate account test USDC: 0.1 test USDC
+      read: spent in all (ERC20TransferAmountEnforcer.spentMap): 0.7 test USDC
+    disable [owner] The owner ends the mandate: disableDelegation through the account's execute, a plain transaction.
+      expected ok; node A: ok; node B: ok; gas 187736
+    refuse-disabled [agent] After the disable, a payment that fits every limit.
+      expected refused: CannotUseADisabledDelegation(); node A: refused: CannotUseADisabledDelegation(); node B: refused: CannotUseADisabledDelegation(); gas 142232
+      read: mandate account test USDC: 0.1 test USDC
+      read: spent in all (ERC20TransferAmountEnforcer.spentMap): 0.7 test USDC
+    enable [owner] The owner enables it again through the account (rule 6: a call from the account undoes a disable). Done here so that the next ending can be seen alone.
+      expected ok; node A: ok; node B: ok; gas 117656
+    uninstall [owner] The other ending: the owner uninstalls the executor, a plain transaction.
+      expected ok; node A: ok; node B: ok; gas 41895
+    refuse-uninstalled [agent] After the uninstall, a payment that fits every limit and whose delegation is enabled.
+      expected refused: InvalidExecutor(); node A: refused: InvalidExecutor(); node B: refused: InvalidExecutor(); gas 162554
+      read: mandate account test USDC: 0.1 test USDC
+      read: spent in all (ERC20TransferAmountEnforcer.spentMap): 0.7 test USDC
+    reinstall [owner] The owner installs the executor again (rule 1: the old signature is live again), so that the end time can be seen alone.
+      expected ok; node A: ok; node B: ok; gas 151251
+      end of block: mandate account test USDC: 0.1 test USDC
+      end of block: mock company test USDC: 0.7 test USDC
+      end of block: executor installed: true
+      end of block: account owner (ECDSA validator): 0x70509393d6209eb637d18ba5537ab5218532ac38
+      end of block: spent in all (ERC20TransferAmountEnforcer.spentMap): 0.7 test USDC
+      end of block: period state (ERC20PeriodTransferEnforcer.periodicAllowances): last period used 2, 0.2 transferred in it (start 1798310184, every 900 s, 0.5 a period)
+      end of block: available this period (getAvailableAmount): 0.3 test USDC in period 2
+      end of block: disabled (DelegationManager.disabledDelegations): false
+  -- simulated block 12418135, time 1798312896
+    refuse-expired [agent] After the end time, a payment that fits every other limit, with the executor installed and the delegation enabled.
+      expected refused: TimestampEnforcer:expired-delegation; node A: refused: TimestampEnforcer:expired-delegation; node B: refused: TimestampEnforcer:expired-delegation; gas 168248
+      read: mandate account test USDC: 0.1 test USDC
+      read: spent in all (ERC20TransferAmountEnforcer.spentMap): 0.7 test USDC
+    final-uninstall [owner] The owner uninstalls the executor for good.
+      expected ok; node A: ok; node B: ok; gas 41895
+    withdraw [owner] The owner takes what is left (0.10 test USDC and the test ETH) back from the mandate account through its execute.
+      expected ok; node A: ok; node B: ok; gas 174615
+      end of block: mandate account test USDC: 0 test USDC
+      end of block: mock company test USDC: 0.7 test USDC
+      end of block: executor installed: false
+      end of block: account owner (ECDSA validator): 0x70509393d6209eb637d18ba5537ab5218532ac38
+      end of block: spent in all (ERC20TransferAmountEnforcer.spentMap): 0.7 test USDC
+      end of block: period state (ERC20PeriodTransferEnforcer.periodicAllowances): last period used 2, 0.2 transferred in it (start 1798310184, every 900 s, 0.5 a period)
+      end of block: available this period (getAvailableAmount): 0.5 test USDC in period 4
+      end of block: disabled (DelegationManager.disabledDelegations): false
+  (sign: The owner signs the mandate for the agent: the account's ERC-1271 signature. Nothing is sent; the period starts now.)
+
+== Cases simulated only (not steps of a live run)
+  X1 after the reinstall, before the end time, the same signed mandate pays 0.05 again: ok (paid) (gas 254916)
+     This is rule 1 of docs/AGENT_MANDATE.md section 7: a signature made earlier is a power whenever the executor is installed.
+  X2 the mandate's signature presented for a second account of the same owner (index 1, 0x43a05A950e12a1D521944a7d2Da7d6Fd2d0EBe7F, executor installed there too): refused: InvalidERC1271Signature()
+     Kernel's ERC-1271 wrapper binds the signature to the one account it was made for.
+  X3b 86 zero bytes, delegate and redeemer the third key: refused: InvalidSignature() (gas 142232); node B refused: InvalidSignature(); the account's isValidSignature: reverts: InvalidSignature()
+  X3c the third key's own signature in the account's form, delegate and redeemer the third key: refused: InvalidERC1271Signature() (gas 142232); node B refused: InvalidERC1271Signature(); the account's isValidSignature: not valid (0xffffffff)
+  X3d the owner's real signature on the mandate re-addressed to the third key with tenfold amounts: refused: InvalidERC1271Signature() (gas 142232); node B refused: InvalidERC1271Signature(); the account's isValidSignature: not valid (0xffffffff)
+  X3e the account's envelope (0x01, validator) around 65 zero bytes, presented by the agent: refused: InvalidSignature() (gas 142232); node B refused: InvalidSignature(); the account's isValidSignature: reverts: InvalidSignature()
+     The DelegationManager hands every signature to the account's isValidSignature; Kernel v3.3 refuses each of these itself.
+
+== Gas used in the simulation, by who pays it (node A)
+  owner: 1943291 gas; at the base fee of this block plus a tip of 0.1 gwei (100243931 wei a gas) that is 0.000194803128916921 test ETH
+  agent: 3935630 gas; at the base fee of this block plus a tip of 0.1 gwei (100243931 wei a gas) that is 0.00039452302216153 test ETH
+  The mandate account pays no fee for any step. A refusal sent for real costs about the gas shown for it, because a revert returns the gas it did not use.
+
+== Recorded for the offline check (check-agent-mandate.mjs pins these with the block above)
+  block 12418132; start 1798310184; end 1798312884
+  delegation hash 0x2e7b199b80d16d3f7b59c95a2a47c579311c3e4f639e06b0f592378c8fc78921
+  deploy: calldata keccak 0x6afd4f625f3a70df8d25d6939cffe31b7e6730848b2be61411479b0c8bbec0b3, 420 bytes, to 0x2577507b78c2008Ff367261CB6285d44ba5eF2E9
+  fund-usdc: calldata keccak 0x9c98e52341b5135edfa7e59fcb1b481416a569625a7c7bea67bd7279775c5cf5, 68 bytes, to 0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238
+  fund-eth: calldata keccak 0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470, 0 bytes, to 0xEd17104D28685C89Ed88F0aa992b50B03D7824Fe
+  refuse-not-installed: calldata keccak 0xe1b7e8ecbe212227b591627f1227e3452369eeb5472ff144fadae7afcd5d2a99, 1988 bytes, to 0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3
+  install: calldata keccak 0x7390bca3eae3a80a928d5d09fbbfe5caf260bfd7f102ec9c68996ad30c849aeb, 292 bytes, to 0xEd17104D28685C89Ed88F0aa992b50B03D7824Fe
+  pay-1: calldata keccak 0xe1b7e8ecbe212227b591627f1227e3452369eeb5472ff144fadae7afcd5d2a99, 1988 bytes, to 0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3
+  pay-2: calldata keccak 0xe1b7e8ecbe212227b591627f1227e3452369eeb5472ff144fadae7afcd5d2a99, 1988 bytes, to 0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3
+  refuse-period: calldata keccak 0xe1b7e8ecbe212227b591627f1227e3452369eeb5472ff144fadae7afcd5d2a99, 1988 bytes, to 0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3
+  pay-3: calldata keccak 0xc6fcb067d2f777adb20bb41a3ea94378608d1fd075a5caff1582ca376d7a3206, 1988 bytes, to 0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3
+  pay-4: calldata keccak 0xe1b7e8ecbe212227b591627f1227e3452369eeb5472ff144fadae7afcd5d2a99, 1988 bytes, to 0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3
+  refuse-total: calldata keccak 0xe1b7e8ecbe212227b591627f1227e3452369eeb5472ff144fadae7afcd5d2a99, 1988 bytes, to 0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3
+  refuse-payee: calldata keccak 0x0a67a10e6a87519e73c649b87f337ee6eacdfdfc11279ddda2e8cdd092ac081a, 1988 bytes, to 0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3
+  refuse-approve: calldata keccak 0xf546e23b6908fbff64be22de1856d432466f265a78958f98ddf02e56b425cdfd, 1988 bytes, to 0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3
+  refuse-batch: calldata keccak 0xeb458741a9d9b04f34dd3ca92edd9c0c0885e347fcdf8ba205f320e155cf94b2, 2436 bytes, to 0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3
+  refuse-value: calldata keccak 0x87b3cb279e72f6008292c3dd518df042228fc595751262374f262a4331fea779, 1988 bytes, to 0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3
+  refuse-eth: calldata keccak 0xcfb8bfbda4c8d1217ec90a0ec40c145a4cfaed832f6e6d92087d5e970bc1e881, 1924 bytes, to 0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3
+  refuse-other-redeemer: calldata keccak 0xd627fc61a946642eec5c918d417ae854c848c6a7f7ac4267586872eb11248237, 1988 bytes, to 0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3
+  refuse-sig-zeros: calldata keccak 0x24abb2705656868a64c810d8ff3a8200fe555d36740658b7b0792da16745285e, 1988 bytes, to 0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3
+  refuse-sig-other-signer: calldata keccak 0xeea761d47b8b05a3c2b2e53bcda670f476855e375f77acdfcfcf920b49cd0efb, 1988 bytes, to 0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3
+  refuse-sig-other-terms: calldata keccak 0xe2926898c0ed817ca81d059538ec3183f2438a135131b9999926153ab480f1da, 1988 bytes, to 0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3
+  disable: calldata keccak 0x20a6b2ea7a73a6772974cbe6b169d5577218dd9f8cbe2e94c231f6576bab7e45, 1604 bytes, to 0xEd17104D28685C89Ed88F0aa992b50B03D7824Fe
+  refuse-disabled: calldata keccak 0xd627fc61a946642eec5c918d417ae854c848c6a7f7ac4267586872eb11248237, 1988 bytes, to 0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3
+  enable: calldata keccak 0x0fc54370d89bc288758c7bf04950e12fff4f0b0678b9d7cdc922c5cb320c8735, 1604 bytes, to 0xEd17104D28685C89Ed88F0aa992b50B03D7824Fe
+  uninstall: calldata keccak 0x136b2fcee8b1ccd0b30117c4eaf29326b2f59f250760c5333fdee568967abd3e, 132 bytes, to 0xEd17104D28685C89Ed88F0aa992b50B03D7824Fe
+  refuse-uninstalled: calldata keccak 0xd627fc61a946642eec5c918d417ae854c848c6a7f7ac4267586872eb11248237, 1988 bytes, to 0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3
+  reinstall: calldata keccak 0x7390bca3eae3a80a928d5d09fbbfe5caf260bfd7f102ec9c68996ad30c849aeb, 292 bytes, to 0xEd17104D28685C89Ed88F0aa992b50B03D7824Fe
+  refuse-expired: calldata keccak 0xd627fc61a946642eec5c918d417ae854c848c6a7f7ac4267586872eb11248237, 1988 bytes, to 0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3
+  final-uninstall: calldata keccak 0x136b2fcee8b1ccd0b30117c4eaf29326b2f59f250760c5333fdee568967abd3e, 132 bytes, to 0xEd17104D28685C89Ed88F0aa992b50B03D7824Fe
+  withdraw: calldata keccak 0x8cf8e32f955348620ea607919063fc83d10ad35fcbdb60ebdbd59d444fc486af, 580 bytes, to 0xEd17104D28685C89Ed88F0aa992b50B03D7824Fe
+
+RESULT: every outcome is as the step expects, and node A and node B agree on every call.
