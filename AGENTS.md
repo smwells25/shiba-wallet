@@ -296,10 +296,15 @@ Carried open from phase 31, none needing outside input unless it says so
   transaction (p31-3a, p31-3b). The demonstration has run in Expo Go on
   the Android emulator only; the regular account has paid by Path 2
   once (p32-3c).
-- The rule of p31-10 (an error answer to a broadcast) has run against
-  stand-in nodes only; a null from the one lookup is still believed;
-  the EIP-7702 set-code and guardian approveWithSig transactions
-  follow it since p33-21a (162ce9d), on stand-in nodes only.
+- The rule of p31-10 (an error answer to a broadcast): two real
+  nodes' "nonce too low" for an included transaction was taken rightly
+  (p33-21c); a null from the one lookup is still believed, so an error
+  answer with a null or failed lookup gives "not sent" also for a
+  transaction that is on the chain; the EIP-7702 set-code and guardian
+  approveWithSig transactions follow the rule since p33-21a (162ce9d),
+  on stand-in nodes only. A public node answered null for the receipt
+  of transactions about 32,000 blocks old (p33-21c); which paths of
+  the app that misleads is not examined.
 - The demonstration's settlement submitter takes an error answer to
   its broadcast as unknown since p33-21b (8c51774), whatever the node
   then says; on stand-in nodes only.
@@ -777,6 +782,11 @@ Done so far (full entries in docs/phases/phase-33.md):
   when asked by hash ("not known" three times was "rejected"); the
   order stays open until the authorisation's window has closed. Repo
   suites 2,291 across 15. Stand-in nodes only.
+- p33-21c (3c99d48): A KEYLESS PROBE HANDED TWO PUBLIC NODES A
+  TRANSACTION THEY HAD ALREADY INCLUDED: both answered "nonce too low"
+  and THE APP'S RULE TOOK IT AS SENT, rightly. One case only; "already
+  known", time-outs and null lookups not produced. Repo suites 2,601
+  across 16.
 - p33-26 (a6a2303): THE PURCHASE CARD AND THE PAYMENT LINE SPEAK
   SPANISH WHEN THE APP DOES (38 entries inside the module's block;
   English word for word as before; the item still last). Unreviewed

@@ -1748,3 +1748,121 @@ language "System" (English in use), Account 1, Ethereum Sepolia, no
 connection, the Google keyboard. Evidence, git-ignored:
 .local/p33/p33-26a/ (202 masked screen files, the five runs' consoles
 and exit codes, the chain readings, the comparisons, the tools).
+
+### p33-21c (2026-12-26): what real nodes answer to a transaction they have already included, and how the app's rule takes it (item 21, the second part)
+
+Commit 3c99d48. One Opus builder made the probe and proved it on
+stand-ins; the CTO read it whole and ran it against two public nodes.
+
+**The probe.** scripts/testnet/broadcast-error-probe.mjs, keyless: it
+reads no key, no secret and nothing under the secrets folder, so it is
+not run under rule 3 of the secrets rules. A DRY RUN UNLESS
+BROADCAST_PROBE_SEND=1. For every node, before anything is sent
+anywhere, it requires chain id 11155111, a type-2 transaction in a
+block, a receipt for the same hash in the same block, at least twelve
+confirmations and the sender's "latest" nonce above the transaction's;
+it rebuilds the signed bytes from the node's fields with the engine's
+serializeSignedEip1559 and requires keccak256 of them to equal the
+transaction hash and the recovered signer to equal the sender. Such
+bytes are those of a transaction the network has included, which
+cannot be included again. With the switch, for each node: one plain
+eth_sendRawTransaction of its own, whose answer is recorded exactly;
+the same bytes through the app's own rule (broadcastUnlisted of
+app/src/wallet/send.ts, with a node client built as the app builds
+its own, and send.ts loaded afresh for each node so that one node's
+unknown outcome does not arm the second-attempt refusal for the next);
+then the transaction and its receipt read once more. An allow-list
+lets through six methods, and eth_sendRawTransaction only with
+exactly the proved bytes, at most twice a node. Node addresses are
+never printed, only hosts.
+
+**The run (the CTO, 2026-12-26, head 12,413,967).** The transaction:
+0x8426f80e83c9322cabf24307074cf28e7483bab04b14cb168a6bc7dd114c1eaa,
+the bundle transaction of pass p33-1c (block 12413607, 361
+confirmations, 1,626 bytes; its sender is the bundler's account, nonce
+634, then at 635). Dry run first, then the live run: four
+eth_sendRawTransaction requests in all.
+
+| node | its answer to the bytes | the app rule's verdict |
+|---|---|---|
+| ethereum-sepolia-rpc.publicnode.com | HTTP 200, JSON-RPC error -32000: "nonce too low: next nonce 635, tx nonce 634" | accepted; its one lookup found the transaction in block 12413607 |
+| eth-sepolia-testnet.api.pocket.network | HTTP 200, JSON-RPC error -32000: "STALE: nonce too low" | accepted; its lookup found it |
+
+Both nodes gave the same answer to the plain request and to the
+rule's own request, and afterwards the transaction was still the same
+included one on both. FOR A TRANSACTION THAT IS IN FACT INCLUDED, THE
+RULE OF p31-10 GAVE THE RIGHT VERDICT ON BOTH REAL NODES: an error
+answer was not taken as "not sent", because the lookup found the
+transaction. The two nodes word the error differently; both wordings
+hold "nonce too low", which is what the rule looks for.
+
+**What this does and does not show.** It is one case of the rule: an
+error answer of the "nonce too low" kind with a lookup that finds the
+transaction. NOT PRODUCED against a real node: "already known" (it
+needs a transaction still waiting), a time-out, a 5xx, a rate limit, a
+lookup that fails or answers null. The probe cannot make those happen
+on a real node.
+
+**Two findings beside it.**
+
+1. A PUBLIC NODE ANSWERS NULL FOR THE RECEIPT OF AN OLDER INCLUDED
+   TRANSACTION. In the dry runs both nodes had the company's
+   settlement of p32-5e (block 12381864, about 32,100 blocks or four
+   and a half days back) as a transaction but answered null for its
+   receipt, so the probe refused it. Read again by the CTO minutes
+   later: publicnode still null for it and for its neighbour of block
+   12381840, with receipts for transactions 5,283, 1,130 and 358
+   blocks back; the second node served all five receipts on that
+   request. Which paths of the app would read a null receipt of an
+   old transaction as "not included" has not been examined.
+2. On stand-ins the builder showed the known limit of the rule
+   concretely: an error answer that is not "nonce too low" (an HTTP
+   429 for a rate limit, or "replacement transaction underpriced")
+   followed by a lookup that answers null or fails gives "not sent",
+   also when the transaction is in fact on the chain. A node that
+   limits both requests, or does not serve the lookup, produces it.
+   AGENTS.md already carries "a null from the one lookup is still
+   believed"; this is that item with its cases named.
+
+**Checks.** scripts/testnet/check-broadcast-error-probe.mjs, 310
+checks, registered in the repo suites by the CTO (repo suites 2,601
+across 16): a transaction signed in the check with a key made at run
+time, a contract creation included; eighteen refusals of the proof,
+each sending nothing; the dry run; the allow-list (other methods,
+batches, other bytes, the same bytes in other letter case, a third
+send); what is reported for each stand-in answer ("already known",
+"nonce too low" with the lookup found, failed or cut, "replacement
+transaction underpriced", 429, 503, a dropped connection, no answer in
+time, a result with the hash); two nodes; the second look when the
+node then shows another block or null; no address and no raw
+transaction in the output.
+
+**What was checked by the CTO.** The CTO read the probe whole before
+running it. Nine mutations by the CTO against the builder's first
+check (287 checks): five caught, FOUR MISSED (the sender's nonce read
+at "pending"; the second look always saying "the same"; a missing
+`to` replaced by the zero address; and the comparison of the answered
+hash with the asked one, which is an equivalent mutant because the
+keccak256 check catches the same case). The builder added checks for
+the first three (310); the CTO ran the nine again: eight caught, the
+equivalent one not. The probe's bytes were unchanged by that
+(the checksum of the file run live). The whole offline runner in a
+fresh worktree at d1b56c0 with the patch and the registration: engine
+1,566, app 14,107 across 74, and ONE FAILURE: check-removable-modules
+refused a comment of the probe that named the demonstration's folder
+outside a marked block. The CTO reworded the comment (five lines, no
+code), ran that suite (53 passed) and the probe's check (310) again,
+and a dry run of the final file against both nodes; the whole runner
+was not repeated after the comment. Final patch id 1f3fb6b6fff4 in the
+CTO's worktree and in the main index. The builder reports twenty-two
+mutations of its own, twenty-one caught and one not observable.
+Evidence, git-ignored: .local/p33/p33-21c/ (the dry runs, the live
+run, the CTO's mutations, the receipt reading).
+
+**Item 21 after this.** Its three parts have each been taken as far
+as they go without a node that misbehaves on request: the set-code
+and approveWithSig transactions follow the rule (p33-21a), the
+demonstration's submitter no longer believes "not known" (p33-21b),
+and the rule has met two real nodes' error answers for an included
+transaction (this entry). Open: the null-lookup case above, and the
+null receipt of finding 1.
