@@ -53,8 +53,10 @@
 //
 // What it answers: HTTP 200 and { ok, outcome, transaction?, refusal? }, where
 // outcome is "accepted by the node", "unknown" (ok: true, with the hash x402
-// then waits for), "refused" or "rejected" (the submitter's outcomes); HTTP
-// 403 for a request refused by its Host or Origin header, and 404 for
+// then waits for) or "refused" (the submitter's outcomes; since slice p33-21b
+// the submitter has no outcome "rejected": an error answer to the broadcast
+// is "unknown", so x402 waits for the hash where it used to get a refusal);
+// HTTP 403 for a request refused by its Host or Origin header, and 404 for
 // anything but POST /settle. Text a caller chose (a path, a function name,
 // an address) is printed only quoted with JSON.stringify.
 

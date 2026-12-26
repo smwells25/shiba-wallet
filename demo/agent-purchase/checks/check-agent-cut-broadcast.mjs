@@ -35,7 +35,15 @@
 //    (found and paid, also after an inclusion slower than the shop's own
 //    wait; found but not paid; not found after the window closed;
 //    interrupted), and no wait at all in a run that completes in time, a run
-//    without --settle, and a run whose order was refused or rejected.
+//    without --settle, and a run whose order was refused.
+//  - An ordinary run with --settle in which the node answers the broadcast
+//    with an error and says to every question by hash that it does not know
+//    the transaction (phase 33, slice p33-21b): the order is not refused; the
+//    run keeps looking until the authorisation's window has closed, and the
+//    order ends paid when the transaction is included inside the window,
+//    "can no longer be paid" when it never is, or "not found yet" when the
+//    run's questions run out first; the same when the questions by hash
+//    fail. One transaction, one broadcast, in every case.
 //
 // Robustness: no fixed sleep decides a check. Where the order of events
 // matters, the check waits for the event itself (a server's record, a
@@ -56,7 +64,7 @@ import { SETTLEMENT_WAIT, X402_TIME_LIMIT } from '../agent/walletconnect-options
 import { createScriptedBrain } from '../agent/brains/scripted.mjs';
 import { createAgentBody } from '../agent/body.mjs';
 import { runAgent } from '../agent/loop.mjs';
-import { evmAccountFromPrivateKey, formatRfc3339Utc, toHex } from '../engine.mjs';
+import { decodeX402SettlementCall, evmAccountFromPrivateKey, formatRfc3339Utc, toHex } from '../engine.mjs';
 import { CUT_OUTCOME_NAMES } from '../shop/sepolia-sending-node.mjs';
 import { createSettlementSubmitter } from '../shop/settlement-submitter.mjs';
 import { createStandInSendingNode } from '../stand-ins/sending-node.mjs';
@@ -900,17 +908,130 @@ try {
       r.text.slice(-1500),
     );
   }
+
+  // -------------------------------------------------------------------------
+  section('An ordinary run with --settle, an error answer to the broadcast and "not known" to every question by hash (slice p33-21b): never taken as a refusal');
+
+  /** The authorisation's validBefore, read from the transaction the stand-in node received (not from the shop or the run). */
+  const signedValidBefore = (r) => Number(decodeX402SettlementCall(r.node.decoded[0].tx.data).authorization.validBefore);
+  /** One transaction signed, one broadcast, and nothing but questions by hash after it, from the node's own record. */
+  const sentOnceOnly = (r) => {
+    const methods = r.node.methods;
+    const at = methods.indexOf('eth_sendRawTransaction');
+    return (
+      r.node.raws.length === 1 &&
+      methods.filter((m) => m === 'eth_sendRawTransaction').length === 1 &&
+      r.done.settlement.transactions.length === 1 &&
+      at >= 0 &&
+      methods.slice(at + 1).every((m) => m === 'eth_getTransactionByHash')
+    );
+  };
+  const notKnownStart = (r, said) =>
+    `The node at ${HOST} answered the company's settlement transaction ${r.hash} with an error (${said}), and, asked for it by its hash 3 times, it said each time that it does not know it. ` +
+    'That is not taken as proof that the transaction will not be included (another server behind the same address may have passed it on), ' +
+    `so whether the network received it is unknown until the authorisation's window closes at ${VALID_BEFORE}: ` +
+    'after that the token refuses the authorisation, and the transaction can no longer pay.';
+  const STAND_IN_SAID = 'RPC error -32000: the stand-in answers this broadcast with an error (eth_sendRawTransaction)';
   {
-    const r = await trialRun({ trial: false, behaviour: { broadcast: 'rpc error' } });
+    // (a) The node says "not known" every time, but includes the transaction later, inside the window.
+    const r = await trialRun({ trial: false, include: 'later', includeAfterSleeps: 2, behaviour: { broadcast: 'rpc error, included', lookupNullFirst: Number.POSITIVE_INFINITY } });
+    const found = r.w.chain.receipts.get(r.hash)?.blockNumber;
+    const block = found === undefined ? 'none' : String(BigInt(found));
+    const order = r.done.shop.orders().find((o) => o.order_id === 'ord_0001');
     check(
-      'ordinary run, a settlement the node rejects (an error answer, then "not known" three times): the order is refused, no wait, exit 1',
-      r.done.exitCode === 1 &&
-        r.done.settlement.transactions[0]?.outcome === 'rejected' &&
-        r.node.raws.length === 1 &&
-        !r.lines.some((l) => l.includes('[run]')) &&
-        r.sleeps === 0 &&
-        r.text.includes('the node said each time that it does not know it. It is not sent again.'),
-      r.text.slice(-1500),
+      'an error answer and "not known" to all 3 questions by hash, then included inside the window: the submitter\'s outcome is unknown, the shop keeps the order open, and the run says it keeps looking until after the window closes',
+      r.done.settlement.transactions[0]?.outcome === 'unknown' &&
+        r.node.lookups === 3 &&
+        r.text.includes(notKnownStart(r, STAND_IN_SAID)) &&
+        r.lines.includes(
+          `  [run] Scout has stopped, but the shop's order ord_0001 still waits for the settlement transaction ${r.hash}. ` +
+            `The run keeps looking for it by its hash (the shop's own lookup: one question to the node every 5 seconds, at most 20 questions) until it is found or until ${DEADLINE}, 60 seconds after the authorisation's window closes at ${VALID_BEFORE}. Nothing is signed or sent again.`,
+        ),
+      r.text.slice(-3000),
+    );
+    check(
+      '  found and paid, word for word, with the block and the receipt; "paid after Scout stopped", exit 1 (Scout did not complete); one transaction, one broadcast',
+      found !== undefined &&
+        r.lines.includes(`  [run] Found after 3 question(s) by its hash: the settlement transaction ${r.hash} was included in block ${block}, and the shop paid order ord_0001 (receipt rcpt_ord_0001).`) &&
+        r.done.outcomes[0].result === 'paid after Scout stopped' &&
+        (order?.state === 'paid' || order?.state === 'receipt issued') &&
+        r.done.exitCode === 1 &&
+        sentOnceOnly(r),
+      r.text.slice(-2500),
+    );
+    check('  the shop never refused the order', Array.isArray(order?.history) && order.history.length > 0 && !order.history.some((h) => h.text.startsWith('Refused:')), JSON.stringify(order?.history));
+  }
+  {
+    // (b) The node says "not known" every time, and the transaction is never included: the run looks until the window has closed.
+    const r = await trialRun({ trial: false, include: 'never', advanceSeconds: 200, behaviour: { broadcast: 'rpc error' } });
+    const wait = r.done.outcomes[0]?.settlementWait;
+    const order = r.done.shop.orders().find((o) => o.order_id === 'ord_0001');
+    check(
+      'an error answer, "not known" to all 3 questions, never included: the order is not refused; the run looks until the window has closed plus the margin and then says, word for word, that the order can no longer be paid; exit 1',
+      r.done.settlement.transactions[0]?.outcome === 'unknown' &&
+        r.text.includes(notKnownStart(r, 'RPC error -32000: nonce too low (eth_sendRawTransaction)')) &&
+        r.lines.includes(
+          `  [run] Not found: the shop did not find the settlement transaction ${r.hash} after 3 question(s) by its hash, the last at 2026-12-19T12:06:40Z, after the authorisation's window closed at ${VALID_BEFORE}. ` +
+            'The token refuses the authorisation from then on: a transaction included now fails at the token and still costs the company its fee, so order ord_0001 can no longer be paid.',
+        ) &&
+        r.done.outcomes[0].result === 'stopped' &&
+        order?.state === 'settling' &&
+        r.done.exitCode === 1 &&
+        sentOnceOnly(r),
+      r.text.slice(-2500),
+    );
+    check(
+      "  the run's last question came after the authorisation's validBefore (read from the signed transaction) plus the margin, never before",
+      wait?.ended === 'window closed' && wait.validBefore === signedValidBefore(r) && wait.at > signedValidBefore(r) + 60 && wait.deadline === signedValidBefore(r) + 60,
+      JSON.stringify(wait),
+    );
+  }
+  {
+    // (b2) The run's questions run out while the window is still open: the run says the outcome is still open.
+    const r = await trialRun({ trial: false, include: 'never', advanceSeconds: 5, maxLookups: 3, behaviour: { broadcast: 'rpc error' } });
+    check(
+      'an error answer, "not known", and the run\'s questions run out before the window closes: "Not found yet", word for word, the transaction may still be included; exit 1; nothing sent again',
+      r.done.settlement.transactions[0]?.outcome === 'unknown' &&
+        r.lines.includes(
+          `  [run] Not found yet: the run used up its questions after 3 question(s) by its hash, the last at 2026-12-19T12:00:10Z, before the authorisation's window closes at ${VALID_BEFORE}. ` +
+            'The transaction may still be included: look its hash up on Ethereum Sepolia. It is never sent again.',
+        ) &&
+        r.done.outcomes[0].result === 'stopped' &&
+        r.done.exitCode === 1 &&
+        r.sleeps === 2 &&
+        sentOnceOnly(r),
+      r.text.slice(-2500),
+    );
+  }
+  {
+    // (c) The questions by hash fail, and the transaction is included later, inside the window.
+    const r = await trialRun({ trial: false, include: 'later', includeAfterSleeps: 1, behaviour: { broadcast: 'rpc error, included', lookup: 'rpc error' } });
+    const found = r.w.chain.receipts.get(r.hash)?.blockNumber;
+    const block = found === undefined ? 'none' : String(BigInt(found));
+    check(
+      'an error answer and a failed question by hash, then included inside the window: "unknown", found and paid after Scout stopped, word for word; one transaction, one broadcast',
+      r.done.settlement.transactions[0]?.outcome === 'unknown' &&
+        r.node.lookups === 1 &&
+        r.text.includes(
+          `The node at ${HOST} answered the company's settlement transaction ${r.hash} with an error (${STAND_IN_SAID}), but asking it for the transaction by its hash failed (RPC error -32603: the stand-in cannot look this up (eth_getTransactionByHash)), so whether the network received it is unknown.`,
+        ) &&
+        r.lines.includes(`  [run] Found after 2 question(s) by its hash: the settlement transaction ${r.hash} was included in block ${block}, and the shop paid order ord_0001 (receipt rcpt_ord_0001).`) &&
+        r.done.outcomes[0].result === 'paid after Scout stopped' &&
+        sentOnceOnly(r),
+      r.text.slice(-2500),
+    );
+  }
+  {
+    // (c2) The questions by hash fail, and the transaction is never included.
+    const r = await trialRun({ trial: false, include: 'never', advanceSeconds: 200, behaviour: { broadcast: 'rpc error', lookup: 'connection fails' } });
+    check(
+      'an error answer, a failed question by hash, never included: the run looks until the window has closed and says the order can no longer be paid; exit 1',
+      r.done.settlement.transactions[0]?.outcome === 'unknown' &&
+        r.lines.some((l) => l.startsWith(`  [run] Not found: the shop did not find the settlement transaction ${r.hash} after 3 question(s) by its hash`) && l.endsWith('so order ord_0001 can no longer be paid.')) &&
+        r.done.outcomes[0]?.settlementWait?.at > signedValidBefore(r) + 60 &&
+        r.done.exitCode === 1 &&
+        sentOnceOnly(r),
+      r.text.slice(-2500),
     );
   }
 

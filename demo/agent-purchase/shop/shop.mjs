@@ -612,10 +612,11 @@ export async function createShop({
       const hash = typeof error?.transactionHash === 'string' && /^0x[0-9a-fA-F]{64}$/.test(error.transactionHash) ? error.transactionHash.toLowerCase() : null;
       if (error?.settlementOutcome === 'unknown' && hash) {
         // Signed and its one broadcast attempted, but no usable answer came
-        // back (or an error answer, after which the node reported having the
-        // transaction or could not be asked): the transaction may be on its way. The shop
-        // looks for it by its hash, exactly as for an accepted one, and nothing
-        // is sent again.
+        // back, or the node answered with an error (whatever it then said when
+        // asked for the transaction by its hash, "not known" included: since
+        // slice p33-21b that is not taken as proof): the transaction may be on
+        // its way. The shop looks for it by its hash, exactly as for an
+        // accepted one, and nothing is sent again.
         outcomeUnknown = true;
         order.transaction = hash;
         event(order, error.message);

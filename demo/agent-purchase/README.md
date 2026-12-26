@@ -68,8 +68,8 @@ on Ethereum Sepolia: from the smart account on 2026-12-19
 2026-12-20 (docs/phases/phase-32.md, "p32-3c"). With a real node it has
 also refused a settlement above a fee cap of one wei and taken its
 "outcome unknown" path once (docs/phases/phase-32.md, "p32-1e"; see "The
-failure paths with a real node"); its handling of an error answer, a
-node's refusal and a reverted settlement has been checked offline only,
+failure paths with a real node"); its handling of an error answer to the
+broadcast and of a reverted settlement has been checked offline only,
 against a stand-in node.
 
 Not in this folder: the app's side of the demonstration (the purchase card
@@ -301,32 +301,38 @@ token's state is read instead.
 
 `submit` may throw an error whose `settlementOutcome` says what happened:
 `refused` (nothing was signed or sent: the order is refused with the
-sentence), `rejected` (the node refused the signed transaction: the order is
-refused) or `unknown` (the transaction was signed and its one broadcast
-was attempted, but no usable answer came back, and the request may even have
-failed before it reached the node: the shop looks for it by its hash, which
-the error carries, exactly as for an accepted one, and the order stays open
-if it is not found).
+sentence), `not sent` (the trial of a lost answer only: the transaction was
+signed but no byte of it left this Mac; the order is refused) or `unknown`
+(the transaction was signed and its one broadcast was attempted, but no
+usable answer came back, and the request may even have failed before it
+reached the node, or the node answered with an error: the shop looks for it
+by its hash, which the error carries, exactly as for an accepted one, and
+the order stays open if it is not found).
 
-The real submitter does not take an error answer to its broadcast as
-"not sent" on the node's word alone. A node may answer with an error (for
-example "already known", or a timeout of its own) for a transaction it has
-in fact passed on, and the error's text is not a reliable sign of either.
-So after an error answer (a JSON-RPC error, or an HTTP status from 400 to
-499) the submitter asks the same node for the transaction by the hash it
-computed from the signed bytes (`eth_getTransactionByHash`, a read; nothing
-is sent again), three times, two seconds apart. Only when the node says
-each time that it does not know the transaction is the outcome `rejected`.
-When the node reports the transaction, or a question fails or its answer
-cannot be read, the outcome is `unknown`, and the shop looks for the
-transaction as above. The risk that remains: a node that passed the
-transaction on but does not report it when asked (another node behind the
-same address, or one that keeps no record of what it forwarded) makes the
-outcome `rejected` although the transaction may still be included later.
-The order is then refused although the payment may arrive; the run prints
-the hash, which can be looked up on Ethereum Sepolia, and nothing is sent
-again, so the user is never charged twice. A real company would need to
-watch for such a late payment (see "What the shop implements ...").
+The real submitter never takes an error answer to its broadcast as "not
+sent". A node may answer with an error (for example "already known", or a
+timeout of its own) for a transaction it has in fact passed on, and the
+error's text is not a reliable sign of either. So after an error answer (a
+JSON-RPC error, or an HTTP status from 400 to 499) the submitter asks the
+same node for the transaction by the hash it computed from the signed bytes
+(`eth_getTransactionByHash`, a read; nothing is sent again), at most three
+times, two seconds apart, and says in its sentence what the node answered.
+Whatever the answers are, the outcome is `unknown`, and the shop looks for
+the transaction as above. Until phase 33 (slice p33-21b), a node that said
+three times that it does not know the transaction made the outcome
+`rejected` and the order was refused; but a node that passed the
+transaction on may still not report it when asked (another server behind
+the same address, or one that keeps no record of what it forwarded), and
+the transaction could then be included and pay an order the shop had
+refused. Now "not known", however often repeated, is not taken as proof:
+the order stays open, and the run keeps looking for the transaction until
+the authorisation's window has closed (see "How long the run looks, and how
+an order ends"). After that moment the token refuses the authorisation, so
+a transaction included later cannot move the payment, and the run says
+that the order can no longer be paid. Nothing is ever sent again, so the
+user is never charged twice. A run that is interrupted, or whose questions
+run out, before the window closes says that the transaction may still be
+included and gives its hash to look up on Ethereum Sepolia.
 
 There are three submitters:
 
@@ -1461,7 +1467,7 @@ regular account on 2026-12-20 (docs/phases/phase-32.md, "p32-3c"). With a
 real node it has also refused a settlement above a fee cap of one wei, and
 taken its "outcome unknown" path in the first version of the lost-answer
 trial (p32-1e; see "The failure paths with a real node"). Its other
-refusals and its handling of an error answer, a node's refusal and a
+refusals and its handling of an error answer to the broadcast and of a
 reverted settlement have been checked only against a stand-in node
 (checks/check-agent-settlement.mjs).
 
@@ -1588,7 +1594,7 @@ second settlement while the first is still being sent or not yet included.
 | The node's gas estimate fails | `… the node's gas estimate for the settlement failed (…). Nothing was signed or sent.` |
 | Less than 60 seconds of the window is left (the card was answered late) | `… the authorisation's window closes at …, less than 60 seconds from now. … Nothing was signed or sent.` |
 | The window ran out before the authorisation was handed in | the shop's expiry refusal, as before; nothing is signed |
-| The node answers the broadcast with an error (a JSON-RPC error, or an HTTP status from 400 to 499), and then, asked for the transaction by its hash three times, two seconds apart, says each time that it does not know it | first a `[company]` line that the node answered with an error and is being asked for the transaction by its hash; then `The node at <host> refused the company's settlement transaction <hash>: …. Asked for it by its hash 3 times, the node said each time that it does not know it. It is not sent again.`; the order is refused |
+| The node answers the broadcast with an error (a JSON-RPC error, or an HTTP status from 400 to 499), and then, asked for the transaction by its hash three times, two seconds apart, says each time that it does not know it | first a `[company]` line that the node answered with an error and is being asked for the transaction by its hash, and that an error answer is not taken as "not sent"; then `The node at <host> answered the company's settlement transaction <hash> with an error (…), and, asked for it by its hash 3 times, it said each time that it does not know it. That is not taken as proof that the transaction will not be included (another server behind the same address may have passed it on), so whether the network received it is unknown until the authorisation's window closes at <time>: after that the token refuses the authorisation, and the transaction can no longer pay. The submitter does not sign or send anything again in this run; the shop looks for this transaction by its hash.` The order is not refused. Then as in the row for an unknown outcome below |
 | The node answers the broadcast with an error, but then reports that it has the transaction, or the question by hash fails or cannot be read | `The node at <host> answered the company's settlement transaction <hash> with an error (…), but then reported that it has the transaction (or why the question failed), so whether the network received it is unknown. The submitter does not sign or send anything again in this run; the shop looks for this transaction by its hash.` Then as in the next row |
 | The broadcast's outcome is unknown (no answer within 60 seconds, a dropped connection or a connection that could not be made, which the program does not tell apart, a server error) | `The company's settlement transaction <hash> was signed and its one broadcast was attempted, but …, so whether the network received it is unknown. The submitter does not sign or send anything again in this run; the shop looks for this transaction by its hash.` If the shop finds it within its own wait (about 60 seconds), the purchase completes; if not, Scout stops and the run keeps looking for the transaction by its hash, within bounds, and then says how the order ended (see "How long the run looks, and how an order ends" below). Nothing is ever sent twice |
 | The transaction is not included while the shop waits (about 60 seconds) | `The settlement <hash> was submitted but not included while the shop waited; the order stays open until it is.` Scout stops, and the run keeps looking for the transaction by its hash, as in the row above |
@@ -1692,9 +1698,11 @@ looking for the transaction by its hash, through the shop's own lookup,
 once every 5 seconds, until the shop finds it or until 60 seconds after the
 authorisation's window closes (its validBefore), at most 121 lookups (enough
 for the longest window a run allows, 540 seconds, plus the margin). Ctrl-C
-stops it. Nothing is signed or sent while it looks. A run that completes in
-time, a run without `--settle` and an order that was refused or rejected do
-not wait. The lines are marked `[trial]` in the trial and `[run]` in an
+stops it. Nothing is signed or sent while it looks. An error answer to the
+broadcast leaves the order open too, whatever the node then says when asked
+for the transaction by its hash, so such a run waits in the same way (slice
+p33-21b). A run that completes in time, a run without `--settle` and an
+order that was refused do not wait. The lines are marked `[trial]` in the trial and `[run]` in an
 ordinary run, and are otherwise the same. It prints `[trial] Scout has
 stopped, but the shop's order <id> still waits for the settlement
 transaction <hash>. …` and then one of:
@@ -1775,11 +1783,10 @@ Ethereum Sepolia, at a low gas price and through one public node, and
 never in a development or release build, on iOS or on a phone. That the
 settlement submitter copes with a real node's failures: with a real node
 only the fee cap's refusal and one broadcast whose request was lost (the
-first version of the lost-answer trial) have run (p32-1e); a lost answer, a
-node's refusal, an error answer followed by the question by hash and a
-reverted settlement have run only against a stand-in node, and which error
-answers a real node gives for a transaction it has passed on was not
-tried. Or that a model uses the tools well: a real model has made
+first version of the lost-answer trial) have run (p32-1e); a lost answer, an
+error answer followed by the question by hash and a reverted settlement
+have run only against a stand-in node, and which error answers a real node
+gives for a transaction it has passed on was not tried. Or that a model uses the tools well: a real model has made
 fifteen runs on stand-ins and two with the real wallet, all correct, which
 measures nothing about how often it goes wrong (see "The three brains");
 the planted texts of the mischievous shop are plain and marked as tests,

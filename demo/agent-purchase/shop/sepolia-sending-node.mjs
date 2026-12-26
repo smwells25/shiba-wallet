@@ -19,10 +19,10 @@
 // no answer in time, a connection that failed, an HTTP status from 500 to 599
 // and an answer that cannot be read leave the outcome open; an HTTP status
 // from 400 to 499 and a JSON-RPC error answer are errors of the node. The
-// submitter does not take such an error as "not sent" on its word alone: it
-// asks the node for the transaction by its hash first
-// (settlement-submitter.mjs). This connection never sends anything twice: it
-// has no retry of any kind.
+// submitter never takes such an error as "not sent": it asks the node for the
+// transaction by its hash, says what the node answered, and treats the
+// outcome as unknown whatever the answer (settlement-submitter.mjs). This
+// connection never sends anything twice: it has no retry of any kind.
 //
 // The trial of a lost answer (--trial-cut-broadcast, phase 32, slices p32-1
 // and p32-1f): when the connection is made with `cutBroadcast` (the function
