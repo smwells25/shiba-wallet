@@ -1643,3 +1643,108 @@ runner).
 5. NOT SEEN ON A DEVICE. The demonstration's trials compare the
    phone's English words and assume the emulator's wallet is in
    English, as it is.
+
+### p33-26a (2026-12-26 UTC): on the emulator, the purchase card and the payment line in Spanish (slice p33-26 seen for the first time; no code)
+
+One Opus agent, the only one driving the emulator; nothing tracked by
+git was changed. Metro was replaced by one from a new scratchpad
+worktree, wt-app41 at d1b56c0 (the old one from wt-app40 was stopped
+by its process ids 29519 and 29486), and Expo Go was reloaded (2,488
+modules, as at 8f8418c: the slice added no module). The brief: Path 1
+only, at most three signatures, each a purchase approval read in full
+first, AND NO PAYMENT APPROVED. Two signatures were made and every
+payment sheet was rejected. Times are UTC on 2026-12-26.
+
+1. **English first (no signature).** The purchase card of an ordinary
+   run is word for word the English of en.ts (14 parts compared by
+   script) and of the card pass p32-7d kept, apart from values. The
+   approval was rejected.
+2. **The language.** On arrival the setting was "System" ("In use
+   now: English."), not "English"; the agent chose "Español" and Home
+   was in Spanish.
+3. **The Spanish card.** Title "Aprobación de compra (agente personal,
+   demostración)"; the explanation, the eleven row labels and the
+   names warning: all 14 parts identical to es.ts by script, accents
+   and punctuation included, as were "Firmar", "Rechazar" and the
+   footer line. The rows held Shiba Supply Co., Bark & Mortar, Squeaky
+   Bone, 1, 0.25 USDC, the token contract, the payee, "2026-12-26
+   03:55 UTC (in 10 min)", ord_0001, r1 and the digest.
+4. **The matching payment line (after signature 1).** Directly under
+   the account rows: "Este pago coincide con la compra que aprobaste
+   en esta conexión: 0.25 USDC a
+   0x16DA2CAeaDa26516F919C6872F6C38AB378CaC5C. Artículo, tal como lo
+   nombra la solicitud: Squeaky Bone". Identical to es.ts by script;
+   the item is the last thing in the line. The payment was rejected;
+   the run ended "The wallet did not pay: User rejected."
+5. **The far-expiry warning** (`--wallet-trial approval-far-expiry`,
+   rejected, exit 0): "Esta aprobación sigue siendo válida hasta el
+   2026-12-26 05:49 UTC (in 2 h), más de una hora a partir de ahora.
+   Una compra hecha en el momento suele pagarse en cuestión de
+   minutos, así que una aprobación que sigue siendo válida tanto
+   tiempo es inusual." Identical to es.ts.
+6. **The payment that differs** (`--wallet-trial payment-other-amount`,
+   signature 2, the payment rejected, exit 0): the warning box is the
+   first thing under the account rows: "Este pago no coincide con la
+   compra que aprobaste en esta conexión (0.25 USDC a 0x16DA…aC5C):
+   paga 0.26 USDC, no el importe aprobado de 0.25 USDC (otro importe).
+   Artículo, tal como lo nombra la solicitud: Squeaky Bone" (the
+   address in full on the phone). Identical to es.ts; the item last.
+7. **The expired approval** (`--wallet-trial approval-expired`,
+   rejected, exit 0): "Esta aprobación caducó el 2026-12-26 03:52 UTC
+   (already passed). Ninguna solicitud de pago para ella se mostrará
+   como coincidente." Identical to es.ts.
+8. **Back to the state found.** The language was set to "System"
+   again ("In use now: English."); Home in English, Account 1,
+   Ethereum Sepolia, no WalletConnect connection, the Google keyboard.
+
+**What was checked by the CTO.** On a public node at block 12,414,029:
+the smart account's test USDC 17,134,806, the allowance to the
+paymaster 299,207, the EntryPoint nonce for key 0 at 69 and the ETH
+balance, all as after pass p33-1c: nothing was paid. In the kept
+screens the CTO found the Spanish title (11 files), the matching line,
+the differing line, the far-expiry and the expired warnings, the
+English title of step 1 and "In use now: English."; the agent's
+comparison file holds 44 results, every one "IDENTICAL". Metro's two
+processes (96671, 96698) run from wt-app41, which is at d1b56c0. The
+CTO removed the worktree wt-app40.
+
+**Findings.**
+
+1. IN SPANISH THE DIFFERING-PAYMENT WARNING DOES NOT FIT THE SCREEN
+   WHEN THE SHEET OPENS: the box runs under the footer and the item's
+   last word is hidden until the sheet is scrolled. In English (p32-7d)
+   it was wholly visible. The approving button already works only
+   after the sheet has been scrolled to its end (p32-1k), so the
+   warning cannot be approved unread; that the longer Spanish wording
+   is the cause is the agent's inference.
+2. English inside or beside the Spanish card and line, as the slice
+   record expected or outside the slice: "(in 10 min)", "(in 2 h)",
+   "(already passed)" after a time; the line on the recipient's class;
+   the "UNVERIFIED — the dApp's origin could not be confirmed" box;
+   the row "Cuenta: Smart account 0xD31c…D8FA (Kernel v3.3) of Account
+   1 (0x772e…F44F)", half in each language; "Ethereum Sepolia (test
+   network)"; the unit "test ETH"; the "disconnected" notices with
+   their "Dismiss", and the Recent-activity lines.
+3. In Spanish the app still answers a rejection to the dApp with
+   "User rejected.", so the trials' verdicts work unchanged.
+4. In Expo Go only, as in p32-7d: a log toast of the WalletConnect
+   library lay over Reject once, and Expo Go's Tools button covers the
+   right edge of the payment line.
+
+**Not reached.** The other-payee form, the second-payment line (it
+needs a payment), the five-second change of language on an open card,
+TalkBack, a build other than Expo Go.
+
+**The agent's slips, as it reports them.** Its first tap on Reject hit
+the log toast and opened the log view, which it closed; its first
+paging tool stopped early on the English card (the card had been read
+and was rejected); it first masked its own tools' pattern texts and
+replaced them.
+
+**Left as it is.** The emulator (qemu 24417, caffeinate 24689) with
+its window in front; Metro on 8081 from wt-app41 at d1b56c0 (process
+ids 96671 and 96698); Expo Go in front on the real wallet's Home, the
+language "System" (English in use), Account 1, Ethereum Sepolia, no
+connection, the Google keyboard. Evidence, git-ignored:
+.local/p33/p33-26a/ (202 masked screen files, the five runs' consoles
+and exit codes, the chain readings, the comparisons, the tools).

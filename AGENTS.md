@@ -372,9 +372,11 @@ p32-7f replaced that Metro with one from wt-app37 at 8b5b14e and left
 the same state otherwise, and so did pass p32-7h. Pass p33-1a
 (2026-12-26 UTC) replaced it with one from wt-app38 at fe14882 (the
 app served has p32-7g, p32-7i and p33-13) and left the same state
-otherwise, pass p33-1b one from wt-app39 at 124dd15, and pass p33-1c
-one from wt-app40 at 8f8418c (process ids 29486 and 29519; the app
-served has p33-13c); the older Metro worktrees were removed. Not looked
+otherwise, pass p33-1b one from wt-app39 at 124dd15, pass p33-1c
+one from wt-app40 at 8f8418c, and pass p33-26a one from wt-app41 at
+d1b56c0 (process ids 96671 and 96698; the app served has p33-26; the
+language setting is "System", English in use, as that pass found
+it); the older Metro worktrees were removed. Not looked
 at since the restart, so as pass p32-4a left it: the development build
 com.anonymous.shibawallet installed beside Expo Go with a THROWAWAY
 wallet (regular account 0xb61E7c3dB2798B4Ab1d4465CCFd24169484d7051, no
@@ -779,7 +781,12 @@ Done so far (full entries in docs/phases/phase-33.md):
   SPANISH WHEN THE APP DOES (38 entries inside the module's block;
   English word for word as before; the item still last). Unreviewed
   drafts; times and untracked amounts stay English. App 14,107 across
-  74. Offline only; NOT SEEN ON A DEVICE.
+  74. Seen on the emulator in p33-26a.
+- p33-26a (no code): ON THE EMULATOR, IN SPANISH: the purchase card,
+  the matching line, the far-expiry, expired and differing-payment
+  warnings, each word for word as es.ts has it, the item last. Two
+  approvals signed, NO PAYMENT APPROVED, nothing spent. Found: the
+  Spanish differing-payment warning does not fit the first screen.
 - p33-1c (no code): ON THE EMULATOR, the app as of 8f8418c: THE
   USDC-FEE SEND WENT THROUGH AT THE FIRST APPROVAL (0x8426f80e…1eaa,
   block 12413607): "up to 0.396647 USDC" shown and approved, 0.09744
