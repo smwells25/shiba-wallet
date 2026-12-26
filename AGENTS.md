@@ -366,8 +366,10 @@ b1d60f7, and Expo Go in front: the real wallet in English on Home,
 Account 1, Ethereum Sepolia, no WalletConnect connection, the Google
 keyboard, the app as of 1db7ef2 (no demonstration switch). Pass
 p32-7f replaced that Metro with one from wt-app37 at 8b5b14e and left
-the same state otherwise, and so did pass p32-7h (the app served is
-still 8b5b14e's, without the notice of p32-7g). Not looked
+the same state otherwise, and so did pass p32-7h. Pass p33-1a
+(2026-12-26 UTC) replaced it with one from wt-app38 at fe14882 (the
+app served has p32-7g, p32-7i and p33-13) and left the same state
+otherwise; wt-app37 exists with nothing running from it. Not looked
 at since the restart, so as pass p32-4a left it: the development build
 com.anonymous.shibawallet installed beside Expo Go with a THROWAWAY
 wallet (regular account 0xb61E7c3dB2798B4Ab1d4465CCFd24169484d7051, no
@@ -376,7 +378,8 @@ The runs with Scout have paid 4.25 test USDC in all from Account 1's
 smart account to the dev EOA (1.75 in phase 31, 0.50 in p32-1e, 0.50 in
 p32-1h, 0.25 in p32-1l, 0.25 in p32-5e, 0.25 in p32-7d, 0.50 in
 p32-7f, 0.25 in p32-7h) and the community agent's run of p32-6h paid
-0.25 more (the smart account held 17.482246 after p32-7h), and Account
+0.25 more (the smart account held 17.482246 after p32-7h), and pass p33-1a paid
+0.25 more to the dev EOA by Scout (17.232246 afterwards), and Account
 1's regular account 0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F paid
 0.25 there in p32-3c and 0.25 in p32-5e (it held 58.352201 afterwards
 and has no code). The
@@ -722,6 +725,12 @@ Done so far (full entries in docs/phases/phase-33.md):
   THE FEE SHOWN (17,298,198 wei) and the margin was not signed; two
   cases could be tied to a screen figure, ten had none on record.
   Paymaster and session-key operations are outside that guard.
+- p33-1a (no code): ON THE EMULATOR, the app as of fe14882 (Metro now
+  from wt-app38): the USDC-fee Review of p33-13 SEEN ("up to 0.000001
+  USDC"), BUT THE BUNDLER REFUSED THE SEND TWICE (it wants about 0.2
+  to 0.3 gwei where the quote had 54 wei); the notice of p32-7g SEEN
+  with a real payment (0x85f14c83…c4e6, block 12412835); the waiting
+  line of p32-7i NOT SEEN (WalletConnect's own queue prevents it).
 - p33-3 (9c36c17): docs/DEMO.md step 57, docs/PERSONAL_AGENT_DEMO.md,
   docs/THREAT_MODEL.md (T-12, T-13, T-15, T-60) and feature row 100
   brought up to date with phase 32; no status or rating changed. The

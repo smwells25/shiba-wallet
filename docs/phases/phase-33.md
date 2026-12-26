@@ -701,3 +701,130 @@ cut trial with the regular payer, an account with delegated code, a
 smart account not yet deployed). p32-7d's finding 4 calls the Tools
 button over the payment line "p32-1l's finding 7 again", which said
 only that the button lay over the sheet's content and caught a tap.
+
+### p33-1a (2026-12-25 and 26 UTC): on the emulator, the app as of fe14882: the USDC-fee Review of p33-13, and the notice of p32-7g (items 1 and 13; no code)
+
+One Opus agent drove the emulator (its window in front), Expo Go and
+the emulator's real wallet, with Metro now served from the scratchpad
+worktree wt-app38 at fe14882 in place of wt-app37. The scripted brain,
+no model, no settlement, no key of the project; no file of the
+repository was changed. The masked evidence (218 files: screens,
+consoles, chain readings, helper scripts) is in the git-ignored
+.local/p33/p33-1a/. Times are UTC.
+
+**p33-13, the Review: SEEN word for word; the send: REFUSED BY THE
+BUNDLER, TWICE; nothing was sent.** With the network's base fee at 21
+to 22 wei per gas, the Review of 0.00001 test ETH to Burn from Account
+1's smart account with "Pay the network fee in USDC" showed "NETWORK
+FEE (PAID IN USDC)" "up to 0.000001 USDC", the approval of exactly
+0.000001 USDC, and the worst-case hint ending "At this gas price that
+worst case is less than the smallest unit of USDC, so the maximum
+shown and approved is one smallest unit, 0.000001 USDC, and that is
+the figure the final terms are checked against." (at 8b5b14e this
+Review failed). After the fingerprint the app said "The network fee
+rose. Please review again." and "The bundler refused the operation
+because its minimum fee rose after you reviewed it, so nothing was
+sent. Review it again: the new quote shows the higher fee.", with the
+bundler's message "maxFeePerGas must be at least 275000027 (current
+maxFeePerGas: 54)". The second Review again quoted 52 wei, and its
+approval was refused the same way ("at least 192500027"). The account's
+balances and its allowance to the paymaster (1.495048 test USDC, from
+an earlier operation) are unchanged.
+
+**Why, as far as the CTO could establish it afterwards.** The whole
+USDC-fee route goes through the wallet's one bundler address
+(app/src/wallet/token-gas.ts: the paymaster calls and the submission
+both use bundle.bundler), and the quote's fees are taken over the
+floor that address advertises. The CTO ran the existing read-only
+probe scripts/testnet/paymaster-probe.mjs (default mode: nothing
+signed, nothing submitted; started as rule 3 of the secrets rules
+says) twice at about 00:40 on 2026-12-26: on the address as the app
+uses it, pimlico_getUserOperationGasPrice answered 398 wei per gas in
+all three tiers; with the provider parameter that selects Pimlico, it
+answered about 55,000,000 to 60,500,000 wei. The refusal's wording is
+that of Pimlico's bundler (the comment above bundlerFeeFloor in
+app/src/wallet/aa.ts quotes it from Alto's source) and its figures are
+of the second order of magnitude, not the first. So an operation that
+carries Pimlico's token paymaster appears to be taken by a bundler
+whose minimum fee is a hundred thousand times or more what the address
+advertises to the wallet at these prices. THAT ROUTING IS AN
+INFERENCE: nothing read here says how the provider chooses a bundler.
+What is established: the quote of this route is priced over a floor
+that the bundler which answers the submission does not honour, and
+the advice "the new quote shows the higher fee" is untrue for it.
+
+**What this means for p33-13.** The repair of p33-13 is correct as far
+as it goes (a bound of 0 no longer breaks the Review) but it did not
+reach the cause of phase 29's finding: at a proper fee for that
+bundler the charge is not below one base unit (about 0.25 test USDC
+for this send at 275,000,027 wei per gas and the rate shown), so the
+quote was wrong before it was too small. Slice p33-13b takes this up.
+
+**p32-7g, the notice: SEEN word for word, with a real payment.** In
+the first attempt the payment sheet of Path 1 was approved 5 minutes
+12 seconds after the request (the run had stopped waiting 12 seconds
+earlier). The wallet sent it: transaction
+0x85f14c83aba216dfbf73e00eb80c08ef560b86d195dcf7d8f8ed1a247042c4e6,
+block 12412835, 0.25 test USDC from 0xD31c…D8FA to 0x16DA…aC5C. The
+run found it at its fifth lookup and the shop completed the order.
+The inbox said: "A request from Scout (personal agent, demonstration)
+expired while the wallet was carrying out your answer to it. If you
+approved a transaction, it may still be sent: check Activity." The
+sent view said "Sent for Scout (personal agent, demonstration)." and
+"Included on-chain — succeeded."
+
+**p32-7i, the waiting line: NOT SEEN in three attempts, and the agent
+found why.** WalletConnect's own client on the phone hands requests to
+the app one at a time and holds the next until the pending one is
+answered; when the pending one expires or its connection ends it does
+not hand over the next (the agent's reading of the minified sign
+client 2.25.0; not run on its own). A request that was already
+waiting therefore reaches the app only after the wallet has answered,
+which is when the hold ends. The line can show only for a request
+that arrives fresh in the few seconds between the item leaving the
+queue and the action ending, or for a request of the in-app browser,
+which does not pass through that client. A trial would need a second
+connection made beforehand that sends one signing request on a
+signal, or an action made longer by a slow bundler. The same
+behaviour narrows, for WalletConnect requests, the fault that p32-7i
+guards against; it does not remove it.
+
+**Other findings.**
+
+1. On a dApp's payment sheet left open five minutes, the approval was
+   refused before the fingerprint because the bundler's minimum had
+   risen (120 wei against the 102 reviewed), with the advice "Review
+   the operation again: the new quote shows the higher fee"; a dApp's
+   sheet has no way to review again, and the request then expired
+   (the inbox correctly said "expired before it was answered"). A
+   late approval like that of p32-7f can fail this way.
+2. Demonstration side: a kept connection cannot be resumed while
+   another dApp's request waits on the phone (wallet_getCapabilities
+   stays unanswered and the run gives up after 60 seconds); Ctrl-C
+   during a pending request left the connection listed on the phone.
+3. "Recent activity" showed five notices, and the first attempt's
+   notice had dropped off by the end (that it is a fixed limit is the
+   agent's inference).
+4. Send does not remember the fee source (the smart-account switch is
+   off again on reopening).
+
+**The agent's slips.** Two approvals in step 1 where the brief said
+one send (the second after the first was refused; neither sent
+anything); a finger touch sent too early in the second attempt, so
+its trigger came after the signature; one finger touch sent with no
+prompt showing.
+
+**What the CTO checked.** On the public node: the transaction's
+receipt (status 1, block 12412835, one Transfer of 250000 from the
+smart account to the payee), the balances now (17.232246 and
+23.422598 test USDC) and the unchanged allowance of 1495048 to the
+paymaster. In the kept screen dumps: the new notice, the Review's fee
+row and the hint's last sentence, both refusals with their figures.
+Searched the 218 kept files for a pairing link, a symmetric key, a
+uuid, a URL with a long path and key-shaped strings: none.
+
+**State left.** The emulator and its caffeinate running; Metro on
+8081 from wt-app38 at fe14882; Expo Go on the real wallet's Home
+(English, Account 1, Ethereum Sepolia, no WalletConnect connection,
+the Google keyboard); wt-app37 still exists with nothing running from
+it.
