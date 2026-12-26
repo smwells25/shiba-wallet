@@ -487,8 +487,14 @@ export function spokenRowLabel(label: string, value: string): string {
  * The spoken label of a request's approving button while it is held back
  * (pass p33-25a finding 3): its visible title, then every line the sheet's
  * footer shows to say why ('wc.wait.earlier', 'wc.reach.end', 'wc.reach.top',
- * 'wc.reach.both'), in the footer's order. Undefined when the button can be
- * pressed or no such line is shown, so the button keeps its plain title. The
+ * 'wc.reach.both'), in the footer's order. When the button can be pressed or
+ * no such line is shown, the label is the plain title, given explicitly and
+ * never left out (slice p33-25d, from pass p33-25c): on Android React Native
+ * 0.86.3 does not clear a view's content description when its label is
+ * taken away (BaseViewManager.java updateViewContentDescription sets the
+ * description only when it has something to set), so a button released
+ * without a label of its own went on being spoken with the reason of the
+ * hold that had ended. The
  * held-back state itself is the button's accessibilityState disabled
  * (components.tsx Button), which React Native turns into
  * AccessibilityNodeInfo.isEnabled false on Android
@@ -504,10 +510,10 @@ export function approveButtonSpokenLabel(
   title: string,
   disabled: boolean,
   reasons: readonly (string | null)[],
-): string | undefined {
-  if (!disabled) return undefined;
+): string {
+  if (!disabled) return title;
   const shown = reasons.filter((r): r is string => r !== null && r !== '');
-  return shown.length === 0 ? undefined : `${title}. ${shown.join(' ')}`;
+  return shown.length === 0 ? title : `${title}. ${shown.join(' ')}`;
 }
 
 /**

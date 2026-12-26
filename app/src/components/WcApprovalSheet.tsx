@@ -841,7 +841,10 @@ function SheetContexts({ title, children }: { title: string; children: React.Rea
  * What it adds is for a screen reader (pass p33-25a finding 3). While the
  * button is held back and the footer shows why (the frame's waitLine and
  * reachLine), its spoken label is its title followed by those lines
- * (a11y.ts approveButtonSpokenLabel); its held-back state itself is spoken
+ * (a11y.ts approveButtonSpokenLabel), and otherwise its title alone, always
+ * handed to Button as an explicit label so that a label of an ended hold is
+ * replaced and never left on the view (slice p33-25d: pass p33-25c heard a
+ * released button still spoken with the reason); its held-back state itself is spoken
  * from accessibilityState disabled, which Button already sets. When it
  * becomes available after such a hold, that is said once
  * (createAvailabilityAnnouncer), queued behind any speech on iOS (the queue
@@ -886,7 +889,7 @@ function ApproveButton({
       title={title}
       onPress={onPress}
       disabled={disabled}
-      {...(spokenLabel !== undefined ? { accessibilityLabel: spokenLabel } : {})}
+      accessibilityLabel={spokenLabel}
     />
   );
 }

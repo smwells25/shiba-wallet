@@ -134,9 +134,12 @@ setActiveLanguage('en');
     approveButtonSpokenLabel('Sign', true, [null, end]) === `Sign. ${end}`);
   check('…both footer lines, in the footer\'s order (the earlier answer first, then the reach line)',
     approveButtonSpokenLabel('Approve & send batch', true, [wait, both]) === `Approve & send batch. ${wait} ${both}`);
-  check('…an available button keeps its plain title (no label of its own)', approveButtonSpokenLabel('Sign', false, [null, end]) === undefined);
-  check('…a held-back button without a footer line keeps its plain title too (its disabled state is still spoken)',
-    approveButtonSpokenLabel('Sign', true, [null, null]) === undefined && approveButtonSpokenLabel('Sign', true, ['', null]) === undefined);
+  check('…an available button is labelled with its plain title, explicitly (slice p33-25d: Android keeps the old description when a label is taken away), whatever lines the footer still holds',
+    approveButtonSpokenLabel('Sign', false, [null, end]) === 'Sign' && approveButtonSpokenLabel('Approve & send batch', false, [wait, both]) === 'Approve & send batch' && approveButtonSpokenLabel('Sign', false, [null, null]) === 'Sign');
+  check('…a held-back button without a footer line is labelled with its plain title too (its disabled state is still spoken)',
+    approveButtonSpokenLabel('Sign', true, [null, null]) === 'Sign' && approveButtonSpokenLabel('Sign', true, ['', null]) === 'Sign');
+  check('…the label is a string in every case, never left out (a release replaces the reason of the hold that ended)',
+    [true, false].every((held) => [[null, null], [null, end], [wait, null], [wait, both], ['', '']].every((lines) => typeof approveButtonSpokenLabel('Sign', held, lines) === 'string')));
 }
 
 // Finding 3: "available now" once per release after a hold with a reason.
@@ -285,7 +288,7 @@ const approveOk = predicate((src) => {
     fn.includes("const available = t('wc.approve.available', { button: shownTitle });") &&
     fn.includes('announce: (message) => AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true }),') &&
     fn.includes('announcer.current?.update({ disabled, reasonShown, message: available });') &&
-    /<Button\s+title=\{title\}\s+onPress=\{onPress\}\s+disabled=\{disabled\}\s+\{\.\.\.\(spokenLabel !== undefined \? \{ accessibilityLabel: spokenLabel \} : \{\}\)\}\s+\/>/.test(fn) &&
+    /<Button\s+title=\{title\}\s+onPress=\{onPress\}\s+disabled=\{disabled\}\s+accessibilityLabel=\{spokenLabel\}\s+\/>/.test(fn) &&
     (src.match(/<ApproveButton\b/g) ?? []).length === 6 &&
     [/<ApproveButton\s+frame=\{frame\}\s+title="Approve connection"\s+onPress=\{\(\) => onApprove\(asSmart \? 'smart' : 'eoa'\)\}\s+disabled=\{smart === undefined \|\| approveLocked\}\s+\/>/,
       /(<ApproveButton frame=\{frame\} title="Sign" onPress=\{onApprove\} disabled=\{approveLocked\} \/>[\s\S]*){2}/,
@@ -296,9 +299,11 @@ const approveOk = predicate((src) => {
 });
 check('finding 3: each of the six approving buttons (connect, sign typed data, send, sign a message, smart-account send or batch, grant) is an ApproveButton with its own `disabled` exactly as before, handed to Button untouched; held back, it is spoken with the footer\'s reasons; available again after such a hold, that is said once, queued',
   approveOk(sheet));
-check('…(mutant) the rule weakened inside the button (disabled replaced) is caught', !approveOk(mutate(sheet, '      disabled={disabled}\n      {...(spokenLabel', '      disabled={false}\n      {...(spokenLabel')));
+check('…(mutant) the rule weakened inside the button (disabled replaced) is caught', !approveOk(mutate(sheet, '      disabled={disabled}\n      accessibilityLabel={spokenLabel}', '      disabled={false}\n      accessibilityLabel={spokenLabel}')));
 check('…(mutant) the reason not exposed (the spoken label not passed) is caught',
-  !approveOk(mutate(sheet, '      {...(spokenLabel !== undefined ? { accessibilityLabel: spokenLabel } : {})}\n', '')));
+  !approveOk(mutate(sheet, '      accessibilityLabel={spokenLabel}\n', '')));
+check('…(mutant, slice p33-25d) the label handed over only while there is a reason, so that a released button would keep the old one on Android, is caught',
+  !approveOk(mutate(sheet, '      accessibilityLabel={spokenLabel}\n', '      {...(disabled ? { accessibilityLabel: spokenLabel } : {})}\n')));
 check('…(mutant) the reach line left out of the reasons is caught', !approveOk(mutate(sheet, 'const reasons = [frame.waitLine, frame.reachLine];', 'const reasons = [frame.waitLine];')));
 check('…(mutant) the availability never announced is caught',
   !approveOk(mutate(sheet, 'announcer.current?.update({ disabled, reasonShown, message: available });', 'void available;')));
