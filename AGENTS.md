@@ -248,8 +248,9 @@ Put to the Chairperson at the phase 29 close (2026-12-19), not answered
 yet: a notice on every smart-account confirm, not only Send, when the
 operation takes a dropped one's place; whether the pre-commit secret
 scan should stop treating structural lines of the secrets folder's JSON
-files as secrets (three false refusals in phase 29; the scan and its
-allow list are unchanged); whether the six pending-card strings that say
+files as secrets (three false refusals in phase 29; that rule and the
+allow list are unchanged; the scan's rule on recovery-phrase words was
+changed in p34-17); whether the six pending-card strings that say
 "nonce" are reworded; whether the unit "test ETH" stays English inside
 Spanish text. The readings R1 to R5 of the phase 31 plan were
 answered on 2026-12-19 (docs/phases/phase-31.md, "The Chairperson's
@@ -314,6 +315,17 @@ what each blocks, was written on 2026-12-26 (p34-3): the git-ignored
 entry A2 is new and holds the push: whether a finding of phase 34 on
 third-party code falls under the disclosure hold is the Chairperson's
 to say.
+THE CHAIRPERSON'S MESSAGE OF 2026-12-26 ON THE SECRET SCAN AND ON
+CLEANING UP (the words and the CTO's readings are in
+docs/phases/phase-34.md, entry p34-17 and the section after it): the
+scan question is answered and a change made (p34-17; undone by a word).
+A census of the technical debt by five reading agents was approved and
+taken (.local/p35/, git-ignored): THE DEBT IS SIGNIFICANT. Phase 35 is
+PROPOSED as the cleanup, with a review of the user experience by a team
+and an architect (docs/phases/phase-35.md); IT IS NOT OPEN, and nothing
+is cleaned up before the Chairperson opens it. Not certain, and asked:
+whether "the next iterable amongst the additional enhancements" means
+that the new work moves to phase 36.
 Put to the Chairperson in phases 32 and 33, not answered: whether
 choosing "Smart account" on a connection request keeps asking for a
 second scroll (kept); whether the x402 issue was submitted and whether
@@ -352,11 +364,14 @@ them up as its items 1 and 14 to 16):
   number, not a hash.
 - The agent mandate: THE PROTOTYPE RAN ITS WHOLE STORY ON ETHEREUM
   SEPOLIA on 2026-12-26 and every bound held (p34-16b); the rest of
-  docs/AGENT_MANDATE.md rests on reading and simulation. Not tried: a
-  main network, a bundler, an account derived from a phrase, a restored
-  wallet ending a mandate, an ending racing a payment. A refused
-  redemption can need several times the gas it uses (cause not
-  established; section 9, point 7). The app
+  docs/AGENT_MANDATE.md rests on reading and simulation. A restored
+  wallet ended a mandate and an ending raced a payment twice, for real
+  (p34-7a; the ending stood first both times). Not tried: a main
+  network, a bundler, an account derived from a phrase, a payment
+  standing before the ending on a chain. A refused redemption can need
+  several times the gas it uses (cause not established; section 9,
+  point 7); public nodes keep too little history for a recovery after
+  about a day and a half (point 8). The app
   refuses, since p34-14 (b300931), the two kinds of typed data that
   would become a power over the account if one of those modules were
   ever installed on it (not seen on a device); neither module is
@@ -550,7 +565,8 @@ every entry are in docs/phases/phase-34.md. In short:
    audits cover; the main networks, read-only) start at the opening;
    items 7 and 8 (what the prototype leaves untried; a design for the
    feature, as a document) waited until the prototype had run and
-   held, which it has (p34-16b); item 7's list is settled there.
+   held, which it has (p34-16b); item 7's list is settled there and
+   worked through in p34-7a, the gas question apart.
 3. Part 3, documents: the threat model's findings register from F-97
    on, docs/MAINNET_READINESS.md and docs/AUDIT_SCOPE.md for phases 28
    to 33, the feature table and the leadership page (items 9 to 11).
@@ -609,19 +625,31 @@ Done so far (full entries in docs/phases/phase-34.md):
   (.local/p34/OPEN_QUESTIONS.md, git-ignored; 46 traced entries). It
   raised entry A2: THE PUSH OF PHASE 34 WAITS on whether a finding on
   third-party code is inside the disclosure hold.
+- p34-7a (d56396b, and a live pass): THE PROTOTYPE RECOVERS A MANDATE
+  FROM THE CHAIN'S LOGS, AND ITS SECOND STORY RAN FOR REAL on Ethereum
+  Sepolia: a restored wallet ended a mandate by its recovered hash; a
+  mandate signed and never used was not found and was live until the
+  uninstall; two races, the ending first both times. Suite 536.
+- p34-17 (cc6ec52): THE SECRET SCAN reports list words without a
+  checksum only when 12 in a row hold at least 9 different ones; its
+  first suite (26 checks, 12 mutations caught). Whole-tree scan about
+  29 s, nearly all of it one process per file (not changed).
 
 Counts after these: engine 1,566; app 14,364 across 75 suites; repo
-suites 3,182 across 18; the last code commit is 26deea9 (all local).
-The published prototype suite has fewer checks than the counts
+suites 3,471 across 19; the last code commit is cc6ec52 (all
+local). The published prototype suite has fewer checks than the counts
 recorded here, because of the omitted trial.
 The prototype's two throwaway key files lie directly in .dev-wallet/
-(never opened or printed; kept for item 7's runs). Their accounts: the
-owner 0x815a818355b8E6395Fe141eFbb363b2241a27D8a (0.10 test USDC,
-0.000694 test ETH), the agent
-0x0bE9150C1e3BfDB2094907c1fAE2C48f8D85d6b3 (0.001479 test ETH); the
-mandate accounts of index 0 and 1 are empty, no executor installed.
-The dev EOA holds 23.122598 test USDC and 0.029598 test ETH; the mock
-company holds 0.70 test USDC from run 2.
+(never opened or printed; item 7's runs are done, and whether they are
+deleted is asked). Their accounts: the
+owner 0x815a818355b8E6395Fe141eFbb363b2241a27D8a (0.30 test USDC,
+0.002119 test ETH), the agent
+0x0bE9150C1e3BfDB2094907c1fAE2C48f8D85d6b3 (0.002799 test ETH); the
+mandate accounts of index 0, 1 and 2 are empty, no executor installed
+(index 2: 0xe7b7bf9D3647FB79aB80333915aA5a60eEB79D19; its unused
+second mandate ran out by its own end time on 2026-12-26, 22:41 UTC).
+The dev EOA holds 22.822598 test USDC and 0.026198 test ETH; the mock
+company holds 0.80 test USDC.
 
 The limits of phase 31 hold until a new plan says otherwise: test
 networks only; no hosted component; third-party code only at a pinned

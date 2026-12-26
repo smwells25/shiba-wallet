@@ -23,8 +23,9 @@ recovering a mandate from the chain without a kept copy
 from a restored wallet's fresh folder, and a race between the owner's
 ending and the agent's payment (`story-restore.mjs`, run by the same live
 program with `--story restore`). See "The second story (slice p34-7a)"
-below. Nothing of the second story has been sent yet: it has run as a
-keyless dry run and against stand-in nodes only.
+below. The second story ran for real on Ethereum Sepolia on
+2026-12-26, after the slice was committed; see "What the live pass of the
+second story showed".
 
 ## The shape
 
@@ -465,15 +466,16 @@ same owner key and `--account-index 1` (a new mandate account).
 ## What this does not show
 
 - A main network, a bundler, or any account that is not a throwaway: the
-  two live passes of 2026-12-26 ran on Ethereum Sepolia only.
+  live passes of 2026-12-26 ran on Ethereum Sepolia only.
 - Why a redemption that is refused can need several times the gas it uses
   (see "What the first live pass showed").
 - The mandate account derived from a recovery phrase (the design's step 1).
 - A delegation passed on by the agent and the DelegationManager's pause
   (simulated in phase 33, not in this story); two transfers inside one
   redemption (phase 33's simulation). The race between an ending and a
-  payment is the second story's (slice p34-7a), which has not been sent
-  yet.
+  payment is the second story's (slice p34-7a): sent twice for real, and
+  both times the ending stood first, so a payment that stands first has
+  been seen in simulation only.
 - An audit of the deployed code; the CTO's pass p34-4 lists what an auditor
   would look at again, including the change to the manager's own
   signature check.
@@ -781,14 +783,47 @@ Every step can be run first without `--live`, which simulates it and sends
 nothing. If a step reports the outcome unknown (exit 3), run the same step
 again with `--live`.
 
+### What the live pass of the second story showed
+
+The CTO ran the second story for real on Ethereum Sepolia on 2026-12-26,
+after this slice was committed, with a new mandate account of the
+throwaway owner (index 2). All eighteen steps ended as the story expects
+and both nodes agreed on every receipt (the record is entry p34-7a of
+docs/phases/phase-34.md).
+
+- **The restored wallet.** From a fresh folder that held only the owner's
+  key and the account index, the keyless recovery found the one mandate
+  the chain had seen, by the hash it was signed with, and the owner ended
+  it by that hash; the agent's next payment was refused with
+  `CannotUseADisabledDelegation()`.
+- **A mandate the chain never saw.** The second mandate, signed and never
+  redeemed, was not found by the recovery, and before the uninstall its
+  payment simulated as one that would go through: it was live while the
+  first one was disabled. Uninstalling the executor ended it; its
+  redemption was then refused with `InvalidExecutor()`.
+- **The race, twice.** Both times the two transactions were included in
+  the same block with the ending before the payment, and the payment was
+  refused. In the second race the payment carried ten times the ending's
+  priority fee and still stood second. The program starts the ending's
+  request to the node a moment before the payment's; whether that decided
+  the order was not examined. THE PAYMENT-FIRST ORDER WAS NOT SEEN ON THE
+  CHAIN; it is shown by the dry run's simulation only.
+- **The gas of a refusal, again.** The redemption after the uninstall
+  used 203,216 gas; simulated with limits of 304,824, 457,236 and 685,854
+  it reverted without data, with 1,028,781 it showed its own reason, and
+  it was sent with 1,285,976. The cause is not established (see "What
+  the first live pass showed").
+- **One node behind.** The first attempt of the first race stopped before
+  anything was signed, because a node answered a simulation with "header
+  not found"; the step was run again.
+
 ### What the second story does not show
 
-- Anything sent: it has run as a keyless dry run on two nodes and against
-  stand-in nodes only.
 - A recovery that does not rely on public nodes' history (see "What the
   two public nodes did").
 - That the block builder honours the tips, or both orders of the race on
-  the chain (see "The race").
+  the chain (see "The race"): in the live pass the ending stood first both
+  times.
 - A mandate signed and never redeemed found by any means: it cannot be;
   the story shows only that recovery does not find it and that the
   uninstall ends it.

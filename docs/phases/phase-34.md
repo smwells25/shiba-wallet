@@ -988,3 +988,405 @@ scope's decisions 4 to 8, the release document's step 1, the off-ramp
 document's other decisions, the iOS decisions of phase 23) are not on
 the sheet and are named at its end.
 
+### p34-7a (2026-12-26): the prototype recovers a mandate from the chain's logs; a second story for a restored wallet and for an ending that races a payment (item 7; commit d56396b; the live pass sent no code)
+
+**What it is.** Item 7 asked for what the first live pass left untried
+(entry p34-16b, "Item 7's list"): ending a mandate from a wallet restored
+from its recovery phrase, which holds the owner's key and the account
+index but no copy of the signed mandate, and an ending that races a
+payment. A subagent built the slice in a worktree from a brief that
+forbade it every key and every sending; the CTO reviewed all of its code,
+added checks, and only then committed it. Everything is under
+scripts/prototypes/agent-mandate/ and outside the app.
+
+**What was built.**
+
+- `recover-mandate.mjs`, keyless. It asks two Ethereum Sepolia nodes for
+  the DelegationManager's `RedeemedDelegation`, `DisabledDelegation` and
+  `EnabledDelegation` logs of a mandate account (each carries the whole
+  delegation, signature included), decodes every delegation with a decoder
+  of its own whose result must encode back to exactly the same bytes,
+  confirms each hash with `getDelegationHash` on both nodes, reads the
+  terms against the four enforcers of the prototype and says plainly what
+  it does not recognise, and reads the present state on both nodes. A scan
+  counts as complete only when both nodes answered every block from the
+  account's deployment, which it finds by a search on `eth_getCode` and
+  confirms on both nodes. Every output carries the sentence that a mandate
+  signed and never redeemed, disabled or enabled leaves no trace on the
+  chain, so "nothing found" never means "no mandate exists".
+- `story-restore.mjs`, a second story of eighteen steps that the same live
+  program runs with `--story restore`: deploy, fund, sign, install, one
+  payment of 0.10; two races between the owner's disable and the agent's
+  payment of 0.05, each followed by an enable; the run folder set aside;
+  then, from a fresh folder made from the owner's key file and the account
+  index alone, a keyless recovery, the disable of the recovered delegation
+  named by `--delegation-hash`, the agent's next payment refused, a second
+  mandate signed in the first folder and never redeemed, a second recovery
+  that must not find it, the uninstall of the executor, the second
+  mandate's redemption refused, and the withdrawal. Its numbers are 0.30
+  test USDC per 15 minutes and 0.40 in all, not the brief's 0.20 and 0.30,
+  which the two races do not fit (the README gives the arithmetic).
+- A race step in `live-run.mjs`: both transactions are simulated in four
+  ways on both nodes (each alone, the payment after the ending, the ending
+  after the payment), each gas limit is tested in every way its
+  transaction may stand and all four again with both final limits, both
+  are signed and written to the run folder before either is handed over,
+  and afterwards the order is read from the receipts on both nodes and
+  each transaction is replayed on the state before it. Only two outcomes
+  are accepted: the payment first and paid, or the ending first and the
+  payment refused with `CannotUseADisabledDelegation()`.
+- `dry-run-restore.mjs`, the keyless dry run of the story in both orders
+  of each race, with its recorded output.
+
+**The CTO's review.** All of `recover-mandate.mjs`, `story-restore.mjs`
+and the change to `live-run.mjs` were read; no defect was found in them.
+The first story is unchanged in behaviour: the two kept run folders of
+p34-16b give the same report with the new program as with the old, apart
+from the lines that name the present block, and the first story's keyless
+plan exits 0. The keyless recovery of the second live run's account, run
+again by the CTO at block 12418944, found what entry p34-16b records:
+exactly one delegation, redeemed four times (blocks 12418428, 12418430,
+12418432, 12418502), disabled once (12418516), enabled once (12418518),
+0.7 test USDC spent, the executor not installed, the account empty; both
+nodes agreed and the scan was complete from block 12418422.
+
+The builder's forty mutations were all caught by its suite (six only after
+it added checks). The CTO then ran forty-four mutations of its own on
+other lines. THIRTEEN GOT THROUGH AT FIRST: the race's limits taken from
+each transaction alone; the last round with both final limits removed;
+the agent's balance not checked before a race; the payment's maximum fee
+built from the owner's tip; an ending of a delegation that another address
+passed on; an ending after a recovery that could not scan (refused, but
+for another stated reason); a hash the DelegationManager does not confirm
+(see below); `recover-2` comparing with the delegation it found instead of
+the one the folder ended; a `--from-block` whose block before could not be
+read counted as reaching the deployment; the analysis using logs that only
+one node answered; one node given twice; a delegation read as live taken
+for the ended one; and the second mandate signed with the first one's
+salt. The steps after the ending (`sign-second`, `refuse-second`, and
+`end-uninstall` and `withdraw` from the fresh folder) had no check against
+stand-in nodes at all. The CTO added twenty checks and ran five further
+mutations; forty-eight of the forty-nine are caught since. The one that is not removes a guard that
+cannot be reached: a hash that the DelegationManager does not confirm on
+both nodes already counts as a difference between the nodes, which stops
+`end-disable` one line earlier.
+
+**A finding for the design (item 8).** On 2026-12-26 one of the two public
+nodes refused logs older than about 10,000 blocks ("pruned history
+unavailable") and answered `eth_getCode` for blocks more than about 128
+back sometimes with the code and sometimes with a refusal; the other
+served old state, and the largest log range it accepted varied between
+requests. With these nodes a recovery becomes incomplete about a day and a
+half after a mandate's last event. A wallet that is to find a mandate
+after a restore therefore needs a node that keeps the whole history of
+logs, or must keep the delegation somewhere the restore brings back. The
+period enforcer's `getAvailableAmount` does not know the end time: after
+the end it still shows an amount.
+
+**One breach of process, disclosed by the builder.** It ran a `diff`
+between its worktree's AGENTS.md and the main checkout's, with the output
+discarded; nothing was written and nothing under the secrets folder was
+touched.
+
+**Verification of the slice.** Suite 273 → 536 checks, directly and under
+the offline guard. The first commit was REFUSED BY THE PRE-COMMIT SECRET
+SCAN: one line of the suite, a list of the two key options that names
+"owner", "key", "file" and "agent" over and over, read as twelve words of
+the recovery-phrase word list in a row (the scan's rule for a phrase with
+a typo; the scan was right by its rule and held no secret). The CTO undid
+the staged change, put the two options into one named constant, scanned
+the staged change in the worktree (clean) and ran the whole offline runner
+a second time: ALL GREEN in a clean worktree on a8b59c6 plus the patch
+(patch id 2d4b3cbaedf6): engine 1,566; app 14,364 across 75 suites (2
+live-only skipped); repository suites 3,445 across 18; 384 s. Commit
+d56396b; the secret scan of the commit's whole tree: clean, 752 files.
+The lesson is in the CTO's notes: scan the staged change before the long
+runner, not after it. The Chairperson asked about this rule the same day;
+the next entry is the answer.
+
+**THE LIVE PASS OF THE SECOND STORY (2026-12-26, about 21:53 to 21:58
+UTC, Ethereum Sepolia): all eighteen steps as the story expects.** The CTO
+ran it one named step at a time, with the two throwaway keys of p34-16b
+(never opened or printed) and a new mandate account of the throwaway
+owner, index 2, 0xe7b7bf9D3647FB79aB80333915aA5a60eEB79D19. No account of
+the emulator's real wallet took part. Every receipt was read on both nodes
+and agreed, and every transaction replayed on the state before its block
+gave the outcome the chain gave.
+
+- *Before anything was sent.* The keyless plan with the real addresses
+  (block 12419051, base fee 24 wei) showed every step as expected in both
+  orders of each race and recommended 0.00239 test ETH for the owner,
+  0.00293 for the agent and 0.40 test USDC. From the dev EOA, each after
+  a dry run, under the standing answer on small top-ups: 0.0018 test ETH
+  to the owner (0x6348e135…8d2a, block 12419054), 0.0016 to the agent
+  (0xd1f8e443…a6c9, block 12419056) and 0.30 test USDC to the owner
+  (0xaf0c5131…7d4d, block 12419057), every balance change exact and the
+  second node agreeing.
+- *The mandate.* deploy (0x17f4551e…d483, block 12419059, 767,082 gas),
+  fund-usdc (0xf35d096d…a055, 12419060, 140,163), sign (delegation hash
+  0x643d97e3…ffa0; 0.30 test USDC per 900 s, 0.40 in all, the mock company
+  the only payee, ending 2,700 s after the signing), install
+  (0xcb6f5193…c723, 12419062, 151,251), pay-1 (0x88419b08…29ce, 12419063,
+  883,110 gas; 0.10 test USDC reached the payee).
+- *Race 1* (the owner's disable with a priority fee of 1 gwei, the
+  agent's payment of 0.05 with 0.1 gwei; tested limits 250,998 and
+  335,570). Both were included in block 12419065: the ending at index 151
+  (0x4751c7e8…f1c3, status 1, 187,760 gas), the payment at index 159
+  (0x318819f7…aa34, status 0, 142,232 gas, replayed as
+  `CannotUseADisabledDelegation()`). The first attempt of this step had
+  stopped before signing anything, because one node answered a
+  simulation with "header not found"; the step was run again.
+  enable-1 (0x9c74ce2e…3d3d, 12419066, 117,656).
+- *Race 2* (the fees the other way round: the owner 0.1 gwei, the agent
+  1 gwei). Both in block 12419068: the ending at index 114
+  (0xcdeef738…bbb9), the payment at index 119 (0xe29ad94e…59a2), refused
+  in the same way. THE AGENT PAID TEN TIMES THE OWNER'S PRIORITY FEE AND
+  STILL STOOD SECOND. enable-2 (0xe46d245f…4ac3, 12419070). The run folder
+  was then set aside.
+- *The restored wallet.* A fresh folder was made from the owner's key file
+  and the account index alone. `recover-1`, keyless, found exactly one
+  delegation, with the hash signed above, redeemed once, disabled twice
+  and enabled twice, live, the scan complete from the account's
+  deployment and both nodes agreeing. `end-disable`, with the hash taken
+  from that output, was included in block 12419073 (0xb4c99965…d547,
+  187,760 gas). From the first folder the agent's next payment was
+  refused: `refuse-disabled`, block 12419074 (0xa5419d9d…42a5, status 0,
+  `CannotUseADisabledDelegation()`, 142,232 gas at a tested limit of
+  266,685).
+- *A mandate the chain never saw.* `sign-second` signed a second mandate
+  (hash 0x36218654…eb36) and sent nothing. Run without `--live` before the
+  uninstall, `refuse-second` simulated on both nodes as a payment that
+  WOULD GO THROUGH, and the program refused to send it because the
+  uninstall had not happened: the second mandate was live although the
+  first was disabled. `recover-2`, keyless, again found only the first
+  delegation (now disabled; redeemed once, disabled three times, enabled
+  twice) and nothing of the second. `end-uninstall` from the fresh folder:
+  block 12419078 (0x8595e47f…f12f, 41,895 gas). `refuse-second` for real:
+  block 12419080 (0xf748d9ca…79f3, status 0, `InvalidExecutor()`,
+  203,216 gas). `withdraw` from the fresh folder: block 12419081
+  (0xe30c9610…fa7c, 162,373 gas); the 0.30 test USDC left in the account
+  went back to the owner.
+- *Afterwards.* The reports of both folders exit 0. A keyless recovery at
+  block 12419082 gives the whole history from the logs alone: redeemed at
+  12419063; disabled at 12419065, enabled at 12419066, disabled at
+  12419068, enabled at 12419070, disabled at 12419073; 0.1 test USDC
+  spent; the executor not installed; the account empty. The CTO read the
+  balances of the five addresses at that block on both nodes with plain
+  requests of its own, and the owner's and the agent's balances equal
+  their funding less the recorded fees to the wei.
+
+**What it cost.** The owner sent ten transactions (2,061,356 gas,
+0.000375 test ETH), the agent five (1,513,022 gas, 0.000279 test ETH);
+almost all of that is the two race transactions sent with a priority fee
+of 1 gwei (0.000188 and 0.000142 test ETH). 0.10 test USDC went to the
+mock company.
+
+**What the live pass shows, and what it does not.**
+
+- A wallet that holds only the owner's key and the account index can find
+  a mandate that was redeemed, disabled or enabled at least once, and can
+  end it by its hash. A mandate that was signed and never used cannot be
+  found by any reading of the chain; while it is unfound it is LIVE, and
+  the only ending is to uninstall the executor. Both were seen for real.
+- An ending that stands before a payment in the same block stops that
+  payment. This was seen twice. THE OTHER ORDER WAS NOT SEEN ON THE
+  CHAIN: in both races the ending stood first, also when the payment
+  carried ten times the priority fee. The program starts the ending's
+  request to the node a moment before the payment's, and that may be the
+  whole explanation; it was not examined. So two things rest on
+  simulation still: a payment that stands first is paid, and nothing was
+  learned about how a builder on a main network orders the two.
+- The gas a refused redemption needs (row F-121) was seen again.
+  `refuse-second` used 203,216 gas; simulated with limits of 304,824,
+  457,236 and 685,854 it reverted without data, with 1,028,781 it showed
+  its own reason, and it was sent with 1,285,976. The cause is still not
+  established.
+- Not tried: a main network, a bundler, a mandate account derived from a
+  recovery phrase, a recovery that does not rely on public nodes' history,
+  a delegation passed on by the agent.
+
+**Where item 7 stands.** Its list (entry p34-16b) had three entries. Two
+are answered for a test network: the ending from a restored wallet, and an
+ending racing a payment as far as the ending-first order goes. One is
+open: why a refused redemption needs so much more gas than it uses. Two
+are added for item 8's design: where the delegation is kept so that a
+restore brings it back (the public nodes' history does not last), and the
+payment-first order of a race, which a design has to assume.
+
+**State afterwards** (block 12419082, both nodes): the throwaway owner
+holds 0.30 test USDC and 0.002119 test ETH, the throwaway agent 0.002799
+test ETH, the mock company 0.80 test USDC, the dev EOA 22.822598 test USDC
+and 0.026198 test ETH. The mandate account of index 2 is empty, its
+executor is uninstalled, its first mandate is disabled, and its second
+mandate, signed and never redeemed, cannot be used while the executor
+stays uninstalled; the executor must never be installed on that account
+again before that mandate's end time (unix 1798324896, about 22:41 UTC on
+2026-12-26). The evidence (every step's whole output, both run folders,
+the reports, the funding outputs and the CTO's own reads) is in the
+git-ignored .local/p34/p34-7a/.
+
+### p34-17 (2026-12-26): the pre-commit secret scan reports a run of word-list words without a checksum only when it looks like a phrase; the scan's first test suite (asked by the Chairperson; commit cc6ec52)
+
+**The question** (the Chairperson, 2026-12-26, after the refusal recorded
+in the entry above): "is the pre-commit secret scan looking for X number
+of words in a row or X of the words in the allowable word list
+dictionary? checking against the bip34 word list instead might make it
+reduce the chance of false positives... compare against tradeoffs such
+as potential for increased latency (i.e. scan time) and if tradeoffs are
+acceptable then incorporate it accordingly". The CTO reads "bip34" as
+BIP-39, the standard of the recovery-phrase word list.
+
+**The answer, read at the source** (scripts/githooks/secret-scan.mjs).
+The scan ALREADY compares against the BIP-39 English word list of 2,048
+words, read from the installed `@scure/bip39`, and not against a general
+dictionary; and it ALREADY decodes the checksum. It had two rules. Rule
+1: any 12, 15, 18, 21 or 24 list words in a row whose checksum is valid
+are reported as a phrase (the published test vectors, whose entropy is
+one repeated byte, excepted). Rule 2: any 12 or more list words in a row
+are reported even WITHOUT a valid checksum, so that a phrase with one
+mistyped word, or a part of a longer phrase, does not pass. Words are
+runs of ASCII letters in any case; spaces, line ends and punctuation do
+not break a run, a digit, an underscore, a dollar sign or a word that is
+not on the list does. Every false refusal on record came from rule 2 (at
+least four: two in phases 13 to 27, two in phase 32) or from the separate
+rule on lines of the secrets folder's files (four in phase 29), and this
+phase added two more to rule 2 (the one recorded above, and an earlier
+one in the same prototype that the CTO repaired on the spot and noted
+only in its working notes): program text that repeats a few short list
+words such as "owner", "key", "file", "agent", "state", "index".
+What the Chairperson proposed is therefore in place already; what
+follows is the CTO's variation toward the same aim, and it is the CTO's
+reading of "incorporate it accordingly", not a thing the Chairperson
+named.
+
+**The change.** Rule 2 now reports a run only if it holds 12 words in a
+row of which at least 9 are different. Rule 1 is untouched: a complete
+phrase with a valid checksum is reported however its words repeat. The
+rule on lines of the secrets folder's files is untouched, and the
+question about it (put at the phase 29 close) stays open.
+
+**Why 9, and what it gives up.** Twelve words drawn at random from 2,048
+have fewer than 9 different words with a probability of about 8.9 in a
+thousand million (fewer than 10: 2.6 in a million; fewer than 11: 4.0 in
+ten thousand; fewer than 12: 3.2 in a hundred; computed exactly by the
+CTO from the count of surjections). So a real 12-word part of a phrase,
+or a real phrase with a typo, escapes the changed rule about once in 110
+million; a longer run escapes less often, because every window of 12 is
+tried. The two refused lines of this phase have 6 and 5 different words
+in their 12. What is given up: a run of list words that is not a phrase
+and repeats heavily is no longer reported; no secret has that shape,
+because the words of a phrase come from random bits.
+
+**What it does not cure.** The change removes ONE kind of false refusal,
+text that repeats a few list words. Of the earlier refusals on record,
+the test labels of phase 32 ("first", "second", "third", "start", "end":
+five different words) would pass now. The others were runs of many
+DIFFERENT ordinary identifiers that happen to be on the list (amount,
+asset, token, family, address, label, message, note; name, shop, plant,
+where, path, text, task) and would most likely be refused still; the
+refused texts were not kept, so this was not tried. Telling those from a
+phrase with a typo would need a rule about how the words are laid out
+(a phrase is words between spaces, commas or quotation marks; program
+text joins them with dots, colons and brackets), which narrows the scan
+further and is left for the Chairperson to ask for.
+
+**Scan time, measured** (an instrumented copy over the whole tree, 752
+files, 30 MB, while five other agents were running): about 29 s in all,
+of which 26.8 s is one `git show` process per file, 2.0 s is all the
+scanning, 0.9 s the phrase rule and 0.8 s the comparison with the
+secrets folder's values. The change adds a set of at most 12 words per
+window inside runs that are already rare: nothing measurable (three
+whole-tree scans after it: 27.7, 29.0 and 26.8 s). The time that could
+be saved is the process starts, by reading every file through one `git
+cat-file --batch`; that was NOT done here, because it changes how the
+scan reads what it scans and deserves its own tests, and it is proposed
+for phase 35.
+
+**The scan had no tests; it has a suite now**
+(scripts/githooks/check-secret-scan.mjs, 26 checks, registered in
+scripts/ci/suites.mjs as the nineteenth repository suite). It runs the
+scanner as a child process over files in a temporary folder outside the
+repository, always under the offline guard, so that it cannot read the
+secrets folder. Its phrases are generated when it runs and never
+written into the repository. It checks: valid phrases of 12 and 24 words
+are reported, also in capitals, as a quoted list and one word per line;
+a valid phrase whose words repeat (one word eleven times and a checksum
+word) is still reported; the all-zero test vector is accepted; a phrase
+with one word changed and 13 words out of a longer phrase are reported
+without a checksum; the two refused lines of this phase are not reported
+(the second was written again from memory and confirmed to be refused by
+the scanner as it was); twelve different list words in program text
+still are; 8 different words in 12 are not reported and 9 are; a run of
+18 whose first window has too few different words and a later one enough
+is reported; a digit, an underscore and a word off the list break a run;
+eleven words are clean; no finding prints three words of a phrase in a
+row.
+
+**Mutations.** Twelve changed scanners, each run against the suite: the
+threshold at 10 and at 8; the new test always true (the old rule) and
+always false; the new test applied to rule 1 as well; only the first
+window tried; the test vector not accepted; no case folding; a digit not
+breaking a run; both minimum lengths at 13; and the scanner exactly as
+it was at d56396b. ALL TWELVE ARE CAUGHT. The old scanner fails exactly
+the two refused lines, the boundary of 8 and the clean-scan check.
+
+**Documents brought into line.** docs/CONTRIBUTING.md (the table of the
+scan's rules) and docs/THREAT_MODEL.md (row T-56) describe the rule as
+it is now.
+
+**Verification.** The suite 26 passed, 0 failed, seven times directly
+and once under the guard. The secret scan of the staged change with the
+changed scanner: clean. The whole offline runner in a clean worktree on
+d56396b plus the patch (patch id 927c60e9ad26): ALL
+GREEN, engine 1,566; app 14,364 across 75 suites (2 live-only skipped);
+repository suites 3,471 across 19; 389 s. The scan of the commit's whole tree:
+clean, 753 files.
+
+**How to undo it.** The change is one guard and one small function in
+one file, local and unpushed like the rest of phase 34. If the
+Chairperson prefers the rule as it was, the CTO removes the guard and
+keeps the suite.
+
+### The Chairperson's message of 2026-12-26 on cleaning up, and the CTO's reading
+
+**The words** (the second part of the message quoted above): "when we
+get to phase 35 I think we might want to consider doing some cleanup...
+what do you think? I don't recall us ever doing any cleanup so I think
+there may be a lot of tech debt... if it is significant I'd like us to
+spend one phase only addressing the tech debt and iterate over
+additional future phases if necessary if tech debt is significant. If
+so, please prepare for the next iterable amongst the additional
+enhancements planned for phase 35. A part of addressing this tech debt
+is worth performing a UXD review. You are approved to hire a team of UXD
+Shibas and an Architect Shiba for this specific UXD review purpose and
+also approved to hire a team of Shibas to evaluate and address the tech
+debt situation. There is likely to be overlap between these two streams
+of work so plan the order of operations accordingly."
+
+**The CTO's reading.**
+
+1. Whether the debt is significant has to be found out before a phase is
+   planned around it, and a team to evaluate it is approved. So five
+   agents (Opus), reading only, took a census the same day, one each for
+   the engine, the app's non-visual code, the screens and components,
+   the tests and tooling, and the documents and records. Their brief
+   forbade every change to the repository, every test run, the secrets
+   folder, the emulator and every network request. Their reports are in
+   the git-ignored .local/p35/.
+2. ADDRESSING the debt, and the review of the user experience by a team
+   with an architect, belong to phase 35 and start when the Chairperson
+   opens it. The CTO prepares the proposal as for phases 33 and 34
+   (docs/phases/phase-35.md).
+3. "Please prepare for the next iterable amongst the additional
+   enhancements planned for phase 35" is read as: phase 35 becomes the
+   cleanup alone, what would otherwise have been phase 35's new work
+   moves to the phase after, and the CTO prepares both. THIS READING IS
+   NOT CERTAIN and is put to the Chairperson with the proposal.
+
+**The census's answer in one paragraph.** The debt is significant. By
+area: the app's non-visual code heavy, the tests and tooling heavy, the
+documents and records heavy but cheap to repair, the screens moderate to
+heavy, the engine moderate. It comes from growth without a cleanup, not
+from carelessness: the same census found no `any`, no static import
+cycle, one funnel for every broadcast and no skipped engine test. The
+proposal for phase 35 gives the findings and the order of work.

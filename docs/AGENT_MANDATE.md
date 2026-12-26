@@ -192,10 +192,23 @@ The wallet's rule is to say on screen what a grant does not limit
   it was refused. The amount at risk is what is left of the current
   period (and never more than what is left of the total). This is why
   the period amount should be small.
+  *Phase 34:* sent for real twice on Ethereum Sepolia (the prototype's
+  second story, 2026-12-26). Both times the two transactions were
+  included in one block with the ending first, and the payment was
+  refused; the second time the payment carried ten times the ending's
+  priority fee. A payment standing first has not been seen on a chain,
+  and nothing was learned about how a main network's builders would
+  order the two; a design has to assume the payment can win.
 - **After a restore from the recovery phrase.** The delegation itself is
   not stored on the chain. Uninstalling the executor needs no knowledge
   of it, so a restored wallet can always end a mandate; showing what a
   mandate allowed would need the wallet to have kept the delegation.
+  *Phase 34:* tried for real (the same story). From the owner's key and
+  the account index alone, the DelegationManager's logs gave back the
+  whole signed delegation of a mandate that had been redeemed, disabled
+  or enabled at least once, and the owner ended it by its hash. A
+  mandate that was signed and never used left nothing to find and was
+  live until the executor was uninstalled (section 9, point 8).
 - **What was spent** can be read from the chain: the enforcers keep the
   totals in public storage and each payment is a transfer from the
   mandate account (by reading; not exercised).
@@ -350,8 +363,10 @@ phase 33 and then what phase 34 found.
    by the Chairperson's decision of 2026-12-26. Not tried for real: a main
    network, a bundler, a mandate account derived from a recovery
    phrase, a delegation passed on by the agent, the manager's pause,
-   an ending and a payment in the same block, and two transfers in one
-   redemption.
+   and two transfers in one redemption. An ending and a payment in the
+   same block, and an ending from a restored wallet, were sent for real
+   in the prototype's second story the same day (section 6); a payment
+   standing before the ending was not seen.
 4. **Main networks.** Not read: whether the same contracts sit at the
    same addresses there, and who can pause the DelegationManager there.
    *Phase 34:* read for Ethereum mainnet, the one main network the
@@ -396,7 +411,27 @@ phase 33 and then what phase 34 found.
    the same day); that reading was not checked against the network's
    specification, and a main network may behave differently. The
    prototype now tests every limit by simulation before it signs
-   (slice p34-16c).
+   (slice p34-16c). Seen again in the second story: a redemption after
+   the executor was uninstalled used 203,216 gas, reverted without data
+   in simulation at limits of 304,824, 457,236 and 685,854, and showed
+   its own reason at 1,028,781.
+8. **Where the delegation is kept, and how long the chain's history
+   can be read (found in phase 34).** A restored wallet can find a
+   mandate only from the DelegationManager's logs, and only if the
+   mandate was redeemed, disabled or enabled at least once. On
+   2026-12-26 one of the two public Ethereum Sepolia nodes refused logs
+   older than about 10,000 blocks and served state older than about 128
+   blocks unreliably; the other served both, with a varying limit on
+   the range of a log request. With such nodes a recovery from the logs
+   becomes incomplete about a day and a half after a mandate's last
+   event. A feature therefore needs either a node that keeps the whole
+   history of logs, or a place for the signed delegation that a restore
+   brings back; and for a mandate that was never used it needs the
+   second in any case, or the rule that a restored wallet uninstalls
+   the executor of every mandate account it cannot account for. Which
+   of these is not decided; it belongs to the design (phase 34, item
+   8). The period enforcer's `getAvailableAmount` does not know a
+   mandate's end time and still shows an amount after it.
 
 ## 10. How it fits the two protocols of the demonstration
 
