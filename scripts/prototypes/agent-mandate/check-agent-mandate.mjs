@@ -670,6 +670,52 @@ const agent = newKey('agent.key');
   check('plan: no transport may send', h.transportsBuilt.every((t) => t.allowSend === false));
   check('plan: no send attempted', h.A.sent.length === 0 && h.A.refusedSends === 0 && !h.A.calls.includes('eth_sendRawTransaction'));
   check('plan: simulated on both nodes', h.A.calls.includes('eth_simulateV1') && h.B.calls.includes('eth_simulateV1'));
+  check('plan: a refusal that shows at its first limit is planned at 1.5 x its use and a quarter on top', /refuse-period \[agent\][^\n]*gas 100000, limit 187500$/m.test(r.text), r.text.match(/refuse-period[^\n]*/)?.[0]);
+  check('plan: an expected success is planned at 1.3 x its use', /install \[owner\][^\n]*gas 100000, limit 130000$/m.test(r.text), r.text.match(/install[^\n]*/)?.[0]);
+}
+
+// --- plan: the limits are tested, as a live step tests its own -------------------------------
+{
+  const outOfGas = (c) => ({ status: '0x0', gasUsed: lib.toQuantity(BigInt(c.gas) - 3_000n), returnData: '0x' });
+  // After an expected success that ran short, the later steps of the same request answer something else
+  // than their own outcome, as a chain would on whose state that step never happened.
+  const needs = (floorFor) => {
+    let brokenAfter = false;
+    return (c, b, base, i) => {
+      if (i === 0) brokenAfter = false;
+      const step = TX_STEPS[i];
+      if (brokenAfter) return { status: '0x0', gasUsed: lib.toQuantity(50_000n), returnData: errorData('the step before did not happen') };
+      const short = BigInt(c.gas) < floorFor(step);
+      if (short && step.expect.ok) brokenAfter = true;
+      return short ? outOfGas(c) : expectedResult(step);
+    };
+  };
+  // Every refusal needs a limit of 400,000 although it uses 100,000; one expected success needs 200,000.
+  let h = harness();
+  h.A.simulate = needs((step) => (step.name === 'install' ? 200_000n : step.expect.ok ? 0n : 400_000n));
+  h.B.simulate = (c, b, base, i) => expectedResult(TX_STEPS[i]);
+  let r = await h.run([]);
+  check('plan (limits): exit 0 when every step shows with a limit that was found', r.code === 0 && /Every remaining step simulates as expected/.test(r.text), r.text);
+  check('plan (limits): a refusal is raised by half until it shows, then a quarter', /refuse-period \[agent\][^\n]*gas 100000, limit 632812$/m.test(r.text), r.text.match(/refuse-period[^\n]*/)?.[0]);
+  check('plan (limits): an expected success that runs short is raised too, and the steps after it are shown again', /install \[owner\][^\n]*gas 100000, limit 292500$/m.test(r.text) && /pay-1 \[agent\][^\n]*limit 130000$/m.test(r.text), r.text.match(/install[^\n]*/)?.[0]);
+  {
+    // What the agent needs is counted with the limits found: more than in a plan whose refusals show at once.
+    const upperOf = (text) => Number(text.match(/agent 0x[0-9a-fA-F]{40}: \d+ gas in the simulation; at most ([0-9.]+) test ETH/)?.[1]);
+    const plain = harness();
+    plain.A.simulate = (c, b, base, i) => expectedResult(TX_STEPS[i]);
+    plain.B.simulate = plain.A.simulate;
+    const rPlain = await plain.run([]);
+    check('plan (limits): what the agent needs is counted with the limits found', upperOf(r.text) > upperOf(rPlain.text) * 2, `${upperOf(r.text)} against ${upperOf(rPlain.text)}`);
+  }
+  check('plan (limits): nothing is sent while limits are looked for', h.A.sent.length === 0 && h.A.refusedSends === 0);
+
+  // A refusal that no limit up to the ceiling shows: the plan says so and exits 1.
+  h = harness();
+  h.A.simulate = needs((step) => (step.name === 'refuse-total' ? 5_000_000n : 0n));
+  h.B.simulate = (c, b, base, i) => expectedResult(TX_STEPS[i]);
+  r = await h.run([]);
+  check('plan (limits): the last limit tried for it is below the ceiling', !/limit 3000000/.test(r.text) && !/limit [4-9]\d{6}/.test(r.text));
+  check('plan (limits): a step that no limit up to the ceiling shows is marked, and the plan exits 1', r.code === 1 && /refuse-total \[agent\][^\n]*limit 2562889 <-- WITH THIS LIMIT: reverted without data/.test(r.text) && !/refuse-total[^\n]*NOT AS EXPECTED/.test(r.text) && /1 step\(s\) do not simulate as expected/.test(r.text), r.text.match(/refuse-total[^\n]*/)?.[0]);
 }
 
 // --- init ----------------------------------------------------------------------------------
@@ -783,7 +829,7 @@ const account = lib.mandateAccountAddress(owner.signer.address, 0n);
   check('deploy: the raw transaction is EIP-1559 to the factory on Sepolia', raw.startsWith('0x02') && raw.toLowerCase().includes(lib.ADDRESSES.kernelFactory.slice(2).toLowerCase()));
   let st = live.loadState(RUN);
   check('deploy: recorded as done with both receipts', st.steps.deploy.done && st.steps.deploy.nodesAgree === true && st.steps.deploy.hash === sentHash);
-  check('deploy: gas limit 1.3 x the larger of estimate and simulation', /gas limit 997399;/.test(r.text), r.text.match(/gas limit \d+/)?.[0]);
+  check('deploy: gas limit 1.3 x the larger of estimate and simulation, tested with that limit', /gas limit 997399 \(the step simulates as expected with exactly this limit on both nodes\);/.test(r.text), r.text.match(/gas limit [^;]*/)?.[0]);
   check('deploy: the state file keeps no key', !secretsToHide.some((s) => fs.readFileSync(path.join(RUN, 'state.json'), 'utf8').toLowerCase().includes(s.toLowerCase())));
   r = await h.run(['--run-dir', RUN, '--owner-key', owner.file, '--step', 'deploy', '--live']);
   check('deploy: a second time is refused', r.code === 1 && /already done/.test(r.text), r.text);
@@ -849,6 +895,12 @@ const account = lib.mandateAccountAddress(owner.signer.address, 0n);
   const RUN3 = path.join(TMP, 'run3');
   fs.mkdirSync(RUN3, { mode: 0o700 });
   live.saveState(RUN3, st);
+  // Three more copies, for the gas-limit cases below.
+  const GAS_RUNS = ['run-gas-a', 'run-gas-b', 'run-gas-c'].map((name) => path.join(TMP, name));
+  for (const dir of GAS_RUNS) {
+    fs.mkdirSync(dir, { mode: 0o700 });
+    live.saveState(dir, st);
+  }
 
   // --- a refusal step sent for real: refuse-not-installed ---
   const refusalGas = 200_000n;
@@ -872,14 +924,14 @@ const account = lib.mandateAccountAddress(owner.signer.address, 0n);
   r = await h.run(['--run-dir', RUN, '--agent-key', agent.file, '--step', 'refuse-not-installed', '--live']);
   const estimatesAfter = h.A.calls.filter((m) => m === 'eth_estimateGas').length;
   check('refusal: sent, included, reverted as expected', r.code === 0 && /as expected: refused: InvalidExecutor\(\)/.test(r.text), r.text);
-  check('refusal: explicit gas limit of 1.5 x the simulated use', /gas limit 300000 \(explicit/.test(r.text), r.text.match(/gas limit[^;]*/)?.[0]);
+  check('refusal: explicit gas limit, 1.5 x the simulated use and a quarter on top, tested with each', /gas limit 375000 \(the step simulates as expected with exactly this limit on both nodes\) \(explicit/.test(r.text), r.text.match(/gas limit[^;]*/)?.[0]);
   check('refusal: no estimate was asked for it', estimatesAfter === estimatesBefore);
   check('refusal: the replay names the reason', /replayed on the state before block 5003: refused: InvalidExecutor\(\)/.test(r.text), r.text);
   // The signed transaction itself: the agent's, to the DelegationManager, with that gas limit.
   {
     const bytes = Buffer.from(refusalRaw.slice(4), 'hex');
     check('refusal: the raw transaction names the DelegationManager', bytes.toString('hex').includes(lib.ADDRESSES.delegationManager.slice(2).toLowerCase()));
-    check('refusal: the raw transaction carries the 300000 gas limit', bytes.toString('hex').includes('8304' + '93e0'));
+    check('refusal: the raw transaction carries the 375000 gas limit', bytes.toString('hex').includes('8305' + 'b8d8'));
   }
 
   // A refusal for another reason than the story's is not "as expected": the receipt says reverted, as the
@@ -900,6 +952,60 @@ const account = lib.mandateAccountAddress(owner.signer.address, 0n);
       r.text,
     );
     check('halt: the main run is untouched by the copy', !live.loadState(RUN).halted && live.loadState(RUN).steps['refuse-not-installed']?.asExpected === true);
+    h.A.simulate = simulateBefore;
+    h.B.simulate = simulateBefore;
+  }
+
+  // A refusal that needs more gas than it uses (the live pass of 2026-12-26: 203,216 used with room, out of
+  // gas with a limit of 304,824). The stand-in nodes answer the step's own reason only from a limit of
+  // 700,000 on, and "out of gas" below it. The limit is raised by half until the step shows, then a quarter.
+  {
+    const simulateBefore = h.A.simulate;
+    const outOfGas = (c) => ({ status: '0x0', gasUsed: lib.toQuantity(BigInt(c.gas) - 3_000n), returnData: '0x' });
+    const ownReason = { status: '0x0', gasUsed: lib.toQuantity(refusalGas), returnData: lib.selectorOf('InvalidExecutor()') };
+    const sentBefore = () => h.A.sent.length;
+
+    let replayGas = null;
+    h.A.simulate = (c, b) => {
+      if (b.blockOverrides.number) replayGas = BigInt(c.gas);
+      return BigInt(c.gas) >= 700_000n ? ownReason : outOfGas(c);
+    };
+    h.B.simulate = h.A.simulate;
+    let rawA = null;
+    h.A.onSend = (raw2) => {
+      rawA = raw2;
+      const rc = receipt(lib.keccakHex(raw2), agent.signer.address.toLowerCase(), lib.ADDRESSES.delegationManager.toLowerCase(), 0n, refusalGas, 5003n);
+      h.A.receipts.set(lib.keccakHex(raw2), rc);
+      h.B.receipts.set(lib.keccakHex(raw2), rc);
+    };
+    r = await h.run(['--run-dir', GAS_RUNS[0], '--agent-key', agent.file, '--step', 'refuse-not-installed', '--live']);
+    check('gas: a limit too low for the refusal to show is raised by half until it shows', /gas limit of 300000 node A simulates "reverted without data"/.test(r.text) && /trying 450000/.test(r.text) && /trying 675000/.test(r.text) && /trying 1012500/.test(r.text) && !/trying 1518750/.test(r.text), r.text);
+    check('gas: the refusal is sent with a quarter on top of the first limit that showed it', r.code === 0 && /gas limit 1265625 \(the step simulates as expected with exactly this limit on both nodes\)/.test(r.text) && /as expected: refused: InvalidExecutor\(\)/.test(r.text), r.text);
+    check('gas: the raw transaction carries that limit', !!rawA && Buffer.from(rawA.slice(4), 'hex').toString('hex').includes('8313' + '4fd9'));
+    check('gas: the replay after inclusion is given the transaction\'s own gas limit', replayGas === 1_265_625n, String(replayGas));
+    check('gas: the recorded step holds that limit and is as expected', live.loadState(GAS_RUNS[0]).steps['refuse-not-installed']?.asExpected === true && /replayed on the state before block 5003: refused: InvalidExecutor\(\)/.test(r.text), r.text);
+
+    // Node B alone runs short: the limit is raised for it as well.
+    h.B.simulate = (c) => (BigInt(c.gas) >= 1_100_000n ? ownReason : outOfGas(c));
+    let before = sentBefore();
+    r = await h.run(['--run-dir', GAS_RUNS[1], '--agent-key', agent.file, '--step', 'refuse-not-installed']);
+    check('gas: a limit that only node B finds too low is raised too', r.code === 0 && /gas limit of 1012500 node B simulates "reverted without data"/.test(r.text) && /gas limit 1898437 /.test(r.text) && h.A.sent.length === before, r.text);
+
+    // No limit up to the ceiling shows the refusal: nothing is sent.
+    h.A.simulate = (c) => (BigInt(c.gas) >= 5_000_000n ? ownReason : outOfGas(c));
+    h.B.simulate = h.A.simulate;
+    before = sentBefore();
+    r = await h.run(['--run-dir', GAS_RUNS[1], '--agent-key', agent.file, '--step', 'refuse-not-installed', '--live']);
+    check('gas: when no limit up to the ceiling shows the refusal, nothing is signed or sent', r.code === 1 && /above the ceiling of 3000000; nothing was sent/.test(r.text) && h.A.sent.length === before && !live.loadState(GAS_RUNS[1]).steps['refuse-not-installed'], r.text);
+
+    // The limit with the quarter on top is tested as well: a call that shows its reason at one limit and not at the wider one is not sent.
+    // (With room to spare, 8,000,000, the stand-in shows the reason, as the first simulation of a step asks.)
+    h.A.simulate = (c) => ((BigInt(c.gas) >= 700_000n && BigInt(c.gas) < 1_100_000n) || BigInt(c.gas) >= 8_000_000n ? ownReason : outOfGas(c));
+    h.B.simulate = h.A.simulate;
+    before = sentBefore();
+    r = await h.run(['--run-dir', GAS_RUNS[2], '--agent-key', agent.file, '--step', 'refuse-not-installed', '--live']);
+    check('gas: the wider limit is tested too, and a step that fails with it is not sent', r.code === 1 && /with a gas limit of 1265625 node A simulates "reverted without data", although 1012500 gave what the step expects; nothing was sent/.test(r.text) && h.A.sent.length === before, r.text);
+
     h.A.simulate = simulateBefore;
     h.B.simulate = simulateBefore;
   }
@@ -985,6 +1091,7 @@ const account = lib.mandateAccountAddress(owner.signer.address, 0n);
   };
   r = await h.run(['--run-dir', RUN, '--owner-key', owner.file, '--step', 'withdraw', '--abandon', '--live']);
   st = live.loadState(RUN);
+  check('abandon: no next step is named after it', /The run is abandoned: no further step is accepted\./.test(r.text) && !/Next step:/.test(r.text), r.text);
   check('abandon: the withdraw is sent from the halted run and recorded', r.code === 0 && st.steps.withdraw?.done && st.abandoned === true && /then abandoned/.test(st.halted), r.text);
   check('abandon: the withdraw goes to the mandate account and returns 0.30 test USDC to the owner', !!withdrawRaw && withdrawRaw.toLowerCase().includes(account.slice(2).toLowerCase()) && withdrawRaw.toLowerCase().includes(lib.transferCalldata(owner.signer.address, 300_000n).slice(2).toLowerCase()));
   r = await h.run(['--run-dir', RUN, '--owner-key', owner.file, '--step', 'final-uninstall', '--live']);

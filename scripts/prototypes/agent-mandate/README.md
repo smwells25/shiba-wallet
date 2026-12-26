@@ -229,19 +229,29 @@ Its rules:
   Each must be a regular file (not a link), owned by the user running the
   program, readable by that user only (mode 600), outside the repository
   or directly in its secrets folder (the one git-ignored place for keys,
-  whose values the pre-commit secret scan looks for), and hold one line (`0x` and 64 hex digits). Each is read once per run of
-  the program and never printed, logged or written anywhere. Each step reads
-  only the key of the party that acts in it.
+  whose values the pre-commit secret scan looks for), and hold one line
+  (`0x` and 64 hex digits). Each is read once per run of the program and
+  never printed, logged or written anywhere. Each step reads only the key
+  of the party that acts in it.
 - Every step is simulated on both nodes, on the same block, before it is
   signed; a step whose simulation differs from what it expects is not sent.
-- A step the chain must refuse is sent with an explicit gas limit (1.5
-  times the simulated use), so that a node's own estimate cannot stop it
-  before it is sent. It is included and reverts; its reason is then shown
-  by replaying the same transaction on the state before its block.
-- A step expected to pass gets 1.3 times the larger of the node's estimate
-  and the simulated use. The maximum fee is twice the latest base fee plus
-  the tip (0.1 gwei unless `--tip-gwei` says otherwise), and a maximum fee
-  above 50 gwei is refused.
+- A step the chain must refuse is sent with an explicit gas limit, so
+  that a node's own estimate cannot stop it before it is sent. It is
+  included and reverts; its reason is then shown by replaying the same
+  transaction, with its gas limit, on the state before its block.
+- **Every gas limit is put to the test before it is used.** The first
+  limit tried is 1.5 times the simulated use for a refusal and 1.3 times
+  the larger of the node's estimate and the simulated use for a step
+  expected to pass. The step is then simulated on both nodes with exactly
+  that limit and must end as it expects; if it does not, the limit is
+  raised by half and tried again, up to 3,000,000, above which nothing is
+  sent. A refusal's limit gets a further quarter on top and one more
+  test. The plan looks for its limits by the same rule.
+  The reason is in "What the first live pass showed" below: a refusal
+  can need several times the gas it finally uses.
+- The maximum fee is twice the latest base fee plus the tip (0.1 gwei
+  unless `--tip-gwei` says otherwise), and a maximum fee above 50 gwei is
+  refused.
 - The signed transaction is written to the run folder before it is handed
   to the node. If no receipt comes, the program says the outcome is unknown
   (exit 3); running the same step again hands over the same signed bytes and
@@ -271,8 +281,9 @@ belong in a public repository: it is a power over the mandate account
 whenever the executor is installed on it (rule 1 below, and case X1 of the
 dry run), until its end time, and it cannot be taken back once published.
 The run folder and its state file are created readable by their owner only.
-`.local/` in the repository is git-ignored and suits it; the key files must
-be elsewhere, outside the repository.
+`.local/` in the repository is git-ignored and suits it; the key files are
+not kept in it (they lie outside the repository or directly in its secrets
+folder).
 
 ### What a live pass needs, in order
 
@@ -280,22 +291,22 @@ All on Ethereum Sepolia, with test coins only.
 
 1. **Keys.** `node scripts/prototypes/agent-mandate/agent-key.mjs --out FILE`
    twice, with FILE outside the repository or directly in its secrets
-   folder: once for the agent, once for the throwaway owner. Each prints only an address. (Where key files live is governed by
+   folder: once for the agent, once for the throwaway owner. Each prints
+   only an address. (Where key files live is governed by
    `docs/agent-rules/SECRETS_AND_LIVE_SCRIPTS.md`.)
 2. **Plan.** `live-run.mjs --owner-key OWNER_FILE --agent-address AGENT`
    (no `--run-dir` needed yet): prints the mandate account's address, every
    step simulated against today's state, and what each address needs.
-3. **Funding** (by the CTO, from the project's test funds):
-   - the owner: **0.80 test USDC** and **0.005 test ETH** (of which 0.0001
-     goes into the mandate account and comes back in `withdraw`);
-   - the agent: **0.010 test ETH**;
-   - the mandate account: nothing (the owner funds it in the run).
-   These cover every step's gas limit at the maximum fee the program would
-   set while the base fee stays below about 0.9 gwei (owner) and 0.7 gwei
-   (agent); at the base fee of the dry run (about 0.0003 gwei) the steps
-   published here actually charge about 0.0002 test ETH to the owner and
-   0.0004 to the agent. The plan prints the exact figures for the day; run it again just
-   before the pass.
+3. **Funding** (by the CTO, from the project's test funds): the owner
+   needs **0.80 test USDC**; the test ETH each of the two needs is what
+   the plan prints for the day ("RECOMMENDED": twice every step's gas
+   limit at the day's maximum fee, plus the 0.0001 the owner places in
+   the mandate account and takes back in `withdraw`). The mandate account
+   needs nothing; the owner funds it in the run. On 2026-12-26, at a base
+   fee near 0.0005 gwei, the plan recommended about 0.0006 test ETH for
+   the owner and 0.0017 for the agent, and 0.001 and 0.002 were sent.
+   Run the plan again just before the pass: a higher base fee asks for
+   more.
 4. **init.** `--run-dir DIR --owner-key OWNER_FILE --agent-address AGENT --step init --live`
    (writes the run folder; sends nothing).
 5. **Setup, at any time:** `deploy`, `fund-usdc`, `fund-eth` (owner).
@@ -329,9 +340,43 @@ pass takes about an hour, most of it waiting for the periods and the end.
   at today's fee about 0.0006 test ETH for the steps published here.
   0.0001 goes into the mandate account and returns.
 - A refusal sent for real costs the gas it uses, because a revert returns
-  the gas it did not use: about 138,000 to 203,000 gas each. At the dry
-  run's fee (about 0.1 gwei with the tip) a typical refusal costs about
-  0.000014 test ETH.
+  the gas it did not use, PROVIDED ITS GAS LIMIT IS HIGH ENOUGH FOR ITS OWN
+  REASON TO SHOW: about 138,000 to 203,000 gas each. With a limit that is
+  too low it runs out of gas instead and costs nearly the whole limit
+  (next section). At the dry run's fee (about 0.1 gwei with the tip) a
+  typical refusal costs about 0.000014 test ETH.
+
+### What the first live pass showed (2026-12-26)
+
+The first run was halted by the program at its first refusal,
+`refuse-not-installed`, and ended with `--step withdraw --abandon`; the
+owner took back the 0.80 test USDC and the 0.0001 test ETH.
+
+- Simulated with room to spare (8,000,000 gas), that refusal reverted
+  with `InvalidExecutor()` and used 203,216 gas. Sent with a limit of
+  304,824 (1.5 times that, the rule then), it was included, reverted
+  WITHOUT a reason and used 301,650 gas: it ran out of gas. Nothing moved
+  either way.
+- Called again without a key on the state before its block, the same
+  transaction ran out of gas with every limit tried up to 600,000 and
+  reverted with its own reason, using 203,216 gas, from 800,000 on.
+- So a redemption that the chain refuses can need several times the gas
+  it finally uses, and a simulation without the limit does not show it.
+  In the plan made afterwards with tested limits, only this refusal, the
+  one before any of the mandate's storage exists, needed a high limit
+  (1,285,898 with the margin); every other refusal showed its reason at
+  1.5 times its use.
+- WHY it needs so much is not established. The numbers fit a gas schedule
+  on Ethereum Sepolia in which new storage is charged heavily when it is
+  written and the charge is returned when the call reverts (a plain
+  transfer of test ETH to a new address used 204,600 gas the same day,
+  and the first payment under a mandate simulates at about 981,000 gas
+  against about 255,000 for the second); that reading was not checked
+  against the network's specification, and the main network may differ.
+- What it means for a mandate feature: a payment that would be refused
+  is still refused, but an agent that sets its gas limit from a plain
+  simulation pays for nearly the whole limit and learns no reason. The
+  program now tests every limit by simulation before it signs.
 
 ### If a window is missed
 

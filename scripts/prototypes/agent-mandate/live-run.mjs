@@ -89,9 +89,29 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(HERE, '../../..');
 export const STATE_FILE = 'state.json';
 
-/** Gas limit margins: an expected success gets 1.3 times the larger of the node's estimate and the simulated use; an expected refusal 1.5 times the simulated use (a node will not estimate a call that reverts). */
+/**
+ * Gas limits. The first limit tried is 1.3 times the larger of the node's estimate and the simulated use for
+ * an expected success, and 1.5 times the simulated use for an expected refusal (a node will not estimate a
+ * call that reverts). EVERY LIMIT IS THEN PUT TO THE TEST: the call is simulated on both nodes with exactly
+ * that limit and must end as the step expects; if it does not, the limit is raised by half and tried again,
+ * up to a ceiling, and a refusal's limit gets a further quarter on top and one more test.
+ *
+ * Why: the live pass of 2026-12-26 on Ethereum Sepolia. Its first refusal used 203,216 gas when simulated
+ * with room to spare; sent with a limit of 304,824 it ran out of gas instead, used 301,650 and named no
+ * reason. The same call needed a limit between 600,000 and 800,000 to end with its own reason, and then
+ * used 203,216 again. A redemption the chain refuses can need several times the gas it finally uses, and a
+ * simulation without the limit does not show that.
+ */
 export const OK_GAS_MARGIN = [13n, 10n];
 export const REFUSAL_GAS_MARGIN = [15n, 10n];
+/** By how much a limit that failed its test is raised. */
+export const GAS_LIMIT_RAISE = [3n, 2n];
+/** No limit above this is tried or sent. */
+export const GAS_LIMIT_CEILING = 3_000_000n;
+/** What a refusal's limit gets on top of the first limit that passed the test (unused gas is returned). */
+export const TESTED_REFUSAL_MARGIN = [5n, 4n];
+/** How many times the plan simulates the remaining steps again while it looks for limits. */
+export const PLAN_LIMIT_ROUNDS = 12;
 /** maxFeePerGas = 2 x the latest base fee + the tip; a fee above this ceiling is refused. */
 export const MAX_FEE_CEILING_WEI = 50_000_000_000n;
 export const DEFAULT_TIP_WEI = 100_000_000n; // 0.1 gwei
@@ -395,12 +415,13 @@ async function runStep(env) {
   } else {
     gasLimit = (simGas * REFUSAL_GAS_MARGIN[0]) / REFUSAL_GAS_MARGIN[1];
   }
+  gasLimit = await testedGasLimit(env, step, call, latest, gasLimit);
   const maxFee = 2n * latest.baseFee + o.tipWei;
   if (maxFee > MAX_FEE_CEILING_WEI) throw new Refusal(`the fee now (${maxFee} wei a gas) is above the ceiling of ${MAX_FEE_CEILING_WEI}; wait for a quieter time`);
   const value = BigInt(call.value ?? 0n);
   const balance = BigInt(await A('eth_getBalance', [signer.address, 'latest']));
   const need = gasLimit * maxFee + value;
-  say(`  gas limit ${gasLimit}${step.expect.ok ? '' : ' (explicit, so that the node\'s own estimate cannot stop the refusal before it is sent)'}; max fee ${maxFee} wei a gas (tip ${o.tipWei}); at most ${formatEth(gasLimit * maxFee)} test ETH`);
+  say(`  gas limit ${gasLimit} (the step simulates as expected with exactly this limit on both nodes)${step.expect.ok ? '' : ' (explicit, so that the node\'s own estimate cannot stop the refusal before it is sent)'}; max fee ${maxFee} wei a gas (tip ${o.tipWei}); at most ${formatEth(gasLimit * maxFee)} test ETH`);
   if (balance < need) throw new Refusal(`${signer.address} holds ${formatEth(balance)} test ETH and needs at least ${formatEth(need)} for this step; nothing was sent`);
   const [pendingNonce, latestNonce] = await Promise.all([
     A('eth_getTransactionCount', [signer.address, 'pending']),
@@ -437,6 +458,103 @@ async function runStep(env) {
   say(`  signed transaction ${signed.txHash} (nonce ${tx.nonce}), recorded in the run folder; handing it to node A`);
   await broadcast(env, signed.rawHex);
   return await settle(env, step, pending);
+}
+
+/**
+ * Tests a gas limit and raises it until the step, simulated on both nodes with exactly that limit, ends as it
+ * expects. Returns the limit to send with; throws a Refusal when no limit up to the ceiling passes.
+ */
+async function testedGasLimit(env, step, call, latest, first) {
+  const failing = async (limit) => (await simulateOnBoth(env, { ...call, gas: limit }, latest)).find(([, r]) => !matchesExpectation(step, r)) ?? null;
+  let limit = first > GAS_LIMIT_CEILING ? GAS_LIMIT_CEILING : first;
+  for (;;) {
+    const bad = await failing(limit);
+    if (bad === null) break;
+    const raised = (limit * GAS_LIMIT_RAISE[0]) / GAS_LIMIT_RAISE[1];
+    if (raised > GAS_LIMIT_CEILING) {
+      throw new Refusal(`with a gas limit of ${limit} node ${bad[0]} simulates "${outcomeText(bad[1])}", not what the step expects, and the next limit to try (${raised}) is above the ceiling of ${GAS_LIMIT_CEILING}; nothing was sent`);
+    }
+    env.say(`  with a gas limit of ${limit} node ${bad[0]} simulates "${outcomeText(bad[1])}": too low for the step's own outcome to show; trying ${raised}`);
+    limit = raised;
+  }
+  if (step.expect.ok) return limit;
+  const withMargin = (limit * TESTED_REFUSAL_MARGIN[0]) / TESTED_REFUSAL_MARGIN[1];
+  const final = withMargin > GAS_LIMIT_CEILING ? GAS_LIMIT_CEILING : withMargin;
+  if (final !== limit) {
+    const bad = await failing(final);
+    if (bad !== null) throw new Refusal(`with a gas limit of ${final} node ${bad[0]} simulates "${outcomeText(bad[1])}", although ${limit} gave what the step expects; nothing was sent`);
+  }
+  return final;
+}
+
+/**
+ * The plan's gas limits: the remaining steps are simulated again on node A with a limit on every call, and a
+ * step that does not end as it expects with its limit gets a higher one, round after round (the same rule as
+ * a live step, which tests its own limit again on both nodes before it sends). A refusal changes no state
+ * whatever its limit, so every refusal that fails is raised in the same round; after an expected success
+ * that fails, the later steps of that round say nothing and are left for the next.
+ * Returns a Map from each placed entry with a call to { limit, passes, outcome }.
+ */
+async function plannedLimits(A, placed, unlimited, tag) {
+  const entries = placed.entries.filter((e) => e.callIndex !== null);
+  const limits = new Map();
+  for (const e of entries) {
+    const used = unlimited[e.blockIndex].calls[e.callIndex].gasUsed;
+    const margin = e.step.expect.ok ? OK_GAS_MARGIN : REFUSAL_GAS_MARGIN;
+    const first = (used * margin[0]) / margin[1];
+    limits.set(e, { limit: first > GAS_LIMIT_CEILING ? GAS_LIMIT_CEILING : first, passes: false, outcome: 'not simulated' });
+  }
+  const withLimits = () =>
+    placed.blocks.map((b, blockIndex) => ({
+      ...b,
+      calls: b.calls.map((c, callIndex) => {
+        const e = entries.find((x) => x.blockIndex === blockIndex && x.callIndex === callIndex);
+        return e ? { ...c, gas: limits.get(e).limit } : c;
+      }),
+    }));
+  const round = async () => {
+    const r = await simulate(A, withLimits(), { base: tag });
+    let raised = false;
+    for (const e of entries) {
+      const l = limits.get(e);
+      const got = r[e.blockIndex].calls[e.callIndex];
+      l.passes = matchesExpectation(e.step, got);
+      l.outcome = outcomeText(got);
+      if (l.passes) continue;
+      const next = (l.limit * GAS_LIMIT_RAISE[0]) / GAS_LIMIT_RAISE[1];
+      if (next <= GAS_LIMIT_CEILING) {
+        l.limit = next;
+        raised = true;
+      }
+      if (e.step.expect.ok) {
+        // What follows an expected success that failed says nothing in this round.
+        for (const later of entries.slice(entries.indexOf(e) + 1)) Object.assign(limits.get(later), { passes: false, outcome: `not shown: "${e.step.name}" did not pass before it` });
+        break;
+      }
+    }
+    return raised;
+  };
+  for (let i = 0; i < PLAN_LIMIT_ROUNDS; i++) if (!(await round())) break;
+  // A refusal's limit gets a further quarter on top; the last round shows every step with its final limit.
+  let widened = false;
+  for (const e of entries) {
+    const l = limits.get(e);
+    if (e.step.expect.ok || !l.passes) continue;
+    const withMargin = (l.limit * TESTED_REFUSAL_MARGIN[0]) / TESTED_REFUSAL_MARGIN[1];
+    const final = withMargin > GAS_LIMIT_CEILING ? GAS_LIMIT_CEILING : withMargin;
+    if (final !== l.limit) {
+      l.limit = final;
+      widened = true;
+    }
+  }
+  if (widened) {
+    const r = await simulate(A, withLimits(), { base: tag });
+    for (const e of entries) {
+      const got = r[e.blockIndex].calls[e.callIndex];
+      Object.assign(limits.get(e), { passes: matchesExpectation(e.step, got), outcome: outcomeText(got) });
+    }
+  }
+  return limits;
 }
 
 async function simulateOnBoth(env, call, latest) {
@@ -547,7 +665,7 @@ async function settle(env, step, pending) {
   }
   saveState(runDir, state, env.fsImpl);
   const following = nextStep(state);
-  if (asExpected) say(following ? `Next step: ${following.name} (${following.actor ?? 'nobody'}; window ${following.window}).` : 'The run is complete.');
+  if (asExpected) say(state.abandoned ? 'The run is abandoned: no further step is accepted.' : following ? `Next step: ${following.name} (${following.actor ?? 'nobody'}; window ${following.window}).` : 'The run is complete.');
   return asExpected ? 0 : 1;
 }
 
@@ -687,6 +805,7 @@ async function plan(env) {
   }
   for (const n of notes) say(`  note: ${n}`);
   const [rA, rB] = await Promise.all([simulate(A, placed.blocks, { base: tag }), simulate(B, placed.blocks, { base: tag }).catch((e) => ({ error: e.message }))]);
+  const limits = await plannedLimits(A, placed, rA, tag);
   const maxFee = 2n * latest.baseFee + o.tipWei;
   const need = { owner: { gas: 0n, upper: 0n, value: 0n }, agent: { gas: 0n, upper: 0n, value: 0n } };
   let differs = 0;
@@ -699,14 +818,15 @@ async function plan(env) {
     }
     const a = rA[e.blockIndex].calls[e.callIndex];
     const b = rB.error ? null : rB[e.blockIndex].calls[e.callIndex];
-    const ok = matchesExpectation(e.step, a);
+    const planned = limits.get(e);
+    const ok = matchesExpectation(e.step, a) && planned.passes;
     if (!ok) differs += 1;
-    const limit = (a.gasUsed * (e.step.expect.ok ? OK_GAS_MARGIN[0] : REFUSAL_GAS_MARGIN[0])) / (e.step.expect.ok ? OK_GAS_MARGIN[1] : REFUSAL_GAS_MARGIN[1]);
+    const limit = planned.limit;
     const n = need[e.step.actor];
     n.gas += a.gasUsed;
     n.upper += limit * maxFee;
     n.value += BigInt(e.call.value ?? 0n);
-    say(`  ${e.step.name} [${e.step.actor}] at block time ${placed.blocks[e.blockIndex].time}: expects ${expectationText(e.step)}; simulated ${outcomeText(a)}${ok ? '' : ' <-- NOT AS EXPECTED'}; node B ${b ? outcomeText(b) : 'could not simulate (' + rB.error + ')'}; gas ${a.gasUsed}, limit ${limit}`);
+    say(`  ${e.step.name} [${e.step.actor}] at block time ${placed.blocks[e.blockIndex].time}: expects ${expectationText(e.step)}; simulated ${outcomeText(a)}${matchesExpectation(e.step, a) ? '' : ' <-- NOT AS EXPECTED'}; node B ${b ? outcomeText(b) : 'could not simulate (' + rB.error + ')'}; gas ${a.gasUsed}, limit ${limit}${planned.passes ? '' : ` <-- WITH THIS LIMIT: ${planned.outcome}`}`);
   }
   say('');
   say('What each address needs for the remaining steps:');
