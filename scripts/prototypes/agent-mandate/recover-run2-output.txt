@@ -1,0 +1,33 @@
+The output of recover-mandate.mjs --account 0x4E6251A547bac3CC3f7183998e00fAAcC61AdBA7 (slice p34-7a): the keyless recovery of the prototype's run 2 on Ethereum Sepolia, read on both public nodes on 2026-12-26 (exit status 0). Every 32-byte hash is shortened here (first eight and last six hex digits) because the repository keeps no 64-hex strings outside code constants; the program prints them in full.
+
+Mandate recovery (phase 34, slice p34-7a). Keyless: nothing is signed or sent. Chain: Ethereum Sepolia (11155111). Node A: ethereum-sepolia-rpc.publicnode.com. Node B: eth-sepolia-testnet.api.pocket.network.
+Mandate account 0x4E6251A547bac3CC3f7183998e00fAAcC61AdBA7; read on both nodes up to block 12418762 (time 1798318140, 2026-12-26T20:49:00Z).
+Scanned from block 12418422, the first with the account's code on both nodes, to block 12418762.
+  node A: every block answered; 6 log(s); 2 request(s)
+  node B: every block answered; 6 log(s); 2 request(s)
+
+Delegation 1 of 1: hash 0x63b26402...ba9dc0
+  the DelegationManager's getDelegationHash gives the same hash: node A yes, node B yes
+  delegator 0x4E6251A547bac3CC3f7183998e00fAAcC61AdBA7 (the account); delegate 0x0bE9150C1e3BfDB2094907c1fAE2C48f8D85d6b3; authority the root (given by the account itself, not passed on); salt 1
+  signature: 86 bytes in the account's ERC-1271 form (0x01, the ECDSA validator, r, s, v); its bytes are not printed
+  caveat 1: ERC20PeriodTransferEnforcer: at most 0.5 test USDC per 900 s, counted from 1798313952 (2026-12-26T19:39:12Z)
+  caveat 2: ERC20TransferAmountEnforcer: at most 0.8 test USDC in all
+  caveat 3: AllowedCalldataEnforcer: the call's first argument (a transfer's recipient) must be 0x3C62e97A58Ffd2937eC9f5f17C05022C99907dDb
+  caveat 4: TimestampEnforcer: no start; usable only before 1798316652 (2026-12-26T20:24:12Z)
+  not recognised: nothing
+  history: redeemed 4 time(s), disabled 1 time(s), enabled 1 time(s)
+    redeemed in block 12418428, log 27, transaction 0x973dba57...d53195, redeemed by 0x0bE9150C1e3BfDB2094907c1fAE2C48f8D85d6b3
+    redeemed in block 12418430, log 427, transaction 0x1e0eed59...706bd4, redeemed by 0x0bE9150C1e3BfDB2094907c1fAE2C48f8D85d6b3
+    redeemed in block 12418432, log 373, transaction 0x61ddf65e...d8c862, redeemed by 0x0bE9150C1e3BfDB2094907c1fAE2C48f8D85d6b3
+    redeemed in block 12418502, log 389, transaction 0xc191332f...87c0aa, redeemed by 0x0bE9150C1e3BfDB2094907c1fAE2C48f8D85d6b3
+    disabled in block 12418516, log 40, transaction 0x7359fc47...dd02df
+    enabled in block 12418518, log 207, transaction 0xba1a8c31...3cab12
+  now (block 12418762): disabled no; spent in all 0.7 test USDC
+  period: last period with a transfer 2, 0.2 test USDC in it
+  available in the present period (5): 0.5 test USDC
+  end time 1798316652 (2026-12-26T20:24:12Z): PASSED at block 12418762
+
+The account now: executor installed no; owner 0x815a818355b8E6395Fe141eFbb363b2241a27D8a; 0 test USDC; 0 test ETH; DelegationManager paused no.
+
+WHAT THIS CANNOT SHOW: a mandate that was signed and never redeemed, disabled or enabled leaves no trace on the chain, so "nothing found" never means "no mandate exists". For such a mandate the only ending is to uninstall the executor, and never to install it again: installing it again makes every earlier signature live again.
+RESULT: the scan is complete and the two nodes agree on every log, hash and read.

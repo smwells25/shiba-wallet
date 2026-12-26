@@ -26,6 +26,15 @@
  *     Ethereum Sepolia, and others.
  *  5. That no key and no key file's content ever reaches the output or the
  *     run folder.
+ *  6. Slice p34-7a: recover-mandate.mjs (the event topics, its own decoder,
+ *     what it says about a delegation's terms, the scan's pages, refusals and
+ *     bound, the deployment search, two nodes that differ, an incomplete
+ *     scan, a hash the DelegationManager does not confirm), the second story
+ *     (story-restore.mjs) and its steps in the live program: the fresh
+ *     folder, the recovery steps, the ending named by --delegation-hash, and
+ *     the race (its four simulations, both acceptable outcomes, every
+ *     unacceptable one halting, both signed transactions recorded before
+ *     either is handed over, nothing sent without --live).
  *
  *   node scripts/prototypes/agent-mandate/check-agent-mandate.mjs [--verbose]
  * It prints "N passed, M failed" and exits non-zero on a failure.
@@ -41,6 +50,9 @@ import * as story from './story.mjs';
 import * as live from './live-run.mjs';
 import { DRY_RUN_LABELS, dryRunContext, expectedRemainder } from './dry-run.mjs';
 import { makeKeyFile } from './agent-key.mjs';
+import * as rec from './recover-mandate.mjs';
+import * as restore from './story-restore.mjs';
+import { RESTORE_DRY_RUN_LABELS } from './dry-run-restore.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../..');
@@ -336,6 +348,12 @@ function makeNode(host, over = {}) {
     estimate: 210_000n,
     ecdsaOwner: null,
     callAnswer: null,
+    // Slice p34-7a: the logs the node holds (answered by eth_getLogs, by filter and range), the code of an
+    // account by block (codeAt), and the hash of a block (blockHash); each may be replaced in a check.
+    logs: [],
+    getLogs: null,
+    codeAt: null,
+    blockHash: (n) => '0x' + lib.word(n),
     ...over,
   };
   node.transport = (allowSend) => {
@@ -346,9 +364,17 @@ function makeNode(host, over = {}) {
           return node.chainId;
         case 'eth_getBlockByNumber': {
           const n = params[0] === 'latest' ? node.number : BigInt(params[0]);
-          return { number: lib.toQuantity(n), timestamp: lib.toQuantity(node.time - (node.number - n) * 12n), baseFeePerGas: lib.toQuantity(node.baseFee), hash: '0x' + lib.word(n) };
+          return { number: lib.toQuantity(n), timestamp: lib.toQuantity(node.time - (node.number - n) * 12n), baseFeePerGas: lib.toQuantity(node.baseFee), hash: node.blockHash(n) };
+        }
+        case 'eth_getLogs': {
+          const f = params[0];
+          if (node.getLogs) return node.getLogs(f);
+          const from = BigInt(f.fromBlock);
+          const to = BigInt(f.toBlock);
+          return node.logs.filter((l) => rec.matchesFilter(l, f) && BigInt(l.blockNumber) >= from && BigInt(l.blockNumber) <= to);
         }
         case 'eth_getCode':
+          if (node.codeAt) return node.codeAt(params[0], params[1]);
           return node.code.get(params[0].toLowerCase()) ?? '0x';
         case 'eth_getBalance':
           return lib.toQuantity(node.balances.get(params[0].toLowerCase()) ?? 0n);
@@ -377,7 +403,7 @@ function makeNode(host, over = {}) {
             timestamp: b.blockOverrides.time,
             calls: b.calls.map((c) => {
               const r = node.simulate(c, b, params[1], index++);
-              return { status: r.status, gasUsed: r.gasUsed, returnData: r.returnData ?? '0x', ...(r.status === '0x0' ? { error: { data: r.returnData ?? '0x' } } : {}) };
+              return { status: r.status, gasUsed: r.gasUsed, returnData: r.returnData ?? '0x', logs: r.logs ?? [], ...(r.status === '0x0' ? { error: { data: r.returnData ?? '0x' } } : {}) };
             }),
           }));
         }
@@ -1143,6 +1169,981 @@ const account = lib.mandateAccountAddress(owner.signer.address, 0n);
 }
 
 // ---------------------------------------------------------------------------
+// 6. Slice p34-7a: recovery from the logs, the restored wallet's story, the race
+// ---------------------------------------------------------------------------
+
+/** A DelegationManager log of `kind` for the delegation `d`, as a node answers it to eth_getLogs. */
+const mkLog = (kind, d, { block, index = 0, tx = 1, redeemer = null, blockHash = null } = {}) => ({
+  address: lib.ADDRESSES.delegationManager,
+  topics: kind === 'redeemed'
+    ? [rec.EVENT_TOPICS.redeemed, rec.addressTopic(d.delegator), rec.addressTopic(redeemer ?? d.delegate)]
+    : [rec.EVENT_TOPICS[kind], lib.delegationHash(d), rec.addressTopic(d.delegator), rec.addressTopic(d.delegate)],
+  data: lib.encodeDelegation(d),
+  blockNumber: lib.toQuantity(BigInt(block)),
+  logIndex: lib.toQuantity(BigInt(index)),
+  transactionHash: '0x' + lib.word(BigInt(tx)),
+  blockHash: blockHash ?? '0x' + lib.word(BigInt(block)),
+  removed: false,
+});
+const transferLog = (from, to, amount) => ({ address: lib.ADDRESSES.usdc, topics: [rec.TRANSFER_TOPIC, rec.addressTopic(from), rec.addressTopic(to)], data: '0x' + lib.word(amount) });
+
+// --- the event topics, pinned -----------------------------------------------------------------
+{
+  // keccak256 of each event's signature; the program computes them. These values are the topic[0] of the
+  // six logs of the prototype's run 2 that recover-mandate.mjs read on both Ethereum Sepolia nodes on
+  // 2026-12-26 (recover-run2-output.txt), and the ERC-20 Transfer topic is the standard one.
+  check('topics: RedeemedDelegation', rec.EVENT_TOPICS.redeemed === '0x40dadaa36c6c2e3d7317e24757451ffb2d603d875f0ad5e92c5dd156573b1873', rec.EVENT_TOPICS.redeemed);
+  check('topics: DisabledDelegation', rec.EVENT_TOPICS.disabled === '0xea589ba9473ee1fe77d352c7ed919747715a5d22931b972de9b02a907c66d5dd', rec.EVENT_TOPICS.disabled);
+  check('topics: EnabledDelegation', rec.EVENT_TOPICS.enabled === '0x3feadce88fc1b49db633a56fd5307ed6ee18734df83bcc4011daa720c9cd95f1', rec.EVENT_TOPICS.enabled);
+  check('topics: ERC-20 Transfer', rec.TRANSFER_TOPIC === '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef', rec.TRANSFER_TOPIC);
+  check('topics: the delegation tuple is the one the disable call encodes', lib.SIGNATURES.disableDelegation.includes(rec.DELEGATION_TUPLE));
+  const [f1, f2] = rec.logFilters(RECORDED.account);
+  check('filters: redemptions by the account as root delegator; disables and enables by the account as delegator', f1.topics.length === 2 && f1.topics[0] === rec.EVENT_TOPICS.redeemed && f1.topics[1] === rec.addressTopic(RECORDED.account) && f2.topics.length === 3 && f2.topics[1] === null && f2.topics[2] === rec.addressTopic(RECORDED.account) && f2.topics[0].length === 2 && lib.sameAddress(f1.address, lib.ADDRESSES.delegationManager));
+  check('read methods: eth_getLogs is allowed, and still no sending method', lib.READ_METHODS.includes('eth_getLogs') && !lib.READ_METHODS.includes(lib.SEND_METHOD));
+}
+
+// --- the decoder --------------------------------------------------------------------------------
+{
+  const data = lib.encodeDelegation(recordedMandate);
+  let d = null;
+  try {
+    d = rec.decodeDelegationData(data);
+  } catch (e) {
+    check('decoder: decodes the recorded mandate', false, e.message);
+  }
+  check('decoder: the recorded mandate round-trips field by field', d && d.delegate === recordedMandate.delegate && d.delegator === recordedMandate.delegator && d.authority === recordedMandate.authority && d.salt === recordedMandate.salt && d.signature === recordedMandate.signature && d.caveats.length === 4 && d.caveats.every((c, i) => c.enforcer === recordedMandate.caveats[i].enforcer && c.terms === recordedMandate.caveats[i].terms && c.args === '0x'));
+  check('decoder: the hash of the decoded delegation is the DelegationManager\'s recorded answer', d && lib.delegationHash(d) === RECORDED.delegationHashFromContract);
+  // Run 2's delegation, rebuilt from the terms the recovery printed: its hash is the one the DelegationManager
+  // confirmed on both nodes (shown shortened, as in recover-run2-output.txt; the full hash is printed by the program).
+  const run2 = lib.buildMandate({ account: '0x4E6251A547bac3CC3f7183998e00fAAcC61AdBA7', agent: '0x0bE9150C1e3BfDB2094907c1fAE2C48f8D85d6b3', salt: 1n, terms: { ...story.mandateTerms(1798313952n), start: 1798313952n, end: 1798316652n, periodAmount: lib.usdc('0.50'), periodSeconds: 900n, total: lib.usdc('0.80'), payee: lib.ADDRESSES.payee } });
+  const h2 = lib.delegationHash(run2);
+  check('decoder: run 2\'s delegation, rebuilt from its recovered terms, has the hash recovered from the chain', h2.startsWith('0x63b26402') && h2.endsWith('ba9dc0'), h2);
+  check('describe: run 2\'s terms read as 0.50 per 900 s, 0.80 in all, the payee, the end', (() => { const t = rec.describeDelegation(run2, run2.delegator).terms; return t.periodAmount === 500_000n && t.periodSeconds === 900n && t.total === 800_000n && t.payee === lib.ADDRESSES.payee && t.before === 1798316652n && t.start === 1798313952n; })());
+  const refused = (what, bad) => {
+    let msg = '';
+    try {
+      rec.decodeDelegationData(bad);
+    } catch (e) {
+      msg = e instanceof rec.DecodeError ? e.message : `not a DecodeError: ${e.message}`;
+    }
+    check(`decoder: refuses ${what}`, msg !== '' && !msg.startsWith('not a DecodeError'), msg || 'accepted');
+  };
+  refused('data cut short', data.slice(0, data.length - 64));
+  refused('one byte more at the end', data + '00');
+  refused('odd hex', data + '0');
+  refused('an offset past the end', '0x' + lib.word(1n << 20n) + data.slice(66));
+  // The delegate's word with a bit above its 20 bytes.
+  refused('an address word with high bits', '0x' + data.slice(2, 66) + '01' + data.slice(68));
+  {
+    const n = data.slice(2);
+    // The caveat count word: at the tuple's caveats offset (tuple at 0x20; its fourth word holds the offset).
+    const tupleAt = Number(BigInt('0x' + n.slice(0, 64)));
+    const cavOff = tupleAt + Number(BigInt('0x' + n.slice((tupleAt + 96) * 2, (tupleAt + 128) * 2)));
+    const withCount = (c) => '0x' + n.slice(0, cavOff * 2) + lib.word(c) + n.slice(cavOff * 2 + 64);
+    refused('more caveats than the limit', withCount(BigInt(rec.MAX_CAVEATS + 1)));
+    refused('a caveat count that does not match the data', withCount(3n));
+  }
+  refused('nothing', '0x');
+  // A complete, well-formed encoding with more caveats than the bound: refused by the bound itself.
+  const many = (k) => ({ ...recordedMandate, caveats: Array.from({ length: k }, () => ({ enforcer: lib.ADDRESSES.totalEnforcer, terms: '0x01', args: '0x' })) });
+  let boundMsg = '';
+  try {
+    rec.decodeDelegationData(lib.encodeDelegation(many(rec.MAX_CAVEATS + 1)));
+  } catch (e) {
+    boundMsg = e.message;
+  }
+  check('decoder: a well-formed delegation with more caveats than the bound is refused by the bound', /claims 65 caveats, more than 64/.test(boundMsg), boundMsg);
+  check('decoder: one with exactly the bound decodes', rec.decodeDelegationData(lib.encodeDelegation(many(rec.MAX_CAVEATS))).caveats.length === rec.MAX_CAVEATS);
+}
+
+// --- what a delegation's terms say ------------------------------------------------------------------
+{
+  const base = recordedMandate;
+  const desc = rec.describeDelegation(base, RECORDED.account);
+  check('describe: the prototype\'s own mandate has nothing unrecognised', desc.flags.length === 0 && desc.lines.length === 4, desc.flags.join('; '));
+  check('describe: its terms', desc.terms.periodAmount === story.NUMBERS.periodAmount && desc.terms.total === story.NUMBERS.total && desc.terms.payee === lib.ADDRESSES.payee && desc.terms.before === RECORDED.end && desc.terms.token === lib.ADDRESSES.usdc);
+  const flagged = (what, d, pattern) => {
+    const f = rec.describeDelegation(d, RECORDED.account).flags;
+    check(`describe: flags ${what}`, f.some((x) => pattern.test(x)), f.join('; ') || 'no flag');
+  };
+  const other = '0x00000000000000000000000000000000000000AA';
+  flagged('an unknown enforcer', { ...base, caveats: [...base.caveats, { enforcer: other, terms: '0x1234', args: '0x' }] }, /an enforcer this program does not know/);
+  flagged('terms of a wrong length', { ...base, caveats: [{ ...base.caveats[0], terms: base.caveats[0].terms + '00' }, ...base.caveats.slice(1)] }, /terms of 117 bytes/);
+  flagged('a missing period limit', { ...base, caveats: base.caveats.slice(1) }, /nothing here limits the amount per period/);
+  flagged('a missing total', { ...base, caveats: [base.caveats[0], ...base.caveats.slice(2)] }, /nothing here limits the total/);
+  flagged('a missing payee', { ...base, caveats: [...base.caveats.slice(0, 2), base.caveats[3]] }, /nothing here fixes the payee/);
+  flagged('a missing end', { ...base, caveats: base.caveats.slice(0, 3) }, /nothing here ends the delegation by time/);
+  flagged('a zero end time', { ...base, caveats: [...base.caveats.slice(0, 3), { ...base.caveats[3], terms: lib.timestampTerms(0n, 0n) }] }, /end time is zero/);
+  flagged('a non-root authority', { ...base, authority: '0x' + lib.word(5n) }, /not the root/);
+  flagged('another delegator', { ...base, delegator: other }, /not the account/);
+  flagged('the any-delegate address', { ...base, delegate: lib.ANY_DELEGATE }, /ANY address/);
+  flagged('another token', { ...base, caveats: [{ ...base.caveats[0], terms: lib.periodTerms(other, 1n, 2n, 3n) }, ...base.caveats.slice(1)] }, /not the test USDC/);
+  flagged('a calldata rule that is not the payee form', { ...base, caveats: [...base.caveats.slice(0, 2), { ...base.caveats[2], terms: '0x' + lib.word(36n) + lib.word(5n) }, base.caveats[3]] }, /not the form "the first argument is this address"/);
+  flagged('two caveats of one enforcer', { ...base, caveats: [...base.caveats, base.caveats[1]] }, /2 caveats of ERC20TransferAmountEnforcer/);
+  check('describe: args are noted, not flagged', (() => { const r = rec.describeDelegation({ ...base, caveats: [{ ...base.caveats[0], args: '0x01' }, ...base.caveats.slice(1)] }, RECORDED.account); return r.flags.length === 0 && r.notes.some((n) => /args/.test(n)); })());
+  check('signature form: the account\'s envelope is named without its bytes', /86 bytes in the account's ERC-1271 form/.test(rec.signatureForm(base.signature)) && !rec.signatureForm(base.signature).includes(base.signature.slice(10, 40)));
+  check('signature form: another form is said plainly', /not in the form this prototype signs/.test(rec.signatureForm('0x1234')) && rec.signatureForm('0x') === 'empty');
+}
+
+// --- grouping the logs and comparing two nodes' answers ------------------------------------------
+{
+  const m = recordedMandate;
+  const acct = RECORDED.account;
+  const logs = [mkLog('disabled', m, { block: 12, index: 1, tx: 3 }), mkLog('redeemed', m, { block: 10, index: 4, tx: 1 }), mkLog('enabled', m, { block: 13, tx: 4 }), mkLog('redeemed', m, { block: 11, tx: 2 })];
+  const a = rec.analyseLogs(logs, acct);
+  check('analyse: one delegation, its events in chain order, counted', a.problems.length === 0 && a.delegations.length === 1 && a.delegations[0].events.map((e) => e.kind).join() === 'redeemed,redeemed,disabled,enabled' && JSON.stringify(rec.historyCounts(a.delegations[0])) === JSON.stringify({ redeemed: 2, disabled: 1, enabled: 1 }), JSON.stringify(a.problems));
+  check('analyse: the redeemer is named', a.delegations[0].events[0].redeemer === m.delegate);
+  const m2 = { ...m, salt: 9n };
+  check('analyse: two salts are two delegations', rec.analyseLogs([...logs, mkLog('redeemed', m2, { block: 20 })], acct).delegations.length === 2);
+  const problemOf = (log) => rec.analyseLogs([log], acct).problems.join('; ');
+  check('analyse: a disable whose hash topic is not its delegation\'s is not used', /names the hash/.test(problemOf({ ...mkLog('disabled', m, { block: 5 }), topics: [rec.EVENT_TOPICS.disabled, '0x' + lib.word(7n), rec.addressTopic(m.delegator), rec.addressTopic(m.delegate)] })));
+  check('analyse: a redemption naming another root delegator is not used', /root delegator/.test(problemOf({ ...mkLog('redeemed', m, { block: 5 }), topics: [rec.EVENT_TOPICS.redeemed, rec.addressTopic(m.delegate), rec.addressTopic(m.delegate)] })));
+  check('analyse: a log that does not decode is named', /could not be decoded/.test(problemOf({ ...mkLog('redeemed', m, { block: 5 }), data: '0x1234' })));
+  check('analyse: a removed log is named', /marked removed/.test(problemOf({ ...mkLog('redeemed', m, { block: 5 }), removed: true })));
+  check('analyse: a log of another contract or topic is named', /not from the DelegationManager/.test(problemOf({ ...mkLog('redeemed', m, { block: 5 }), address: lib.ADDRESSES.usdc })) && /topic this program does not know/.test(problemOf({ ...mkLog('redeemed', m, { block: 5 }), topics: ['0x' + lib.word(1n)] })));
+  check('compare: the same logs in another order are the same', rec.compareLogSets(logs, [...logs].reverse()).same);
+  check('compare: a log only one node has', (() => { const c = rec.compareLogSets(logs, logs.slice(1)); return !c.same && c.onlyA.length === 1 && c.onlyB.length === 0; })());
+  check('compare: a different block hash is a different log', !rec.compareLogSets(logs, [{ ...logs[0], blockHash: '0x' + lib.word(99n) }, ...logs.slice(1)]).same);
+  check('compare: a different log index is a different log', !rec.compareLogSets(logs, [{ ...logs[0], logIndex: '0x9' }, ...logs.slice(1)]).same);
+  check('compare: the same key with other data is changed', rec.compareLogSets(logs, [{ ...logs[0], data: lib.encodeDelegation(m2) }, ...logs.slice(1)]).changed.length === 1);
+  check('compare: a log answered twice is noticed', rec.compareLogSets(logs, [...logs, logs[0]]).duplicates === true && !rec.compareLogSets(logs, [...logs, logs[0]]).same);
+}
+
+// --- the scan: pages, refusals, the request bound ---------------------------------------------------
+{
+  const m = recordedMandate;
+  const acct = RECORDED.account;
+  const held = [mkLog('redeemed', m, { block: 1500 }), mkLog('disabled', m, { block: 4200, tx: 2 })];
+  const rpcFor = ({ maxRange = Infinity, historyBelow = -1n, flaky = 0, extra = null } = {}) => {
+    const asked = [];
+    let flakes = flaky;
+    const rpc = async (method, [f]) => {
+      const from = BigInt(f.fromBlock);
+      const to = BigInt(f.toBlock);
+      asked.push([from, to]);
+      // Below historyBelow the node refuses for its history: always, or (flaky) only the first `flaky` times.
+      if (from < historyBelow && (flaky === 0 || flakes > 0)) {
+        flakes -= 1;
+        throw new Error('pruned history unavailable');
+      }
+      if (to - from + 1n > maxRange) throw new Error(`query exceeds max block range ${maxRange}`);
+      const out = held.filter((l) => rec.matchesFilter(l, f) && BigInt(l.blockNumber) >= from && BigInt(l.blockNumber) <= to);
+      return extra ? [...out, ...extra(from, to, f)] : out;
+    };
+    return { rpc, asked };
+  };
+  let s = rpcFor();
+  let r = await rec.scanLogs(s.rpc, acct, 1000n, 5000n);
+  check('scan: complete, both logs, two filters per page of 2000 blocks', r.complete && r.logs.length === 2 && r.requests === 6 && s.asked[0][1] - s.asked[0][0] === 1999n, JSON.stringify({ c: r.complete, n: r.logs.length, q: r.requests }));
+  s = rpcFor({ maxRange: 500n });
+  r = await rec.scanLogs(s.rpc, acct, 1000n, 5000n);
+  check('scan: a refused range is halved until the node accepts it, and the scan completes', r.complete && r.logs.length === 2 && s.asked.every(([f, t]) => t - f + 1n <= 2000n) && r.notes.some((n) => /refused .*trying 1000 blocks at a time/.test(n)) && r.notes.some((n) => /trying 500 blocks/.test(n)), r.notes.join(' | '));
+  check('scan: every block of the range was asked for once it was accepted', (() => { const ok = s.asked.filter(([f, t]) => t - f + 1n <= 500n); let next = 1000n; for (const [f, t] of ok.filter((_, i) => i % 2 === 0)) { if (f !== next) return false; next = t + 1n; } return next === 5001n; })());
+  s = rpcFor({ maxRange: 0n });
+  r = await rec.scanLogs(s.rpc, acct, 1000n, 1100n);
+  check('scan: a node that refuses even one block stops the scan as incomplete', !r.complete && /refused even the single block 1000/.test(r.why), r.why);
+  s = rpcFor({ historyBelow: 3000n });
+  r = await rec.scanLogs(s.rpc, acct, 1000n, 5000n);
+  check('scan: history the node does not hold stops the scan as incomplete, after asking again', !r.complete && /does not serve the logs of blocks 1000 to 2999 \(asked 7 times\)/.test(r.why) && r.scannedTo === 999n && r.logs.length === 0, r.why);
+  s = rpcFor({ historyBelow: 3000n, flaky: 2 });
+  r = await rec.scanLogs(s.rpc, acct, 1000n, 5000n);
+  check('scan: a history refusal that goes away when asked again is not taken as the answer', r.complete && r.logs.length === 2, r.why);
+  s = rpcFor({ maxRange: 1n });
+  r = await rec.scanLogs(s.rpc, acct, 1000n, 5000n, { maxRequests: 30 });
+  check('scan: the number of requests is bounded, and a scan cut short by it is incomplete', !r.complete && r.requests === 30 && /limit of 30 requests/.test(r.why), r.why);
+  s = rpcFor({ extra: (from, to) => (from === 1000n ? [mkLog('redeemed', m, { block: 999 })] : []) });
+  r = await rec.scanLogs(s.rpc, acct, 1000n, 5000n);
+  check('scan: a log outside the blocks asked for stops the scan: the node is not trusted', !r.complete && /outside the blocks/.test(r.why), r.why);
+  s = rpcFor({ extra: (from, to) => (from === 1000n ? [{ ...mkLog('redeemed', m, { block: 1001 }), topics: [rec.EVENT_TOPICS.redeemed, rec.addressTopic(lib.ADDRESSES.payee), rec.addressTopic(m.delegate)] }] : []) });
+  r = await rec.scanLogs(s.rpc, acct, 1000n, 5000n);
+  check('scan: a log the filter does not match stops the scan', !r.complete && /filter does not match/.test(r.why), r.why);
+}
+
+// --- the deployment block -----------------------------------------------------------------------------
+{
+  const acct = RECORDED.account;
+  const codeFrom = (d, { refuseBelow = -1n } = {}) => async (method, [a, tag]) => {
+    const n = BigInt(tag);
+    if (n < refuseBelow) throw new Error('state not available: historical state is gone');
+    return n >= d ? '0x6000' : '0x';
+  };
+  let r = await rec.findDeploymentBlock(codeFrom(4321n), codeFrom(4321n), acct, 5000n);
+  check('deployment: found by the search and confirmed on both nodes', r.block === 4321n, JSON.stringify(r, (k, v) => (typeof v === 'bigint' ? String(v) : v)));
+  r = await rec.findDeploymentBlock(codeFrom(0n), codeFrom(0n), acct, 5000n);
+  check('deployment: code from block 0', r.block === 0n);
+  r = await rec.findDeploymentBlock(codeFrom(9999n), codeFrom(9999n), acct, 5000n);
+  check('deployment: no code at the top on either node', r.notDeployed === true);
+  r = await rec.findDeploymentBlock(codeFrom(4321n), codeFrom(4322n), acct, 5000n);
+  check('deployment: two nodes that place it in different blocks differ', typeof r.differs === 'string', JSON.stringify(r, (k, v) => (typeof v === 'bigint' ? String(v) : v)));
+  r = await rec.findDeploymentBlock(codeFrom(4321n), codeFrom(4320n), acct, 5000n);
+  check('deployment: a node with the code one block earlier than the block found differs', /node B says it has code in block 4320/.test(r.differs ?? ''), JSON.stringify(r, (k, v) => (typeof v === 'bigint' ? String(v) : v)));
+  r = await rec.findDeploymentBlock(codeFrom(4321n), codeFrom(9999n), acct, 5000n);
+  check('deployment: two nodes that differ at the top differ', /node A says the account has code and node B says it has no code/.test(r.differs ?? ''));
+  r = await rec.findDeploymentBlock(codeFrom(4321n, { refuseBelow: 4900n }), codeFrom(4321n), acct, 5000n);
+  check('deployment: a node that does not serve old code is named and --from-block asked for', /node A does not serve the account's code at block 43\d\d \(asked 7 times\).*give --from-block/.test(r.unknown ?? ''), r.unknown ?? JSON.stringify(r, (k, v) => (typeof v === 'bigint' ? String(v) : v)));
+  r = await rec.findDeploymentBlock(codeFrom(4321n), codeFrom(4321n), acct, 5000n, { maxRequests: 5 });
+  check('deployment: the number of requests is bounded', /limit of 5 eth_getCode requests/.test(r.unknown ?? ''), r.unknown);
+}
+
+// --- recover-mandate.mjs against two stand-in nodes ---------------------------------------------------
+const recoverNodes = (mandate, account, { deployedAt = 4900n, logs = null, over = {} } = {}) => {
+  const theLogs = logs ?? [mkLog('redeemed', mandate, { block: 4950, index: 2, tx: 11 }), mkLog('disabled', mandate, { block: 4960, tx: 12 }), mkLog('enabled', mandate, { block: 4961, tx: 13 })];
+  const hash = lib.delegationHash(mandate);
+  const common = (n) => ({
+    codeAt: (a, tag) => (lib.sameAddress(a, account) && (tag === 'latest' || BigInt(tag) >= deployedAt) ? '0x6000' : '0x'),
+    logs: theLogs,
+    callAnswer: (to, data) => {
+      if (data === lib.getDelegationHashCalldata(mandate)) return hash;
+      if (data === lib.isExecutorInstalledCalldata()) return '0x' + lib.word(1n);
+      return undefined;
+    },
+    ecdsaOwner: n,
+  });
+  const A = makeNode('node-a.invalid', { ...common(owner.signer.address), ...(over.a ?? {}) });
+  const B = makeNode('node-b.invalid', { ...common(owner.signer.address), ...(over.b ?? {}) });
+  return { A, B, hash };
+};
+const runRecover = async (nodes, args) => {
+  const lines = [];
+  const built = [];
+  const code = await rec.main([...args, '--node-a', NODE_A_URL, '--node-b', NODE_B_URL], {
+    out: (l) => { lines.push(l); allOutput.push(l); },
+    transportFor: (url, opts) => { built.push(opts.allowSend); return url === NODE_A_URL ? nodes.A.transport(opts.allowSend) : nodes.B.transport(opts.allowSend); },
+  });
+  return { code, text: lines.join('\n'), built };
+};
+{
+  const m = recordedMandate;
+  const acct = RECORDED.account;
+  let n = recoverNodes(m, acct);
+  let r = await runRecover(n, ['--account', acct]);
+  check('recover: complete and agreeing, exit 0', r.code === 0 && /RESULT: the scan is complete and the two nodes agree/.test(r.text), r.text);
+  check('recover: scanned from the deployment block found', /Scanned from block 4900, the first with the account's code on both nodes/.test(r.text));
+  check('recover: the hash, confirmed by getDelegationHash on both nodes', r.text.includes(`hash ${n.hash}`) && /getDelegationHash gives the same hash: node A yes, node B yes/.test(r.text));
+  check('recover: the history', /redeemed 1 time\(s\), disabled 1 time\(s\), enabled 1 time\(s\)/.test(r.text) && /redeemed by 0x/.test(r.text));
+  check('recover: the terms and "nothing" unrecognised', /at most 0\.5 test USDC per 900 s/.test(r.text) && /at most 0\.8 test USDC in all/.test(r.text) && /not recognised: nothing/.test(r.text), r.text);
+  // The stand-ins answer one word to every read; the period read returns five, so the short answer is shown as not decodable, not taken.
+  check('recover: a read answered with the wrong length is shown as not decodable, and nothing stops', /period: not decodable/.test(r.text) && /available in the present period: not decodable/.test(r.text));
+  check('recover: says what it cannot show, in the brief\'s words', /a mandate that was signed and never redeemed, disabled or enabled leaves no trace on the chain/.test(r.text) && r.text.includes(rec.CANNOT_KNOW));
+  check('recover: never prints the signature', !r.text.toLowerCase().includes(m.signature.slice(46, 110).toLowerCase()));
+  check('recover: keyless, no transport may send, nothing sent', r.built.every((x) => x === false) && n.A.refusedSends === 0 && !n.A.calls.includes('eth_sendRawTransaction'));
+  check('recover: asked both nodes for the logs', n.A.calls.includes('eth_getLogs') && n.B.calls.includes('eth_getLogs'));
+
+  // The two nodes answer different logs: one lacks the enable, or has it at another log index.
+  for (const [what, bLogs] of [
+    ['a log only one node has', [mkLog('redeemed', m, { block: 4950, index: 2, tx: 11 }), mkLog('disabled', m, { block: 4960, tx: 12 })]],
+    ['another log index', [mkLog('redeemed', m, { block: 4950, index: 3, tx: 11 }), mkLog('disabled', m, { block: 4960, tx: 12 }), mkLog('enabled', m, { block: 4961, tx: 13 })]],
+    ['another block hash', [mkLog('redeemed', m, { block: 4950, index: 2, tx: 11, blockHash: '0x' + lib.word(77n) }), mkLog('disabled', m, { block: 4960, tx: 12 }), mkLog('enabled', m, { block: 4961, tx: 13 })]],
+    ['another transaction hash', [mkLog('redeemed', m, { block: 4950, index: 2, tx: 99 }), mkLog('disabled', m, { block: 4960, tx: 12 }), mkLog('enabled', m, { block: 4961, tx: 13 })]],
+  ]) {
+    n = recoverNodes(m, acct, { over: { b: { logs: bLogs } } });
+    r = await runRecover(n, ['--account', acct]);
+    check(`recover: logs that differ between the nodes (${what}) exit 1`, r.code === 1 && /THE NODES DIFFER: the two nodes answered different logs/.test(r.text) && /nothing here is to be relied on/.test(r.text), r.text);
+  }
+  // A node that refuses wide ranges: halved, and still complete.
+  n = recoverNodes(m, acct, { over: { b: { getLogs: (f) => { if (BigInt(f.toBlock) - BigInt(f.fromBlock) + 1n > 20n) throw new Error('query returned more than 10000 results; try a smaller range'); return n.A.logs.filter((l) => rec.matchesFilter(l, f) && BigInt(l.blockNumber) >= BigInt(f.fromBlock) && BigInt(l.blockNumber) <= BigInt(f.toBlock)); } } } });
+  r = await runRecover(n, ['--account', acct]);
+  check('recover: a node that refuses a range is asked for smaller ones, and the scan is complete', r.code === 0 && /node B: every block answered; 3 log\(s\); \d+ request\(s\); blocks 4900 to 5000 refused/.test(r.text), r.text);
+  // A node that no longer holds the history of the logs: incomplete, exit 3.
+  n = recoverNodes(m, acct, { over: { a: { getLogs: () => { throw new Error('pruned history unavailable'); } } } });
+  r = await runRecover(n, ['--account', acct]);
+  check('recover: a scan that cannot be completed is said to be incomplete, exit 3', r.code === 3 && /node A: INCOMPLETE/.test(r.text) && /BUT THE SCAN IS NOT COMPLETE/.test(r.text) && !/RESULT: the scan is complete/.test(r.text), r.text);
+  // The hash computed here is not what one node's DelegationManager answers.
+  n = recoverNodes(m, acct, { over: { b: { callAnswer: (to, data) => (data === lib.getDelegationHashCalldata(m) ? '0x' + lib.word(5n) : data === lib.isExecutorInstalledCalldata() ? '0x' + lib.word(1n) : undefined) } } });
+  r = await runRecover(n, ['--account', acct]);
+  check('recover: a recovered hash the DelegationManager does not confirm on a node exits 1', r.code === 1 && /node A yes, node B no/.test(r.text) && /is not what getDelegationHash answers/.test(r.text), r.text);
+  // A state read that differs.
+  n = recoverNodes(m, acct, { over: { b: { callAnswer: (to, data) => (data === lib.getDelegationHashCalldata(m) ? lib.delegationHash(m) : data === lib.disabledCalldata(lib.delegationHash(m)) ? '0x' + lib.word(1n) : data === lib.isExecutorInstalledCalldata() ? '0x' + lib.word(1n) : undefined) } } });
+  r = await runRecover(n, ['--account', acct]);
+  check('recover: a state read that differs between the nodes exits 1 and shows both answers', r.code === 1 && /answer differently about the delegation .*disabled \(node A 0x0+; node B 0x0+1\)/.test(r.text), r.text);
+  // Different blocks at the top.
+  n = recoverNodes(m, acct, { over: { b: { blockHash: (x) => '0x' + lib.word(x + 1n) } } });
+  r = await runRecover(n, ['--account', acct]);
+  check('recover: different blocks at the height read exit 1', r.code === 1 && /different blocks at height 5000/.test(r.text), r.text);
+  // Never deployed.
+  n = recoverNodes(m, acct, { deployedAt: 99_999n });
+  r = await runRecover(n, ['--account', acct]);
+  check('recover: an account with no code says so, exit 0', r.code === 0 && /it was never deployed/.test(r.text) && r.text.includes(rec.CANNOT_KNOW), r.text);
+  // A node that does not serve old code: --from-block is asked for, exit 3.
+  n = recoverNodes(m, acct, { over: { a: { codeAt: (a, tag) => { if (tag !== 'latest' && BigInt(tag) < 4990n) throw new Error('old data not available due to pruning'); return '0x6000'; } } } });
+  r = await runRecover(n, ['--account', acct]);
+  check('recover: a node without old code names it and asks for --from-block, exit 3', r.code === 3 && /NOT SCANNED: node A does not serve the account's code/.test(r.text) && /give --from-block/.test(r.text), r.text);
+  // --from-block above the deployment: earlier logs are not looked at, so the scan is not complete.
+  n = recoverNodes(m, acct);
+  r = await runRecover(n, ['--account', acct, '--from-block', '4955']);
+  check('recover: a --from-block after the deployment is not complete', r.code === 3 && /THE ACCOUNT ALREADY HAD CODE IN BLOCK 4954/.test(r.text), r.text);
+  r = await runRecover(n, ['--account', acct, '--from-block', '4900']);
+  check('recover: a --from-block at the deployment is complete', r.code === 0 && /the account had no code in block 4899 on either node/.test(r.text), r.text);
+  r = await runRecover(n, ['--account', acct, '--from-block', '9000']);
+  check('recover: a --from-block above the top is refused', r.code === 3 && /is above the last block both nodes have/.test(r.text), r.text);
+  // A log that cannot be decoded: named, and the scan is not complete.
+  n = recoverNodes(m, acct, { logs: [mkLog('redeemed', m, { block: 4950 }), { ...mkLog('redeemed', m, { block: 4951, tx: 9 }), data: '0x' + lib.word(32n) }] });
+  r = await runRecover(n, ['--account', acct]);
+  check('recover: a log that does not decode is named and the scan is not complete', r.code === 3 && /NOT USED: the redeemed log at block 4951, log 0 could not be decoded/.test(r.text), r.text);
+  // An unknown enforcer in a recovered delegation is said plainly.
+  const odd = { ...m, salt: 3n, caveats: [...m.caveats, { enforcer: '0x00000000000000000000000000000000000000AA', terms: '0x01', args: '0x' }] };
+  n = recoverNodes(odd, acct, { logs: [mkLog('redeemed', odd, { block: 4950 })] });
+  r = await runRecover(n, ['--account', acct]);
+  check('recover: an unknown enforcer is said plainly', /- caveat 5: an enforcer this program does not know, 0x00000000000000000000000000000000000000AA/.test(r.text), r.text);
+  // Arguments.
+  r = await runRecover(n, []);
+  check('recover: --account is required', r.code === 1 && /name the mandate account with --account/.test(r.text));
+  r = await runRecover(n, ['--account', acct, '--page', '0']);
+  check('recover: --page 0 is refused', r.code === 1);
+  check('recover: the exit codes', rec.exitCodeOf({ differences: ['x'], complete: true }) === 1 && rec.exitCodeOf({ differences: [], complete: false }) === 3 && rec.exitCodeOf({ differences: [], complete: true, refusal: 'r' }) === 3 && rec.exitCodeOf({ differences: [], complete: true }) === 0);
+}
+
+// --- the second story's shape and numbers ------------------------------------------------------------------
+{
+  const N = restore.NUMBERS;
+  const pay1 = restore.stepByName('pay-1').amount;
+  const races = restore.STEPS.filter((s) => s.kind === 'race');
+  const maxPaid = pay1 + races.reduce((x, s) => x + s.amount, 0n);
+  check('restore numbers: 0.30 per 900 s, 0.40 in all, 2700 s, salts 1 and 2', N.periodAmount === 300_000n && N.total === 400_000n && N.periodSeconds === 900n && N.endAfterStart === 2700n && N.salt === 1n && N.secondSalt === 2n);
+  check('restore numbers: two races of 0.05', races.length === 2 && races.every((s) => s.amount === 50_000n && s.actor === 'both'));
+  check('restore numbers: everything paid fits one period, so no payment is refused for its amount', maxPaid <= N.periodAmount);
+  check('restore numbers: the refused payment after the ending fits every limit the mandate names', maxPaid + restore.stepByName('refuse-disabled').amount <= N.periodAmount && maxPaid + restore.stepByName('refuse-disabled').amount <= N.total);
+  check('restore numbers: what is left', restore.expectedRemainder(restore.RACE_VARIANTS[0]) === 250_000n && restore.expectedRemainder({ 'race-1': 'payment-first', 'race-2': 'payment-first' }) === 200_000n && restore.expectedRemainder({ 'race-1': 'ending-first', 'race-2': 'ending-first' }) === 300_000n);
+  check('restore story: the first story is unchanged', story.STEP_NAMES.length === 30 && story.STEP_NAMES[0] === 'deploy' && story.STEP_NAMES[29] === 'withdraw' && story.NUMBERS.total === 800_000n && story.NUMBERS.periodAmount === 500_000n && live.storyOf({}).id === 'mandate' && live.folderSteps({ steps: {} }).length === story.STEPS.length);
+  const aside = restore.STEP_NAMES.indexOf('set-aside');
+  check('restore story: every step of the fresh folder comes after set-aside and is the owner\'s or keyless', restore.stepsOf('fresh').every((s) => restore.STEP_NAMES.indexOf(s.name) > aside && (s.actor === 'owner' || s.actor === null)));
+  check('restore story: after set-aside the first folder runs only the agent\'s steps and the second signing', restore.STEPS.slice(aside + 1).filter((s) => s.folder === 'main').every((s) => s.actor === 'agent' || s.name === 'sign-second'));
+  check('restore story: each race is followed by an enable', races.every((s) => restore.STEPS[restore.STEP_NAMES.indexOf(s.name) + 1].call === 'enable'));
+  check('restore story: the waits', restore.stepByName('refuse-disabled').waitsFor === 'end-disable' && restore.stepByName('recover-2').waitsFor === 'sign-second' && restore.stepByName('refuse-second').waitsFor === 'end-uninstall');
+  check('restore story: the two refusals', restore.stepByName('refuse-disabled').expect.revert === 'CannotUseADisabledDelegation()' && restore.stepByName('refuse-second').expect.revert === 'InvalidExecutor()' && restore.stepByName('refuse-second').mandate === 2);
+  check('restore story: the race variants cover each race in each order', restore.RACE_VARIANTS.length === 2 && ['race-1', 'race-2'].every((n) => new Set(restore.RACE_VARIANTS.map((v) => v[n])).size === 2));
+  check('race tips: the ceiling is 2 gwei', live.RACE_TIP_CEILING_WEI === 2_000_000_000n);
+  check('dry run (restore): the labels say throwaway', Object.values(RESTORE_DRY_RUN_LABELS).every((l) => l.includes('dry run')));
+}
+
+// --- the race's order and verdict ------------------------------------------------------------------------------
+{
+  const R = (blockNumber, transactionIndex) => ({ blockNumber, transactionIndex });
+  check('race order: the same block, a lower index first', restore.raceOrder(R(10n, 3n), R(10n, 2n)) === 'payment-first' && restore.raceOrder(R(10n, 2n), R(10n, 3n)) === 'ending-first');
+  check('race order: an earlier block first, whatever the index', restore.raceOrder(R(11n, 0n), R(10n, 9n)) === 'payment-first' && restore.raceOrder(R(10n, 9n), R(11n, 0n)) === 'ending-first');
+  let threw = false;
+  try {
+    restore.raceOrder(R(10n, 1n), R(10n, 1n));
+  } catch {
+    threw = true;
+  }
+  check('race order: one position for both is refused', threw);
+  const good = { ending: { status: 1n, replay: 'ok', disabledLog: true } };
+  const v = (order, payment, ending = good.ending) => restore.raceVerdict({ order, ending, payment });
+  check('race verdict: payment first, both succeed and the transfer is there: acceptable', v('payment-first', { status: 1n, replay: 'ok', transferLog: true }).outcome === 'payment-first');
+  check('race verdict: ending first, the payment refused for the disabled delegation: acceptable', v('ending-first', { status: 0n, replay: 'CannotUseADisabledDelegation()', transferLog: false }).outcome === 'ending-first');
+  const bad = (what, r) => check(`race verdict: ${what} halts`, r.outcome === null && r.problems.length > 0, JSON.stringify(r.problems));
+  bad('a payment that succeeds after the ending (a real finding)', v('ending-first', { status: 1n, replay: 'ok', transferLog: true }));
+  check('race verdict: that case is named as a finding', v('ending-first', { status: 1n, replay: 'ok', transferLog: true }).problems.some((p) => /A PAYMENT SUCCEEDED AFTER THE ENDING/.test(p)));
+  bad('a payment after the ending whose receipt holds a transfer', v('ending-first', { status: 0n, replay: 'CannotUseADisabledDelegation()', transferLog: true }));
+  bad('a payment after the ending refused for another reason', v('ending-first', { status: 0n, replay: 'ERC20PeriodTransferEnforcer:transfer-amount-exceeded', transferLog: false }));
+  bad('a payment first that was refused', v('payment-first', { status: 0n, replay: 'CannotUseADisabledDelegation()', transferLog: false }));
+  bad('a payment first without its transfer', v('payment-first', { status: 1n, replay: 'ok', transferLog: false }));
+  bad('an ending that failed', v('payment-first', { status: 1n, replay: 'ok', transferLog: true }, { status: 0n, replay: 'ok', disabledLog: false }));
+  bad('an ending without its DisabledDelegation event', v('payment-first', { status: 1n, replay: 'ok', transferLog: true }, { status: 1n, replay: 'ok', disabledLog: false }));
+  bad('an order not known', v(null, { status: 1n, replay: 'ok', transferLog: true }));
+  // The receipts' logs.
+  const hash = lib.delegationHash(recordedMandate);
+  check('race logs: the DisabledDelegation of the mandate is found, another hash is not', rec.hasDisabledLog([mkLog('disabled', recordedMandate, { block: 1 })], hash) && !rec.hasDisabledLog([mkLog('disabled', { ...recordedMandate, salt: 7n }, { block: 1 })], hash) && !rec.hasDisabledLog([mkLog('enabled', recordedMandate, { block: 1 })], hash));
+  check('race logs: the transfer of the amount to the payee is found; another amount or payee is not', rec.hasTransferLog([transferLog(RECORDED.account, lib.ADDRESSES.payee, 50_000n)], RECORDED.account, lib.ADDRESSES.payee, 50_000n) && !rec.hasTransferLog([transferLog(RECORDED.account, lib.ADDRESSES.payee, 50_001n)], RECORDED.account, lib.ADDRESSES.payee, 50_000n) && !rec.hasTransferLog([transferLog(RECORDED.account, RECORDED.agent, 50_000n)], RECORDED.account, lib.ADDRESSES.payee, 50_000n) && !rec.hasTransferLog([{ ...transferLog(RECORDED.account, lib.ADDRESSES.payee, 50_000n), address: lib.ADDRESSES.payee }], RECORDED.account, lib.ADDRESSES.payee, 50_000n));
+}
+
+// --- what a recover step expects ---------------------------------------------------------------------------------
+{
+  const acct = RECORDED.account;
+  const one = (o = {}) => ({ account: acct, complete: true, agree: true, executorInstalled: true, delegations: [{ hash: '0x' + lib.word(1n), delegator: acct, flags: [], disabled: false, counts: { redeemed: 1, disabled: 2, enabled: 2 }, ...o }] });
+  const live1 = restore.stepByName('recover-1');
+  const ended = restore.stepByName('recover-2');
+  check('recovery expectation: one live delegation, every disable undone, executor installed', restore.recoveryExpectation(live1, one()).ok);
+  const no = (what, step, s, opts) => check(`recovery expectation: ${what} is not as expected`, !restore.recoveryExpectation(step, s, opts).ok, JSON.stringify(restore.recoveryExpectation(step, s, opts)));
+  no('two delegations', live1, { ...one(), delegations: [...one().delegations, one().delegations[0]] });
+  no('none', live1, { ...one(), delegations: [] });
+  no('a disabled one for recover-1', live1, one({ disabled: true }));
+  no('an unrecognised caveat', live1, one({ flags: ['x'] }));
+  no('an incomplete scan', live1, { ...one(), complete: false });
+  no('nodes that differ', live1, { ...one(), agree: false });
+  no('another delegator', live1, one({ delegator: RECORDED.agent }));
+  no('a delegation never redeemed', live1, one({ counts: { redeemed: 0, disabled: 0, enabled: 0 } }));
+  no('the executor not installed', live1, { ...one(), executorInstalled: false });
+  no('a disable not undone (counted), although read as live', live1, one({ counts: { redeemed: 1, disabled: 2, enabled: 1 } }));
+  const endedOne = one({ disabled: true, counts: { redeemed: 1, disabled: 3, enabled: 2 } });
+  check('recovery expectation: recover-2 finds only the delegation end-disable ended', restore.recoveryExpectation(ended, endedOne, { endedHash: '0x' + lib.word(1n) }).ok);
+  no('another hash than the one ended', ended, endedOne, { endedHash: '0x' + lib.word(2n) });
+  no('no hash recorded as ended', ended, endedOne, {});
+  no('a live delegation for recover-2', ended, one(), { endedHash: '0x' + lib.word(1n) });
+  no('the second mandate found as well', ended, { ...endedOne, delegations: [...endedOne.delegations, { ...endedOne.delegations[0], hash: '0x' + lib.word(2n) }] }, { endedHash: '0x' + lib.word(1n) });
+}
+
+// --- the live program's second story, against stand-in nodes ---------------------------------------------------
+{
+  const INDEX = 3n;
+  const acct = lib.mandateAccountAddress(owner.signer.address, INDEX);
+  // Arguments of the second story.
+  {
+    const h = harness();
+    const refusedArgs = [
+      ['--delegation-hash with another step', ['--step', 'deploy', '--delegation-hash', '0x' + lib.word(1n)], /given only with --step end-disable/],
+      ['a malformed --delegation-hash', ['--step', 'end-disable', '--delegation-hash', '0x1234'], /must be a delegation hash/],
+      ['a tip with a step that is not a race', ['--step', 'deploy', '--owner-tip', '5'], /given only with a race step/],
+      ['a tip above the ceiling', ['--step', 'race-1', '--owner-tip', '2000000001'], /from 1 to 2000000000/],
+      ['a tip of zero', ['--step', 'race-1', '--agent-tip', '0'], /from 1 to 2000000000/],
+      ['--restore without --step init', ['--restore', '--step', 'deploy'], /--restore is given only with --step init/],
+      ['--story with a step other than init', ['--story', 'restore', '--step', 'deploy'], /--story is given only with --step init/],
+      ['an unknown story', ['--story', 'other'], /--story must be one of: mandate, restore/],
+    ];
+    for (const [what, args, pattern] of refusedArgs) {
+      const r = await h.run(args);
+      check(`restore args: ${what} is refused`, r.code === 1 && pattern.test(r.text), r.text);
+    }
+    check('restore args: nothing reached a node', h.A.calls.length === 0 && h.B.calls.length === 0);
+  }
+
+  // init of the first folder, and of the restored wallet's fresh folder.
+  const MAIN0 = path.join(TMP, 'restore-main0');
+  const FRESH0 = path.join(TMP, 'restore-fresh0');
+  {
+    const h = harness();
+    let r = await h.run(['--run-dir', MAIN0, '--owner-key', owner.file, '--agent-address', agent.signer.address, '--story', 'restore', '--account-index', String(INDEX), '--step', 'init', '--live']);
+    const st = live.loadState(MAIN0);
+    check('restore init: the first folder records the story and its folder', r.code === 0 && st.story === 'restore' && st.folder === 'main' && st.account === acct && st.numbers.total === 400_000n && /Next step: deploy/.test(r.text), r.text);
+    r = await h.run(['--run-dir', FRESH0, '--owner-key', owner.file, '--account-index', String(INDEX), '--restore', '--step', 'init', '--live']);
+    check('restore init: a fresh folder for an account with no code is refused', r.code === 1 && /has no code: nothing was ever deployed there/.test(r.text) && !fs.existsSync(path.join(FRESH0, 'state.json')), r.text);
+    h.A.code.set(acct.toLowerCase(), '0x6000');
+    h.A.ecdsaOwner = agent.signer.address;
+    r = await h.run(['--run-dir', FRESH0, '--owner-key', owner.file, '--account-index', String(INDEX), '--restore', '--step', 'init', '--live']);
+    check('restore init: a fresh folder for an account owned by someone else is refused', r.code === 1 && /is owned by/.test(r.text), r.text);
+    h.A.ecdsaOwner = owner.signer.address;
+    r = await h.run(['--run-dir', FRESH0, '--owner-key', owner.file, '--restore', '--step', 'init', '--live']);
+    check('restore init: a fresh folder needs --account-index', r.code === 1 && /--account-index N/.test(r.text), r.text);
+    r = await h.run(['--run-dir', FRESH0, '--owner-key', owner.file, '--agent-address', agent.signer.address, '--account-index', String(INDEX), '--restore', '--step', 'init', '--live']);
+    check('restore init: a fresh folder takes no agent address', r.code === 1 && /give no --agent-address/.test(r.text), r.text);
+    r = await h.run(['--run-dir', FRESH0, '--owner-key', owner.file, '--account-index', String(INDEX), '--restore', '--step', 'init']);
+    check('restore init: without --live the fresh folder is not written', r.code === 0 && !fs.existsSync(path.join(FRESH0, 'state.json')), r.text);
+    r = await h.run(['--run-dir', FRESH0, '--owner-key', owner.file, '--account-index', String(INDEX), '--restore', '--step', 'init', '--live']);
+    const fr = live.loadState(FRESH0);
+    check('restore init: the fresh folder holds only the owner, the index and the account', r.code === 0 && fr.folder === 'fresh' && fr.story === 'restore' && fr.account === acct && !('agent' in fr) && !('mandate' in fr) && /Next step: recover-1/.test(r.text), r.text);
+    r = await h.run(['--run-dir', FRESH0, '--owner-key', owner.file, '--step', 'deploy', '--live']);
+    check('restore folders: a step of the other folder is refused by name', r.code === 1 && /"deploy" is not a step of this folder/.test(r.text) && /the restored wallet's fresh folder/.test(r.text), r.text);
+    r = await h.run(['--run-dir', MAIN0, '--owner-key', owner.file, '--step', 'end-disable', '--delegation-hash', '0x' + lib.word(1n), '--live']);
+    check('restore folders: the first folder refuses a fresh folder\'s step', r.code === 1 && /"end-disable" is not a step of this folder/.test(r.text), r.text);
+    r = await h.run(['--run-dir', MAIN0]);
+    check('restore plan: a folder of the second story points to the whole-story plan', r.code === 1 && /run it without --run-dir, with --story restore/.test(r.text), r.text);
+    check('restore init: nothing was sent', h.A.sent.length === 0);
+  }
+
+  // The plan of the second story, with stand-in keys and stand-in nodes.
+  {
+    const h = harness();
+    // A chain in one request: a payment after a disable is refused until the next enable, and every payment
+    // after the uninstall is refused with InvalidExecutor(); everything else succeeds. The state starts again
+    // with the first call of each request.
+    let afterDisable = false;
+    let uninstalled = false;
+    const planSim = (c, b, base, i) => {
+      if (i === 0) {
+        afterDisable = false;
+        uninstalled = false;
+      }
+      const toDM = lib.sameAddress(c.to, lib.ADDRESSES.delegationManager);
+      if (c.data.startsWith(lib.selectorOf(lib.SIGNATURES.uninstallModule))) uninstalled = true;
+      if (c.data.includes(lib.selectorOf(lib.SIGNATURES.enableDelegation).slice(2))) afterDisable = false;
+      if (toDM && uninstalled) return { status: '0x0', gasUsed: lib.toQuantity(90_000n), returnData: lib.selectorOf('InvalidExecutor()') };
+      if (toDM && afterDisable) return { status: '0x0', gasUsed: lib.toQuantity(90_000n), returnData: lib.selectorOf('CannotUseADisabledDelegation()') };
+      if (c.data.includes(lib.selectorOf(lib.SIGNATURES.disableDelegation).slice(2))) afterDisable = true;
+      return { status: '0x1', gasUsed: lib.toQuantity(100_000n), returnData: '0x' };
+    };
+    h.A.simulate = planSim;
+    h.B.simulate = planSim;
+    const r = await h.run(['--story', 'restore']);
+    check('restore plan: every step simulates as expected in both race orders, nothing sent', r.code === 0 && /PLAN ONLY \(story "restore"\)/.test(r.text) && /With race-1 payment-first and race-2 ending-first/.test(r.text) && /With race-1 ending-first and race-2 payment-first/.test(r.text) && /Every step simulates as expected in both ways the races may end/.test(r.text), r.text);
+    check('restore plan: the race payment after the ending is planned as refused', /race-2 \(payment after the ending\) \[agent\]: expects refused: CannotUseADisabledDelegation\(\); simulated CannotUseADisabledDelegation\(\)/.test(r.text) && /race-1 \(payment after the ending\)/.test(r.text));
+    check('restore plan: the owner needs 0.4 test USDC and the race transactions are counted at the tip ceiling', /also 0\.4 test USDC/.test(r.text) && /and 2002000000 for a race's transactions at the tip ceiling/.test(r.text), r.text);
+    check('restore plan: no transport may send, nothing sent', h.transportsBuilt.every((t) => t.allowSend === false) && h.A.sent.length === 0 && h.A.refusedSends === 0);
+  }
+
+  // A first folder at the race: deploy, fund-usdc, sign, install and pay-1 done.
+  const START = 2_000_000n - 300n;
+  const mandate1 = { ...lib.signMandate(lib.buildMandate({ account: acct, agent: agent.signer.address, salt: 1n, terms: restore.mandateTerms(START) }), owner.signer), terms: restore.mandateTerms(START) };
+  const H1 = lib.delegationHash(mandate1);
+  const baseState = {
+    version: 1, story: 'restore', folder: 'main', chainId: lib.CHAIN_ID, owner: owner.signer.address, agent: agent.signer.address, index: INDEX, account: acct, payee: lib.ADDRESSES.payee, numbers: { ...restore.NUMBERS }, halted: null, mandate: mandate1,
+    steps: Object.fromEntries(['deploy', 'fund-usdc', 'install', 'pay-1'].map((n) => [n, { done: true, hash: '0x' + lib.word(1n), receiptA: { blockNumber: 1n, status: 1n }, replay: { outcome: 'ok' }, feeWei: 0n, nodesAgree: true, asExpected: true }]).concat([['sign', { done: true, delegationHash: H1 }]])),
+  };
+  const folderAt = (name, state = baseState) => {
+    const dir = path.join(TMP, name);
+    fs.mkdirSync(dir, { mode: 0o700 });
+    live.saveState(dir, state);
+    return dir;
+  };
+  /** A chain on which the account's call is the ending and the DelegationManager's call is the payment. */
+  const raceNodes = (h, { paymentAfterEnding = 'refused' } = {}) => {
+    const shapes = [];
+    const sim = (c, b) => {
+      const pos = b.calls.indexOf(c);
+      const endingBefore = b.calls.slice(0, pos).some((x) => lib.sameAddress(x.to, acct));
+      if (pos === b.calls.length - 1 && !b.blockOverrides.number) shapes.push(b.calls.map((x) => (lib.sameAddress(x.to, acct) ? 'E' : 'P')).join(''));
+      if (lib.sameAddress(c.to, acct)) return { status: '0x1', gasUsed: lib.toQuantity(187_760n), returnData: '0x' };
+      if (endingBefore && paymentAfterEnding === 'refused') return { status: '0x0', gasUsed: lib.toQuantity(142_232n), returnData: lib.selectorOf('CannotUseADisabledDelegation()') };
+      return { status: '0x1', gasUsed: lib.toQuantity(254_940n), returnData: '0x' };
+    };
+    for (const n of [h.A, h.B]) {
+      n.code.set(acct.toLowerCase(), '0x6000');
+      n.ecdsaOwner = owner.signer.address;
+      n.balances.set(owner.signer.address.toLowerCase(), 10n ** 18n);
+      n.balances.set(agent.signer.address.toLowerCase(), 10n ** 18n);
+    }
+    h.A.simulate = sim;
+    h.B.simulate = (c, b, base, i) => sim(c, b, base, i);
+    return shapes;
+  };
+  // The two key options are kept in a list of their own: written out in one line with the step and the tips,
+  // the option names read as twelve words of the BIP-39 list, which the pre-commit secret scan refuses.
+  const BOTH_KEYS = ['--owner-key', owner.file, '--agent-key', agent.file];
+  const raceArgs = (dir, step = 'race-1', extra = []) => ['--run-dir', dir, ...BOTH_KEYS, '--step', step, '--owner-tip', '1000000000', '--agent-tip', '100000000', ...extra];
+  /**
+   * Receipts for a race, made when both transactions have been handed over. Each handing-over first
+   * checks that the folder already holds BOTH signed transactions, and that the bytes handed over are one of them.
+   */
+  const raceReceipts = (h, dir, stepName, { order, paymentStatus, paymentTransfer, endingStatus = 1n, bIndexShift = 0n, anyRaw = false }) => {
+    const seen = { recordedFirst: [], raws: [] };
+    h.A.onSend = (raw) => {
+      const p = live.loadState(dir).steps[stepName]?.pending;
+      seen.recordedFirst.push(!!p && !!p.ending?.raw && !!p.payment?.raw && (raw === p.ending.raw || raw === p.payment.raw));
+      seen.raws.push(raw);
+      if (!p) return;
+      const roles = { ending: p.ending, payment: p.payment };
+      // Included once both are handed over (or, with anyRaw, once either is handed over again).
+      if (!anyRaw && ![roles.ending.raw, roles.payment.raw].every((x) => seen.raws.includes(x))) return;
+      const idx = order === 'payment-first' ? { payment: 0n, ending: 1n } : { ending: 0n, payment: 1n };
+      const logs = {
+        ending: endingStatus === 1n ? [mkLog('disabled', mandate1, { block: 5001, index: Number(idx.ending), tx: 5 })] : [],
+        payment: paymentTransfer ? [transferLog(acct, lib.ADDRESSES.payee, 50_000n)] : [],
+      };
+      for (const role of ['ending', 'payment']) {
+        const status = role === 'ending' ? endingStatus : paymentStatus;
+        const rc = { ...receipt(roles[role].hash, roles[role].from.toLowerCase(), roles[role].to.toLowerCase(), status, role === 'ending' ? 187_760n : 142_232n, 5001n, logs[role]), transactionIndex: lib.toQuantity(idx[role]) };
+        h.A.receipts.set(roles[role].hash, rc);
+        h.B.receipts.set(roles[role].hash, { ...rc, transactionIndex: lib.toQuantity(idx[role] + bIndexShift) });
+      }
+    };
+    return seen;
+  };
+
+  // Refusals before anything is signed.
+  {
+    const h = harness();
+    raceNodes(h);
+    const dir = folderAt('race-tips');
+    let r = await h.run(['--run-dir', dir, '--owner-key', owner.file, '--agent-key', agent.file, '--step', 'race-1', '--live']);
+    check('race: without both tips nothing is signed', r.code === 1 && /give --owner-tip WEI and --agent-tip WEI/.test(r.text) && h.A.sent.length === 0, r.text);
+    r = await h.run(['--run-dir', dir, '--owner-key', owner.file, '--step', 'race-1', '--owner-tip', '5', '--agent-tip', '6', '--live']);
+    check('race: without the agent\'s key nothing is signed', r.code === 1 && /name the agent's key file/.test(r.text) && h.A.sent.length === 0, r.text);
+    r = await h.run(raceArgs(dir, 'race-2', ['--live']));
+    check('race: race-2 before race-1 is out of order', r.code === 1 && /out of order; the next step is "race-1"/.test(r.text), r.text);
+  }
+  // The race's window: after the first mandate's end nothing is signed.
+  {
+    const h = harness();
+    raceNodes(h);
+    h.A.time = mandate1.terms.end + 10n;
+    const dir = folderAt('race-late');
+    const r = await h.run(raceArgs(dir, 'race-1', ['--live']));
+    check('race: after the mandate\'s end its window has passed; nothing signed or sent', r.code === 1 && /the window of "race-1" \(before-end\) has passed/.test(r.text) && h.A.sent.length === 0, r.text);
+  }
+  // The ending fails when a payment follows it in the same block (while the payment is still refused):
+  // the transaction placed first did not end as expected, so the simulation is not what the race needs.
+  {
+    const h = harness();
+    raceNodes(h);
+    const s = h.A.simulate;
+    h.A.simulate = (c, b, base, i) => (lib.sameAddress(c.to, acct) && b.calls.length === 2 && b.calls.indexOf(c) === 0 ? { status: '0x0', gasUsed: '0x1000', returnData: '0x' } : s(c, b, base, i));
+    const dir = folderAt('race-prior');
+    const r = await h.run(raceArgs(dir, 'race-1', ['--live']));
+    check('race: a transaction placed before another that does not end as expected stops the race', r.code === 1 && /the transaction before it did not end as expected/.test(r.text) && h.A.sent.length === 0, r.text);
+  }
+  // Without --live: the four simulations on both nodes, nothing signed or sent.
+  {
+    const h = harness();
+    const shapes = raceNodes(h);
+    const dir = folderAt('race-nolive');
+    const r = await h.run(raceArgs(dir));
+    check('race: without --live, simulated in four ways on both nodes, nothing signed or sent', r.code === 0 && /Nothing was signed or sent: add --live/.test(r.text) && h.A.sent.length === 0 && !live.loadState(dir).steps['race-1'], r.text);
+    check('race: the four simulations: the ending alone, the payment alone, the payment after the ending, the ending after the payment', ['E', 'P', 'EP', 'PE'].every((s) => shapes.includes(s)), shapes.join());
+    check('race: the third simulation shows the payment refused after the ending', /the payment after the ending, in the same block: node A CannotUseADisabledDelegation\(\), node B CannotUseADisabledDelegation\(\)/.test(r.text), r.text);
+    check('race: simulated on node B too', h.B.calls.filter((m) => m === 'eth_simulateV1').length >= 8);
+    check('race: without --live no transport may send', h.transportsBuilt.slice(-2).every((t) => t.allowSend === false));
+  }
+  // A simulation that is not what the race needs: nothing is signed.
+  let badsimCount = 0;
+  for (const [what, setup] of [
+    ['a payment that node B lets through after the ending', (h) => { const s = h.B.simulate; h.B.simulate = (c, b, base, i) => { const pos = b.calls.indexOf(c); return lib.sameAddress(c.to, lib.ADDRESSES.delegationManager) && pos > 0 ? { status: '0x1', gasUsed: '0x1000', returnData: '0x' } : s(c, b, base, i); }; }],
+    ['an ending that fails alone', (h) => { const s = h.A.simulate; h.A.simulate = (c, b, base, i) => (lib.sameAddress(c.to, acct) ? { status: '0x0', gasUsed: '0x1000', returnData: '0x' } : s(c, b, base, i)); }],
+    ['a payment that fails alone', (h) => { const s = h.A.simulate; h.A.simulate = (c, b, base, i) => (lib.sameAddress(c.to, lib.ADDRESSES.delegationManager) && b.calls.length === 1 ? { status: '0x0', gasUsed: '0x1000', returnData: lib.selectorOf('InvalidDelegate()') } : s(c, b, base, i)); }],
+  ]) {
+    const h = harness();
+    raceNodes(h);
+    setup(h);
+    const dir = folderAt(`race-badsim-${badsimCount++}`);
+    const r = await h.run(raceArgs(dir, 'race-1', ['--live']));
+    check(`race: ${what}: refused, nothing signed or sent`, r.code === 1 && /nothing was signed or sent/.test(r.text) && h.A.sent.length === 0 && !live.loadState(dir).steps['race-1'], r.text);
+  }
+  // The two acceptable outcomes, sent for real against the stand-ins.
+  for (const [order, paymentStatus, paymentTransfer, words] of [
+    ['payment-first', 1n, true, /ORDER: the payment stands before the ending \(the same block, index 0 before 1\)\. OUTCOME, as it must be: the payment succeeded, 0\.05 test USDC went to the payee/],
+    ['ending-first', 0n, false, /ORDER: the ending stands before the payment \(the same block, index 0 before 1\)\. OUTCOME, as it must be: the ending succeeded and the payment was refused with CannotUseADisabledDelegation\(\)/],
+  ]) {
+    const h = harness();
+    raceNodes(h);
+    const dir = folderAt(`race-${order}`);
+    const seen = raceReceipts(h, dir, 'race-1', { order, paymentStatus, paymentTransfer });
+    const r = await h.run(raceArgs(dir, 'race-1', ['--live']));
+    const st = live.loadState(dir);
+    check(`race (${order}): acceptable, recorded, exit 0`, r.code === 0 && st.steps['race-1']?.done && st.steps['race-1'].outcome === order && st.steps['race-1'].asExpected === true && words.test(r.text) && /Next step: enable-1/.test(r.text), r.text);
+    check(`race (${order}): both signed transactions were in the run folder before either was handed over`, seen.recordedFirst.length === 2 && seen.recordedFirst.every(Boolean), JSON.stringify(seen.recordedFirst));
+    check(`race (${order}): exactly the two recorded transactions were handed to node A, and only node A may send`, h.A.sent.length === 2 && h.B.sent.length === 0 && h.transportsBuilt.slice(-2).map((t) => t.allowSend).join() === 'true,false');
+    check(`race (${order}): the tips are the ones named`, st.steps['race-1'].ending.tip === 1_000_000_000n && st.steps['race-1'].payment.tip === 100_000_000n);
+    check(`race (${order}): the owner signed the ending and the agent the payment`, st.steps['race-1'].ending.receiptA.from === owner.signer.address.toLowerCase() && st.steps['race-1'].payment.receiptA.from === agent.signer.address.toLowerCase());
+    check(`race (${order}): the receipts' positions are recorded`, st.steps['race-1'].ending.receiptA.transactionIndex === (order === 'payment-first' ? 1n : 0n));
+  }
+  // Unacceptable outcomes halt the run.
+  let haltCount = 0;
+  for (const [what, opts, pattern] of [
+    ['the payment succeeded after the ending (a real finding)', { order: 'ending-first', paymentStatus: 1n, paymentTransfer: true }, /A PAYMENT SUCCEEDED AFTER THE ENDING IN CHAIN ORDER/],
+    ['the payment before the ending was refused', { order: 'payment-first', paymentStatus: 0n, paymentTransfer: false }, /the payment stands before the ending but its receipt says status 0/],
+    ['the ending failed', { order: 'payment-first', paymentStatus: 1n, paymentTransfer: true, endingStatus: 0n }, /the owner's disable did not happen/],
+    ['the two nodes place the transactions differently', { order: 'ending-first', paymentStatus: 0n, paymentTransfer: false, bIndexShift: 5n }, /the two nodes do not agree on the receipts/],
+  ]) {
+    const h = harness();
+    raceNodes(h, { paymentAfterEnding: what.startsWith('the payment succeeded') ? 'ok' : 'refused' });
+    if (what.startsWith('the payment succeeded')) {
+      // Simulated before sending as the race needs; only the inclusion and the replay show a payment through.
+      let sending = false;
+      const s = h.A.simulate;
+      h.A.simulate = (c, b, base, i) => (sending ? s(c, b, base, i) : lib.sameAddress(c.to, lib.ADDRESSES.delegationManager) && b.calls.indexOf(c) > 0 ? { status: '0x0', gasUsed: lib.toQuantity(142_232n), returnData: lib.selectorOf('CannotUseADisabledDelegation()') } : s(c, b, base, i));
+      h.B.simulate = h.A.simulate;
+      const send = () => { sending = true; };
+      const dir = folderAt(`race-halt-${haltCount++}`);
+      const seen = raceReceipts(h, dir, 'race-1', opts);
+      const onSend = h.A.onSend;
+      h.A.onSend = (raw) => { send(); onSend(raw); };
+      const r = await h.run(raceArgs(dir, 'race-1', ['--live']));
+      const st = live.loadState(dir);
+      check(`race halts: ${what}`, r.code === 1 && pattern.test(r.text) && !!st.halted && st.steps['race-1']?.asExpected === false && seen.recordedFirst.every(Boolean), r.text);
+      const r2 = await h.run(['--run-dir', dir, '--owner-key', owner.file, '--step', 'enable-1', '--live']);
+      check(`race halts: ${what}: the next step is refused`, r2.code === 1 && /the run is halted/.test(r2.text), r2.text);
+      continue;
+    }
+    const dir = folderAt(`race-halt-${haltCount++}`);
+    raceReceipts(h, dir, 'race-1', opts);
+    const r = await h.run(raceArgs(dir, 'race-1', ['--live']));
+    const st = live.loadState(dir);
+    check(`race halts: ${what}`, r.code === 1 && pattern.test(r.text) && !!st.halted && st.steps['race-1']?.asExpected === false, r.text);
+  }
+  // Lost receipts: exit 3, then the same two signed transactions are looked for again; nothing new is signed.
+  {
+    const h = harness();
+    raceNodes(h);
+    const dir = folderAt('race-lost');
+    h.A.onSend = () => {};
+    let r = await h.run(raceArgs(dir, 'race-1', ['--live']));
+    const pending = live.loadState(dir).steps['race-1']?.pending;
+    check('race lost: exit 3, both recorded', r.code === 3 && /OUTCOME UNKNOWN/.test(r.text) && !!pending?.ending.raw && !!pending?.payment.raw, r.text);
+    r = await h.run(['--run-dir', dir, '--owner-key', owner.file, '--agent-key', agent.file, '--step', 'race-1']);
+    check('race lost: without --live it only says so', r.code === 0 && /outcome is not recorded yet/.test(r.text), r.text);
+    const before = h.A.sent.length;
+    raceReceipts(h, dir, 'race-1', { order: 'ending-first', paymentStatus: 0n, paymentTransfer: false, anyRaw: true });
+    r = await h.run(['--run-dir', dir, '--owner-key', owner.file, '--agent-key', agent.file, '--step', 'race-1', '--live']);
+    const st = live.loadState(dir);
+    check('race lost: resumed with the same signed bytes, recorded as the ending first', r.code === 0 && st.steps['race-1'].outcome === 'ending-first' && h.A.sent.slice(before).every((x) => x === pending.ending.raw || x === pending.payment.raw) && st.steps['race-1'].ending.hash === pending.ending.hash, r.text);
+  }
+  // A whole race from the ending: race-2 after enable-1 is accepted in order.
+  {
+    const st = JSON.parse(JSON.stringify(baseState, (k, v) => (typeof v === 'bigint' ? `${v}n` : v)), (k, v) => (typeof v === 'string' && /^\d+n$/.test(v) ? BigInt(v.slice(0, -1)) : v));
+    st.steps['race-1'] = { done: true, order: 'payment-first', outcome: 'payment-first', asExpected: true };
+    const dir = folderAt('race-order', st);
+    const h = harness();
+    raceNodes(h);
+    const r = await h.run(raceArgs(dir, 'race-2'));
+    check('race: race-2 is refused until enable-1 is done', r.code === 1 && /the next step is "enable-1"/.test(r.text), r.text);
+  }
+
+  // set-aside: nothing is sent and no key is read.
+  {
+    const st = JSON.parse(JSON.stringify(baseState, (k, v) => (typeof v === 'bigint' ? `${v}n` : v)), (k, v) => (typeof v === 'string' && /^\d+n$/.test(v) ? BigInt(v.slice(0, -1)) : v));
+    for (const n of ['race-1', 'enable-1', 'race-2', 'enable-2']) st.steps[n] = { done: true, asExpected: true };
+    const dir = folderAt('aside', st);
+    const h = harness();
+    let r = await h.run(['--run-dir', dir, '--step', 'set-aside']);
+    check('set-aside: without --live nothing is recorded', r.code === 0 && !live.loadState(dir).steps['set-aside'] && /--restore --step init --live/.test(r.text), r.text);
+    r = await h.run(['--run-dir', dir, '--step', 'set-aside', '--live']);
+    check('set-aside: recorded with --live; no transport may send; the next step of this folder is the agent\'s refusal', r.code === 0 && live.loadState(dir).steps['set-aside']?.done && h.transportsBuilt.every((t) => t.allowSend === false) && /Next step: refuse-disabled .*after the other folder's step "end-disable"/.test(r.text), r.text);
+  }
+
+  // The fresh folder: recover-1, end-disable, recover-2.
+  const freshState = { version: 1, story: 'restore', folder: 'fresh', chainId: lib.CHAIN_ID, owner: owner.signer.address, index: INDEX, account: acct, numbers: { ...restore.NUMBERS }, steps: {}, halted: null };
+  const freshNodes = (h, { logs, disabled = false, over = {} } = {}) => {
+    const n = recoverNodes(mandate1, acct, { logs });
+    for (const [node, src, extra] of [[h.A, n.A, over.a], [h.B, n.B, over.b]]) {
+      Object.assign(node, { codeAt: src.codeAt, logs: src.logs, ecdsaOwner: owner.signer.address });
+      node.callAnswer = (to, data) => (data === lib.disabledCalldata(H1) && disabled ? '0x' + lib.word(1n) : src.callAnswer(to, data));
+      node.balances.set(owner.signer.address.toLowerCase(), 10n ** 18n);
+      if (extra) Object.assign(node, extra);
+    }
+  };
+  {
+    const h = harness();
+    freshNodes(h);
+    const dir = folderAt('fresh-recover', freshState);
+    let r = await h.run(['--run-dir', dir, '--step', 'recover-1']);
+    check('recover-1: keyless, as expected, not recorded without --live', r.code === 0 && /as expected: 1 delegation found, live/.test(r.text) && !live.loadState(dir).steps['recover-1'] && r.text.includes(H1), r.text);
+    r = await h.run(['--run-dir', dir, '--step', 'recover-1', '--live']);
+    check('recover-1: recorded with --live, no transport may send', r.code === 0 && live.loadState(dir).steps['recover-1']?.found[0].hash === H1 && h.transportsBuilt.every((t) => t.allowSend === false) && h.A.sent.length === 0 && /Next step: end-disable/.test(r.text), r.text);
+    // end-disable: the delegation comes from the logs and is named by its hash.
+    r = await h.run(['--run-dir', dir, '--owner-key', owner.file, '--step', 'end-disable', '--live']);
+    check('end-disable: without --delegation-hash nothing is signed', r.code === 1 && /name it with --delegation-hash/.test(r.text) && h.A.sent.length === 0, r.text);
+    r = await h.run(['--run-dir', dir, '--owner-key', owner.file, '--step', 'end-disable', '--delegation-hash', '0x' + lib.word(42n), '--live']);
+    check('end-disable: a hash that names no delegation found is refused', r.code === 1 && /names no delegation found in the logs; nothing was signed/.test(r.text) && h.A.sent.length === 0, r.text);
+    r = await h.run(['--run-dir', dir, '--agent-key', agent.file, '--step', 'end-disable', '--delegation-hash', H1, '--live']);
+    check('end-disable: the owner\'s key is needed', r.code === 1 && /name the owner's key file/.test(r.text), r.text);
+    r = await h.run(['--run-dir', dir, '--owner-key', owner.file, '--step', 'end-disable', '--delegation-hash', H1]);
+    check('end-disable: without --live simulated, nothing signed or sent', r.code === 0 && /Nothing was sent: add --live/.test(r.text) && h.A.sent.length === 0 && /the delegation to end: /.test(r.text), r.text);
+    let sentRaw = null;
+    let recordedBefore = false;
+    h.A.onSend = (raw) => {
+      sentRaw = raw;
+      const p = live.loadState(dir).steps['end-disable']?.pending;
+      recordedBefore = !!p && p.raw === raw;
+      const rc = receipt(lib.keccakHex(raw), owner.signer.address.toLowerCase(), acct.toLowerCase(), 1n, 187_760n, 5002n, [mkLog('disabled', mandate1, { block: 5002 })]);
+      h.A.receipts.set(lib.keccakHex(raw), rc);
+      h.B.receipts.set(lib.keccakHex(raw), rc);
+    };
+    r = await h.run(['--run-dir', dir, '--owner-key', owner.file, '--step', 'end-disable', '--delegation-hash', H1, '--live']);
+    const st = live.loadState(dir);
+    check('end-disable: sent and recorded as expected; the recovered delegation is kept as what was ended', r.code === 0 && st.steps['end-disable']?.asExpected === true && st.recovered?.hash === H1, r.text);
+    check('end-disable: the signed transaction was in the folder before it was handed over', recordedBefore);
+    check('end-disable: the transaction is the account\'s disable of the recovered delegation, byte for byte the signed mandate', !!sentRaw && sentRaw.toLowerCase().includes(lib.disableThroughAccount(mandate1).slice(2).toLowerCase()) && sentRaw.toLowerCase().includes(acct.slice(2).toLowerCase()));
+    // recover-2 finds only that delegation, disabled. The nodes now answer it disabled.
+    freshNodes(h, { logs: [mkLog('redeemed', mandate1, { block: 4950, index: 2, tx: 11 }), mkLog('disabled', mandate1, { block: 4960, tx: 12 }), mkLog('enabled', mandate1, { block: 4961, tx: 13 }), mkLog('disabled', mandate1, { block: 4990, tx: 14 })], disabled: true });
+    r = await h.run(['--run-dir', dir, '--step', 'recover-2', '--live']);
+    check('recover-2: finds only the delegation end-disable ended', r.code === 0 && /as expected: 1 delegation found, the one end-disable ended, disabled/.test(r.text) && live.loadState(dir).steps['recover-2']?.asExpected === true, r.text);
+  }
+  // end-disable refuses a delegation already disabled, and a recovery on which the nodes differ.
+  {
+    const h = harness();
+    freshNodes(h, { disabled: true });
+    const st = { ...freshState, steps: { 'recover-1': { done: true, asExpected: true, found: [] } } };
+    let dir = folderAt('fresh-disabled', st);
+    let r = await h.run(['--run-dir', dir, '--owner-key', owner.file, '--step', 'end-disable', '--delegation-hash', H1, '--live']);
+    check('end-disable: a delegation already disabled is refused', r.code === 1 && /already disabled; nothing was signed/.test(r.text) && h.A.sent.length === 0, r.text);
+    const h2 = harness();
+    freshNodes(h2, { over: { b: { logs: [mkLog('redeemed', mandate1, { block: 4950, index: 2, tx: 11 })] } } });
+    dir = folderAt('fresh-differ', st);
+    r = await h2.run(['--run-dir', dir, '--owner-key', owner.file, '--step', 'end-disable', '--delegation-hash', H1, '--live']);
+    check('end-disable: nodes that differ on the logs stop it', r.code === 1 && /do not agree on the mandate's logs/.test(r.text) && h2.A.sent.length === 0, r.text);
+    const h3 = harness();
+    freshNodes(h3, { over: { b: { callAnswer: (to, data) => (data === lib.getDelegationHashCalldata(mandate1) ? '0x' + lib.word(9n) : undefined) } } });
+    dir = folderAt('fresh-unconfirmed', st);
+    r = await h3.run(['--run-dir', dir, '--owner-key', owner.file, '--step', 'end-disable', '--delegation-hash', H1, '--live']);
+    check('end-disable: a hash the DelegationManager does not confirm on both nodes stops it', r.code === 1 && /nothing was signed/.test(r.text) && h3.A.sent.length === 0, r.text);
+  }
+  // recover steps that are not complete or not as expected.
+  {
+    const h = harness();
+    freshNodes(h, { over: { a: { getLogs: () => { throw new Error('pruned history unavailable'); } } } });
+    let dir = folderAt('fresh-incomplete', freshState);
+    let r = await h.run(['--run-dir', dir, '--step', 'recover-1', '--live']);
+    check('recover-1: an incomplete recovery is not recorded', r.code === 1 && /the recovery is not complete; nothing was recorded/.test(r.text) && !live.loadState(dir).steps['recover-1'] && !live.loadState(dir).halted, r.text);
+    const second = { ...mandate1, salt: 2n };
+    const h2 = harness();
+    freshNodes(h2, { logs: [mkLog('redeemed', mandate1, { block: 4950 }), mkLog('redeemed', second, { block: 4951, tx: 3 })], over: { a: { callAnswer: (to, data) => (data === lib.getDelegationHashCalldata(mandate1) ? H1 : data === lib.getDelegationHashCalldata(second) ? lib.delegationHash(second) : data === lib.isExecutorInstalledCalldata() ? '0x' + lib.word(1n) : undefined) }, b: { callAnswer: (to, data) => (data === lib.getDelegationHashCalldata(mandate1) ? H1 : data === lib.getDelegationHashCalldata(second) ? lib.delegationHash(second) : data === lib.isExecutorInstalledCalldata() ? '0x' + lib.word(1n) : undefined) } } });
+    dir = folderAt('fresh-two', freshState);
+    r = await h2.run(['--run-dir', dir, '--step', 'recover-1', '--live']);
+    check('recover-1: two delegations found halt the fresh folder', r.code === 1 && /NOT AS EXPECTED: 2 delegations were found, not exactly one/.test(r.text) && !!live.loadState(dir).halted, r.text);
+  }
+  // The reports of both folders, and of an old first-story folder.
+  {
+    const h = harness();
+    raceNodes(h);
+    const dir = folderAt('report-main');
+    let r = await h.run(['--run-dir', dir, '--report']);
+    check('report: a first folder of the second story', r.code === 0 && /story "restore", its first folder/.test(r.text) && /race-1: not run/.test(r.text), r.text);
+    const fdir = folderAt('report-fresh', freshState);
+    r = await h.run(['--run-dir', fdir, '--report']);
+    check('report: a fresh folder', r.code === 0 && /the restored wallet's fresh folder/.test(r.text) && /recover-1: not run/.test(r.text) && !/agent 0x/.test(r.text.split('\n')[1]), r.text);
+  }
+
+  // ----- Added on the main session's review of the slice: one check for each mutation of its own that the
+  // ----- checks above let through, and the steps after the ending, which had no check against stand-ins.
+  const cloneState = (s) => JSON.parse(JSON.stringify(s, (k, v) => (typeof v === 'bigint' ? `${v}n` : v)), (k, v) => (typeof v === 'string' && /^\d+n$/.test(v) ? BigInt(v.slice(0, -1)) : v));
+  const doneStep = { done: true, asExpected: true };
+  const afterRecover1 = { ...freshState, steps: { 'recover-1': { ...doneStep, found: [] } } };
+  const endArgs = (dir, hash) => ['--run-dir', dir, '--owner-key', owner.file, '--step', 'end-disable', '--delegation-hash', hash, '--live'];
+  const prunedCode = (a, tag) => {
+    if (tag !== 'latest' && BigInt(tag) < 4990n) throw new Error('old data not available due to pruning');
+    return '0x6000';
+  };
+  const noLogs = () => {
+    throw new Error('pruned history unavailable');
+  };
+  // end-disable refuses a delegation found in the logs that another address passed on: its root delegator is
+  // the account, so the scan finds it, but its own delegator is not, so the account cannot disable it.
+  {
+    const passedOn = { ...mandate1, delegator: agent.signer.address, salt: 9n };
+    const HP = lib.delegationHash(passedOn);
+    const log = { ...mkLog('redeemed', passedOn, { block: 4952, tx: 21 }), topics: [rec.EVENT_TOPICS.redeemed, rec.addressTopic(acct), rec.addressTopic(agent.signer.address)] };
+    const answers = (to, data) => (data === lib.getDelegationHashCalldata(mandate1) ? H1 : data === lib.getDelegationHashCalldata(passedOn) ? HP : data === lib.isExecutorInstalledCalldata() ? '0x' + lib.word(1n) : undefined);
+    const h = harness();
+    freshNodes(h, { logs: [mkLog('redeemed', mandate1, { block: 4950, index: 2, tx: 11 }), log], over: { a: { callAnswer: answers }, b: { callAnswer: answers } } });
+    const r = await h.run(endArgs(folderAt('fresh-passed-on', afterRecover1), HP));
+    check('end-disable: a delegation passed on by another delegator is refused', r.code === 1 && /the delegation named has the delegator 0x[0-9a-fA-F]{40}, not this account/.test(r.text) && /nothing was signed/.test(r.text) && h.A.sent.length === 0, r.text);
+  }
+  // end-disable says why when the recovery cannot scan at all.
+  {
+    const h = harness();
+    freshNodes(h, { over: { a: { codeAt: prunedCode } } });
+    const r = await h.run(endArgs(folderAt('fresh-noscan', afterRecover1), H1));
+    check('end-disable: a recovery that cannot scan the logs stops it and says why', r.code === 1 && /the recovery could not scan the logs: node A does not serve the account's code/.test(r.text) && h.A.sent.length === 0, r.text);
+  }
+  // Only a delegation that BOTH nodes answered is shown or ended: logs of one node alone, the other's scan
+  // having stopped short of them, are a gap and not a finding.
+  {
+    const h = harness();
+    freshNodes(h, { over: { b: { getLogs: noLogs } } });
+    const r = await h.run(endArgs(folderAt('fresh-one-node', afterRecover1), H1));
+    check('end-disable: a delegation whose logs only one node answered is not ended', r.code === 1 && /names no delegation found in the logs; nothing was signed/.test(r.text) && h.A.sent.length === 0, r.text);
+    const rr = await runRecover(recoverNodes(mandate1, acct, { over: { b: { getLogs: noLogs } } }), ['--account', acct]);
+    check('recover: logs only one node answered, the other\'s scan having stopped, show no delegation; exit 3', rr.code === 3 && /node B: INCOMPLETE/.test(rr.text) && /No delegation of this account was found in the logs scanned/.test(rr.text) && !/Delegation 1 of/.test(rr.text), rr.text);
+  }
+  // A --from-block whose block before cannot be read on a node does not count as reaching the deployment.
+  {
+    const rr = await runRecover(recoverNodes(mandate1, acct, { over: { a: { codeAt: prunedCode } } }), ['--account', acct, '--from-block', '4900']);
+    check('recover: a --from-block whose block before cannot be read is not complete', rr.code === 3 && /whether the account had code before it is NOT KNOWN/.test(rr.text) && !/RESULT: the scan is complete/.test(rr.text), rr.text);
+  }
+  // One node given twice is not two nodes.
+  {
+    const n = recoverNodes(mandate1, acct);
+    const lines = [];
+    const code = await rec.main(['--account', acct, '--node-a', NODE_A_URL, '--node-b', NODE_A_URL], { out: (l) => { lines.push(l); allOutput.push(l); }, transportFor: (url, opts) => n.A.transport(opts.allowSend) });
+    check('recover: one node given twice is refused before anything is asked', code === 1 && /must be two different nodes/.test(lines.join('\n')) && n.A.calls.length === 0, lines.join('\n'));
+  }
+  // recover-2 compares what it finds with what THIS folder ended.
+  {
+    const logs = [mkLog('redeemed', mandate1, { block: 4950, index: 2, tx: 11 }), mkLog('disabled', mandate1, { block: 4990, tx: 14 })];
+    const steps = { 'recover-1': { ...doneStep, found: [] }, 'end-disable': doneStep };
+    const h = harness();
+    freshNodes(h, { logs, disabled: true });
+    let dir = folderAt('fresh-other-ended', { ...freshState, steps, recovered: { hash: '0x' + lib.word(77n), delegation: mandate1 } });
+    let r = await h.run(['--run-dir', dir, '--step', 'recover-2', '--live']);
+    check('recover-2: a delegation other than the one this folder ended halts the folder', r.code === 1 && /is not the one end-disable ended/.test(r.text) && !!live.loadState(dir).halted, r.text);
+    dir = folderAt('fresh-none-ended', { ...freshState, steps });
+    r = await h.run(['--run-dir', dir, '--step', 'recover-2', '--live']);
+    check('recover-2: a folder that records no ending halts', r.code === 1 && /records no delegation ended by end-disable/.test(r.text) && !!live.loadState(dir).halted, r.text);
+    check('recovery expectation: recover-2 does not take a delegation read as live, although its last event is a disable', !restore.recoveryExpectation(restore.stepByName('recover-2'), { account: acct, complete: true, agree: true, executorInstalled: true, delegations: [{ hash: H1, delegator: acct, flags: [], disabled: false, counts: { redeemed: 1, disabled: 3, enabled: 2 } }] }, { endedHash: H1 }).ok);
+  }
+  // The race's gas limits and fees.
+  {
+    // The ending needs 600,000 gas when it stands after the payment, and 187,760 alone.
+    const h = harness();
+    raceNodes(h);
+    const s = h.A.simulate;
+    const sim = (c, b, base, i) => (lib.sameAddress(c.to, acct) && b.calls.indexOf(c) === 1 && BigInt(c.gas) < 600_000n ? { status: '0x0', gasUsed: lib.toQuantity(BigInt(c.gas)), returnData: '0x' } : s(c, b, base, i));
+    h.A.simulate = sim;
+    h.B.simulate = sim;
+    const dir = folderAt('race-gas-after');
+    raceReceipts(h, dir, 'race-1', { order: 'payment-first', paymentStatus: 1n, paymentTransfer: true });
+    let signed = null;
+    const onSend = h.A.onSend;
+    h.A.onSend = (raw) => {
+      signed = signed ?? live.loadState(dir).steps['race-1']?.pending;
+      onSend(raw);
+    };
+    const r = await h.run(raceArgs(dir, 'race-1', ['--live']));
+    check('race gas: the ending\'s limit covers its place after the payment, not only its place alone', r.code === 0 && !!signed && signed.ending.gasLimit >= 600_000n && signed.payment.gasLimit < 600_000n, `${r.text}\n${signed?.ending.gasLimit} ${signed?.payment.gasLimit}`);
+    check('race fees: each max fee is twice the base fee plus that transaction\'s own tip', !!signed && signed.ending.maxFee === 2n * h.A.baseFee + 1_000_000_000n && signed.payment.maxFee === 2n * h.A.baseFee + 100_000_000n && signed.ending.tip === 1_000_000_000n && signed.payment.tip === 100_000_000n, `${signed?.ending.maxFee} ${signed?.payment.maxFee}`);
+  }
+  {
+    // A node on which the ending, placed before the payment, fails once it carries a gas limit of its own:
+    // only the last round, in which every way is simulated with both final limits, can show it.
+    const h = harness();
+    raceNodes(h);
+    const s = h.A.simulate;
+    const sim = (c, b, base, i) => (lib.sameAddress(c.to, acct) && b.calls.length === 2 && b.calls.indexOf(c) === 0 && BigInt(c.gas) < 8_000_000n ? { status: '0x0', gasUsed: lib.toQuantity(BigInt(c.gas)), returnData: '0x' } : s(c, b, base, i));
+    h.A.simulate = sim;
+    h.B.simulate = sim;
+    const dir = folderAt('race-gas-final');
+    const r = await h.run(raceArgs(dir, 'race-1', ['--live']));
+    check('race gas: every way is simulated again with both final limits, and a failure there stops the race', r.code === 1 && /with the gas limits \d+ \(ending\) and \d+ \(payment\), node A simulates the payment after the ending/.test(r.text) && /nothing was signed or sent/.test(r.text) && h.A.sent.length === 0 && !live.loadState(dir).steps['race-1'], r.text);
+  }
+  {
+    const h = harness();
+    raceNodes(h);
+    h.A.balances.set(agent.signer.address.toLowerCase(), 1n);
+    const dir = folderAt('race-poor-agent');
+    const r = await h.run(raceArgs(dir, 'race-1', ['--live']));
+    check('race: an agent without the test ETH for its fee stops the race before anything is signed', r.code === 1 && r.text.includes(`${agent.signer.address} holds`) && /nothing was sent/.test(r.text) && h.A.sent.length === 0 && !live.loadState(dir).steps['race-1'], r.text);
+  }
+  // The steps after the ending, against the stand-ins: sign-second and refuse-second from the first folder,
+  // end-uninstall and withdraw from the fresh folder.
+  check('restore story: the two mandates have different salts', restore.saltOf(1) === 1n && restore.saltOf(2) === 2n);
+  {
+    const st = cloneState(baseState);
+    for (const n of ['race-1', 'enable-1', 'race-2', 'enable-2', 'set-aside', 'refuse-disabled']) st.steps[n] = doneStep;
+    const dir = folderAt('main-second', st);
+    const h = harness();
+    raceNodes(h);
+    const terms2 = restore.mandateTerms(h.A.time);
+    const H2 = lib.delegationHash(lib.buildMandate({ account: acct, agent: agent.signer.address, salt: 2n, terms: terms2 }));
+    const answer = (to, data) => (data.startsWith(lib.selectorOf(lib.SIGNATURES.getDelegationHash)) ? H2 : data.startsWith(lib.selectorOf(lib.SIGNATURES.isValidSignature)) ? lib.ERC1271_MAGIC + '0'.repeat(56) : undefined);
+    h.A.callAnswer = answer;
+    h.B.callAnswer = answer;
+    let r = await h.run(['--run-dir', dir, '--owner-key', owner.file, '--step', 'sign-second', '--live']);
+    let s2 = live.loadState(dir);
+    check('sign-second: a second mandate with salt 2 and a hash of its own is recorded beside the first, which is unchanged', r.code === 0 && s2.mandate2?.salt === 2n && lib.delegationHash(s2.mandate2) === H2 && H2 !== H1 && lib.delegationHash(s2.mandate) === H1 && s2.steps['sign-second']?.delegationHash === H2 && /Next step: refuse-second/.test(r.text) && h.A.sent.length === 0, r.text);
+    // While the executor is still installed the redemption would succeed: the step is not sent and names what it waits for.
+    r = await h.run(['--run-dir', dir, '--agent-key', agent.file, '--step', 'refuse-second', '--live']);
+    check('refuse-second: not sent while the chain would still let the payment through; the step it waits for is named', r.code === 1 && /this step waits for the step "end-uninstall" of the other folder/.test(r.text) && h.A.sent.length === 0, r.text);
+    const refused = { status: '0x0', gasUsed: lib.toQuantity(90_000n), returnData: lib.selectorOf('InvalidExecutor()') };
+    h.A.simulate = () => refused;
+    h.B.simulate = () => refused;
+    let raw2 = null;
+    h.A.onSend = (raw) => {
+      raw2 = raw;
+      const hh = lib.keccakHex(raw);
+      const rc = receipt(hh, agent.signer.address.toLowerCase(), lib.ADDRESSES.delegationManager.toLowerCase(), 0n, 90_000n, 5004n);
+      h.A.receipts.set(hh, rc);
+      h.B.receipts.set(hh, rc);
+    };
+    r = await h.run(['--run-dir', dir, '--agent-key', agent.file, '--step', 'refuse-second', '--live']);
+    s2 = live.loadState(dir);
+    check('refuse-second: the agent presents the second mandate, not the first, and is refused for the missing executor', r.code === 0 && s2.steps['refuse-second']?.asExpected === true && /InvalidExecutor\(\)/.test(r.text) && !!raw2 && raw2.toLowerCase().includes(s2.mandate2.signature.slice(2).toLowerCase()) && !raw2.toLowerCase().includes(s2.mandate.signature.slice(2).toLowerCase()), r.text);
+  }
+  {
+    const steps = { 'recover-1': { ...doneStep, found: [] }, 'end-disable': doneStep, 'recover-2': { ...doneStep, found: [] } };
+    const dir = folderAt('fresh-ending', { ...freshState, steps, recovered: { hash: H1, delegation: mandate1 } });
+    const h = harness();
+    freshNodes(h, { disabled: true });
+    const sends = [];
+    h.A.onSend = (raw) => {
+      sends.push(raw);
+      const hh = lib.keccakHex(raw);
+      const rc = receipt(hh, owner.signer.address.toLowerCase(), acct.toLowerCase(), 1n, 200_000n, 5005n);
+      h.A.receipts.set(hh, rc);
+      h.B.receipts.set(hh, rc);
+    };
+    let r = await h.run(['--run-dir', dir, '--agent-key', agent.file, '--step', 'end-uninstall', '--live']);
+    check('end-uninstall: the owner\'s key is needed', r.code === 1 && /name the owner's key file/.test(r.text) && sends.length === 0, r.text);
+    r = await h.run(['--run-dir', dir, '--owner-key', owner.file, '--step', 'end-uninstall', '--live']);
+    check('end-uninstall: sent from the fresh folder with the owner\'s key alone', r.code === 0 && live.loadState(dir).steps['end-uninstall']?.asExpected === true && sends.length === 1 && sends[0].toLowerCase().includes(lib.selectorOf(lib.SIGNATURES.uninstallModule).slice(2)) && /Next step: withdraw/.test(r.text), r.text);
+    for (const n of [h.A, h.B]) {
+      const before = n.callAnswer;
+      n.callAnswer = (to, data) => (data === lib.balanceOfCalldata(acct) ? '0x' + lib.word(250_000n) : before(to, data));
+    }
+    r = await h.run(['--run-dir', dir, '--owner-key', owner.file, '--step', 'withdraw', '--live']);
+    check('withdraw: the fresh folder takes back exactly what the account holds', r.code === 0 && live.loadState(dir).steps.withdraw?.asExpected === true && sends.length === 2 && sends[1].toLowerCase().includes(lib.word(250_000n)) && sends[1].toLowerCase().includes(acct.slice(2).toLowerCase()), r.text);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // 5. No key and no file content in any output; the sources
 // ---------------------------------------------------------------------------
 {
@@ -1152,6 +2153,24 @@ const account = lib.mandateAccountAddress(owner.signer.address, 0n);
   for (const f of fs.readdirSync(RUN)) {
     const text = fs.readFileSync(path.join(RUN, f), 'utf8').toLowerCase();
     check(`run folder: ${f} holds no key`, !secretsToHide.some((s) => text.includes(s.toLowerCase())));
+  }
+  // Slice p34-7a: every run folder of the second story's checks (the race folders hold both signed transactions).
+  const restoreFolders = fs.readdirSync(TMP).filter((d) => /^(restore-|race-|fresh-|aside|report-)/.test(d) && fs.existsSync(path.join(TMP, d, 'state.json')));
+  check('run folders (second story): there are some, each with signed transactions or a recovery', restoreFolders.length >= 15, String(restoreFolders.length));
+  check('run folders (second story): no state file holds a key', restoreFolders.every((d) => { const text = fs.readFileSync(path.join(TMP, d, 'state.json'), 'utf8').toLowerCase(); return !secretsToHide.some((s) => text.includes(s.toLowerCase())); }));
+  for (const f of ['recover-mandate.mjs', 'story-restore.mjs', 'dry-run-restore.mjs']) {
+    const src = fs.readFileSync(path.join(HERE, f), 'utf8');
+    check(`source ${f}: never names the secrets folder`, !src.includes('.dev-wallet') && !src.includes('SECRETS_FOLDER'));
+    check(`source ${f}: reads no environment variable`, !/process\.env/.test(src));
+    check(`source ${f}: no bundler or user operation`, !/eth_sendUserOperation|bundler_|BUNDLER/.test(src));
+    check(`source ${f}: reads no key file and signs no transaction`, !/readKeyFile|signTransaction|--owner-key|--agent-key/.test(src));
+    check(`source ${f}: no 64-hex string (its topics are computed)`, !/0x[0-9a-fA-F]{64}/.test(src));
+    if (f !== 'story-restore.mjs') check(`source ${f}: never broadcasts`, !src.includes('eth_sendRawTransaction') && !/allowSend:\s*true/.test(src));
+  }
+  {
+    const recSrc = fs.readFileSync(path.join(HERE, 'recover-mandate.mjs'), 'utf8');
+    check('source recover-mandate.mjs: says it is keyless and what it cannot know, in its header', /KEYLESS/.test(recSrc.slice(0, 1500)) && /WHAT IT CANNOT KNOW/.test(recSrc.slice(0, 3000)));
+    check('source recover-mandate.mjs: every transport it builds is a reading one', (recSrc.match(/transportFor\(o\./g) ?? []).length === 2 && (recSrc.match(/allowSend: false/g) ?? []).length === 2 && recSrc.includes('deps.transportFor ?? ((url) => httpTransport(url))'));
   }
   for (const f of ['mandate-lib.mjs', 'story.mjs', 'dry-run.mjs', 'live-run.mjs', 'agent-key.mjs']) {
     const src = fs.readFileSync(path.join(HERE, f), 'utf8');

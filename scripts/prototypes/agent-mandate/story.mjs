@@ -133,6 +133,8 @@ export function mandateTerms(start, numbers = NUMBERS, payee = ADDRESSES.payee) 
  */
 export function stepCall(step, ctx) {
   const DM = ADDRESSES.delegationManager;
+  // The numbers of the story the step belongs to: this story's by default; story-restore.mjs passes its own.
+  const N = ctx.numbers ?? NUMBERS;
   const pay = (to, amount) => singleExecution(ADDRESSES.usdc, 0n, transferCalldata(to, amount));
   const redeem = (from, execution, mode) => ({ from, to: DM, data: redeemOne(ctx.mandate, execution, mode), value: 0n });
   // A forged mandate, presented by the agent, paying 0.05 to the mock company.
@@ -141,9 +143,9 @@ export function stepCall(step, ctx) {
     case 'deploy':
       return { from: ctx.owner, to: ADDRESSES.kernelFactory, data: createAccountCalldata(ctx.owner, ctx.index ?? 0n), value: 0n };
     case 'fund-usdc':
-      return { from: ctx.owner, to: ADDRESSES.usdc, data: transferCalldata(ctx.account, NUMBERS.total), value: 0n };
+      return { from: ctx.owner, to: ADDRESSES.usdc, data: transferCalldata(ctx.account, N.total), value: 0n };
     case 'fund-eth':
-      return { from: ctx.owner, to: ctx.account, data: '0x', value: NUMBERS.mandateEth };
+      return { from: ctx.owner, to: ctx.account, data: '0x', value: N.mandateEth };
     case 'install':
     case 'reinstall':
       return { from: ctx.owner, to: ctx.account, data: installExecutorCalldata(), value: 0n };
@@ -181,7 +183,7 @@ export function stepCall(step, ctx) {
     case 'refuse-value':
       return redeem(ctx.agent, singleExecution(ADDRESSES.usdc, 1n, transferCalldata(ADDRESSES.payee, step.amount)));
     case 'refuse-eth':
-      return redeem(ctx.agent, singleExecution(ADDRESSES.payee, NUMBERS.ethProbe, '0x'));
+      return redeem(ctx.agent, singleExecution(ADDRESSES.payee, N.ethProbe, '0x'));
     case 'refuse-other-redeemer':
       return redeem(ctx.owner, pay(ADDRESSES.payee, step.amount));
     case 'refuse-sig-zeros':

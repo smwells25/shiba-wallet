@@ -1,0 +1,62 @@
+The output of dry-run-restore.mjs (slice p34-7a), run keylessly on 2026-12-26 on both public Sepolia nodes. Every 32-byte hash is shortened here (first eight and last six hex digits) because the repository keeps no 64-hex strings outside code constants; the program itself prints them in full.
+
+Agent-mandate dry run of the second story (phase 34, slice p34-7a). Nothing is sent; every key is a throwaway made in memory.
+Chain: Ethereum Sepolia (11155111). Node A: ethereum-sepolia-rpc.publicnode.com. Node B: eth-sepolia-testnet.api.pocket.network.
+Simulated on top of block 12418816 (time 1798318860, base fee 334 wei), on both nodes.
+The numbers: 0.3 test USDC per 900 s, 0.4 in all, only to 0x3C62e97A58Ffd2937eC9f5f17C05022C99907dDb, ending 2700 s after each signing; salts 1 and 2.
+
+== race-1 payment-first, race-2 ending-first
+  owner 0xb31E69C2c6a88615c641906071d120c46A9cB980; agent 0xF66d7eC0E673da63B8F430be1c736196Aa49F846; mandate account 0x47d31A9BD2f92F27469Ced436344E23588d974Bd (index 0, predicted locally, deployed only inside the simulation)
+  mandate 1: hash 0x2b34da48...91b6f4; mandate 2 (signed, never redeemed): hash 0xbfe3c881...b84ed1
+  block 12418817: deploy [owner]: expected ok; node A ok; node B ok; gas 767070
+  block 12418818: fund-usdc [owner]: expected ok; node A ok; node B ok; gas 140163
+  block 12418819: install [owner]: expected ok; node A ok; node B ok; gas 151251
+  block 12418820: pay-1 [agent]: expected ok; node A ok; node B ok; gas 883110
+  block 12418821, position 0: race-1 (payment) [agent]: expected ok; node A ok; node B ok; gas 254940
+  block 12418821, position 1: race-1 (ending) [owner]: expected ok; node A ok; node B ok; gas 187760
+    race-1: order payment-first; verdict payment-first; afterwards mandate 1 is disabled true, spent 0.15
+  block 12418822: enable-1 [owner]: expected ok; node A ok; node B ok; gas 117656
+  block 12418823, position 0: race-2 (ending) [owner]: expected ok; node A ok; node B ok; gas 187760
+  block 12418823, position 1: race-2 (payment after the ending) [agent]: expected refused: CannotUseADisabledDelegation(); node A CannotUseADisabledDelegation(); node B CannotUseADisabledDelegation(); gas 142232
+    race-2: order ending-first; verdict ending-first; afterwards mandate 1 is disabled true, spent 0.15
+  block 12418824: enable-2 [owner]: expected ok; node A ok; node B ok; gas 117656
+  block 12418825: end-disable [owner]: expected ok; node A ok; node B ok; gas 187760
+  block 12418826: refuse-disabled [agent]: expected refused: CannotUseADisabledDelegation(); node A CannotUseADisabledDelegation(); node B CannotUseADisabledDelegation(); gas 142232
+  block 12418827: end-uninstall [owner]: expected ok; node A ok; node B ok; gas 41895
+  block 12418828: refuse-second [agent]: expected refused: InvalidExecutor(); node A InvalidExecutor(); node B InvalidExecutor(); gas 203216
+  block 12418829: withdraw [owner]: expected ok; node A ok; node B ok; gas 162373
+  recover-1: found 0x2b34da48...91b6f4 (mandate 1); confirmed by getDelegationHash on both nodes: true; redeemed 2, disabled 2, enabled 2; disabled now false; not recognised: nothing
+  recover-1: 1 delegation(s) found; the executor installed true; as the step expects
+  recover-1: the delegation recovered is the first mandate byte for byte, so end-disable sends the very call simulated: true
+  recover-2: found 0x2b34da48...91b6f4 (mandate 1); confirmed by getDelegationHash on both nodes: true; redeemed 2, disabled 3, enabled 2; disabled now true; not recognised: nothing
+  recover-2: 1 delegation(s) found; the executor installed true; as the step expects
+  gas used in the simulation: owner 2061344 (0.000206135088488896 test ETH at the base fee plus 0.1 gwei), agent 1625730; test USDC left in the account before withdraw: 0.25 (expected 0.25)
+
+== race-1 ending-first, race-2 payment-first
+  owner 0xb31E69C2c6a88615c641906071d120c46A9cB980; agent 0xF66d7eC0E673da63B8F430be1c736196Aa49F846; mandate account 0x47d31A9BD2f92F27469Ced436344E23588d974Bd (index 0, predicted locally, deployed only inside the simulation)
+  mandate 1: hash 0x2b34da48...91b6f4; mandate 2 (signed, never redeemed): hash 0xbfe3c881...b84ed1
+  block 12418817: deploy [owner]: expected ok; node A ok; node B ok; gas 767070
+  block 12418818: fund-usdc [owner]: expected ok; node A ok; node B ok; gas 140163
+  block 12418819: install [owner]: expected ok; node A ok; node B ok; gas 151251
+  block 12418820: pay-1 [agent]: expected ok; node A ok; node B ok; gas 883110
+  block 12418821, position 0: race-1 (ending) [owner]: expected ok; node A ok; node B ok; gas 187760
+  block 12418821, position 1: race-1 (payment after the ending) [agent]: expected refused: CannotUseADisabledDelegation(); node A CannotUseADisabledDelegation(); node B CannotUseADisabledDelegation(); gas 142232
+    race-1: order ending-first; verdict ending-first; afterwards mandate 1 is disabled true, spent 0.1
+  block 12418822: enable-1 [owner]: expected ok; node A ok; node B ok; gas 117656
+  block 12418823, position 0: race-2 (payment) [agent]: expected ok; node A ok; node B ok; gas 254940
+  block 12418823, position 1: race-2 (ending) [owner]: expected ok; node A ok; node B ok; gas 187760
+    race-2: order payment-first; verdict payment-first; afterwards mandate 1 is disabled true, spent 0.15
+  block 12418824: enable-2 [owner]: expected ok; node A ok; node B ok; gas 117656
+  block 12418825: end-disable [owner]: expected ok; node A ok; node B ok; gas 187760
+  block 12418826: refuse-disabled [agent]: expected refused: CannotUseADisabledDelegation(); node A CannotUseADisabledDelegation(); node B CannotUseADisabledDelegation(); gas 142232
+  block 12418827: end-uninstall [owner]: expected ok; node A ok; node B ok; gas 41895
+  block 12418828: refuse-second [agent]: expected refused: InvalidExecutor(); node A InvalidExecutor(); node B InvalidExecutor(); gas 203216
+  block 12418829: withdraw [owner]: expected ok; node A ok; node B ok; gas 162373
+  recover-1: found 0x2b34da48...91b6f4 (mandate 1); confirmed by getDelegationHash on both nodes: true; redeemed 2, disabled 2, enabled 2; disabled now false; not recognised: nothing
+  recover-1: 1 delegation(s) found; the executor installed true; as the step expects
+  recover-1: the delegation recovered is the first mandate byte for byte, so end-disable sends the very call simulated: true
+  recover-2: found 0x2b34da48...91b6f4 (mandate 1); confirmed by getDelegationHash on both nodes: true; redeemed 2, disabled 3, enabled 2; disabled now true; not recognised: nothing
+  recover-2: 1 delegation(s) found; the executor installed true; as the step expects
+  gas used in the simulation: owner 2061344 (0.000206135088488896 test ETH at the base fee plus 0.1 gwei), agent 1625730; test USDC left in the account before withdraw: 0.25 (expected 0.25)
+
+RESULT: every outcome is as the story expects, in both ways the races can end, and node A and node B agree on every call and log.

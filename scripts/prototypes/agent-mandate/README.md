@@ -17,6 +17,15 @@ halted at its first refusal, and the second went through the whole story
 showed"). The dry run and the live program's default mode only read and
 simulate; nothing is sent without `--live` and a named step.
 
+Slice p34-7a added what the first story left untried (phase 34, item 7):
+recovering a mandate from the chain without a kept copy
+(`recover-mandate.mjs`), a second story in which the owner ends the mandate
+from a restored wallet's fresh folder, and a race between the owner's
+ending and the agent's payment (`story-restore.mjs`, run by the same live
+program with `--story restore`). See "The second story (slice p34-7a)"
+below. Nothing of the second story has been sent yet: it has run as a
+keyless dry run and against stand-in nodes only.
+
 ## The shape
 
 - A **mandate account**: a Kernel v3.3 account, built exactly as the wallet
@@ -98,6 +107,13 @@ The dry run prints each contract's code size and hash on both nodes.
 - `live-run.mjs`: the live program. **By default it sends nothing.**
 - `agent-key.mjs`: makes a key file and prints only its address (the
   agent's own key; the same command makes the owner's throwaway key).
+- `recover-mandate.mjs` (slice p34-7a): keyless recovery of an account's
+  mandates from the DelegationManager's logs on two nodes.
+  `recover-run2-output.txt` is its output for the second live run's account.
+- `story-restore.mjs` (slice p34-7a): the steps of the second story.
+- `dry-run-restore.mjs` (slice p34-7a): the keyless dry run of the second
+  story, in both orders of each race. `dry-run-restore-output.txt` is its
+  output.
 - `check-agent-mandate.mjs`: the offline check, registered in the "repo"
   group of `scripts/ci/suites.mjs`, so `npm test` runs it with no network.
 
@@ -453,14 +469,333 @@ same owner key and `--account-index 1` (a new mandate account).
 - Why a redemption that is refused can need several times the gas it uses
   (see "What the first live pass showed").
 - The mandate account derived from a recovery phrase (the design's step 1).
-- A delegation passed on by the agent, the DelegationManager's pause, and
-  the race between an ending and a payment in the same block (all simulated
-  in phase 33, not in this story); two transfers inside one redemption
-  (phase 33's simulation).
+- A delegation passed on by the agent and the DelegationManager's pause
+  (simulated in phase 33, not in this story); two transfers inside one
+  redemption (phase 33's simulation). The race between an ending and a
+  payment is the second story's (slice p34-7a), which has not been sent
+  yet.
 - An audit of the deployed code; the CTO's pass p34-4 lists what an auditor
   would look at again, including the change to the manager's own
   signature check.
 - Main networks.
+
+## The second story (slice p34-7a)
+
+The first story kept the signed mandate in its run folder from start to
+finish. Two things it could not show were left for this slice: whether
+the owner can end a mandate from a wallet restored from its recovery
+phrase, which holds the owner's key and the account index but no copy of
+the signed mandate; and what happens when the owner's ending and the
+agent's payment race each other.
+
+### Recovering a mandate from the chain
+
+    node scripts/prototypes/agent-mandate/recover-mandate.mjs --account 0x... [--from-block N]
+         [--node-a URL] [--node-b URL] [--page N] [--max-requests N]
+
+It is keyless: it holds no key, signs nothing and sends nothing, makes only
+reading calls (`eth_getLogs` was added to the transport's allow-list for
+it) to the same two public Ethereum Sepolia nodes as the dry run, and
+refuses any other chain.
+
+The DelegationManager publishes the whole delegation, signature included,
+in three events: `RedeemedDelegation(address indexed rootDelegator,
+address indexed redeemer, Delegation)` for each delegation of a successful
+redemption, and `DisabledDelegation` and `EnabledDelegation` (each with the
+delegation hash, the delegator and the delegate indexed, and the
+delegation) for the delegator's disable and enable. These shapes come from
+the reading of `src/interfaces/IDelegationManager.sol` in phase 33 and
+slice p34-16a; the source was not read again for this slice. They were
+confirmed instead against the chain: the six logs of run 2 match the
+topics computed from these signatures, each decodes exactly, and the
+DelegationManager's `getDelegationHash` gives the hash computed here on
+both nodes.
+
+What it does:
+
+- Asks both nodes for the logs whose root delegator (for a redemption) or
+  delegator (for a disable or an enable) is the account.
+- Decodes each with a decoder of its own (every offset and length checked
+  against the data, every address word checked for stray high bits, at
+  most 64 caveats) and encodes the result again with the library's
+  encoder; a decoding that does not give back exactly the same bytes is
+  refused, and the log is named as not used.
+- For each distinct delegation: its hash, computed here and confirmed by
+  `getDelegationHash` on both nodes; the delegate, the authority, the salt
+  and the signature's form (its bytes are never printed); its terms, read
+  against the four enforcers of the prototype; everything it does not
+  recognise, said plainly (an unknown enforcer, terms of a wrong length,
+  another token, a calldata rule that is not the payee form, a zero end
+  time, a missing limit, two caveats of one enforcer, a delegation passed
+  on, the "any delegate" address); its history, with blocks, log indexes
+  and transactions; and its present state on both nodes (disabled or not,
+  spent in all, the period's state, the amount available in the present
+  period).
+- The account's present state on both nodes: the executor installed or
+  not, its owner, its test USDC and test ETH, and whether the
+  DelegationManager is paused.
+- The two nodes' logs are compared by block hash, transaction hash, log
+  index and content. Any difference in a log, a hash or a read is said
+  ("THE NODES DIFFER") and the exit code is 1.
+
+**What it cannot show.** Every recovery prints this sentence: a mandate
+that was signed and never redeemed, disabled or enabled leaves no trace on
+the chain, so "nothing found" never means "no mandate exists". For such a
+mandate the only ending is to uninstall the executor, and never to install
+it again: installing it again makes every earlier signature live again.
+
+**The scan.** `eth_getLogs` is asked in pages of 2,000 blocks. A refused
+range is halved until the node accepts it. A refusal that says the node
+does not hold that history is asked again up to six times and then stops
+the scan; at most 400 requests are made to one node; a log outside the
+blocks asked for, or one the filter does not match, stops the scan
+because that node's answers are not trusted. The scan is reported
+complete only when both nodes answered every page from the first block to
+the last, and the first block is shown to be the account's deployment: it
+is found by a search on `eth_getCode` (backwards in doubling steps, then by
+halving) and confirmed on both nodes (no code in the block before, code in
+the block itself). A node that no longer serves the account's code at old
+blocks is named, and then `--from-block` is required; a `--from-block` is
+checked the same way (no code in the block before it). Exit codes: 0 the
+scan is complete and the nodes agree; 1 refused, or the nodes differ; 2
+stopped by an error; 3 the nodes agree on what they answered but the scan
+is not complete, or the scan could not start.
+
+`available in the present period` is the period enforcer's own
+`getAvailableAmount`, which does not know the end time: after the end it
+still shows an amount, which the TimestampEnforcer would refuse. The line
+after it says whether the end has passed.
+
+**What the two public nodes did on 2026-12-26.** Node A
+(`ethereum-sepolia-rpc.publicnode.com`) refused logs and state older than
+about 10,000 blocks ("pruned history unavailable"), and answered
+`eth_getCode` 129 to 331 blocks back sometimes with the code and sometimes
+with "state not available: historical state ...": it is a pool of servers,
+some of which keep the state of only about the last 128 blocks. Hence the
+repeated asking. Node B (`eth-sepolia-testnet.api.pocket.network`) served
+old state, and its largest accepted log range varied between requests
+("server limit 5000", "max 10001 blocks"). Two runs also met a node that
+failed one read among many; reads are asked again twice, and a failure is
+never taken as an answer. **The consequence:** about 10,000 blocks (about
+a day and a half) after a mandate's last event, node A can no longer read
+its logs, and a recovery with the default nodes is then incomplete (exit
+3). A restored wallet that must find a mandate weeks later needs a node
+that keeps the whole history of logs.
+
+**Run 2.** `recover-run2-output.txt` is the recovery of the second live
+run's account `0x4E6251A547bac3CC3f7183998e00fAAcC61AdBA7`, read on
+2026-12-26 at block 12418762 (exit 0): scanned from block 12418422, found
+by the search and confirmed on both nodes; exactly one delegation, its
+hash confirmed by `getDelegationHash` on both nodes; delegate
+`0x0bE9150C1e3BfDB2094907c1fAE2C48f8D85d6b3`, root authority, salt 1, an
+86-byte signature in the account's ERC-1271 form; 0.5 test USDC per 900 s,
+0.8 in all, only to the mock company, ending at 1798316652 (passed);
+nothing unrecognised; redeemed four times (blocks 12418428, 12418430,
+12418432, 12418502), disabled once (12418516), enabled once (12418518);
+not disabled now, 0.7 spent; the executor not installed, the owner
+`0x815a818355b8E6395Fe141eFbb363b2241a27D8a`, no test USDC or test ETH in
+the account. Asked with `--from-block 12400000` the same day, node A no
+longer held those blocks' logs and the scan was incomplete (exit 3).
+
+### The steps (story-restore.mjs)
+
+| Step | Folder | Who | What | Expected |
+|---|---|---|---|---|
+| deploy, fund-usdc | first | owner | a new mandate account; 0.40 test USDC into it | ok |
+| sign | first | owner | the first mandate (salt 1); nothing is sent | signed |
+| install | first | owner | the DelegationManager as an executor | ok |
+| pay-1 (0.10) | first | agent | the mandate is now in the logs | ok |
+| race-1 | first | owner and agent | the disable and a payment of 0.05, both signed first, handed over together | one of the two acceptable outcomes below |
+| enable-1 | first | owner | the mandate enabled again | ok |
+| race-2 | first | owner and agent | the race again, with the tips the other way round | one of the two acceptable outcomes |
+| enable-2 | first | owner | the mandate is live when the folder is set aside | ok |
+| set-aside | first | nobody | the folder is set aside; nothing is sent | recorded |
+| recover-1 | fresh | keyless | recovery from the logs on both nodes | exactly one delegation, live, nothing unrecognised, every disable undone, the executor installed |
+| end-disable | fresh | owner | `disableDelegation` of the recovered delegation, named by `--delegation-hash`, through the account's `execute` | ok |
+| refuse-disabled (0.10) | first | agent | a payment that fits every limit; waits for end-disable | refused: `CannotUseADisabledDelegation()` |
+| sign-second | first | owner | a SECOND mandate (salt 2, the same terms), never redeemed; nothing is sent | signed |
+| recover-2 | fresh | keyless | recovery again; waits for sign-second | only the delegation end-disable ended, disabled; the second mandate is not found |
+| end-uninstall | fresh | owner | the executor uninstalled | ok |
+| refuse-second (0.10) | first | agent | the second mandate, never disabled, presented; waits for end-uninstall | refused: `InvalidExecutor()` |
+| withdraw | fresh | owner | what is left back to the owner | ok |
+
+**The numbers** (`NUMBERS` in `story-restore.mjs`): 0.30 test USDC per
+900 s, 0.40 in all, only to the mock company, an end 2,700 s after each
+signing, salts 1 and 2, no test ETH in the account. The brief proposed
+0.20 per period and 0.30 in all, which the races do not fit: pay-1 (0.10)
+and two race payments (0.05 each) spend up to 0.20, and refuse-disabled's
+0.10 must still fit every limit the mandate names, so that it is refused
+for the disable alone; 0.20 + 0.10 = 0.30 fits a period of 0.30 and a
+total of 0.40. The owner funds 0.40; 0.10 to 0.20 goes to the mock
+company, by the races' outcomes, and 0.20 to 0.30 comes back in
+`withdraw`.
+
+**The two folders.** The first folder (`--story restore --step init`)
+stands for two things: the owner's records until `set-aside`, and the
+agent's own copy of its mandates, which the agent keeps throughout (an
+agent's copy is not the owner's to lose). After `set-aside` only the
+agent's steps and the second signing run from it. The fresh folder is made
+by `--restore --step init` from the owner's key file and `--account-index`
+alone: it gets the account's address from them, requires the account to
+exist on the chain with the owner as its owner, and never reads the first
+folder. Each folder keeps its own `state.json`, its own order and its own
+resumption, exactly as in the first story: a transaction is written to the
+folder before it is handed over, and running the same step again with
+`--live` looks for it and hands the same bytes over again. A recover step
+is recorded only when the recovery is complete and the two nodes agree on
+it (otherwise nothing is recorded and the step is run again); a complete
+and agreeing recovery that is not what the step expects halts the folder.
+`end-disable` recovers the delegation from the logs again every time it is
+run, and refuses unless `--delegation-hash` names exactly one delegation
+found on both nodes, confirmed by the DelegationManager on both, whose
+delegator is the account and which is not disabled; once it is signed, the
+recovered delegation is kept in the fresh folder as the one it ended (it is
+public in the logs anyway, signature included). Where a step of one folder
+must wait for a step of the other (`waitsFor`), the chain holds the order:
+`refuse-disabled` simulates as a successful payment until `end-disable` is
+included, and is therefore not sent; the program says which step it waits
+for.
+
+### The race
+
+A race step reads both key files. It simulates on both nodes, on the same
+block: the ending alone, the payment alone, the payment after the ending
+in one block (which must be refused with `CannotUseADisabledDelegation()`),
+and the ending after the payment in one block (which must succeed); a
+transaction placed first that does not end as expected stops it too. Each
+transaction's gas limit is tested in every way it may stand, and the four
+simulations are run again with the final limits. Then both transactions
+are signed, **both are written to the run folder before either is handed
+over**, and both are handed to node A together. The program waits for both
+receipts, reads them on both nodes (comparing the transaction index too),
+names the order (an earlier block, or the same block and a lower
+transaction index) and replays each transaction on the state before its
+block, with the other one first when it stood first in the same block.
+
+Only two outcomes are accepted: the payment first, and then both succeed,
+0.05 test USDC more reaches the payee (its receipt holds the transfer) and
+the ending's receipt holds its `DisabledDelegation`; or the ending first,
+and then the payment is refused with `CannotUseADisabledDelegation()`.
+Anything else halts the run. A payment that succeeds after the ending in
+chain order would be a real finding, and the program says so in those
+words.
+
+`--owner-tip WEI` and `--agent-tip WEI` set each transaction's priority fee,
+from 1 wei to a ceiling of 2 gwei. A block builder that orders by the fee
+it is paid needs two different tips, not large ones; 2 gwei is twenty
+times the program's usual tip of 0.1 gwei, and at the base fee of
+2026-12-26 (well under 0.001 gwei) one race transaction costs at most
+about 0.0007 test ETH at the ceiling. The maximum fee is twice the base
+fee plus the tip, and the usual ceiling of 50 gwei applies. Suggested:
+`race-1` with `--owner-tip 1000000000 --agent-tip 100000000` (the ending's
+tip higher) and `race-2` the other way round.
+
+**What a race on a public test network can show, and what it cannot.** It
+can show, for each race, the order the block builder chose and that the
+chain's outcome matched that order, on both nodes. It cannot choose the
+order: Ethereum Sepolia's builders need not order by tip, may put the two
+transactions in different blocks, or may give the same order both times,
+so a pass may show only one of the two orders on the chain (the other is
+then shown only by the dry run's simulation). Two samples are not a proof
+that every order is handled; the reason a payment after the ending fails
+is that the DelegationManager checks `disabledDelegations` in the same
+sequential execution, which the dry run and the reading show and the race
+only samples. And it says nothing about a main network, where an agent
+that watches the public mempool can see the owner's disable and pay first
+with a higher tip, or about private order flow. What it does show for a
+mandate feature: an ending is not instantaneous, and whatever the agent
+gets included before it is paid, within the mandate's limits; the limits,
+not the ending, bound that loss.
+
+### The keyless dry run of the second story
+
+    node scripts/prototypes/agent-mandate/dry-run-restore.mjs [--node-a URL] [--node-b URL]
+
+Like the first dry run it holds no funded key (the owner and the agent are
+made in memory from fixed labels, with "dry run" in each) and sets the
+owner's test USDC by a state override. It places the whole story into
+simulated blocks on top of the latest block, twice: race-1 with the
+payment first and race-2 with the ending first, then the other way round.
+Each race's two transactions share one block in the order named. It
+simulates every step on both nodes, compares every call and every log,
+checks each race's verdict with the same function the live program uses,
+runs each recovery on the simulated logs (with the delegation hash
+confirmed by `getDelegationHash` on both nodes), checks that the second
+mandate is never found, that the delegation `recover-1` finds is the first
+mandate byte for byte (so `end-disable` sends the call simulated), and
+that the test USDC left before `withdraw` is what the races' outcomes
+leave.
+
+`dry-run-restore-output.txt` is its output from 2026-12-26, on top of block
+12418816 (its 32-byte hashes shortened in the file): every outcome as the
+story expects in both orders of each race, and the two nodes agreeing on
+every call and log.
+
+### The plan
+
+    node scripts/prototypes/agent-mandate/live-run.mjs --story restore [--owner-key OWNER_FILE --agent-address AGENT] [--account-index N]
+
+simulates the whole second story from the real state on both nodes, in
+both orders of the races, with the gas limits found by the same rule as
+the first story's plan, and prints what each address needs, the larger of
+the two orders, with each race's two transactions counted at the tip
+ceiling. Recover steps read logs and are shown by the dry run, not here.
+With stand-in keys on 2026-12-26 (base fee 320 wei) it recommended about
+0.0024 test ETH for the owner and 0.0029 for the agent, and 0.40 test USDC
+for the owner. A run folder of the second story is not planned with
+`--run-dir`: every step of a run under way simulates itself on both nodes
+before it is sent.
+
+### A live pass of the second story, in order
+
+All on Ethereum Sepolia with test coins only; `OWNER_FILE` and `AGENT_FILE`
+are the throwaway key files, `MAIN` and `FRESH` two new run folders outside
+the repository (or git-ignored), and `N` an account index whose account
+has no code yet.
+
+1. Plan: `live-run.mjs --story restore --owner-key OWNER_FILE --agent-address AGENT --account-index N`.
+   Fund the owner with 0.40 test USDC and both with the test ETH it
+   recommends.
+2. `--run-dir MAIN --owner-key OWNER_FILE --agent-address AGENT --story restore --account-index N --step init --live`
+3. Owner: `--run-dir MAIN --owner-key OWNER_FILE --step deploy --live`, then `fund-usdc`.
+4. Owner: `sign`. **The clock starts**: every step up to and including
+   `refuse-disabled` must run before the end, 45 minutes later, with at
+   least 120 s left each.
+5. Owner: `install`. Agent: `--run-dir MAIN --agent-key AGENT_FILE --step pay-1 --live`.
+6. `--run-dir MAIN --owner-key OWNER_FILE --agent-key AGENT_FILE --step race-1 --owner-tip 1000000000 --agent-tip 100000000 --live`
+7. Owner: `enable-1`.
+8. `--run-dir MAIN --owner-key OWNER_FILE --agent-key AGENT_FILE --step race-2 --owner-tip 100000000 --agent-tip 1000000000 --live`
+9. Owner: `enable-2`. Then `--run-dir MAIN --step set-aside --live` (no key).
+10. `--run-dir FRESH --owner-key OWNER_FILE --account-index N --restore --step init --live`
+11. `--run-dir FRESH --step recover-1 --live` (no key; prints the hash).
+12. `--run-dir FRESH --owner-key OWNER_FILE --step end-disable --delegation-hash 0x... --live`
+13. Agent: `--run-dir MAIN --agent-key AGENT_FILE --step refuse-disabled --live`
+14. Owner: `--run-dir MAIN --owner-key OWNER_FILE --step sign-second --live` (sends nothing; the second mandate's 45 minutes start).
+15. `--run-dir FRESH --step recover-2 --live` (no key).
+16. `--run-dir FRESH --owner-key OWNER_FILE --step end-uninstall --live`
+17. Agent: `--run-dir MAIN --agent-key AGENT_FILE --step refuse-second --live` (before the second mandate's end).
+18. `--run-dir FRESH --owner-key OWNER_FILE --step withdraw --live`
+19. `--run-dir MAIN --report` and `--run-dir FRESH --report`.
+
+Every step can be run first without `--live`, which simulates it and sends
+nothing. If a step reports the outcome unknown (exit 3), run the same step
+again with `--live`.
+
+### What the second story does not show
+
+- Anything sent: it has run as a keyless dry run on two nodes and against
+  stand-in nodes only.
+- A recovery that does not rely on public nodes' history (see "What the
+  two public nodes did").
+- That the block builder honours the tips, or both orders of the race on
+  the chain (see "The race").
+- A mandate signed and never redeemed found by any means: it cannot be;
+  the story shows only that recovery does not find it and that the
+  uninstall ends it.
+- Delegations passed on by the agent (the recovery flags a delegation with
+  another authority or another delegator, and goes no further), a main
+  network, or a wallet that derives the mandate account from a recovery
+  phrase.
 
 ## A second slice: Scout buys from the mock shop under the mandate
 
@@ -499,3 +834,29 @@ the digests to the dry run's recorded values, recomputes the EIP-712 and
 Kernel digests by hand, checks the signature's form, runs the live program
 through its steps and refusals against stand-in nodes, and checks that no
 key or key file's content reaches any output or the run folder.
+
+Since slice p34-7a it also checks the recovery (the event topics, pinned to
+the logs of run 2; the decoder and its refusals; what it says about a
+delegation's terms; the scan's pages, refusals of a range, refusals for
+history and its bound on requests; the deployment search; two nodes that
+differ in their logs, block hashes, hashes or reads; an incomplete scan; a
+hash the DelegationManager does not confirm) and the second story in the
+live program (the fresh folder, the recovery steps, the ending named by
+`--delegation-hash`, the race's four simulations, its two acceptable
+outcomes, every unacceptable one halting, both signed transactions in the
+run folder before either is handed over, and nothing sent without
+`--live`). Forty mutations of the slice's own code were each caught by it,
+six of them only after checks were added for them. On review the main
+session tried forty-nine more, on other lines. Thirteen got through at
+first: the race's gas limits and fees, the agent's balance before a race,
+an ending of a delegation that another address passed on, a recovery that
+could not scan, logs that only one node answered, a `--from-block` whose
+block before could not be read, one node given twice, what `recover-2`
+compares with, and the second mandate's salt. The steps after the ending
+(`sign-second`, `refuse-second`, `end-uninstall` and `withdraw` from the
+fresh folder) had no check against stand-in nodes at all. Twenty checks
+were added, and forty-eight of the forty-nine are caught since. The one
+that is not removes a guard that cannot be reached: `end-disable` refuses
+a hash that the DelegationManager does not confirm on both nodes, but
+such a hash already counts as a difference between the nodes, which stops
+the step one line earlier.

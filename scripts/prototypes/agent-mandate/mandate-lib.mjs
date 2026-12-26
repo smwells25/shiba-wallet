@@ -438,6 +438,17 @@ function delegationAbi(d) {
   };
 }
 
+/**
+ * abi.encode(Delegation) of one delegation, signature and caveat args included: the
+ * unindexed data of the DelegationManager's RedeemedDelegation, DisabledDelegation and
+ * EnabledDelegation events (slice p34-7a). recover-mandate.mjs decodes that data with a
+ * decoder of its own and encodes the result again with this function, so that a
+ * decoding that is not exact is noticed.
+ */
+export function encodeDelegation(d) {
+  return hex(encodeSequence([delegationAbi(d)]));
+}
+
 /** A permission context: abi.encode(Delegation[]) from leaf to root ([MM] DelegationManager.sol line 142). */
 export function permissionContext(chain) {
   return hex(encodeSequence([{ kind: 'array', items: chain.map(delegationAbi) }]));
@@ -736,6 +747,8 @@ export const READ_METHODS = Object.freeze([
   'eth_getTransactionReceipt',
   'eth_getTransactionByHash',
   'eth_maxPriorityFeePerGas',
+  // Slice p34-7a: the logs of the DelegationManager, read by recover-mandate.mjs.
+  'eth_getLogs',
 ]);
 export const SEND_METHOD = 'eth_sendRawTransaction';
 
