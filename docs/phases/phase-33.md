@@ -2793,3 +2793,48 @@ the repository carries.
 
 CI completed with success for 3cf51e4. This record is local until the
 next push.
+
+### p33-25e (2026-12-26 UTC): on the emulator, a released approving button is spoken with its title alone (slice p33-25d seen; no code)
+
+Expo Go on the Android emulator, the app as of 7e36fab (Metro now from
+the scratchpad worktree wt-app43), TalkBack on, one run of Scout on
+Path 1. NO SIGNATURE WAS MADE and no payment approved: the connection
+was approved and the purchase card rejected. Evidence, masked, in the
+git-ignored .local/p33/p33-25e/.
+
+**What was heard.** On the connection sheet: held back, "Approve
+connection. Scroll to the end of this request to approve it.. Button.
+disabled"; then the announcement "Approve connection is available
+now."; released, "Approve connection. Button". On the purchase card:
+held back, "Sign. Scroll to the end of this request to approve it..
+Button. disabled"; "Sign is available now."; released, "Sign. Button".
+A dump of the screen after each release shows the button with the
+description "Approve connection" and "Sign", enabled. The rest was as
+in p33-25c.
+
+**Not checked.** A second hold after a release (the label getting its
+reason back and losing it again): no wallet trial makes a warning
+appear after the card has opened, and the payment trials need a signed
+approval, which this pass did not allow. The connection sheet's own
+opening announcement was not heard this time, because TalkBack was
+turned on only after the sheet was open (the new rule that nothing is
+captured while the pairing field could hold a link; that rule was kept:
+the check ran on the device and printed counts only).
+
+**Slips and oddities.** TalkBack's reading control was found changed
+from Characters to Actions during the pass, cause not found; the agent
+set it back. One unlock took two tries; one scripted tap on Reject was
+refused and Reject was done through TalkBack.
+
+**Checked by the CTO afterwards.** On a public node at block 12415118
+the smart account holds 17.134806 test USDC and its EntryPoint nonce
+for key 0 is 69, as before. No accessibility service enabled, touch
+exploration off, the Google keyboard, Expo Go in front. Metro on 8081
+is served from wt-app43 at 7e36fab (process ids 42946 and 42992); the
+Metro of wt-app42 is gone and that worktree was removed. The kept
+files hold no pairing link and no uuid-shaped string; the speech files
+and the dump hold the lines quoted above.
+
+**State left.** Expo Go in front on the real wallet's Home, Account 1,
+Ethereum Sepolia, English, TalkBack off, no WalletConnect connection
+listed.

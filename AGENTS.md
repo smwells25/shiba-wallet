@@ -389,10 +389,11 @@ one from wt-app40 at 8f8418c, and pass p33-26a one from wt-app41 at
 d1b56c0 (process ids 96671 and 96698; the app served has p33-26; the
 language setting is "System", English in use, as that pass found
 it; pass p33-25a left that Metro and one WalletConnect connection to
-Scout listed on the phone), and pass p33-25c one from wt-app42 at
-bef115d (process ids 56746 and 56789; the app served has p33-25b,
-NOT p33-25d; NO WalletConnect CONNECTION IS LISTED: the leftover one
-went after a force-stop and start of Expo Go; TalkBack off and every
+Scout listed on the phone), pass p33-25c one from wt-app42 at
+bef115d, and pass p33-25e one from wt-app43 at 7e36fab (process ids
+42946 and 42992; the app served has p33-25d and p33-15d; NO
+WalletConnect CONNECTION IS LISTED: the leftover one went after a
+force-stop and start of Expo Go in p33-25c; TalkBack off and every
 accessibility setting as found); the older Metro worktrees were
 removed. The development build of p32-4a and its throwaway wallet were found
 gone on 2026-12-26 (p33-22a; inferred, not confirmed: the quick boot
@@ -866,7 +867,8 @@ Done so far (full entries in docs/phases/phase-33.md):
   (with p33-25d). Stand-ins only; NOT SEEN ON A DEVICE.
 - p33-25d (c9bab39): a released approving button is spoken with its
   title alone (React Native on Android keeps the old description when
-  a label is taken away; read in its source). NOT SEEN ON A DEVICE.
+  a label is taken away; read in its source). SEEN WITH TALKBACK in
+  p33-25e ("Sign. Button"; no signature); a second hold not reached.
 - p33-21c (3c99d48): A KEYLESS PROBE HANDED TWO PUBLIC NODES A
   TRANSACTION THEY HAD ALREADY INCLUDED: both answered "nonce too low"
   and THE APP'S RULE TOOK IT AS SENT, rightly. One case only; "already
