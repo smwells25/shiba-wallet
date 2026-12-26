@@ -1766,25 +1766,40 @@ export function broadcastOutcomeUnknownFor(quote: object): boolean {
  * Before phase 23 item 8 the record was written by a sent listener after the
  * node accepted; one record per hash either way (the registry is keyed by
  * chain and hash).
+ *
+ * `record` null (slice p33-21a, 2026-12-25): a path that keeps NO pending
+ * record, through broadcastUnlisted below (the EIP-7702 set-code transaction
+ * and the guardian approveWithSig transaction). Every rule above applies
+ * unchanged except that step 2 writes nothing: the outcome is reported with
+ * `recorded` false (the sentences for a transaction that is not listed), a
+ * refusal has no record to remove, and the second-attempt refusal says that
+ * no list holds the transaction (BroadcastAlreadyHandedOverError with
+ * `listed` false). `chain` names the network in an outcome-unknown error
+ * when there is no record to take it from. For every caller that passes a
+ * `record` function, `chain` is not given and the behaviour is exactly what
+ * it was before that slice.
  */
 async function broadcastRecorded(args: {
   node: NodeClient;
   rawHex: string;
   txHash: string;
   quote: object;
-  record: () => PendingTxRecord;
+  record: (() => PendingTxRecord) | null;
   store: PendingStore | undefined;
   spend: BroadcastSpend | null;
+  chain?: string;
 }): Promise<string> {
   const hash = args.txHash.toLowerCase();
   if (outcomeUnknownQuotes.has(args.quote) || outcomeUnknownHashes.has(hash)) {
-    throw new BroadcastAlreadyHandedOverError(hash);
+    throw args.record ? new BroadcastAlreadyHandedOverError(hash) : new BroadcastAlreadyHandedOverError(hash, { listed: false });
   }
   let record: PendingTxRecord | null = null;
-  try {
-    record = args.record();
-  } catch {
-    record = null;
+  if (args.record) {
+    try {
+      record = args.record();
+    } catch {
+      record = null;
+    }
   }
   const state = record ? await recordPendingTransactionBeforeBroadcast(record, args.store) : 'failed';
   const spendStates = await countSpendBeforeBroadcast(args.spend, hash);
@@ -1799,7 +1814,7 @@ async function broadcastRecorded(args: {
       throw new BroadcastOutcomeUnknownError({
         kind: 'tx',
         hash,
-        chain: record?.chain ?? '',
+        chain: record?.chain ?? args.chain ?? '',
         recorded: state !== 'failed',
         technical: error instanceof Error ? error.message : String(error),
         reason: broadcastOutcomeReasonOf(error) ?? 'timeout',
@@ -1819,7 +1834,7 @@ async function broadcastRecorded(args: {
       throw new BroadcastOutcomeUnknownError({
         kind: 'tx',
         hash,
-        chain: record?.chain ?? '',
+        chain: record?.chain ?? args.chain ?? '',
         recorded: state !== 'failed',
         technical: evidence.technical,
         reason: 'nonce-used',
@@ -1833,6 +1848,59 @@ async function broadcastRecorded(args: {
   }
   await spendAccepted(args.spend, hash, typeof txid === 'string' ? txid : hash, spendStates);
   return txid;
+}
+
+/**
+ * The broadcast of a regular transaction that is NOT listed under "Pending on
+ * this phone" (slice p33-21a, 2026-12-25): the EIP-7702 set-code transaction
+ * (delegation.ts sendSetCodeTx) and the guardian approveWithSig transaction
+ * (recovery.ts sendApproveWithSig). Until that slice both called
+ * eth_sendRawTransaction directly, so a time-out or an error answer was shown
+ * as an ordinary failure even when the node held the transaction. They now go
+ * through broadcastRecorded with no record and no spend, and so get exactly
+ * the rules every other regular transaction gets (the comment above
+ * broadcastRecorded): no usable answer is an unknown outcome, never "not
+ * sent"; an error answer is "not sent" only without evidence that the node
+ * holds the transaction; and a quote or signed transaction whose outcome is
+ * unknown or open is never handed over a second time.
+ *
+ * Why no pending record: that card offers Speed up and Cancel, and the
+ * replacement code (prepareEvmReplacement, sendEvmReplacement) builds only
+ * ordinary EIP-1559 transactions. It cannot rebuild a set-code transaction
+ * with its authorization tuple, and a cancelled approveWithSig has no meaning
+ * the card could explain. So an unknown outcome takes the sentences for a
+ * transaction that is not listed, which point at a block explorer.
+ *
+ * Why no spend: the app's spending limits have never counted either
+ * transaction (neither went through broadcastRecorded or a sent listener with
+ * a quote, and no screen checks a limit before them). Both move no value; the
+ * only outflow is the network fee, which a limit counts only when "count
+ * network fees" is on for the network's own coin. That behaviour is kept.
+ *
+ * Returns the node's hash on an ordinary acceptance and the device-computed
+ * hash when the acceptance rests on evidence; throws BroadcastOutcomeUnknownError
+ * (`recorded` false, `chain` as given) for an unknown or open outcome,
+ * BroadcastAlreadyHandedOverError (`listed` false) for a second attempt, and
+ * the node's own error, unchanged, for a refusal.
+ */
+export async function broadcastUnlisted(args: {
+  node: NodeClient;
+  rawHex: string;
+  txHash: string;
+  quote: object;
+  /** CAIP-2 chain id, for the outcome-unknown error. */
+  chain: string;
+}): Promise<string> {
+  return broadcastRecorded({
+    node: args.node,
+    rawHex: args.rawHex,
+    txHash: args.txHash,
+    quote: args.quote,
+    record: null,
+    store: undefined,
+    spend: null,
+    chain: args.chain,
+  });
 }
 
 /** The text of a node's error as the engine's transport throws it. */

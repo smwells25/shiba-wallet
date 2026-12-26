@@ -103,7 +103,7 @@ import {
   MULTISIG_CONFIG_BUNDLE_REFUSAL,
 } from './aa.ts';
 import { sanitizeDisplayName } from './names.ts';
-import { EVM_CHAIN_ID, notifySendAccepted, validateRecipient } from './send.ts';
+import { EVM_CHAIN_ID, broadcastUnlisted, notifySendAccepted, validateRecipient } from './send.ts';
 import type { KeyValueStore } from './tokens.ts';
 import {
   IMPORTED_KEY_PATH,
@@ -2340,7 +2340,22 @@ export async function sendApproveWithSig(
     },
     signer,
   );
-  const txid = await client.sendRawTransaction(signed.rawHex);
+  // Slice p33-21a: the broadcast follows the rules every other regular
+  // transaction follows (send.ts broadcastUnlisted): no usable answer is an
+  // unknown outcome, never "not sent"; an error answer counts as accepted when
+  // the node shows that it holds the transaction (the device-computed hash is
+  // then returned); and this quote, or the same signed transaction, is never
+  // handed over a second time after an unknown or open outcome. The
+  // transaction is NOT listed under "Pending on this phone": that card offers
+  // Speed up and Cancel, and a cancelled approveWithSig has no meaning the
+  // card could explain.
+  const txid = await broadcastUnlisted({
+    node: client,
+    rawHex: signed.rawHex,
+    txHash: signed.txHash,
+    quote,
+    chain: eip155Caip2(quote.chainId),
+  });
   notifySendAccepted();
   return txid;
 }

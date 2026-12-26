@@ -4067,4 +4067,7 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   // ---- BEGIN phase 33, slice p33-13: the USDC-fee worst-case hint when the bound is less than one base unit of the token (wallet/token-gas.ts erc7677WorstCaseHint, erc7677ApprovalForBound)
   'tokenGas.erc7677.belowOneUnit': 'Con este precio del gas, ese peor caso es menor que la unidad más pequeña de {symbol}, así que el máximo mostrado y aprobado es una unidad mínima, {min} {symbol}, y esa es la cifra con la que se comparan las condiciones finales.',
   // ---- END phase 33, slice p33-13 ----
+  // ---- BEGIN phase 33, slice p33-21a: the second-attempt refusal for a transaction that no list on this phone holds (wallet/broadcast-outcome.ts describeBroadcastOutcome, wallet/send.ts broadcastUnlisted)
+  'broadcast.handedOverUnlisted': 'Esta transacción ya se entregó una vez al punto de conexión de red y todavía no se sabe si se aceptó, así que esta billetera no la entregó una segunda vez. Busca la transacción en un explorador de bloques antes de volver a enviar nada.',
+  // ---- END phase 33, slice p33-21a ----
 };

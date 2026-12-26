@@ -24,6 +24,7 @@ import { usePrefs } from '../wallet/PrefsContext';
 import { requireLocalAuth } from '../wallet/biometric';
 import { formatUnits } from '../wallet/balances';
 import { EVM_CHAIN_ID, describeSendError } from '../wallet/send';
+import { isBroadcastOutcomeUnknown } from '../wallet/broadcast-outcome';
 import {
   GUARDIAN_SUBMITS_NOTE,
   NEW_WALLET_PAYS_NOTE,
@@ -365,6 +366,17 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
     } catch (e) {
       const { title, detail } = describeSendError(e, symbol, symbol);
       Alert.alert(title, detail);
+      if (isBroadcastOutcomeUnknown(e)) {
+        // Slice p33-21a, as on the Send screen: whether the approvals were
+        // sent is unknown, so this quote is never handed over again
+        // (send.ts broadcastUnlisted) and the confirm, whose button would
+        // offer the same figures, is left. The stage is read again from the
+        // chain, which shows the approvals once they are included.
+        setApproveQuote(null);
+        setPhase('progress');
+        refreshStage();
+        return;
+      }
       setPhase('approve-confirm');
     }
   };

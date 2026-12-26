@@ -697,6 +697,227 @@ console.log('check-7702: "Revoke upgrade" — zero-address tuple');
 }
 
 // ---------------------------------------------------------------------------
+console.log('check-7702: the set-code broadcast follows the regular transaction\'s outcome rules (slice p33-21a)');
+// ---------------------------------------------------------------------------
+// sendSetCodeTx broadcasts through send.ts broadcastUnlisted (broadcastRecorded with no pending record and no spend):
+// no usable answer (a time-out, an HTTP 5xx, a dropped connection) is an unknown outcome, never "not sent"; an error
+// answer is "not sent" only when nothing shows that the node holds the transaction ("already known" = accepted with no
+// further request; otherwise one eth_getTransactionByHash for the device-computed hash: found = accepted, null = a
+// refusal with the original error, a failed lookup after "nonce too low" = an open outcome); after an unknown or open
+// outcome the same quote, or the same signed transaction, is refused before it is broadcast again. The engine's real
+// httpTransport over a fake fetch in front of the fake 7702 node; stand-ins only.
+{
+  const { httpTransport, BROADCAST_TIMEOUT_MS } = await import('@shiba-wallet/chains-evm');
+  const send = await import('../src/wallet/send.ts');
+  const outcome = await import('../src/wallet/broadcast-outcome.ts');
+  const spending = await import('../src/wallet/spending-policy.ts');
+  const { PENDING_TX_KEY } = await import('../src/wallet/pending-transactions.ts');
+  const NOT_SENT = /not sent|nothing was sent|could not be sent|was not sent/i;
+  const SEP = 11155111n;
+  const rpcError = (message) => ({ error: { code: -32000, message } });
+  const found = (hash) => ({ result: { hash, blockNumber: null, nonce: '0x0' } });
+  // A fetch over a fake 7702 node. `onBroadcast(hash)` answers eth_sendRawTransaction: a JSON-RPC body ({ result } or
+  // { error }), 'silent' (never answers), 'drop' (the fetch rejects) or { status } (an HTTP error status).
+  // `onLookup(hash)` answers eth_getTransactionByHash. Every request is recorded by method.
+  function setCodeFetch(node, onBroadcast, onLookup) {
+    const seen = [];
+    const fetchFn = async (_url, init) => {
+      const { method, params, id } = JSON.parse(init.body);
+      seen.push({ method, params });
+      const answer = (body) => ({ ok: true, status: 200, json: async () => ({ jsonrpc: '2.0', id, ...body }) });
+      if (method === 'eth_sendRawTransaction') {
+        const r = onBroadcast(ethers.keccak256(params[0]).toLowerCase());
+        if (r === 'silent') return new Promise(() => undefined);
+        if (r === 'drop') throw new TypeError('fetch failed');
+        if (r && typeof r.status === 'number') return { ok: false, status: r.status, json: async () => ({}) };
+        return answer(r);
+      }
+      if (method === 'eth_getTransactionByHash') return answer(onLookup(params[0]));
+      try {
+        return answer({ result: await node(method, params) });
+      } catch (e) {
+        return answer({ error: { code: -32000, message: e.message } });
+      }
+    };
+    const methods = () => seen.map((x) => x.method);
+    const count = (m) => seen.filter((x) => x.method === m).length;
+    const broadcastHash = () => {
+      const b = seen.find((x) => x.method === 'eth_sendRawTransaction');
+      return b ? ethers.keccak256(b.params[0]).toLowerCase() : null;
+    };
+    return { fetchFn, seen, methods, count, broadcastHash };
+  }
+  const pendingStore = memoryStore();
+  send.setPendingRecordStore(pendingStore);
+  const spendStore = memoryStore();
+  const scope = { chain: SEPOLIA, owner: OWNER_0 };
+  await spending.saveSpendingPolicy(scope, { token: spending.NATIVE_TOKEN, symbol: 'test ETH', decimals: 18, cap: 10n ** 18n, windowSeconds: 86400, countFees: true }, [spending.NATIVE_TOKEN], { store: spendStore });
+  const uninstallSpending = spending.installSpendingRecorder(spendStore);
+  let accepted = 0;
+  const offAccepted = send.addSendAcceptedListener(() => (accepted += 1));
+  let invalidations = 0;
+  const offInvalidated = subscribeDelegation(() => (invalidations += 1));
+  // Each case: a fresh quote at its own nonce (so its own hash), the delegation status read into the session cache
+  // first, then sendSetCodeTx through `f`. `again` (optional) sends the same quote a second time through a fresh fetch.
+  let nextNonce = 40n;
+  const run = async (onBroadcast, onLookup, { action = 'upgrade', timeoutMs } = {}) => {
+    const nonce = nextNonce;
+    nextNonce += 1n;
+    const quoteNode = fake7702Node({ chainIdHex: '0xaa36a7', nonce, code: action === 'revoke' ? { [OWNER_0.toLowerCase()]: indicator(PINNED) } : {} });
+    const quote = await prepareSetCodeTx({ url: NODE_URL, from: OWNER_0, action, expectedChainId: SEP, transportFor: () => quoteNode });
+    invalidateAccountDelegation();
+    await readAccountDelegation(NODE_URL, OWNER_0, { chainId: SEP, transportFor: () => quoteNode });
+    const cachedBefore = cachedAccountDelegation(NODE_URL, OWNER_0, SEP) !== undefined;
+    const f = setCodeFetch(fake7702Node({ chainIdHex: '0xaa36a7', nonce }), onBroadcast, onLookup);
+    const transportFor = () => httpTransport(NODE_URL, f.fetchFn, timeoutMs !== undefined ? { broadcastTimeoutMs: timeoutMs } : {});
+    const acceptedBefore = accepted;
+    const invalidationsBefore = invalidations;
+    let result = null;
+    let error = null;
+    try {
+      result = await sendSetCodeTx(NODE_URL, owner, quote, EXPLORER, { transportFor });
+    } catch (e) {
+      error = e;
+    }
+    return {
+      quote, f, result, error, hash: f.broadcastHash(), transportFor,
+      cacheDropped: cachedBefore && cachedAccountDelegation(NODE_URL, OWNER_0, SEP) === undefined,
+      notified: accepted - acceptedBefore,
+      invalidated: invalidations - invalidationsBefore,
+    };
+  };
+  const sendAgain = async (quote) => {
+    const f = setCodeFetch(fake7702Node({ chainIdHex: '0xaa36a7', nonce: quote.nonce }), (h) => ({ result: h }), () => ({ result: null }));
+    const error = await sendSetCodeTx(NODE_URL, owner, quote, EXPLORER, { transportFor: () => httpTransport(NODE_URL, f.fetchFn) }).then(() => null, (e) => e);
+    return { f, error };
+  };
+  const refusedAgainUnsent = (again) =>
+    again.error?.name === 'BroadcastAlreadyHandedOverError' && again.error.listed === false &&
+    again.error.message === outcome.BROADCAST_ALREADY_HANDED_OVER_UNLISTED_SENTENCE &&
+    again.f.count('eth_sendRawTransaction') === 0 && again.f.count('eth_getTransactionByHash') === 0 &&
+    again.f.seen.length === 1 && again.f.seen[0].method === 'eth_chainId';
+
+  // 1. An ordinary acceptance: the node's hash, the cache dropped, Home told.
+  const a = await run((h) => ({ result: h }), () => { throw new Error('no lookup expected'); });
+  check('p33-21a: an ordinary acceptance returns the node\'s hash with its explorer link; no lookup',
+    a.error === null && a.result?.txid === a.hash && a.result.explorerUrl === EXPLORER + a.hash && a.f.count('eth_getTransactionByHash') === 0, String(a.error?.message));
+  check('…the delegation status cache was dropped (subscribers told) and Home was told once', a.cacheDropped && a.invalidated >= 1 && a.notified === 1);
+
+  // 2. "already known": accepted with no further request.
+  const b = await run(() => rpcError('already known'), () => { throw new Error('no lookup expected'); });
+  check('p33-21a: "already known" counts as accepted: the device-computed hash is returned (keccak256 of the signed bytes)',
+    b.error === null && b.result?.txid === b.hash && b.result.explorerUrl === EXPLORER + b.hash, String(b.error?.message));
+  check('…with no further request (the chain id, the broadcast, nothing after it)',
+    JSON.stringify(b.f.methods()) === JSON.stringify(['eth_chainId', 'eth_sendRawTransaction']));
+  check('…and the post-acceptance steps ran: cache dropped, Home told once', b.cacheDropped && b.notified === 1);
+
+  // 3. Another error, the transaction found by its hash: accepted.
+  const c = await run(() => rpcError('internal error'), (h) => found(h));
+  check('p33-21a: another error answer, then the transaction found by its hash: accepted under the device-computed hash',
+    c.error === null && c.result?.txid === c.hash, String(c.error?.message));
+  check('…exactly one lookup, of that hash, at the same node', c.f.count('eth_getTransactionByHash') === 1 && c.f.seen.find((x) => x.method === 'eth_getTransactionByHash').params[0] === c.hash);
+  check('…and the post-acceptance steps ran: cache dropped, Home told once', c.cacheDropped && c.notified === 1);
+
+  // 4. An error with a null lookup: a refusal with the original error, unchanged.
+  const d = await run(() => rpcError('transaction underpriced'), () => ({ result: null }));
+  check('p33-21a: an error answer, then null: a refusal with the node\'s error unchanged (its translation applies)',
+    d.error?.message === 'RPC error -32000: transaction underpriced (eth_sendRawTransaction)' && d.error.name === 'Error' &&
+      send.describeSendError(d.error, 'test ETH', 'test ETH').title === send.TX_UNDERPRICED_TITLE && d.f.count('eth_getTransactionByHash') === 1);
+  check('…no acceptance steps: the cache kept, Home not told (as before the slice)', !d.cacheDropped && d.notified === 0 && d.invalidated === 0);
+  const dAgain = await sendAgain(d.quote);
+  check('…and the refused quote stays usable: a second approval is broadcast and accepted', dAgain.error === null && dAgain.f.count('eth_sendRawTransaction') === 1, String(dAgain.error?.message));
+
+  // 5. "nonce too low" with a failed lookup: the open outcome.
+  const e5 = await run(() => rpcError('nonce too low: next nonce 45, tx nonce 44'), () => rpcError('header not found'));
+  check('p33-21a: "nonce too low", then the lookup failed: BroadcastOutcomeUnknownError (reason nonce-used), not listed, under the device hash and the chain',
+    e5.error?.name === 'BroadcastOutcomeUnknownError' && e5.error.reason === 'nonce-used' && e5.error.kind === 'tx' && e5.error.recorded === false &&
+      e5.error.hash === e5.hash && e5.error.chain === SEPOLIA, String(e5.error?.message));
+  check('…its message is the unlisted nonce-used sentence; the technical line keeps the node\'s answer and why the lookup failed',
+    e5.error?.message === outcome.BROADCAST_TX_NONCE_USED_UNLISTED_SENTENCE && /nonce too low/.test(e5.error.technical) && /header not found/.test(e5.error.technical));
+  check('…the cache was dropped (the truth may have changed); Home not told', e5.cacheDropped && e5.invalidated >= 1 && e5.notified === 0);
+  const d5 = send.describeSendError(e5.error, 'test ETH', 'test ETH');
+  check('…described with the nonce-used title and the unlisted sentence, the hash in the technical line, never "not sent"',
+    d5.title === outcome.BROADCAST_OUTCOME_NONCE_USED_TITLE && d5.detail.startsWith(outcome.BROADCAST_TX_NONCE_USED_UNLISTED_SENTENCE) &&
+      d5.detail.includes(e5.hash ?? '#') && !NOT_SENT.test(d5.title + d5.detail), d5.detail);
+  const e5again = await sendAgain(e5.quote);
+  check('…the same quote a second time is refused before it is broadcast (one request: the chain-id check before signing)', refusedAgainUnsent(e5again), JSON.stringify(e5again.f.methods()));
+
+  // 6. A time-out (the engine's bound, shortened for the check).
+  const g = await run(() => 'silent', () => { throw new Error('no lookup expected'); }, { timeoutMs: 30 });
+  check('p33-21a: no answer within the bound: BroadcastOutcomeUnknownError (reason timeout), not listed, never a lookup',
+    g.error?.name === 'BroadcastOutcomeUnknownError' && g.error.reason === 'timeout' && g.error.recorded === false && g.error.hash === g.hash &&
+      g.error.chain === SEPOLIA && g.f.count('eth_getTransactionByHash') === 0, String(g.error?.message));
+  check('…its message is the unlisted time-out sentence (it names the 60-second bound the app uses)',
+    g.error?.message === outcome.BROADCAST_TX_UNKNOWN_UNLISTED_SENTENCE && BROADCAST_TIMEOUT_MS === 60_000);
+  const dg = send.describeSendError(g.error, 'test ETH', 'test ETH');
+  check('…described as "No answer from the network in time." with the unlisted sentence, never "not sent"',
+    dg.title === outcome.BROADCAST_OUTCOME_UNKNOWN_TITLE && dg.detail.startsWith(outcome.BROADCAST_TX_UNKNOWN_UNLISTED_SENTENCE) && !NOT_SENT.test(dg.title + dg.detail));
+  check('…the cache was dropped; Home not told', g.cacheDropped && g.notified === 0);
+  check('…the same quote a second time is refused before it is broadcast', refusedAgainUnsent(await sendAgain(g.quote)));
+
+  // 7. An HTTP 5xx.
+  const h = await run(() => ({ status: 502 }), () => { throw new Error('no lookup expected'); });
+  check('p33-21a: HTTP 502: BroadcastOutcomeUnknownError (reason server-error), not listed, the open unlisted sentence',
+    h.error?.name === 'BroadcastOutcomeUnknownError' && h.error.reason === 'server-error' && h.error.recorded === false &&
+      h.error.message === outcome.BROADCAST_TX_OPEN_UNLISTED_SENTENCE && h.f.count('eth_getTransactionByHash') === 0, String(h.error?.message));
+  const dh = send.describeSendError(h.error, 'test ETH', 'test ETH');
+  check('…described as "No usable answer from the network.", never "not sent"', dh.title === outcome.BROADCAST_OUTCOME_OPEN_TITLE && dh.detail.startsWith(outcome.BROADCAST_TX_OPEN_UNLISTED_SENTENCE) && !NOT_SENT.test(dh.title + dh.detail));
+  check('…the cache was dropped; Home not told', h.cacheDropped && h.notified === 0);
+  check('…the same quote a second time is refused before it is broadcast', refusedAgainUnsent(await sendAgain(h.quote)));
+
+  // 8. A dropped connection.
+  const k = await run(() => 'drop', () => { throw new Error('no lookup expected'); });
+  check('p33-21a: a dropped connection: BroadcastOutcomeUnknownError (reason connection), not listed, the open unlisted sentence',
+    k.error?.name === 'BroadcastOutcomeUnknownError' && k.error.reason === 'connection' && k.error.recorded === false &&
+      k.error.message === outcome.BROADCAST_TX_OPEN_UNLISTED_SENTENCE && /fetch failed/.test(k.error.technical), String(k.error?.message));
+  check('…the cache was dropped; Home not told', k.cacheDropped && k.notified === 0);
+  const kAgain = await sendAgain(k.quote);
+  check('…the same quote a second time is refused before it is broadcast', refusedAgainUnsent(kAgain));
+  const dk = send.describeSendError(kAgain.error, 'test ETH', 'test ETH');
+  check('…that refusal is described under "Already handed to the network once." with the sentence that names no list on this phone',
+    dk.title === outcome.BROADCAST_ALREADY_HANDED_OVER_TITLE && dk.detail === outcome.BROADCAST_ALREADY_HANDED_OVER_UNLISTED_SENTENCE && !/Pending on this phone/.test(dk.detail));
+  // The identical transaction from a fresh quote object (same nonce, fees and tuple: the same signed bytes).
+  const twinNode = fake7702Node({ chainIdHex: '0xaa36a7', nonce: k.quote.nonce });
+  const twin = await prepareSetCodeTx({ url: NODE_URL, from: OWNER_0, action: 'upgrade', expectedChainId: SEP, transportFor: () => twinNode });
+  const twinAgain = await sendAgain(twin);
+  check('…nor is the identical transaction from a fresh quote object (refused by its signed hash)', twin !== k.quote && refusedAgainUnsent(twinAgain));
+
+  // 9. A revocation goes through the same rule.
+  const r = await run(() => rpcError('nonce too low'), (hh) => found(hh), { action: 'revoke' });
+  check('p33-21a: a revocation answered "nonce too low" but found by its hash: accepted, the tuple names the zero address, cache dropped, Home told',
+    r.error === null && r.result?.txid === r.hash && r.cacheDropped && r.notified === 1 &&
+      ethers.Transaction.from(r.f.seen.find((x) => x.method === 'eth_sendRawTransaction').params[0]).authorizationList[0].address === ZERO_ADDRESS, String(r.error?.message));
+
+  // 10. What the slice keeps: no pending record, no spending count.
+  await spending.flushSpendingWrites();
+  check('p33-21a: no case wrote a pending record (the card cannot speed up or cancel a set-code transaction)', !pendingStore._map.has(PENDING_TX_KEY));
+  check('…and no case counted a spend, even under a native limit that counts fees (as before the slice)', (await spending.listSpendRecords(scope, spendStore)).records.length === 0);
+
+  // 11. The Upgrade screen (source): an unknown or open outcome leaves the confirm and drops the quote, as Send does.
+  const upSrc = readFileSync(new URL('../src/screens/UpgradeAccountScreen.tsx', import.meta.url), 'utf8');
+  const upCatch = (src) => {
+    const start = src.indexOf('sendSetCodeTx(url, signer, quote, evmChain.explorerTxBase),');
+    const c = src.indexOf('    } catch (e) {', start);
+    return start === -1 || c === -1 ? '' : src.slice(c, src.indexOf('\n  };\n', c));
+  };
+  const upOk = (src) => {
+    const body = upCatch(src);
+    return src.includes("import { isBroadcastOutcomeUnknown } from '../wallet/broadcast-outcome';") &&
+      body.startsWith('    } catch (e) {\n      const { title, detail } = describeSendError(e, evmChain.displaySymbol, evmChain.displaySymbol);\n      Alert.alert(title, detail);\n      if (isBroadcastOutcomeUnknown(e)) {') &&
+      /if \(isBroadcastOutcomeUnknown\(e\)\) \{[\s\S]*?setQuote\(null\);\n\s*setPhase\('overview'\);\n\s*return;\n\s*\}\n\s*setPhase\('confirm'\);\n\s*\}$/.test(body);
+  };
+  check('p33-21a: Upgrade screen: the outcome is described by describeSendError (unknown-outcome titles first); an unknown or open outcome drops the quote and returns to the overview, any other error stays on the confirm', upOk(upSrc));
+  check('p33-21a (mutant): the Upgrade screen returning to the confirm after an unknown outcome is caught',
+    !upOk(upSrc.replace("        setQuote(null);\n        setPhase('overview');\n        return;", "        setPhase('confirm');\n        return;")));
+
+  offAccepted();
+  offInvalidated();
+  uninstallSpending();
+  send.setPendingRecordStore(null);
+  invalidateAccountDelegation();
+}
+
+// ---------------------------------------------------------------------------
 console.log('check-7702: D6 — WalletConnect requests that carry an authorization are declined');
 // ---------------------------------------------------------------------------
 {

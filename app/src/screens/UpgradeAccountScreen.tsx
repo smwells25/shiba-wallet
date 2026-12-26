@@ -48,6 +48,7 @@ import {
   type SetCodeAction,
   type SetCodeQuote, setCodeWorstCaseGasText } from '../wallet/delegation';
 import { useAccountDelegation } from '../wallet/useDelegation';
+import { isBroadcastOutcomeUnknown } from '../wallet/broadcast-outcome';
 import { readinessGate } from '../config/readiness';
 import { localize, t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
@@ -251,6 +252,16 @@ export function UpgradeAccountScreen({ navigation }: Props) {
     } catch (e) {
       const { title, detail } = describeSendError(e, evmChain.displaySymbol, evmChain.displaySymbol);
       Alert.alert(title, detail);
+      if (isBroadcastOutcomeUnknown(e)) {
+        // Slice p33-21a, as on the Send screen: whether the transaction was
+        // sent is unknown, so this quote is never handed over again
+        // (send.ts broadcastUnlisted) and the confirm, whose button would
+        // offer the same figures, is left. sendSetCodeTx has already dropped
+        // the cached status, so the overview reads it again from the chain.
+        setQuote(null);
+        setPhase('overview');
+        return;
+      }
       setPhase('confirm');
     }
   };

@@ -26,6 +26,7 @@ import { t } from '../i18n/index.ts';
 import {
   L1_DATA_FEE_HEADROOM_PERCENT,
   OP_STACK_GAS_PRICE_ORACLE,
+  broadcastUnlisted,
   chainHasL1DataFee,
   feeSymbolForChain,
   notifySendAccepted,
@@ -33,6 +34,7 @@ import {
   quoteEndpointChange,
   type OpStackFees,
 } from './send.ts';
+import { isBroadcastOutcomeUnknown } from './broadcast-outcome.ts';
 import { suggestFeesRetryingOnce } from './fee-read.ts';
 
 /**
@@ -847,7 +849,8 @@ export async function prepareSetCodeTx(options: {
  * moved to another chain. Also refuses when `url` is not the endpoint the
  * quote came from (the screen re-resolves the endpoint before the biometric
  * gate and sends through quote.url; this is the last line of defense).
- * Invalidates the status cache for the account.
+ * Invalidates the status cache for the account, after an acceptance and
+ * also after an unknown or open outcome (slice p33-21a).
  */
 export async function sendSetCodeTx(
   url: string,
@@ -899,7 +902,30 @@ export async function sendSetCodeTx(
     },
     signer,
   );
-  const txid = await client.sendRawTransaction(signed.rawHex);
+  // Slice p33-21a: the broadcast follows the rules every other regular
+  // transaction follows (send.ts broadcastUnlisted): no usable answer is an
+  // unknown outcome, never "not sent"; an error answer counts as accepted when
+  // the node shows that it holds the transaction (the device-computed hash is
+  // then returned); and this quote, or the same signed transaction, is never
+  // handed over a second time after an unknown or open outcome. The
+  // transaction is NOT listed under "Pending on this phone": that card offers
+  // Speed up and Cancel, and the replacement code cannot rebuild a set-code
+  // transaction with its authorization tuple.
+  let txid: string;
+  try {
+    txid = await broadcastUnlisted({
+      node: client,
+      rawHex: signed.rawHex,
+      txHash: signed.txHash,
+      quote,
+      chain: eip155Caip2(quote.chainId),
+    });
+  } catch (error) {
+    // The delegation may have changed although the outcome is unknown, so the
+    // cached status is dropped and read again from the chain.
+    if (isBroadcastOutcomeUnknown(error)) invalidateAccountDelegation(quote.from);
+    throw error;
+  }
   invalidateAccountDelegation(quote.from);
   notifySendAccepted();
   return { txid, explorerUrl: explorerTxBase ? `${explorerTxBase}${txid}` : null };

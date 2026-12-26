@@ -35,7 +35,11 @@
 //    accepted; null or a failed lookup = a refusal as before (a bundler's
 //    null proves nothing either way, and no bundler wording is relied on).
 // A refusal rethrows the original error unchanged, so every existing
-// translation still applies. This module holds the error types, the
+// translation still applies. Since slice p33-21a (2026-12-25) the EIP-7702
+// set-code transaction and the guardian approveWithSig transaction follow the
+// regular transaction's rules too (send.ts broadcastUnlisted), without a
+// pending record, so they take the sentences for a transaction that is not
+// listed. This module holds the error types, the
 // sentences and the one bounded lookup (lookUpOnceAfterError); it imports
 // only the engine and the pending registry's constants, so send.ts, aa.ts,
 // sessions.ts and the describers can all use it without a cycle.
@@ -229,6 +233,18 @@ export const BROADCAST_ALREADY_HANDED_OVER_SENTENCE =
   'review a new send only if that list says it was dropped.';
 
 /**
+ * The same refusal for a transaction that no list on this phone holds (slice
+ * p33-21a): the EIP-7702 set-code transaction and the guardian approveWithSig
+ * transaction (send.ts broadcastUnlisted), which are not listed under Pending
+ * on this phone, so the sentence above would point at a list that does not
+ * show them.
+ */
+export const BROADCAST_ALREADY_HANDED_OVER_UNLISTED_SENTENCE =
+  'This transaction was already handed to the network endpoint once and whether it was accepted is still ' +
+  'unknown, so this wallet did not hand it over a second time. Look the transaction up in a block explorer ' +
+  'before sending anything again.';
+
+/**
  * A broadcast that got no answer in time, after the send path recorded it
  * (or tried to). `hash` is the transaction hash or userOpHash computed on the
  * device before the request left it; `recorded` says whether the pending
@@ -263,13 +279,20 @@ export class BroadcastOutcomeUnknownError extends Error {
   }
 }
 
-/** Refusal of a quote (or signed transaction) whose earlier broadcast has an unknown outcome. */
+/**
+ * Refusal of a quote (or signed transaction) whose earlier broadcast has an
+ * unknown outcome. `listed` is false only for a path that keeps no pending
+ * record (slice p33-21a, send.ts broadcastUnlisted); it chooses the sentence.
+ */
 export class BroadcastAlreadyHandedOverError extends Error {
   readonly hash: string;
-  constructor(hash: string) {
-    super(BROADCAST_ALREADY_HANDED_OVER_SENTENCE);
+  readonly listed: boolean;
+  constructor(hash: string, options: { listed?: boolean } = {}) {
+    const listed = options.listed !== false;
+    super(listed ? BROADCAST_ALREADY_HANDED_OVER_SENTENCE : BROADCAST_ALREADY_HANDED_OVER_UNLISTED_SENTENCE);
     this.name = 'BroadcastAlreadyHandedOverError';
     this.hash = hash;
+    this.listed = listed;
   }
 }
 
@@ -334,7 +357,9 @@ export function describeBroadcastOutcome(error: unknown): { title: string; detai
   // in English exactly the constants above (scripts/check-i18n.mjs); the
   // technical line (the hash and the engine's own message) stays as written.
   if (isBroadcastAlreadyHandedOver(error)) {
-    return { title: t('broadcast.handedOver.title'), detail: t('broadcast.handedOver') };
+    // Slice p33-21a: a transaction that no list on this phone holds gets the sentence that does not name one.
+    const unlisted = (error as { listed?: unknown }).listed === false;
+    return { title: t('broadcast.handedOver.title'), detail: unlisted ? t('broadcast.handedOverUnlisted') : t('broadcast.handedOver') };
   }
   if (nameOf(error) === 'BroadcastOutcomeUnknownError') {
     const e = error as BroadcastOutcomeUnknownError;

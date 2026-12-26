@@ -179,10 +179,22 @@ console.log('balances reload after a send (finding 7):');
   check('sendEvm notifies after eth_sendRawTransaction', after('sendEvm', 'await broadcastRecorded(') && recordedBody.includes('.sendRawTransaction(args.rawHex)'));
   check('sendUtxo notifies after the broadcast', after('sendUtxo', 'signAndBroadcast('));
   check('sendSol notifies after sendTransaction', after('sendSol', 'sendTransaction('));
+  // Slice p33-21a: both now broadcast through send.ts broadcastUnlisted (the regular transaction's outcome rules,
+  // without a pending record); the notification still follows the accepted broadcast and nothing else.
+  const bodyOf = (src, fn) => {
+    const start = src.indexOf(`export async function ${fn}(`);
+    return start === -1 ? '' : src.slice(start, src.indexOf('\n}\n', start));
+  };
+  const setCodeBody = bodyOf(source('../src/wallet/delegation.ts'), 'sendSetCodeTx');
+  const approveBody = bodyOf(source('../src/wallet/recovery.ts'), 'sendApproveWithSig');
   check(
-    'the set-code (EIP-7702) and approveWithSig transactions notify too',
-    source('../src/wallet/delegation.ts').includes('invalidateAccountDelegation(quote.from);\n  notifySendAccepted();') &&
-      source('../src/wallet/recovery.ts').includes('const txid = await client.sendRawTransaction(signed.rawHex);\n  notifySendAccepted();'),
+    'the set-code (EIP-7702) and approveWithSig transactions notify too, after their broadcast (send.ts broadcastUnlisted)',
+    setCodeBody.includes('  }\n  invalidateAccountDelegation(quote.from);\n  notifySendAccepted();') &&
+      setCodeBody.indexOf('txid = await broadcastUnlisted({') !== -1 &&
+      setCodeBody.indexOf('txid = await broadcastUnlisted({') < setCodeBody.indexOf('notifySendAccepted();') &&
+      approveBody.includes('const txid = await broadcastUnlisted({') && approveBody.includes('  });\n  notifySendAccepted();\n  return txid;') &&
+      approveBody.indexOf('const txid = await broadcastUnlisted({') < approveBody.indexOf('notifySendAccepted();') &&
+      !setCodeBody.includes('sendRawTransaction(') && !approveBody.includes('sendRawTransaction('),
   );
 }
 

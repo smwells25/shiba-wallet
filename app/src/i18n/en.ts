@@ -4073,4 +4073,7 @@ export const en = {
   // ---- BEGIN phase 33, slice p33-13: the USDC-fee worst-case hint when the bound is less than one base unit of the token (wallet/token-gas.ts erc7677WorstCaseHint, erc7677ApprovalForBound)
   'tokenGas.erc7677.belowOneUnit': 'At this gas price that worst case is less than the smallest unit of {symbol}, so the maximum shown and approved is one smallest unit, {min} {symbol}, and that is the figure the final terms are checked against.',
   // ---- END phase 33, slice p33-13 ----
+  // ---- BEGIN phase 33, slice p33-21a: the second-attempt refusal for a transaction that no list on this phone holds (wallet/broadcast-outcome.ts describeBroadcastOutcome, wallet/send.ts broadcastUnlisted)
+  'broadcast.handedOverUnlisted': 'This transaction was already handed to the network endpoint once and whether it was accepted is still unknown, so this wallet did not hand it over a second time. Look the transaction up in a block explorer before sending anything again.',
+  // ---- END phase 33, slice p33-21a ----
 } as const;

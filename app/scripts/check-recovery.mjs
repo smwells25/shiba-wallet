@@ -1071,6 +1071,159 @@ console.log('check-recovery: recovery with a delay (approveWithSig, countdown, f
 }
 
 // ---------------------------------------------------------------------------
+console.log('check-recovery: the approveWithSig broadcast follows the regular transaction\'s outcome rules (slice p33-21a)');
+// ---------------------------------------------------------------------------
+// sendApproveWithSig broadcasts through send.ts broadcastUnlisted (broadcastRecorded with no pending record and no
+// spend): no usable answer is an unknown outcome, never "not sent"; an error answer is "not sent" only when nothing
+// shows that the node holds the transaction; after an unknown or open outcome the same quote is refused before it is
+// broadcast again. The engine's real httpTransport over a fake fetch in front of the fake guardian node; stand-ins only.
+{
+  const { httpTransport } = await import('@shiba-wallet/chains-evm');
+  const send = await import('../src/wallet/send.ts');
+  const outcome = await import('../src/wallet/broadcast-outcome.ts');
+  const { PENDING_TX_KEY } = await import('../src/wallet/pending-transactions.ts');
+  const NOT_SENT = /not sent|nothing was sent|could not be sent|was not sent/i;
+  const rpcError = (message) => ({ error: { code: -32000, message } });
+  const found = (hash) => ({ result: { hash, blockNumber: null, nonce: '0x0' } });
+  const base = fakeGuardianNode();
+  base.add(ACCOUNT, { owner: OWNER_0, guardians: set2of2(3600) });
+  const start = await prepareRecoveryStart(base, { chainId: CHAIN_ID, account: ACCOUNT, newOwner: newOwner.address });
+  let progress = { chain: M, ownerIndex: 9, newOwner: newOwner.address, account: ACCOUNT, request: start.request, set: start.set, approvals: [], approveTxHash: null, metadata: null, createdAt: 1, updatedAt: 1 };
+  for (const [g, addr] of [[gA, gA.address], [gB, gB.address]]) {
+    const review = await reviewRecoveryRequest(base, { text: encodeRecoveryRequestPayload(start.request), activeChainId: CHAIN_ID, guardianAddress: addr });
+    progress = addApprovalToProgress(progress, signRecoveryApproval(g, review).payload).progress;
+  }
+  const q0 = await prepareApproveWithSig(base, { progress, from: newOwner.address });
+  // A fetch over the fake guardian node. `onBroadcast(hash)`: a JSON-RPC body, 'silent', 'drop' or { status };
+  // `onLookup(hash)`: the answer to eth_getTransactionByHash. Every request is recorded by method.
+  function approveFetch(onBroadcast, onLookup) {
+    const seen = [];
+    const fetchFn = async (_url, init) => {
+      const { method, params, id } = JSON.parse(init.body);
+      seen.push({ method, params });
+      const answer = (body) => ({ ok: true, status: 200, json: async () => ({ jsonrpc: '2.0', id, ...body }) });
+      if (method === 'eth_sendRawTransaction') {
+        const r = onBroadcast(ethers.keccak256(params[0]).toLowerCase());
+        if (r === 'silent') return new Promise(() => undefined);
+        if (r === 'drop') throw new TypeError('fetch failed');
+        if (r && typeof r.status === 'number') return { ok: false, status: r.status, json: async () => ({}) };
+        return answer(r);
+      }
+      if (method === 'eth_getTransactionByHash') return answer(onLookup(params[0]));
+      try {
+        return answer({ result: await base(method, params) });
+      } catch (e) {
+        return answer({ error: { code: -32000, message: e.message } });
+      }
+    };
+    const count = (m) => seen.filter((x) => x.method === m).length;
+    const broadcastHash = () => {
+      const b = seen.find((x) => x.method === 'eth_sendRawTransaction');
+      return b ? ethers.keccak256(b.params[0]).toLowerCase() : null;
+    };
+    return { fetchFn, seen, count, broadcastHash };
+  }
+  const pendingStore = memoryStore();
+  send.setPendingRecordStore(pendingStore);
+  let accepted = 0;
+  const offAccepted = send.addSendAcceptedListener(() => (accepted += 1));
+  let nextNonce = 0n;
+  // Each case: the prepared quote at its own nonce (so its own signed hash).
+  const run = async (onBroadcast, onLookup, timeoutMs) => {
+    const quote = { ...q0, nonce: q0.nonce + 10n + nextNonce };
+    nextNonce += 1n;
+    const f = approveFetch(onBroadcast, onLookup);
+    const node = httpTransport('https://node.example', f.fetchFn, timeoutMs !== undefined ? { broadcastTimeoutMs: timeoutMs } : {});
+    const before = accepted;
+    let txid = null;
+    let error = null;
+    try {
+      txid = await sendApproveWithSig(node, newOwner, quote);
+    } catch (e) {
+      error = e;
+    }
+    return { quote, f, txid, error, hash: f.broadcastHash(), notified: accepted - before };
+  };
+  const sendAgain = async (quote) => {
+    const f = approveFetch((hh) => ({ result: hh }), () => ({ result: null }));
+    const error = await sendApproveWithSig(httpTransport('https://node.example', f.fetchFn), newOwner, quote).then(() => null, (e) => e);
+    return { f, error };
+  };
+  const refusedAgainUnsent = (again) =>
+    again.error?.name === 'BroadcastAlreadyHandedOverError' && again.error.listed === false &&
+    again.error.message === outcome.BROADCAST_ALREADY_HANDED_OVER_UNLISTED_SENTENCE &&
+    again.f.count('eth_sendRawTransaction') === 0 && again.f.count('eth_getTransactionByHash') === 0 &&
+    again.f.seen.length === 1 && again.f.seen[0].method === 'eth_chainId';
+
+  const a = await run((hh) => ({ result: hh }), () => { throw new Error('no lookup expected'); });
+  check('p33-21a: approveWithSig, an ordinary acceptance: the node\'s hash, no lookup, Home told once',
+    a.error === null && a.txid === a.hash && a.f.count('eth_getTransactionByHash') === 0 && a.notified === 1, String(a.error?.message));
+  const b = await run(() => rpcError('already known'), () => { throw new Error('no lookup expected'); });
+  check('p33-21a: approveWithSig, "already known": accepted under the device-computed hash with no further request; Home told once',
+    b.error === null && b.txid === b.hash && JSON.stringify(b.f.seen.map((x) => x.method)) === JSON.stringify(['eth_chainId', 'eth_sendRawTransaction']) && b.notified === 1,
+    String(b.error?.message));
+  const c = await run(() => rpcError('internal error'), (hh) => found(hh));
+  check('p33-21a: approveWithSig, another error then found by its hash: accepted under the device hash after exactly one lookup of it; Home told once',
+    c.error === null && c.txid === c.hash && c.f.count('eth_getTransactionByHash') === 1 &&
+      c.f.seen.find((x) => x.method === 'eth_getTransactionByHash').params[0] === c.hash && c.notified === 1, String(c.error?.message));
+  const d = await run(() => rpcError('insufficient funds for gas * price + value'), () => ({ result: null }));
+  check('p33-21a: approveWithSig, an error then null: a refusal with the node\'s error unchanged; Home not told',
+    d.error?.message === 'RPC error -32000: insufficient funds for gas * price + value (eth_sendRawTransaction)' && d.error.name === 'Error' &&
+      d.f.count('eth_getTransactionByHash') === 1 && d.notified === 0);
+  const dAgain = await sendAgain(d.quote);
+  check('…and the refused quote stays usable', dAgain.error === null && dAgain.f.count('eth_sendRawTransaction') === 1, String(dAgain.error?.message));
+  const e5 = await run(() => rpcError('nonce too low: next nonce 30, tx nonce 29'), () => rpcError('header not found'));
+  check('p33-21a: approveWithSig, "nonce too low" then a failed lookup: the open outcome (nonce-used), not listed, the unlisted sentence, under the device hash and the chain',
+    e5.error?.name === 'BroadcastOutcomeUnknownError' && e5.error.reason === 'nonce-used' && e5.error.recorded === false && e5.error.hash === e5.hash &&
+      e5.error.chain === M && e5.error.message === outcome.BROADCAST_TX_NONCE_USED_UNLISTED_SENTENCE && e5.notified === 0, String(e5.error?.message));
+  check('…the same quote a second time is refused before it is broadcast', refusedAgainUnsent(await sendAgain(e5.quote)));
+  const g = await run(() => 'silent', () => { throw new Error('no lookup expected'); }, 30);
+  check('p33-21a: approveWithSig, no answer within the bound: the unknown outcome (timeout), not listed, the unlisted sentence, no lookup',
+    g.error?.name === 'BroadcastOutcomeUnknownError' && g.error.reason === 'timeout' && g.error.recorded === false &&
+      g.error.message === outcome.BROADCAST_TX_UNKNOWN_UNLISTED_SENTENCE && g.f.count('eth_getTransactionByHash') === 0 && g.notified === 0, String(g.error?.message));
+  check('…the same quote a second time is refused before it is broadcast', refusedAgainUnsent(await sendAgain(g.quote)));
+  const h = await run(() => ({ status: 503 }), () => { throw new Error('no lookup expected'); });
+  check('p33-21a: approveWithSig, HTTP 503: the open outcome (server-error), not listed, the unlisted sentence',
+    h.error?.name === 'BroadcastOutcomeUnknownError' && h.error.reason === 'server-error' && h.error.recorded === false &&
+      h.error.message === outcome.BROADCAST_TX_OPEN_UNLISTED_SENTENCE && h.notified === 0, String(h.error?.message));
+  check('…the same quote a second time is refused before it is broadcast', refusedAgainUnsent(await sendAgain(h.quote)));
+  const k = await run(() => 'drop', () => { throw new Error('no lookup expected'); });
+  check('p33-21a: approveWithSig, a dropped connection: the open outcome (connection), not listed, the unlisted sentence',
+    k.error?.name === 'BroadcastOutcomeUnknownError' && k.error.reason === 'connection' && k.error.recorded === false &&
+      k.error.message === outcome.BROADCAST_TX_OPEN_UNLISTED_SENTENCE && k.notified === 0, String(k.error?.message));
+  const kAgain = await sendAgain(k.quote);
+  check('…the same quote a second time is refused before it is broadcast', refusedAgainUnsent(kAgain));
+  check('…nor is the same signed transaction from a fresh quote object', refusedAgainUnsent(await sendAgain({ ...k.quote })));
+  for (const [label, err] of [['nonce-used', e5.error], ['timeout', g.error], ['server error', h.error], ['dropped connection', k.error], ['second attempt', kAgain.error]]) {
+    const described = send.describeSendError(err, 'test ETH', 'test ETH');
+    check(`p33-21a: the Recover screen's describer for the ${label} case: its own title, never "not sent", never the listed sentence`,
+      [outcome.BROADCAST_OUTCOME_NONCE_USED_TITLE, outcome.BROADCAST_OUTCOME_UNKNOWN_TITLE, outcome.BROADCAST_OUTCOME_OPEN_TITLE, outcome.BROADCAST_ALREADY_HANDED_OVER_TITLE].includes(described.title) &&
+        !NOT_SENT.test(described.title + described.detail) && !described.detail.includes('It is listed under Pending on this phone') &&
+        !described.detail.includes('Check Pending on this phone in Activity'), described.detail);
+  }
+  check('p33-21a: no approveWithSig case wrote a pending record', !pendingStore._map.has(PENDING_TX_KEY));
+  offAccepted();
+  send.setPendingRecordStore(null);
+
+  // The Recover screen (source): an unknown or open outcome leaves the confirm and drops the quote, as Send does.
+  const recSrc = readFileSync(new URL('../src/screens/RecoverAccountScreen.tsx', import.meta.url), 'utf8');
+  const recCatch = (src) => {
+    const startAt = src.indexOf('sendApproveWithSig(node, signer, approveQuote)');
+    const at = src.indexOf('    } catch (e) {', startAt);
+    return startAt === -1 || at === -1 ? '' : src.slice(at, src.indexOf('\n  };\n', at));
+  };
+  const recOk = (src) => {
+    const body = recCatch(src);
+    return src.includes("import { isBroadcastOutcomeUnknown } from '../wallet/broadcast-outcome';") &&
+      body.startsWith('    } catch (e) {\n      const { title, detail } = describeSendError(e, symbol, symbol);\n      Alert.alert(title, detail);\n      if (isBroadcastOutcomeUnknown(e)) {') &&
+      /if \(isBroadcastOutcomeUnknown\(e\)\) \{[\s\S]*?setApproveQuote\(null\);\n\s*setPhase\('progress'\);\n\s*refreshStage\(\);\n\s*return;\n\s*\}\n\s*setPhase\('approve-confirm'\);\n\s*\}$/.test(body);
+  };
+  check('p33-21a: Recover screen: an unknown or open outcome drops the approveWithSig quote, returns to the progress view and reads the stage again; any other error stays on the confirm', recOk(recSrc));
+  check('p33-21a (mutant): the Recover screen returning to the confirm after an unknown outcome is caught',
+    !recOk(recSrc.replace("        setApproveQuote(null);\n        setPhase('progress');", "        setPhase('approve-confirm');")));
+}
+
+// ---------------------------------------------------------------------------
 console.log('check-recovery: a rebuilt record never replaces a richer one (phase 10 bug 2)');
 // ---------------------------------------------------------------------------
 {
