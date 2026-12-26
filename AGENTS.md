@@ -303,8 +303,11 @@ Carried open from phase 31, none needing outside input unless it says so
   transaction that is on the chain; the EIP-7702 set-code and guardian
   approveWithSig transactions follow the rule since p33-21a (162ce9d),
   on stand-in nodes only. A public node answered null for the receipt
-  of transactions about 32,000 blocks old (p33-21c); which paths of
-  the app that misleads is not examined.
+  of transactions about 32,000 blocks old (p33-21c). The inheritance
+  scan and the direct session revocation now fall back to the
+  transaction lookup (p33-15c, 85c8563; stand-ins only); still misled:
+  the wallet handle's setAddress step, session, recurring-swap and
+  bridge records, and a dApp's batch status (p33-15a).
 - The demonstration's settlement submitter takes an error answer to
   its broadcast as unknown since p33-21b (8c51774), whatever the node
   then says; on stand-in nodes only.
@@ -324,7 +327,10 @@ Carried open from phase 29, none needing outside input unless it says so
   test bundler includes within seconds; a slow or scripted bundler is
   needed. The session-key paths are not guarded. Every smart-account path
   other than Send takes a dropped lane-0 operation's place without saying
-  so. An old unchecked operation counts as free.
+  so. An old unchecked operation counts as free. "Send again" is held
+  to the earlier operation's own nonce on every route since p33-15b
+  (567b77b; never offered on a device); a pin naming another sender is
+  ignored and a record without a stored nonce gives no pin.
 - The fee margin: the signed limits were decoded against the fee shown
   for the recorded case in p33-12 (at or below it); no main network;
   its review before production is listed in docs/MAINNET_READINESS.md.
@@ -381,7 +387,10 @@ otherwise, pass p33-1b one from wt-app39 at 124dd15, pass p33-1c
 one from wt-app40 at 8f8418c, and pass p33-26a one from wt-app41 at
 d1b56c0 (process ids 96671 and 96698; the app served has p33-26; the
 language setting is "System", English in use, as that pass found
-it); the older Metro worktrees were removed. Not looked
+it; pass p33-25a left that Metro and ONE WalletConnect CONNECTION TO
+SCOUT LISTED ON THE PHONE, which would not disconnect while the
+relay was unreachable, TalkBack off and every accessibility setting
+as found); the older Metro worktrees were removed. Not looked
 at since the restart, so as pass p32-4a left it: the development build
 com.anonymous.shibawallet installed beside Expo Go with a THROWAWAY
 wallet (regular account 0xb61E7c3dB2798B4Ab1d4465CCFd24169484d7051, no
@@ -711,7 +720,10 @@ of docs/AGENT_MANDATE.md, section 12; WHETHER PHASE 33's COMMITS MAY
 BE PUSHED once verified, as phase 32's may (the approval of
 2026-12-21 named phase 32; fe14882 and the commits after it are local
 until answered). Phase 32 was not closed by the approval and stays
-open until the Chairperson says so.
+open until the Chairperson says so. PHASE 34 IS A PLAN ONLY, NOT
+APPROVED AND NOT OPEN (docs/phases/phase-34.md, written on 2026-12-26
+after the Chairperson's "if we are nearing the end of phase 33 let's
+prepare phase 34"; it ends with three questions).
 Done so far (full entries in docs/phases/phase-33.md):
 
 - p33-4 (no code): TWO DEPLOYED FAMILIES OF CONTRACTS ADD AN AGENT'S
@@ -787,6 +799,21 @@ Done so far (full entries in docs/phases/phase-33.md):
   guarded; the session-key operations are not. FOUND, NOT RUN: "Send
   again" of a lane-0 operation with the passkey signer goes out on
   another lane and BOTH CAN BE INCLUDED (repair: p33-15b).
+- p33-15c (85c8563): A NULL RECEIPT IS FOLLOWED BY THE TRANSACTION
+  LOOKUP in the inheritance scan's install block and in the direct
+  session revocation, where the permission's state read back decides,
+  never the lookup alone. The handle's step was left (its resolver
+  getter is unverified). App 14,133 across 74. Stand-ins only.
+- p33-15b (567b77b): A "SEND AGAIN" IS SIGNED FOR THE EARLIER
+  OPERATION'S OWN NONCE KEY AND NONCE ON EVERY ROUTE, OR REFUSED (the
+  screen, the quote, before the prompt, at signing); no new string.
+  The passkey double payment was reproduced on the old sources first.
+  App 14,229 across 74. Stand-ins only; NOT SEEN ON A DEVICE.
+- p33-25a (no code): ON THE EMULATOR WITH TALKBACK: Sign CAN be
+  enabled by moving item to item, and Reject always works; BUT a
+  request sheet opens without a word, focus stays on the screen behind
+  it and is thrown back there while reading; the button's state and
+  the warnings are not announced. Two signatures, no payment.
 - p33-21c (3c99d48): A KEYLESS PROBE HANDED TWO PUBLIC NODES A
   TRANSACTION THEY HAD ALREADY INCLUDED: both answered "nonce too low"
   and THE APP'S RULE TOOK IT AS SENT, rightly. One case only; "already

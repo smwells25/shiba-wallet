@@ -1958,3 +1958,265 @@ after a time.
 **Not established:** anything on a device or a live network; the
 bundler's receipt look-back; whether a record without a stored nonce
 is still on the emulator.
+
+### p33-15c (2026-12-26): a null receipt is followed by the transaction lookup in the inheritance scan and the direct revocation (items 15 and 21, from the reading p33-15a; offline)
+
+The reading p33-15a listed three places where a node's null receipt
+for an included transaction (p33-21c's finding 1) leads the wallet to a
+wrong decision. This slice repairs two of them and stops at the third.
+
+**What changed.** One helper, `transactionInclusion`
+(app/src/wallet/pending-transactions.ts): the receipt decides when the
+node returns one; when the receipt is null, a transaction that
+eth_getTransactionByHash lists with a block number counts as included,
+its success unknown; a transaction the node does not know, or lists
+without a block, is not included; a read that fails throws. The
+regular-account pending registry (`groupStatus`) already did exactly
+this inline and now calls the helper.
+
+- **The inheritance takeover scan** (inheritance.ts `installBlockOf`):
+  with a null receipt the heirs' install block now comes from the
+  lookup, so the first check starts at the install block and not one
+  window back from the head (a start that is then stored for good).
+  Only the block is taken, never an outcome: the record names an
+  install transaction only after its operation succeeded and the chain
+  showed the heirs installed, and the block decides where the scan
+  starts, not whether heirs are installed.
+- **A session revocation by the owner's direct transaction**
+  (sessions.ts `finalizeSessionDirectRevoke`): a null receipt is
+  followed by the lookup. A transaction found in a block that way has
+  an unknown outcome (a reverted revocation is included too), so THE
+  LOOKUP ALONE NEVER MAKES THE RECORD "revoked": the permission is read
+  back from the chain as of the including block (at the latest block
+  when that one cannot be read in time), exactly as after a successful
+  receipt, and the record becomes "revoked" only when that read says
+  the permission is removed. When it still reads as installed the
+  record is left as it is, as after a reverted receipt.
+- **The wallet handle's setAddress step (S7 of the reading): STOPPED,
+  unchanged.** The step can be called done only from the owner's
+  resolver's own address record; the name is not registered at that
+  point, so the one verified read (through the Universal Resolver)
+  cannot reach it, and a direct read of the ENSv2 PermissionedResolver
+  is used nowhere in the repository and its getter is not verified.
+  Nothing was assumed.
+
+**What was checked.** The builder: check-pending 464 to 472,
+check-inheritance 79 to 88, check-direct-revoke 77 to 86; with the
+sources put back to f66a560 the new checks fail (3, 5 and a crash) and
+the old suite passes against the new sources; 14 mutations, all
+caught; tsc and lint clean. The CTO read every changed source line,
+followed the block handed to `readAtInclusionBlock` into
+`userOpReceiptBlock` (a top-level hex block number is taken, as
+before), confirmed that the one caller of the changed return type
+ignores the value, and ran 13 mutations of its own against the three
+suites (the lookup dropped; a waiting transaction taken as included;
+the lookup taken as success; the record marked without the state read;
+an unknown outcome never marking it; the read at the latest block
+only; a reverted receipt taken as unknown; the block one too high; the
+install block never found, receipt only, one too high; a failed read
+thrown): 13 of 13 caught. The whole offline runner
+ran once, in a fresh worktree at aecf1d0 with this slice's patch and
+that of p33-15b applied together (their files do not overlap): ALL
+GREEN, engine 1,566, app 14,229 across 74 suites, repo suites 2,601
+across 16. Committed as 85c8563 (the builder's patch, id
+ec02cc456813).
+
+**Known limits.** Stand-in nodes only; nothing on a device or a real
+node. When the state read finds the permission removed, the record
+names the transaction it was waiting for even if another transaction
+removed it. A malformed block number is parsed slightly differently
+than before (a non-hex one now leads the inheritance scan to its
+fallback; a decimal one is now pinned in the revocation).
+
+**Findings beside the slice** (none repaired):
+
+1. When a direct revocation is mined and the permission is still
+   installed, the session card goes on saying the network accepted the
+   transaction and it is waiting to be included. That was already
+   untrue after a reverted receipt; no existing sentence fits, so a new
+   string is needed, and its words are a question for the Chairperson.
+   After such a result the Sessions screen does not try again until it
+   is opened anew.
+2. A failed first read in the inheritance scan still stores the
+   head-window start for good (as before the slice).
+3. `readAtInclusionBlock` keeps trying a pinned read for up to 30
+   seconds; for an old block whose state a node no longer serves, that
+   is about twenty rounds of calls before the read at the latest block.
+4. The handle: a setAddress transaction days old normally belongs to a
+   commitment already too old to finish, and the progress read offers
+   step 0 before it judges expiry.
+5. Still open from the reading: stale session, recurring-swap and
+   bridge records and a dApp's batch status (S6, not started).
+
+### p33-15b (2026-12-26): a "Send again" is signed for the earlier operation's own place on every route, or refused (item 15, from the reading p33-15a; offline)
+
+The reading p33-15a found, in the code and without running it, that a
+"Send again" of a lane-0 operation prepared with the passkey signer
+went out on the passkey validator's own lane, so that the earlier
+operation and the new one could both be included and pay twice; and
+that on the routes without a root lane (a SimpleAccount, an account
+not yet deployed, a sponsored send, the EIP-7702 upgrade, the fee paid
+in USDC) the pin's nonce was not compared with the nonce read. The
+builder first reproduced the passkey case on the sources of f66a560
+(the lane-0 pin was quoted and estimated on the passkey's key).
+
+**The rule as built.** When "Send again" hands the Send screen a pin
+(the earlier operation's sender, nonce key and nonce) for the same
+sender, the new operation may be signed only for exactly that nonce
+key and that nonce. Two operations with one nonce cannot both be
+included, so only one of them can ever pay. Another key is refused
+with the existing words of "resend-same-way", a nonce that has moved
+with those of "resend-moved"; no string was added. It is held in four
+places, so that no single one is relied on:
+
+- **On the screen**, before any quote: `aaResendNeedsSameWay` now
+  takes the key the route signs on (0 for a fee paid in USDC, the
+  passkey validator's key for the passkey signer) and refuses every
+  other key; it refused only lanes 1 to 3.
+- **When the quote is made**, before any estimate or paymaster
+  request: the planner's branch for a quote without a root lane
+  refuses a pin on any key other than its own and `prepareAaCalls`
+  compares the nonce it read with the pin's; the four USDC-fee quote
+  functions (both sources, ETH and token) check the pin against lane 0
+  (`resendPinForRoute`); the passkey quote passes the pin through.
+  Every quote made under a pin carries it (`AaSendQuote.resendPin`).
+- **Before the device prompt** (`checkAaQuoteBeforeApproval`): the
+  key again, and for a quote without a root lane a fresh read of the
+  lane's nonce.
+- **At signing** (`sendAa`, `sendPasskeyCalls`): a fresh read before
+  the quote is used up, and a guard around the existing signing guard
+  that refuses unless the operation about to be signed carries exactly
+  the pin's key and nonce.
+
+Unchanged: every send without a pin (compared, request by request and
+quote by quote, with records made by running the f66a560 sources), the
+ten-minute rule, the dropped-place notice, which records "Send again"
+forgets, and lanes 1 to 3 on the eligible route. The pin is now
+cleared after a passkey send, as the owner path already did.
+
+**What was checked.** The builder: check-lanes 270 to 303,
+check-passkeys 169 to 180, check-token-gas 358 to 406; with the
+sources put back the new checks fail (22, 8 and 40); 24 mutations, 21
+caught at once, two caught after a source check was added, one
+equivalent; the 46 offline app suites that touch the changed files
+pass; tsc and lint clean. The CTO read every changed source line and
+ran 18 mutations of its own against check-lanes, check-passkeys,
+check-token-gas and check-aa: 17 caught. THE ONE MISSED: the pin's
+sender compared with letter case, which would have let a pin that
+spells the same address in other letters be ignored; the CTO added one
+check per USDC-fee route (check-token-gas 410) and the mutation is now
+caught (4 failures). The patch as committed is the builder's plus that
+check (patch ids b2642f53584d and dafc3c2f381b). The whole
+offline runner ran once, in a fresh worktree at aecf1d0 with this
+patch and that of p33-15c applied together (their files do not
+overlap): ALL GREEN, engine 1,566, app 14,229 across 74 suites, repo
+suites 2,601 across 16. Committed as 567b77b.
+
+**Known limits.** Stand-in nodes, bundlers and paymasters only;
+NOTHING ON A DEVICE: no "Send again" has ever been offered on the
+emulator, because the test bundler includes within seconds (the open
+entry on parallel sends). The EIP-7702 upgrade route and the
+EIP-7702 eligible route were not driven separately; they share the
+branches that were.
+
+**What remains possible** (not repaired; the first two are questions):
+
+1. A pin that names another sender is ignored, as before, on every
+   route. If the account type was switched between the Kernel account
+   and EIP-7702 for the same owner, the new quote's sender differs
+   from the pin's, the pin is ignored and both operations could be
+   included. Neither existing sentence fits a refusal there.
+2. An old record without a stored nonce gives no pin, so its re-send
+   is not bound to the earlier place on any route.
+3. In the short time between the last fresh read and the signing, the
+   signing guard still refuses a moved nonce, but on the Circle route
+   a permit, and on the EIP-7702 upgrade an authorization, has been
+   signed by then, so "Nothing was signed or sent." is not exact in
+   that case (the same was already true of the fee guard).
+4. On the USDC-fee routes the bundler's fee floor is read before the
+   pin is checked (a read, not an estimate).
+
+### p33-25a (2026-12-26 UTC): on the emulator, TalkBack on the purchase card, the payment line, the warnings and the footer (item 25, the finding pass; no code)
+
+One agent drove the emulator (Expo Go, the app served from wt-app41
+at d1b56c0, English) with TalkBack 14.2 on, by the method of pass
+p20c: what TalkBack said was read from its own log lines, and focus
+was moved with a virtual keyboard sending TalkBack's own shortcuts
+(next item, previous item, activate), which is the equivalent of a
+swipe and not the gesture itself. Limits kept: Path 1 only, six runs,
+TWO SIGNATURES (both purchase approvals, each card read in full by ear
+and by dump first), NO PAYMENT APPROVED (both payment sheets were
+rejected), no model, no scripts/testnet. The pass only finds; nothing
+tracked by git was changed.
+
+**The main question: can a TalkBack user get Sign enabled at all? YES.**
+Since p32-1k the approving button works only once the top and the end
+of the request have been on screen. Moving to the next item again and
+again makes TalkBack scroll the sheet, and Sign became enabled at the
+step on which focus reached the last item of the content, in every
+run taken to the end (four), and likewise "Approve & send batch" on
+the payment sheet. Reject was reachable and worked every time it was
+tried, also while the approving button was still held back.
+
+**What is heard.** The card is read in full and in the order of the
+screen: the unverified-origin box, the title, the dApp, the accounts,
+the purchase heading and its explanation, each row (the label and the
+value are separate stops; "as the request names it" is spoken), the
+warnings, "Exactly what is signed", the raw message as one long
+utterance, the closing notes, then Sign, and Reject. On the payment
+sheet the matching line comes right after the account rows and long
+before the buttons, as one utterance with the item last. The
+far-expiry, the differing-payment and the expired warnings were each
+spoken in full, before the buttons.
+
+**Findings, most serious first** (none repaired in this pass):
+
+1. THE SHEET OPENS WITHOUT A WORD AND FOCUS STAYS ON THE SCREEN
+   BEHIND IT. Nothing is announced when a request sheet opens; going
+   forward the user first passes about twenty items of the screen
+   behind, some of which can be activated (the pairing field,
+   "Disconnect", Expo Go's Tools). The sheet is not a modal window
+   (p32-1l's finding about a hardware keyboard has the same cause).
+2. FOCUS IS THROWN OUT OF THE SHEET WHILE IT IS BEING READ, back to
+   the screen behind: seven times in four runs, each costing about
+   twenty steps to return. The agent infers it happens when TalkBack
+   scrolls the sheet.
+3. The approving button's state is silent: the line "Scroll to the
+   end of this request to approve it." was never heard (in the forward
+   order the button comes after the content, so it is enabled by the
+   time focus reaches it), and nothing is said when it becomes
+   available. How a held-back Sign is announced was not established:
+   focus never landed on it in that state.
+4. No warning is announced as a warning; each is plain text.
+5. Every row is two stops (about 45 on the card); the 42- and
+   66-character values and the raw message are read character run by
+   character run; "Exactly what is signed" is not a heading.
+6. The test-network banner of the screen behind sits between Sign and
+   Reject in the order (and Expo Go's Tools before Sign).
+7. Low: TalkBack read a pasted pairing link aloud twice (kept only
+   masked).
+
+**Beside TalkBack.** From about 04:57 UTC the phone's WalletConnect
+client could not reach the relay; the answer of the last run (a
+Reject) never reached the agent's program, which timed out, and ONE
+CONNECTION TO SCOUT IS STILL LISTED ON THE PHONE: Disconnect was tried
+four times, once after a reload of the app, and it stays listed. The
+agent's program has ended that connection from its own side. A later
+pass removes it when the relay answers again.
+
+**What the CTO checked.** On the public node at block 12,414,376: the
+smart account's test USDC 17.134806, the paymaster allowance, its
+EntryPoint nonce 69 and its ETH, all as before the pass. On the phone:
+no accessibility service enabled, accessibility off, touch exploration
+off, the Google keyboard. In the kept speech files (55): the matching
+line, the three warnings word for word, no file with the reason line.
+The kept files hold no pairing link.
+
+**Known limits.** Expo Go on the emulator, English, Path 1 only; the
+real two-finger scroll and the swipe gestures were not made (adb input
+bypasses TalkBack); a warning that appears while the card is open was
+not reached (item E of the brief). The agent's slips are in its
+timeline: one finger touch sent while no prompt showed, TalkBack's
+reading control changed and set back (one flag remains in TalkBack's
+own preference file), one reload of Expo Go beyond the brief.
+Evidence: .local/p33/p33-25a/ (git-ignored, masked).
