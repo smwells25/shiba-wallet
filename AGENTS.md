@@ -336,17 +336,18 @@ them up as its items 1 and 14 to 16):
 - Agent payments, never seen on a device: the waiting line of p32-7i
   (WalletConnect's own queue keeps the case from arising); the
   refusals of p32-6c; the smart account in a development build (the
-  forwarding program is approved, not built); anything on the iOS
+  forwarding program is built, p34-15, and has not been started
+  against the real bundler); anything on the iOS
   Simulator or in a release build. The demonstration shop's waiting
   path (p33-22c) and the prototype shop's real mode with p33-22e have
   not met a real node that is behind; the state read pins a block
   number, not a hash.
 - The agent mandate: everything in docs/AGENT_MANDATE.md rests on
-  reading and simulation; nothing has run on a real network. UNTIL THE
-  REFUSAL IS BUILT (phase 34, item 14) the app signs, for a dApp on a
-  smart-account connection, the two kinds of typed data that would
-  become a power over the account if one of those modules were ever
-  installed on it; neither module is installed anywhere.
+  reading and simulation; nothing has run on a real network. The app
+  refuses, since p34-14 (b300931), the two kinds of typed data that
+  would become a power over the account if one of those modules were
+  ever installed on it (not seen on a device); neither module is
+  installed anywhere.
 - Screen readers: a hardware keyboard still reaches the screen behind
   a request sheet; a second hold of the approving button after a
   release was not reached; Expo Go's own "Tools" button is a stop.
@@ -561,6 +562,31 @@ Done so far (full entries in docs/phases/phase-34.md):
   Sepolia and on mainnet; built from commit 2125bb6, not the tag. A
   build of our own needs a compiler fetched first (ASKED). The manager
   no longer refuses an empty signature itself.
+- p34-14 (b300931): THE APP REFUSES A METAMASK DELEGATION AND A SMART
+  SESSIONS ENABLE DIGEST ON EVERY dApp CONNECTION, by type hash, in
+  parseWcRequest; the governance "Delegation" is still signed.
+  check-wc 472, check-browser 324; 21 mutations caught. NOT SEEN ON A
+  DEVICE; the two sentences are English only.
+- p34-16a (a1389f7): THE MANDATE PROTOTYPE, UP TO ITS FIRST REAL
+  TRANSACTION (scripts/prototypes/agent-mandate/, suite 253): thirty
+  steps, a keyless dry run on two Sepolia nodes with every outcome as
+  expected, a live program that sends one named step at a time.
+  NOTHING SENT YET. One trial with a forged signature belongs to a
+  finding on third-party code which is recorded in the project's
+  private findings file and is left out of the published prototype and
+  of this record by the Chairperson's decision of 2026-12-26.
+- p34-15 (3c4abbd): THE LOCAL BUNDLER FORWARDER
+  (scripts/testnet/bundler-forwarder.mjs, suite 249;
+  docs/DEVICE_BUILDS.md): loopback only, ten methods, the address never
+  printed, a hold-back mode for parallel sends. STAND-INS ONLY; its
+  start against the real bundler is the CTO's, by rule 3.
+
+Counts after these: engine 1,566; app 14,364 across 75 suites; repo
+suites 3,162 across 18; the last code commit is 3c4abbd (all local).
+The published prototype suite has fewer checks than the counts
+recorded here, because of the omitted trial.
+The key files of the prototype's live pass may lie outside the
+repository or directly in .dev-wallet/ (never opened or printed).
 
 The limits of phase 31 hold until a new plan says otherwise: test
 networks only; no hosted component; third-party code only at a pinned

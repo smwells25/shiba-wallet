@@ -404,3 +404,235 @@ forged signature; when the transfer of ownership on mainnet was started
 and whether the manager was ever paused (keyless nodes refused the log
 queries); Etherscan's pages today; a custom network a user adds.
 Nothing here is an audit.
+
+### p34-14 (2026-12-26): the app refuses a MetaMask delegation and a Smart Sessions enable digest on every dApp connection (item 14; commit b300931)
+
+**What was open.** docs/AGENT_MANDATE.md, section 8: on a smart-account
+connection the wallet signed, for any dApp, two kinds of typed data that
+MetaMask's DelegationManager and Rhinestone's Smart Sessions treat as a
+grant of power over the account. Neither module is installed on any
+account, so such a signature does nothing today; it would become a power
+on the day one of them were installed. The Chairperson approved the
+repair on 2026-12-26.
+
+**What was built** (one Opus agent in a worktree; the CTO read the whole
+diff). `parseWcRequest` in app/src/wallet/walletconnect.ts now computes
+the EIP-712 type hash of every type a typed-data request declares and
+refuses the request, with WalletConnect's user-rejected code, when one
+equals the type hash of the delegation framework's `Delegation` or of
+Smart Sessions' multi-chain session. The comparison is by type hash and
+not by name, so the governance type that is also called "Delegation"
+(delegatee, nonce, expiry) is still signed; every type a request
+declares is checked, not only its primary type. The refusal holds on
+every connection, regular or smart account, and comes before the Kernel
+check of slice p31-2b. The two
+refusal sentences are English only, like the other refusals of that
+function. docs/AGENT_MANDATE.md (section 8), docs/ARCHITECTURE.md (the
+note under D6) and docs/PERSONAL_AGENT_THREATS.md (item 3) say that it is
+built.
+
+**Where the two type hashes come from.** The delegation type hash is the
+constant in the framework's source, which is the same file at the commit
+the deployed contracts were built from (2125bb6) and at b4b8c41; the
+Smart Sessions type hash is the constant in erc7579/smartsessions at
+f5aaf86 (v1.0.0). The agent also had the deployed contracts confirm the
+digests on Ethereum Sepolia, without a key (blocks 12418021 and
+12418024).
+
+**Checks.** check-wc.mjs 453 to 472 and check-browser.mjs 315 to 324,
+with a new fixture helper (app/scripts/fixtures-account-grants.mjs).
+The agent's whole runner: all green (engine 1,566; app 14,364 across 75
+suites; repo 2,660 across 16). Mutations: the agent's 13 and the CTO's
+own 8, one at a time, every one caught. The CTO's run of the whole
+runner in a fresh worktree had ONE failure, a five-second time-out in
+the engine's smart-account test while several runners were going at
+once; that package alone, run again in the same worktree, passed 1,085
+of 1,085. The whole runner passed without it in the run recorded with
+slices p34-16a and p34-15 below, which contains this commit.
+
+**Not established.** Neither refusal has been seen on a device. The two
+sentences have no Spanish form. A type that these contracts would accept
+and whose type hash differs from both constants is not refused: the rule
+names two types, it does not recognise a grant of power in general.
+
+### p34-16a (2026-12-26): the prototype of the agent mandate, up to and not including its first real transaction (item 16; commit a1389f7)
+
+**What it is.** A new folder, scripts/prototypes/agent-mandate/, outside
+the app and outside every package: a library of the encodings
+(mandate-lib.mjs), the story as thirty named steps with the outcome each
+must have (story.mjs), a keyless dry run of the whole story by
+simulation on two public nodes of Ethereum Sepolia (dry-run.mjs, with
+its recorded output), the live program that would send the steps one at
+a time (live-run.mjs), a maker of throwaway key files (agent-key.mjs),
+a README, and an offline suite registered in the repo group
+(check-agent-mandate.mjs). One Opus agent built it in a worktree; the
+CTO read live-run.mjs, agent-key.mjs and the key and transport half of
+the library in full and changed four things (below). NOTHING HAS BEEN
+SENT: no key exists yet, and no step has run with `--live`.
+
+**The story.** A throwaway owner key deploys a mandate account (Kernel
+v3.3, as the wallet builds it) by a plain transaction, moves 0.80 test
+USDC and 0.0001 test ETH to it, and signs one mandate for the agent's
+address: 0.50 test USDC per 15 minutes, 0.80 in all, only to the mock
+company's address, ending 45 minutes after signing. The agent, with a
+key of its own that never meets the owner's, then pays inside the
+mandate by its own transactions to MetaMask's DelegationManager, and
+each way of exceeding or forging the mandate is sent for real and must
+be refused by the chain for the reason the story names: before the
+executor is installed, over the period's amount, over the total, to
+another payee, an approve, a batch, a transfer carrying ETH, another
+redeemer, four forged signatures, after the owner uninstalls the
+executor, and after the end time. The owner takes back what is left.
+
+**How the live program keeps a run safe.** It sends nothing unless
+`--live --step NAME` is given, one step at a time and in the story's
+order. Keys come only from files named on the command line, which must
+be regular files readable by their owner alone, are read once and are
+never printed. Every step is simulated on both nodes first and is not
+sent when either simulation differs from what the step expects. A
+refusal step is sent with a gas limit of its own, because a node will
+not estimate a call that reverts. The signed transaction is written to
+the run folder before it is handed to a node, so a lost answer is
+followed by the same bytes and never by a second signature. Every
+receipt is read on two nodes and compared field by field, and the step
+is then replayed on the state before its block to name why it ended as
+it did; an outcome other than the expected one halts the run, after
+which only `--step withdraw --abandon --live` is accepted. Ethereum
+Sepolia only; the transport passes a fixed list of reading methods and
+`eth_sendRawTransaction` only when a step is being sent.
+
+**What the CTO changed.** (1) A key file may lie outside the repository
+or directly in the repository's git-ignored secrets folder, and nowhere
+else inside the repository (the agent's version refused every place
+inside it, which left only places outside the repository, such as the
+session scratchpad that a restart of the Mac clears, for a key that
+holds test coins for an hour). (2) Checks
+for three behaviours the suite did not hold: node A and node B must be
+two different nodes; a step whose receipt has the expected status and
+whose replay names another reason is NOT as expected and halts the run;
+the signed mandate is recorded only after the account's own
+`isValidSignature` accepts it on both nodes. (3) The check that a key
+is not written inside the real repository is now given a file system
+that cannot create a file. Under the CTO's first mutation, which
+disabled the refusal, the earlier form of that check wrote a random,
+unfunded key file into the worktree; it was deleted, it was never
+printed, and with this change a broken refusal fails the check and
+leaves nothing behind. (4) The name of the secrets folder is a
+parameter of the place rule, with the real name as its default, for
+the reason given under "Checks".
+
+**Checks.** The suite: 236 as built, 253 now, 0 failed. The published
+suite has fewer checks than the counts recorded in this phase's
+entries, because of the omitted trial. The dry run,
+keyless, by the agent at Sepolia block 12418132 and again by the CTO at
+block 12418192: every outcome as the step expects, both nodes agreeing
+on every call. Mutations, one at a time, each restored: the agent's 20,
+all caught; the CTO's own 15, of which 9 were caught at first and 3
+missed (the three behaviours above), all caught after the new checks
+(three were added with the change of the key rule). The whole runner
+in a fresh worktree at b300931, with this slice and slice p34-15
+together: ALL GREEN (engine 1,566; app 14,364 across 75 suites; repo
+suites 3,162 across 18). A first run of it failed in this suite alone:
+the runner's offline guard hides every path that holds the name of the
+secrets folder, also in a stand-in repository in a temporary folder,
+and the CTO's new checks had made one there; the CTO had run the suite
+directly, without the guard. The checks now use a stand-in name for
+files and test the real name with a function that touches no file, and
+the suite is run under the guard as well as directly.
+
+**What the dry run showed about forged signatures.** Kernel v3.3 refused
+another signer and altered terms with `InvalidERC1271Signature()`, and
+86 zero bytes with `InvalidSignature()`. One trial with a forged
+signature belongs to a finding on third-party code which is recorded in
+the project's private findings file and is left out of the published
+prototype and of this record by the Chairperson's decision of
+2026-12-26.
+
+**Not established.** Everything on a real network: no transaction of
+the story has been sent. Whether a public node accepts a transaction
+that is certain to revert, and what the refusals cost for real (the
+estimate for the steps published here is about 0.0006 test ETH at the
+fee read on 2026-12-26). The second slice the README describes, Scout buying
+from the demonstration's shop under the mandate, is not built.
+
+**What the live pass needs** (the next entry of item 16): two key files
+made with agent-key.mjs; 0.005 test ETH and 0.80 test USDC at the
+owner's address and 0.010 test ETH at the agent's, from the project's
+test accounts; about an hour, because the story waits for the second
+period and for the end time.
+
+### p34-15 (2026-12-26): the local bundler forwarder for throwaway wallets, on stand-ins only (item 15; commit 3c4abbd)
+
+**What it is.** scripts/testnet/bundler-forwarder.mjs, with an offline
+suite (check-bundler-forwarder.mjs, registered in the repo group) and a
+section in docs/DEVICE_BUILDS.md. It listens on the development Mac's
+loopback address only and passes the ten JSON-RPC methods the app and
+the engine send to a bundler address on to ONE real bundler address,
+read from one environment variable and never printed. A throwaway
+wallet is given the forwarder's local address, whose path is a random
+token made at each start. Told to hold operations back (`--hold`), the
+same program is the slow bundler with which parallel sends can be seen
+for real. One Opus agent built it in a worktree; the CTO read the whole
+script. IT HAS NOT BEEN STARTED AGAINST THE REAL BUNDLER: that start is
+the CTO's, in the way rule 3 of the secrets rules allows, and only for
+a throwaway wallet on a test network (the Chairperson's "yes okay for
+MVP" of 2026-12-26).
+
+**Its bounds.** Without `--live` no operation is ever forwarded. The
+chain must be one of the app's test networks and must equal the
+upstream's `eth_chainId` before anything listens, again before each
+operation is forwarded and at each release. At most 5 operations (20 at
+the most), 10,000 requests and 60 minutes a run, then it stops by
+itself. A request without the token, with another Host header or more
+than one, with an Origin header, with a content type other than
+application/json, over another method than POST, larger than 256 KiB, a
+batch, or a method off the list is refused before the upstream is
+asked; no CORS header is sent. Paymaster questions are forwarded only
+with the context the USDC-fee route sends, so the forwarder cannot be
+used to sponsor an operation. Every printed line, log line and answer
+body goes through a redactor that removes the address and its parts;
+transport errors are replaced by the program's own sentences. A
+submission whose answer is lost is answered with HTTP 502 or 504, which
+the app reads as "outcome unknown", never as "not sent".
+
+**While an operation is held** the send is answered at once with the
+operation's hash (the engine's own `getUserOpHash`), the receipt lookup
+answers null and the lookup by hash answers the operation without a
+block, so the app's pending card says the bundler still holds it and
+the lane guard counts it as waiting. A dropped operation answers null
+to both lookups and is never forwarded. Operations still held at the
+end of a run are reported as never forwarded.
+
+**What the CTO changed.** (1) A LEAK, found by reading: an unknown
+argument was echoed in the refusal, cut to 40 characters, so an address
+given as an argument by mistake would have been printed up to and into
+the project id, before any redactor exists. An argument is now echoed
+only when it has the shape of an option name. (2) The address is
+removed from the environment by a function the suite can check. (3)
+Checks for four behaviours the suite did not hold: a redirect by the
+upstream is not followed; two Host headers are refused whatever the
+first says; an operation refused by the chain check does not use up the
+run's limit; the address is no longer in the environment once read.
+
+**Checks.** The suite: 242 as built, 249 now, 0 failed. Mutations, one
+at a time, each restored: the agent's 32, of which 31 were caught and
+one was a redundant inner layer of redaction whose outer layer is
+caught; the CTO's own 18, of which 14 were caught at first and 4 missed
+(the four behaviours above), all caught after the new checks. No
+listener was left behind by any run. The whole runner: the run
+recorded with slice p34-16a above, ALL GREEN, this suite 249.
+
+**Not established** (stand-ins only): anything about the real bundler
+through the forwarder, among it how it treats an operation released
+minutes late and several held operations of one account on different
+lanes; whether `adb reverse` reaches a listener bound to 127.0.0.1
+only; whether a release build, Expo Go or the iOS Simulator allows
+plain http to a loopback address or adds a header the forwarder
+refuses; the USDC-fee route behind the forwarder, which does not get
+the quote-side routing of slice p33-13c and will probably be refused
+at submission as in pass p33-1b; whether the hosted service counts a
+paymaster question that is forwarded without `--live`. The forwarder
+answers a second hand-in of an operation it holds or has forwarded with
+its refusal "already handed in"; whether the app ever hands an
+operation in twice after a lost answer, and how its screens would read
+that refusal, has not been looked at.

@@ -33,10 +33,13 @@ smart account that holds only the mandate's money.
   the phase's plan), with MetaMask's DelegationManager on a throwaway
   mandate account on Ethereum Sepolia, under the rules of section 7.
 - **Recommendation: no-go for a feature in the app now.** Three things
-  are not established and each would have to be before a user's money
-  depends on this: an audit of the code as it is deployed, a published
-  source that matches the deployed contract which holds the total, and
-  any run on a real network (section 9).
+  were not established when this was written and each would have to be
+  before a user's money depends on this: an audit of the code as it is
+  deployed, a published source that matches the deployed contract which
+  holds the total, and any run on a real network (section 9). Phase 34
+  (pass p34-4) closed the second short of a compilation of our own, and
+  found that the published audits cover commits close to the deployed
+  one and not the deployed one itself; the first and the third stand.
 - **One repair to the app is recommended whatever is decided**
   (section 8): on a smart-account connection the wallet signed, for any
   dApp, the two kinds of typed data that these contracts treat as a
@@ -79,7 +82,12 @@ on Ethereum Sepolia: the DelegationManager at
 `0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3` and its "enforcers", small
 contracts that each check one condition of a grant. The addresses are
 those the framework's own deployment list gives for that version (read
-at commit `b4b8c41`).
+at commit `b4b8c41`). "1.3.0" is the version string in the source and
+the heading of that list; the code that is deployed was built from
+commit `2125bb6` of 2025-03-27, which is neither `b4b8c41` nor the
+commit the tag v1.3.0 points at. Every file the five contracts compile
+from is identical at `2125bb6` and at `b4b8c41`, so what was read at
+`b4b8c41` is what is deployed (phase 34, pass p34-4).
 
 **How it is set up.**
 
@@ -152,7 +160,10 @@ The wallet's rule is to say on screen what a grant does not limit
 - **One outside key.** The owner of the DelegationManager (on Sepolia an
   address without code) can pause every payment. With the pause set in
   simulation, payments stopped and the user's ways of ending the mandate
-  still worked. That key cannot move funds.
+  still worked. That key cannot move funds. On Ethereum mainnet the
+  owner is the same single key; a transfer of ownership to a 2-of-3
+  Safe has been started there and had not been accepted when it was
+  read on 2026-12-26, so one key can still pause there too (pass p34-4).
 - **Circle's own powers** over USDC (pause, blacklist, upgrade), which
   apply to every payment the user makes by hand as well.
 
@@ -261,25 +272,75 @@ refusal sentences are English only, like the other refusals of
 
 ## 9. Not established
 
+Points 1, 2 and 4 were taken up in phase 34 (pass p34-4, by reading
+and by read-only calls; its record is in `docs/phases/phase-34.md`).
+Each point says first what was written in phase 33 and then what that
+pass found.
+
 1. **Whether the deployed code was audited.** The audit reports in the
    framework's repository name commits older than version 1.3.0, and the
    enforcers changed after them (by reading). The same gap exists for
    Smart Sessions and for x402's batch settlement.
+   *Phase 34:* this stands, more exactly. Two reports by Cyfrin cover
+   the five contracts: one of March 2025 at commit `d522a38` (the
+   DelegationManager and the amount, calldata and timestamp enforcers)
+   and one of April 2025 at `cdd39c6` (the period enforcer). The
+   deployed source, built from `2125bb6`, is byte-identical to neither.
+   Most of the differences are fix commits that the same reports record
+   as reviewed; six places are listed for an auditor to look at again.
+   The first of them is point 6 below. None of this is an audit by this
+   project.
 2. **A published source for the contract that holds the total.** The
    deployed ERC20TransferAmountEnforcer is not verified on Etherscan for
    Sepolia and has no Sourcify match on Sepolia or the main network; the
    period enforcer is listed on Etherscan as a "Similar Match" only (by
-   reading the verification pages). Its behaviour was observed for the cases tried;
-   an untried case rests on bytecode nobody here has matched to source.
-   Closing this needs the framework compiled at the named commit and
-   compared with the chain, which was outside the limits of this work,
-   or a statement from the vendor, which is the Chairperson's call.
+   reading the verification pages). Its behaviour was observed for the
+   cases tried.
+   *Phase 34:* those facts hold, but the conclusion drawn from them in
+   phase 33, that an untried case rests on bytecode nobody here had
+   matched to source, no longer does. The framework's own deployment
+   records hold the full creation code of each contract. For the
+   DelegationManager and the four enforcers that creation code, with the
+   recorded salt and the deterministic deployer, gives exactly the
+   listed address; the code on Sepolia and on mainnet is that code (the
+   manager differing only in its immutable values, each recomputed);
+   Sourcify holds an exact match for the same creation code on other
+   chains; and every source file its metadata names has the same hash
+   as the file in the framework's repository at `2125bb6`, or in its
+   submodules at their pinned commits. What this still rests on: that
+   this source with these settings compiles to this bytecode is
+   Sourcify's recompilation, which nobody here has repeated. A
+   compilation of our own needs the Solidity compiler 0.8.23 and three
+   pinned submodules fetched first, which was put to the Chairperson on
+   2026-12-26.
 3. **Anything on a real network.** No delegation has been redeemed for
    real. The fee the agent would pay is known from simulation only
-   (about 0.25 to 1 million gas a payment).
+   (about 0.25 to 1 million gas a payment). The prototype of phase 34
+   (item 16) is the first run on a real test network; until its live
+   pass is recorded, this stands.
 4. **Main networks.** Not read: whether the same contracts sit at the
    same addresses there, and who can pause the DelegationManager there.
+   *Phase 34:* read for Ethereum mainnet, the one main network the
+   wallet reads. The five contracts stand there at the same addresses
+   with the same code (the manager's immutable values apart). The
+   DelegationManager is not paused. Its owner is the same single key as
+   on Sepolia; a transfer of ownership to a 2-of-3 Safe had been
+   started and not accepted on 2026-12-26. Not read: when that transfer
+   was started, whether the manager was ever paused, and any network a
+   user adds.
 5. **The two protocols** (section 10).
+6. **The DelegationManager's own signature check (found in phase
+   34).** Between the audited commits and the deployed one, the
+   DelegationManager lost its own refusal of a delegation with an empty
+   signature, so that an account's pre-approved hashes can work. Every
+   signature now reaches the account's own signature check, and a
+   mandate is only as strong as that check. For a Kernel v3.3 account as
+   this wallet builds it, in simulation on Ethereum Sepolia: a wrong
+   signer and altered terms were refused with
+   `InvalidERC1271Signature()`, and a signature of zero bytes of the
+   right length with `InvalidSignature()`. An auditor of a mandate
+   feature has to look at this change. The prototype's dry run repeats
+   these cases (`scripts/prototypes/agent-mandate/`).
 
 ## 10. How it fits the two protocols of the demonstration
 
