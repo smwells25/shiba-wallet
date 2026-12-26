@@ -39,7 +39,11 @@ smart account that holds only the mandate's money.
   holds the total, and any run on a real network (section 9). Phase 34
   (pass p34-4) closed the second short of a compilation of our own, and
   found that the published audits cover commits close to the deployed
-  one and not the deployed one itself; the first and the third stand.
+  one and not the deployed one itself, so the first stands. The third
+  was met for a test network on 2026-12-26: the prototype ran its whole
+  story for real on Ethereum Sepolia and every bound held (section 9,
+  point 3). No main network has been tried, and the run brought one new
+  open point (section 9, point 7).
 - **One repair to the app is recommended whatever is decided**
   (section 8): on a smart-account connection the wallet signed, for any
   dApp, the two kinds of typed data that these contracts treat as a
@@ -57,6 +61,13 @@ throwaway keys made inside each script and balances set by state
 overrides). A simulation runs the deployed code as the chain would, on
 top of a real block. It says nothing about what a bundler accepts, about
 real inclusion, or about a main network.
+
+Phase 34 added what simulation cannot give: the prototype
+(`scripts/prototypes/agent-mandate/`) sent the recommended shape's whole
+story as real transactions on Ethereum Sepolia on 2026-12-26, with
+throwaway keys and test coins. What that run showed, and what it left
+open, is in section 9, points 3, 6 and 7. Everything else in sections 2
+to 8 still stands as it was written, on reading and simulation.
 
 The simulations of the three candidates in bold below were each run
 twice: by the agent that wrote them and again by the CTO on a later
@@ -272,10 +283,11 @@ refusal sentences are English only, like the other refusals of
 
 ## 9. Not established
 
-Points 1, 2 and 4 were taken up in phase 34 (pass p34-4, by reading
-and by read-only calls; its record is in `docs/phases/phase-34.md`).
-Each point says first what was written in phase 33 and then what that
-pass found.
+Points 1, 2 and 4 were taken up in phase 34 by reading and by
+read-only calls (pass p34-4), and points 3, 6 and 7 by the prototype's
+live pass on Ethereum Sepolia (pass p34-16b); both records are in
+`docs/phases/phase-34.md`. Each point says first what was written in
+phase 33 and then what phase 34 found.
 
 1. **Whether the deployed code was audited.** The audit reports in the
    framework's repository name commits older than version 1.3.0, and the
@@ -315,9 +327,31 @@ pass found.
    2026-12-26.
 3. **Anything on a real network.** No delegation has been redeemed for
    real. The fee the agent would pay is known from simulation only
-   (about 0.25 to 1 million gas a payment). The prototype of phase 34
-   (item 16) is the first run on a real test network; until its live
-   pass is recorded, this stands.
+   (about 0.25 to 1 million gas a payment).
+   *Phase 34:* done for one test network. On 2026-12-26 the prototype
+   sent thirty transactions on Ethereum Sepolia with a throwaway owner, a
+   throwaway agent and a mandate of 0.50 test USDC per 15 minutes, 0.80
+   in all, to one payee, ending after 45 minutes. The agent paid 0.70
+   test USDC in four payments by its own transactions, with no prompt
+   and with a key the owner never held. Sent for real and refused by
+   the chain, each for the reason expected: a redemption before the
+   executor was installed, a transfer over the period's amount, one
+   over the total, another payee, an `approve`, a batch, a transfer
+   carrying ETH, a plain ETH payment, another redeemer, four forged
+   signatures, a payment after the owner disabled the mandate, one
+   after the owner uninstalled the executor, and one after the end
+   time. Every receipt was read on two nodes, and what was spent was
+   read back from the two enforcers' storage after each step. The
+   first payment cost the agent 981,006 gas and each later one about
+   255,000 to 265,000; each refusal described here cost about 138,000
+   to 203,000. One trial with a forged signature belongs to a finding on
+   third-party code that is recorded in the project's private findings
+   file; it is left out of the published prototype and of this document
+   by the Chairperson's decision of 2026-12-26. Not tried for real: a main
+   network, a bundler, a mandate account derived from a recovery
+   phrase, a delegation passed on by the agent, the manager's pause,
+   an ending and a payment in the same block, and two transfers in one
+   redemption.
 4. **Main networks.** Not read: whether the same contracts sit at the
    same addresses there, and who can pause the DelegationManager there.
    *Phase 34:* read for Ethereum mainnet, the one main network the
@@ -341,6 +375,28 @@ pass found.
    right length with `InvalidSignature()`. An auditor of a mandate
    feature has to look at this change. The prototype's dry run repeats
    these cases (`scripts/prototypes/agent-mandate/`).
+   *Phase 34, the live pass:* these cases were sent for real on
+   Ethereum Sepolia and ended as in simulation; nothing was paid.
+7. **The gas a refused redemption needs (found in phase 34).** The
+   first live run sent a redemption that the chain was certain to
+   refuse (the executor was not installed yet) with a gas limit of 1.5
+   times what its simulation had used, 304,824 against 203,216. It ran
+   out of gas, used 301,650 and gave no reason. Called again on the
+   same state, it ran out of gas with every limit up to 600,000 and
+   reverted with its own reason, using 203,216, from 800,000 on.
+   Nothing moved in either case, so the mandate's bounds are not in
+   question. What follows for a feature: an agent, or a wallet, that
+   sets a gas limit from a plain simulation can pay for nearly the
+   whole limit and learn no reason, and the fee of a refusal has to be
+   budgeted from the limit, not from the use. WHY the need is so much
+   higher than the use is not established. The figures fit a gas
+   schedule on Ethereum Sepolia that charges heavily for new storage
+   when it is written and returns the charge when the call reverts (a
+   plain transfer of test ETH to an unused address cost 204,600 gas
+   the same day); that reading was not checked against the network's
+   specification, and a main network may behave differently. The
+   prototype now tests every limit by simulation before it signs
+   (slice p34-16c).
 
 ## 10. How it fits the two protocols of the demonstration
 

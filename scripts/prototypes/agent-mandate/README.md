@@ -10,8 +10,12 @@ was added. It uses the engine's built output (`packages/chains-evm/dist`,
 transaction signing.
 
 Slice p34-16a built it up to, and not including, its first real
-transaction. **Nothing in this folder has sent a transaction.** The dry run
-and the live program's default mode only read and simulate.
+transaction. The CTO then ran the live program twice on Ethereum Sepolia on
+2026-12-26, with two throwaway keys and test coins: the first run was
+halted at its first refusal, and the second went through the whole story
+(see "What the first live pass showed" and "What the second live pass
+showed"). The dry run and the live program's default mode only read and
+simulate; nothing is sent without `--live` and a named step.
 
 ## The shape
 
@@ -378,6 +382,35 @@ owner took back the 0.80 test USDC and the 0.0001 test ETH.
   simulation pays for nearly the whole limit and learns no reason. The
   program now tests every limit by simulation before it signs.
 
+### What the second live pass showed (2026-12-26)
+
+With every gas limit tested first, the second run (a new mandate account,
+`--account-index 1`, the same two throwaway keys) went through all
+thirty-one steps: thirty transactions and the signing (one of them is the
+trial left out of this published prototype, see "The dry run"). Every step
+ended as the story expects, every receipt was the same on both nodes, and
+every replay on the state before the step's block gave the receipt's
+outcome and gas.
+
+- The agent paid 0.70 test USDC to the mock company in four payments, by
+  its own transactions, with no prompt. The first payment used 981,006 gas,
+  the others 254,928, 254,928 and 265,136.
+- Sixteen attempts were sent for real and refused by the chain, each for
+  the reason the story names. Each of the fifteen published here used
+  between 138,136 and 203,204 gas.
+- Only `refuse-not-installed` needed a high limit (1,285,898, for 203,204
+  used), as the plan had said.
+- The owner's eleven transactions used 1,943,291 gas and the agent's
+  eighteen published here 3,935,642. At about 0.1 gwei a gas the run cost
+  the owner 0.000195 test ETH.
+- Afterwards the mandate account held nothing, its executor was not
+  installed, and the enforcers' storage said 0.70 test USDC spent.
+- Twice a node did not answer the program's first question, the chain id.
+  Nothing had been simulated, signed or sent, and the step was run again.
+
+The record of both runs, with every block, is in
+`docs/phases/phase-34.md` (entry p34-16b).
+
 ### If a window is missed
 
 The steps of the first period must all run within its 15 minutes; the steps
@@ -415,7 +448,10 @@ same owner key and `--account-index 1` (a new mandate account).
 
 ## What this does not show
 
-- Anything on a real network: nothing has been sent (a live pass is next).
+- A main network, a bundler, or any account that is not a throwaway: the
+  two live passes of 2026-12-26 ran on Ethereum Sepolia only.
+- Why a redemption that is refused can need several times the gas it uses
+  (see "What the first live pass showed").
 - The mandate account derived from a recovery phrase (the design's step 1).
 - A delegation passed on by the agent, the DelegationManager's pause, and
   the race between an ending and a payment in the same block (all simulated

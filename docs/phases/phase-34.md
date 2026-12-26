@@ -459,9 +459,10 @@ names two types, it does not recognise a grant of power in general.
 
 **What it is.** A new folder, scripts/prototypes/agent-mandate/, outside
 the app and outside every package: a library of the encodings
-(mandate-lib.mjs), the story as thirty named steps with the outcome each
-must have (story.mjs), a keyless dry run of the whole story by
-simulation on two public nodes of Ethereum Sepolia (dry-run.mjs, with
+(mandate-lib.mjs), the story as thirty-one named steps (thirty
+transactions and one signing; this entry said "thirty steps" until
+p34-16b counted them) with the outcome each must have (story.mjs), a
+keyless dry run of the whole story by simulation on two public nodes of Ethereum Sepolia (dry-run.mjs, with
 its recorded output), the live program that would send the steps one at
 a time (live-run.mjs), a maker of throwaway key files (agent-key.mjs),
 a README, and an offline suite registered in the repo group
@@ -636,3 +637,303 @@ answers a second hand-in of an operation it holds or has forwarded with
 its refusal "already handed in"; whether the app ever hands an
 operation in twice after a lost answer, and how its screens would read
 that refusal, has not been looked at.
+
+### p34-16b (2026-12-26): the mandate prototype's live pass on Ethereum Sepolia: one halted run, one complete run (item 16; no code; the repair it led to is p34-16c)
+
+**What it is.** The CTO ran the prototype of slice p34-16a for real, one
+named step at a time, on Ethereum Sepolia, with two throwaway keys and
+test coins only. The first run was halted by the program at its first
+refusal and abandoned; its cause was the program's rule for gas limits,
+which slice p34-16c (next entry) repaired; the second run then went
+through all thirty-one steps (thirty transactions and one signing).
+THIS IS THE FIRST TIME A MANDATE OF THIS DESIGN HAS RUN ON A REAL
+NETWORK: until now everything in docs/AGENT_MANDATE.md rested on
+reading and simulation.
+
+**The parties.** The throwaway owner
+0x815a818355b8E6395Fe141eFbb363b2241a27D8a and the throwaway agent
+0x0bE9150C1e3BfDB2094907c1fAE2C48f8D85d6b3, each a key made by
+agent-key.mjs into a file of its own directly in the git-ignored
+secrets folder, readable by the owner of the file alone; neither file
+was opened or printed, and their names are not written into the
+repository. The payee is the mock company's address
+0x3C62e97A58Ffd2937eC9f5f17C05022C99907dDb. The mandate accounts are
+Kernel v3.3 accounts of the throwaway owner: index 0,
+0x1dcF23829F966351bA559e535d01E6fC71990AeB (run 1), and index 1,
+0x4E6251A547bac3CC3f7183998e00fAAcC61AdBA7 (run 2). No account of the
+emulator's real wallet took part, and no module was installed on any
+of them.
+
+**The test coins moved to start** (from the dev EOA, under the standing
+answer that small top-ups of throwaway test accounts need no asking):
+0.001 test ETH to the owner (transaction 0x55cda660…3bec, block
+12418342) and 0.002 to the agent (0xd1d1b2d6…55d2, block 12418343),
+both with scripts/testnet/fund.mjs, each balance change exact; 0.80
+test USDC to the owner (0x9b9c4d9f…5224, block 12418345) with the new
+scripts/testnet/fund-token.mjs (commit 26deea9, below), the second node
+agreeing and both balance changes exact. The keyless plan had
+recommended about 0.0006 test ETH for the owner and 0.0017 for the
+agent at the day's fee. A plain transfer of test ETH to an address that
+had never been used cost 204,600 gas, not 21,000 (see "What is not
+established").
+
+**Run 1 (mandate account index 0): halted at the first refusal.** deploy
+(block 12418349, 767,070 gas), fund-usdc (12418350), fund-eth
+(12418351) and sign went as expected. `refuse-not-installed`, the
+agent's redemption before the executor is installed, had simulated on
+both nodes as a revert with `InvalidExecutor()` using 203,216 gas; it
+was sent with a gas limit of 304,824 (1.5 times that, the rule then),
+was included (0x6946e739…e306, block 12418353), failed WITHOUT a
+reason and used 301,650 gas: it ran out of gas. Nothing moved, which is
+what the step is for, but the reason was not the one the story names,
+so the program halted the run, as built. The owner ended it with
+`--step withdraw --abandon --live` (0x7036a834…72cb, block 12418361):
+the 0.80 test USDC and the 0.0001 test ETH were back at the owner, the
+account is empty, and its executor was never installed. A keyless probe
+then called the same transaction on the state before its block with a
+series of limits: it ran out of gas with every limit up to 600,000 and
+reverted with `InvalidExecutor()`, using 203,216 gas, from 800,000 on.
+
+**Run 2 (mandate account index 1): all thirty-one steps, each as the
+story expects.** With the repaired program every gas limit was first
+tested by simulation on both nodes. Every receipt was read on both
+nodes and was the same in every field compared, and every step
+replayed on the state before its block gave the outcome and the gas of
+its receipt.
+The mandate: 0.50 test USDC per 15 minutes, 0.80 in all, only to the
+mock company, signed at block time 1798313952 (19:39:12 UTC) and
+ending at 1798316652 (20:24:12 UTC); its hash begins 0x63b26402.
+
+| Step | By | Block | Outcome on the chain | Gas used |
+|---|---|---|---|---|
+| deploy | owner | 12418422 | ok | 767,082 |
+| fund-usdc (0.80) | owner | 12418423 | ok | 140,139 |
+| fund-eth (0.0001) | owner | 12418424 | ok | 27,539 |
+| sign | owner | (nothing sent) | the account's own check accepts the signature on both nodes | |
+| refuse-not-installed | agent | 12418426 | refused: `InvalidExecutor()` | 203,204 |
+| install | owner | 12418427 | ok | 151,251 |
+| pay-1 (0.20) | agent | 12418428 | ok | 981,006 |
+| pay-2 (0.20) | agent | 12418430 | ok | 254,928 |
+| refuse-period (0.20 more) | agent | 12418431 | refused: `ERC20PeriodTransferEnforcer:transfer-amount-exceeded` | 142,232 |
+| pay-3 (0.10) | agent | 12418432 | ok | 254,928 |
+| pay-4 (0.20, second period) | agent | 12418502 | ok | 265,136 |
+| refuse-total (0.20 more) | agent | 12418503 | refused: `ERC20TransferAmountEnforcer:allowance-exceeded` | 146,200 |
+| refuse-payee | agent | 12418504 | refused: `AllowedCalldataEnforcer:invalid-calldata` | 154,093 |
+| refuse-approve | agent | 12418505 | refused: `ERC20PeriodTransferEnforcer:invalid-method` | 142,232 |
+| refuse-batch | agent | 12418506 | refused: `CaveatEnforcer:invalid-call-type` | 170,904 |
+| refuse-value | agent | 12418508 | refused, without a reason (the token's transfer takes no ETH) | 182,913 |
+| refuse-eth | agent | 12418509 | refused: `ERC20PeriodTransferEnforcer:invalid-execution-length` | 138,136 |
+| refuse-other-redeemer | owner | 12418510 | refused: `InvalidDelegate()` | 142,232 |
+| refuse-sig-zeros | agent | 12418512 | refused: `InvalidSignature()` | 142,232 |
+| refuse-sig-other-signer | agent | 12418513 | refused: `InvalidERC1271Signature()` | 142,232 |
+| refuse-sig-other-terms | agent | 12418514 | refused: `InvalidERC1271Signature()` | 142,232 |
+| disable | owner | 12418516 | ok | 187,736 |
+| refuse-disabled | agent | 12418517 | refused: `CannotUseADisabledDelegation()` | 142,232 |
+| enable | owner | 12418518 | ok | 117,656 |
+| uninstall | owner | 12418519 | ok | 41,895 |
+| refuse-uninstalled | agent | 12418520 | refused: `InvalidExecutor()` | 162,554 |
+| reinstall | owner | 12418522 | ok | 151,251 |
+| refuse-expired (after the end time) | agent | 12418646 | refused: `TimestampEnforcer:expired-delegation` | 168,248 |
+| final-uninstall | owner | 12418647 | ok | 41,895 |
+| withdraw (0.10 and the 0.0001 test ETH) | owner | 12418648 | ok | 174,615 |
+
+One step of the run, a trial with a forged signature, is not in this
+table: it belongs to a finding on third-party code which is recorded in
+the project's private findings file and is left out of the published
+prototype and of this record by the Chairperson's decision of
+2026-12-26.
+
+**What the run shows.** The agent paid 0.70 test USDC to the mock
+company in four payments by its own transactions, with a key the owner
+never held and without any prompt, and the chain kept every bound the
+mandate names: the amount per period (the fifth transfer of the first
+period was refused and the period rolled over by itself), the total,
+the payee, the method, the single call, the account's ETH, the redeemer
+and the end time. All four forged signatures were refused. Both ways
+the owner has of ending a mandate (disabling it and uninstalling the
+executor) stopped a payment that fitted every limit, each by a plain
+transaction of the owner's without a bundler. The two rules of
+docs/AGENT_MANDATE.md, section 7, that the story shows on purpose were
+seen for real: a call from the account itself undoes a disable (rule
+6), and installing the executor again makes the old signature live
+again (rule 1).
+
+**What it cost.** All fees are in test ETH, at an effective price near 0.1
+gwei a gas, nearly all of it the tip of 0.1 gwei the program sets. Run
+2: the owner's eleven transactions used 1,943,291 gas and cost
+0.000195; the agent's eighteen transactions published here used
+3,935,642 gas. The gas of both parties is what the keyless dry run had
+given for the same steps (about 1.94 and 3.94 million). Run 1 cost the
+owner 0.000111 and the agent 0.000030. The three funding transactions
+cost the dev EOA 0.00000025. Of the 0.80 test USDC, 0.70
+is at the mock company and 0.10 is back at the throwaway owner.
+
+**Where things stand afterwards.** Read by the CTO with plain calls on
+both nodes after block 12418649, the two agreeing in every figure: both
+mandate accounts hold nothing; on the account of run 2 the executor is
+not installed and the mandate has ended by its own end time (it is
+enabled, which no longer matters: a redemption is refused by the end
+time whatever else is true, as `refuse-expired` showed with the
+executor installed); the enforcers' storage says 0.70 test USDC spent
+in all. The throwaway owner holds 0.10 test USDC and 0.000694 test
+ETH, the throwaway agent 0.001479 test ETH, the mock company 0.70 test
+USDC (it held none when the run began) and 0.004950 test ETH (it sent
+nothing), and the dev EOA 23.122598 test USDC and 0.029598 test ETH
+(its three funding transactions used nonces 62 to 64). The owner's and
+the agent's balances are exactly what was sent to them less the fees
+of their receipts. THE TWO KEY FILES ARE KEPT, where they are, for the
+runs that item 7 still needs (below); what they hold is the leftover
+above and nothing else, and deleting them is one command when the
+Chairperson says so. The signed mandate of each run is in its run
+folder and, for run 2, also on the chain: the DelegationManager emits
+the whole delegation, signature included, in its `RedeemedDelegation`
+event at every redemption (read in the manager's published source;
+the event was not decoded from the run's logs in this pass). That is
+harmless here, since only the named agent can redeem it and it has
+ended, and it is the reason the next slice can try to end a mandate
+without a kept copy.
+
+**Item 7's list, settled as the plan asks** ("the list is settled when
+the prototype's own record exists"). Of its four entries this pass
+answers two: what was spent was read back from the enforcers' storage
+after every step, and the fee the agent really pays is in "What it
+cost". Two remain, and a third is added by this pass: ending a mandate
+from a wallet that no longer holds the delegation (a restored wallet);
+an ending and a payment sent to race each other for real; and the gas
+limit of a redemption that will be refused, which a wallet or an agent
+would have to set without knowing why the need is so far above the
+use.
+
+**Three node faults, none after anything was sent.** Twice a node did
+not answer the program's very first question, the chain id (HTTP 502
+before pay-2; an error answer before refuse-value), and once the
+program refused a step that was asked for before its window (pay-4,
+384 s early). In each case nothing had been simulated, signed or sent,
+and the step was run again. The CTO's runner script repeats a step only
+in the first of these cases.
+
+**What is not established.**
+- WHY a refused redemption can need several times the gas it uses. The
+  numbers fit a gas schedule on Ethereum Sepolia in which new storage
+  is charged heavily when written and the charge returns when the call
+  reverts (the transfer to a new address at 204,600 gas; the first
+  payment at 981,006 gas against 254,928 for the second). That reading
+  was NOT checked against the network's specification, and the main
+  network may behave differently. Every figure for gas in this entry
+  is a figure for Ethereum Sepolia on 2026-12-26 and nothing more.
+- Anything the story does not hold: a mandate account derived from a
+  recovery phrase; a delegation passed on by the agent; the manager's
+  pause; an ending and a payment in the same block; two transfers in
+  one redemption; a bundler; a main network; a second token.
+- Whether a node other than the two used accepts a transaction that is
+  certain to revert (these two did, every time).
+- The audit question of p34-4 is untouched by a run: the deployed code
+  is still not the audited code, byte for byte.
+
+**Evidence** (git-ignored, .local/p34/p34-16b/): the three plans, the
+three funding outputs, the probe and its output, the two run folders
+(the second holds the signed mandate and is never published), every
+step's full output for both runs, the two reports, the runner script.
+
+### p34-16c (2026-12-26): the prototype tests every gas limit by simulation before it signs (item 16; commit 2f79e29), and a script that sends test USDC (commit 26deea9)
+
+**Why.** Run 1 of the live pass (entry p34-16b) sent a refusal with a
+gas limit of 1.5 times the gas its simulation had used, and the
+transaction ran out of gas instead of reverting for its own reason. A
+simulation that is given gas to spare does not show how much gas a
+call needs on the way.
+
+**What changed** (scripts/prototypes/agent-mandate/live-run.mjs, its
+README and its suite; written and verified by the CTO). The first
+limit is still 1.3 times the larger of the node's estimate and the
+simulated use for a step that must succeed, and 1.5 times the simulated
+use for a refusal. The step is then simulated on both nodes WITH
+EXACTLY THAT LIMIT and must end as the story expects. A limit that
+fails is raised by half and tried again, up to a ceiling of 3,000,000
+gas, above which the program refuses and sends nothing. A refusal's
+limit that passed gets a further quarter on top and one more
+simulation. The keyless plan finds its limits by the
+same rule, round by round, and marks a step that no limit up to the
+ceiling shows. A run that was abandoned no longer names a next step.
+The README gained the section "What the first live pass showed".
+
+**Checks.** The suite: 253 to 273, 0 failed, directly and under the
+offline guard. Fourteen mutations by the CTO, one at a time, each
+restored: eleven caught at first, three missed (one concerning the
+trial left out of the published prototype, the plan having no ceiling,
+and the
+replay after inclusion ignoring the gas limit), all caught after three
+more checks. The whole runner in a fresh worktree at 6d917b0 with this
+slice and the funding script: ALL GREEN (engine 1,566; app 14,364
+across 75 suites; repo suites 3,182 across 18). The keyless plan,
+before run 2, at the tested limits: every step as expected on both
+nodes, and only `refuse-not-installed` needed a high limit (1,285,898);
+every other refusal showed its reason at 1.5 times its use. Run 2 then
+bore the plan out step for step.
+
+**The funding script** (scripts/testnet/fund-token.mjs, commit
+26deea9, written by the CTO). The repository could send test ETH from
+the dev account (fund.mjs) and had nothing that sends a token. This
+one sends Circle's test USDC on Ethereum Sepolia, at most 5 a run, and
+nothing at all without `FUND_TOKEN_LIVE=1`; it asks two public nodes
+for the chain id, simulates the transfer first, and after inclusion
+reads the receipt on the second node and checks that the sender fell
+and the recipient rose by exactly the amount. It reads the dev
+mnemonic itself (way 2 of the secrets rules). It has no offline suite;
+it has run once without the switch and once live (the 0.80 test USDC
+of entry p34-16b).
+
+**Not established.** The rule holds a step to what two nodes simulate
+at one block; a state that changes between the simulation and the
+inclusion can still make a limit too low, and then the transaction
+costs nearly its whole limit and the run halts, as in run 1. The
+ceiling of 3,000,000 and the margins are choices for this story on this
+network, not measurements of anything general.
+
+### p34-9 (2026-12-26): the threat model's findings register continued from F-98 to F-121, with T-100 (item 9; documents only)
+
+**What it is.** docs/THREAT_MODEL.md, section 6, stopped at F-97 of
+phase 27. One Opus agent, in a worktree, read the records of phases 28
+to 34 and wrote rows F-98 to F-120 and one threat row, T-100 (parallel
+smart-account operations on nonce lanes), each naming the record
+entries it rests on and the commits that fixed or changed it, and each
+saying where a fix was checked only against stand-ins or never seen on
+a device. The CTO added F-121 (the gas a refused redemption needs,
+entry p34-16b) and the live-pass sentences of F-118, confirmed the
+ratings, and added an update note to three older rows that the agent
+found out of date and had been told not to edit: F-97 (the paths
+without a pre-prompt estimate, changed by phase 28 item 1), T-92 (the
+broadcast rule has met real nodes since p33-21c) and T-13 (the refusal
+of slice p34-14).
+
+**The rows, in short.** High: F-105 (a dApp could have the smart
+account call itself or replace its owner), F-107 (a session grant could
+allow calls to the account's own modules), F-108 (signatures the smart
+accounts accept obtainable on a regular-account connection); all three
+fixed in phase 31, offline evidence only. Medium: F-100 to F-104,
+F-106, F-111, F-113, F-117 and F-118. Low: the rest. Open, or fixed
+with an open part that the row names: F-101, F-102, F-103, F-110,
+F-112, F-114, F-115, F-118 and F-121; F-116 (a throwaway wallet's
+phrase in an agent's tool output) is accepted, and F-119 (the
+DelegationManager's single-key pause) is recorded as information.
+
+**What the CTO checked.** Every one of the 28 commits the rows cite as
+a fix or a change against the subject of that commit; four figures
+against the records; the whole text read once. The one check that
+parses the document (app/scripts/check-readiness.mjs): 242 passed, 0
+failed, with the final text. NOT checked: the code, the chain and the
+kept pass evidence were not read again for these rows, by the agent or
+by the CTO; a row is as right as the record it cites.
+
+**Left out on purpose** (the agent's list, accepted): wording and
+layout defects that could not mislead about funds, keys or signatures;
+findings about third parties' code beyond what the committed records
+already say, because the disclosure decision is on hold; a row for
+agent purchases, which docs/PERSONAL_AGENT_THREATS.md already analyses;
+a row for the bundler forwarder as a tool, which has not been started.
+
+**Found beside it.** Entry p29-F names "F-95" where it means the list
+in F-97. AGENTS.md said that every path other than Send takes a
+dropped lane-0 operation's place without saying so; reading p33-15a
+says the line exists on Send and on the revocation confirm, and T-100
+follows the reading.

@@ -342,8 +342,13 @@ them up as its items 1 and 14 to 16):
   path (p33-22c) and the prototype shop's real mode with p33-22e have
   not met a real node that is behind; the state read pins a block
   number, not a hash.
-- The agent mandate: everything in docs/AGENT_MANDATE.md rests on
-  reading and simulation; nothing has run on a real network. The app
+- The agent mandate: THE PROTOTYPE RAN ITS WHOLE STORY ON ETHEREUM
+  SEPOLIA on 2026-12-26 and every bound held (p34-16b); the rest of
+  docs/AGENT_MANDATE.md rests on reading and simulation. Not tried: a
+  main network, a bundler, an account derived from a phrase, a restored
+  wallet ending a mandate, an ending racing a payment. A refused
+  redemption can need several times the gas it uses (cause not
+  established; section 9, point 7). The app
   refuses, since p34-14 (b300931), the two kinds of typed data that
   would become a power over the account if one of those modules were
   ever installed on it (not seen on a device); neither module is
@@ -357,8 +362,9 @@ them up as its items 1 and 14 to 16):
   guard.
 - Not started from phase 33: its items 14 (parallel sends for real),
   16 to 20, 23 and 24.
-- Documents: the threat model's findings register stops at F-97
-  (phase 27); the leadership page is not updated (its tool has not
+- Documents: the threat model's findings register runs to F-121
+  since p34-9 (written from the records only); docs/MAINNET_READINESS.md
+  and docs/AUDIT_SCOPE.md are not refreshed; the leadership page is not updated (its tool has not
   connected since 2026-12-25); scripts/testnet/token-gas-smoke.mjs
   still has the old fee formula.
 - The Spanish differing-payment warning does not fit the first screen
@@ -535,7 +541,8 @@ every entry are in docs/phases/phase-34.md. In short:
    MetaMask's delegation framework at b4b8c41; what the published
    audits cover; the main networks, read-only) start at the opening;
    items 7 and 8 (what the prototype leaves untried; a design for the
-   feature, as a document) wait until the prototype has run and held.
+   feature, as a document) waited until the prototype had run and
+   held, which it has (p34-16b); item 7's list is settled there.
 3. Part 3, documents: the threat model's findings register from F-97
    on, docs/MAINNET_READINESS.md and docs/AUDIT_SCOPE.md for phases 28
    to 33, the feature table and the leadership page (items 9 to 11).
@@ -568,25 +575,41 @@ Done so far (full entries in docs/phases/phase-34.md):
   check-wc 472, check-browser 324; 21 mutations caught. NOT SEEN ON A
   DEVICE; the two sentences are English only.
 - p34-16a (a1389f7): THE MANDATE PROTOTYPE, UP TO ITS FIRST REAL
-  TRANSACTION (scripts/prototypes/agent-mandate/, suite 253): thirty
-  steps, a keyless dry run on two Sepolia nodes with every outcome as
-  expected, a live program that sends one named step at a time.
-  NOTHING SENT YET. One trial with a forged signature belongs to a
-  finding on third-party code which is recorded in the project's
-  private findings file and is left out of the published prototype and
-  of this record by the Chairperson's decision of 2026-12-26.
+  TRANSACTION (scripts/prototypes/agent-mandate/): thirty-one steps
+  (thirty transactions and a signing), a keyless dry run on two
+  Sepolia nodes, a live program that sends one named step at a time.
+  One trial with a forged signature belongs to a finding on third-party
+  code which is recorded in the project's private findings file and is
+  left out of the published prototype and of this record by the
+  Chairperson's decision of 2026-12-26.
 - p34-15 (3c4abbd): THE LOCAL BUNDLER FORWARDER
   (scripts/testnet/bundler-forwarder.mjs, suite 249;
   docs/DEVICE_BUILDS.md): loopback only, ten methods, the address never
   printed, a hold-back mode for parallel sends. STAND-INS ONLY; its
   start against the real bundler is the CTO's, by rule 3.
+- p34-16b (no code) and p34-16c (2f79e29; 26deea9 for
+  scripts/testnet/fund-token.mjs): THE MANDATE RAN FOR REAL ON
+  ETHEREUM SEPOLIA. Run 1 halted at its first refusal (a gas limit of
+  1.5 times the simulated use ran out of gas); the program now tests
+  every limit by simulation (suite 273). Run 2: all thirty-one steps
+  as expected, 0.70 test USDC paid by the agent in four payments,
+  sixteen attempts refused by the chain, both nodes agreeing.
+- p34-9 (documents): docs/THREAT_MODEL.md's register continued, F-98
+  to F-121 and T-100, ratings confirmed by the CTO; written from the
+  records, the code not read again.
 
 Counts after these: engine 1,566; app 14,364 across 75 suites; repo
-suites 3,162 across 18; the last code commit is 3c4abbd (all local).
+suites 3,182 across 18; the last code commit is 26deea9 (all local).
 The published prototype suite has fewer checks than the counts
 recorded here, because of the omitted trial.
-The key files of the prototype's live pass may lie outside the
-repository or directly in .dev-wallet/ (never opened or printed).
+The prototype's two throwaway key files lie directly in .dev-wallet/
+(never opened or printed; kept for item 7's runs). Their accounts: the
+owner 0x815a818355b8E6395Fe141eFbb363b2241a27D8a (0.10 test USDC,
+0.000694 test ETH), the agent
+0x0bE9150C1e3BfDB2094907c1fAE2C48f8D85d6b3 (0.001479 test ETH); the
+mandate accounts of index 0 and 1 are empty, no executor installed.
+The dev EOA holds 23.122598 test USDC and 0.029598 test ETH; the mock
+company holds 0.70 test USDC from run 2.
 
 The limits of phase 31 hold until a new plan says otherwise: test
 networks only; no hosted component; third-party code only at a pinned
