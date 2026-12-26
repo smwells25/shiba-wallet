@@ -1,0 +1,207 @@
+# Phase 34 (PROPOSED, NOT APPROVED): what a mandate feature would need before it is decided, the documents for leadership and the auditors brought up to date, and what phase 33 hands over
+
+This file is a plan and nothing else. The CTO wrote it on 2026-12-26,
+after the Chairperson's message of that day, word for word: "if we are
+nearing the end of phase 33 let's prepare phase 34". The CTO reads that
+as a request to prepare a plan, as "can you also prepare phase 33 in
+the meantime" was on 2026-12-25. Nothing in it has started. The phase
+opens only when the Chairperson says so, and the message named no
+subject, so the CTO proposes one below and names two others the phase
+could have instead.
+
+## Is phase 33 near its end?
+
+Not by its list. Of the 26 items of its plan (docs/phases/phase-33.md),
+on 2026-12-26:
+
+| State | Items |
+|---|---|
+| Done | 3 (four documents; the leadership page is not updated), 4, 5 and 6 (the question, the threat analysis and docs/AGENT_MANDATE.md), 12 (the fee margin decoded), 13 (the fee in USDC; the send seen once), 21 (the broadcast rule, three parts), 26 (the purchase card in Spanish, seen) |
+| Under way | 1 (the notice of p32-7g seen; the waiting line of p32-7i, the forms of p32-1e, the refusals of p32-6c and the revocations of p31-3a and p31-3b not); 15 (the reading is done and two repairs are built and being verified; four proposed slices are not started); 25 (TalkBack: the finding pass is done, the repairs are not started) |
+| Not started, and needing nothing from outside | 16 (the keyboard in a development build), 17 (Home's frame; taps during "Approved"), 18 (the Spanish leftovers), 19 (the lines of phase 28 never seen), 20 (seed import on Android), 22 (the regular-account half), 23 (a release build on the emulator) |
+| Waiting on the Chairperson | 2 (the Chairperson types the bundler address); 7 and 8 (the prototype: decisions 1 and 3 of docs/AGENT_MANDATE.md, section 12); 14, the smart-account half of 22, and 24 (the forwarding program, phase-33.md, "One question") |
+| Decisions that stay with the Chairperson | 9, 10, 11 |
+
+Eight items are done, three are under way, seven have not started,
+and six wait on an answer. Phase 33 can end in two ways: the
+Chairperson answers the waiting questions and the rest is worked
+through, or the Chairperson closes it and what is open is carried, as
+phases 29 to 31 carried theirs. Part 1 below is written so that either
+way works. Phase 32 is also still open; its closing report is not
+written.
+
+## Where the phase would come from
+
+Phase 33 answered the question phase 30 had left: two deployed
+families of contracts can keep an agent's payments inside a total on a
+Kernel v3.3 account, with no contract of this project's own, and the
+CTO recommended a prototype outside the app with one of them
+(docs/AGENT_MANDATE.md). The same document recommends AGAINST a
+feature in the app for now and says what would have to be established
+first (its section 9): whether the code as deployed was audited; a
+published source that matches the deployed contract which holds the
+total; any run on a real network; and what stands on the main
+networks. A prototype (phase 33, part 3) would close the third. The
+other three are still open after it, and each can be closed, or shown
+not to be closable, by reading, by a build in a sandbox and by
+read-only calls. Until they are, the Chairperson cannot be asked for a
+decision on the feature with the evidence in hand. That is the main
+subject proposed here.
+
+Two other things have built up. First, the documents written for
+leadership and for the auditors have fallen behind the code:
+the last dated refresh of docs/MAINNET_READINESS.md is the one for
+phase 27 (2026-11-16; single passages were touched in phase 31), the
+findings register of docs/THREAT_MODEL.md stops at F-97 (phase 27),
+docs/AUDIT_SCOPE.md was last changed on 2026-12-19 at the close of
+phase 30, and the feature status table says "last updated 2026-12-19"
+(one row was brought up to date in phase 33). The readiness memo
+itself says that what stands between the prototype and a main network
+"is not more code but the audit"; an audit pack that does not know of
+the last phases does not serve that. Second, about twenty questions put to the
+Chairperson are unanswered (AGENTS.md, "Open decisions and holds"),
+and several pieces of work wait on them.
+
+## The plan (proposed by the CTO on 2026-12-26)
+
+Limits for every step, as in phases 31 to 33: test networks only; no
+hosted component; third-party code only at a pinned commit, in an
+isolated folder, after its source has been read, never as a dependency
+of the app or the engine; nothing is posted anywhere without the
+Chairperson and nobody outside is contacted; a run with an AI model
+states its model, limits and likely cost first.
+
+Part 1, what phase 33 hands over (needs no decision beyond the ones
+named):
+
+1. Every item of phase 33 that is open when phase 34 opens, taken to
+   "seen" or "repaired and seen", or written down as waiting on a named
+   answer. As the table above stands today that is items 1, 15 to 20,
+   the regular-account half of 22, 23 and the repairs of 25; and, once
+   their answers exist, items 2, 14, the rest of 22, and 24.
+2. The repairs the TalkBack pass p33-25a asks for, if phase 33 has not
+   made them: a request sheet that announces itself, takes the focus
+   and keeps it (today it opens without a word, focus stays on the
+   screen behind it and is thrown back there while the sheet is read),
+   an approving button that says why it is held back and when it is
+   free, and warnings announced as warnings. Each is seen with TalkBack
+   on the emulator afterwards.
+3. One sheet of the open questions for the Chairperson, each with the
+   CTO's recommendation, what it blocks and what happens if it stays
+   unanswered, so that they can be answered in one sitting. Kept
+   outside the public repository where a question touches something
+   private.
+
+Part 2, the evidence a mandate feature would need (ONLY IF the
+Chairperson has said yes to the prototype of phase 33, part 3, and the
+prototype has run and held; reading, a sandboxed build, read-only
+calls and throwaway accounts on Ethereum Sepolia; no code under app/
+or packages/):
+
+4. The deployed contracts matched to source. MetaMask's delegation
+   framework at the commit the design document names (`b4b8c41`) is
+   built in the sandbox, and the code of the DelegationManager and of
+   the four enforcers the mandate uses is compared with what Ethereum
+   Sepolia holds at the addresses the document names. The outcome is
+   one of: the same, differing only in parts that are named and
+   explained, or not matched. How the framework is built is not known
+   to the CTO yet and is read first; see the first question below.
+5. What the published audits cover, by reading: for the manager and
+   each of the four enforcers, the difference between the commits the
+   audit reports name and the deployed version. The outcome is a list
+   of what changed after the audits. It is not an audit and is not
+   offered as one.
+6. The main networks, read-only: whether the same code stands at the
+   same addresses on the main networks the wallet reads, and who can
+   pause the DelegationManager there. No transaction, no key.
+7. What the prototype leaves untried, on Ethereum Sepolia with
+   throwaway accounts: ending a mandate from a wallet restored from its
+   phrase, which no longer holds the delegation; an ending and a
+   payment sent to race each other for real; what was spent read back
+   from the enforcers' storage; the fee the agent really pays. The
+   list is settled when the prototype's own record exists.
+8. A design for the feature, as a document only: the screens that
+   grant, show and end a mandate, written out line by line with what
+   each line is read from; where the delegation is kept and how it
+   survives a restore; how the six rules of the design document's
+   section 7 are enforced in code; the readiness row (test networks
+   only, enforced, as for every smart-account feature); what it adds to
+   the audit scope. It ends with a go or no-go for building the feature
+   on test networks in a later phase.
+
+Part 3, the documents brought up to date (documents only; no status
+or rating is changed without recorded evidence):
+
+9. docs/THREAT_MODEL.md: the findings register continued from F-97
+   with the security findings of phases 28 to 33 and their status,
+   among them the typed data a dApp can have a smart account sign
+   (p33-5), "Send again" paying twice through the passkey signer
+   (p33-15a, repaired by p33-15b), the null receipt (p33-21c, p33-15c)
+   and the rule for an error answer to a broadcast (p31-10 onward).
+10. docs/MAINNET_READINESS.md refreshed for phases 28 to 33, and
+    docs/AUDIT_SCOPE.md for what those phases added to what an auditor
+    would have to read (the agent-purchase module, the engine's
+    verification of x402 payments, the lane guard, the broadcast
+    rules), with its address tables checked again by
+    scripts/audit/verify-pins.mjs.
+11. The feature status table (docs/FEATURE_UNIVERSE.md, section 15)
+    and the leadership page. The tool that updates the page did not
+    connect on 2026-12-25 and 2026-12-26; if it still does not, the
+    text is prepared and the Chairperson is told.
+
+Part 4, decisions that stay with the Chairperson:
+
+12. After item 8: whether a mandate feature is built on test networks
+    in a later phase.
+13. The decisions carried in AGENTS.md that this phase touches if they
+    are answered: the audit firm, its budget and scope (part 3 prepares
+    what the firm would receive); whether the app refuses the two kinds
+    of typed data (docs/AGENT_MANDATE.md, section 12, decision 2),
+    which the CTO recommends before any mandate account exists.
+
+## What the plan would cost, as far as it can be said now
+
+No money except the Chairperson's credits for the work itself and test
+coins on Ethereum Sepolia for throwaway accounts (recorded, as
+before). No part needs a run with an AI model. Item 4 installs and
+builds third-party code, which needs the Chairperson's word first.
+
+## What the plan does not do
+
+It adds no mandate feature to the app and installs no module on any
+account of the emulator's real wallet. It writes no contract. It does
+not touch a main network except to read. It does not replace an audit:
+items 4 and 5 say what an audit would have to cover and no more. It
+does not post, publish or contact anyone.
+
+## Two other subjects the phase could have instead
+
+The CTO recommends the plan above. Part 2 falls away if the prototype
+is not approved or does not hold; parts 1 and 3 stand by themselves,
+and either of these could take part 2's place, each with its own plan:
+
+- The first-tier features that are built and have never been proven
+  live (docs/FEATURE_UNIVERSE.md, section 15): gas sponsorship (15),
+  in-wallet swaps (34), spam and scam filtering (39), risk warnings
+  (50), guided onboarding (88) and fiat-first display (89). Each is
+  taken to a live run on a test network or on the emulator, or to a
+  named input it waits on (swaps wait on an API key, for example).
+- A release candidate of what exists: a release build on the emulator
+  taken through docs/DEMO.md from start to end with a throwaway
+  wallet, every difference from Expo Go repaired or recorded. It stops
+  where a release signing key and a real phone are needed, which are
+  the Chairperson's and on hold.
+
+## Questions the plan raises (put to the Chairperson with the plan)
+
+1. Item 4: may the delegation framework be installed and built at its
+   pinned commit under the sandbox conditions the Chairperson accepted
+   for x402's reference packages on 2026-12-20 (an isolated folder,
+   the lock file frozen, install scripts off, no key in reach)? The
+   CTO reads the source and the build's requirements first and reports
+   if they do not fit those conditions.
+2. Whether part 2 is wanted at all before the prototype has been
+   decided, or whether phase 34 should open with parts 1 and 3 only.
+3. Whether phase 33 is closed when phase 34 opens, with its open items
+   carried into part 1, or stays open beside it as phase 32 has beside
+   phase 33.
