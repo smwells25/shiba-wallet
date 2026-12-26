@@ -414,6 +414,17 @@ Step by step:
    recovering the signer when it has none, as a regular account does),
    simulates the transfer, submits it with the company's key, waits for
    inclusion, reads the receipt, and answers with the order's receipt.
+   *Note of 2026-12-26 (phase 33, slice p33-22c):* the token's record
+   that the authorisation was used is read as of the block that included
+   the settlement, not at the newest block a node reports. On pass
+   p33-22b the shop refused an order the buyer had paid, because its
+   read at the newest block said the authorisation was not yet used;
+   the explanation taken, inferred and not observed, is that a public
+   node answered that read from a server one block behind. A
+   node that cannot serve the block within about 30 seconds now leaves
+   the order open, neither paid nor refused, until a later look can read
+   it (demo/agent-purchase/README.md, "Path 2: the settlement
+   submitter").
 
 As built in slice 6a, the engine's module does the first of these and
 hands the shop the rest: it checks the payload against the shop's own

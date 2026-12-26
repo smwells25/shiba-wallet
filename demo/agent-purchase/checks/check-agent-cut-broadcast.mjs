@@ -44,6 +44,12 @@
 //    "can no longer be paid" when it never is, or "not found yet" when the
 //    run's questions run out first; the same when the questions by hash
 //    fail. One transaction, one broadcast, in every case.
+//  - A run with --settle whose shop reads through a node that cannot yet
+//    serve the block that included the settlement (phase 33, slice p33-22c,
+//    stand-ins/lagging-node.mjs): the order is never refused; the run's
+//    lines say that the transaction was included and not yet confirmed, the
+//    authorisation's window does not end the wait, and the order is paid
+//    once the node serves the block; the trial's verdict for that ending.
 //
 // Robustness: no fixed sleep decides a check. Where the order of events
 // matters, the check waits for the event itself (a server's record, a
@@ -69,6 +75,7 @@ import { CUT_OUTCOME_NAMES } from '../shop/sepolia-sending-node.mjs';
 import { createSettlementSubmitter } from '../shop/settlement-submitter.mjs';
 import { createStandInSendingNode } from '../stand-ins/sending-node.mjs';
 import { createStandInWalletConnectClient } from '../stand-ins/walletconnect-client.mjs';
+import { HEADER_NOT_FOUND, createLaggingNode } from '../stand-ins/lagging-node.mjs';
 import { STAND_IN_PAYEE, createStandInWorld, manualClock } from '../stand-ins/world.mjs';
 import { CUT_BROADCAST_OPTION, CUT_OUTCOMES, sendThenCut } from '../trials/cut-broadcast.mjs';
 import { cutBroadcastVerdict, runWithWalletConnect } from '../walletconnect-run.mjs';
@@ -594,8 +601,23 @@ try {
    * company's real submitter with the real cut to a stand-in server. `include`: 'at once' (the stand-in node includes
    * the transaction when it receives it), 'later' (after `includeAfterSleeps` pauses of the run's wait), 'never', or
    * 'reverted later'. `advanceSeconds`: how far each pause of the run's wait moves the manual clock.
+   * `shopTransport` (chain -> transport) is what the shop reads the chain through, in place of the stand-in chain's own;
+   * `stateReadWait` is passed to the shop (shop.mjs, stateReadWait); `onSleep(n)` is told of each pause of the run's wait.
    */
-  async function trialRun({ include = 'at once', includeAfterSleeps = 2, advanceSeconds = 5, maxLookups = 20, unreachable = false, abortAtSleep = null, trial = true, settle = true, behaviour: extra = {} } = {}) {
+  async function trialRun({
+    include = 'at once',
+    includeAfterSleeps = 2,
+    advanceSeconds = 5,
+    maxLookups = 20,
+    unreachable = false,
+    abortAtSleep = null,
+    trial = true,
+    settle = true,
+    behaviour: extra = {},
+    shopTransport = null,
+    stateReadWait = null,
+    onSleep = () => {},
+  } = {}) {
     const w = await createStandInWorld({ clock: manualClock(), withSubmitter: false });
     closers.push(() => w.close());
     let later = null;
@@ -621,7 +643,7 @@ try {
       makeBrain: (p) => createScriptedBrain({ itemId: 'tennis-ball', quantity: 1, path: p }),
       taskFor: (p) => `Buy 1 x tennis-ball by path ${p}.`,
       createClient: async () => ({ client, relayHost: 'stand-in relay' }),
-      node: { transport: w.chain.transport, host: 'stand-in chain', checkChain: async () => null },
+      node: { transport: shopTransport ? shopTransport(w.chain) : w.chain.transport, host: 'stand-in chain', checkChain: async () => null },
       token: w.chain.token,
       payee: STAND_IN_PAYEE,
       print: (line) => lines.push(line),
@@ -634,6 +656,7 @@ try {
       x402TimeLimitSeconds: 300,
       cutBroadcastTrial: trial,
       shopReceiptWait: { attempts: 2, intervalMs: 0 },
+      shopStateReadWait: stateReadWait,
       settlementWait: {
         intervalMs: 5000,
         marginSeconds: 60,
@@ -643,6 +666,7 @@ try {
           w.clock.advance(advanceSeconds);
           if (sleeps === includeAfterSleeps) later?.();
           if (sleeps === abortAtSleep) controller.abort();
+          onSleep(sleeps);
           void ms;
         },
       },
@@ -1032,6 +1056,135 @@ try {
         r.done.exitCode === 1 &&
         sentOnceOnly(r),
       r.text.slice(-2500),
+    );
+  }
+
+
+  // -------------------------------------------------------------------------
+  section("A run with --settle whose node cannot yet serve the block that included the settlement (slice p33-22c): never a refusal, and the run's words");
+
+  /** The shop's state read without waiting: the default number of attempts, the pauses counted. */
+  const quickStateReads = () => {
+    const pauses = [];
+    return { pauses, wait: { attempts: 16, intervalMs: 2000, sleep: async (ms) => void pauses.push(ms) } };
+  };
+  const notSettledYet = (r, n, maxLookups) =>
+    `  [run] Scout has stopped, but the shop's order ord_0001 is not settled yet: its settlement transaction ${r.hash} was included in block ${n}, but the shop could not yet read the token's state of the authorisation as of that block. ` +
+    `The run keeps asking (the shop's own lookup: one question to the node every 5 seconds, at most ${maxLookups} questions) until the shop pays or refuses the order; the authorisation's window does not end this, because the transaction is already included. Nothing is signed or sent again.`;
+  const includedBlock = (r) => {
+    const found = r.hash ? r.w.chain.receipts.get(r.hash)?.blockNumber : undefined;
+    return found === undefined ? null : BigInt(found);
+  };
+  {
+    // (a) Included at once; the node serves the block only after the run's second pause.
+    let serving = false;
+    const lagging = createLaggingNode({ cannotServe: () => !serving });
+    const reads = quickStateReads();
+    const r = await trialRun({ trial: false, include: 'at once', shopTransport: lagging.make, stateReadWait: reads.wait, onSleep: (n) => { if (n === 2) serving = true; } });
+    const n = includedBlock(r);
+    const order = r.done.shop.orders().find((o) => o.order_id === 'ord_0001');
+    check(
+      "the node cannot serve the settlement's block during the hand-in: the shop's line says it was included and is neither paid nor refused, and Scout is told the shop could not take it yet",
+      n !== null &&
+        r.lines.some((l) => l.startsWith(`      [shop] ord_0001: The settlement transaction ${r.hash} was included in block ${n}, and its receipt shows the token's Transfer of exactly `) && l.includes(`(it tried for about 30 seconds; the last reason: ${HEADER_NOT_FOUND}). Whether the order is paid is not established yet: it is neither paid nor refused`)) &&
+        r.text.includes(`The shop could not take it yet: The settlement transaction ${r.hash} was included in block ${n}, and its receipt shows`) &&
+        reads.pauses.length === 15,
+      r.text.slice(-3000),
+    );
+    check(
+      '  the run says, word for word, that the order is not settled yet and that the window does not end its wait',
+      r.lines.includes(notSettledYet(r, n, 20)),
+      r.text.slice(-2500),
+    );
+    check(
+      '  once the node serves the block, the run finds the order paid, word for word; "paid after Scout stopped", exit 1; never refused; one transaction, one broadcast',
+      r.lines.includes(`  [run] Found after 3 question(s) by its hash: the settlement transaction ${r.hash} was included in block ${n}, and the shop paid order ord_0001 (receipt rcpt_ord_0001).`) &&
+        r.done.outcomes[0].result === 'paid after Scout stopped' &&
+        r.done.exitCode === 1 &&
+        !order?.history.some((h) => h.text.startsWith('Refused:')) &&
+        r.node.raws.length === 1 &&
+        r.done.settlement.transactions.length === 1,
+      r.text.slice(-2500),
+    );
+    check(
+      "  every read of the token's state after the settlement was at exactly the block that included it",
+      lagging.record.stateReads.filter((x) => x.afterSettlement).length > 16 && lagging.record.stateReads.filter((x) => x.afterSettlement).every((x) => x.tag === '0x' + n.toString(16)),
+      JSON.stringify(lagging.record.stateReads.filter((x) => x.afterSettlement).map((x) => x.tag)),
+    );
+  }
+  {
+    // (b) The node never serves the block, and the authorisation's window passes while the run asks.
+    const lagging = createLaggingNode({ cannotServe: () => true });
+    const reads = quickStateReads();
+    const r = await trialRun({ trial: false, include: 'at once', advanceSeconds: 200, maxLookups: 3, shopTransport: lagging.make, stateReadWait: reads.wait });
+    const n = includedBlock(r);
+    const wait = r.done.outcomes[0]?.settlementWait;
+    const order = r.done.shop.orders().find((o) => o.order_id === 'ord_0001');
+    check(
+      "a node that never serves the block: the window's close does not end the wait (the transaction is included); the run asks until its questions run out and says, word for word, that the order is neither paid nor refused",
+      n !== null &&
+        r.lines.includes(notSettledYet(r, n, 3)) &&
+        r.lines.includes(
+          `  [run] Included, not confirmed: the settlement transaction ${r.hash} was included in block ${n}, but after 3 question(s) by its hash, the last at 2026-12-19T12:06:40Z, ` +
+            `the shop still could not read the token's state of the authorisation as of that block (the last reason: ${HEADER_NOT_FOUND}), so order ord_0001 is neither paid nor refused. ` +
+            'The run used up its questions. Look the hash up on Ethereum Sepolia. It is never sent again.',
+        ) &&
+        !r.lines.some((l) => l.includes('can no longer be paid') || l.includes('[run] Not found')),
+      r.text.slice(-2500),
+    );
+    check(
+      '  the order stays "settling", never refused; the wait ended with its questions used up after the window had closed; "Path 2 did not complete.", exit 1; one transaction, one broadcast',
+      order?.state === 'settling' &&
+        !order.history.some((h) => h.text.startsWith('Refused:')) &&
+        wait?.ended === 'lookups used up' &&
+        wait.at > wait.deadline &&
+        wait.includedIn === String(n) &&
+        r.lines.includes('Path 2 did not complete.') &&
+        r.done.outcomes[0].result === 'stopped' &&
+        r.done.exitCode === 1 &&
+        r.node.raws.length === 1,
+      JSON.stringify(wait) + ' ' + order?.state,
+    );
+  }
+  {
+    // (b2) The transaction is included only after the run began to wait (so the run's first reading of the order names
+    // no block), the node never serves that block, and the authorisation's window passes afterwards.
+    const lagging = createLaggingNode({ cannotServe: () => true });
+    const reads = quickStateReads();
+    const r = await trialRun({ trial: false, include: 'later', includeAfterSleeps: 1, advanceSeconds: 200, maxLookups: 4, shopTransport: lagging.make, stateReadWait: reads.wait });
+    const n = includedBlock(r);
+    const wait = r.done.outcomes[0]?.settlementWait;
+    const order = r.done.shop.orders().find((o) => o.order_id === 'ord_0001');
+    check(
+      "an inclusion the shop learns of only while the run waits: from then on the window's close does not end the wait either; all four questions are asked and the order is neither paid nor refused",
+      n !== null &&
+        wait?.ended === 'lookups used up' &&
+        wait.lookups === 4 &&
+        wait.at > wait.deadline &&
+        wait.includedIn === String(n) &&
+        order?.state === 'settling' &&
+        !order.history.some((h) => h.text.startsWith('Refused:')) &&
+        r.lines.some((l) => l.startsWith(`  [run] Included, not confirmed: the settlement transaction ${r.hash} was included in block ${n}, but after 4 question(s) by its hash`)) &&
+        !r.lines.some((l) => l.includes('can no longer be paid') || l.includes('[run] Not found')) &&
+        r.node.raws.length === 1,
+      JSON.stringify(wait) + ' ' + order?.state + ' ' + r.text.slice(-1500),
+    );
+  }
+  {
+    // (c) The trial of a lost answer, whose transaction is included but whose block the node never serves.
+    const lagging = createLaggingNode({ cannotServe: () => true });
+    const reads = quickStateReads();
+    const r = await trialRun({ trial: true, include: 'at once', advanceSeconds: 200, maxLookups: 3, shopTransport: lagging.make, stateReadWait: reads.wait });
+    const n = includedBlock(r);
+    check(
+      "the trial's verdict for that ending, word for word: not as it should, the transaction included, the order neither paid nor refused; exit 1",
+      n !== null &&
+        verdictOf(r) ===
+          'The trial of a lost broadcast answer did not show all it is for. The submitter\'s lost-answer path went as it should: ' +
+            `${pathPart(r.hash)}, and the shop found it included in block ${n}, but could not read the token's state of the authorisation as of that block, ` +
+            'so order ord_0001 is neither paid nor refused. Look the hash up on Ethereum Sepolia.' &&
+        r.done.exitCode === 1,
+      verdictOf(r),
     );
   }
 

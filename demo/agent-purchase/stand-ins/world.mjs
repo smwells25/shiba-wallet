@@ -59,6 +59,9 @@ export function countingRandomBytes(label = 'stand-in one-time number') {
  *   stand-in one (the checks of the company's real submitter pass it, with a stand-in node and a generated key)
  * @param {number} [options.port] 0 picks a free port
  * @param {object} [options.shopOptions] passed to createShop
+ * @param {((chain: StandInChain) => (method: string, params: unknown[]) => Promise<unknown>) | null} [options.shopTransport]
+ *   makes the transport the shop reads the chain through, in place of the stand-in chain's own (a check passes a
+ *   node that lags behind the chain; phase 33, slice p33-22c)
  */
 export async function createStandInWorld({
   clock = manualClock(),
@@ -71,12 +74,13 @@ export async function createStandInWorld({
   makeSubmitter = null,
   port = 0,
   shopOptions = {},
+  shopTransport = null,
 } = {}) {
   const chain = new StandInChain({ clock, token: SEPOLIA_TEST_USDC, ...chainOptions });
   const wallet = createStandInWallet({ chain, balance: walletBalance, behaviour: walletBehaviour, kind: walletKind, privateKey: walletKey });
   const submitter = makeSubmitter ? await makeSubmitter(chain) : withSubmitter ? createStandInSubmitter(chain) : null;
   const shop = await createShop({
-    chain: { chainId: chain.chainId, transport: chain.transport },
+    chain: { chainId: chain.chainId, transport: shopTransport ? shopTransport(chain) : chain.transport },
     token: chain.token,
     payee: STAND_IN_PAYEE,
     clock,

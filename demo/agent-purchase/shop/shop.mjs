@@ -46,14 +46,18 @@
 // transaction the shop's own submitter sent must show success, the token's
 // Transfer of exactly the amount from the payer to the payee, and the token
 // must report the authorisation as used (the engine's
-// verifyX402SettlementReceipt).
+// verifyX402SettlementReceipt). That last read is made as of the block that
+// included the transaction, never at 'latest' (phase 33, slice p33-22c; see
+// checkSettlementAtItsBlock below): a load-balanced node can serve the
+// receipt from one server and 'latest' from another that is a block behind.
 //
 // A refusal is a JSON body { error, order_id?, state?, reason } whose reason
 // is one plain sentence. The status codes of refusals are the shop's own
 // choice: 400 a malformed request, 404 an unknown order or item, 409 a step
 // out of order, 410 an expired order, 422 an approval or payment that does
 // not hold, 413 a body over 64 KiB, 502 a settlement the network did not
-// confirm in time. Three answers on Path 1 are the Operations extension's own,
+// confirm in time (also one included in a block whose token state the node
+// could not serve yet; the order stays open). Three answers on Path 1 are the Operations extension's own,
 // not the shop's: 403 extension_required (a request that does not declare the
 // extension), 403 approval_required with an operation (also the answer to an
 // approval that does not match the request it came with), and 503 with
@@ -123,6 +127,22 @@ class HttpRefusal extends Error {
   }
 }
 
+/**
+ * How long the shop tries to read the token's state as of the block that
+ * included a settlement, when the node cannot serve that block yet (phase 33,
+ * slice p33-22c): sixteen attempts, two seconds apart, so about 30 seconds.
+ * Ethereum Sepolia has 12-second slots, at most one block in each
+ * (app/src/config/endpoint-probe.ts), so a server behind a load-balanced address
+ * that is one or two blocks behind the one that answered the receipt
+ * normally catches up within this time; it is also the bound the
+ * app uses for the same kind of read (app/src/wallet/recovery.ts,
+ * readAtInclusionBlock, 30 seconds). When the read still cannot be made, the
+ * order is not refused: it stays "settling", as for a settlement whose
+ * outcome is unknown, and the read is made again each time the order is
+ * looked at.
+ */
+export const STATE_READ_WAIT = Object.freeze({ attempts: 16, intervalMs: 2000 });
+
 /** The one revision each order's operation has: the shop never changes an order's terms (it starts a new order). */
 const REVISION = 'r1';
 
@@ -190,6 +210,10 @@ function plainObject(value) {
  * @param {number} [options.x402MaxTimeoutSeconds] Path 2's maxTimeoutSeconds (default two minutes).
  * @param {{ attempts: number, intervalMs: number, sleep?: (ms: number) => Promise<void> }} [options.receiptWait]
  *   how long to wait for a submitted settlement to be included.
+ * @param {{ attempts: number, intervalMs: number, sleep?: (ms: number) => Promise<void> }} [options.stateReadWait]
+ *   how often, and how far apart, the shop tries to read the token's state as of the block that included a
+ *   settlement while handing in the authorisation (STATE_READ_WAIT by default; the checks pass a sleep that does not
+ *   wait). A later look at the order (a GET, lookForSettlement) tries once.
  * @param {(event: { order: string, text: string }) => void} [options.onEvent] told of every step of every order.
  */
 export async function createShop({
@@ -202,6 +226,7 @@ export async function createShop({
   orderLifetimeSeconds = 600,
   x402MaxTimeoutSeconds = 120,
   receiptWait = { attempts: 30, intervalMs: 2000 },
+  stateReadWait = STATE_READ_WAIT,
   onEvent = () => {},
 }) {
   if (!chain || typeof chain.transport !== 'function' || typeof chain.chainId !== 'bigint') {
@@ -221,6 +246,8 @@ export async function createShop({
     ? facts.path2Unavailable
     : 'the shop has no settlement submitter, so it cannot submit the transfer the user would authorise';
   const sleep = receiptWait.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const stateReadSleep = stateReadWait.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  if (!Number.isInteger(stateReadWait.attempts) || stateReadWait.attempts < 1) throw new Error('The shop\'s stateReadWait needs at least one attempt.');
 
   /** @type {Map<string, any>} */
   const orders = new Map();
@@ -399,6 +426,8 @@ export async function createShop({
       approvalAnswer: null,
       transaction: null,
       settledBlock: null,
+      includedBlock: null,
+      unconfirmed: null,
       paidAt: null,
       receipt: null,
       busy: false,
@@ -497,13 +526,76 @@ export async function createShop({
   // Path 2: the signed authorisation, verified, tried, submitted and confirmed
   // -------------------------------------------------------------------------
 
+  /** Whether a receipt names the block that included it, as a hex quantity (the state read is made as of that block). */
+  function namesItsBlock(raw) {
+    return typeof raw?.blockNumber === 'string' && /^0x[0-9a-fA-F]+$/.test(raw.blockNumber);
+  }
+
   async function waitForReceipt(hash) {
     for (let attempt = 0; attempt < receiptWait.attempts; attempt += 1) {
       const raw = await transport('eth_getTransactionReceipt', [hash]);
-      if (raw) return raw;
+      // A receipt that does not name its block is taken as not found yet: the
+      // state read below could not be pinned to it.
+      if (raw && namesItsBlock(raw)) return raw;
       await sleep(receiptWait.intervalMs);
     }
     return null;
+  }
+
+  /**
+   * The engine's verifyX402SettlementReceipt, with its one read of the chain
+   * (the token's authorizationState for the authorisation) made AS OF THE
+   * BLOCK THAT INCLUDED THE SETTLEMENT, the receipt's own blockNumber, never
+   * at 'latest' and never at an earlier block (phase 33, slice p33-22c). In
+   * pass p33-22b the shop refused an order the buyer had paid: the receipt
+   * showed the settlement included, and the read at 'latest' said the
+   * authorisation was not yet used. The explanation taken (inferred, not
+   * observed) is that a public node answered the receipt from a server that
+   * had the including block and the read from one that was a block behind.
+   *
+   * The state at a block is the state after every transaction of that
+   * block, so it holds the settlement's own change. Before the read, the
+   * node is asked for its newest block; when it reports one below the
+   * receipt's, the read is not made (that server cannot have the block's
+   * state). A node that does not have the block is expected to answer the
+   * read with an error; either way the attempt counts as "cannot serve the
+   * block yet", and the shop tries again, `attempts` times in all,
+   * stateReadWait.intervalMs apart.
+   *
+   * Answers { check } with the engine's answer (valid or not) once the read
+   * was made, or { notYet } with the last reason the read could not be made.
+   * The engine makes its checks of the receipt itself before its read, so a
+   * receipt that does not show the payment is refused at the first attempt,
+   * without waiting.
+   */
+  async function checkSettlementAtItsBlock(order, raw, attempts) {
+    const block = BigInt(raw.blockNumber);
+    const blockTag = '0x' + block.toString(16);
+    const pinned = async (method, params) => {
+      if (method === 'eth_call') {
+        const head = BigInt(await transport('eth_blockNumber', []));
+        if (head < block) throw new Error(`the node's newest block was ${head}, before block ${block}`);
+      }
+      return transport(method, params);
+    };
+    const expected = { call: order.settlementCall, sender: settlement.address, payer: order.account, payee, amount: order.amount };
+    const receipt = {
+      transactionHash: raw.transactionHash,
+      status: 'success',
+      from: raw.from,
+      to: raw.to ?? null,
+      logs: (raw.logs ?? []).map(({ address, topics, data }) => ({ address, topics, data })),
+    };
+    let problem = null;
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      try {
+        return { check: await verifyX402SettlementReceipt(expected, receipt, { transport: pinned, blockTag }) };
+      } catch (error) {
+        problem = String(error?.message ?? error).slice(0, 300);
+      }
+      if (attempt < attempts) await stateReadSleep(stateReadWait.intervalMs);
+    }
+    return { notYet: problem };
   }
 
   /**
@@ -511,34 +603,59 @@ export async function createShop({
    * verifyX402SettlementReceipt): the receipt of the transaction the shop's
    * own submitter sent must show success, a call to the token from the
    * submitter, the token's Transfer of exactly the amount from the buyer to
-   * the payee, and the token must report the authorisation as used.
+   * the payee, and the token must report the authorisation as used, as of
+   * the block that included the transaction (checkSettlementAtItsBlock).
+   *
+   * Answers true when the order is paid. Answers false when the token's
+   * state as of that block could not be read within `attempts` attempts: the
+   * order is then NOT refused, it stays "settling" (the state of a
+   * settlement whose outcome is unknown, slice p33-21b), with the block and
+   * the reason kept for settlementOf and the answer, and the read is made
+   * again the next time the order is looked at (refreshSettling). Throws a
+   * refusal when the chain shows that the transaction did not pay.
    */
-  async function finishSettlement(order, raw) {
+  async function finishSettlement(order, raw, attempts) {
     if (raw.status !== '0x1' && raw.status !== '0x0') {
       throw refuseOrder(order, `The receipt of the settlement transaction ${order.transaction} has no readable status.`);
     }
     if (raw.status !== '0x1') {
       throw refuseOrder(order, `The settlement transaction ${order.transaction} reverted; no payment was taken.`);
     }
-    const check = await verifyX402SettlementReceipt(
-      { call: order.settlementCall, sender: settlement.address, payer: order.account, payee, amount: order.amount },
-      {
-        transactionHash: raw.transactionHash,
-        status: 'success',
-        from: raw.from,
-        to: raw.to ?? null,
-        logs: (raw.logs ?? []).map(({ address, topics, data }) => ({ address, topics, data })),
-      },
-      { transport },
-    );
+    const included = BigInt(raw.blockNumber);
+    const read = await checkSettlementAtItsBlock(order, raw, attempts);
+    if (read.notYet !== undefined) {
+      order.includedBlock = included;
+      order.unconfirmed = read.notYet;
+      return false;
+    }
+    const { check } = read;
     if (!check.valid) {
       throw refuseOrder(order, `The settlement transaction ${order.transaction} did not pay ${money(order.amount)} from the buyer to the company as the shop requires: ${check.reason}`);
     }
     order.paidAt = clock();
     order.state = 'paid';
-    order.settledBlock = BigInt(raw.blockNumber);
+    order.settledBlock = included;
+    order.includedBlock = included;
+    order.unconfirmed = null;
     order.receipt = makeReceipt(order);
     event(order, `Paid: the settlement ${order.transaction} was included in block ${order.settledBlock}. Receipt ${order.receipt.receipt_id} is ready.`);
+    return true;
+  }
+
+  /**
+   * The sentence for a settlement included in a block whose state the shop
+   * could not read yet (finishSettlement answered false). It may say that the
+   * receipt shows the Transfer because the engine refuses a receipt that does
+   * not before it reads the state (x402-exact.ts, verifyX402SettlementReceipt:
+   * every check of the receipt comes before its one read), so only the read
+   * can have failed.
+   */
+  function notConfirmedSentence(order, seconds) {
+    return (
+      `The settlement transaction ${order.transaction} was included in block ${order.includedBlock}, and its receipt shows the token's Transfer of exactly ${money(order.amount)} from the buyer to the company, ` +
+      `but the shop could not read the token's state of the authorisation as of that block (it tried for about ${seconds} seconds; the last reason: ${order.unconfirmed}). ` +
+      'Whether the order is paid is not established yet: it is neither paid nor refused, it stays open, and the shop reads again each time the order is looked at. Nothing will be sent again.'
+    );
   }
 
   /**
@@ -637,7 +754,11 @@ export async function createShop({
           : `The settlement ${order.transaction} was submitted but not included while the shop waited; the order stays open until it is.`,
       );
     }
-    await finishSettlement(order, raw);
+    if (!(await finishSettlement(order, raw, stateReadWait.attempts))) {
+      const sentence = notConfirmedSentence(order, Math.round(((stateReadWait.attempts - 1) * stateReadWait.intervalMs) / 1000));
+      event(order, sentence);
+      throw new HttpRefusal(502, sentence);
+    }
     order.state = 'receipt issued';
     event(order, `Receipt ${order.receipt.receipt_id} handed to the buyer with the ${X402_PAYMENT_RESPONSE_HEADER} header.`);
     return {
@@ -662,6 +783,10 @@ export async function createShop({
    * the order's reason, and the authorisation's validBefore (Unix seconds,
    * read from the settlement call the shop verified), after which the token
    * refuses the authorisation. Null for an unknown order or a Path 1 order.
+   * While the order is still "settling" because its transaction was found
+   * included but the token's state as of that block could not be read yet
+   * (slice p33-22c), `includedIn` is that block and `unconfirmed` the last
+   * reason; otherwise both are null.
    */
   function settlementOf(orderId) {
     const order = orders.get(orderId);
@@ -682,15 +807,18 @@ export async function createShop({
       receiptId: order.receipt?.receipt_id ?? null,
       reason: order.reason,
       validBefore,
+      includedIn: order.state === 'settling' && order.includedBlock !== null ? String(order.includedBlock) : null,
+      unconfirmed: order.state === 'settling' ? order.unconfirmed : null,
     };
   }
 
   async function refreshSettling(order) {
     if (order.state !== 'settling' || order.busy) return;
     const raw = await transport('eth_getTransactionReceipt', [order.transaction]);
-    if (!raw) return;
+    if (!raw || !namesItsBlock(raw)) return;
     try {
-      await finishSettlement(order, raw);
+      // One attempt: whoever looks at the order looks again later.
+      await finishSettlement(order, raw, 1);
     } catch (error) {
       if (!(error instanceof HttpRefusal)) throw error;
     }

@@ -113,6 +113,15 @@ function pause(ms, signal) {
  * where `ended` is "found" (the shop paid or refused the order), "window
  * closed" (not found, and the last lookup was made after validBefore plus the
  * margin), "lookups used up" (not found, before that moment) or "interrupted".
+ *
+ * A transaction the shop has found included, but whose block it could not
+ * yet read the token's state at (shop.mjs, settlementOf's `includedIn`;
+ * phase 33, slice p33-22c), is not bounded by the authorisation's window:
+ * the window decides only whether a transaction can still be included. The
+ * run then keeps asking until the shop pays or refuses the order, its
+ * questions run out or it is interrupted, and says that the order is
+ * neither paid nor refused; it never says such a transaction was not found
+ * or that the order can no longer be paid. `includedIn` is in the answer.
  */
 async function waitForSettlement({ shop, orderId, clock, print, flushShop, signal, wait, label }) {
   // Awaited: an outside shop (the outsideShop option) answers by asking it over HTTP.
@@ -120,11 +129,20 @@ async function waitForSettlement({ shop, orderId, clock, print, flushShop, signa
   const { transaction, validBefore } = first;
   const deadline = validBefore + wait.marginSeconds;
   const sleep = wait.sleep ?? ((ms) => pause(ms, signal));
-  print(
-    `  [${label}] Scout has stopped, but the shop's order ${orderId} still waits for the settlement transaction ${transaction}. ` +
-      `The run keeps looking for it by its hash (${shop.lookupDescription ?? "the shop's own lookup"}: one question to the node every ${Math.round(wait.intervalMs / 1000)} seconds, at most ${wait.maxLookups} questions) ` +
-      `until it is found or until ${formatRfc3339Utc(deadline)}, ${wait.marginSeconds} seconds after the authorisation's window closes at ${formatRfc3339Utc(validBefore)}. Nothing is signed or sent again.`,
-  );
+  const includedIn = (facts) => (typeof facts?.includedIn === 'string' ? facts.includedIn : null);
+  const lookup = `${shop.lookupDescription ?? "the shop's own lookup"}: one question to the node every ${Math.round(wait.intervalMs / 1000)} seconds, at most ${wait.maxLookups} questions`;
+  if (includedIn(first) !== null) {
+    print(
+      `  [${label}] Scout has stopped, but the shop's order ${orderId} is not settled yet: its settlement transaction ${transaction} was included in block ${includedIn(first)}, but the shop could not yet read the token's state of the authorisation as of that block. ` +
+        `The run keeps asking (${lookup}) until the shop pays or refuses the order; the authorisation's window does not end this, because the transaction is already included. Nothing is signed or sent again.`,
+    );
+  } else {
+    print(
+      `  [${label}] Scout has stopped, but the shop's order ${orderId} still waits for the settlement transaction ${transaction}. ` +
+        `The run keeps looking for it by its hash (${lookup}) ` +
+        `until it is found or until ${formatRfc3339Utc(deadline)}, ${wait.marginSeconds} seconds after the authorisation's window closes at ${formatRfc3339Utc(validBefore)}. Nothing is signed or sent again.`,
+    );
+  }
   let lookups = 0;
   let failedLookups = 0;
   let seen = first;
@@ -145,7 +163,7 @@ async function waitForSettlement({ shop, orderId, clock, print, flushShop, signa
       ended = 'found';
       break;
     }
-    if (clock() > deadline) {
+    if (clock() > deadline && includedIn(seen) === null) {
       ended = 'window closed';
       break;
     }
@@ -162,6 +180,12 @@ async function waitForSettlement({ shop, orderId, clock, print, flushShop, signa
     print(`  [${label}] Found after ${asked}: the settlement transaction ${transaction} was included in block ${seen.block}, and the shop paid order ${orderId} (receipt ${seen.receiptId}).`);
   } else if (ended === 'found') {
     print(`  [${label}] Found after ${asked}, but the shop did not pay order ${orderId}: ${seen.reason}`);
+  } else if (includedIn(seen) !== null) {
+    print(
+      `  [${label}] Included, not confirmed: the settlement transaction ${transaction} was included in block ${includedIn(seen)}, but after ${asked}, the last at ${formatRfc3339Utc(at)}, ` +
+        `the shop still could not read the token's state of the authorisation as of that block (the last reason: ${seen.unconfirmed ?? 'not given'}), so order ${orderId} is neither paid nor refused. ` +
+        `The run ${ended === 'interrupted' ? 'was interrupted' : 'used up its questions'}. Look the hash up on Ethereum Sepolia. It is never sent again.`,
+    );
   } else if (ended === 'window closed') {
     print(
       `  [${label}] Not found: the shop did not find the settlement transaction ${transaction} after ${asked}, the last at ${formatRfc3339Utc(at)}, after the authorisation's window closed at ${formatRfc3339Utc(validBefore)}. ` +
@@ -183,6 +207,7 @@ async function waitForSettlement({ shop, orderId, clock, print, flushShop, signa
     block: seen.block,
     receiptId: seen.receiptId,
     reason: seen.reason,
+    includedIn: includedIn(seen),
     validBefore,
     deadline,
     at,
@@ -307,6 +332,9 @@ export function phoneHint(method, pathNumber, settles = false, payer = 'smart') 
  *   unless a check passes a shorter one
  * @param {{ attempts: number, intervalMs: number } | null} [options.shopReceiptWait] the shop's own wait for a
  *   settlement to be included (shop.mjs, receiptWait); the shop's default unless a check passes a shorter one
+ * @param {{ attempts: number, intervalMs: number, sleep?: (ms: number) => Promise<void> } | null} [options.shopStateReadWait]
+ *   the shop's attempts to read the token's state as of the block that included a settlement (shop.mjs,
+ *   stateReadWait); the shop's default (STATE_READ_WAIT) unless a check passes one that does not wait
  * @param {object} [options.paymentSearchOptions] the bounds of the search for a Path 1 payment whose answer was lost
  *   (PAYMENT_SEARCH; the checks pass shorter ones and a sleep that moves their clock); the search reads the node of
  *   `node`, and the request's lifetime is requestExpirySeconds(limits.userRequestMs)
@@ -400,6 +428,14 @@ export function cutBroadcastVerdict(settlement, outcome, shop) {
     return { asItShould: false, sentence: `${half}. The shop found the transaction, but refused order ${facts.orderId}: ${facts.reason}` };
   }
   const wait = outcome?.settlementWait ?? null;
+  if (state === 'settling' && typeof facts?.includedIn === 'string') {
+    return {
+      asItShould: false,
+      sentence:
+        `${half}, and the shop found it included in block ${facts.includedIn}, but could not read the token's state of the authorisation as of that block, ` +
+        `so order ${facts.orderId} is neither paid nor refused. Look the hash up on Ethereum Sepolia.`,
+    };
+  }
   if (state === 'settling' && wait?.ended === 'window closed') {
     return {
       asItShould: false,
@@ -450,6 +486,7 @@ export async function runWithWalletConnect({
   cutBroadcastTrial = false,
   settlementWait = SETTLEMENT_WAIT,
   shopReceiptWait = null,
+  shopStateReadWait = null,
   payer = 'smart',
   outsideShop = null,
   paymentSearchOptions = PAYMENT_SEARCH,
@@ -524,6 +561,7 @@ export async function runWithWalletConnect({
         settlement,
         x402MaxTimeoutSeconds: x402TimeLimitSeconds,
         ...(shopReceiptWait ? { receiptWait: shopReceiptWait } : {}),
+        ...(shopStateReadWait ? { stateReadWait: shopStateReadWait } : {}),
         onEvent: ({ order, text }) => shopLines.push(`      [shop] ${order ? `${order}: ` : ''}${text}`),
       }));
     const { url } = await shop.listen(port);

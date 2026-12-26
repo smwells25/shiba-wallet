@@ -44,6 +44,15 @@
 //  - The node connection's method list; only the submitter loads it; a run
 //    without --settle loads no file of the submitter; the stand-in runs cannot
 //    settle for real; the dry run; Path 2's time limit option.
+//  - The token's state that decides a settlement is read as of the block
+//    that included it (phase 33, slice p33-22c, from pass p33-22b), against a
+//    stand-in node whose servers are not all at the same block
+//    (stand-ins/lagging-node.mjs): with 'latest' one block behind the order
+//    is paid; a node that cannot serve the block for a while and then can:
+//    paid; one that never can within the shop's bound (STATE_READ_WAIT): the
+//    order is not refused, it stays open and is paid once the node can; a
+//    state that is really false at that block is still refused; every read
+//    after the settlement is made at exactly the receipt's block.
 //
 // Run from the repository root after `npm run build`:
 //   node demo/agent-purchase/checks/check-agent-settlement.mjs
@@ -72,6 +81,7 @@ import {
   parseX402PaymentPayload,
   toBytes,
   toHex,
+  x402AuthorizationStateCall,
   x402SettlementCall,
 } from '../engine.mjs';
 import { READ_METHODS, createReadOnlyNode } from '../shop/sepolia-node.mjs';
@@ -91,7 +101,9 @@ import {
   parseFeeCap,
   parseMaxSettlements,
 } from '../shop/settlement-submitter.mjs';
+import { STATE_READ_WAIT } from '../shop/shop.mjs';
 import { labelAddress } from '../stand-ins/chain.mjs';
+import { HEADER_NOT_FOUND, createLaggingNode } from '../stand-ins/lagging-node.mjs';
 import { createStandInSendingNode } from '../stand-ins/sending-node.mjs';
 import { createStandInWalletConnectClient } from '../stand-ins/walletconnect-client.mjs';
 import { STAND_IN_PAYEE, createStandInWorld, manualClock } from '../stand-ins/world.mjs';
@@ -146,13 +158,14 @@ function leaksKey(text) {
  * talks to a stand-in node over its real connection. Answers the world with
  * `node` (the stand-in node) and `events` (the submitter's onEvent lines).
  */
-async function settlingWorld({ behaviour = {}, submitter = {}, shopOptions = {} } = {}) {
+async function settlingWorld({ behaviour = {}, submitter = {}, shopOptions = {}, shopTransport = null } = {}) {
   const clock = manualClock();
   const events = [];
   let node = null;
   const w = await createStandInWorld({
     clock,
     shopOptions,
+    shopTransport,
     makeSubmitter: async (chain) => {
       node = createStandInSendingNode({ chain, behaviour });
       return createSettlementSubmitter({
@@ -765,6 +778,243 @@ try {
     const good = await settlingWorld({ behaviour: { include: oddReceipt({}) } });
     const g = await buyByPath2(good);
     check('  (the same stand-in receipt with nothing changed passes, so each refusal above is the change alone)', g.completed && g.order?.state === 'receipt issued');
+  }
+
+
+  // -------------------------------------------------------------------------
+  section("The token's state that decides a settlement is read as of the receipt's block (slice p33-22c), never at 'latest'");
+  {
+    check(
+      "the shop's bound: 16 attempts, 2 seconds apart (about 30 seconds, the app's readAtInclusionBlock bound)",
+      STATE_READ_WAIT.attempts === 16 && STATE_READ_WAIT.intervalMs === 2000 && Object.isFrozen(STATE_READ_WAIT),
+      JSON.stringify(STATE_READ_WAIT),
+    );
+
+    /** A settling world whose shop reads through a lagging node, and whose state-read pauses are counted, not waited. */
+    const laggingWorld = async (lagging, { behaviour = {} } = {}) => {
+      const pauses = [];
+      const w = await settlingWorld({
+        behaviour,
+        shopTransport: lagging.make,
+        shopOptions: { stateReadWait: { ...STATE_READ_WAIT, sleep: async (ms) => void pauses.push(ms) } },
+      });
+      return Object.assign(w, { pauses, lagging });
+    };
+    const blockOf = (w, order) => {
+      const found = order?.transaction ? w.chain.receipts.get(order.transaction) : undefined;
+      return found ? BigInt(found.blockNumber) : null;
+    };
+    const tagOf = (n) => '0x' + n.toString(16);
+    /** The authorizationState reads made after the settlement was included, with their block tags. */
+    const readsAfter = (w) => w.lagging.record.stateReads.filter((r) => r.afterSettlement).map((r) => r.tag);
+    const refusedNever = (order) => Array.isArray(order?.history) && order.history.length > 0 && !order.history.some((h) => h.text.startsWith('Refused:'));
+
+    // (1) The case of pass p33-22b: 'latest' one block behind the receipt's block, the receipt's block served.
+    {
+      const lagging = createLaggingNode({ latestLag: 1 });
+      const w = await laggingWorld(lagging);
+      const { order, completed } = await buyByPath2(w);
+      const n = blockOf(w, order);
+      check(
+        "'latest' one block behind the block that included the settlement (pass p33-22b): Scout completes, the order is paid with its receipt",
+        completed && order?.state === 'receipt issued' && n !== null && refusedNever(order),
+        JSON.stringify({ state: order?.state, reason: order?.reason }),
+      );
+      check(
+        '  every authorizationState read after the settlement was made at exactly the receipt\'s block number, none at \'latest\' and none at the block before',
+        n !== null && readsAfter(w).length === 1 && readsAfter(w).every((tag) => tag === tagOf(n)) && !readsAfter(w).includes('latest') && !readsAfter(w).includes(tagOf(n - 1n)),
+        JSON.stringify(readsAfter(w)),
+      );
+      // The token's authorizationState call for the authorisation the company signed into its transaction.
+      const signed = w.node.decoded[0]?.tx ? decodeX402SettlementCall(w.node.decoded[0].tx.data).authorization : null;
+      const stateCall = signed ? { to: w.chain.token, data: toHex(x402AuthorizationStateCall(w.chain.token, signed.from, signed.nonce).data) } : null;
+      const latestSays = stateCall ? BigInt(await lagging.make(w.chain)('eth_call', [stateCall, 'latest'])) : null;
+      const blockSays = stateCall ? BigInt(await lagging.make(w.chain)('eth_call', [stateCall, tagOf(n)])) : null;
+      check(
+        "  (the stand-in node is the case: asked at 'latest' it still says the authorisation is unused, asked at the receipt's block it says used)",
+        latestSays === 0n && blockSays === 1n,
+        `${latestSays} ${blockSays}`,
+      );
+      check('  no pause was needed: the read was made at the first attempt', w.pauses.length === 0, JSON.stringify(w.pauses));
+    }
+
+    // (2a) The node cannot serve the receipt's block for its first three reads ("header not found"), then can.
+    {
+      const lagging = createLaggingNode({ cannotServe: (r) => r.refusedReads < 3 });
+      const w = await laggingWorld(lagging);
+      const { order, completed } = await buyByPath2(w);
+      const n = blockOf(w, order);
+      check(
+        'a node that answers "header not found" for the receipt\'s block three times, then serves it: the order is paid with its receipt, never refused',
+        completed && order?.state === 'receipt issued' && refusedNever(order),
+        JSON.stringify({ state: order?.state, reason: order?.reason }),
+      );
+      check(
+        '  four reads, all at exactly the receipt\'s block, with a pause of 2 seconds before each of the last three',
+        n !== null && readsAfter(w).length === 4 && readsAfter(w).every((tag) => tag === tagOf(n)) && same(w.pauses, [2000, 2000, 2000]),
+        `${JSON.stringify(readsAfter(w))} ${JSON.stringify(w.pauses)}`,
+      );
+    }
+
+    // (2b) The node reports its newest block as the one before the receipt's twice, then catches up.
+    {
+      const lagging = createLaggingNode({ headBehind: (r) => r.headQuestions <= 2 });
+      const w = await laggingWorld(lagging);
+      const { order, completed } = await buyByPath2(w);
+      const n = blockOf(w, order);
+      check(
+        "a node whose newest block is still the one before the receipt's for two questions, then catches up: paid with its receipt, never refused",
+        completed && order?.state === 'receipt issued' && refusedNever(order),
+        JSON.stringify({ state: order?.state, reason: order?.reason }),
+      );
+      check(
+        '  no state read was made while the node reported an older block: one read, at the receipt\'s block, after three questions for the newest block and two pauses',
+        n !== null && same(readsAfter(w), [tagOf(n)]) && lagging.record.headQuestions === 3 && same(w.pauses, [2000, 2000]),
+        `${JSON.stringify(readsAfter(w))} ${lagging.record.headQuestions} ${JSON.stringify(w.pauses)}`,
+      );
+    }
+
+    // (3) The node never serves the receipt's block within the bound; then it does.
+    {
+      let serving = false;
+      const lagging = createLaggingNode({ cannotServe: () => !serving });
+      const w = await laggingWorld(lagging);
+      const { order, completed, run } = await buyByPath2(w);
+      const n = blockOf(w, order);
+      const facts = order ? w.shop.settlementOf(order.order_id) : null;
+      const sentence =
+        `The settlement transaction ${order?.transaction} was included in block ${n}, and its receipt shows the token's Transfer of exactly ${order?.amount_text} from the buyer to the company, ` +
+        `but the shop could not read the token's state of the authorisation as of that block (it tried for about 30 seconds; the last reason: ${HEADER_NOT_FOUND}). ` +
+        'Whether the order is paid is not established yet: it is neither paid nor refused, it stays open, and the shop reads again each time the order is looked at. Nothing will be sent again.';
+      check(
+        'a node that cannot serve the receipt\'s block within the bound: the order is NOT refused; it stays "settling" (the unknown-outcome state), Scout does not complete',
+        !completed && order?.state === 'settling' && refusedNever(order) && order.reason === null,
+        JSON.stringify({ state: order?.state, reason: order?.reason, message: run.message }),
+      );
+      check(
+        "  the shop's line in the order's history, word for word, and Scout was told the same sentence as a settlement the shop could not take yet (HTTP 502)",
+        order?.history.some((h) => h.text === sentence) && run.history.some((h) => h.tool === 'hand_in' && h.outcome.ok === false && h.outcome.refusal === `The shop could not take it yet: ${sentence} Call hand_in again in a little while.`),
+        JSON.stringify(order?.history.map((h) => h.text).slice(-2)) + ' ' + JSON.stringify(run.history.filter((h) => !h.outcome.ok).map((h) => h.outcome)).slice(0, 800),
+      );
+      check(
+        '  the bound held: 16 attempts at the hand-in (some more from Scout\'s looks at the order, one each), 15 pauses of 2 seconds, every read at exactly the receipt\'s block',
+        n !== null && same(w.pauses, Array(15).fill(2000)) && readsAfter(w).length >= 16 && readsAfter(w).every((tag) => tag === tagOf(n)),
+        `${readsAfter(w).length} ${JSON.stringify(w.pauses)}`,
+      );
+      check(
+        '  settlementOf says where it stands: settling, included in the receipt\'s block, with the last reason; no paid block, no receipt',
+        facts?.state === 'settling' && facts.includedIn === String(n) && facts.unconfirmed === HEADER_NOT_FOUND && facts.block === null && facts.receiptId === null,
+        JSON.stringify(facts),
+      );
+      const readsBefore = readsAfter(w).length;
+      const still = await w.shop.lookForSettlement(order.order_id);
+      check(
+        '  a later look while the node still cannot serve the block: one read, no pause, still settling (not refused)',
+        still?.state === 'settling' && readsAfter(w).length === readsBefore + 1 && w.pauses.length === 15,
+        `${JSON.stringify(still)} ${readsAfter(w).length - readsBefore}`,
+      );
+      serving = true;
+      const later = await w.shop.lookForSettlement(order.order_id);
+      const receipt = await http(`${w.url}/orders/${order.order_id}/receipt`);
+      check(
+        '  once the node serves the block, the next look pays the order (the same transaction, the receipt\'s block) and the receipt is handed out',
+        later?.state === 'paid' && later.block === String(n) && later.includedIn === null && receipt.status === 200 && receipt.body?.receipt?.transaction === order.transaction,
+        JSON.stringify(later) + ' ' + JSON.stringify(receipt.body).slice(0, 300),
+      );
+      check('  one transaction signed and sent in all', w.node.raws.length === 1 && w.submitter.submissions === 1);
+    }
+
+    // (4) The state at the receipt's block really says "unused": still refused, as before the slice.
+    {
+      const lagging = createLaggingNode({ latestLag: 1 });
+      const markNotUsed = (chain, { sender, call, hash }) => {
+        const { authorization } = decodeX402SettlementCall(toBytes(call.data));
+        chain.mine({ from: sender, to: call.to, status: true, logs: [chain.transferLog({ from: authorization.from, to: authorization.to, value: BigInt(authorization.value) })], hash });
+      };
+      const w = await laggingWorld(lagging, { behaviour: { include: markNotUsed } });
+      const { order, completed } = await buyByPath2(w);
+      const n = blockOf(w, order);
+      check(
+        'a receipt with success and the right Transfer whose authorisation the token reports unused AT THE RECEIPT\'S BLOCK: still refused with the engine\'s sentence',
+        !completed && order?.state === 'refused' && order.reason.includes('The token does not report the authorization as used'),
+        order?.reason,
+      );
+      check(
+        '  that read was made once, at exactly the receipt\'s block, without a pause',
+        n !== null && same(readsAfter(w), [tagOf(n)]) && w.pauses.length === 0,
+        `${JSON.stringify(readsAfter(w))} ${JSON.stringify(w.pauses)}`,
+      );
+    }
+
+    // (5) A receipt that does not show the payment is refused at once, even from a node that cannot serve the block.
+    {
+      const lagging = createLaggingNode({ cannotServe: () => true });
+      const noTransfer = (chain, { sender, call, hash }) => chain.mine({ from: sender, to: call.to, status: true, logs: [], hash });
+      const w = await laggingWorld(lagging, { behaviour: { include: noTransfer } });
+      const { order, completed } = await buyByPath2(w);
+      check(
+        'a receipt with no Transfer, from a node that cannot serve its block: refused at once, without a state read or a pause (the receipt is checked first)',
+        !completed && order?.state === 'refused' && order.reason.includes('holds no Transfer of exactly the amount') && readsAfter(w).length === 0 && w.pauses.length === 0,
+        `${order?.reason} ${JSON.stringify(readsAfter(w))} ${JSON.stringify(w.pauses)}`,
+      );
+    }
+
+    // (6) A receipt that does not name its block is taken as not found yet: the state read could not be pinned to it.
+    /** The stand-in chain for the shop's reads, with the receipt's blockNumber left out while `strip(count)` holds. */
+    const withoutItsBlock = (strip) => {
+      const record = { stripped: 0 };
+      const make = (chain) => async (method, params) => {
+        const answer = await chain.transport(method, params);
+        if (method !== 'eth_getTransactionReceipt' || !answer || !strip(record.stripped)) return answer;
+        record.stripped += 1;
+        const { blockNumber: _left, ...rest } = answer;
+        return rest;
+      };
+      return { make, record };
+    };
+    {
+      // (6a) At the hand-in: the first two receipts come without their block, the third names it.
+      const node = withoutItsBlock((count) => count < 2);
+      const w = await settlingWorld({ shopTransport: node.make });
+      const { order, completed } = await buyByPath2(w);
+      check(
+        'a receipt that does not name its block, twice, then one that does, at the hand-in: taken as not found yet, then the order is paid with its receipt, never refused',
+        completed && order?.state === 'receipt issued' && refusedNever(order) && node.record.stripped === 2,
+        JSON.stringify({ state: order?.state, reason: order?.reason, stripped: node.record.stripped }),
+      );
+    }
+    {
+      // (6b) At a later look: no receipt names its block for a while; then one does.
+      let stripping = true;
+      const node = withoutItsBlock(() => stripping);
+      const w = await settlingWorld({ shopTransport: node.make });
+      const { order, completed } = await buyByPath2(w);
+      check(
+        '  no receipt names its block while the shop waits: the order is not refused, it stays "settling" as for a transaction not found, with no block reported',
+        !completed && order?.state === 'settling' && refusedNever(order) && w.shop.settlementOf(order.order_id).includedIn === null,
+        JSON.stringify({ state: order?.state, reason: order?.reason }),
+      );
+      let still = null;
+      let threw = null;
+      try {
+        still = await w.shop.lookForSettlement(order.order_id);
+      } catch (error) {
+        threw = String(error?.message ?? error);
+      }
+      check(
+        '  a later look that again gets a receipt without its block: answered, not failed; still settling, no block reported',
+        threw === null && still?.state === 'settling' && still.includedIn === null && still.block === null,
+        `${threw} ${JSON.stringify(still)}`,
+      );
+      stripping = false;
+      const later = await w.shop.lookForSettlement(order.order_id);
+      const n = blockOf(w, order);
+      check(
+        '  once a receipt names its block, the next look pays the order in that block; one transaction signed and sent in all',
+        later?.state === 'paid' && n !== null && later.block === String(n) && w.node.raws.length === 1 && w.submitter.submissions === 1,
+        JSON.stringify(later),
+      );
+    }
   }
 
   // -------------------------------------------------------------------------

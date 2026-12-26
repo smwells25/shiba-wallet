@@ -293,11 +293,35 @@ chain, with the engine's `verifyX402SettlementReceipt`
 (packages/chains-evm/src/agent-payments/x402-exact.ts): the receipt must
 say the transaction succeeded, was sent from the submitter's address and
 called the token; it must hold the token's ERC-20 `Transfer` of exactly
-the amount from the buyer to the payee; and the token must now report the
-authorisation's nonce as used (`authorizationState`). The event the token
-emits when it marks an authorisation as used is not read: its signature
-was not available in this repository when this was written, so the
-token's state is read instead.
+the amount from the buyer to the payee; and the token must report the
+authorisation's nonce as used (`authorizationState`) as of the block that
+included the transaction. The event the token emits when it marks an
+authorisation as used is not read: its signature was not available in this
+repository when this was written, so the token's state is read instead.
+
+**The state is read as of the including block (phase 33, slice p33-22c).**
+The shop asks for `authorizationState` at the receipt's own block number,
+never at `latest`. On the emulator pass p33-22b the shop refused an order
+the buyer had paid: the receipt it had just read showed the settlement
+included, and its read at `latest` said the authorisation was not yet
+used. The explanation taken, which was inferred and not observed, is that
+the public node answered the receipt from a server that had the including
+block and the read at `latest` from one still a block behind (read
+afterwards, the state was unused as of the block before and used as of
+the including block). The state at a block is the state after all of that
+block's transactions, so it holds the settlement's own change. Before the
+read the shop asks the node for its newest block and does not read while
+the node reports an older one; a node that does not have the block yet is
+expected to answer the read with an error. Either way the shop tries again,
+16 times in all, 2 seconds apart (about 30 seconds: Ethereum Sepolia has
+12-second slots, at most one block in each, so a server one or two blocks
+behind normally catches up within that time, and the app waits as long for
+the same kind of read). If the read still cannot be made, the order is NOT refused: it
+stays "settling", the state of a settlement whose outcome is unknown, the
+shop says so, and the read is made again each time the order is looked at
+(once per look). A state that does read "unused" at the including block is
+still refused, as before. The receipt itself is checked before the read,
+so a receipt that does not show the payment is refused at once.
 
 `submit` may throw an error whose `settlementOutcome` says what happened:
 `refused` (nothing was signed or sent: the order is refused with the
@@ -1600,6 +1624,7 @@ second settlement while the first is still being sent or not yet included.
 | The transaction is not included while the shop waits (about 60 seconds) | `The settlement <hash> was submitted but not included while the shop waited; the order stays open until it is.` Scout stops, and the run keeps looking for the transaction by its hash, as in the row above |
 | It is included but failed | `The settlement transaction <hash> reverted; no payment was taken.` The fee for the gas used is still paid |
 | The receipt does not show the payment | `The settlement transaction <hash> did not pay … from the buyer to the company as the shop requires: …` with the reason |
+| It is included and its receipt shows the payment, but the node cannot serve the including block for about 30 seconds (slice p33-22c) | `The settlement transaction <hash> was included in block <block>, and its receipt shows the token's Transfer of exactly … from the buyer to the company, but the shop could not read the token's state of the authorisation as of that block (it tried for about 30 seconds; the last reason: …). Whether the order is paid is not established yet: it is neither paid nor refused, it stays open, and the shop reads again each time the order is looked at. Nothing will be sent again.` The order is not refused. Scout stops, and the run keeps asking, as described under "How long the run looks, and how an order ends" |
 
 ### The failure paths with a real node
 
@@ -1712,6 +1737,21 @@ transaction <hash>. …` and then one of:
 - `[trial] Not found: the shop did not find the settlement transaction <hash> after <n> question(s) by its hash, the last at <time>, after the authorisation's window closed at <time>. The token refuses the authorisation from then on: a transaction included now fails at the token and still costs the company its fee, so order <id> can no longer be paid.`
 - `[trial] Not found yet: the run used up its questions (or was interrupted) after …, before the authorisation's window closes at <time>. The transaction may still be included: look its hash up on Ethereum Sepolia. It is never sent again.`
 
+When the shop has found the transaction included but could not yet read the
+token's state as of its block (slice p33-22c; see "Path 2: the settlement
+submitter"), the window no longer matters: it decides only whether a
+transaction can still be included. The first line is then `[trial] Scout has
+stopped, but the shop's order <id> is not settled yet: its settlement
+transaction <hash> was included in block <block>, but the shop could not yet
+read the token's state of the authorisation as of that block. The run keeps
+asking (…) until the shop pays or refuses the order; the authorisation's
+window does not end this, because the transaction is already included.
+Nothing is signed or sent again.` The run asks until the shop pays or
+refuses the order (the lines above), or until its questions run out or it is
+interrupted, and then prints:
+
+- `[trial] Included, not confirmed: the settlement transaction <hash> was included in block <block>, but after <n> question(s) by its hash, the last at <time>, the shop still could not read the token's state of the authorisation as of that block (the last reason: …), so order <id> is neither paid nor refused. The run used up its questions (or was interrupted). Look the hash up on Ethereum Sepolia. It is never sent again.`
+
 The 60-second margin allows for a block made just before the window closed
 that reaches the node a little later, and for a difference between this
 Mac's clock and the chain's. The token requires the time of the block to be
@@ -1722,7 +1762,7 @@ comment), so a transaction included after the window closed cannot pay.
 **The verdict.** The run ends with one sentence:
 
 - `The trial of a lost broadcast answer went as it should: the company's submitter signed one transaction, <hash>, and broadcast it once; the broadcast ended so: <how>. The submitter took its "outcome unknown" path and signed and sent nothing more. Whether the network had taken the transaction could then be learned only by looking for its hash, and the shop found it included in block <block> and paid order <id> (receipt rcpt_<id>).` Exit code 0. This is the only success: one transaction signed and broadcast once, an unknown outcome, nothing signed again, and the order paid.
-- `The trial of a lost broadcast answer did not show all it is for. The submitter's lost-answer path went as it should: … , and the transaction was not found (…, after the authorisation's window closed at <time>). So a transaction included after its answer was lost was not shown. Order <id> can no longer be paid.` Exit code 1. The same with "was not found while the run looked (…, before the authorisation's window closes at <time>) … It may still be included: look the hash up on Ethereum Sepolia." when the run stopped looking before the window closed, and with "The shop found the transaction, but refused order <id>: …" when it was found but did not pay.
+- `The trial of a lost broadcast answer did not show all it is for. The submitter's lost-answer path went as it should: … , and the transaction was not found (…, after the authorisation's window closed at <time>). So a transaction included after its answer was lost was not shown. Order <id> can no longer be paid.` Exit code 1. The same with "was not found while the run looked (…, before the authorisation's window closes at <time>) … It may still be included: look the hash up on Ethereum Sepolia." when the run stopped looking before the window closed, and with "The shop found the transaction, but refused order <id>: …" when it was found but did not pay. When the transaction was found included but the shop could not read the token's state as of its block: `…, and the shop found it included in block <block>, but could not read the token's state of the authorisation as of that block, so order <id> is neither paid nor refused. Look the hash up on Ethereum Sepolia.` Exit code 1.
 - `The trial of a lost broadcast answer did not run: the company's submitter signed one transaction, <hash>, but no byte of it left this Mac (…). Nothing was sent to the node, nothing was signed again, and the shop refused the order; the authorisation was not used.` Exit code 1.
 - `The trial of a lost broadcast answer did not go as it should: …` with what happened (more than one transaction or broadcast, or an answer that was read), exit code 1; or `… did not run: the company's submitter signed no transaction in this run …` when nothing was signed (for example the fee cap refused it).
 
