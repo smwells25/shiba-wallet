@@ -373,8 +373,8 @@ the same state otherwise, and so did pass p32-7h. Pass p33-1a
 (2026-12-26 UTC) replaced it with one from wt-app38 at fe14882 (the
 app served has p32-7g, p32-7i and p33-13) and left the same state
 otherwise, and pass p33-1b one from wt-app39 at 124dd15 (process ids
-48779 and 48800; the app served has p33-13b); wt-app37 and wt-app38
-exist with nothing running from them. Not looked
+48779 and 48800; the app served has p33-13b); the older Metro
+worktrees were removed. Not looked
 at since the restart, so as pass p32-4a left it: the development build
 com.anonymous.shibawallet installed beside Expo Go with a THROWAWAY
 wallet (regular account 0xb61E7c3dB2798B4Ab1d4465CCFd24169484d7051, no

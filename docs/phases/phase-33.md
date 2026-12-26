@@ -1014,3 +1014,68 @@ found no uuid, no pairing link and no URL with a path.
 from wt-app39 at 124dd15; Expo Go in front on the real wallet's Home
 (English, Account 1, Ethereum Sepolia, no WalletConnect connection,
 the Google keyboard). wt-app38 exists with nothing running from it.
+
+### p33-13c-probe (2026-12-26): which bundler estimates and which judges a USDC-fee operation (item 13; read-only)
+
+Commit: the script scripts/testnet/token-gas-pvg-probe.mjs, written by
+one Opus agent in an isolated worktree (patch id ab15920e0e21) and
+proved by it against stand-ins only; the agent did not run it against
+any real service. READ-ONLY: it signs nothing and submits nothing, it
+needs no recovery phrase, and every JSON-RPC method it can send is on
+one allow-list (the bundler address is asked only for gas prices, the
+ERC-7677 stub and gas estimates; pm_getPaymasterData is behind a
+switch that is off by default, because whether the hosted service
+counts that request could not be established).
+
+**What the CTO did before running it.** Read the script whole; called
+its allow-list check and saw eth_sendUserOperation,
+eth_sendRawTransaction, pm_getPaymasterData (switch off) and
+zd_sponsorUserOperation refused; then ran it once from the main
+checkout under rule 3 of docs/agent-rules/SECRETS_AND_LIVE_SCRIPTS.md,
+with NODE_URL emptied so that the public node was read, for the
+routes "default" (the bundler address as the app uses it) and
+"PIMLICO" (the same address with the documented ?provider= parameter).
+The output holds no address of the bundler and no uuid-shaped string
+(searched); it is kept in .local/p33/p33-13c/probe-1.out.
+
+**What it measured** (block 12413344, base fee 480,930 wei; the
+operation of pass p33-1b: an approval for the paymaster, then 0.00001
+test ETH to Burn, from Account 1's smart account, nonce 68):
+
+| | the address as the app uses it | with ?provider=PIMLICO |
+|---|---|---|
+| fee floor by the app's method (priority / max, wei) | 2 / 577,118 | 23,100,000 / 23,734,399 (lowest tier 22,000,000 / 22,604,190) |
+| estimate: preVerificationGas | 79,303 (79,329 for the quote's operation) | 107,845 |
+| estimate: callGasLimit / verificationGasLimit | 45,619 / 211,649 | 50,180 / 219,789 |
+| estimate: paymasterPostOpGasLimit | 82,788 | 47,693 |
+| what the app would sign as preVerificationGas (105 per cent) | 83,268 | 113,237 |
+
+The stub of the paymaster service was the same on both routes (183
+bytes, a postOp limit of 68,990).
+
+**What it shows.** The default route's 79,303 is to the unit the
+estimate behind the refused operation of p33-1b ("required: 96090,
+got: 83268"), and the fee minimums that pass's refusals stated
+(22,003,142 and 22,000,000 wei) are the PIMLICO route's lowest tier,
+not the default route's floor. So behind the wallet's one bundler
+address the prices and the estimate of a USDC-fee operation come from
+one bundler, and its submission is judged by another, Pimlico's, whose
+own estimate (107,845, or 113,237 as the app would sign it) is above
+what it required (96,090). Five refusals out of five, in two passes,
+carried Pimlico's wording. By which rule the address routes a
+submission is not documented anywhere the project has read: this is
+an observation.
+
+**What it does not show.** The port of Alto's formula in the script
+did not reproduce either route's estimate to the unit under any of its
+three configurations (the closest, the EIP-7976 floor, is 4,487 above
+the PIMLICO route's figure), so which version and settings the hosted
+bundler runs is not established, and neither is which bundler answers
+the default route. Whether an operation submitted through the
+provider route would be found by lookups through the plain address is
+not known.
+
+**What follows** (slice p33-13c, being built): for the USDC-fee route
+of Pimlico's paymaster on a ZeroDev address, the fee floor and the gas
+estimates are asked of the route with provider=PIMLICO, and everything
+else stays where it is.
