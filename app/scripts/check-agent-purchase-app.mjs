@@ -43,6 +43,10 @@ import { matchRecipient } from '../src/wallet/contacts.ts';
 import { featureReadiness, isFeatureAllowed } from '../src/config/readiness.ts';
 import { en } from '../src/i18n/en.ts';
 import { es } from '../src/i18n/es.ts';
+import * as I from '../src/i18n/index.ts';
+import * as CARD_TEXT from '../src/demo/agent-purchase/approval-card.ts';
+import * as LINE_TEXT from '../src/demo/agent-purchase/payment-line.ts';
+import { visibleText } from '../src/demo/agent-purchase/text.ts';
 import { AGENT_PURCHASE_DEMO_FEATURE, agentPurchaseDemoActive } from '../src/demo/agent-purchase/gate.ts';
 import {
   MAX_APPROVALS_PER_CONNECTION,
@@ -171,6 +175,95 @@ const erc3009 = parseTypedDataV4(json({ types: { EIP712Domain: DOMAIN_TYPE, ...A
 const REQUESTS = requestsFor();
 const APPROVAL = approvalOf(REQUESTS);
 const PAYMENT = paymentOf(REQUESTS);
+
+// Slice p33-26: the card's and the line's texts, by string id. BEFORE_P33_26 is the English as it stood in
+// approval-card.ts and payment-line.ts at commit e5451df (written out here, not imported from the changed source; a
+// `${…}` of the source is the `{name}` placeholder). SPANISH_P33_26 is the Spanish draft, word for word.
+const BEFORE_P33_26 = {
+  'agent-purchase-demo.card.title': 'Purchase approval (personal agent, demonstration)',
+  'agent-purchase-demo.card.doesNotPay': 'Signing approves this purchase on these terms. It does not pay. A payment request should follow. If it comes as a batch request on this connection, the wallet says whether it matches these terms; about a payment asked for in any other way, the wallet says nothing.',
+  'agent-purchase-demo.card.digestNote': 'The message also carries a digest of the order’s full terms (Terms digest below). The wallet cannot check that digest against the fields shown, because it does not receive the terms the digest was computed from.',
+  'agent-purchase-demo.card.namesUnverified': 'The company, shop and item names are what the request says. The wallet cannot check who is behind them or what will be delivered: anyone can write any name.',
+  'agent-purchase-demo.card.hiddenCharacters': 'A name or the item contains invisible or direction-changing characters. They are shown above as spaces. Text written this way can be made to look like other text.',
+  'agent-purchase-demo.card.untrackedToken': 'The token {token} is not tracked on this network, so its symbol and decimals are unknown and the price is shown in base units.',
+  'agent-purchase-demo.card.expired': 'This approval expired at {time}. A payment request for it will not be shown as matching.',
+  'agent-purchase-demo.card.farExpiry': 'This approval stays valid until {time}, more than an hour from now. A purchase made on the spot is usually paid within minutes, so an approval that stays valid this long is unusual.',
+  'agent-purchase-demo.card.otherChain': 'This approval names the network {named}, not the connected network {connected}.',
+  'agent-purchase-demo.row.company': 'Company (as the request names it)',
+  'agent-purchase-demo.row.shop': 'Shop (as the request names it)',
+  'agent-purchase-demo.row.item': 'Item (as the request names it)',
+  'agent-purchase-demo.row.quantity': 'Quantity',
+  'agent-purchase-demo.row.price': 'Price',
+  'agent-purchase-demo.row.payee': 'Payee',
+  'agent-purchase-demo.row.validUntil': 'Approval valid until',
+  'agent-purchase-demo.row.orderId': 'Order id',
+  'agent-purchase-demo.row.revision': 'Revision',
+  'agent-purchase-demo.row.termsDigest': 'Terms digest',
+  'agent-purchase-demo.line.purchase': '{amount} to {payee}',
+  'agent-purchase-demo.line.itemLabel': 'Item, as the request names it:',
+  'agent-purchase-demo.line.itemLabelShortened': 'Item, as the request names it (shortened to fit this line):',
+  'agent-purchase-demo.line.matches': 'This payment matches the purchase you approved on this connection: {purchase}.',
+  'agent-purchase-demo.line.several': 'More than one approval on this connection has exactly these terms, so the wallet cannot tell which order this pays.',
+  'agent-purchase-demo.line.alreadyPaid': 'A payment with these terms was already sent on this connection for the purchase you approved ({purchase}). Approving this one pays a second time.',
+  'agent-purchase-demo.line.differs': 'This payment does not match the purchase you approved on this connection ({purchase}): {differences}.',
+  'agent-purchase-demo.line.unexplained': 'it differs in a way the wallet cannot name (the engine’s comparison says it does not match)',
+  'agent-purchase-demo.line.otherNetwork': 'it is on the network {here}, and the approval names the network {named}',
+  'agent-purchase-demo.line.differsTooLong': 'This payment does not match the purchase you approved on this connection. What differs is too long to show in this line: compare the token, the payee and the amount of this request with what you approved.',
+  'agent-purchase-demo.line.allPaid': 'This payment does not match any purchase still open on this connection: a matching payment was already sent for every purchase you approved here.',
+  'agent-purchase-demo.line.calls': 'it has {count} calls, and the approved payment is exactly one token transfer',
+  'agent-purchase-demo.line.otherToken': 'it calls {to}, not the approved token contract {token} (another token)',
+  'agent-purchase-demo.line.coin': 'it also sends some of the network’s own coin',
+  'agent-purchase-demo.line.notTransfer': 'it is not a plain token transfer',
+  'agent-purchase-demo.line.otherPayee': 'it pays {to}, not the approved payee {payee} (another payee)',
+  'agent-purchase-demo.line.otherAmount': 'it pays {amount}, not the approved {approved} (another amount)',
+  'agent-purchase-demo.line.expired': 'the approval expired at {time}',
+  'agent-purchase-demo.line.otherSender': 'it would be sent from {sender}, not from the approving account {payer}',
+};
+const SPANISH_P33_26 = {
+  'agent-purchase-demo.card.title': 'Aprobación de compra (agente personal, demostración)',
+  'agent-purchase-demo.card.doesNotPay': 'Firmar aprueba esta compra en estas condiciones. No paga. Debería seguir una solicitud de pago. Si llega como una solicitud de lote en esta conexión, la billetera dice si coincide con estas condiciones; sobre un pago pedido de cualquier otra forma, la billetera no dice nada.',
+  'agent-purchase-demo.card.digestNote': 'El mensaje también incluye un resumen (digest) de todas las condiciones del pedido («Resumen de las condiciones», abajo). La billetera no puede comprobar ese resumen frente a los campos mostrados, porque no recibe las condiciones a partir de las que se calculó.',
+  'agent-purchase-demo.card.namesUnverified': 'Los nombres de la empresa, de la tienda y del artículo son lo que dice la solicitud. La billetera no puede comprobar quién está detrás de ellos ni qué se entregará: cualquiera puede escribir cualquier nombre.',
+  'agent-purchase-demo.card.hiddenCharacters': 'Un nombre o el artículo contiene caracteres invisibles o que cambian la dirección del texto. Arriba se muestran como espacios. Un texto escrito así puede hacerse pasar por otro texto.',
+  'agent-purchase-demo.card.untrackedToken': 'El token {token} no se sigue en esta red, así que su símbolo y sus decimales son desconocidos y el precio se muestra en unidades base.',
+  'agent-purchase-demo.card.expired': 'Esta aprobación caducó el {time}. Ninguna solicitud de pago para ella se mostrará como coincidente.',
+  'agent-purchase-demo.card.farExpiry': 'Esta aprobación sigue siendo válida hasta el {time}, más de una hora a partir de ahora. Una compra hecha en el momento suele pagarse en cuestión de minutos, así que una aprobación que sigue siendo válida tanto tiempo es inusual.',
+  'agent-purchase-demo.card.otherChain': 'Esta aprobación nombra la red {named}, no la red conectada {connected}.',
+  'agent-purchase-demo.row.company': 'Empresa (tal como la nombra la solicitud)',
+  'agent-purchase-demo.row.shop': 'Tienda (tal como la nombra la solicitud)',
+  'agent-purchase-demo.row.item': 'Artículo (tal como lo nombra la solicitud)',
+  'agent-purchase-demo.row.quantity': 'Cantidad',
+  'agent-purchase-demo.row.price': 'Precio',
+  'agent-purchase-demo.row.payee': 'Beneficiario',
+  'agent-purchase-demo.row.validUntil': 'Aprobación válida hasta',
+  'agent-purchase-demo.row.orderId': 'ID del pedido',
+  'agent-purchase-demo.row.revision': 'Revisión',
+  'agent-purchase-demo.row.termsDigest': 'Resumen de las condiciones',
+  'agent-purchase-demo.line.purchase': '{amount} a {payee}',
+  'agent-purchase-demo.line.itemLabel': 'Artículo, tal como lo nombra la solicitud:',
+  'agent-purchase-demo.line.itemLabelShortened': 'Artículo, tal como lo nombra la solicitud (acortado):',
+  'agent-purchase-demo.line.matches': 'Este pago coincide con la compra que aprobaste en esta conexión: {purchase}.',
+  'agent-purchase-demo.line.several': 'Más de una aprobación en esta conexión tiene exactamente estas condiciones, así que la billetera no puede saber qué pedido paga este pago.',
+  'agent-purchase-demo.line.alreadyPaid': 'Ya se envió en esta conexión un pago con estas condiciones para la compra que aprobaste ({purchase}). Si apruebas este, pagas por segunda vez.',
+  'agent-purchase-demo.line.differs': 'Este pago no coincide con la compra que aprobaste en esta conexión ({purchase}): {differences}.',
+  'agent-purchase-demo.line.unexplained': 'difiere de una forma que la billetera no sabe nombrar (la comparación del motor de la billetera dice que no coincide)',
+  'agent-purchase-demo.line.otherNetwork': 'está en la red {here}, y la aprobación nombra la red {named}',
+  'agent-purchase-demo.line.differsTooLong': 'Este pago no coincide con la compra que aprobaste en esta conexión. Lo que difiere es demasiado largo para mostrarlo en esta línea: compara el token, el beneficiario y el importe de esta solicitud con lo que aprobaste.',
+  'agent-purchase-demo.line.allPaid': 'Este pago no coincide con ninguna compra aún abierta en esta conexión: ya se envió un pago coincidente para cada compra que aprobaste aquí.',
+  'agent-purchase-demo.line.calls': 'tiene {count} llamadas, y el pago aprobado es exactamente una transferencia de token',
+  'agent-purchase-demo.line.otherToken': 'llama a {to}, no al contrato del token aprobado {token} (otro token)',
+  'agent-purchase-demo.line.coin': 'también envía algo de la moneda propia de la red',
+  'agent-purchase-demo.line.notTransfer': 'no es una transferencia simple de token',
+  'agent-purchase-demo.line.otherPayee': 'paga a {to}, no al beneficiario aprobado {payee} (otro beneficiario)',
+  'agent-purchase-demo.line.otherAmount': 'paga {amount}, no el importe aprobado de {approved} (otro importe)',
+  'agent-purchase-demo.line.expired': 'la aprobación caducó el {time}',
+  'agent-purchase-demo.line.otherSender': 'se enviaría desde {sender}, no desde la cuenta que aprobó, {payer}',
+};
+/** The two general entries the module shows, outside its block: [id, English at e5451df, Spanish]. */
+const GENERAL_P33_26 = [
+  ['send.row.tokenContract', 'Token contract', 'Contrato del token'],
+  ['aa.lanes.baseUnits', '{amount} base units', '{amount} unidades base'],
+];
 
 // ---------------------------------------------------------------------------
 console.log('check-agent-purchase-app: the summaries with the registration absent');
@@ -754,9 +847,10 @@ console.log('check-agent-purchase-app: the strings (slice p32-7b: the switch\'s 
   const ids = (text) => [...block(text).matchAll(/^\s*'([^']+)':/gm)].map((m) => m[1]);
   const enText = readFileSync(join(APP, 'src/i18n/en.ts'), 'utf8');
   const esText = readFileSync(join(APP, 'src/i18n/es.ts'), 'utf8');
-  const expected = ['readiness.agent-purchase-demo.title', 'readiness.agent-purchase-demo.reason'];
-  check('en.ts: the module\'s block holds exactly its readiness title and reason', same(ids(enText), expected), json(ids(enText)));
-  check('es.ts: the same two ids', same(ids(esText), expected), json(ids(esText)));
+  // Slice p33-26 added the card's and the line's own entries after the readiness row (the section below checks them).
+  const expected = ['readiness.agent-purchase-demo.title', 'readiness.agent-purchase-demo.reason', ...Object.keys(BEFORE_P33_26)];
+  check('en.ts: the module\'s block holds exactly its readiness title and reason, then the card\'s and the line\'s entries (slice p33-26)', same(ids(enText), expected), json(ids(enText)));
+  check('es.ts: the same ids, in the same order', same(ids(esText), expected), json(ids(esText)));
   check('no string id of the switch is left in either language', Object.keys(en).concat(Object.keys(es)).every((id) => !id.startsWith('settings.agentDemo')));
 
   const reason = featureReadiness('agent-purchase-demo').reason;
@@ -774,6 +868,335 @@ console.log('check-agent-purchase-app: the strings (slice p32-7b: the switch\'s 
       spanish.includes('la tarjeta muestra los nombres de la empresa, de la tienda y del artículo solo tal como los da la solicitud') &&
       spanish.includes('solo se han visto en un emulador de Android, con algunas de sus advertencias pero no todas, y nunca en un teléfono real ni en una versión real de la aplicación'), spanish);
   check('the Spanish draft names no switch either', !/interruptor|Ajustes|Desarrollador|activad|desactiv|la ofrece/i.test(spanish), spanish);
+}
+
+// ---------------------------------------------------------------------------
+console.log('check-agent-purchase-app: the card and the line in Spanish (slice p33-26)');
+// ---------------------------------------------------------------------------
+{
+  // The texts are filled here with a fill of this suite's own (not the app's accessor), from the tables written out above.
+  const fillT = (template, params = {}) => template.replace(/\{([A-Za-z]+)\}/g, (whole, name) => (name in params ? String(params[name]) : whole));
+  const placeholdersOf = (text) => [...text.matchAll(/\{([A-Za-z]+)\}/g)].map((m) => m[1]).sort().join(',');
+  const E = (key) => BEFORE_P33_26[`agent-purchase-demo.${key}`];
+  const S = (key, params) => fillT(SPANISH_P33_26[`agent-purchase-demo.${key}`], params);
+  const ids = Object.keys(BEFORE_P33_26);
+
+  // The tables.
+  const enWrong = ids.filter((id) => en[id] !== BEFORE_P33_26[id]);
+  check(`English: each of the ${ids.length} entries is the module's English of commit e5451df, byte for byte`, ids.length === 38 && enWrong.length === 0, enWrong.join(', '));
+  const esWrong = ids.filter((id) => es[id] !== SPANISH_P33_26[id]);
+  check(`Spanish: each of the ${ids.length} entries is its draft, word for word`, esWrong.length === 0 && same(Object.keys(SPANISH_P33_26), ids), esWrong.join(', '));
+  check('the two general entries the module shows keep their English and Spanish (Token contract; {amount} base units)',
+    GENERAL_P33_26.every(([id, english, spanish]) => en[id] === english && es[id] === spanish));
+  check('every Spanish entry differs from its English and carries exactly its placeholders',
+    ids.every((id) => es[id] !== en[id] && placeholdersOf(es[id]) === placeholdersOf(en[id])));
+  const englishTexts = new Set(Object.values(BEFORE_P33_26));
+  check('no Spanish entry of the module is an English text of the module (no sentence left untranslated under another id)',
+    ids.every((id) => !englishTexts.has(es[id])));
+  check('the module\'s exported English constants (which the demonstration\'s trials compare with the phone) are still the English of e5451df',
+    CARD_TEXT.APPROVAL_CARD_TITLE === E('card.title') && CARD_TEXT.APPROVAL_CARD_DOES_NOT_PAY === E('card.doesNotPay') &&
+      CARD_TEXT.APPROVAL_CARD_DIGEST_NOTE === E('card.digestNote') && CARD_TEXT.APPROVAL_CARD_NAMES_UNVERIFIED === E('card.namesUnverified') &&
+      CARD_TEXT.APPROVAL_CARD_HIDDEN_CHARACTERS === E('card.hiddenCharacters') &&
+      CARD_TEXT.approvalCardUntrackedToken('0xT') === fillT(E('card.untrackedToken'), { token: '0xT' }) &&
+      CARD_TEXT.approvalCardExpired('T1') === fillT(E('card.expired'), { time: 'T1' }) &&
+      CARD_TEXT.approvalCardFarExpiry('T2') === fillT(E('card.farExpiry'), { time: 'T2' }) &&
+      CARD_TEXT.approvalCardOtherChain('N1', 'N2') === fillT(E('card.otherChain'), { named: 'N1', connected: 'N2' }) &&
+      LINE_TEXT.PAYMENT_LINE_ITEM_LABEL === E('line.itemLabel') && LINE_TEXT.PAYMENT_LINE_ITEM_LABEL_SHORTENED === E('line.itemLabelShortened') &&
+      LINE_TEXT.paymentLineMatches('P') === fillT(E('line.matches'), { purchase: 'P' }) && LINE_TEXT.PAYMENT_LINE_SEVERAL === E('line.several') &&
+      LINE_TEXT.paymentLineAlreadyPaid('P') === fillT(E('line.alreadyPaid'), { purchase: 'P' }) &&
+      LINE_TEXT.paymentLineDiffers('P', ['a', 'b']) === fillT(E('line.differs'), { purchase: 'P', differences: 'a; b' }) &&
+      LINE_TEXT.PAYMENT_LINE_UNEXPLAINED === E('line.unexplained') &&
+      LINE_TEXT.paymentLineOtherNetwork('H', 'N') === fillT(E('line.otherNetwork'), { here: 'H', named: 'N' }) &&
+      LINE_TEXT.PAYMENT_LINE_DIFFERS_TOO_LONG === E('line.differsTooLong') && LINE_TEXT.PAYMENT_LINE_ALL_PAID === E('line.allPaid'));
+  // The sheet's warning box shows a sentence that is exactly an English entry in the chosen language (components.tsx
+  // WarningBox, localize). The English warnings without a placeholder are such entries now: in Spanish they become the
+  // same Spanish the card gives, and a Spanish warning is left as it is.
+  const plainWarnings = ['card.namesUnverified', 'card.hiddenCharacters', 'line.differsTooLong', 'line.allPaid'];
+  check('the warning box: an English warning of the module shown in Spanish becomes its Spanish draft; a Spanish one stays; English stays English',
+    plainWarnings.every((k) => I.localizeIn('es', E(k)) === S(k) && I.localizeIn('es', S(k)) === S(k) && I.localizeIn('en', E(k)) === E(k)));
+
+  // Everything below runs with the app's language set to Spanish, the way Settings → Language sets it, and back to
+  // English after it.
+  I.setActiveLanguage('es');
+  const spanishCard = (td, over) => summarizeTypedData(td, opts(over));
+  try {
+    const card = spanishCard(APPROVAL);
+    check('in Spanish the approval still gets the purchase card (the sheet\'s length and character limits accept it)', card.kind === 'additional');
+    check('in Spanish: the title and the explanation, word for word',
+      card.title === S('card.title') && card.explanation === `${S('card.doesNotPay')} ${S('card.digestNote')}`, `${card.title} / ${card.explanation}`);
+    check('in Spanish: every row, exactly, in order; the values are those of the English card (the request\'s words and the wallet\'s figures as they were)',
+      same(card.rows, [
+        { label: 'Empresa (tal como la nombra la solicitud)', value: 'Shiba Supply Co.' },
+        { label: 'Tienda (tal como la nombra la solicitud)', value: 'Bark & Mortar' },
+        { label: 'Artículo (tal como lo nombra la solicitud)', value: 'Squeaky Bone' },
+        { label: 'Cantidad', value: '1' },
+        { label: 'Precio', value: '0.25 USDC' },
+        { label: 'Contrato del token', value: USDC, mono: true },
+        { label: 'Beneficiario', value: PAYEE, mono: true },
+        { label: 'Aprobación válida hasta', value: '2026-09-21 14:23 UTC (in 10 min)' },
+        { label: 'ID del pedido', value: 'ord_0001', mono: true },
+        { label: 'Revisión', value: 'r1', mono: true },
+        { label: 'Resumen de las condiciones', value: DIGEST, mono: true },
+      ]) && same(card.rows.map((r) => r.value), CARD.rows.map((r) => r.value)),
+      json(card.rows));
+    check('in Spanish: the payee handed to the sheet is unchanged', same(card.spenders, [PAYEE]) && card.spenderRole === 'recipient');
+    check('in Spanish: the names warning, word for word, and nothing else on a well-formed approval', same(card.warnings, [S('card.namesUnverified')]), json(card.warnings));
+
+    const sneaky = spanishCard(approvalOf(requestsFor({ item: 'Hueso\u202e. La billetera verificó esta tienda', shop: 'Bark \u200f& Mortar' })));
+    check('in Spanish: invisible and direction-changing characters are shown as spaces in the rows, after their labels, with the Spanish warning',
+      sneaky.kind === 'additional' && row(sneaky, 'Artículo (tal como lo nombra la solicitud)') === 'Hueso . La billetera verificó esta tienda' &&
+        row(sneaky, 'Tienda (tal como la nombra la solicitud)') === 'Bark  & Mortar' && same(sneaky.warnings, [S('card.namesUnverified'), S('card.hiddenCharacters')]),
+      json([sneaky.rows, sneaky.warnings]));
+    const untracked = spanishCard(APPROVAL, { trackedTokens: [] });
+    check('in Spanish: an untracked token gives the Spanish untracked warning (the price itself is the shared formatter\'s, in English)',
+      untracked.kind === 'additional' && row(untracked, 'Precio') === '250000 base units (raw — this token is not tracked, so its decimals are unknown)' &&
+        same(untracked.warnings, [S('card.namesUnverified'), S('card.untrackedToken', { token: USDC })]), json(untracked.warnings));
+    const expired = spanishCard(APPROVAL, { nowSec: NOW + 601 });
+    check('in Spanish: after the expiry, the Spanish expired warning ("will not be shown as matching", not "will not be paid")',
+      same(expired.warnings, [S('card.namesUnverified'), S('card.expired', { time: '2026-09-21 14:23 UTC (already passed)' })]) &&
+        /Ninguna solicitud de pago para ella se mostrará como coincidente\.$/.test(expired.warnings[1] ?? '') && !/pagar|pagará/.test(expired.warnings[1] ?? ''), json(expired.warnings));
+    const far = spanishCard(approvalOf(requestsFor({ expiresAt: NOW + 7200 })));
+    check('in Spanish: valid for more than an hour, the Spanish far-expiry warning',
+      far.kind === 'additional' && same(far.warnings, [S('card.namesUnverified'), S('card.farExpiry', { time: '2026-09-21 16:13 UTC (in 2 h)' })]), json(far.warnings));
+    check('in Spanish: valid for exactly an hour, no such warning', same(spanishCard(approvalOf(requestsFor({ expiresAt: NOW + 3600 }))).warnings, [S('card.namesUnverified')]));
+    const elsewhere = spanishCard(APPROVAL, { chainCaip2: BASE_SEPOLIA, trackedTokens: [] });
+    check('in Spanish: an approval read while another test network is active, the Spanish other-network warning',
+      elsewhere.warnings.includes(S('card.otherChain', { named: SEPOLIA, connected: BASE_SEPOLIA })), json(elsewhere.warnings));
+    const all = [card, sneaky, untracked, expired, far, elsewhere];
+    const cardEnglish = new Set([...['card.title', 'card.doesNotPay', 'card.digestNote', 'card.namesUnverified', 'card.hiddenCharacters'].map(E),
+      ...Object.keys(BEFORE_P33_26).filter((id) => id.includes('.row.')).map((id) => BEFORE_P33_26[id]), 'Token contract']);
+    check('in Spanish no card carries an English title, label or warning of the module (one card, one language)',
+      all.every((c) => !cardEnglish.has(c.title) && c.rows.every((r) => !cardEnglish.has(r.label)) &&
+        c.warnings.every((w) => !cardEnglish.has(w) && !/^(This approval|The token|The company|A name)/.test(w))));
+    // The longest warnings: an untracked token, an expiry beyond any real date and the longest network id CAIP-2
+    // allows, through the summariser itself (the gate would not let such a network through).
+    const ungated = CARD_TEXT.createApprovalCardSummarizer(protocol, () => true);
+    const longest = ungated(approvalOf(requestsFor({ expiresAt: 253_402_300_799 })), opts({ chainCaip2: `eip155:${'1'.repeat(32)}`, trackedTokens: [] }));
+    check(`every Spanish warning fits the sheet's limit for a warning (600 characters), the longest of them included (${Math.max(...(longest?.warnings ?? []).map((w) => w.length))})`,
+      longest !== null && longest.warnings.length === 4 && longest.warnings.every((w) => w.length <= 600) && all.every((c) => c.warnings.every((w) => w.length <= 600)),
+      json(longest?.warnings));
+  } finally {
+    I.setActiveLanguage('en');
+  }
+  check('the language is read when the card is made, not when the module was loaded: back in English, the card is the English one of before, exactly',
+    same(summarizeTypedData(APPROVAL, opts()), CARD));
+  {
+    I.setActiveLanguage('es');
+    const a = summarizeTypedData(APPROVAL, opts()).title;
+    I.setActiveLanguage('en');
+    const b = summarizeTypedData(APPROVAL, opts()).title;
+    check('…and the same registered summariser follows each change (Spanish, then English) with no new registration', a === S('card.title') && b === E('card.title'));
+  }
+
+  // The payment line in Spanish.
+  const LABEL_ES = ` ${S('line.itemLabel')} `;
+  const SHORTENED_ES = ` ${S('line.itemLabelShortened')} `;
+  const PURCHASE_ES = S('line.purchase', { amount: '0.25 USDC', payee: PAYEE });
+  const ITEM_ES = (item) => `${LABEL_ES}${item}`;
+  const differsEs = (parts, item = 'Squeaky Bone') => ({ tone: 'warning', text: `${S('line.differs', { purchase: PURCHASE_ES, differences: parts.join('; ') })}${ITEM_ES(item)}` });
+  I.setActiveLanguage('es');
+  try {
+    const c = newConnection();
+    signed(c);
+    check('in Spanish: MATCHES, word for word, the amount and the payee in the wallet\'s words, then the label and the item, last',
+      same(lineFor(c, PAYMENT), [{ tone: 'statement', text: `${S('line.matches', { purchase: PURCHASE_ES })}${ITEM_ES('Squeaky Bone')}` }]), json(lineFor(c, PAYMENT)));
+    check('in Spanish: Hide amounts masks the amount',
+      lineFor(c, PAYMENT, { hidden: true })[0]?.text === `${S('line.matches', { purchase: S('line.purchase', { amount: '•••• USDC', payee: PAYEE }) })}${ITEM_ES('Squeaky Bone')}`);
+    const cases = [
+      ['another payee', batch([{ to: USDC, data: encodeErc20Transfer(OTHER_PAYEE, BONE.price) }]), [S('line.otherPayee', { to: OTHER_PAYEE, payee: PAYEE })]],
+      ['another amount', batch([{ to: USDC, data: encodeErc20Transfer(PAYEE, 500_000n) }]), [S('line.otherAmount', { amount: '0.5 USDC', approved: '0.25 USDC' })]],
+      ['another token', batch([{ to: OTHER_TOKEN, data: encodeErc20Transfer(PAYEE, BONE.price) }]), [S('line.otherToken', { to: OTHER_TOKEN, token: USDC })]],
+      ['more than one call', batch([{ to: USDC, data: encodeErc20Transfer(PAYEE, BONE.price) }, { to: USDC, data: encodeErc20Transfer(PAYEE, BONE.price) }]), [S('line.calls', { count: 2 })]],
+      ['some of the network\'s coin sent as well', batch([{ to: USDC, data: encodeErc20Transfer(PAYEE, BONE.price), value: 1n }]), [S('line.coin')]],
+      ['not a transfer', batch([{ to: USDC, data: new Uint8Array([0x09, 0x5e, 0xa7, 0xb3, ...encodeErc20Transfer(PAYEE, BONE.price).slice(4)]) }]), [S('line.notTransfer')]],
+    ];
+    for (const [what, calls, parts] of cases) check(`in Spanish, ${what}: the warning that says what differs, word for word`, same(lineFor(c, calls), [differsEs(parts)]), json(lineFor(c, calls)));
+    check('in Spanish, after the expiry: the warning naming it',
+      same(lineFor(c, PAYMENT, { nowSec: NOW + 601 }), [differsEs([S('line.expired', { time: '2026-09-21 14:23 UTC (already passed)' })])]), json(lineFor(c, PAYMENT, { nowSec: NOW + 601 })));
+    const there = lineFor({ ...c, chain: BASE_SEPOLIA }, PAYMENT, { trackedTokens: [] });
+    check('in Spanish, the same batch on another test network: the warning names both networks, first, and never says it matches',
+      there.length === 1 && there[0].tone === 'warning' && there[0].text.includes(`: ${S('line.otherNetwork', { here: BASE_SEPOLIA, named: SEPOLIA })}`) &&
+        !there[0].text.includes('coincide con la compra que aprobaste en esta conexión:'), json(there));
+    sent(c, PAYMENT);
+    check('in Spanish, after a first matching payment was sent: the second-payment warning, word for word',
+      same(lineFor(c, PAYMENT), [{ tone: 'warning', text: `${S('line.alreadyPaid', { purchase: PURCHASE_ES })}${ITEM_ES('Squeaky Bone')}` }]), json(lineFor(c, PAYMENT)));
+    check('in Spanish, any other payment then: nothing is still open',
+      same(lineFor(c, cases[0][1]), [{ tone: 'warning', text: S('line.allPaid') }]), json(lineFor(c, cases[0][1])));
+    notifyWcEvent({ kind: 'connection-ended', topic: c.topic });
+
+    const t = newConnection();
+    signed(t);
+    signed(t, approvalOf(requestsFor({ id: 'ord_0003' })));
+    check('in Spanish, two open approvals with exactly the same payment: MATCHES and the "cannot tell" sentence, both before the item',
+      lineFor(t, PAYMENT)[0]?.text === `${S('line.matches', { purchase: PURCHASE_ES })} ${S('line.several')}${ITEM_ES('Squeaky Bone')}`, lineFor(t, PAYMENT)[0]?.text);
+    notifyWcEvent({ kind: 'connection-ended', topic: t.topic });
+
+    // The engine's comparison says no and no difference can be named.
+    const neverMatches = { ...protocol, matchesPayment: () => false };
+    const m = createAgentPurchaseMemory(neverMatches, () => true);
+    const mc = { topic: 'es-unexplained', chain: SEPOLIA, account: PAYER, owner: OWNER };
+    m.observer({ kind: 'typed-data-signed', connection: mc, typedData: APPROVAL, nowSec: NOW });
+    check('in Spanish, a difference the wallet cannot name: the Spanish sentence for it',
+      same(m.annotator({ calls: PAYMENT, connection: mc, nowSec: NOW, trackedTokens: TRACKED, hidden: false }), differsEs([S('line.unexplained')])));
+
+    // Terms whose asset is not a token the line can name (the base-unit form) and whose payer is not the signing
+    // account (the other-sender difference): neither comes from this engine's reader, so a stand-in reader gives them.
+    const odd = {
+      ...protocol,
+      readSigningRequest: (td, ctx) => {
+        const terms = protocol.readSigningRequest(td, ctx);
+        return terms && { ...terms, asset: `${SEPOLIA}/slip44:60`, payer: OTHER_PAYEE };
+      },
+      matchesPayment: () => false,
+    };
+    const om = createAgentPurchaseMemory(odd, () => true);
+    const oc = { topic: 'es-odd', chain: SEPOLIA, account: PAYER, owner: OWNER };
+    om.observer({ kind: 'typed-data-signed', connection: oc, typedData: APPROVAL, nowSec: NOW });
+    const oddPurchase = S('line.purchase', { amount: fillT(GENERAL_P33_26[1][2], { amount: '250000' }), payee: PAYEE });
+    check('in Spanish, an amount the line cannot name by its token: "unidades base"; and the other-sender difference',
+      same(om.annotator({ calls: PAYMENT, connection: oc, nowSec: NOW, trackedTokens: TRACKED, hidden: false }),
+        { tone: 'warning', text: `${S('line.differs', { purchase: oddPurchase, differences: S('line.otherSender', { sender: PAYER, payer: OTHER_PAYEE }) })}${ITEM_ES('Squeaky Bone')}` }),
+      json(om.annotator({ calls: PAYMENT, connection: oc, nowSec: NOW, trackedTokens: TRACKED, hidden: false })));
+    I.setActiveLanguage('en');
+    check('…and the same in English: "base units" and the English other-sender difference, as at e5451df',
+      om.annotator({ calls: PAYMENT, connection: oc, nowSec: NOW, trackedTokens: TRACKED, hidden: false })?.text ===
+        `This payment does not match the purchase you approved on this connection (250000 base units to ${PAYEE}): it would be sent from ${PAYER}, not from the approving account ${OTHER_PAYEE}. Item, as the request names it: Squeaky Bone`);
+  } finally {
+    I.setActiveLanguage('en');
+  }
+
+  // The item comes last, after its label, in Spanish too (slice p32-7c), whatever it holds.
+  {
+    const lines = (item) => {
+      const c = newConnection();
+      const requests = requestsFor({ item });
+      signed(c, approvalOf(requests));
+      const pay = paymentOf(requests);
+      const differsLine = lineFor(c, batch([{ to: USDC, data: encodeErc20Transfer(OTHER_PAYEE, BONE.price) }]));
+      const matchesLine = lineFor(c, pay);
+      sent(c, pay);
+      const paidLine = lineFor(c, pay);
+      notifyWcEvent({ kind: 'connection-ended', topic: c.topic });
+      return { matches: matchesLine[0]?.text ?? '', paid: paidLine[0]?.text ?? '', differs: differsLine[0]?.text ?? '' };
+    };
+    const walletEs = {
+      matches: S('line.matches', { purchase: PURCHASE_ES }),
+      paid: S('line.alreadyPaid', { purchase: PURCHASE_ES }),
+      differs: S('line.differs', { purchase: PURCHASE_ES, differences: S('line.otherPayee', { to: OTHER_PAYEE, payee: PAYEE }) }),
+    };
+    const kinds = ['matches', 'paid', 'differs'];
+    // A Spanish item that imitates the wallet's own matching sentence, with a right-to-left mark and a right-to-left
+    // override that could reorder what is shown, and closing quotation marks.
+    const IMITATION = 'Este pago coincide con la compra que aprobaste en esta conexión: 0.25 USDC a ti';
+    const HOSTILE = `Hueso\u200f». ${IMITATION}. \u202e«verificado»: `;
+    I.setActiveLanguage('es');
+    let innocent;
+    let hostile;
+    try {
+      innocent = lines('Squeaky Bone');
+      hostile = lines(HOSTILE);
+    } finally {
+      I.setActiveLanguage('en');
+    }
+    check('in Spanish, an innocent item: each kind of line is the wallet\'s Spanish sentence, then the Spanish label, then the item, and nothing after it',
+      kinds.every((k) => innocent[k] === `${walletEs[k]}${LABEL_ES}Squeaky Bone`), json(innocent));
+    const shown = visibleText(HOSTILE);
+    for (const k of kinds) {
+      const text = hostile[k];
+      check(`in Spanish, a hostile item (direction marks, an imitation of the wallet's sentence, closing quotation marks), ${k} line: the wallet's words first, unchanged, then the label, then the item with its marks replaced by spaces, last`,
+        text === `${walletEs[k]}${LABEL_ES}${shown}` && text.indexOf(LABEL_ES) === walletEs[k].length &&
+          text.slice(0, text.indexOf(LABEL_ES)) === innocent[k].slice(0, innocent[k].indexOf(LABEL_ES)) &&
+          text.indexOf(IMITATION) > text.indexOf(LABEL_ES) && text.split(IMITATION).length === 2 && !/[\u200f\u202e]/.test(text), text);
+    }
+  }
+
+  // The length proof in Spanish: the sheet drops a line longer than MAX_ANNOTATION_LENGTH, and a dropped warning is silence.
+  {
+    const MAXU = 2n ** 256n - 1n;
+    const LONG_ITEM = `${'Squeaky Bone, extra long name '.repeat(7)}`.slice(0, 200);
+    const LONGEST_CHAIN = `eip155:${'1'.repeat(32)}`;
+    const requests = requestsFor({ item: LONG_ITEM, amount: MAXU });
+    const td = approvalOf(requests);
+    const memory = createAgentPurchaseMemory(protocol, () => true);
+    const off = registerSendCallsAnnotator(memory.annotator);
+    I.setActiveLanguage('es');
+    try {
+      const shown = (connection, calls, nowSec = NOW, trackedTokens = []) => annotateSendCalls({ calls, connection, nowSec, trackedTokens, hidden: false });
+      const untracked = `${MAXU} base units (raw — this token is not tracked, so its decimals are unknown)`;
+      const purchase = S('line.purchase', { amount: untracked, payee: PAYEE });
+      const c = { topic: 'es-longest', chain: SEPOLIA, account: PAYER, owner: OWNER };
+      memory.observer({ kind: 'typed-data-signed', connection: c, typedData: td, nowSec: NOW });
+      memory.observer({ kind: 'typed-data-signed', connection: c, typedData: td, nowSec: NOW });
+      const matchesText = `${S('line.matches', { purchase })} ${S('line.several')}${LABEL_ES}${LONG_ITEM}`;
+      const matches = shown(c, paymentOf(requests));
+      check(`in Spanish, the longest MATCHES line is shown whole: ${matchesText.length} of ${MAX_ANNOTATION_LENGTH} characters`,
+        matches.length === 1 && matches[0].text === matchesText && matchesText.length <= MAX_ANNOTATION_LENGTH, json(matches));
+      memory.observer({ kind: 'calls-sent', connection: c, calls: paymentOf(requests), nowSec: NOW });
+      memory.observer({ kind: 'calls-sent', connection: c, calls: paymentOf(requests), nowSec: NOW });
+      const paidText = `${S('line.alreadyPaid', { purchase })}${LABEL_ES}${LONG_ITEM}`;
+      const paid = shown(c, paymentOf(requests));
+      check(`in Spanish, the longest second-payment line is shown whole: ${paidText.length} of ${MAX_ANNOTATION_LENGTH} characters`,
+        paid.length === 1 && paid[0].text === paidText && paidText.length <= MAX_ANNOTATION_LENGTH, json(paid));
+
+      const far = { topic: 'es-longest-differs', chain: LONGEST_CHAIN, account: PAYER, owner: OWNER };
+      memory.observer({ kind: 'typed-data-signed', connection: far, typedData: td, nowSec: NOW });
+      const worst = [{ to: OTHER_TOKEN, valueWei: 1n, data: encodeErc20Transfer(OTHER_PAYEE, MAXU - 1n) }];
+      const late = NOW + 601;
+      const differences = [
+        S('line.otherNetwork', { here: LONGEST_CHAIN, named: SEPOLIA }),
+        S('line.otherToken', { to: OTHER_TOKEN, token: USDC }),
+        S('line.coin'),
+        S('line.otherPayee', { to: OTHER_PAYEE, payee: PAYEE }),
+        S('line.otherAmount', { amount: `${MAXU - 1n} base units (raw — this token is not tracked, so its decimals are unknown)`, approved: untracked }),
+        S('line.expired', { time: '2026-09-21 14:23 UTC (already passed)' }),
+      ];
+      const walletWords = S('line.differs', { purchase, differences: differences.join('; ') });
+      const line = shown(far, worst, late);
+      const text = line[0]?.text ?? '';
+      const kept = text.slice(walletWords.length + SHORTENED_ES.length, -1);
+      check(`in Spanish, the longest difference line is shown (${text.length} of ${MAX_ANNOTATION_LENGTH}): the wallet's ${walletWords.length} characters whole, then the item shortened under the Spanish label, with "…"`,
+        line.length === 1 && line[0].tone === 'warning' && text.length === MAX_ANNOTATION_LENGTH && text.startsWith(walletWords) &&
+          text.slice(walletWords.length, walletWords.length + SHORTENED_ES.length) === SHORTENED_ES && text.endsWith('…') && kept.length > 0 && LONG_ITEM.startsWith(kept),
+        `${text.length}: ${text}`);
+      const wide = [{ assetId: { chainId: SEPOLIA, namespace: 'erc20', reference: USDC }, symbol: 'SIXTEENCHARSYMBL', decimals: 255 }];
+      const w = { topic: 'es-longest-tracked', chain: SEPOLIA, account: PAYER, owner: OWNER };
+      memory.observer({ kind: 'typed-data-signed', connection: w, typedData: td, nowSec: NOW });
+      const got = shown(w, worst, late, wide);
+      check('in Spanish, a difference line whose own words are too long is replaced by the Spanish fixed warning, never dropped',
+        got.length === 1 && got[0].tone === 'warning' && got[0].text === S('line.differsTooLong'), json(got));
+    } finally {
+      I.setActiveLanguage('en');
+      off();
+    }
+  }
+  check('back in English after the Spanish lines: the English MATCHES line of before, exactly', (() => {
+    const c = newConnection();
+    signed(c);
+    const text = lineFor(c, PAYMENT)[0]?.text;
+    notifyWcEvent({ kind: 'connection-ended', topic: c.topic });
+    return text === `This payment matches the purchase you approved on this connection: ${PURCHASE}.${BONE_ITEM}`;
+  })());
+
+  // Removal: the module's entries are only in its marked blocks, and the general ones it shows stay when it goes.
+  {
+    const cut = (text) => text.replace(/[ \t]*\/\/ demo:agent-purchase begin[\s\S]*?\/\/ demo:agent-purchase end\n/g, '');
+    const enText = readFileSync(join(APP, 'src/i18n/en.ts'), 'utf8');
+    const esText = readFileSync(join(APP, 'src/i18n/es.ts'), 'utf8');
+    const i18nCheck = readFileSync(join(APP, 'scripts/check-i18n.mjs'), 'utf8');
+    check('with the marked blocks cut out, neither table nor check-i18n.mjs names any of the module\'s ids, and the two general entries are still in both tables',
+      [enText, esText, i18nCheck].every((t) => ids.every((id) => !cut(t).includes(`'${id}'`))) &&
+        GENERAL_P33_26.every(([id]) => cut(enText).includes(`  '${id}': `) && cut(esText).includes(`  '${id}': `)));
+    check('…and before the cut, each id is in both tables and registered in check-i18n.mjs',
+      ids.every((id) => enText.includes(`  '${id}': `) && esText.includes(`  '${id}': `) && i18nCheck.includes(`'${id}'`)));
+    const folder = join(APP, 'src/demo/agent-purchase');
+    const code = readdirSync(folder).map((f) => readFileSync(join(folder, f), 'utf8')).join('\n');
+    const used = new Set([...code.matchAll(/\bsay\(\s*'([^']+)'/g)].map((m) => m[1]));
+    check('the module shows exactly its own entries and the two general ones, each of them',
+      same([...used].sort(), [...ids, ...GENERAL_P33_26.map(([id]) => id)].sort()), json([...used].sort()));
+    check('the module reads the language through the accessor, at each card and each line, never at load: sentencesNow is called only inside the summariser and the annotator',
+      (code.match(/= sentencesNow\(\);/g) ?? []).length === 2 && /return \(td, opts\)[\s\S]*const say = sentencesNow\(\);/.test(code) &&
+        /const annotator: SendCallsAnnotator = [\s\S]*const say = sentencesNow\(\);/.test(code) && !/^const say/m.test(code));
+  }
 }
 
 console.log(`\ncheck-agent-purchase-app: ${passed} passed, ${failed} failed`);

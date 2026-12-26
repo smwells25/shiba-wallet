@@ -13,7 +13,7 @@ import {
   type WcEvent,
   type WcEventObserver,
 } from '../../wallet/wc-extensions.ts';
-import { visibleText } from './text.ts';
+import { sentencesNow, visibleText, type Sentences } from './text.ts';
 
 /**
  * The matching line of the personal-agent demonstration: a wallet_sendCalls
@@ -42,7 +42,15 @@ import { visibleText } from './text.ts';
  * the wallet writes follows it (withItem below). An item written to read like
  * an assurance then reads as what it is, the request's words. The only text
  * of the wallet's after it is the "…" of an item shortened to fit the line,
- * and the label then says that it was shortened.
+ * and the label then says that it was shortened. This holds in every
+ * language the line is shown in.
+ *
+ * Its language (slice p33-26): the line's texts are the string-table entries
+ * "agent-purchase-demo.line.*", plus the general "aa.lanes.baseUnits", read
+ * once per line (text.ts sentencesNow). The English constants and functions
+ * below are those entries' English texts, exported for the checks and the
+ * demonstration's trials; check-agent-purchase-app.mjs proves that the two
+ * are the same.
  *
  * Decisions (with reasons):
  *  - After a matching payment was sent, that approval counts as paid. A
@@ -119,14 +127,14 @@ interface ShowOptions {
   hidden: boolean;
 }
 
-function amountText(terms: PurchaseTerms, raw: bigint, opts: ShowOptions): string {
+function amountText(terms: PurchaseTerms, raw: bigint, opts: ShowOptions, say: Sentences): string {
   const token = termsTokenAddress(terms);
-  return token === null ? `${raw.toString()} base units` : formatSummaryAmount(raw, token, opts).text;
+  return token === null ? say('aa.lanes.baseUnits', { amount: raw.toString() }) : formatSummaryAmount(raw, token, opts).text;
 }
 
 /** The purchase as the wallet names it: "<amount> to <payee>". The item is never part of it (withItem). */
-function purchaseText(terms: PurchaseTerms, opts: ShowOptions): string {
-  return `${amountText(terms, terms.amount, opts)} to ${terms.payee}`;
+function purchaseText(terms: PurchaseTerms, opts: ShowOptions, say: Sentences): string {
+  return say('agent-purchase-demo.line.purchase', { amount: amountText(terms, terms.amount, opts, say), payee: terms.payee });
 }
 
 /** The label before the item, which always ends a line that names a purchase. */
@@ -154,12 +162,12 @@ export const PAYMENT_LINE_ITEM_LABEL_SHORTENED = 'Item, as the request names it 
  * PAYMENT_LINE_DIFFERS_TOO_LONG, so that a payment that does not match never
  * goes without a warning.
  */
-function withItem(line: string, terms: PurchaseTerms): string {
+function withItem(line: string, terms: PurchaseTerms, say: Sentences): string {
   if (!terms.item) return line;
   const item = visibleText(terms.item.description);
-  const whole = `${line} ${PAYMENT_LINE_ITEM_LABEL} ${item}`;
+  const whole = `${line} ${say('agent-purchase-demo.line.itemLabel')} ${item}`;
   if (whole.length <= MAX_ANNOTATION_LENGTH) return whole;
-  const head = `${line} ${PAYMENT_LINE_ITEM_LABEL_SHORTENED} `;
+  const head = `${line} ${say('agent-purchase-demo.line.itemLabelShortened')} `;
   const room = MAX_ANNOTATION_LENGTH - head.length - 1; // 1: the "…"
   if (room < 1) return line;
   let kept = item.slice(0, room);
@@ -202,32 +210,42 @@ export const PAYMENT_LINE_ALL_PAID =
   'This payment does not match any purchase still open on this connection: a matching payment was already sent for every purchase you approved here.';
 
 /** The differences between `calls` and `terms`, in plain words, as sentence fragments. */
-function differencesOf(terms: PurchaseTerms, calls: readonly WcCallRef[], sender: string, nowSec: number, opts: ShowOptions): string[] {
+function differencesOf(
+  terms: PurchaseTerms,
+  calls: readonly WcCallRef[],
+  sender: string,
+  nowSec: number,
+  opts: ShowOptions,
+  say: Sentences,
+): string[] {
   const out: string[] = [];
-  if (terms.chain !== opts.chainCaip2) out.push(paymentLineOtherNetwork(opts.chainCaip2, terms.chain));
+  if (terms.chain !== opts.chainCaip2) out.push(say('agent-purchase-demo.line.otherNetwork', { here: opts.chainCaip2, named: terms.chain }));
   if (calls.length !== 1) {
-    out.push(`it has ${calls.length} calls, and the approved payment is exactly one token transfer`);
+    out.push(say('agent-purchase-demo.line.calls', { count: calls.length }));
   } else {
     const call = calls[0]!;
     const token = termsTokenAddress(terms);
-    if (token !== null && !same(call.to, token)) out.push(`it calls ${call.to}, not the approved token contract ${token} (another token)`);
-    if (call.valueWei !== 0n) out.push('it also sends some of the network’s own coin');
+    if (token !== null && !same(call.to, token)) out.push(say('agent-purchase-demo.line.otherToken', { to: call.to, token }));
+    if (call.valueWei !== 0n) out.push(say('agent-purchase-demo.line.coin'));
     const transfer = readTransfer(call.data);
     if (transfer === null) {
-      out.push('it is not a plain token transfer');
+      out.push(say('agent-purchase-demo.line.notTransfer'));
     } else {
-      if (!same(transfer.to, terms.payee)) out.push(`it pays ${transfer.to}, not the approved payee ${terms.payee} (another payee)`);
+      if (!same(transfer.to, terms.payee)) out.push(say('agent-purchase-demo.line.otherPayee', { to: transfer.to, payee: terms.payee }));
       if (transfer.amount !== terms.amount) {
         out.push(
-          `it pays ${amountText(terms, transfer.amount, opts)}, not the approved ${amountText(terms, terms.amount, opts)} (another amount)`,
+          say('agent-purchase-demo.line.otherAmount', {
+            amount: amountText(terms, transfer.amount, opts, say),
+            approved: amountText(terms, terms.amount, opts, say),
+          }),
         );
       }
     }
   }
   if (terms.expiresAt !== null && nowSec > terms.expiresAt) {
-    out.push(`the approval expired at ${formatSummaryTime(BigInt(terms.expiresAt), nowSec)}`);
+    out.push(say('agent-purchase-demo.line.expired', { time: formatSummaryTime(BigInt(terms.expiresAt), nowSec) }));
   }
-  if (!same(sender, terms.payer)) out.push(`it would be sent from ${sender}, not from the approving account ${terms.payer}`);
+  if (!same(sender, terms.payer)) out.push(say('agent-purchase-demo.line.otherSender', { sender, payer: terms.payer }));
   return out;
 }
 
@@ -321,13 +339,15 @@ export function createAgentPurchaseMemory(
     const list = approvals.get(keyOf(connection.topic, connection.account));
     if (!list || list.length === 0) return null;
     const show: ShowOptions = { chainCaip2: connection.chain, trackedTokens: input.trackedTokens, hidden: input.hidden };
+    const say = sentencesNow();
 
     const unpaid = list.filter((a) => !a.paid);
     const openMatches = matching(unpaid, calls, connection.account, nowSec, connection.chain);
     if (openMatches.length > 0) {
       const terms = mostRecent(openMatches).terms;
-      const text = paymentLineMatches(purchaseText(terms, show));
-      return { tone: 'statement', text: withItem(openMatches.length > 1 ? `${text} ${PAYMENT_LINE_SEVERAL}` : text, terms) };
+      const text = say('agent-purchase-demo.line.matches', { purchase: purchaseText(terms, show, say) });
+      const several = openMatches.length > 1 ? `${text} ${say('agent-purchase-demo.line.several')}` : text;
+      return { tone: 'statement', text: withItem(several, terms, say) };
     }
     const paidMatches = matching(
       list.filter((a) => a.paid),
@@ -338,14 +358,14 @@ export function createAgentPurchaseMemory(
     );
     if (paidMatches.length > 0) {
       const terms = mostRecent(paidMatches).terms;
-      return { tone: 'warning', text: withItem(paymentLineAlreadyPaid(purchaseText(terms, show)), terms) };
+      return { tone: 'warning', text: withItem(say('agent-purchase-demo.line.alreadyPaid', { purchase: purchaseText(terms, show, say) }), terms, say) };
     }
-    if (unpaid.length === 0) return { tone: 'warning', text: PAYMENT_LINE_ALL_PAID };
+    if (unpaid.length === 0) return { tone: 'warning', text: say('agent-purchase-demo.line.allPaid') };
 
     // The unpaid approval this payment differs from least; the most recent on a tie.
     let best: { approval: Remembered; differences: string[] } | null = null;
     for (const approval of unpaid) {
-      const differences = differencesOf(approval.terms, calls, connection.account, nowSec, show);
+      const differences = differencesOf(approval.terms, calls, connection.account, nowSec, show, say);
       if (
         best === null ||
         differences.length < best.differences.length ||
@@ -355,10 +375,11 @@ export function createAgentPurchaseMemory(
       }
     }
     const chosen = best!;
-    const differences = chosen.differences.length > 0 ? chosen.differences : [PAYMENT_LINE_UNEXPLAINED];
+    const differences = chosen.differences.length > 0 ? chosen.differences : [say('agent-purchase-demo.line.unexplained')];
     const terms = chosen.approval.terms;
-    const text = withItem(paymentLineDiffers(purchaseText(terms, show), differences), terms);
-    return { tone: 'warning', text: text.length <= MAX_ANNOTATION_LENGTH ? text : PAYMENT_LINE_DIFFERS_TOO_LONG };
+    const differs = say('agent-purchase-demo.line.differs', { purchase: purchaseText(terms, show, say), differences: differences.join('; ') });
+    const text = withItem(differs, terms, say);
+    return { tone: 'warning', text: text.length <= MAX_ANNOTATION_LENGTH ? text : say('agent-purchase-demo.line.differsTooLong') };
   };
 
   return {

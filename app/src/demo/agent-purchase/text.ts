@@ -1,9 +1,50 @@
+// Explicit .ts extensions: this module is imported by
+// scripts/check-agent-purchase-app.mjs under Node's type stripping, which
+// resolves relative specifiers literally.
+import { activeLanguage, translateIn, type Language, type Params, type StringId } from '../../i18n/index.ts';
+
 /**
- * Small text helpers shared by the demonstration's card and line. The
- * sentences themselves live with the code that shows them (approval-card.ts,
- * payment-line.ts). They are English in both languages: the demonstration
- * is not translated.
+ * Small text helpers shared by the demonstration's card and line.
+ *
+ * The sentences. Since slice p33-26 the card and the line speak the app's
+ * language. Their texts are entries of the app's string tables
+ * (app/src/i18n/en.ts and es.ts, inside the "demo:agent-purchase" block, so
+ * that removing the module removes them too), and approval-card.ts and
+ * payment-line.ts reach them through sentencesNow() below. The English
+ * constants and functions those two files export are the same English
+ * texts, kept for the checks and the demonstration's trials, which compare
+ * the phone's English words; check-agent-purchase-app.mjs proves that each
+ * table entry is that English text exactly. The Spanish texts are drafts
+ * that no native speaker has reviewed.
+ *
+ * What stays English in Spanish: the times and the amounts the card and the
+ * line take from the wallet's shared formatters (formatSummaryTime and
+ * formatSummaryAmount in wallet/typed-data-summary.ts, for example
+ * "(in 10 min)" and the untracked-token note after an amount in base
+ * units), because those formatters serve the built-in typed-data cards too,
+ * which are not translated.
  */
+
+/** A sentence of the module by its string id, in one language. */
+export type Sentences = (id: StringId, params?: Params) => string;
+
+/** The module's sentences in `language`. */
+export function sentencesIn(language: Language): Sentences {
+  return (id, params) => translateIn(language, id, params);
+}
+
+/**
+ * The module's sentences in the app's language as it is now. The card's
+ * summariser and the line's annotator call this once at the start of each
+ * call, never at load time, so one card or one line is always in one
+ * language, and the next one follows a change of language. The approval
+ * sheet does not compute an open card or line again when the language
+ * changes, but it does every five seconds (wallet/approval-clock.ts), so an
+ * open card or line follows a change of language within that time.
+ */
+export function sentencesNow(): Sentences {
+  return sentencesIn(activeLanguage());
+}
 
 /**
  * Control characters, and the characters that are invisible or change the

@@ -622,9 +622,20 @@ happens in the approval sheet the user already knows, which is the more
 honest picture of how such a request would arrive. A screen that lists
 what the agent bought can be added later inside the same folder.
 
-The card's sentences are in English in both languages, like the permit
-and ERC-3009 summaries, whose sentences come from the wallet module and
-are not in the language files.
+Until phase 33 the card's and the line's sentences were in English in
+both languages, like the permit and ERC-3009 summaries, whose sentences
+come from the wallet module and are not in the language files. *Note of
+2026-12-25 (slice p33-26):* the card and the line now speak the app's
+language. Their sentences and row labels are entries of the app's
+string tables (app/src/i18n/en.ts and es.ts), inside the module's
+marked block, so that removing the module removes them too; the English
+entries are the English texts of before, word for word, and the Spanish
+ones are drafts that no native speaker has reviewed. The company, shop
+and item names stay as the request wrote them, after a label, and in
+the payment line the item still comes last, in both languages. The
+times and the amounts in base units that the card and the line take
+from the wallet's shared formatters stay in English in Spanish (for
+example "(in 10 min)"), as they are on the built-in cards.
 
 ## 9. Removing it
 

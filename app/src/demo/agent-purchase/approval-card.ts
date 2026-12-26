@@ -9,7 +9,7 @@ import {
   type AdditionalSummary,
   type SummaryRow,
 } from '../../wallet/typed-data-summary.ts';
-import { hasHiddenCharacters, visibleText } from './text.ts';
+import { hasHiddenCharacters, sentencesNow, visibleText } from './text.ts';
 
 /**
  * The purchase card of the personal-agent demonstration: an additional
@@ -27,6 +27,15 @@ import { hasHiddenCharacters, visibleText } from './text.ts';
  * names and names with control characters. The message names no payer (the
  * engine takes the signer as the payer), so a payer that differs from the
  * signer cannot arise.
+ *
+ * The card speaks the app's language (slice p33-26): its texts are the
+ * string-table entries "agent-purchase-demo.card.*" and
+ * "agent-purchase-demo.row.*", plus the general "send.row.tokenContract",
+ * read once per card (text.ts sentencesNow). The English constants and
+ * functions below are those entries' English texts, exported for the checks
+ * and the demonstration's trials; check-agent-purchase-app.mjs proves that
+ * the two are the same. The company, shop and item stay as the request wrote
+ * them, in rows whose labels say so, in every language.
  */
 
 export const APPROVAL_CARD_TITLE = 'Purchase approval (personal agent, demonstration)';
@@ -92,30 +101,33 @@ export function createApprovalCardSummarizer(
     const price = formatSummaryAmount(terms.amount, token, opts);
     const expiry = formatSummaryTime(BigInt(terms.expiresAt), opts.nowSec);
 
+    const say = sentencesNow();
     const rows: SummaryRow[] = [
-      { label: 'Company (as the request names it)', value: visibleText(company) },
-      { label: 'Shop (as the request names it)', value: visibleText(shop) },
-      { label: 'Item (as the request names it)', value: visibleText(item) },
-      { label: 'Quantity', value: terms.item.quantity.toString() },
-      { label: 'Price', value: price.text },
-      { label: 'Token contract', value: token, mono: true },
-      { label: 'Payee', value: terms.payee, mono: true },
-      { label: 'Approval valid until', value: expiry },
-      { label: 'Order id', value: terms.reference.id, mono: true },
-      { label: 'Revision', value: terms.reference.revision ?? '', mono: true },
-      { label: 'Terms digest', value: digest.toLowerCase(), mono: true },
+      { label: say('agent-purchase-demo.row.company'), value: visibleText(company) },
+      { label: say('agent-purchase-demo.row.shop'), value: visibleText(shop) },
+      { label: say('agent-purchase-demo.row.item'), value: visibleText(item) },
+      { label: say('agent-purchase-demo.row.quantity'), value: terms.item.quantity.toString() },
+      { label: say('agent-purchase-demo.row.price'), value: price.text },
+      { label: say('send.row.tokenContract'), value: token, mono: true },
+      { label: say('agent-purchase-demo.row.payee'), value: terms.payee, mono: true },
+      { label: say('agent-purchase-demo.row.validUntil'), value: expiry },
+      { label: say('agent-purchase-demo.row.orderId'), value: terms.reference.id, mono: true },
+      { label: say('agent-purchase-demo.row.revision'), value: terms.reference.revision ?? '', mono: true },
+      { label: say('agent-purchase-demo.row.termsDigest'), value: digest.toLowerCase(), mono: true },
     ];
 
-    const warnings: string[] = [APPROVAL_CARD_NAMES_UNVERIFIED];
-    if ([company, shop, item].some(hasHiddenCharacters)) warnings.push(APPROVAL_CARD_HIDDEN_CHARACTERS);
-    if (!price.tracked) warnings.push(approvalCardUntrackedToken(token));
-    if (opts.nowSec > terms.expiresAt) warnings.push(approvalCardExpired(expiry));
-    else if (terms.expiresAt - opts.nowSec > APPROVAL_FAR_EXPIRY_SECONDS) warnings.push(approvalCardFarExpiry(expiry));
-    if (terms.chain !== opts.chainCaip2) warnings.push(approvalCardOtherChain(terms.chain, opts.chainCaip2));
+    const warnings: string[] = [say('agent-purchase-demo.card.namesUnverified')];
+    if ([company, shop, item].some(hasHiddenCharacters)) warnings.push(say('agent-purchase-demo.card.hiddenCharacters'));
+    if (!price.tracked) warnings.push(say('agent-purchase-demo.card.untrackedToken', { token }));
+    if (opts.nowSec > terms.expiresAt) warnings.push(say('agent-purchase-demo.card.expired', { time: expiry }));
+    else if (terms.expiresAt - opts.nowSec > APPROVAL_FAR_EXPIRY_SECONDS) warnings.push(say('agent-purchase-demo.card.farExpiry', { time: expiry }));
+    if (terms.chain !== opts.chainCaip2) {
+      warnings.push(say('agent-purchase-demo.card.otherChain', { named: terms.chain, connected: opts.chainCaip2 }));
+    }
 
     return {
-      title: APPROVAL_CARD_TITLE,
-      explanation: `${APPROVAL_CARD_DOES_NOT_PAY} ${APPROVAL_CARD_DIGEST_NOTE}`,
+      title: say('agent-purchase-demo.card.title'),
+      explanation: `${say('agent-purchase-demo.card.doesNotPay')} ${say('agent-purchase-demo.card.digestNote')}`,
       rows,
       // The payee, in full: the sheet shows it with the contacts exact-match
       // rule and states its class (a regular account or a contract).

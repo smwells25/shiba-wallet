@@ -485,6 +485,24 @@ const REMOVABLE_MODULE_NEW = [];
 // The personal-agent demonstration (phase 31 step 7): its readiness row. The two notes of its Settings switch went with
 // the switch in slice p32-7b.
 const AGENT_PURCHASE_DEMO_NEW = ['readiness.agent-purchase-demo.title', 'readiness.agent-purchase-demo.reason'];
+// Phase 33, slice p33-26: the purchase card's and the payment line's own sentences and row labels (app/src/demo/
+// agent-purchase/approval-card.ts and payment-line.ts), each English text exactly the module's English of commit
+// e5451df (check-agent-purchase-app.mjs proves it), each with a Spanish draft.
+AGENT_PURCHASE_DEMO_NEW.push(
+  'agent-purchase-demo.card.title', 'agent-purchase-demo.card.doesNotPay', 'agent-purchase-demo.card.digestNote',
+  'agent-purchase-demo.card.namesUnverified', 'agent-purchase-demo.card.hiddenCharacters', 'agent-purchase-demo.card.untrackedToken',
+  'agent-purchase-demo.card.expired', 'agent-purchase-demo.card.farExpiry', 'agent-purchase-demo.card.otherChain',
+  'agent-purchase-demo.row.company', 'agent-purchase-demo.row.shop', 'agent-purchase-demo.row.item', 'agent-purchase-demo.row.quantity',
+  'agent-purchase-demo.row.price', 'agent-purchase-demo.row.payee', 'agent-purchase-demo.row.validUntil', 'agent-purchase-demo.row.orderId',
+  'agent-purchase-demo.row.revision', 'agent-purchase-demo.row.termsDigest',
+  'agent-purchase-demo.line.purchase', 'agent-purchase-demo.line.itemLabel', 'agent-purchase-demo.line.itemLabelShortened',
+  'agent-purchase-demo.line.matches', 'agent-purchase-demo.line.several', 'agent-purchase-demo.line.alreadyPaid',
+  'agent-purchase-demo.line.differs', 'agent-purchase-demo.line.unexplained', 'agent-purchase-demo.line.otherNetwork',
+  'agent-purchase-demo.line.differsTooLong', 'agent-purchase-demo.line.allPaid', 'agent-purchase-demo.line.calls',
+  'agent-purchase-demo.line.otherToken', 'agent-purchase-demo.line.coin', 'agent-purchase-demo.line.notTransfer',
+  'agent-purchase-demo.line.otherPayee', 'agent-purchase-demo.line.otherAmount', 'agent-purchase-demo.line.expired',
+  'agent-purchase-demo.line.otherSender',
+);
 REMOVABLE_MODULE_NEW.push(...AGENT_PURCHASE_DEMO_NEW);
 FIXTURE.new.push(...AGENT_PURCHASE_DEMO_NEW);
 // demo:agent-purchase end
