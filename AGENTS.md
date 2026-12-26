@@ -861,6 +861,10 @@ Done so far (full entries in docs/phases/phase-33.md):
   (0xf9348203…53af, block 12415156, 0.25 test USDC). The node was not
   behind, so the waiting path was not reached; the console names no
   block for the state read. One signature.
+- p33-22e (76b6180): the x402-reference prototype's own shop reads the
+  token's state as of the receipt's block too; a read it cannot make
+  is "not established yet", never a refusal. Repo suites 2,660 across
+  16. Offline only; the prototype's real mode not run.
 - p33-25c (no code): ON THE EMULATOR WITH TALKBACK, the app as of
   bef115d: the sheet announces itself and keeps the focus, warnings
   say "Warning:", a row is one stop, the release of the button is

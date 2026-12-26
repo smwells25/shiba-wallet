@@ -2906,3 +2906,60 @@ the secret scan of the three trees (clean) and the CTO's search of the
 148 added lines and of the commit messages with nine patterns, whose
 one match is the settlement transaction's hash of p33-22d. CI completed
 with success for 248895e. This record is local until the next push.
+
+### p33-22e (2026-12-26): the x402-reference prototype's own shop reads the token's state as of the block that included the settlement (left open by p33-22c; offline)
+
+The outside shop of the prototype
+(scripts/prototypes/personal-agent/x402-reference/outside-shop.mjs)
+had the weakness slice p33-22c repaired in the demonstration's shop:
+its readAndCheck handed the engine no block, so the token's state was
+read at 'latest', and its lookForSettlement kept a refusal for good.
+Offline only; NOT RUN AGAINST A REAL NODE, and the prototype's real
+mode was not run (x402's reference build is not on this Mac since the
+restart).
+
+**How the prototype differs.** x402's own server and facilitator take
+the payment and settle it; this run only reads, on two paths:
+lookForSettlement, which the run's wait calls every five seconds for an
+order x402 left pending, and confirmPaid, called once at the end for
+every order x402 reported paid. There is no hand-in of ours.
+
+**What changed.** readAndCheck reads as of the receipt's own block,
+after asking the node for its newest block (no read while it reports
+an older one). confirmPaid tries 16 times, 2 seconds apart (the
+demonstration's STATE_READ_WAIT, imported: the real mode already loads
+that module); a look tries once, since the run looks again. A read that
+cannot be made, a failed question for the newest block and an answer
+that is not one 32-byte word are "not established yet": the order stays
+settling with its block and the last reason, which the run's wait
+already reads (so the window's close does not end it and it says
+"included, not confirmed"); nothing is kept as a refusal; confirmPaid
+says the payment "is not established" and that "the reading does not
+show that it was not paid", and its check fails. A receipt that names
+no block is taken as not found yet. A state unused at that block is
+still not payment, at the first read. The forwarder's list of methods
+was NOT widened: these reads go through the run's read-only node
+connection, which already allows both methods. Two crashes of the old
+code went with it (a block number that is not hex; a state answer that
+is not one 32-byte word).
+
+**Checks.** check-x402-chain 227 to 255. The builder: with the source
+put back to 77bb239, 22 of its 26 new checks fail (the other four are
+controls); 23 mutations, 22 caught and one equal in behaviour. The CTO
+read the source diff and ran 8 mutations of its own: 6 caught, 2
+MISSED (a bare "0x" taken as a block number; a failed question for the
+newest block thrown on rather than tried again); the CTO added a check
+for each and both are caught. The whole offline runner in a fresh
+worktree at 77bb239 with the final patch: ALL GREEN, engine 1,566, app
+14,336 across 75 suites, repo suites 2,660 across 16. Committed as
+76b6180 (patch ids: the builder's 3d9e7d41a97f, as committed
+0bea08df6ce6).
+
+**Left open.** The run's lines say "the shop could not yet read the
+token's state" for the outside shop too, where it is this run's own
+lookup that could not read (they are in walletconnect-run.mjs, outside
+the prototype). x402's own reads of the token were not looked at. The
+demonstration shop's check of a receipt's block number has no case of a
+bare "0x" (the code is the same as here; the check was added here
+only). When confirmPaid cannot read the state, the run ends with exit
+code 1 and the true words: the CTO's choice.
