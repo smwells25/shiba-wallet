@@ -134,6 +134,9 @@ import {
   type RootLaneClass,
 } from './lanes.ts';
 import type { PendingUserOpRecord } from './pending-transactions.ts';
+// Slice p33-13b: a module with no app imports of its own (only a type from
+// here), so no cycle.
+import { bundlerKeyFor, rememberStatedFeeMinimum, type StatedFeeMinimumScope } from './stated-fee-minimum.ts';
 
 /**
  * ERC-4337 smart-account glue for the app (experimental, off by default):
@@ -2109,6 +2112,13 @@ export interface AaClientBundle {
    * approvals it was built with.
    */
   multisig?: { account: string; config: MultisigConfig; index: bigint; submitter: string };
+  /**
+   * Slice p33-13b: the key of the bundler address (./stated-fee-minimum.ts
+   * bundlerKeyFor, a hash of its URL), under which a minimum fee the bundler
+   * stated in a refusal is remembered. Set by createAaClient for the bundles
+   * it builds from a URL; a bundle without it remembers nothing.
+   */
+  bundlerKey?: string;
 }
 
 /**
@@ -2281,6 +2291,7 @@ export function createAaClient(options: {
     accountType,
     factory: options.factory,
     accountIndex,
+    bundlerKey: bundlerKeyFor(options.bundlerUrl),
     ...(accountType === 'kernel-v3.3' ? { kernel: kernelAddresses } : {}),
     ...(options.recoveredAccount !== undefined
       ? { recovered: { account: toChecksumAddress(toBytes(options.recoveredAccount.toLowerCase())) } }
@@ -6373,7 +6384,13 @@ export async function sendAa(
         }),
       // Counted before the broadcast as aaSentRecorder counts it on acceptance.
       { chain: eip155Caip2(bundle.chainId), owner: owner.address, ...aaQuoteSpendInput(quote) },
-    );
+    ).catch((error: unknown) => {
+      // Slice p33-13b: a fee-floor refusal that states the bundler's minimum
+      // is remembered for the next quote of the same kind; the error itself
+      // goes on unchanged.
+      learnStatedFeeMinimum(bundle, quote, error);
+      throw error;
+    });
     // The deploying operation changes "not deployed yet": re-read next time.
     forgetSmartAccountAddress(sender);
     notifyAaSent({ bundle, owner: { address: owner.address, path: owner.path }, quote, userOpHash });
@@ -6398,6 +6415,39 @@ export async function sendAa(
       if (quote.eip7702?.upgrade) invalidateAccountDelegation(sender);
     }
   }
+}
+
+/**
+ * Slice p33-13b: where a minimum fee stated by `bundle`'s bundler applies,
+ * for an operation that carries `paymaster` (null for a self-paid one): the
+ * bundle's chain, its bundler key and that paymaster. Null for a bundle
+ * without a bundler key (one not built by createAaClient), which then
+ * neither learns nor uses a stated minimum. sendAa learns and token-gas.ts
+ * reads under this same scope.
+ */
+export function statedFeeMinimumScope(bundle: AaClientBundle, paymaster: string | null): StatedFeeMinimumScope | null {
+  if (bundle.bundlerKey === undefined) return null;
+  return { chainId: bundle.chainId, bundlerKey: bundle.bundlerKey, paymaster };
+}
+
+/**
+ * Slice p33-13b (pass p33-1a): after a refused submission of an ERC-7677
+ * USDC-fee operation, remembers the minimum fee the bundler's fee-floor
+ * refusal states (isBundlerFeeFloorRefusal; ./stated-fee-minimum.ts
+ * rememberStatedFeeMinimum, which takes a figure only above the operation's
+ * own fee and under its cap) for the next USDC-fee quote through the same
+ * bundler address and paymaster on this chain. Those quotes are always shown
+ * on the Review and approved before anything is signed. Every other kind of
+ * operation learns nothing here: on the self-paid route the advertised floor
+ * was honoured, and the other routes are outside this slice.
+ */
+function learnStatedFeeMinimum(bundle: AaClientBundle, quote: AaSendQuote, error: unknown): void {
+  if (quote.tokenGas?.source !== 'erc7677') return;
+  const scope = statedFeeMinimumScope(bundle, quote.tokenGas.paymaster);
+  if (scope === null) return;
+  const message = error instanceof Error ? error.message : String(error);
+  if (!isBundlerFeeFloorRefusal(message)) return;
+  rememberStatedFeeMinimum(scope, message, { maxFeePerGas: quote.maxFeePerGas, maxPriorityFeePerGas: quote.maxPriorityFeePerGas });
 }
 
 /**

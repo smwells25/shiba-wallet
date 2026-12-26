@@ -104,6 +104,7 @@ import { EVM_CHAIN_ID, describeSendError, minimumFeeRehearsalArmed, setMinimumFe
 import { addAaOperationSentListener } from '../src/wallet/aa.ts';
 // Pass p28-emu2: which estimate an accepted operation's gas limits came from.
 import { aaGasEstimateField, aaGasStandInSentence, aaGasStandInUsed, submitWithPendingRecord } from '../src/wallet/aa.ts';
+import { statedFeeMinimumScope as aaStatedFeeMinimumScope } from '../src/wallet/aa.ts';
 import { loadPendingRegistry, pendingUserOpRecorder } from '../src/wallet/pending-transactions.ts';
 import { formatUnits, parseUnits } from '../src/wallet/balances.ts';
 import {
@@ -1890,6 +1891,11 @@ await (async () => {
           base.calls.push({ method, params });
           return state.estimate;
         }
+        // Slice p33-13b: a submission refused with this text (a fee-floor refusal stating a minimum).
+        if (method === 'eth_sendUserOperation' && state.refuseSend) {
+          base.calls.push({ method, params });
+          throw new Error(state.refuseSend);
+        }
         return base(method, params);
       };
       t.state = state;
@@ -2068,6 +2074,34 @@ await (async () => {
       check('the two causes never share a title', AA_FEE_ROSE_TITLE !== AA_GAS_GREW_TITLE && AA_GAS_GREW_TITLE !== AA_REVIEW_AGAIN_TITLE);
       check('a bundler’s own floor refusal (after signing) keeps the network-fee title and says the minimum fee rose',
         /minimum fee rose after you reviewed it/.test(describeAaError(new Error('RPC error -32602: maxPriorityFeePerGas must be at least 5 (current maxPriorityFeePerGas: 4)'), { accountType: 'simple', deployed: true })?.detail ?? ''));
+    }
+    {
+      // Slice p33-13b: the minimum a bundler states in a refusal is remembered only for the USDC-fee route (an operation
+      // with Pimlico's token paymaster). A SELF-PAID operation refused the same way teaches nothing: its next quote is
+      // priced over the advertised floor exactly as before, which on that route the bundler honoured.
+      const sfm = await import('../src/wallet/stated-fee-minimum.ts');
+      sfm.forgetStatedFeeMinimums();
+      const PM = '0x' + '77'.repeat(20);
+      const { b, tb } = tieredBundle();
+      const before = await prepareAaSend(b, owner.address, RECIPIENT, AMOUNT);
+      const stated = before.maxPriorityFeePerGas * 10n;
+      tb.state.refuseSend = `RPC error -32602: maxPriorityFeePerGas must be at least ${stated} (current maxPriorityFeePerGas: ${before.maxPriorityFeePerGas}) - use pimlico_getUserOperationGasPrice to get the current gas price (eth_sendUserOperation)`;
+      const refused = await sendAa(b, owner, before).then(() => null, (e) => e);
+      const { b: again } = tieredBundle();
+      const after = await prepareAaSend(again, owner.address, RECIPIENT, AMOUNT);
+      check('p33-13b: a self-paid operation refused with a stated minimum: the same refusal and words as before, nothing remembered, the next self-paid quote unchanged',
+        refused !== null && refused.message === tb.state.refuseSend && describeAaError(refused, { accountType: 'simple', deployed: true })?.title === AA_FEE_ROSE_TITLE &&
+          sfm.statedFeeMinimumFor(aaStatedFeeMinimumScope(b, null)) === null && sfm.statedFeeMinimumFor(aaStatedFeeMinimumScope(b, PM)) === null &&
+          after.maxFeePerGas === before.maxFeePerGas && after.maxPriorityFeePerGas === before.maxPriorityFeePerGas && after.maxPriorityFeePerGas < stated,
+        refused?.message);
+      // And a self-paid quote does not read a minimum remembered for a paymaster route on the same address.
+      sfm.rememberStatedFeeMinimum(aaStatedFeeMinimumScope(b, PM), tb.state.refuseSend, before);
+      const { b: third } = tieredBundle();
+      const still = await prepareAaSend(third, owner.address, RECIPIENT, AMOUNT);
+      check('p33-13b: a minimum remembered for a paymaster route does not raise a self-paid quote through the same bundler address',
+        sfm.statedFeeMinimumFor(aaStatedFeeMinimumScope(b, PM))?.maxPriorityFeePerGas === stated &&
+          still.maxPriorityFeePerGas === before.maxPriorityFeePerGas && still.maxFeePerGas === before.maxFeePerGas);
+      sfm.forgetStatedFeeMinimums();
     }
 
     // Who pays a self-paid fee (finding 7): the sentence follows the deposit.

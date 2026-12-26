@@ -1096,7 +1096,9 @@ console.log('check-token-gas: the ERC-7677 source (Pimlico’s ERC-20 paymaster 
       if (method === 'eth_chainId') return opts.chainIdHex ?? '0xaa36a7';
       if (method === 'rundler_maxPriorityFeePerGas') throw new Error('RPC error -32601: method not found');
       if (method === 'pimlico_getUserOperationGasPrice') {
-        return { slow: { maxFeePerGas: '0x1', maxPriorityFeePerGas: '0x1' }, standard: { maxFeePerGas: '0x1', maxPriorityFeePerGas: '0x1' } };
+        // `advertised` (slice p33-13b): the floor this address states, in wei per gas, for all tiers (1 wei by default).
+        const a = '0x' + (terms.advertised ?? 1n).toString(16);
+        return { slow: { maxFeePerGas: a, maxPriorityFeePerGas: a }, standard: { maxFeePerGas: a, maxPriorityFeePerGas: a } };
       }
       if (method === 'pm_getPaymasterStubData') {
         return { paymaster: terms.paymaster, paymasterData: pmData(terms.rate), paymasterPostOpGasLimit: '0x' + POST_OP_LIMIT.toString(16) };
@@ -1130,7 +1132,19 @@ console.log('check-token-gas: the ERC-7677 source (Pimlico’s ERC-20 paymaster 
         };
       }
       if (method === 'eth_sendUserOperation') {
-        t.sent.push(params[0]);
+        // `minimum` (slice p33-13b): the lowest fees the bundler that answers the submission accepts, which need not be the
+        // floor advertised above (pass p33-1a). Refused in Alto's words (pimlicolabs/alto src/rpc/rpcHandler.ts, quoted in
+        // aa.ts above bundlerFeeFloor), one field at a time; `refusals` keeps each refusal's text.
+        const op = params[0];
+        for (const field of ['maxFeePerGas', 'maxPriorityFeePerGas']) {
+          const min = terms.minimum?.[field];
+          if (min !== undefined && BigInt(op[field]) < min) {
+            const text = `RPC error -32602: ${field} must be at least ${min} (current ${field}: ${BigInt(op[field])}) - use pimlico_getUserOperationGasPrice to get the current gas price (eth_sendUserOperation)`;
+            t.refusals.push(text);
+            throw new Error(text);
+          }
+        }
+        t.sent.push(op);
         return USEROP_HASH;
       }
       throw new Error(`pim bundler: unexpected method ${method}`);
@@ -1138,14 +1152,15 @@ console.log('check-token-gas: the ERC-7677 source (Pimlico’s ERC-20 paymaster 
     t.calls = calls;
     t.estimated = [];
     t.sent = [];
+    t.refusals = [];
     t.terms = terms;
     return t;
   }
-  function pimBundle({ node = pimNode(), bundler, estimateRetries } = {}) {
+  function pimBundle({ node = pimNode(), bundler, estimateRetries, bundlerUrl = BUNDLER_URL } = {}) {
     const b = bundler ?? pimBundler(node);
     const bundle = createAaClient({
       nodeUrl: NODE_URL,
-      bundlerUrl: BUNDLER_URL,
+      bundlerUrl,
       factory: KERNEL_V3_3.factory,
       chainId: SEP_CHAIN,
       accountIndex: 0,
@@ -1543,6 +1558,270 @@ console.log('check-token-gas: the ERC-7677 source (Pimlico’s ERC-20 paymaster 
     const mErr = await rejection(() => noFloor.prepareAaTokenGasSend(mb, OWNER_0, RECIPIENT, 0n, { acceptsErc7677: true }));
     check('M-p33-13 caught: without the floor the Review fails with "The paymaster approval must be a positive amount"',
       mErr !== null && mErr.message === 'The paymaster approval must be a positive amount', mErr?.message);
+  }
+  {
+    // Slice p33-13b (pass p33-1a): the bundler address advertised a floor that the bundler answering the submission did
+    // not honour. The USDC-fee Review was priced at tens of wei per gas, the submission was refused with "maxFeePerGas
+    // must be at least 275000027 (current maxFeePerGas: 54)", the app said "Review it again: the new quote shows the
+    // higher fee", and the second Review was priced at tens of wei again and refused again.
+    const lowFees = { baseFeeHex: '0x1b', priorityFeeHex: '0x1' };
+    const STATED = 275_000_027n;
+    const url = `${BUNDLER_URL}/p33-13b-fault`;
+    const node = pimNode(lowFees);
+    const bundler = pimBundler(node, { minimum: { maxFeePerGas: STATED } });
+    const reviewOnce = () => tg.prepareAaTokenGasSend(pimBundle({ node, bundler, bundlerUrl: url }).bundle, OWNER_0, RECIPIENT, 0n, { acceptsErc7677: true });
+    const first = await reviewOnce();
+    const refused = await rejection(() => sendAa(pimBundle({ node, bundler, bundlerUrl: url }).bundle, owner, first));
+    const said = refused ? describeAaError(refused, { accountType: 'kernel-v3.3', deployed: false }) : null;
+    check('p33-13b: the first Review is priced at tens of wei per gas and its submission is refused in Alto\'s words; nothing is sent',
+      first.maxFeePerGas < 100n && bundler.sent.length === 0 && bundler.refusals.length === 1 &&
+        refused?.message === `RPC error -32602: maxFeePerGas must be at least ${STATED} (current maxFeePerGas: ${first.maxFeePerGas}) - use pimlico_getUserOperationGasPrice to get the current gas price (eth_sendUserOperation)`,
+      refused?.message);
+    check('p33-13b: the app says the fee rose and that the new quote shows the higher fee',
+      tg.describeTokenGasError(refused, first.tokenGas) === null && said?.title === 'The network fee rose. Please review again.' &&
+        said.detail.startsWith('The bundler refused the operation because its minimum fee rose after you reviewed it, so nothing was sent. Review it again: the new quote shows the higher fee.'),
+      said?.detail);
+    const second = await reviewOnce();
+    check('p33-13b: THE SECOND REVIEW IS PRICED OVER THE STATED MINIMUM (the fault: it was priced at tens of wei again)',
+      second.maxFeePerGas >= STATED, `${second.maxFeePerGas} wei per gas`);
+    const sentSecond = await rejection(() => sendAa(pimBundle({ node, bundler, bundlerUrl: url }).bundle, owner, second));
+    check('p33-13b: the second approval goes through (one operation sent, no second refusal)',
+      sentSecond === null && bundler.sent.length === 1 && bundler.refusals.length === 1, sentSecond?.message ?? bundler.refusals.join(' | '));
+
+    // How the second quote is priced: over the stated minimum with the headroom every quote uses over a floor (aa.ts
+    // quoteFeesOverFloor, AA_FEE_FLOOR_HEADROOM_PERCENT = 100), and only the field the refusal named.
+    const sfm = await import('../src/wallet/stated-fee-minimum.ts');
+    check('p33-13b: the second quote\'s max fee is the stated minimum plus the existing floor headroom (2 × 275,000,027 = 550,000,054), the priority fee is unchanged',
+      aa.AA_FEE_FLOOR_HEADROOM_PERCENT === 100n && second.maxFeePerGas === aa.withFeeFloorHeadroom(STATED) && second.maxFeePerGas === 550_000_054n &&
+        second.maxPriorityFeePerGas === first.maxPriorityFeePerGas,
+      `${second.maxFeePerGas} / ${second.maxPriorityFeePerGas} (first ${first.maxPriorityFeePerGas})`);
+    // Requirement 6: a real charge, far from the one-unit floor of p33-13, recomputed independently.
+    const secondBound = expectedBound({ ...PADDED, postOpLimit: POST_OP_LIMIT, maxFee: second.maxFeePerGas });
+    const boundAtStated = expectedBound({ ...PADDED, postOpLimit: POST_OP_LIMIT, maxFee: STATED });
+    check('p33-13b: at the stated minimum the worst case is a real charge (about 0.31 USDC at the fixture rate); the quote\'s maximum is the contract formula at its own fee plus 25 %',
+      boundAtStated > 250_000n && boundAtStated < 400_000n && second.tokenGas.erc7677.boundAtQuote === secondBound &&
+        second.tokenGas.maxTokenCharge === (secondBound * 125n + 99n) / 100n && second.tokenGas.maxTokenCharge > 100_000n * tg.ERC7677_MIN_APPROVAL_BASE_UNITS,
+      `bound at the stated minimum ${fmt6(boundAtStated)} USDC; maximum shown ${fmt6(second.tokenGas.maxTokenCharge)} USDC`);
+    const op2 = bundler.sent[0];
+    const exec2 = op2 ? decodeKernelExecute(op2.callData) : null;
+    const signed2 = op2 ? expectedBound({
+      call: BigInt(op2.callGasLimit), verification: BigInt(op2.verificationGasLimit), pvg: BigInt(op2.preVerificationGas),
+      pmVerification: BigInt(op2.paymasterVerificationGasLimit), postOpLimit: BigInt(op2.paymasterPostOpGasLimit), maxFee: BigInt(op2.maxFeePerGas),
+    }) : null;
+    check('p33-13b: what was signed carries exactly the reviewed fees, approves exactly the maximum shown, and its bound is within it',
+      op2 !== undefined && BigInt(op2.maxFeePerGas) === second.maxFeePerGas && BigInt(op2.maxPriorityFeePerGas) === second.maxPriorityFeePerGas &&
+        ethers.hexlify(exec2.calls[0].data) === approveIface.encodeFunctionData('approve', [PIM, second.tokenGas.maxTokenCharge]) && signed2 <= second.tokenGas.maxTokenCharge,
+      `${signed2} ≤ ${second.tokenGas.maxTokenCharge}`);
+
+    // Keying: the same chain, bundler address and paymaster only.
+    const keyed = pimBundle({ node, bundler, bundlerUrl: url }).bundle;
+    const scopeOf = (b, paymaster) => aa.statedFeeMinimumScope(b, paymaster);
+    check('p33-13b: the bundler key is a 32-hex hash, the same for two bundles of one address, and never the URL',
+      /^[0-9a-f]{32}$/.test(keyed.bundlerKey) && keyed.bundlerKey === pimBundle({ node, bundlerUrl: url }).bundle.bundlerKey &&
+        keyed.bundlerKey !== pimBundle({ node }).bundle.bundlerKey && !JSON.stringify({ k: keyed.bundlerKey }).includes('bundler.example'));
+    check('p33-13b: remembered for this chain, bundler and paymaster; not for a self-paid operation, another paymaster, another chain or another bundler',
+      sfm.statedFeeMinimumFor(scopeOf(keyed, PIM))?.maxFeePerGas === STATED && sfm.statedFeeMinimumFor(scopeOf(keyed, PIM.toLowerCase()))?.maxFeePerGas === STATED &&
+        sfm.statedFeeMinimumFor(scopeOf(keyed, null)) === null && sfm.statedFeeMinimumFor(scopeOf(keyed, '0x' + '42'.repeat(20))) === null &&
+        sfm.statedFeeMinimumFor({ ...scopeOf(keyed, PIM), chainId: 84532n }) === null &&
+        sfm.statedFeeMinimumFor(scopeOf(pimBundle({ node }).bundle, PIM)) === null &&
+        sfm.statedFeeMinimumFor(scopeOf({ ...keyed, bundlerKey: undefined }, PIM)) === null);
+    const otherAddress = await tg.prepareAaTokenGasSend(pimBundle({ node, bundler, bundlerUrl: `${url}/other` }).bundle, OWNER_0, RECIPIENT, 0n, { acceptsErc7677: true });
+    check('p33-13b: a USDC-fee quote through another bundler address is priced as before (tens of wei)', otherAddress.maxFeePerGas === first.maxFeePerGas, `${otherAddress.maxFeePerGas}`);
+    const selfPaid = await rejection(() => prepareAaSend(keyed, OWNER_0, RECIPIENT, 0n));
+    const selfPaidQuote = selfPaid === null ? await prepareAaSend(keyed, OWNER_0, RECIPIENT, 0n) : null;
+    check('p33-13b: a self-paid quote through the same bundler address is NOT raised by the minimum learnt with the paymaster',
+      selfPaidQuote !== null && !selfPaidQuote.tokenGas && selfPaidQuote.maxFeePerGas < 100n, selfPaid?.message ?? `${selfPaidQuote?.maxFeePerGas}`);
+
+    // The life of a remembered minimum: AA_STATED_FEE_MINIMUM_TTL_MS (two minutes), then the advertised floor again.
+    const realNow = Date.now;
+    const at = (offset, fn) => {
+      const base = realNow();
+      Date.now = () => base + offset;
+      return fn().finally(() => { Date.now = realNow; });
+    };
+    // Learnt again now, so the offsets below count from a known moment.
+    sfm.forgetStatedFeeMinimums();
+    const learntAt = Date.now();
+    sfm.rememberStatedFeeMinimum(scopeOf(keyed, PIM), bundler.refusals[0], first, learntAt);
+    check('p33-13b: the life is two minutes', sfm.AA_STATED_FEE_MINIMUM_TTL_MS === 120_000 &&
+      sfm.statedFeeMinimumFor(scopeOf(keyed, PIM), learntAt + 119_999)?.maxFeePerGas === STATED);
+    const late = await at(sfm.AA_STATED_FEE_MINIMUM_TTL_MS + 1_000, () => reviewOnce());
+    check('p33-13b: after its life the minimum is forgotten and the quote is priced over the advertised floor again',
+      late.maxFeePerGas === first.maxFeePerGas && sfm.statedFeeMinimumFor(scopeOf(keyed, PIM)) === null, `${late.maxFeePerGas}`);
+
+    // Never lower: an advertised floor above the remembered minimum wins, and the quote equals the one without memory.
+    const highFloor = pimBundler(node, { advertised: 400_000_000n });
+    const highUrl = `${url}/high`;
+    const highBundle = () => pimBundle({ node, bundler: highFloor, bundlerUrl: highUrl }).bundle;
+    const withoutMemory = await tg.prepareAaTokenGasSend(highBundle(), OWNER_0, RECIPIENT, 0n, { acceptsErc7677: true });
+    sfm.rememberStatedFeeMinimum(scopeOf(highBundle(), PIM), bundler.refusals[0], first);
+    const withMemory = await tg.prepareAaTokenGasSend(highBundle(), OWNER_0, RECIPIENT, 0n, { acceptsErc7677: true });
+    check('p33-13b: never lower: with an advertised floor above the remembered minimum the quote is exactly the one without it',
+      sfm.statedFeeMinimumFor(scopeOf(highBundle(), PIM))?.maxFeePerGas === STATED && withoutMemory.maxPriorityFeePerGas === aa.withFeeFloorHeadroom(400_000_000n) && withoutMemory.maxFeePerGas > STATED * 2n &&
+        withMemory.maxFeePerGas === withoutMemory.maxFeePerGas && withMemory.maxPriorityFeePerGas === withoutMemory.maxPriorityFeePerGas,
+      `${withoutMemory.maxFeePerGas}/${withoutMemory.maxPriorityFeePerGas} vs ${withMemory.maxFeePerGas}/${withMemory.maxPriorityFeePerGas}; remembered ${sfm.statedFeeMinimumFor(scopeOf(highBundle(), PIM))?.maxFeePerGas}`);
+
+    // The priority fee, when that is the field the refusal names: raised as quoteFeesOverFloor raises it (the base-fee
+    // allowance kept), and the send goes through.
+    {
+      const PRIO = 275_000_000n;
+      const purl = `${url}/priority`;
+      const pb = pimBundler(node, { minimum: { maxPriorityFeePerGas: PRIO } });
+      const review = () => tg.prepareAaTokenGasSend(pimBundle({ node, bundler: pb, bundlerUrl: purl }).bundle, OWNER_0, RECIPIENT, 0n, { acceptsErc7677: true });
+      const p1 = await review();
+      const r1 = await rejection(() => sendAa(pimBundle({ node, bundler: pb, bundlerUrl: purl }).bundle, owner, p1));
+      const p2 = await review();
+      const r2 = await rejection(() => sendAa(pimBundle({ node, bundler: pb, bundlerUrl: purl }).bundle, owner, p2));
+      check('p33-13b: a refused priority fee: the next quote\'s priority fee is 2 × the stated minimum and its max fee keeps the base-fee allowance; sent',
+        /maxPriorityFeePerGas must be at least 275000000/.test(r1?.message ?? '') && p2.maxPriorityFeePerGas === 2n * PRIO &&
+          p2.maxFeePerGas === p1.maxFeePerGas + (2n * PRIO - p1.maxPriorityFeePerGas) && r2 === null && pb.sent.length === 1,
+        `${p2.maxFeePerGas} / ${p2.maxPriorityFeePerGas}; ${r2?.message ?? ''}`);
+    }
+    // Both fields below the bundler's minimums: each refusal names one field, each is remembered as it is learnt, and the
+    // third Review goes through (the choice documented at floorWithStatedMinimum: the other field is not raised unasked).
+    {
+      const burl = `${url}/both`;
+      const bb = pimBundler(node, { minimum: { maxFeePerGas: STATED, maxPriorityFeePerGas: 275_000_000n } });
+      const review = () => tg.prepareAaTokenGasSend(pimBundle({ node, bundler: bb, bundlerUrl: burl }).bundle, OWNER_0, RECIPIENT, 0n, { acceptsErc7677: true });
+      const send = (qq) => rejection(() => sendAa(pimBundle({ node, bundler: bb, bundlerUrl: burl }).bundle, owner, qq));
+      const b1 = await review();
+      await send(b1);
+      const b2 = await review();
+      await send(b2);
+      const b3 = await review();
+      const r3 = await send(b3);
+      check('p33-13b: both fields short: the max fee is refused, then the priority fee, then the third Review is sent meeting both',
+        bb.refusals.length === 2 && /^RPC error -32602: maxFeePerGas must be at least/.test(bb.refusals[0]) && /^RPC error -32602: maxPriorityFeePerGas must be at least/.test(bb.refusals[1]) &&
+          b2.maxFeePerGas === 550_000_054n && b2.maxPriorityFeePerGas === b1.maxPriorityFeePerGas &&
+          b3.maxPriorityFeePerGas === 550_000_000n && b3.maxFeePerGas >= 550_000_054n && r3 === null && bb.sent.length === 1,
+        bb.refusals.join(' | '));
+    }
+    // Untrusted figures: above the cap, or no figure at all, change nothing; a bundle without a key learns nothing.
+    {
+      const curl = `${url}/cap`;
+      const cb = pimBundler(node, { minimum: { maxFeePerGas: sfm.AA_STATED_FEE_MINIMUM_CAP_WEI + 1n } });
+      const c1 = await tg.prepareAaTokenGasSend(pimBundle({ node, bundler: cb, bundlerUrl: curl }).bundle, OWNER_0, RECIPIENT, 0n, { acceptsErc7677: true });
+      const cr = await rejection(() => sendAa(pimBundle({ node, bundler: cb, bundlerUrl: curl }).bundle, owner, c1));
+      const c2 = await tg.prepareAaTokenGasSend(pimBundle({ node, bundler: cb, bundlerUrl: curl }).bundle, OWNER_0, RECIPIENT, 0n, { acceptsErc7677: true });
+      check('p33-13b: a stated minimum above the cap (1,000 gwei) is ignored: the next quote is priced as before this slice',
+        sfm.AA_STATED_FEE_MINIMUM_CAP_WEI === 1_000_000_000_000n && aa.isBundlerFeeFloorRefusal(cr?.message ?? '') && c2.maxFeePerGas === c1.maxFeePerGas &&
+          sfm.statedFeeMinimumFor(scopeOf(pimBundle({ node, bundlerUrl: curl }).bundle, PIM)) === null);
+      const kurl = `${url}/keyless`;
+      const kb = pimBundler(node, { minimum: { maxFeePerGas: STATED } });
+      const k1 = await tg.prepareAaTokenGasSend(pimBundle({ node, bundler: kb, bundlerUrl: kurl }).bundle, OWNER_0, RECIPIENT, 0n, { acceptsErc7677: true });
+      await rejection(() => sendAa({ ...pimBundle({ node, bundler: kb, bundlerUrl: kurl }).bundle, bundlerKey: undefined }, owner, k1));
+      const k2 = await tg.prepareAaTokenGasSend(pimBundle({ node, bundler: kb, bundlerUrl: kurl }).bundle, OWNER_0, RECIPIENT, 0n, { acceptsErc7677: true });
+      check('p33-13b: a bundle without a bundler key learns nothing (the refusal is the same, the next quote is as before)',
+        kb.refusals.length === 1 && k2.maxFeePerGas === k1.maxFeePerGas);
+    }
+    // The parser and the rules of rememberStatedFeeMinimum, on the refusal texts themselves.
+    {
+      const parse = (m) => JSON.stringify(sfm.parseStatedFeeMinimums(m), (_k, v) => (typeof v === 'bigint' ? `${v}n` : v));
+      check('p33-13b: parse: Alto\'s two forms, Rundler\'s form, a sentence-final full stop, any letter case',
+        parse('RPC error -32602: maxFeePerGas must be at least 275000027 (current maxFeePerGas: 54) - use pimlico_getUserOperationGasPrice') === '[{"field":"maxFeePerGas","minimum":"275000027n"}]' &&
+          parse('maxPriorityFeePerGas must be at least 5 (current maxPriorityFeePerGas: 4)') === '[{"field":"maxPriorityFeePerGas","minimum":"5n"}]' &&
+          parse('RPC error -32000: precheck failed: maxPriorityFeePerGas is 1000000 but must be at least 100000000 (eth_sendUserOperation)') === '[{"field":"maxPriorityFeePerGas","minimum":"100000000n"}]' &&
+          parse('maxFeePerGas must be at least 100000000.') === '[{"field":"maxFeePerGas","minimum":"100000000n"}]' &&
+          parse('MAXFEEPERGAS must be at least 7') === '[{"field":"maxFeePerGas","minimum":"7n"}]');
+      check('p33-13b: parse: no figure is read from "0x10", "1.5 gwei", "12abc", "0", a missing number or another sentence',
+        ['maxFeePerGas must be at least 0x10', 'maxFeePerGas must be at least 1.5 gwei', 'maxFeePerGas must be at least 12abc',
+          'maxFeePerGas must be at least 0', 'maxFeePerGas must be at least', 'maxFeePerGas must be at least a lot',
+          "RPC error -32500: AA21 didn't pay prefund", 'current maxFeePerGas: 54'].every((m) => parse(m) === '[]'));
+      const s = { chainId: SEP_CHAIN, bundlerKey: 'rules', paymaster: PIM };
+      const sent = { maxFeePerGas: 1_000n, maxPriorityFeePerGas: 10n };
+      sfm.forgetStatedFeeMinimums();
+      const notAbove = sfm.rememberStatedFeeMinimum(s, 'maxFeePerGas must be at least 1000', sent);
+      const atCap = sfm.rememberStatedFeeMinimum(s, `maxFeePerGas must be at least ${sfm.AA_STATED_FEE_MINIMUM_CAP_WEI}`, sent);
+      const overCap = sfm.rememberStatedFeeMinimum({ ...s, bundlerKey: 'cap' }, `maxFeePerGas must be at least ${sfm.AA_STATED_FEE_MINIMUM_CAP_WEI + 1n}`, sent);
+      check('p33-13b: a figure not above the refused operation\'s own fee is not taken; the cap itself is taken, one wei above it is not',
+        notAbove.length === 0 && atCap.length === 1 && overCap.length === 0 && sfm.statedFeeMinimumFor({ ...s, bundlerKey: 'cap' }) === null);
+      sfm.forgetStatedFeeMinimums();
+      sfm.rememberStatedFeeMinimum(s, 'maxFeePerGas must be at least 5000', sent, 1_000);
+      const lower = sfm.rememberStatedFeeMinimum(s, 'maxFeePerGas must be at least 4000', sent, 2_000);
+      const priority = sfm.rememberStatedFeeMinimum(s, 'maxPriorityFeePerGas must be at least 40', sent, 3_000);
+      const both = sfm.statedFeeMinimumFor(s, 3_000);
+      const afterFirst = sfm.statedFeeMinimumFor(s, 1_000 + sfm.AA_STATED_FEE_MINIMUM_TTL_MS);
+      check('p33-13b: a lower figure does not replace a live higher one; each field is kept with its own time and expires on its own',
+        lower.length === 0 && priority.length === 1 && both?.maxFeePerGas === 5_000n && both.maxPriorityFeePerGas === 40n &&
+          afterFirst?.maxFeePerGas === null && afterFirst.maxPriorityFeePerGas === 40n &&
+          sfm.statedFeeMinimumFor(s, 3_000 + sfm.AA_STATED_FEE_MINIMUM_TTL_MS) === null);
+      const adv = { maxPriorityFeePerGas: 7n, maxFeePerGas: 9n, lowest: { maxPriorityFeePerGas: 6n, maxFeePerGas: 8n } };
+      const merged = sfm.floorWithStatedMinimum(adv, { maxFeePerGas: 100n, maxPriorityFeePerGas: null });
+      check('p33-13b: floorWithStatedMinimum: each field the higher of the two; nothing remembered returns the advertised floor itself',
+        sfm.floorWithStatedMinimum(adv, null) === adv && sfm.floorWithStatedMinimum(null, null) === null &&
+          merged.maxFeePerGas === 100n && merged.maxPriorityFeePerGas === 7n && merged.lowest === adv.lowest &&
+          sfm.floorWithStatedMinimum(adv, { maxFeePerGas: 1n, maxPriorityFeePerGas: 2n }).maxFeePerGas === 9n &&
+          sfm.floorWithStatedMinimum(null, { maxFeePerGas: 100n, maxPriorityFeePerGas: null }).maxPriorityFeePerGas === 0n &&
+          sfm.floorWithStatedMinimum({ maxPriorityFeePerGas: 7n, maxFeePerGas: null }, { maxFeePerGas: null, maxPriorityFeePerGas: 3n }).maxFeePerGas === null);
+      const sfmSrc = readFileSync(new URL('../src/wallet/stated-fee-minimum.ts', import.meta.url), 'utf8');
+      check('p33-13b: memory only: the module touches no store, and imports nothing of the app but a type',
+        !/KeyValueStore|AsyncStorage|SecureStore|setItem|getItem|writeFile/.test(sfmSrc) &&
+          [...sfmSrc.matchAll(/^import .* from '(\.[^']+)';$/gm)].every((m) => m[0].startsWith('import type ')));
+    }
+
+    // Mutants: each brings a fault back and must be caught.
+    sfm.forgetStatedFeeMinimums();
+    const mutantRun = async (label, { tgMod = tg, aaMod = aa } = {}) => {
+      const murl = `${url}/mutant-${label}`;
+      const mbund = pimBundler(node, { minimum: { maxFeePerGas: STATED } });
+      const mk = () => aaMod.createAaClient({
+        nodeUrl: NODE_URL, bundlerUrl: murl, factory: KERNEL_V3_3.factory, chainId: SEP_CHAIN, accountIndex: 0, accountType: 'kernel-v3.3',
+        transportFor: (u) => (u.includes('bundler') ? mbund : node),
+      });
+      const m1 = await tgMod.prepareAaTokenGasSend(mk(), OWNER_0, RECIPIENT, 0n, { acceptsErc7677: true });
+      await rejection(() => aaMod.sendAa(mk(), owner, m1));
+      const m2 = await tgMod.prepareAaTokenGasSend(mk(), OWNER_0, RECIPIENT, 0n, { acceptsErc7677: true });
+      return { m1, m2 };
+    };
+    const tgSrcB = readFileSync(new URL('../src/wallet/token-gas.ts', import.meta.url), 'utf8');
+    const useAnchor = '  const fees = quoteFeesOverFloor(suggestedFees, floorWithStatedMinimum(advertised, stated));';
+    check('mutation anchor present (the quote over the stated minimum)', tgSrcB.includes(useAnchor));
+    const noUse = await importMutantTg('src/wallet/token-gas.ts', tgSrcB.replace(useAnchor, '  const fees = quoteFeesOverFloor(suggestedFees, advertised);'));
+    const mu = await mutantRun('use', { tgMod: noUse });
+    check('M-p33-13b-1 caught: a quote over the advertised floor alone is priced at tens of wei again after the refusal (the fault of pass p33-1a)',
+      mu.m2.maxFeePerGas === mu.m1.maxFeePerGas && mu.m2.maxFeePerGas < 100n, `${mu.m2.maxFeePerGas}`);
+    const aaSrcB = readFileSync(new URL('../src/wallet/aa.ts', import.meta.url), 'utf8');
+    const learnAnchor = '      learnStatedFeeMinimum(bundle, quote, error);\n';
+    check('mutation anchor present (sendAa learns from the refusal)', aaSrcB.includes(learnAnchor));
+    const noLearn = await importMutantTg('src/wallet/aa.ts', aaSrcB.replace(learnAnchor, ''));
+    const ml = await mutantRun('learn', { aaMod: noLearn });
+    check('M-p33-13b-2 caught: without the learning in sendAa the second quote is priced at tens of wei again',
+      ml.m2.maxFeePerGas === ml.m1.maxFeePerGas && ml.m2.maxFeePerGas < 100n, `${ml.m2.maxFeePerGas}`);
+    const routeAnchor = "  if (quote.tokenGas?.source !== 'erc7677') return;\n  const scope = statedFeeMinimumScope(bundle, quote.tokenGas.paymaster);";
+    check('mutation anchor present (only the ERC-7677 route learns)', aaSrcB.includes(routeAnchor));
+    const anyRoute = await importMutantTg('src/wallet/aa.ts', aaSrcB.replace(routeAnchor, '  const scope = statedFeeMinimumScope(bundle, null);'));
+    const mr = await mutantRun('route', { aaMod: anyRoute });
+    check('M-p33-13b-3 caught: learning under the self-paid scope does not reach the USDC-fee quote (and would raise self-paid ones)',
+      mr.m2.maxFeePerGas === mr.m1.maxFeePerGas && sfm.statedFeeMinimumFor({ chainId: SEP_CHAIN, bundlerKey: sfm.bundlerKeyFor(`${url}/mutant-route`), paymaster: null })?.maxFeePerGas === STATED);
+    sfm.forgetStatedFeeMinimums();
+    const sfmSrcB = readFileSync(new URL('../src/wallet/stated-fee-minimum.ts', import.meta.url), 'utf8');
+    const leafMutant = async (from, to) => {
+      if (!sfmSrcB.includes(from)) throw new Error(`mutation anchor not found (stated-fee-minimum.ts): ${from}`);
+      return importMutantTg('src/wallet/stated-fee-minimum.ts', sfmSrcB.replace(from, to));
+    };
+    const s0 = { chainId: SEP_CHAIN, bundlerKey: 'mutants', paymaster: PIM };
+    const sent0 = { maxFeePerGas: 54n, maxPriorityFeePerGas: 1n };
+    const noLife = await leafMutant('    if (now - value.at >= AA_STATED_FEE_MINIMUM_TTL_MS) {', '    if (false) {');
+    noLife.rememberStatedFeeMinimum(s0, 'maxFeePerGas must be at least 275000027', sent0, 0);
+    check('M-p33-13b-4 caught: without the life a minimum stays forever',
+      noLife.statedFeeMinimumFor(s0, 10 * noLife.AA_STATED_FEE_MINIMUM_TTL_MS) !== null && sfm.statedFeeMinimumFor(s0, 10 * sfm.AA_STATED_FEE_MINIMUM_TTL_MS) === null);
+    const noCap = await leafMutant(' || minimum > AA_STATED_FEE_MINIMUM_CAP_WEI) continue;', ') continue;');
+    check('M-p33-13b-5 caught: without the cap a figure above 1,000 gwei is taken',
+      noCap.rememberStatedFeeMinimum(s0, `maxFeePerGas must be at least ${10n ** 15n}`, sent0).length === 1 &&
+        sfm.rememberStatedFeeMinimum(s0, `maxFeePerGas must be at least ${10n ** 15n}`, sent0).length === 0);
+    const noKind = await leafMutant("scope.paymaster === null ? 'self-paid' : scope.paymaster.toLowerCase()", "'any'");
+    noKind.rememberStatedFeeMinimum(s0, 'maxFeePerGas must be at least 275000027', sent0);
+    check('M-p33-13b-6 caught: a key without the kind of operation would raise self-paid quotes',
+      noKind.statedFeeMinimumFor({ ...s0, paymaster: null }) !== null);
+    const lowerWins = await leafMutant('a === null ? b : b === null ? a : a > b ? a : b', 'a === null ? b : b === null ? a : a > b ? b : a');
+    check('M-p33-13b-7 caught: taking the lower of the two figures would lower a quote below the advertised floor',
+      lowerWins.floorWithStatedMinimum({ maxPriorityFeePerGas: 7n, maxFeePerGas: 400n }, { maxFeePerGas: 275n, maxPriorityFeePerGas: null }).maxFeePerGas === 275n &&
+        sfm.floorWithStatedMinimum({ maxPriorityFeePerGas: 7n, maxFeePerGas: 400n }, { maxFeePerGas: 275n, maxPriorityFeePerGas: null }).maxFeePerGas === 400n);
+    const noCoherence = await leafMutant('    if (minimum <= sent[field] || ', '    if (');
+    check('M-p33-13b-8 caught: without the comparison with the refused fee, a figure the operation already met is taken',
+      noCoherence.rememberStatedFeeMinimum({ ...s0, bundlerKey: 'coh' }, 'maxFeePerGas must be at least 54', sent0).length === 1 &&
+        sfm.rememberStatedFeeMinimum({ ...s0, bundlerKey: 'coh' }, 'maxFeePerGas must be at least 54', sent0).length === 0);
+    sfm.forgetStatedFeeMinimums();
   }
   {
     // Final data with a recipient or a preFund is refused before signing.

@@ -51,6 +51,7 @@ import {
   fetchTokenBalanceVia,
   isAaConfigured,
   quoteFeesOverFloor,
+  statedFeeMinimumScope,
   TOKEN_GAS_PADDING_PCT,
   getAaConfig,
   erc7677TokenGasClient,
@@ -70,6 +71,7 @@ import { formatUnits } from './balances.ts';
 import { assertFeatureAllowed, eip155Caip2, isFeatureAllowed, readinessRefusal } from '../config/readiness.ts';
 import { EVM_PROFILES, evmProfileByCaip2 } from '../config/evm-chain.ts';
 import { suggestFeesRetryingOnce } from './fee-read.ts';
+import { floorWithStatedMinimum, statedFeeMinimumFor } from './stated-fee-minimum.ts';
 import { describeEndpointAccessRefusal } from '../config/endpoint-probe.ts';
 import { t } from '../i18n/index.ts';
 
@@ -1208,7 +1210,21 @@ async function erc7677Facts(
   // The same quote fees as every smart-account quote (aa.ts
   // quoteFeesOverFloor). sendAa signs exactly them, so the bound below is
   // over the fees that will be signed.
-  const fees = quoteFeesOverFloor(suggestedFees, await bundlerFeeFloor(bundle.bundler));
+  //
+  // Slice p33-13b (pass p33-1a): the floor is the higher of the one the
+  // bundler address advertises and a minimum the bundler stated when it
+  // refused an earlier operation with this paymaster on this chain, within
+  // the last AA_STATED_FEE_MINIMUM_TTL_MS (./stated-fee-minimum.ts). On
+  // Ethereum Sepolia the bundler that answered such a submission refused at
+  // 54 wei per gas, stating a minimum of 275,000,027, while the address
+  // advertised a floor far below that, so a quote over the advertised floor
+  // alone was refused again. The headroom over the floor is quoteFeesOverFloor's
+  // own. Only the quotes of this source read the figure: the Review, which is
+  // approved before anything is signed, and the Max that precedes it (which
+  // signs nothing, and so leaves room for the fee the Review will show).
+  const advertised = await bundlerFeeFloor(bundle.bundler);
+  const stated = statedFeeMinimumFor(statedFeeMinimumScope(bundle, source.paymaster));
+  const fees = quoteFeesOverFloor(suggestedFees, floorWithStatedMinimum(advertised, stated));
   return {
     source,
     sender,
