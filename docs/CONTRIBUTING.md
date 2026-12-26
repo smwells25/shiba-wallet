@@ -52,7 +52,7 @@ commit when it finds:
 | `alchemy-key` | An Alchemy-style key in a URL path: `/v2/<key>` or `/nft/v3/<key>` (20 or more key characters) |
 | `zerodev-project` | A UUID inside an `rpc.zerodev.app` URL, or assigned to `ZERODEV_PROJECT_ID` |
 | `nownodes-key` | A key assigned to `NOWNODES_KEY`, sent as an `api-key` value, or a UUID on a line that mentions NOWNodes |
-| `mnemonic` | 12 or more consecutive words from the BIP-39 English wordlist, in any letter case; phrases with a valid checksum are named as such |
+| `mnemonic` | A run of words from the BIP-39 English wordlist, in any letter case, that holds a phrase with a valid checksum (named as such), or that is 12 or more words long and holds 12 words in a row of which at least 9 are different (a phrase with a typo, or part of one; program text that repeats the same few list words is not reported) |
 | `private-key` | `0x` plus 64 hex digits shortly after a word such as key, priv or secret |
 | `dev-wallet` | Any value stored in your local `.dev-wallet/` (also the main checkout's when you commit from a linked worktree), or a staged file inside `.dev-wallet/` |
 

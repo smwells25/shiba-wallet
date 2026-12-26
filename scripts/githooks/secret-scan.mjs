@@ -17,8 +17,12 @@
 //                     ZERODEV_PROJECT_ID name
 //   nownodes-key      a key on a line that mentions NOWNodes, assigned to a
 //                     NOWNODES_KEY name, or sent as an api-key header value
-//   mnemonic          12 or more consecutive words from the BIP-39 English
-//                     wordlist (read from the installed @scure/bip39 package)
+//   mnemonic          a run of words from the BIP-39 English wordlist (read
+//                     from the installed @scure/bip39 package) that either
+//                     holds a phrase of 12, 15, 18, 21 or 24 words with a
+//                     valid checksum, or is 12 or more words long and has,
+//                     somewhere in it, 12 words in a row of which at least
+//                     9 are different (see MIN_DISTINCT_IN_WINDOW)
 //   private-key       0x followed by 64 hex digits on a line where a word such
 //                     as key, priv or secret appears shortly before it
 //   dev-wallet        the literal value of anything stored in the local,
@@ -186,7 +190,8 @@ function checkRun(text, run, report) {
   }
   // Whatever is not part of an allowed or already reported phrase: 12 or
   // more consecutive wordlist words is suspicious even without a checksum
-  // (a phrase with a typo, or a partial copy).
+  // (a phrase with a typo, or a partial copy), provided the words look like
+  // a phrase and not like program text (see looksLikePhrase below).
   let count = 0;
   for (let i = 0; i <= words.length; i += 1) {
     if (i < words.length && !covered[i]) {
@@ -194,11 +199,37 @@ function checkRun(text, run, report) {
     } else {
       if (count >= 12) {
         const first = i - count;
-        report('mnemonic', run[first].index, `${count} consecutive BIP-39 wordlist words starting "${words[first]} …"`);
+        if (looksLikePhrase(words.slice(first, i))) {
+          report('mnemonic', run[first].index, `${count} consecutive BIP-39 wordlist words starting "${words[first]} …"`);
+        }
       }
       count = 0;
     }
   }
+}
+
+// The wordlist holds many ordinary words of program text (owner, key, file,
+// agent, step, state, account, index, ...), so a line of code that names the
+// same few things over and over can be 12 list words in a row: for example
+// `'--owner-key', owner.file, '--agent-key', agent.file, '--step', step,
+// '--owner-tip'` is 12 list words, of which only 6 are different. A phrase is
+// different: its words are drawn at random from 2,048, so they almost never
+// repeat. Of 12 random list words, fewer than 9 are different about once in
+// 110 million times (8.9e-9; 12 different ones 96.8% of the time). A run
+// without a valid checksum is therefore reported only when it holds 12 words
+// in a row of which at least MIN_DISTINCT_IN_WINDOW are different. This rule
+// applies ONLY to runs without a valid checksum: a complete phrase with a
+// valid checksum is reported above whatever its words are, and the literal
+// values of .dev-wallet/ are matched separately.
+const PHRASE_WINDOW = 12;
+const MIN_DISTINCT_IN_WINDOW = 9;
+
+function looksLikePhrase(words) {
+  for (let start = 0; start + PHRASE_WINDOW <= words.length; start += 1) {
+    const distinct = new Set(words.slice(start, start + PHRASE_WINDOW));
+    if (distinct.size >= MIN_DISTINCT_IN_WINDOW) return true;
+  }
+  return false;
 }
 
 // ---------------------------------------------------------------------------
