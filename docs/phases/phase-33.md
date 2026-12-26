@@ -2459,3 +2459,311 @@ otherwise): the two new sentences and their Spanish drafts stand as
 drafts; the rows stay merged; the footer's reason line stays; the
 prefix stays on request sheets only; the heading on "Message (exactly
 what is signed)" stays. Each is looked at again after pass p33-25c.
+
+### The Chairperson's answer on pushing (2026-12-26)
+
+"Doge approved to push phase 33 commits if all pre-push checks are
+green." The CTO's reading: as for phase 32 since 2026-12-21, this
+phase's verified commits may be pushed, each time after the pre-push
+checks (the whole offline runner with the bundle in the main checkout
+on the commit to be pushed; the secret scan of the tree of every
+unpushed commit; the CTO's own search of every added line and every
+commit message with nine patterns), and CI is checked after each push.
+A push is made only when every one of them is green. The commit that
+holds the plan of phase 34 (cd9aa26) lies among this phase's commits
+and is pushed with them; that plan stays a proposal, not approved and
+not opened. Nothing else is changed by the answer: phase 32 is not
+closed, and nothing is posted anywhere by the CTO.
+
+### p33-22c (2026-12-26): the shop reads the token's state as of the block that included the settlement, and a read it cannot make is not a refusal (from pass p33-22b; offline)
+
+The repair of what pass p33-22b found: the demonstration's shop refused
+an order the buyer had paid. Offline only: stand-ins, no node, no key,
+no emulator. NOT RUN AGAINST A REAL NODE AND NOT SEEN ON A DEVICE.
+
+**The cause, as far as the code shows it.** The shop's finishSettlement
+handed the engine's verifyX402SettlementReceipt no block, and the engine
+then reads the token's authorizationState at `context.blockTag ??
+'latest'` (packages/chains-evm/src/agent-payments/x402-exact.ts). So the
+read that decided the order was made at whatever block the answering
+server called the latest. That the public node answered the receipt and
+that read from servers at different blocks stays an inference (entry
+p33-22b); the code cannot confirm it, and the documents and comments of
+this slice now say so (the builder's drafts stated it as observed; the
+CTO reworded four passages). A second weakness was found on the way: an
+error of the node during that read reached the shop's router and was
+answered as HTTP 500.
+
+**What changed** (demo/agent-purchase only; the engine is unchanged).
+
+- **The read is pinned to the receipt's own block.** A new
+  checkSettlementAtItsBlock calls the engine with the receipt's
+  blockNumber as the block. Before each read it asks the node for its
+  newest block and does not read while the node reports an older one. A
+  receipt that does not name its block is taken as not found yet. The
+  engine checks the receipt before it reads anything, so a receipt
+  without the payment is still refused at once.
+- **A read that cannot be made is not a refusal.** The shop tries 16
+  times, 2 seconds apart (about 30 seconds, exported as
+  STATE_READ_WAIT; the app's readAtInclusionBlock uses the same bound
+  for the same kind of read). If the read still cannot be made, the
+  order stays "settling", the state slice p33-21b uses for an unknown
+  outcome; the shop keeps the block and the last reason, writes one
+  line in the order's history and answers HTTP 502, which Scout already
+  reads as "the shop could not take it yet". Every later look at the
+  order tries the read once and pays the order when it can be made. A
+  state that reads unused AT THAT BLOCK is still refused with the
+  engine's sentence.
+- **The run's wait** (walletconnect-run.mjs). For a transaction the
+  shop found included, the close of the authorisation's window no
+  longer ends the wait: the window decides only whether a transaction
+  can still be included. Two new lines ("… is not settled yet: its
+  settlement transaction … was included in block …" and "Included, not
+  confirmed: … neither paid nor refused …") and a matching branch of
+  the lost-answer trial's verdict. Without this the run would have said
+  "Not found … can no longer be paid" of an order the buyer may have
+  paid.
+- **Stand-ins.** world.mjs takes a shopTransport option; the new
+  stand-ins/lagging-node.mjs plays a node whose servers are not at the
+  same block ('latest' one block behind, "header not found" for a block
+  it does not have, a newest block that lags). The wording "header not
+  found" is what a Geth node is expected to answer; it was not checked
+  against a real node.
+- demo/agent-purchase/README.md and docs/PERSONAL_AGENT_DEMO.md each
+  carry a note.
+
+**Cost.** In the worst case one hand-in now holds Scout's request for
+about 60 seconds (the wait for the receipt) plus about 30.
+
+**Checks.** check-agent-settlement 222 to 245 and
+check-agent-cut-broadcast 78 to 86; the other demonstration suites
+unchanged. The builder: with the two sources put back to b6c8142, 13 of
+its new settlement checks and all 7 of its new run checks fail; 14
+mutations, all caught; lint clean. The CTO read the whole source diff
+and ran 10 mutations of its own: 7 caught, 3 MISSED (a receipt without
+its block taken at the hand-in; the same at a later look; the window
+still ending the wait when the shop learned of the inclusion only
+during the wait). The CTO added four checks (a node whose first two
+receipts name no block; one whose receipts name none for a while, at
+the hand-in and at a later look; an inclusion learned during the wait,
+with the window passing afterwards), and the three are caught.
+The whole offline runner in a fresh worktree at 69df308 with the three
+final patches of p33-22c, p33-15d and p33-25d together: ALL GREEN,
+engine 1,566, app 14,336 across 75 suites, repo suites 2,632 across 16.
+Committed as 28a4856 (patch ids: the builder's 8238bd343446, as
+committed ce66ead178db).
+
+**Left open.**
+
+1. scripts/prototypes/personal-agent/x402-reference/outside-shop.mjs
+   reads the same state with no block (readAndCheck, used by its
+   lookForSettlement and confirmPaid), so it has the same weakness, and
+   its lookForSettlement keeps a refusal for good. Not repaired here.
+2. The read pins a block number, not a block hash: after a
+   reorganisation the number may name another block. Not handled.
+3. That a real node answers a read at a block it does not have with an
+   error, and not with an older state, is expected and not checked.
+   The question for the newest block before each read covers a server
+   that says truthfully where it is; a load-balanced address may answer
+   that question and the read from different servers too.
+4. Nothing of this has run against a real node: the next Path 2
+   settlement on Sepolia shows the read at the receipt's block for the
+   first time.
+
+**Questions** (the CTO's answers until the Chairperson says otherwise).
+Whether the engine's verifyX402SettlementReceipt should stop defaulting
+to 'latest' (the block made a required input, or taken from the receipt
+itself), so that no caller can leave it out: the CTO would do it in a
+slice of its own, since it changes the engine's interface and its
+tests; not done. Whether the read should name the block by its hash:
+left as it is for a demonstration on a test network.
+
+### p33-25c (2026-12-26 UTC): on the emulator, TalkBack on the request sheets after the repairs of p33-25b (item 25, the verifying pass; no code)
+
+Expo Go on the Android emulator, the app as of bef115d (Metro now from
+the scratchpad worktree wt-app42), English, Path 1 only, with the
+method of pass p33-25a (speech read from the system log, focus moved
+with a virtual keyboard). Two purchase approvals were signed; NO
+PAYMENT WAS APPROVED and nothing was sent. Evidence, masked, in the
+git-ignored .local/p33/p33-25c/ (42 speech files, 13 screens, the
+consoles, the chain readings before and after).
+
+**The verdict on each finding of p33-25a.**
+
+1. The sheet opening without a word, the focus behind it: REPAIRED.
+   With TalkBack on before the sheet came, every sheet announced itself
+   and took the focus on its first line ("New request: Sign typed data.
+   Warning: UNVERIFIED …", "New request: Batch request (1 call). …",
+   "New request: Connection request. …"; nine openings). Going all the
+   way round in both directions (38 steps each way) reached no item of
+   the screen behind. STILL A STOP: Expo Go's own "Tools" button,
+   between the last content item and the approving button; it is Expo
+   Go's overlay, outside the app's views (that a build without Expo Go
+   has no such stop is an inference). Between two sheets the focus
+   rests for about a second on the "Navigate up" button of the screen
+   behind.
+2. The focus thrown out of the sheet: NOT SEEN AGAIN in four whole
+   readings forward, one backward and two of the payment sheet (it
+   happened seven times in p33-25a).
+3. The approving button: PARTLY. Held back it is spoken with its
+   reason and as disabled ("Sign. Scroll to the end of this request to
+   approve it.. Button. disabled"), and activating it does nothing. Its
+   release is said once and is not lost ("Sign is available now.",
+   queued; the item being read was spoken whole afterwards). NOT RIGHT:
+   ONCE RELEASED THE BUTTON WAS STILL SPOKEN WITH THE REASON ("Sign.
+   Scroll to the end of this request to approve it.. Button", without
+   "disabled"), on Sign, Approve & send batch and Approve connection;
+   the view kept that description with TalkBack off too. Slice p33-25d
+   repairs it. Reject worked at every stage tried.
+4. Warnings: REPAIRED. Every warning box was spoken "Warning: " and
+   then whole (the unverified origin, the names, the recipient without
+   code, the far expiry, the differing payment, the expired approval,
+   the typed-data caution).
+5. Rows: REPAIRED on the purchase card: one stop a row, "Label: value",
+   the value whole and character for character as drawn (the payee, the
+   token contract, the 66-character terms digest, the price, the
+   signing account). The two headings are announced as headings. Not
+   part of the repair: on the payment sheet the EntryPoint deposit's
+   label and amount are still two stops.
+6. The footer's reading order: REPAIRED. The test-network banner of the
+   screen behind is gone from it.
+
+On the payment sheet after a signed approval the matching line was
+spoken in full; that payment was rejected.
+
+**With TalkBack off.** No visible difference from the screens of
+p33-25a (compared by eye at half size). A long press on the payee's
+value still starts text selection. A held-back Sign ignores a tap;
+Reject works from the top.
+
+**Other findings.**
+
+1. The Scout connection left by an earlier pass would not disconnect
+   (one Disconnect, confirmed; it stayed listed, with no message), and
+   the next two pairings failed in Expo Go with "Pairing failed /
+   Subscribing to … failed, please try again."; a reload did not help.
+   AFTER A FORCE-STOP AND START OF EXPO GO the leftover connection was
+   gone ("Scout … disconnected." in Recent activity) and every pairing
+   worked. Whether the Disconnect was delivered then or the session
+   ended another way is not known.
+2. A hardware keyboard still reaches the screen behind a sheet (Tab
+   reached the pairing field after 16 presses, the Up arrow the scan
+   button at once), as slice p33-25b said it would.
+3. TalkBack's text shows "it.." where the label's full stop meets its
+   own ". Button"; whether that is audible was not checked.
+
+**The agent's slips.** One screenshot showed part of a pairing link
+(the field still held it during a failed pairing); the agent deleted
+the file at once and kept no copy, but the image was shown to the agent
+once, so it is in that agent's transcript on this Mac. The pairing it
+belonged to had failed. TalkBack's first focus read the same field; the
+speech filter withheld those lines. One extra force-stop and start of
+Expo Go and one reload.
+
+**Checked by the CTO afterwards.** On a public node at block 12414927:
+the smart account holds 17.134806 test USDC, its allowance and its ETH
+are unchanged and its EntryPoint nonce for key 0 is 69, all as before
+the pass. On the device: no accessibility service enabled, touch
+exploration off, the Google keyboard, Expo Go in front. Metro on 8081
+is served from wt-app42 at bef115d (process ids 56746 and 56789); the
+old Metro's processes are gone. The kept files hold no pairing link and
+no uuid-shaped string (the only matches are the masking tools' own
+patterns); the speech files hold the lines quoted above.
+
+**State left.** Expo Go in front on the real wallet's Home, Account 1,
+Ethereum Sepolia, English, TalkBack off, NO WalletConnect connection
+listed. The emulator and its caffeinate as before.
+
+### p33-15d (2026-12-26): the lane guard on the session-key paths (item 15, "S3" of the reading p33-15a; offline)
+
+Every operation a session key signs goes through sendSessionCalls
+(app/src/wallet/sessions.ts): a manual session's test operation, a
+recurring payment or subscription whose key is on the phone, a
+recurring swap. Until now nothing stopped a second operation of the
+same permission while the first still waited: its key was read (and its
+prompt shown), it was signed and handed to the bundler, which refused
+or replaced it, and the card said "failed". Stand-ins only; NOT SEEN ON
+A DEVICE.
+
+**What changed.**
+
+- **The guard.** One call of the existing assertAaLaneFree in
+  sendSessionCalls, for the lane the operation is signed on (the
+  permission's own nonce key, taken from the spec; equal to
+  sessionNonceKey(permissionId), which a check pins). It runs after the
+  local checks and the endpoint's chain check, and BEFORE the fees are
+  read, the bundler is asked for an estimate, the session key is read
+  or anything is signed. A waiting operation on a root lane, on another
+  permission's lane, at another account or on another network does not
+  block it.
+- **The words.** The existing sentences ("An earlier operation is still
+  waiting." and the lane-busy sentence, which ends "Nothing was signed
+  or sent."); no new string. The reading proposed to call the attempt
+  "not sent" on the recurring-payment and swap cards; the builder found
+  that outcome defined as "the network or the bundler could not be
+  reached", with a card line that says so, which would be untrue here,
+  and stopped. The CTO chose the outcome "refused" (the type's own
+  definition: "the wallet or the account refused it"): the card reads
+  "Last payment attempt refused: An earlier operation from this account
+  is still waiting to be included. … Nothing was signed or sent." (and
+  "Last swap attempt refused: …"), for both forms of the guard's
+  refusal. Before the slice such a collision read "failed".
+
+**What the guard does not do** (read in the code or run in the checks).
+
+1. THE TEN-MINUTE RULE HOLDS ON SESSION LANES TOO: a record older than
+   ten minutes whose lane has not moved counts as free unless the
+   bundler still reports the operation. On a bundler whose lookup finds
+   only included operations, the guard closes the window for the first
+   ten minutes only; after that a second operation for the same nonce
+   is let through as before the slice (a check shows it). The rule is
+   one of the product choices waiting on the Chairperson.
+2. "Test this session" asks for the device's authentication before
+   sendSessionCalls, so on that path the refusal comes after one
+   prompt (still before the session key's own). Refusing earlier needs
+   a change of the screen; not made.
+3. An old record without a stored nonce is on no session lane; whether
+   any exists on the device is not known.
+4. Operations signed with a key held elsewhere (a merchant's
+   subscription key, a dApp's key), operations from another device, and
+   two attempts that both pass the guard before either is recorded.
+
+**Checks.** check-sessions 199 to 215, check-recurring 218 to 226,
+check-dca 180 to 187, check-lanes 303 to 311; type check and lint clean.
+The builder: with sessions.ts put back to 69df308 the new checks fail in
+all four suites; 15 mutations, all caught (two only by a pin of the
+source, being equal in behaviour). The CTO read the source change, made
+the "refused" mapping and one more check in each of the two card suites
+(the guard's "could not be checked" form), and ran 12 mutations of its
+own: 12 caught. The whole offline runner in a fresh worktree at 69df308
+with the three final patches of p33-22c, p33-15d and p33-25d together:
+ALL GREEN, engine 1,566, app 14,336 across 75 suites, repo suites 2,632
+across 16. Committed as bc40ce1 (patch ids: the builder's 50c8459c13e7,
+as committed 14765391a6d6).
+
+**Question** (the CTO's answer until the Chairperson says otherwise):
+the card says "refused" for a lane refusal.
+
+### p33-25d (2026-12-26): a released approving button is spoken with its title alone (from pass p33-25c; offline)
+
+Pass p33-25c heard a released approving button still spoken with the
+reason of the hold that had ended. THE CAUSE WAS FOUND IN THE SOURCE OF
+THE INSTALLED REACT NATIVE (0.86.3, Android,
+BaseViewManager.java, updateViewContentDescription): the view's
+content description is set only when there is something to set, so
+when the label is taken away the old description stays. Slice p33-25b
+passed a label only while the button was held back.
+
+**What changed.** approveButtonSpokenLabel (app/src/a11y.ts) always
+answers a label: the title with the footer's reasons while held back
+with a reason, and otherwise the title alone; the sheet's ApproveButton
+always hands it to Button. Nothing a sighted user sees changes, and the
+rule of when the button may be pressed is untouched.
+
+**Checks.** check-sheet-a11y 63 to 65 (the label is a string in every
+case; a mutant that hands the label over only while held back is
+caught). The CTO's five mutations: five caught. The whole offline
+runner: the same run as for p33-15d, ALL GREEN. Committed as c9bab39
+(patch id 2f33295538fe). NOT SEEN ON A DEVICE: the next pass with a
+request sheet reads the released button's description (a dump of the
+screen shows it without TalkBack).

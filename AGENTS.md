@@ -325,7 +325,8 @@ Carried open from phase 29, none needing outside input unless it says so
   operation, the guard's refusal on a screen other than Send, a dropped
   operation and EIP-7702 above lane 0 have never been seen, because the
   test bundler includes within seconds; a slow or scripted bundler is
-  needed. The session-key paths are not guarded. Every smart-account path
+  needed. The session-key paths are guarded since p33-15d (stand-ins
+  only; the ten-minute rule holds there too). Every smart-account path
   other than Send takes a dropped lane-0 operation's place without saying
   so. An old unchecked operation counts as free. "Send again" is held
   to the earlier operation's own nonce on every route since p33-15b
@@ -387,10 +388,13 @@ otherwise, pass p33-1b one from wt-app39 at 124dd15, pass p33-1c
 one from wt-app40 at 8f8418c, and pass p33-26a one from wt-app41 at
 d1b56c0 (process ids 96671 and 96698; the app served has p33-26; the
 language setting is "System", English in use, as that pass found
-it; pass p33-25a left that Metro and ONE WalletConnect CONNECTION TO
-SCOUT LISTED ON THE PHONE, which would not disconnect while the
-relay was unreachable, TalkBack off and every accessibility setting
-as found); the older Metro worktrees were removed. The development build of p32-4a and its throwaway wallet were found
+it; pass p33-25a left that Metro and one WalletConnect connection to
+Scout listed on the phone), and pass p33-25c one from wt-app42 at
+bef115d (process ids 56746 and 56789; the app served has p33-25b,
+NOT p33-25d; NO WalletConnect CONNECTION IS LISTED: the leftover one
+went after a force-stop and start of Expo Go; TalkBack off and every
+accessibility setting as found); the older Metro worktrees were
+removed. The development build of p32-4a and its throwaway wallet were found
 gone on 2026-12-26 (p33-22a; inferred, not confirmed: the quick boot
 of 2026-12-25 brought the device back as of its snapshot of
 2026-12-21, so what Expo Go stored between then and the restart may
@@ -729,10 +733,11 @@ planned by the CTO after the approval. PUT TO THE CHAIRPERSON, NOT
 ANSWERED: whether a forwarding program on the development Mac may
 stand in for the bundler address in throwaway wallets (phase-33.md,
 "One question"); items 14, 22 and 24 wait on it; the three decisions
-of docs/AGENT_MANDATE.md, section 12; WHETHER PHASE 33's COMMITS MAY
-BE PUSHED once verified, as phase 32's may (the approval of
-2026-12-21 named phase 32; fe14882 and the commits after it are local
-until answered). Phase 32 was not closed by the approval and stays
+of docs/AGENT_MANDATE.md, section 12. ANSWERED on 2026-12-26 ("Doge
+approved to push phase 33 commits if all pre-push checks are green"):
+this phase's verified commits may be pushed, each time after the
+pre-push checks, as phase 32's may (phase-33.md, "The Chairperson's
+answer on pushing"). Phase 32 was not closed by the approval and stays
 open until the Chairperson says so. PHASE 34 IS A PLAN ONLY, NOT
 APPROVED AND NOT OPEN (docs/phases/phase-34.md, written on 2026-12-26
 after the Chairperson's "if we are nearing the end of phase 33 let's
@@ -840,7 +845,26 @@ Done so far (full entries in docs/phases/phase-33.md):
   request", takes the focus, hides the screen behind it, speaks the
   held-back button's reason and its release, says "Warning:" before
   warnings and reads a row as one stop, the value whole. The scroll
-  rule is unchanged. App 14,295 across 75. NOT SEEN ON A DEVICE.
+  rule is unchanged. App 14,295 across 75. Seen with TalkBack in
+  p33-25c.
+- p33-22c (28a4856): THE DEMONSTRATION'S SHOP READS THE TOKEN'S STATE
+  AS OF THE BLOCK THAT INCLUDED THE SETTLEMENT; a read it cannot make
+  within about 30 seconds leaves the order open, neither paid nor
+  refused, and the run says "included, not confirmed". Repo suites
+  2,632 across 16. Stand-ins only; NOT RUN AGAINST A REAL NODE.
+- p33-25c (no code): ON THE EMULATOR WITH TALKBACK, the app as of
+  bef115d: the sheet announces itself and keeps the focus, warnings
+  say "Warning:", a row is one stop, the release of the button is
+  said; BUT a released button was still spoken with the reason
+  (repair: p33-25d). Two signatures, no payment.
+- p33-15d (bc40ce1): THE SESSION-KEY PATHS HAVE THE LANE GUARD: a
+  second operation of one permission is refused while the first
+  waits, before the key is read; the cards say "refused", in existing
+  words. The ten-minute rule holds there too. App 14,336 across 75
+  (with p33-25d). Stand-ins only; NOT SEEN ON A DEVICE.
+- p33-25d (c9bab39): a released approving button is spoken with its
+  title alone (React Native on Android keeps the old description when
+  a label is taken away; read in its source). NOT SEEN ON A DEVICE.
 - p33-21c (3c99d48): A KEYLESS PROBE HANDED TWO PUBLIC NODES A
   TRANSACTION THEY HAD ALREADY INCLUDED: both answered "nonce too low"
   and THE APP'S RULE TOOK IT AS SENT, rightly. One case only; "already
