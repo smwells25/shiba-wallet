@@ -390,14 +390,22 @@ language setting is "System", English in use, as that pass found
 it; pass p33-25a left that Metro and ONE WalletConnect CONNECTION TO
 SCOUT LISTED ON THE PHONE, which would not disconnect while the
 relay was unreachable, TalkBack off and every accessibility setting
-as found); the older Metro worktrees were removed. THE DEVELOPMENT BUILD com.anonymous.shibawallet AND ITS THROWAWAY
-WALLET ARE NO LONGER ON THE EMULATOR (found by pass p33-22a on
-2026-12-26; that wallet's account 0xb61E7c3d…7051 held nothing and
-cannot be restored). Inferred, not confirmed: the quick boot of
-2026-12-25 brought the device back as of its snapshot of 2026-12-21
-04:00 local time, so what Expo Go stored after that and before the
-restart may be gone too (keys and accounts are older and are there).
-Pass p33-22b reinstalls the kept build and renews the snapshot.
+as found); the older Metro worktrees were removed. The development build of p32-4a and its throwaway wallet were found
+gone on 2026-12-26 (p33-22a; inferred, not confirmed: the quick boot
+of 2026-12-25 brought the device back as of its snapshot of
+2026-12-21, so what Expo Go stored between then and the restart may
+be gone too; keys and accounts are older and are there). Pass p33-22b
+installed the kept build (732cec2) again and made a NEW THROWAWAY
+wallet in it: regular account
+0x6a4A70e6E77F203a1A144169642D400B126D1F3b, 0.25 test USDC, no
+bundler, screenshot protection off, on Ethereum Sepolia; ITS PHRASE
+APPEARED IN AN AGENT'S TOOL OUTPUT, so it is exposed and holds only
+test coins that may be lost. The same pass closed the emulator
+gracefully and started it again: the snapshot is of 2026-12-26 06:09
+UTC, the emulator's process id is 41599 and its caffeinate's 41881;
+Expo Go's Home is 136 px short until a reload. A snapshot is renewed
+only by a graceful close: after a crash or a restart of the Mac the
+device returns to the last one.
 The runs with Scout have paid 4.25 test USDC in all from Account 1's
 smart account to the dev EOA (1.75 in phase 31, 0.50 in p32-1e, 0.50 in
 p32-1h, 0.25 in p32-1l, 0.25 in p32-5e, 0.25 in p32-7d, 0.50 in
@@ -407,10 +415,12 @@ p32-7f, 0.25 in p32-7h) and the community agent's run of p32-6h paid
 paid a network fee of 0.09744 test USDC from it (17.134806
 afterwards, its EntryPoint nonce for key 0 is 69), and Account
 1's regular account 0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F paid
-0.25 there in p32-3c and 0.25 in p32-5e (it held 58.352201 afterwards
-and has no code). The
+0.25 there in p32-3c and 0.25 in p32-5e, and sent 0.50 to the
+development build's throwaway account in p33-22b (it held 57.852201
+afterwards and has no code). The
 mock company's account 0x3C62e97A58Ffd2937eC9f5f17C05022C99907dDb holds
-a little under 0.005 test ETH and has sent seven transactions (the
+a little under 0.005 test ETH and has sent eight transactions (the
+eighth settled p33-22b; the
 fourth settled p32-3c, the fifth the lost-answer trial of p32-1h, the
 sixth and seventh the two settlements of p32-5e; the
 transaction of p32-1e's trial never reached the network). A reboot
@@ -821,6 +831,11 @@ Done so far (full entries in docs/phases/phase-33.md):
   wallet are gone from the emulator (see "Device state"); nothing was
   signed or spent. The Scout connection still will not disconnect,
   and the app says nothing about it. p33-22b follows.
+- p33-22b (no code): IN THE DEVELOPMENT BUILD A REGULAR ACCOUNT PAID
+  BY PATH 2 AND THE COMPANY SETTLED IT (0xcc686871…c435, block
+  12414572, 0.25 test USDC), BUT THE SHOP REFUSED THE PAID ORDER: it
+  reads the token's state at the latest block and the node answered
+  one block behind (repair: p33-22c). One signature. Slips: phase-33.md.
 - p33-21c (3c99d48): A KEYLESS PROBE HANDED TWO PUBLIC NODES A
   TRANSACTION THEY HAD ALREADY INCLUDED: both answered "nonce too low"
   and THE APP'S RULE TOOK IT AS SENT, rightly. One case only; "already

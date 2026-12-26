@@ -2266,3 +2266,114 @@ from Account 1's regular account, runs the pass, and at the end closes
 the emulator gracefully and starts it again so that the snapshot is
 fresh. A snapshot that is days old is a standing risk: every crash or
 restart of the Mac returns the device to it.
+
+### p33-22b (2026-12-26 UTC): in the development build a regular account pays by Path 2 and the company settles it, and the shop refuses the paid order (item 22, the regular-account half; no code)
+
+The continuation of p33-22a by the same agent, with the brief extended
+by the CTO: the kept build installed again without Gradle, a new
+throwaway wallet, the runs, and the emulator closed and started again
+so that its snapshot is fresh. ONE SIGNATURE in the whole pass. Two
+real transactions, both on Ethereum Sepolia.
+
+**The build and its wallet.** The kept file
+(shiba-devclient-732cec2-debug.apk, the SHA-256 of p32-4a) was
+installed with adb; nothing that changes native code differs between
+732cec2 and cd9aa26, and the app as of cd9aa26 was served to it from a
+worktree on port 8082. A new throwaway wallet was made through the
+app's own first-run flow; its regular account is
+0x6a4A70e6E77F203a1A144169642D400B126D1F3b. No app PIN.
+
+**The top-up.** 0.50 test USDC from Account 1's regular account in
+Expo Go to that address, by the app's Send screen, the recipient
+compared character for character on the Review:
+0xf2ab14b76272a61221dbd85a3076344789e095122b01b2823865f090927b73b7,
+block 12414547, status 1 (within the Chairperson's standing word on
+small top-ups of throwaway test accounts).
+
+**Run 1, with a real settlement.** The build connected as the regular
+account, the card was read in full and signed once, the shop verified
+the payment "as a regular account", and the company's submitter sent
+0xcc6868711372c369cfaa424b85b8f688ee1ba9486c0d1c94dabc66a171c5c435:
+block 12414572, status 1, from the company's account to the token, a
+Transfer of 250,000 base units from the throwaway account to the
+payee. THE SHOP THEN REFUSED THE ORDER: "The token does not report the
+authorization as used, so transaction … did not settle it." The buyer
+had paid and got no receipt.
+
+**Why (confirmed in the code by the CTO, the node's part inferred).**
+The shop's finishSettlement hands the engine's
+verifyX402SettlementReceipt no block, so the token's
+authorizationState is read at the latest block
+(packages/chains-evm/src/agent-payments/x402-exact.ts; shop.mjs). The
+agent read that state on two nodes afterwards: false at block
+12414571, true at 12414572 and later. The inference is that the public
+node answered the state read from a server still one block behind the
+one that had served the receipt. The app solved the same problem for
+its own reads in an earlier phase (readAtInclusionBlock). Slice
+p33-22c repairs the shop.
+
+**Runs 2 and 3.** A Reject while Sign was still held back: "The
+wallet did not pay: User rejected.", as the README says. The trial
+authorization-expired: the warning appeared word for word and was
+rejected; the run said it "went as it should".
+
+**The build against Expo Go.** The footer is the same: the approving
+button and Reject in place, the approving button held back until the
+end of the request has been on screen, Reject working from the top.
+There is no "Connect as" choice (no bundler). Differences: the
+fingerprint prompt offers "Use PIN" where Expo Go's offers "Cancel";
+the window does not resize for the keyboard (item 16, seen again); the
+development client's own start link also reaches the app's link
+handler, which answers "There is no wallet on this phone yet, so this
+link was not opened."; the development client's floating Tools button
+lies over the Settings gear and later over the card's message box;
+log toasts appear in the build as in Expo Go.
+
+**Findings beside the refusal.**
+
+1. In the build a log toast lay over the footer and "Approve
+   connection", shown as enabled, did nothing on four taps until the
+   toast was dismissed; the toast's own close mark lies inside
+   Reject's bounds. The toast came from WalletConnect's "No internet
+   connection detected" when the emulator's Wi-Fi changed networks.
+   A development build only; a release build has no such toast
+   (item 23 would show it).
+2. After the relaunch Expo Go's Home ends 136 px short, the frame
+   matter already carried (item 17).
+3. The connection to Scout left by p33-25a is still listed.
+
+**The emulator's snapshot is fresh.** Closed by its window's Close
+button and started again by the command of docs/agent-rules/
+EMULATOR.md: the snapshot's memory file is dated 2026-12-26 06:09:48
+UTC, the build is still installed, Expo Go is on the real wallet's
+Home. New process ids: emulator 41599, caffeinate 41881. Whether Expo
+Go's storage went back on 2026-12-25 could not be settled: Activity
+shows rows of 2026-12-21, but they look like the indexer's view and no
+list kept only on the phone was found to compare.
+
+**What the CTO checked** on the public node at block 12,414,629: both
+transactions (block, status, sender, target, selector, the Transfer
+logs and their amounts); the balances (the throwaway account 0.25
+test USDC, Account 1's regular account 57.852201, the payee 23.672598,
+the smart account unchanged at 17.134806); the company's account has
+sent eight transactions and holds 0.00495 test ETH; the snapshot's
+date; the processes; the build installed; nothing listening on 8082;
+the code behind the refusal. The kept files hold no pairing link and
+no line of twelve words.
+
+**The agent's slips.** THE NEW THROWAWAY WALLET'S TWELVE WORDS
+APPEARED IN THE AGENT'S OWN TOOL OUTPUT: its capture helper echoed the
+screen while the phrase was shown. The words are in no kept file and
+in no report, but they are in that agent's transcript on the
+development Mac. The wallet holds 0.25 test USDC and nothing else; it
+is to be treated as exposed and used only for test coins that may be
+lost. A capture tool must not echo while a phrase screen is open; the
+next brief that makes a wallet says so. Also: one fingerprint touch
+sent while no prompt showed; two characters of the address dropped by
+adb's text input, caught in the dump before the Review; the developer
+menu opened twice by the overlapping Tools button.
+
+**Known limits.** One purchase; the build on the emulator only; the
+smart account in the build is not reached (no bundler; the forwarder
+question). Evidence: .local/p33/p33-22a/ (both passes; git-ignored,
+masked), with the CTO's reader cto-verify.mjs.
