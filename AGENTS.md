@@ -782,6 +782,11 @@ Done so far (full entries in docs/phases/phase-33.md):
   when asked by hash ("not known" three times was "rejected"); the
   order stays open until the authorisation's window has closed. Repo
   suites 2,291 across 15. Stand-in nodes only.
+- p33-15a (no code): a reading of the lane guard and of null
+  receipts (.local/p33/p33-15a-reading.md). Every owner path is
+  guarded; the session-key operations are not. FOUND, NOT RUN: "Send
+  again" of a lane-0 operation with the passkey signer goes out on
+  another lane and BOTH CAN BE INCLUDED (repair: p33-15b).
 - p33-21c (3c99d48): A KEYLESS PROBE HANDED TWO PUBLIC NODES A
   TRANSACTION THEY HAD ALREADY INCLUDED: both answered "nonce too low"
   and THE APP'S RULE TOOK IT AS SENT, rightly. One case only; "already

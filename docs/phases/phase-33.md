@@ -1866,3 +1866,95 @@ demonstration's submitter no longer believes "not known" (p33-21b),
 and the rule has met two real nodes' error answers for an included
 transaction (this entry). Open: the null-lookup case above, and the
 null receipt of finding 1.
+
+### p33-15a (2026-12-26): what the lane guard covers, and what a null receipt leads to (items 15 and 21; reading only; no code)
+
+One Opus agent read the source at f66a560 and the records and wrote
+.local/p33/p33-15a-reading.md (git-ignored; file and line for every
+statement, each marked as read in the code, read in a record, or
+inferred). Nothing was run. The CTO read the report's sections 3 to 5
+and its proposals, and read the code cited for the one new finding
+(the pin rule in app/src/wallet/aa.ts, the "Send again" handler in
+PendingTransactions.tsx, the Send screen's use of the rule, and the
+passkey validator's own nonce key in the engine).
+
+**The lane guard.** Its rules are in app/src/wallet/lanes.ts and its
+reads in aa.ts. It reads this phone's pending records and, per record,
+the EntryPoint's lane sequence and the bundler's two lookups. A record
+is "busy" while it waits and is younger than ten minutes, or older and
+still reported by the bundler; everything else counts as free,
+"dropped" and "unchecked-old" included. EVERY OWNER PATH goes through
+the one sending function, which runs the guard last before signing,
+and every screen runs it before the device prompt: Send, the USDC-fee
+route, the passkey path, cold signing, Swap, Lend, Stake, Bridge, the
+wallet handle, a dApp's transactions and batches (the demonstration's
+payment included), the permission install, session set-up and
+revocation, guardians, owner rotation, inheritance, the passkey
+install, multisig, the EIP-7702 upgrade. NOT GUARDED: the operations a
+session key signs ("Test this session", recurring payments, recurring
+swaps), and the guardian recovery submit.
+
+**The session-key paths.** They sign on one lane for each permission,
+so they cannot collide with the owner's operations; two operations of
+the same permission can (a payment is still shown as due while the
+earlier one waits). The bundler then refuses the second, or replaces
+the first when the fees are at least 110 per cent higher. Nothing is
+paid twice (the nonces are equal); the first one's spending count is
+never released. None of these paths runs without the user. Keys held
+by a merchant or a dApp sign outside the wallet, where no guard can
+apply.
+
+**"An old unchecked operation counts as free."** A record older than
+ten minutes whose bundler lookup failed is "unchecked-old" and its
+lane counts as free, like a dropped one; unlike a dropped one it gets
+no "takes its place" line and no dropped-first allocation, even on
+Send. On a bundler that never reports a waiting operation by hash the
+real exposure is the ten-minute rule itself. Both operations can never
+be included (equal nonces).
+
+**Where the "takes its place" line exists.** On Send and on the
+revocation confirm only. Whether every confirm gets it is the question
+already put to the Chairperson; no code is proposed for it.
+
+**NEW, INFERRED FROM THE CODE AND NOT RUN: "SEND AGAIN" CAN PAY TWICE
+THROUGH THE PASSKEY SIGNER.** After ten minutes Activity offers "Send
+again" for a Send operation on lane 0 and forgets its record. The Send
+screen refuses a re-send prepared another way only for a pin on lanes
+1 to 3, and a passkey-signed send runs on the passkey validator's own
+lane. So a lane-0 operation re-sent with the passkey signer is on
+another lane, and if the original was only slow, both can be included.
+It needs an installed passkey signer and an operation waiting longer
+than ten minutes. In the same family: on the ineligible routes and the
+USDC-fee route a pin's nonce is not compared with the nonce read.
+Slice p33-15b repairs this.
+
+**The null receipt** (p33-21c's finding 1). The guard is not affected
+(the lane sequence decides), nor the regular-account pending registry
+(it falls back to the transaction lookup) nor the broadcast rule.
+There is no age after which the wallet stops asking: a record is
+checked when Activity or Sessions is next opened. Wrong decisions for
+an old included transaction: the inheritance takeover scan starts one
+window back from the head instead of at the heirs' install block and
+keeps that start, so earlier takeover approvals are never scanned for;
+the wallet handle offers its setAddress step again, at a fee. Wrong
+statements: a session set-up or revocation stuck at "waiting for the
+receipt"; a revocation by direct transaction "not included yet" for
+ever; a recurring swap's last swap "pending"; a bridge operation "not
+included yet"; a dApp's batch status answered as pending; the pending
+card's "most likely dropped" with "Send again" when the lane read
+fails too. Slice p33-15c takes the inheritance scan, the direct
+revocation and the handle.
+
+**Proposed and not started:** a lane guard on the session-key paths;
+an "unchecked-old" record treated like a dropped one on Send and
+revocations (it adds a line where the dropped-place line already is);
+stale session, recurring-swap and bridge records settled from the
+chain's state. **The Chairperson's, options only:** the ten-minute
+rule (keep, lengthen, or never free a lane until it moves on, which is
+the open notice question); whether the spending count of an operation
+whose place was used is released; whether such records leave the list
+after a time.
+
+**Not established:** anything on a device or a live network; the
+bundler's receipt look-back; whether a record without a stored nonce
+is still on the emulator.
