@@ -264,4 +264,11 @@ export const REPO_SCRIPTS = {
   // stand-in model service on 127.0.0.1; no request goes to Anthropic.
   'demo/agent-purchase/checks/check-agent-measure-hard.mjs': { kind: 'offline', summary: 'counts' },
   // demo:agent-purchase end
+  // Phase 33, slice p33-21c: the probe that hands a real node a transaction
+  // it has already included and records how the app's broadcast rule takes
+  // the answer (scripts/testnet/broadcast-error-probe.mjs), proved here on
+  // stand-in nodes on 127.0.0.1 with a transaction signed by a key made at
+  // run time: the proof of the bytes, the dry run, the allow-list, the send
+  // count and what is reported for each kind of answer. No other network.
+  'scripts/testnet/check-broadcast-error-probe.mjs': { kind: 'offline', summary: 'counts' },
 };
