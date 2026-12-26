@@ -1284,3 +1284,161 @@ d7176d7423a6).
   was below the floor from the start.
 - NOT RUN against the real bundler and not seen on a device at the
   time of this entry (pass p33-1c).
+
+### p33-1c (2026-12-26 UTC): on the emulator, the app as of 8f8418c: the USDC-fee send completes (items 1 and 13; no code)
+
+One Opus agent, the only one driving the emulator; nothing tracked by
+git was changed. Metro was replaced by one from a new scratchpad
+worktree, wt-app40 at 8f8418c (the old one from wt-app39 was stopped
+by its process ids 48800 and 48779), and Expo Go was reloaded: the
+bundle had 2,488 modules where the one at 124dd15 had 2,487, which
+fits the one new module of p33-13c. The agent also fetched a bundle
+from the same Metro and counted the names "zerodev-provider-route" (3
+lines) and "zeroDevPimlicoRouteUrl" (4), printing nothing else and
+deleting the file; that fetch used other query parameters and built
+2,542 modules, so it shows the source this Metro serves, not byte for
+byte what Expo Go loaded. The brief allowed at most two approvals, at
+most one operation sent, and a fee of at most 2 test USDC.
+
+**The trial.** Ethereum Sepolia, Account 1, the smart account, 0.00001
+test ETH to the contact Burn, "Pay the network fee in USDC". Times are
+UTC on 2026-12-26.
+
+THE BASE FEE WAS NOT NEAR ZERO THIS TIME: 71,633,591 wei at 02:24 and
+98,399,012 wei at 02:30:21, just before the Review, on two public
+nodes that agreed; in pass p33-1b it was 1,200 to 5,002 wei. So the
+figures the brief expected (a maximum fee near 0.047 gwei and a
+maximum of 0.05 to 0.07 USDC) did not apply, and the case in which
+the refusals of p33-1b arose, a base fee far below the judging
+bundler's floor, was not the case of this pass.
+
+1. Review (tapped 02:30:24): "NETWORK FEE (PAID IN USDC)", "up to
+   0.396647 USDC"; "Worst case at 0.310334712 gwei max fee for the
+   bundler's padded gas estimate (552414 gas), plus the paymaster's
+   fixed 18990 gas and the 10% charge on unused execution gas,
+   converted at the rate below, plus 25% headroom in case Pimlico's
+   rate moves before the operation is signed. If Pimlico's final terms
+   would cost more than this, nothing is signed."; "1 test ETH =
+   1748.387162 USDC, set by Pimlico's service and signed into the
+   operation; it is not read from an on-chain oracle."; "Approval:
+   0x7777…834C may spend up to 0.396647 USDC"; the grant sentence
+   names the earlier approval of 1.495048 USDC that this one replaces;
+   "Bundler gas estimate passed with Pimlico's paymaster terms."
+2. Approval (Send tapped 02:31:28; the prompt "Approve sending 0.00001
+   test ETH from your smart account" at 02:31:40; the keyguard read as
+   not showing, then one finger touch): "Sent to bundler ✓" at
+   02:32:04 and "Included on-chain — succeeded." at 02:32:17. NO
+   REFUSAL. ONE APPROVAL, ONE OPERATION.
+3. The success view: "Network fee charged: 0.09744 USDC. The approval
+   allowed up to 0.396647 USDC; what was not charged stays approved
+   for Pimlico's paymaster until a later operation through it replaces
+   the approval."
+4. Activity: two rows, "Smart-account operation: approved USDC for
+   0x7777…834C (up to 0.396647 USDC), sent 0.00001 test ETH to Burn"
+   with −0.09744 USDC, and "Same transaction as the row above." with
+   −0.00001 test ETH.
+
+**On the chain.** UserOperation
+0x636b07394a167aaf78fdde588d59574e79fd9f5bb97421e7e4b8ed9d245fd602 in
+transaction
+0x8426f80e83c9322cabf24307074cf28e7483bab04b14cb168a6bc7dd114c1eaa,
+block 12413607 (02:32:12), status 1, from
+0x43370e5bbbaafe64913e93a8126b8f75db10709a to the EntryPoint
+(handleOps), gas used 335,488 at an effective price of 146,017,187
+wei, block base fee 96,881,706. UserOperationEvent: the smart account,
+paymaster 0x7777…834C, nonce 68, success, actualGasCost
+57,958,392,812,832 wei, actualGasUsed 405,072, that is 143,081,706 wei
+per gas (the base fee plus a priority fee of 46,200,000). Test USDC:
+an Approval of 396,647 base units from the smart account to the
+paymaster, and one Transfer of 97,440 from the smart account to
+0xd8baa107006c93a030d1455a2ef43261b384f21c (an address without code,
+not the paymaster contract). The paymaster's own log carries the
+token, 97,440 and 1,748,384,611. In the block before and afterwards:
+test USDC 17,232,246 and 17,134,806 (−97,440); the allowance to the
+paymaster 1,495,048 and 299,207 (396,647 − 97,440); the EntryPoint
+nonce for key 0, 68 and 69; ETH 12,250,537,414,095,517 and
+12,240,537,414,095,517 wei (−10^13 exactly: no fee in ETH).
+
+**What agrees.** The maximum shown, the maximum in the fee sentence,
+the grant sentence, the approval line, the Activity row and the
+Approval on the chain are all 0.396647 USDC. The fee in the success
+view equals the Transfer on the chain. 0.09744 is 24.6 per cent of the
+maximum. The allowance left is what the grant sentence and the success
+view say stays approved.
+
+**What was checked by the CTO.** Read from a public node at block
+12,413,638 with a script of the CTO's own, reading methods only
+(.local/p33/p33-1c/v1c.mjs; its output is chain/cto-v1c.txt beside
+it): the receipt, the handleOps selector, every log of the
+transaction, and the balance, allowance, nonce and ETH in the block
+before and at the latest block; every figure above was found as the
+agent reports it. In the kept screens the CTO found the fee row (14
+files), the hint, the gas-estimate line, "Sent to bundler ✓",
+"Included on-chain — succeeded.", the success view's sentence and both
+Activity rows, and no refusal text. Metro's two processes run from
+wt-app40, which is at 8f8418c. The arithmetic below is the CTO's.
+
+**Findings.**
+
+1. THE SEND WITH THE FEE IN USDC HAS NOW COMPLETED ON A DEVICE, ONCE.
+   The priority fee signed, 46,200,000 wei, is exactly twice the
+   priority floor the probe measured on the provider=PIMLICO route
+   (23,100,000), and the maximum fee is exactly twice 155,167,356. On
+   the configured address's own floor (a priority fee of 2 wei in the
+   probe) the quote would have carried a priority fee of a few wei, as
+   in Review 1 of p33-1b, and the stated-minimum memory of p33-13b was
+   empty after the reload. So the floor came from the route. This is
+   an inference from the figures: the pass did not query the bundler,
+   and Metro's console shows no requests.
+2. NOT SHOWN BY THIS PASS: that p33-13c repairs the case of p33-1b.
+   With a base fee near 0.1 gwei, the fee refusals of p33-1b would
+   probably not have arisen for the maximum fee even without the
+   slice; the priority fee and the preVerificationGas are where the
+   slice mattered here, and no figure for the preVerificationGas sent
+   was captured. The case of a base fee near zero has to be seen
+   again when the network is in that state; the pass cannot choose it.
+3. The priority fee is paid, not only allowed: of the 143,081,706 wei
+   per gas charged, 46,200,000 is priority, twice what the judging
+   bundler asked. The half above its floor is about 0.016 USDC of the
+   0.09744 on this operation. This is the known limit of p33-13c (the
+   headroom of 100 per cent applies to the priority fee), now
+   measured. The bundler's transaction cost it 48,987,014,032,256 wei
+   and the EntryPoint paid it 57,958,392,812,832.
+4. The maximum cannot be recomputed from the screen alone: 0.396647
+   divided by 1.25 and by the rate, at the maximum fee, is 584,825
+   gas, and the two gas figures on screen add to 571,404. The other
+   13,421 is the "10% charge on unused execution gas", for which the
+   screen gives no figure. Nothing on screen contradicts the rest.
+5. The paymaster charged for about 389,507 gas at the operation's
+   price (97,440 at its rate), where the EntryPoint's actualGasUsed is
+   405,072; at the rate shown the EntryPoint's cost would be 0.101333
+   USDC. The difference is in the user's favour. Why (what the
+   paymaster counts, and when) is not established.
+6. The rate in the paymaster's log, 1748.384611 if that word is the
+   rate, differs from the rate on screen, 1748.387162, in the sixth
+   decimal, in the user's favour. Not established which is signed.
+7. The hint still gives the maximum fee in gwei with nine decimals.
+   Send opened with the smart-account switch off; the agent turned it
+   on, as the brief allowed.
+
+**The agent's slips, as it reports them.** It first started Metro with
+`npm exec expo start --clear`, where npm takes the flag for itself;
+it stopped that Metro by its own process ids (28959, 28932) within
+about 35 seconds, before Expo Go loaded from it, and started again
+with `npm exec -- expo start --clear`. The one-minute load was 5.60 at
+the approval (6.58 before the Review; it waited until 4.17).
+
+**Left as it is.** The emulator (qemu 24417, caffeinate 24689) runs
+with its window in front; Metro on 8081 from wt-app40 at 8f8418c
+(process ids 29486 and 29519); Expo Go in front on the real wallet's
+Home, in English, Account 1, Ethereum Sepolia, no WalletConnect
+connection, the Google keyboard. The CTO removed the worktrees
+wt-app39, wt-p33-13c and wt-v33-13c after seeing that no process of
+this project ran from them and that their changes are on main.
+Evidence, git-ignored: .local/p33/p33-1c/ (57 masked screen files, the
+chain readings, the timeline, Metro's console masked, the tools).
+
+**Still open for item 13.** A send at a base fee near zero with
+p33-13c; a second send (this is one observation); whether the
+headroom on the priority fee is kept; the known limits listed under
+p33-13c, which this pass does not change.

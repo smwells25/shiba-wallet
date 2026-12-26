@@ -322,12 +322,11 @@ Carried open from phase 29, none needing outside input unless it says so
 - The fee margin: the signed limits were decoded against the fee shown
   for the recorded case in p33-12 (at or below it); no main network;
   its review before production is listed in docs/MAINNET_READINESS.md.
-- The "Pay the network fee in USDC" Review failed on Ethereum Sepolia
-  while the gas price was near zero; the Review is repaired (p33-13,
-  seen in p33-1a) but THE SEND HAS NEVER COMPLETED there: the repair
-  of p33-13b was seen to price the next quote over the refusal's
-  figure (p33-1b), then the bundler refused the priority fee and then
-  the preVerificationGas (required 96,090, sent 83,268); cause open.
+- "Pay the network fee in USDC" on Ethereum Sepolia: THE SEND HAS
+  COMPLETED ONCE (p33-1c, after the repairs p33-13, p33-13b and
+  p33-13c), at a base fee near 0.1 gwei; not repeated, and not seen
+  with p33-13c at a base fee near zero, where the refusals of p33-1b
+  arose. The routing behind the bundler address is an observation.
 - The Android keyboard fix (app/src/components/ScrollView.tsx) has been
   seen in Expo Go only; a development or release build may not resize the
   window for the keyboard at all. On iOS sixteen forms were not checked.
@@ -372,9 +371,9 @@ p32-7f replaced that Metro with one from wt-app37 at 8b5b14e and left
 the same state otherwise, and so did pass p32-7h. Pass p33-1a
 (2026-12-26 UTC) replaced it with one from wt-app38 at fe14882 (the
 app served has p32-7g, p32-7i and p33-13) and left the same state
-otherwise, and pass p33-1b one from wt-app39 at 124dd15 (process ids
-48779 and 48800; the app served has p33-13b); the older Metro
-worktrees were removed. Not looked
+otherwise, pass p33-1b one from wt-app39 at 124dd15, and pass p33-1c
+one from wt-app40 at 8f8418c (process ids 29486 and 29519; the app
+served has p33-13c); the older Metro worktrees were removed. Not looked
 at since the restart, so as pass p32-4a left it: the development build
 com.anonymous.shibawallet installed beside Expo Go with a THROWAWAY
 wallet (regular account 0xb61E7c3dB2798B4Ab1d4465CCFd24169484d7051, no
@@ -384,7 +383,9 @@ smart account to the dev EOA (1.75 in phase 31, 0.50 in p32-1e, 0.50 in
 p32-1h, 0.25 in p32-1l, 0.25 in p32-5e, 0.25 in p32-7d, 0.50 in
 p32-7f, 0.25 in p32-7h) and the community agent's run of p32-6h paid
 0.25 more (the smart account held 17.482246 after p32-7h), and pass p33-1a paid
-0.25 more to the dev EOA by Scout (17.232246 afterwards), and Account
+0.25 more to the dev EOA by Scout (17.232246 afterwards); pass p33-1c
+paid a network fee of 0.09744 test USDC from it (17.134806
+afterwards, its EntryPoint nonce for key 0 is 69), and Account
 1's regular account 0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F paid
 0.25 there in p32-3c and 0.25 in p32-5e (it held 58.352201 afterwards
 and has no code). The
@@ -756,7 +757,8 @@ Done so far (full entries in docs/phases/phase-33.md):
   ADDRESS, THE QUOTE'S FEE FLOOR AND GAS ESTIMATES ARE ASKED OF THE
   SAME ADDRESS WITH provider=PIMLICO (derived in one place, kept as a
   transport only); stubs, submission and lookups stay put; every other
-  address and operation as before. App 14,056 across 74. Offline only.
+  address and operation as before. App 14,056 across 74. Seen on the
+  emulator in p33-1c.
 - p33-21a (162ce9d): THE EIP-7702 SET-CODE AND GUARDIAN approveWithSig
   TRANSACTIONS FOLLOW THE BROADCAST RULES OF p31-10 (unknown outcome,
   "not sent" only without evidence, no second hand-over), without a
@@ -767,6 +769,11 @@ Done so far (full entries in docs/phases/phase-33.md):
   brought up to date with phase 32; no status or rating changed. The
   leadership page is still not updated; the findings register of the
   threat model stops at phase 27.
+- p33-1c (no code): ON THE EMULATOR, the app as of 8f8418c: THE
+  USDC-FEE SEND WENT THROUGH AT THE FIRST APPROVAL (0x8426f80e…1eaa,
+  block 12413607): "up to 0.396647 USDC" shown and approved, 0.09744
+  charged, no ETH fee. The base fee was near 0.1 gwei, not near zero
+  as in p33-1b. One send; the priority fee paid was twice the floor.
 
 The limits of phase 31 hold until a new plan says otherwise: test
 networks only; no hosted component; third-party code only at a pinned
