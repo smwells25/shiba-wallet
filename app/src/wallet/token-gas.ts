@@ -47,6 +47,8 @@ import {
   addressOnlyOwner,
   assertAaTokenChain,
   bundlerFeeFloor,
+  erc7677QuoteEstimateBundler,
+  erc7677QuoteFeeFloor,
   effectiveAaAccountType,
   fetchTokenBalanceVia,
   isAaConfigured,
@@ -1222,7 +1224,14 @@ async function erc7677Facts(
   // own. Only the quotes of this source read the figure: the Review, which is
   // approved before anything is signed, and the Max that precedes it (which
   // signs nothing, and so leaves room for the fee the Review will show).
-  const advertised = await bundlerFeeFloor(bundle.bundler);
+  //
+  // Slice p33-13c (pass p33-1b): the advertised floor is asked of the
+  // bundle's quote-side route when it has one (aa.ts erc7677QuoteFeeFloor:
+  // the ZeroDev project RPC with Pimlico's bundler selected, which advertised
+  // 23,100,000 / 23,734,399 wei where the plain address advertised 2 / 577,118
+  // on 2026-12-26), falling back to the plain address's floor when the route
+  // gives none. The stated minimum still applies on top of it.
+  const advertised = await erc7677QuoteFeeFloor(bundle);
   const stated = statedFeeMinimumFor(statedFeeMinimumScope(bundle, source.paymaster));
   const fees = quoteFeesOverFloor(suggestedFees, floorWithStatedMinimum(advertised, stated));
   return {
@@ -1320,7 +1329,12 @@ async function erc7677Price(
     // Checked: an impossible (zero) estimate — paymasterVerificationGasLimit
     // 0x0 was among ZeroDev's Arbitrum Sepolia answers on 2026-10-09 — is
     // asked for again and then refused, never shown on the confirm screen.
-    estimated = await new BundlerClient(bundle.bundler, ENTRYPOINT_V07).estimateUserOperationGasChecked(
+    // Slice p33-13c: asked of the bundle's quote-side route when it has one
+    // (aa.ts erc7677QuoteEstimateBundler: the bundler that judged the
+    // submissions of pass p33-1b estimated preVerificationGas 107,845 where
+    // the plain address estimated 79,303); the stub above stays on the plain
+    // address. A failure there is reported below as any estimate failure is.
+    estimated = await new BundlerClient(erc7677QuoteEstimateBundler(bundle), ENTRYPOINT_V07).estimateUserOperationGasChecked(
       op,
       bundle.estimateRetries ?? aaEstimateRetriesFor(bundle.chainId),
     );

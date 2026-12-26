@@ -1097,6 +1097,18 @@ console.log('check-token-gas: the ERC-7677 source (Pimlico’s ERC-20 paymaster 
       if (method === 'rundler_maxPriorityFeePerGas') throw new Error('RPC error -32601: method not found');
       if (method === 'pimlico_getUserOperationGasPrice') {
         // `advertised` (slice p33-13b): the floor this address states, in wei per gas, for all tiers (1 wei by default).
+        // Slice p33-13c: it may also be { priority, max, slowPriority, slowMax }, one figure per tier and field.
+        // `floorError` and `floorAnswer` (slice p33-13c): a floor question that fails, or is answered with something unusable.
+        if (terms.floorError !== undefined) throw new Error(terms.floorError);
+        if (terms.floorAnswer !== undefined) return terms.floorAnswer;
+        if (typeof terms.advertised === 'object' && terms.advertised !== null) {
+          const h = (v) => '0x' + v.toString(16);
+          const f = terms.advertised;
+          return {
+            slow: { maxFeePerGas: h(f.slowMax ?? f.max), maxPriorityFeePerGas: h(f.slowPriority ?? f.priority) },
+            standard: { maxFeePerGas: h(f.max), maxPriorityFeePerGas: h(f.priority) },
+          };
+        }
         const a = '0x' + (terms.advertised ?? 1n).toString(16);
         return { slow: { maxFeePerGas: a, maxPriorityFeePerGas: a }, standard: { maxFeePerGas: a, maxPriorityFeePerGas: a } };
       }
@@ -1110,6 +1122,8 @@ console.log('check-token-gas: the ERC-7677 source (Pimlico’s ERC-20 paymaster 
       if (method === 'eth_estimateUserOperationGas') {
         const op = params[0];
         t.estimated.push(op);
+        // `estimateError` (slice p33-13c): an estimate that fails, as a revert or a refusal would.
+        if (terms.estimateError !== undefined) throw new Error(terms.estimateError);
         const exec = decodeKernelExecute(op.callData);
         const first = exec.calls[0];
         const approveIface = new ethers.Interface(['function approve(address,uint256)', 'function transfer(address,uint256)']);
@@ -1144,9 +1158,18 @@ console.log('check-token-gas: the ERC-7677 source (Pimlico’s ERC-20 paymaster 
             throw new Error(text);
           }
         }
+        // `minimumPreVerificationGas` (slice p33-13c): the preVerificationGas the bundler that answers the submission
+        // requires, refused in the words of pass p33-1b (Alto's validatePvg).
+        if (terms.minimumPreVerificationGas !== undefined && BigInt(op.preVerificationGas) < terms.minimumPreVerificationGas) {
+          const text = `RPC error -32500: preVerificationGas is not enough, required: ${terms.minimumPreVerificationGas}, got: ${BigInt(op.preVerificationGas)} (eth_sendUserOperation)`;
+          t.refusals.push(text);
+          throw new Error(text);
+        }
         t.sent.push(op);
         return USEROP_HASH;
       }
+      // Slice p33-13c: a receipt lookup (null until `receipt` is set).
+      if (method === 'eth_getUserOperationReceipt') return terms.receipt ?? null;
       throw new Error(`pim bundler: unexpected method ${method}`);
     };
     t.calls = calls;
@@ -1821,6 +1844,444 @@ console.log('check-token-gas: the ERC-7677 source (Pimlico’s ERC-20 paymaster 
     check('M-p33-13b-8 caught: without the comparison with the refused fee, a figure the operation already met is taken',
       noCoherence.rememberStatedFeeMinimum({ ...s0, bundlerKey: 'coh' }, 'maxFeePerGas must be at least 54', sent0).length === 1 &&
         sfm.rememberStatedFeeMinimum({ ...s0, bundlerKey: 'coh' }, 'maxFeePerGas must be at least 54', sent0).length === 0);
+    sfm.forgetStatedFeeMinimums();
+  }
+  {
+    // Slice p33-13c (pass p33-1b, and the read-only probe scripts/testnet/token-gas-pvg-probe.mjs on Ethereum Sepolia on
+    // 2026-12-26). ZeroDev's project RPC as the app used it advertised a fee floor of 2 / 577,118 wei per gas (priority /
+    // max) and estimated preVerificationGas 79,303; the same address with ?provider=PIMLICO advertised 23,100,000 /
+    // 23,734,399 and estimated 107,845. The submissions through the plain address were refused in the words of Pimlico's
+    // bundler: the max fee, then the priority fee, then "preVerificationGas is not enough, required: 96090, got: 83268".
+    // Here two stand-in bundlers sit behind one ZeroDev-shaped address, reached through the engine's own httpTransport
+    // over a fake fetch: `plain` answers the address as configured (the low floor and the low estimate) and judges the
+    // submission by the other's figures, as the real refusals did; `route` answers ?provider=PIMLICO.
+    console.log('check-token-gas: slice p33-13c, the quote-side route of the USDC fee on a ZeroDev address');
+    const sfm = await import('../src/wallet/stated-fee-minimum.ts');
+    const pending = await import('../src/wallet/pending-transactions.ts');
+    sfm.forgetStatedFeeMinimums();
+    const lowFees = { baseFeeHex: '0x1b', priorityFeeHex: '0x1' };
+    const NO_WAIT = { attempts: 3, delayMs: 0 };
+    const hx = (n) => '0x' + BigInt(n).toString(16);
+    // A stand-in project id: the key every request to the address carries.
+    const KEY = 'p33x13cStandInProjectKey7f3a9c';
+    const ZD = `https://rpc.zerodev.app/api/v3/${KEY}/chain/11155111`;
+    const ROUTE = `${ZD}?provider=PIMLICO`;
+    const OTHER = `https://bundler.example/p33-13c/${KEY}`;
+    const NAMED = `${ZD}?provider=ALCHEMY`;
+    const PLAIN_ESTIMATE = { callGasLimit: hx(45_619), verificationGasLimit: hx(211_649), preVerificationGas: hx(79_303), paymasterVerificationGasLimit: hx(49_783), paymasterPostOpGasLimit: hx(82_788) };
+    const ROUTE_ESTIMATE = { callGasLimit: hx(50_180), verificationGasLimit: hx(219_789), preVerificationGas: hx(107_845), paymasterVerificationGasLimit: hx(57_442), paymasterPostOpGasLimit: hx(47_693) };
+    const PLAIN_FLOOR = { priority: 2n, max: 577_118n };
+    const ROUTE_FLOOR = { priority: 23_100_000n, max: 23_734_399n, slowPriority: 22_000_000n, slowMax: 22_604_190n };
+    const JUDGED = { minimum: { maxFeePerGas: 22_003_142n, maxPriorityFeePerGas: 22_000_000n }, minimumPreVerificationGas: 96_090n };
+    const RECEIPT = { userOpHash: USEROP_HASH, success: true, actualGasCost: '0x1', actualGasUsed: '0x1', logs: [], receipt: { transactionHash: '0x' + 'cd'.repeat(32), blockNumber: '0x1', logs: [] } };
+    // Everything the checks can see is kept here and searched for the address and its key at the end.
+    const seen = [];
+    const keep = (x) => seen.push(x);
+    /** The two stand-ins, the engine's httpTransport over a fake fetch, and the URLs transportFor was asked for. */
+    const stands = ({ plainOpts = {}, routeOpts = {}, http = {} } = {}) => {
+      const node = pimNode(lowFees);
+      const plain = pimBundler(node, { advertised: PLAIN_FLOOR, estimate: PLAIN_ESTIMATE, receipt: RECEIPT, ...JUDGED, ...plainOpts });
+      const route = pimBundler(node, { advertised: ROUTE_FLOOR, estimate: ROUTE_ESTIMATE, ...routeOpts });
+      const asked = [];
+      const fetchFn = async (url, init) => {
+        const { id, method, params } = JSON.parse(init.body);
+        const target = url === ROUTE ? route : [ZD, OTHER, NAMED].includes(url) ? plain : null;
+        if (target === null) return { ok: false, status: 404, json: async () => ({}) };
+        const status = http[url === ROUTE ? 'route' : 'plain']?.(method);
+        if (status) return { ok: false, status, json: async () => ({}) };
+        try {
+          const result = await target(method, params);
+          return { ok: true, status: 200, json: async () => ({ jsonrpc: '2.0', id, result }) };
+        } catch (e) {
+          const m = /^RPC error (-?\d+): ([\s\S]*?)(?: \(([A-Za-z_]+)\))?$/.exec(e.message);
+          return { ok: true, status: 200, json: async () => ({ jsonrpc: '2.0', id, error: m ? { code: Number(m[1]), message: m[2] } : { code: -32000, message: e.message } }) };
+        }
+      };
+      const mk = (bundlerUrl = ZD) => createAaClient({
+        nodeUrl: NODE_URL, bundlerUrl, factory: KERNEL_V3_3.factory, chainId: SEP_CHAIN, accountIndex: 0, accountType: 'kernel-v3.3', estimateRetries: NO_WAIT,
+        transportFor: (u) => {
+          asked.push(u);
+          return u === NODE_URL ? node : engine.httpTransport(u, fetchFn);
+        },
+      });
+      return { node, plain, route, asked, mk };
+    };
+    const methodsOf = (t) => t.calls.map((c) => c.method);
+    const count = (t, m) => methodsOf(t).filter((x) => x === m).length;
+    const sortedMethods = (t) => [...methodsOf(t)].sort().join(',');
+    const review = (bundle) => tg.prepareAaTokenGasSend(bundle, OWNER_0, RECIPIENT, 0n, { acceptsErc7677: true });
+    const pvgOf = (op) => BigInt(op.preVerificationGas);
+    // What the checks can see while operations are recorded and announced: a pending registry, both announcements and the console.
+    const pendingStore = (() => {
+      const map = new Map();
+      return { map, getItem: async (k) => map.get(k) ?? null, setItem: async (k, v) => void map.set(k, v), removeItem: async (k) => void map.delete(k) };
+    })();
+    const stopRecorder = aa.addAaBroadcastRecorder(pending.pendingUserOpBroadcastRecorder(pendingStore));
+    const stopSent = aa.addAaSentListener((e) => keep({ sent: e }));
+    const stopOps = aa.addAaOperationSentListener((e) => keep({ op: e }));
+    const consoleKept = [];
+    const realConsole = { log: console.log, warn: console.warn, error: console.error, info: console.info, debug: console.debug };
+    const captureConsole = () => {
+      for (const k of Object.keys(realConsole)) console[k] = (...args) => consoleKept.push(args.map(String).join(' '));
+    };
+    const releaseConsole = () => Object.assign(console, realConsole);
+    // The value, or the error it threw (rejection above returns only the error).
+    const attempt = async (fn) => {
+      try {
+        return await fn();
+      } catch (e) {
+        return e instanceof Error ? e : new Error(String(e));
+      }
+    };
+    const describe = (e, q) => {
+      if (!e) return;
+      keep(e.message);
+      keep(e.stack);
+      keep(describeAaError(e, { accountType: 'kernel-v3.3', deployed: false }));
+      keep(tg.describeTokenGasError(e, q?.tokenGas));
+    };
+
+    // The fault repaired: the first Review, the check before the prompt and the send, on one bundle.
+    captureConsole();
+    const A = stands();
+    const aBundle = A.mk();
+    const aQuote = await attempt(() => review(aBundle));
+    const q1 = aQuote instanceof Error ? null : aQuote;
+    const routeAfterQuote = sortedMethods(A.route);
+    const plainAfterQuote = sortedMethods(A.plain);
+    const aCheck = q1 ? await rejection(() => checkAaQuoteBeforeApproval(aBundle.bundler, q1)) : new Error('no quote');
+    const aSend = q1 ? await rejection(() => sendAa(aBundle, owner, q1)) : new Error('no quote');
+    const aReceipt = aSend === null ? await rejection(() => aa.waitForAaReceipt(aBundle, USEROP_HASH, { timeoutMs: 1_000, pollMs: 1 })) : null;
+    releaseConsole();
+    // Only this scenario is recorded in the pending registry: a recorded operation keeps its lane busy for the rest.
+    stopRecorder();
+    [aQuote, aCheck, aSend, aReceipt].forEach((e) => describe(e instanceof Error ? e : null, q1));
+    keep(q1);
+    check('p33-13c: the first Review is priced over the provider route\'s floor (2 × 23,100,000 priority, 2 × 23,734,399 max), not over the plain address\'s 2 / 577,118',
+      q1 !== null && q1.maxPriorityFeePerGas === aa.withFeeFloorHeadroom(23_100_000n) && q1.maxFeePerGas === aa.withFeeFloorHeadroom(23_734_399n) &&
+        q1.maxPriorityFeePerGas === 46_200_000n && q1.maxFeePerGas === 47_468_798n,
+      q1 ? `${q1.maxFeePerGas} / ${q1.maxPriorityFeePerGas}` : aQuote?.message);
+    check('p33-13c: the Review\'s gas is the provider route\'s estimate padded as before (preVerificationGas 107,845 × 105 % = 113,237, not 83,268)',
+      q1 !== null && q1.preVerificationGas === 113_237n && q1.callGasLimit === 65_234n && q1.verificationGasLimit === 241_767n,
+      q1 ? `${q1.preVerificationGas} ${q1.callGasLimit} ${q1.verificationGasLimit}` : '');
+    check('p33-13c: the check before the device prompt passes (the plain address\'s floor check and the route\'s estimate)', aCheck === null, aCheck?.message);
+    check('p33-13c: THE FIRST APPROVAL GOES THROUGH: one operation sent, no refusal', aSend === null && A.plain.sent.length === 1 && A.plain.refusals.length === 0,
+      aSend?.message ?? A.plain.refusals.join(' | '));
+    const aOp = A.plain.sent[0];
+    check('p33-13c: the operation signed carries the provider route\'s estimate (preVerificationGas 113,237, callGasLimit 65,234, verificationGasLimit 241,767, paymasterVerificationGasLimit 63,186) and the stub\'s postOp limit',
+      aOp !== undefined && pvgOf(aOp) === 113_237n && BigInt(aOp.callGasLimit) === 65_234n && BigInt(aOp.verificationGasLimit) === 241_767n &&
+        BigInt(aOp.paymasterVerificationGasLimit) === 63_186n && BigInt(aOp.paymasterPostOpGasLimit) === POST_OP_LIMIT,
+      aOp ? `${pvgOf(aOp)} ${BigInt(aOp.callGasLimit)} ${BigInt(aOp.verificationGasLimit)} ${BigInt(aOp.paymasterVerificationGasLimit)}` : '');
+    const aExec = aOp ? decodeKernelExecute(aOp.callData) : null;
+    const aBound = aOp ? expectedBound({
+      call: BigInt(aOp.callGasLimit), verification: BigInt(aOp.verificationGasLimit), pvg: pvgOf(aOp),
+      pmVerification: BigInt(aOp.paymasterVerificationGasLimit), postOpLimit: BigInt(aOp.paymasterPostOpGasLimit), maxFee: BigInt(aOp.maxFeePerGas),
+    }) : null;
+    check('p33-13c: what was signed carries exactly the reviewed fees, approves exactly the maximum shown, and its bound is within it (a real charge, not the one-unit floor)',
+      aOp !== undefined && BigInt(aOp.maxFeePerGas) === q1.maxFeePerGas && BigInt(aOp.maxPriorityFeePerGas) === q1.maxPriorityFeePerGas &&
+        ethers.hexlify(aExec.calls[0].data) === approveIface.encodeFunctionData('approve', [PIM, q1.tokenGas.maxTokenCharge]) &&
+        aBound <= q1.tokenGas.maxTokenCharge && q1.tokenGas.maxTokenCharge > 1_000n,
+      `${aBound} ≤ ${q1?.tokenGas.maxTokenCharge}`);
+    check('p33-13c: the Review asked the floor and the estimate of the route, and only the stub of the plain address',
+      routeAfterQuote === 'eth_estimateUserOperationGas,pimlico_getUserOperationGasPrice,rundler_maxPriorityFeePerGas' && plainAfterQuote === 'pm_getPaymasterStubData',
+      `route: ${routeAfterQuote}; plain: ${plainAfterQuote}`);
+    check('p33-13c: COUNTED, the provider route received exactly the floor (once) and the three estimates (quote, before the prompt, at send time), nothing else',
+      sortedMethods(A.route) === 'eth_estimateUserOperationGas,eth_estimateUserOperationGas,eth_estimateUserOperationGas,pimlico_getUserOperationGasPrice,rundler_maxPriorityFeePerGas',
+      sortedMethods(A.route));
+    check('p33-13c: COUNTED, the plain address received the three stubs, the final data, the submission and the receipt lookup, its own floor checks, and no estimate',
+      count(A.plain, 'eth_estimateUserOperationGas') === 0 && count(A.plain, 'pm_getPaymasterStubData') === 3 && count(A.plain, 'pm_getPaymasterData') === 1 &&
+        count(A.plain, 'eth_sendUserOperation') === 1 && count(A.plain, 'eth_getUserOperationReceipt') >= 1 && count(A.plain, 'pimlico_getUserOperationGasPrice') === 2 &&
+        aReceipt === null,
+      sortedMethods(A.plain));
+    check('p33-13c: the route\'s transport was made once, on its first request, and the plain address\'s as before',
+      A.asked.filter((u) => u === ROUTE).length === 1 && A.asked.filter((u) => u === ZD).length === 1 && A.asked.every((u) => [NODE_URL, ZD, ROUTE].includes(u)),
+      A.asked.map((u) => u.replace(KEY, '<key>')).join(' '));
+    check('p33-13c: the stated-fee-minimum key is still the hash of the configured address, and the bundle keeps the route as a transport only',
+      aBundle.bundlerKey === sfm.bundlerKeyFor(ZD) && aBundle.bundlerKey !== sfm.bundlerKeyFor(ROUTE) && typeof aBundle.erc7677QuoteBundler === 'function');
+    // The routed client itself, asked for something that is neither an estimate nor the submission. The app does
+    // not make lookups through this client today (they go through the bundle), so the scenario above cannot tell
+    // "only the estimate goes to the route" from "everything but the submission goes to the route"; this does.
+    const routeBeforeLookup = sortedMethods(A.route);
+    const plainReceiptsBeforeLookup = count(A.plain, 'eth_getUserOperationReceipt');
+    const routedClient = q1 ? aa.erc7677TokenGasClient(aBundle, q1.sender, q1) : null;
+    const clientLookup = routedClient
+      ? await rejection(() => routedClient.waitForReceipt(USEROP_HASH, { timeoutMs: 1_000, pollMs: 1 }))
+      : new Error('no client');
+    describe(clientLookup, q1);
+    check('p33-13c: a lookup made through the routed client itself goes to the plain address, and the route is asked nothing for it',
+      clientLookup === null && sortedMethods(A.route) === routeBeforeLookup && count(A.plain, 'eth_getUserOperationReceipt') === plainReceiptsBeforeLookup + 1,
+      clientLookup?.message ?? `route: ${sortedMethods(A.route)}; plain receipts: ${count(A.plain, 'eth_getUserOperationReceipt')} after ${plainReceiptsBeforeLookup}`);
+
+    // The same bundle without its route, as every bundle was before this slice: the three refusals of pass p33-1b.
+    sfm.forgetStatedFeeMinimums();
+    captureConsole();
+    const R = stands();
+    const rBundle = { ...R.mk(), erc7677QuoteBundler: undefined };
+    const r = [];
+    for (let i = 0; i < 3; i += 1) {
+      const rq = await attempt(() => review(rBundle));
+      const quote = rq instanceof Error ? null : rq;
+      const err = quote ? await rejection(() => sendAa(rBundle, owner, quote)) : rq;
+      r.push({ quote, err });
+      describe(err, quote);
+    }
+    releaseConsole();
+    check('p33-13c: without the route the scenario reproduces pass p33-1b: the max fee refused at 1,154,236, the priority fee refused at 4, then "preVerificationGas is not enough, required: 96090, got: 83268"; nothing sent',
+      r.every((x) => x.quote !== null) && R.plain.sent.length === 0 && R.route.calls.length === 0 &&
+        r[0].err?.message === 'RPC error -32602: maxFeePerGas must be at least 22003142 (current maxFeePerGas: 1154236) - use pimlico_getUserOperationGasPrice to get the current gas price (eth_sendUserOperation)' &&
+        r[1].err?.message === 'RPC error -32602: maxPriorityFeePerGas must be at least 22000000 (current maxPriorityFeePerGas: 4) - use pimlico_getUserOperationGasPrice to get the current gas price (eth_sendUserOperation)' &&
+        r[2].err?.message === 'RPC error -32500: preVerificationGas is not enough, required: 96090, got: 83268 (eth_sendUserOperation)' &&
+        r[1].quote.maxFeePerGas === 44_006_284n && r[2].quote.preVerificationGas === 83_268n,
+      r.map((x) => x.err?.message ?? x.quote?.maxFeePerGas).join(' | '));
+    sfm.forgetStatedFeeMinimums();
+
+    // An address that is not ZeroDev's, and a ZeroDev address that already names a provider: exactly as before.
+    for (const [label, url] of [['an address that is not a ZeroDev project RPC', OTHER], ['a ZeroDev address that already names a provider', NAMED]]) {
+      captureConsole();
+      const S = stands();
+      const b = S.mk(url);
+      const sq = await attempt(() => review(b));
+      const quote = sq instanceof Error ? null : sq;
+      const err = quote ? await rejection(() => sendAa(b, owner, quote)) : sq;
+      releaseConsole();
+      describe(err, quote);
+      check(`p33-13c: ${label}: no route, nothing asked of the provider route, the quote and the refusal of before (1,154,236 / 4, refused)`,
+        b.erc7677QuoteBundler === undefined && S.route.calls.length === 0 && S.asked.every((u) => u === NODE_URL || u === url) &&
+          quote !== null && quote.maxFeePerGas === 1_154_236n && quote.maxPriorityFeePerGas === 4n && quote.preVerificationGas === 83_268n &&
+          count(S.plain, 'eth_estimateUserOperationGas') === 2 && /^RPC error -32602: maxFeePerGas must be at least 22003142/.test(err?.message ?? ''),
+        `${quote?.maxFeePerGas} / ${quote?.maxPriorityFeePerGas}; ${err?.message}`);
+      sfm.forgetStatedFeeMinimums();
+    }
+
+    // The learning of p33-13b still applies on top: the higher of the route's floor and a remembered figure.
+    {
+      const S = stands();
+      const scope = aa.statedFeeMinimumScope(S.mk(), PIM);
+      sfm.rememberStatedFeeMinimum(scope, 'maxFeePerGas must be at least 60000000', { maxFeePerGas: 1n, maxPriorityFeePerGas: 1n });
+      sfm.rememberStatedFeeMinimum(scope, 'maxPriorityFeePerGas must be at least 30000000', { maxFeePerGas: 1n, maxPriorityFeePerGas: 1n });
+      const above = await review(S.mk());
+      sfm.forgetStatedFeeMinimums();
+      sfm.rememberStatedFeeMinimum(scope, 'maxFeePerGas must be at least 20000000', { maxFeePerGas: 1n, maxPriorityFeePerGas: 1n });
+      const below = await review(S.mk());
+      sfm.forgetStatedFeeMinimums();
+      check('p33-13c: a remembered minimum above the route\'s floor raises the quote over it (2 × 60,000,000 max, 2 × 30,000,000 priority); one below it changes nothing',
+        above.maxFeePerGas === 120_000_000n && above.maxPriorityFeePerGas === 60_000_000n && below.maxFeePerGas === 47_468_798n && below.maxPriorityFeePerGas === 46_200_000n,
+        `${above.maxFeePerGas}/${above.maxPriorityFeePerGas}; ${below.maxFeePerGas}/${below.maxPriorityFeePerGas}`);
+      // A refusal of the submission is still learnt with the route in place, and the next Review is priced over it.
+      captureConsole();
+      const L = stands({ plainOpts: { minimum: { maxFeePerGas: 100_000_000n } } });
+      const l1 = await review(L.mk());
+      const lErr = await rejection(() => sendAa(L.mk(), owner, l1));
+      const l2 = await review(L.mk());
+      const lSent = await rejection(() => sendAa(L.mk(), owner, l2));
+      releaseConsole();
+      describe(lErr, l1);
+      check('p33-13c: with the route, a refusal stating a higher minimum is still learnt: the next Review is priced over it (2 × 100,000,000) and sent',
+        /maxFeePerGas must be at least 100000000/.test(lErr?.message ?? '') && l2.maxFeePerGas === 200_000_000n && lSent === null && L.plain.sent.length === 1,
+        `${lErr?.message}; ${l2.maxFeePerGas}; ${lSent?.message}`);
+      sfm.forgetStatedFeeMinimums();
+    }
+
+    // The route does not answer the floor question: the plain address's floor, as before; the estimates stay on the route.
+    for (const [label, routeOpts, http] of [
+      ['an RPC error', { floorError: 'RPC error -32601: method not found' }, {}],
+      ['no usable answer', { floorAnswer: { standard: { maxFeePerGas: 'soon' } } }, {}],
+      ['HTTP 503', {}, { route: (m) => (m === 'pimlico_getUserOperationGasPrice' ? 503 : 0) }],
+    ]) {
+      captureConsole();
+      const S = stands({ routeOpts, http });
+      const fq = await attempt(() => review(S.mk()));
+      releaseConsole();
+      describe(fq instanceof Error ? fq : null);
+      const quote = fq instanceof Error ? null : fq;
+      check(`p33-13c: the route's floor question fails (${label}): the quote is priced over the plain address's floor as before, and its estimate still comes from the route`,
+        quote !== null && quote.maxFeePerGas === 1_154_236n && quote.maxPriorityFeePerGas === 4n && quote.preVerificationGas === 113_237n &&
+          count(S.route, 'eth_estimateUserOperationGas') === 1 && count(S.plain, 'eth_estimateUserOperationGas') === 0 && count(S.plain, 'pimlico_getUserOperationGasPrice') === 1,
+        quote ? `${quote.maxFeePerGas} / ${quote.maxPriorityFeePerGas} / ${quote.preVerificationGas}` : fq?.message);
+    }
+
+    // A failed estimate on the route is reported as estimate failures are, and never asked again of the plain address.
+    {
+      const REVERT = 'RPC error -32500: AA23 reverted: p33-13c stand-in revert';
+      captureConsole();
+      const S1 = stands({ routeOpts: { estimateError: REVERT } });
+      const e1 = await rejection(() => review(S1.mk()));
+      const S2 = stands({ http: { route: (m) => (m === 'eth_estimateUserOperationGas' ? 503 : 0) } });
+      const e2 = await rejection(() => review(S2.mk()));
+      const S3 = stands();
+      const b3 = S3.mk();
+      const q3 = await review(b3);
+      S3.route.terms.estimateError = REVERT;
+      const e3 = await rejection(() => checkAaQuoteBeforeApproval(b3.bundler, q3));
+      const S4 = stands();
+      const b4 = S4.mk();
+      const q4 = await review(b4);
+      await checkAaQuoteBeforeApproval(b4.bundler, q4);
+      S4.route.terms.estimateError = REVERT;
+      const e4 = await rejection(() => sendAa(b4, owner, q4));
+      releaseConsole();
+      [[e1, null], [e2, null], [e3, q3], [e4, q4]].forEach(([e, q]) => describe(e, q));
+      check('p33-13c: a revert in the route\'s estimate of the Review: the paymaster-refusal error with the bundler\'s text, as before; the plain address is not asked for an estimate',
+        e1 instanceof tg.TokenGasPaymasterRefusalError && e1.message === 'RPC error -32500: AA23 reverted: p33-13c stand-in revert (eth_estimateUserOperationGas)' &&
+          count(S1.plain, 'eth_estimateUserOperationGas') === 0 && count(S1.route, 'eth_estimateUserOperationGas') === 1,
+        e1?.message);
+      check('p33-13c: the route answering the estimate with HTTP 503: refused with the transport\'s words, the plain address not asked for an estimate',
+        e2 instanceof tg.TokenGasPaymasterRefusalError && e2.message === 'RPC HTTP error 503 for eth_estimateUserOperationGas' && count(S2.plain, 'eth_estimateUserOperationGas') === 0,
+        e2?.message);
+      check('p33-13c: a revert in the route\'s estimate before the device prompt: refused there, nothing sent, the plain address not asked for an estimate',
+        e3 !== null && /AA23 reverted: p33-13c stand-in revert/.test(e3.message) && S3.plain.sent.length === 0 && count(S3.plain, 'eth_estimateUserOperationGas') === 0,
+        e3?.message);
+      check('p33-13c: a revert in the route\'s estimate at send time: refused before signing, no final data asked, nothing sent, the plain address not asked for an estimate',
+        e4 !== null && /AA23 reverted: p33-13c stand-in revert/.test(e4.message) && S4.plain.sent.length === 0 && count(S4.plain, 'pm_getPaymasterData') === 0 &&
+          count(S4.plain, 'eth_estimateUserOperationGas') === 0 && count(S4.route, 'eth_estimateUserOperationGas') === 3,
+        e4?.message);
+    }
+
+    // Circle's USDC fee through a ZeroDev-shaped address (Base Sepolia) sends nothing to the provider route.
+    {
+      const CZD = `https://rpc.zerodev.app/api/v3/${KEY}/chain/84532`;
+      const cNode = tgNode({ usdc: 2_000_000n });
+      const cBundler = tgBundler(cNode);
+      const cAsked = [];
+      const cBundle = createAaClient({
+        nodeUrl: NODE_URL, bundlerUrl: CZD, factory: KERNEL_V3_3.factory, chainId: CHAIN_ID, accountIndex: 0, accountType: 'kernel-v3.3',
+        transportFor: (u) => {
+          cAsked.push(u);
+          if (u === NODE_URL) return cNode;
+          if (u === CZD) return cBundler;
+          return async (method) => {
+            cAsked.push(`request ${method}`);
+            throw new Error('not the plain address');
+          };
+        },
+      });
+      captureConsole();
+      const cq = await attempt(() => prepareAaTokenGasSend(cBundle, OWNER_0, RECIPIENT, 1n));
+      const cQuote = cq instanceof Error ? null : cq;
+      const cc = cQuote ? await rejection(() => checkAaQuoteBeforeApproval(cBundle.bundler, cQuote)) : cq;
+      const cs = cQuote ? await rejection(() => sendAa(cBundle, owner, cQuote)) : cq;
+      releaseConsole();
+      [cq, cc, cs].forEach((e) => describe(e instanceof Error ? e : null, cQuote));
+      check('p33-13c: Circle\'s USDC fee through a ZeroDev address: quoted, checked and sent, and the provider route was never made or asked',
+        cQuote !== null && cc === null && cs === null && cBundler.sent.length === 1 && typeof cBundle.erc7677QuoteBundler === 'function' &&
+          cAsked.every((u) => u === NODE_URL || u === CZD),
+        `${cq?.message ?? ''} ${cc?.message ?? ''} ${cs?.message ?? ''} asked: ${cAsked.map((u) => u.replace(KEY, '<key>')).join(' ')}`);
+    }
+
+    // Only the ERC-7677 route reads the provider route (session keys, passkeys, guardians, cold signing and every other
+    // path go through other functions): the names that reach it appear nowhere else in the app's source.
+    {
+      const { readdirSync, statSync } = await import('node:fs');
+      const srcRoot = join(TG_APP_ROOT, 'src');
+      const files = [];
+      const walk = (dir) => {
+        for (const name of readdirSync(dir)) {
+          const full = join(dir, name);
+          if (statSync(full).isDirectory()) walk(full);
+          else if (/\.(ts|tsx)$/.test(name)) files.push(full);
+        }
+      };
+      walk(srcRoot);
+      const NAMES = /\b(erc7677QuoteBundler|erc7677QuoteEstimateBundler|erc7677QuoteFeeFloor|erc7677EstimateTransport|zeroDevPimlicoRouteUrl)\b|zerodev-provider-route/;
+      const users = files.filter((f) => NAMES.test(readFileSync(f, 'utf8'))).map((f) => f.slice(srcRoot.length + 1)).sort();
+      const tgText = readFileSync(join(srcRoot, 'wallet/token-gas.ts'), 'utf8');
+      const aaText = readFileSync(join(srcRoot, 'wallet/aa.ts'), 'utf8');
+      const body = (text, start) => {
+        const from = text.indexOf(start);
+        if (from < 0) return '';
+        const next = text.slice(from + start.length).search(/\n(export )?(async )?function /);
+        return text.slice(from, next < 0 ? undefined : from + start.length + next);
+      };
+      const outside = (text, name, bodies) => {
+        let rest = text;
+        for (const b of bodies) rest = rest.replace(b, '');
+        return (rest.match(new RegExp(`\\b${name}\\(`, 'g')) ?? []).length;
+      };
+      const facts = body(tgText, 'async function erc7677Facts(');
+      const price = body(tgText, 'async function erc7677Price(');
+      const client = body(aaText, 'export function erc7677TokenGasClient(');
+      check('p33-13c: the provider route is read only by aa.ts and token-gas.ts (and derived in zerodev-provider-route.ts): no screen, sessions, passkeys, recovery, cold-aa or multisig code names it',
+        users.join() === ['wallet/aa.ts', 'wallet/token-gas.ts', 'wallet/zerodev-provider-route.ts'].join(), users.join());
+      check('p33-13c: in token-gas.ts the floor and the estimate of the route are asked only in erc7677Facts and erc7677Price; in aa.ts the routed client bundler only in erc7677TokenGasClient',
+        facts.includes('await erc7677QuoteFeeFloor(bundle)') && price.includes('new BundlerClient(erc7677QuoteEstimateBundler(bundle), ENTRYPOINT_V07)') &&
+          outside(tgText, 'erc7677QuoteFeeFloor', [facts]) === 0 && outside(tgText, 'erc7677QuoteEstimateBundler', [price]) === 0 &&
+          client.includes('bundler: erc7677EstimateTransport(bundle),') && outside(aaText, 'erc7677EstimateTransport', [client]) === 1 &&
+          !/\.erc7677QuoteBundler\b/.test(tgText) && price.includes('upstream: bundle.bundler,') && client.includes('upstream: bundle.bundler,'));
+    }
+
+    // The rule that derives the route, on its own (a missing module makes these fail rather than stop the suite).
+    {
+      const route = await import('../src/wallet/zerodev-provider-route.ts').catch(() => null);
+      const derive = (u) => (route ? route.zeroDevPimlicoRouteUrl(u) : 'no module');
+      const base = 'https://rpc.zerodev.app/api/v3/K1/chain/11155111';
+      check('p33-13c rule: a ZeroDev project RPC gets ?provider=PIMLICO added, the rest of its text kept',
+        derive(base) === `${base}?provider=PIMLICO` && derive(`${base}/`) === `${base}/?provider=PIMLICO` &&
+          derive('https://rpc.zerodev.app/api/v3/K1') === 'https://rpc.zerodev.app/api/v3/K1?provider=PIMLICO' && route?.ZERODEV_PIMLICO_PROVIDER === 'PIMLICO');
+      check('p33-13c rule: other query parameters are kept, the new one added after them',
+        derive(`${base}?foo=1`) === `${base}?foo=1&provider=PIMLICO` && derive(`${base}?`) === `${base}?provider=PIMLICO` &&
+          derive(`${base}?foo=1&`) === `${base}?foo=1&provider=PIMLICO` && derive(`${base}?providers=x&a=b`) === `${base}?providers=x&a=b&provider=PIMLICO` &&
+          derive(`${base}?x=provider`) === `${base}?x=provider&provider=PIMLICO`);
+      check('p33-13c rule: an existing provider parameter in any case, empty, valueless or percent-encoded: nothing derived (the user\'s choice is kept)',
+        [`${base}?provider=ALCHEMY`, `${base}?Provider=pimlico`, `${base}?PROVIDER=`, `${base}?foo=1&provider`, `${base}?%70rovider=X`, `${base}?%50ROVIDER=X`,
+          `${base}?provider=PIMLICO`, `${base}?a=1&pRoViDeR=GELATO&b=2`].every((u) => derive(u) === null));
+      check('p33-13c rule: a query that cannot be decoded derives nothing', derive(`${base}?%E0%A4%A=1`) === null && derive(`${base}?%=1`) === null);
+      check('p33-13c rule: hosts that contain or end with the name, or another host: nothing derived',
+        ['https://rpc.zerodev.app.evil.example/api/v3/K1', 'https://xrpc.zerodev.app/api/v3/K1', 'https://api.rpc.zerodev.app/api/v3/K1',
+          'https://evil.example/rpc.zerodev.app/api/v3/K1', 'https://evil.example/?u=https://rpc.zerodev.app/api/v3/K1', 'https://rpc.zerodev.ap/api/v3/K1',
+          'https://rpc.zerodev.app./api/v3/K1', 'https://rpc-zerodev.app/api/v3/K1', 'https://bundler.example/api/v3/K1',
+          // These two are as long as the real origin up to the path, so a host test that only looks for the
+          // name anywhere in the text (and then finds /api/v3/ where the real path would begin) would accept them.
+          'http://xrpc.zerodev.app/api/v3/K1', 'https://evil.example.co/api/v3/K1/rpc.zerodev.app'].every((u) => derive(u) === null));
+      check('p33-13c rule: other schemes: nothing derived',
+        ['http://rpc.zerodev.app/api/v3/K1', 'wss://rpc.zerodev.app/api/v3/K1', 'ftp://rpc.zerodev.app/api/v3/K1', '//rpc.zerodev.app/api/v3/K1', 'rpc.zerodev.app/api/v3/K1',
+          'https:/rpc.zerodev.app/api/v3/K1', 'https:rpc.zerodev.app/api/v3/K1'].every((u) => derive(u) === null));
+      check('p33-13c rule: a user-info part or a port: nothing derived',
+        ['https://user@rpc.zerodev.app/api/v3/K1', 'https://user:pw@rpc.zerodev.app/api/v3/K1', 'https://rpc.zerodev.app@evil.example/api/v3/K1',
+          'https://rpc.zerodev.app:443/api/v3/K1', 'https://rpc.zerodev.app:8443/api/v3/K1'].every((u) => derive(u) === null));
+      check('p33-13c rule: upper case in the scheme and host is the same server (derived, the text kept); in the path it is not (/API/V3/: nothing derived)',
+        derive('HTTPS://RPC.ZeroDev.APP/api/v3/K1') === 'HTTPS://RPC.ZeroDev.APP/api/v3/K1?provider=PIMLICO' && derive('https://rpc.zerodev.app/API/V3/K1') === null &&
+          derive('https://rpc.zerodev.app/Api/v3/K1') === null);
+      check('p33-13c rule: another path, or none: nothing derived',
+        ['https://rpc.zerodev.app/api/v2/K1', 'https://rpc.zerodev.app/api/v3', 'https://rpc.zerodev.app/apix/v3/K1', 'https://rpc.zerodev.app/', 'https://rpc.zerodev.app',
+          'https://rpc.zerodev.app?provider=x/api/v3/', 'https://rpc.zerodev.app/x/api/v3/K1'].every((u) => derive(u) === null));
+      check('p33-13c rule: a fragment, a backslash, white space, a control or a non-ASCII character, an empty or a non-string value: nothing derived',
+        [`${base}#x`, `${base}?a=1#provider`, 'https://rpc.zerodev.app\\api\\v3\\K1', `${base} `, ` ${base}`, `${base}\t`, `${base}\n`, `${base}?a=b c`,
+          `${base}é`, '', undefined, null, 42].every((u) => derive(u) === null));
+    }
+
+    // Nothing the checks can see holds the address or its key: errors, the screens' words for them, quotes, records,
+    // announcements, the console and the bundles themselves (the route is kept as a transport, not as text).
+    {
+      keep([...pendingStore.map.values()]);
+      keep(consoleKept);
+      keep(aBundle);
+      const strings = [];
+      const walked = new Set();
+      const walk = (v, depth) => {
+        if (v === null || v === undefined || depth > 12) return;
+        if (typeof v === 'string') return void strings.push(v);
+        if (typeof v !== 'object' || walked.has(v) || ArrayBuffer.isView(v)) return;
+        walked.add(v);
+        if (v instanceof Map) for (const [k, x] of v) { walk(k, depth + 1); walk(x, depth + 1); }
+        for (const k of Object.keys(v)) {
+          strings.push(k);
+          walk(v[k], depth + 1);
+        }
+        if (v instanceof Error) { walk(v.message, depth + 1); walk(v.stack, depth + 1); }
+      };
+      const isLeak = (s) => s.includes(KEY) || s.includes('provider=') || s.includes('rpc.zerodev.app');
+      // The search itself finds a planted copy, inside an error inside an object inside an array.
+      walk([{ planted: [new Error(`refused at ${ROUTE}`)] }], 0);
+      const plantedFound = strings.filter(isLeak).length > 0;
+      strings.length = 0;
+      walk(seen, 0);
+      const leaks = strings.filter(isLeak);
+      check('p33-13c: no error, description, quote, pending record, announcement, console line or bundle the checks can see contains the address, the key or the route',
+        plantedFound && leaks.length === 0 && strings.length > 200 && pendingStore.map.size > 0 && seen.some((x) => x?.op) && seen.some((x) => x?.sent),
+        `planted ${plantedFound}; ${leaks.length} leaks; ${strings.length} strings; ${pendingStore.map.size} store keys`);
+    }
+    stopSent();
+    stopOps();
     sfm.forgetStatedFeeMinimums();
   }
   {

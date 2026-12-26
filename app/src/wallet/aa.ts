@@ -137,6 +137,8 @@ import type { PendingUserOpRecord } from './pending-transactions.ts';
 // Slice p33-13b: a module with no app imports of its own (only a type from
 // here), so no cycle.
 import { bundlerKeyFor, rememberStatedFeeMinimum, type StatedFeeMinimumScope } from './stated-fee-minimum.ts';
+// Slice p33-13c: a module with no imports at all.
+import { zeroDevPimlicoRouteUrl } from './zerodev-provider-route.ts';
 
 /**
  * ERC-4337 smart-account glue for the app (experimental, off by default):
@@ -2119,6 +2121,20 @@ export interface AaClientBundle {
    * it builds from a URL; a bundle without it remembers nothing.
    */
   bundlerKey?: string;
+  /**
+   * Slice p33-13c: where the QUOTE-SIDE questions of the ERC-7677 USDC-fee
+   * route go (./token-gas.ts erc7677Facts and erc7677Price, and
+   * erc7677TokenGasClient's estimates): a transport for the configured ZeroDev
+   * project RPC with Pimlico's bundler selected (./zerodev-provider-route.ts
+   * zeroDevPimlicoRouteUrl, which explains what was measured and why). Set by
+   * createAaClient only when that function derives an address from the
+   * configured one; absent otherwise, and then every request goes to `bundler`
+   * exactly as before. Kept as a transport, never as the address, which holds
+   * the same key. No other kind of operation reads it: self-paid, sponsored and
+   * Circle's USDC-fee operations, session keys, passkeys, guardians and cold
+   * signing all use `bundler` only.
+   */
+  erc7677QuoteBundler?: JsonRpcTransport;
 }
 
 /**
@@ -2280,6 +2296,19 @@ export function createAaClient(options: {
       ? { paymaster: { transport: paymasterTransport, context: paymasterContext } }
       : {}),
   });
+  // Slice p33-13c: the quote-side route of the ERC-7677 USDC-fee source, when
+  // the configured address is a ZeroDev project RPC (see AaClientBundle). The
+  // transport is made on its first request, so a bundle whose operations never
+  // take that route creates nothing and asks nothing more than before.
+  const erc7677QuoteUrl = zeroDevPimlicoRouteUrl(options.bundlerUrl);
+  let erc7677QuoteTransport: JsonRpcTransport | null = null;
+  const erc7677QuoteBundler: JsonRpcTransport | null =
+    erc7677QuoteUrl === null
+      ? null
+      : (method, params) => {
+          erc7677QuoteTransport ??= transportFor(erc7677QuoteUrl);
+          return erc7677QuoteTransport(method, params);
+        };
   return {
     client,
     spec,
@@ -2292,6 +2321,7 @@ export function createAaClient(options: {
     factory: options.factory,
     accountIndex,
     bundlerKey: bundlerKeyFor(options.bundlerUrl),
+    ...(erc7677QuoteBundler !== null ? { erc7677QuoteBundler } : {}),
     ...(accountType === 'kernel-v3.3' ? { kernel: kernelAddresses } : {}),
     ...(options.recoveredAccount !== undefined
       ? { recovered: { account: toChecksumAddress(toBytes(options.recoveredAccount.toLowerCase())) } }
@@ -5213,6 +5243,86 @@ export function assertErc7677ApprovalCall(quote: Pick<AaSendQuote, 'calls' | 'to
 }
 
 /**
+ * Slice p33-13c: the transport the ERC-7677 USDC-fee route asks its gas
+ * estimates of: the bundle's quote-side route (AaClientBundle
+ * .erc7677QuoteBundler) when it has one, else the bundler itself (the same
+ * object, so such a bundle behaves exactly as before).
+ *
+ * What was measured (the read-only probe scripts/testnet/
+ * token-gas-pvg-probe.mjs, Ethereum Sepolia, 2026-12-26): for the same
+ * USDC-fee operation, ZeroDev's project RPC as the app uses it estimated
+ * preVerificationGas 79,303 (callGasLimit 45,619, verificationGasLimit
+ * 211,649, paymasterPostOpGasLimit 82,788), and the same address with
+ * ?provider=PIMLICO estimated 107,845 (50,180, 219,789, 47,693). The
+ * submission of pass p33-1b, which carried 83,268 (105 percent of 79,303),
+ * was refused in the wording of Pimlico's bundler: "preVerificationGas is
+ * not enough, required: 96090, got: 83268". So the estimate is asked of the
+ * bundler that judged the submission. That the plain address routes such a
+ * submission to Pimlico's bundler is an observation, not documented
+ * behaviour (./zerodev-provider-route.ts); if it stops holding, the refusal
+ * comes back as it was, and nothing is signed that a Review did not show.
+ *
+ * A failed estimate on the route is NOT asked again of the plain address: an
+ * estimate error can be a real revert of the operation, and the answer of the
+ * other bundler is the one that led to the refusals. It is reported exactly
+ * as an estimate failure always was.
+ */
+export function erc7677QuoteEstimateBundler(bundle: Pick<AaClientBundle, 'bundler' | 'erc7677QuoteBundler'>): JsonRpcTransport {
+  return bundle.erc7677QuoteBundler ?? bundle.bundler;
+}
+
+/**
+ * Slice p33-13c: the SmartAccountClient `bundler` of the ERC-7677 USDC-fee
+ * route: eth_estimateUserOperationGas goes to erc7677QuoteEstimateBundler,
+ * every other method (the submission, eth_sendUserOperation, and every
+ * lookup) to the bundle's bundler. The submission stays on the configured
+ * address on purpose: operations of this route submitted through it have been
+ * found by the app's lookups before, and whether one submitted through the
+ * provider route would be found through the plain address is not known.
+ * Without a route this is the bundler itself.
+ */
+function erc7677EstimateTransport(bundle: Pick<AaClientBundle, 'bundler' | 'erc7677QuoteBundler'>): JsonRpcTransport {
+  const route = bundle.erc7677QuoteBundler;
+  const plain = bundle.bundler;
+  if (route === undefined) return plain;
+  return (method, params) => (method === 'eth_estimateUserOperationGas' ? route(method, params) : plain(method, params));
+}
+
+/**
+ * Slice p33-13c: the fee floor an ERC-7677 USDC-fee quote is priced over
+ * (./token-gas.ts erc7677Facts, before the stated minimum of slice p33-13b is
+ * added on top): the quote-side route's (bundlerFeeFloor), when the bundle has
+ * one and it answers; else the configured address's, exactly as before.
+ *
+ * What was measured (scripts/testnet/token-gas-pvg-probe.mjs, Ethereum
+ * Sepolia, 2026-12-26): the plain address advertised 2 / 577,118 wei per gas
+ * (priority / max), the PIMLICO route 23,100,000 / 23,734,399 (lowest tier
+ * 22,000,000 / 22,604,190), and the submissions of pass p33-1b were refused
+ * with "maxFeePerGas must be at least 22003142" and "maxPriorityFeePerGas must
+ * be at least 22000000".
+ *
+ * Why a route that does not answer (an error, or no usable answer, which
+ * bundlerFeeFloor reports as null) falls back to the plain address: the floor
+ * only decides how high the quote is priced, and the quote is shown on the
+ * Review and approved before anything is signed. Priced over the plain
+ * address's floor, the quote is exactly what it was before this slice; the
+ * worst that follows is the refusal of before, which signs and charges
+ * nothing and which slice p33-13b learns from. Refusing the quote instead
+ * would block a send that may well go through. The pre-prompt and send-time
+ * floor checks (assertQuoteFeesMeetBundlerFloor) still read the plain address,
+ * as before, and a quote priced over the route's higher floor passes them.
+ */
+export async function erc7677QuoteFeeFloor(
+  bundle: Pick<AaClientBundle, 'bundler' | 'erc7677QuoteBundler'>,
+): Promise<BundlerFeeFloor | null> {
+  if (bundle.erc7677QuoteBundler !== undefined) {
+    const routed = await bundlerFeeFloor(bundle.erc7677QuoteBundler);
+    if (routed !== null) return routed;
+  }
+  return bundlerFeeFloor(bundle.bundler);
+}
+
+/**
  * The SmartAccountClient for one ERC-7677 USDC-fee send (phase 14 item 3):
  * the bundle's spec, node and bundler, plus the engine's
  * createErc7677TokenPaymasterTransport forwarding pm_getPaymasterStubData /
@@ -5221,6 +5331,9 @@ export function assertErc7677ApprovalCall(quote: Pick<AaSendQuote, 'calls' | 'to
  * operation's first call: the transport refuses final paymaster data whose
  * bound is above it (TokenGasChargeAboveLimitError) before the owner signs.
  * No key is needed for the paymaster: the owner signs only the operation.
+ * Since slice p33-13c the client's gas estimates go to the bundle's
+ * quote-side route when it has one (erc7677EstimateTransport); the paymaster
+ * questions, the submission and the lookups stay on the bundler endpoint.
  */
 // Exported for ./token-gas.ts (phase 28 item 1): the ERC-7677 quote's
 // pre-prompt estimate is asked through this very client, so it estimates the
@@ -5240,7 +5353,9 @@ export function erc7677TokenGasClient(bundle: AaClientBundle, sender: string, qu
   return new SmartAccountClient({
     chainId: bundle.chainId,
     entryPoint: ENTRYPOINT_V07,
-    bundler: bundle.bundler,
+    // Slice p33-13c: the estimates (before the device prompt and at send time)
+    // go to the quote-side route; the submission and the lookups do not.
+    bundler: erc7677EstimateTransport(bundle),
     node: bundle.node,
     spec: bundle.spec,
     paymaster: { transport },

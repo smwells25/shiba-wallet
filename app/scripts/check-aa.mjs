@@ -4076,5 +4076,135 @@ await (async () => {
   check('slice p29-G: sendAa refuses a used quote before the lane guard (the same quote again keeps AA_QUOTE_ALREADY_USED)',
     sendAaG.indexOf('refuseUsedQuote(quote);') > 0 && sendAaG.indexOf('refuseUsedQuote(quote);') < sendAaG.indexOf('await assertAaLaneFree('));
 }
+// Slice p33-13c: where the bundle is built, the quote-side route of the ERC-7677
+// USDC fee (aa.ts AaClientBundle.erc7677QuoteBundler, derived by
+// zerodev-provider-route.ts from a ZeroDev project RPC). It exists only for such
+// an address, is made on its first request, and no self-paid or sponsored
+// operation asks it anything (check-token-gas.mjs covers the USDC-fee routes).
+{
+  console.log('\ncheck-aa: slice p33-13c, the quote-side route on the bundle');
+  const aa = await import('../src/wallet/aa.ts');
+  const sfm = await import('../src/wallet/stated-fee-minimum.ts');
+  const KEY = 'p33x13cAaStandInKey41d2';
+  const ZD = `https://rpc.zerodev.app/api/v3/${KEY}/chain/11155111`;
+  const NODE = 'https://node.example';
+  const PM = 'https://pm.example';
+  const build = (bundlerUrl, extra = {}) => {
+    const asked = [];
+    const node = fakeNode({});
+    const bundler = fakeBundler({ receipt: { userOpHash: USEROP_HASH, success: true, receipt: { transactionHash: TX_HASH, blockNumber: '0x1' } } });
+    const pmCalls = [];
+    const pm = async (method) => {
+      pmCalls.push(method);
+      if (method === 'pm_getPaymasterStubData' || method === 'pm_getPaymasterData') {
+        return { paymaster: '0x' + '66'.repeat(20), paymasterData: '0x01', paymasterVerificationGasLimit: '0x400' };
+      }
+      throw new Error(`unexpected pm ${method}`);
+    };
+    const other = [];
+    const b = aa.createAaClient({
+      nodeUrl: NODE,
+      bundlerUrl,
+      factory: FACTORY_INPUT,
+      ...extra,
+      transportFor: (u) => {
+        asked.push(u);
+        if (u === NODE) return node;
+        if (u === bundlerUrl) return bundler;
+        if (u === PM) return pm;
+        return async (method) => {
+          other.push(method);
+          throw new Error('no such stand-in');
+        };
+      },
+    });
+    return { b, asked, node, bundler, pmCalls, other };
+  };
+  const z = build(ZD);
+  check('p33-13c: a bundle for a ZeroDev project RPC carries the quote-side route as a transport; creating it asked for the node and the address only (the route is made on first use)',
+    typeof z.b.erc7677QuoteBundler === 'function' && z.asked.join(' ') === `${NODE} ${ZD}` && z.b.bundlerKey === sfm.bundlerKeyFor(ZD));
+  const keysOf = (b) => Object.keys(b).sort().join();
+  const plainKeys = keysOf(build('https://bundler.example').b);
+  check('p33-13c: no route for another address, a ZeroDev address naming its own provider, or plain http: the bundle has exactly the fields of before',
+    ['https://bundler.example', `${ZD}?provider=GELATO`, `${ZD}?Provider=PIMLICO`, ZD.replace('https://', 'http://'), `https://rpc.zerodev.app.example/api/v3/${KEY}`]
+      .every((u) => build(u).b.erc7677QuoteBundler === undefined) && !plainKeys.includes('erc7677QuoteBundler') &&
+      keysOf(z.b) === [...plainKeys.split(','), 'erc7677QuoteBundler'].sort().join(),
+    `${plainKeys} | ${keysOf(z.b)}`);
+  check('p33-13c: an EIP-7702 bundle never has the route (the USDC fee is not offered for it)',
+    build(ZD, { accountType: 'kernel-7702' }).b.erc7677QuoteBundler === undefined);
+  const textIn = (value) => {
+    const out = [];
+    const walked = new Set();
+    const walk = (v, depth) => {
+      if (v === null || v === undefined || depth > 12) return;
+      if (typeof v === 'string') return void out.push(v);
+      if (typeof v !== 'object' || walked.has(v) || ArrayBuffer.isView(v)) return;
+      walked.add(v);
+      for (const k of Object.keys(v)) {
+        out.push(k);
+        walk(v[k], depth + 1);
+      }
+    };
+    walk(value, 0);
+    return out;
+  };
+  const zText = textIn(z.b);
+  check('p33-13c: the bundle holds no text with the address or its key (the route is a transport; the stated-fee key is a hash)',
+    zText.length > 20 && zText.includes(z.b.bundlerKey) && !zText.some((x) => x.includes(KEY) || x.includes('provider=') || x.includes('rpc.zerodev.app')));
+
+  // Self-paid and sponsored operations through a ZeroDev bundle: quote, check, send and receipt never reach the route.
+  for (const [label, extra] of [['self-paid', {}], ['sponsored', { paymaster: { url: PM, contextJson: null } }]]) {
+    const s = build(ZD, extra);
+    // A failure anywhere in the path (for example a broken copy that asks the
+    // route, whose stand-in refuses) fails this check instead of stopping the suite.
+    const summary = await (async () => {
+      const q = await prepareAaSend(s.b, owner.address, RECIPIENT, AMOUNT);
+      await checkAaQuoteBeforeApproval(s.b.bundler, q);
+      const { userOpHash: h } = await sendAa(s.b, owner, q);
+      return (await waitForAaReceipt(s.b, h, { timeoutMs: 5000, pollMs: 1 })).summary;
+    })().catch((e) => ({ success: false, error: e?.message }));
+    const bundlerMethods = s.bundler.calls.map((c) => c.method);
+    check(`p33-13c: a ${label} operation through a ZeroDev bundle: quoted, checked, sent and found, and the route was never made or asked`,
+      summary?.success === true && s.asked.every((u) => [NODE, ZD, PM].includes(u)) && s.other.length === 0 &&
+        bundlerMethods.includes('eth_estimateUserOperationGas') && bundlerMethods.includes('eth_sendUserOperation') &&
+        (label === 'sponsored' ? s.pmCalls.includes('pm_getPaymasterData') : s.pmCalls.length === 0),
+      `${s.asked.map((u) => u.replace(KEY, '<key>')).join(' ')}; other: ${s.other.join(',')}`);
+  }
+
+  // The two questions, on their own: with no route, the bundler itself (the same object) and its floor, as before.
+  const floorStandIn = (answer) => {
+    const calls = [];
+    const t = async (method) => {
+      calls.push(method);
+      if (method === 'rundler_maxPriorityFeePerGas') throw new Error('RPC error -32601: method not found');
+      if (answer instanceof Error) throw answer;
+      return answer;
+    };
+    t.calls = calls;
+    return t;
+  };
+  const tiers = (p, m) => ({ standard: { maxPriorityFeePerGas: '0x' + p.toString(16), maxFeePerGas: '0x' + m.toString(16) } });
+  const plainT = floorStandIn(tiers(2n, 577_118n));
+  const routeT = floorStandIn(tiers(23_100_000n, 23_734_399n));
+  // Missing functions make these checks fail rather than stop the suite.
+  const estimateBundler = typeof aa.erc7677QuoteEstimateBundler === 'function' ? aa.erc7677QuoteEstimateBundler : () => null;
+  const quoteFloor = typeof aa.erc7677QuoteFeeFloor === 'function' ? aa.erc7677QuoteFeeFloor : async () => null;
+  check('p33-13c: the estimate goes to the route when there is one, else to the bundler itself (the same transport object)',
+    estimateBundler({ bundler: plainT, erc7677QuoteBundler: routeT }) === routeT && estimateBundler({ bundler: plainT }) === plainT);
+  const viaRoute = await quoteFloor({ bundler: plainT, erc7677QuoteBundler: routeT });
+  check('p33-13c: the floor comes from the route when it answers, and the plain address is not asked',
+    viaRoute?.maxPriorityFeePerGas === 23_100_000n && viaRoute.maxFeePerGas === 23_734_399n && plainT.calls.length === 0 && routeT.calls.length === 2);
+  const deadRoute = floorStandIn(new Error('RPC error -32603: down'));
+  const fallback = await quoteFloor({ bundler: plainT, erc7677QuoteBundler: deadRoute });
+  const emptyRoute = floorStandIn({});
+  const fallback2 = await quoteFloor({ bundler: plainT, erc7677QuoteBundler: emptyRoute });
+  check('p33-13c: a route that fails or gives no usable floor: the plain address\'s floor, as before',
+    fallback?.maxFeePerGas === 577_118n && fallback.maxPriorityFeePerGas === 2n && fallback2?.maxFeePerGas === 577_118n && deadRoute.calls.length === 2 && emptyRoute.calls.length === 2);
+  const plainOnly = floorStandIn(tiers(2n, 577_118n));
+  const noRoute = await quoteFloor({ bundler: plainOnly });
+  check('p33-13c: with no route the floor is exactly bundlerFeeFloor of the bundler, asked once',
+    JSON.stringify(noRoute, (_k, v) => (typeof v === 'bigint' ? v.toString() : v)) === JSON.stringify(await bundlerFeeFloor(floorStandIn(tiers(2n, 577_118n))), (_k, v) => (typeof v === 'bigint' ? v.toString() : v)) &&
+      plainOnly.calls.join() === 'rundler_maxPriorityFeePerGas,pimlico_getUserOperationGasPrice');
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
