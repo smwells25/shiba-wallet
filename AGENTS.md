@@ -323,8 +323,10 @@ Carried open from phase 29, none needing outside input unless it says so
   for the recorded case in p33-12 (at or below it); no main network;
   its review before production is listed in docs/MAINNET_READINESS.md.
 - The "Pay the network fee in USDC" Review failed on Ethereum Sepolia
-  while the gas price was near zero; repaired offline in p33-13
-  (fe14882), not yet run against the real paymaster service.
+  while the gas price was near zero; the Review is repaired (p33-13,
+  seen in p33-1a) but THE BUNDLER REFUSED THE SEND there; p33-13b
+  (124dd15) prices the next quote over the refusal's figure and has
+  not run against the real bundler.
 - The Android keyboard fix (app/src/components/ScrollView.tsx) has been
   seen in Expo Go only; a development or release build may not resize the
   window for the keyboard at all. On iOS sixteen forms were not checked.
@@ -731,6 +733,11 @@ Done so far (full entries in docs/phases/phase-33.md):
   to 0.3 gwei where the quote had 54 wei); the notice of p32-7g SEEN
   with a real payment (0x85f14c83…c4e6, block 12412835); the waiting
   line of p32-7i NOT SEEN (WalletConnect's own queue prevents it).
+- p33-13b (124dd15): after a bundler's refusal that states a minimum
+  fee, the next USDC-fee quote is priced over it (kept two minutes, in
+  memory, for that chain, bundler and paymaster only; never above
+  1,000 gwei; self-paid quotes untouched). App 13,947 across 74.
+  NOT RUN against the real bundler; not seen on a device.
 - p33-3 (9c36c17): docs/DEMO.md step 57, docs/PERSONAL_AGENT_DEMO.md,
   docs/THREAT_MODEL.md (T-12, T-13, T-15, T-60) and feature row 100
   brought up to date with phase 32; no status or rating changed. The

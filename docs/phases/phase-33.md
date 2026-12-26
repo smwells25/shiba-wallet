@@ -828,3 +828,95 @@ uuid, a URL with a long path and key-shaped strings: none.
 (English, Account 1, Ethereum Sepolia, no WalletConnect connection,
 the Google keyboard); wt-app37 still exists with nothing running from
 it.
+
+### p33-13b (2026-12-26): after a refusal that states a minimum fee, the next USDC-fee quote is priced over it (from pass p33-1a; offline)
+
+Commit 124dd15. Built by one Opus agent in an isolated worktree
+(wt-p33-13b at cd76dda) and verified by the CTO in another
+(wt-v33-13b at cd76dda).
+
+**The fault** is the first result of pass p33-1a: the quote of the
+ERC-7677 route is priced over the floor the bundler address
+advertises, the bundler that answers the submission wants far more,
+and after its refusal the next quote was priced as before, so "Review
+it again: the new quote shows the higher fee" was untrue and the send
+could not complete.
+
+**The change.** A new module, app/src/wallet/stated-fee-minimum.ts,
+reads the minimum a fee-floor refusal states ("maxFeePerGas must be at
+least N", "maxPriorityFeePerGas must be at least N", and Rundler's
+"is X but must be at least Y") and keeps it in memory. sendAa learns
+from a refused submission only when the quote used the ERC-7677 token
+paymaster; the quote of that route (erc7677Facts in
+app/src/wallet/token-gas.ts) is priced over the higher of the
+advertised floor and the remembered figure, through the existing
+quoteFeesOverFloor, so with its existing headroom of 100 per cent over
+a floor and no second headroom. The rules:
+
+- kept for two minutes, then forgotten (the code's own records say
+  these floors move within seconds; an older figure can only overprice
+  and never lowers a quote);
+- kept for the chain, the bundler address and the paymaster the
+  operation carried; the bundler address is kept only as the first 128
+  bits of its SHA-256, because the address holds a key; a self-paid
+  quote through the same address is not raised (the self-paid payment
+  of p33-1a was accepted at 21 wei minutes after the refusals);
+- taken only if it is a whole number of wei above the refused
+  operation's own fee in that field and at most 1,000 gwei per gas (a
+  limit proposed by the agent and kept by the CTO: no limit on fees
+  existed to reuse; the highest minimum in the records is 275,000,027
+  wei); a lower figure does not replace a live higher one;
+- each fee field is remembered as the bundler states it. The priority
+  fee is not raised unasked, because it, unlike the max fee, raises
+  what is actually charged. A bundler that refuses the max fee and
+  then the priority fee therefore costs three Reviews.
+
+Nothing is signed that a Review did not show: signedFeeGuard, the
+final-terms check of the ERC-7677 transport and "the approval equals
+the maximum shown" are unchanged and are checked at the higher fee.
+No string changed. The one-base-unit floor of p33-13 stays.
+
+**Verification.** The whole offline runner in the CTO's worktree with
+the patch applied: engine 1,566; app 13,947 across 74 suites
+(check-token-gas from 285 to 320, check-aa from 540 to 542); repo
+suites 2,276 across 15; all green. The agent reports that its two
+checks of the fault ("the second Review is priced over the stated
+minimum", "the second approval goes through") failed at cd76dda with
+only the check changes applied. Eighteen mutations by the CTO:
+seventeen caught (the life removed; the cap removed, which stops the
+suite with an error and not with a failed check; a figure at or below
+the fee sent taken; the key without the chain, without the bundler,
+without the kind of operation; the lower floor used; the fields
+swapped; a lower figure replacing a higher; the parser accepting a
+figure followed by letters; the key being the address itself; a
+self-paid refusal learnt; the refusal swallowed; the advertised floor
+dropped; the quote reading the self-paid scope; one key for every
+bundler; learning against a constant fee). One is an equivalent
+mutant: removing the test isBundlerFeeFloorRefusal before learning
+changes nothing, because every message the parser reads already
+passes that test. The patch id was the same in the agent's worktree,
+the patch file, the CTO's worktree and the main index
+(35c441a4e876).
+
+**Known limits.** Up to three Reviews where the bundler refuses each
+field in turn. With the existing headroom the next max fee is twice
+the stated minimum, so the maximum shown is about twice the worst case
+at that minimum (for the send of p33-1a, about 0.6 test USDC). A
+Review made more than two minutes after the refusal is priced as
+before and costs one more refusal. The sentence "the new quote shows
+the higher fee" can still be untrue when the refusal states no figure
+the wallet can use. NOT RUN against the real bundler, and not seen on
+a device.
+
+**Found beside the slice, not changed** (the agent's list): the same
+advice may be untrue on other routes priced over the advertised floor
+(sponsored operations, Circle's USDC fee, cold signing); none has
+been seen to fail so. The advertised floor itself has no upper limit.
+A fee-floor refusal during the estimate would be worded as a
+paymaster refusal.
+
+**The agent's slip.** It ran `npx eslint` on three files, which
+downloaded eslint 10.17.0 from the npm registry into the user's npx
+cache and ran it (it crashed on a plugin); the brief said to make no
+network use. Nothing of the project was sent. The runner's own lint
+step passed.
