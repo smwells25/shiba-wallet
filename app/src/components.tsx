@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useRef } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useId, useRef } from 'react';
 import {
   AccessibilityInfo,
   Pressable,
@@ -12,7 +12,7 @@ import {
 import { Theme, useTheme } from './theme';
 import { READINESS_TESTNET_HINT, type FeatureReadiness } from './config/readiness';
 import { IMPORTED_KEY_NOT_BACKED_UP, WATCH_ONLY_NOTICE } from './wallet/account-ids';
-import { createAnnounceFocus, HIDDEN_FIELD_LABEL_STYLE, type AnnounceFocus } from './a11y';
+import { createAnnounceFocus, HIDDEN_FIELD_LABEL_STYLE, spokenWarningText, type AnnounceFocus } from './a11y';
 import { localizeIn } from './i18n/index.ts';
 import { useI18n } from './i18n/useI18n.ts';
 import { readinessCardTitleText, readinessHintText, readinessReasonText } from './i18n/readiness-text.ts';
@@ -86,6 +86,19 @@ export function Button({
 }
 
 /**
+ * Whether a WarningBox below says "Warning: " before its sentence to a screen
+ * reader (pass p33-25a finding 4: on the WalletConnect approval sheet no
+ * warning box was announced as a warning; each was plain text). False by
+ * default, so every other screen speaks its boxes exactly as before; the
+ * approval sheet and its sent view provide true (WcApprovalSheet.tsx). The
+ * prefix is the string table's 'spoken.warning' (a11y.ts spokenWarningText),
+ * the one the risk lines already use, and the sentence is spoken whole. Only
+ * a box whose content is one string gets it: there is no sentence to build a
+ * label from otherwise.
+ */
+export const WarningSpeechContext = createContext(false);
+
+/**
  * Prominent warning panel used for every seed-phrase security notice.
  *
  * `announce` (pass p20c finding 8) is for a box that appears because an
@@ -113,6 +126,11 @@ export function WarningBox({ children, announce = false }: { children: React.Rea
   // A sentence that is exactly an English table entry is shown in the chosen
   // language (phase 22 item 6); any other child is shown as given.
   const { localize } = useI18n();
+  const shown = typeof children === 'string' ? localize(children) : children;
+  // Inside a part of the app that asks for it (WarningSpeechContext), the box
+  // is spoken "Warning: " and its sentence (pass p33-25a finding 4).
+  const spokenAsWarning = useContext(WarningSpeechContext);
+  const spokenProps = spokenAsWarning && typeof shown === 'string' ? { accessibilityLabel: spokenWarningText(shown) } : {};
   const ref = useRef<View>(null);
   const focus = useRef<AnnounceFocus | null>(null);
   // Re-focus when the text changes (a second refusal with other figures).
@@ -146,8 +164,8 @@ export function WarningBox({ children, announce = false }: { children: React.Rea
         { backgroundColor: theme.warningSurface, borderColor: theme.warningBorder },
       ]}
     >
-      <Text style={[styles.warningText, { color: theme.warningText }]}>
-        {typeof children === 'string' ? localize(children) : children}
+      <Text {...spokenProps} style={[styles.warningText, { color: theme.warningText }]}>
+        {shown}
       </Text>
     </View>
   );

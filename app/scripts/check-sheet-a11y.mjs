@@ -1,0 +1,373 @@
+// Slice p33-25b, entirely OFFLINE: the WalletConnect approval sheet for a
+// screen reader, after TalkBack pass p33-25a (docs/phases/phase-33.md). The
+// pass found that a request sheet opened without a word while the focus
+// stayed on the screen behind it (finding 1), that the focus was thrown back
+// there while the sheet was read (finding 2), that the held-back approving
+// button said nothing about why or when it became available (finding 3), that
+// no warning box was spoken as a warning (finding 4), that every row was two
+// stops and "Exactly what is signed" was not a heading (finding 5), and that
+// the test-network banner of the screen behind sat between Sign and Reject
+// (finding 6).
+//
+// What this suite proves: the pure helpers in src/a11y.ts (what is spoken,
+// and when the focus and the announcements are sent, with fake timers), and,
+// by reading the sources, that the sheet and its provider use them as the
+// slice says. Every source check is run against a mutated copy of the source
+// as well, and must fail there.
+//
+// What it cannot prove: what TalkBack or VoiceOver really do with these
+// props and events (whether the hidden screen behind is really skipped,
+// whether the focus event lands on the first line, whether an announcement
+// interrupts the item being read, how a disabled button is worded). Those
+// need a pass on the emulator with TalkBack, and on iOS with VoiceOver.
+//
+//   export PATH="$HOME/.nvm/versions/node/v24.21.0/bin:$PATH"
+//   node scripts/check-sheet-a11y.mjs
+
+import { readFileSync } from 'node:fs';
+import {
+  ANNOUNCE_FOCUS_SETTLE_MS,
+  approveButtonSpokenLabel,
+  behindSheetA11yProps,
+  createAvailabilityAnnouncer,
+  createOpeningFocus,
+  sheetOpeningSpokenLabel,
+  spokenRowLabel,
+  spokenWarningText,
+  withShortAddresses,
+} from '../src/a11y.ts';
+import { setActiveLanguage, t } from '../src/i18n/index.ts';
+
+let passed = 0;
+let failed = 0;
+function check(name, condition, detail = '') {
+  if (condition) {
+    passed += 1;
+    console.log(`  ok   ${name}`);
+  } else {
+    failed += 1;
+    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
+  }
+}
+
+const read = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
+const sheet = read('components/WcApprovalSheet.tsx');
+const provider = read('wallet/WalletConnectContext.tsx');
+const components = read('components.tsx');
+const a11ySrc = read('a11y.ts');
+
+/** The source of one top-level function of a file, up to the next one. */
+const fnOf = (src, name) => {
+  const m = new RegExp(`\\n(?:export )?function ${name}\\(`).exec(src);
+  if (!m) return '';
+  const next = /\n(?:export )?function /g;
+  next.lastIndex = m.index + 1;
+  const end = next.exec(src);
+  return src.slice(m.index, end ? end.index : undefined);
+};
+/**
+ * A copy of `src` with `from` replaced by `to`, or null when `from` does not
+ * occur. Every source predicate below is wrapped by `predicate`, which treats
+ * a null source as passing, so a mutant check whose target is missing (the
+ * source changed, or the suite runs against older sources) FAILS: a mutation
+ * that was not made proves nothing.
+ */
+const mutate = (src, from, to) => (src.includes(from) ? src.replace(from, to) : null);
+const predicate = (fn) => (...srcs) => (srcs.flat().some((x) => x === null) ? true : fn(...srcs));
+
+const ADDRESS = '0x16DA2CAeaDa26516F919C6872F6C38AB378CaC5C';
+const TOKEN = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238';
+const DIGEST = '0x59e4555b7a1f0c0e2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7041ae';
+const MESSAGE = JSON.stringify({ from: ADDRESS, to: TOKEN, value: '250000', validAfter: '0', validBefore: '1767225600', nonce: DIGEST }, null, 2);
+
+// ---------------------------------------------------------------------------
+// The pure helpers (src/a11y.ts)
+// ---------------------------------------------------------------------------
+setActiveLanguage('en');
+
+// Findings 1, 2 and 6: the screen behind a sheet.
+{
+  const shown = behindSheetA11yProps(true);
+  const gone = behindSheetA11yProps(false);
+  check('finding 1/2/6: while a sheet is shown, the screen behind is hidden from screen readers on Android (no-hide-descendants) and on iOS (accessibilityElementsHidden)',
+    shown.importantForAccessibility === 'no-hide-descendants' && shown.accessibilityElementsHidden === true);
+  check('…and without a sheet both are set back explicitly (auto, false), the same two keys either way',
+    gone.importantForAccessibility === 'auto' && gone.accessibilityElementsHidden === false &&
+      Object.keys(shown).sort().join() === Object.keys(gone).sort().join());
+}
+
+// Finding 4: a warning is spoken as a warning, whole.
+{
+  const sentence = 'This approval stays valid long after the purchase.';
+  check('finding 4: a warning is spoken "Warning: " and its sentence, whole', spokenWarningText(sentence) === `Warning: ${sentence}`);
+  check('…a Hide-amounts mask inside it is spoken in words', spokenWarningText('Pays •••• USDC to the shop.') === 'Warning: Pays (amount hidden) USDC to the shop.');
+  check('…a warning that names an address keeps every character of it', spokenWarningText(`Pays ${ADDRESS}.`).includes(ADDRESS));
+  setActiveLanguage('es');
+  check('…in Spanish the prefix is the table\'s ("Advertencia: ")', spokenWarningText('Texto.') === 'Advertencia: Texto.' && spokenWarningText('•••• USDC').includes('(importe oculto)'));
+  setActiveLanguage('en');
+}
+
+// Finding 5: one stop per row, the value never shortened.
+{
+  const cases = [
+    ['Payee', ADDRESS],
+    ['Token contract', TOKEN],
+    ['Digest', DIGEST],
+    ['Amount', '0.25 USDC'],
+    ['Message', MESSAGE],
+  ];
+  check('finding 5: a row is spoken as its label and then its value, exactly as drawn (address, token contract, digest, amount, a whole message)',
+    cases.every(([label, value]) => spokenRowLabel(label, value) === `${label}: ${value}`));
+  check('…the 42-character payee and the 66-character digest are spoken whole, character for character',
+    spokenRowLabel('Payee', ADDRESS).endsWith(ADDRESS) && spokenRowLabel('Digest', DIGEST).endsWith(DIGEST) && spokenRowLabel('Message', MESSAGE).length === 'Message: '.length + MESSAGE.length);
+  check('…the shortening helper used elsewhere would have changed it (so the check above can see a shortened value)',
+    withShortAddresses(ADDRESS) !== ADDRESS && !`Payee: ${withShortAddresses(ADDRESS)}`.includes(ADDRESS));
+  check('…a masked amount is spoken in words, nothing else changes', spokenRowLabel('Amount', '•••• USDC') === 'Amount: (amount hidden) USDC');
+}
+
+// Finding 3: the held-back button says why; its state comes from accessibilityState.
+{
+  const end = t('wc.reach.end');
+  const both = t('wc.reach.both');
+  const wait = t('wc.wait.earlier');
+  check('finding 3: a held-back button with the footer\'s reason is spoken "<title>. <reason>"',
+    approveButtonSpokenLabel('Sign', true, [null, end]) === `Sign. ${end}`);
+  check('…both footer lines, in the footer\'s order (the earlier answer first, then the reach line)',
+    approveButtonSpokenLabel('Approve & send batch', true, [wait, both]) === `Approve & send batch. ${wait} ${both}`);
+  check('…an available button keeps its plain title (no label of its own)', approveButtonSpokenLabel('Sign', false, [null, end]) === undefined);
+  check('…a held-back button without a footer line keeps its plain title too (its disabled state is still spoken)',
+    approveButtonSpokenLabel('Sign', true, [null, null]) === undefined && approveButtonSpokenLabel('Sign', true, ['', null]) === undefined);
+}
+
+// Finding 3: "available now" once per release after a hold with a reason.
+{
+  const said = [];
+  const a = createAvailabilityAnnouncer({ announce: (m) => said.push(m) });
+  const msg = t('wc.approve.available', { button: 'Sign' });
+  a.update({ disabled: true, reasonShown: false, message: msg }); // measuring
+  a.update({ disabled: false, reasonShown: false, message: msg }); // fits on the screen
+  check('finding 3: a request that is available at the first measurement opens without the sentence', said.length === 0);
+  a.update({ disabled: true, reasonShown: true, message: msg }); // a warning appeared (p32-1k)
+  a.update({ disabled: true, reasonShown: true, message: msg });
+  a.update({ disabled: false, reasonShown: false, message: msg }); // the end reached again
+  check('…after a hold with a reason, becoming available is said once', said.length === 1 && said[0] === 'Sign is available now.', JSON.stringify(said));
+  a.update({ disabled: false, reasonShown: false, message: msg });
+  a.update({ disabled: false, reasonShown: false, message: msg });
+  check('…and not again while it stays available', said.length === 1);
+  a.update({ disabled: true, reasonShown: true, message: msg });
+  a.update({ disabled: true, reasonShown: false, message: msg }); // e.g. the identity switch still off
+  a.update({ disabled: false, reasonShown: false, message: msg });
+  check('…a second hold with a reason, released later, is said again', said.length === 2);
+  a.update({ disabled: true, reasonShown: true, message: msg });
+  a.dispose();
+  a.update({ disabled: false, reasonShown: false, message: msg });
+  check('…nothing is said after the button unmounted', said.length === 2);
+  setActiveLanguage('es');
+  check('…in Spanish the sentence is the table\'s draft', t('wc.approve.available', { button: 'Firmar' }) === 'Firmar ya está disponible.');
+  setActiveLanguage('en');
+}
+
+// Finding 1: the opening line and when the focus is sent.
+{
+  check('finding 1: the first line says what opened and then itself, whole',
+    sheetOpeningSpokenLabel('Sign typed data', spokenWarningText('This request did not come through WalletConnect Verify.')) ===
+      'New request: Sign typed data. Warning: This request did not come through WalletConnect Verify.');
+  setActiveLanguage('es');
+  check('…in Spanish', sheetOpeningSpokenLabel('Firmar datos tipados', 'Línea.') === 'Nueva solicitud: Firmar datos tipados. Línea.');
+  setActiveLanguage('en');
+  const timers = [];
+  let sent = 0;
+  const fake = {
+    send: () => { sent += 1; },
+    schedule: (run, ms) => { const h = { run, ms, live: true }; timers.push(h); return h; },
+    cancel: (h) => { h.live = false; },
+  };
+  const f = createOpeningFocus(fake);
+  check('…nothing is sent before the line has been laid out', sent === 0 && timers.length === 0);
+  f.laidOut();
+  check('…after its layout the focus is scheduled once, after the settle delay', timers.length === 1 && timers[0].ms === ANNOUNCE_FOCUS_SETTLE_MS && sent === 0);
+  f.laidOut();
+  f.laidOut();
+  check('…a later layout (the sheet re-rendered) schedules nothing more', timers.length === 1);
+  timers[0].run();
+  check('…and the focus is sent once', sent === 1);
+  const g = createOpeningFocus(fake);
+  g.laidOut();
+  g.dispose();
+  const h = timers[timers.length - 1];
+  if (h.live) h.run();
+  check('…a sheet that closes before the delay sends nothing and cancels its timer', sent === 1 && h.live === false);
+  // A timer that fires although it was cancelled (the cancel came too late) still sends nothing once the sheet has closed.
+  let lateSent = 0;
+  let lateRun = null;
+  const late = createOpeningFocus({ send: () => { lateSent += 1; }, schedule: (run) => { lateRun = run; return 1; }, cancel: () => {} });
+  late.laidOut();
+  late.dispose();
+  if (lateRun) lateRun();
+  check('…and a timer that fires although the sheet has closed sends nothing', lateRun !== null && lateSent === 0);
+}
+
+// None of the helpers can change whether a button works.
+check('rule of p32-1k untouched: no helper of this slice reads or returns a decision about approving (they only build text or call what they are given)',
+  !/approveLocked|reachStatus|endReachedNow|isScreenReaderEnabled/.test(a11ySrc));
+
+// ---------------------------------------------------------------------------
+// The sources (the sheet is React Native and cannot run here)
+// ---------------------------------------------------------------------------
+
+// Findings 1, 2 and 6: the provider hides the screen behind while a sheet renders.
+const behindOk = predicate((src) => {
+  const body = src.slice(src.indexOf('<WalletConnectContext.Provider value={value}>'));
+  return src.includes("import { behindSheetA11yProps } from '../a11y';") &&
+    src.includes('  const sheetShown = Boolean(sentShown) || Boolean(head);\n') &&
+    body.includes('*/}\n        <View style={styles.fill} collapsable={false} {...behindSheetA11yProps(sheetShown)}>\n          {children}\n        </View>\n') &&
+    !body.includes('sheetShown ?') &&
+    (body.match(/\{children\}/g) ?? []).length === 1 &&
+    /\{sentShown \? \(\s*<WcSentView[\s\S]*\) : head \? \(\s*<WcApprovalSheet/.test(body);
+});
+check('findings 1, 2, 6: the screen behind (the navigator and the test-network banner) sits in one always-rendered view, hidden from screen readers exactly while the sent view or the approval sheet renders',
+  behindOk(provider));
+check('…(mutant) the props not spread is caught', !behindOk(mutate(provider, ' {...behindSheetA11yProps(sheetShown)}', '')));
+check('…(mutant) the screen behind never hidden is caught', !behindOk(mutate(provider, 'const sheetShown = Boolean(sentShown) || Boolean(head);', 'const sheetShown = false;')));
+check('…(mutant) hiding only for the approval sheet, not the sent view, is caught', !behindOk(mutate(provider, 'Boolean(sentShown) || Boolean(head)', 'Boolean(head)')));
+check('…(mutant) a wrapper rendered only while a sheet shows (it would remount the screen behind) is caught',
+  !behindOk(mutate(provider, '        <View style={styles.fill} collapsable={false} {...behindSheetA11yProps(sheetShown)}>\n          {children}\n        </View>',
+    '        {sheetShown ? <View style={styles.fill} collapsable={false} {...behindSheetA11yProps(sheetShown)}>\n          {children}\n        </View> : children}')));
+
+// iOS: both sheets are modal views.
+const modalOk = predicate((src) => (src.match(/<View style=\{styles\.backdrop\} accessibilityViewIsModal>/g) ?? []).length === 2 && !src.includes('<View style={styles.backdrop}>'));
+check('findings 1, 2 (iOS): the approval sheet and the sent view are modal views for VoiceOver (accessibilityViewIsModal on the backdrop)', modalOk(sheet));
+check('…(mutant) one backdrop without it is caught', !modalOk(mutate(sheet, '<View style={styles.backdrop} accessibilityViewIsModal>', '<View style={styles.backdrop}>')));
+
+// Finding 1: the title in the frame, the first line takes the focus and says it.
+const frameOk = predicate((src) => {
+  const frame = fnOf(src, 'ApprovalFrame');
+  const top = frame.indexOf('{frame.top}');
+  const title = frame.indexOf('<Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>{title}</Text>');
+  const content = frame.indexOf('{content}');
+  return frame.includes('<SheetContexts title={title}>') && frame.includes('</SheetContexts>') && top > 0 && title > top && content > title &&
+    (src.match(/<ApprovalFrame frame=\{frame\} title=\{/g) ?? []).length === 6 &&
+    (src.match(/style=\{\[styles\.modalTitle, \{ color: theme\.text \}\]\}/g) ?? []).length === 1;
+});
+check('finding 1: every request\'s title is drawn by the frame (a heading, after the origin line, before the content), the one title the sheet has', frameOk(sheet));
+check('…(mutant) a body that still draws its own title is caught',
+  !frameOk(mutate(sheet, "    <ApprovalFrame frame={frame} title={tx('Connection request')}>\n", "    <ApprovalFrame frame={frame} title={tx('Connection request')}>\n      <Text accessibilityRole=\"header\" style={[styles.modalTitle, { color: theme.text }]}>x</Text>\n")));
+const openingOk = predicate((src) => {
+  const banner = fnOf(src, 'IdentityBanner');
+  const wrapperAt = banner.indexOf('ref={lineRef}');
+  const wrapperEnd = banner.indexOf('</View>', wrapperAt);
+  const lines = ['<Text style={[styles.simulationOk, { color: theme.success }]}>{identity.message}</Text>',
+    '<Text style={[styles.simulationOk, { color: theme.text }]}>{identity.message}</Text>', '<WarningBox>{identity.message}</WarningBox>'];
+  return banner.includes('const title = useContext(SheetTitleContext);') &&
+    banner.includes("if (lineRef.current) AccessibilityInfo.sendAccessibilityEvent(lineRef.current, 'focus');") &&
+    banner.includes('const controller = createOpeningFocus({') && banner.includes('controller.dispose();') && /\}, \[\]\);/.test(banner) &&
+    banner.includes("const warningLine = identity.status !== 'verified' && identity.status !== 'browser';") &&
+    banner.includes('const lineSpoken = warningLine ? spokenWarningText(localize(identity.message)) : identity.message;') &&
+    /<View\s+ref=\{lineRef\}\s+accessible\s+accessibilityLabel=\{title !== null \? sheetOpeningSpokenLabel\(title, lineSpoken\) : lineSpoken\}\s+collapsable=\{false\}\s+onLayout=\{\(\) => opening\.current\?\.laidOut\(\)\}\s*>/.test(banner) &&
+    wrapperAt > 0 && lines.every((l) => { const at = banner.indexOf(l); return at > wrapperAt && at < wrapperEnd; }) &&
+    /\n {4}top: \(\n {6}<>\n {8}<IdentityBanner identity=\{item\.identity\}/.test(src);
+});
+check('finding 1: the sheet\'s first line (always the origin line, before the title) is one stop that says "New request: <title>." and then the line whole, and takes the focus once after its layout',
+  openingOk(sheet));
+check('…(mutant) the focus never sent is caught', !openingOk(mutate(sheet, "if (lineRef.current) AccessibilityInfo.sendAccessibilityEvent(lineRef.current, 'focus');", 'void lineRef;')));
+check('…(mutant) the opening announcement dropped (the line spoken without the title) is caught',
+  !openingOk(mutate(sheet, 'accessibilityLabel={title !== null ? sheetOpeningSpokenLabel(title, lineSpoken) : lineSpoken}', 'accessibilityLabel={lineSpoken}')));
+check('…(mutant) the focus sent without waiting for the layout is caught', !openingOk(mutate(sheet, 'onLayout={() => opening.current?.laidOut()}', 'onLayout={() => undefined}')));
+check('…(mutant) the warning form of the line spoken without its prefix is caught',
+  !openingOk(mutate(sheet, 'const lineSpoken = warningLine ? spokenWarningText(localize(identity.message)) : identity.message;', 'const lineSpoken = identity.message;')));
+
+// Finding 3: every approving button is an ApproveButton; `disabled` passes through untouched.
+const approveOk = predicate((src) => {
+  const fn = fnOf(src, 'ApproveButton');
+  return fn.includes('const reasons = [frame.waitLine, frame.reachLine];') &&
+    fn.includes('const reasonShown = disabled && reasons.some((reason) => reason !== null);') &&
+    fn.includes('const spokenLabel = approveButtonSpokenLabel(shownTitle, disabled, reasons);') &&
+    fn.includes("const available = t('wc.approve.available', { button: shownTitle });") &&
+    fn.includes('announce: (message) => AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true }),') &&
+    fn.includes('announcer.current?.update({ disabled, reasonShown, message: available });') &&
+    /<Button\s+title=\{title\}\s+onPress=\{onPress\}\s+disabled=\{disabled\}\s+\{\.\.\.\(spokenLabel !== undefined \? \{ accessibilityLabel: spokenLabel \} : \{\}\)\}\s+\/>/.test(fn) &&
+    (src.match(/<ApproveButton\b/g) ?? []).length === 6 &&
+    [/<ApproveButton\s+frame=\{frame\}\s+title="Approve connection"\s+onPress=\{\(\) => onApprove\(asSmart \? 'smart' : 'eoa'\)\}\s+disabled=\{smart === undefined \|\| approveLocked\}\s+\/>/,
+      /(<ApproveButton frame=\{frame\} title="Sign" onPress=\{onApprove\} disabled=\{approveLocked\} \/>[\s\S]*){2}/,
+      /<ApproveButton frame=\{frame\} title="Approve & send" onPress=\{onApprove\} disabled=\{approveBlocked \|\| approveLocked\} \/>/,
+      /<ApproveButton frame=\{frame\} title=\{batch \? 'Approve & send batch' : 'Approve & send'\} onPress=\{onApprove\} disabled=\{!ready \|\| approveLocked\} \/>/,
+      /<ApproveButton frame=\{frame\} title="Grant & install" onPress=\{onApprove\} disabled=\{!ready \|\| approveLocked\} \/>/].every((r) => r.test(src)) &&
+    !/<Button title="(?:Sign|Approve & send|Approve connection|Grant & install)"/.test(src);
+});
+check('finding 3: each of the six approving buttons (connect, sign typed data, send, sign a message, smart-account send or batch, grant) is an ApproveButton with its own `disabled` exactly as before, handed to Button untouched; held back, it is spoken with the footer\'s reasons; available again after such a hold, that is said once, queued',
+  approveOk(sheet));
+check('…(mutant) the rule weakened inside the button (disabled replaced) is caught', !approveOk(mutate(sheet, '      disabled={disabled}\n      {...(spokenLabel', '      disabled={false}\n      {...(spokenLabel')));
+check('…(mutant) the reason not exposed (the spoken label not passed) is caught',
+  !approveOk(mutate(sheet, '      {...(spokenLabel !== undefined ? { accessibilityLabel: spokenLabel } : {})}\n', '')));
+check('…(mutant) the reach line left out of the reasons is caught', !approveOk(mutate(sheet, 'const reasons = [frame.waitLine, frame.reachLine];', 'const reasons = [frame.waitLine];')));
+check('…(mutant) the availability never announced is caught',
+  !approveOk(mutate(sheet, 'announcer.current?.update({ disabled, reasonShown, message: available });', 'void available;')));
+check('…(mutant) one approving button left a plain Button is caught',
+  !approveOk(mutate(sheet, '<ApproveButton frame={frame} title="Grant & install" onPress={onApprove} disabled={!ready || approveLocked} />', '<Button title="Grant & install" onPress={onApprove} disabled={!ready || approveLocked} />')));
+const buttonStateOk = predicate((src) => {
+  const fn = fnOf(src, 'Button');
+  return /accessibilityState=\{\{ disabled, \.\.\.\(selected !== undefined \? \{ selected \} : \{\}\) \}\}/.test(fn) && fn.includes('disabled={disabled}');
+});
+check('finding 3: the held-back state is the Button\'s accessibilityState disabled (components.tsx), unchanged', buttonStateOk(components));
+check('…(mutant) the disabled state not exposed is caught', !buttonStateOk(mutate(components, 'accessibilityState={{ disabled, ', 'accessibilityState={{ ')));
+
+// The rule of p32-1k is not weakened for anybody: nothing on the sheet asks whether a screen reader runs.
+const noReaderBranch = predicate((srcs) => srcs.every((src) => !/isScreenReaderEnabled|screenReaderChanged|isAccessibilityServiceEnabled|accessibilityServiceChanged/.test(src)) &&
+  srcs[0].includes('const approveLocked = identityLocked || !reach.allowed || earlierAnswerRunning;') &&
+  srcs[0].includes('  const approveRequestTap = () => {\n    if (!endReachedNow() || earlierAnswerRunning) return;\n') &&
+  srcs[0].includes('if (endReachedNow() && !earlierAnswerRunning) void onApprove(null, false, connectAs, undefined, identityAck);'));
+check('the rule of p32-1k holds for everybody: the sheet, its provider, the components and the helpers never ask whether a screen reader runs, and approveLocked and both tap guards are as before',
+  noReaderBranch([sheet, provider, components, a11ySrc]));
+check('…(mutant) the rule relaxed while a screen reader runs is caught',
+  !noReaderBranch([mutate(sheet, 'const approveLocked = identityLocked || !reach.allowed || earlierAnswerRunning;',
+    'const screenReader = useScreenReader(AccessibilityInfo.isScreenReaderEnabled);\n  const approveLocked = identityLocked || (!reach.allowed && !screenReader) || earlierAnswerRunning;'), provider, components, a11ySrc]));
+
+// Finding 4: every warning box on the sheet is spoken as a warning.
+const warningOk = predicate((sheetSrc, compSrc) => {
+  const box = fnOf(compSrc, 'WarningBox');
+  const contexts = fnOf(sheetSrc, 'SheetContexts');
+  const frame = fnOf(sheetSrc, 'ApprovalFrame');
+  return compSrc.includes('export const WarningSpeechContext = createContext(false);') &&
+    box.includes('const spokenAsWarning = useContext(WarningSpeechContext);') &&
+    box.includes("const spokenProps = spokenAsWarning && typeof shown === 'string' ? { accessibilityLabel: spokenWarningText(shown) } : {};") &&
+    box.includes('<Text {...spokenProps} style={[styles.warningText, { color: theme.warningText }]}>') &&
+    contexts.includes('<WarningSpeechContext.Provider value={true}>{children}</WarningSpeechContext.Provider>') &&
+    frame.indexOf('<SheetContexts title={title}>') < frame.indexOf('<ScrollView') && frame.indexOf('</SheetContexts>') > frame.indexOf('{frame.after}');
+});
+check('finding 4: inside every request frame (content and footer) a warning box is spoken "Warning: " and its whole sentence; every other screen is as before (the default is false)',
+  warningOk(sheet, components));
+check('…(mutant) the sheet not asking for it is caught', !warningOk(mutate(sheet, '<WarningSpeechContext.Provider value={true}>', '<WarningSpeechContext.Provider value={false}>'), components));
+check('…(mutant) a warning box without its spoken prefix is caught', !warningOk(sheet, mutate(components, '<Text {...spokenProps} style={[styles.warningText', '<Text style={[styles.warningText')));
+
+// Finding 5: rows are one stop, the value whole; "Exactly what is signed" is a heading.
+const rowsOk = predicate((src) => {
+  const field = fnOf(src, 'Field');
+  const card = fnOf(src, 'TypedDataSummaryCard');
+  const siwe = fnOf(src, 'SiweSummaryCard');
+  const hiddenValue = /<Text\s+selectable\s+importantForAccessibility="no"\s+accessibilityElementsHidden\b/;
+  return field.includes('<View accessible accessibilityLabel={spokenRowLabel(shownLabel, value)} style={[styles.fieldRow, { borderColor: theme.border }]}>') &&
+    /accessible\s+accessibilityLabel=\{spokenRowLabel\(row\.label, row\.value\)\}/.test(card) &&
+    siwe.includes('<View key={row.label} accessible accessibilityLabel={spokenRowLabel(row.label, row.value)} style={[styles.fieldRow, { borderColor: theme.border }]}>') &&
+    [field, card, siwe].every((f) => hiddenValue.test(f)) &&
+    !/withShortAddresses|spokenShortAddress|truncate\w*\(\s*(?:value|row\.value)/.test(src);
+});
+check('finding 5: every label-and-value row on the sheet (Field, the typed-data and purchase card rows, the sign-in rows) is one stop speaking the label and the whole value; the selectable value is hidden from screen readers only, still drawn and selectable',
+  rowsOk(sheet));
+check('…(mutant) a spoken value shortened is caught', !rowsOk(mutate(sheet, 'accessibilityLabel={spokenRowLabel(shownLabel, value)}', 'accessibilityLabel={spokenRowLabel(shownLabel, withShortAddresses(value))}')));
+check('…(mutant) a row whose value is still its own stop is caught',
+  !rowsOk(mutate(sheet, '        selectable\n        importantForAccessibility="no"\n        accessibilityElementsHidden\n', '        selectable\n')));
+const headingOk = predicate((src) => src.includes("<Text accessibilityRole=\"header\" accessibilityLabel={tx('Exactly what is signed')} style={[styles.fieldLabel, { color: theme.textMuted }]}><T>Exactly what is signed</T></Text>") &&
+  src.includes("<Text accessibilityRole=\"header\" accessibilityLabel={parsed.messageText !== null ? tx('Message (exactly what is signed)')"));
+check('finding 5: "Exactly what is signed" (typed data) and "Message (exactly what is signed)" (a message) are headings', headingOk(sheet));
+check('…(mutant) the heading role dropped is caught', !headingOk(mutate(sheet, "<Text accessibilityRole=\"header\" accessibilityLabel={tx('Exactly what is signed')}", "<Text accessibilityLabel={tx('Exactly what is signed')}")));
+check('finding 5: the raw message and the payment line are left as they were (spoken whole, not merged or shortened)',
+  sheet.includes('{JSON.stringify(typedData.message, null, 2)}') && sheet.includes('{parsed.messageText ?? parsed.messageHex}') &&
+    fnOf(sheet, 'SendCallsAnnotations').includes('<Text style={[styles.hint, { color: theme.text }]}>{line.text}</Text>'));
+
+// Reject stays reachable and working: never disabled, never wrapped.
+check('Reject and Decline stay plain Buttons, never disabled, seven of them as before',
+  (sheet.match(/<Button title="(?:Reject|Decline)" variant="secondary" onPress=\{onReject\} \/>/g) ?? []).length === 7 && !/<Button title="(?:Reject|Decline)"[^>]*disabled/.test(sheet));
+
+console.log('');
+console.log(`check-sheet-a11y: ${passed} passed, ${failed} failed`);
+if (failed > 0) process.exit(1);

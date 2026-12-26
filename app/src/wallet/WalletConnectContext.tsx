@@ -14,6 +14,7 @@ import { AsyncStorage } from './store-keys';
 import { toHex } from '@shiba-wallet/chains-evm';
 import { useTheme } from '../theme';
 import { useAppLock } from '../components/LockGate';
+import { behindSheetA11yProps } from '../a11y';
 import {
   WcApprovalSheet,
   WcSentView,
@@ -1195,6 +1196,9 @@ export function WalletConnectProvider({ children }: { children: React.ReactNode 
   // typed when the lock comes down.
   const sentShown = status === 'ready' ? sent : null;
   const latestNotice = !hold && !head && !sentShown ? (snapshot.notices[0] ?? null) : null;
+  // Whether a sheet is drawn over the screen: exactly the condition under
+  // which the sent view or the approval sheet renders below.
+  const sheetShown = Boolean(sentShown) || Boolean(head);
   const [seenNoticeId, setSeenNoticeId] = useState(0);
   const visibleNotice = latestNotice && latestNotice.id > seenNoticeId ? latestNotice : null;
   const visibleNoticeId = visibleNotice?.id ?? null;
@@ -1253,7 +1257,20 @@ export function WalletConnectProvider({ children }: { children: React.ReactNode 
   return (
     <WalletConnectContext.Provider value={value}>
       <View style={styles.fill}>
-        {children}
+        {/* The screen behind a sheet (pass p33-25a findings 1, 2 and 6): while
+            the sent view or the approval sheet is shown, nothing in here is
+            reported to a screen reader (a11y.ts behindSheetA11yProps), so its
+            focus cannot rest on, or be thrown back to, the screen behind, and
+            the test-network banner no longer sits between Sign and Reject.
+            This view is always rendered, so the screen behind is never
+            remounted by a request, and collapsable={false} keeps it a real
+            native view whether or not the props are set. It fills the same
+            box as before, so nothing is drawn differently. A hardware
+            keyboard can still move the input focus in here (p32-1l finding
+            1): no React Native prop blocks a subtree's keyboard focus. */}
+        <View style={styles.fill} collapsable={false} {...behindSheetA11yProps(sheetShown)}>
+          {children}
+        </View>
         {/* Floating over the screen, except while a screen shows it inline
             (the in-app browser, below its bar). */}
         {visibleNotice && inlineNoticeClaims === 0 ? (

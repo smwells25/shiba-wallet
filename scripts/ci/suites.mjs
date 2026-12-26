@@ -149,6 +149,10 @@ export const APP_SCRIPTS = {
   // misbehave, and the message sheets' signing rows on a smart-account
   // connection. Not part of any module: it stays when a module is removed.
   'check-wc-extensions.mjs': { kind: 'offline', summary: 'counts' },
+  // Phase 33 slice p33-25b: the approval sheet for a screen reader (TalkBack
+  // pass p33-25a): the pure helpers of src/a11y.ts and source checks of the
+  // sheet and its provider, each with its mutant. No React Native, no device.
+  'check-sheet-a11y.mjs': { kind: 'offline', summary: 'counts' },
   // demo:agent-purchase begin
   // Phase 31 step 7: the personal-agent demonstration in the app: the
   // purchase card, the matching line, the gate (test networks only; no

@@ -418,3 +418,198 @@ export function createOverflowAnnouncer(deps: {
     },
   };
 }
+
+/**
+ * The accessibility props of the part of the window that lies behind a sheet
+ * drawn over it (pass p33-25a findings 1, 2 and 6). The WalletConnect
+ * approval sheet and its sent view are positioned views inside the app's own
+ * window, not a separate native window (WcApprovalSheet.tsx explains why), so
+ * a screen reader could reach every element of the screen behind them: focus
+ * stayed behind when a sheet opened, was thrown back there while the sheet
+ * scrolled, and the test-network banner sat between Sign and Reject.
+ *
+ * While a sheet is shown, the view that holds the screen behind it is marked
+ * so that neither it nor any of its descendants is reported to a screen
+ * reader: on Android `importantForAccessibility: 'no-hide-descendants'`
+ * (react-native 0.86.3 BaseViewManager.java setImportantForAccessibility maps
+ * it to View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS), on iOS
+ * `accessibilityElementsHidden` (RCTViewComponentView.mm sets the native
+ * accessibilityElementsHidden). Both keys are always returned, so taking the
+ * sheet away sets them back explicitly ('auto' and false), and the view is
+ * the same element whether or not a sheet is shown, so the screen behind is
+ * never remounted. Nothing is drawn differently.
+ *
+ * This does not stop a hardware keyboard from moving the input focus behind
+ * the sheet: Android's keyboard focus follows View.isFocusable and a
+ * ViewGroup's descendantFocusability, which no React Native prop sets.
+ */
+export function behindSheetA11yProps(sheetShown: boolean): {
+  importantForAccessibility: 'no-hide-descendants' | 'auto';
+  accessibilityElementsHidden: boolean;
+} {
+  return sheetShown
+    ? { importantForAccessibility: 'no-hide-descendants', accessibilityElementsHidden: true }
+    : { importantForAccessibility: 'auto', accessibilityElementsHidden: false };
+}
+
+/**
+ * A warning as a screen reader says it on the approval sheet (pass p33-25a
+ * finding 4: no warning box was announced as a warning): "Warning: " and the
+ * sentence exactly as shown, with any Hide-amounts mask in words. The same
+ * spoken prefix the risk lines and the spending-limit lines already use
+ * ('spoken.warning'). It is a word in the string table rather than
+ * accessibilityRole "alert": on Android that role only sets the role
+ * description to React Native's own resource string "Alert"
+ * (ReactAccessibilityDelegate.kt setRole, values/strings.xml
+ * alert_description), which follows the phone's language and not the app's,
+ * and on iOS React Native adds a spoken word only for the checkbox and radio
+ * roles (RCTViewComponentView.mm accessibilityValue) and its older view
+ * manager maps "alert" to UIAccessibilityTraitNone (RCTViewManager.m).
+ * Nothing of the sentence is left out.
+ */
+export function spokenWarningText(text: string): string {
+  return spokenMaskedText(t('spoken.warning', { text }));
+}
+
+/**
+ * The one spoken label of a label-and-value row on the approval sheet (pass
+ * p33-25a finding 5: every row was two stops): the label, then the value in
+ * full, with any Hide-amounts mask in words. The value is NEVER shortened
+ * here: for a person who cannot see the screen this is the only text there
+ * is, so a payee, a token contract, an amount, a digest or a message is
+ * spoken whole, exactly as drawn.
+ */
+export function spokenRowLabel(label: string, value: string): string {
+  return `${label}: ${spokenMaskedText(value)}`;
+}
+
+/**
+ * The spoken label of a request's approving button while it is held back
+ * (pass p33-25a finding 3): its visible title, then every line the sheet's
+ * footer shows to say why ('wc.wait.earlier', 'wc.reach.end', 'wc.reach.top',
+ * 'wc.reach.both'), in the footer's order. Undefined when the button can be
+ * pressed or no such line is shown, so the button keeps its plain title. The
+ * held-back state itself is the button's accessibilityState disabled
+ * (components.tsx Button), which React Native turns into
+ * AccessibilityNodeInfo.isEnabled false on Android
+ * (ReactAccessibilityDelegate.kt setState) and the not-enabled trait on iOS.
+ *
+ * In the label rather than accessibilityHint: on Android React Native 0.86.3
+ * hands a hint to the node as its tooltip text
+ * (ReactAccessibilityDelegate.kt onInitializeAccessibilityNodeInfo,
+ * `info.tooltipText = accessibilityHint`), and whether TalkBack speaks a
+ * tooltip, and when, is TalkBack's own behaviour, not established here.
+ */
+export function approveButtonSpokenLabel(
+  title: string,
+  disabled: boolean,
+  reasons: readonly (string | null)[],
+): string | undefined {
+  if (!disabled) return undefined;
+  const shown = reasons.filter((r): r is string => r !== null && r !== '');
+  return shown.length === 0 ? undefined : `${title}. ${shown.join(' ')}`;
+}
+
+/**
+ * Says once that a request's approving button can now be pressed (pass
+ * p33-25a finding 3: nothing was said when it became available). It speaks
+ * only after the button was held back WITH a reason on screen, so a request
+ * that fits without scrolling, whose button becomes available at the first
+ * measurement, opens without the sentence; every later release after a
+ * hold with a reason is said again (a warning that appears takes the button
+ * away and says why, slice p32-1k; reaching the end again releases it).
+ *
+ * Pure (no React Native): `announce` is
+ * AccessibilityInfo.announceForAccessibilityWithOptions in the app, a list in
+ * the checks. It decides nothing about the button: what it is told is the
+ * button's state as the sheet already computed it.
+ */
+export interface AvailabilityAnnouncer {
+  /** The button's state after a render: held back or not, a reason shown or not, and the sentence to say. */
+  update(state: { disabled: boolean; reasonShown: boolean; message: string }): void;
+  /** The button unmounts (the busy indicator replaced it, or the request left the sheet). */
+  dispose(): void;
+}
+
+export function createAvailabilityAnnouncer(deps: { announce: (message: string) => void }): AvailabilityAnnouncer {
+  let armed = false;
+  let disposed = false;
+  return {
+    update({ disabled, reasonShown, message }) {
+      if (disposed) return;
+      if (disabled) {
+        if (reasonShown) armed = true;
+        return;
+      }
+      if (!armed) return;
+      armed = false;
+      deps.announce(message);
+    },
+    dispose() {
+      disposed = true;
+      armed = false;
+    },
+  };
+}
+
+/**
+ * The spoken label of the first line of a request sheet (pass p33-25a finding
+ * 1: a sheet opened without a word): "New request: Sign typed data." and the
+ * line itself, so the one utterance a screen reader makes when its focus is
+ * moved there on opening says what opened and is still the first line of the
+ * sheet. The first line is always the request's origin line (the verified
+ * origin, the in-app browser's site or the unverified-origin warning), which
+ * comes above the title; focus goes to it and not to the title so that
+ * nothing above the title is passed over.
+ */
+export function sheetOpeningSpokenLabel(title: string, line: string): string {
+  return t('wc.sheet.opening', { title, line });
+}
+
+/**
+ * When a request sheet moves the screen reader's focus to its first line
+ * (pass p33-25a finding 1). Once per request: after the line has been laid
+ * out (its onLayout) and a settle delay (ANNOUNCE_FOCUS_SETTLE_MS, the same
+ * judgement as createAnnounceFocus, not a documented figure), never at commit
+ * time, and never again for the same request, whatever re-renders follow.
+ *
+ * Pure (no React Native): `send` is AccessibilityInfo.sendAccessibilityEvent
+ * with "focus" in the app (react-native 0.86.3: Android
+ * FabricUIManager.java sendAccessibilityEventFromJS maps "focus" to
+ * AccessibilityEvent.TYPE_VIEW_FOCUSED; iOS RCTMountingManager.mm posts
+ * UIAccessibilityLayoutChangedNotification with the view), and `schedule` /
+ * `cancel` wrap setTimeout.
+ */
+export interface OpeningFocus {
+  /** The line has been laid out (its onLayout ran). */
+  laidOut(): void;
+  /** The sheet unmounts: nothing more is sent. */
+  dispose(): void;
+}
+
+export function createOpeningFocus(deps: {
+  send: () => void;
+  schedule: (run: () => void, ms: number) => unknown;
+  cancel: (handle: unknown) => void;
+  settleMs?: number;
+}): OpeningFocus {
+  const settle = deps.settleMs ?? ANNOUNCE_FOCUS_SETTLE_MS;
+  let scheduled = false;
+  let disposed = false;
+  let handle: unknown = null;
+  return {
+    laidOut() {
+      if (disposed || scheduled) return;
+      scheduled = true;
+      handle = deps.schedule(() => {
+        handle = null;
+        if (!disposed) deps.send();
+      }, settle);
+    },
+    dispose() {
+      disposed = true;
+      if (handle !== null) deps.cancel(handle);
+      handle = null;
+    },
+  };
+}

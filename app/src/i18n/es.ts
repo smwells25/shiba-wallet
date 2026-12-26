@@ -4111,4 +4111,8 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   // ---- BEGIN phase 33, slice p33-21a: the second-attempt refusal for a transaction that no list on this phone holds (wallet/broadcast-outcome.ts describeBroadcastOutcome, wallet/send.ts broadcastUnlisted)
   'broadcast.handedOverUnlisted': 'Esta transacción ya se entregó una vez al punto de conexión de red y todavía no se sabe si se aceptó, así que esta billetera no la entregó una segunda vez. Busca la transacción en un explorador de bloques antes de volver a enviar nada.',
   // ---- END phase 33, slice p33-21a ----
+  // ---- BEGIN phase 33, slice p33-25b: what a screen reader is told when a request sheet opens and when its approving button becomes available (components/WcApprovalSheet.tsx, a11y.ts)
+  'wc.sheet.opening': 'Nueva solicitud: {title}. {line}',
+  'wc.approve.available': '{button} ya está disponible.',
+  // ---- END phase 33, slice p33-25b ----
 };

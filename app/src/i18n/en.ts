@@ -4118,4 +4118,8 @@ export const en = {
   // ---- BEGIN phase 33, slice p33-21a: the second-attempt refusal for a transaction that no list on this phone holds (wallet/broadcast-outcome.ts describeBroadcastOutcome, wallet/send.ts broadcastUnlisted)
   'broadcast.handedOverUnlisted': 'This transaction was already handed to the network endpoint once and whether it was accepted is still unknown, so this wallet did not hand it over a second time. Look the transaction up in a block explorer before sending anything again.',
   // ---- END phase 33, slice p33-21a ----
+  // ---- BEGIN phase 33, slice p33-25b: what a screen reader is told when a request sheet opens and when its approving button becomes available (components/WcApprovalSheet.tsx, a11y.ts)
+  'wc.sheet.opening': 'New request: {title}. {line}',
+  'wc.approve.available': '{button} is available now.',
+  // ---- END phase 33, slice p33-25b ----
 } as const;

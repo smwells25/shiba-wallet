@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -18,7 +18,7 @@ import {
   type RecipientClass,
   type SessionKeyGrant,
 } from '@shiba-wallet/chains-evm';
-import { Button, ImportedKeyNotice, WarningBox, switchColors } from '../components';
+import { Button, ImportedKeyNotice, WarningBox, WarningSpeechContext, switchColors } from '../components';
 import { BalanceChangePreview } from './BalanceChangePreview';
 import { AaDepositNote } from './AaDepositNote';
 import { NOTE_VIEW_SCROLL_PROPS, TransactionNoteField, dismissKeyboardThenClose } from './TransactionNoteField';
@@ -28,7 +28,17 @@ import { SpendingPolicyNotice } from './SpendingPolicyViews';
 import { getEndpoint } from '../config/networks';
 import type { EvmChainProfile } from '../config/evm-chain';
 import { useTheme, type Theme } from '../theme';
-import { maskedSpokenProps } from '../a11y';
+import {
+  approveButtonSpokenLabel,
+  createAvailabilityAnnouncer,
+  createOpeningFocus,
+  maskedSpokenProps,
+  sheetOpeningSpokenLabel,
+  spokenRowLabel,
+  spokenWarningText,
+  type AvailabilityAnnouncer,
+  type OpeningFocus,
+} from '../a11y';
 import { formatUnits } from '../wallet/balances';
 import { usePrefs } from '../wallet/PrefsContext';
 import { listTokens } from '../wallet/tokens';
@@ -649,8 +659,14 @@ export function WcApprovalSheet({
     observe: observeContent,
   };
 
+  // For a screen reader (pass p33-25a findings 1 and 2): the screen behind is
+  // hidden while the sheet is shown (WalletConnectContext.tsx, a11y.ts
+  // behindSheetA11yProps), and on iOS the backdrop is also a modal view, so
+  // VoiceOver ignores the views beside it (accessibilityViewIsModal; react-native
+  // 0.86.3 RCTViewComponentView.mm sets the native property; Android has no
+  // such property and relies on the hiding alone). Nothing is drawn differently.
   return (
-    <View style={styles.backdrop}>
+    <View style={styles.backdrop} accessibilityViewIsModal>
       <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
         {item.type === 'proposal' ? (
           <ProposalBody
@@ -745,6 +761,11 @@ function isApprovalFooter(node: React.ReactNode): node is React.ReactElement<{ c
  * (react-native-safe-area-context 5.7.0 useSafeAreaInsets), because the app
  * draws edge to edge under Android's navigation bar and iOS's home indicator.
  *
+ * The frame draws the request's title, as a heading, first in the content
+ * after the frame's top (the origin line and the imported-key notice), and
+ * provides it to that first line, which says it when the sheet opens
+ * (IdentityBanner; pass p33-25a finding 1).
+ *
  * The scroll view reports its own height (onLayout), its content's height
  * (onContentSizeChange, which React Native measures with an onLayout on the
  * content container, ScrollView.js _handleContentOnLayout) and every scroll
@@ -752,7 +773,7 @@ function isApprovalFooter(node: React.ReactNode): node is React.ReactElement<{ c
  * disables throttling, ScrollView.d.ts scrollEventThrottle) to the sheet,
  * which decides from them whether the approving button may be pressed.
  */
-function ApprovalFrame({ frame, children }: { frame: ApprovalFrameSlots; children: React.ReactNode }) {
+function ApprovalFrame({ frame, title, children }: { frame: ApprovalFrameSlots; title: string; children: React.ReactNode }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const parts = React.Children.toArray(children);
@@ -760,7 +781,7 @@ function ApprovalFrame({ frame, children }: { frame: ApprovalFrameSlots; childre
   const content = parts.filter((part) => !isApprovalFooter(part));
   const { observe } = frame;
   return (
-    <>
+    <SheetContexts title={title}>
       <ScrollView
         key={frame.itemKey}
         contentContainerStyle={styles.content}
@@ -770,6 +791,7 @@ function ApprovalFrame({ frame, children }: { frame: ApprovalFrameSlots; childre
         onScroll={(e) => observe({ kind: 'scroll', offset: e.nativeEvent.contentOffset.y })}
       >
         {frame.top}
+        <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>{title}</Text>
         {content}
       </ScrollView>
       <View style={[styles.footer, { borderColor: theme.border, paddingBottom: FOOTER_PADDING + insets.bottom }]}>
@@ -784,7 +806,88 @@ function ApprovalFrame({ frame, children }: { frame: ApprovalFrameSlots; childre
         ))}
         {frame.after}
       </View>
-    </>
+    </SheetContexts>
+  );
+}
+
+/**
+ * The request's title, as ApprovalFrame draws it, for the sheet's first line
+ * (IdentityBanner), which says it when the sheet opens. Null outside a frame.
+ */
+const SheetTitleContext = createContext<string | null>(null);
+
+/**
+ * What a request's frame provides to everything drawn in it: its title
+ * (SheetTitleContext) and that every warning box in it is spoken "Warning: "
+ * and its sentence (components.tsx WarningSpeechContext; pass p33-25a
+ * finding 4). Neither changes what is drawn.
+ */
+function SheetContexts({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <SheetTitleContext.Provider value={title}>
+      <WarningSpeechContext.Provider value={true}>{children}</WarningSpeechContext.Provider>
+    </SheetTitleContext.Provider>
+  );
+}
+
+/**
+ * The approving button of every request on the sheet (Approve connection,
+ * Sign, Approve & send, Approve & send batch, Grant & install), drawn in the
+ * footer by its body exactly as before: the same title, the same handler and
+ * the same `disabled`, which this component passes on untouched. Whether the
+ * button may be pressed is decided by the sheet alone (approveLocked, the
+ * rule of slice p32-1k, and each body's own conditions), for every user alike.
+ *
+ * What it adds is for a screen reader (pass p33-25a finding 3). While the
+ * button is held back and the footer shows why (the frame's waitLine and
+ * reachLine), its spoken label is its title followed by those lines
+ * (a11y.ts approveButtonSpokenLabel); its held-back state itself is spoken
+ * from accessibilityState disabled, which Button already sets. When it
+ * becomes available after such a hold, that is said once
+ * (createAvailabilityAnnouncer), queued behind any speech on iOS (the queue
+ * option, react-native 0.86.3 RCTAccessibilityManager.mm); Android has no
+ * such option (AccessibilityInfo.js announceForAccessibilityWithOptions
+ * ignores it there), so whether TalkBack lets the sentence interrupt the
+ * item being read is not established offline.
+ */
+function ApproveButton({
+  frame,
+  title,
+  onPress,
+  disabled,
+}: {
+  frame: ApprovalFrameSlots;
+  title: string;
+  onPress: () => void;
+  disabled: boolean;
+}) {
+  const { localize } = useI18n();
+  const shownTitle = localize(title);
+  const reasons = [frame.waitLine, frame.reachLine];
+  const reasonShown = disabled && reasons.some((reason) => reason !== null);
+  const spokenLabel = approveButtonSpokenLabel(shownTitle, disabled, reasons);
+  const available = t('wc.approve.available', { button: shownTitle });
+  const announcer = useRef<AvailabilityAnnouncer | null>(null);
+  useEffect(() => {
+    const created = createAvailabilityAnnouncer({
+      announce: (message) => AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true }),
+    });
+    announcer.current = created;
+    return () => {
+      created.dispose();
+      if (announcer.current === created) announcer.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    announcer.current?.update({ disabled, reasonShown, message: available });
+  }, [disabled, reasonShown, available]);
+  return (
+    <Button
+      title={title}
+      onPress={onPress}
+      disabled={disabled}
+      {...(spokenLabel !== undefined ? { accessibilityLabel: spokenLabel } : {})}
+    />
   );
 }
 
@@ -813,8 +916,9 @@ export function WcSentView({ result, onDone }: { result: WcSentResult; onDone: (
     });
     return () => sub.remove();
   }, [onDone]);
+  // As the request sheet: a modal view for VoiceOver; the screen behind is hidden by WalletConnectContext.tsx.
   return (
-    <View style={styles.backdrop}>
+    <View style={styles.backdrop} accessibilityViewIsModal>
       <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
         <ScrollView key={result.key} contentContainerStyle={styles.content} {...NOTE_VIEW_SCROLL_PROPS}>
           <Text accessibilityRole="header" style={[styles.modalTitle, { color: result.outcomeUnknown ? theme.warningText : theme.success }]}>{result.title}</Text>
@@ -939,8 +1043,7 @@ function ProposalBody({
     [event, address, activeChain, asSmart, smart],
   );
   return (
-    <ApprovalFrame frame={frame}>
-      <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}><T>Connection request</T></Text>
+    <ApprovalFrame frame={frame} title={tx('Connection request')}>
       <Field label="dApp" value={summary.name} theme={theme} />
       {summary.url ? <Field label="URL" value={summary.url} theme={theme} /> : null}
       {summary.description ? (
@@ -1037,7 +1140,8 @@ function ProposalBody({
           <ActivityIndicator color={theme.accent} />
         ) : decision.ok ? (
           <>
-            <Button
+            <ApproveButton
+              frame={frame}
               title="Approve connection"
               onPress={() => onApprove(asSmart ? 'smart' : 'eoa')}
               disabled={smart === undefined || approveLocked}
@@ -1154,12 +1258,11 @@ function RequestBody({
   if (parsed.kind === 'typed_data') {
     const { typedData } = parsed;
     return (
-      <ApprovalFrame frame={frame}>
-        <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}><T>Sign typed data</T></Text>
+      <ApprovalFrame frame={frame} title={tx('Sign typed data')}>
         <Field label="From dApp" value={dappName} theme={theme} />
         <SigningAccountRows smart={smart} accountLabel={accountLabel} messageSigner={messageSigner} theme={theme} />
         <TypedDataSummaryCard typedData={typedData} signer={item.address} evmChain={evmChain} theme={theme} />
-        <Text accessibilityLabel={tx('Exactly what is signed')} style={[styles.fieldLabel, { color: theme.textMuted }]}><T>Exactly what is signed</T></Text>
+        <Text accessibilityRole="header" accessibilityLabel={tx('Exactly what is signed')} style={[styles.fieldLabel, { color: theme.textMuted }]}><T>Exactly what is signed</T></Text>
         {typedData.domain.name ? (
           <Field label="Signing domain" value={typedData.domain.name} theme={theme} />
         ) : null}
@@ -1192,7 +1295,7 @@ function RequestBody({
             <ActivityIndicator color={theme.accent} />
           ) : (
             <>
-              <Button title="Sign" onPress={onApprove} disabled={approveLocked} />
+              <ApproveButton frame={frame} title="Sign" onPress={onApprove} disabled={approveLocked} />
               <Button title="Reject" variant="secondary" onPress={onReject} />
             </>
           )}
@@ -1231,8 +1334,7 @@ function RequestBody({
     ? wcOpStackFeeLines(txQuote.quote.opStack, (wei) => `${formatUnits(wei, 18, 18)} ${evmChain.displaySymbol}`)
     : null;
   return (
-    <ApprovalFrame frame={frame}>
-      <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}><T>Transaction request</T></Text>
+    <ApprovalFrame frame={frame} title={tx('Transaction request')}>
       {evmChain.testnet ? (
         <View style={[styles.mainnetBadge, { backgroundColor: theme.testnetFill, borderColor: theme.testnetFill }]}>
           <Text style={[styles.mainnetBadgeText, { color: theme.onTestnetFill }]}>
@@ -1331,7 +1433,7 @@ function RequestBody({
           <ActivityIndicator color={theme.accent} />
         ) : (
           <>
-            <Button title="Approve & send" onPress={onApprove} disabled={approveBlocked || approveLocked} />
+            <ApproveButton frame={frame} title="Approve & send" onPress={onApprove} disabled={approveBlocked || approveLocked} />
             <Button title="Reject" variant="secondary" onPress={onReject} />
           </>
         )}
@@ -1498,15 +1600,12 @@ function PersonalSignBody({
     [parsed, item.identity, item.address, item.chain, smart, nowMs],
   );
   return (
-    <ApprovalFrame frame={frame}>
-      <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>
-        {siwe.kind === 'siwe' ? siwe.summary.title : tx('Sign message')}
-      </Text>
+    <ApprovalFrame frame={frame} title={siwe.kind === 'siwe' ? siwe.summary.title : tx('Sign message')}>
       <Field label="From dApp" value={dappName} theme={theme} />
       <SigningAccountRows smart={smart} accountLabel={accountLabel} messageSigner={messageSigner} theme={theme} />
       {siwe.kind === 'siwe' ? <SiweSummaryCard state={siwe} theme={theme} /> : null}
       {siwe.kind === 'malformed' ? siwe.warnings.map((w) => <WarningBox key={w}>{w}</WarningBox>) : null}
-      <Text accessibilityLabel={parsed.messageText !== null ? tx('Message (exactly what is signed)') : tx('Message (hex — not printable text)')} style={[styles.fieldLabel, { color: theme.textMuted }]}>
+      <Text accessibilityRole="header" accessibilityLabel={parsed.messageText !== null ? tx('Message (exactly what is signed)') : tx('Message (hex — not printable text)')} style={[styles.fieldLabel, { color: theme.textMuted }]}>
         {parsed.messageText !== null ? tx('Message (exactly what is signed)') : tx('Message (hex — not printable text)')}
       </Text>
       <View style={[styles.box, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -1528,7 +1627,7 @@ function PersonalSignBody({
           <ActivityIndicator color={theme.accent} />
         ) : (
           <>
-            <Button title="Sign" onPress={onApprove} disabled={approveLocked} />
+            <ApproveButton frame={frame} title="Sign" onPress={onApprove} disabled={approveLocked} />
             <Button title="Reject" variant="secondary" onPress={onReject} />
           </>
         )}
@@ -1550,10 +1649,13 @@ function SiweSummaryCard({
     <View style={[styles.box, { backgroundColor: theme.card, borderColor: theme.border, gap: 10 }]}>
       <Text accessibilityRole="header" style={[styles.summaryTitle, { color: theme.text }]}><T>Sign-In with Ethereum (EIP-4361)</T></Text>
       {summary.rows.map((row) => (
-        <View key={row.label} style={[styles.fieldRow, { borderColor: theme.border }]}>
+        // One stop, the label and the whole value (as Field).
+        <View key={row.label} accessible accessibilityLabel={spokenRowLabel(row.label, row.value)} style={[styles.fieldRow, { borderColor: theme.border }]}>
           <Text accessibilityLabel={row.label} style={[styles.fieldLabel, { color: theme.textMuted }]}>{row.label}</Text>
           <Text
             selectable
+            importantForAccessibility="no"
+            accessibilityElementsHidden
             style={[styles.fieldValue, { color: theme.text }, row.mono ? { fontFamily: mono, fontSize: 13 } : null]}
           >
             {row.value}
@@ -1758,10 +1860,7 @@ function SmartAccountTxBody({
   const batch = parsed.kind === 'calls';
   const ready = txQuote?.status === 'ready-aa' ? txQuote : null;
   return (
-    <ApprovalFrame frame={frame}>
-      <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>
-        {batch ? t(txs.length === 1 ? 'wc.batch.titleOne' : 'wc.batch.titleMany', { count: txs.length }) : tx('Transaction request')}
-      </Text>
+    <ApprovalFrame frame={frame} title={batch ? t(txs.length === 1 ? 'wc.batch.titleOne' : 'wc.batch.titleMany', { count: txs.length }) : tx('Transaction request')}>
       {evmChain.testnet ? (
         <View style={[styles.mainnetBadge, { backgroundColor: theme.testnetFill, borderColor: theme.testnetFill }]}>
           <Text style={[styles.mainnetBadgeText, { color: theme.onTestnetFill }]}>
@@ -1902,7 +2001,7 @@ function SmartAccountTxBody({
           <ActivityIndicator color={theme.accent} />
         ) : (
           <>
-            <Button title={batch ? 'Approve & send batch' : 'Approve & send'} onPress={onApprove} disabled={!ready || approveLocked} />
+            <ApproveButton frame={frame} title={batch ? 'Approve & send batch' : 'Approve & send'} onPress={onApprove} disabled={!ready || approveLocked} />
             <Button title="Reject" variant="secondary" onPress={onReject} />
           </>
         )}
@@ -1969,8 +2068,7 @@ function PermissionRequestBody({
     }
   };
   return (
-    <ApprovalFrame frame={frame}>
-      <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}><T>Session permission request</T></Text>
+    <ApprovalFrame frame={frame} title={tx('Session permission request')}>
       {evmChain.testnet ? (
         <View style={[styles.mainnetBadge, { backgroundColor: theme.testnetFill, borderColor: theme.testnetFill }]}>
           <Text style={[styles.mainnetBadgeText, { color: theme.onTestnetFill }]}>
@@ -2080,7 +2178,7 @@ function PermissionRequestBody({
           <ActivityIndicator color={theme.accent} />
         ) : (
           <>
-            <Button title="Grant & install" onPress={onApprove} disabled={!ready || approveLocked} />
+            <ApproveButton frame={frame} title="Grant & install" onPress={onApprove} disabled={!ready || approveLocked} />
             <Button title="Decline" variant="secondary" onPress={onReject} />
           </>
         )}
@@ -2108,18 +2206,53 @@ function IdentityBanner({
   setAcknowledged: (v: boolean) => void;
   theme: Theme;
 }) {
+  // The sheet's first line, always present, takes the screen reader's focus
+  // once when the sheet opens (pass p33-25a finding 1). It is one stop whose
+  // spoken label says what opened and then the line itself, in full
+  // ("New request: Sign typed data. Warning: ..."), so nothing above the
+  // title is passed over. The focus is sent after the line's layout and a
+  // settle delay (a11y.ts createOpeningFocus), as an accessibility "focus"
+  // event (Android TYPE_VIEW_FOCUSED, iOS a layout-changed notification).
+  const title = useContext(SheetTitleContext);
+  const lineRef = useRef<View>(null);
+  const opening = useRef<OpeningFocus | null>(null);
+  useEffect(() => {
+    const controller = createOpeningFocus({
+      send: () => {
+        if (lineRef.current) AccessibilityInfo.sendAccessibilityEvent(lineRef.current, 'focus');
+      },
+      schedule: (run, ms) => setTimeout(run, ms),
+      cancel: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+    });
+    opening.current = controller;
+    return () => {
+      controller.dispose();
+      if (opening.current === controller) opening.current = null;
+    };
+  }, []);
+  const warningLine = identity.status !== 'verified' && identity.status !== 'browser';
+  // Spoken as drawn: the warning box shows the sentence through localize, the two plain lines as they are.
+  const lineSpoken = warningLine ? spokenWarningText(localize(identity.message)) : identity.message;
   return (
     <>
-      {identity.status === 'verified' ? (
-        <Text style={[styles.simulationOk, { color: theme.success }]}>{identity.message}</Text>
-      ) : identity.status === 'browser' ? (
-        // In-app browser (feature 79): a first-hand origin, stated plainly.
-        // Neither the success colour (it says nothing about the site's
-        // honesty) nor a warning (nothing is wrong with the request's origin).
-        <Text style={[styles.simulationOk, { color: theme.text }]}>{identity.message}</Text>
-      ) : (
-        <WarningBox>{identity.message}</WarningBox>
-      )}
+      <View
+        ref={lineRef}
+        accessible
+        accessibilityLabel={title !== null ? sheetOpeningSpokenLabel(title, lineSpoken) : lineSpoken}
+        collapsable={false}
+        onLayout={() => opening.current?.laidOut()}
+      >
+        {identity.status === 'verified' ? (
+          <Text style={[styles.simulationOk, { color: theme.success }]}>{identity.message}</Text>
+        ) : identity.status === 'browser' ? (
+          // In-app browser (feature 79): a first-hand origin, stated plainly.
+          // Neither the success colour (it says nothing about the site's
+          // honesty) nor a warning (nothing is wrong with the request's origin).
+          <Text style={[styles.simulationOk, { color: theme.text }]}>{identity.message}</Text>
+        ) : (
+          <WarningBox>{identity.message}</WarningBox>
+        )}
+      </View>
       {identity.siweGate ? <WarningBox>{identity.siweGate}</WarningBox> : null}
       {identity.requiresAcknowledgement ? (
         <View style={styles.overrideRow}>
@@ -2234,10 +2367,18 @@ function TypedDataSummaryCard({
       <Text accessibilityRole="header" style={[styles.summaryTitle, { color: theme.text }]}>{summary.title}</Text>
       <Text style={[styles.hint, { color: theme.text }]}>{summary.explanation}</Text>
       {summary.rows.map((row, i) => (
-        <View key={`${i}-${row.label}`} style={[styles.fieldRow, { borderColor: theme.border }]}>
+        // One stop, the label and the whole value (as Field; spokenRowLabel speaks a mask in words).
+        <View
+          key={`${i}-${row.label}`}
+          accessible
+          accessibilityLabel={spokenRowLabel(row.label, row.value)}
+          style={[styles.fieldRow, { borderColor: theme.border }]}
+        >
           <Text accessibilityLabel={row.label} style={[styles.fieldLabel, { color: theme.textMuted }]}>{row.label}</Text>
           <Text
             selectable
+            importantForAccessibility="no"
+            accessibilityElementsHidden
             // A masked amount ("•••• USDC") is spoken "(amount hidden) USDC".
             {...maskedSpokenProps(row.value)}
             style={[
@@ -2282,11 +2423,18 @@ function Field({
 }) {
   // The label is translated when it is exactly an English table entry; the value is data and is shown as it is.
   const shownLabel = localize(label);
+  // One stop for a screen reader (pass p33-25a finding 5): the row speaks its
+  // label and its whole value (a11y.ts spokenRowLabel, never shortened); the
+  // selectable value is hidden from screen readers so that it is not a second
+  // stop (a selectable Text is clickable, so it would be its own stop), and
+  // stays drawn and selectable by touch.
   return (
-    <View style={[styles.fieldRow, { borderColor: theme.border }]}>
+    <View accessible accessibilityLabel={spokenRowLabel(shownLabel, value)} style={[styles.fieldRow, { borderColor: theme.border }]}>
       <Text accessibilityLabel={shownLabel} style={[styles.fieldLabel, { color: theme.textMuted }]}>{shownLabel}</Text>
       <Text
         selectable
+        importantForAccessibility="no"
+        accessibilityElementsHidden
         style={[
           styles.fieldValue,
           { color: theme.text },

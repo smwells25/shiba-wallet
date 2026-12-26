@@ -339,7 +339,7 @@ check('nothing registered: no annotator, no line', !hasSendCallsAnnotators() && 
     at('<Field label="Sending smart account"') > 0 && at('<Field label="Sending smart account"') < at('<SendCallsAnnotations') &&
       at('<SendCallsAnnotations') < at("'wc.batch.askedOne'") && at('<SendCallsAnnotations') < at('<TxFields') &&
       at('<SendCallsAnnotations') < at('<BalanceChangePreview') && at('<SendCallsAnnotations') < at('<RiskWarnings') &&
-      at('<SendCallsAnnotations') < at('<Button title={batch'));
+      at('<SendCallsAnnotations') < at('<ApproveButton frame={frame} title={batch'));
   // Slice p32-1k: the scroll view is drawn by ApprovalFrame, keyed by the request's key that the sheet hands it.
   check('the sheet opens each request at the top (its scroll view is keyed by the request)',
     sheet.includes('<ScrollView\n        key={frame.itemKey}') && sheet.includes('    itemKey: item.key,\n'));

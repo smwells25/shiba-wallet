@@ -1671,7 +1671,8 @@ console.log('check-wc: WalletConnect Verify (verifyContext, threat-model N-06)')
   check('sheet: the risk switch is the same Switch pattern as the simulation override', /requiresAcknowledgement \? \(\s*<View style=\{styles\.overrideRow\}>\s*<Switch \{\.\.\.switchColors\(theme\)\} value=\{acknowledged\}/.test(sheet));
   const approveButtons = [
     /disabled=\{smart === undefined \|\| approveLocked\}/,
-    /<Button title="Sign" onPress=\{onApprove\} disabled=\{approveLocked\} \/>[\s\S]*<Button title="Sign" onPress=\{onApprove\} disabled=\{approveLocked\} \/>/,
+    // Slice p33-25b: the approving buttons are ApproveButton, which hands `disabled` to Button untouched.
+    /<ApproveButton frame=\{frame\} title="Sign" onPress=\{onApprove\} disabled=\{approveLocked\} \/>[\s\S]*<ApproveButton frame=\{frame\} title="Sign" onPress=\{onApprove\} disabled=\{approveLocked\} \/>/,
     /disabled=\{approveBlocked \|\| approveLocked\}/,
     /onPress=\{onApprove\} disabled=\{!ready \|\| approveLocked\} \/>\s*<Button title="Reject"/,
     /title="Grant & install" onPress=\{onApprove\} disabled=\{!ready \|\| approveLocked\}/,
@@ -2090,8 +2091,10 @@ console.log('check-wc: the sent view after a dApp transaction, batch or browser 
   const start = sheet.indexOf('function TypedDataSummaryCard(');
   const card = start >= 0 ? sheet.slice(start, sheet.indexOf('\nfunction ', start + 10)) : '';
   const pin = (src, c) =>
-    src.includes("import { maskedSpokenProps } from '../a11y';") &&
-    /<Text\s+selectable\s+\/\/[^\n]*\n\s+\{\.\.\.maskedSpokenProps\(row\.value\)\}[\s\S]{0,260}\{row\.value\}/.test(c);
+    // Slice p33-25b: the row is one stop whose label (spokenRowLabel) speaks the mask in words; the value Text, hidden
+    // from screen readers so that it is not a second stop, keeps the helper.
+    /import \{[^}]*\bmaskedSpokenProps\b[^}]*\} from '\.\.\/a11y';/.test(src) && c.includes('accessibilityLabel={spokenRowLabel(row.label, row.value)}') &&
+    /<Text\s+selectable\s+importantForAccessibility="no"\s+accessibilityElementsHidden\s+\/\/[^\n]*\n\s+\{\.\.\.maskedSpokenProps\(row\.value\)\}[\s\S]{0,260}\{row\.value\}/.test(c);
   check('the typed-data card speaks a masked row value through maskedSpokenProps(row.value) (source)', pin(sheet, card));
   check('mutant caught: the row value without the helper', !pin(sheet, card.replace('{...maskedSpokenProps(row.value)}', '')));
   check('the helper: "•••• USDC" → "(amount hidden) USDC"; "1.5 USDC" → no label',
@@ -2249,13 +2252,14 @@ console.log('check-wc: the sent view after a dApp transaction, batch or browser 
     const inFooter = (s) => blocks.some((b) => b.includes(s));
     const bodies = ['ProposalBody', 'PersonalSignBody', 'SmartAccountTxBody', 'PermissionRequestBody'];
     return blocks.length === 6 &&
-      (src.match(/<ApprovalFrame frame=\{frame\}>/g) ?? []).length === 6 &&
+      // Slice p33-25b: each frame also takes the request's title, which the frame draws.
+      (src.match(/<ApprovalFrame frame=\{frame\} title=\{[^\n]*\}>/g) ?? []).length === 6 &&
       (src.match(/<\/ApprovalFooter>\n\s*<\/ApprovalFrame>/g) ?? []).length === 6 &&
-      bodies.every((b) => { const f = src.slice(src.indexOf(`\nfunction ${b}(`), src.indexOf('\nfunction ', src.indexOf(`\nfunction ${b}(`) + 1)); return f.includes('<ApprovalFrame frame={frame}>') && f.includes('<ApprovalFooter>'); }) &&
-      ['title="Approve connection"', '<Button title="Sign" onPress={onApprove} disabled={approveLocked} />',
-        '<Button title="Approve & send" onPress={onApprove} disabled={approveBlocked || approveLocked} />',
-        "<Button title={batch ? 'Approve & send batch' : 'Approve & send'} onPress={onApprove} disabled={!ready || approveLocked} />",
-        '<Button title="Grant & install" onPress={onApprove} disabled={!ready || approveLocked} />',
+      bodies.every((b) => { const f = src.slice(src.indexOf(`\nfunction ${b}(`), src.indexOf('\nfunction ', src.indexOf(`\nfunction ${b}(`) + 1)); return f.includes('<ApprovalFrame frame={frame} title={') && f.includes('<ApprovalFooter>'); }) &&
+      ['title="Approve connection"', '<ApproveButton frame={frame} title="Sign" onPress={onApprove} disabled={approveLocked} />',
+        '<ApproveButton frame={frame} title="Approve & send" onPress={onApprove} disabled={approveBlocked || approveLocked} />',
+        "<ApproveButton frame={frame} title={batch ? 'Approve & send batch' : 'Approve & send'} onPress={onApprove} disabled={!ready || approveLocked} />",
+        '<ApproveButton frame={frame} title="Grant & install" onPress={onApprove} disabled={!ready || approveLocked} />',
         '<Button title="Reject" variant="secondary" onPress={onReject} />', '<Button title="Decline" variant="secondary" onPress={onReject} />'].every(inFooter) &&
       !/onPress=\{onApprove\}|onPress=\{onReject\}|onApprove\(asSmart/.test(rest);
   };

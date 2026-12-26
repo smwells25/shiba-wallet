@@ -25566,7 +25566,9 @@
   "wc.sent.forUnknown",
   "wc.wait.earlier",
   "tokenGas.erc7677.belowOneUnit",
-  "broadcast.handedOverUnlisted"
+  "broadcast.handedOverUnlisted",
+  "wc.sheet.opening",
+  "wc.approve.available"
  ],
  "changed": {
   "activity.note.privacy": {
