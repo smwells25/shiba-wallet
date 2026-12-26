@@ -14,6 +14,11 @@
 //    with ethers, fakes-kernel.mjs), the stub permit equals the displayed
 //    worst case exactly, the final permit is the post-estimate worst case and
 //    never above it, and the userOp signature recovers to the owner;
+//  - slice p33-15b: "Send again" on both USDC-fee routes (Circle and
+//    ERC-7677), native and token sends: a lane-0 pin is sent only on the
+//    pin's own key and nonce, a moved nonce or another key is refused before
+//    any estimate or paymaster stub, and a send without a pin is unchanged
+//    from f66a560 (requests, quote and operation recorded there);
 //  - the cap: a price rise refuses before anything is signed, an estimate
 //    above the ceiling refuses before the final signature;
 //  - receipt decoding of Circle's UserOperationSponsored event (encoded with
@@ -191,6 +196,20 @@ const SPONSORED_TOPIC = ethers.id('UserOperationSponsored(address,address,bytes3
 const isValidSigIface = new ethers.Interface(['function isValidSignature(bytes32 hash, bytes signature) view returns (bytes4)']);
 
 /**
+ * Slice p33-15b: the EntryPoint's getNonce(address, uint192) answer when a
+ * test sets `nonceSeq` on a fake node's state: lane 0's sequence (a bigint, or
+ * a function asked at every read so a test can move it between two reads);
+ * every other key answers sequence 0. Without `nonceSeq` the fakes answer as
+ * before (fakes-kernel.mjs: 0 for every key).
+ */
+function p15NonceWord(nonceSeq, data) {
+  const key = BigInt('0x' + data.slice(10 + 64, 10 + 128));
+  const raw = key === 0n ? nonceSeq : 0n;
+  const seq = typeof raw === 'function' ? raw() : raw;
+  return word((key << 64n) | seq);
+}
+
+/**
  * Fake Base Sepolia node: the Kernel surface from fakes-kernel.mjs plus
  * Circle's paymaster views, the EntryPoint's getDepositInfo, and USDC's
  * EIP-2612 views. `state` is mutable so a test can move the price or a
@@ -251,6 +270,9 @@ function tgNode(opts = {}) {
           if (data === sel('paused()')) return word(state.paused ? 1 : 0);
           if (data === sel('owner()')) return pad32('0x86665ff7bb7dd39e136cb7838117ca63dcd51461');
           if (data === sel('oracle()')) return pad32(ORACLE);
+        }
+        if (state.nonceSeq !== undefined && same(to, ENTRYPOINT_V07) && data.startsWith(sel('getNonce(address,uint192)'))) {
+          return p15NonceWord(state.nonceSeq, data);
         }
         if (same(to, ENTRYPOINT_V07) && data.startsWith(sel('getDepositInfo(address)'))) {
           return '0x' + [state.deposit, state.staked ? 1n : 0n, state.staked ? 25n * 10n ** 16n : 0n, 86_400n, 0n]
@@ -745,6 +767,164 @@ console.log('check-token-gas: quote -> gate -> estimate -> sign -> send');
   check('a signer whose smart account is not the quoted sender is refused before signing', e?.message.includes('Nothing was signed') && b2.sent.length === 1);
 }
 
+
+// ---------------------------------------------------------------------------
+// Slice p33-15b: "Send again" on a USDC-fee route. The route sends on the root
+// lane 0 only, so a re-send may be signed only for the pin's own key (0) and
+// the pin's own nonce; otherwise it is refused before any estimate, stub or
+// prompt ('resend-same-way' for another key, 'resend-moved' for a moved
+// nonce). `env(seq)` builds a fresh deployed-account environment whose lane-0
+// sequence is `seq` (undefined: the fake's own answer, as at f66a560);
+// `prepare(bundle, options)` quotes the route; `stubCalls(bundler)` counts
+// paymaster stub requests; `atF66a560` is the no-pin record made on the
+// f66a560 source with P15_RECORD=1.
+// ---------------------------------------------------------------------------
+const P15_PASSKEY_KEY = 141685915355477226820669440399189748983117594139099136n;
+const p15Json = (v) => JSON.stringify(v, (_k, x) => (typeof x === 'bigint' ? `${x}n` : x instanceof Uint8Array ? toHex(x) : x));
+const p15Req = (who, c) => `${who}:${c.method}${c.method === 'eth_call' ? ':' + c.params[0].data.slice(0, 10) : ''}`;
+
+async function p15TokenGasResend({ route, env, prepare, stubCalls, atF66a560 }) {
+  const aaNs = await import('../src/wallet/aa.ts');
+  const { en } = await import('../src/i18n/en.ts');
+  const refused = (e, reason) => aaNs.isAaLaneRefusalError(e) && e.reason === reason;
+  const pin = (nonceKey, seq, sender = KERNEL_ACCOUNT_0) => ({ sender, nonceKey, nonce: (nonceKey << 64n) | seq });
+  const quiet = (b) => b.estimated.length === 0 && b.sent.length === 0 && stubCalls(b) === 0;
+
+  // The lane's nonce is still the pin's: allowed, on exactly the pin's key and nonce.
+  {
+    const { bundle, bundler } = env(7n);
+    let q = null;
+    const quoted = await rejection(async () => {
+      q = await prepare(bundle, { resendOf: pin(0n, 7n) });
+    });
+    const pre = q && (await rejection(() => aaNs.checkAaQuoteBeforeApproval(bundle.bundler, q)));
+    const sent = q && (await rejection(() => aaNs.sendAa(bundle, owner, q)));
+    const op = bundler.sent[0];
+    check(`${route}: a lane-0 pin whose nonce is still the lane's is quoted with the pin, passes the pre-prompt check and is sent once with exactly the pin's key and nonce`,
+      quoted === null && q.resendPin?.nonceKey === 0n && q.resendPin?.nonce === 7n && pre === null && sent === null && bundler.sent.length === 1 && BigInt(op.nonce) === 7n,
+      `${String(quoted?.message)} ${q?.resendPin?.nonce} ${String(pre?.message)} ${String(sent?.message)} ${op?.nonce}`);
+  }
+  // The lane's nonce has moved: refused at the quote, before any estimate or stub.
+  {
+    const { bundle, bundler } = env(8n);
+    const e = await rejection(() => prepare(bundle, { resendOf: pin(0n, 7n) }));
+    check(`${route}: a lane-0 pin whose nonce has moved (7 -> 8) is refused 'resend-moved' in the existing words, before any estimate, stub or send`,
+      refused(e, 'resend-moved') && e.message === en['aa.lanes.resendMoved'] && quiet(bundler), String(e?.message));
+  }
+  // Another key: lanes 1 to 3 and a passkey's key are refused, before any estimate or stub.
+  for (const key of [1n, 2n, 3n, P15_PASSKEY_KEY]) {
+    const { bundle, bundler } = env(7n);
+    const e = await rejection(() => prepare(bundle, { resendOf: pin(key, 0n) }));
+    check(`${route}: a pin on key ${key === P15_PASSKEY_KEY ? 'of a passkey' : key} is refused 'resend-same-way' in the existing words, before any estimate, stub or send`,
+      refused(e, 'resend-same-way') && e.message === en['aa.lanes.resendSameWay'] && quiet(bundler), String(e?.message));
+  }
+  // A pin for another sender is ignored, as on every route (a question for the record).
+  {
+    const { bundle } = env(7n);
+    let q = null;
+    const e = await rejection(async () => {
+      q = await prepare(bundle, { resendOf: pin(0n, 3n, RECIPIENT) });
+    });
+    check(`${route}: a pin for another sender is ignored (the quote carries no pin)`, e === null && q.resendPin === undefined, String(e?.message));
+  }
+  // The same sender spelled in lower-case letters is this sender: the pin is held, not ignored
+  // (a pending record may keep the address in either spelling).
+  {
+    const { bundle, bundler } = env(8n);
+    const e = await rejection(() => prepare(bundle, { resendOf: pin(0n, 7n, KERNEL_ACCOUNT_0.toLowerCase()) }));
+    check(`${route}: a pin that names this sender in lower-case letters is held like any other (a moved nonce is refused 'resend-moved', before any estimate, stub or send)`,
+      KERNEL_ACCOUNT_0 !== KERNEL_ACCOUNT_0.toLowerCase() && refused(e, 'resend-moved') && quiet(bundler), String(e?.message));
+  }
+  // Quoted, then the lane moved before Approve: the pre-prompt check refuses; and sendAa refuses
+  // by itself when a caller skips that check. Nothing is sent, no estimate or stub after the quote.
+  {
+    const { bundle, node, bundler } = env(7n);
+    const q = await prepare(bundle, { resendOf: pin(0n, 7n) });
+    const est = bundler.estimated.length;
+    const stubs = stubCalls(bundler);
+    node.state.nonceSeq = 8n;
+    const pre = await rejection(() => aaNs.checkAaQuoteBeforeApproval(bundle.bundler, q));
+    check(`${route}: quoted at the pin's nonce, then the lane moved: the pre-prompt check refuses 'resend-moved'`,
+      refused(pre, 'resend-moved') && bundler.sent.length === 0, String(pre?.message));
+    const { bundle: b2, node: n2, bundler: r2 } = env(7n);
+    const q2 = await prepare(b2, { resendOf: pin(0n, 7n) });
+    const est2 = r2.estimated.length;
+    const stubs2 = stubCalls(r2);
+    n2.state.nonceSeq = 8n;
+    const e2 = await rejection(() => aaNs.sendAa(b2, owner, q2));
+    check(`${route}: the same with the screen's check skipped: sendAa refuses 'resend-moved' before signing (no estimate, stub or send after the quote)`,
+      refused(e2, 'resend-moved') && r2.sent.length === 0 && r2.estimated.length === est2 && stubCalls(r2) === stubs2 &&
+        bundler.estimated.length === est && stubCalls(bundler) === stubs, String(e2?.message));
+  }
+  // The lane moves between sendAa's own read and the operation the engine builds: the signing guard refuses.
+  {
+    const { bundle, node, bundler } = env(7n);
+    const q = await prepare(bundle, { resendOf: pin(0n, 7n) });
+    let reads = 0;
+    node.state.nonceSeq = () => (++reads <= 1 ? 7n : 8n);
+    const e = await rejection(() => aaNs.sendAa(bundle, owner, q));
+    check(`${route}: the lane moves after sendAa's own read: the signing guard refuses 'resend-moved' and nothing is sent`,
+      refused(e, 'resend-moved') && bundler.sent.length === 0 && reads >= 2, `${String(e?.message)} reads ${reads}`);
+  }
+  // A quote whose pin names another key than the route's (a caller that edits the quote) is refused by sendAa.
+  {
+    const { bundle, bundler } = env(7n);
+    const q = await prepare(bundle, {});
+    q.resendPin = { nonceKey: 1n, nonce: 1n << 64n };
+    const e = await rejection(() => aaNs.sendAa(bundle, owner, q));
+    check(`${route}: a quote edited to carry another key's pin is refused 'resend-same-way' by sendAa, nothing sent`,
+      refused(e, 'resend-same-way') && bundler.sent.length === 0, String(e?.message));
+  }
+  // No pin: the same requests, quote and operation as at f66a560.
+  {
+    const { bundle, node, bundler } = env(undefined);
+    const q = await prepare(bundle, {});
+    await aaNs.sendAa(bundle, owner, q);
+    const reqs = [...node.calls.map((c) => p15Req('node', c)), ...bundler.calls.map((c) => p15Req('bundler', c))].join(',');
+    const json = p15Json({ quote: q, sent: bundler.sent });
+    if (process.env.P15_RECORD === '1') console.log(`P15_NO_PIN_RECORD ${route} ${JSON.stringify({ reqs, json })}`);
+    check(`${route}: no pin: the same node and bundler requests, the same quote and the same operation as at f66a560`,
+      !('resendPin' in q) && atF66a560 !== undefined && reqs === atF66a560.reqs && json === atF66a560.json, `${reqs}\n${json}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+console.log('check-token-gas: "Send again" on the Circle route (slice p33-15b)');
+// ---------------------------------------------------------------------------
+{
+  // Recorded on the f66a560 source with P15_RECORD=1 (the same fakes, the same calls).
+  const P15_CIRCLE_AT_F66A560 = {
+    "Circle, ETH": {
+      reqs: "node:eth_chainId,node:eth_call:0x48aac392,node:eth_getBalance,node:eth_getBlockByNumber,node:eth_call:0xb0d691fe,node:eth_call:0xfc0c546a,node:eth_call:0x3b97e856,node:eth_call:0x0fdb11cf,node:eth_call:0x1c704f2e,node:eth_call:0x37876f0d,node:eth_call:0x5c975abb,node:eth_call:0x8da5cb5b,node:eth_call:0x7dc0d1d0,node:eth_getStorageAt,node:eth_call:0x5287ce12,node:eth_call:0x70a08231,node:eth_call:0x06fdde03,node:eth_call:0x54fd4d50,node:eth_call:0x7ecebe00,node:eth_call:0x3644e515,node:eth_getCode,node:eth_maxPriorityFeePerGas,node:eth_getCode,node:eth_call:0x35567e1a,node:eth_call:0xb0d691fe,node:eth_call:0xfc0c546a,node:eth_call:0x3b97e856,node:eth_call:0x0fdb11cf,node:eth_call:0x1c704f2e,node:eth_call:0x37876f0d,node:eth_call:0x5c975abb,node:eth_call:0x8da5cb5b,node:eth_call:0x7dc0d1d0,node:eth_getStorageAt,node:eth_call:0x5287ce12,node:eth_call:0x06fdde03,node:eth_call:0x54fd4d50,node:eth_call:0x7ecebe00,node:eth_call:0x3644e515,node:eth_call:0xb0d691fe,node:eth_call:0xfc0c546a,node:eth_call:0x3b97e856,node:eth_call:0x0fdb11cf,node:eth_call:0x1c704f2e,node:eth_call:0x37876f0d,node:eth_call:0x5c975abb,node:eth_call:0x8da5cb5b,node:eth_call:0x7dc0d1d0,node:eth_getStorageAt,node:eth_call:0x5287ce12,node:eth_call:0x70a08231,node:eth_call:0xdd62ed3e,node:eth_call:0x06fdde03,node:eth_call:0x54fd4d50,node:eth_call:0x7ecebe00,node:eth_call:0x3644e515,bundler:rundler_maxPriorityFeePerGas,bundler:pimlico_getUserOperationGasPrice,bundler:rundler_maxPriorityFeePerGas,bundler:pimlico_getUserOperationGasPrice,bundler:eth_estimateUserOperationGas,bundler:eth_sendUserOperation",
+      json: "{\"quote\":{\"kind\":\"aa\",\"calls\":[{\"to\":\"0xaAaAaAaaAaAaAaaAaAAAAAAAAaaaAaAaAaaAaaAa\",\"value\":\"1n\",\"data\":\"0x\"}],\"to\":\"0xaAaAaAaaAaAaAaaAaAAAAAAAAaaaAaAaAaaAaaAa\",\"amount\":\"1n\",\"sender\":\"0xB67b8b7cCA718EAC64d2b59ba568585A9FC69a42\",\"senderBalance\":\"10000000000000000n\",\"deployed\":true,\"callGasLimit\":\"0n\",\"verificationGasLimit\":\"0n\",\"preVerificationGas\":\"0n\",\"maxFeePerGas\":\"11000000n\",\"maxPriorityFeePerGas\":\"1000000n\",\"fee\":\"0n\",\"total\":\"1n\",\"sponsored\":false,\"accountType\":\"kernel-v3.3\",\"tokenGas\":{\"paymaster\":\"0x31BE08D380A21fc740883c0BC434FcFc88740b58\",\"token\":\"0x036CbD53842c5426634e7929541eC2318f3dCF7e\",\"symbol\":\"USDC\",\"decimals\":6,\"maxTokenCharge\":\"58411n\",\"requiredPrefundWei\":\"19085000000000n\",\"worstCaseWei\":\"19470000000000n\",\"nativeTokenPrice\":\"3000000000n\",\"feeSpreadBips\":\"0n\",\"additionalGasCharge\":\"35000n\",\"oracle\":\"0x74479c39ddafB0549eD6c26080c6e5d155300a89\",\"tokenBalance\":\"2000000n\",\"estimationGasCeiling\":\"1500000n\",\"paymasterVerificationGasLimit\":\"200000n\",\"paymasterPostOpGasLimit\":\"35000n\"}},\"sent\":[{\"sender\":\"0xB67b8b7cCA718EAC64d2b59ba568585A9FC69a42\",\"nonce\":\"0x0\",\"callData\":\"0xe9ae5c53000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000034aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0000000000000000000000000000000000000000000000000000000000000001000000000000000000000000\",\"callGasLimit\":\"0xfde8\",\"verificationGasLimit\":\"0x50910\",\"preVerificationGas\":\"0xf618\",\"maxFeePerGas\":\"0xa7d8c0\",\"maxPriorityFeePerGas\":\"0xf4240\",\"paymaster\":\"0x31BE08D380A21fc740883c0BC434FcFc88740b58\",\"paymasterVerificationGasLimit\":\"0x157c0\",\"paymasterPostOpGasLimit\":\"0x88b8\",\"paymasterData\":\"0x00036cbd53842c5426634e7929541ec2318f3dcf7e0000000000000000000000000000000000000000000000000000000000004f6901845adb2c711129d4f3966735ed98a9f09fc4ce573f7bd7b47a3a2e44098870e3802e809e2de6054381fc8dd5a440dcc05d522c9320eac09b23457aa8cf273a6ff7c85ee7f4c44e16f0e2b844a53098c2e129fda01b\",\"signature\":\"0x00e315232c90b2863b74483cfee8fd2b4b785f49312f76149b7bf5b7385b436d2f64b81a116c83619083658c66d3614157c076505d85595aa7dc84360f1c228d1b\"}]}",
+    },
+    "Circle, USDC": {
+      reqs: "node:eth_chainId,node:eth_call:0x48aac392,node:eth_getBalance,node:eth_getBlockByNumber,node:eth_call:0xb0d691fe,node:eth_call:0xfc0c546a,node:eth_call:0x3b97e856,node:eth_call:0x0fdb11cf,node:eth_call:0x1c704f2e,node:eth_call:0x37876f0d,node:eth_call:0x5c975abb,node:eth_call:0x8da5cb5b,node:eth_call:0x7dc0d1d0,node:eth_getStorageAt,node:eth_call:0x5287ce12,node:eth_call:0x70a08231,node:eth_call:0x06fdde03,node:eth_call:0x54fd4d50,node:eth_call:0x7ecebe00,node:eth_call:0x3644e515,node:eth_getCode,node:eth_maxPriorityFeePerGas,node:eth_getCode,node:eth_call:0x35567e1a,node:eth_call:0xb0d691fe,node:eth_call:0xfc0c546a,node:eth_call:0x3b97e856,node:eth_call:0x0fdb11cf,node:eth_call:0x1c704f2e,node:eth_call:0x37876f0d,node:eth_call:0x5c975abb,node:eth_call:0x8da5cb5b,node:eth_call:0x7dc0d1d0,node:eth_getStorageAt,node:eth_call:0x5287ce12,node:eth_call:0x06fdde03,node:eth_call:0x54fd4d50,node:eth_call:0x7ecebe00,node:eth_call:0x3644e515,node:eth_call:0xb0d691fe,node:eth_call:0xfc0c546a,node:eth_call:0x3b97e856,node:eth_call:0x0fdb11cf,node:eth_call:0x1c704f2e,node:eth_call:0x37876f0d,node:eth_call:0x5c975abb,node:eth_call:0x8da5cb5b,node:eth_call:0x7dc0d1d0,node:eth_getStorageAt,node:eth_call:0x5287ce12,node:eth_call:0x70a08231,node:eth_call:0xdd62ed3e,node:eth_call:0x06fdde03,node:eth_call:0x54fd4d50,node:eth_call:0x7ecebe00,node:eth_call:0x3644e515,bundler:rundler_maxPriorityFeePerGas,bundler:pimlico_getUserOperationGasPrice,bundler:rundler_maxPriorityFeePerGas,bundler:pimlico_getUserOperationGasPrice,bundler:eth_estimateUserOperationGas,bundler:eth_sendUserOperation",
+      json: "{\"quote\":{\"kind\":\"aa\",\"calls\":[{\"to\":\"0x036CbD53842c5426634e7929541eC2318f3dCF7e\",\"value\":\"0n\",\"data\":\"0xa9059cbb000000000000000000000000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa00000000000000000000000000000000000000000000000000000000000f4240\"}],\"to\":\"0xaAaAaAaaAaAaAaaAaAAAAAAAAaaaAaAaAaaAaaAa\",\"amount\":\"0n\",\"sender\":\"0xB67b8b7cCA718EAC64d2b59ba568585A9FC69a42\",\"senderBalance\":\"10000000000000000n\",\"deployed\":true,\"callGasLimit\":\"0n\",\"verificationGasLimit\":\"0n\",\"preVerificationGas\":\"0n\",\"maxFeePerGas\":\"11000000n\",\"maxPriorityFeePerGas\":\"1000000n\",\"fee\":\"0n\",\"total\":\"0n\",\"sponsored\":false,\"accountType\":\"kernel-v3.3\",\"tokenSpend\":{\"contract\":\"0x036CbD53842c5426634e7929541eC2318f3dCF7e\",\"amount\":\"1000000n\",\"symbol\":\"USDC\",\"balance\":\"2000000n\"},\"token\":{\"contract\":\"0x036CbD53842c5426634e7929541eC2318f3dCF7e\",\"recipient\":\"0xaAaAaAaaAaAaAaaAaAAAAAAAAaaaAaAaAaaAaaAa\",\"amount\":\"1000000n\",\"symbol\":\"USDC\",\"decimals\":6},\"tokenGas\":{\"paymaster\":\"0x31BE08D380A21fc740883c0BC434FcFc88740b58\",\"token\":\"0x036CbD53842c5426634e7929541eC2318f3dCF7e\",\"symbol\":\"USDC\",\"decimals\":6,\"maxTokenCharge\":\"58411n\",\"requiredPrefundWei\":\"19085000000000n\",\"worstCaseWei\":\"19470000000000n\",\"nativeTokenPrice\":\"3000000000n\",\"feeSpreadBips\":\"0n\",\"additionalGasCharge\":\"35000n\",\"oracle\":\"0x74479c39ddafB0549eD6c26080c6e5d155300a89\",\"tokenBalance\":\"2000000n\",\"estimationGasCeiling\":\"1500000n\",\"paymasterVerificationGasLimit\":\"200000n\",\"paymasterPostOpGasLimit\":\"35000n\"}},\"sent\":[{\"sender\":\"0xB67b8b7cCA718EAC64d2b59ba568585A9FC69a42\",\"nonce\":\"0x0\",\"callData\":\"0xe9ae5c53000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000078036cbd53842c5426634e7929541ec2318f3dcf7e0000000000000000000000000000000000000000000000000000000000000000a9059cbb000000000000000000000000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa00000000000000000000000000000000000000000000000000000000000f42400000000000000000\",\"callGasLimit\":\"0xfde8\",\"verificationGasLimit\":\"0x50910\",\"preVerificationGas\":\"0xf618\",\"maxFeePerGas\":\"0xa7d8c0\",\"maxPriorityFeePerGas\":\"0xf4240\",\"paymaster\":\"0x31BE08D380A21fc740883c0BC434FcFc88740b58\",\"paymasterVerificationGasLimit\":\"0x157c0\",\"paymasterPostOpGasLimit\":\"0x88b8\",\"paymasterData\":\"0x00036cbd53842c5426634e7929541ec2318f3dcf7e0000000000000000000000000000000000000000000000000000000000004f6901845adb2c711129d4f3966735ed98a9f09fc4ce573f7bd7b47a3a2e44098870e3802e809e2de6054381fc8dd5a440dcc05d522c9320eac09b23457aa8cf273a6ff7c85ee7f4c44e16f0e2b844a53098c2e129fda01b\",\"signature\":\"0x8d026f717dcb2d6ce7040c0cd449e8093d47f7e78fd8bc99800291b80ced3fc93bb09191858dda1ffd999c197d86a2d013371efad8c33b511f81b5896be1e7ea1b\"}]}",
+    },
+  };
+  const env = (seq) => {
+    const node = tgNode({ usdc: 2_000_000n, deployed: true, ...(seq !== undefined ? { nonceSeq: seq } : {}) });
+    return kernelBundle({ node, bundler: tgBundler(node) });
+  };
+  const tgNs = await import('../src/wallet/token-gas.ts');
+  await p15TokenGasResend({
+    route: 'Circle, ETH',
+    env,
+    prepare: (bundle, o) => tgNs.prepareAaTokenGasSend(bundle, OWNER_0, RECIPIENT, 1n, o),
+    stubCalls: () => 0,
+    atF66a560: P15_CIRCLE_AT_F66A560['Circle, ETH'],
+  });
+  await p15TokenGasResend({
+    route: 'Circle, USDC',
+    env,
+    prepare: (bundle, o) =>
+      tgNs.prepareAaTokenGasErc20Send(bundle, OWNER_0, { contract: USDC, recipient: RECIPIENT, symbol: 'USDC', decimals: 6, chainCaip2: BASE, amount: 1_000_000n }, o),
+    stubCalls: () => 0,
+    atF66a560: P15_CIRCLE_AT_F66A560['Circle, USDC'],
+  });
+}
+
 // ---------------------------------------------------------------------------
 console.log('check-token-gas: the cap (the charge can never exceed what the user saw)');
 // ---------------------------------------------------------------------------
@@ -1052,6 +1232,10 @@ console.log('check-token-gas: the ERC-7677 source (Pimlico’s ERC-20 paymaster 
       if (method === 'eth_call') {
         const [{ to, data }] = params;
         if (same(to, PIM) && data === sel('entryPoint()')) return pad32(state.entryPoint);
+        if (state.nonceSeq !== undefined && same(to, ENTRYPOINT_V07) && data.startsWith(sel('getNonce(address,uint192)'))) {
+          calls.push({ method, params });
+          return p15NonceWord(state.nonceSeq, data);
+        }
         if (same(to, ENTRYPOINT_V07) && data.startsWith(sel('getDepositInfo(address)'))) {
           return '0x' + [state.deposit, state.staked ? 1n : 0n, 0n, 0n, 0n].map((v) => word(v).slice(2)).join('');
         }
@@ -2700,6 +2884,46 @@ console.log('check-token-gas: the ERC-7677 source (Pimlico’s ERC-20 paymaster 
       check('M-T3 caught: without the ERC-7677 registration a zero burst passes the pre-prompt check to the device prompt (the check above would fail)',
         m3e === null && aaQuoteHasPrePromptEstimate(m3q) === false);
     }
+  }
+
+  // Slice p33-15b: "Send again" on the ERC-7677 route.
+  {
+    // Recorded on the f66a560 source with P15_RECORD=1 (the same fakes, the same calls).
+    const P15_ERC7677_AT_F66A560 = {
+      "ERC-7677, ETH": {
+        reqs: "node:eth_chainId,node:eth_call:0x48aac392,node:eth_getBalance,node:eth_getCode,node:eth_call:0x70a08231,node:eth_getCode,node:eth_call:0x35567e1a,node:eth_getCode,node:eth_call:0x35567e1a,bundler:rundler_maxPriorityFeePerGas,bundler:pimlico_getUserOperationGasPrice,bundler:pm_getPaymasterStubData,bundler:eth_estimateUserOperationGas,bundler:rundler_maxPriorityFeePerGas,bundler:pimlico_getUserOperationGasPrice,bundler:pm_getPaymasterStubData,bundler:eth_estimateUserOperationGas,bundler:pm_getPaymasterData,bundler:eth_sendUserOperation",
+        json: "{\"quote\":{\"kind\":\"aa\",\"calls\":[{\"to\":\"0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238\",\"value\":\"0n\",\"data\":\"0x095ea7b3000000000000000000000000777777777777aec03fd955926dbf81597e66834c00000000000000000000000000000000000000000000000000000000002b19d2\"},{\"to\":\"0xaAaAaAaaAaAaAaaAaAAAAAAAAaaaAaAaAaaAaaAa\",\"value\":\"1n\",\"data\":\"0x\"}],\"to\":\"0xaAaAaAaaAaAaAaaAaAAAAAAAAaaaAaAaAaaAaaAa\",\"amount\":\"1n\",\"sender\":\"0xB67b8b7cCA718EAC64d2b59ba568585A9FC69a42\",\"senderBalance\":\"10000000000000000n\",\"deployed\":true,\"callGasLimit\":\"65234n\",\"verificationGasLimit\":\"100373n\",\"preVerificationGas\":\"57823n\",\"maxFeePerGas\":\"2001000000n\",\"maxPriorityFeePerGas\":\"1000000n\",\"fee\":\"0n\",\"total\":\"1n\",\"sponsored\":false,\"accountType\":\"kernel-v3.3\",\"tokenGas\":{\"paymaster\":\"0x777777777777AeC03fd955926DbF81597e66834C\",\"token\":\"0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238\",\"symbol\":\"USDC\",\"decimals\":6,\"maxTokenCharge\":\"2824658n\",\"requiredPrefundWei\":\"687385521000000n\",\"worstCaseWei\":\"752241933000000n\",\"nativeTokenPrice\":\"3003989130n\",\"feeSpreadBips\":\"0n\",\"additionalGasCharge\":\"18990n\",\"oracle\":\"\",\"tokenBalance\":\"5000000n\",\"estimationGasCeiling\":\"223430n\",\"paymasterVerificationGasLimit\":\"51101n\",\"paymasterPostOpGasLimit\":\"68990n\",\"source\":\"erc7677\",\"erc7677\":{\"vendor\":\"Pimlico\",\"boundAtQuote\":\"2259726n\",\"headroomPercent\":\"25n\",\"postOpGas\":\"18990n\",\"constantFee\":\"0n\",\"treasury\":\"0xD8Baa107006C93a030d1455A2eF43261b384F21c\",\"staked\":false,\"allowanceBefore\":\"0n\"}}},\"sent\":[{\"sender\":\"0xB67b8b7cCA718EAC64d2b59ba568585A9FC69a42\",\"nonce\":\"0x0\",\"callData\":\"0xe9ae5c530100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000001e000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000001200000000000000000000000001c7d4b196cb0c7b01d743fbc6116a902379c7238000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000600000000000000000000000000000000000000000000000000000000000000044095ea7b3000000000000000000000000777777777777aec03fd955926dbf81597e66834c00000000000000000000000000000000000000000000000000000000002b19d200000000000000000000000000000000000000000000000000000000000000000000000000000000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000600000000000000000000000000000000000000000000000000000000000000000\",\"callGasLimit\":\"0xfed2\",\"verificationGasLimit\":\"0x18815\",\"preVerificationGas\":\"0xe1df\",\"maxFeePerGas\":\"0x7744d640\",\"maxPriorityFeePerGas\":\"0xf4240\",\"paymaster\":\"0x777777777777AeC03fd955926DbF81597e66834C\",\"paymasterVerificationGasLimit\":\"0xc79d\",\"paymasterPostOpGasLimit\":\"0x10d7e\",\"paymasterData\":\"0x03000000000000000000000000001c7d4b196cb0c7b01d743fbc6116a902379c723800000000000000000000000000004a2e00000000000000000000000000000000000000000000000000000000b30d3c8a00000000000000000000000000000001d8baa107006c93a030d1455a2ef43261b384f21c1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111\",\"signature\":\"0x8b6ea0408989995828ab5f9aa94629f58aca1348682d5dbd2f146b67bef98f2d690ddb9f07623e4cd82324eb1bec043c21fdf9728dc668cdb0ec2b0174d246851b\"}]}",
+      },
+      "ERC-7677, USDC": {
+        reqs: "node:eth_chainId,node:eth_call:0x48aac392,node:eth_getBalance,node:eth_getCode,node:eth_call:0x70a08231,node:eth_getCode,node:eth_call:0x35567e1a,node:eth_getCode,node:eth_call:0x35567e1a,bundler:rundler_maxPriorityFeePerGas,bundler:pimlico_getUserOperationGasPrice,bundler:pm_getPaymasterStubData,bundler:eth_estimateUserOperationGas,bundler:rundler_maxPriorityFeePerGas,bundler:pimlico_getUserOperationGasPrice,bundler:pm_getPaymasterStubData,bundler:eth_estimateUserOperationGas,bundler:pm_getPaymasterData,bundler:eth_sendUserOperation",
+        json: "{\"quote\":{\"kind\":\"aa\",\"calls\":[{\"to\":\"0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238\",\"value\":\"0n\",\"data\":\"0x095ea7b3000000000000000000000000777777777777aec03fd955926dbf81597e66834c00000000000000000000000000000000000000000000000000000000002b19d2\"},{\"to\":\"0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238\",\"value\":\"0n\",\"data\":\"0xa9059cbb000000000000000000000000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa00000000000000000000000000000000000000000000000000000000000f4240\"}],\"to\":\"0xaAaAaAaaAaAaAaaAaAAAAAAAAaaaAaAaAaaAaaAa\",\"amount\":\"0n\",\"sender\":\"0xB67b8b7cCA718EAC64d2b59ba568585A9FC69a42\",\"senderBalance\":\"10000000000000000n\",\"deployed\":true,\"callGasLimit\":\"65234n\",\"verificationGasLimit\":\"100373n\",\"preVerificationGas\":\"57823n\",\"maxFeePerGas\":\"2001000000n\",\"maxPriorityFeePerGas\":\"1000000n\",\"fee\":\"0n\",\"total\":\"0n\",\"sponsored\":false,\"accountType\":\"kernel-v3.3\",\"tokenSpend\":{\"contract\":\"0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238\",\"amount\":\"1000000n\",\"symbol\":\"USDC\",\"balance\":\"5000000n\"},\"token\":{\"contract\":\"0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238\",\"recipient\":\"0xaAaAaAaaAaAaAaaAaAAAAAAAAaaaAaAaAaaAaaAa\",\"amount\":\"1000000n\",\"symbol\":\"USDC\",\"decimals\":6},\"tokenGas\":{\"paymaster\":\"0x777777777777AeC03fd955926DbF81597e66834C\",\"token\":\"0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238\",\"symbol\":\"USDC\",\"decimals\":6,\"maxTokenCharge\":\"2824658n\",\"requiredPrefundWei\":\"687385521000000n\",\"worstCaseWei\":\"752241933000000n\",\"nativeTokenPrice\":\"3003989130n\",\"feeSpreadBips\":\"0n\",\"additionalGasCharge\":\"18990n\",\"oracle\":\"\",\"tokenBalance\":\"5000000n\",\"estimationGasCeiling\":\"223430n\",\"paymasterVerificationGasLimit\":\"51101n\",\"paymasterPostOpGasLimit\":\"68990n\",\"source\":\"erc7677\",\"erc7677\":{\"vendor\":\"Pimlico\",\"boundAtQuote\":\"2259726n\",\"headroomPercent\":\"25n\",\"postOpGas\":\"18990n\",\"constantFee\":\"0n\",\"treasury\":\"0xD8Baa107006C93a030d1455A2eF43261b384F21c\",\"staked\":false,\"allowanceBefore\":\"0n\"}}},\"sent\":[{\"sender\":\"0xB67b8b7cCA718EAC64d2b59ba568585A9FC69a42\",\"nonce\":\"0x0\",\"callData\":\"0xe9ae5c5301000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000040000000000000000000000000000000000000000000000000000000000000024000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000001200000000000000000000000001c7d4b196cb0c7b01d743fbc6116a902379c7238000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000600000000000000000000000000000000000000000000000000000000000000044095ea7b3000000000000000000000000777777777777aec03fd955926dbf81597e66834c00000000000000000000000000000000000000000000000000000000002b19d2000000000000000000000000000000000000000000000000000000000000000000000000000000001c7d4b196cb0c7b01d743fbc6116a902379c7238000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000600000000000000000000000000000000000000000000000000000000000000044a9059cbb000000000000000000000000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa00000000000000000000000000000000000000000000000000000000000f424000000000000000000000000000000000000000000000000000000000\",\"callGasLimit\":\"0xfed2\",\"verificationGasLimit\":\"0x18815\",\"preVerificationGas\":\"0xe1df\",\"maxFeePerGas\":\"0x7744d640\",\"maxPriorityFeePerGas\":\"0xf4240\",\"paymaster\":\"0x777777777777AeC03fd955926DbF81597e66834C\",\"paymasterVerificationGasLimit\":\"0xc79d\",\"paymasterPostOpGasLimit\":\"0x10d7e\",\"paymasterData\":\"0x03000000000000000000000000001c7d4b196cb0c7b01d743fbc6116a902379c723800000000000000000000000000004a2e00000000000000000000000000000000000000000000000000000000b30d3c8a00000000000000000000000000000001d8baa107006c93a030d1455a2ef43261b384f21c1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111\",\"signature\":\"0xc1934b3afd8bafccc9713a258f0d6c443d8454c4ca3fd9d04825b948ac214b9368212b34c22aaed7d58b823b5eba220f4a0fca152ff22177511f080c66cdc7651c\"}]}",
+      },
+    };
+    const env = (seq) => {
+      const node = pimNode({ deployed: true, ...(seq !== undefined ? { nonceSeq: seq } : {}) });
+      return pimBundle({ node, bundler: pimBundler(node) });
+    };
+    const stubCalls = (b) => b.calls.filter((c) => c.method === 'pm_getPaymasterStubData' || c.method === 'pm_getPaymasterData').length;
+    await p15TokenGasResend({
+      route: 'ERC-7677, ETH',
+      env,
+      prepare: (bundle, o) => tg.prepareAaTokenGasSend(bundle, OWNER_0, RECIPIENT, 1n, { acceptsErc7677: true, ...o }),
+      stubCalls,
+      atF66a560: P15_ERC7677_AT_F66A560['ERC-7677, ETH'],
+    });
+    await p15TokenGasResend({
+      route: 'ERC-7677, USDC',
+      env,
+      prepare: (bundle, o) =>
+        tg.prepareAaTokenGasErc20Send(
+          bundle,
+          OWNER_0,
+          { contract: SEP_USDC, recipient: RECIPIENT, symbol: 'USDC', decimals: 6, chainCaip2: SEPOLIA, amount: 1_000_000n },
+          { acceptsErc7677: true, ...o },
+        ),
+      stubCalls,
+      atF66a560: P15_ERC7677_AT_F66A560['ERC-7677, USDC'],
+    });
   }
 }
 

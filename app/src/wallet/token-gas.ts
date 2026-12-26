@@ -59,11 +59,14 @@ import {
   erc7677TokenGasClient,
   registerAaQuoteLane,
   registerPrePromptEstimate,
+  resendPinForRoute,
   isImpossibleGasEstimateError,
   isPrefundError,
   type AaChainConfig,
   type AaClientBundle,
   type AaErc20Target,
+  type AaQuoteResendPin,
+  type AaResendPin,
   type AaSendQuote,
   type AaTokenGas,
   type TransportFactory,
@@ -1099,7 +1102,7 @@ function assembleQuote(
   bundle: AaClientBundle,
   facts: Pick<TokenGasFacts, 'sender' | 'senderBalance' | 'deployed' | 'fees' | 'tokenGas'>,
   calls: Call[],
-  extra: Pick<AaSendQuote, 'to' | 'tokenSpend' | 'token' | 'maxAdjustment'>,
+  extra: Pick<AaSendQuote, 'to' | 'tokenSpend' | 'token' | 'maxAdjustment' | 'resendPin'>,
   gas: { callGasLimit: bigint; verificationGasLimit: bigint; preVerificationGas: bigint } = {
     callGasLimit: 0n,
     verificationGasLimit: 0n,
@@ -1132,6 +1135,7 @@ function assembleQuote(
     ...(extra.token ? { token: extra.token } : {}),
     ...(bundle.recovered ? { recovered: true } : {}),
     ...(extra.maxAdjustment ? { maxAdjustment: extra.maxAdjustment } : {}),
+    ...(extra.resendPin ? { resendPin: extra.resendPin } : {}),
     tokenGas: facts.tokenGas,
   };
   // Slice p29-G: the lane the quote will be sent on, so
@@ -1151,6 +1155,25 @@ function assembleQuote(
     });
   }
   return quote;
+}
+
+/**
+ * Slice p33-15b: the "Send again" rule on a USDC-fee route (either source).
+ * The operation goes out on the root lane 0 (sendAa refuses a bundle whose
+ * spec has its own key), so a pin from any other key (lanes 1 to 3, a
+ * passkey's) is refused ('resend-same-way'), and a lane-0 pin only while lane
+ * 0's nonce, read now, is still the pin's ('resend-moved'). Checked after the
+ * node reads of the facts and before the paymaster or the bundler is asked
+ * for a quote. A pin for another sender is ignored (null), as on every
+ * route. The result is what the quote carries (AaSendQuote.resendPin).
+ */
+function tokenGasResendPin(
+  bundle: AaClientBundle,
+  ownerAddress: string,
+  sender: string,
+  pin: AaResendPin | undefined,
+): Promise<AaQuoteResendPin | null> {
+  return resendPinForRoute(pin, sender, 0n, () => bundle.client.getNonce(addressOnlyOwner(ownerAddress)));
 }
 
 // ---------------------------------------------------------------------------
@@ -1451,9 +1474,10 @@ async function prepareErc7677NativeSend(
   ownerAddress: string,
   to: string,
   amount: bigint,
-  options: { fromMax?: boolean },
+  options: { fromMax?: boolean; resendOf?: AaResendPin },
 ): Promise<AaSendQuote> {
   const facts = await erc7677Facts(bundle, ownerAddress, null);
+  const resendPin = await tokenGasResendPin(bundle, ownerAddress, facts.sender, options.resendOf);
   let value = amount;
   if (options.fromMax === true && value > facts.senderBalance && facts.senderBalance > 0n) value = facts.senderBalance;
   if (value > facts.senderBalance) {
@@ -1476,7 +1500,7 @@ async function prepareErc7677NativeSend(
       bundle,
       { ...facts, tokenGas },
       erc7677Calls(tokenGas, userCalls),
-      { to, ...(value !== amount ? { maxAdjustment: { requested: amount } } : {}) },
+      { to, ...(value !== amount ? { maxAdjustment: { requested: amount } } : {}), ...(resendPin ? { resendPin } : {}) },
       gas,
     ),
   );
@@ -1486,9 +1510,10 @@ async function prepareErc7677Erc20Send(
   bundle: AaClientBundle,
   ownerAddress: string,
   token: AaErc20Target & { amount: bigint },
-  options: { fromMax?: boolean },
+  options: { fromMax?: boolean; resendOf?: AaResendPin },
 ): Promise<AaSendQuote> {
   const facts = await erc7677Facts(bundle, ownerAddress, token.contract);
+  const resendPin = await tokenGasResendPin(bundle, ownerAddress, facts.sender, options.resendOf);
   const isFeeToken = same(token.contract, facts.source.token);
   let amount = token.amount;
   if (isFeeToken) {
@@ -1538,6 +1563,7 @@ async function prepareErc7677Erc20Send(
       },
       token: { contract: token.contract, recipient: token.recipient, amount, symbol: token.symbol, decimals: token.decimals },
       ...(amount !== token.amount ? { maxAdjustment: { requested: token.amount } } : {}),
+      ...(resendPin ? { resendPin } : {}),
     },
     priced.gas,
   ));
@@ -1559,10 +1585,16 @@ export async function prepareAaTokenGasSend(
   ownerAddress: string,
   to: string,
   amount: bigint,
-  options: { fromMax?: boolean; acceptsErc7677?: boolean } = {},
+  options: {
+    fromMax?: boolean;
+    acceptsErc7677?: boolean;
+    /** Slice p33-15b: the Send screen's "Send again" pin (tokenGasResendPin). */
+    resendOf?: AaResendPin;
+  } = {},
 ): Promise<AaSendQuote> {
   if (usesErc7677(bundle, options.acceptsErc7677)) return prepareErc7677NativeSend(bundle, ownerAddress, to, amount, options);
   const facts = await tokenGasFacts(bundle, ownerAddress, null);
+  const resendPin = await tokenGasResendPin(bundle, ownerAddress, facts.sender, options.resendOf);
   let value = amount;
   if (options.fromMax === true && value > facts.senderBalance && facts.senderBalance > 0n) value = facts.senderBalance;
   if (value > facts.senderBalance) {
@@ -1582,6 +1614,7 @@ export async function prepareAaTokenGasSend(
   return assembleQuote(bundle, facts, [{ to, value, data: new Uint8Array(0) }], {
     to,
     ...(value !== amount ? { maxAdjustment: { requested: amount } } : {}),
+    ...(resendPin ? { resendPin } : {}),
   });
 }
 
@@ -1598,11 +1631,17 @@ export async function prepareAaTokenGasErc20Send(
   bundle: AaClientBundle,
   ownerAddress: string,
   token: AaErc20Target & { amount: bigint },
-  options: { fromMax?: boolean; acceptsErc7677?: boolean } = {},
+  options: {
+    fromMax?: boolean;
+    acceptsErc7677?: boolean;
+    /** Slice p33-15b: the Send screen's "Send again" pin (tokenGasResendPin). */
+    resendOf?: AaResendPin;
+  } = {},
 ): Promise<AaSendQuote> {
   assertAaTokenChain(bundle, token);
   if (usesErc7677(bundle, options.acceptsErc7677)) return prepareErc7677Erc20Send(bundle, ownerAddress, token, options);
   const facts = await tokenGasFacts(bundle, ownerAddress, token.contract);
+  const resendPin = await tokenGasResendPin(bundle, ownerAddress, facts.sender, options.resendOf);
   const tg = facts.tokenGas;
   const isFeeToken = same(token.contract, tg.token);
   let amount = token.amount;
@@ -1649,6 +1688,7 @@ export async function prepareAaTokenGasErc20Send(
       decimals: token.decimals,
     },
     ...(amount !== token.amount ? { maxAdjustment: { requested: token.amount } } : {}),
+    ...(resendPin ? { resendPin } : {}),
   });
 }
 

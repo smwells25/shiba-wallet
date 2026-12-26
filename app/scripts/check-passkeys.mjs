@@ -24,7 +24,11 @@
 //  - wrong challenge / reordered clientDataJSON / foreign credential /
 //    foreign rpId refused BEFORE anything reaches the bundler;
 //  - the ERC-1271 passkey signature for dApps;
-//  - removal calldata (engine and ethers) and forgetting the credential.
+//  - removal calldata (engine and ethers) and forgetting the credential;
+//  - slice p33-15b: "Send again" through the passkey signer held to the
+//    earlier operation's own nonce key and nonce (a lane-0 operation is
+//    refused, as is a moved nonce), at the quote, before the prompt and at
+//    the signing.
 //
 //   export PATH="$HOME/.nvm/versions/node/v24.21.0/bin:$PATH"
 //   node scripts/check-passkeys.mjs
@@ -295,7 +299,8 @@ check(
 function fakePasskeyNode({ deployed = true, rootOwner = OWNER_0, precompile = true, chainIdHex = '0xaa36a7', delegated7702 = false } = {}) {
   const codeAt = delegated7702 ? { [ACCOUNT.toLowerCase()]: true } : {};
   const base = fakeKernelNode({ chainIdHex, deployedAccounts: deployed ? new Set([ACCOUNT]) : new Set(), codeAt });
-  const state = { validationNonce: 0, hook: ZERO, executeAllowed: false, validNonceFrom: 0, key: null };
+  // `sequences` (slice p33-15b): the EntryPoint sequence per nonce key (0 when unset); a function is asked at every read.
+  const state = { validationNonce: 0, hook: ZERO, executeAllowed: false, validNonceFrom: 0, key: null, sequences: new Map() };
   const calls = [];
   const vId = ('0x01' + VALIDATOR.slice(2)).toLowerCase();
   const transport = async (method, params) => {
@@ -332,7 +337,8 @@ function fakePasskeyNode({ deployed = true, rootOwner = OWNER_0, precompile = tr
       if (same(to, VALIDATOR) && data.startsWith(sel('isModuleType(uint256)'))) return word(1);
       if (same(to, ENTRYPOINT_V07) && data.startsWith(sel('getNonce(address,uint192)'))) {
         const [, key] = abi.decode(['address', 'uint192'], body);
-        return word((BigInt(key) << 64n) | 0n);
+        const seq = state.sequences.get(BigInt(key)) ?? 0n;
+        return word((BigInt(key) << 64n) | (typeof seq === 'function' ? seq() : seq));
       }
     }
     return base(method, params);
@@ -1015,6 +1021,92 @@ console.log('check-passkeys: passkey-signed operation (the owner key is never us
   check('an owner-signed quote cannot be sent through the passkey path', /not prepared for the passkey/.test((await caught(() => sendPasskeyCalls(pbundle, { ...quote, passkey: undefined })))?.message ?? ''));
   check('createPasskeyBundle refuses a record from another chain', /another network/.test((() => { try { createPasskeyBundle({ ...bundle, chainId: 1n }, record, async () => null); return ''; } catch (e) { return e.message; } })()));
   check('createPasskeyBundle refuses a record that is not installed', /not installed/.test((() => { try { createPasskeyBundle(bundle, { ...record, localStatus: 'failed' }, async () => null); return ''; } catch (e) { return e.message; } })()));
+  // Slice p33-15b: "Send again" through the passkey signer. The passkey signs on its own nonce key, so a lane-0
+  // operation sent again this way would go out on another lane, and both could be included (the payment made twice):
+  // refused at the quote. A passkey operation sent again this way is held to exactly its own nonce.
+  {
+    const aaMod = await import('../src/wallet/aa.ts');
+    const pkMod = await import('../src/wallet/passkeys.ts');
+    const { en } = await import('../src/i18n/en.ts');
+    const PK = webAuthnNonceKey(VALIDATOR);
+    const estimatesNow = () => bundler.calls.filter((c) => c.method === 'eth_estimateUserOperationGas').length;
+    const mark = () => ({ e: estimatesNow(), g: auth.calls.get, s: bundler.sends() });
+    const untouched = (m) => estimatesNow() === m.e && auth.calls.get === m.g && bundler.sends() === m.s;
+    const refused = (e, reason) => aaMod.isAaLaneRefusalError(e) && e.reason === reason && e.message === en[reason === 'resend-moved' ? 'aa.lanes.resendMoved' : 'aa.lanes.resendSameWay'];
+    const laneZeroPin = { sender: ACCOUNT, nonceKey: 0n, nonce: 7n };
+    const pkPin = (seq) => ({ sender: ACCOUNT, nonceKey: PK, nonce: (PK << 64n) | seq });
+    auth.mode = 'normal';
+    let m = mark();
+    const lane0 = await caught(() => preparePasskeyCalls(pbundle, calls, { resendOf: laneZeroPin }));
+    const lane0Key = estimatesNow() > m.e ? fromRpcOp(bundler.lastEstimated).nonce >> 64n : null;
+    check('THE DEFECT, FIXED: a lane-0 "Send again" through the passkey signer is refused \'resend-same-way\' (exact English) before any estimate, with no prompt and nothing sent',
+      refused(lane0, 'resend-same-way') && untouched(m), lane0 ? String(lane0.message) : `quoted, estimated on key ${lane0Key} (the pin's is 0)`);
+    m = mark();
+    const lane2 = await caught(() => preparePasskeyCalls(pbundle, calls, { resendOf: { sender: ACCOUNT, nonceKey: 2n, nonce: (2n << 64n) | 3n } }));
+    check('…a lane-2 "Send again" through the passkey signer: refused the same way, before any estimate', refused(lane2, 'resend-same-way') && untouched(m), String(lane2?.message));
+    m = mark();
+    const other = await caught(() => preparePasskeyCalls(pbundle, calls, { resendOf: { ...laneZeroPin, sender: OWNER_0 } }));
+    check('…a pin for another account is ignored (quoted, no pin on the quote)', other === null && estimatesNow() === m.e + 1, String(other?.message));
+    // The passkey's own operation sent again through the passkey: its key, its nonce.
+    m = mark();
+    const pinned = await preparePasskeyCalls(pbundle, calls, { resendOf: pkPin(0n) });
+    check('a passkey operation sent again through the passkey, its key\'s nonce still the pin\'s: quoted and held to exactly that key and nonce',
+      pinned.resendPin?.nonceKey === PK && pinned.resendPin.nonce === (PK << 64n) && (fromRpcOp(bundler.lastEstimated).nonce === (PK << 64n)));
+    const pre = await caught(() => aaMod.checkAaQuoteBeforeApproval(pbundle.bundler, pinned));
+    await sendPasskeyCalls(pbundle, pinned);
+    const sentOp = fromRpcOp(bundler.lastOp);
+    check('…checked before the prompt, then signed (one prompt) and sent for exactly the pin\'s nonce on the passkey\'s key',
+      pre === null && auth.calls.get === m.g + 1 && bundler.sends() === m.s + 1 && sentOp.nonce === (PK << 64n), String(pre?.message));
+    node.state.sequences.set(PK, 1n);
+    m = mark();
+    const moved = await caught(() => preparePasskeyCalls(pbundle, calls, { resendOf: pkPin(0n) }));
+    check('…its key\'s nonce moved on: refused \'resend-moved\' (exact English) before any estimate, no prompt', refused(moved, 'resend-moved') && untouched(m), String(moved?.message));
+    // Quoted under the pin, then the nonce moves before Approve: refused before the prompt and by sendPasskeyCalls itself.
+    node.state.sequences.set(PK, 0n);
+    const late = await preparePasskeyCalls(pbundle, calls, { resendOf: pkPin(0n) });
+    node.state.sequences.set(PK, 1n);
+    m = mark();
+    const latePre = await caught(() => aaMod.checkAaQuoteBeforeApproval(pbundle.bundler, late));
+    const lateSend = await caught(() => sendPasskeyCalls(pbundle, late));
+    check('quoted under the pin, then the passkey key\'s nonce moves: refused \'resend-moved\' before the prompt, and by sendPasskeyCalls (a caller that skipped that check), no prompt, nothing sent',
+      refused(latePre, 'resend-moved') && refused(lateSend, 'resend-moved') && untouched(m), `${latePre?.message} / ${lateSend?.message}`);
+    // The nonce moves between sendPasskeyCalls' own read and the operation the engine builds: the signing guard refuses
+    // it before the passkey prompt (beforeSign runs before signUserOpHash).
+    node.state.sequences.set(PK, 0n);
+    const race = await preparePasskeyCalls(pbundle, calls, { resendOf: pkPin(0n) });
+    let reads = 0;
+    node.state.sequences.set(PK, () => (reads++ === 0 ? 0n : 1n));
+    m = mark();
+    const raceSend = await caught(() => sendPasskeyCalls(pbundle, race));
+    node.state.sequences.delete(PK);
+    check('the passkey key\'s nonce moves after sendPasskeyCalls\' read: the signing guard refuses \'resend-moved\' before the prompt, nothing sent',
+      refused(raceSend, 'resend-moved') && reads >= 2 && auth.calls.get === m.g && bundler.sends() === m.s, `${raceSend?.message} after ${reads} reads`);
+    // A quote carrying a pin on another key (assembled any other way): refused before the prompt.
+    const plain = await preparePasskeyCalls(pbundle, calls);
+    m = mark();
+    const forged = await caught(() => sendPasskeyCalls(pbundle, { ...plain, resendPin: { nonceKey: 0n, nonce: 7n } }));
+    check('a passkey quote whose pin names lane 0: sendPasskeyCalls refuses \'resend-same-way\', no prompt, nothing sent', refused(forged, 'resend-same-way') && untouched(m), String(forged?.message));
+    // The Send screen's earliest refusal, with the passkey's own key.
+    const key = typeof pkMod.passkeyLaneKey === 'function' ? pkMod.passkeyLaneKey(pbundle) : null;
+    check('the Send screen\'s check with the passkey\'s key (passkeyLaneKey): a lane-0 pin refused, the passkey\'s own pin let through',
+      key === PK && aaMod.aaResendNeedsSameWay(laneZeroPin, key)?.reason === 'resend-same-way' && aaMod.aaResendNeedsSameWay(pkPin(0n), key) === null);
+    // No pin: the passkey quote is made exactly as at f66a560 (requests and quote recorded on the sources of f66a560).
+    const nodeAt = node.calls.length;
+    const bundlerAt = bundler.calls.length;
+    const noPin = await preparePasskeyCalls(pbundle, calls);
+    const reqs = [
+      ...node.calls.slice(nodeAt).map((c) => (c.method === 'eth_call' ? `node:eth_call:${c.params[0].data.slice(0, 10)}` : `node:${c.method}`)),
+      ...bundler.calls.slice(bundlerAt).map((c) => `bundler:${c.method}`),
+    ].join(',');
+    const json = JSON.stringify(noPin, (_k, v) => (typeof v === 'bigint' ? `${v}n` : v instanceof Uint8Array ? toHex(v) : v));
+    if (process.env.P15_RECORD === '1') console.log(`P15_NO_PIN_RECORD ${JSON.stringify({ reqs, json })}`);
+    const AT_F66A560 = {
+      reqs: "node:eth_chainId,node:eth_getBalance,node:eth_getBlockByNumber,node:eth_call:0x70a08231,node:eth_getCode,node:eth_call:0x35567e1a,node:eth_maxPriorityFeePerGas,bundler:rundler_maxPriorityFeePerGas,bundler:pimlico_getUserOperationGasPrice,bundler:eth_estimateUserOperationGas",
+      json: "{\"kind\":\"aa\",\"calls\":[{\"to\":\"0x9858EfFD232B4033E47d90003D41EC34EcaEda94\",\"value\":\"0n\",\"data\":\"0x\"}],\"to\":\"0x9858EfFD232B4033E47d90003D41EC34EcaEda94\",\"amount\":\"0n\",\"sender\":\"0xB67b8b7cCA718EAC64d2b59ba568585A9FC69a42\",\"senderBalance\":\"1000000000000000000n\",\"deployed\":true,\"callGasLimit\":\"65536n\",\"verificationGasLimit\":\"184179n\",\"depositTopUpHeadroom\":\"40000n\",\"preVerificationGas\":\"226099n\",\"maxFeePerGas\":\"3000000000n\",\"maxPriorityFeePerGas\":\"1000000000n\",\"fee\":\"1441719000000000n\",\"gasMargin\":{\"estimateGasTotal\":\"475814n\",\"margin\":\"4759n\",\"percent\":\"1n\"},\"total\":\"1441719000000000n\",\"sponsored\":false,\"accountType\":\"kernel-v3.3\",\"deposit\":\"0n\",\"passkey\":true}",
+    };
+    check('no pin: the passkey quote makes the same requests in the same order and is the same quote as at f66a560',
+      !('resendPin' in noPin) && reqs === AT_F66A560.reqs && json === AT_F66A560.json, `${reqs}\n${json}`);
+  }
 }
 
 // ---------------------------------------------------------------------------

@@ -38,12 +38,14 @@ import {
   aaLaneOf,
   aaPreCheckedEstimateFor,
   assertAaLaneFree,
+  assertResendPinBeforeSigning,
   assertQuoteFeesMeetBundlerFloor,
   carryAaQuoteLane,
   carryPrePromptEstimate,
   claimQuoteForSubmission,
   prepareAaCalls,
   refuseUsedQuote,
+  resendPinSignGuard,
   signedFeeGuard,
   submitWithPendingRecord,
   type AaOperationBase,
@@ -52,6 +54,7 @@ import {
   type AaClientBundle,
   type AaGasEstimateSource,
   type AaReceiptSummary,
+  type AaResendPin,
   type AaSendQuote,
   type AaTokenSpend,
   type AaTokenTransfer,
@@ -1457,6 +1460,15 @@ export function createPasskeyBundle(
 }
 
 /**
+ * Slice p33-15b: the nonce key every operation of `bundle` is signed on (the
+ * passkey validator's), for the Send screen's "Send again" check
+ * (aa.ts aaResendNeedsSameWay).
+ */
+export function passkeyLaneKey(bundle: PasskeyBundle): bigint {
+  return bundle.passkey.spec.getNonceKey();
+}
+
+/**
  * The passkey-signed quote for `calls`: prepareAaCalls over the passkey
  * bundle (same chain-id check, balance checks and bundler-estimate gate as
  * any smart-account send, with the passkey nonce key and stub signature).
@@ -1475,7 +1487,19 @@ export function createPasskeyBundle(
 export async function preparePasskeyCalls(
   bundle: PasskeyBundle,
   calls: Call[],
-  options: { tokenSpend?: AaTokenSpend; displayTo?: string; token?: AaTokenTransfer } = {},
+  options: {
+    tokenSpend?: AaTokenSpend;
+    displayTo?: string;
+    token?: AaTokenTransfer;
+    /**
+     * Slice p33-15b: the Send screen's "Send again" pin. Held by
+     * prepareAaCalls (option `resendOf`): refused unless the earlier
+     * operation was on this passkey's own nonce key and that key's nonce is
+     * still the pin's; the quote then carries it (AaSendQuote.resendPin) and
+     * sendPasskeyCalls signs only for exactly that nonce.
+     */
+    resendOf?: AaResendPin;
+  } = {},
 ): Promise<AaSendQuote> {
   // Mainnet readiness: passkey-signed operations are refused before any
   // request where passkeys are not allowed.
@@ -1582,6 +1606,13 @@ export async function sendPasskeyCalls(
   // before is refused as such first.
   refuseUsedQuote(quote);
   await assertAaLaneFree(aaLaneOf(bundle, bundle.passkey.spec.signer, quote.sender));
+  // Slice p33-15b: a "Send again" quote goes out only on the pin's own key
+  // (this passkey's) and only while that key's nonce is still the pin's,
+  // checked before the claim and the passkey prompt; the signing guard below
+  // checks the operation itself.
+  await assertResendPinBeforeSigning(quote, aaLaneOf(bundle, bundle.passkey.spec.signer, quote.sender).key, () =>
+    bundle.client.getNonce(bundle.passkey.spec.signer),
+  );
   // The fee rules of aa.ts sendAa, all before the passkey prompt (which
   // runs inside the spec's signUserOpHash): one submission per quote, the
   // quoted fees exactly (re-checked against the bundler's floor now), and a
@@ -1592,7 +1623,7 @@ export async function sendPasskeyCalls(
   await assertQuoteFeesMeetBundlerFloor(bundle.bundler, fees);
   const submit = (beforeSend?: (op: unknown, userOpHash: string) => Promise<void>) =>
     bundle.client.sendCalls(bundle.passkey.spec.signer, quote.calls, fees, {
-      beforeSign: signedFeeGuard(fees, quote.sponsored ? 0n : quote.fee),
+      beforeSign: resendPinSignGuard(quote.resendPin, signedFeeGuard(fees, quote.sponsored ? 0n : quote.fee)),
       ...(beforeSend ? { beforeSend } : {}),
       // Phase 28 item 1: the estimate the pre-prompt check passed stands in
       // only for an impossible send-time answer, as on sendAa (no paymaster

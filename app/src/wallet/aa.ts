@@ -2864,6 +2864,17 @@ export interface AaSendQuote {
    */
   rootLane?: AaQuoteRootLane;
   /**
+   * Slice p33-15b: present only when the quote was made for a "Send again"
+   * of an earlier operation of the same sender (AaResendPin), whatever the
+   * route (the owner key with any fee payment, the passkey signer). The new
+   * operation may then be signed only for exactly this nonce key and nonce,
+   * so that only one of the two operations can ever be included:
+   * checkAaQuoteBeforeApproval, sendAa and sendPasskeyCalls refuse it
+   * otherwise ('resend-same-way' for another key, 'resend-moved' for another
+   * nonce), before anything is signed. Absent for every other quote.
+   */
+  resendPin?: AaQuoteResendPin;
+  /**
    * Present only when the amount came from the smart-account Max button
    * (prepareAaCalls option fromMax) and the re-quoted worst-case fee no
    * longer fitted beside it, so the quote lowered the amount (see
@@ -3814,6 +3825,15 @@ export async function prepareAaCalls(
      * operation may still be included (planAaQuoteLanes).
      */
     revocation?: AaRevocationLanes;
+    /**
+     * Slice p33-15b: the "Send again" pin for a quote made WITHOUT the Send
+     * screen's `lanes` option (./passkeys.ts preparePasskeyCalls, for the
+     * passkey signer). Held exactly as `lanes.resendOf` is on a quote that is
+     * not eligible: refused unless the pin is on the spec's own key and the
+     * nonce read for the quote is the pin's. `lanes.resendOf` wins when both
+     * are given.
+     */
+    resendOf?: AaResendPin;
   } = {},
 ): Promise<AaSendQuote> {
   if (calls.length === 0) throw new Error('Nothing to send: the operation has no calls.');
@@ -3893,7 +3913,7 @@ export async function prepareAaCalls(
       specHasOwnKey: bundle.spec.getNonceKey !== undefined,
       cold: false,
     }),
-    resendOf: options.lanes?.resendOf ?? null,
+    resendOf: options.lanes?.resendOf ?? options.resendOf ?? null,
     follow: options.revocation?.after ?? null,
     nowMs: Date.now(),
   });
@@ -3904,6 +3924,11 @@ export async function prepareAaCalls(
   const nonce = lane !== null && lane.key !== ROOT_LANE_KEY ? await bundle.client.getNonce(owner, { rootLane: lane.key }) : nonceRead;
   // "Send again": the new operation must take exactly the dropped one's place.
   if (lane !== null && lane.pinnedNonce !== null && nonce !== lane.pinnedNonce) throw new AaLaneRefusalError('resend-moved');
+  // Slice p33-15b: the same for a quote that is not eligible (no root lane):
+  // the planner already refused a pin on another key, so the nonce read above
+  // (the spec's own key's) must be the pin's, before any bundler request.
+  if (lane === null && rootLane.pin !== null && nonce !== rootLane.pin.nonce) throw new AaLaneRefusalError('resend-moved');
+  const resendPin: AaQuoteResendPin | null = rootLane.pin === null ? null : { nonceKey: rootLane.pin.nonceKey, nonce: rootLane.pin.nonce };
   // Slice p29-J: the dropped operation of this phone whose place this quote
   // takes (signed for the very nonce just read), which the Review names. The
   // "Send again" pin counts only where the planner accepted it (pinnedNonce).
@@ -4253,6 +4278,7 @@ export async function prepareAaCalls(
     ...(deposit !== null && lane?.depositAsZero !== true ? { deposit } : {}),
     ...(reserved.native > 0n ? { reservedForWaiting: reserved.native } : {}),
     ...(quoteLane !== null ? { rootLane: quoteLane } : {}),
+    ...(resendPin !== null ? { resendPin } : {}),
     ...(amount !== requested
       ? {
           maxAdjustment: options.maxReserved
@@ -5960,16 +5986,91 @@ export class AaReservedShortfallError extends AaFundingError {
 
 /**
  * The Send screen's refusal, before any quote, of a "Send again" whose
- * dropped operation went out on a root lane above 0 when the new send is
- * prepared another way (a token-paid fee or the passkey signer): such a send
- * cannot take that lane, so the dropped operation would stay able to go
- * through as well. Null when nothing needs refusing (no pin, or a pin on
- * lane 0 or on a key that is not a root lane, which those paths treat as
- * before this slice).
+ * earlier operation went out on another nonce key than the one the new send
+ * would be signed on (`routeKey`: 0 for a fee paid in USDC, the passkey
+ * validator's key for the passkey signer): such a send cannot take that
+ * operation's place, so the earlier operation would stay able to go through
+ * as well. Null when nothing needs refusing (no pin, or a pin on the route's
+ * own key). Slice p33-15b: until then a pin on lane 0, or on a passkey's key,
+ * was let through here (only lanes 1 to 3 were refused), so a lane-0 "Send
+ * again" through the passkey signer went out on the passkey's lane beside
+ * the earlier operation. The quote functions hold the same rule themselves
+ * (prepareAaCalls, ./token-gas.ts, ./passkeys.ts), and so does the signing
+ * (sendAa, sendPasskeyCalls); this is only the earliest refusal.
  */
-export function aaResendNeedsSameWay(resendOf: AaResendPin | null | undefined): AaLaneRefusalError | null {
+export function aaResendNeedsSameWay(resendOf: AaResendPin | null | undefined, routeKey: bigint): AaLaneRefusalError | null {
   if (!resendOf) return null;
-  return resendOf.nonceKey > 0n && resendOf.nonceKey < BigInt(MAX_WAITING_PER_ACCOUNT) ? new AaLaneRefusalError('resend-same-way') : null;
+  return resendOf.nonceKey !== routeKey ? new AaLaneRefusalError('resend-same-way') : null;
+}
+
+/**
+ * Slice p33-15b: what a quote made for "Send again" carries
+ * (AaSendQuote.resendPin): the nonce key and the full nonce the new operation
+ * must be signed for.
+ */
+export interface AaQuoteResendPin {
+  nonceKey: bigint;
+  nonce: bigint;
+}
+
+/**
+ * Slice p33-15b: the "Send again" rule for a route that signs on exactly one
+ * nonce key (`routeKey`), checked when the quote is made, before any bundler
+ * request. `pin` is ignored (null is returned) when it names another sender,
+ * as planAaQuoteLanes ignores it. Otherwise the pin's key must be the route's
+ * key ('resend-same-way') and the nonce read now for that key must be the
+ * pin's nonce ('resend-moved'); `readNonce` is asked only then. Returns what
+ * the quote carries (AaSendQuote.resendPin). Exported for ./token-gas.ts.
+ */
+export async function resendPinForRoute(
+  pin: AaResendPin | null | undefined,
+  sender: string,
+  routeKey: bigint,
+  readNonce: () => Promise<bigint>,
+): Promise<AaQuoteResendPin | null> {
+  if (!pin || pin.sender.toLowerCase() !== sender.toLowerCase()) return null;
+  if (pin.nonceKey !== routeKey) throw new AaLaneRefusalError('resend-same-way');
+  if ((await readNonce()) !== pin.nonce) throw new AaLaneRefusalError('resend-moved');
+  return { nonceKey: pin.nonceKey, nonce: pin.nonce };
+}
+
+/**
+ * Slice p33-15b: the last checks of a "Send again" quote before the signing
+ * starts (sendAa, ./passkeys.ts sendPasskeyCalls), for a quote made by any
+ * route. `routeKey` is the key the operation is about to be signed on. The
+ * pin's key must be that key ('resend-same-way'); for a quote without a root
+ * lane (whose sign guard does not already hold the pinned nonce, and whose
+ * signing may start with a permit or an EIP-7702 authorization before the
+ * operation itself is signed) the nonce of that key is read now and must be
+ * the pin's ('resend-moved'). Nothing is checked for a quote without a pin.
+ */
+export async function assertResendPinBeforeSigning(
+  quote: Pick<AaSendQuote, 'resendPin' | 'rootLane'>,
+  routeKey: bigint,
+  readNonce: () => Promise<bigint>,
+): Promise<void> {
+  const pin = quote.resendPin;
+  if (!pin) return;
+  if (pin.nonceKey !== routeKey) throw new AaLaneRefusalError('resend-same-way');
+  if (quote.rootLane === undefined && (await readNonce()) !== pin.nonce) throw new AaLaneRefusalError('resend-moved');
+}
+
+/**
+ * Slice p33-15b: the signing guard of a "Send again" quote (any route): after
+ * `inner` (signedFeeGuard, or rootLaneSignGuard around it), the operation
+ * about to be signed must carry exactly the pin's nonce key and nonce.
+ * `inner` itself for a quote without a pin.
+ */
+export function resendPinSignGuard(
+  pin: AaQuoteResendPin | undefined,
+  inner: (op: UserOperation) => void,
+): (op: UserOperation) => void {
+  if (!pin) return inner;
+  return (op) => {
+    inner(op);
+    if (laneKeyOfNonce(op.nonce) !== pin.nonceKey) throw new AaLaneRefusalError('resend-same-way');
+    if (op.nonce !== pin.nonce) throw new AaLaneRefusalError('resend-moved');
+  };
 }
 
 /** The root-lane classes of an account's records (index = nonce key 0 to 3), and whether an old record without a nonce occupies a lane. */
@@ -6006,8 +6107,11 @@ function rootLaneClassesOf(
  *    operation's lane first, then the lowest free one; 'full' is refused here,
  *    before any prompt.
  * A quote that is not eligible gets no lane (the spec's own key, as before),
- * except that a "Send again" pinned to a root lane above 0 is refused
- * ('resend-same-way'): it could not take that place.
+ * except that a "Send again" pinned to any other key than the spec's own is
+ * refused ('resend-same-way'): it could not take that place (until slice
+ * p33-15b only a pin on a root lane above 0 was refused here). The pin that
+ * applies (`pin`) is returned, and prepareAaCalls compares its nonce with the
+ * nonce read for the quote.
  *
  * Slice p31-3, a session revocation (`follow`, prepareAaCalls option
  * `revocation`): eligible like a Send-screen send, with one exception. When
@@ -6033,7 +6137,13 @@ async function planAaQuoteLanes(args: {
   /** Slice p31-3: the userOpHash a revocation must not overtake (AaRevocationLanes.after), else null. */
   follow: string | null;
   nowMs: number;
-}): Promise<{ lane: AaQuoteRootLane | null; reserved: LaneReservation; droppedOnLane: readonly DroppedOnLane[] }> {
+}): Promise<{
+  lane: AaQuoteRootLane | null;
+  reserved: LaneReservation;
+  droppedOnLane: readonly DroppedOnLane[];
+  /** Slice p33-15b: the "Send again" pin this quote is held to (one for this sender), else null. */
+  pin: AaResendPin | null;
+}> {
   const { bundle, owner, sender } = args;
   // A pin for another account says nothing about this one.
   const resendOf = args.resendOf !== null && args.resendOf.sender.toLowerCase() === sender.toLowerCase() ? args.resendOf : null;
@@ -6052,8 +6162,13 @@ async function planAaQuoteLanes(args: {
     else followKey = own.key;
   }
   if (!eligible) {
-    if (resendOf && resendOf.nonceKey > 0n && rootKeys(resendOf.nonceKey)) throw new AaLaneRefusalError('resend-same-way');
     const ownKey = aaBundleLaneKey(bundle, owner);
+    // Slice p33-15b: such a quote goes out on its own key only (lane 0, or
+    // the passkey's), so a "Send again" of an operation from any other key
+    // (lanes 1 to 3, as before this slice; and now also a passkey's key on
+    // the owner path, or lane 0 on the passkey path) could not take its
+    // place. The nonce is compared by the caller (prepareAaCalls).
+    if (resendOf && resendOf.nonceKey !== ownKey) throw new AaLaneRefusalError('resend-same-way');
     const reserving = await phoneRecordsWhere(
       (r) =>
         r.chain === chain &&
@@ -6061,9 +6176,9 @@ async function planAaQuoteLanes(args: {
         r.reserve !== undefined &&
         recordLaneNonce(r)?.key !== ownKey,
     );
-    if (reserving.length === 0) return { lane: null, reserved: NO_RESERVATION, droppedOnLane: [] };
+    if (reserving.length === 0) return { lane: null, reserved: NO_RESERVATION, droppedOnLane: [], pin: resendOf };
     const states = await readRecordStates({ node: bundle.node, bundler: bundle.bundler, sender }, reserving, args.nowMs);
-    return { lane: null, reserved: sumReservations(states, ownKey), droppedOnLane: [] };
+    return { lane: null, reserved: sumReservations(states, ownKey), droppedOnLane: [], pin: resendOf };
   }
   if (resendOf && !rootKeys(resendOf.nonceKey)) throw new AaLaneRefusalError('resend-same-way');
   // Every record of this phone for the account that sits on a root lane (or
@@ -6122,6 +6237,7 @@ async function planAaQuoteLanes(args: {
     },
     reserved: sumReservations(states, allocation.key),
     droppedOnLane,
+    pin: resendOf,
   };
 }
 
@@ -6302,7 +6418,15 @@ function reservedBalanceNote(reserved: bigint, chainId: bigint): string {
  */
 export async function checkAaQuoteBeforeApproval(
   bundler: JsonRpcTransport,
-  quote: { maxFeePerGas: bigint; maxPriorityFeePerGas: bigint; fee: bigint; sponsored?: boolean; tokenGas?: unknown },
+  quote: {
+    maxFeePerGas: bigint;
+    maxPriorityFeePerGas: bigint;
+    fee: bigint;
+    sponsored?: boolean;
+    tokenGas?: unknown;
+    resendPin?: AaQuoteResendPin;
+    rootLane?: AaQuoteRootLane;
+  },
 ): Promise<void> {
   if (submittedQuotes.has(quote)) throw new AaFeeRoseError(AA_QUOTE_ALREADY_USED, 'used');
   const lane = quoteLanes.get(quote);
@@ -6311,6 +6435,22 @@ export async function checkAaQuoteBeforeApproval(
     maxFeePerGas: quote.maxFeePerGas,
     maxPriorityFeePerGas: quote.maxPriorityFeePerGas,
   });
+  // Slice p33-15b: a "Send again" quote is refused before the device prompt
+  // once it is no longer for the pin's own place: its registered lane is
+  // another key, or (for a quote without a root lane, whose own pre-prompt
+  // estimate does not compare the pinned nonce) the lane's nonce moved. A
+  // failed read refuses too, with the read's error. It runs before the
+  // pre-prompt estimate, so a refused re-send asks the bundler for no
+  // estimate.
+  const pinLane = quoteLanes.get(quote);
+  if (pinLane && quote.resendPin) {
+    const pin = quote.resendPin;
+    await assertResendPinBeforeSigning(
+      { resendPin: pin, ...(quote.rootLane ? { rootLane: quote.rootLane } : {}) },
+      pinLane.key,
+      async () => (pin.nonceKey << 64n) | (await readLaneSequence(pinLane.node, pinLane.sender, pin.nonceKey)),
+    );
+  }
   const entry = prePromptEstimates.get(quote);
   if (entry) {
     // A pre-checked estimate is kept only from a check that passed (pass
@@ -6455,6 +6595,15 @@ export async function sendAa(
     // refused for a quote assembled any other way.
     throw new Error(t('aa.lanes.wrongWay'));
   }
+  // Slice p33-15b: a "Send again" quote, whatever route made it, goes out only
+  // on the pin's own key, and (without a root lane) only while that key's
+  // nonce is still the pin's; read before anything is signed (a USDC-fee
+  // permit or an EIP-7702 authorization would be signed before the operation
+  // itself). The signing guard below checks the operation itself.
+  // (Read only for a quote without a root lane: the spec's own key's nonce.)
+  await assertResendPinBeforeSigning(quote, aaLaneOf(bundle, owner, sender, quote.rootLane?.key).key, () =>
+    bundle.client.getNonce(owner),
+  );
   // From here on the quote goes to the network: it is used up whatever
   // happens (the local refusals above leave it usable).
   claimQuoteForSubmission(quote);
@@ -6488,7 +6637,7 @@ export async function sendAa(
       },
       (beforeSend) =>
         client.sendCalls(owner, quote.calls, fees, {
-          beforeSign: lane ? rootLaneSignGuard(lane, feeGuard) : feeGuard,
+          beforeSign: resendPinSignGuard(quote.resendPin, lane ? rootLaneSignGuard(lane, feeGuard) : feeGuard),
           beforeSend,
           // Slice p29-H: the quote's root lane, and the deposit counted as
           // zero exactly as the quote counted it.

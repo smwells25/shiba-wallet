@@ -34,6 +34,12 @@
 //     operation's lane; kept to lane 0 when that lane is not known; the cap
 //     of four; the dropped-place handling; the phone-held key's deletion;
 //     the revoke confirm's lines; with their mutants.
+//  9. slice p33-15b: "Send again" held to the earlier operation's own nonce
+//     key and nonce on every owner route (the eligible root path, a
+//     SimpleAccount, a sponsored fee, an account not deployed yet), refused
+//     before any estimate otherwise, and again before signing; the passkey and
+//     USDC-fee routes are checked in check-passkeys.mjs and
+//     check-token-gas.mjs; with their mutants.
 //
 // Run from the app directory:
 //
@@ -53,6 +59,7 @@ import * as aa from '../src/wallet/aa.ts';
 import * as pending from '../src/wallet/pending-transactions.ts';
 import * as sessions from '../src/wallet/sessions.ts';
 import { en } from '../src/i18n/en.ts';
+import { es } from '../src/i18n/es.ts';
 
 let passed = 0;
 let failed = 0;
@@ -188,7 +195,9 @@ function fakeChain() {
       if (same(to, ENTRYPOINT_V07) && data.startsWith(sel('getNonce(address,uint192)'))) {
         const key = BigInt('0x' + data.slice(10 + 64, 10 + 128));
         state.calls.push(key === 0n ? 'getNonce' : `getNonce:${key}`);
-        const sequence = key === 0n ? state.sequence : state.lanes.get(key) ?? 0n;
+        // Slice p33-15b: lane 0's sequence may be a function (asked at every read), to move it between two reads.
+        const raw = key === 0n ? state.sequence : state.lanes.get(key) ?? 0n;
+        const sequence = typeof raw === 'function' ? raw() : raw;
         if (sequence === 'throw') throw new Error('fake node: getNonce unavailable');
         return '0x' + ((key << 64n) | sequence).toString(16).padStart(2, '0');
       }
@@ -738,10 +747,16 @@ console.log('\ncheck-lanes: 6a. slice p29-H: the pure rules (eligibility, alloca
   check('rootLaneSignGuard: the signed nonce must be on the quote\'s lane and, pinned, exactly the pinned nonce; signedFeeGuard runs first',
     wrongPlace?.message === en['aa.lanes.wrongPlace'] && aa.isAaLaneRefusalError(moved) && moved.reason === 'resend-moved' && feeFirst?.message === 'fee guard' &&
       throwsName(() => aa.rootLaneSignGuard({ key: 1n, pinnedNonce: null }, okGuard)(op((1n << 64n) | 3n))) === null);
-  check('aaResendNeedsSameWay (the USDC-fee and passkey paths): refused only for a pin on root lanes 1 to 3',
-    aa.aaResendNeedsSameWay(null) === null && aa.aaResendNeedsSameWay({ sender: SENDER, nonceKey: 0n, nonce: 7n }) === null &&
-      aa.aaResendNeedsSameWay({ sender: SENDER, nonceKey: 5n << 64n, nonce: (5n << 128n) }) === null &&
-      [1n, 2n, 3n].every((k) => aa.aaResendNeedsSameWay({ sender: SENDER, nonceKey: k, nonce: k << 64n })?.reason === 'resend-same-way'));
+  // Slice p33-15b: the route's own key is passed (0 for a USDC fee, the passkey's key for the passkey signer); until
+  // then only a pin on lanes 1 to 3 was refused, so a lane-0 pin went out through the passkey on another lane.
+  const PK = 5n << 64n;
+  check('aaResendNeedsSameWay (the USDC-fee and passkey paths): refused whenever the pin\'s key is not the route\'s own key',
+    aa.aaResendNeedsSameWay(null, 0n) === null && aa.aaResendNeedsSameWay({ sender: SENDER, nonceKey: 0n, nonce: 7n }, 0n) === null &&
+      aa.aaResendNeedsSameWay({ sender: SENDER, nonceKey: PK, nonce: PK << 64n }, PK) === null &&
+      aa.aaResendNeedsSameWay({ sender: SENDER, nonceKey: 0n, nonce: 7n }, PK)?.reason === 'resend-same-way' &&
+      aa.aaResendNeedsSameWay({ sender: SENDER, nonceKey: PK, nonce: PK << 64n }, 0n)?.reason === 'resend-same-way' &&
+      [1n, 2n, 3n].every((k) => aa.aaResendNeedsSameWay({ sender: SENDER, nonceKey: k, nonce: k << 64n }, 0n)?.reason === 'resend-same-way' &&
+        aa.aaResendNeedsSameWay({ sender: SENDER, nonceKey: k, nonce: k << 64n }, PK)?.reason === 'resend-same-way'));
 }
 
 console.log('\ncheck-lanes: 6b. slice p29-H: parallel sends end to end (aa.ts over a fake node and bundler, the real pending registry)');
@@ -1149,8 +1164,20 @@ console.log('\ncheck-lanes: 6c. slice p29-H: where it is wired (source)');
     (send.match(/lanes: sendScreenLanes\(\)/g) ?? []).length === 4 &&
       /maxAaErc20Send\(\s*bundle,[\s\S]{0,400}\{ lanes: sendScreenLanes\(\) \}/.test(send) && send.includes('maxAaSendDetails(bundle, account.address, validation.normalized, { lanes: sendScreenLanes() })') &&
       /prepareAaErc20Send\(\s*bundle,[\s\S]{0,400}\{ lanes: sendScreenLanes\(\) \}/.test(send) && /prepareAaSend\(bundle, account\.address, validation\.normalized, amount, \{[\s\S]{0,120}lanes: sendScreenLanes\(\),/.test(send));
-  check('the passkey and USDC-fee paths refuse a "Send again" from lanes 1 to 3 before quoting (and before Max)',
-    (send.match(/aaResendNeedsSameWay\(aaResendPin\(\)\)/g) ?? []).length === 3);
+  // Slice p33-15b: with the route's own key, and the pin passed to the USDC-fee and passkey quotes too.
+  check('the passkey and USDC-fee paths refuse a "Send again" from another key before quoting (and before Max), and pass the pin to their quotes',
+    (send.match(/aaResendNeedsSameWay\(aaResendPin\(\), 0n\)/g) ?? []).length === 2 &&
+      (send.match(/aaResendNeedsSameWay\(aaResendPin\(\), passkeyLaneKey\(pbundle\)\)/g) ?? []).length === 2 &&
+      (send.match(/aaResendNeedsSameWay\(/g) ?? []).length === 4 &&
+      (send.match(/\.\.\.resendOption\(\)/g) ?? []).length === 3 && send.includes('                resendOption(),\n              );') &&
+      /prepareAaTokenGasErc20Send\([\s\S]{0,400}\{ fromMax: tgFromMax, acceptsErc7677: true, \.\.\.resendOption\(\) \}/.test(send) &&
+      /prepareAaTokenGasSend\(tbundle, account\.address, validation\.normalized, amount, \{[\s\S]{0,120}\.\.\.resendOption\(\),/.test(send) &&
+      /preparePasskeyCalls\(\s*pbundle,\s*aaErc20TransferCalls[\s\S]{0,600}\.\.\.resendOption\(\),/.test(send));
+  // The two lines the mutation run found unpinned (the engine refuses either way; these keep the screen's order and
+  // keep a second passkey send from the same screen from being refused for the first one's pin).
+  check('the passkey Review throws its "Send again" refusal before quoting, and a passkey send that went out uses the pin up (as the owner path does)',
+    /const passkeySameWay = aaResendNeedsSameWay\(aaResendPin\(\), passkeyLaneKey\(pbundle\)\);\n\s*if \(passkeySameWay\) throw passkeySameWay;/.test(send) &&
+      /await sendPasskeyCalls\([\s\S]{0,900}?\);\n(?:\s*\/\/[^\n]*\n)*\s*setResendPinParam\(null\);/.test(send));
   check('no other file passes the Send screen\'s option', ['src/wallet/passkeys.ts', 'src/wallet/token-gas.ts', 'src/wallet/cold-aa.ts', 'src/screens/SwapScreen.tsx', 'src/wallet/sessions.ts']
     .every((rel) => !src(rel).includes('sendScreen: true')));
   check('the Review shows the line for a parallel send', send.includes('aaQuoteAlongsideNotice(quote)'));
@@ -1165,7 +1192,8 @@ console.log('\ncheck-lanes: 6c. slice p29-H: where it is wired (source)');
   const aaSrc = src('src/wallet/aa.ts');
   check('sendAa passes the quote\'s lane to the engine with the deposit rule, and checks the signed nonce after signedFeeGuard',
     aaSrc.includes('...(lane ? { rootLane: { nonceKey: lane.key, depositAsZero: lane.depositAsZero } } : {}),') &&
-      aaSrc.includes('beforeSign: lane ? rootLaneSignGuard(lane, feeGuard) : feeGuard,') && aaSrc.includes('const feeGuard = signedFeeGuard(fees, quote.sponsored ? 0n : quote.fee);'));
+      aaSrc.includes('beforeSign: resendPinSignGuard(quote.resendPin, lane ? rootLaneSignGuard(lane, feeGuard) : feeGuard),') &&
+      aaSrc.includes('const feeGuard = signedFeeGuard(fees, quote.sponsored ? 0n : quote.fee);'));
   check('the pre-prompt comparison uses the signing limits with the deposit counted as zero for such a quote',
     aaSrc.includes('}, lane?.depositAsZero === true ? depositAsZeroSigningLimits(bundle.client) : bundle.client);'));
 }
@@ -1747,6 +1775,208 @@ console.log('\ncheck-lanes: 8d. slice p31-3: mutants');
   } finally {
     env.stop();
   }
+}
+
+console.log('\ncheck-lanes: 9. slice p33-15b: "Send again" held to the earlier operation\'s own place on every owner route');
+// A key that is not a root lane, as a passkey's is (any key above 3 behaves the same here).
+const P15_PASSKEY_KEY = 5n << 64n;
+/**
+ * The defect's start on `mod`: a Send-screen operation on lane 0 (nonce 7), then "Send again" forgets its record, as
+ * PendingTransactions.tsx sendAgain forgets every lane-0 record. Returns the pin resendPrefill makes of it.
+ */
+async function p15LaneZeroPin(env, mod = aa) {
+  await mod.sendAa(env.kb, owner, await mod.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT, { lanes: LANES }), { kind: 'send' });
+  const [rec] = opsIn(env.store);
+  await pending.forgetUserOperation({ chain: CHAIN, userOpHash: rec.userOpHash }, env.store);
+  return { sender: SENDER, nonceKey: BigInt(rec.nonceKey), nonce: BigInt(rec.nonce), userOpHash: rec.userOpHash };
+}
+/** The owner routes "Send again" can reach from the Send screen, as bundles of `env` (the eligible one and three that are not). */
+const P15_ROUTES = [
+  ['the eligible root path (a deployed Kernel account)', (env) => env.kb, () => undefined],
+  ['a SimpleAccount (not eligible)', (env) => env.sb, () => undefined],
+  ['a sponsored fee (not eligible)', (env) => ({ ...env.kb, sponsored: true }), () => undefined],
+  ['an account not deployed yet (not eligible)', (env) => env.kb, (env) => { env.chain.state.deployed = false; }],
+];
+/** One quote on `route` with `pin` (or none), after `setup`; what it took. */
+async function p15Quote(mod, route, pin, setup) {
+  const env = parallelEnv(mod);
+  try {
+    const laneZero = await p15LaneZeroPin(env, mod);
+    const usePin = pin === 'lane-0' ? laneZero : pin;
+    route[2](env);
+    if (setup) setup(env);
+    const estimatesBefore = env.chain.state.estimates.length;
+    const callsBefore = env.chain.state.calls.length;
+    const lanesOption = usePin ? { sendScreen: true, resendOf: usePin } : LANES;
+    const q = await mod.prepareAaSend(route[1](env), owner.address, RECIPIENT, AMOUNT + 1n, { lanes: lanesOption }).catch((e) => e);
+    return {
+      env, q, laneZero, error: q instanceof Error ? q : null,
+      estimates: env.chain.state.estimates.slice(estimatesBefore),
+      calls: env.chain.state.calls.slice(callsBefore),
+    };
+  } finally {
+    env.stop();
+  }
+}
+const p15Json = (q) => JSON.stringify(q, (_k, v) => (typeof v === 'bigint' ? `${v}n` : v instanceof Uint8Array ? toHex(v) : v));
+{
+  for (const route of P15_ROUTES) {
+    const same = await p15Quote(aa, route, 'lane-0');
+    check(`a lane-0 "Send again" on ${route[0]}, the lane's nonce still the pin's: quoted, estimated and held to exactly that key and nonce`,
+      same.error === null && same.q.resendPin?.nonceKey === 0n && same.q.resendPin.nonce === same.laneZero.nonce && same.laneZero.nonce === 7n &&
+        same.estimates.length > 0 && same.estimates.every((op) => BigInt(op.nonce) === 7n),
+      String(same.error?.message ?? p15Json(same.q.resendPin)));
+    const moved = await p15Quote(aa, route, 'lane-0', (env) => { env.chain.state.sequence = 8n; });
+    check(`…the lane's nonce moved on (the earlier operation, or another, was included): refused 'resend-moved' (exact English) before any estimate on ${route[0]}`,
+      aa.isAaLaneRefusalError(moved.error) && moved.error.reason === 'resend-moved' && moved.error.message === en['aa.lanes.resendMoved'] && moved.estimates.length === 0,
+      String(moved.error?.message));
+    const pk = await p15Quote(aa, route, { sender: SENDER, nonceKey: P15_PASSKEY_KEY, nonce: P15_PASSKEY_KEY << 64n });
+    check(`a passkey's "Send again" (another key) on ${route[0]}: refused 'resend-same-way' (exact English) before any estimate`,
+      aa.isAaLaneRefusalError(pk.error) && pk.error.reason === 'resend-same-way' && pk.error.message === en['aa.lanes.resendSameWay'] && pk.estimates.length === 0,
+      String(pk.error?.message));
+    const other = await p15Quote(aa, route, { sender: OTHER_SENDER, nonceKey: P15_PASSKEY_KEY, nonce: P15_PASSKEY_KEY << 64n });
+    check(`…a pin for another account is ignored on ${route[0]}: quoted, no pin on the quote`, other.error === null && !('resendPin' in other.q), String(other.error?.message));
+  }
+  // Lanes 1 to 3: unchanged. A pin on lane 2 is refused on every route that is not eligible (the eligible root path
+  // takes lane 2 itself: section 6b).
+  for (const route of P15_ROUTES.slice(1)) {
+    const l2 = await p15Quote(aa, route, { sender: SENDER, nonceKey: 2n, nonce: (2n << 64n) | 3n });
+    check(`a lane-2 "Send again" on ${route[0]}: refused 'resend-same-way' before any estimate, as before this slice`,
+      aa.isAaLaneRefusalError(l2.error) && l2.error.reason === 'resend-same-way' && l2.estimates.length === 0, String(l2.error?.message));
+  }
+}
+{
+  // No pin: every owner route quotes exactly as at f66a560. The request sequence and the quote (bigints written out) were
+  // recorded by running these same scenarios on the sources of f66a560, before this slice; the check also passes there.
+  const P15_NO_PIN_AT_F66A560 = {
+    "the eligible root path (a deployed Kernel account)": {
+      calls: "node:eth_chainId,node:eth_getBalance,node:eth_getBlockByNumber,node:eth_call,node:eth_getCode,node:eth_call,getNonce,node:eth_maxPriorityFeePerGas,bundler:rundler_maxPriorityFeePerGas,bundler:pimlico_getUserOperationGasPrice,bundler:eth_estimateUserOperationGas",
+      quote: "{\"kind\":\"aa\",\"calls\":[{\"to\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"value\":\"123456790n\",\"data\":\"0x\"}],\"to\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"amount\":\"123456790n\",\"sender\":\"0x7777777777777777777777777777777777777777\",\"senderBalance\":\"1000000000000000000n\",\"deployed\":true,\"callGasLimit\":\"273n\",\"verificationGasLimit\":\"546n\",\"depositTopUpHeadroom\":\"0n\",\"preVerificationGas\":\"819n\",\"maxFeePerGas\":\"3000000000n\",\"maxPriorityFeePerGas\":\"1000000000n\",\"fee\":\"4965000000000n\",\"gasMargin\":{\"estimateGasTotal\":\"1638n\",\"margin\":\"17n\",\"percent\":\"1n\"},\"total\":\"4965123456790n\",\"sponsored\":false,\"accountType\":\"kernel-v3.3\",\"rootLane\":{\"key\":\"0n\",\"depositAsZero\":false,\"alongsideWaiting\":false,\"pinnedNonce\":null,\"reusesDropped\":false,\"takesPlaceOf\":null,\"follows\":null}}",
+    },
+    "a SimpleAccount (not eligible)": {
+      calls: "node:eth_chainId,node:eth_getBalance,node:eth_getBlockByNumber,node:eth_call,node:eth_getCode,node:eth_call,getNonce,node:eth_maxPriorityFeePerGas,bundler:rundler_maxPriorityFeePerGas,bundler:pimlico_getUserOperationGasPrice,bundler:eth_estimateUserOperationGas",
+      quote: "{\"kind\":\"aa\",\"calls\":[{\"to\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"value\":\"123456790n\",\"data\":\"0x\"}],\"to\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"amount\":\"123456790n\",\"sender\":\"0x7777777777777777777777777777777777777777\",\"senderBalance\":\"1000000000000000000n\",\"deployed\":true,\"callGasLimit\":\"273n\",\"verificationGasLimit\":\"546n\",\"depositTopUpHeadroom\":\"0n\",\"preVerificationGas\":\"819n\",\"maxFeePerGas\":\"3000000000n\",\"maxPriorityFeePerGas\":\"1000000000n\",\"fee\":\"4965000000000n\",\"gasMargin\":{\"estimateGasTotal\":\"1638n\",\"margin\":\"17n\",\"percent\":\"1n\"},\"total\":\"4965123456790n\",\"sponsored\":false,\"accountType\":\"simple\"}",
+    },
+    "a sponsored fee (not eligible)": {
+      calls: "node:eth_chainId,node:eth_getBalance,node:eth_getBlockByNumber,node:eth_getCode,node:eth_call,getNonce,node:eth_maxPriorityFeePerGas,bundler:rundler_maxPriorityFeePerGas,bundler:pimlico_getUserOperationGasPrice,bundler:eth_estimateUserOperationGas",
+      quote: "{\"kind\":\"aa\",\"calls\":[{\"to\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"value\":\"123456790n\",\"data\":\"0x\"}],\"to\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"amount\":\"123456790n\",\"sender\":\"0x7777777777777777777777777777777777777777\",\"senderBalance\":\"1000000000000000000n\",\"deployed\":true,\"callGasLimit\":\"273n\",\"verificationGasLimit\":\"546n\",\"depositTopUpHeadroom\":\"0n\",\"preVerificationGas\":\"819n\",\"maxFeePerGas\":\"3000000000n\",\"maxPriorityFeePerGas\":\"1000000000n\",\"fee\":\"0n\",\"total\":\"123456790n\",\"sponsored\":true,\"accountType\":\"kernel-v3.3\"}",
+    },
+    "an account not deployed yet (not eligible)": {
+      calls: "node:eth_chainId,node:eth_getBalance,node:eth_getBlockByNumber,node:eth_call,node:eth_getCode,node:eth_call,getNonce,node:eth_maxPriorityFeePerGas,bundler:rundler_maxPriorityFeePerGas,bundler:pimlico_getUserOperationGasPrice,bundler:eth_estimateUserOperationGas",
+      quote: "{\"kind\":\"aa\",\"calls\":[{\"to\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"value\":\"123456790n\",\"data\":\"0x\"}],\"to\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"amount\":\"123456790n\",\"sender\":\"0x7777777777777777777777777777777777777777\",\"senderBalance\":\"1000000000000000000n\",\"deployed\":false,\"callGasLimit\":\"273n\",\"verificationGasLimit\":\"546n\",\"depositTopUpHeadroom\":\"0n\",\"preVerificationGas\":\"819n\",\"maxFeePerGas\":\"3000000000n\",\"maxPriorityFeePerGas\":\"1000000000n\",\"fee\":\"4965000000000n\",\"gasMargin\":{\"estimateGasTotal\":\"1638n\",\"margin\":\"17n\",\"percent\":\"1n\"},\"total\":\"4965123456790n\",\"sponsored\":false,\"accountType\":\"kernel-v3.3\"}",
+    },
+  };
+  const got = {};
+  for (const route of P15_ROUTES) {
+    const r = await p15Quote(aa, route, null);
+    got[route[0]] = { calls: r.calls.join(','), quote: r.error ? `error: ${r.error.message}` : p15Json(r.q) };
+  }
+  for (const route of P15_ROUTES) {
+    const want = P15_NO_PIN_AT_F66A560[route[0]];
+    check(`no pin, ${route[0]}: the same requests in the same order and the same quote as at f66a560`,
+      want !== undefined && got[route[0]].calls === want.calls && got[route[0]].quote === want.quote,
+      `${got[route[0]].calls}\n${got[route[0]].quote}`);
+  }
+  if (process.env.P15_RECORD === '1') console.log(`P15_NO_PIN_RECORD ${JSON.stringify(got)}`);
+}
+{
+  // The checks before signing: the quote was made under the pin, then the lane moves before Approve.
+  const env = parallelEnv();
+  try {
+    const pin = await p15LaneZeroPin(env);
+    const q = await aa.prepareAaSend(env.sb, owner.address, RECIPIENT, AMOUNT + 1n, { lanes: { sendScreen: true, resendOf: pin } });
+    env.chain.state.sequence = 8n;
+    const sentBefore = env.chain.state.sent.length;
+    const estimatesBefore = env.chain.state.estimates.length;
+    const pre = await errOf(aa.checkAaQuoteBeforeApproval(env.sb.bundler, q));
+    const atSend = await errOf(aa.sendAa(env.sb, owner, q, { kind: 'send' }));
+    check('a SimpleAccount "Send again" quoted, then the lane moves before Approve: refused \'resend-moved\' before the device prompt',
+      aa.isAaLaneRefusalError(pre) && pre.reason === 'resend-moved', String(pre?.message));
+    check('…and by sendAa itself (a caller that skipped the check before the prompt), before any estimate, nothing signed or sent',
+      aa.isAaLaneRefusalError(atSend) && atSend.reason === 'resend-moved' && env.chain.state.sent.length === sentBefore &&
+        env.chain.state.estimates.length === estimatesBefore && opsIn(env.store).length === 0, String(atSend?.message));
+    // Still the pin's: the operation goes out signed for exactly the earlier one's nonce.
+    env.chain.state.sequence = 7n;
+    const q2 = await aa.prepareAaSend(env.sb, owner.address, RECIPIENT, AMOUNT + 2n, { lanes: { sendScreen: true, resendOf: pin } });
+    const pre2 = await errOf(aa.checkAaQuoteBeforeApproval(env.sb.bundler, q2));
+    const sent = await errOf(aa.sendAa(env.sb, owner, q2, { kind: 'send' }));
+    check('…the lane still at the pin\'s nonce: the SimpleAccount operation is sent, signed for exactly the earlier operation\'s nonce on lane 0',
+      pre2 === null && sent === null && env.chain.state.sent.length === sentBefore + 1 && BigInt(env.chain.state.sent[sentBefore].nonce) === pin.nonce, String(sent?.message));
+  } finally {
+    env.stop();
+  }
+}
+{
+  // The lane moves between sendAa's own read and the operation the engine builds: the signing guard refuses it.
+  const env = parallelEnv();
+  try {
+    const pin = await p15LaneZeroPin(env);
+    const q = await aa.prepareAaSend(env.sb, owner.address, RECIPIENT, AMOUNT + 1n, { lanes: { sendScreen: true, resendOf: pin } });
+    let reads = 0;
+    env.chain.state.sequence = () => (reads++ === 0 ? 7n : 8n);
+    const sentBefore = env.chain.state.sent.length;
+    const e = await errOf(aa.sendAa(env.sb, owner, q, { kind: 'send' }));
+    check('the lane moves after sendAa\'s read and before the operation is signed: the signing guard refuses \'resend-moved\', nothing sent',
+      aa.isAaLaneRefusalError(e) && e.reason === 'resend-moved' && reads >= 2 && env.chain.state.sent.length === sentBefore, `${e?.message} after ${reads} reads`);
+  } finally {
+    env.stop();
+  }
+}
+{
+  // A quote carrying a pin on another key (assembled any other way): sendAa refuses it before anything is signed.
+  const env = parallelEnv();
+  try {
+    const pin = await p15LaneZeroPin(env);
+    const q = await aa.prepareAaSend(env.sb, owner.address, RECIPIENT, AMOUNT + 1n, { lanes: { sendScreen: true, resendOf: pin } });
+    const forged = { ...q, resendPin: { nonceKey: P15_PASSKEY_KEY, nonce: P15_PASSKEY_KEY << 64n } };
+    const sentBefore = env.chain.state.sent.length;
+    const e = await errOf(aa.sendAa(env.sb, owner, forged, { kind: 'send' }));
+    check('a quote whose pin names another key than the one it would be signed on: sendAa refuses \'resend-same-way\', nothing sent',
+      aa.isAaLaneRefusalError(e) && e.reason === 'resend-same-way' && env.chain.state.sent.length === sentBefore, String(e?.message));
+  } finally {
+    env.stop();
+  }
+  const op = (nonce) => ({ nonce, maxFeePerGas: 1n, maxPriorityFeePerGas: 1n });
+  const throwsErr = (fn) => { try { fn(); return null; } catch (e) { return e; } };
+  const okGuardP15 = () => undefined;
+  const pin = { nonceKey: 0n, nonce: 7n };
+  const wrongKey = throwsErr(() => aa.resendPinSignGuard(pin, () => undefined)(op((P15_PASSKEY_KEY << 64n) | 7n)));
+  const wrongNonce = throwsErr(() => aa.resendPinSignGuard(pin, () => undefined)(op(8n)));
+  const innerFirst = throwsErr(() => aa.resendPinSignGuard(pin, () => { throw new Error('fee guard'); })(op(8n)));
+  check('resendPinSignGuard: another key is \'resend-same-way\', another nonce \'resend-moved\', the pin\'s nonce passes; the inner guard runs first; no pin, the inner guard alone',
+    aa.isAaLaneRefusalError(wrongKey) && wrongKey.reason === 'resend-same-way' && aa.isAaLaneRefusalError(wrongNonce) && wrongNonce.reason === 'resend-moved' &&
+      innerFirst?.message === 'fee guard' && throwsErr(() => aa.resendPinSignGuard(pin, () => undefined)(op(7n))) === null &&
+      typeof aa.resendPinSignGuard === 'function' && aa.resendPinSignGuard(undefined, okGuardP15) === okGuardP15);
+}
+{
+  // Both sentences say what happened in every new case (read once here; no new string): the earlier operation's
+  // place was used since ("moved"), and this route could not take its place ("same way": another fee payment or signer).
+  check('the two sentences used for the new cases, English and Spanish, are the existing ones',
+    en['aa.lanes.resendMoved'].includes('that place in the account’s order has been used since') &&
+      en['aa.lanes.resendSameWay'].startsWith('Prepared this way (another fee payment or another signer), this send could not take the place of the dropped operation') &&
+      es['aa.lanes.resendMoved']?.includes('ese lugar en el orden de la cuenta se ha usado desde entonces') === true &&
+      es['aa.lanes.resendSameWay']?.startsWith('Preparado de esta forma (otro pago de la comisión u otro firmante), este envío no podría ocupar el lugar de la operación descartada') === true);
+}
+
+console.log('\ncheck-lanes: 9b. slice p33-15b: mutants');
+try {
+  // MP1: the defect back in the planner (only a pin on lanes 1 to 3 refused on a route that is not eligible).
+  const m = await importMutant('src/wallet/aa.ts', '    if (resendOf && resendOf.nonceKey !== ownKey) throw', '    if (resendOf && resendOf.nonceKey > 0n && rootKeys(resendOf.nonceKey)) throw');
+  const r = await p15Quote(m, P15_ROUTES[1], { sender: SENDER, nonceKey: P15_PASSKEY_KEY, nonce: P15_PASSKEY_KEY << 64n });
+  // Not quoted even then (the nonce comparison refuses it too, with the wrong sentence), but no longer as 'resend-same-way'.
+  check('MP1 caught: with only lanes 1 to 3 refused in the planner, a passkey\'s "Send again" on a SimpleAccount is no longer refused as sent another way (the "another key" check fails)',
+    !(aa.isAaLaneRefusalError(r.error) && r.error.reason === 'resend-same-way'), String(r.error?.message));
+} catch (e) {
+  check('MP1 caught', false, e.message);
+}
+try {
+  // MP2: the nonce of a quote that is not eligible no longer compared with the pin's.
+  const m = await importMutant('src/wallet/aa.ts', '  if (lane === null && rootLane.pin !== null && nonce !== rootLane.pin.nonce) throw', '  if (false && lane === null && rootLane.pin !== null && nonce !== rootLane.pin.nonce) throw');
+  const r = await p15Quote(m, P15_ROUTES[1], 'lane-0', (env) => { env.chain.state.sequence = 8n; });
+  check('MP2 caught: without the comparison a SimpleAccount "Send again" is quoted for nonce 8 after the place was used (the "moved on" check fails)',
+    r.error === null && r.estimates.some((op) => BigInt(op.nonce) === 8n), String(r.error?.message));
+} catch (e) {
+  check('MP2 caught', false, e.message);
 }
 
 console.log(`\ncheck-lanes: ${passed} passed, ${failed} failed (${mutantCount} mutant files)`);

@@ -223,6 +223,7 @@ import {
   createPasskeyBundle,
   makePasskeyAssert,
   maxPasskeySendDetails,
+  passkeyLaneKey,
   preparePasskeyCalls,
   sendPasskeyCalls,
   type PasskeyBundle,
@@ -426,6 +427,12 @@ export function SendScreen({ route, navigation }: Props) {
   const sendScreenLanes = (): AaSendScreenLanes => {
     const pin = aaResendPin();
     return pin ? { sendScreen: true, resendOf: pin } : { sendScreen: true };
+  };
+  // Slice p33-15b: the same pin for the USDC-fee and passkey quotes, which
+  // hold it themselves (token-gas.ts, passkeys.ts); nothing without a pin.
+  const resendOption = (): { resendOf?: AaResendPin } => {
+    const pin = aaResendPin();
+    return pin ? { resendOf: pin } : {};
   };
   const [result, setResult] = useState<SendResult | null>(null);
   // Contacts (phase 6 item 4) for the ACTIVE network of this slot (the
@@ -1108,7 +1115,8 @@ export function SendScreen({ route, navigation }: Props) {
           // Network fee in USDC: native Max = the smart account's full ETH
           // balance (no ETH pays for gas); USDC Max = its USDC balance minus
           // the worst-case fee; another token's Max = its full balance.
-          const sameWay = aaResendNeedsSameWay(aaResendPin());
+          // Slice p33-15b: a USDC-fee send goes out on lane 0 only.
+          const sameWay = aaResendNeedsSameWay(aaResendPin(), 0n);
           if (sameWay) throw sameWay;
           const tbundle = buildAaBundle(start.url);
           if (token) {
@@ -1142,9 +1150,10 @@ export function SendScreen({ route, navigation }: Props) {
         if (passkeyActive) {
           // Passkey path: the passkey's own quote (nonce key, stub, padding)
           // prices the fee; tokens use the full token balance.
-          const sameWay = aaResendNeedsSameWay(aaResendPin());
-          if (sameWay) throw sameWay;
+          // Slice p33-15b: a passkey send goes out on the passkey's own key only.
           const pbundle = await buildPasskeyBundle(start.url);
+          const sameWay = aaResendNeedsSameWay(aaResendPin(), passkeyLaneKey(pbundle));
+          if (sameWay) throw sameWay;
           const pkAccount = pbundle.passkey.record.account;
           if (token) {
             max = await maxAaErc20Send(pbundle, pkAccount, {
@@ -1427,7 +1436,11 @@ export function SendScreen({ route, navigation }: Props) {
         // waiting one cannot take its place with a fee paid in USDC or with
         // the passkey signer (they never go out beside another), so it is
         // refused before any quote rather than risking both being included.
-        const sameWay = tokenGasActive || passkeyActive ? aaResendNeedsSameWay(aaResendPin()) : null;
+        // Slice p33-15b: refused whenever the earlier operation's key is not
+        // the one this route signs on (a USDC fee: lane 0; the passkey: its
+        // own key, checked once its bundle is built below), and the quote
+        // functions hold the pin themselves (its key and its nonce).
+        const sameWay = tokenGasActive ? aaResendNeedsSameWay(aaResendPin(), 0n) : null;
         if (sameWay) throw sameWay;
         if (tokenGasActive) {
           // Network fee in USDC. Circle's paymaster is quoted WITHOUT a
@@ -1455,11 +1468,12 @@ export function SendScreen({ route, navigation }: Props) {
                   decimals: token.decimals,
                   chainCaip2: token.assetId.chainId,
                 },
-                { fromMax: tgFromMax, acceptsErc7677: true },
+                { fromMax: tgFromMax, acceptsErc7677: true, ...resendOption() },
               )
             : await prepareAaTokenGasSend(tbundle, account.address, validation.normalized, amount, {
                 fromMax: tgFromMax,
                 acceptsErc7677: true,
+                ...resendOption(),
               });
           setQuotedName(reviewedName);
           setQuote(next);
@@ -1473,6 +1487,8 @@ export function SendScreen({ route, navigation }: Props) {
           // Passkey-signed operation from the SAME smart account: quoted with
           // the passkey nonce key and stub signature (passkeys.ts).
           const pbundle = await buildPasskeyBundle(start.url);
+          const passkeySameWay = aaResendNeedsSameWay(aaResendPin(), passkeyLaneKey(pbundle));
+          if (passkeySameWay) throw passkeySameWay;
           aaBundle.current = pbundle;
           next = token
             ? await preparePasskeyCalls(
@@ -1488,11 +1504,14 @@ export function SendScreen({ route, navigation }: Props) {
                     symbol: token.symbol,
                     decimals: token.decimals,
                   },
+                  ...resendOption(),
                 },
               )
-            : await preparePasskeyCalls(pbundle, [
-                { to: validation.normalized, value: amount, data: new Uint8Array(0) },
-              ]);
+            : await preparePasskeyCalls(
+                pbundle,
+                [{ to: validation.normalized, value: amount, data: new Uint8Array(0) }],
+                resendOption(),
+              );
           setQuotedName(reviewedName);
           setQuote(next);
           setQuotedFrom(account.address);
@@ -1749,6 +1768,9 @@ export function SendScreen({ route, navigation }: Props) {
           // Counted before the broadcast (kept when the outcome is unknown).
           { chain: evmChain.caip2, owner: quotedFrom, ...spendingInputForQuote(quote, quotedFrom) },
         );
+        // Slice p33-15b: the "Send again" pin is used up by this send too
+        // (the passkey quote now holds it, as the owner path's does).
+        setResendPinParam(null);
         // The passkey path bypasses sendAa's listeners: record the accepted
         // operation for the spending limits here (already counted before the
         // broadcast under the same hash, so nothing is added twice).
