@@ -836,6 +836,11 @@ Done so far (full entries in docs/phases/phase-33.md):
   12414572, 0.25 test USDC), BUT THE SHOP REFUSED THE PAID ORDER: it
   reads the token's state at the latest block and the node answered
   one block behind (repair: p33-22c). One signature. Slips: phase-33.md.
+- p33-25b (bef115d): FOR A SCREEN READER a request sheet says "New
+  request", takes the focus, hides the screen behind it, speaks the
+  held-back button's reason and its release, says "Warning:" before
+  warnings and reads a row as one stop, the value whole. The scroll
+  rule is unchanged. App 14,295 across 75. NOT SEEN ON A DEVICE.
 - p33-21c (3c99d48): A KEYLESS PROBE HANDED TWO PUBLIC NODES A
   TRANSACTION THEY HAD ALREADY INCLUDED: both answered "nonce too low"
   and THE APP'S RULE TOOK IT AS SENT, rightly. One case only; "already

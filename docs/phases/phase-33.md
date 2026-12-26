@@ -2377,3 +2377,85 @@ menu opened twice by the overlapping Tools button.
 smart account in the build is not reached (no bundler; the forwarder
 question). Evidence: .local/p33/p33-22a/ (both passes; git-ignored,
 masked), with the CTO's reader cto-verify.mjs.
+
+### p33-25b (2026-12-26): a request sheet announces itself to a screen reader, keeps the focus and says why its approving button is held back (item 25, the repairs; offline)
+
+The repairs of what pass p33-25a found with TalkBack. Each mechanism
+was first looked up in the source of the installed React Native
+(0.86.3) for Android and for iOS; none was assumed. NOTHING HERE IS
+PROVEN ON A DEVICE: the checks show what the code hands to the
+platform, not what TalkBack or VoiceOver does with it. Pass p33-25c
+looks.
+
+**What changed.**
+
+- **The screen behind (findings 1, 2 and 6).** The navigator and the
+  test-network banner now sit in one view that is always rendered and
+  that is hidden from screen readers exactly while a request sheet or
+  the sent view shows (`importantForAccessibility` set to
+  "no-hide-descendants" for Android, `accessibilityElementsHidden` for
+  iOS; the sheets' backdrops are also modal views for VoiceOver). The
+  screen behind is never mounted anew, and nothing is drawn
+  differently. A real Modal was not used: it is a separate window and
+  would draw above the app's lock.
+- **The opening (finding 1).** The sheet's first line, the origin
+  line, is one stop that says "New request: <title>." and then the
+  line itself, and it is sent the screen reader's focus once for each
+  request, after its layout and a short settle. The title moved from
+  each body into the frame and is drawn in the same place.
+- **The approving button (finding 3).** While it is held back and the
+  footer shows a reason, the button's spoken label is its title and
+  that reason; its disabled state was already exposed. When it becomes
+  available after such a hold, "<button> is available now." is
+  announced once. THE RULE OF p32-1k IS NOT WEAKENED FOR ANYBODY:
+  the same conditions hold the button back, and no code asks whether a
+  screen reader runs (a check and a mutation hold that).
+- **Warnings (finding 4).** On a request sheet every warning box is
+  spoken "Warning: " and its sentence, whole (the word already in the
+  string table). A role was not used: on Android it adds only the
+  system's own word, in the phone's language, and on iOS nothing.
+- **Rows and headings (finding 5, the safe parts).** A label and its
+  value are one stop, the value spoken WHOLE; nothing that is spoken
+  is shortened (an address, a digest, an amount, the message).
+  "Exactly what is signed" is a heading. The raw message and the
+  payment line are unchanged.
+
+Two strings are new ('wc.sheet.opening', 'wc.approve.available'),
+with Spanish drafts, unreviewed. The agent-purchase module is
+untouched and still removable.
+
+**What was checked.** The builder: a new suite, check-sheet-a11y (62
+checks: the pure helpers and source checks of the JSX), check-i18n
+472 to 475; with the sources put back, the new source checks fail
+(28); 22 mutations, all caught; tsc and lint clean. The CTO read every
+changed source line and ran 16 mutations of its own against six
+suites: 15 caught. THE ONE MISSED: the opening focus still sent after
+the sheet had closed, when a timer fires although it was cancelled;
+the CTO added a check (the suite is now 63) and the mutation is
+caught. The whole offline runner in a fresh worktree at b6c8142 with
+the final patch: ALL GREEN, engine 1,566, app 14,295 across 75 suites,
+repo suites 2,601 across 16. Committed as bef115d (patch ids: the
+builder's 8f7c8e51fe05, as committed e832b5f84ecd).
+
+**Left open by the slice** (the builder's findings):
+
+1. A hardware keyboard can still move the input focus to the screen
+   behind a sheet (p32-1l's finding): no React Native property blocks a
+   subtree's keyboard focus; a native change would be needed.
+2. With the rows merged, a screen reader user can no longer select or
+   copy a row's value. An explicit "Copy" action would give it back; it
+   belongs with the Copy actions already waiting on the Chairperson.
+3. The footer's reason line is still a stop of its own, so the reason
+   is heard twice.
+4. The holds that show no reason line (the identity lock, a quote not
+   ready) are announced as disabled without a reason.
+5. The warnings of the balance-change preview use a glyph, not the
+   warning box, and get no spoken prefix; the sent view's warnings
+   neither.
+6. Expo Go's own Tools button cannot be hidden by the app.
+
+**Questions** (the CTO's answers until the Chairperson says
+otherwise): the two new sentences and their Spanish drafts stand as
+drafts; the rows stay merged; the footer's reason line stays; the
+prefix stays on request sheets only; the heading on "Message (exactly
+what is signed)" stays. Each is looked at again after pass p33-25c.
