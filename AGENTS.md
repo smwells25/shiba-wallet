@@ -300,8 +300,9 @@ Carried open from phase 31, none needing outside input unless it says so
   stand-in nodes only; a null from the one lookup is still believed;
   the EIP-7702 set-code and guardian approveWithSig transactions
   follow it since p33-21a (162ce9d), on stand-in nodes only.
-- The demonstration's settlement submitter still takes a node's "not
-  known" three times as rejected.
+- The demonstration's settlement submitter takes an error answer to
+  its broadcast as unknown since p33-21b (8c51774), whatever the node
+  then says; on stand-in nodes only.
 - The model brain was measured in phase 32 against twenty hostile
   texts written by this project (p32-8b, p32-8d: none followed in 200
   runs); no text by a practised person, and none improved step by step
@@ -769,6 +770,11 @@ Done so far (full entries in docs/phases/phase-33.md):
   brought up to date with phase 32; no status or rating changed. The
   leadership page is still not updated; the findings register of the
   threat model stops at phase 27.
+- p33-21b (8c51774): IN THE DEMONSTRATION, AN ERROR ANSWER TO THE
+  SETTLEMENT BROADCAST IS AN UNKNOWN OUTCOME, whatever the node says
+  when asked by hash ("not known" three times was "rejected"); the
+  order stays open until the authorisation's window has closed. Repo
+  suites 2,291 across 15. Stand-in nodes only.
 - p33-1c (no code): ON THE EMULATOR, the app as of 8f8418c: THE
   USDC-FEE SEND WENT THROUGH AT THE FIRST APPROVAL (0x8426f80e…1eaa,
   block 12413607): "up to 0.396647 USDC" shown and approved, 0.09744

@@ -1442,3 +1442,100 @@ chain readings, the timeline, Metro's console masked, the tools).
 p33-13c; a second send (this is one observation); whether the
 headroom on the priority fee is kept; the known limits listed under
 p33-13c, which this pass does not change.
+
+### p33-21b (2026-12-26): an error answer to the demonstration's settlement broadcast is an unknown outcome (item 21, the third part; offline)
+
+Commit 8c51774. One Opus builder in a worktree of its own; offline,
+stand-in nodes only.
+
+**What was wrong.** The company's settlement submitter of the
+demonstration (demo/agent-purchase/shop/settlement-submitter.mjs)
+asked the node for its transaction by hash after an error answer to
+the one broadcast, three times, two seconds apart, and took "not
+known" every time as the outcome "rejected"; the shop then refused the
+order. A node behind a load balancer can answer that way for a
+transaction that is then included: the payment would settle on an
+order the shop had refused. Carried open since phase 31 (p31-10).
+
+**The rule now.** After an error answer the outcome is always
+"unknown", whatever the node says when asked by hash. The submitter
+still asks, three times, but only to say in its sentence what the node
+answered; it hands the hash to the shop and signs and sends nothing
+more in the run, exactly as after a lost answer. The shop already
+keeps such an order open ("settling") and looks for the hash, and
+since p32-3d every settling run waits until the transaction is found
+or until the authorisation's validBefore plus 60 seconds has passed
+(at most 121 lookups); after validBefore the token refuses the
+authorisation, so a late inclusion cannot pay. The run then says
+"Found … paid", "Not found … after the authorisation's window closed …
+can no longer be paid" or "Not found yet … may still be included". The
+outcome "rejected" no longer exists in the code. Beyond the proposal
+recorded in phase 32: the record and the stop of further submissions
+are set before the lookups, and a lookup that ends unexpectedly is
+reported as unknown (before, it reached the shop without an outcome
+and the order was refused). No second machinery was written.
+
+**Two consequences, accepted by the CTO as within the demonstration.**
+A run whose node really refused the transaction now ends after the
+window (the shop's wait of about 60 seconds, then at most the window
+plus 60 seconds; Ctrl-C ends it) instead of at once. On Path 2 the
+agent now gets the shop's existing 502 "stays open" answer in place of
+the 422 refusal in this case; no new kind of answer was added, the
+Personal Agent Protocol exchange (Path 1) is untouched, and what the
+wallet signs and everything under app/ is unchanged. x402's reference
+run, which reuses the submitter through the project's signer, now
+waits for the hash after an error answer where it used to get a
+refusal; the CTO corrected the signer's comment that still listed
+"rejected" (comment only).
+
+**Files.** settlement-submitter.mjs (the rule, its header, the
+outcome list), shop.mjs and sepolia-sending-node.mjs (comments), the
+demonstration's README (the outcome list, the paragraph on error
+answers, the failure table, how long the run looks), the two check
+suites, and the comment in
+scripts/prototypes/personal-agent/x402-reference/signer.mjs.
+
+**Checks.** check-agent-settlement 214 to 222, check-agent-cut-broadcast
+71 to 78; repo suites 2,291 across 15 (were 2,276); engine 1,566 and
+app 14,056 across 74 unchanged. Seven existing checks pinned the old
+rule and were changed on purpose (the builder's report names each).
+New: no "rejected" outcome in the submitter's code; the window time in
+the sentence equals the shop's validBefore; a later settlement in the
+run is refused without signing; and ordinary settling runs through
+walletconnect-run with the real submitter against a stand-in node that
+answers an error and then "not known": (a) included later inside the
+window, paid; (b) never included, the window-closed line and exit 1,
+the last question after validBefore plus 60 seconds; (b2) the
+questions used up inside the window; (c) and (c2) a failed lookup,
+then included or never. Time is moved by a manual clock.
+
+**What was checked by the CTO.** The builder's patch (patch id
+1287de1041bc) applied in a fresh worktree at e5451df: the whole
+offline runner ALL GREEN with the counts above (lint, tsc and the
+bundle included). The CTO read every changed source line. Nine
+mutations by the CTO, all caught: the "not known" branch saying
+"refused"; handing no hash; the record saying "accepted"; the sentence
+naming a time 60 seconds after validBefore (run again with a unique
+anchor after the first attempt did not apply); a failed lookup given
+the "not known" sentence; a lookup that throws reported as "not
+known"; the event no longer saying that nothing is sent again; one
+lookup instead of three; later submissions not refused after an error.
+After the signer's comment was corrected the two x402-reference suites
+(95 and 227) and the lint passed again; the whole runner was not
+repeated for that comment. Final patch id 3c70a7c000dd in the CTO's
+worktree and in the main index. The builder reports 20 of its new or
+changed checks failing with the submitter's source reverted and
+sixteen mutations of its own, all caught.
+
+**Not verified.** No real node and no device. Whether a real provider
+ever answers an error and "not known" for a transaction it then
+includes is not known. That the token refuses after validBefore is
+taken from the project's earlier reading, not read again at the
+token's source. The 60-second margin is the existing judgement.
+
+**Found beside the slice, not changed.** The three lookups no longer
+decide anything and could be reduced to one.
+
+**Still open of item 21.** The rule of p31-10 against a real node's
+error answer (the app's broadcast code and this submitter have both
+run against stand-in nodes only).
