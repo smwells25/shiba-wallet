@@ -185,6 +185,9 @@ export const APP_SCRIPTS = {
   'check-history.mjs': { kind: 'live', summary: 'exit' },
 
   'fakes-kernel.mjs': { kind: 'helper' },
+  // Slice p34-14: the delegation and Smart Sessions typed data imported by
+  // check-wc.mjs and check-browser.mjs.
+  'fixtures-account-grants.mjs': { kind: 'helper' },
   'wipe-harness.mjs': { kind: 'helper' },
   'i18n-coverage-scan.mjs': { kind: 'helper' }, // Slice p29-K: the scan imported by check-i18n-coverage.mjs.
   // Phase 18 item 0: draws app/assets/notification-icon.png; imported by

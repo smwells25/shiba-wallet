@@ -21,6 +21,7 @@ import {
   grantFromErc7715Request,
   toBytes,
   toHex,
+  typeHash,
   typedDataDigest,
   type Erc7715PermissionRequest,
   type SessionKeyGrant,
@@ -1402,6 +1403,146 @@ export const KERNEL_TYPED_DATA_WC_REFUSAL =
   'new signer to a smart account or sign as one, so the wallet never signs such a message for a dApp on ' +
   'a connection made with the regular account. Nothing was signed.';
 
+/**
+ * Slice p34-14 (phase 34 item 14, approved by the Chairperson on
+ * 2026-12-26; docs/AGENT_MANDATE.md sections 8 and 12): on every dApp
+ * connection (WalletConnect and the in-app browser, made with the smart
+ * account or with the regular account) the wallet refuses the two kinds of
+ * EIP-712 typed data that two deployed contract families accept as a grant
+ * of power over an account, before any card or prompt is shown.
+ *
+ *  1. A Delegation of MetaMask's delegation framework
+ *     (github.com/MetaMask/delegation-framework at b4b8c41, the head of
+ *     main on 2026-12-26; the three files cited here are identical at
+ *     commit 2125bb6, from which the contracts deployed on Ethereum
+ *     Sepolia as version 1.3.0 were built, phase 34, pass p34-4).
+ *     src/utils/Constants.sol lines 12-14 fix the type:
+ *     "Delegation(address delegate,address delegator,bytes32 authority,
+ *     Caveat[] caveats,uint256 salt)Caveat(address enforcer,bytes terms)".
+ *     src/libraries/EncoderLib.sol lines 18-28 hash a delegation with it,
+ *     and src/DelegationManager.sol lines 161-180 (redeemDelegations) take
+ *     the EIP-712 digest under the manager's own domain and accept it from
+ *     a delegator without code by ECDSA.recover, or from one with code by
+ *     IERC1271.isValidSignature. The same type string is in the releases
+ *     v1.0.0 (src/utils/Typehashes.sol lines 8-10), v1.1.0, v1.2.0 and
+ *     v1.3.0, and in every branch of the repository read on 2026-12-26.
+ *  2. The digest by which Rhinestone's Smart Sessions enables a session
+ *     from the account's signature (github.com/erc7579/smartsessions at
+ *     f5aaf86, the release v1.0.0 and the head of main, whose artifacts
+ *     match the code deployed on Ethereum Sepolia byte for byte; phase 33,
+ *     item 4). contracts/SmartSession.sol lines 137-156 (_enablePolicies)
+ *     call IERC1271(account).isValidSignature on the digest that
+ *     contracts/lib/HashLib.sol lines 105-110 build: the EIP-712 struct
+ *     hash of MultiChainSession under the domain {name "SmartSession",
+ *     version "1"}, with the type hash 0x0c9d02fb…3d98 (line 68). That hash
+ *     is keccak256 of the encodeType string MULTI_CHAIN_SESSION_TYPE below,
+ *     built from the struct definitions in the repository's rust/types.rs
+ *     lines 16-119 and equal to the typed data Rhinestone's own SDK asks a
+ *     wallet to sign (rhinestonewtf/module-sdk at 7702d38,
+ *     src/module/smart-sessions/usage.ts lines 375-428).
+ *
+ * Neither signature does anything today: neither module is installed on an
+ * account of this wallet, and a dApp cannot install one (OWN_ACCOUNT_WC_
+ * REFUSAL). But such a signature has no end date of its own. In
+ * simulation on Ethereum Sepolia (phase 33, .local/p33/p33-5) a delegation
+ * and a session signed by a Kernel account while the module was absent
+ * were refused, and the same signatures moved 90 of 100 test USDC once the
+ * module had been installed on that account. On a smart-account connection
+ * the wallet signs Kernel's ERC-1271 wrapper of the request's digest, which
+ * is exactly what Kernel's isValidSignature accepts. On a regular-account
+ * connection the wallet signs the digest itself: Kernel v3.3 does not
+ * accept that, even when it is the account's EIP-7702 code (it wraps the
+ * hash first, ValidationManager.sol lines 453 and 538-540 at the tag v3.3,
+ * cd697c7), but MetaMask's EIP7702StatelessDeleGator does
+ * (src/EIP7702/EIP7702StatelessDeleGator.sol lines 54-55: ECDSA.recover of
+ * the hash equals the account). A read-only call on Ethereum Sepolia on
+ * 2026-12-26 (block 12418024), with the regular account's code overridden
+ * to that delegator, returned the ERC-1271 magic value for such a
+ * signature. So both connections are covered.
+ *
+ * The rule follows the type hash, not a label. A contract fixes its type
+ * hash, and the digest the wallet signs is keccak256 over a struct hash
+ * whose first 32 bytes are the type hash of the struct
+ * (@shiba-wallet/chains-evm eip712.ts hashStruct), so a request whose
+ * digest one of these contracts would accept must contain a struct whose
+ * type hash, computed by the engine exactly as for signing, is one of the
+ * two below: renaming a type or a field changes the hash and the contract
+ * would not accept the signature. Every struct of the request's types is
+ * tested, not only the primary type, so the struct nested in another one
+ * (for example in an ERC-7739 TypedDataSign wrapper, which an account with
+ * such code would accept as its signature over the nested struct) is
+ * refused too. The domain is not read: a copy of either contract can be
+ * deployed at any address, under any domain name. Typed data that only
+ * shares a name is not refused: the token-voting message
+ * "Delegation(address delegatee,uint256 nonce,uint256 expiry)"
+ * (OpenZeppelin's Votes.sol line 36 at v5.0.2, dbb6104, signed for
+ * delegateBySig) has another type hash and still reaches the sheet.
+ * scripts/check-wc.mjs pins the hashes, the digests the deployed contracts
+ * compute for its fixtures, and the near misses.
+ *
+ * Not covered: other EIP-712 messages that the account's code could accept
+ * as a power (for example the PackedUserOperation of MetaMask's 7702
+ * delegator); a later release of either framework that changes the type.
+ * What this costs: a dApp that uses MetaMask's delegation toolkit or
+ * Rhinestone's Smart Sessions with this wallet gets a refusal; none is
+ * known to the project.
+ */
+export const DELEGATION_FRAMEWORK_TYPE =
+  'Delegation(address delegate,address delegator,bytes32 authority,Caveat[] caveats,uint256 salt)' +
+  'Caveat(address enforcer,bytes terms)';
+/** keccak256(DELEGATION_FRAMEWORK_TYPE), DelegationManager's DELEGATION_TYPEHASH. */
+export const DELEGATION_FRAMEWORK_TYPE_HASH =
+  '0x88c1d2ecf185adf710588203a5f263f0ff61be0d33da39792cde19ba9aa4331e';
+export const MULTI_CHAIN_SESSION_TYPE =
+  'MultiChainSession(ChainSession[] sessionsAndChainIds)' +
+  'ActionData(bytes4 actionTargetSelector,address actionTarget,PolicyData[] actionPolicies)' +
+  'ChainSession(uint64 chainId,SignedSession session)' +
+  'ERC7739Context(bytes32 appDomainSeparator,string[] contentName)' +
+  'ERC7739Data(ERC7739Context[] allowedERC7739Content,PolicyData[] erc1271Policies)' +
+  'PolicyData(address policy,bytes initData)' +
+  'SignedPermissions(bool permitGenericPolicy,bool permitAdminAccess,bool ignoreSecurityAttestations,' +
+  'bool permitERC4337Paymaster,PolicyData[] userOpPolicies,ERC7739Data erc7739Policies,ActionData[] actions)' +
+  'SignedSession(address account,SignedPermissions permissions,address sessionValidator,' +
+  'bytes sessionValidatorInitData,bytes32 salt,address smartSession,uint256 nonce)';
+/** keccak256(MULTI_CHAIN_SESSION_TYPE), Smart Sessions' MULTICHAIN_SESSION_TYPEHASH. */
+export const MULTI_CHAIN_SESSION_TYPE_HASH =
+  '0x0c9d02fb89a1da34d66ea2088dc9ee6a58efee71cef6f1bb849ed74fc6003d98';
+
+/** See DELEGATION_FRAMEWORK_TYPE. The words the dApp and the user's notice receive. */
+export const DELEGATION_TYPED_DATA_WC_REFUSAL =
+  'This wallet refused to sign: the typed data is a delegation for MetaMask’s delegation framework. A ' +
+  'signed delegation lets whoever it names act for your account and spend from it, within only the ' +
+  'limits written into it. It does nothing today, but unless its own limits say otherwise it never ' +
+  'expires, and it would work on the day your account is set up to accept delegations, so the wallet ' +
+  'never signs one for a dApp. Nothing was signed.';
+/** See DELEGATION_FRAMEWORK_TYPE, item 2. */
+export const SMART_SESSION_TYPED_DATA_WC_REFUSAL =
+  'This wallet refused to sign: the typed data would enable a session of Rhinestone’s Smart Sessions ' +
+  'module on your account. A signed session lets the key it names make transactions from your account, ' +
+  'within only the limits written into it. It does nothing today, but unless its own limits say ' +
+  'otherwise it never expires, and it would work on the day that module is added to your account, so ' +
+  'the wallet never signs one for a dApp. Nothing was signed.';
+
+/**
+ * Which of the two grants a typed-data request contains, judged by the type
+ * hash of every struct in its types (see DELEGATION_FRAMEWORK_TYPE), or
+ * null. A struct whose type hash cannot be computed cannot be part of a
+ * digest the wallet computed, so it is skipped.
+ */
+export function accountGrantInTypedData(types: TypedDataTypes): 'delegation' | 'smart-session' | null {
+  for (const name of Object.keys(types)) {
+    let hash: string;
+    try {
+      hash = toHex(typeHash(types, name)).toLowerCase();
+    } catch {
+      continue;
+    }
+    if (hash === DELEGATION_FRAMEWORK_TYPE_HASH) return 'delegation';
+    if (hash === MULTI_CHAIN_SESSION_TYPE_HASH) return 'smart-session';
+  }
+  return null;
+}
+
 /** True when a transaction-like object asks for an EIP-7702 set-code transaction. */
 export function requestsEip7702Authorization(tx: Record<string, unknown>): boolean {
   if ('authorizationList' in tx && tx.authorizationList !== undefined) return true;
@@ -1598,6 +1739,15 @@ export function parseWcRequest(
     }
     if (isGuardianTypedData(typedData.domain)) {
       throw new WcRequestRejection(WC_ERRORS.userRejected.code, GUARDIAN_WC_REFUSAL);
+    }
+    // Slice p34-14: a MetaMask delegation or a Smart Sessions enable digest,
+    // on every connection, smart or regular (DELEGATION_FRAMEWORK_TYPE).
+    const grant = accountGrantInTypedData(typedData.types);
+    if (grant === 'delegation') {
+      throw new WcRequestRejection(WC_ERRORS.userRejected.code, DELEGATION_TYPED_DATA_WC_REFUSAL);
+    }
+    if (grant === 'smart-session') {
+      throw new WcRequestRejection(WC_ERRORS.userRejected.code, SMART_SESSION_TYPED_DATA_WC_REFUSAL);
     }
     // Slice p31-2b: Kernel's own messages (Enable, the ERC-1271 wrapper),
     // signed raw by the regular account's key, would be accepted by its

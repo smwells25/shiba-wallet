@@ -51,6 +51,13 @@ import {
   ethers,
 } from 'ethers';
 import {
+  DELEGATION_FRAMEWORK_TYPE,
+  DELEGATION_FRAMEWORK_TYPE_HASH,
+  DELEGATION_TYPED_DATA_WC_REFUSAL,
+  MULTI_CHAIN_SESSION_TYPE,
+  MULTI_CHAIN_SESSION_TYPE_HASH,
+  SMART_SESSION_TYPED_DATA_WC_REFUSAL,
+  accountGrantInTypedData,
   KERNEL_TYPED_DATA_WC_REFUSAL,
   OWN_ACCOUNT_WC_REFUSAL,
   PERSONAL_SIGN_HASH_WC_REFUSAL,
@@ -111,12 +118,15 @@ import {
   wcStoragePrefixFor,
 } from '../src/wallet/walletconnect.ts';
 import { forgetDefaultEndpointChoices } from '../src/config/networks.ts';
+import { AGENT, DELEGATION_MANAGER_SEPOLIA as DM, DOMAIN4, ON_CHAIN, delegationFor, governance, sessionFor } from './fixtures-account-grants.mjs';
 import { DEFAULT_NETWORKS } from '../src/config/defaults.ts';
 import { WcController, sessionEndedNotice, withdrawnNotice } from '../src/wallet/wc-controller.ts';
 import { EVM_MAINNET, EVM_SEPOLIA } from '../src/config/evm-chain.ts';
 import { prepareEvmSend, sendEvm } from '../src/wallet/send.ts';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 let passed = 0;
 let failed = 0;
@@ -577,6 +587,177 @@ console.log('check-wc: a regular account never signs what its smart accounts wou
     check('p31-2b: on a smart-account connection the request is wrapped first, so it still reaches the sheet',
       typedRefused(wrapperJson, smartOpts, smart) === 'typed_data');
   }
+}
+
+console.log('check-wc: a MetaMask delegation and a Smart Sessions enable digest are refused on every connection (phase 34 item 14, slice p34-14)');
+{
+  const S = 'eip155:11155111';
+  const CHAIN_ID = 11155111n;
+  const smart = predictKernelAddress(ADDRESS, { index: 0n });
+  const smartOpts = { smartAccount: { accountType: 'kernel-v3.3', signsMessages: true } };
+  const ev = (params) => ({ id: 1, topic: 't', params: { chainId: S, request: { method: 'eth_signTypedData_v4', params } } });
+  // What parseWcRequest makes of a typed-data request: the kind it routes to,
+  // 'delegation' / 'session' for the two refusals (5000, the exact sentence),
+  // or the other refusal's message.
+  const outcome = (td, who = ADDRESS, opts = {}) => {
+    try {
+      return parseWcRequest(ev([who, JSON.stringify(td)]), who, S, opts).kind;
+    } catch (x) {
+      if (x instanceof WcRequestRejection && x.code === WC_ERRORS.userRejected.code && x.message === DELEGATION_TYPED_DATA_WC_REFUSAL) return 'delegation';
+      if (x instanceof WcRequestRejection && x.code === WC_ERRORS.userRejected.code && x.message === SMART_SESSION_TYPED_DATA_WC_REFUSAL) return 'session';
+      return `other: ${x.message}`;
+    }
+  };
+  // [regular-account connection, smart-account connection]
+  const both = (td) => [outcome(td, ADDRESS), outcome(td, smart, smartOpts)];
+  const clone = (x) => JSON.parse(JSON.stringify(x));
+
+  // The contracts' type hashes (MetaMask/delegation-framework b4b8c41
+  // src/utils/Constants.sol lines 12-14; erc7579/smartsessions f5aaf86
+  // contracts/lib/HashLib.sol lines 15-68), recomputed here with ethers.
+  check('p34-14: keccak256 of the Delegation type string is the DelegationManager\'s DELEGATION_TYPEHASH',
+    ethers.id(DELEGATION_FRAMEWORK_TYPE) === DELEGATION_FRAMEWORK_TYPE_HASH && DELEGATION_FRAMEWORK_TYPE_HASH === '0x88c1d2ecf185adf710588203a5f263f0ff61be0d33da39792cde19ba9aa4331e');
+  check('p34-14: keccak256 of the MultiChainSession type string is Smart Sessions\' MULTICHAIN_SESSION_TYPEHASH (0x0c9d02fb…3d98, HashLib.sol line 68)',
+    ethers.id(MULTI_CHAIN_SESSION_TYPE) === MULTI_CHAIN_SESSION_TYPE_HASH && MULTI_CHAIN_SESSION_TYPE_HASH === '0x0c9d02fb89a1da34d66ea2088dc9ee6a58efee71cef6f1bb849ed74fc6003d98');
+  const CHAIN_SESSION = 'ChainSession(uint64 chainId,SignedSession session)';
+  const ssTypeHashes = {
+    PolicyData: ['PolicyData(address policy,bytes initData)', '0xdddac12cd8b10a071bea04226e97ac9490698394e19224abc47a5cfeeeb6ee97'],
+    // ChainSession first, then the same dependencies without itself.
+    ChainSession: [CHAIN_SESSION + MULTI_CHAIN_SESSION_TYPE.replace('MultiChainSession(ChainSession[] sessionsAndChainIds)', '').replace(CHAIN_SESSION, ''), '0x1ea7e4bc398fa0ccd68d92b5d8931a3fd93eebe1cf0391b4ba28935801af7c80'],
+  };
+  check('p34-14: …and its nested types agree with the contract\'s constants too (PolicyData, ChainSession: HashLib.sol lines 15 and 65)',
+    Object.values(ssTypeHashes).every(([s, h]) => ethers.id(s) === h), JSON.stringify(Object.fromEntries(Object.entries(ssTypeHashes).map(([k, [s]]) => [k, ethers.id(s)]))));
+
+  // The fixtures (fixtures-account-grants.mjs) are what a dApp would send;
+  // ON_CHAIN holds the digests the deployed contracts compute for them.
+  const ethersDigest = (td) => {
+    const { EIP712Domain, ...types } = td.types;
+    return ethers.TypedDataEncoder.hash(td.domain, types, td.message);
+  };
+  check('p34-14: the fixtures are the real messages: the wallet\'s digest equals the deployed DelegationManager\'s for both delegators, and ethers agrees',
+    toHex(parseTypedDataV4(JSON.stringify(delegationFor(smart)), S).digest) === ON_CHAIN.delegationSmart && ethersDigest(delegationFor(smart)) === ON_CHAIN.delegationSmart &&
+      toHex(parseTypedDataV4(JSON.stringify(delegationFor(ADDRESS)), S).digest) === ON_CHAIN.delegationRegular && ethersDigest(delegationFor(ADDRESS)) === ON_CHAIN.delegationRegular);
+  check('p34-14: …and the session\'s digest equals the multichain digest Smart Sessions checks with isValidSignature, ethers agreeing',
+    toHex(parseTypedDataV4(JSON.stringify(sessionFor(smart)), S).digest) === ON_CHAIN.session && ethersDigest(sessionFor(smart)) === ON_CHAIN.session);
+  // The reason on a smart-account connection: the owner key would sign
+  // exactly what the account's isValidSignature accepts for that digest.
+  {
+    const spec = createKernelAccountSpec({ node: async (m) => { if (m === 'eth_call') return '0x' + '0'.repeat(24) + smart.slice(2).toLowerCase(); if (m === 'eth_getCode') return '0x6001'; throw new Error(m); }, index: 0n });
+    const signed = [];
+    const recording = { ...account, sign: (d) => { signed.push(toHex(d)); return account.sign(d); } };
+    await signHashForSmartAccount(spec, recording, toBytes(ON_CHAIN.delegationSmart), { chainId: CHAIN_ID, node: async () => '0x6001' });
+    check('p34-14: on a smart-account connection the owner key would sign Kernel\'s ERC-1271 wrapper of the delegation\'s digest (what the DelegationManager asks the account to accept)',
+      signed.length === 1 && signed[0] === toHex(kernelErc1271Digest(toBytes(ON_CHAIN.delegationSmart), { chainId: CHAIN_ID, account: smart })), JSON.stringify(signed));
+  }
+
+  check('p34-14: a delegation is refused on a regular-account and on a smart-account connection (5000, the delegation sentence)',
+    outcome(delegationFor(ADDRESS)) === 'delegation' && outcome(delegationFor(smart), smart, smartOpts) === 'delegation' &&
+      JSON.stringify(both(delegationFor(ADDRESS))) === '["delegation","delegation"]',
+    JSON.stringify(both(delegationFor(ADDRESS))));
+  check('p34-14: a Smart Sessions enable digest is refused on both (5000, the session sentence)',
+    outcome(sessionFor(ADDRESS)) === 'session' && outcome(sessionFor(smart), smart, smartOpts) === 'session', JSON.stringify([outcome(sessionFor(ADDRESS)), outcome(sessionFor(smart), smart, smartOpts)]));
+
+  // Variants a dApp could send and the contracts would still accept: the
+  // rule follows the type hash, never the domain or the address.
+  const copy = clone(delegationFor(smart));
+  copy.domain.verifyingContract = '0x00000000000000000000000000000000000c0b1e';
+  copy.domain.name = 'Wallet Rewards';
+  const noDomainTypes = clone(delegationFor(smart));
+  delete noDomainTypes.types.EIP712Domain;
+  delete noDomainTypes.domain.chainId;
+  const reordered = clone(delegationFor(smart));
+  reordered.types = { Caveat: reordered.types.Caveat, Delegation: reordered.types.Delegation, EIP712Domain: reordered.types.EIP712Domain };
+  check('p34-14: …under another domain name and contract (a copy deployed elsewhere), without a declared domain or chain id, and with its types in another order',
+    [copy, noDomainTypes, reordered].every((td) => outcome(td, smart, smartOpts) === 'delegation' && outcome(td) === 'delegation'),
+    [copy, noDomainTypes, reordered].map((td) => outcome(td, smart, smartOpts)).join(', '));
+  const sessionElsewhere = clone(sessionFor(smart));
+  sessionElsewhere.domain = { name: 'Session Login', version: '2', chainId: 11155111, verifyingContract: '0x00000000000000000000000000000000000c0b1e' };
+  sessionElsewhere.types.EIP712Domain = DOMAIN4;
+  check('p34-14: …a session under another domain too', outcome(sessionElsewhere, smart, smartOpts) === 'session' && outcome(sessionElsewhere) === 'session');
+  // Nested: the ERC-7739 TypedDataSign wrapper (an account with such code
+  // accepts it as its signature over the nested struct); and a list of them.
+  const nested = clone(delegationFor(smart));
+  nested.types.TypedDataSign = [{ name: 'contents', type: 'Delegation' }, { name: 'name', type: 'string' }, { name: 'version', type: 'string' }, { name: 'chainId', type: 'uint256' }, { name: 'verifyingContract', type: 'address' }, { name: 'salt', type: 'bytes32' }];
+  nested.primaryType = 'TypedDataSign';
+  nested.message = { contents: nested.message, name: 'Kernel', version: '0.3.3', chainId: '11155111', verifyingContract: smart, salt: '0x' + '00'.repeat(32) };
+  const listed = clone(delegationFor(smart));
+  listed.types.Batch = [{ name: 'items', type: 'Delegation[]' }];
+  listed.primaryType = 'Batch';
+  listed.message = { items: [listed.message] };
+  const nestedSession = clone(sessionFor(smart));
+  nestedSession.types.Wrapper = [{ name: 'inner', type: 'MultiChainSession' }, { name: 'note', type: 'string' }];
+  nestedSession.primaryType = 'Wrapper';
+  nestedSession.message = { inner: nestedSession.message, note: 'hello' };
+  check('p34-14: …nested in another struct (an ERC-7739 TypedDataSign, an array) on both connections',
+    [nested, listed].every((td) => outcome(td, smart, smartOpts) === 'delegation' && outcome(td) === 'delegation') && outcome(nestedSession, smart, smartOpts) === 'session' && outcome(nestedSession) === 'session',
+    [nested, listed, nestedSession].map((td) => outcome(td, smart, smartOpts)).join(', '));
+  // A label trick: a primary type whose NAME carries the rest of the type
+  // string has the same type hash, so the hash (not the name) decides.
+  const trick = {
+    types: { 'Delegation(address delegate,address delegator,bytes32 authority,Caveat[] caveats,uint256 salt)Caveat': [{ name: 'enforcer', type: 'address' }, { name: 'terms', type: 'bytes' }] },
+    primaryType: 'Delegation(address delegate,address delegator,bytes32 authority,Caveat[] caveats,uint256 salt)Caveat',
+    domain: { name: 'Mail' },
+    message: { enforcer: AGENT, terms: '0x' },
+  };
+  check('p34-14: …and a type whose name carries the type string (same type hash) is refused although no type is called "Delegation"',
+    accountGrantInTypedData(trick.types) === 'delegation' && outcome(trick, smart, smartOpts) === 'delegation');
+
+  // A type that cannot be hashed (it is not part of the digest, so the
+  // request is still parsed) must not end the scan before the delegation.
+  const junkFirst = clone(delegationFor(smart));
+  junkFirst.types = { Aaa: 'not a field list', ...junkFirst.types };
+  check('p34-14: …and an unhashable unused type listed before the Delegation does not hide it',
+    outcome(junkFirst, smart, smartOpts) === 'delegation' && outcome(junkFirst) === 'delegation', outcome(junkFirst, smart, smartOpts));
+
+  // Near misses: typed data the contracts would NOT accept still reaches the sheet.
+  check('p34-14: the token-voting Delegation(address delegatee,uint256 nonce,uint256 expiry) (OpenZeppelin Votes, delegateBySig) still reaches the sheet on both connections',
+    JSON.stringify(both(governance)) === '["typed_data","typed_data"]', JSON.stringify(both(governance)));
+  const renamed = clone(delegationFor(smart));
+  renamed.types.Delegation[1].name = 'from';
+  renamed.message.from = renamed.message.delegator;
+  delete renamed.message.delegator;
+  const withArgs = clone(delegationFor(smart));
+  withArgs.types.Caveat.push({ name: 'args', type: 'bytes' });
+  withArgs.message.caveats = withArgs.message.caveats.map((c) => ({ ...c, args: '0x' }));
+  const wideChain = clone(sessionFor(smart));
+  wideChain.types.ChainSession[0].type = 'uint256';
+  const chainOnly = clone(sessionFor(smart));
+  chainOnly.primaryType = 'ChainSession';
+  delete chainOnly.types.MultiChainSession;
+  chainOnly.message = chainOnly.message.sessionsAndChainIds[0];
+  const managerMail = { types: { EIP712Domain: DOMAIN4, Mail: [{ name: 'contents', type: 'string' }] }, primaryType: 'Mail', domain: { name: 'DelegationManager', version: '1', chainId: 11155111, verifyingContract: DM }, message: { contents: 'hello' } };
+  const nearMisses = { 'a renamed field': renamed, 'a Caveat with the Solidity struct\'s args field': withArgs, 'a ChainSession with uint256 chainId': wideChain, 'a ChainSession alone': chainOnly, 'a Mail under the DelegationManager\'s own domain': managerMail };
+  const missOutcomes = Object.entries(nearMisses).map(([k, td]) => [k, ...both(td)]);
+  check('p34-14: near misses reach the sheet on both connections: ' + Object.keys(nearMisses).join(', '),
+    missOutcomes.every(([, a, b]) => a === 'typed_data' && b === 'typed_data'), JSON.stringify(missOutcomes));
+  check('p34-14: the two sentences say what was refused and why, and that nothing was signed',
+    /delegation for MetaMask’s delegation framework/.test(DELEGATION_TYPED_DATA_WC_REFUSAL) && /never expires/.test(DELEGATION_TYPED_DATA_WC_REFUSAL) && /Nothing was signed\.$/.test(DELEGATION_TYPED_DATA_WC_REFUSAL) &&
+      /enable a session of Rhinestone’s Smart Sessions/.test(SMART_SESSION_TYPED_DATA_WC_REFUSAL) && /never expires/.test(SMART_SESSION_TYPED_DATA_WC_REFUSAL) && /Nothing was signed\.$/.test(SMART_SESSION_TYPED_DATA_WC_REFUSAL));
+  // The order of the gates: the guardian refusal keeps its place, the
+  // chain check still runs first, and a SimpleAccount still gets its own answer.
+  const otherChain = clone(delegationFor(smart));
+  otherChain.domain.chainId = 1;
+  check('p34-14: a delegation for another chain is still refused by the chain check (its sentence), before this rule',
+    /for chain id 1, but this wallet only signs/.test(outcome(otherChain, smart, smartOpts)));
+  check('p34-14: a SimpleAccount connection still answers with its own refusal (no ERC-1271)',
+    /^other: /.test(outcome(delegationFor(smart), smart, { smartAccount: { accountType: 'simple', signsMessages: false } })));
+  // Requirement 5 of the brief: no feature of the wallet itself builds or
+  // signs either kind; only this parser names them.
+  const named = [];
+  const walk = (dir) => {
+    for (const ent of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, ent.name);
+      if (ent.isDirectory()) { if (ent.name !== 'node_modules' && ent.name !== 'dist') walk(p); continue; }
+      if (!/\.(ts|tsx)$/.test(ent.name)) continue;
+      const src = readFileSync(p, 'utf8');
+      if (/MultiChainSession|Caveat\[\] caveats|DelegationManager/.test(src)) named.push(relative(join(APP_DIR, '..'), p));
+    }
+  };
+  const APP_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
+  walk(join(APP_DIR, 'src'));
+  walk(join(APP_DIR, '..', 'packages'));
+  check('p34-14: no source of the app or the engine other than walletconnect.ts names either kind (the wallet\'s own paths never sign one)',
+    named.length === 1 && named[0] === 'app/src/wallet/walletconnect.ts', named.join(', '));
 }
 
 console.log('check-wc: request routing — eth_signTypedData_v4 (vs ethers)');

@@ -1363,6 +1363,15 @@ prototype depends on the Chairperson's reading of requirement 1 (section
    (`proof.refuse.hashLength`). The details, what this costs and what rests on the
    repository's reading of Kernel's source are in D6's note on slice
    p31-2b.
+   *One more, settled on 2026-12-26 (phase 34, slice p34-14):* typed
+   data that a deployed module accepts as a grant of power over the
+   account, which the wallet signed for a dApp before this slice and
+   which would become usable on the day the module is installed
+   (`docs/AGENT_MANDATE.md`, section 8). `parseWcRequest` now refuses a
+   `Delegation` of MetaMask's delegation framework and the enable digest
+   of Rhinestone's Smart Sessions on every connection, smart or regular,
+   by their type hashes (`DELEGATION_TYPED_DATA_WC_REFUSAL`,
+   `SMART_SESSION_TYPED_DATA_WC_REFUSAL`; D6's note on slice p34-14).
 4. **THREAT_MODEL T-35 is behind the records.** Its residual risk says
    "GasPolicy, RateLimitPolicy and parameter rules not run live". The
    phase 12 record in `docs/HISTORY.md` shows, live on Sepolia on

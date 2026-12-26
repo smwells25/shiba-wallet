@@ -47,7 +47,7 @@ import vm from 'node:vm';
 import { ethers } from 'ethers';
 import { Siwe } from 'ox';
 import { evmKeyProvider, mnemonicToSeed } from '@shiba-wallet/core';
-import { encodeFunctionCall, toHex } from '@shiba-wallet/chains-evm';
+import { KERNEL_V3_3, encodeFunctionCall, predictKernelAddress, toHex } from '@shiba-wallet/chains-evm';
 import {
   BROWSER_CONNECTIONS_KEY,
   BROWSER_SITES,
@@ -95,10 +95,12 @@ import {
   uuidV4FromBytes,
 } from '../src/wallet/browser-provider-script.ts';
 import {
+  DELEGATION_TYPED_DATA_WC_REFUSAL,
   EIP7702_WC_REFUSAL,
   KERNEL_TYPED_DATA_WC_REFUSAL,
   OWN_ACCOUNT_WC_REFUSAL,
   PERSONAL_SIGN_HASH_WC_REFUSAL,
+  SMART_SESSION_TYPED_DATA_WC_REFUSAL,
   WC_ERRORS,
   WC_SMART_ACCOUNT_METHODS,
   WC_SUPPORTED_METHODS,
@@ -116,6 +118,7 @@ import { WcController } from '../src/wallet/wc-controller.ts';
 import { FEATURE_READINESS, featureReadiness, readinessGate, readinessRefusal } from '../src/config/readiness.ts';
 import { WATCH_ONLY_ALLOWED_ROUTES, watchOnlyRouteRefusal } from '../src/wallet/watch-only.ts';
 import { memoryStore } from './fakes-kernel.mjs';
+import { delegationFor, governance, sessionFor } from './fixtures-account-grants.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, '..', 'src');
@@ -708,6 +711,77 @@ async function approveHeadSignature() {
   check('p31-2b: …a 33-byte message still reaches the sheet', item?.type === 'request' && item.parsed.kind === 'personal_sign' && item.parsed.messageBytes.length === 33);
   await controller.decline(item.key);
   check('p31-2b: …and is declined with 4001 like any other', (await rejection(signing))?.code === 4001);
+}
+// Slice p34-14: on the browser's connection, made with the regular account,
+// a MetaMask delegation and a Smart Sessions enable digest are refused before
+// the sheet, exactly as over WalletConnect; the user sees a notice. The
+// token-voting "Delegation" still reaches the sheet. A request that wrongly
+// reaches the queue is declined here, so that a failure is reported as a
+// failed check rather than as a page request that never settles.
+const answerOf = async (ctrl, request) => {
+  const answered = rejection(request);
+  await settle();
+  const queued = ctrl.queue.length;
+  for (const item of [...ctrl.queue]) await ctrl.decline(item.key);
+  return { error: await answered, queued };
+};
+{
+  const d = await answerOf(controller, page.request('eth_signTypedData_v4', [ACCOUNT_0.address, JSON.stringify(delegationFor(ACCOUNT_0.address))]));
+  check('p34-14: a delegation (MetaMask\'s delegation framework) is refused on the regular-account connection (5000 → 4001, the delegation sentence), nothing queued',
+    d.queued === 0 && d.error?.code === 4001 && d.error.message === DELEGATION_TYPED_DATA_WC_REFUSAL, d.error?.message);
+  const notice = controller.notices[0]?.text ?? '';
+  check('p34-14: …the user sees the automatic decline as a notice with the same sentence',
+    notice.startsWith('Declined eth_signTypedData_v4 from ') && notice.includes(DELEGATION_TYPED_DATA_WC_REFUSAL), notice);
+  const ss = await answerOf(controller, page.request('eth_signTypedData_v4', [ACCOUNT_0.address, JSON.stringify(sessionFor(ACCOUNT_0.address))]));
+  check('p34-14: a Smart Sessions enable digest is refused on the regular-account connection (5000 → 4001, the session sentence), nothing queued',
+    ss.queued === 0 && ss.error?.code === 4001 && ss.error.message === SMART_SESSION_TYPED_DATA_WC_REFUSAL, ss.error?.message);
+  // The answer's handler is attached at once, so that a wrong refusal is a
+  // failed check below rather than an unhandled rejection.
+  const signing = rejection(page.request('eth_signTypedData_v4', [ACCOUNT_0.address, JSON.stringify(governance)]));
+  await settle();
+  const item = controller.queue[0];
+  check('p34-14: …the token-voting Delegation(delegatee, nonce, expiry) still reaches the sheet',
+    item?.type === 'request' && item.parsed.kind === 'typed_data' && item.parsed.typedData.primaryType === 'Delegation');
+  if (item) await controller.decline(item.key);
+  const g = await signing;
+  check('p34-14: …and is declined with 4001 like any other, by the user (the sheet), not by the rule',
+    g?.code === 4001 && g.message !== DELEGATION_TYPED_DATA_WC_REFUSAL, g?.message);
+}
+// Slice p34-14: the same on a browser connection made with the smart account
+// (a separate bridge and controller; the connection record names the smart
+// account and the controller holds its binding, as approveProposal leaves them).
+{
+  const SMART = predictKernelAddress(ACCOUNT_0.address, { index: 0n });
+  const ORIGIN = 'https://app.ens.dev';
+  const b = new BrowserBridgeClient({ getContext: () => ({ address: ACCOUNT_0.address, activeChain: SEPOLIA }), readRpc: async () => ({ result: null }) });
+  b.records.set(ORIGIN, {
+    origin: ORIGIN, address: SMART, owner: ACCOUNT_0.address, chain: SEPOLIA, approvedAt: 1,
+    namespaces: { eip155: { chains: [SEPOLIA], methods: smartAccountMethodsFor('kernel-v3.3'), events: [], accounts: [`${SEPOLIA}:${SMART}`] } },
+  });
+  const c = new WcController(new CompositeWcClient(b), () => ({ address: ACCOUNT_0.address, activeChain: SEPOLIA, labelFor }), {});
+  c.attach();
+  await c.rememberSmartBinding({ chain: SEPOLIA, address: SMART, owner: ACCOUNT_0.address, accountIndex: 0, accountType: 'kernel-v3.3', factory: KERNEL_V3_3.factory });
+  const p = fakePage({ origin: ORIGIN, nonce: NONCE, chainIdHex: '0xaa36a7', browser: b });
+  b.attachPage({ origin: ORIGIN, nonce: NONCE, deliver: p.deliver });
+  p.inject();
+  await settle();
+  const typed = (td) => p.request('eth_signTypedData_v4', [SMART, JSON.stringify(td)]);
+  const d = await answerOf(c, typed(delegationFor(SMART)));
+  check('p34-14: on a smart-account browser connection a delegation is refused (4001, the delegation sentence), nothing queued',
+    d.queued === 0 && d.error?.code === 4001 && d.error.message === DELEGATION_TYPED_DATA_WC_REFUSAL, d.error?.message);
+  const ss = await answerOf(c, typed(sessionFor(SMART)));
+  check('p34-14: …and a Smart Sessions enable digest (4001, the session sentence), nothing queued',
+    ss.queued === 0 && ss.error?.code === 4001 && ss.error.message === SMART_SESSION_TYPED_DATA_WC_REFUSAL, ss.error?.message);
+  const signing = rejection(typed(governance));
+  await settle();
+  const item = c.queue[0];
+  check('p34-14: …while the token-voting Delegation reaches the sheet, bound to the smart account',
+    item?.type === 'request' && item.parsed.kind === 'typed_data' && item.smart?.address === SMART, JSON.stringify({ kind: item?.parsed?.kind, smart: item?.smart?.address }));
+  if (item) await c.decline(item.key);
+  const g = await signing;
+  check('p34-14: …and is declined with 4001 like any other, by the user (the sheet), not by the rule',
+    g?.code === 4001 && g.message !== DELEGATION_TYPED_DATA_WC_REFUSAL, g?.message);
+  b.detachPage();
 }
 // A plain transaction reaches the queue as a 'transaction' for the sheet.
 {

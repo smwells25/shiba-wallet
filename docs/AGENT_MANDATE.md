@@ -38,11 +38,12 @@ smart account that holds only the mandate's money.
   source that matches the deployed contract which holds the total, and
   any run on a real network (section 9).
 - **One repair to the app is recommended whatever is decided**
-  (section 8): on a smart-account connection the wallet today signs, for
-  any dApp, the two kinds of typed data that these contracts treat as a
+  (section 8): on a smart-account connection the wallet signed, for any
+  dApp, the two kinds of typed data that these contracts treat as a
   grant of power. Such a signature does nothing today. It stays valid,
   and would become a power over the account on the day one of these
-  modules were installed on it.
+  modules were installed on it. The Chairperson approved the repair on
+  2026-12-26, and it is built (phase 34, slice p34-14; section 8).
 
 ## 2. What was examined, and how far the evidence goes
 
@@ -230,6 +231,33 @@ already refuses Kernel's own messages on a regular-account connection
 (slice p31-2b), and say why. It should be in place before any mandate
 account exists. It could break a dApp that uses MetaMask's delegation
 toolkit with this wallet's smart account; none is known to the project.
+
+**Built (phase 34, slice p34-14, after the Chairperson's approval of
+2026-12-26).** The paragraphs above describe the wallet before the
+repair. `parseWcRequest` in `app/src/wallet/walletconnect.ts` now
+refuses, before any card or prompt and with a sentence that says what was
+refused and why, a typed-data request that contains a struct with the
+type hash of MetaMask's `Delegation` or of Smart Sessions'
+`MultiChainSession` enable digest. It does so on WalletConnect and in the
+in-app browser, on a smart-account and on a regular-account connection.
+The test is the type hash the contracts fix, computed as for signing, so
+renaming a type does not get past it, a copy of either contract at
+another address or under another domain is covered, a delegation nested
+in another struct (an ERC-7739 wrapper, a list) is covered, and the
+token-voting message also called `Delegation` (OpenZeppelin's
+`delegateBySig`) is still signed. The regular-account connection matters
+too: a plain signature of the regular account over a delegation was
+accepted, in a read-only call on Ethereum Sepolia, once that account's
+code was MetaMask's EIP-7702 delegator. Covered: every release of the
+delegation framework (v1.0.0 to v1.3.0, the same type) and Smart
+Sessions v1.0.0 as deployed. Not covered: a later release that changes
+either type; other messages that some account code could accept as a
+power (for example the user-operation typed data of MetaMask's EIP-7702
+delegator); and calls rather than signatures (section 7, rule 6, is not
+built; by reading, sessions enabled by a call before Smart Sessions is
+installed make its installation fail rather than become active). The
+refusal sentences are English only, like the other refusals of
+`parseWcRequest`.
 
 ## 9. Not established
 
