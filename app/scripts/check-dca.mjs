@@ -1168,5 +1168,72 @@ console.log('check-dca: phase 20 item 0 finding 8 (a review never started leaves
     !startOk(startScreen.replace(/await checkAaQuoteBeforeApproval\(p\.bundle\.bundler, p\.quote\);(?![\s\S]*await checkAaQuoteBeforeApproval\(p\.bundle\.bundler, p\.quote\);)/, 'void 0;'), 'onDcaInstall', dcaTap, "await requireLocalAuth('Approve this recurring swap');"));
 }
 
+// ---------------------------------------------------------------------------
+// Slice p33-15d: a recurring swap confirmed again while its earlier swap still
+// waits is refused by the lane guard in sessions.ts sendSessionCalls (aa.ts
+// assertAaLaneFree on the permission's own nonce lane), before the swap key is
+// read or anything is estimated or sent. The app's real pending registry over an
+// in-memory store; a node whose EntryPoint.getNonce answers per key.
+// ---------------------------------------------------------------------------
+console.log('check-dca: slice p33-15d: the lane guard on a recurring swap');
+{
+  const { addAaBroadcastRecorder, isAaLaneBusyError } = await import('../src/wallet/aa.ts');
+  const { pendingUserOpBroadcastRecorder, parseRegistry } = await import('../src/wallet/pending-transactions.ts');
+  const n15 = fakeNode();
+  const b15 = fakeBundler({ receipt: { success: true, receipt: { transactionHash: TX_HASH } } });
+  const s15 = memoryStore();
+  const v15 = fakeVault();
+  const d15 = await installDca({ node: n15, bundle: kernelBundle(n15, b15), store: s15, vault: v15 });
+  const plan15 = await planDcaSwap({ node: n15, record: d15.record, now: NOW + 1 });
+  const pidKey = sessionNonceKey(d15.record.permissionId);
+  const seq = new Map();
+  const laneNode = async (method, params) => {
+    if (method === 'eth_call' && same(params[0].to, ENTRYPOINT_V07) && params[0].data.startsWith(sel('getNonce(address,uint192)'))) {
+      const key = BigInt('0x' + params[0].data.slice(10 + 64, 10 + 128));
+      return word((key << 64n) | (seq.get(key) ?? 0n));
+    }
+    return n15(method, params);
+  };
+  const bundle15 = kernelBundle(laneNode, b15);
+  const pmap = new Map();
+  const pstore = { getItem: async (k) => pmap.get(k) ?? null, setItem: async (k, v) => void pmap.set(k, v), removeItem: async (k) => void pmap.delete(k) };
+  const stopRec = addAaBroadcastRecorder(pendingUserOpBroadcastRecorder(pstore));
+  const records = () => parseRegistry(pmap.get('shiba-wallet.pending-tx.v1') ?? null).records.filter((r) => r.kind === 'userop');
+  const sendsOf = () => b15.calls.filter((c) => c.method === 'eth_sendUserOperation').length;
+  const swapNow = () => payDcaSwap({ bundle: bundle15, plan: plan15, vault: v15, store: s15, now: NOW + 1 });
+
+  const first = await swapNow().then((x) => x, (e) => e);
+  check('p33-15d: the first swap on a free lane is sent and recorded on the permission\'s own lane (origin dca-swap)',
+    typeof first?.userOpHash === 'string' && sendsOf() === 1 && records().length === 1 && records()[0].origin === 'dca-swap' &&
+      records()[0].nonceKey === pidKey.toString(), first?.message);
+  const loads = v15.loads;
+  const bundlerCalls = b15.calls.length;
+  const second = await swapNow().then(() => null, (e) => e);
+  check('p33-15d: the swap confirmed again while the first waits: refused by the lane guard (busy), naming the first',
+    isAaLaneBusyError(second) && second.reason === 'busy' && second.earlier === records()[0]?.userOpHash, second?.message);
+  check('p33-15d: …before the swap key is read and before the bundler is asked anything (no fee floor, no estimate, no send); still one record',
+    v15.loads === loads && b15.calls.length === bundlerCalls && sendsOf() === 1 && records().length === 1);
+  const d = describeDcaSwapError(second, { accountType: 'kernel-v3.3', symbol: 'test ETH' }, describeSendError);
+  // The outcome is 'refused' (the wallet itself refused, before anything was signed), never 'not-sent': that outcome
+  // is defined as "the network endpoint or the bundler could not be reached" and its card line says so (dcaAttemptLine),
+  // which would be untrue here. The card line below carries the guard's own sentence.
+  check('p33-15d: described with the existing sentence (aa.lane.busyTitle, aa.lane.busy: "Nothing was signed or sent."); outcome "refused", since the wallet refused it',
+    d.title === EN_TABLE['aa.lane.busyTitle'] && d.detail.startsWith(`${EN_TABLE['aa.lane.busy']}\n\n`) && d.outcome === 'refused', JSON.stringify(d));
+  check('p33-15d: the card line carries that sentence and never says the network could not be reached',
+    dcaAttemptLine(d.outcome, d.detail, d.cause) === `Last swap attempt refused: ${EN_TABLE['aa.lane.busy']}` &&
+      !/could not be reached|connection/i.test(dcaAttemptLine(d.outcome, d.detail, d.cause)));
+  // The guard's other form (an earlier operation too young to be taken as dropped could not be checked) is a refusal by the wallet too.
+  const unchecked = new second.constructor('unchecked', second.earlier);
+  const du = describeDcaSwapError(unchecked, { accountType: 'kernel-v3.3', symbol: 'test ETH' }, describeSendError);
+  check('p33-15d: the guard\'s "could not be checked" form is described in its own words too (aa.lane.uncheckedTitle, aa.lane.unchecked), outcome "refused", and the card line carries it',
+    isAaLaneBusyError(unchecked) && unchecked.reason === 'unchecked' && du.title === EN_TABLE['aa.lane.uncheckedTitle'] && du.detail.startsWith(`${EN_TABLE['aa.lane.unchecked']}\n\n`) && du.outcome === 'refused' &&
+      dcaAttemptLine(du.outcome, du.detail, du.cause) === `Last swap attempt refused: ${EN_TABLE['aa.lane.unchecked']}`, JSON.stringify(du));
+  seq.set(pidKey, 1n);
+  const third = await swapNow().then((x) => x, (e) => e);
+  check('p33-15d: once the lane has moved past the first (it reads 1), the swap goes out for sequence 1',
+    typeof third?.userOpHash === 'string' && sendsOf() === 2 && records().length === 2 && records()[1].nonce === ((pidKey << 64n) | 1n).toString(), third?.message);
+  stopRec();
+}
+
 console.log(`check-dca: ${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

@@ -51,7 +51,7 @@ import {
   recordAcceptedSpend,
   type SpendingScope,
 } from './spending-policy.ts';
-import type { AaAccountType } from './aa.ts';
+import { AaLaneBusyError, type AaAccountType } from './aa.ts';
 import type { KeyValueStore } from './tokens.ts';
 import { assertFeatureAllowed, isFeatureAllowed } from '../config/readiness.ts';
 import { NO_ANSWER_SENTENCE, sanitizeEndpointMessage } from '../config/endpoint-probe.ts';
@@ -1142,6 +1142,8 @@ export function recurringRefusalSentence(message: string): string | null {
  * removes Java exception class names and links) as the technical detail.
  * In order:
  *  - not due / spending limits: their own words ('refused');
+ *  - the lane guard's refusal (an earlier operation of this permission
+ *    still waits; slice p33-15d): the guard's own words ('refused');
  *  - no answer to the submission within the engine's BROADCAST_TIMEOUT_MS
  *    (phase 23 item 8): 'outcome-unknown' (RECURRING_NO_ANSWER_SENTENCE);
  *  - a status read the endpoint did not answer, a NODE transport failure,
@@ -1164,6 +1166,16 @@ export function describeRecurringPaymentError(
     return { title: RECURRING_REFUSED_TITLE, detail: error.message, outcome: error.due.kind === 'unknown' ? 'failed' : 'refused' };
   }
   if (error instanceof RecurringSpendingError) return { title: error.title, detail: error.message, outcome: 'refused' };
+  // The lane guard's refusal (sessions.ts sendSessionCalls, slice p33-15d): the
+  // wallet itself refused, before a fee was read, the key was read or anything
+  // was signed, so the attempt is a refusal, in the guard's own words. It is
+  // not 'not-sent', whose card line says the network could not be reached.
+  if (error instanceof AaLaneBusyError) {
+    return {
+      ...describeSessionError(error, { accountType: context.accountType, symbol: context.symbol, stage: 'send' }, describeSend),
+      outcome: 'refused',
+    };
+  }
   const withTechnical = (sentence: string, technical: string) =>
     technical ? `${sentence}\n\nTechnical detail: ${technical}` : sentence;
   if (error instanceof RecurringStatusUnreachableError) {

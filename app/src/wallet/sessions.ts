@@ -50,6 +50,7 @@ import { toChecksumAddress, type DerivedAccount } from '@shiba-wallet/core';
 // under Node's type stripping, which resolves relative specifiers literally.
 import {
   addressOnlyOwner,
+  assertAaLaneFree,
   bundlerFeeFloor,
   describeAaError,
   paymasterProbeTransport,
@@ -1535,7 +1536,10 @@ export function sessionTestCall(call: SessionAllowedCall): Call {
  *      assertCallsAllowed) — a call outside the grant throws here, before
  *      any network request and before the vault is read;
  *   2. the node's chain id is read (the first network request) and must
- *      be the record's chain;
+ *      be the record's chain; then (slice p33-15d) the lane guard
+ *      (aa.ts assertAaLaneFree) refuses the operation while an earlier
+ *      operation of this phone on the permission's own nonce lane still
+ *      waits, before anything below runs;
  *   3. the fees are read, a SmartAccountClient is built around the engine's
  *      kernelSessionSpec (signs only with that key, checks the grant again,
  *      routes the nonce to the permission's nonce key via routeNode), and
@@ -1640,6 +1644,25 @@ export async function sendSessionCalls(args: {
         grant,
         ...(args.now !== undefined ? { now: () => args.now! } : {}),
       });
+  // Slice p33-15d: the "an earlier operation is still waiting" guard (aa.ts
+  // assertAaLaneFree), which every owner path already runs, on the lane this
+  // operation will be signed for: the permission's own nonce key
+  // (spec.getNonceKey(), that is sessionNonceKey(record.permissionId) in
+  // default mode with parallel key 0, shared by every operation of this
+  // permission and by no other permission or owner lane). While an earlier
+  // operation of this phone on that lane still waits, or one younger than
+  // the waiting age could not be checked, it refuses with an AaLaneBusyError
+  // here: after the endpoint's chain check, and BEFORE the fees are read,
+  // the bundler is asked for an estimate, the session key is read (and its
+  // system prompt shown, when the key is protected) or anything is signed or
+  // handed to the bundler. The chain and sender are the record's own, as
+  // submitWithPendingRecord below stores them. The guard reads only this
+  // phone's pending registry, so an operation sent with this permission's key
+  // from elsewhere (a subscription key handed to the merchant, a dApp-held
+  // key) is not seen; and, like every owner path, it lets an operation
+  // through once the earlier record is older than LANE_WAITING_AGE_MS
+  // unless the bundler still reports it (./lanes.ts laneVerdict).
+  await assertAaLaneFree({ chain: record.chain, sender: record.account, key: spec.getNonceKey(), node, bundler });
   // No quote is shown for a session-key operation; the fees are read here,
   // with the same floor rule as every smart-account quote (aa.ts
   // quoteFeesOverFloor, which also meets a bundler's maxFeePerGas minimum).

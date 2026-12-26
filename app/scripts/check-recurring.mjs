@@ -1542,5 +1542,78 @@ console.log('check-recurring: the open-outcome card lines say only what is known
     !orderOk(sess.replace('{ beforeSend, preCheckedEstimate: preChecked }', '{ beforeSend }')));
 }
 
+// ---------------------------------------------------------------------------
+// Slice p33-15d: a recurring payment confirmed again while the earlier payment
+// of the same permission still waits is refused by the lane guard in
+// sessions.ts sendSessionCalls (aa.ts assertAaLaneFree on the permission's own
+// nonce lane), before the payment key is read or anything is estimated or sent.
+// The app's real pending registry over an in-memory store; a node whose
+// EntryPoint.getNonce answers per key.
+// ---------------------------------------------------------------------------
+console.log('check-recurring: slice p33-15d: the lane guard on a recurring payment');
+{
+  const { addAaBroadcastRecorder, isAaLaneBusyError } = await import('../src/wallet/aa.ts');
+  const { pendingUserOpBroadcastRecorder, parseRegistry } = await import('../src/wallet/pending-transactions.ts');
+  const { en } = await import('../src/i18n/en.ts');
+  const s15 = memoryStore();
+  const v15 = fakeVault();
+  const n15 = fakeNode();
+  // A receipt for the install; the guard never asks it for a record whose lane read succeeded.
+  const b15 = fakeBundler({ receipt: { success: true, receipt: { transactionHash: TX_HASH } } });
+  const r15 = await installRecurring({ node: n15, bundle: kernelBundle(n15, b15), store: s15, vault: v15 });
+  const plan15 = await planRecurringPayment({ node: n15, record: r15.record, now: NOW });
+  const pidKey = sessionNonceKey(r15.record.permissionId);
+  const seq = new Map();
+  const laneNode = async (method, params) => {
+    if (method === 'eth_call' && same(params[0].to, ENTRYPOINT_V07) && params[0].data.startsWith(sel('getNonce(address,uint192)'))) {
+      const key = BigInt('0x' + params[0].data.slice(10 + 64, 10 + 128));
+      return word((key << 64n) | (seq.get(key) ?? 0n));
+    }
+    return n15(method, params);
+  };
+  const bundle15 = kernelBundle(laneNode, b15);
+  const pmap = new Map();
+  const pstore = { getItem: async (k) => pmap.get(k) ?? null, setItem: async (k, v) => void pmap.set(k, v), removeItem: async (k) => void pmap.delete(k) };
+  const stopRec = addAaBroadcastRecorder(pendingUserOpBroadcastRecorder(pstore));
+  const records = () => parseRegistry(pmap.get('shiba-wallet.pending-tx.v1') ?? null).records.filter((r) => r.kind === 'userop');
+  // Sends since the install (whose own submission went to the same fake bundler).
+  const installSends = b15.calls.filter((c) => c.method === 'eth_sendUserOperation').length;
+  const sendsOf = () => b15.calls.filter((c) => c.method === 'eth_sendUserOperation').length - installSends;
+  const pay = () => payRecurringPayment({ bundle: bundle15, plan: plan15, vault: v15, store: s15, now: NOW });
+
+  const first = await pay().then((x) => x, (e) => e);
+  check('p33-15d: the first payment on a free lane is sent and recorded on the permission\'s own lane (origin recurring-payment)',
+    typeof first?.userOpHash === 'string' && sendsOf() === 1 && records().length === 1 && records()[0].origin === 'recurring-payment' &&
+      records()[0].nonceKey === pidKey.toString(), first?.message);
+  const loads = v15.loads;
+  const bundlerCalls = b15.calls.length;
+  const second = await pay().then(() => null, (e) => e);
+  check('p33-15d: the payment confirmed again while the first waits: refused by the lane guard (busy), naming the first',
+    isAaLaneBusyError(second) && second.reason === 'busy' && second.earlier === records()[0]?.userOpHash, second?.message);
+  check('p33-15d: …before the payment key is read and before the bundler is asked anything (no fee floor, no estimate, no send); still one record',
+    v15.loads === loads && b15.calls.length === bundlerCalls && sendsOf() === 1 && records().length === 1);
+  check('p33-15d: …and it is not a node failure, so the screen\'s endpoint failover never repeats it', !isRecurringNodeFailure(second) && !isNodeEndpointFailure(second));
+  const d = describeRecurringPaymentError(second, { accountType: 'kernel-v3.3', symbol: 'test ETH' }, describeSendError);
+  // The outcome is 'refused' (the wallet itself refused, before anything was signed), never 'not-sent': that outcome
+  // is defined as "the network endpoint or the bundler could not be reached" and its card line says so (recurringAttemptLine),
+  // which would be untrue here. The card line below carries the guard's own sentence.
+  check('p33-15d: described with the existing sentence (aa.lane.busyTitle, aa.lane.busy: "Nothing was signed or sent."); outcome "refused", since the wallet refused it',
+    d.title === en['aa.lane.busyTitle'] && d.detail.startsWith(`${en['aa.lane.busy']}\n\n`) && d.outcome === 'refused', JSON.stringify(d));
+  check('p33-15d: the card line carries that sentence and never says the network could not be reached',
+    recurringAttemptLine(d.outcome, d.detail, d.cause) === `Last payment attempt refused: ${en['aa.lane.busy']}` &&
+      !/could not be reached|connection/i.test(recurringAttemptLine(d.outcome, d.detail, d.cause)));
+  // The guard's other form (an earlier operation too young to be taken as dropped could not be checked) is a refusal by the wallet too.
+  const unchecked = new second.constructor('unchecked', second.earlier);
+  const du = describeRecurringPaymentError(unchecked, { accountType: 'kernel-v3.3', symbol: 'test ETH' }, describeSendError);
+  check('p33-15d: the guard\'s "could not be checked" form is described in its own words too (aa.lane.uncheckedTitle, aa.lane.unchecked), outcome "refused", and the card line carries it',
+    isAaLaneBusyError(unchecked) && unchecked.reason === 'unchecked' && du.title === en['aa.lane.uncheckedTitle'] && du.detail.startsWith(`${en['aa.lane.unchecked']}\n\n`) && du.outcome === 'refused' &&
+      recurringAttemptLine(du.outcome, du.detail, du.cause) === `Last payment attempt refused: ${en['aa.lane.unchecked']}`, JSON.stringify(du));
+  seq.set(pidKey, 1n);
+  const third = await pay().then((x) => x, (e) => e);
+  check('p33-15d: once the lane has moved past the first (it reads 1), the payment goes out for sequence 1',
+    typeof third?.userOpHash === 'string' && sendsOf() === 2 && records().length === 2 && records()[1].nonce === ((pidKey << 64n) | 1n).toString(), third?.message);
+  stopRec();
+}
+
 console.log(`\ncheck-recurring: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

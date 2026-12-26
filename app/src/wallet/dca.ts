@@ -71,7 +71,7 @@ import {
   recordAcceptedSpend,
   type SpendingScope,
 } from './spending-policy.ts';
-import { AA_FEE_FLOOR_HEADROOM_PERCENT, aaCanPaySelf, type AaAccountType, type AaSendQuote } from './aa.ts';
+import { AA_FEE_FLOOR_HEADROOM_PERCENT, AaLaneBusyError, aaCanPaySelf, type AaAccountType, type AaSendQuote } from './aa.ts';
 import { formatUnits, parseUnits } from './balances.ts';
 import type { KeyValueStore } from './tokens.ts';
 import { assertFeatureAllowed } from '../config/readiness.ts';
@@ -1269,7 +1269,8 @@ export function dcaRefusalSentence(message: string): string | null {
 /**
  * Every error of the swap steps in plain words, with what happened to the
  * swap (the recurring-payment rules of describeRecurringPaymentError, in swap
- * words): not due / spending limits → 'refused'; a status read the endpoint
+ * words): not due / spending limits → 'refused'; the lane guard's refusal
+ * (slice p33-15d) → 'refused', in the guard's words; a status read the endpoint
  * did not answer, a node failure, or a bundler failure before the submission
  * → 'not-sent'; any other transport failure → 'outcome-unknown'; the
  * account's own refusals → 'refused'; else the session wording → 'failed'.
@@ -1284,6 +1285,16 @@ export function describeDcaSwapError(
     return { title: DCA_REFUSED_TITLE, detail: error.message, outcome: error.due.kind === 'unknown' ? 'failed' : 'refused' };
   }
   if (error instanceof RecurringSpendingError) return { title: error.title, detail: error.message, outcome: 'refused' };
+  // The lane guard's refusal (sessions.ts sendSessionCalls, slice p33-15d): the
+  // wallet itself refused before anything was signed, so the attempt is a
+  // refusal, in the guard's own words (never 'not-sent', whose card line says
+  // the network could not be reached).
+  if (error instanceof AaLaneBusyError) {
+    return {
+      ...describeSessionError(error, { accountType: context.accountType, symbol: context.symbol, stage: 'send' }, describeSend),
+      outcome: 'refused',
+    };
+  }
   const withTechnical = (sentence: string, technical: string) => (technical ? `${sentence}\n\nTechnical detail: ${technical}` : sentence);
   if (error instanceof RecurringStatusUnreachableError) {
     const m = /\((.+)\)$/.exec(error.reason);

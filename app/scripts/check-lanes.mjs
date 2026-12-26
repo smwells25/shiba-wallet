@@ -40,6 +40,11 @@
 //     before any estimate otherwise, and again before signing; the passkey and
 //     USDC-fee routes are checked in check-passkeys.mjs and
 //     check-token-gas.mjs; with their mutants.
+// 10. slice p33-15d: the guard on the session-key paths (sessions.ts
+//     sendSessionCalls) by source: its place before the fees, the estimate,
+//     the session key and the submission, and its lane; with the order's
+//     mutants. The behaviour is checked in check-sessions.mjs,
+//     check-recurring.mjs and check-dca.mjs.
 //
 // Run from the app directory:
 //
@@ -1977,6 +1982,61 @@ try {
     r.error === null && r.estimates.some((op) => BigInt(op.nonce) === 8n), String(r.error?.message));
 } catch (e) {
   check('MP2 caught', false, e.message);
+}
+
+// ---------------------------------------------------------------------------
+// 10. Slice p33-15d: the guard on the session-key paths (sessions.ts
+//     sendSessionCalls). The behaviour is checked end to end in
+//     check-sessions.mjs (a session's test operation), check-recurring.mjs (a
+//     recurring payment) and check-dca.mjs (a recurring swap); here, where it
+//     sits in the source, on which lane, and the order's mutants.
+// ---------------------------------------------------------------------------
+console.log('\ncheck-lanes: 10. slice p33-15d: the guard on the session-key paths (source)');
+{
+  const sessSrc = readFileSync(join(APP_ROOT, 'src/wallet/sessions.ts'), 'utf8');
+  const GUARD = 'await assertAaLaneFree({ chain: record.chain, sender: record.account, key: spec.getNonceKey(), node, bundler });';
+  const sendBodyOf = (text) => {
+    const a = text.indexOf('export async function sendSessionCalls(');
+    const b = text.indexOf('export function sessionOperationKind(', a);
+    return a >= 0 && b > a ? text.slice(a, b) : '';
+  };
+  /** True when the guard runs once, after the chain check and the spec, before the fees, the estimate, the key and the submission. */
+  const guardOrderOk = (text) => {
+    const b = sendBodyOf(text);
+    const at = b.indexOf(GUARD);
+    const chainCheck = b.indexOf('if (reported !== bundle.chainId) {');
+    const specAt = b.indexOf('const spec = dcaTerms');
+    const fees = b.indexOf('suggestFeesRetryingOnce(nodeClient)');
+    const estimate = b.indexOf('client.estimateBeforeSigning(');
+    const key = b.indexOf('args.vault.load(');
+    const submit = b.indexOf('submitWithPendingRecord(');
+    return at > 0 && b.indexOf(GUARD, at + 1) === -1 && chainCheck > 0 && chainCheck < at && specAt > 0 && specAt < at &&
+      at < fees && at < estimate && at < key && at < submit;
+  };
+  check('sendSessionCalls: the guard runs once, after the endpoint\'s chain check (and the local spec), before the fees, the bundler estimate, the session key and the submission',
+    guardOrderOk(sessSrc));
+  check('sendSessionCalls: the guard\'s lane is the one signed for: neither spec is given an enable payload or a parallel key there, so spec.getNonceKey() is sessionNonceKey(record.permissionId)',
+    !/parallelKey|enable:/.test(sendBodyOf(sessSrc)) && sessSrc.includes("  assertAaLaneFree,\n"));
+  const { kernelSessionSpec, sessionNonceKey: nonceKeyOf } = await import('@shiba-wallet/chains-evm');
+  const PID = '0x1234abcd';
+  const specKey = kernelSessionSpec({ account: SENDER, sessionKey: RECIPIENT, permissionId: PID }).getNonceKey();
+  check('the engine: a session spec built as sendSessionCalls builds it signs on sessionNonceKey(permissionId) (default mode, parallel key 0), never a root lane (the recurring swap\'s spec is checked end to end in check-dca.mjs)',
+    specKey === nonceKeyOf(PID) && specKey === nonceKeyOf(PID, { mode: 'default', parallelKey: 0 }) && specKey >= BigInt(ROOT_LANE_COUNT));
+  check('the existing words: the refusal reaches a session path through describeAaError (aa.lane.busy), and sessions.ts adds no sentence of its own for it',
+    !/lane\.busy|still waiting to be included/.test(sendBodyOf(sessSrc)));
+  // Mutants of the order (the source predicate must reject each).
+  const moved = (from, to) => {
+    if (!sessSrc.includes(from)) throw new Error(`mutation anchor not found in sessions.ts: ${from.slice(0, 60)}`);
+    return sessSrc.replace(from, to);
+  };
+  const guardLine = `  ${GUARD}\n`;
+  check('mutant caught: the guard removed', !guardOrderOk(moved(guardLine, '')));
+  check('mutant caught: the guard moved after the key is read',
+    !guardOrderOk(moved(guardLine, '').replace('  const keyBytes = toBytes(stored);\n', `  const keyBytes = toBytes(stored);\n${guardLine}`)));
+  check('mutant caught: the guard moved after the fees are read',
+    !guardOrderOk(moved(guardLine, '').replace('  const fees = quoteFeesOverFloor(suggested, floor);\n', `  const fees = quoteFeesOverFloor(suggested, floor);\n${guardLine}`)));
+  check('mutant caught: the guard moved before the chain check',
+    !guardOrderOk(moved(guardLine, '').replace('  const reported = await nodeClient.chainId();\n', `${guardLine}  const reported = await nodeClient.chainId();\n`)));
 }
 
 console.log(`\ncheck-lanes: ${passed} passed, ${failed} failed (${mutantCount} mutant files)`);

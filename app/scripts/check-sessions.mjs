@@ -632,6 +632,195 @@ console.log('check-sessions: session-signed operation (owner never involved)');
 }
 
 // ---------------------------------------------------------------------------
+console.log('check-sessions: slice p33-15d: the lane guard on a session key\'s operations (the permission\'s own nonce lane)');
+// ---------------------------------------------------------------------------
+// Every session-key operation goes through sendSessionCalls, which now runs
+// aa.ts assertAaLaneFree on the permission's own nonce lane after the
+// endpoint's chain check and before the fees, the estimate, the key and the
+// submission. Here: the app's real pending registry over an in-memory store,
+// the installed manual session above, a node whose EntryPoint.getNonce
+// answers per key, and a bundler whose receipt and lookup are set per case.
+{
+  const aaModule = await import('../src/wallet/aa.ts');
+  const { addAaBroadcastRecorder, isAaLaneBusyError, checkAaLaneFree } = aaModule;
+  const { pendingUserOpBroadcastRecorder, parseRegistry } = await import('../src/wallet/pending-transactions.ts');
+  const { en } = await import('../src/i18n/en.ts');
+  const REGISTRY_KEY = 'shiba-wallet.pending-tx.v1';
+  const MIN = 60 * 1000;
+  const pidKey = sessionNonceKey(installRecord.permissionId);
+  const allowed = sessionTestCall(grant.calls[0]);
+
+  /** One test run: its own registry, node wrapper, bundler and call log, on the shared installed session. */
+  const harness = () => {
+    const map = new Map();
+    const reg = { getItem: async (k) => (map.has(k) ? map.get(k) : null), setItem: async (k, v) => void map.set(k, v), removeItem: async (k) => void map.delete(k) };
+    const lane = { seq: new Map(), fail: false, receipt: null, byHash: null };
+    const calls = [];
+    const laneNode = async (method, params) => {
+      if (method === 'eth_call' && same(params[0].to, ENTRYPOINT_V07) && params[0].data.startsWith(sel('getNonce(address,uint192)'))) {
+        const key = BigInt('0x' + params[0].data.slice(10 + 64, 10 + 128));
+        calls.push(key === pidKey ? 'node:getNonce:permission' : `node:getNonce:${key}`);
+        if (lane.fail) throw new Error('RPC error -32000: node unavailable');
+        return word((key << 64n) | (lane.seq.get(key) ?? 0n));
+      }
+      calls.push(`node:${method}`);
+      return node(method, params);
+    };
+    const inner = fakeBundler({ receipt: null });
+    const laneBundler = async (method, params) => {
+      calls.push(`bundler:${method}`);
+      if (method === 'eth_getUserOperationReceipt') {
+        if (lane.receipt === 'throw') throw new Error('fake bundler: receipt unavailable');
+        return lane.receipt;
+      }
+      if (method === 'eth_getUserOperationByHash') {
+        if (lane.byHash === 'throw') throw new Error('fake bundler: lookup unavailable');
+        return lane.byHash;
+      }
+      return inner(method, params);
+    };
+    const recorder = pendingUserOpBroadcastRecorder(reg);
+    const stop = addAaBroadcastRecorder(recorder);
+    const records = async () => parseRegistry(await reg.getItem(REGISTRY_KEY)).records.filter((r) => r.kind === 'userop');
+    /** Moves every record's sentAt back by `ms` (an older record, as the ten-minute rule reads it). */
+    const age = async (ms) => {
+      const raw = JSON.parse(await reg.getItem(REGISTRY_KEY));
+      for (const r of raw.records) r.sentAt -= ms;
+      await reg.setItem(REGISTRY_KEY, JSON.stringify(raw));
+    };
+    const sends = () => inner.calls.filter((c) => c.method === 'eth_sendUserOperation').length;
+    const sb = { node: laneNode, bundler: laneBundler, chainId: CHAIN_ID };
+    return { reg, lane, calls, inner, recorder, stop, records, age, sends, sb };
+  };
+
+  const h = harness();
+  const opEvents = [];
+  const stopOpEvents = addAaOperationSentListener((e) => void opEvents.push(e));
+  // Each attempt carries a different value (within the grant's cap), so two operations for the same nonce are two
+  // different operations with two different hashes, as two real attempts would be.
+  let attempt = 0n;
+  const send = (mod = { sendSessionCalls }) => {
+    attempt += 1n;
+    return mod.sendSessionCalls({ bundle: h.sb, record: installRecord, calls: [{ ...allowed, value: attempt }], vault, now: NOW });
+  };
+
+  // 1. A free lane: nothing recorded on it, the operation goes out and is recorded on the permission's lane.
+  const first = await send().then((x) => x, (e) => e);
+  const recs1 = await h.records();
+  check('p33-15d: a free permission lane (nothing recorded): the test operation is sent and recorded with its nonce on the permission\'s key, origin session-op',
+    typeof first?.userOpHash === 'string' && h.sends() === 1 && recs1.length === 1 && recs1[0].origin === 'session-op' &&
+      recs1[0].nonceKey === pidKey.toString() && recs1[0].nonce === (pidKey << 64n).toString(), first?.message ?? JSON.stringify(recs1));
+  const earlier = recs1[0]?.userOpHash ?? '';
+
+  // 2. The first still waits (its lane still reads sequence 0): a second one is refused at the guard.
+  h.calls.length = 0;
+  const loads = vault.loads;
+  const events = opEvents.length;
+  const second = await send().then(() => null, (e) => e);
+  check('p33-15d: a second operation of the same permission while the first waits: refused by the guard (AaLaneBusyError, busy, unsigned form), naming the earlier operation',
+    isAaLaneBusyError(second) && second.reason === 'busy' && second.signed === false && second.earlier === earlier, second?.message);
+  check('p33-15d: …refused after the chain check and before the fees, the estimate and the submission: the node was asked only its chain id and the permission lane\'s sequence, the bundler nothing',
+    JSON.stringify(h.calls) === JSON.stringify(['node:eth_chainId', 'node:getNonce:permission']), JSON.stringify(h.calls));
+  check('p33-15d: …the session key was never read (no system prompt), nothing was sent, no operation-sent event, still one record',
+    vault.loads === loads && h.sends() === 1 && opEvents.length === events && (await h.records()).length === 1);
+  const described = describeSessionError(second, { accountType: 'kernel-v3.3', symbol: 'test ETH', stage: 'send' }, describeSendError);
+  check('p33-15d: …described with the existing sentence (aa.lane.busyTitle / aa.lane.busy, "Nothing was signed or sent.") and the earlier operation\'s short hash; no new string',
+    described.title === en['aa.lane.busyTitle'] && described.detail.startsWith(`${en['aa.lane.busy']}\n\n`) &&
+      described.detail.includes(`${earlier.slice(0, 6)}…${earlier.slice(-4)}`) && /Nothing was signed or sent\./.test(described.detail), JSON.stringify(described));
+
+  // 3. What runs before the guard still runs first.
+  h.calls.length = 0;
+  const outside = await caught(() => sendSessionCalls({ bundle: h.sb, record: installRecord, calls: [{ to: '0x1111111111111111111111111111111111111111', value: 0n, data: new Uint8Array(0) }], vault, now: NOW }));
+  check('p33-15d: with an operation waiting, a call outside the grant is still refused locally first (the engine\'s text, no request at all)',
+    /is not allowed by this session/.test(outside?.message ?? '') && h.calls.length === 0, outside?.message);
+  const otherChain = { ...h.sb, node: async (method, params) => (method === 'eth_chainId' ? '0x1' : h.sb.node(method, params)) };
+  h.calls.length = 0;
+  const wrongChain = await caught(() => sendSessionCalls({ bundle: otherChain, record: installRecord, calls: [allowed], vault, now: NOW }));
+  check('p33-15d: with an operation waiting, an endpoint on another chain is refused by the chain check, before the guard reads anything',
+    wrongChain?.message === 'Endpoint is chain id 1, expected 11155111.' && !isAaLaneBusyError(wrongChain) && !h.calls.some((c) => c.startsWith('node:getNonce')), wrongChain?.message);
+
+  // 4. The fail-closed rule: the lane read and the receipt fail while the earlier operation is young.
+  h.lane.fail = true;
+  h.lane.receipt = 'throw';
+  const unchecked = await send().then(() => null, (e) => e);
+  check('p33-15d: the lane read and the receipt fail while the earlier operation is young: refused as unchecked (aa.lane.uncheckedTitle), the key not read, nothing sent',
+    isAaLaneBusyError(unchecked) && unchecked.reason === 'unchecked' && unchecked.title === en['aa.lane.uncheckedTitle'] && vault.loads === loads && h.sends() === 1, unchecked?.message);
+  h.lane.fail = false;
+  h.lane.receipt = null;
+
+  // 5. The ten-minute rule (LANE_WAITING_AGE_MS), unchanged, now on session lanes too.
+  await h.age(11 * MIN);
+  h.lane.byHash = { userOperation: {} };
+  h.calls.length = 0;
+  const held = await send().then(() => null, (e) => e);
+  check('p33-15d: eleven minutes later, the lane unmoved and the bundler still reporting it (held): refused, the key not read',
+    isAaLaneBusyError(held) && held.reason === 'busy' && vault.loads === loads && h.sends() === 1 &&
+      JSON.stringify(h.calls) === JSON.stringify(['node:eth_chainId', 'node:getNonce:permission', 'bundler:eth_getUserOperationByHash']), JSON.stringify(h.calls));
+  h.lane.byHash = null;
+  const afterTen = await send().then((x) => x, (e) => e);
+  const recs5 = await h.records();
+  check('p33-15d: the ten-minute rule applies to session lanes: eleven minutes later, the lane unmoved and the bundler not reporting it, the guard lets a second operation through FOR THE SAME NONCE',
+    typeof afterTen?.userOpHash === 'string' && h.sends() === 2 && recs5.length === 2 && recs5[1].nonce === recs5[0].nonce, afterTen?.message ?? JSON.stringify(recs5));
+
+  // 6. Other lanes never block it; its own lane moved past lets it through.
+  h.lane.seq.set(pidKey, 1n);
+  const otherPid = sessionNonceKey('0x0badf00d');
+  const OTHER_ACCOUNT = '0x' + '79'.repeat(20);
+  const waiting = (userOpHash, sender, nonce, chain = M) =>
+    h.recorder.record({ chain, userOpHash, sender, owner: OWNER_0, bundler: async () => null, sentAt: Date.now(), kind: 'send', resend: null, nonce });
+  const states = [
+    await waiting('0x' + '91'.repeat(32), ACCOUNT, 5n), // the account's root lane 0, sequence 5 (the lane reads 0: waiting)
+    await waiting('0x' + '92'.repeat(32), ACCOUNT, otherPid << 64n), // another permission's lane
+    await waiting('0x' + '93'.repeat(32), OTHER_ACCOUNT, pidKey << 64n), // the same key at another account
+    await waiting('0x' + '94'.repeat(32), ACCOUNT, (pidKey << 64n) | 1n, 'eip155:84532'), // the same lane on another network
+  ];
+  check('(the four waiting records of other lanes are stored)', states.every((s) => s === 'created') && (await h.records()).length === 6, JSON.stringify(states));
+  const laneOf = (key, sender = ACCOUNT) => ({ chain: M, sender, key, node: h.sb.node, bundler: h.sb.bundler });
+  check('(the root-lane record does occupy the root lane, and another permission\'s record its own lane)',
+    (await checkAaLaneFree(laneOf(0n))).kind === 'busy' && (await checkAaLaneFree(laneOf(otherPid))).kind === 'busy');
+  h.calls.length = 0;
+  const free = await send().then((x) => x, (e) => e);
+  const sentRec = (await h.records()).find((r) => r.userOpHash === free?.userOpHash?.toLowerCase()) ?? (await h.records()).at(-1);
+  check('p33-15d: a waiting operation on the account\'s ROOT lane, on ANOTHER PERMISSION\'s lane, at another account or on another network does not block it; its own lane moved past (1): sent, for sequence 1',
+    typeof free?.userOpHash === 'string' && h.sends() === 3 && sentRec?.nonce === ((pidKey << 64n) | 1n).toString(), free?.message);
+  check('p33-15d: …and the guard read only the permission\'s own lane (never lane 0 or the other permission\'s)',
+    !h.calls.some((c) => c === 'node:getNonce:0' || c === `node:getNonce:${otherPid}`), JSON.stringify(h.calls));
+  check('p33-15d: the converse: the session operations waiting on the permission\'s lane do not occupy the account\'s root lane (a fresh registry with only them)',
+    await (async () => {
+      const h2 = harness();
+      await h2.recorder.record({ chain: M, userOpHash: '0x' + '95'.repeat(32), sender: ACCOUNT, owner: OWNER_0, bundler: async () => null, sentAt: Date.now(), kind: 'session-op', resend: null, nonce: (pidKey << 64n) | 1n });
+      h.stop();
+      const v0 = await checkAaLaneFree(laneOf(0n));
+      const vp = await checkAaLaneFree(laneOf(pidKey));
+      h2.stop();
+      return v0.kind === 'free' && vp.kind === 'busy';
+    })());
+  stopOpEvents();
+
+  // 7. MUTANT on sessions.ts: the guard removed. The scenario of step 2 must then sign and send a second operation.
+  {
+    const sessSource = readFileSync(new URL('../src/wallet/sessions.ts', import.meta.url), 'utf8');
+    const guardAnchor = '  await assertAaLaneFree({ chain: record.chain, sender: record.account, key: spec.getNonceKey(), node, bundler });\n';
+    if (!sessSource.includes(guardAnchor)) throw new Error('mutation anchor not found (the session lane guard)');
+    const { mkdirSync: mk, rmSync: rm, writeFileSync: wf } = await import('node:fs');
+    const mDir = new URL(`./.mutants-sessions-p33-15d-${process.pid}/`, import.meta.url);
+    process.on('exit', () => rm(mDir, { recursive: true, force: true }));
+    mk(mDir, { recursive: true });
+    const srcDir = new URL('../src/wallet/', import.meta.url);
+    const mFile = new URL('m-guard-removed-sessions.ts', mDir);
+    wf(mFile, sessSource.replace(guardAnchor, '').replace(/(from\s+)'(\.{1,2}\/[^']+)'/g, (_m, kw, spec) => `${kw}'${new URL(spec, srcDir).href}'`));
+    const mSess = await import(mFile.href);
+    const hm = harness();
+    const m1 = await send(mSess).then((x) => x, (e) => e);
+    const m2 = await send(mSess).then((x) => x, (e) => e);
+    hm.stop();
+    // `send` uses h's bundle; h's registry was stopped above, so the mutant's two operations are recorded in hm's.
+    check('MUTANT (the guard removed from sendSessionCalls) is caught: the second operation of the same permission is signed and sent while the first waits',
+      typeof m1?.userOpHash === 'string' && typeof m2?.userOpHash === 'string' && (await hm.records()).length === 2);
+  }
+}
+
+// ---------------------------------------------------------------------------
 console.log('check-sessions: on-chain status');
 // ---------------------------------------------------------------------------
 {
