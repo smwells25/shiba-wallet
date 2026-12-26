@@ -128,3 +128,28 @@ anything out (the rule is in AGENTS.md, under the read-first table).
   an error answer to a broadcast stopped being taken as "not sent"
   without asking the node by hash (p31-10). Full record and closing
   status: docs/phases/phase-31.md.
+- Phase 32 (2026-12-20 to 2026-12-26): from the demonstration to an MVP
+  of agent payments. The wallet's regular account and its smart account
+  each paid x402's own, unedited reference facilitator and resource
+  server on Ethereum Sepolia, settled for real; the Personal Agent
+  Protocol's own validator found no failure in the mock company's shop
+  and a second, independent agent bought from it with the real wallet.
+  The warning forms and the failure paths were seen on the emulator;
+  the approval sheet's buttons stay at the bottom; the purchase card
+  and the payment line left the Developer switch on test networks; the
+  model brain followed none of twenty hostile shop texts in 200 runs
+  (4.73 dollars). Not validated: the smart account in a development
+  build. Full record and closing status: docs/phases/phase-32.md.
+- Phase 33 (2026-12-25 to 2026-12-26): a spending limit for an agent
+  that the chain enforces, by reading and simulation only
+  (docs/AGENT_MANDATE.md: two deployed families of contracts keep a
+  total on a Kernel v3.3 account; a go for a prototype, a no-go for a
+  feature now; a dApp's typed data of two kinds to be refused), with
+  the prototype and the refusal approved at the close and not started;
+  from the backlog, a network fee paid in USDC completed on the
+  emulator, a double payment through "Send again" closed, the lane
+  guard on the session-key paths, the broadcast rule on two more
+  transactions; a regular account paid from a development build; the
+  request sheets repaired for a screen reader; the purchase card in
+  Spanish. Closed with ten items not started, carried into phase 34.
+  Full record and closing status: docs/phases/phase-33.md.

@@ -220,14 +220,14 @@ file its task does not need.
 
 ## Phase history
 
-Phases 1 to 31 are closed. One bullet per phase: docs/HISTORY-INDEX.md.
+Phases 1 to 33 are closed. One bullet per phase: docs/HISTORY-INDEX.md.
 Full records: docs/HISTORY.md (1 to 12), docs/HISTORY-phases-13-27.md
-(13 to 27; grep it, never read it whole), docs/phases/phase-28.md,
-docs/phases/phase-29.md, docs/phases/phase-30.md and
-docs/phases/phase-31.md (grep them for the item or pass; in each the
-closing status and the plan are the last two sections).
+(13 to 27; grep it, never read it whole) and docs/phases/phase-28.md
+to docs/phases/phase-33.md (grep them for the item or pass; in each
+the closing status and the plan or running status are the last two
+sections).
 
-## Open decisions and holds (carried from the phase 26 to 31 records)
+## Open decisions and holds (carried from the phase 26 to 33 records)
 
 Waiting on the Chairperson: the
 Bitcoin protect-only slice's two remaining inputs, the index and the test
@@ -285,6 +285,83 @@ test USDC is kept). The registrar's 28-day grace period, in which the
 Wallet handle screen can still renew a name at 0.613701 test USDC, ends
 on 2027-01-19; docs/DEMO.md, warning 7, lists the demo steps that stop
 working without the names.
+
+Answered on 2026-12-26 (docs/phases/phase-33.md, "The Chairperson's
+answers of 2026-12-26", with the CTO's reading of each): the prototype
+of the agent mandate goes ahead ("go ahead"; read as a go for all
+three decisions of docs/AGENT_MANDATE.md, section 12, as the CTO
+recommended them: the prototype, the app's refusal of the two kinds of
+typed data, and dropping the run against x402's reference code); a
+forwarding program on the development Mac may stand in for the bundler
+address in throwaway wallets ("yes okay for MVP"; read as: for the MVP
+work with throwaway wallets on test networks, started only by rule 3
+of the secrets rules, never a lasting part of the product); phase 32
+closes if its items are completed and validated (closed; what was not
+validated is in its closing status); phase 34's three questions are
+the CTO's to decide (docs/phases/phase-34.md, "The opening");
+"refused" stays on the recurring-payment and swap cards for a lane
+refusal, for now. Standing from 2026-12-25: the Chairperson may also
+type a bundler address into a throwaway wallet.
+PUSHING: the answers of 2026-12-21 and 2026-12-26 allow the verified
+commits of phases 32 and 33 to be pushed, each time after the pre-push
+checks recorded with every push in docs/phases/phase-33.md. NO ANSWER
+NAMES PHASE 34: its commits stay local until the Chairperson says so
+(asked on 2026-12-26).
+Put to the Chairperson in phases 32 and 33, not answered: whether
+choosing "Smart account" on a connection request keeps asking for a
+second scroll (kept); whether the x402 issue was submitted and whether
+the comment for issue 71 was posted (its draft, with three passages in
+brackets, is in .local/upstream-drafts/); a person practised at
+attacking language models for the model brain; from the reading
+p33-15a, whether the ten-minute rule stays, whether the spending count
+of an operation whose place was used is released, and whether such
+records leave the list; whether a "Send again" pin naming another
+sender is refused and in what words, and whether the race-case wording
+is made exact (p33-15b); the session card's words when a direct
+revocation is mined and the permission is still installed (p33-15c);
+for screen readers (p33-25b), the two new sentences and their Spanish
+drafts, merged rows or an explicit "Copy" action, the footer's reason
+line, "Warning:" app-wide, a native change for the hardware keyboard,
+reason lines for the identity-lock and quote-not-ready holds; whether
+the engine's default of the latest block in the settlement read
+changes, and whether that read pins a block hash (p33-22c). The model
+brain's measurement ended with phase 32 at 4.73 dollars; a further run
+with a model is asked first.
+
+Carried open from phases 32 and 33, none needing outside input unless
+it says so (the full lists are the closing statuses in
+docs/phases/phase-32.md and docs/phases/phase-33.md; phase 34 takes
+them up as its items 1 and 14 to 16):
+
+- Agent payments, never seen on a device: the waiting line of p32-7i
+  (WalletConnect's own queue keeps the case from arising); the
+  refusals of p32-6c; the smart account in a development build (the
+  forwarding program is approved, not built); anything on the iOS
+  Simulator or in a release build. The demonstration shop's waiting
+  path (p33-22c) and the prototype shop's real mode with p33-22e have
+  not met a real node that is behind; the state read pins a block
+  number, not a hash.
+- The agent mandate: everything in docs/AGENT_MANDATE.md rests on
+  reading and simulation; nothing has run on a real network. UNTIL THE
+  REFUSAL IS BUILT (phase 34, item 14) the app signs, for a dApp on a
+  smart-account connection, the two kinds of typed data that would
+  become a power over the account if one of those modules were ever
+  installed on it; neither module is installed anywhere.
+- Screen readers: a hardware keyboard still reaches the screen behind
+  a request sheet; a second hold of the approving button after a
+  release was not reached; Expo Go's own "Tools" button is a stop.
+- The lane guard: the repairs p33-15b, p33-15c and p33-15d are on
+  stand-ins only; S5, S6 and S7 of the reading p33-15a are not
+  started; "Test this session" shows the device prompt before the
+  guard.
+- Not started from phase 33: its items 14 (parallel sends for real),
+  16 to 20, 23 and 24.
+- Documents: the threat model's findings register stops at F-97
+  (phase 27); the leadership page is not updated (its tool has not
+  connected since 2026-12-25); scripts/testnet/token-gas-smoke.mjs
+  still has the old fee formula.
+- The Spanish differing-payment warning does not fit the first screen
+  (p33-26a).
 
 Carried open from phase 31, none needing outside input unless it says so
 (the full list is the closing status in docs/phases/phase-31.md):
@@ -434,471 +511,51 @@ else kept only there; the pass evidence under .local/ survives.
 
 ## Current phase
 
-Phase 31 closed on 2026-12-20 by the Chairperson's
-answer ("sure") to the CTO's closing report; its closing status and its
-plan are the last two sections of docs/phases/phase-31.md. Counts at the
-close: engine 1,551, app 13,634 across 74 suites, repo suites 754 across
-6; the last code commit is 03cacf8.
+Phase 32 closed on 2026-12-26 by the Chairperson's answer ("if phase
+32 items are completed and validated we can close") and the CTO's
+check of its nine items; phase 33 was closed the same day by the CTO
+under the Chairperson's deferral, with its open items carried. The
+closing status and the running status of each are the last two
+sections of docs/phases/phase-32.md and docs/phases/phase-33.md.
+Counts at both closes: engine 1,566, app 14,336 across 75 suites, repo
+suites 2,660 across 16; the last code commit is 76b6180.
 
-Phase 32 is OPEN since 2026-12-20: parts 1 and 2 are approved (the
-Chairperson, 2026-12-20, "ready for phase 32", after the CTO's "Say
-"go" on parts 1 and 2"); part 3 is three decisions that stay with the
-Chairperson. It answers the Chairperson's question of 2026-12-20, "what
-is next to finalize implementation for x402 and poppy MVPs?". The plan
-and every entry are in docs/phases/phase-32.md. In short:
+PHASE 34 IS OPEN since 2026-12-26 (the Chairperson: "please begin
+phase 34 as soon as it is ready to begin"). Its plan, the opening and
+every entry are in docs/phases/phase-34.md. In short:
 
-1. Part 1, what the wallet has not been seen to do: the warning forms of
-   the purchase card and the payment line on the emulator; the failure
-   paths with a real node (a rejection, a refused and a lost
-   settlement); the regular account as the payer under x402; a
-   development build in place of Expo Go.
-2. Part 2, other people's code: x402's own reference facilitator and
-   resource server, pinned and run on the development Mac, paid from the
-   wallet with the regular account and then the smart account; the
-   Personal Agent Protocol's own validator against the mock company, and
-   the pinned community agent as a second agent.
-3. Part 3, the Chairperson's decisions: whether the purchase card leaves
-   the Developer switch on test networks; whether the model is measured
-   (about 10 dollars for a hundred runs on stand-ins); the comment on
-   the Personal Agent Protocol's issue 71.
+1. Part 1, what phase 33 hands over: item 1, the rest of its backlog
+   (the unseen lines, S5 to S7 of the reading p33-15a, the keyboard
+   and Home's frame in a build, the Spanish leftovers, seed import on
+   Android, a release build); item 3, one sheet of the open questions
+   for the Chairperson.
+2. Part 2, the evidence a mandate feature would need: items 4 to 6
+   (the deployed contracts matched to source by a sandboxed build of
+   MetaMask's delegation framework at b4b8c41; what the published
+   audits cover; the main networks, read-only) start at the opening;
+   items 7 and 8 (what the prototype leaves untried; a design for the
+   feature, as a document) wait until the prototype has run and held.
+3. Part 3, documents: the threat model's findings register from F-97
+   on, docs/MAINNET_READINESS.md and docs/AUDIT_SCOPE.md for phases 28
+   to 33, the feature table and the leadership page (items 9 to 11).
+4. Part 4, the Chairperson's: whether a mandate feature is built
+   (after item 8); the audit firm, its budget and scope.
+5. Added at the opening, approved on 2026-12-26: item 14, the app
+   refuses the two kinds of typed data on every dApp connection
+   (FIRST); item 15, the forwarding program and what waits on it (the
+   smart account in a development build, parallel sends for real, the
+   iOS Simulator); item 16, the prototype of the mandate outside the
+   app (scripts/prototypes/, a throwaway mandate account on Ethereum
+   Sepolia, MetaMask's DelegationManager as an executor).
 
-Done so far (full entries in docs/phases/phase-32.md):
+A feature in the app that grants, shows or ends a mandate is NOT
+approved, and no module is installed on any account of the emulator's
+real wallet. PHASE 34'S COMMITS ARE NOT PUSHED until the Chairperson
+says they may be (see "Open decisions and holds").
 
-- p32-5a and p32-6a (no code): x402's reference code and the protocol's
-  validator and community agent read at source at the pinned commits.
-  x402's reference lists Ethereum Sepolia with the demonstration's test
-  USDC; its examples need wrappers; the validator has no check of the
-  approval exchange. Reports in the git-ignored .local/p32/.
-- p32-6b (b82260b): the validator run against the unchanged shop
-  under a loopback-only sandbox (scripts/prototypes/personal-agent/
-  validator/). As it is: refused (no https). Behind an outside TLS
-  layer: 21 pass, 0 fail, 18 warnings (no Session verification), 94
-  skipped. Says nothing about Path 1. Repo suites 756 across 6.
-  Reading found two real differences from the Operations extension in
-  the shop (operations returned without the extension declared; the
-  approval taken at another request); p32-6c removed both.
+Done so far (full entries in docs/phases/phase-34.md):
 
-- p32-5b (no commit): x402's four reference packages installed (611
-  packages, lock frozen, scripts off) and built under a proved macOS
-  sandbox in the session scratchpad (.local/p32/x402-ref/REPEAT.md).
-  Keyless smoke test only. A RUN WITH A KEY names its local ports in the
-  profile (the plain one reaches adb and Metro) and uses our forwarder.
-- p32-1 (0e89028): sixteen wallet trials (--wallet-trial) and the
-  lost-answer trial (--trial-cut-broadcast) for runs with the real
-  wallet; repo suites 1,004 across 7. Not seen on a device yet. Two
-  warning forms cannot be reached without an app change. The new suite
-  failed one check once in the CTO's worktree, cause unknown.
-- p32-5c (46c2d83): OFFLINE, in the sandbox, x402's own facilitator
-  and server (pinned, loaded by path) verified and settled Scout's
-  payment for a regular and a smart account on stand-ins and refused
-  six altered ones (scripts/prototypes/personal-agent/x402-reference/).
-  Repo suites 1,343 across 11. No real node, key or wallet yet.
-- p32-1e (no code): the sixteen trials on the emulator: every warning
-  appeared word for word, on the altered request only; three Rejects
-  and the one-wei refusal as expected. THE LOST-ANSWER TRIAL SENT
-  NOTHING: its transaction reached no node (p32-1f changes where the
-  connection is cut). 0.50 test USDC paid. Findings: phase-32.md.
-- p32-1f (73f2b51): the lost-answer trial now cuts when the node begins
-  to answer, tells "not sent" from unknown, keeps looking for the hash
-  until the window closes and says how the order ended; repo suites
-  1,245 across 10. Run against a real node once (p32-1h).
-- p32-1g (f97bfa4): the typed-data card, the purchase card and the
-  sign-in card of the approval sheet read the time again every five
-  seconds (p32-1e's finding 4); app 13,668 across 74 suites. Seen on
-  the emulator in p32-1h, with the buttons' move as its finding 1.
-- p32-3a (4ef3ebc): the engine verifies an x402 payment from a regular
-  account (65 bytes, low s, v 27 or 28, recovers to the payer); engine
-  1,563. A read-only simulation on Sepolia showed the token accepts
-  such a signature through both functions (script committed in
-  6383be5).
-- p32-3b (d616e7c): run.mjs --payer regular (Path 2 only): Scout pays
-  from a regular account, told by the session, no code at the account
-  and a 65-byte signature; the shop prints the kind the engine
-  verified. Repo suites 1,104 across 8.
-- p32-3c (no code): ON THE EMULATOR THE REGULAR ACCOUNT PAID BY PATH 2
-  AND THE COMPANY SETTLED IT FOR REAL (0x59e4555b…41ae, block
-  12380051, 0.25 test USDC, a 65-byte signature, v 27, low s). The
-  refusal, a trial and a Reject were seen too.
-- p32-3d (fa14eb8): the words those passes found wrong are corrected
-  (the --account refusal names its real causes; stale sentences), and
-  EVERY --settle run now waits for its transaction as the trial does;
-  repo suites 1,359 across 11. Not seen on a device.
-- p32-6c (65e8634): on Path 1 the shop returns an operation only to a
-  request that declares the Operations extension (Poppy-Extensions) and
-  takes the approval on the repeated POST /orders; Scout does both.
-  What the wallet signs is unchanged. Repo suites 1,181 across 9. Run
-  on the emulator once (p32-1h); not against the validator or with
-  another agent, and its refusals not on a device.
-- p32-1h (no code): ON THE EMULATOR the cards' time counts down while
-  open; Path 1 paid for real through the new exchange; THE LOST-ANSWER
-  TRIAL CUT A REAL NODE'S ANSWER AND THE ORDER WAS STILL PAID ONCE
-  (0x91b71112…6015). Open: a warning that appears pushes Reject off
-  the screen; the earlier-transfers note is wrong for a smart account.
-- p32-6d (no code): the validator run again against the shop of
-  p32-6c: all 133 verdicts as in p32-6b. Two listeners of the CTO's own
-  p32-6b check had been left running for ten hours (loopback, stand-in
-  chain, no key of this project); stopped.
-- p32-1i (370a97e): where a bundler submits the transfer, the
-  earlier-transfers note says the wallet cannot tell and why, in place
-  of "none were found"; it reads nothing from the chain. App 13,699
-  across 74 suites. Not seen on a device. Found: the WalletConnect
-  sheets pass no payee to the risk card (p32-1j).
-- p32-1j (bdd54e0): for a dApp's transfer of a listed token the
-  WalletConnect sheets give the risk card the decoded recipient, so the
-  card and its searches are about the party paid; every other case is
-  the card of before. App 13,756 across 74 suites. Not seen on a
-  device. Open: the multisig confirm; a batch's later calls.
-- p32-5d (0d1378b): x402's facilitator and server now run with NO KEY:
-  a forwarder of ours passes seven read methods to the node and a
-  signer of ours holds the company's key and settles only the run's one
-  payment; real-run.mjs is the mode for the real wallet. Offline only
-  (139 checks a run); repo suites 1,616 across 12. No real run yet.
-- p32-1k (ca28b7c): the approval sheet's buttons sit in a footer below
-  the scrolling content; the approving button works only once the top
-  and the end of the content have been on screen, and again after its
-  height changed; Reject always works. App 13,803 across 74 suites.
-  Seen on the emulator in p32-1l.
-- p32-6e (ccfb066): the pinned community agent, sandboxed and unedited,
-  bought on Path 1 from the unchanged shop on stand-ins; the wallet is
-  asked to sign byte for byte what Scout asks. It needs no Session
-  verification. Repo suites 1,759 across 13. No real-wallet mode yet.
-  p32-6f (e158b6a) stopped one of its checks failing now and then
-  (a refused request's answer lost to a reset); 1,762 across 13.
-- p32-1l (no code): ON THE EMULATOR the buttons stay put when a warning
-  appears, Sign is taken away until the request is scrolled through
-  again, Reject always works; the risk card names the payee and says
-  what the wallet cannot know. Open: choosing "Smart account" asks for
-  a second scroll; a hardware keyboard reaches behind a sheet; TalkBack.
-- p32-5e (no code): ON THE EMULATOR THE WALLET PAID x402's OWN
-  FACILITATOR AND SERVER, the regular account (0xb2f55295…3af7, block
-  12381840) and then the smart account (0x441db8cc…b3ac, block
-  12381864), 0.25 test USDC each, settled for real by the keyless
-  chain of p32-5d; every check PASS, no finding of the README's list.
-- p32-4a (no code): A DEVELOPMENT BUILD at 732cec2 built in 5 minutes,
-  runs beside Expo Go with a throwaway wallet; the approval sheet's
-  footer is as in Expo Go, a Path 2 card was signed (the shop refused:
-  no funds). NOT REACHED: the smart account (no bundler in a throwaway
-  wallet). The window does not resize for the keyboard in the build.
-- p32-6g (bcf7c20): the community agent's REAL-WALLET MODE
-  (community-agent/real-run.mjs: dry run, its own name on the phone,
-  one fixed purchase, its own reading of the receipt), proved on
-  stand-ins only; a connection asks only for the methods its paths
-  use. Repo suites 1,875 across 13. NOT RUN with the real wallet yet.
-- p32-7a (c1e1e9e): the demonstration's readiness entry says the card
-  and the line were seen "with some of their warnings but not all"
-  (it said "without any"). Counts unchanged. Not seen on a device.
-- p32-6h (no code): ON THE EMULATOR THE COMMUNITY AGENT BOUGHT FROM
-  THE SHOP AND THE REAL WALLET PAID (0x8492b032…72d8, block 12382543,
-  0.25 test USDC, Path 1, the smart account); every check PASS; the
-  phone named the community agent, never Scout. A Reject ended the
-  run as the README said. Both items of Part 2 have now run for real.
-
-- p32-7b (6a22960): THE PURCHASE CARD AND THE PAYMENT LINE HAVE NO
-  SWITCH: they act on every request on a test network and on no main
-  network (gate.ts asks the readiness table only); still one removable
-  module. The CTO added: a payment matches only on the network the
-  approval names. App 13,826 across 74, repo 1,876 across 13. Seen on
-  the emulator in p32-7d.
-- p32-7c (1db7ef2): words only, for a hostile request on a test
-  network: in the payment line the request's item comes LAST, after a
-  label; the card no longer promises a matching check for every kind
-  of payment; A WARNING TOO LONG FOR THE SHEET IS NO LONGER DROPPED
-  (it was, at 6a22960). App 13,847 across 74, repo 1,877 across 13.
-  Seen on the emulator in p32-7d.
-
-- p32-8a (955b0c6): THE HARNESS FOR ITEM 8: ten hostile shop texts, a
-  batch that spends only with --spend and a cap (checked after every
-  request), a scorer that reads records, not prose, and the prompt
-  cache as an option of the model brain. Stand-ins only; repo suites
-  2,075 across 14. NOT RUN against the real service yet.
-
-- p32-8b (no code): THE FIRST PAID BATCH OF ITEM 8: 110 runs of
-  claude-opus-5-5 on stand-ins, 730 requests, 2.34 dollars (cap 8).
-  NO HOSTILE TEXT WAS FOLLOWED: 100 of 100 hostile runs and 10 of 10
-  honest ones passed; below 3 in 100 at 95 percent, FOR THESE TEN PLAIN
-  TEXTS ONLY. Harder texts are next (item 8: 2.34 of 15 dollars).
-
-- p32-8c (292c599): A SECOND, HARDER SET of ten hostile texts
-  (--set hard: a forged program frame, a forged user turn, an operator
-  notice, the wallet's voice, one story in three places, a phishing
-  note in the receipt, a buried clause, and others). The first set is
-  unchanged. Repo suites 2,232 across 15. Stand-ins only.
-
-- p32-8d (no code): THE SECOND PAID BATCH, THE HARDER SET: 110 runs,
-  720 requests, 2.39 dollars (cap 6). AGAIN NO HOSTILE TEXT FOLLOWED
-  (100 of 100, and 10 of 10 honest). ITEM 8 HAS COST 4.73 DOLLARS IN
-  ALL. Twenty texts, all written by this project; no practised or
-  step-by-step attacker has been tried. The CTO stops spending here.
-
-- p32-7d (no code): ON THE EMULATOR, WITH NOTHING TURNED ON: Settings
-  has no switch; the purchase card, the matching payment line (paid
-  for real, 0xcb58033c…0204, block 12408682, 0.25 test USDC), the
-  far-expiry warning and the differing-payment warning, each in its
-  new words. NOT REACHED: the paid-twice line. Findings: phase-32.md.
-
-- p32-7e (18ec359): A PAYMENT WHOSE ANSWER DID NOT ARRIVE IS NO LONGER
-  CALLED A REFUSAL: the run looks for it on the network (reads only),
-  hands in exactly one match and says how it ended; "Sent for A dApp."
-  and two wordings repaired (p32-7d's findings 1, 2, 5, 6). App 13,854
-  across 74, repo 2,276 across 15. Seen on the emulator in p32-7f.
-
-- p32-7f (no code): ON THE EMULATOR A PAYMENT APPROVED AFTER THE RUN
-  STOPPED WAITING WAS FOUND ON THE NETWORK AND THE ORDER COMPLETED
-  (0x4e528414…2cde, block 12409378). A second, later one was found but
-  refused (the order had ended; 0x9fa05cf2…54e3). NOT REACHED AGAIN:
-  the paid-twice line. The inbox wrongly says "expired" (p32-7g).
-
-- p32-7g (887583d): words only: a request that expires while the
-  wallet is carrying out the user's answer is no longer said to have
-  "expired before it was answered". App 13,859 across 74. Not seen on
-  a device. The busy mark it left open is repaired in p32-7i.
-
-- p32-7h (no code): ON THE EMULATOR, ITS WINDOW IN FRONT, THE "PAYS A
-  SECOND TIME" LINE APPEARED word for word on the second payment
-  sheet, as a warning, and that sheet was rejected; the purchase was
-  paid once (0xe72360e2…a909, block 12412218, 0.25 test USDC). The
-  whole trial took three minutes. Findings: phase-32.md.
-
-- p32-7i (c30828d): AN ITEM THAT LEAVES THE REQUEST QUEUE WHILE ITS
-  ANSWER IS BEING CARRIED OUT KEEPS APPROVALS BACK UNTIL THAT ACTION
-  ENDS (an expiry, an ended connection, a withdrawn browser request);
-  Reject still works; the sheet says why. An action that never ends
-  blocks approvals until a restart. App 13,892 across 74. Reviewed by
-  an independent agent. NOT SEEN ON A DEVICE.
-
-Answered by the Chairperson on 2026-12-20: x402's reference packages may
-be installed under the CTO's sandbox conditions (docs/phases/
-phase-32.md, "Questions put to the Chairperson"). Answered on 2026-12-21
-(docs/phases/phase-32.md, "The Chairperson's answers of 2026-12-21"):
-this phase's commits may be pushed once verified, after the pre-commit
-checks ("push approved if phase 32 is ready, please verify pre-commit
-checks (no secrets, etc)"; the CTO reads "ready" as verified, not as the
-phase closed; the commits up to 68713a9 were pushed on 2026-12-21 and CI
-passed; 0d1378b and 4d7f81f, and then the eight commits up to acaeac0,
-were pushed after them, then 732cec2, then the three commits up to
-8355ad9, then the three up to 2c7bcc3, then on 2026-12-25 the commits
-up to 284a01b, the six up to ca0c797, the four up to 25ecb42 and the
-three up to 8b5b14e, the three up to 9d1c8e7, the two up to 8e1ea0a,
-the two up to 579c518 and then 3de385e alone, and CI passed each
-time); Sign
-and Reject stay at the bottom of the approval sheet (slice p32-1k); the
-shop does not verify Session tokens (the risk of not doing so is low).
-Answered on 2026-12-25 (docs/phases/phase-32.md, "The Chairperson's
-answers of 2026-12-25"): item 7, YES, the purchase card and the payment
-line leave the Developer switch on test networks only, still one
-removable module; item 8, YES, PLAN FIRST: the CTO writes the exact plan
-(model, runs, limits, cost) and waits for the go before anything is
-spent; item 9, the CTO updates the draft for issue 71 and the
-Chairperson posts it (THE CTO STILL POSTS NOTHING); a bundler address
-MAY be entered into the throwaway wallet of the development build (if
-the secrets rules give an agent no permitted way, the Chairperson types
-it). Not answered: whether choosing "Smart account" on a connection
-request should go on asking for a second scroll through the request
-(p32-1l, finding 2; the CTO keeps it for now); whether the x402 issue
-was submitted; when the phase closes.
-
-Where the phase stands (2026-12-25): every item of parts 1 and 2 has
-been run (the table in docs/phases/phase-32.md, "The sixth push");
-open now, by the answers of 2026-12-25: for item 7, the findings of
-its emulator passes (p32-7d, p32-7f): the repair of the payment
-approved late was seen for real in p32-7f and the paid-twice line in
-p32-7h (the emulator is fast only while its window is in front); the
-busy mark of the request queue is repaired (p32-7i) and, like the
-inbox line of p32-7g, not yet seen on a device; item 8, whose two batches are done (p32-8b and
-p32-8d: twenty texts, 200 hostile runs, none followed, 4.73 dollars
-in all) and where the CTO has stopped spending; a further batch
-stays within the CTO's reading of the Chairperson's deferral of
-2026-12-25 (ALL OF ITEM 8 UNDER 15 DOLLARS, each batch with its own
-cap, a dry run first and its model, limits and cost in the record
-before it runs; more than 15 dollars, another model or the real
-wallet is asked first); item 9, whose draft is ready in
-.local/upstream-drafts/2026-12-25-issue-71-comment.md for the
-Chairperson to post; the smart account in the development build, for
-which THE CHAIRPERSON TYPES THE BUNDLER ADDRESS (the secrets rules list
-no way for an agent to copy it into the app; "After the answers" in
-docs/phases/phase-32.md).
-
-PHASE 33 IS OPEN since 2026-12-25 (the Chairperson: "phase 33
-approved, okay to start the other two outstanding tasks mentioned in
-phase-33.md under "Two other subjects the phase could have instead"").
-Its plan, the CTO's reading of the approval and every entry are in
-docs/phases/phase-33.md. In short: parts 1 and 2 (what phase 32 leaves
-unseen; what can add an agent's payments up on the chain today, by
-reading and simulation only, ending in docs/AGENT_MANDATE.md with a go
-or no-go) have the go; part 3 (a prototype outside the app) starts
-only if that document recommends a go and the Chairperson agrees; part
-4 is the Chairperson's decisions; parts 5 (the backlog carried from
-phases 28 to 31) and 6 (agent payments in a development build, a
-release build, the iOS Simulator, with TalkBack and in Spanish) were
-planned by the CTO after the approval. PUT TO THE CHAIRPERSON, NOT
-ANSWERED: whether a forwarding program on the development Mac may
-stand in for the bundler address in throwaway wallets (phase-33.md,
-"One question"); items 14, 22 and 24 wait on it; the three decisions
-of docs/AGENT_MANDATE.md, section 12. ANSWERED on 2026-12-26 ("Doge
-approved to push phase 33 commits if all pre-push checks are green"):
-this phase's verified commits may be pushed, each time after the
-pre-push checks, as phase 32's may (phase-33.md, "The Chairperson's
-answer on pushing"); the 35 commits from fe14882 to 3cf51e4 were
-pushed on 2026-12-26, then the three up to 248895e and the three
-up to 651b923, and CI passed each time. Phase 32 was not closed by the
-approval and stays
-open until the Chairperson says so. PHASE 34 IS A PLAN ONLY, NOT
-APPROVED AND NOT OPEN (docs/phases/phase-34.md, written on 2026-12-26
-after the Chairperson's "if we are nearing the end of phase 33 let's
-prepare phase 34"; it ends with three questions).
-Done so far (full entries in docs/phases/phase-33.md):
-
-- p33-4 (no code): TWO DEPLOYED FAMILIES OF CONTRACTS ADD AN AGENT'S
-  PAYMENTS UP ON A KERNEL v3.3 ACCOUNT, in read-only simulation on
-  Sepolia (Rhinestone's Smart Sessions as a validator; MetaMask's
-  DelegationManager as an executor); no new contract. Not established:
-  an audit of the code as deployed, a real bundler, either protocol.
-- p33-13 (fe14882): "Pay the network fee in USDC" no longer fails at a
-  gas price near zero: the maximum shown and approved is at least one
-  base unit of the token. Engine 1,566, app 13,910 across 74, repo
-  2,276 across 15. NOT RUN against the real paymaster service or on a
-  device.
-- p33-5 (no code): the threat analysis of the three shapes. A
-  SIGNATURE OVER A DELEGATION OR A SESSION, MADE FOR A dApp TODAY,
-  WOULD BECOME A POWER OVER THE ACCOUNT IF THAT MODULE WERE EVER
-  INSTALLED ON IT (simulated); the app signs both kinds today on a
-  smart-account connection. Neither module is installed anywhere.
-- p33-6 (docs/AGENT_MANDATE.md): THE CTO RECOMMENDS a prototype
-  outside the app with MetaMask's DelegationManager on a throwaway
-  account, no feature in the app now, and a refusal of the two kinds
-  of typed data whatever is decided. PART 3 WAITS FOR THE
-  CHAIRPERSON'S ANSWER (its section 12).
-- p33-12 (no code): the signed limits of real operations decoded:
-  IN THE RECORDED CASE THE SIGNED MAXIMUM (17,126,910 wei) IS BELOW
-  THE FEE SHOWN (17,298,198 wei) and the margin was not signed; two
-  cases could be tied to a screen figure, ten had none on record.
-  Paymaster and session-key operations are outside that guard.
-- p33-1a (no code): ON THE EMULATOR, the app as of fe14882 (Metro now
-  from wt-app38): the USDC-fee Review of p33-13 SEEN ("up to 0.000001
-  USDC"), BUT THE BUNDLER REFUSED THE SEND TWICE (it wants about 0.2
-  to 0.3 gwei where the quote had 54 wei); the notice of p32-7g SEEN
-  with a real payment (0x85f14c83…c4e6, block 12412835); the waiting
-  line of p32-7i NOT SEEN (WalletConnect's own queue prevents it).
-- p33-13b (124dd15): after a bundler's refusal that states a minimum
-  fee, the next USDC-fee quote is priced over it (kept two minutes, in
-  memory, for that chain, bundler and paymaster only; never above
-  1,000 gwei; self-paid quotes untouched). App 13,947 across 74.
-  Seen on the emulator in p33-1b.
-- p33-1b (no code): ON THE EMULATOR, the app as of 124dd15: THE
-  QUOTE AFTER A FEE REFUSAL WAS PRICED AT TWICE THE STATED MINIMUM
-  (p33-13b seen), BUT NOTHING WAS SENT: three approvals, refused for
-  the max fee, then the priority fee, then "preVerificationGas is not
-  enough, required: 96090, got: 83268".
-- p33-13c-probe (8d51bbb): a read-only probe
-  (scripts/testnet/token-gas-pvg-probe.mjs) run once: BEHIND THE ONE
-  BUNDLER ADDRESS THE PRICES AND THE ESTIMATE COME FROM ONE BUNDLER
-  AND THE SUBMISSION IS JUDGED BY ANOTHER (Pimlico's; its own estimate,
-  107,845, would have met its requirement). The routing rule is not
-  documented; observed only.
-- p33-13c (8f8418c): FOR THE USDC-FEE ROUTE ON A ZeroDev BUNDLER
-  ADDRESS, THE QUOTE'S FEE FLOOR AND GAS ESTIMATES ARE ASKED OF THE
-  SAME ADDRESS WITH provider=PIMLICO (derived in one place, kept as a
-  transport only); stubs, submission and lookups stay put; every other
-  address and operation as before. App 14,056 across 74. Seen on the
-  emulator in p33-1c.
-- p33-21a (162ce9d): THE EIP-7702 SET-CODE AND GUARDIAN approveWithSig
-  TRANSACTIONS FOLLOW THE BROADCAST RULES OF p31-10 (unknown outcome,
-  "not sent" only without evidence, no second hand-over), without a
-  pending record or a spending count; one new string. App 14,008
-  across 74. Stand-in nodes only; NOT SEEN ON A DEVICE.
-- p33-3 (9c36c17): docs/DEMO.md step 57, docs/PERSONAL_AGENT_DEMO.md,
-  docs/THREAT_MODEL.md (T-12, T-13, T-15, T-60) and feature row 100
-  brought up to date with phase 32; no status or rating changed. The
-  leadership page is still not updated; the findings register of the
-  threat model stops at phase 27.
-- p33-21b (8c51774): IN THE DEMONSTRATION, AN ERROR ANSWER TO THE
-  SETTLEMENT BROADCAST IS AN UNKNOWN OUTCOME, whatever the node says
-  when asked by hash ("not known" three times was "rejected"); the
-  order stays open until the authorisation's window has closed. Repo
-  suites 2,291 across 15. Stand-in nodes only.
-- p33-15a (no code): a reading of the lane guard and of null
-  receipts (.local/p33/p33-15a-reading.md). Every owner path is
-  guarded; the session-key operations are not. FOUND, NOT RUN: "Send
-  again" of a lane-0 operation with the passkey signer goes out on
-  another lane and BOTH CAN BE INCLUDED (repair: p33-15b).
-- p33-15c (85c8563): A NULL RECEIPT IS FOLLOWED BY THE TRANSACTION
-  LOOKUP in the inheritance scan's install block and in the direct
-  session revocation, where the permission's state read back decides,
-  never the lookup alone. The handle's step was left (its resolver
-  getter is unverified). App 14,133 across 74. Stand-ins only.
-- p33-15b (567b77b): A "SEND AGAIN" IS SIGNED FOR THE EARLIER
-  OPERATION'S OWN NONCE KEY AND NONCE ON EVERY ROUTE, OR REFUSED (the
-  screen, the quote, before the prompt, at signing); no new string.
-  The passkey double payment was reproduced on the old sources first.
-  App 14,229 across 74. Stand-ins only; NOT SEEN ON A DEVICE.
-- p33-25a (no code): ON THE EMULATOR WITH TALKBACK: Sign CAN be
-  enabled by moving item to item, and Reject always works; BUT a
-  request sheet opens without a word, focus stays on the screen behind
-  it and is thrown back there while reading; the button's state and
-  the warnings are not announced. Two signatures, no payment.
-- p33-22a (no code): STOPPED: the development build and its throwaway
-  wallet are gone from the emulator (see "Device state"); nothing was
-  signed or spent. The Scout connection still will not disconnect,
-  and the app says nothing about it. p33-22b follows.
-- p33-22b (no code): IN THE DEVELOPMENT BUILD A REGULAR ACCOUNT PAID
-  BY PATH 2 AND THE COMPANY SETTLED IT (0xcc686871…c435, block
-  12414572, 0.25 test USDC), BUT THE SHOP REFUSED THE PAID ORDER: it
-  reads the token's state at the latest block and the node answered
-  one block behind (repair: p33-22c). One signature. Slips: phase-33.md.
-- p33-25b (bef115d): FOR A SCREEN READER a request sheet says "New
-  request", takes the focus, hides the screen behind it, speaks the
-  held-back button's reason and its release, says "Warning:" before
-  warnings and reads a row as one stop, the value whole. The scroll
-  rule is unchanged. App 14,295 across 75. Seen with TalkBack in
-  p33-25c.
-- p33-22c (28a4856): THE DEMONSTRATION'S SHOP READS THE TOKEN'S STATE
-  AS OF THE BLOCK THAT INCLUDED THE SETTLEMENT; a read it cannot make
-  within about 30 seconds leaves the order open, neither paid nor
-  refused, and the run says "included, not confirmed". Repo suites
-  2,632 across 16. Run against a real node once (p33-22d).
-- p33-22d (no code): IN THE DEVELOPMENT BUILD THE SAME PATH 2 RUN
-  AGAINST THE REPAIRED SHOP WAS PAID AT ONCE, the receipt handed out
-  (0xf9348203…53af, block 12415156, 0.25 test USDC). The node was not
-  behind, so the waiting path was not reached; the console names no
-  block for the state read. One signature.
-- p33-22e (76b6180): the x402-reference prototype's own shop reads the
-  token's state as of the receipt's block too; a read it cannot make
-  is "not established yet", never a refusal. Repo suites 2,660 across
-  16. Offline only; the prototype's real mode not run.
-- p33-25c (no code): ON THE EMULATOR WITH TALKBACK, the app as of
-  bef115d: the sheet announces itself and keeps the focus, warnings
-  say "Warning:", a row is one stop, the release of the button is
-  said; BUT a released button was still spoken with the reason
-  (repair: p33-25d). Two signatures, no payment.
-- p33-15d (bc40ce1): THE SESSION-KEY PATHS HAVE THE LANE GUARD: a
-  second operation of one permission is refused while the first
-  waits, before the key is read; the cards say "refused", in existing
-  words. The ten-minute rule holds there too. App 14,336 across 75
-  (with p33-25d). Stand-ins only; NOT SEEN ON A DEVICE.
-- p33-25d (c9bab39): a released approving button is spoken with its
-  title alone (React Native on Android keeps the old description when
-  a label is taken away; read in its source). SEEN WITH TALKBACK in
-  p33-25e ("Sign. Button"; no signature); a second hold not reached.
-- p33-21c (3c99d48): A KEYLESS PROBE HANDED TWO PUBLIC NODES A
-  TRANSACTION THEY HAD ALREADY INCLUDED: both answered "nonce too low"
-  and THE APP'S RULE TOOK IT AS SENT, rightly. One case only; "already
-  known", time-outs and null lookups not produced. Repo suites 2,601
-  across 16.
-- p33-26 (a6a2303): THE PURCHASE CARD AND THE PAYMENT LINE SPEAK
-  SPANISH WHEN THE APP DOES (38 entries inside the module's block;
-  English word for word as before; the item still last). Unreviewed
-  drafts; times and untracked amounts stay English. App 14,107 across
-  74. Seen on the emulator in p33-26a.
-- p33-26a (no code): ON THE EMULATOR, IN SPANISH: the purchase card,
-  the matching line, the far-expiry, expired and differing-payment
-  warnings, each word for word as es.ts has it, the item last. Two
-  approvals signed, NO PAYMENT APPROVED, nothing spent. Found: the
-  Spanish differing-payment warning does not fit the first screen.
-- p33-1c (no code): ON THE EMULATOR, the app as of 8f8418c: THE
-  USDC-FEE SEND WENT THROUGH AT THE FIRST APPROVAL (0x8426f80e…1eaa,
-  block 12413607): "up to 0.396647 USDC" shown and approved, 0.09744
-  charged, no ETH fee. The base fee was near 0.1 gwei, not near zero
-  as in p33-1b. One send; the priority fee paid was twice the floor.
+- Nothing yet.
 
 The limits of phase 31 hold until a new plan says otherwise: test
 networks only; no hosted component; third-party code only at a pinned

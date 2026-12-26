@@ -1,15 +1,17 @@
-# Phase 34 (PROPOSED, NOT APPROVED): what a mandate feature would need before it is decided, the documents for leadership and the auditors brought up to date, and what phase 33 hands over
+# Phase 34: what a mandate feature would need before it is decided, the documents for leadership and the auditors brought up to date, and what phase 33 hands over
 
-This file is a plan and nothing else. The CTO wrote it on 2026-12-26,
-after the Chairperson's message of that day, word for word: "if we are
-nearing the end of phase 33 let's prepare phase 34". The CTO reads that
-as a request to prepare a plan, as "can you also prepare phase 33 in
-the meantime" was on 2026-12-25. Nothing in it has started. The phase
-opens only when the Chairperson says so, and the message named no
-subject, so the CTO proposes one below and names two others the phase
-could have instead.
+This file is the record of phase 34. The CTO wrote the plan below on
+2026-12-26 as a proposal, after the Chairperson's message of that day,
+word for word: "if we are nearing the end of phase 33 let's prepare
+phase 34". That message named no subject, so the CTO proposed one and
+named two others the phase could have instead. The Chairperson
+answered the plan's questions later the same day and asked for the
+phase to begin "as soon as it is ready to begin"; it opened on
+2026-12-26. The answer, the CTO's reading of it and what the opening
+changed in the plan are under "The opening" below. The sections before
+it stand as they were proposed.
 
-## Is phase 33 near its end?
+## Is phase 33 near its end? (as written with the proposal, before the opening)
 
 Not by its list. Of the 26 items of its plan (docs/phases/phase-33.md),
 on 2026-12-26:
@@ -205,3 +207,88 @@ and either of these could take part 2's place, each with its own plan:
 3. Whether phase 33 is closed when phase 34 opens, with its open items
    carried into part 1, or stays open beside it as phase 32 has beside
    phase 33.
+
+## The opening (2026-12-26)
+
+The CTO's report of 2026-12-26 ended with five open points for the
+Chairperson. The fourth was "Phase 34's three questions, and whether
+and when it opens." The Chairperson's answer to it, word for word:
+"defer to you on this, think it makes sense no issues so far", and,
+after the five answers: "please begin phase 34 as soon as it is ready
+to begin". The whole answer and the CTO's reading of each part are in
+docs/phases/phase-33.md, "The Chairperson's answers of 2026-12-26".
+
+The CTO reads the answer to the fourth point as leaving the three
+questions above to the CTO, with the plan itself accepted. The CTO's
+decisions:
+
+1. Question 1, the build of the delegation framework: YES, under the
+   conditions named in the question (an isolated folder in the session
+   scratchpad, the pinned commit `b4b8c41`, the lock file frozen,
+   install scripts off, no key in reach), kept by a macOS sandbox as
+   the build of x402's reference packages was (p32-5b). The source and
+   the build's requirements are read first. If the build needs
+   anything outside those conditions (a compiler fetched at build
+   time, a script that must run, a tool not on the Mac), the work
+   stops there and the Chairperson is told what it needs.
+2. Question 2, whether part 2 is wanted before the prototype is
+   decided: the prototype was decided the same day (yes), so the
+   question changes. The plan made all of part 2 wait until the
+   prototype "has run and held". The CTO keeps that condition for
+   items 7 and 8, which build on the prototype's own record, and
+   lifts it for items 4, 5 and 6, which are reading, one sandboxed
+   build and read-only calls and depend on nothing the prototype
+   shows. They start at the opening, beside the prototype, because
+   what they find (whether the deployed code matches a published
+   source, what the audits cover) says how much a prototype's good
+   result is worth.
+3. Question 3, phase 33: CLOSED at this opening, with its open items
+   carried here by name (its closing status is in
+   docs/phases/phase-33.md). One phase is open at a time again.
+
+What the opening changes in the plan above:
+
+- Item 2 (the TalkBack repairs) was done in phase 33 before the
+  opening (p33-25b, p33-25d; heard in p33-25c and p33-25e). What is
+  left of it is the list of open points in the closing status of
+  phase 33, item 25.
+- Item 13: the decision on the typed data is answered (yes).
+- Three pieces of work that the Chairperson approved on 2026-12-26
+  are added as items of their own, so that their slices can be named:
+
+  14. The app refuses the two kinds of typed data on every dApp
+      connection, and says why (docs/AGENT_MANDATE.md, section 8, and
+      decision 2 of its section 12). It comes first: the design
+      document asks for it before any mandate account exists.
+  15. The forwarding program for a throwaway wallet's bundler
+      (docs/phases/phase-33.md, "One question"), within the bound of
+      the Chairperson's answer ("yes okay for MVP"). With it: the
+      smart account in the development build (phase 32, item 4, and
+      phase 33, items 2 and 22), parallel sends seen for real with
+      operations held back (phase 33, item 14), and the iOS Simulator
+      (phase 33, item 24).
+  16. The prototype of the mandate (phase 33, part 3, item 7): outside
+      the app, under scripts/prototypes/, MetaMask's DelegationManager
+      installed as an executor on a throwaway mandate account on
+      Ethereum Sepolia, one mandate signed for a key the agent made
+      itself, payments inside it without a prompt, and each way of
+      exceeding it refused by the chain. Item 8 of phase 33 (the same
+      against x402's own reference code) is dropped.
+
+- Item 1 is then the rest of what phase 33 carried: its items 1, 15
+  (S5 to S7 and seeing the repairs on a device), 16 to 20 and 23.
+
+The limits stated at the top of the plan apply to all sixteen items.
+A slice or pass is named after its item (p34-14, p34-16a and so on).
+
+Pushing: the Chairperson's answers on pushing named phase 32
+(2026-12-21) and phase 33 (2026-12-26). Neither names phase 34, so
+this phase's commits stay local until the Chairperson says they may be
+pushed; the CTO asked on 2026-12-26.
+
+At the opening: the last code commit is 76b6180 (slice p33-22e);
+engine 1,566; app 14,336 across 75 suites; repo suites 2,660 across
+16. The emulator is running as pass p33-22d left it (AGENTS.md,
+"Device state").
+
+## Entries
