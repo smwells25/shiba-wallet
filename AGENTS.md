@@ -402,8 +402,8 @@ of 2026-12-25 brought the device back as of its snapshot of
 be gone too; keys and accounts are older and are there). Pass p33-22b
 installed the kept build (732cec2) again and made a NEW THROWAWAY
 wallet in it: regular account
-0x6a4A70e6E77F203a1A144169642D400B126D1F3b, 0.25 test USDC, no
-bundler, screenshot protection off, on Ethereum Sepolia; ITS PHRASE
+0x6a4A70e6E77F203a1A144169642D400B126D1F3b, NO test USDC since
+p33-22d paid its 0.25, no bundler, screenshot protection off, on Ethereum Sepolia; ITS PHRASE
 APPEARED IN AN AGENT'S TOOL OUTPUT, so it is exposed and holds only
 test coins that may be lost. The same pass closed the emulator
 gracefully and started it again: the snapshot is of 2026-12-26 06:09
@@ -424,8 +424,8 @@ afterwards, its EntryPoint nonce for key 0 is 69), and Account
 development build's throwaway account in p33-22b (it held 57.852201
 afterwards and has no code). The
 mock company's account 0x3C62e97A58Ffd2937eC9f5f17C05022C99907dDb holds
-a little under 0.005 test ETH and has sent eight transactions (the
-eighth settled p33-22b; the
+a little under 0.005 test ETH and has sent nine transactions (the
+eighth settled p33-22b, the ninth p33-22d; the
 fourth settled p32-3c, the fifth the lost-answer trial of p32-1h, the
 sixth and seventh the two settlements of p32-5e; the
 transaction of p32-1e's trial never reached the network). A reboot
@@ -854,7 +854,12 @@ Done so far (full entries in docs/phases/phase-33.md):
   AS OF THE BLOCK THAT INCLUDED THE SETTLEMENT; a read it cannot make
   within about 30 seconds leaves the order open, neither paid nor
   refused, and the run says "included, not confirmed". Repo suites
-  2,632 across 16. Stand-ins only; NOT RUN AGAINST A REAL NODE.
+  2,632 across 16. Run against a real node once (p33-22d).
+- p33-22d (no code): IN THE DEVELOPMENT BUILD THE SAME PATH 2 RUN
+  AGAINST THE REPAIRED SHOP WAS PAID AT ONCE, the receipt handed out
+  (0xf9348203…53af, block 12415156, 0.25 test USDC). The node was not
+  behind, so the waiting path was not reached; the console names no
+  block for the state read. One signature.
 - p33-25c (no code): ON THE EMULATOR WITH TALKBACK, the app as of
   bef115d: the sheet announces itself and keeps the focus, warnings
   say "Warning:", a row is one stop, the release of the button is

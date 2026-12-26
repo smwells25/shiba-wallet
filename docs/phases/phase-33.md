@@ -2838,3 +2838,60 @@ and the dump hold the lines quoted above.
 **State left.** Expo Go in front on the real wallet's Home, Account 1,
 Ethereum Sepolia, English, TalkBack off, no WalletConnect connection
 listed.
+
+### p33-22d (2026-12-26 UTC): in the development build, a Path 2 purchase against the repaired shop is paid and its receipt handed out (slice p33-22c against a real node; no code)
+
+The run of p33-22b again, with the demonstration as of ec3b7eb (which
+holds slice p33-22c): the development build's throwaway regular account
+0x6a4A70e6E77F203a1A144169642D400B126D1F3b pays by Path 2 and the
+company settles it. One signature, one payment of 0.25 test USDC (the
+throwaway's whole balance); the company paid the gas. Evidence, masked,
+in the git-ignored .local/p33/p33-22d/.
+
+**What happened.** The purchase card was read whole before signing
+(from the throwaway to the payee, 250000 base units, a window of five
+minutes). The shop verified the payer as a regular account, the company
+sent transaction
+0xf93482036f38534411d75a863280f4d26568f4e3e7d76402970703f35c7d53af
+(its nonce 8), and THE HAND-IN COMPLETED AT ONCE: "Paid: the
+settlement … was included in block 12415156. Receipt rcpt_ord_0001 is
+ready.", the receipt handed to Scout, the run ended as expected, exit
+code 0. In p33-22b the same run ended with the paid order refused.
+
+**What this shows, and what it does not.** The repaired shop pays a
+paid order against a real node. The run's console names no state read
+and no block for it, so THAT THE READ WAS MADE AS OF THE RECEIPT'S
+BLOCK IS KNOWN FROM THE CODE AND ITS CHECKS, NOT FROM THIS RUN. The
+node was not behind this time, so the waiting path ("could not take it
+yet", an order left settling, "included, not confirmed") was not
+reached against a real node, and neither was a real node's answer to a
+read at a block it does not have. Read afterwards on two public nodes,
+the token's state for this authorisation is unused as of block
+12415155 and used as of block 12415156.
+
+**Checked by the CTO afterwards** (a public node, block 12415173): the
+transaction is in block 12415156 with status 1, sent by the company to
+the token, with the Transfer of 250,000 base units from the throwaway
+account to the payee; the throwaway holds 0, the payee 23.922598,
+Account 1's regular account 57.852201 and its smart account 17.134806
+test USDC, all as expected; the company's account is at nonce 9 with
+4,949,990,474,431,316 wei. On the Mac: the pass's Metro on 8082 is
+stopped and the port free; the Metro on 8081 (wt-app43) is untouched;
+Expo Go is in front. The kept files hold no pairing link, no
+uuid-shaped string and no line of twelve words (the only pattern
+matches are the pass's own masking tools). The pass's worktree wt-dev34
+(at cd9aa26) was removed by the CTO afterwards; wt-dev33, which the
+report calls left in place, had been removed earlier.
+
+**Things the pass noted.** To know when the pairing field no longer
+held a link, the agent made one dump on the device and let only counts
+leave it (nothing printed or written on the Mac). The build bundled
+2,479 modules against 2,488 for the same commit in p33-22b; not looked
+into. The development client's start link again produced an app notice
+("This link does not open anything in Shiba Wallet."). Expo Go's Home
+is still the known 136 px short.
+
+**State left.** The development build is in the background; ITS
+THROWAWAY WALLET HOLDS NO TEST USDC NOW (a further run needs a top-up).
+Expo Go in front on the real wallet's Home, Account 1, Ethereum
+Sepolia, no WalletConnect connection in either app.
