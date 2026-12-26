@@ -920,3 +920,97 @@ downloaded eslint 10.17.0 from the npm registry into the user's npx
 cache and ran it (it crashed on a plugin); the brief said to make no
 network use. Nothing of the project was sent. The runner's own lint
 step passed.
+
+### p33-1b (2026-12-26 UTC): on the emulator, the app as of 124dd15: the repair of p33-13b against the real bundler (items 1 and 13; no code)
+
+One Opus agent, the only one driving the emulator; nothing tracked by
+git was changed. Metro was replaced by one from a new scratchpad
+worktree, wt-app39 at 124dd15 (the old one from wt-app38 was stopped
+by its process ids), and Expo Go was reloaded: the bundle had 2,487
+modules where the one at fe14882 had 2,486, which fits the one new
+module of p33-13b (the agent did not look for the module in the
+bundle). The brief allowed at most three approvals, at most one
+operation sent, and a fee of at most 2 test USDC.
+
+**The trial.** Ethereum Sepolia, Account 1, the smart account, 0.00001
+test ETH to the contact Burn, "Pay the network fee in USDC". The base
+fee on the public node was 1,200 to 5,002 wei during the trial. Times
+are UTC on 2026-12-26.
+
+1. Review 1 (01:01): "up to 0.000004 USDC", "Worst case at
+   0.000004048 gwei max fee". Approved at 01:02:43. REFUSED: "The
+   network fee rose. Please review again.", with the bundler's "RPC
+   error -32602: maxFeePerGas must be at least 22003142 (current
+   maxFeePerGas: 4048) - use pimlico_getUserOperationGasPrice to get
+   the current gas price (eth_sendUserOperation)".
+2. Review 2 (01:03:37, at most 48 seconds after the refusal): "up to
+   0.051027 USDC", "Worst case at 0.044006284 gwei max fee", which is
+   exactly twice the stated minimum. THIS IS THE REPAIR OF p33-13b,
+   SEEN: the quote after a refusal is priced over the figure the
+   refusal states. Approved at 01:04:33. REFUSED, same title, with
+   "maxPriorityFeePerGas must be at least 22000000 (current
+   maxPriorityFeePerGas: 4)": the case the entry p33-13b lists as a
+   known limit.
+3. Review 3 (01:05:25): "up to 0.050975 USDC", "Worst case at
+   0.044007818 gwei max fee". Approved at 01:06:27. REFUSED with the
+   ordinary title "The transaction could not be sent." and "RPC error
+   -32500: preVerificationGas is not enough, required: 96090, got:
+   83268 (eth_sendUserOperation)". The third approval was the last the
+   brief allowed, and the agent stopped.
+
+NOTHING WAS SENT. In every Review the fee row, the fee sentence, the
+grant sentence and the approval line showed the same figure.
+
+**What the CTO checked.** On the public node at block 12413235: the
+smart account holds 17,232,246 base units of test USDC, its allowance
+to the paymaster is 1,495,048 and the EntryPoint's nonce for key 0 is
+68, all as before the pass (an operation of this route would have
+replaced the allowance). In the kept screens: each of the three
+refusals word for word, the three maximums and the three max fees.
+The Metro processes (48779 and 48800) run from wt-app39.
+
+**Findings.**
+
+1. THE SEND STILL DOES NOT COMPLETE. The bundler that answers the
+   submission wanted a preVerificationGas of 96,090 where the
+   operation carried 83,268, which is 105 per cent
+   (TOKEN_GAS_PADDING_PCT) of an estimate of about 79,303. Nothing in
+   the app recognises this refusal: it gets the ordinary title and no
+   advice, and a fourth Review would be estimated the same way. The
+   cause is not established. The CTO read the source of Pimlico's
+   bundler (Alto, commit 214b76b, cloned for reading only into the
+   session scratchpad): the refusal is validatePvg in
+   src/rpc/methods/eth_sendUserOperation.ts, and the figure it
+   requires is computed from the operation as submitted, including its
+   own callGasLimit and paymasterPostOpGasLimit where the calldata
+   floor of EIP-7623 or EIP-7976 applies, while the estimate computes
+   it with the bundler's estimated limits. The app sends its own
+   padded call limit and keeps the stub's postOp limit. So either the
+   estimate and the submission are answered by different bundlers, as
+   the fee floors already suggest, or the same bundler's requirement
+   moved with the limits; a read-only probe is being written to tell
+   the two apart (scripts/testnet/token-gas-pvg-probe.mjs, slice
+   p33-13c).
+2. Two fee refusals before the fee was right. In Alto's source the
+   lowest accepted max fee and the lowest accepted priority fee are
+   kept separately and a refusal names only one
+   (validateUserOpGasPrice in src/rpc/rpcHandler.ts), so a quote far
+   below both costs two refusals. p33-13b chose not to raise the
+   priority fee unasked.
+3. The sentence "its minimum fee rose after you reviewed it" was shown
+   twice and was untrue both times: the quotes were below the
+   bundler's minimum from the start (Review 2 had priced the priority
+   fee at 4 wei against a minimum of 22,000,000).
+4. The hint still gives the max fee in gwei ("0.000004048 gwei").
+
+**The agent's slips.** None that changed the outcome.
+
+**Evidence.** .local/p33/p33-1b/ (git-ignored): 94 masked screens, the
+chain readings, the Metro console, a timeline with the time of every
+step, and the helper scripts. The agent's search of the kept files
+found no uuid, no pairing link and no URL with a path.
+
+**State left.** The emulator and its caffeinate running; Metro on 8081
+from wt-app39 at 124dd15; Expo Go in front on the real wallet's Home
+(English, Account 1, Ethereum Sepolia, no WalletConnect connection,
+the Google keyboard). wt-app38 exists with nothing running from it.

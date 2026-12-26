@@ -324,9 +324,10 @@ Carried open from phase 29, none needing outside input unless it says so
   its review before production is listed in docs/MAINNET_READINESS.md.
 - The "Pay the network fee in USDC" Review failed on Ethereum Sepolia
   while the gas price was near zero; the Review is repaired (p33-13,
-  seen in p33-1a) but THE BUNDLER REFUSED THE SEND there; p33-13b
-  (124dd15) prices the next quote over the refusal's figure and has
-  not run against the real bundler.
+  seen in p33-1a) but THE SEND HAS NEVER COMPLETED there: the repair
+  of p33-13b was seen to price the next quote over the refusal's
+  figure (p33-1b), then the bundler refused the priority fee and then
+  the preVerificationGas (required 96,090, sent 83,268); cause open.
 - The Android keyboard fix (app/src/components/ScrollView.tsx) has been
   seen in Expo Go only; a development or release build may not resize the
   window for the keyboard at all. On iOS sixteen forms were not checked.
@@ -371,7 +372,9 @@ p32-7f replaced that Metro with one from wt-app37 at 8b5b14e and left
 the same state otherwise, and so did pass p32-7h. Pass p33-1a
 (2026-12-26 UTC) replaced it with one from wt-app38 at fe14882 (the
 app served has p32-7g, p32-7i and p33-13) and left the same state
-otherwise; wt-app37 exists with nothing running from it. Not looked
+otherwise, and pass p33-1b one from wt-app39 at 124dd15 (process ids
+48779 and 48800; the app served has p33-13b); wt-app37 and wt-app38
+exist with nothing running from them. Not looked
 at since the restart, so as pass p32-4a left it: the development build
 com.anonymous.shibawallet installed beside Expo Go with a THROWAWAY
 wallet (regular account 0xb61E7c3dB2798B4Ab1d4465CCFd24169484d7051, no
@@ -737,7 +740,12 @@ Done so far (full entries in docs/phases/phase-33.md):
   fee, the next USDC-fee quote is priced over it (kept two minutes, in
   memory, for that chain, bundler and paymaster only; never above
   1,000 gwei; self-paid quotes untouched). App 13,947 across 74.
-  NOT RUN against the real bundler; not seen on a device.
+  Seen on the emulator in p33-1b.
+- p33-1b (no code): ON THE EMULATOR, the app as of 124dd15: THE
+  QUOTE AFTER A FEE REFUSAL WAS PRICED AT TWICE THE STATED MINIMUM
+  (p33-13b seen), BUT NOTHING WAS SENT: three approvals, refused for
+  the max fee, then the priority fee, then "preVerificationGas is not
+  enough, required: 96090, got: 83268". A read-only probe is next.
 - p33-3 (9c36c17): docs/DEMO.md step 57, docs/PERSONAL_AGENT_DEMO.md,
   docs/THREAT_MODEL.md (T-12, T-13, T-15, T-60) and feature row 100
   brought up to date with phase 32; no status or rating changed. The
