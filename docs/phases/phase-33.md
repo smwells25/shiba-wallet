@@ -1079,3 +1079,85 @@ not known.
 of Pimlico's paymaster on a ZeroDev address, the fee floor and the gas
 estimates are asked of the route with provider=PIMLICO, and everything
 else stays where it is.
+
+### p33-21a (2026-12-26): the set-code and approveWithSig transactions under the broadcast outcome rules (item 21, first part; offline)
+
+Commit 162ce9d. Built by one Opus agent in an isolated worktree
+(wt-p33-21a at a8ddc36) and verified by the CTO in another
+(wt-v33-21a at 8d51bbb). 14 files, 611 insertions, 25 deletions.
+
+**The fault** is the one the entry p31-10 left open and row T-92 of
+the threat model stated: the EIP-7702 set-code transaction
+(app/src/wallet/delegation.ts, sendSetCodeTx) and the guardian's
+approveWithSig transaction (app/src/wallet/recovery.ts,
+sendApproveWithSig) called eth_sendRawTransaction directly. A
+time-out or an error answer was shown as an ordinary failure even
+when the node held the transaction, and after such an answer the
+set-code path left the cached delegation status as it was.
+
+**The change.** Both go through the path of every other
+regular-account transaction. broadcastRecorded (app/src/wallet/send.ts)
+now also takes no record, and a new exported entry, broadcastUnlisted,
+calls it without a pending record and without a spending count; the
+four existing callers pass what they passed and run the same branches.
+So for these two transactions: no usable answer is an unknown outcome
+and never "not sent"; "already known" counts as accepted; after
+another error the node is asked once for the device-computed hash;
+"nonce too low" with a failed lookup leaves the outcome open; and the
+same quote, or the same signed transaction from a new quote, is not
+handed over a second time. sendSetCodeTx drops the cached delegation
+status after an unknown or open outcome as well as after acceptance,
+and not after a refusal. The Upgrade screen and the Recover screen
+drop the quote and leave the confirm view after an unknown or open
+outcome, as Send does.
+
+The two transactions are still NOT listed in "Pending on this phone":
+that card offers Speed up and Cancel, and the replacement code cannot
+rebuild a set-code transaction. One new string
+(broadcast.handedOverUnlisted, in English and as a Spanish draft)
+therefore replaces, for them, the second-attempt refusal's advice to
+look at that list, and points at a block explorer. Their network fee
+is still not counted against the app's spending limits: neither was
+ever counted or checked, both move no value, and a limit in front of
+a revocation would be wrong; a check now pins this.
+
+**Verification.** The whole offline runner in the CTO's worktree with
+the patch applied: engine 1,566; app 14,008 across 74 suites
+(check-7702 from 184 to 219, check-recovery from 285 to 307,
+check-i18n from 468 to 472; one check of check-home rewritten for the
+new source shape and not loosened); repo suites 2,276 across 15; all
+green, lint, type check and bundle included. The CTO read every
+changed source line and the change to row T-92 (no rating changed).
+Fourteen mutations by the CTO, all caught (an ordinary send given the
+new refusal; no second-attempt refusal on the new path; the refusal
+by the quote object only; the unknown outcome swallowed; the lookup
+asking for another hash, in each of the two; Home not told; the new
+refusal as the default; the two sentences swapped; each screen
+keeping its confirm view or its quote; a record passed after all; no
+invalidation after an unknown outcome; the outcome error naming
+another network). The agent reports seventeen of its own, all caught.
+The patch id was the same in the agent's patch, the CTO's worktree
+and the main index (94c465cafac4).
+
+**Not verified.** Stand-in nodes only. Neither screen's new branch
+has been seen on a device; guardians are not set up on the emulator
+and setting them up is not approved, so the approveWithSig path
+cannot be reached there. A set-code transaction can be (Account 2 was
+upgraded and revoked on Ethereum Sepolia on 2026-12-19), but an
+unknown outcome needs a node that does not answer.
+
+**Found beside the slice, not changed** (the agent's list): an
+ordinary send whose pending record could not be written still gets,
+on a second attempt, the refusal that points at "Pending on this
+phone"; the sentences for a transaction that is not listed say the
+wallet "could not add it" to that list, which reads as a failure
+where the wallet does not add it by design; a comment in send.ts says
+screens call broadcastOutcomeUnknownFor, and none does; after an
+unknown outcome the Upgrade screen records nothing about the account
+and the Recover screen does not keep the transaction's hash; the
+Spending screen's explainer says network fees count once its switch
+is on, and for these two transactions they do not.
+
+**Still open of item 21:** the rule of p31-10 against a real node's
+error answer; the demonstration's settlement submitter and a node's
+"not known".

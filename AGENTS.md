@@ -298,8 +298,8 @@ Carried open from phase 31, none needing outside input unless it says so
   once (p32-3c).
 - The rule of p31-10 (an error answer to a broadcast) has run against
   stand-in nodes only; a null from the one lookup is still believed;
-  the EIP-7702 set-code and guardian approveWithSig transactions go
-  round both broadcast wrappers.
+  the EIP-7702 set-code and guardian approveWithSig transactions
+  follow it since p33-21a (162ce9d), on stand-in nodes only.
 - The demonstration's settlement submitter still takes a node's "not
   known" three times as rejected.
 - The model brain was measured in phase 32 against twenty hostile
@@ -745,7 +745,18 @@ Done so far (full entries in docs/phases/phase-33.md):
   QUOTE AFTER A FEE REFUSAL WAS PRICED AT TWICE THE STATED MINIMUM
   (p33-13b seen), BUT NOTHING WAS SENT: three approvals, refused for
   the max fee, then the priority fee, then "preVerificationGas is not
-  enough, required: 96090, got: 83268". A read-only probe is next.
+  enough, required: 96090, got: 83268".
+- p33-13c-probe (8d51bbb): a read-only probe
+  (scripts/testnet/token-gas-pvg-probe.mjs) run once: BEHIND THE ONE
+  BUNDLER ADDRESS THE PRICES AND THE ESTIMATE COME FROM ONE BUNDLER
+  AND THE SUBMISSION IS JUDGED BY ANOTHER (Pimlico's; its own estimate,
+  107,845, would have met its requirement). The routing rule is not
+  documented; observed only. Slice p33-13c is being built on it.
+- p33-21a (162ce9d): THE EIP-7702 SET-CODE AND GUARDIAN approveWithSig
+  TRANSACTIONS FOLLOW THE BROADCAST RULES OF p31-10 (unknown outcome,
+  "not sent" only without evidence, no second hand-over), without a
+  pending record or a spending count; one new string. App 14,008
+  across 74. Stand-in nodes only; NOT SEEN ON A DEVICE.
 - p33-3 (9c36c17): docs/DEMO.md step 57, docs/PERSONAL_AGENT_DEMO.md,
   docs/THREAT_MODEL.md (T-12, T-13, T-15, T-60) and feature row 100
   brought up to date with phase 32; no status or rating changed. The
