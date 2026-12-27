@@ -27,6 +27,9 @@ import {
 } from '../wallet/watch-only';
 import { evmProfileByCaip2 } from '../config/evm-chain';
 import { useTheme } from '../theme';
+import { FundsMark } from '../ui/FundsMark';
+import { fundsMarkText } from '../i18n/banner';
+import { slotFundsScope } from '../config/network-scope';
 import { useWallet } from '../wallet/WalletContext';
 import { BITCOIN_CHAIN_ID, EVM_CHAIN_ID, SOLANA_CHAIN_ID } from '../wallet/send';
 import { SOLANA_DEVNET_NETWORK } from '../config/defaults';
@@ -75,7 +78,7 @@ export function ReceiveScreen({ route, navigation }: Props) {
   const evmOwnAddress = route.params.chainId === EVM_CHAIN_ID && !noKey ? (account?.address ?? null) : null;
   const [copied, setCopied] = useState(false);
   const [smartCopied, setSmartCopied] = useState(false);
-  const { evmChain, solanaDevnet } = usePrefs();
+  const { evmChain, solanaDevnet, bitcoinSignet, testNetwork } = usePrefs();
   // The ENS primary name of the EVM address (phase 23 item 6; mainnet and
   // Ethereum Sepolia only), re-read whenever this screen gains focus.
   const evmNameLine = usePrimaryNameLine(route.params.chainId === EVM_CHAIN_ID ? (account?.address ?? null) : null, evmChain.caip2);
@@ -138,6 +141,10 @@ export function ReceiveScreen({ route, navigation }: Props) {
   const solanaDevnetSlot = route.params.chainId === SOLANA_CHAIN_ID && solanaDevnet;
   const networkName = account ? (isEvmSlot ? evmChain.label : solanaDevnetSlot ? SOLANA_DEVNET_NETWORK.label : account.name) : '';
   const coinSymbol = account ? (isEvmSlot ? evmChain.displaySymbol : solanaDevnetSlot ? SOLANA_DEVNET_NETWORK.symbol : account.symbol) : '';
+  // Main network or test network for a Bitcoin, Dogecoin or Solana address,
+  // read from the network that serves the slot (config/network-scope.ts);
+  // null on the EVM slot, whose name already says which network it is.
+  const fundsScope = slotFundsScope(route.params.chainId, { testNetwork, solanaDevnet, bitcoinSignet });
 
   useEffect(() => {
     navigation.setOptions({
@@ -193,7 +200,15 @@ export function ReceiveScreen({ route, navigation }: Props) {
       >
         <Text style={styles.badgeText}>{badgeSymbol(account.symbol)}</Text>
       </View>
-      <Text style={[styles.chainName, { color: theme.text }]}>{networkName}</Text>
+      {fundsScope ? (
+        // The network's name and its mark are one element for a screen reader.
+        <View style={styles.networkHead} accessible accessibilityLabel={`${networkName}, ${fundsMarkText(fundsScope, { spoken: true })}`}>
+          <Text style={[styles.chainName, { color: theme.text }]}>{networkName}</Text>
+          <FundsMark scope={fundsScope} />
+        </View>
+      ) : (
+        <Text style={[styles.chainName, { color: theme.text }]}>{networkName}</Text>
+      )}
       {activeAccount ? (
         <Text style={[styles.accountName, { color: theme.textMuted }]}>
           {activeAccount.name}
@@ -399,6 +414,9 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontWeight: '700',
     fontSize: 14,
+  },
+  networkHead: {
+    alignItems: 'center',
   },
   chainName: {
     fontSize: 22,

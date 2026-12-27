@@ -4142,4 +4142,14 @@ export const en = {
   'settings.wipe.notWiped.title': 'Not wiped',
   'settings.wipe.notWiped.body': '{reason} Nothing was removed: the wallet and its records are still on this device.',
   // ---- END the device check before the wipe ----
+  // ---- BEGIN the test-network banner names its scope, and the mark on each Bitcoin, Dogecoin and Solana card (App.tsx, i18n/banner.ts, ui/FundsMark.tsx)
+  'banner.scope.evm': 'TESTNET — {network} is a test network: amounts on it are test {symbol}, not real funds.',
+  'banner.scope.othersMain': 'Bitcoin, Dogecoin and Solana are on their main networks: real funds.',
+  'banner.scope.bitcoinTest': 'Bitcoin is on its test network (signet). Dogecoin and Solana are on their main networks: real funds.',
+  'banner.scope.solanaTest': 'Solana is on its test network (devnet). Bitcoin and Dogecoin are on their main networks: real funds.',
+  'banner.scope.bitcoinSolanaTest': 'Bitcoin and Solana are on their test networks (signet and devnet). Dogecoin is on its main network: real funds.',
+  'banner.scope.othersMixed': 'Each Bitcoin, Dogecoin and Solana card says whether its network is a main network with real funds.',
+  'network.mark.main': 'Main network · real funds',
+  'network.mark.main.spoken': 'Main network, real funds',
+  // ---- END the test-network banner names its scope ----
 } as const;

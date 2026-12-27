@@ -69,7 +69,8 @@ import { SolanaTokenSendScreen } from './src/screens/SolanaTokenSendScreen';
 import { appScreenProtection } from './src/wallet/screen-protection';
 import { applyNavigationBarStyle, loadNavigationBarNative } from './src/wallet/navigation-bar';
 import { appLanguage } from './src/i18n/app-language';
-import { testnetBannerText } from './src/i18n/banner';
+import { scopedTestnetBannerText } from './src/i18n/banner';
+import { nonEvmScopes } from './src/config/network-scope';
 import { tx } from './src/i18n/index';
 import { useI18n } from './src/i18n/useI18n';
 import { InboxScreen } from './src/screens/InboxScreen';
@@ -139,24 +140,26 @@ function NavigationBarStyle() {
 
 /**
  * Persistent orange TESTNET banner (phase 4, item 6), shown whenever the
- * Settings test mode is on (Ethereum Sepolia or Base Sepolia). Anchored at the bottom of the window
+ * Settings test mode is on (an EVM test network). It names its scope: the
+ * EVM network is a test network, and Bitcoin, Dogecoin and Solana are each
+ * said to be on their main networks (real funds) or on a test network, from
+ * the networks that serve their cards (config/network-scope.ts), because
+ * those three are chosen apart from the EVM network. Anchored at the bottom of the window
  * (respecting the home-indicator inset) so it never fights the native
  * stack headers for the status-bar area, and rendered outside the
  * navigator so it stays visible on every screen.
  */
 function TestnetBanner() {
   const insets = useSafeAreaInsets();
-  // The active test profile carries its own banner sentence (Ethereum
-  // Sepolia or Base Sepolia); the Sepolia wording is kept verbatim.
-  const { evmChain } = usePrefs();
+  const { evmChain, testNetwork, solanaDevnet, bitcoinSignet } = usePrefs();
   // Colours come from the theme tokens like every other TESTNET badge
   // (theme-palette.ts): the light palette's darker orange with white text,
   // and the dark palette's orange with dark text, both above 4.5:1.
   const theme = useTheme();
-  // In the active language (phase 22 item 6; src/i18n/banner.ts reads the
-  // network name back out of the profile's English sentence).
+  // In the active language (src/i18n/banner.ts scopedTestnetBannerText).
   useI18n();
-  const text = testnetBannerText(evmChain.bannerText ?? 'TESTNET — Sepolia test mode is on. Amounts are test ETH, not real funds.');
+  const text = scopedTestnetBannerText(evmChain, nonEvmScopes({ testNetwork, solanaDevnet, bitcoinSignet }));
+  if (text === null) return null;
   return (
     <View style={[styles.testnetBanner, { backgroundColor: theme.testnetFill, paddingBottom: Math.max(insets.bottom, 8) }]}>
       <Text style={[styles.testnetBannerText, { color: theme.onTestnetFill }]}>{text}</Text>

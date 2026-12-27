@@ -40,6 +40,9 @@ import {
   type UsableEndpoint,
 } from '../config/networks';
 import { useTheme, type Theme } from '../theme';
+import { FundsMark } from '../ui/FundsMark';
+import { fundsMarkText } from '../i18n/banner';
+import { nonEvmScopeOf } from '../config/network-scope';
 import { maskedSpokenProps } from '../a11y';
 import { useWallet } from '../wallet/WalletContext';
 import { usePrefs } from '../wallet/PrefsContext';
@@ -924,6 +927,11 @@ export function SendScreen({ route, navigation }: Props) {
   // it is served by Solana devnet ("Use Solana devnet"; pass p24-solana
   // finding 1: the SOL send's line read "Solana devnet · Mainnet").
   const testnet = (isEvmKind && evmChain.testnet) || network?.chainId === SOLANA_DEVNET_CAIP2 || network?.chainId === BITCOIN_SIGNET_CAIP2;
+  // Main network or test network for a Bitcoin, Dogecoin or Solana send,
+  // read from the network of the endpoint this send is made on
+  // (config/network-scope.ts): the app-wide TESTNET banner follows the
+  // Ethereum choice only. Null on the EVM slot and before the endpoint is known.
+  const fundsScope = network && !isEvmKind ? nonEvmScopeOf(network.chainId) : null;
   // Token mode: amounts are in the token's on-chain decimals and carry the
   // token's symbol; the fee stays in the native coin (see nativeDecimals).
   const decimals = token ? token.decimals : network?.decimals ?? 8;
@@ -2664,6 +2672,9 @@ export function SendScreen({ route, navigation }: Props) {
   }
 
   // ----------------------------------------------------------------- form
+  // The form's network line, drawn and (with the mark) spoken from one text.
+  const formNetworkLine = network ? `${network.label} · ${testnet ? tx('TESTNET') : tx('Mainnet')}` : tx('Unknown network');
+  const formFromLine = t('send.from', { account: activeAccount ? `${activeAccount.name} ` : '', address: account.address.slice(0, 10) });
   return (
     <ScrollView key="send-form"
       style={screenStyle(theme)}
@@ -2672,10 +2683,21 @@ export function SendScreen({ route, navigation }: Props) {
     >
       <SolanaDevnetBanner chainId={route.params.chainId} />
       <BitcoinSignetBanner chainId={route.params.chainId} />
-      <Text style={[styles.networkLine, { color: testnet ? theme.testnetFill : theme.textMuted }]}>
-        {network ? `${network.label} · ${testnet ? tx('TESTNET') : tx('Mainnet')}` : tx('Unknown network')}{' '}
-        {t('send.from', { account: activeAccount ? `${activeAccount.name} ` : '', address: account.address.slice(0, 10) })}
-      </Text>
+      {/* The network line and, on a Bitcoin, Dogecoin or Solana send, the
+          mark that says whether it moves real funds: one element for a
+          screen reader while the mark is shown. */}
+      <View
+        accessible={fundsScope !== null}
+        {...(fundsScope !== null
+          ? { accessibilityLabel: `${formNetworkLine} ${formFromLine}, ${fundsMarkText(fundsScope, { spoken: true })}` }
+          : {})}
+      >
+        <Text style={[styles.networkLine, { color: testnet ? theme.testnetFill : theme.textMuted }]}>
+          {formNetworkLine}{' '}
+          {formFromLine}
+        </Text>
+        {fundsScope ? <FundsMark scope={fundsScope} /> : null}
+      </View>
 
       <OfflineNotice />
       {/* Pass p27-emu2 finding 9: the app-wide TESTNET banner (App.tsx) is

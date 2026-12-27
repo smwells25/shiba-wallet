@@ -4135,4 +4135,14 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   'settings.wipe.notWiped.title': 'No se borró',
   'settings.wipe.notWiped.body': '{reason} No se eliminó nada: la billetera y sus registros siguen en este dispositivo.',
   // ---- END the device check before the wipe ----
+  // ---- BEGIN the test-network banner names its scope, and the mark on each Bitcoin, Dogecoin and Solana card (App.tsx, i18n/banner.ts, ui/FundsMark.tsx). Spanish drafts, pending a native reviewer.
+  'banner.scope.evm': 'RED DE PRUEBA: {network} es una red de prueba; sus importes son {symbol} de prueba, no fondos reales.',
+  'banner.scope.othersMain': 'Bitcoin, Dogecoin y Solana están en sus redes principales: fondos reales.',
+  'banner.scope.bitcoinTest': 'Bitcoin está en su red de prueba (signet). Dogecoin y Solana están en sus redes principales: fondos reales.',
+  'banner.scope.solanaTest': 'Solana está en su red de prueba (devnet). Bitcoin y Dogecoin están en sus redes principales: fondos reales.',
+  'banner.scope.bitcoinSolanaTest': 'Bitcoin y Solana están en sus redes de prueba (signet y devnet). Dogecoin está en su red principal: fondos reales.',
+  'banner.scope.othersMixed': 'Cada tarjeta de Bitcoin, Dogecoin y Solana indica si su red es una red principal con fondos reales.',
+  'network.mark.main': 'Red principal · fondos reales',
+  'network.mark.main.spoken': 'Red principal, fondos reales',
+  // ---- END the test-network banner names its scope ----
 };

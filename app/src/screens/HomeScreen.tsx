@@ -22,6 +22,9 @@ import { CHAINS } from '../wallet/chains';
 import { IMPORTED_KEY_NO_CHAIN, MULTISIG_NO_CHAIN, WATCH_ONLY_NO_CHAIN } from '../wallet/account-ids';
 import { useTheme } from '../theme';
 import { textOnFill } from '../theme-palette';
+import { FundsMark } from '../ui/FundsMark';
+import { fundsMarkText } from '../i18n/banner';
+import { slotFundsScope } from '../config/network-scope';
 import { sendLinkHint, solanaTokenSendLinkHint, solanaTokenSendLinkText, spokenLinkText, spokenMaskedText, tokenRowSpokenLabel } from '../a11y';
 import { EVM_CHAIN_ID, SOLANA_CHAIN_ID, addSendAcceptedListener, dogecoinNoEndpointLine, dogecoinSendLinkShown } from '../wallet/send';
 import { addAaSentListener } from '../wallet/aa';
@@ -38,7 +41,7 @@ import { COLD_SIGN_HOME_LINK, COLD_SIGN_LINK_HINT } from '../wallet/cold-signing
 import { httpTransport } from '@shiba-wallet/chains-evm';
 import { MULTISIG_DEPOSIT_ROW_LABEL, readMultisigFunds } from '../wallet/multisig';
 import { getEndpoint } from '../config/networks';
-import { BITCOIN_SIGNET_NETWORK, SOLANA_DEVNET_CAIP2, SOLANA_DEVNET_NETWORK } from '../config/defaults';
+import { BITCOIN_MAINNET_SLOT, BITCOIN_SIGNET_NETWORK, SOLANA_DEVNET_CAIP2, SOLANA_DEVNET_NETWORK } from '../config/defaults';
 import { OfflineNotice } from '../wallet/connectivity';
 import { usePrefs } from '../wallet/PrefsContext';
 import { maskAmount } from '../config/prefs';
@@ -337,6 +340,10 @@ function UnavailableChains({ accounts, sentence: englishSentence }: { accounts: 
 function BitcoinSignetPendingCard({ onDerive }: { onDerive: () => Promise<number> }) {
   const theme = useTheme();
   useI18n();
+  // The card stands in the Bitcoin slot, so its mark is that slot's network
+  // under the preferences' own choices, as on every other non-EVM card.
+  const { testNetwork, solanaDevnet, bitcoinSignet } = usePrefs();
+  const fundsScope = slotFundsScope(BITCOIN_MAINNET_SLOT, { testNetwork, solanaDevnet, bitcoinSignet });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const accent = CHAINS.find((c) => c.symbol === 'BTC')?.accent ?? '#f7931a';
@@ -349,6 +356,7 @@ function BitcoinSignetPendingCard({ onDerive }: { onDerive: () => Promise<number
         <View style={styles.cardBody}>
           <Text style={[styles.chainName, { color: theme.text }]}>{BITCOIN_SIGNET_NETWORK.label}</Text>
           <Text style={[styles.address, { color: theme.testnetFill }]}>{bitcoinSignetText.pending()}</Text>
+          {fundsScope ? <FundsMark scope={fundsScope} /> : null}
         </View>
       </View>
       {error ? <Text style={[styles.address, { color: theme.danger }]}>{error}</Text> : null}
@@ -516,7 +524,7 @@ export function HomeScreen({ navigation }: Props) {
   const multisig = activeAccount?.multisig === true;
   // No key of this wallet signs alone for the active account.
   const noKey = watchOnly || multisig;
-  const { hideAmounts, setHideAmounts, evmChain, sepolia, showFiat, solanaDevnet, bitcoinSignet } = usePrefs();
+  const { hideAmounts, setHideAmounts, evmChain, sepolia, showFiat, solanaDevnet, bitcoinSignet, testNetwork } = usePrefs();
   // The active EVM chain is passed so a mode flip (mainnet <-> Sepolia)
   // re-fetches the EVM row (useBalances handles it).
   // The Solana slot's network (phase 24 item 1) is part of the reload key
@@ -719,6 +727,10 @@ export function HomeScreen({ navigation }: Props) {
     // on its own line which network it shows, as the Solana card does.
     const btcSignetLine = bitcoinSignetNetworkFor(item.chainId, bitcoinSignet) ? bitcoinSignetText.cardLine() : null;
     const networkLine = solanaDevnetLine ?? btcSignetLine;
+    // Main network or test network, read from the network that serves this
+    // card's slot (config/network-scope.ts): the TESTNET banner follows the
+    // Ethereum choice only. Null on the EVM card, whose title names its network.
+    const fundsScope = slotFundsScope(item.chainId, { testNetwork, solanaDevnet, bitcoinSignet });
     // Account tools that appear only after asynchronous eligibility checks
     // (session keys, guardians, passkey). They get their own row with its
     // height reserved from the start, so nothing above or below moves when
@@ -800,7 +812,7 @@ export function HomeScreen({ navigation }: Props) {
               ownership or smart-account box). */}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${title}, ${watchOnly ? t('home.card.watchedAddress', { address: item.address }) : shortAddress(item.address)}${isEvm && evmNameLine ? `, ${evmNameLine}` : ''}${networkLine ? `, ${networkLine}` : ''}`}
+            accessibilityLabel={`${title}, ${watchOnly ? t('home.card.watchedAddress', { address: item.address }) : shortAddress(item.address)}${isEvm && evmNameLine ? `, ${evmNameLine}` : ''}${networkLine ? `, ${networkLine}` : ''}${fundsScope ? `, ${fundsMarkText(fundsScope, { spoken: true })}` : ''}`}
             accessibilityHint={
               watchOnly ? tx('Opens the watched address and its QR code') : t('home.card.receive.hint', { title })
             }
@@ -821,6 +833,7 @@ export function HomeScreen({ navigation }: Props) {
               {networkLine ? (
                 <Text style={[styles.address, { color: theme.testnetFill }]}>{networkLine}</Text>
               ) : null}
+              {fundsScope ? <FundsMark scope={fundsScope} /> : null}
             </View>
           </Pressable>
           <BalanceCell

@@ -1392,6 +1392,30 @@
     "en": "TESTNET — Bitcoin signet is on. Amounts are test BTC, not real funds."
   },
   {
+    "id": "banner.scope.bitcoinSolanaTest",
+    "en": "Bitcoin and Solana are on their test networks (signet and devnet). Dogecoin is on its main network: real funds."
+  },
+  {
+    "id": "banner.scope.bitcoinTest",
+    "en": "Bitcoin is on its test network (signet). Dogecoin and Solana are on their main networks: real funds."
+  },
+  {
+    "id": "banner.scope.evm",
+    "en": "TESTNET — {network} is a test network: amounts on it are test {symbol}, not real funds."
+  },
+  {
+    "id": "banner.scope.othersMain",
+    "en": "Bitcoin, Dogecoin and Solana are on their main networks: real funds."
+  },
+  {
+    "id": "banner.scope.othersMixed",
+    "en": "Each Bitcoin, Dogecoin and Solana card says whether its network is a main network with real funds."
+  },
+  {
+    "id": "banner.scope.solanaTest",
+    "en": "Solana is on its test network (devnet). Bitcoin and Dogecoin are on their main networks: real funds."
+  },
+  {
     "id": "banner.solanaDevnet",
     "en": "TESTNET — Solana devnet is on. Amounts are test SOL and devnet tokens, not real funds."
   },
@@ -7398,6 +7422,14 @@
   {
     "id": "network.failure.noAnswerSentence",
     "en": "The request got no answer from the network endpoint. This usually means the phone has no internet connection right now, or the endpoint is down."
+  },
+  {
+    "id": "network.mark.main",
+    "en": "Main network · real funds"
+  },
+  {
+    "id": "network.mark.main.spoken",
+    "en": "Main network, real funds"
   },
   {
     "id": "nft.ens.collection",
