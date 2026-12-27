@@ -1350,6 +1350,37 @@ realCheck('reach { exported } (app): from recovery.ts\'s re-export, formatDurati
   }
   check(`findExported (app): for each of the ${names.length} functions src/wallet/aa.ts exports itself, findExported gives the function findFunction gives`,
     differ.length === 0, JSON.stringify(differ));
+  // Every function aa.ts re-exports by name from a file of its own folder (`export { a, b } from './x.ts'`):
+  // findExported must give the function findFunction finds in that file.
+  const reexported = [];
+  const differRe = [];
+  for (const st of app.parse(AA_REL).statements) {
+    if (!ts.isExportDeclaration(st) || st.isTypeOnly || !st.exportClause || !ts.isNamedExports(st.exportClause)) continue;
+    const spec = st.moduleSpecifier && ts.isStringLiteralLike(st.moduleSpecifier) ? st.moduleSpecifier.text : null;
+    if (spec === null || !spec.startsWith('./')) continue;
+    const home = `src/wallet/${spec.slice(2)}`;
+    for (const el of st.exportClause.elements) {
+      if (el.isTypeOnly || el.propertyName) continue;
+      const n = el.name.text;
+      let defined = null;
+      try {
+        defined = app.findFunction(home, n);
+      } catch {
+        continue; // not a function (a constant, a class): findExported is not asked for it
+      }
+      reexported.push(n);
+      let same = false;
+      try {
+        same = app.findExported(AA_REL, n).node === defined.node;
+      } catch (e) {
+        differRe.push(`${n}: ${e && e.message}`);
+        continue;
+      }
+      if (!same) differRe.push(n);
+    }
+  }
+  check(`findExported (app): for each of the ${reexported.length} functions src/wallet/aa.ts re-exports from the files split out of it, findExported gives the function findFunction gives in that file`,
+    reexported.length > 0 && differRe.length === 0, JSON.stringify(differRe));
 }
 
 // The string tables: catalogText must answer as the app's own lookup does.

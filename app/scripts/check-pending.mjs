@@ -1740,10 +1740,12 @@ console.log('check-pending: the minimum-fee rehearsal (Settings → Developer, p
   const aaPartSpecs = valueReexportSpecifiers(aaSrc);
   const aaTexts = [aaSrc, ...aaPartSpecs.map((spec) => readFileSync(join(HERE_M, '../src/wallet', spec), 'utf8'))];
   const neverReadsRehearsal = (texts) => texts.every((text) => !/MinimumFee|minimumFee/.test(text));
-  check('aa.ts (every smart-account quote) never reads the rehearsal (aa.ts and aa-submit.ts, which it re-exports)',
+  check('aa.ts (every smart-account quote) never reads the rehearsal (aa.ts and the files it re-exports, aa-submit.ts among them)',
     aaPartSpecs.includes('./aa-submit.ts') && neverReadsRehearsal(aaTexts));
-  check('…mutant caught: a read of the rehearsal in aa-submit.ts is refused',
-    !neverReadsRehearsal([aaSrc, ...aaTexts.slice(1).map((text) => `${text}\nconst rehearsal = minimumFeeRehearsalOffered(chain);\n`)]));
+  const aaFileNames = ['aa.ts', ...aaPartSpecs.map((spec) => spec.slice(2))];
+  const rehearsalMissed = aaFileNames.filter((_name, i) => neverReadsRehearsal(aaTexts.map((text, j) => (j === i ? `${text}\nconst rehearsal = minimumFeeRehearsalOffered(chain);\n` : text))));
+  check(`…mutant caught: a read of the rehearsal in any of ${aaFileNames.join(', ')} is refused`,
+    aaFileNames.length > 1 && rehearsalMissed.length === 0, rehearsalMissed.length > 0 ? `not caught in ${rehearsalMissed.join(', ')}` : '');
 
   unsub();
   evm.setCustomEvmProfiles([]);
@@ -2855,13 +2857,24 @@ console.log('check-pending: phase 26 item 4 — a removed account\'s records are
   const dir = join(HERE_P, `.mutants-pending-settle-${process.pid}`);
   mk(dir, { recursive: true });
   try {
+    // The anchor may lie in aa.ts or in a module it re-exports values from (where writeModuleCopies looks for it).
     const aaSrc = readFileSync(join(HERE_P, '../src/wallet/aa.ts'), 'utf8');
+    const aaFamilyTexts = [aaSrc, ...valueReexportSpecifiers(aaSrc).map((spec) => readFileSync(join(HERE_P, '../src/wallet', spec), 'utf8'))];
     const SETTLE = '  await settleAaOperationIncluded(eip155Caip2(bundle.chainId), userOpHash);\n';
     // The copy of aa.ts comes with a fresh copy of each file it re-exports values from (aa-submit.ts, where the
-    // recorders live), so that it has state and imports of its own.
-    const m1 = await import(writeModuleCopies({ root: join(HERE_P, '..'), dir, prefix: 'no-settle', rel: 'src/wallet/aa.ts', pairs: [[SETTLE, '']] }).url);
-    const r1 = await runWith(m1, pending.pendingUserOpBroadcastRecorder, seeded(), async () => RECEIPT);
-    check('MUTANT caught: waitForAaReceipt without the settle leaves the read operation listed', aaSrc.includes(SETTLE) && r1.left === `${CHAIN}/e1,${ARB}/e1,${ARB}/e2`, r1.left);
+    // recorders live, and the other modules split out of aa.ts), so that it has state and imports of its own.
+    // A mutant that cannot be built (its anchor gone) is a FAIL line, not an error that stops the suite.
+    let m1 = null;
+    let m1Error = null;
+    try {
+      m1 = await import(writeModuleCopies({ root: join(HERE_P, '..'), dir, prefix: 'no-settle', rel: 'src/wallet/aa.ts', pairs: [[SETTLE, '']] }).url);
+    } catch (e) {
+      m1Error = e;
+    }
+    const r1 = m1 === null ? null : await runWith(m1, pending.pendingUserOpBroadcastRecorder, seeded(), async () => RECEIPT);
+    check('MUTANT caught: waitForAaReceipt without the settle leaves the read operation listed',
+      r1 !== null && aaFamilyTexts.some((text) => text.includes(SETTLE)) && r1.left === `${CHAIN}/e1,${ARB}/e1,${ARB}/e2`,
+      m1Error ? `the mutant could not be built: ${m1Error.message}` : r1.left);
     const pSrc = readFileSync(join(HERE_P, '../src/wallet/pending-transactions.ts'), 'utf8');
     const SETTLE_REC = '    settle: (key) => forgetUserOperation(key, store),\n';
     wr(join(dir, 'pending-no-settle.ts'), toUrls(pSrc.replace(SETTLE_REC, '')));

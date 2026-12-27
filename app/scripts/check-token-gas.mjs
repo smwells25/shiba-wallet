@@ -121,7 +121,7 @@ import {
   fromRpcOp,
   memoryStore,
 } from './fakes-kernel.mjs';
-import { check, failed, passed, writeModuleCopies } from './harness.mjs';
+import { check, failed, passed, valueReexportSpecifiers, writeModuleCopies } from './harness.mjs';
 import ts from 'typescript';
 import { appSource } from './source-query.mjs';
 import { callSites, declarationsIn, elementsIn, mutantCaught, mutantTree, partsText, readScreen, removed, screenParts } from './screen-parts.mjs';
@@ -177,13 +177,37 @@ async function importMutantTg(relPath, source) {
 }
 /**
  * Imports a mutated copy of aa.ts with a fresh copy of each file it
- * re-exports values from (aa-submit.ts), so that the copy has state and
- * imports of its own; each anchor may lie in either file (harness.mjs
- * writeModuleCopies refuses one found in neither).
+ * re-exports values from (aa-submit.ts and the other modules split out of
+ * aa.ts), so that the copy has state and imports of its own; each anchor may
+ * lie in any of those files (harness.mjs writeModuleCopies refuses one found
+ * in none).
  */
 async function importAaMutantTg(pairs) {
   tgMutantCount += 1;
   return import(writeModuleCopies({ root: TG_APP_ROOT, dir: TG_MUTANT_DIR, prefix: `m${tgMutantCount}`, rel: 'src/wallet/aa.ts', pairs }).url);
+}
+/**
+ * The text of aa.ts and of each module it re-exports values from, one string
+ * per file: the files in which importAaMutantTg looks for an anchor.
+ */
+function aaFamilyTexts() {
+  const aaPath = join(TG_APP_ROOT, 'src/wallet/aa.ts');
+  const aaText = readFileSync(aaPath, 'utf8');
+  return [aaText, ...valueReexportSpecifiers(aaText).map((spec) => readFileSync(resolve(dirname(aaPath), spec), 'utf8'))];
+}
+/** True when `anchor` occurs in aa.ts or in one of the modules it re-exports values from. */
+const inAaFamily = (anchor) => aaFamilyTexts().some((text) => text.includes(anchor));
+/**
+ * Runs the mutation checks in `body`. An error inside it (a mutant that
+ * cannot be built because its anchor is gone, say) becomes one FAIL line
+ * named by `label`, so that the suite still reaches its summary.
+ */
+async function aaMutantChecks(label, body) {
+  try {
+    await body();
+  } catch (e) {
+    check(`${label}: the mutant could be built and run`, false, e && e.message);
+  }
 }
 
 async function rejection(fn) {
@@ -1674,13 +1698,14 @@ console.log('check-token-gas: the ERC-7677 source (Pimlico’s ERC-20 paymaster 
     check('the same calls on a non-ERC-7677 quote are not trimmed', aaUserCalls(circleLike).length === 2);
     const aloneApproval = { ...native7677, calls: [native7677.calls[0]] };
     check('an approval with no call after it is not skipped (nothing to describe otherwise)', aaUserCalls(aloneApproval).length === 1);
-    const aaSrc = readFileSync(new URL('../src/wallet/aa.ts', import.meta.url), 'utf8');
     const skipAnchor = '  return isInserted ? quote.calls.slice(1) : quote.calls;';
-    check('mutation anchor present (risk-card skip)', aaSrc.includes(skipAnchor) && aaSrc.includes('  const first = aaUserCalls(quote)[0]!;'));
-    const noSkip = await importAaMutantTg([[skipAnchor, '  return quote.calls;']]);
-    check('M-r1 caught: without the skip the card describes the paymaster approval', !eq(noSkip.aaRiskWarningTarget(native7677), aaRiskWarningTarget(nativeEth)));
-    const skipAny = await importAaMutantTg([[skipAnchor, '  return quote.calls.slice(1);']]);
-    check('M-r2 caught: skipping any first call would hide a non-matching approve', skipAny.aaUserCalls(differentFirst).length === 1 && aaUserCalls(differentFirst).length === 2);
+    check('mutation anchor present (risk-card skip)', inAaFamily(skipAnchor) && inAaFamily('  const first = aaUserCalls(quote)[0]!;'));
+    await aaMutantChecks('M-r1 and M-r2 (the risk-card skip)', async () => {
+      const noSkip = await importAaMutantTg([[skipAnchor, '  return quote.calls;']]);
+      check('M-r1 caught: without the skip the card describes the paymaster approval', !eq(noSkip.aaRiskWarningTarget(native7677), aaRiskWarningTarget(nativeEth)));
+      const skipAny = await importAaMutantTg([[skipAnchor, '  return quote.calls.slice(1);']]);
+      check('M-r2 caught: skipping any first call would hide a non-matching approve', skipAny.aaUserCalls(differentFirst).length === 1 && aaUserCalls(differentFirst).length === 2);
+    });
   }
 
   // Send: after the gate, the final terms are checked against the displayed maximum.
@@ -2045,19 +2070,22 @@ console.log('check-token-gas: the ERC-7677 source (Pimlico’s ERC-20 paymaster 
     const mu = await mutantRun('use', { tgMod: noUse });
     check('M-p33-13b-1 caught: a quote over the advertised floor alone is priced at tens of wei again after the refusal (the fault of pass p33-1a)',
       mu.m2.maxFeePerGas === mu.m1.maxFeePerGas && mu.m2.maxFeePerGas < 100n, `${mu.m2.maxFeePerGas}`);
-    const aaSrcB = readFileSync(new URL('../src/wallet/aa.ts', import.meta.url), 'utf8');
     const learnAnchor = '      learnStatedFeeMinimum(bundle, quote, error);\n';
-    check('mutation anchor present (sendAa learns from the refusal)', aaSrcB.includes(learnAnchor));
-    const noLearn = await importAaMutantTg([[learnAnchor, '']]);
-    const ml = await mutantRun('learn', { aaMod: noLearn });
-    check('M-p33-13b-2 caught: without the learning in sendAa the second quote is priced at tens of wei again',
-      ml.m2.maxFeePerGas === ml.m1.maxFeePerGas && ml.m2.maxFeePerGas < 100n, `${ml.m2.maxFeePerGas}`);
+    check('mutation anchor present (sendAa learns from the refusal)', inAaFamily(learnAnchor));
+    await aaMutantChecks('M-p33-13b-2 (sendAa learns from the refusal)', async () => {
+      const noLearn = await importAaMutantTg([[learnAnchor, '']]);
+      const ml = await mutantRun('learn', { aaMod: noLearn });
+      check('M-p33-13b-2 caught: without the learning in sendAa the second quote is priced at tens of wei again',
+        ml.m2.maxFeePerGas === ml.m1.maxFeePerGas && ml.m2.maxFeePerGas < 100n, `${ml.m2.maxFeePerGas}`);
+    });
     const routeAnchor = "  if (quote.tokenGas?.source !== 'erc7677') return;\n  const scope = statedFeeMinimumScope(bundle, quote.tokenGas.paymaster);";
-    check('mutation anchor present (only the ERC-7677 route learns)', aaSrcB.includes(routeAnchor));
-    const anyRoute = await importAaMutantTg([[routeAnchor, '  const scope = statedFeeMinimumScope(bundle, null);']]);
-    const mr = await mutantRun('route', { aaMod: anyRoute });
-    check('M-p33-13b-3 caught: learning under the self-paid scope does not reach the USDC-fee quote (and would raise self-paid ones)',
-      mr.m2.maxFeePerGas === mr.m1.maxFeePerGas && sfm.statedFeeMinimumFor({ chainId: SEP_CHAIN, bundlerKey: sfm.bundlerKeyFor(`${url}/mutant-route`), paymaster: null })?.maxFeePerGas === STATED);
+    check('mutation anchor present (only the ERC-7677 route learns)', inAaFamily(routeAnchor));
+    await aaMutantChecks('M-p33-13b-3 (only the ERC-7677 route learns)', async () => {
+      const anyRoute = await importAaMutantTg([[routeAnchor, '  const scope = statedFeeMinimumScope(bundle, null);']]);
+      const mr = await mutantRun('route', { aaMod: anyRoute });
+      check('M-p33-13b-3 caught: learning under the self-paid scope does not reach the USDC-fee quote (and would raise self-paid ones)',
+        mr.m2.maxFeePerGas === mr.m1.maxFeePerGas && sfm.statedFeeMinimumFor({ chainId: SEP_CHAIN, bundlerKey: sfm.bundlerKeyFor(`${url}/mutant-route`), paymaster: null })?.maxFeePerGas === STATED);
+    });
     sfm.forgetStatedFeeMinimums();
     const sfmSrcB = readFileSync(new URL('../src/wallet/stated-fee-minimum.ts', import.meta.url), 'utf8');
     const leafMutant = async (from, to) => {
@@ -2427,7 +2455,12 @@ console.log('check-token-gas: the ERC-7677 source (Pimlico’s ERC-20 paymaster 
       const NAMES = /\b(erc7677QuoteBundler|erc7677QuoteEstimateBundler|erc7677QuoteFeeFloor|erc7677EstimateTransport|zeroDevPimlicoRouteUrl)\b|zerodev-provider-route/;
       const users = files.filter((f) => NAMES.test(readFileSync(f, 'utf8'))).map((f) => f.slice(srcRoot.length + 1)).sort();
       const tgText = readFileSync(join(srcRoot, 'wallet/token-gas.ts'), 'utf8');
-      const aaText = readFileSync(join(srcRoot, 'wallet/aa.ts'), 'utf8');
+      // aa.ts and the modules it re-exports values from are one family of
+      // modules split out of one file; their texts are read together.
+      const aaText = aaFamilyTexts().join('\n');
+      const aaFamily = new Set(['wallet/aa.ts', ...valueReexportSpecifiers(readFileSync(join(srcRoot, 'wallet/aa.ts'), 'utf8')).map((spec) => `wallet/${spec.slice(2)}`)]);
+      const familyUsers = users.filter((f) => aaFamily.has(f));
+      const otherUsers = users.filter((f) => !aaFamily.has(f));
       const body = (text, start) => {
         const from = text.indexOf(start);
         if (from < 0) return '';
@@ -2442,9 +2475,9 @@ console.log('check-token-gas: the ERC-7677 source (Pimlico’s ERC-20 paymaster 
       const facts = body(tgText, 'async function erc7677Facts(');
       const price = body(tgText, 'async function erc7677Price(');
       const client = body(aaText, 'export function erc7677TokenGasClient(');
-      check('p33-13c: the provider route is read only by aa.ts and token-gas.ts (and derived in zerodev-provider-route.ts): no screen, sessions, passkeys, recovery, cold-aa or multisig code names it',
-        users.join() === ['wallet/aa.ts', 'wallet/token-gas.ts', 'wallet/zerodev-provider-route.ts'].join(), users.join());
-      check('p33-13c: in token-gas.ts the floor and the estimate of the route are asked only in erc7677Facts and erc7677Price; in aa.ts the routed client bundler only in erc7677TokenGasClient',
+      check('p33-13c: the provider route is read only by aa.ts (with the modules it re-exports) and token-gas.ts (and derived in zerodev-provider-route.ts): no screen, sessions, passkeys, recovery, cold-aa or multisig code names it',
+        familyUsers.length > 0 && otherUsers.join() === ['wallet/token-gas.ts', 'wallet/zerodev-provider-route.ts'].join(), users.join());
+      check('p33-13c: in token-gas.ts the floor and the estimate of the route are asked only in erc7677Facts and erc7677Price; in aa.ts (with the modules it re-exports) the routed client bundler only in erc7677TokenGasClient',
         facts.includes('await erc7677QuoteFeeFloor(bundle)') && price.includes('new BundlerClient(erc7677QuoteEstimateBundler(bundle), ENTRYPOINT_V07)') &&
           outside(tgText, 'erc7677QuoteFeeFloor', [facts]) === 0 && outside(tgText, 'erc7677QuoteEstimateBundler', [price]) === 0 &&
           client.includes('bundler: erc7677EstimateTransport(bundle),') && outside(aaText, 'erc7677EstimateTransport', [client]) === 1 &&
@@ -2546,18 +2579,19 @@ console.log('check-token-gas: the ERC-7677 source (Pimlico’s ERC-20 paymaster 
     const e = await rejection(() => sendAa(bundle, owner, tampered));
     check('an approval larger than the displayed maximum: refused before anything is asked or signed',
       e !== null && /does not start by approving exactly/.test(e.message) && bundler.sent.length === 0 && !bundler.calls.some((c) => c.method === 'pm_getPaymasterData'), e?.message);
-    const aaSrc = readFileSync(new URL('../src/wallet/aa.ts', import.meta.url), 'utf8');
     const anchor = '  assertErc7677ApprovalCall(quote);\n  const transport = createErc7677TokenPaymasterTransport({';
-    const mutant = await importAaMutantTg([[anchor, '  const transport = createErc7677TokenPaymasterTransport({']]);
-    check('mutation anchor present', aaSrc.includes(anchor));
-    const mb = pimBundle();
-    const mq = await tg.prepareAaTokenGasSend(mb.bundle, OWNER_0, RECIPIENT, 0n, { acceptsErc7677: true });
-    const mbundle = mutant.createAaClient({
-      nodeUrl: NODE_URL, bundlerUrl: BUNDLER_URL, factory: KERNEL_V3_3.factory, chainId: SEP_CHAIN, accountIndex: 0, accountType: 'kernel-v3.3',
-      transportFor: (url) => (url.includes('bundler') ? mb.bundler : mb.node),
+    check('mutation anchor present', inAaFamily(anchor));
+    await aaMutantChecks('M-a (the approval check)', async () => {
+      const mutant = await importAaMutantTg([[anchor, '  const transport = createErc7677TokenPaymasterTransport({']]);
+      const mb = pimBundle();
+      const mq = await tg.prepareAaTokenGasSend(mb.bundle, OWNER_0, RECIPIENT, 0n, { acceptsErc7677: true });
+      const mbundle = mutant.createAaClient({
+        nodeUrl: NODE_URL, bundlerUrl: BUNDLER_URL, factory: KERNEL_V3_3.factory, chainId: SEP_CHAIN, accountIndex: 0, accountType: 'kernel-v3.3',
+        transportFor: (url) => (url.includes('bundler') ? mb.bundler : mb.node),
+      });
+      await mutant.sendAa(mbundle, owner, { ...mq, calls: [engine.erc7677TokenApproveCall(SEP_USDC, PIM, mq.tokenGas.maxTokenCharge * 2n), ...mq.calls.slice(1)] }).catch(() => null);
+      check('M-a caught: without the approval check a doubled approval would be sent', mb.bundler.sent.length === 1);
     });
-    await mutant.sendAa(mbundle, owner, { ...mq, calls: [engine.erc7677TokenApproveCall(SEP_USDC, PIM, mq.tokenGas.maxTokenCharge * 2n), ...mq.calls.slice(1)] }).catch(() => null);
-    check('M-a caught: without the approval check a doubled approval would be sent', mb.bundler.sent.length === 1);
   }
   {
     // Headroom mutation: the displayed maximum must include the 25 %.
@@ -2893,26 +2927,27 @@ console.log('check-token-gas: the ERC-7677 source (Pimlico’s ERC-20 paymaster 
     const me = await rejection(() => mTg.prepareAaTokenGasSend(pimBundle({ bundler: mb, estimateRetries: NO_WAIT }).bundle, OWNER_0, RECIPIENT, 0n, { acceptsErc7677: true }));
     check('M-T1 caught: without the pass-through the zero estimate is mislabelled as the paymaster’s refusal (the check above would fail)',
       !isImpossibleGasEstimateError(me) && me instanceof mTg.TokenGasPaymasterRefusalError);
-    const aaSource = readFileSync(new URL('../src/wallet/aa.ts', import.meta.url), 'utf8');
     // The fallback reads aaEstimateRetriesFor since pass p26-emu2 finding 1 (the anchor follows; the mutant is unchanged).
     const circleRetries = '    gasPaddingPct: { ...TOKEN_GAS_PADDING_PCT },\n    estimateRetries: bundle.estimateRetries ?? aaEstimateRetriesFor(bundle.chainId),\n  });';
-    if (!aaSource.includes(circleRetries)) throw new Error('mutation anchor not found (token-gas client retries)');
-    const mAa = await importAaMutantTg([[circleRetries, '    gasPaddingPct: { ...TOKEN_GAS_PADDING_PCT },\n    estimateRetries: { attempts: 1, delayMs: 0 },\n  });']]);
-    const m2Node = tgNode({ usdc: 2_000_000n, eth: 0n });
-    const m2Inner = tgBundler(m2Node);
-    let m2Asked = 0;
-    const m2Bundler = async (method, params) => {
-      if (method === 'eth_estimateUserOperationGas' && m2Asked++ === 0) {
-        await m2Inner(method, params);
-        return CIRCLE_ZERO;
-      }
-      return m2Inner(method, params);
-    };
-    const { bundle: m2Bundle } = kernelBundle({ node: m2Node, bundler: m2Bundler, estimateRetries: NO_WAIT, create: mAa.createAaClient });
-    const m2Quote = await prepareAaTokenGasSend(m2Bundle, OWNER_0, RECIPIENT, 0n);
-    const m2 = await mAa.sendAa(m2Bundle, owner, m2Quote).then((x) => x, (e) => e);
-    check('M-T2 caught: a Circle client that ignores the bundle’s retry policy refuses instead of asking again (the recovery check above would fail)',
-      isImpossibleGasEstimateError(m2) && m2Inner.sent.length === 0);
+    check('mutation anchor present (token-gas client retries)', inAaFamily(circleRetries));
+    await aaMutantChecks('M-T2 (the token-gas client retries)', async () => {
+      const mAa = await importAaMutantTg([[circleRetries, '    gasPaddingPct: { ...TOKEN_GAS_PADDING_PCT },\n    estimateRetries: { attempts: 1, delayMs: 0 },\n  });']]);
+      const m2Node = tgNode({ usdc: 2_000_000n, eth: 0n });
+      const m2Inner = tgBundler(m2Node);
+      let m2Asked = 0;
+      const m2Bundler = async (method, params) => {
+        if (method === 'eth_estimateUserOperationGas' && m2Asked++ === 0) {
+          await m2Inner(method, params);
+          return CIRCLE_ZERO;
+        }
+        return m2Inner(method, params);
+      };
+      const { bundle: m2Bundle } = kernelBundle({ node: m2Node, bundler: m2Bundler, estimateRetries: NO_WAIT, create: mAa.createAaClient });
+      const m2Quote = await prepareAaTokenGasSend(m2Bundle, OWNER_0, RECIPIENT, 0n);
+      const m2 = await mAa.sendAa(m2Bundle, owner, m2Quote).then((x) => x, (e) => e);
+      check('M-T2 caught: a Circle client that ignores the bundle’s retry policy refuses instead of asking again (the recovery check above would fail)',
+        isImpossibleGasEstimateError(m2) && m2Inner.sent.length === 0);
+    });
 
     // Phase 28 item 1: the pre-prompt estimate (aa.ts checkAaQuoteBeforeApproval, before the device prompt).
     // ERC-7677: asked through the very client sendAa uses (erc7677TokenGasClient: the paymaster's STUB data, the

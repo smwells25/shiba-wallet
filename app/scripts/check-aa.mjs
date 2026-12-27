@@ -162,10 +162,11 @@ const MUTANT_DIR = join(dirname(fileURLToPath(import.meta.url)), `.mutants-aa-${
 let mutantCount = 0;
 process.on('exit', () => rmSync(MUTANT_DIR, { recursive: true, force: true }));
 // Every mutant here is a copy of aa.ts. It comes with a fresh copy of each
-// file aa.ts re-exports values from (aa-submit.ts), so that it has state and
+// file aa.ts re-exports values from (aa-submit.ts and the other modules split
+// out of aa.ts, which import one another's copies), so that it has state and
 // imports of its own, as a copy of the whole module had; each [from, to] pair
-// replaces the first occurrence of its anchor, which may lie in either file
-// (harness.mjs writeModuleCopies refuses an anchor found in neither).
+// replaces the first occurrence of its anchor, which may lie in any of those
+// files (harness.mjs writeModuleCopies refuses an anchor found in none).
 async function importAaMutant(pairs) {
   mutantCount += 1;
   return import(writeModuleCopies({ root: APP_ROOT, dir: MUTANT_DIR, prefix: `m${mutantCount}`, rel: 'src/wallet/aa.ts', pairs }).url);
@@ -3372,16 +3373,22 @@ await (async () => {
     const own = scripted([REAL], { chainId: 421_614n, estimateRetries: NO_WAIT });
     check('per chain: a bundle built for Arbitrum Sepolia carries the longer policy, one for Sepolia the old one, and an explicit policy still wins',
       arb.bundle.estimateRetries === AA_ESTIMATE_RETRIES_BURSTY && sep.bundle.estimateRetries === AA_ESTIMATE_RETRIES && own.bundle.estimateRetries === NO_WAIT);
-    // aa.ts is read with the files it re-exports values from (aa-submit.ts), which are part of the module it offers.
+    // aa.ts is read with the files it re-exports values from (aa-submit.ts, aa-config.ts and the other modules split out
+    // of it), which are part of the module it offers.
     const walletText = (f) => readFileSync(new URL(`../src/wallet/${f}`, import.meta.url), 'utf8');
     const aaParts = valueReexportSpecifiers(walletText('aa.ts')).map((spec) => spec.slice(2));
-    const sources = ['aa.ts', 'token-gas.ts', 'passkeys.ts', 'recovery.ts', ...aaParts].map(walletText);
+    const files = ['aa.ts', 'token-gas.ts', 'passkeys.ts', 'recovery.ts', ...aaParts];
+    const sources = files.map(walletText);
+    const aaFamily = ['aa.ts', ...aaParts];
+    const constructorDefaults = (texts) => texts.reduce((n, src, i) => n + (aaFamily.includes(files[i]) ? (src.match(/options\.estimateRetries \?\? aaEstimateRetriesFor\(/g) ?? []).length : 0), 0);
     const noFlatFallback = (texts) => texts.every((src) => !/\?\? AA_ESTIMATE_RETRIES\b|estimateRetries: AA_ESTIMATE_RETRIES\b|,\s*AA_ESTIMATE_RETRIES,\s*\)/.test(src));
     check('per chain (source): the three bundle constructors default to aaEstimateRetriesFor, and no client or estimate falls back to the flat AA_ESTIMATE_RETRIES any more',
-      (sources[0].match(/options\.estimateRetries \?\? aaEstimateRetriesFor\(/g) ?? []).length === 3 &&
-        aaParts.includes('aa-submit.ts') && noFlatFallback(sources));
-    check('…mutant caught: a fallback to the flat AA_ESTIMATE_RETRIES in aa-submit.ts (the file aa.ts re-exports) is refused',
-      !noFlatFallback([...sources.slice(0, -1), `${sources.at(-1)}\nconst retries = bundle.estimateRetries ?? AA_ESTIMATE_RETRIES;\n`]));
+      constructorDefaults(sources) === 3 && aaParts.includes('aa-submit.ts') && noFlatFallback(sources), `${constructorDefaults(sources)} constructor defaults`);
+    const flatMissed = files.filter((_f, i) => noFlatFallback(sources.map((src, j) => (j === i ? `${src}\nconst retries = bundle.estimateRetries ?? AA_ESTIMATE_RETRIES;\n` : src))));
+    check(`…mutant caught: a fallback to the flat AA_ESTIMATE_RETRIES in any of ${files.join(', ')} is refused`,
+      aaParts.length > 1 && flatMissed.length === 0, flatMissed.length > 0 ? `not caught in ${flatMissed.join(', ')}` : '');
+    const oneDefaultGone = sources.map((src) => src.replace('options.estimateRetries ?? aaEstimateRetriesFor(', 'options.estimateRetries ?? AA_ESTIMATE_RETRIES_BURSTY ?? aaEstimateRetriesFor('));
+    check('…mutant caught: a bundle constructor that no longer defaults to aaEstimateRetriesFor is refused', constructorDefaults(oneDefaultGone) !== 3);
     // The screens run the pre-prompt check before the device prompt (Lend and the wallet handle, the pass's two screens).
     const lend = readFileSync(new URL('../src/screens/LendScreen.tsx', import.meta.url), 'utf8');
     const handle = readFileSync(new URL('../src/screens/HandleScreen.tsx', import.meta.url), 'utf8');

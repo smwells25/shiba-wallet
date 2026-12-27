@@ -17,14 +17,17 @@
 //  5. memoryStore behaves like the copies it replaces;
 //  6. mutantLoader: the first occurrence of each anchor replaced, in order;
 //     a missing anchor refused with its message and nothing written; the
-//     relative imports of the copy pointed at the real files; the file names
+//     relative imports of the copy (bare ones too) pointed at the real files;
+//     the file names
 //     and the count; the original never written; the folder removed when the
 //     process ends, normally or by process.exit(1);
 //  7. writeModuleCopies: a copy of a module with fresh copies of the modules
 //     it re-exports values from (and only those), anchors searched in the
 //     module and then in those modules in order, links applied in every
-//     copy, a missing anchor refused before anything is written, the
-//     originals never written;
+//     copy, a copy's import of another copied module reaching that copy (so
+//     modules that import one another stay one instance together), bare
+//     imports pointed at the real files, a missing anchor refused before
+//     anything is written, the originals never written;
 //  8. the mutant folders under app/scripts are ignored by git.
 //
 // This suite counts with a check function of its own, so that a broken
@@ -168,6 +171,7 @@ const FIXTURE_ROOT = join(SCRATCH, 'fixture');
 mkdirSync(join(FIXTURE_ROOT, 'pkg'), { recursive: true });
 mkdirSync(join(FIXTURE_ROOT, 'lib'), { recursive: true });
 const MAIN_TEXT = [
+  "import './side.mjs';",
   "import { shared } from './dep.mjs';",
   "import { other } from '../lib/other.mjs';",
   "export const value = () => 'ANCHOR-1';",
@@ -177,6 +181,8 @@ const MAIN_TEXT = [
 ].join('\n');
 writeFileSync(join(FIXTURE_ROOT, 'pkg', 'main.mjs'), MAIN_TEXT);
 writeFileSync(join(FIXTURE_ROOT, 'pkg', 'dep.mjs'), "export const shared = { id: 'dep' };\n");
+// A module loaded for its evaluation alone (a bare import): it counts how often it is evaluated.
+writeFileSync(join(FIXTURE_ROOT, 'pkg', 'side.mjs'), 'globalThis.__harnessSideRuns = (globalThis.__harnessSideRuns ?? 0) + 1;\n');
 writeFileSync(join(FIXTURE_ROOT, 'lib', 'other.mjs'), "export const other = { id: 'other' };\n");
 
 // A module split in two: split/main.mjs re-exports values from split/part.mjs
@@ -185,6 +191,7 @@ writeFileSync(join(FIXTURE_ROOT, 'lib', 'other.mjs'), "export const other = { id
 // wrong folder fails to load.
 mkdirSync(join(FIXTURE_ROOT, 'split', 'sub'), { recursive: true });
 const SPLIT_MAIN_TEXT = [
+  "import '../pkg/side.mjs';",
   "import { register } from './part.mjs';",
   "import { shared } from '../pkg/dep.mjs';",
   "import { linked as mainLinkedValue } from './linked.mjs';",
@@ -194,13 +201,14 @@ const SPLIT_MAIN_TEXT = [
   'export const mainShared = shared;',
   'export const mainLinked = mainLinkedValue;',
   "export { register, count, PART_MARK, PART_BOTH, PART_SIDE } from './part.mjs';",
-  "export { partShared, partLinked } from './part.mjs';",
+  "export { partShared, partLinked, partSeesStar } from './part.mjs';",
   "export * from './sub/star.mjs';",
   '',
 ].join('\n');
 const SPLIT_PART_TEXT = [
   "import { shared } from '../pkg/dep.mjs';",
   "import { linked } from './linked.mjs';",
+  "import { STAR_MARK as starMarkSeen } from './sub/star.mjs';",
   'const items = new Set();',
   "export const PART_MARK = 'PART-ANCHOR';",
   "export const PART_BOTH = 'BOTH-ANCHOR';",
@@ -212,6 +220,7 @@ const SPLIT_PART_TEXT = [
   'export const count = () => items.size;',
   'export const partShared = shared;',
   'export const partLinked = linked;',
+  'export const partSeesStar = () => starMarkSeen;',
   '',
 ].join('\n');
 const SPLIT_STAR_TEXT = [
@@ -388,6 +397,7 @@ async function battery(h, url) {
     const m1 = await loader.mutate('pkg/main.mjs', [["'ANCHOR-1'", "'CHANGED'"]]);
     expect('mutate: the first occurrence of the anchor is replaced, the second is not', m1.value() === 'CHANGED' && m1.again() === 'ANCHOR-1');
     expect('mutate: the copy\'s relative imports reach the real modules (same instances)', m1.shared === realDep.shared && m1.other === realOther.other);
+    expect('mutate: the copy\'s bare import reaches the real module, which is evaluated once', globalThis.__harnessSideRuns === 1, String(globalThis.__harnessSideRuns));
     const m2 = await loader.mutate('pkg/main.mjs', [["'ANCHOR-1'", "'STEP-1'"], ["'STEP-1'", "'STEP-2'"]]);
     expect('mutate: pairs apply in order, each to the text the previous one left', m2.value() === 'STEP-2' && m2.again() === 'ANCHOR-1');
     const m3 = await loader.mutate('pkg/main.mjs', [['ANCHOR-1', '$&-X']]);
@@ -454,6 +464,9 @@ async function battery(h, url) {
       c1.STAR_MARK === 'STAR-ANCHOR-X' && c1.STAR_AGAIN === 'STAR-ANCHOR', `${c1.STAR_MARK} ${c1.STAR_AGAIN}`);
     expect('writeModuleCopies: the copy has state of its own, shared by its own code and the re-exported copy',
       c1.count() === 0 && c1.viaMain('x') === 1 && c1.count() === 1 && realMain.count() === 1, `${c1.count()} ${realMain.count()}`);
+    expect('writeModuleCopies: a re-exported copy\'s import of another copied module reaches that copy (part.mjs sees the changed STAR_MARK)',
+      c1.partSeesStar() === 'STAR-ANCHOR-X' && realMain.partSeesStar() === 'STAR-ANCHOR', `${c1.partSeesStar()} ${realMain.partSeesStar()}`);
+    expect('writeModuleCopies: a bare import reaches the real module, which is evaluated once', globalThis.__harnessSideRuns === 1, String(globalThis.__harnessSideRuns));
     expect('writeModuleCopies: every other relative import, in every copy, reaches the real module beside the original',
       c1.mainShared === realDep.shared && c1.partShared === realDep.shared && c1.starShared === realDep.shared && c1.partLinked === realLinked.linked);
     const w2 = h.writeModuleCopies({ root: FIXTURE_ROOT, dir, prefix: `w${run}b`, rel: 'split/main.mjs', links: { './linked.mjs': pathToFileURL(join(FIXTURE_ROOT, 'split', 'linked-alt.mjs')).href } });
@@ -543,13 +556,15 @@ const MUTANTS = [
   ['memoryStore ignores its initial contents', 'new Map(Object.entries(initial))', 'new Map()'],
   ['mutate does not check its anchors', "if (!source.includes(from)) throw new Error(`mutation anchor not found in ${rel}: ${from}`);", ''],
   ['mutate replaces every occurrence', 'source = source.replace(from, to);', 'source = source.split(from).join(to);'],
-  ['mutate leaves relative imports as they are', "const rewritten = source.replace(/(from\\s+)'(\\.{1,2}\\/[^']+)'/g, (_m, kw, spec) => `${kw}'${pathToFileURL(resolve(originalDir, spec)).href}'`);", 'const rewritten = source;'],
+  ['mutate leaves relative imports as they are', "const rewritten = source.replace(RELATIVE_IMPORT, (_m, kw, spec) => `${kw}'${pathToFileURL(resolve(originalDir, spec)).href}'`);", 'const rewritten = source;'],
+  ['bare imports left as they are', "const RELATIVE_IMPORT = /((?:from|import)\\s+)'(\\.{1,2}\\/[^']+)'/g;", "const RELATIVE_IMPORT = /(from\\s+)'(\\.{1,2}\\/[^']+)'/g;"],
   ['the folder is not removed at exit', "process.on('exit', () => rmSync(dir, { recursive: true, force: true }));", ''],
   ['the count is not kept', '      count += 1;\n', '\n'],
   ['the copy keeps the name of the original only', 'join(dir, `m${count}-${rel.split(\'/\').pop()}`)', 'join(dir, `${count}-${rel.split(\'/\').pop()}`)'],
   ['the folder is not named by the process', '`.mutants-${tag}-${process.pid}`', '`.mutants-${tag}`'],
   ['writeModuleCopies copies no re-exported module', 'const specs = valueReexportSpecifiers(texts[0]);', 'const specs = [];'],
-  ['the copy of the module reaches the real re-exported modules', '    if (i === 0) for (const [spec, url] of companionUrls)', '    if (i === -1) for (const [spec, url] of companionUrls)'],
+  ['every copy reaches the real modules, none the copies', "return `${kw}'${copyOf.get(target) ?? pathToFileURL(target).href}'`;", "return `${kw}'${pathToFileURL(target).href}'`;"],
+  ['only the copy of the module reaches the copies', "return `${kw}'${copyOf.get(target) ?? pathToFileURL(target).href}'`;", "return `${kw}'${(i === 0 ? copyOf.get(target) : undefined) ?? pathToFileURL(target).href}'`;"],
   ['anchors searched in the module only', 'const at = texts.findIndex((text) => text.includes(from));', 'const at = texts[0].includes(from) ? 0 : -1;'],
   ['anchors searched from the last re-exported module back', 'const at = texts.findIndex((text) => text.includes(from));', 'const at = texts.findLastIndex((text) => text.includes(from));'],
   ['links applied to the module only', '    for (const [spec, url] of Object.entries(links)) out =', '    if (i === 0) for (const [spec, url] of Object.entries(links)) out ='],

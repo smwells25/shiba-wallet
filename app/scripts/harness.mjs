@@ -34,6 +34,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 
 /**
+ * A relative module specifier in an import or export statement: after `from`
+ * (`import { a } from './x.ts'`, `export { a } from './x.ts'`) or directly
+ * after `import` (a bare `import './x.ts'`, which loads a module for its
+ * evaluation alone). Group 1 is the keyword with its spacing, group 2 the
+ * specifier.
+ */
+const RELATIVE_IMPORT = /((?:from|import)\s+)'(\.{1,2}\/[^']+)'/g;
+
+/**
  * A check function that counts through `tally` and prints one line per
  * check. The counter is updated before the line is printed.
  */
@@ -179,8 +188,8 @@ export function memoryStore(initial = {}) {
  * `mutate(rel, pairs)` reads `rel` under `root`, replaces the first
  * occurrence of each `from` with its `to` in order (throwing "mutation anchor
  * not found in <rel>: <from>" when an anchor is missing, so a mutation can
- * never pass vacuously), points the copy's relative imports at the real files
- * beside the original, writes it as m<n>-<file name> into a scratch folder
+ * never pass vacuously), points the copy's relative imports (bare ones
+ * included) at the real files beside the original, writes it as m<n>-<file name> into a scratch folder
  * next to this file (.mutants-<tag>-<process id>, which git ignores), and
  * imports it. Only the copy differs; the original is only read. The folder is
  * removed when the process exits. `count` is the number of copies written.
@@ -203,7 +212,7 @@ export function mutantLoader({ root, tag }) {
         source = source.replace(from, to);
       }
       const originalDir = dirname(join(root, rel));
-      const rewritten = source.replace(/(from\s+)'(\.{1,2}\/[^']+)'/g, (_m, kw, spec) => `${kw}'${pathToFileURL(resolve(originalDir, spec)).href}'`);
+      const rewritten = source.replace(RELATIVE_IMPORT, (_m, kw, spec) => `${kw}'${pathToFileURL(resolve(originalDir, spec)).href}'`);
       mkdirSync(dir, { recursive: true });
       count += 1;
       const file = join(dir, `m${count}-${rel.split('/').pop()}`);
@@ -249,9 +258,12 @@ export function valueReexportSpecifiers(source) {
  *
  * `links` maps an import specifier, exactly as the files write it, to the
  * URL to use instead, in every copy (for a mutant that must reach another
- * mutant). Every other relative import points at the real file beside the
- * original, except that the copy of `rel` reaches the copies of the modules
- * it re-exports. The files are named <prefix>-<file name>.
+ * mutant). Every other relative import (`from '...'`, and a bare
+ * `import '...'`) of every copy that names one of the copied modules reaches
+ * that module's copy, so the copies of modules that import one another (a
+ * family of modules split out of one file) form one instance together; every
+ * remaining relative import points at the real file beside the original. The
+ * files are named <prefix>-<file name>.
  */
 export function writeModuleCopies({ root, dir, prefix, rel, pairs = [], links = {} }) {
   if (typeof root !== 'string' || root === '') throw new Error('writeModuleCopies needs a root folder');
@@ -272,13 +284,15 @@ export function writeModuleCopies({ root, dir, prefix, rel, pairs = [], links = 
     texts[at] = texts[at].replace(from, to);
   }
   const files = paths.map((path) => join(dir, `${prefix}-${path.split('/').pop()}`));
-  const companionUrls = new Map(specs.map((spec, i) => [spec, pathToFileURL(files[i + 1]).href]));
+  const copyOf = new Map(paths.map((path, i) => [path, pathToFileURL(files[i]).href]));
   const pointed = texts.map((text, i) => {
     let out = text;
     for (const [spec, url] of Object.entries(links)) out = out.split(`from '${spec}'`).join(`from '${url}'`);
-    if (i === 0) for (const [spec, url] of companionUrls) out = out.split(`from '${spec}'`).join(`from '${url}'`);
     const originalDir = dirname(paths[i]);
-    return out.replace(/(from\s+)'(\.{1,2}\/[^']+)'/g, (_m, kw, spec) => `${kw}'${pathToFileURL(resolve(originalDir, spec)).href}'`);
+    return out.replace(RELATIVE_IMPORT, (_m, kw, spec) => {
+      const target = resolve(originalDir, spec);
+      return `${kw}'${copyOf.get(target) ?? pathToFileURL(target).href}'`;
+    });
   });
   mkdirSync(dir, { recursive: true });
   pointed.forEach((text, i) => writeFileSync(files[i], text));

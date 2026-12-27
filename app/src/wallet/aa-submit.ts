@@ -16,12 +16,13 @@
  *    refusals and signing guards that hold a quote to the place it was given.
  *
  * ./aa.ts exports every exported name of this module again, and the app's
- * modules import them from there. This module takes only types from ./aa.ts
- * (whole `import type` statements, which Node's type stripping and the
- * bundle's transform both erase), so it loads on its own and there is no
- * import cycle at run time. Its module-level state (the before-broadcast
- * recorders, the operation-sent listeners and the stand-in memory) exists
- * once; ./aa.ts reaches it only through the functions of this module.
+ * modules import them from there. This module loads no other module of the
+ * smart-account family at run time: it takes only types from it (whole
+ * `import type` statements, which Node's type stripping and the bundle's
+ * transform both erase), so it loads on its own and there is no import cycle
+ * at run time. Its module-level state (the before-broadcast recorders, the
+ * operation-sent listeners and the stand-in memory) exists once; the other
+ * modules of the family reach it only through the functions of this module.
  */
 
 // Explicit .ts extensions: this module is loaded by the check scripts under
@@ -75,7 +76,7 @@ import type { PendingUserOpRecord } from './pending-transactions.ts';
 import type { AaClientBundle, AaSendQuote } from './aa.ts';
 
 // ---------------------------------------------------------------------------
-// eth_call, shared with the factory verification in ./aa.ts
+// eth_call, shared with the factory verification in ./aa-config.ts
 // ---------------------------------------------------------------------------
 
 async function ethCall(node: JsonRpcTransport, to: string, data: Uint8Array): Promise<unknown> {
@@ -1280,6 +1281,7 @@ export function rootLaneSignGuard(lane: AaQuoteRootLane, feeGuard: (op: UserOper
   };
 }
 
-// ./aa.ts calls these two, which it never exported, so they are exported here
-// for ./aa.ts alone (no other module imports this one).
+// ./aa-config.ts calls the first of these two and ./aa.ts the second; ./aa.ts
+// does not export them, so they are exported here for the modules of the
+// smart-account family alone.
 export { ethCall, planAaQuoteLanes };

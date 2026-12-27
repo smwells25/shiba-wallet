@@ -1153,8 +1153,8 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
       !block(esSrc.replace('  // ---- END phase 29 item 1 (b) ----\n', "  // ---- END phase 29 item 1 (b) ----\n  'x.loose': 'Suelto',\n")));
   }
   // The ids "used by wallet/aa.ts" are looked for in aa.ts and in the files it re-exports values from (aa-submit.ts,
-  // the submission funnel and the lane guard), which are part of the module aa.ts offers. A mutant renames, in
-  // aa-submit.ts only, an id that only aa-submit.ts uses; the check must then fail.
+  // the submission funnel and the lane guard, and the other modules split out of aa.ts), which are part of the module
+  // aa.ts offers. A mutant renames, in those files only, an id that only they use; the check must then fail.
   const aaModuleTexts = () => {
     const aaText = readFileSync(join(APP, 'src/wallet/aa.ts'), 'utf8');
     const specs = valueReexportSpecifiers(aaText);
@@ -1193,10 +1193,10 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
     check('slice p29-G: no user-facing line names a nonce or a lane (English and Spanish)',
       P29_LANES_NEW.every((id) => !/\bnonce|\blane|\bcarril/i.test(en[id] + ' ' + es[id])));
     const usedG = (texts) => P29_LANES_NEW.every((id) => usedIn(texts, id) || pendingSrc.includes(`'${id}'`));
-    check('slice p29-G: one delimited block at the end of each table, every id used by wallet/aa.ts (with aa-submit.ts, which it re-exports) or wallet/pending-transactions.ts',
+    check('slice p29-G: one delimited block at the end of each table, every id used by wallet/aa.ts (with the files it re-exports, aa-submit.ts among them) or wallet/pending-transactions.ts',
       block(enSrc) && block(esSrc) && usedG(aaTexts));
     const partOnlyG = onlyInParts(aaTexts, P29_LANES_NEW, pendingSrc);
-    check('slice p29-G (mutant): an id used only in aa-submit.ts, renamed there, is refused',
+    check('slice p29-G (mutant): an id used only in the files aa.ts re-exports (aa-submit.ts and the others), renamed there, is refused',
       partOnlyG !== undefined && !usedG(renamedInParts(aaTexts, partOnlyG)), String(partOnlyG));
     check('slice p29-G (mutant): a loose entry after the slice p29-G block is refused',
       !block(enSrc.replace('  // ---- END phase 29 item 2, slice p29-G ----\n', "  // ---- END phase 29 item 2, slice p29-G ----\n  'x.loose': 'Loose',\n")));
@@ -1231,10 +1231,10 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
       P29H_NEW.every((id) => !/\bnonce|\blane|\bcarril/i.test(en[id] + ' ' + es[id])));
     check('slice p29-H: the cap sentences say four (English and Spanish)',
       /^Four operations/.test(en['aa.lanes.full']) && /^Four operations/.test(en['aa.lanes.fullTitle']) && /cuatro operaciones/.test(es['aa.lanes.full']) && /cuatro operaciones/.test(es['aa.lanes.fullTitle']));
-    check('slice p29-H: one delimited block at the end of each table, every id used by wallet/aa.ts (with aa-submit.ts, which it re-exports)',
+    check('slice p29-H: one delimited block at the end of each table, every id used by wallet/aa.ts (with the files it re-exports, aa-submit.ts among them)',
       block(enSrc) && block(esSrc) && P29H_NEW.every((id) => usedIn(aaTexts, id)));
     const partOnlyH = onlyInParts(aaTexts, P29H_NEW);
-    check('slice p29-H (mutant): an id used only in aa-submit.ts, renamed there, is refused',
+    check('slice p29-H (mutant): an id used only in the files aa.ts re-exports (aa-submit.ts and the others), renamed there, is refused',
       partOnlyH !== undefined && !P29H_NEW.every((id) => usedIn(renamedInParts(aaTexts, partOnlyH), id)), String(partOnlyH));
     check('slice p29-H (mutant): a loose entry after the slice p29-H block is refused',
       !block(enSrc.replace('  // ---- END phase 29 item 2, slice p29-H ----\n', "  // ---- END phase 29 item 2, slice p29-H ----\n  'x.loose': 'Loose',\n")));
@@ -1265,10 +1265,10 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
       [...P29J_NEW, 'aa.lanes.tokenReserved'].every((id) => typeof es[id] === 'string' && es[id].length > 0 && es[id] !== en[id] && placeholders(es[id]) === placeholders(en[id])));
     check('slice p29-J: no user-facing line names a nonce or a lane (English and Spanish)',
       P29J_NEW.every((id) => !/\bnonce|\blane|\bcarril/i.test(en[id] + ' ' + es[id])));
-    check('slice p29-J: one delimited block at the end of each table, every id used by wallet/aa.ts (with aa-submit.ts, which it re-exports)',
+    check('slice p29-J: one delimited block at the end of each table, every id used by wallet/aa.ts (with the files it re-exports, aa-submit.ts among them)',
       block(enSrc) && block(esSrc) && P29J_NEW.every((id) => usedIn(aaTexts, id)));
     const partOnlyJ = onlyInParts(aaTexts, P29J_NEW);
-    check('slice p29-J (mutant): an id used only in aa-submit.ts, renamed there, is refused',
+    check('slice p29-J (mutant): an id used only in the files aa.ts re-exports (aa-submit.ts and the others), renamed there, is refused',
       partOnlyJ !== undefined && !P29J_NEW.every((id) => usedIn(renamedInParts(aaTexts, partOnlyJ), id)), String(partOnlyJ));
     check('slice p29-J (mutant): a loose entry after the slice p29-J block is refused',
       !block(enSrc.replace('  // ---- END phase 29 item 2, slice p29-J ----\n', "  // ---- END phase 29 item 2, slice p29-J ----\n  'x.loose': 'Loose',\n")));

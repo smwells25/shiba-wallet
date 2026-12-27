@@ -95,9 +95,10 @@ process.on('exit', () => rmSync(MUTANT_DIR, { recursive: true, force: true }));
 async function mutant(rel, ...pairs) {
   if (rel === 'src/wallet/aa.ts') {
     // A copy of aa.ts comes with a fresh copy of each file it re-exports
-    // values from (aa-submit.ts): state and imports of its own, and an
-    // anchor may lie in either file. The copy of aa.ts keeps its name,
-    // m<n>-aa.ts, which M11 below reaches.
+    // values from (aa-submit.ts and the other modules split out of aa.ts):
+    // state and imports of its own, and an anchor may lie in any of those
+    // files. The copy of aa.ts keeps its name, m<n>-aa.ts, which M11 below
+    // reaches.
     const list = [];
     for (let i = 0; i < pairs.length; i += 2) list.push([pairs[i], pairs[i + 1]]);
     mutantCount += 1;
@@ -743,7 +744,7 @@ console.log('check-cold-aa: Submit while an earlier operation of this phone wait
 // ===========================================================================
 console.log('check-cold-aa: the lane decision the funnel requires (aa.ts AaLaneDecision, submitWithPendingRecord)');
 // ===========================================================================
-// MUTANTS, each a fresh copy of aa.ts (with aa-submit.ts) and a copy of cold-aa.ts importing it:
+// MUTANTS, each a fresh copy of aa.ts (with the files it re-exports) and a copy of cold-aa.ts importing it:
 //  - the guard removed from the funnel (assertAaLaneFree issues a decision whatever the verdict): the lower place
 //    still waiting no longer refuses at Submit, and Show no longer refuses;
 //  - submitColdAa without its guard, handing the funnel a decision of its own: the funnel refuses it even on a free

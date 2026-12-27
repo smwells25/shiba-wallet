@@ -27,10 +27,11 @@ export const APP_SCRIPTS = {
   'check-aa.mjs': { kind: 'offline', summary: 'counts' },
   'check-aa-kernel.mjs': { kind: 'offline', summary: 'counts' },
   'check-aa-urls.mjs': { kind: 'offline', summary: 'counts' },
-  // The submission funnel, the lane guard and the planning of parallel sends
-  // moved from wallet/aa.ts to wallet/aa-submit.ts: aa.ts's exports, the moved
-  // text, the module state and the load order against a record of aa.ts before
-  // the move (fixtures/aa-split-before.json).
+  // The code of wallet/aa.ts split into the modules aa.ts exports again
+  // (aa-submit.ts: the submission funnel, the lane guard and the planning of
+  // parallel sends; aa-config.ts): aa.ts's exports, the moved text, the module
+  // state and the load order against a record of aa.ts before the first move
+  // (fixtures/aa-split-before.json).
   'check-aa-split.mjs': { kind: 'offline', summary: 'counts' },
   // The Settings screen split into section components drawn in its one scroll:
   // the scroll, every element, function, style and string, the wipe's taker and

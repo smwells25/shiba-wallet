@@ -265,8 +265,9 @@ process.on('exit', () => rmSync(MUTANT_DIR, { recursive: true, force: true }));
 async function importMutant(relPath, from, to) {
   if (relPath === 'src/wallet/aa.ts') {
     // A copy of aa.ts comes with a fresh copy of each file it re-exports
-    // values from (aa-submit.ts): state and imports of its own, and the
-    // anchor may lie in either file.
+    // values from (aa-submit.ts and the other modules split out of aa.ts):
+    // state and imports of its own, and the anchor may lie in any of those
+    // files.
     mutants += 1;
     return import(writeModuleCopies({ root: join(HERE, '..'), dir: MUTANT_DIR, prefix: `m${mutants}`, rel: relPath, pairs: [[from, to]] }).url);
   }

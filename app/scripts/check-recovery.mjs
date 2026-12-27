@@ -1087,9 +1087,9 @@ console.log('check-recovery: the "an earlier operation is still waiting" guard o
 // the app's real pending registry over an in-memory store, registered as a
 // broadcast recorder, seeded with this phone's earlier submissions; a node
 // whose getNonce can fail and a bundler whose receipt and by-hash lookup are
-// set per case. MUTANTS, each a fresh copy of aa.ts (with aa-submit.ts) and a
-// copy of recovery.ts importing it; a mutant that cannot be built is one FAIL
-// line naming it.
+// set per case. MUTANTS, each a fresh copy of aa.ts (with the files it
+// re-exports) and a copy of recovery.ts importing it; a mutant that cannot be
+// built is one FAIL line naming it.
 {
   const { writeModuleCopies } = await import('./harness.mjs');
   const { pendingUserOpBroadcastRecorder } = await import('../src/wallet/pending-transactions.ts');

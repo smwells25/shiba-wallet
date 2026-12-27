@@ -101,8 +101,9 @@ const MUTANT_DIR = join(dirname(fileURLToPath(import.meta.url)), `.mutants-lanes
 let mutantCount = 0;
 process.on('exit', () => rmSync(MUTANT_DIR, { recursive: true, force: true }));
 // A copy of aa.ts comes with a fresh copy of each file it re-exports values
-// from (aa-submit.ts), so that it has the lane guard's state and imports of
-// its own and an anchor may lie in either file (harness.mjs writeModuleCopies).
+// from (aa-submit.ts and the other modules split out of aa.ts), so that it has
+// the lane guard's state and imports of its own and an anchor may lie in any
+// of those files (harness.mjs writeModuleCopies).
 const AA_REL = 'src/wallet/aa.ts';
 function writeMutant(relPath, from, to, links = {}) {
   if (relPath === AA_REL) {
@@ -122,7 +123,7 @@ function writeMutant(relPath, from, to, links = {}) {
   return pathToFileURL(file).href;
 }
 const importMutant = (relPath, from, to, links) => import(writeMutant(relPath, from, to, links));
-/** A copy of aa.ts (with aa-submit.ts) with several replacements (each anchor must be found), its other relative imports pointed at the real files. */
+/** A copy of aa.ts (with the files it re-exports) with several replacements (each anchor must be found), its other relative imports pointed at the real files. */
 async function aaMutantMany(pairs) {
   mutantCount += 1;
   return import(writeModuleCopies({ root: APP_ROOT, dir: MUTANT_DIR, prefix: `m${mutantCount}`, rel: AA_REL, pairs }).url);

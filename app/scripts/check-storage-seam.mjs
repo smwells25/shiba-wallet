@@ -711,7 +711,9 @@ export function wipeCoverageProblems(walletIds, files, resets = WIPE_RESETS, not
   const rec = parseTs('src/wallet/recovery.ts', tree['src/wallet/recovery.ts']);
   check('aaConfig: wipeRecoveryData (called on both paths) clears the recovered-account links through clearAllRecoveredAccounts',
     calledNames(functionNamed(rec, 'wipeRecoveryData').body).has('clearAllRecoveredAccounts') && lists.plainCalls.has('wipeRecoveryData') && lists.pinCalls.has('wipeRecoveryData'));
-  const aaSf = parseTs('src/wallet/aa.ts', tree['src/wallet/aa.ts']);
+  // aa.ts exports clearAllEip7702Owners; it is read in the file that defines it (aa.ts or a module it re-exports).
+  const eip7702Home = appSource.findExported('src/wallet/aa.ts', 'clearAllEip7702Owners').rel;
+  const aaSf = parseTs(eip7702Home, tree[eip7702Home]);
   const eip7702Cleared = (walletContextText, aaSource) => {
     const l = wipeLists(walletContextText);
     const fn = functionNamed(aaSource, 'clearAllEip7702Owners');
@@ -724,6 +726,10 @@ export function wipeCoverageProblems(walletIds, files, resets = WIPE_RESETS, not
   check('mutant anchor present (the plain wipe clears the EIP-7702 marks)', tree['src/wallet/WalletContext.tsx'].includes(eipPlainLine));
   check('mutant caught: the EIP-7702 marks no longer cleared by the plain wipe',
     !eip7702Cleared(tree['src/wallet/WalletContext.tsx'].replace(eipPlainLine, ''), aaSf));
+  const eipDeleteLine = '      delete map[key]!.eip7702Owners;\n';
+  check(`mutant anchor present (clearAllEip7702Owners deletes the marks, in ${eip7702Home})`, tree[eip7702Home].includes(eipDeleteLine));
+  check('mutant caught: clearAllEip7702Owners no longer deleting the marks',
+    !eip7702Cleared(tree['src/wallet/WalletContext.tsx'], parseTs(eip7702Home, tree[eip7702Home].replace(eipDeleteLine, ''))));
   const sched = tree['src/components/NotificationScheduler.tsx'];
   const notif = tree['src/wallet/notifications.ts'];
   check('notifications: the scheduler runs cleanupIfOff on "no-wallet", which writes the empty state through writeState (NOTIFICATIONS_STORE_KEY)',

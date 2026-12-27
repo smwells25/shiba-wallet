@@ -874,7 +874,7 @@ console.log('check-passkeys: passkey-signed operation (the owner key is never us
   }
 
   // The lane decision the funnel requires (aa.ts AaLaneDecision, submitWithPendingRecord) on the passkey path.
-  // MUTANTS, each with a fresh copy of aa.ts (with aa-submit.ts) and a copy of passkeys.ts importing it:
+  // MUTANTS, each with a fresh copy of aa.ts (with the files it re-exports) and a copy of passkeys.ts importing it:
   //  - the guard removed from the funnel (assertAaLaneFree issues a decision whatever the verdict): the waiting
   //    operation above no longer refuses at the check before approval nor at sendPasskeyCalls;
   //  - sendPasskeyCalls without its guard, handing the funnel a decision of its own: with `listAs` the funnel
@@ -1152,7 +1152,8 @@ console.log('check-passkeys: passkey-signed operation (the owner key is never us
     const aaAnchor = '      const wouldSign = await entry.signingClient.gasLimitsForEstimate(passed.op, passed.estimate);';
     if (!aaSrc.includes(aaAnchor)) throw new Error('mutation anchor not found: the pre-prompt comparison');
     // The copy of aa.ts comes with a fresh copy of each file it re-exports
-    // values from (aa-submit.ts), so that it has state and imports of its own.
+    // values from (aa-submit.ts and the other modules split out of aa.ts), so
+    // that it has state and imports of its own.
     const aaFile = fileURLToPath(writeModuleCopies({
       root: resolve(walletDir, '..', '..'), dir: MDIR, prefix: 'm1', rel: 'src/wallet/aa.ts',
       pairs: [[aaAnchor, '      const wouldSign = { ...(await entry.signingClient.gasLimitsForEstimate(passed.op, passed.estimate)), preVerificationGas: passed.estimate.preVerificationGas };']],

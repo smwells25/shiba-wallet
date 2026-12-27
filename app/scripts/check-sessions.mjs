@@ -966,7 +966,7 @@ console.log('check-sessions: slice p33-15d: the lane guard on a session key\'s o
     const FORGED_LINE = '  const laneDecision = { chain: record.chain, sender: record.account, key: spec.getNonceKey(), droppedOnLane: [] };\n';
     const FUNNEL_REQUIREMENT = "  if (!laneDecisions.delete(lane)) throw new Error(t('aa.lanes.wrongPlace'));\n";
     const GUARD_VERDICT = "  if (verdict.kind !== 'free') {\n";
-    /** A copy of aa.ts (with aa-submit.ts) with `pairs` applied, and a copy of sessions.ts with `sessPairs` applied, importing that aa.ts copy. */
+    /** A copy of aa.ts (with the files it re-exports) with `pairs` applied, and a copy of sessions.ts with `sessPairs` applied, importing that aa.ts copy. */
     const copies = async (pairs, sessPairs) => {
       made += 1;
       const aaUrl = writeModuleCopies({ root: ROOT, dir: mDir, prefix: `s${made}`, rel: 'src/wallet/aa.ts', pairs }).url;

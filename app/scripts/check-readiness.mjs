@@ -69,6 +69,7 @@ import {
   submitOwnerRotation,
 } from '../src/wallet/recovery.ts';
 import { KERNEL_ACCOUNT_0, OWNER_0, TEST_MNEMONIC, fakeBundler, fakeKernelNode, memoryStore } from './fakes-kernel.mjs';
+import { valueReexportSpecifiers } from './harness.mjs';
 
 let passed = 0;
 let failed = 0;
@@ -313,6 +314,8 @@ check('walletconnect names W11 and W12 (permit decoding, dApp identity)', ['W11'
 // Every enforced feature has a gate in the app modules (static check).
 const gateFiles = ['aa.ts', 'delegation.ts', 'sessions.ts', 'passkeys.ts', 'recovery.ts', 'token-gas.ts', 'inheritance.ts', 'browser-bridge.ts', 'multisig.ts', 'staking.ts', 'bridge.ts', 'handle.ts', 'spl-tokens.ts', 'lending.ts']
   .map((f) => join('src', 'wallet', f));
+// The modules aa.ts re-exports values from are part of the module it offers.
+gateFiles.push(...valueReexportSpecifiers(readFileSync(join(HERE, '..', 'src', 'wallet', 'aa.ts'), 'utf8')).map((spec) => join('src', 'wallet', spec)));
 // demo:agent-purchase begin
 gateFiles.push(join('src', 'demo', 'agent-purchase', 'gate.ts'));
 // demo:agent-purchase end

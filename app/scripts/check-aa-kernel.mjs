@@ -716,8 +716,8 @@ console.log('check-aa-kernel: deployment note depends on the bundler host (bug B
   check('bare g.alchemy.com and a port/userinfo are Alchemy', isAlchemyBundlerUrl('https://g.alchemy.com/v2/k') && isAlchemyBundlerUrl('https://user:pw@base-sepolia.g.alchemy.com:443/v2/k'));
   check('look-alike hosts are not Alchemy', !isAlchemyBundlerUrl('https://evil-g.alchemy.com/v2/k') && !isAlchemyBundlerUrl('https://g.alchemy.com.attacker.example/v2/k') && !isAlchemyBundlerUrl('https://alchemy.com/v2/k'));
   check('"g.alchemy.com" in the path or query does not count (host only)', !isAlchemyBundlerUrl('https://bundler.example/g.alchemy.com/v2/k') && !isAlchemyBundlerUrl('https://bundler.example/?u=https://x.g.alchemy.com'));
-  const source = readFileSync(new URL('../src/wallet/aa.ts', import.meta.url), 'utf8');
-  const body = source.slice(source.indexOf('export function isAlchemyBundlerUrl'), source.indexOf('export function kernelDeploymentNote'));
+  // The function aa.ts exports under the name, read in the file that defines it.
+  const body = appSource.findExported('src/wallet/aa.ts', 'isAlchemyBundlerUrl').node.getText();
   check('the host check parses maskUrlForDisplay(...) output, never the raw URL', body.includes('maskUrlForDisplay(bundlerUrl)') && !/new URL\(/.test(body));
   const sendSource = readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.

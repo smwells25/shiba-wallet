@@ -379,6 +379,7 @@
   "key-import: WalletConnectContext.tsx": [
     "(options.now ?? (() => new Date()))() (computed callee)",
     "(options.transportFor ?? httpTransport)() (computed callee)",
+    "AaFeeRoseError (unknown binding: imported value)",
     "AaFeeRoseError (unknown binding: variable)",
     "AaFundingError (unknown binding: variable)",
     "AaLaneBusyError (unknown binding: variable)",
