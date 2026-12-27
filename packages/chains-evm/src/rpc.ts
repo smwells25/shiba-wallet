@@ -116,6 +116,113 @@ export function isBroadcastUnansweredError(error: unknown): boolean {
   );
 }
 
+/**
+ * The error object of a JSON-RPC answer, as JsonRpcRequestError carries it:
+ *  - `code`: the error's code when the node sent an integer (a safe integer,
+ *    as JSON-RPC 2.0 requires), else null;
+ *  - `message`: the node's own text, verbatim: the error's `message` when it
+ *    is a string, or the error itself when the node sent a bare string as
+ *    the error; else null;
+ *  - `data`: the error's `data` member exactly as the node sent it (for an
+ *    eth_call revert, usually the revert payload as a hex string, sometimes
+ *    an object with its own `data`); undefined when the node sent none.
+ */
+export interface JsonRpcErrorObject {
+  readonly code: number | null;
+  readonly message: string | null;
+  readonly data: unknown;
+}
+
+const JSON_RPC_REQUEST_ERROR_BRAND = Symbol.for('@shiba-wallet/chains-evm/JsonRpcRequestError');
+
+/**
+ * The error httpTransport throws when the endpoint answered a request with
+ * a failure it could read: an HTTP status outside 2xx (`jsonRpcError` is
+ * null; the body is not read, as before), or a JSON-RPC error object
+ * (`jsonRpcError` holds its code, message and data; `httpStatus` is the
+ * status the error came with, normally 200). A broadcast's HTTP 5xx is not
+ * this error but a BroadcastUnansweredError, and failures before an answer
+ * (a rejected fetch, a body that is not JSON) are thrown as before.
+ *
+ * It is a plain Error to every existing reader: the message is the one
+ * httpTransport has always thrown, byte for byte ("RPC HTTP error <status>
+ * for <method>", "RPC error <code>: <message> (<method>)"), because the
+ * app's endpoint-failover rule, its broadcast-outcome rule and its error
+ * describers read that text; `name` stays 'Error', so String(error) and the
+ * stack's first line are unchanged; and the typed fields are non-enumerable
+ * and use names no existing reader looks for. In particular the error has no
+ * own `code` or `data` property: the engine's classifiers (isMethodNotFoundError,
+ * isExecutionRevertError, revertDataOf, the simulation's revert reader, ...)
+ * and the app's read those names on any error, and would change what they
+ * decide if this error started to carry them. A reader that wants the
+ * typed fields asks for them by these names (isJsonRpcRequestError first).
+ */
+export class JsonRpcRequestError extends Error {
+  /** The JSON-RPC method of the request that failed. */
+  declare readonly method: string;
+  /** The answer's HTTP status; null only when the platform's response carried none. */
+  declare readonly httpStatus: number | null;
+  /** The JSON-RPC error object the endpoint answered with; null for an HTTP status failure. */
+  declare readonly jsonRpcError: JsonRpcErrorObject | null;
+  // No TypeScript parameter properties and no initialised class fields: the
+  // fields are defined below as non-enumerable properties, and Node's type
+  // stripping (used by the app's check scripts) rejects parameter properties.
+  constructor(message: string, method: string, httpStatus: number | null, jsonRpcError: JsonRpcErrorObject | null) {
+    super(message);
+    Object.defineProperties(this, {
+      method: { value: method, enumerable: false, writable: false, configurable: true },
+      httpStatus: { value: httpStatus, enumerable: false, writable: false, configurable: true },
+      jsonRpcError: {
+        value: jsonRpcError === null ? null : Object.freeze({ ...jsonRpcError }),
+        enumerable: false,
+        writable: false,
+        configurable: true,
+      },
+      [JSON_RPC_REQUEST_ERROR_BRAND]: { value: true, enumerable: false, writable: false, configurable: true },
+    });
+  }
+}
+
+/**
+ * True for a JsonRpcRequestError, also one made by another copy of this
+ * module (the class's name cannot be used for that, since `name` stays
+ * 'Error'; a registered symbol marks it instead).
+ */
+export function isJsonRpcRequestError(error: unknown): error is JsonRpcRequestError {
+  if (error instanceof JsonRpcRequestError) return true;
+  return (
+    error !== null &&
+    typeof error === 'object' &&
+    (error as { [JSON_RPC_REQUEST_ERROR_BRAND]?: unknown })[JSON_RPC_REQUEST_ERROR_BRAND] === true
+  );
+}
+
+/** The status of a platform response, or null when it carries none (a test's stand-in, for example). */
+function statusOf(response: Response): number | null {
+  return typeof response.status === 'number' ? response.status : null;
+}
+
+/** The error for an answer whose HTTP status is outside 2xx; its message is the one httpTransport has always used. */
+function httpStatusError(method: string, response: Response): JsonRpcRequestError {
+  return new JsonRpcRequestError(`RPC HTTP error ${response.status} for ${method}`, method, statusOf(response), null);
+}
+
+/**
+ * The error for a JSON-RPC error answer. `error` is the answer's `error`
+ * member, whatever its type (the caller has checked only that it is
+ * truthy); the message is built from it exactly as before, so a member that
+ * is not an object still reads "RPC error undefined: undefined (<method>)".
+ */
+function jsonRpcAnswerError(method: string, response: Response, error: unknown): JsonRpcRequestError {
+  const member = error as { code?: unknown; message?: unknown; data?: unknown };
+  const message = `RPC error ${member.code}: ${member.message} (${method})`;
+  const isObject = typeof error === 'object' && error !== null;
+  const code = isObject && typeof member.code === 'number' && Number.isSafeInteger(member.code) ? member.code : null;
+  const text = isObject ? (typeof member.message === 'string' ? member.message : null) : typeof error === 'string' ? error : null;
+  const data = isObject ? member.data : undefined;
+  return new JsonRpcRequestError(message, method, statusOf(response), { code, message: text, data });
+}
+
 function errorText(error: unknown): string {
   if (error instanceof Error) return error.name && error.name !== 'Error' ? `${error.name}: ${error.message}` : error.message;
   return String(error);
@@ -134,8 +241,14 @@ function errorText(error: unknown): string {
  * rejects (a dropped connection), the endpoint answers HTTP 5xx, or the
  * body cannot be read or parsed — rejects with BroadcastUnansweredError (the
  * outcome is open, as for the timeout). An HTTP 4xx and a parsed JSON-RPC
- * error stay plain errors with the same messages as before. Every other
+ * error are definite refusals with the same messages as before. Every other
  * method keeps exactly its old error behaviour.
+ *
+ * Every answer the endpoint gave that is a failure (an HTTP status outside
+ * 2xx, a JSON-RPC error object) is thrown as a JsonRpcRequestError, which
+ * keeps the status, the method and the error's code, message and data
+ * beside the unchanged message; a broadcast's HTTP 5xx stays a
+ * BroadcastUnansweredError.
  */
 export function httpTransport(
   url: string,
@@ -153,14 +266,14 @@ export function httpTransport(
       ...(signal ? { signal } : {}),
     });
     if (!response.ok) {
-      throw new Error(`RPC HTTP error ${response.status} for ${method}`);
+      throw httpStatusError(method, response);
     }
     const body = (await response.json()) as {
       result?: unknown;
-      error?: { code: number; message: string };
+      error?: unknown;
     };
     if (body.error) {
-      throw new Error(`RPC error ${body.error.code}: ${body.error.message} (${method})`);
+      throw jsonRpcAnswerError(method, response, body.error);
     }
     return body.result;
   };
@@ -185,9 +298,9 @@ export function httpTransport(
       if (response.status >= 500 && response.status <= 599) {
         throw new BroadcastUnansweredError(method, 'server-error', `RPC HTTP error ${response.status} for ${method}`, response.status);
       }
-      throw new Error(`RPC HTTP error ${response.status} for ${method}`);
+      throw httpStatusError(method, response);
     }
-    let body: { result?: unknown; error?: { code: number; message: string } };
+    let body: { result?: unknown; error?: unknown };
     try {
       body = (await response.json()) as typeof body;
     } catch (error) {
@@ -197,7 +310,7 @@ export function httpTransport(
       throw new BroadcastUnansweredError(method, 'connection', 'the answer was not a JSON-RPC object');
     }
     if (body.error) {
-      throw new Error(`RPC error ${body.error.code}: ${body.error.message} (${method})`);
+      throw jsonRpcAnswerError(method, response, body.error);
     }
     return body.result;
   };
@@ -506,8 +619,10 @@ export class BundlerClient {
 }
 
 /**
- * Plain node RPC client: the calls an EOA send flow needs. Deliberately
- * tiny — anything richer (logs, tracing) belongs to a later phase.
+ * Plain node RPC client: the calls an EOA send flow needs, and the typed
+ * reads of a transaction's receipt, an address's code, a call's result and
+ * the latest block number. Deliberately small: anything richer (logs,
+ * tracing) is out of its scope.
  */
 export class NodeClient {
   constructor(private transport: JsonRpcTransport) {}
@@ -582,6 +697,164 @@ export class NodeClient {
     }
     return result as Record<string, unknown>;
   }
+
+  /**
+   * eth_blockNumber: the number of the node's latest block. An answer that
+   * is not a hex quantity throws.
+   */
+  async blockNumber(): Promise<bigint> {
+    return quantityAnswer(await this.transport('eth_blockNumber', []), 'eth_blockNumber');
+  }
+
+  /**
+   * eth_getCode: the code at `address` in `block` (the latest block by
+   * default), as the node's hex string; "0x" when the address has no code.
+   * An answer that is not a hex byte string (null included) throws, so a
+   * caller is never told "no code" by an answer it could not read.
+   */
+  async getCode(address: string, block: BlockTag = 'latest'): Promise<string> {
+    return bytesAnswer(await this.transport('eth_getCode', [address, blockParam(block)]), 'eth_getCode');
+  }
+
+  /**
+   * eth_call: what the call `request` returns when run against `block` (the
+   * latest block by default), as the node's hex string ("0x" when it returns
+   * nothing). A revert is the transport's error, thrown unchanged (with
+   * httpTransport, a JsonRpcRequestError whose jsonRpcError.data usually
+   * holds the revert payload). An answer that is not a hex byte string
+   * throws.
+   */
+  async call(request: CallRequest, block: BlockTag = 'latest'): Promise<string> {
+    const params: Record<string, string> = { to: request.to };
+    if (request.from !== undefined) params.from = request.from;
+    if (request.data !== undefined) params.data = request.data;
+    if (request.value !== undefined) params.value = bigintToHex(request.value);
+    if (request.gas !== undefined) params.gas = bigintToHex(request.gas);
+    return bytesAnswer(await this.transport('eth_call', [params, blockParam(block)]), 'eth_call');
+  }
+
+  /**
+   * eth_getTransactionReceipt: the receipt of the transaction `hash`, or
+   * null when the node has none for it, that is when it answers null, or
+   * answers a receipt whose blockNumber is null (some nodes do that for a
+   * transaction still waiting in their pool). Null does NOT prove that the
+   * transaction is not included: some endpoints answer null for a
+   * transaction they list in a block (eth_getTransactionByHash), so a caller
+   * that must know asks that too.
+   *
+   * Every other answer must be a whole receipt or the read throws: an
+   * object (not an array) whose transactionHash is `hash` (compared without
+   * regard to case), with a 32-byte blockHash, a quantity blockNumber and
+   * gasUsed, a status of 0x0 or 0x1 (a receipt from before Byzantium,
+   * which carries a state root instead, is refused), and logs that are an
+   * array of objects with a 20-byte address, 32-byte topics and hex data.
+   * The node's object is kept as `raw` for the fields not typed here.
+   */
+  async getTransactionReceipt(hash: string): Promise<TransactionReceipt | null> {
+    const answer = await this.transport('eth_getTransactionReceipt', [hash]);
+    if (answer === null) return null;
+    if (typeof answer !== 'object' || Array.isArray(answer)) {
+      throw new Error('eth_getTransactionReceipt answered with neither a receipt object nor null');
+    }
+    const raw = answer as Record<string, unknown>;
+    if (raw.blockNumber === null) return null;
+    const malformed = (what: string) => new Error(`eth_getTransactionReceipt answered with a receipt whose ${what}`);
+    if (typeof raw.transactionHash !== 'string' || raw.transactionHash.toLowerCase() !== hash.toLowerCase()) {
+      throw malformed('transactionHash is not the hash asked for');
+    }
+    if (typeof raw.blockHash !== 'string' || !HASH32_RE.test(raw.blockHash)) {
+      throw malformed('blockHash is not a 32-byte hex string');
+    }
+    if (typeof raw.blockNumber !== 'string' || !QUANTITY_RE.test(raw.blockNumber)) {
+      throw malformed('blockNumber is not a hex quantity');
+    }
+    if (typeof raw.gasUsed !== 'string' || !QUANTITY_RE.test(raw.gasUsed)) {
+      throw malformed('gasUsed is not a hex quantity');
+    }
+    const status = typeof raw.status === 'string' && QUANTITY_RE.test(raw.status) ? BigInt(raw.status) : null;
+    if (status !== 0n && status !== 1n) {
+      throw malformed('status is neither 0x0 nor 0x1');
+    }
+    if (!Array.isArray(raw.logs)) {
+      throw malformed('logs are not a list');
+    }
+    const logs = raw.logs.map((entry: unknown): TransactionReceiptLog => {
+      if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) throw malformed('logs hold something other than a log object');
+      const log = entry as Record<string, unknown>;
+      if (typeof log.address !== 'string' || !ADDRESS_RE.test(log.address)) throw malformed('logs hold an address that is not 20 bytes of hex');
+      if (!Array.isArray(log.topics) || !log.topics.every((topic) => typeof topic === 'string' && HASH32_RE.test(topic))) {
+        throw malformed('logs hold topics that are not 32-byte hex strings');
+      }
+      if (typeof log.data !== 'string' || !BYTES_RE.test(log.data)) throw malformed('logs hold data that is not a hex byte string');
+      return { address: log.address, topics: [...(log.topics as string[])], data: log.data };
+    });
+    return {
+      transactionHash: raw.transactionHash,
+      blockHash: raw.blockHash,
+      blockNumber: BigInt(raw.blockNumber),
+      success: status === 1n,
+      gasUsed: BigInt(raw.gasUsed),
+      logs,
+      raw,
+    };
+  }
+}
+
+/** A block named by its number or by one of the tags every node accepts. */
+export type BlockTag = bigint | 'latest' | 'pending' | 'earliest' | 'safe' | 'finalized';
+
+/** The call NodeClient.call runs; `data` is hex. */
+export interface CallRequest {
+  to: string;
+  from?: string;
+  data?: string;
+  value?: bigint;
+  gas?: bigint;
+}
+
+/** One log of a TransactionReceipt. */
+export interface TransactionReceiptLog {
+  address: string;
+  topics: string[];
+  data: string;
+}
+
+/** A transaction receipt as NodeClient.getTransactionReceipt reads it. */
+export interface TransactionReceipt {
+  transactionHash: string;
+  blockHash: string;
+  blockNumber: bigint;
+  /** True for status 0x1, false for 0x0 (the transaction reverted, and is included all the same). */
+  success: boolean;
+  gasUsed: bigint;
+  logs: TransactionReceiptLog[];
+  /** The node's receipt object as it answered, for the fields not typed here. */
+  raw: Record<string, unknown>;
+}
+
+const QUANTITY_RE = /^0x[0-9a-fA-F]+$/;
+const BYTES_RE = /^0x(?:[0-9a-fA-F]{2})*$/;
+const HASH32_RE = /^0x[0-9a-fA-F]{64}$/;
+const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
+
+function blockParam(block: BlockTag): string {
+  return typeof block === 'bigint' ? bigintToHex(block) : block;
+}
+
+/** A node's answer that must be a hex quantity, as a bigint; anything else throws. */
+function quantityAnswer(answer: unknown, method: string): bigint {
+  if (typeof answer !== 'string' || !QUANTITY_RE.test(answer)) {
+    throw new Error(`${method} answered with something other than a hex quantity`);
+  }
+  return BigInt(answer);
+}
+
+/** A node's answer that must be a hex byte string (an even number of digits after 0x); anything else throws. */
+function bytesAnswer(answer: unknown, method: string): string {
+  if (typeof answer !== 'string' || !BYTES_RE.test(answer)) {
+    throw new Error(`${method} answered with something other than a hex byte string`);
+  }
+  return answer;
 }
 
 /**

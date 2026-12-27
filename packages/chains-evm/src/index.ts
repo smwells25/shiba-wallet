@@ -15,6 +15,7 @@ export {
   BundlerClient,
   DEFAULT_ESTIMATE_RETRIES,
   ImpossibleGasEstimateError,
+  JsonRpcRequestError,
   NodeClient,
   PaymasterClient,
   gasEstimateProblems,
@@ -22,16 +23,22 @@ export {
   httpTransport,
   isBroadcastTimeoutError,
   isBroadcastUnansweredError,
+  isJsonRpcRequestError,
   toRpcUserOperation,
 } from './rpc.js';
 export type {
+  BlockTag,
   BroadcastUnansweredReason,
+  CallRequest,
   EstimateRetryPolicy,
   GasEstimate,
   GasLimitFields,
+  JsonRpcErrorObject,
   JsonRpcTransport,
   PaymasterResult,
   RpcUserOperation,
+  TransactionReceipt,
+  TransactionReceiptLog,
 } from './rpc.js';
 export {
   bigintToHex,
