@@ -326,4 +326,26 @@ export const REPO_SCRIPTS = {
   // temporary folder; and that nothing else is hidden. The probe prints only
   // whether each call was refused, never what a call returned.
   'scripts/ci/check-offline-guard.mjs': { kind: 'offline', summary: 'counts' },
+  // The CI runner's options --suite and --jobs (scripts/ci/run.mjs), run
+  // against stand-in suites in a temporary copy of the runner: the accepted
+  // and refused suite names, the same printed result, totals and exit code
+  // with one job and with three, every suite's own time limit, and the
+  // steps listed in RUN_ALONE kept apart from the others.
+  'scripts/ci/check-run.mjs': { kind: 'offline', summary: 'counts' },
+};
+
+// Steps that `--jobs` runs by themselves, after the others, with nothing
+// beside them; with one job (the default) every step runs alone anyway. The
+// key is an app suite's file name, a repository suite's path, or a group
+// (engine, app, repo, lint, typecheck, bundle); the value says why the step
+// cannot share the machine. The runner refuses a key that is none of these.
+export const RUN_ALONE = {
+  engine:
+    "Vitest runs every package's test files in its own pool of workers, and one test of chains-evm (smart-account.test.ts, \"buildUnsignedOperation signs, byte for byte, ...\") does seconds of work against vitest's limit of 5 s per test: it took 2.7 s with one job, 3.4 s with two and 4.1 to 5.4 s with four, and ran out of time in two of five runs with four jobs.",
+  'scripts/ci/check-removable-modules.mjs':
+    'It reads every untracked file in the working tree, so the scratch copies that other suites write into app/scripts/.mutants-* while they run are scanned too; a copy that names a module place fails it.',
+  'scripts/testnet/check-bundler-forwarder.mjs':
+    'It finds a free port by opening and closing a listener and starts the forwarder on that port later, so another suite can take the port in between; one of its checks also needs an answer within 900 ms of the real clock.',
+  'scripts/prototypes/personal-agent/x402-reference/check-x402-chain.mjs':
+    'It finds free ports by opening and closing a listener and starts its programs on those ports later, so another suite can take a port in between.',
 };

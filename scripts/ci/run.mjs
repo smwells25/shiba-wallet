@@ -7,6 +7,7 @@
 // Usage (from anywhere; paths are resolved from this file):
 //
 //   node scripts/ci/run.mjs [--mode offline|live] [--only <groups>]
+//                           [--suite <name>]... [--jobs <n>]
 //                           [--skip-bundle] [--verbose] [--logs-dir <dir>]
 //
 //   --mode offline  (default) No network and no local secrets: test processes
@@ -20,10 +21,26 @@
 //   --only          Comma-separated subset of: engine, app, repo, lint,
 //                   typecheck, bundle. The engine build always runs first
 //                   because every app and repo step consumes the built packages.
+//   --suite         Run only the named app or repository suite, after the
+//                   engine build and under the same offline guard as in a
+//                   whole run. Repeatable. The name is the one in
+//                   scripts/ci/suites.mjs, with or without `check-` and
+//                   `.mjs` (a repository suite also by its file name alone;
+//                   a name that is one suite's whole key means that suite);
+//                   an unknown or ambiguous name stops the runner. Not
+//                   together with --only.
+//   --jobs          Run up to this many steps at a time (default 1). The
+//                   printed result does not depend on it: every step's line
+//                   appears in the order of the plan, the tail of a failing
+//                   step's output follows its line in one piece, the totals
+//                   and the exit code are the same, and every step keeps its
+//                   own time limit. Steps that scripts/ci/suites.mjs lists in
+//                   RUN_ALONE run afterwards, with nothing beside them.
 //   --skip-bundle   Skip the `expo export` smoke test (same as setting
 //                   SHIBA_CI_SKIP_BUNDLE=1).
-//   --verbose       Stream every step's output instead of only showing the
-//                   tail of a failing step.
+//   --verbose       Show every step's whole output instead of only the tail
+//                   of a failing step: streamed as it comes with one job, and
+//                   after the step's line with more than one.
 //   --logs-dir      Where to keep each step's full output (default: a fresh
 //                   directory under the OS temp directory).
 //   Environment: SHIBA_CI_MODE, SHIBA_CI_SKIP_BUNDLE, SHIBA_CI_TIMEOUT_SCALE.
@@ -43,7 +60,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { APP_SCRIPTS, REPO_SCRIPTS } from './suites.mjs';
+import { APP_SCRIPTS, REPO_SCRIPTS, RUN_ALONE } from './suites.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const APP = path.join(ROOT, 'app');
@@ -51,9 +68,10 @@ const GUARD = path.join(ROOT, 'scripts', 'ci', 'offline-guard.mjs');
 const ENGINE_PACKAGES = ['core', 'chains-evm', 'chains-utxo', 'chains-solana', 'prices'];
 const GROUPS = ['engine', 'app', 'repo', 'lint', 'typecheck', 'bundle'];
 
-// Per-step timeouts. They are generous (a full local run takes under two
-// minutes); SHIBA_CI_TIMEOUT_SCALE multiplies all of them, e.g. 2 for a slow
-// machine.
+// Per-step timeouts, each counted from the moment that step's process starts.
+// They are generous (the slowest app or repository suite takes about half a
+// minute on a developer machine); SHIBA_CI_TIMEOUT_SCALE multiplies all of
+// them, e.g. 2 for a slow machine.
 const MINUTE = 60_000;
 const SCALE = Number(process.env.SHIBA_CI_TIMEOUT_SCALE || '1') > 0 ? Number(process.env.SHIBA_CI_TIMEOUT_SCALE || '1') : 1;
 const TIMEOUTS = Object.fromEntries(
@@ -78,6 +96,8 @@ function parseArgs(argv) {
     skipBundle: /^(1|true|yes)$/i.test(process.env.SHIBA_CI_SKIP_BUNDLE || ''),
     verbose: false,
     logsDir: null,
+    suites: [],
+    jobs: 1,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -91,6 +111,10 @@ function parseArgs(argv) {
     else if (arg.startsWith('--mode=')) options.mode = arg.slice(7);
     else if (arg === '--only') options.only = value().split(',');
     else if (arg.startsWith('--only=')) options.only = arg.slice(7).split(',');
+    else if (arg === '--suite') options.suites.push(value());
+    else if (arg.startsWith('--suite=')) options.suites.push(arg.slice(8));
+    else if (arg === '--jobs') options.jobs = jobsValue(value());
+    else if (arg.startsWith('--jobs=')) options.jobs = jobsValue(arg.slice(7));
     else if (arg === '--skip-bundle') options.skipBundle = true;
     else if (arg === '--verbose') options.verbose = true;
     else if (arg === '--logs-dir') options.logsDir = value();
@@ -102,11 +126,52 @@ function parseArgs(argv) {
     options.only = options.only.map((g) => g.trim()).filter(Boolean);
     for (const g of options.only) if (!GROUPS.includes(g)) usage(`unknown group ${g} (groups: ${GROUPS.join(', ')})`);
   }
+  if (options.suites.length > 0 && options.only) usage('--suite and --only cannot be used together');
+  options.suites = resolveSuites(options.suites);
   return options;
 }
 
+function jobsValue(text) {
+  if (!/^[1-9][0-9]?$/.test(text)) usage(`--jobs must be a whole number from 1 to 99, got ${text}`);
+  return Number(text);
+}
+
+// A suite's names: the registry key, and that key without `.mjs`, without a
+// leading `check-`, or both; a repository suite also by its file name alone.
+// When a name fits two suites, the one whose whole key it is wins; otherwise
+// the name is ambiguous.
+function suiteNames(key) {
+  const file = key.split('/').pop();
+  const bare = file.replace(/\.mjs$/, '');
+  const names = new Set([key, key.replace(/\.mjs$/, ''), file, bare, bare.replace(/^check-/, '')]);
+  return [...names];
+}
+
+// Turns the --suite names into registry keys ({ group, key }). An unknown,
+// ambiguous or helper name stops the runner with exit code 2.
+function resolveSuites(names) {
+  if (names.length === 0) return null;
+  const all = [
+    ...Object.entries(APP_SCRIPTS).map(([key, info]) => ({ group: 'app', key, info })),
+    ...Object.entries(REPO_SCRIPTS).map(([key, info]) => ({ group: 'repo', key, info })),
+  ];
+  const chosen = new Set();
+  for (const name of names) {
+    let matches = all.filter((s) => suiteNames(s.key).includes(name));
+    // A name that is a whole registry key (with or without `.mjs`) means that suite.
+    const whole = matches.filter((s) => s.key === name || s.key.replace(/\.mjs$/, '') === name);
+    if (whole.length === 1) matches = whole;
+    if (matches.length === 0) usage(`unknown suite ${name} (see scripts/ci/suites.mjs)`);
+    if (matches.length > 1) usage(`suite name ${name} is ambiguous: ${matches.map((m) => m.key).join(', ')}; give the whole name`);
+    if (matches[0].info.kind === 'helper') usage(`${matches[0].key} is a helper module, not a suite`);
+    chosen.add(`${matches[0].group}:${matches[0].key}`);
+  }
+  return chosen;
+}
+
 function usage(error) {
-  const text = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(6, 29).map((l) => l.replace(/^\/\/ ?/, ''));
+  const lines = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n');
+  const text = lines.slice(lines.indexOf('// Usage (from anywhere; paths are resolved from this file):'), lines.indexOf('// A step fails when its process exits non-zero, times out, or prints a') - 1).map((l) => l.replace(/^\/\/ ?/, ''));
   if (error) console.error(`error: ${error}\n`);
   console.error(text.join('\n'));
   process.exit(error ? 2 : 0);
@@ -264,6 +329,11 @@ function checkSuiteTable() {
     if (missing.length) console.error(`scripts/ci/suites.mjs lists scripts that do not exist: ${missing.join(', ')}`);
     process.exit(2);
   }
+  const unknownAlone = Object.keys(RUN_ALONE).filter((k) => !Object.hasOwn(APP_SCRIPTS, k) && !Object.hasOwn(REPO_SCRIPTS, k) && !GROUPS.includes(k));
+  if (unknownAlone.length) {
+    console.error(`scripts/ci/suites.mjs lists in RUN_ALONE what is neither a suite nor a group: ${unknownAlone.join(', ')}`);
+    process.exit(2);
+  }
   const absent = Object.keys(REPO_SCRIPTS).filter((f) => !fs.existsSync(path.join(ROOT, f)));
   const unknownKind = Object.entries(REPO_SCRIPTS).filter(([, info]) => !['offline', 'live'].includes(info.kind) || info.summary !== 'counts');
   if (absent.length || unknownKind.length) {
@@ -274,7 +344,8 @@ function checkSuiteTable() {
 }
 
 function buildPlan(options) {
-  const want = (group) => options.only === null || options.only.includes(group);
+  const want = (group) => (options.suites ? group === 'app' || group === 'repo' : options.only === null || options.only.includes(group));
+  const wantSuite = (group, key) => options.suites === null || options.suites.has(`${group}:${key}`);
   const offline = options.mode === 'offline';
   const steps = [];
 
@@ -306,7 +377,7 @@ function buildPlan(options) {
 
   if (want('app')) {
     for (const [file, info] of Object.entries(APP_SCRIPTS)) {
-      if (info.kind === 'helper') continue;
+      if (info.kind === 'helper' || !wantSuite('app', file)) continue;
       const name = `app: ${file.replace(/\.mjs$/, '')}`;
       if (info.kind === 'live' && offline) {
         steps.push({ name, group: 'app', skip: 'live-only suite (run with --mode live)' });
@@ -323,12 +394,14 @@ function buildPlan(options) {
         timeoutMs: TIMEOUTS.suite,
         parse: info.summary === 'counts' ? 'counts' : 'exit',
         guarded: offline,
+        alone: Object.hasOwn(RUN_ALONE, file) ? RUN_ALONE[file] : null,
       });
     }
   }
 
   if (want('repo')) {
     for (const [file, info] of Object.entries(REPO_SCRIPTS)) {
+      if (!wantSuite('repo', file)) continue;
       const name = `repo: ${file.replace(/\.mjs$/, '')}`;
       if (info.kind === 'live' && offline) {
         steps.push({ name, group: 'repo', skip: 'live-only suite (run with --mode live)' });
@@ -343,6 +416,7 @@ function buildPlan(options) {
         timeoutMs: TIMEOUTS.suite,
         parse: 'counts',
         guarded: offline,
+        alone: Object.hasOwn(RUN_ALONE, file) ? RUN_ALONE[file] : null,
       });
     }
   }
@@ -389,6 +463,7 @@ function buildPlan(options) {
       });
     }
   }
+  for (const step of steps) if (!('alone' in step)) step.alone = Object.hasOwn(RUN_ALONE, step.group) ? RUN_ALONE[step.group] : null;
   return steps;
 }
 
@@ -491,24 +566,22 @@ const baseEnv = {
 };
 delete baseEnv.SHIBA_CI_GUARD_LOG;
 
-const results = [];
 const runStarted = Date.now();
 let prerequisiteFailed = false;
+// With one job, --verbose streams each step's output as it comes; with more,
+// the output of steps running together would interleave, so it is shown
+// whole after the step's line instead.
+const stream = options.verbose && options.jobs === 1;
 
-for (let index = 0; index < steps.length; index += 1) {
+// Runs one step (or skips it) and answers the lines to print for it and its
+// entry in the results. Nothing is printed here, except the streamed output
+// of --verbose with one job.
+async function runStep(index) {
   const step = steps[index];
   const label = `[${String(index + 1).padStart(2)}/${total}] ${step.name}`.padEnd(width + 8, ' ');
 
-  if (step.skip) {
-    console.log(`${label} SKIP  ${step.skip}`);
-    results.push({ step, status: 'SKIP', detail: step.skip, ms: 0 });
-    continue;
-  }
-  if (prerequisiteFailed) {
-    console.log(`${label} SKIP  engine build failed`);
-    results.push({ step, status: 'FAIL', detail: 'not run: engine build failed', ms: 0 });
-    continue;
-  }
+  if (step.skip) return { lines: [`${label} SKIP  ${step.skip}`], entry: { step, status: 'SKIP', detail: step.skip, ms: 0 } };
+  if (prerequisiteFailed) return { lines: [`${label} SKIP  engine build failed`], entry: { step, status: 'FAIL', detail: 'not run: engine build failed', ms: 0 } };
 
   const slug = `${String(index + 1).padStart(2, '0')}-${step.name.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase()}`;
   const logFile = path.join(logsDir, `${slug}.log`);
@@ -525,7 +598,7 @@ for (let index = 0; index < steps.length; index += 1) {
     step.args = [...step.args, step.outDir];
   }
 
-  if (options.verbose) console.log(`${label} ...`);
+  if (stream) console.log(`${label} ...`);
   const result = await runProcess({
     command: step.command,
     args: step.args,
@@ -533,20 +606,66 @@ for (let index = 0; index < steps.length; index += 1) {
     env,
     timeoutMs: step.timeoutMs,
     logFile,
-    verbose: options.verbose,
+    verbose: stream,
   });
   const verdict = evaluate(step, result, guardLog ? readGuardLog(guardLog) : null);
   const status = verdict.ok ? 'PASS' : 'FAIL';
   const parts = [verdict.detail, ...verdict.notes].filter(Boolean).join('; ');
-  console.log(`${label} ${status}  ${parts}${parts ? '  ' : ''}(${fmtSeconds(result.ms)})`);
+  const lines = [`${label} ${status}  ${parts}${parts ? '  ' : ''}(${fmtSeconds(result.ms)})`];
+  if (options.verbose && !stream) {
+    lines.push(`        --- output of ${logFile} ---`);
+    for (const line of result.output.trimEnd().split('\n')) lines.push(`        | ${line}`);
+    lines.push('        ---');
+  }
   if (!verdict.ok) {
     const tail = result.output.trimEnd().split('\n').slice(-60);
-    console.log(`        --- last ${tail.length} lines of ${logFile} ---`);
-    for (const line of tail) console.log(`        | ${line}`);
-    console.log('        ---');
+    lines.push(`        --- last ${tail.length} lines of ${logFile} ---`);
+    for (const line of tail) lines.push(`        | ${line}`);
+    lines.push('        ---');
     if (step.prerequisite) prerequisiteFailed = true;
   }
-  results.push({ step, status, detail: parts, ms: result.ms });
+  return { lines, entry: { step, status, detail: parts, ms: result.ms } };
+}
+
+// Every step's lines are printed in the order of the plan, whatever order
+// the steps finish in: a finished step's lines wait for those before it.
+const results = new Array(steps.length);
+const finished = new Array(steps.length);
+let nextToPrint = 0;
+async function complete(index) {
+  const { lines, entry } = await runStep(index);
+  results[index] = entry;
+  finished[index] = lines;
+  while (nextToPrint < steps.length && finished[nextToPrint] !== undefined) {
+    for (const line of finished[nextToPrint]) console.log(line);
+    nextToPrint += 1;
+  }
+}
+
+// The engine build comes first, by itself: every other step uses its output.
+const first = steps.map((s, i) => i).filter((i) => steps[i].prerequisite);
+const rest = steps.map((s, i) => i).filter((i) => !steps[i].prerequisite);
+for (const index of first) await complete(index);
+if (options.jobs === 1) {
+  for (const index of rest) await complete(index);
+} else {
+  // Up to --jobs steps at a time; the long steps (bundle, lint, typecheck,
+  // the engine's tests) are started first. Steps listed in RUN_ALONE run
+  // afterwards, one at a time, with nothing beside them.
+  const LONG_FIRST = ['bundle', 'lint', 'typecheck', 'engine'];
+  const rank = (i) => (LONG_FIRST.includes(steps[i].group) ? LONG_FIRST.indexOf(steps[i].group) : LONG_FIRST.length);
+  const together = rest.filter((i) => !steps[i].alone).sort((a, b) => rank(a) - rank(b) || a - b);
+  const alone = rest.filter((i) => steps[i].alone);
+  let next = 0;
+  const lane = async () => {
+    while (next < together.length) {
+      const index = together[next];
+      next += 1;
+      await complete(index);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(options.jobs, together.length) }, lane));
+  for (const index of alone) await complete(index);
 }
 
 // Summary
