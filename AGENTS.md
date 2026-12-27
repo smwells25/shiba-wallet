@@ -272,7 +272,7 @@ sources, are in docs/OPEN_ITEMS.md, part 3. These must not be missed:
 
 - PUSHING: the verified commits of phases 32 to 35 may be pushed after
   the pre-push checks recorded with every push (phase 35: "approved to
-  push phase 35", 2026-12-27; pushed up to e8a556a). No answer names a
+  push phase 35", 2026-12-27; pushed up to e92e30a). No answer names a
   later phase: a later phase's commits stay local until the
   Chairperson says they may be pushed.
 - The mandate feature is APPROVED FOR ETHEREUM SEPOLIA, a test
@@ -335,17 +335,17 @@ meant to leave behaviour as it is shows it by the runner before and
 after and by mutations; the key vault is not restructured; no dependency
 upgrade; nothing cited as evidence is removed. Done: stage 1, four
 defect repairs, the four reviews and THE ARCHITECT'S PLAN OF TWENTY
-SLICES (p35-0b), of which slices 1 to 9, 12, 17, 18 and 13 (but for
-files that wait for the look's reviewers, C-90) are done (last code
-commit 8097687). Slice 9 splits the smart-account module into seven
-files that aa.ts exports again (app/src/wallet/aa-*.ts; C-94). Of the
-ten decisions, 1 and 2a are built; the others wait (Q-02). Next: slices
-10 and 14, then 15, 16, 19, 20; 11 waits. SEEN ON THE EMULATOR: the
-slices up to 6, slice 12 (the wipe's device check, on a throwaway
-wallet) and 13's first two batches (p35-emu1, p35-emu2); NOT SEEN:
-slices 7 to 9, 17 and 13's later batches (C-82). No agent uses `git
-stash`. For new code (docs/CONTRIBUTING.md): the rules on style
-literals, the type scale, the English snapshot, checks of Home, Send and
-Settings, and the smart-account family. Counts: engine 1,636; app 16,152
-across 87 suites; repo suites 3,656 across 21. Open items: the rows of
-docs/OPEN_ITEMS.md whose "Since" is 35.
+SLICES (p35-0b), of which slices 1 to 9, 12, 14, 17, 18, 13 (but for
+files that wait for the look's reviewers, C-90) and the first part of 10
+are done (last code commit 3b35e4a). Slice 14: screens draw content and
+cards through Screen and Card (app/src/ui; C-96). Slice 10: a wallet
+module hands on a string id, no second English (C-95). Of the ten
+decisions, 1 and 2a are built; the others wait (Q-02). Next: the rest of
+10, then 15, 16, 19, 20; 11 waits. SEEN ON THE EMULATOR (p35-emu1 to
+p35-emu3): the slices up to 7, 12, 17 and 13's first six batches; NOT
+SEEN: a send after slices 8 and 9, 13's seventh batch, 10 and 14 (C-82).
+No agent uses `git stash`. For new code: docs/CONTRIBUTING.md (style
+literals, screens and cards, the type scale, strings, the smart-account
+family). Counts: engine 1,636; app 16,287 across 89 suites; repo suites
+3,656 across 21. Open items: the rows of docs/OPEN_ITEMS.md whose
+"Since" is 35.

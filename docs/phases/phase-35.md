@@ -3277,3 +3277,424 @@ ran into its limit of 5 seconds, at 5,259 ms, while the CTO's mutations
 ran beside the runner. Nothing of the slice is under packages/, and the
 same tree, run again alone, was green; that run is the one counted
 (C-94).
+
+### The fifth push of phase 35 (2026-12-27)
+
+Under the Chairperson's answer of 2026-12-27 ("approved to push phase
+35"), the CTO pushed `e8a556a..e92e30a` (seven commits: 83dccb3,
+980123f, 273e4df, ddeb5d8, 0db615a, 8097687, e92e30a). The checks
+before it, all on e92e30a: the whole offline runner in the main
+checkout, ALL GREEN (engine 1,636; app 16,152 across 87 suites;
+repository suites 3,656 across 21; 117 steps, 2 skipped; 339 s); the
+secret scan of each of the seven commits' whole trees, clean; the
+CTO's own search of the 6,875 added lines and the 286 lines of the
+seven messages for pairing links, session keys, API keys, uuid-shaped
+strings, runs of 64 hex characters, long URL paths, paths under the
+secrets folder, the user's name and address and the private matter of
+H-04: nothing but two lines with 64 hex characters, which are the
+placeholder signature values EIP7702_STUB_R and EIP7702_STUB_S that
+slice 9 moved from aa.ts, where they were public already, into
+aa-client.ts; no commit from before the rebuild of 2026-12-26
+reachable from main. CI on the pushed commit completed with
+success (Linux) at 12:05 UTC, which also ran there for the first time
+the smart-account family of seven files with check-aa-split's 80
+checks, and slice 13's sixth and seventh batches. The engine test
+that ran into its time limit once on this machine (C-94) passed
+there.
+
+### p35-s10a (2026-12-27): the sentences of the broadcast outcomes and of the pending list live only in the string table (stage 3, slice 10, first part; commit 82fc4b5)
+
+A builder on Opus, with the architect's plan and the three lessons
+given to every builder. The CTO asked for the first part of slice 10
+alone, to settle the pattern on two modules before the others follow.
+
+**What was built.** Two wallet modules exported 23 sentences twice: as
+an English constant and as an entry of the string table with the same
+English, with a check of check-i18n that kept the two equal. The
+constants are gone and the sentence lives in the table alone
+(app/src/i18n/en.ts and es.ts).
+
+- app/src/wallet/broadcast-outcome.ts lost 18 constants (the unknown,
+  open, nonce-used and already-handed-over outcomes). One selector,
+  `broadcastOutcomeWording(kind, recorded, reason)`, returns the key
+  of the sentence and its parameters (the new exported type `Wording`,
+  `{ key, params? }`). The errors' messages and
+  `broadcastOutcomeSentence` render it in English through
+  `translateIn('en', ...)` whatever the app's language, as the
+  constants were English; the describer renders it in the app's
+  language, as before. `localizedOutcomeSentence`, a second selector
+  that made the same choices, is removed.
+- app/src/wallet/pending-transactions.ts lost five (the damaged
+  pending list, the Solana card, the two explainers and the spending
+  note of the replacement review). The refusal of a write to a damaged
+  list keeps its English message.
+- app/src/components/PendingTransactions.tsx (six places) and
+  app/src/screens/ColdSignScreen.tsx (two) name the key through `t()`
+  where they showed a constant through `<T>` or `localize()`.
+  `ReplacementConfirm` now calls `useI18n()` itself.
+
+**The pattern, for the parts that follow.** A wallet module hands on a
+key with its parameters, never a second copy of the English. What must
+stay English (an error's message, a sentence kept in a record or sent
+to another program) is rendered with `translateIn('en', ...)` at the
+place that needs it. A component that shows a key through `t()` calls
+`useI18n()` itself, because `t()` does not re-render on a change of
+language as `<T>` did.
+
+**The checks.** The new suite check-wallet-words (27 checks, registered
+in scripts/ci/suites.mjs) renders every moved sentence in English and in
+Spanish: for every kind, pending-list state, reason and option of the
+code that hands it on (the two errors' messages, the describer, also for
+an error made before the language changed, `broadcastOutcomeSentence`,
+the WalletConnect sent view, the pending list's refusal) and for every
+place a screen shows it, found in the syntax tree and named by file,
+component and the conditions around it. The 155 rows are compared with a
+record taken from the code before the move
+(fixtures/wallet-words-before.json; `--record` rewrites it and runs only
+on code that still has the constants). It also holds that no module
+exports a moved constant and no file under src names one, that each key
+is byte for byte the constant's English and the Spanish it was, that
+each of the eight places showing a moved sentence through `t()` is in a
+component that calls `useI18n()`, and that an error's message is English
+whatever the language was when it was made. Thirteen planted mutants,
+each one FAIL line when its anchor is gone. Eight suites that compared
+with the constants (check-7702, check-aa, check-cold-aa,
+check-cold-signing, check-i18n, check-pending, check-recovery, check-wc)
+compare with the table's English, read by structure with the parameters
+written out (60 seconds, 15 seconds), or with what the module hands on;
+before, a comparison with a constant that the module built from its own
+numbers could not see a wrong number. check-i18n's list of entries that
+a wallet module also exports went from 485 to 480 (the five of
+pending-transactions.ts; those of broadcast-outcome.ts stay in the list,
+compared with what the module hands on), and its count of checks is
+unchanged (490).
+
+**The CTO's review.** The patch applied unchanged on e92e30a
+(`git patch-id --stable` c2dccc0be77c). The source diff was read
+whole: the selector makes the choices both old selectors made, and
+`listed !== false` in the error and in the describer is the old
+`unlisted === false` turned round. The CTO's own comparison, which
+does not use the builder's suite or its record: one script run on the
+tree before and on the tree after renders, in English and in Spanish,
+the sentence, the error's message and the description for every
+combination of kind, pending-list state and reason (a missing and an
+unknown reason included), the handed-over outcome for an absent, true
+and false `listed` (as an error and as a plain object), the five
+sentences of the pending list, and an error made in Spanish and
+described in English. The two outputs (219 lines each) are identical.
+
+**The CTO's mutations.** Eighteen, none of them the builder's, all
+caught by a named FAIL line: a word changed in an English entry and a
+word in a Spanish one; an unlisted open operation given the listed
+sentence; the nonce-used branch taken for an operation too; the
+handed-over sentences swapped; the describer reading `listed === true`,
+so that a missing value becomes unlisted; the describer's sentence in
+English whatever the language; the handed-over error's message in the
+app's language; the 15 seconds of the listed sentence replaced by 60;
+the damaged list's refusal naming another key; the Solana card showing
+the cancel explainer; the damaged-list line of one section showing
+the Solana sentence; the explainers of ColdSignScreen swapped;
+`useI18n()` removed from the Solana section; a removed constant
+exported again; the spending note written back as a literal; the
+unknown-outcome error ignoring whether the transaction is listed; the
+describer giving the engine's bare unanswered error the timeout
+sentence. Seven of them are caught by check-wallet-words alone (the
+nonce-used branch, the two language mutations, the damaged-list
+line, the explainers of ColdSignScreen, the missing `useI18n()` and
+the constant exported again): that suite is the only guard of what the
+screens show in Spanish and of the subscription.
+
+**What behaves differently.** `ReplacementConfirm` re-renders on a
+change of language through its own subscription; before, the `<T>`
+element inside it re-rendered itself and the lines it showed through
+`t()` and `localize()` changed only when its parent rendered again.
+Nothing else is meant to differ.
+
+**What is left of slice 10.** By the CTO's count (exported string
+constants with a space in them whose exact English is an entry of the
+table): cold-signing.ts 14 of 27, cold-aa.ts 16 of 25, delegation.ts
+7 of 8, aa-wording.ts 5 of 9. The twelve sentence constants that
+pending-transactions.ts still exports have no entry of the same
+English, so a Spanish user reads them in English; giving them entries
+would add Spanish, which is not a cleanup, and is left (C-95).
+
+**Not verified.** Nothing was seen on a device: the Activity screen's
+replacement review, the Solana card and the damaged-list line in
+English and in Spanish are owed with the next emulator pass (C-82).
+The Spanish is the drafts' Spanish as before; no native speaker has
+read it.
+
+Whole offline runner on the commit's tree: ALL GREEN (engine 1,636; app
+16,179 across 88 suites; repository suites 3,656 across 21; 330 s).
+
+### p35-emu3 (2026-12-27): the emulator pass on 980123f, before and after by script; its one send withheld
+
+One agent on Opus drove the emulator from about 10:40 to 13:05 UTC,
+under the brief .local/p35/BRIEF-emu3.md. It compared the code of
+pass p35-emu2 (3f72057) with 980123f, which adds slices 7, 8 and 17
+and the third to sixth batches of slice 13. The seventh batch,
+slices 9, 10 and 14 came after it and are not in this pass. The
+evidence is in .local/p35/emu3/ (owner-only; every kept capture
+masked).
+
+**The device.** As docs/DEVICE_STATE.md said at the start. Metro on
+8081 was replaced: it now serves the worktree wt-app46 at 980123f
+(2,532 modules; 3f72057 had 2,501). The real wallet in Expo Go was
+reloaded and unlocked with the fingerprint after a reading of the
+keyguard. The development build was loaded from a second Metro on
+8082 with the old and then the new code and holds no wallet; that
+Metro was stopped.
+
+**What was seen.**
+
+- The app loads without a red screen or a warning box; Home is the
+  same picture above the banner, with the same balances and the same
+  account list.
+- Settings, 54 steps of a slow scroll before and after, compared by
+  script: the one change is the placeholder of the "New account name"
+  field (larger, the field 3 px taller), from the sixth batch;
+  everything below moves by those 3 px (4 px further down, by
+  rounding). Nothing else differs but live data. No title, hint or
+  section of stored values changed: nothing found against slice 17.
+- The fourteen links of Settings each opened their screen and came
+  back. The link from Insights lands at "Network endpoints" at the
+  same height as before. The links from Approvals and NFTs show only
+  when an endpoint or the indexer is missing and could not be reached.
+- Screen pairs: Sessions, the upgrade screen, Passkey, Swap (only its
+  "Open Settings" view; no 0x key is set), Inbox, Tokens, Solana
+  tokens and Contacts are identical. On Approvals, Activity, the note
+  sheet, NFTs, the Apps browser, Connected apps, Prove ownership,
+  Spending limits, Price alerts, the add-token forms and Recover the
+  only changes are the ones the type scale's batches meant: a title, a
+  chip or a placeholder one step larger or smaller, and the content
+  below moved by 3 or 4 px. On Activity the "smart account" chip is
+  larger, the right column wider, and some descriptions wrap at
+  another word; the rows seen keep their number of lines. "test"
+  typed into the token contract, price alert and contact name fields
+  is not cut.
+- The development build's Import screen: the phrase box, the word
+  count and the button have the same bounds with the old and the new
+  code. The screen blocks captures, so the comparison is by the
+  interface dump and does not show the size of the text.
+
+**Spanish.** With Español set for half an hour: every section title
+of Settings is translated and on one line, except the Passkey
+section's, which took two lines before this phase too. English is
+left in three places, none from this phase: the suffix
+"(watch-only)" of an account's name, "(test network)" in the title of
+the Apps browser, and the descriptions of Activity rows with the
+paragraph above them. The chip "cuenta inteligente" at its new size
+makes the first Activity row wrap to three lines (325 px against 277
+in English); there is no Spanish capture from before to compare with.
+These go to the reviewers of the words and the look (C-90).
+
+**The send was withheld, and why.** The brief told the agent not to
+confirm if the review showed a refusal or warning the pass before had
+not recorded. The review of 0.000001 test USDC to the dev EOA met
+every limit (recipient, amount, network, fee, the bundler's estimate
+passed), but its second risk note read: "No earlier transfers from
+you to this address were found. This may be your first time sending
+to it, so double-check every character of the address. Token
+transfers could not be searched: the endpoint refused the search.
+Searched: every ETH transfer you sent, through your history indexer."
+Pass p35-emu2 had seen the other form ("The wallet cannot tell
+whether you have sent to this address before: ..."). The agent went
+back without signing. The CTO read the two public nodes afterwards:
+the smart account's EntryPoint nonce for key 0 is still 70 and it
+holds 17.134805 test USDC. No coin moved in the pass.
+
+The CTO read the code that chooses the note
+(app/src/wallet/risk.ts, firstInteractionLine; the same text in
+3f72057 and 980123f). The "cannot tell" sentence is used when the
+sender's transfers travel in another party's transaction and the
+token search succeeded; when the endpoint refuses the token search,
+the note opens with "No earlier transfers ... were found" and then
+says that token transfers could not be searched. So the difference
+between the two passes is the endpoint's answer on the day, not the
+code under test. It is also a weakness in the wording, older than
+this phase: for a smart-account sender no search could have confirmed
+a transfer, so "cannot tell" is the truer opening in both cases. It
+changes what a user reads on a review that moves funds, so it is put
+to the Chairperson with a recommendation and not repaired here (Q-32).
+
+**What the pass did that the brief did not ask.** A tap in the
+Spanish run opened an Activity row's explorer page in Chrome, closed
+with Back; a tap on Home opened Expo Go's Tools menu, closed; the
+first attempt at the Send form typed the address into no field and
+was abandoned; a scroll helper called without arguments left a touch
+down on the review, released by hand, with the screen unchanged.
+Nothing was signed or saved in any of these.
+
+**Not seen, and owed to the next pass (C-82).** One smart-account
+send, which now has to come after slices 9 and 10 in any case; the
+view after it with its "Contact name" field; the seventh batch's six
+moves; slice 10's replacement review and Solana card in English and
+Spanish; slice 14's spacing and cards on Home, Send and the other
+screens; the Approvals "Could not confirm" section and failed or
+pending Activity chips, for which the wallet has no rows.
+
+### p35-s14 (2026-12-27): the shared Screen and Card pieces (stage 3, slice 14; commits 47044bf and 3b35e4a)
+
+A builder on Opus, with the architect's plan and the three lessons
+given to every builder. It handed back two stacked patches made on
+8097687, each with the whole runner green on its own commit.
+
+**What was built.** Each screen wrote its own `content` (or `list`)
+style for its scroll view's content container and its own `card` style
+for its cards: 57 stylesheet entries (30 content, 5 list, 22 card),
+the count of the architect's plan. Four pieces under app/src/ui draw
+them now:
+
+- `screenContentStyle(layout)` (screen-style.ts): the padding,
+  paddingTop, paddingBottom, gap, alignItems and flexGrow a layout
+  gives, and nothing else.
+- `cardStyle(layout)` (card-style.ts, new): a one-point border, which
+  every one of the 22 cards had, and the layout's radius, padding and
+  gap.
+- `Screen` (Screen.tsx, new): the app's ScrollView with the layout's
+  style on its content container, the caller's own content style
+  after it, every other prop passed on, the ref included (React 19
+  hands a function component its ref as a prop).
+- `Card` (Card.tsx, new): a View with the card's style first and the
+  caller's style after it, every other prop passed on.
+
+The first commit removes 50 of the 57 entries in 48 files of screens
+and components; the second converts Home (its list and three cards,
+with the radius of 14 they had) and Send (seven scroll views), which
+removes three more. Four are left: the Settings content, which
+check-settings-split holds to its record entry by entry; and the
+approval sheet's content and frame and the account switcher's list,
+which wait for the reviewers of the look with the lock gate (C-90).
+
+**No value was moved.** A value is written as a token only where it
+equals that token: 24 and 16 as the two gutters, 48 as the bottom
+inset, 24, 16, 12 and 8 as steps of the spacing scale, 12 and 10 as
+radii, 8 as the card gap. Every other value stays the number it was.
+What is uneven stays uneven and is listed for the reviewers of the
+look (C-96): gutters of 16 on Approvals, ColdSign and the confirm
+family against 24 elsewhere; content gaps of 14 (most forms), 20
+(Backup, ConfirmBackup, Connections), 28 (Tokens, SolanaTokens) and 10
+(Activity, the Contacts list); a top padding of 48 on the imported-key
+reveal; a card radius of 14 on Home against 12 elsewhere; a card
+padding of 14 on ten cards and 12 on others; card gaps of 6, 8 and 10.
+
+**The checks.** The new suite check-ui-containers (100 checks,
+registered in scripts/ci/suites.mjs) has three parts: the two
+functions loaded under Node; Screen and Card compiled with the app's
+TypeScript and called with React Native and the app's ScrollView
+replaced by stand-ins (each layout property drawn as given, the
+caller's style last, 24 props of a scroll view and 16 of a view passed
+on, the ref, exactly one element); and every content container and
+card of the app, 142 and 64 sites in 52 files, compared with a record
+of the tree before the pieces existed
+(fixtures/ui-containers-before.json): the same kind of element in the
+function of the same name, the same attributes and spreads, the same
+children (as a hash of their source text), and a style that resolves
+key for key to the same values, with tokens read as loaded and a
+Screen or Card expanded through the compiled component. A rule holds
+that only the listed content, list and card entries are left. The
+suites that pinned `<ScrollView` or a stylesheet entry on these
+screens follow the pieces, each with the mutant it caught before:
+check-bridge, check-key-import, check-multisig, check-notes (which now
+also requires that a file drawing `<Screen` imports the shared piece
+and that the piece draws the app's ScrollView, not React Native's),
+check-spl-tokens, check-staking, check-subscriptions, check-token-send,
+check-type-scale and check-ui-home (65 to 71; its edit-based mutants
+now print a FAIL line when they cannot be built). The baseline of
+style literals fell: borderRadius 116 to 96, gap 252 to 227, padding
+120 to 79, paddingBottom 16 to 14.
+
+**Joining with slice 10's first part.** The builder worked on 8097687
+while the first part of slice 10 landed (82fc4b5); both change
+PendingTransactions.tsx and ColdSignScreen.tsx. The builder's patches
+did not apply as files; its two scratch commits joined by a three-way
+merge without a conflict, and the second patch kept its id
+(9d5575d1bd0e). On the joined tree one check of the new suite failed:
+the record hashes the children of each site, and slice 10 had changed
+a child of three cards of the pending list and of one view of
+ColdSign. The CTO took the record again from 82fc4b5 with the suite's
+`--record`, after showing that taking it from 8097687 gives the
+builder's file byte for byte; the new record differs from the
+builder's in those four hashes and in nothing else. The first commit
+(patch id d0021c785233) is the builder's first patch with that record.
+
+**The CTO's review.** The four pieces and every converted check were
+read. The CTO's own comparison, which uses neither the builder's suite
+nor its record: a script reads the diff of app/src line by line and
+accepts a changed line only as an import, a removed stylesheet entry,
+an added layout constant, a tag renamed between ScrollView and Screen
+or View and Card with nothing else changed, or a site, where the
+stylesheet entry (alone, or first in an array) gives way to the
+layout, the rest of the caller's style stays in its order, and every
+other attribute is the same text; for each site it then reads the
+entry's value from the syntax tree of the tree before (following the
+sheets that screens import under another name) and the layout's value
+from the tree after, with the tokens as loaded, and compares them key
+for key. 189 sites in 63 pairs of entry and layout came out equal
+(130 Screens, 45 Cards, 14 through the two functions); the 16 changes
+the script did not classify were read by eye: seven more sites (three
+FlatLists whose constant is made by screenContentStyle, four elements
+written over several lines), five import lists, and the comments and
+new functions of two files under src/ui. All 53 removed entries are
+accounted for by a site with the same values.
+
+**The CTO's mutations.** Twenty, none of them the builder's, all
+caught by a named FAIL line. In the pieces: the bottom padding drawn
+as top padding; a card without its border; the caller's content style
+put before the layout's; the caller's style of a card dropped; a
+default of the Screen's own (taps handled). At the sites: ColdSign's
+content gap one step wider; Home's card radius moved from 14 to the
+token's 12; the refresh control of Approvals lost; one view of Swap
+with an empty layout; a card of the multisig views without its
+colours; the Activity list no longer growing; Send's confirm view
+without its key (also check-token-send); Inbox's pressed card styled
+by the bare layout; a content entry written into Portfolio's
+stylesheet again; the keyboard inset of the Tokens form lost (also
+check-notes). In the shared values: the form gutter of the tokens
+moved from 24 to 16; the confirm family's content gap from 14 to 12;
+the recovery card's padding from 12 to 16. One mutation writes the
+gutter of Contacts as the number 24 again, the same value: the sites
+are rightly unchanged, and the baseline of style literals refuses the
+new literal (check-source-query).
+
+**What stays loose.** One of the twenty hands a text style of Swap to
+a Screen's content container. check-ui-containers refuses it, because
+the site differs from the record. check-type-scale does not: before
+this slice it reported a style handed to the app's ScrollView as a
+place it could not follow, and it follows the Screen piece, a plain
+function, without a report. A font size on a content container sets no
+text, so nothing a user reads depends on it; the rule's mutant of that
+kind now aims at the watch-only gate, which still draws the ScrollView
+itself.
+
+**A defect of the suite, found by the CTO after the commits.** The
+record holds a hash of the children of each site, and `--record`
+refuses a tree that already draws the pieces. The CTO could take the
+record again for the join above only because the commit before the
+slice had no pieces. As committed, any later change to a child of a
+card or of a screen's content fails the suite, with no supported way
+to accept it, and a new screen's Screen or Card has no row. Nothing is
+wrong in the app; the next slice that edits a screen would be stopped.
+The builder was asked for a follow-up: a command that brings the
+record up to date from the current tree, prints every difference site
+by site, and refuses a changed layout, an added or a lost site unless
+told to accept it (C-96).
+
+**What behaves differently.** A Screen's content container gets a new
+style object on every render where it had the stylesheet's one; the
+values are equal. The Screen and Card components are one more level in
+the component tree; a key on a Screen still gives the ScrollView it
+draws a fresh native view. Nothing else is meant to differ.
+
+**Not verified.** Nothing was seen on a device, and Node renders no
+screen: the record and the stand-ins show the same elements, props and
+style values, not pixels. Owed on the emulator (C-82): spacing,
+borders and scrolling on Home and Send (the form, the confirms, the
+success views, taps with the keyboard open), Handle (its scroll to an
+anchor uses the ref), Approvals (pull to refresh), Activity and Nfts,
+Inbox's pressed card, the recovery screens and one screen of each
+other family.
+
+Whole offline runner: ALL GREEN on each of the two commits (engine
+1,636; app 16,287 across 89 suites; repository suites 3,656 across 21;
+303 s and 344 s).

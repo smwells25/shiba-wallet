@@ -154,6 +154,36 @@ in `app/` and say why in the commit. A change that removes literals
 fails too until the baseline is lowered with the same command without
 `--allow-rise`, so that every fall is recorded.
 
+### Screens and cards
+
+A screen draws its scrolling content with `Screen` (`app/src/ui/Screen.tsx`)
+and a card with `Card` (`app/src/ui/Card.tsx`). Each takes a `layout`: an
+object that names the padding, gap and, for a card, the radius. `Screen`
+renders the app's ScrollView and `Card` a View; both pass every other prop on,
+and a style the screen gives as well comes after the layout's, so it wins.
+Where the element is not a ScrollView or a plain View (a FlatList's content
+container, a Pressable card, a style handed to another component), use the
+functions the pieces are made of, `screenContentStyle(layout)` and
+`cardStyle(layout)`. Do not write a `content`, `list` or `card` entry into a
+screen's stylesheet: `check-ui-containers` allows only the four that are left.
+
+Write a layout's value as a token of `app/src/theme-tokens.ts` only where the
+number equals the token (`layout.gutterForm` for 24, `layout.gutterList` or
+`space.lg` for 16, `layout.bottomInset` for 48, `radius.lg` for 12); a value
+that is no token's stays a number until the reviewers of the look settle it. A
+number added to a layout is counted as a style literal (above), as it was in a
+stylesheet.
+
+`check-ui-containers` compares every content container and card of the app
+with a record of the same sites
+(`app/scripts/fixtures/ui-containers-before.json`, first taken before the
+pieces existed): the element, its function, its attributes and children, and
+the values its style resolves to. The record holds a hash of each site's
+children, so a change that edits a child of a card or of a screen's content
+fails the suite although the container is drawn as before, and a new Screen or
+Card has no row. The command that brings the record up to date is not built
+yet (docs/OPEN_ITEMS.md, C-96); until it is, such a change cannot land.
+
 ### Font sizes and the type scale
 
 The type scale is `typeScale` in `app/src/theme-tokens.ts` (eleven
@@ -239,6 +269,21 @@ A removable module's ids (see `scripts/ci/check-removable-modules.mjs`) are
 not in the general snapshot. They live in the module's own snapshot file,
 inside one of its places; the file is named in the module's registration,
 between its markers in `check-i18n.mjs`. The same update command writes it.
+
+A wallet module does not keep a second copy of a sentence. It hands on the
+entry's id with its parameters (the type `Wording` of
+`app/src/wallet/broadcast-outcome.ts`), a screen shows it with `t(id,
+params)`, and what has to stay English whatever the app's language (an error's
+message, a sentence kept in a record or sent to another program) is made with
+`translateIn('en', id, params)` at the place that needs it. A component that
+calls `t()` calls `useI18n()` itself: unlike the `<T>` element, `t()` does not
+render again when the language changes. `check-wallet-words` holds the
+sentences moved this way to a record of what the code rendered before the
+move, in English and in Spanish and at every place a screen shows them
+(`app/scripts/fixtures/wallet-words-before.json`). Its `--record` runs only on
+code that still has the constants, so extend its rows and take the record
+before removing a constant, and take it again from the changed tree only after
+a deliberate rewording, which the review then names.
 
 ### Checks of Home, Send and Settings, and rebuilding a screen
 
