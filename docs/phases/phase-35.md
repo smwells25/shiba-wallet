@@ -2384,3 +2384,411 @@ and that the seven components are drawn exactly as before. The input
 rule does not follow a style into a custom component (the builder
 established by reading that none of today's draws a text field) and
 does not resolve a constant that is shadowed in a nested scope (C-79).
+
+### The third push of phase 35 (2026-12-27)
+
+Under the Chairperson's answer of 2026-12-27 ("approved to push phase
+35"), the CTO pushed `8ccb77f..7c4fce9` (seven commits: 0a30df5,
+0fe9f36, e9383a8, 3f72057, 2bd16fe, 7829c12, 7c4fce9). The checks
+before it, all on 7c4fce9: the whole offline runner in the main
+checkout, ALL GREEN (engine 1,636; app 15,848 across 86 suites;
+repository suites 3,656 across 21; 116 steps, 2 skipped; 343 s); the
+secret scan of each of the seven commits' whole trees, clean; the
+CTO's own search of the 6,555 added lines and the 291 lines of the
+seven messages for pairing links, session keys, API keys, uuid-shaped
+strings, runs of 64 hex characters, long URL paths, paths under the
+secrets folder, the user's name and address and the private matter of
+H-04: nothing, except 308 runs of 64 hex characters, which are the 308
+hashes of declaration texts in app/scripts/fixtures/aa-split-before.json
+(one per declaration, counted against the fixture); no commit from
+before the rebuild of 2026-12-26 reachable from main. CI on the pushed
+commit completed with success (Linux) at 07:47 UTC, which also ran
+there for the first time the suites check-wipe-check,
+check-network-scope and check-aa-split, slice 7's split module and
+slice 13's second and third batches.
+
+### p35-s13d (2026-12-27): the font sizes of Swap, Approvals, Sessions, Upgrade account and Passkey named by the type scale (stage 3, slice 13, fourth batch; commit 4a3b608)
+
+The builder of the first three batches, on Opus.
+
+**What changed.** The 96 font sizes written as numbers in eight files
+are steps of the type scale: SwapScreen, ApprovalsScreen,
+SessionsScreen, DcaViews, UpgradeAccountScreen, PasskeyScreen, and the
+components DelegationViews (the EIP-7702 notice, which Send draws too)
+and SessionGrantViews (the grant review, which the WalletConnect sheet
+draws too). Seventeen weights come from their step where they were
+already the step's. Five of the sizes are the monospace value of each
+screen's row helper, written on the element (`monoFont ? { … fontSize:
+13 }`) and named there, as the first batch did in StakingViews; no
+exact-JSX pin names those lines. The list holds 35 files and 174
+places; the baseline falls: fontSize 368 → 272, fontWeight 181 → 164.
+
+**What looks different: five titles,** each by a row of the look
+reviewer's table that earlier batches follow:
+
+| File | Element | From | To |
+|---|---|---|---|
+| SwapScreen | the step header ("Step 1 of 2 — Approve", "Step 2 of 2 — Swap", the smart-account review's title) | 17 | 18 |
+| SwapScreen | the success title ("Swap sent ✓", "Swap sent to bundler ✓") | 26 | 24 |
+| ApprovalsScreen | the section titles ("Active approvals", "Could not confirm") | 17 | 18 |
+| ApprovalsScreen | the success title ("Revoke sent ✓") | 22 | 24 |
+| UpgradeAccountScreen | the success title ("Sent ✓") | 22 | 24 |
+
+Every other size was already a step's size. No text field moves: the
+eighteen of the batch were at 15.
+
+**Left at their step, because no row covers them.** The per-call
+header of the grant review (15, weight 600: the card-title row is for
+bold titles, and following it would change the weight too) and the
+network badges at 13, 14 and 15 (the tag row is for 10 and 11). They
+are questions for the reviewers of the look, not decisions of this
+batch (C-90).
+
+**Checks.** check-type-scale 58 → 71. The rule on text fields now
+follows a style that is handed to a component of the app into that
+component, one level deep: it reports a place handed to a component
+whose function draws a text field, and a place handed to a component
+it cannot read. It still does not look deeper than one level or
+resolve a constant shadowed in a nested scope (C-79).
+
+**The CTO's review.** Classified every changed hunk under app/src with
+a script of its own that resolves each token to its value: 64 hunks,
+59 identical in value (sizes and weights), 5 with a changed size,
+which are the five rows above, and none of any other kind. Ran
+check-type-scale, check-ui-home, check-ui-text, check-source-query,
+check-swap and check-approvals on the batch over 7c4fce9. Planted
+twelve mutations, all caught by named checks: a place at the wrong
+step; the step title back at 17 as a number; a weight taken from
+another step; a kept weight changed; the row helper's size as a number
+again and at another step; an input at callout; a line height changed;
+the grant review's header moved to headline; a new size as a number in
+a finished file; the footnote step moved in the tokens; a font style
+handed to the note field's component.
+
+Whole offline runner on the batch: ALL GREEN (engine 1,636; app 15,861
+across 86 suites; repository suites 3,656 across 21; 406 s).
+
+**Not verified.** Nothing was seen on a device: whether an 18 dp or
+24 dp title wraps where it did not, in English or in Spanish, and
+that everything else on these screens is drawn as before. The success
+titles can be seen only after a send.
+
+### p35-s13e (2026-12-27): the font sizes of Activity, NFTs, Tokens, Solana tokens, Portfolio's views and Insights named by the type scale (stage 3, slice 13, fifth batch; commit 5fabb1f)
+
+The builder of the first four batches, on Opus.
+
+**What changed.** The 60 font sizes written as numbers in seven files
+are steps of the type scale: ActivityScreen, NftsScreen, TokensScreen,
+SolanaTokensScreen, SolanaTokenSendScreen, PortfolioViews and
+InsightsScreen. Thirteen weights come from their step where they were
+already the step's. The list holds 42 files and 234 places; the
+baseline falls: fontSize 272 → 212, fontWeight 164 → 151.
+
+**What looks different: six sizes.**
+
+| File | Element | From | To | In a list row? |
+|---|---|---|---|---|
+| ActivityScreen | the header of the note sheet ("Add note", "Edit note") | 17 | 18 | no |
+| ActivityScreen | the status chips ("smart account", "with smart account", "failed", "pending"), weight unchanged | 10 | 11 | yes, every history row |
+| NftsScreen | each collection's header in the list | 17 | 18 | a header item, at most two lines |
+| TokensScreen | the three text fields of "add token" | 14 | 15 | no |
+| SolanaTokensScreen | the three text fields of "add token" | 14 | 15 | no |
+| SolanaTokenSendScreen | recipient and amount | 14 | 15 | no |
+
+The note sheet's header is the one place where the table is not
+followed as written (it says 20, which is 3 dp, over its own limit of
+2): it has a row of its own in the suite, which says so and which the
+suite refuses for any other place (C-90, point 2, closed by this).
+
+**To be looked at first on a device.** Activity's chips sit beside
+each other in the row's right column (at most 150 wide), their text
+may wrap, and nothing limits it to one line: whether "with smart
+account" beside "pending" at 11 wraps and makes a history row taller,
+in English and in Spanish.
+
+**Left untouched, for the reviewers of the look (C-90).** Three files
+of the builder's plan each hold a size that is no step's and that no
+row covers, so by the CTO's rule they keep their numbers and stay out
+of the list: the NFT's name on its detail screen (NftDetailScreen, 22
+bold; the steps 20 and 24 are each 2 dp away), the placeholder glyph
+of an NFT image (NftImage, 22) and Portfolio's net-worth figure
+(PortfolioScreen, 28 bold; 24 and 32 are each 4 dp away).
+
+**Checks.** check-type-scale 71 → 82: the tag row; the departing row
+for the one modal title, with its limit to one place; mutations of the
+tree, the tokens and the list.
+
+**The CTO's review.** The same classification as for the fourth batch:
+51 hunks under app/src, 7 imports, 38 identical in value, 6 with a
+changed size, which are the six rows above, none of any other kind.
+Ran check-type-scale, check-ui-home, check-source-query,
+check-activity, check-nfts and check-tokens on the batch over 4a3b608.
+Ten mutations of the CTO's, all caught by named checks of
+check-type-scale (two also by the baseline of check-source-query): a
+chip back at 10 as a number; a chip given the tag step's weight; the
+modal title at the table's 20; the NFT group title at another step; a
+text field of Tokens back at 14; another property of a text field's
+style changed; a place of Insights at the next step; a new size on an
+element of the Portfolio views; a row title's weight changed; a text
+field of Solana token send drawn with another style.
+
+Whole offline runner on the batch: ALL GREEN (engine 1,636; app 15,872
+across 86 suites; repository suites 3,656 across 21; 351 s).
+
+**Not verified.** Nothing was seen on a device.
+
+### p35-s8 (2026-12-27): no smart-account operation reaches the bundler without the lane guard; the guardian recovery submission gains the guard (stage 3, slice 8; WAL-6; commit 2793bf0)
+
+A builder on Opus, in two rounds; the second changed checks only.
+
+**The debt.** Every smart-account operation goes through one
+function, `submitWithPendingRecord` (app/src/wallet/aa-submit.ts since
+slice 7), but the guard that refuses an operation while an earlier
+operation of this phone still holds its lane was called by each caller
+on its own. One caller, the guardian recovery submission
+(app/src/wallet/recovery.ts `submitGuardianRecovery`), did not call it,
+and the check before the device prompt did not run it for a guardian
+quote either, because that quote's lane was never registered. The
+census counted six callers of the funnel; there are five (Send's
+`sendAa`, passkeys, cold signing, sessions, guardian recovery).
+
+**The repair.** The guard (`assertAaLaneFree`) now resolves with a
+lane decision (`AaLaneDecision`: the lane it found free, frozen, with
+this phone's operations on that lane that read as dropped), and keeps
+each decision it made in a set of the module. The funnel takes the
+decision as a required second argument, accepts only a decision of
+that set, removes it (so each is used once) and refuses anything else
+with an existing sentence before anything is recorded, counted or
+handed over. Four callers keep their guard call where it was and pass
+its answer on. The guardian path registers its lane where its quote is
+made (so the existing check before the device prompt runs the guard
+for it) and runs the guard at the submit, after the used-quote refusal
+and before the quote is claimed.
+
+**What behaves differently.** Only the guardian recovery, and only
+towards refusing: a submission is refused, before the device prompt
+and again at the submit, while an earlier submission of this phone on
+the same guardian lane still waits (younger than ten minutes, or still
+reported by the bundler) or while a young one could not be checked.
+The refusal uses the existing sentences; no string is added; the
+Approve a recovery screen already shows such refusals through the
+shared describer. A refused quote is not used up: the same quote goes
+out once the earlier operation is included or no longer reported.
+Records on the account's root lane or on another guardian key do not
+block. A guardian on another phone is not affected.
+
+**What happened before, in the same case (from the code).** Nothing
+in the app refused a second guardian submission at the same nonce; it
+went to the bundler, which decided (a refusal, or a replacement when
+the fees were enough higher). None of the bundlers' answers is
+verified for a guardian operation.
+
+**The case the CTO weighed before accepting.** While the bundler
+keeps reporting an earlier submission that is never included, this
+phone waits, as every other smart-account path has since phase 29.
+Activity's card cannot remove such an operation, and "Send again" is
+not offered for it. What the code leaves the user: another bundler
+address in Settings (a bundler that does not report the earlier
+operation makes the record read as dropped once it is older than ten
+minutes), and another guardian's phone. The first is shown at the
+level of the guard only (the bundler answering that it does not know
+the operation), not through Settings and not on a device. The CTO
+reads this as a delay and not as a recovery made impossible, because
+the same rule already governs every send, the direction is towards
+refusing, and a second submission at the same nonce was never certain
+to be accepted before. It is reported to the Chairperson as a change
+in a flow that handles keys (C-92).
+
+**A limit of the design.** The funnel shows that the guard ran and
+found a lane free, once, for this submission; it does not compare the
+decision's lane with the operation it is then handed. A comparison
+was left out on purpose: not every caller's recorded chain is shown to
+be written the same way as the guard's, so a strict comparison could
+refuse a path that works today. Each caller's own checks show that it
+passes the decision of its own lane (C-92).
+
+**Checks.** check-lanes 318 → 336, check-aa-split 30 → 38,
+check-passkeys 193 → 198, check-cold-aa 141 → 146, check-sessions 223
+→ 226, check-recovery 339 → 360, check-direct-revoke 102 → 104;
+check-aa keeps its 571 with its direct calls of the funnel given a
+decision. For each of the five callers: a mutant that removes the
+guard from the funnel fails a named check of that caller, and so does
+a mutant in which the caller passes a forged decision. The guardian
+lane with stand-ins: registered for the recovered account on the
+request's guardian key; free; waiting; held; dropped (the same quote
+submits); unchecked; an old record without a nonce; other lanes; a
+used quote refused as used, not as busy. The funnel refuses no
+decision, a copy, a frozen literal and a used decision. The refusal of
+a nonce read for another key, which only the text record of slice 7
+held (C-79), has a check of behaviour with its mutant. check-aa-split
+keeps every structural rule and names in lists of its own what this
+slice added or changed (one export, three declarations, one piece of
+state, four changed declarations, each of which must return to its
+recorded text when its listed edits are undone); anything unlisted
+still fails; the fixture is not recorded again.
+
+**The CTO's review.** Read the whole source diff (six files, 170
+lines). Ten planted mutations on the first round, nine caught by named
+checks: the guardian guard on the root lane and for the wrong account;
+the quote claimed before the guard; the decision listing the wrong
+records; the session, passkey and cold-signing guards on another lane;
+Send's guard ignoring the quote's own lane; the guard failing open
+when a young record could not be checked. Not caught: the used-quote
+refusal removed from the guardian submit. Three suites ended with an
+uncaught error under these mutations (check-lanes, check-dca,
+check-recurring) and one with no failing line at all
+(check-direct-revoke). The second round pinned the refusal (two
+checks, one mutant) and made the four suites fail by name and reach
+their summary; its source is the first round's byte for byte (the same
+patch id). The three mutations were planted again: all caught by name,
+every suite with its summary. The builder also found and repaired a
+mutant of check-lanes from an earlier phase that proved nothing (its
+scenario answered the same on the real module).
+
+Whole offline runner on the slice, on top of slice 13's fifth batch: ALL
+GREEN (engine 1,636; app 15,934 across 86 suites; repository suites
+3,656 across 21; 358 s).
+
+**Not verified.** Nothing on a device: guardians are not set up on
+the emulator's wallet (H-20), and a waiting operation needs a slow
+bundler. What the bundlers in use answer to a second guardian
+submission at the same nonce, and how long they keep reporting an
+operation they do not include. That decisions never used (the checks
+before a prompt make one each) are released by the runtime: they are
+held weakly, which is not measured. The reused sentence of the
+funnel's refusal says "Nothing was signed", which would be untrue on
+the cold-signing path; only a programming error can reach it there.
+
+### p35-s17 (2026-12-27): the Settings screen is split into section components, in one scroll as before (stage 3, slice 17; commits 8407405 and bf4a47c)
+
+A builder on Opus, in one round, and one repair of a check by the
+CTO in review. Two commits: the checks first, with no file under
+app/src changed, then the move.
+
+**The debt.** app/src/screens/SettingsScreen.tsx was 3,202 lines (the
+architect's plan said 3,183): the route component with every section
+of the screen written inside its one ScrollView, the rows of the
+endpoint, indexer and smart-account sections, the app lock section,
+the language section and the section of the user's own networks.
+Twenty-seven check files and two fixtures read that one file by its
+path (the plan said twenty-five).
+
+**The first commit (8407405): the checks read the screen over all
+of its parts.** app/scripts/screen-parts.mjs gains `isScreenPart`,
+`partHolding`, `composedText`, `readScreen` and `gateBefore`.
+`readScreen(appSource, 'Settings', 'ScrollView')` gives the screen as
+one text in the order it draws: the JSX each section component returns
+is written after its element in the route component's scroll and
+taken out where it is written, so each piece is read once. Twenty-four
+suites read that where they read the file. check-wipe-check places its
+literal mutants in whichever part holds their anchor, accepts the one
+taker of the wallet's wipe in any part of Settings while still
+requiring exactly one in the whole app (with a mutant that adds a
+second taker in a section), and audits the string accessor that
+`useI18n` hands out, because the handler of a refused wipe now reaches
+its `t` only through the hook. Three rules that guard a secret or a
+deletion are asked by structure over every part of the screen, each
+with mutants built from the syntax tree: the recovery phrase is
+opened only after the device check on the phrase passed, on both
+paths (check-key-import, 7 checks); a network the user added is
+removed only after the device check whenever spending limits would be
+deleted with it (check-custom-networks, 6); the phrase protection
+upgrade starts only from the Protect button of its confirm dialog
+(check-settings-protection, 5). Fifty-two checks in fifteen suites
+that only pin how the present screen is wired carry the prefix
+"wiring:" and a comment, so that a rebuild of the screen can tell them
+from the rules it must keep.
+
+**The second commit (bf4a47c): the move.** SettingsScreen.tsx is 554
+lines. It keeps all of the screen's state, effects and handlers as
+they were, the wipe (`onWipe`, `confirmWipe`, `wipeDeviceCheck`,
+`wipeNow`, `onWipeRefused`) and the phrase reveal (`onReveal`) among
+them, and its one ScrollView draws the sections in their order.
+app/src/screens/settings/ holds twenty-five new section components
+that only draw (every value arrives as a prop of the same name;
+before its return a section reads the theme and the string accessor
+and nothing else), the three components that existed already
+(AppPinSection, LanguageSection, CustomNetworksSection), the
+stylesheet (styles.ts), the shared fields (fields.tsx) and the type of
+the route's navigation (types.ts). Every moved block is copied as
+written, with its old indentation. No style value changes and no token
+is applied (the plan's "tokens applied as it moves" was dropped by the
+CTO before the build: a move that also changes the look cannot be
+shown to be a move). The wallet's wipe is taken once, in the route
+component; the Danger zone section is handed only `onWipe`. The
+phrase protection section is drawn without a condition and returns the
+conditional it was drawn under, so it draws nothing where it drew
+nothing. The new check-settings-split (38) compares the parts with a
+record of the screen before the move
+(app/scripts/fixtures/settings-split-before.json: 30 children of the
+scroll, 11 other outermost JSX trees, 62 named functions, 28 styles,
+599 strings, one taker of the wipe): the scroll's children one for one
+and in order, every function and the route component's statements
+with their text, the styles, the strings, each section drawn once and
+handed each value under its own name, and fifteen rows of values that
+several places share. Four sweeps that listed only the top level of a
+folder now read its subfolders, so that the sections do not silently
+leave them: the scan for text outside the string table
+(i18n-coverage-scan.mjs) and sweeps of check-approvals, check-lending
+and check-notes (two).
+
+**The CTO's review.** The patches as the builder gave them
+(`git patch-id --stable` 476891002cff and 07dc9299f04e) applied
+unchanged on top of slices 13e and 8. Three comparisons of the CTO's
+own, none using the builder's suite: as multisets of lines, the old
+file's 3,084 non-empty lines are all in the new files but nine (seven
+declarations that gained `export`, and the two lines of the
+conditional that the phrase protection section now returns), and
+every added line is an import, a section's signature, props type,
+preamble, element or plain prop, or a comment; every block of the old
+file stands contiguously and in order in exactly one new file (2,961
+lines in runs of four or more, the rest short runs between section
+elements); and no name that was local to the old route component
+reaches a new section through an import or a module-level name of the
+same spelling (each arrives as a prop). `useI18n` returns the string
+module's own `t`, `tx` and `localize`, so a section that reads them
+from the hook calls the same functions. Thirteen mutations of the
+CTO's, all caught: a wipe button that does nothing, a Hide button
+that keeps the phrase, two sections swapped, a section that takes the
+wallet itself, a style changed, the app lock section without its
+scroll callback, another string id, a sentence outside the string
+table (caught by the coverage scan in the new folder), a section
+reporting its place under another id, a section drawn without its
+condition, and three ways of weakening a device check.
+
+**One hole found and repaired in review.** `gateBefore` accepted a
+device check written inside an inner function that nobody waits for,
+when the check stood under a condition, as it does for the removal of
+a network: that mutation failed only check-settings-split's record of
+the text, not the rule of check-custom-networks. The helper now counts
+a gate only in the call's own function; check-screen-parts has a check
+and a mutant of the helper for it (112 to 114), and the mutation fails
+the rule by name. This is the CTO's change to the first commit, 30
+lines added in two files, reviewed by nobody else.
+
+**What behaves differently.** Nothing a user sees or hears is known to
+change. The React tree has more component boundaries, and each section
+subscribes to the theme and the language itself.
+
+**Left for later (C-93).** The builder's classification of the
+"wiring" marks was made mostly by two helper agents and checked by
+count and by run, not judgement by judgement; the checks it was unsure
+of are left unmarked, which is the safe side (an unmarked check reads
+as a rule to keep). Several checks of what a section does when
+pressed rest only on the record of the text (the wipe button's
+`onWipe`, the app lock section's scroll callback, the id a section
+reports its place under). The sections keep their old indentation.
+Comments in other files (eight of them name SettingsScreen.tsx) still
+point at the route file for code that now stands in a section file.
+
+**Not verified.** Nothing was seen on a device: the whole scroll
+before and after, in English and Spanish, the three positions other
+screens open Settings at (Approvals and Insights at the network
+endpoints, NFTs at the NFT indexer) and the app lock section's own
+scroll.
+
+Whole offline runner on the first commit: ALL GREEN (engine 1,636; app
+15,975 across 86 suites; repository suites 3,656 across 21; 261 s).
+
+Whole offline runner on the second commit: ALL GREEN (engine 1,636; app
+16,013 across 87 suites; repository suites 3,656 across 21; 306 s).

@@ -174,8 +174,18 @@ them to it:
   its row, starts from a size the row moves, lands on the row's step
   and moves by at most 2 dp. Two rows may move a size that was already
   a step's: card titles (15 to 16) and text fields (14 or 16 to 15).
+  The rows today: section titles (17 to `title3`), success titles (22
+  or 26 to `title1`), card titles, text fields, tags (10 or 11 to
+  `tag`), and one row that departs from the table and is allowed for
+  the one place it names (`only`), which the suite refuses for any
+  other.
 - A style of a finished file that is given to a text field
-  (`TextInput`) is drawn at the `body` step.
+  (`TextInput`) is drawn at the `body` step. A style handed to a
+  component of the app is followed one level: when that component
+  draws a text field, the suite reports the place.
+- A size that is no step's and that no row covers stays a number, and
+  its file stays out of the list, until the reviewers of the look
+  decide it.
 
 Naming a file's sizes lowers the count of style literals, so the
 baseline of the section above is lowered in the same change.
@@ -220,12 +230,20 @@ not in the general snapshot. They live in the module's own snapshot file,
 inside one of its places; the file is named in the module's registration,
 between its markers in `check-i18n.mjs`. The same update command writes it.
 
-### Checks of Home and Send, and rebuilding a screen
+### Checks of Home, Send and Settings, and rebuilding a screen
 
-The checks that read the Home and Send screens ask their questions through
-`app/scripts/screen-parts.mjs`, so that they keep holding when a screen is
-split into several files. The helper treats these files as one screen's
-parts:
+The checks that read the Home, Send and Settings screens ask their
+questions through `app/scripts/screen-parts.mjs`, so that they keep
+holding when a screen is split into several files. Settings is split:
+its route file draws section components written in
+`app/src/screens/settings/`, and a check that needs its text reads
+`readScreen(appSource, 'Settings', 'ScrollView')`, never the route file
+by its path. That reading has each section's JSX where the screen draws
+it. A check of Settings whose name begins with "wiring:" pins how the
+present screen is put together and may be dropped on purpose by a
+rebuild; every other check is a rule to keep. A sweep that lists the
+files of `app/src/screens` or `app/src/components` reads their
+subfolders too. The helper treats these files as one screen's parts:
 
 - the route file, `app/src/screens/<Name>Screen.tsx`, which must exist;
 - its views file, `app/src/screens/<Name>Views.tsx`, when there is one;
