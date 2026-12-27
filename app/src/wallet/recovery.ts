@@ -1492,16 +1492,22 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
  * load-balanced endpoint may route a call to a backend that is behind).
  * Without a block in the receipt, or after the timeout, it reads at
  * 'latest' — the previous behaviour, so the result is never worse.
+ *
+ * `notAfter` is the caller's own overall deadline (a Date.now() time). The
+ * wait ends at the earlier of it and `timeoutMs`, so a caller that was given
+ * a time limit never waits past it because the node is behind; once that
+ * time has passed, the block is tried once and the read falls back to
+ * 'latest' at once.
  */
 export async function readAtInclusionBlock<T>(
   node: JsonRpcTransport,
   rawReceipt: unknown,
   read: (node: JsonRpcTransport) => Promise<T>,
-  options: { timeoutMs?: number; pollMs?: number } = {},
+  options: { timeoutMs?: number; pollMs?: number; notAfter?: number } = {},
 ): Promise<T> {
   const block = userOpReceiptBlock(rawReceipt);
   if (block === null) return read(node);
-  const deadline = Date.now() + (options.timeoutMs ?? 30_000);
+  const deadline = Math.min(Date.now() + (options.timeoutMs ?? 30_000), options.notAfter ?? Number.POSITIVE_INFINITY);
   const pollMs = options.pollMs ?? 1_500;
   const pinned = pinnedToBlock(node, block);
   for (;;) {
@@ -1539,8 +1545,12 @@ export async function finalizeGuardianOperation(args: {
   timeoutMs?: number;
   pollMs?: number;
 }): Promise<{ receipt: AaReceiptSummary; state: KernelGuardianState; matches: boolean }> {
+  // One overall deadline, measured from the start: the read at the including
+  // block below gets only what the receipt wait left of it.
+  const timeoutMs = args.timeoutMs ?? 120_000;
+  const notAfter = Date.now() + timeoutMs;
   const raw = await args.bundle.client.waitForReceipt(args.userOpHash, {
-    timeoutMs: args.timeoutMs ?? 120_000,
+    timeoutMs,
     pollMs: args.pollMs ?? 3_000,
   });
   const receipt = summarizeAaReceipt(raw);
@@ -1551,6 +1561,7 @@ export async function finalizeGuardianOperation(args: {
   // screen say "does not match the chain yet" while the status card read a
   // moment later said "Matches the chain ✓" (phase 10 item 1, bug 3).
   const state = await readAtInclusionBlock(args.bundle.node, raw, (n) => readGuardianState(n, args.account), {
+    notAfter,
     ...(args.pollMs !== undefined ? { pollMs: args.pollMs } : {}),
   });
   const entry = await getRecoveryRecord(args.chain, args.account, args.store);

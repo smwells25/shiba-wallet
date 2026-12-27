@@ -12,6 +12,9 @@
 //  - an out-of-grant call refused locally with zero network calls and no
 //    vault read;
 //  - revocation calldata and key deletion; on-chain status mapping;
+//  - the install and revocation finalizers keep to the deadline their caller
+//    gave them when the node stays behind the including block (with the
+//    mutants that drop the deadline passed to the read);
 //  - ERC-7715: request → grant → install → response round trip, the
 //    unsupported-type error, methods offered only on Kernel smart-account
 //    sessions (and the controller's automatic answers).
@@ -22,6 +25,8 @@
 // Nothing is signed against a live chain and nothing is broadcast.
 
 import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { evmKeyProvider, mnemonicToSeed } from '@shiba-wallet/core';
 import {
   ENTRYPOINT_V07,
@@ -120,7 +125,7 @@ import {
   fromRpcOp,
   memoryStore,
 } from './fakes-kernel.mjs';
-import { check, failed, passed } from './harness.mjs';
+import { check, failed, passed, mutantLoader } from './harness.mjs';
 
 async function caught(fn) {
   try {
@@ -474,6 +479,85 @@ console.log('check-sessions: a sent install survives the screen (phase 10 bug 1)
   const noBlock = fakeBundler({ receipt: { success: true, receipt: { transactionHash: TX_HASH } } });
   const old = await finalizeSessionInstall(kernelBundle(lagging, noBlock), sent, s3, { timeoutMs: 1000, pollMs: 1 });
   check('control: without a block in the receipt the read is at "latest" (the lagging answer: not installed)', old.status.kind === 'not-installed' && old.record.localStatus === 'installing');
+}
+
+// ---------------------------------------------------------------------------
+console.log('check-sessions: a node that stays behind the including block does not hold the finalizers past their own deadline');
+// ---------------------------------------------------------------------------
+{
+  // finalizeSessionInstall and finalizeSessionRevoke wait for the node to reach the including block before they
+  // read the permission back, but never past the deadline their caller gave them (timeoutMs, one deadline for the
+  // receipt and the read together); without that, the read's own default of 30 seconds applied on top of it.
+  const INCLUSION = 0x1000n;
+  const DEADLINE_MS = 200;
+  const mutants = mutantLoader({ root: resolve(dirname(fileURLToPath(import.meta.url)), '..'), tag: 'sessions-deadline' });
+  // A node whose head stays three blocks below the including block until `release` is called.
+  const behind = () => {
+    const pre = fakeSessionNode();
+    const n = { head: INCLUSION - 3n, polls: 0, tags: [] };
+    n.node = async (method, params) => {
+      if (method === 'eth_blockNumber') {
+        n.polls += 1;
+        return '0x' + n.head.toString(16);
+      }
+      if (method === 'eth_call') {
+        n.tags.push(params[1]);
+        return pre(method, [params[0], 'latest']);
+      }
+      return pre(method, params);
+    };
+    n.release = () => {
+      n.head = INCLUSION;
+    };
+    return n;
+  };
+  const receipt = () => fakeBundler({ receipt: { success: true, receipt: { transactionHash: TX_HASH, blockNumber: '0x' + INCLUSION.toString(16) } } });
+  const cases = [
+    {
+      name: 'finalizeSessionInstall',
+      mutation: 'MT2',
+      record: { ...installRecord, localStatus: 'installing' },
+      call: (mod, n, record) => mod.finalizeSessionInstall(kernelBundle(n.node, receipt()), record, memoryStore(), { timeoutMs: DEADLINE_MS, pollMs: 5 }),
+      anchor: 'const status = await readAtInclusionBlock(bundle.node, raw, (n) => definiteSessionStatus(n, record), {\n    notAfter,\n',
+      occurrence: 0,
+    },
+    {
+      name: 'finalizeSessionRevoke',
+      mutation: 'MT3',
+      record: { ...installRecord, localStatus: 'revoking', keyHeld: false, revokeUserOpHash: TX_HASH },
+      call: (mod, n, record) => mod.finalizeSessionRevoke(kernelBundle(n.node, receipt()), record, memoryStore(), { timeoutMs: DEADLINE_MS, pollMs: 5 }),
+      anchor: 'const status = await readAtInclusionBlock(bundle.node, raw, (n) => definiteSessionStatus(n, record), {\n    notAfter,\n',
+      occurrence: 1,
+    },
+  ];
+  const source = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../src/wallet/sessions.ts'), 'utf8');
+  const sessionsModule = await import('../src/wallet/sessions.ts');
+  for (const c of cases) {
+    const n = behind();
+    const t0 = Date.now();
+    const out = await c.call(sessionsModule, n, c.record).then((v) => ({ v }), (e) => ({ e }));
+    const ms = Date.now() - t0;
+    check(`${c.name}: timeoutMs ${DEADLINE_MS} and the node stays behind the including block → it returns within its own deadline (well under the read's default of 30 s), after waiting for the block (several polls), reading at "latest" in the end`,
+      out.v !== undefined && ms < DEADLINE_MS + 4000 && n.polls >= 2 && n.tags.length > 0 && n.tags.every((tag) => tag === 'latest'),
+      `${ms} ms, ${n.polls} polls, ${JSON.stringify(n.tags.slice(0, 3))} ${out.e?.message ?? ''}`);
+    // The mutant drops the deadline passed to the read in this one function: the anchor is shared by the two
+    // finalizers, so only its occurrence-th appearance is changed. It is caught when it is still waiting well after
+    // the deadline; the node then reaches the block, so its wait ends at the next poll instead of 30 s later.
+    const parts = source.split(c.anchor);
+    if (parts.length !== 3) {
+      check(`${c.mutation}: the anchor of the mutant appears exactly twice in sessions.ts`, false, `${parts.length - 1} times`);
+      continue;
+    }
+    const dropped = c.anchor.replace('    notAfter,\n', '');
+    const mutated = c.occurrence === 0 ? parts[0] + dropped + parts[1] + c.anchor + parts[2] : parts[0] + c.anchor + parts[1] + dropped + parts[2];
+    const m = await mutants.mutate('src/wallet/sessions.ts', [[source, mutated]]);
+    const mn = behind();
+    const pending = c.call(m, mn, c.record).then(() => 'returned', () => 'returned');
+    const first = await Promise.race([pending, new Promise((r) => setTimeout(() => r('still waiting'), DEADLINE_MS + 5000))]);
+    mn.release();
+    await pending;
+    check(`${c.mutation} caught: ${c.name} without the deadline passed on is still waiting for the node more than 5 s after its own deadline`, first === 'still waiting', first);
+  }
 }
 
 // ---------------------------------------------------------------------------

@@ -1223,14 +1223,19 @@ export async function finalizeSessionInstall(
   options: { timeoutMs?: number; pollMs?: number } = {},
 ): Promise<{ record: SessionRecord; receipt: AaReceiptSummary; status: SessionChainStatus }> {
   if (!record.installUserOpHash) throw new Error('This session has no install operation to wait for.');
+  // One overall deadline, measured from the start: the read at the including
+  // block below gets only what the receipt wait left of it.
+  const timeoutMs = options.timeoutMs ?? 120_000;
+  const notAfter = Date.now() + timeoutMs;
   const raw = await bundle.client.waitForReceipt(record.installUserOpHash, {
-    timeoutMs: options.timeoutMs ?? 120_000,
+    timeoutMs,
     pollMs: options.pollMs ?? 3_000,
   });
   const receipt = summarizeAaReceipt(raw);
   // Status as of the including block (the wallet's RPC may lag the
   // bundler's node by a block or two; see recovery.ts readAtInclusionBlock).
   const status = await readAtInclusionBlock(bundle.node, raw, (n) => definiteSessionStatus(n, record), {
+    notAfter,
     ...(options.pollMs !== undefined ? { pollMs: options.pollMs } : {}),
   }).catch(() => readSessionStatus(bundle.node, record));
   const next =
@@ -2035,12 +2040,17 @@ export async function finalizeSessionRevoke(
   options: { timeoutMs?: number; pollMs?: number } = {},
 ): Promise<{ record: SessionRecord; receipt: AaReceiptSummary; status: SessionChainStatus }> {
   if (!record.revokeUserOpHash) throw new Error('This session has no revocation to wait for.');
+  // One overall deadline, measured from the start: the read at the including
+  // block below gets only what the receipt wait left of it.
+  const timeoutMs = options.timeoutMs ?? 120_000;
+  const notAfter = Date.now() + timeoutMs;
   const raw = await bundle.client.waitForReceipt(record.revokeUserOpHash, {
-    timeoutMs: options.timeoutMs ?? 120_000,
+    timeoutMs,
     pollMs: options.pollMs ?? 3_000,
   });
   const receipt = summarizeAaReceipt(raw);
   const status = await readAtInclusionBlock(bundle.node, raw, (n) => definiteSessionStatus(n, record), {
+    notAfter,
     ...(options.pollMs !== undefined ? { pollMs: options.pollMs } : {}),
   }).catch(() => readSessionStatus(bundle.node, record));
   const next =
@@ -2479,6 +2489,8 @@ export async function finalizeSessionDirectRevoke(
         const status =
           success !== false
             ? await readAtInclusionBlock(node, { blockNumber: `0x${included.blockNumber.toString(16)}` }, (n) => definiteSessionStatus(n, record), {
+                // The read back waits no longer than what is left of this function's own deadline.
+                notAfter: deadline,
                 ...(options.pollMs !== undefined ? { pollMs: options.pollMs } : {}),
               }).catch(() => readSessionStatus(node, record))
             : await readSessionStatus(node, record);

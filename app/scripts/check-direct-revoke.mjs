@@ -26,7 +26,9 @@
 //     ordinary send path (send.ts sendEvm, with its pending record written
 //     before the broadcast), the key deleted when the node accepts the
 //     broadcast and not before, the record "being revoked" with the hash in
-//     its new field, included, read back as removed, revoked;
+//     its new field, included, read back as removed, revoked; a node that
+//     stays behind the including block does not hold the call past the
+//     deadline its caller gave it (with the mutant that drops the deadline);
 //  6. a dropped transaction leaves the session revocable; a waiting one is
 //     not sent twice;
 //  7. a revocation still waiting at the bundler is left alone, and the
@@ -663,6 +665,60 @@ console.log('\ncheck-direct-revoke: 5. the whole path against fakes: offer → q
   const i = await run({ byHash: { blockNumber: '0x64' }, installed: false, wrap: recordPinned });
   check('5b: with success unknown the permission is read as of the including block (eth_call at 0x64), as after a successful receipt',
     i.v?.record.localStatus === 'revoked' && pinnedReads.length > 0 && pinnedReads.every((tag) => tag === '0x64'), JSON.stringify(pinnedReads));
+}
+{
+  // The read back as of the including block waits for a node that is behind that block, but never past the
+  // deadline the caller gave finalizeSessionDirectRevoke (timeoutMs); without that, the read's own default of
+  // 30 seconds applied on top of it.
+  console.log('\ncheck-direct-revoke: 5c. a node behind the including block does not hold the call past its own deadline');
+  const DEADLINE_MS = 200;
+  const TX = H(0xd7);
+  // The fake node's head is block 100; the receipt puts the transaction in block 101, which it never reaches
+  // until `release` is called.
+  const setUp = async () => {
+    const w = await world();
+    const st = memStore();
+    const record = sessionRecord({ localStatus: 'revoking', keyHeld: false, revokeTxHash: TX });
+    await sessions.saveSessionRecord(record, st);
+    w.state.receipts.set(TX, { blockNumber: '0x65', status: '0x1' });
+    w.state.installed = false;
+    const tags = [];
+    const node = async (method, params) => {
+      if (method === 'eth_call') tags.push(params[1]);
+      return w.node(method, params);
+    };
+    return { w, st, record, tags, node, release: () => { w.state.blockNumber = 101n; } };
+  };
+  const finalizeWith = (mod, s) => mod.finalizeSessionDirectRevoke(s.node, s.record, s.st, { pollMs: 5, timeoutMs: DEADLINE_MS });
+  {
+    const s = await setUp();
+    try {
+      const t0 = Date.now();
+      const out = await finalizeWith(sessions, s).then((v) => ({ v }), (e) => ({ e }));
+      const ms = Date.now() - t0;
+      const polls = s.w.state.calls.filter((m) => m === 'eth_blockNumber').length;
+      check(`5c: timeoutMs ${DEADLINE_MS} and the node stays at block 100 → the call returns within its own deadline (well under the read's default of 30 s), after waiting for the block (several polls), reading at "latest" in the end`,
+        ms < DEADLINE_MS + 4000 && polls >= 2 && s.tags.length > 0 && s.tags.every((tag) => tag === 'latest') && out.v?.record.localStatus === 'revoked',
+        `${ms} ms, ${polls} polls, ${JSON.stringify(s.tags)} ${out.e?.message ?? ''}`);
+    } finally {
+      s.w.stop();
+    }
+  }
+  {
+    // The mutant drops the deadline passed to the read. It is caught when it is still waiting well after the
+    // deadline; the node then reaches the block, so the mutant's wait ends at its next poll instead of 30 s later.
+    const m = await sessionsMutant([['                notAfter: deadline,\n', '']]);
+    const s = await setUp();
+    try {
+      const call = finalizeWith(m, s).then(() => 'returned', () => 'returned');
+      const first = await Promise.race([call, new Promise((r) => setTimeout(() => r('still waiting'), DEADLINE_MS + 5000))]);
+      s.release();
+      await call;
+      check('MT1 caught: without the deadline passed on, the call is still waiting for the node more than 5 s after its own deadline', first === 'still waiting', first);
+    } finally {
+      s.w.stop();
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------

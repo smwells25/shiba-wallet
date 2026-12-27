@@ -12,6 +12,9 @@
 //  - install / renew / remove / veto calldata equal to the engine's (and
 //    decoded independently with ethers), the record written BEFORE
 //    submission and restored when the bundler refuses;
+//  - the operation's finalizer keeps to the deadline its caller gave it when
+//    the node stays behind the including block (with the mutant that drops
+//    the deadline passed to the read);
 //  - recovery: request build → guardian approval (signature recovered by
 //    ethers' EIP-712 verifier) → approval checks → approvals assembly →
 //    doRecovery operation (calldata equal to the engine's, signature
@@ -37,7 +40,8 @@
 import { Buffer } from 'node:buffer';
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
 import jsQR from 'jsqr';
 import { evmKeyProvider, mnemonicToSeed } from '@shiba-wallet/core';
@@ -184,7 +188,7 @@ import {
 } from '../src/wallet/recovery.ts';
 import { GUARDIAN_WC_REFUSAL, WcRequestRejection, parseWcRequest } from '../src/wallet/walletconnect.ts';
 import { KERNEL_ACCOUNT_0, OWNER_0, TEST_MNEMONIC, decodeKernelExecute, fakeBundler, fakeKernelNode, memoryStore } from './fakes-kernel.mjs';
-import { check, failed, passed } from './harness.mjs';
+import { check, failed, passed, mutantLoader } from './harness.mjs';
 
 async function caught(fn) {
   try {
@@ -1336,6 +1340,48 @@ console.log('check-recovery: the install result is read at the including block (
   const old = await finalizeGuardianOperation({ bundle: kernelBundle(makeLagging(), noBlock), userOpHash: '0x' + 'aa'.repeat(32), chain: M, account: ACCOUNT, kind: 'install', store: st2, timeoutMs: 1000, pollMs: 1 });
   check('control: a receipt without a block falls back to "latest" (the run’s symptom: no match)', !old.matches && !old.state.active);
   check('userOpReceiptBlock: nested (ERC-4337 shape), flattened, and junk → null', userOpReceiptBlock({ receipt: { blockNumber: '0x10' } }) === 16n && userOpReceiptBlock({ blockNumber: '0x11' }) === 17n && userOpReceiptBlock({ receipt: { blockNumber: 16 } }) === null && userOpReceiptBlock(null) === null && userOpReceiptBlock({ receipt: { blockNumber: '0xzz' } }) === null);
+
+  // A node that stays behind the including block: the read waits for it, but never past the deadline the caller
+  // gave finalizeGuardianOperation (timeoutMs, one deadline for the receipt and the read together); without that,
+  // the read's own default of 30 seconds applied on top of it.
+  const DEADLINE_MS = 200;
+  const stuck = () => {
+    const n = { head: INCLUSION - 3n, polls: 0, tags: [] };
+    n.node = async (method, params) => {
+      if (method === 'eth_blockNumber') {
+        n.polls += 1;
+        return '0x' + n.head.toString(16);
+      }
+      if (method === 'eth_call') {
+        n.tags.push(params[1]);
+        return (params[1] === 'latest' ? pre : post)(method, [params[0], 'latest']);
+      }
+      return post(method, params);
+    };
+    n.release = () => {
+      n.head = INCLUSION;
+    };
+    return n;
+  };
+  const finalizeWith = async (finalize, n) =>
+    finalize({ bundle: kernelBundle(n.node, withBlock), userOpHash: '0x' + 'aa'.repeat(32), chain: M, account: ACCOUNT, kind: 'install', store: await seedRecord(), timeoutMs: DEADLINE_MS, pollMs: 5 });
+  const n = stuck();
+  const t0 = Date.now();
+  const late = await finalizeWith(finalizeGuardianOperation, n).then((v) => ({ v }), (e) => ({ e }));
+  const ms = Date.now() - t0;
+  check(`timeoutMs ${DEADLINE_MS} and the node stays behind the including block → finalizeGuardianOperation returns within its own deadline (well under the read's default of 30 s), after waiting for the block (several polls), reading at "latest" in the end (no match yet)`,
+    late.v !== undefined && !late.v.matches && ms < DEADLINE_MS + 4000 && n.polls >= 2 && n.tags.length > 0 && n.tags.every((tag) => tag === 'latest'),
+    `${ms} ms, ${n.polls} polls, ${late.e?.message ?? ''}`);
+  // The mutant drops the deadline passed to the read. It is caught when it is still waiting well after the
+  // deadline; the node then reaches the block, so its wait ends at the next poll instead of 30 s later.
+  const mutants = mutantLoader({ root: resolve(dirname(fileURLToPath(import.meta.url)), '..'), tag: 'recovery-deadline' });
+  const m = await mutants.mutate('src/wallet/recovery.ts', [['readGuardianState(n, args.account), {\n    notAfter,\n', 'readGuardianState(n, args.account), {\n']]);
+  const mn = stuck();
+  const pendingCall = finalizeWith(m.finalizeGuardianOperation, mn).then(() => 'returned', () => 'returned');
+  const first = await Promise.race([pendingCall, new Promise((r) => setTimeout(() => r('still waiting'), DEADLINE_MS + 5000))]);
+  mn.release();
+  await pendingCall;
+  check('MT4 caught: finalizeGuardianOperation without the deadline passed on is still waiting for the node more than 5 s after its own deadline', first === 'still waiting', first);
 }
 
 // ---------------------------------------------------------------------------
