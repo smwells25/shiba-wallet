@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { Button, WatchOnlyNotice, useFieldLabels } from '../components';
+import { Button, WarningBox, WatchOnlyNotice, useFieldLabels } from '../components';
 import { useTheme } from '../theme';
 import { MAX_ACCOUNT_NAME_LENGTH, shortAccountAddress } from '../wallet/accounts';
 import { importedSlotOf } from '../wallet/account-ids';
@@ -62,6 +62,11 @@ import { localize, t, tx } from '../i18n/index';
  * address is validated like a send recipient and refused when it is
  * already one of this wallet's accounts). Removing one asks once and needs
  * no device check, because no secret exists for it.
+ *
+ * When the saved account list cannot be read by this version of the app,
+ * a warning says what is shown, what a reset loses and keeps, and that an
+ * update of the app is the other way out; "Reset account list" (one
+ * confirmation) removes the saved list and loads it again as launch does.
  */
 export function AccountsSection({ onImportKey }: { onImportKey: () => void }) {
   const theme = useTheme();
@@ -80,6 +85,8 @@ export function AccountsSection({ onImportKey }: { onImportKey: () => void }) {
     watchOnlyAccounts,
     addWatchOnly,
     removeWatchOnly,
+    accountListUnreadable,
+    resetAccountList,
     multisigAccounts,
   } = useWallet();
   const [revealed, setRevealed] = useState<{ name: string; address: string; key: string } | null>(null);
@@ -267,6 +274,35 @@ export function AccountsSection({ onImportKey }: { onImportKey: () => void }) {
     ]);
   };
 
+  // A saved list that this version cannot read (wallet/accounts.ts
+  // `unreadable`): one confirmation that says what a reset loses and keeps.
+  // No device check, as for the other saved lists that offer a reset
+  // (contacts, sessions, recovery records): no key is touched. The cancel
+  // button does nothing, so the saved list stays exactly as it is.
+  const onResetList = () => {
+    Alert.alert(
+      t('accounts.reset.title'),
+      t('accounts.reset.body', { effect: t('accounts.unreadable.resetEffect') }),
+      [
+        { text: tx('Cancel'), style: 'cancel' },
+        {
+          text: tx('Reset'),
+          style: 'destructive',
+          onPress: () =>
+            void (async () => {
+              const out = { removed: false };
+              const ok = await run('Could not reset account list', async () => {
+                out.removed = await resetAccountList();
+              });
+              if (!ok) return;
+              if (out.removed) Alert.alert(t('accounts.reset.done.title'), t('accounts.reset.done.body'));
+              else Alert.alert(t('accounts.reset.notNeeded'));
+            })(),
+        },
+      ],
+    );
+  };
+
   const renderRow = (account: AccountView) => {
     const active = account.index === activeAccount?.index;
     const isEditing = editing === account.index;
@@ -404,6 +440,14 @@ export function AccountsSection({ onImportKey }: { onImportKey: () => void }) {
   return (
     <View style={styles.section}>
       <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>Accounts</T></Text>
+      {/* The saved list cannot be read: what is shown, what a reset loses and
+          keeps, and the reset. Never offered while the list can be read. */}
+      {accountListUnreadable ? (
+        <>
+          <WarningBox>{`${t('accounts.unreadable.notice')} ${t('accounts.unreadable.resetEffect')}`}</WarningBox>
+          <Button title="Reset account list" variant="destructive" onPress={onResetList} disabled={busy} />
+        </>
+      ) : null}
       <Text style={[styles.hint, { color: theme.textMuted }]}>
         {localize(accountsBackupHint(importedCount > 0, { watchOnly: watchOnlyAccounts.length > 0, multisig: multisigAccounts.length > 0 }))}{' '}
         <T>

@@ -4122,4 +4122,19 @@ export const en = {
   'wc.sheet.opening': 'New request: {title}. {line}',
   'wc.approve.available': '{button} is available now.',
   // ---- END phase 33, slice p33-25b ----
+  // ---- BEGIN the account list that this version of the app cannot read: a change refused so that the stored record is left as it is (wallet/accounts.ts accountsUnreadableMessage)
+  'accounts.listUnreadable': 'The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done.',
+  'accounts.storageReadFailed': 'The saved account list could not be read from the storage of this phone just now, so it was not reset and nothing was changed. Try again, or close the app and open it again.',
+  // ---- END the account list that this version of the app cannot read ----
+  // ---- BEGIN the way out of an account list that this version of the app cannot read: the notice, the reset and its confirmation (components/AccountsSection.tsx, wallet/WalletContext.tsx resetAccountList)
+  'accounts.unreadable.notice': 'The saved account list could not be read. It is damaged, or a newer version of the app saved it. The list below shows your first account and what the app could rebuild: imported keys and multisigs. Nothing is written over the saved list until you reset it. If a newer version of the app saved it, updating the app is the other way out.',
+  'accounts.unreadable.resetEffect': 'A reset loses the names you gave accounts, which accounts were hidden, your watch-only accounts and the further accounts you added from your recovery phrase. Those can be added again with Add account and come back with the same addresses. A reset deletes no key: your recovery phrase, imported keys and multisigs stay, and no funds move.',
+  'accounts.reset.button': 'Reset account list',
+  'accounts.reset.title': 'Reset the account list?',
+  'accounts.reset.body': '{effect} This cannot be undone.',
+  'accounts.reset.done.title': 'Account list reset',
+  'accounts.reset.done.body': 'The account list starts again from your first account, with your imported keys and multisigs. Add further accounts from your recovery phrase with Add account: they come back with the same addresses.',
+  'accounts.reset.notNeeded': 'The saved account list can be read now, so it was not reset.',
+  'accounts.error.reset': 'Could not reset account list',
+  // ---- END the way out of an account list that this version of the app cannot read ----
 } as const;

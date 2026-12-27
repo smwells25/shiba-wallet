@@ -4115,4 +4115,19 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   'wc.sheet.opening': 'Nueva solicitud: {title}. {line}',
   'wc.approve.available': '{button} ya está disponible.',
   // ---- END phase 33, slice p33-25b ----
+  // ---- BEGIN the account list that this version of the app cannot read: a change refused so that the stored record is left as it is (wallet/accounts.ts accountsUnreadableMessage)
+  'accounts.listUnreadable': 'Esta versión de la app no puede leer la lista de cuentas guardada en este teléfono, así que se dejó como estaba y no se cambió nada. Ajustes → Cuentas explica qué se puede hacer.',
+  'accounts.storageReadFailed': 'No se pudo leer ahora mismo la lista de cuentas guardada en el almacenamiento de este teléfono, así que no se restableció y no se cambió nada. Inténtalo de nuevo, o cierra la app y vuelve a abrirla.',
+  // ---- END the account list that this version of the app cannot read ----
+  // ---- BEGIN the way out of an account list that this version of the app cannot read: the notice, the reset and its confirmation (components/AccountsSection.tsx, wallet/WalletContext.tsx resetAccountList)
+  'accounts.unreadable.notice': 'No se pudo leer la lista de cuentas guardada. Está dañada o la guardó una versión más reciente de la app. La lista de abajo muestra tu primera cuenta y lo que la app pudo reconstruir: las claves importadas y las cuentas multifirma. No se escribe nada sobre la lista guardada hasta que la restablezcas. Si la guardó una versión más reciente de la app, actualizar la app es la otra salida.',
+  'accounts.unreadable.resetEffect': 'Al restablecerla se pierden los nombres que diste a las cuentas, qué cuentas estaban ocultas, tus cuentas de solo lectura y las demás cuentas que añadiste desde tu frase de recuperación. Esas se pueden volver a añadir con Añadir una cuenta y vuelven con las mismas direcciones. No se elimina ninguna clave: tu frase de recuperación, las claves importadas y las cuentas multifirma se conservan, y no se mueve ningún fondo.',
+  'accounts.reset.button': 'Restablecer la lista de cuentas',
+  'accounts.reset.title': '¿Restablecer la lista de cuentas?',
+  'accounts.reset.body': '{effect} No se puede deshacer.',
+  'accounts.reset.done.title': 'Lista de cuentas restablecida',
+  'accounts.reset.done.body': 'La lista de cuentas vuelve a empezar desde tu primera cuenta, con tus claves importadas y tus cuentas multifirma. Añade las demás cuentas de tu frase de recuperación con Añadir una cuenta: vuelven con las mismas direcciones.',
+  'accounts.reset.notNeeded': 'La lista de cuentas guardada ya se puede leer, así que no se restableció.',
+  'accounts.error.reset': 'No se pudo restablecer la lista de cuentas',
+  // ---- END the way out of an account list that this version of the app cannot read ----
 };

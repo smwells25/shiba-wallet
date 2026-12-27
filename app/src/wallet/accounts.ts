@@ -63,9 +63,16 @@ export {
  *    under a different name. A hidden account can be shown again.
  *  - Account 0 always exists and can never be hidden.
  *  - The active account can only be a visible account.
- *  - If storage is unreadable, the store falls back to the default
- *    (Account 1 = index 0, active). No funds are affected: re-adding
- *    accounts walks the same indices and therefore the same keys.
+ *  - If the stored record cannot be read by this version (an unknown
+ *    version, text that is not JSON, no array of accounts, or a failed
+ *    storage read), the list read is the default one (Account 1 = index 0,
+ *    active) marked `unreadable`, and every save is refused, so the record
+ *    is left exactly as it is: a record written by a newer build keeps its
+ *    names and its hidden, imported, watch-only and multisig entries for
+ *    that build. No funds are affected: keys are never in this list. The
+ *    way out is resetUnreadableAccounts (Settings → Accounts, "Reset account
+ *    list"), which removes the record so the default list starts again,
+ *    or an update of the app when a newer version wrote the record.
  *
  * IMPORTED ACCOUNTS (feature 12, ADR D9). An account whose key was imported
  * is listed here too, with `imported: true` and an id in the separate range
@@ -156,6 +163,16 @@ export interface AccountsState {
    * used. Absent (meaning 0) until the first watch-only account is added.
    */
   nextWatchSlot?: number;
+  /**
+   * Present (true) only on a list read while the stored record cannot be
+   * read by this version of the app: its version is unknown (a newer build
+   * wrote it, before a downgrade or from a restored backup), its text is not
+   * JSON, it has no array of accounts, or the storage read itself failed.
+   * The list is then the default one (with what the reconcile functions add
+   * in memory), and every function that saves the list refuses, so the
+   * stored record is never written over. Never written to storage.
+   */
+  unreadable?: true;
 }
 
 /** "Account 1" for index 0, "Account 2" for index 1, and so on. */
@@ -190,10 +207,12 @@ function isValidIndex(value: unknown): value is number {
  * the default name (the account itself is kept — dropping it would hide
  * funds); account 0 is re-inserted if missing and forced visible; an
  * invalid or hidden active index falls back to 0; nextIndex never goes
- * below max(index) + 1.
+ * below max(index) + 1. Returns null when the record as a whole cannot be
+ * read by this version (not an object, an unknown version, or no array of
+ * accounts), so that the caller never writes over it.
  */
-function reviveState(raw: unknown): AccountsState {
-  if (typeof raw !== 'object' || raw === null) return defaultAccountsState();
+function reviveState(raw: unknown): AccountsState | null {
+  if (typeof raw !== 'object' || raw === null) return null;
   const r = raw as {
     version?: unknown;
     accounts?: unknown;
@@ -201,7 +220,7 @@ function reviveState(raw: unknown): AccountsState {
     nextIndex?: unknown;
     nextWatchSlot?: unknown;
   };
-  if (r.version !== STORE_VERSION || !Array.isArray(r.accounts)) return defaultAccountsState();
+  if (r.version !== STORE_VERSION || !Array.isArray(r.accounts)) return null;
 
   const byIndex = new Map<number, WalletAccount>();
   for (const entry of r.accounts) {
@@ -311,20 +330,64 @@ function reviveState(raw: unknown): AccountsState {
   return state;
 }
 
-/** Loads the account list. Never throws: unreadable storage yields the default. */
-export async function loadAccounts(store: KeyValueStore = AsyncStorage): Promise<AccountsState> {
+/**
+ * What a read of the stored record found. `readFailed` marks the one case in
+ * which nothing was read at all (storage itself failed), so nothing is known
+ * about the record: it is treated as unreadable for every save, and is never
+ * a reason to remove the record.
+ */
+type AccountsRead = { state: 'empty' } | { state: 'ok'; accounts: AccountsState } | { state: 'unreadable'; readFailed?: true };
+
+async function readAccounts(store: KeyValueStore): Promise<AccountsRead> {
   let raw: string | null;
   try {
     raw = await readStoreItem(store, ACCOUNTS_KEY);
   } catch {
-    return defaultAccountsState();
+    // Storage itself failed: behave as unreadable, so nothing is written
+    // over a record that may well still be there.
+    return { state: 'unreadable', readFailed: true };
   }
-  if (raw === null) return defaultAccountsState();
+  if (raw === null) return { state: 'empty' };
+  let parsed: unknown;
   try {
-    return reviveState(JSON.parse(raw));
+    parsed = JSON.parse(raw);
   } catch {
-    return defaultAccountsState();
+    return { state: 'unreadable' };
   }
+  const accounts = reviveState(parsed);
+  return accounts === null ? { state: 'unreadable' } : { state: 'ok', accounts };
+}
+
+/** The sentence of a change refused because the stored account list cannot be read. */
+export function accountsUnreadableMessage(): string {
+  return t('accounts.listUnreadable');
+}
+
+/** The sentence of a reset refused because storage could not be read at all, so nothing is known about the record. */
+export function accountsReadFailedMessage(): string {
+  return t('accounts.storageReadFailed');
+}
+
+/**
+ * Loads the account list. Never throws. Nothing stored yields the default
+ * list; a stored record this version cannot read yields the default list
+ * marked `unreadable`, and every save of the list is then refused.
+ */
+export async function loadAccounts(store: KeyValueStore = AsyncStorage): Promise<AccountsState> {
+  const read = await readAccounts(store);
+  if (read.state === 'ok') return read.accounts;
+  return read.state === 'empty' ? defaultAccountsState() : { ...defaultAccountsState(), unreadable: true };
+}
+
+/**
+ * Loads the list for a change the user asked for. Refuses, with a sentence
+ * for the screen, when the stored record cannot be read, so that it is
+ * left exactly as it is.
+ */
+async function loadForChange(store: KeyValueStore): Promise<AccountsState> {
+  const state = await loadAccounts(store);
+  if (state.unreadable) throw new Error(accountsUnreadableMessage());
+  return state;
 }
 
 async function saveAccounts(state: AccountsState, store: KeyValueStore): Promise<void> {
@@ -359,6 +422,26 @@ export async function resetAccounts(store: RemovableKeyValueStore = AsyncStorage
   return state;
 }
 
+/**
+ * The way out of a stored account list that this version cannot read
+ * (offered in Settings → Accounts, after one confirmation): the stored
+ * record is removed through resetAccounts, so that the next load starts
+ * from the default list and the imported keys and multisigs are listed
+ * again by the reconcile functions that run at launch. The stored record
+ * is read again first, and one that can be read is never reset: false is
+ * returned and nothing is changed. A storage read that fails is no reason
+ * to remove anything: the record may be intact, so the reset is refused
+ * with a sentence for the screen and the record is left as it is. Returns
+ * true when the record was removed.
+ */
+export async function resetUnreadableAccounts(store: RemovableKeyValueStore = AsyncStorage): Promise<boolean> {
+  const read = await readAccounts(store);
+  if (read.state !== 'unreadable') return false;
+  if (read.readFailed) throw new Error(accountsReadFailedMessage());
+  await resetAccounts(store);
+  return true;
+}
+
 /** The visible accounts, ascending by index. */
 export function visibleAccounts(state: AccountsState): WalletAccount[] {
   return state.accounts.filter((a) => !a.hidden);
@@ -379,7 +462,7 @@ export async function addAccount(
   rawName: string | null = null,
   store: KeyValueStore = AsyncStorage,
 ): Promise<{ state: AccountsState; account: WalletAccount }> {
-  const state = await loadAccounts(store);
+  const state = await loadForChange(store);
   const derivedCount = state.accounts.filter((a) => !a.imported && !a.watchOnly && !a.multisig).length;
   if (derivedCount >= MAX_ACCOUNTS || state.nextIndex >= BIP32_HARDENED_OFFSET) {
     throw new Error(`This wallet already has the maximum of ${MAX_ACCOUNTS} accounts.`);
@@ -409,7 +492,7 @@ export async function renameAccount(
 ): Promise<AccountsState> {
   const validation = sanitizeAccountName(rawName);
   if (!validation.ok) throw new Error(validation.error);
-  const state = await loadAccounts(store);
+  const state = await loadForChange(store);
   findAccount(state, index);
   const next: AccountsState = {
     ...state,
@@ -429,7 +512,7 @@ export async function hideAccount(
   store: KeyValueStore = AsyncStorage,
 ): Promise<AccountsState> {
   if (index === 0) throw new Error('The wallet\'s first account cannot be hidden.');
-  const state = await loadAccounts(store);
+  const state = await loadForChange(store);
   const account = findAccount(state, index);
   if (account.imported) throw new Error(IMPORTED_HIDE_REFUSAL);
   if (account.watchOnly) throw new Error(WATCH_ONLY_HIDE_REFUSAL);
@@ -450,7 +533,7 @@ export async function unhideAccount(
   index: number,
   store: KeyValueStore = AsyncStorage,
 ): Promise<AccountsState> {
-  const state = await loadAccounts(store);
+  const state = await loadForChange(store);
   findAccount(state, index);
   const next: AccountsState = {
     ...state,
@@ -481,7 +564,7 @@ export async function addImportedAccountEntry(
   rawName: string | null = null,
   store: KeyValueStore = AsyncStorage,
 ): Promise<{ state: AccountsState; account: WalletAccount }> {
-  const state = await loadAccounts(store);
+  const state = await loadForChange(store);
   const id = importedAccountId(slot);
   if (state.accounts.some((a) => a.index === id)) throw new Error('This imported key is already listed.');
   let name = defaultImportedName(slot);
@@ -506,7 +589,7 @@ export async function removeImportedAccountEntry(
   id: number,
   store: KeyValueStore = AsyncStorage,
 ): Promise<AccountsState> {
-  const state = await loadAccounts(store);
+  const state = await loadForChange(store);
   const account = findAccount(state, id);
   if (!account.imported) throw new Error('Only an imported account can be removed.');
   if (state.activeIndex === id) {
@@ -548,18 +631,25 @@ export function reconcileImportedAccounts(
       activeIndex: activeStillThere ? state.activeIndex : 0,
       nextIndex: state.nextIndex,
       ...(state.nextWatchSlot ? { nextWatchSlot: state.nextWatchSlot } : {}),
+      ...(state.unreadable ? { unreadable: true as const } : {}),
     },
     changed: true,
   };
 }
 
-/** reconcileImportedAccounts, persisted when something changed. */
+/**
+ * reconcileImportedAccounts, persisted when something changed. When the
+ * stored list cannot be read, the reconciled list is returned (it keeps
+ * the `unreadable` mark) and nothing is written: nobody asked for a change, so
+ * the refusal is silent.
+ */
 export async function reconcileStoredImportedAccounts(
   vaultSlots: readonly number[] | null,
   store: KeyValueStore = AsyncStorage,
 ): Promise<AccountsState> {
   const current = await loadAccounts(store);
   const { state, changed } = reconcileImportedAccounts(current, vaultSlots);
+  if (current.unreadable) return state;
   if (changed) await saveAccounts(state, store);
   return state;
 }
@@ -612,7 +702,7 @@ export async function addWatchOnlyAccountEntry(
   if (canonicalEvmAddress(address) !== address) {
     throw new Error('A watch-only address must be a checksummed (EIP-55) Ethereum address.');
   }
-  const state = await loadAccounts(store);
+  const state = await loadForChange(store);
   const existing = state.accounts.find((a) => a.watchOnly && a.address?.toLowerCase() === address.toLowerCase());
   if (existing) throw new Error(watchOnlyDuplicateError(existing.name, existing.address ?? address));
   if (state.accounts.filter((a) => a.watchOnly).length >= MAX_WATCH_ONLY_ACCOUNTS) {
@@ -646,7 +736,7 @@ export async function removeWatchOnlyAccountEntry(
   id: number,
   store: KeyValueStore = AsyncStorage,
 ): Promise<AccountsState> {
-  const state = await loadAccounts(store);
+  const state = await loadForChange(store);
   const account = findAccount(state, id);
   if (!account.watchOnly) throw new Error('Only a watch-only account can be removed this way.');
   if (state.activeIndex === id) {
@@ -739,18 +829,25 @@ export function reconcileMultisigAccounts(
       activeIndex: activeStillThere ? state.activeIndex : 0,
       nextIndex: state.nextIndex,
       ...(state.nextWatchSlot ? { nextWatchSlot: state.nextWatchSlot } : {}),
+      ...(state.unreadable ? { unreadable: true as const } : {}),
     },
     changed: true,
   };
 }
 
-/** reconcileMultisigAccounts, persisted when something changed. */
+/**
+ * reconcileMultisigAccounts, persisted when something changed. When the
+ * stored list cannot be read, the reconciled list is returned (it keeps
+ * the `unreadable` mark) and nothing is written: nobody asked for a change, so
+ * the refusal is silent.
+ */
 export async function reconcileStoredMultisigAccounts(
   records: readonly MultisigListEntry[] | null,
   store: KeyValueStore = AsyncStorage,
 ): Promise<AccountsState> {
   const current = await loadAccounts(store);
   const { state, changed } = reconcileMultisigAccounts(current, records);
+  if (current.unreadable) return state;
   if (changed) await saveAccounts(state, store);
   return state;
 }
@@ -760,7 +857,7 @@ export async function setActiveAccount(
   index: number,
   store: KeyValueStore = AsyncStorage,
 ): Promise<AccountsState> {
-  const state = await loadAccounts(store);
+  const state = await loadForChange(store);
   const account = findAccount(state, index);
   if (account.hidden) throw new Error(`${account.name} is hidden. Show it again before using it.`);
   const next: AccountsState = { ...state, activeIndex: index };

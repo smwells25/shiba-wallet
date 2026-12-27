@@ -155,6 +155,7 @@ import {
   loadAccounts,
   renameAccount as renameAccountInStore,
   resetAccounts,
+  resetUnreadableAccounts,
   setActiveAccount,
   unhideAccount as unhideAccountInStore,
   type AccountsState,
@@ -276,6 +277,22 @@ interface WalletContextValue {
    * any of them, so they are never in `accountList`.
    */
   multisigAccounts: AccountView[];
+  /**
+   * True when the account list saved on this phone cannot be read by this
+   * version of the app (./accounts.ts `unreadable`): the lists above are
+   * then the first account plus what launch rebuilt (imported keys and
+   * multisigs), every change to the list is refused, and Settings → Accounts
+   * offers "Reset account list". False until the list is loaded.
+   */
+  accountListUnreadable: boolean;
+  /**
+   * Removes a saved account list that cannot be read and loads the list
+   * again as launch does (the imported keys and multisigs reconciled back in
+   * and saved). The screen must have asked for a confirmation that says what
+   * a reset loses. A list that can be read is left alone and false is
+   * returned; true when the saved list was removed.
+   */
+  resetAccountList: () => Promise<boolean>;
   /** The account (from `accountList`, never a watch-only one) whose EVM address this is, or null. */
   accountForEvmAddress: (address: string) => AccountView | null;
   /** Makes a visible account the active one (persisted). */
@@ -604,6 +621,29 @@ async function withStoredMultisigs(
   return { state: next.state, entries };
 }
 
+/**
+ * The account list as launch loads it: brought in step with the
+ * imported-key vault (a key on this phone always has an entry; an entry
+ * whose key is gone is dropped) and with the multisig store, plus the
+ * imported accounts' rows from the vault's public record. No prompt: the
+ * vault's record and the multisig store hold addresses only. Used at launch
+ * and after "Reset account list", so both list the same accounts.
+ */
+async function loadAccountsWithImported(): Promise<{
+  state: AccountsState;
+  imported: Record<number, ChainAccount[]>;
+  entries: MultisigAccountEntry[] | null;
+}> {
+  const list = await importedKeyVault.list().catch(() => ({ keys: [] as ImportedKeyInfo[], damaged: true }));
+  const withImported = await reconcileStoredImportedAccounts(list.damaged ? null : list.keys.map((k) => k.slot)).catch(
+    async () => reconcileImportedAccounts(await loadAccounts(), list.damaged ? null : list.keys.map((k) => k.slot)).state,
+  );
+  // Multi-signature accounts (phase 18 item 3): every stored multisig is
+  // listed as an account; public data only, no prompt.
+  const { state, entries } = await withStoredMultisigs(withImported);
+  return { state, imported: importedRowsFrom(list.keys), entries };
+}
+
 /** Every index the cache can hold (accounts are hidden, never deleted, so indices stay below MAX_ACCOUNTS). */
 const ALL_CACHE_INDICES = Array.from({ length: MAX_ACCOUNTS }, (_, i) => i);
 
@@ -708,22 +748,12 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   //    the cache needs the phrase (one system prompt).
   useEffect(() => {
     let cancelled = false;
-    /**
-     * The account list brought in step with the imported-key vault (a key
-     * on this phone always has an entry; an entry whose key is gone is
-     * dropped), plus the imported accounts' rows from the vault's public
-     * record. No prompt: the record holds addresses only.
-     */
-    const loadAccountsWithImported = async () => {
-      const list = await importedKeyVault.list().catch(() => ({ keys: [] as ImportedKeyInfo[], damaged: true }));
-      const withImported = await reconcileStoredImportedAccounts(list.damaged ? null : list.keys.map((k) => k.slot)).catch(
-        async () => reconcileImportedAccounts(await loadAccounts(), list.damaged ? null : list.keys.map((k) => k.slot)).state,
-      );
-      // Multi-signature accounts (phase 18 item 3): every stored multisig is
-      // listed as an account; public data only, no prompt.
-      const { state, entries } = await withStoredMultisigs(withImported);
+    // The list as launch loads it (module level, shared with
+    // resetAccountList); the multisig facts are kept as it reads them.
+    const loadListAtLaunch = async () => {
+      const { state, imported, entries } = await loadAccountsWithImported();
       setMultisigInfo(multisigInfoFrom(entries));
-      return { state, imported: importedRowsFrom(list.keys) };
+      return { state, imported };
     };
     (async () => {
       try {
@@ -771,7 +801,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
             setStatus('no-wallet');
             return;
           }
-          const { state, imported } = await loadAccountsWithImported();
+          const { state, imported } = await loadListAtLaunch();
           if (cancelled) return;
           const freshSignet: Record<number, SignetAddress> = {};
           const fresh = derivePublic(mnemonic, derivedIndices(state), freshSignet);
@@ -782,7 +812,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
           void cachePublic(fresh, freshSignet);
           return;
         }
-        const { state, imported } = await loadAccountsWithImported();
+        const { state, imported } = await loadListAtLaunch();
         if (cancelled) return;
         const fromCache: Record<number, ChainAccount[]> = {
           ...imported,
@@ -1184,7 +1214,13 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     () =>
       serialized(async () => {
         if (statusRef.current !== 'ready') return;
-        const { state, entries } = await withStoredMultisigs(await loadAccounts());
+        // A stored list this version cannot read is never saved, so the
+        // imported keys that launch reconciled into it exist only in the list
+        // held in memory: start from that one, or they would drop out of the
+        // list until the next launch.
+        const stored = await loadAccounts();
+        const from = stored.unreadable && accountsRef.current?.unreadable ? accountsRef.current : stored;
+        const { state, entries } = await withStoredMultisigs(from);
         if (statusRef.current !== 'ready') return;
         const info = multisigInfoFrom(entries);
         setMultisigInfo((prev) => (JSON.stringify(prev) === JSON.stringify(info) ? prev : info));
@@ -1207,6 +1243,39 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     [serialized, commitAccounts],
   );
   useEffect(() => addMultisigStoreListener(() => void refreshMultisigAccounts().catch(() => undefined)), [refreshMultisigAccounts]);
+
+  // "Reset account list" (Settings → Accounts), offered only while the
+  // stored list cannot be read: the stored record is removed
+  // (accounts.ts resetUnreadableAccounts, which reads it again and leaves a
+  // readable one alone), then the list is loaded as launch loads it, with
+  // the imported keys and multisigs reconciled back in and saved. No key is
+  // touched and no prompt is shown. Recovery-phrase accounts other than the
+  // first are not in the list before or after (they were never listed while
+  // it could not be read), so their rows are kept as they are; the rows of
+  // imported, watch-only and multisig accounts are replaced by the reloaded
+  // ones. Resolves to true when the record was removed.
+  const resetAccountList = useCallback(
+    () =>
+      serialized(async (): Promise<boolean> => {
+        const removed = await resetUnreadableAccounts();
+        const { state, imported, entries } = await loadAccountsWithImported();
+        const rows = { ...imported, ...watchOnlyRowsFrom(state), ...multisigRowsFrom(state) };
+        const phraseRowsOf = (all: Record<number, ChainAccount[]>) => {
+          const kept: Record<number, ChainAccount[]> = {};
+          for (const [key, value] of Object.entries(all)) {
+            const index = Number(key);
+            if (!isImportedAccountId(index) && !isWatchOnlyAccountId(index) && !isMultisigAccountId(index)) kept[index] = value;
+          }
+          return kept;
+        };
+        setMultisigInfo(multisigInfoFrom(entries));
+        setDerived((prev) => ({ ...phraseRowsOf(prev), ...rows }));
+        derivedRef.current = { ...phraseRowsOf(derivedRef.current), ...rows };
+        commitAccounts(state);
+        return removed;
+      }),
+    [serialized, commitAccounts],
+  );
 
   const addAccount = useCallback(
     (name: string | null = null) =>
@@ -1744,6 +1813,10 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     [accountsState, multisigInfo],
   );
 
+  // The mark of a saved list this version cannot read (./accounts.ts), for
+  // the notice and the reset in Settings → Accounts.
+  const accountListUnreadable = accountsState?.unreadable === true;
+
   const activeIndex = accountsState?.activeIndex ?? 0;
   const activeAccount = useMemo(
     () =>
@@ -1826,6 +1899,8 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       accountList,
       watchOnlyAccounts,
       multisigAccounts,
+      accountListUnreadable,
+      resetAccountList,
       accountForEvmAddress,
       switchAccount,
       addAccount,
@@ -1868,6 +1943,8 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       accountList,
       watchOnlyAccounts,
       multisigAccounts,
+      accountListUnreadable,
+      resetAccountList,
       accountForEvmAddress,
       switchAccount,
       addAccount,

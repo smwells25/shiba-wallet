@@ -25568,7 +25568,18 @@
   "tokenGas.erc7677.belowOneUnit",
   "broadcast.handedOverUnlisted",
   "wc.sheet.opening",
-  "wc.approve.available"
+  "wc.approve.available",
+  "accounts.listUnreadable",
+  "accounts.storageReadFailed",
+  "accounts.unreadable.notice",
+  "accounts.unreadable.resetEffect",
+  "accounts.reset.button",
+  "accounts.reset.title",
+  "accounts.reset.body",
+  "accounts.reset.done.title",
+  "accounts.reset.done.body",
+  "accounts.reset.notNeeded",
+  "accounts.error.reset"
  ],
  "changed": {
   "activity.note.privacy": {

@@ -2,6 +2,14 @@
 //  - the account store in src/wallet/accounts.ts (add, rename, hide, show,
 //    index never reused, corrupt / tampered storage), against an in-memory
 //    KeyValueStore standing in for AsyncStorage;
+//  - a stored record this version cannot read (a newer version, not JSON,
+//    no array of accounts, a failed read) is never written over by any of
+//    the eleven functions that save the list, with a mutant per function;
+//  - the way out of that state: the warning and "Reset account list" in
+//    Settings → Accounts only while the list cannot be read, the
+//    confirmation's Cancel changing nothing, the reset removing the record
+//    and the list loaded again as launch loads it, and importing or removing
+//    a key while the record cannot be read (left as they are), with mutants;
 //  - the ONE derivation mapping (derivationArgsFor) for all four chains,
 //    cross-checked against independent implementations: ethers
 //    HDNodeWallet (its own BIP-32) for EVM, and for Bitcoin/Dogecoin the
@@ -165,12 +173,15 @@ console.log('check-accounts: account store');
 
 console.log('check-accounts: corrupt / tampered storage');
 {
-  const def = JSON.stringify(defaultAccountsState());
-  check('corrupt JSON → default', JSON.stringify(await loadAccounts(memoryStore({ [ACCOUNTS_KEY]: '{not json' }))) === def);
-  check('wrong version → default', JSON.stringify(await loadAccounts(memoryStore({ [ACCOUNTS_KEY]: JSON.stringify({ version: 2, accounts: [] }) }))) === def);
-  check('non-object → default', JSON.stringify(await loadAccounts(memoryStore({ [ACCOUNTS_KEY]: '42' }))) === def);
+  // A record this version cannot read is read as the default list marked unreadable (every save is then
+  // refused; see "an account record this version cannot read" below).
+  const def = JSON.stringify({ ...defaultAccountsState(), unreadable: true });
+  check('corrupt JSON → default, marked unreadable', JSON.stringify(await loadAccounts(memoryStore({ [ACCOUNTS_KEY]: '{not json' }))) === def);
+  check('wrong version → default, marked unreadable', JSON.stringify(await loadAccounts(memoryStore({ [ACCOUNTS_KEY]: JSON.stringify({ version: 2, accounts: [] }) }))) === def);
+  check('non-object → default, marked unreadable', JSON.stringify(await loadAccounts(memoryStore({ [ACCOUNTS_KEY]: '42' }))) === def);
   const throwing = { getItem: async () => { throw new Error('disk'); }, setItem: async () => {} };
-  check('unreadable storage → default (never throws)', JSON.stringify(await loadAccounts(throwing)) === def);
+  check('unreadable storage → default, marked unreadable (never throws)', JSON.stringify(await loadAccounts(throwing)) === def);
+  check('nothing stored → the default list, not marked', JSON.stringify(await loadAccounts(memoryStore())) === JSON.stringify(defaultAccountsState()));
 
   const tampered = {
     version: 1,
@@ -582,6 +593,631 @@ console.log('check-accounts: multi-signature accounts in the list');
   check('removing the active multisig\'s record hands over to Account 1', removed.activeIndex === 0 && !removed.accounts.some((a) => a.index === M0));
   checkThrows('a multisig id is never derived from the phrase', () => acc.deriveChainAccounts(seed, M1), MULTISIG_NO_DERIVATION);
   await checkRejects('a multisig cannot be hidden', () => acc.hideAccount(M1, store), 'cannot be hidden');
+}
+
+// ------------------------------------------------------------- a record this version cannot read
+
+console.log('check-accounts: an account record this version cannot read is never written over');
+{
+  // A record written by a newer build (after a downgrade or from a restored backup), a record that is not JSON, and
+  // one whose accounts are not an array: the list reads as the default one marked unreadable, every function that
+  // saves the list refuses, and the stored text stays byte for byte as it was. A change the user asked for fails
+  // with the table's sentence; the two reconcile functions that run at launch refuse silently (nobody asked for a
+  // change) and return the list reconciled in memory. An empty store (first run) behaves as before.
+  const { importedAccountId, watchOnlyAccountId, multisigAccountId } = await import('../src/wallet/account-ids.ts');
+  const { en } = await import('../src/i18n/en.ts');
+  const SENTENCE = en['accounts.listUnreadable'];
+  const ADDRESS = ethers.getAddress('0x' + '56'.repeat(20));
+  const MULTISIG = ethers.getAddress('0x' + '78'.repeat(20));
+  const RECORDS = {
+    'a record of version 2': JSON.stringify({
+      version: 2,
+      accounts: [
+        { index: 0, name: 'Main', hidden: false },
+        { index: 1, name: 'Savings', hidden: true },
+        { index: importedAccountId(0), name: 'Ledger copy', hidden: false, imported: true },
+        { index: watchOnlyAccountId(0), name: 'Cold', hidden: false, watchOnly: true, address: ADDRESS },
+        { index: 2, name: 'Spending', hidden: false, tags: ['a field this version does not know'] },
+      ],
+      activeIndex: 2,
+      nextIndex: 3,
+      nextWatchSlot: 1,
+    }),
+    'a record that is not JSON': '{"version":1,"accounts":[{"index":0,"name":"Main","hidden":false}',
+    'a record whose accounts are not an array': JSON.stringify({ version: 1, accounts: { 0: { index: 0, name: 'Main', hidden: false } }, activeIndex: 0, nextIndex: 1 }),
+  };
+  // Every function that saves the list, each called as its screen or WalletContext calls it. `asked` marks a change
+  // the user asked for (it must fail with the sentence); the other two run at launch and must not throw.
+  const SAVE_PATHS = [
+    { name: 'addAccount', asked: true, call: (m, st) => m.addAccount('New', st) },
+    { name: 'renameAccount', asked: true, call: (m, st) => m.renameAccount(0, 'Renamed', st) },
+    { name: 'hideAccount', asked: true, call: (m, st) => m.hideAccount(1, st) },
+    { name: 'unhideAccount', asked: true, call: (m, st) => m.unhideAccount(0, st) },
+    { name: 'addImportedAccountEntry', asked: true, call: (m, st) => m.addImportedAccountEntry(1, null, st) },
+    { name: 'removeImportedAccountEntry', asked: true, call: (m, st) => m.removeImportedAccountEntry(importedAccountId(0), st) },
+    { name: 'addWatchOnlyAccountEntry', asked: true, call: (m, st) => m.addWatchOnlyAccountEntry(ethers.getAddress('0x' + '9a'.repeat(20)), null, st) },
+    { name: 'removeWatchOnlyAccountEntry', asked: true, call: (m, st) => m.removeWatchOnlyAccountEntry(watchOnlyAccountId(0), st) },
+    { name: 'setActiveAccount', asked: true, call: (m, st) => m.setActiveAccount(0, st) },
+    { name: 'reconcileStoredImportedAccounts', asked: false, call: (m, st) => m.reconcileStoredImportedAccounts([1], st) },
+    { name: 'reconcileStoredMultisigAccounts', asked: false, call: (m, st) => m.reconcileStoredMultisigAccounts([{ id: multisigAccountId(0), address: MULTISIG, name: 'Treasury' }], st) },
+  ];
+  // One run of one save path against one stored text: what it returned or threw, and the stored text afterwards.
+  const runOn = async (mod, path, text) => {
+    const st = memoryStore(text === null ? {} : { [ACCOUNTS_KEY]: text });
+    let writes = 0;
+    const setItem = st.setItem.bind(st);
+    st.setItem = async (key, value) => {
+      writes += 1;
+      return setItem(key, value);
+    };
+    const out = await path.call(mod, st).then((v) => ({ v }), (e) => ({ e }));
+    return { ...out, after: st.map.has(ACCOUNTS_KEY) ? st.map.get(ACCOUNTS_KEY) : null, writes };
+  };
+  // Whether a save path keeps an unreadable record: the stored text unchanged and nothing written; a change the
+  // user asked for refused with the sentence; a reconcile does not throw and returns the list marked unreadable.
+  const keeps = (path, text, r) => {
+    if (r.after !== text || r.writes !== 0) return false;
+    if (path.asked) return r.e?.message === SENTENCE;
+    return r.e === undefined && r.v?.unreadable === true;
+  };
+  const accounts = await import('../src/wallet/accounts.ts');
+  const { dirname, resolve } = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const { readFileSync } = await import('node:fs');
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const source = readFileSync(resolve(root, 'src/wallet/accounts.ts'), 'utf8');
+  // Every function of accounts.ts whose body calls saveAccounts, from the source: the list above must name each one
+  // (resetAccounts apart, which writes the default list on purpose when a wallet is wiped, created or imported).
+  const savers = source
+    .split(/\n(?=(?:export )?(?:async )?function )/)
+    .filter((chunk) => chunk.includes('saveAccounts('))
+    .map((chunk) => /function (\w+)/.exec(chunk)?.[1])
+    .filter((name) => name !== 'saveAccounts' && name !== 'resetAccounts')
+    .sort();
+  check(`the save paths, counted from the source: ${savers.length} functions call saveAccounts besides resetAccounts, and the list checked here names exactly those (nine changes a user asks for and the two reconcile functions of launch)`,
+    savers.length === 11 && JSON.stringify(savers) === JSON.stringify(SAVE_PATHS.map((p) => p.name).sort()), savers.join(', '));
+  for (const [label, text] of Object.entries(RECORDS)) {
+    const read = await accounts.loadAccounts(memoryStore({ [ACCOUNTS_KEY]: text }));
+    check(`${label}: read as the default list, marked unreadable`, JSON.stringify(read) === JSON.stringify({ ...accounts.defaultAccountsState(), unreadable: true }), JSON.stringify(read));
+    for (const path of SAVE_PATHS) {
+      const r = await runOn(accounts, path, text);
+      check(`${label}: ${path.name} ${path.asked ? 'fails with the sentence' : 'does not throw'} and the stored text is byte for byte the same`,
+        keeps(path, text, r), `${r.e?.message ?? JSON.stringify(r.v)} / writes ${r.writes}`);
+    }
+  }
+  check('the sentence, exact English', SENTENCE === 'The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done.' &&
+    accounts.accountsUnreadableMessage() === SENTENCE);
+  {
+    // A storage read that fails is treated the same way: nothing is written at all.
+    let writes = 0;
+    const failing = { getItem: async () => { throw new Error('disk'); }, setItem: async () => { writes += 1; } };
+    const outcomes = [];
+    for (const path of SAVE_PATHS) outcomes.push(await path.call(accounts, failing).then((v) => ({ v }), (e) => ({ e })));
+    check('a storage read that fails: no save path writes; each change asked for fails with the sentence; the reconcile functions do not throw',
+      writes === 0 && SAVE_PATHS.every((p, i) => (p.asked ? outcomes[i].e?.message === SENTENCE : outcomes[i].v?.unreadable === true)), `writes ${writes}`);
+  }
+  {
+    // Launch, as WalletContext runs it: the imported keys reconciled and stored, then the multisigs reconciled in
+    // memory and stored. Neither throws; the list shown carries the vault's and the multisig store's rows; the
+    // stored record is untouched; the mark survives the pure reconcile WalletContext applies in memory.
+    const text = RECORDS['a record of version 2'];
+    const st = memoryStore({ [ACCOUNTS_KEY]: text });
+    const out = await (async () => {
+      const withImported = await accounts.reconcileStoredImportedAccounts([0], st);
+      const entries = [{ id: multisigAccountId(0), address: MULTISIG, name: 'Treasury' }];
+      const next = accounts.reconcileMultisigAccounts(withImported, entries);
+      if (next.changed) await accounts.reconcileStoredMultisigAccounts(entries, st);
+      return next.state;
+    })().then((v) => ({ v }), (e) => ({ e }));
+    check('launch with a record of version 2: no throw; the list shows Account 1, the vault\'s imported key and the stored multisig, marked unreadable; the stored text is byte for byte the same',
+      out.e === undefined && out.v.unreadable === true &&
+        JSON.stringify(out.v.accounts.map((a) => a.index)) === JSON.stringify([0, importedAccountId(0), multisigAccountId(0)]) && st.map.get(ACCOUNTS_KEY) === text,
+      out.e?.message ?? JSON.stringify(out.v));
+  }
+  {
+    // An empty store (first run) is not unreadable: every save path behaves as before and writes a version 1 record
+    // where it changed something; a refusal that has nothing to do with the record keeps its own sentence.
+    const results = [];
+    for (const path of SAVE_PATHS) results.push(await runOn(accounts, path, null));
+    const wrote = (i) => results[i].after !== null && JSON.parse(results[i].after).version === 1;
+    const byName = (n) => SAVE_PATHS.findIndex((p) => p.name === n);
+    check('an empty store: add, rename, show, add imported, add watch-only, switch and both reconciles succeed and write a version 1 record',
+      ['addAccount', 'renameAccount', 'unhideAccount', 'addImportedAccountEntry', 'addWatchOnlyAccountEntry', 'setActiveAccount', 'reconcileStoredImportedAccounts', 'reconcileStoredMultisigAccounts']
+        .every((n) => results[byName(n)].e === undefined && wrote(byName(n))),
+      JSON.stringify(results.map((r, i) => `${SAVE_PATHS[i].name}: ${r.e?.message ?? 'ok'}`)));
+    check('an empty store: hide and the two removals refuse for their own reasons (no such account), never with the unreadable sentence, and write nothing',
+      ['hideAccount', 'removeImportedAccountEntry', 'removeWatchOnlyAccountEntry'].every((n) => /no account with index/.test(results[byName(n)].e?.message ?? '') && results[byName(n)].writes === 0));
+    check('an empty store: nothing returned is marked unreadable', results.every((r) => r.v === undefined || (r.v.unreadable === undefined && r.v.state?.unreadable === undefined)));
+  }
+  {
+    // Mutants: the refusal removed from each save path in turn (the nine changes load the list without the check,
+    // the two reconciles save as before), and the check removed from the shared loader of the nine. Each must be
+    // caught by the checks above on a record of version 2.
+    const { mutantLoader } = await import('./harness.mjs');
+    const mutants = mutantLoader({ root, tag: 'accounts-unreadable' });
+    const text = RECORDS['a record of version 2'];
+    const withinFunction = (name, from, to) => {
+      const start = source.indexOf(`export async function ${name}(`);
+      const at = start < 0 ? -1 : source.indexOf(from, start);
+      const next = source.indexOf('\nexport ', start + 1);
+      if (start < 0 || at < 0 || (next >= 0 && at > next)) return null;
+      return source.slice(0, at) + to + source.slice(at + from.length);
+    };
+    for (const path of SAVE_PATHS) {
+      const mutated = path.asked
+        ? withinFunction(path.name, 'await loadForChange(store)', 'await loadAccounts(store)')
+        : withinFunction(path.name, '  if (current.unreadable) return state;\n', '');
+      if (mutated === null) {
+        check(`mutant of ${path.name}: its refusal is found in accounts.ts`, false);
+        continue;
+      }
+      const m = await mutants.mutate('src/wallet/accounts.ts', [[source, mutated]]);
+      const r = await runOn(m, path, text);
+      check(`mutant caught: ${path.name} without its refusal no longer keeps a record of version 2 (${r.after !== text ? 'the record was written over' : 'no sentence'})`, !keeps(path, text, r));
+    }
+    const shared = source.replace('  if (state.unreadable) throw new Error(accountsUnreadableMessage());\n', '');
+    if (shared === source) check('mutant of the shared loader: its refusal is found in accounts.ts', false);
+    else {
+      const m = await mutants.mutate('src/wallet/accounts.ts', [[source, shared]]);
+      const caughtBy = [];
+      for (const path of SAVE_PATHS.filter((p) => p.asked)) if (!keeps(path, text, await runOn(m, path, text))) caughtBy.push(path.name);
+      check(`mutant caught: the shared loader without its refusal → all nine changes asked for lose the record or the sentence (${caughtBy.length} of 9)`, caughtBy.length === 9, caughtBy.join(', '));
+    }
+  }
+}
+
+// ------------------------------------------------------------- the way out: "Reset account list"
+
+console.log('check-accounts: the way out of an account record this version cannot read (Settings → Accounts, "Reset account list")');
+{
+  // What a user whose record cannot be read is offered: a warning and one destructive button in Settings → Accounts,
+  // shown only while the list carries the `unreadable` mark; one confirmation whose Cancel changes nothing; the reset
+  // removes the stored record (accounts.ts resetUnreadableAccounts, through resetAccounts) and the list is loaded again
+  // as launch loads it (WalletContext loadAccountsWithImported: the imported keys, then the multisigs, reconciled in
+  // and saved). Also pinned here, as they are today: importing a key and removing an imported key while the record
+  // cannot be read (neither is refused; the vault changes and the stored text does not).
+  const ts = (await import('typescript')).default;
+  const { dirname, resolve } = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const { readFileSync } = await import('node:fs');
+  const { importedAccountId, multisigAccountId, defaultImportedName } = await import('../src/wallet/account-ids.ts');
+  const { createKeyVault } = await import('../src/wallet/storage.ts');
+  const { t, tx } = await import('../src/i18n/index.ts');
+  const { en } = await import('../src/i18n/en.ts');
+  const { createSourceQuery } = await import('./source-query.mjs');
+  const { mutantLoader } = await import('./harness.mjs');
+  const accounts = await import('../src/wallet/accounts.ts');
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const accountsSource = readFileSync(resolve(root, 'src/wallet/accounts.ts'), 'utf8');
+  const SECTION = 'src/components/AccountsSection.tsx';
+  const CONTEXT = 'src/wallet/WalletContext.tsx';
+
+  const ADDRESS = ethers.getAddress('0x' + '56'.repeat(20));
+  const MULTISIG = ethers.getAddress('0x' + '78'.repeat(20));
+  const UNREADABLE = {
+    'a record of version 2': JSON.stringify({
+      version: 2,
+      accounts: [
+        { index: 0, name: 'Main', hidden: false },
+        { index: 1, name: 'Savings', hidden: true },
+        { index: importedAccountId(0), name: 'Ledger copy', hidden: false, imported: true },
+        { index: 0xa0000000, name: 'Cold', hidden: false, watchOnly: true, address: ADDRESS },
+      ],
+      activeIndex: 1,
+      nextIndex: 2,
+      nextWatchSlot: 1,
+    }),
+    'a record that is not JSON': '{"version":1,"accounts":[{"index":0,"name":"Main","hidden":false}',
+    'a record whose accounts are not an array': JSON.stringify({ version: 1, accounts: { 0: { index: 0 } }, activeIndex: 0, nextIndex: 1 }),
+  };
+  const READABLE = JSON.stringify({
+    version: 1,
+    accounts: [{ index: 0, name: 'Main', hidden: false }, { index: 1, name: 'Savings', hidden: false }],
+    activeIndex: 1,
+    nextIndex: 2,
+  });
+  const SLOTS = [0, 2];
+  const ENTRIES = [{ id: multisigAccountId(0), address: MULTISIG, name: 'Treasury' }];
+  // A store that counts writes and removals; `removable` gives it removeItem, as AsyncStorage has.
+  const countingStore = (text, { removable = true } = {}) => {
+    const st = memoryStore(text === null ? {} : { [ACCOUNTS_KEY]: text });
+    st.writes = 0;
+    st.removals = 0;
+    const setItem = st.setItem.bind(st);
+    st.setItem = async (key, value) => {
+      st.writes += 1;
+      return setItem(key, value);
+    };
+    if (removable) {
+      st.removeItem = async (key) => {
+        st.removals += 1;
+        st.map.delete(key);
+      };
+    }
+    return st;
+  };
+  const stored = (st) => (st.map.has(ACCOUNTS_KEY) ? st.map.get(ACCOUNTS_KEY) : null);
+  // The list as WalletContext's launch loads it (loadAccountsWithImported, withStoredMultisigs), with the vault's slots
+  // and the multisig store's entries given.
+  const launchLoad = async (mod, st, slots = SLOTS, entries = ENTRIES) => {
+    const withImported = await mod.reconcileStoredImportedAccounts(slots, st).catch(async () => mod.reconcileImportedAccounts(await mod.loadAccounts(st), slots).state);
+    const next = mod.reconcileMultisigAccounts(withImported, entries);
+    if (next.changed) await mod.reconcileStoredMultisigAccounts(entries, st).catch(() => undefined);
+    return next.state;
+  };
+  const WANT_INDICES = JSON.stringify([0, importedAccountId(0), importedAccountId(2), multisigAccountId(0)]);
+  // A reset followed by the launch load: the record removed (or, for a store that cannot remove, the default list
+  // written), the list a plain default one with the imported keys and the multisig reconciled in, no mark, Account 1
+  // active, and that list saved as a version 1 record.
+  const resetThenLoad = async (mod, text, options) => {
+    const st = countingStore(text, options);
+    const removed = await mod.resetUnreadableAccounts(st).then((v) => ({ v }), (e) => ({ e }));
+    const afterReset = stored(st);
+    const removals = st.removals;
+    const state = await launchLoad(mod, st);
+    return { removed, afterReset, removals, state, saved: stored(st) };
+  };
+  const plainList = (r) => {
+    const saved = r.saved === null ? null : JSON.parse(r.saved);
+    return r.removed.v === true && r.state.unreadable === undefined && JSON.stringify(r.state.accounts.map((a) => a.index)) === WANT_INDICES &&
+      r.state.activeIndex === 0 && r.state.accounts[0].name === 'Account 1' &&
+      r.state.accounts[1].name === defaultImportedName(0) && r.state.accounts[2].name === defaultImportedName(2) &&
+      saved !== null && saved.version === 1 && JSON.stringify(saved.accounts) === JSON.stringify(r.state.accounts) && saved.activeIndex === 0;
+  };
+  for (const [label, text] of Object.entries(UNREADABLE)) {
+    const r = await resetThenLoad(accounts, text);
+    check(`${label}: the reset removes the stored record; the next load is the default list with the two imported keys and the multisig reconciled in, saved as version 1, no mark, Account 1 active`,
+      r.afterReset === null && r.removals === 1 && plainList(r), `${JSON.stringify(r.removed)} / ${JSON.stringify(r.state)} / ${r.saved}`);
+  }
+  {
+    const r = await resetThenLoad(accounts, UNREADABLE['a record of version 2'], { removable: false });
+    check('a store without removal (some test fakes): the reset writes the default list in its place, and the next load is the same plain list',
+      r.afterReset !== null && JSON.parse(r.afterReset).accounts.length === 1 && plainList(r), `${r.afterReset} / ${r.saved}`);
+  }
+  {
+    // A storage read that fails says nothing about the record, which may be intact: the reset is refused with a
+    // sentence for the screen, and nothing is removed or written.
+    let removals = 0;
+    let writes = 0;
+    const failing = { getItem: async () => { throw new Error('disk'); }, setItem: async () => { writes += 1; }, removeItem: async () => { removals += 1; } };
+    const out = await accounts.resetUnreadableAccounts(failing).then((v) => ({ v }), (e) => ({ e }));
+    check('a storage read that fails: the reset is refused with the sentence for the screen, and nothing is removed or written',
+      out.e instanceof Error && out.e.message === accounts.accountsReadFailedMessage() && out.e.message === en['accounts.storageReadFailed'] && removals === 0 && writes === 0, String(out.e?.message ?? out.v));
+    check('a storage read that fails still marks the loaded list unreadable, so nothing is saved over the record', (await accounts.loadAccounts(failing)).unreadable === true);
+  }
+  {
+    const st = countingStore(READABLE);
+    const r = await accounts.resetUnreadableAccounts(st);
+    check('a record that can be read is never reset: false, nothing removed or written, the stored text byte for byte the same', r === false && st.removals === 0 && st.writes === 0 && stored(st) === READABLE);
+    const empty = countingStore(null);
+    check('an empty store (first run): false, nothing removed or written', (await accounts.resetUnreadableAccounts(empty)) === false && empty.removals === 0 && empty.writes === 0 && stored(empty) === null);
+  }
+  {
+    const mutants = mutantLoader({ root, tag: 'accounts-reset' });
+    const guard = "  if (read.state !== 'unreadable') return false;\n";
+    const removal = '  await resetAccounts(store);\n  return true;\n';
+    const noGuard = accountsSource.replace(guard, '');
+    const noRemoval = accountsSource.replace(removal, '  return true;\n');
+    const readFailedGuard = '  if (read.readFailed) throw new Error(accountsReadFailedMessage());\n';
+    const noReadFailedGuard = accountsSource.replace(readFailedGuard, '');
+    if (noReadFailedGuard === accountsSource) check('mutant of resetUnreadableAccounts: its refusal after a failed read is found in accounts.ts', false);
+    else {
+      const m0 = await mutants.mutate('src/wallet/accounts.ts', [[accountsSource, noReadFailedGuard]]);
+      let removals = 0;
+      const failing = { getItem: async () => { throw new Error('disk'); }, setItem: async () => undefined, removeItem: async () => { removals += 1; } };
+      const out = await m0.resetUnreadableAccounts(failing).then((v) => ({ v }), (e) => ({ e }));
+      check('mutant caught: without the refusal, a record that storage could not read is removed', out.v === true && removals === 1);
+    }
+    if (noGuard === accountsSource || noRemoval === accountsSource) check('mutants of resetUnreadableAccounts: its guard and its removal are found in accounts.ts', false);
+    else {
+      const m1 = await mutants.mutate('src/wallet/accounts.ts', [[accountsSource, noGuard]]);
+      const st = countingStore(READABLE);
+      await m1.resetUnreadableAccounts(st);
+      check('mutant caught: without the guard, a record that can be read is removed', stored(st) !== READABLE);
+      const m2 = await mutants.mutate('src/wallet/accounts.ts', [[accountsSource, noRemoval]]);
+      const r = await resetThenLoad(m2, UNREADABLE['a record of version 2']);
+      check('mutant caught: without the removal, the record stays and the next load is still marked unreadable', !plainList(r) && r.afterReset === UNREADABLE['a record of version 2'] && r.state.unreadable === true);
+    }
+  }
+
+  // ---- the screen: the notice and the button only inside the `unreadable` condition
+  const base = createSourceQuery();
+  // The conditions an element sits under, innermost first, up to the enclosing function: `cond ? <here> : …`,
+  // `cond ? … : <here>` and `cond && <here>`.
+  const guardsOf = (q, rec) => {
+    const out = [];
+    let child = rec.element;
+    for (let p = child.parent; p && !ts.isFunctionLike(p); child = p, p = p.parent) {
+      if (ts.isConditionalExpression(p) && child !== p.condition) out.push({ cond: q.normalized(p.condition), branch: child === p.whenTrue });
+      else if (ts.isBinaryExpression(p) && p.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken && child === p.right) out.push({ cond: q.normalized(p.left), branch: true });
+    }
+    return out;
+  };
+  const screenFacts = (q) => {
+    const buttons = q.jsxElements(SECTION, 'Button').filter((b) => b.text('title') === 'Reset account list');
+    const boxes = q.jsxElements(SECTION, 'WarningBox').filter((b) => q.normalized(b.element).includes("t('accounts.unreadable.notice')"));
+    const inside = (rec) => {
+      const g = guardsOf(q, rec);
+      return g.length > 0 && g[0].cond === 'accountListUnreadable' && g[0].branch === true;
+    };
+    return {
+      buttons: buttons.length,
+      boxes: boxes.length,
+      buttonInside: buttons.length === 1 && inside(buttons[0]),
+      boxInside: boxes.length === 1 && inside(boxes[0]),
+      buttonPress: buttons[0]?.text('onPress') ?? null,
+      buttonVariant: buttons[0]?.text('variant') ?? null,
+      boxSaysAll: boxes.length === 1 && q.normalized(boxes[0].element).includes("t('accounts.unreadable.resetEffect')"),
+    };
+  };
+  const facts = screenFacts(base);
+  check('Settings → Accounts: one "Reset account list" button (destructive, opening the confirmation) and one warning, each directly under `accountListUnreadable ? …`',
+    facts.buttons === 1 && facts.boxes === 1 && facts.buttonInside && facts.boxInside && facts.buttonPress === 'onResetList' && facts.buttonVariant === 'destructive', JSON.stringify(facts));
+  check('the warning says both parts: what happened and is shown, and what a reset loses and keeps', facts.boxSaysAll);
+  const sectionSource = base.text(SECTION);
+  const BLOCK_BUTTON = '          <Button title="Reset account list" variant="destructive" onPress={onResetList} disabled={busy} />\n';
+  const BLOCK_END = '        </>\n      ) : null}\n';
+  const screenMutants = {
+    'the button moved after the condition': sectionSource.replace(BLOCK_BUTTON, '').replace(BLOCK_END, BLOCK_END + BLOCK_BUTTON.slice(4)),
+    'the warning moved after the condition': (() => {
+      const box = /\n( {10}<WarningBox>\{`\$\{t\('accounts\.unreadable\.notice'\)\}[^\n]*\n)/.exec(sectionSource)?.[1] ?? '';
+      return box === '' ? sectionSource : sectionSource.replace(box, '').replace(BLOCK_END, BLOCK_END + box.slice(4));
+    })(),
+    'the condition negated': sectionSource.replace('{accountListUnreadable ? (', '{!accountListUnreadable ? ('),
+    'the condition always true': sectionSource.replace('{accountListUnreadable ? (', '{accountListUnreadable || true ? ('),
+  };
+  for (const [name, text] of Object.entries(screenMutants)) {
+    if (text === sectionSource) {
+      check(`screen mutant "${name}": its anchor is found`, false);
+      continue;
+    }
+    const f = screenFacts(createSourceQuery({ base, overlay: { [SECTION]: text } }));
+    check(`mutant caught: ${name}`, !(f.buttonInside && f.boxInside), JSON.stringify(f));
+  }
+
+  // ---- the mark reaches the screen as a field of the wallet's state, and the reset reloads as launch does
+  const ctx = base.text(CONTEXT);
+  const resetCalls = base.callsInOrder(base.findFunction(CONTEXT, 'resetAccountList'));
+  const at = (name) => resetCalls.indexOf(name);
+  const contextFacts = {
+    field: ctx.includes('const accountListUnreadable = accountsState?.unreadable === true;'),
+    typed: /\n {2}accountListUnreadable: boolean;\n/.test(ctx) && /\n {2}resetAccountList: \(\) => Promise<boolean>;\n/.test(ctx),
+    inValue: (ctx.match(/\n {6}accountListUnreadable,\n {6}resetAccountList,\n/g) ?? []).length === 2,
+    order: at('resetUnreadableAccounts') >= 0 && at('resetUnreadableAccounts') < at('loadAccountsWithImported') && at('loadAccountsWithImported') < at('commitAccounts'),
+    noOtherRemoval: !resetCalls.includes('resetAccounts'),
+    launch: base.callsInOrder(base.findFunction(CONTEXT, 'loadListAtLaunch')).includes('loadAccountsWithImported') && (ctx.match(/await loadListAtLaunch\(\)/g) ?? []).length === 2,
+    screen: /\n {4}accountListUnreadable,\n {4}resetAccountList,\n[^}]*\} = useWallet\(\);/.test(sectionSource),
+  };
+  check('WalletContext: `accountListUnreadable` is the list\'s mark (typed, in the value object and its dependencies) and AccountsSection reads it from useWallet',
+    contextFacts.field && contextFacts.typed && contextFacts.inValue && contextFacts.screen, JSON.stringify(contextFacts));
+  check('WalletContext resetAccountList: resetUnreadableAccounts, then the launch loader loadAccountsWithImported (also what launch calls, twice), then commitAccounts; never resetAccounts directly',
+    contextFacts.order && contextFacts.noOtherRemoval && contextFacts.launch, `${resetCalls.join(' → ')} / ${JSON.stringify(contextFacts)}`);
+  {
+    const fnText = base.findFunction(CONTEXT, 'resetAccountList').node.getText();
+    const variants = {
+      'resetAccounts in place of resetUnreadableAccounts': fnText.replace('await resetUnreadableAccounts()', 'await resetAccounts().then(() => true)'),
+      'loadAccounts in place of the launch loader': fnText.replace('await loadAccountsWithImported()', 'await loadAccounts().then((state) => ({ state, imported: {}, entries: null }))'),
+    };
+    for (const [name, text] of Object.entries(variants)) {
+      const mq = createSourceQuery({ base, overlay: { [CONTEXT]: ctx.replace(fnText, text) } });
+      const calls = mq.callsInOrder(mq.findFunction(CONTEXT, 'resetAccountList'));
+      const ok = calls.indexOf('resetUnreadableAccounts') >= 0 && calls.indexOf('resetUnreadableAccounts') < calls.indexOf('loadAccountsWithImported') && !calls.includes('resetAccounts');
+      check(`mutant caught: ${name}`, text !== fnText && !ok, calls.join(' → '));
+    }
+  }
+
+  // ---- two statements of WalletContext that nothing here runs (it is a React provider), pinned as written
+  // While the stored list cannot be read it is never saved, so the imported keys that launch reconciled into the list
+  // exist only in memory: a refresh after a change to the multisig store starts from the list in memory then. And the
+  // reset replaces the rows of imported, watch-only and multisig accounts by the reloaded ones, keeping only the rows
+  // of recovery-phrase accounts.
+  {
+    const facts = (q) => {
+      const refresh = q.findFunction(CONTEXT, 'refreshMultisigAccounts').node.getText();
+      const reset = q.findFunction(CONTEXT, 'resetAccountList').node.getText();
+      return {
+        refreshFromMemory: refresh.includes('const stored = await loadAccounts();') &&
+          refresh.includes('const from = stored.unreadable && accountsRef.current?.unreadable ? accountsRef.current : stored;') &&
+          refresh.includes('await withStoredMultisigs(from)') && !refresh.includes('withStoredMultisigs(stored)') && !refresh.includes('withStoredMultisigs(await loadAccounts())'),
+        resetReplacesRows: reset.includes('setDerived((prev) => ({ ...phraseRowsOf(prev), ...rows }));') &&
+          reset.includes('derivedRef.current = { ...phraseRowsOf(derivedRef.current), ...rows };') &&
+          reset.includes('if (!isImportedAccountId(index) && !isWatchOnlyAccountId(index) && !isMultisigAccountId(index)) kept[index] = value;'),
+      };
+    };
+    const f = facts(base);
+    check('WalletContext refreshMultisigAccounts: while both the stored list and the list in memory are marked unreadable, it starts from the list in memory',
+      f.refreshFromMemory, JSON.stringify(f));
+    check('WalletContext resetAccountList: the rows of imported, watch-only and multisig accounts are replaced by the reloaded ones, in the state and in its ref',
+      f.resetReplacesRows, JSON.stringify(f));
+    const variants = {
+      'the refresh starts from the stored list': ['refreshFromMemory', ctx.replace('const from = stored.unreadable && accountsRef.current?.unreadable ? accountsRef.current : stored;', 'const from = stored;')],
+      'the refresh passes the stored list on': ['refreshFromMemory', ctx.replace('await withStoredMultisigs(from)', 'await withStoredMultisigs(stored)')],
+      'the reset keeps the old rows in the state': ['resetReplacesRows', ctx.replace('setDerived((prev) => ({ ...phraseRowsOf(prev), ...rows }));', 'setDerived((prev) => ({ ...prev, ...rows }));')],
+      'the reset keeps the old rows in the ref': ['resetReplacesRows', ctx.replace('derivedRef.current = { ...phraseRowsOf(derivedRef.current), ...rows };', 'derivedRef.current = { ...derivedRef.current, ...rows };')],
+    };
+    for (const [name, [fact, text]] of Object.entries(variants)) {
+      if (text === ctx) {
+        check(`context mutant "${name}": its anchor is found`, false);
+        continue;
+      }
+      check(`mutant caught: ${name}`, facts(createSourceQuery({ base, overlay: { [CONTEXT]: text } }))[fact] === false);
+    }
+  }
+
+  // ---- the confirmation, run as written: Cancel changes nothing; Reset resets and is announced
+  // onResetList is taken from AccountsSection.tsx, compiled, and run with the dialog, the table and the screen's `run`
+  // stood in for; resetAccountList stands for WalletContext's (the reset, then the launch load) on a store in memory.
+  const handlerFrom = (q) => {
+    const node = q.findFunction(SECTION, 'onResetList').node;
+    const js = ts.transpileModule(`const __handler = ${node.getText()};`, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
+    return new Function('Alert', 't', 'tx', 'run', 'resetAccountList', `${js}\nreturn __handler;`);
+  };
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+  const pressing = async (make, text, which, mod = accounts, { slots = SLOTS, entries = ENTRIES } = {}) => {
+    const st = countingStore(text);
+    const dialogs = [];
+    const failures = [];
+    const Alert = { alert: (...args) => dialogs.push(args) };
+    const run = async (title, task) => {
+      try {
+        await task();
+        return true;
+      } catch (e) {
+        failures.push([title, e.message]);
+        return false;
+      }
+    };
+    const resetAccountList = async () => {
+      const removed = await mod.resetUnreadableAccounts(st);
+      await launchLoad(mod, st, slots, entries);
+      return removed;
+    };
+    make(Alert, t, tx, run, resetAccountList)();
+    const [title, body, buttons] = dialogs[0] ?? [];
+    const button = (buttons ?? []).find((b) => b.style === which);
+    if (button?.onPress) button.onPress();
+    for (let i = 0; i < 5; i++) await settle();
+    return { st, title, body, buttons: buttons ?? [], button, after: dialogs.slice(1), failures };
+  };
+  const handler = handlerFrom(base);
+  const v2 = UNREADABLE['a record of version 2'];
+  {
+    const r = await pressing(handler, v2, 'cancel');
+    check('the confirmation: title and body from the table (what a reset loses and keeps, and that it cannot be undone), Cancel first, Reset destructive',
+      r.title === en['accounts.reset.title'] && r.body === `${en['accounts.unreadable.resetEffect']} This cannot be undone.` &&
+        r.buttons.length === 2 && r.buttons[0].style === 'cancel' && r.buttons[0].text === 'Cancel' && r.buttons[1].style === 'destructive' && r.buttons[1].text === 'Reset',
+      JSON.stringify([r.title, r.body, r.buttons.map((b) => [b.text, b.style])]));
+    check('Cancel: the stored text byte for byte the same, nothing written or removed, nothing announced',
+      stored(r.st) === v2 && r.st.writes === 0 && r.st.removals === 0 && r.after.length === 0 && r.failures.length === 0);
+  }
+  {
+    const r = await pressing(handler, v2, 'destructive');
+    const state = await accounts.loadAccounts(r.st);
+    check('Reset: the record removed and the list loaded again as launch does (saved, no mark); announced with the table\'s title and sentence',
+      state.unreadable === undefined && JSON.stringify(state.accounts.map((a) => a.index)) === WANT_INDICES && r.st.removals === 1 &&
+        r.after.length === 1 && r.after[0][0] === en['accounts.reset.done.title'] && r.after[0][1] === en['accounts.reset.done.body'] && r.failures.length === 0,
+      JSON.stringify([state, r.after, r.failures]));
+  }
+  {
+    // Nothing for the reload to reconcile (a readable record was already reconciled at launch).
+    const r = await pressing(handler, READABLE, 'destructive', accounts, { slots: [], entries: [] });
+    check('Reset on a record that has become readable: nothing removed, the stored text the same after the reload, and the table\'s sentence says it was not reset',
+      stored(r.st) === READABLE && r.st.removals === 0 && r.after.length === 1 && r.after[0][0] === en['accounts.reset.notNeeded'] && r.after[0][1] === undefined);
+  }
+  {
+    const st = countingStore(v2);
+    st.removeItem = async () => { throw new Error('the store refused'); };
+    const dialogs = [];
+    const failures = [];
+    const Alert = { alert: (...args) => dialogs.push(args) };
+    const run = async (title, task) => { try { await task(); return true; } catch (e) { failures.push([title, e.message]); return false; } };
+    handler(Alert, t, tx, run, async () => accounts.resetUnreadableAccounts(st))();
+    dialogs[0][2].find((b) => b.style === 'destructive').onPress();
+    for (let i = 0; i < 5; i++) await settle();
+    check('Reset that the store refuses: reported under the table\'s title "Could not reset account list" with the store\'s message, nothing announced as done, the record kept',
+      failures.length === 1 && failures[0][0] === 'Could not reset account list' && en['accounts.error.reset'] === failures[0][0] && failures[0][1] === 'the store refused' && dialogs.length === 1 && stored(st) === v2);
+  }
+  {
+    const fn = base.findFunction(SECTION, 'onResetList').node.getText();
+    const handlerMutants = {
+      'Cancel also resets': fn.replace("{ text: tx('Cancel'), style: 'cancel' },", "{ text: tx('Cancel'), style: 'cancel', onPress: () => void resetAccountList() },"),
+      'the reset runs before the dialog': fn.replace('Alert.alert(\n', 'void resetAccountList();\n    Alert.alert(\n'),
+      'Reset no longer resets': fn.replace('out.removed = await resetAccountList();', 'out.removed = true;'),
+    };
+    for (const [name, text] of Object.entries(handlerMutants)) {
+      if (text === fn) {
+        check(`handler mutant "${name}": its anchor is found`, false);
+        continue;
+      }
+      const make = handlerFrom(createSourceQuery({ base, overlay: { [SECTION]: sectionSource.replace(fn, text) } }));
+      const cancel = await pressing(make, v2, 'cancel');
+      const reset = await pressing(make, v2, 'destructive');
+      const caught = stored(cancel.st) !== v2 || stored(reset.st) !== null && (await accounts.loadAccounts(reset.st)).unreadable === true;
+      check(`mutant caught: ${name}`, caught);
+    }
+  }
+
+  // ---- left as they are (the Chairperson decides any refusal): importing and removing a key while unreadable
+  // WalletContext's chains, run here with the real key vault (storage.ts createKeyVault over a store in memory) and the
+  // real account store; the chains themselves are pinned in WalletContext's source below.
+  const vaultOver = () => {
+    const items = new Map();
+    const id = (k, o) => `${o?.keychainService ?? 'default'}|${k}`;
+    return createKeyVault({
+      platform: 'android',
+      whenUnlockedThisDeviceOnly: 5,
+      getItemAsync: async (k, o) => items.get(id(k, o)) ?? null,
+      setItemAsync: async (k, v, o) => void items.set(id(k, o), v),
+      deleteItemAsync: async (k, o) => void items.delete(id(k, o)),
+      canUseBiometricAuthentication: () => false,
+    });
+  };
+  const KEY = '0x' + '4f'.repeat(32);
+  const KEY_ADDRESS = new ethers.Wallet(KEY).address;
+  const importWhileUnreadable = async (mod, text) => {
+    const st = countingStore(text);
+    const vault = vaultOver();
+    const list = await vault.importedKeys.list();
+    const saved = await vault.importedKeys.save(KEY, KEY_ADDRESS);
+    // As WalletContext.importPrivateKey: the named entry, else the reconcile from the vault, else in memory.
+    const nextState = await mod.addImportedAccountEntry(saved.info.slot, 'Named', st)
+      .then((r) => r.state)
+      .catch(async () => mod.reconcileStoredImportedAccounts((await vault.importedKeys.list()).keys.map((k) => k.slot), st))
+      .catch(async () => mod.reconcileImportedAccounts(await mod.loadAccounts(st), [...list.keys.map((k) => k.slot), saved.info.slot]).state);
+    return { st, vault, slot: saved.info.slot, nextState };
+  };
+  const removeWhileUnreadable = async (mod, text) => {
+    const st = countingStore(text);
+    const vault = vaultOver();
+    const saved = await vault.importedKeys.save(KEY, KEY_ADDRESS);
+    const index = importedAccountId(saved.info.slot);
+    // As WalletContext.removeImportedAccount: the key first, then the entry, else the reconcile from the vault.
+    await vault.importedKeys.remove(saved.info.slot);
+    const next = await mod.removeImportedAccountEntry(index, st).catch(async () => mod.reconcileStoredImportedAccounts((await vault.importedKeys.list()).keys.map((k) => k.slot), st));
+    return { st, vault, index, next };
+  };
+  const importKept = async (r, text) => {
+    const keys = (await r.vault.importedKeys.list()).keys;
+    const row = r.nextState.accounts.find((a) => a.index === importedAccountId(r.slot));
+    return keys.length === 1 && keys[0].address === KEY_ADDRESS && row?.name === defaultImportedName(r.slot) && r.nextState.unreadable === true &&
+      stored(r.st) === text && r.st.writes === 0;
+  };
+  const removalKept = async (r, text) =>
+    (await r.vault.importedKeys.list()).keys.length === 0 && !r.next.accounts.some((a) => a.index === r.index) && r.next.unreadable === true &&
+    stored(r.st) === text && r.st.writes === 0 && text.includes('"Ledger copy"');
+  {
+    const r = await importWhileUnreadable(accounts, v2);
+    check('importing a key while the record cannot be read (as today): the key is in the vault, listed in memory as "Imported 1" (not the name given), the stored text byte for byte the same',
+      await importKept(r, v2), `${JSON.stringify(r.nextState)} / ${stored(r.st) === v2}`);
+    const d = await removeWhileUnreadable(accounts, v2);
+    check('removing an imported key while the record cannot be read (as today): the key is gone from the vault and from the list in memory, the stale row stays in the stored text, byte for byte the same',
+      await removalKept(d, v2), `${JSON.stringify(d.next)} / ${stored(d.st) === v2}`);
+  }
+  {
+    const slice = (from, to) => ctx.slice(ctx.indexOf(from), ctx.indexOf(to, ctx.indexOf(from)));
+    const imp = slice('const importPrivateKey = useCallback(', 'const remainingEvmAddresses');
+    const rem = slice('const removeImportedAccount = useCallback(', 'const addWatchOnly = useCallback(');
+    const flat = (s) => s.replace(/\s+/g, ' ');
+    check('WalletContext.importPrivateKey runs the chain modelled above: the vault save, then the named entry, else the reconcile from the vault, else in memory',
+      flat(imp).includes('const saved = await importedKeyVault.save(parsed.hex, parsed.address); ') &&
+        flat(imp).includes('const nextState = await addImportedAccountEntry(saved.info.slot, cleanName) .then((r) => r.state) .catch(async () => reconcileStoredImportedAccounts((await importedKeyVault.list()).keys.map((k) => k.slot))) .catch(async () => reconcileImportedAccounts(await loadAccounts(), [...list.keys.map((k) => k.slot), saved.info.slot]).state);'));
+    check('WalletContext.removeImportedAccount runs the chain modelled above: the key removed first, then the entry, else the reconcile from the vault',
+      flat(rem).indexOf('await importedKeyVault.remove(slot);') >= 0 &&
+        flat(rem).indexOf('await importedKeyVault.remove(slot);') < flat(rem).indexOf('const next = await removeImportedAccountEntry(index).catch(async () => reconcileStoredImportedAccounts((await importedKeyVault.list()).keys.map((k) => k.slot)), );'));
+    // Mutant: the reconcile of launch saving the list it read whenever the record cannot be read; both pins see the
+    // record written over.
+    const mutants = mutantLoader({ root, tag: 'accounts-unreadable-keys' });
+    const saving = accountsSource.replace(
+      '  const { state, changed } = reconcileImportedAccounts(current, vaultSlots);\n  if (current.unreadable) return state;\n  if (changed) await saveAccounts(state, store);\n',
+      '  const { state, changed } = reconcileImportedAccounts(current, vaultSlots);\n  if (current.unreadable || changed) await saveAccounts(state, store);\n',
+    );
+    if (saving === accountsSource) check('mutant of reconcileStoredImportedAccounts: its refusal is found', false);
+    else {
+      const m = await mutants.mutate('src/wallet/accounts.ts', [[accountsSource, saving]]);
+      check('mutant caught: a reconcile that saves while the record cannot be read writes over it on an import and on a removal',
+        !(await importKept(await importWhileUnreadable(m, v2), v2)) && !(await removalKept(await removeWhileUnreadable(m, v2), v2)));
+    }
+  }
 }
 
 console.log('');
