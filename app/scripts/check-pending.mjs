@@ -36,7 +36,7 @@ import {
   evaluateBeforeSigning,
   saveSpendingPolicy,
 } from '../src/wallet/spending-policy.ts';
-import { check, failed, memoryStore, passed } from './harness.mjs';
+import { check, failed, memoryStore, mutantLoader, passed } from './harness.mjs';
 
 const {
   CANCEL_EXPLAINER,
@@ -1781,7 +1781,9 @@ console.log('check-pending: smart-account operations');
   check('no record before 10 minutes → unknown, no resend offered', s.state === 'unknown' && s.resendOffered === false);
   s = await checkUserOperation(bundler({ eth_getUserOperationReceipt: null, eth_getUserOperationByHash: null }), record, T0 + USEROP_UNKNOWN_AFTER_MS);
   check('no record after 10 minutes → "Send again" offered', s.state === 'unknown' && s.resendOffered === true && userOpStatusSentence(s) === `${USEROP_RESEND_OFFER} ${STILL_INCLUDABLE}`);
-  s = await checkUserOperation(bundler({ eth_getUserOperationReceipt: null, eth_getUserOperationByHash: new Error('method not found') }), record, T0 + USEROP_UNKNOWN_AFTER_MS);
+  s = await checkUserOperation(bundler({ eth_getUserOperationReceipt: null, eth_getUserOperationByHash: new Error('method not found') }), record, T0 + USEROP_UNKNOWN_AFTER_MS)
+    // A caller that throws here is a named failure of the next check, not the end of the suite.
+    .catch((error) => ({ state: 'threw', message: String(error) }));
   check('a bundler without eth_getUserOperationByHash counts as no record', s.state === 'unknown' && s.resendOffered === true);
 
   const native = userOpResendFor({ to: TO, amount: 5n, calls: [{ to: TO, value: 5n }] }, { nativeSymbol: 'test ETH', nativeDecimals: 18, tokenId: null, nft: false });
@@ -2926,6 +2928,168 @@ console.log('\ncheck-pending: slice p29-G, the stored nonce and "its place was u
   asked = 0;
   s = await pending.checkUserOperation(async (m) => (m === 'eth_getUserOperationReceipt' ? null : { sender: TO }), withNonce, T0 + 1, { placeUsed: async () => ((asked += 1), true) });
   check('the bundler still holds it: in-bundler, the lane is not asked', s.state === 'in-bundler' && asked === 0);
+}
+
+// ---------------------------------------------------------------------------
+console.log('\ncheck-pending: a smart-account operation that the lookup shows in a block (the wallet\'s operation rule)');
+// ---------------------------------------------------------------------------
+{
+  // checkUserOperation reads through src/wallet/operation-inclusion.ts with two
+  // choices of its own (a failed lookup counts as "not found"; its lane read is
+  // passed on) and maps each answer of the rule to a card status. Each is shown
+  // here by behaviour against the real module, and against copies of
+  // pending-transactions.ts that choose otherwise (some loading a broken copy of
+  // the rule), each copy failing the check named for it.
+  const { pathToFileURL } = await import('node:url');
+  const APP_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const OPH = H(0x0e1b);
+  const BUNDLE_TX = H(0x0e1c);
+  // ERC-7769's answers for an included operation and for one the bundler still holds.
+  const INCLUDED_LOOKUP = { sender: TO, nonce: '0x7', entryPoint: TO, blockNumber: '0x64', blockHash: H(0x0e1d), transactionHash: BUNDLE_TX };
+  const PENDING_LOOKUP = { sender: TO, nonce: '0x7', entryPoint: TO, blockNumber: null, blockHash: null, transactionHash: null };
+  const withNonce = { userOpHash: OPH, sentAt: T0, nonceKey: '0', nonce: '7' };
+  const noNonce = { userOpHash: OPH, sentAt: T0 };
+  const LATER = T0 + pending.USEROP_UNKNOWN_AFTER_MS * 5;
+  const opBundler = ({ receipt = null, op = null, lookupFails = false } = {}) => {
+    const calls = [];
+    const fn = async (method) => {
+      calls.push(method);
+      if (method === 'eth_getUserOperationReceipt') return receipt;
+      if (method === 'eth_getUserOperationByHash') {
+        if (lookupFails) throw new Error('method not found');
+        return op;
+      }
+      throw new Error(`unexpected ${method}`);
+    };
+    fn.calls = calls;
+    fn.lane = (answer) => async () => {
+      calls.push('lane');
+      return answer;
+    };
+    return fn;
+  };
+  const CALLER = {
+    async 'checkUserOperation: no receipt, the lookup names block 0x64 → "included", its success not known (null), with the lookup\'s transaction hash; the lane is not asked'(mod) {
+      const b = opBundler({ op: INCLUDED_LOOKUP });
+      const s = await mod.checkUserOperation(b, withNonce, T0 + 1, { placeUsed: b.lane(true) });
+      return s.state === 'included' && s.success === null && s.txHash === BUNDLE_TX &&
+        JSON.stringify(b.calls) === '["eth_getUserOperationReceipt","eth_getUserOperationByHash"]';
+    },
+    async 'checkUserOperation: …the card says the sentence of an inclusion, "Included in transaction 0x…." (exact; "Included." without a usable hash), and drops the no-replacement paragraph'(mod) {
+      const s = await mod.checkUserOperation(opBundler({ op: INCLUDED_LOOKUP }), withNonce, T0 + 1);
+      const bare = await mod.checkUserOperation(opBundler({ op: { ...INCLUDED_LOOKUP, transactionHash: '0xabc' } }), withNonce, T0 + 1);
+      return mod.userOpStatusSentence(s, { origin: 'send', resend: null }) === `Included in transaction ${shortHashOf(BUNDLE_TX)}.` &&
+        mod.userOpStatusSentence(bare, { origin: 'send', resend: null }) === 'Included.' && !mod.userOpShowsNoReplacementSentence(s);
+    },
+    async 'checkUserOperation: …never "Send again": 50 minutes after sending, a lookup with a block is still "included", not "unknown"'(mod) {
+      const s = await mod.checkUserOperation(opBundler({ op: INCLUDED_LOOKUP }), noNonce, LATER);
+      return s.state === 'included' && !(s.state === 'unknown' && s.resendOffered);
+    },
+    async 'checkUserOperation: the operation still in the bundler (ERC-7769\'s pending shape) → "in-bundler" 50 minutes on, and the lane is not asked even when it has moved past'(mod) {
+      const b = opBundler({ op: PENDING_LOOKUP });
+      const s = await mod.checkUserOperation(b, { ...withNonce }, LATER, { placeUsed: b.lane(true) });
+      return s.state === 'in-bundler' && !b.calls.includes('lane');
+    },
+    async 'checkUserOperation: a failed lookup counts as no record ("unknown", "Send again" after 10 minutes), never included'(mod) {
+      const s = await mod.checkUserOperation(opBundler({ lookupFails: true }), noNonce, T0 + pending.USEROP_UNKNOWN_AFTER_MS);
+      return s.state === 'unknown' && s.resendOffered === true;
+    },
+    async 'checkUserOperation: its lane read is passed on: nothing found at the bundler and the lane moved past → "place-used", the lane asked last'(mod) {
+      const b = opBundler();
+      const s = await mod.checkUserOperation(b, withNonce, T0 + 1, { placeUsed: b.lane(true) });
+      return s.state === 'place-used' && b.calls.at(-1) === 'lane';
+    },
+    async 'the re-read settles it with no tap, as for a receipt: the record leaves the registry and is drawn once more as included with the lookup\'s transaction'(mod) {
+      const store = memoryStore();
+      await mod.recordPendingUserOperation({ chain: CHAIN, userOpHash: OPH, sender: TO, owner: FROM, resend: null, origin: 'other', sentAt: T0 }, store, T0);
+      const b = opBundler({ op: INCLUDED_LOOKUP });
+      const views = [];
+      const refresher = mod.createPendingSectionRefresher({
+        chain: CHAIN, from: FROM, store, now: () => T0 + 60_000, reader: async () => null, bundler: async () => b, apply: (v) => views.push(v),
+      });
+      await refresher.refresh();
+      const left = mod.userOpsFor((await mod.loadPendingRegistry(store)).records, CHAIN, FROM);
+      const last = views.at(-1);
+      return left.length === 0 && last?.settledUserOps?.length === 1 && last.userOpStatuses?.[OPH]?.state === 'included' &&
+        mod.userOpStatusSentence(last.userOpStatuses[OPH], last.settledUserOps[0]) === `Included in transaction ${shortHashOf(BUNDLE_TX)}.`;
+    },
+  };
+  /** Runs every caller check against `mod`; answers { name: true | detail of the failure }. */
+  const runCaller = async (mod) => {
+    const out = {};
+    for (const [name, rule] of Object.entries(CALLER)) {
+      try {
+        out[name] = (await rule(mod)) === true ? true : 'did not hold';
+      } catch (e) {
+        out[name] = `threw: ${e instanceof Error ? e.message : String(e)}`;
+      }
+    }
+    return out;
+  };
+  const real = await runCaller(pending);
+  for (const [name, result] of Object.entries(real)) check(name, result === true, result === true ? '' : result);
+
+  const loader = mutantLoader({ root: APP_ROOT, tag: 'pending-operation-inclusion' });
+  const CALLER_REL = 'src/wallet/pending-transactions.ts';
+  /** A copy of the caller, with `pairs` applied to it, loading a copy of the rule with `rulePairs` applied (none: the real rule). */
+  const callerCopy = async (pairs, rulePairs = null) => {
+    if (rulePairs === null) return loader.mutate(CALLER_REL, pairs);
+    await loader.mutate('src/wallet/operation-inclusion.ts', rulePairs);
+    const ruleUrl = pathToFileURL(join(loader.dir, `m${loader.count}-operation-inclusion.ts`)).href;
+    return loader.mutate(CALLER_REL, [["from './operation-inclusion.ts'", `from '${ruleUrl}'`], ...pairs]);
+  };
+  const named = (prefix) => {
+    const found = Object.keys(CALLER).filter((n) => n.startsWith(prefix));
+    if (found.length !== 1) throw new Error(`the mutation table names ${found.length} checks for "${prefix}"`);
+    return found[0];
+  };
+  const INCLUDED_CASE = "    case 'included':\n      return { state: 'included', success: found.success, txHash: found.txHash };\n";
+  const LOOKUP_BLOCK_CONDITION = "if (typeof found.blockNumber === 'string' && HEX_QUANTITY.test(found.blockNumber)) {";
+  const CALLER_MUTANTS = [
+    ['a lookup with a block read as "in-bundler" (the card as it was)',
+      [[INCLUDED_CASE, "    case 'included':\n      if (found.via === 'lookup') return { state: 'in-bundler' };\n      return { state: 'included', success: found.success, txHash: found.txHash };\n"]], null,
+      'checkUserOperation: no receipt, the lookup names block 0x64'],
+    ['the rule\'s block in the lookup ignored (a broken copy of the rule, the caller unchanged)',
+      [], [[LOOKUP_BLOCK_CONDITION, 'if (false) {']],
+      'checkUserOperation: no receipt, the lookup names block 0x64'],
+    ['"Send again" offered for a lookup with a block',
+      [[INCLUDED_CASE, "    case 'included':\n      if (found.via === 'lookup') return { state: 'unknown', resendOffered: nowMs - record.sentAt >= USEROP_UNKNOWN_AFTER_MS };\n      return { state: 'included', success: found.success, txHash: found.txHash };\n"]], null,
+      'checkUserOperation: …never "Send again"'],
+    ['the lane read moved before the lookup',
+      [['  const found = await readOperationInclusion(bundler, record, {\n', "  if (options.placeUsed && typeof record.nonce === 'string' && typeof record.nonceKey === 'string' && (await options.placeUsed(record).catch(() => false)) === true) return { state: 'place-used' };\n  const found = await readOperationInclusion(bundler, record, {\n"]], null,
+      'checkUserOperation: the operation still in the bundler'],
+    ['a lookup without a block read as included (the caller\'s mapping)',
+      [["    case 'waiting':\n      return { state: 'in-bundler' };\n", "    case 'waiting':\n      return { state: 'included', success: null, txHash: null };\n"]], null,
+      'checkUserOperation: the operation still in the bundler'],
+    ['a lookup without a block read as included (a broken copy of the rule)',
+      [], [[LOOKUP_BLOCK_CONDITION, "if ('blockNumber' in found) {"], ['blockNumber: BigInt(found.blockNumber) }', 'blockNumber: BigInt((found.blockNumber as string | null) ?? 0) }']],
+      'checkUserOperation: the operation still in the bundler'],
+    ['a failed lookup read as included (a broken copy of the rule)',
+      [], [['    op = null;\n  }', "    op = { blockNumber: '0x0' };\n  }"]],
+      'checkUserOperation: a failed lookup counts as no record'],
+    ['a failed lookup thrown (lookupErrors \'throw\')',
+      [["lookupErrors: 'not-found',", "lookupErrors: 'throw',"]], null,
+      'checkUserOperation: a failed lookup counts as no record'],
+    ['the lane read not passed on',
+      [['    ...(options.placeUsed ? { placeUsed: options.placeUsed } : {}),\n', '']], null,
+      'checkUserOperation: its lane read is passed on'],
+    ['the re-read keeping an operation included without a receipt listed',
+      [["userOpStatuses[record.userOpHash] = status;\n              if (status.state === 'included') {", "userOpStatuses[record.userOpHash] = status;\n              if (status.state === 'included' && status.success !== null) {"]], null,
+      'the re-read settles it with no tap'],
+  ];
+  for (const [label, pairs, rulePairs, prefix] of CALLER_MUTANTS) {
+    let name;
+    let results;
+    try {
+      name = named(prefix);
+      results = await runCaller(await callerCopy(pairs, rulePairs));
+    } catch (e) {
+      check(`mutant caught: ${label}`, false, `the mutant could not be loaded: ${e instanceof Error ? e.message : String(e)}`);
+      continue;
+    }
+    check(`mutant caught: ${label}, by "${name}"`, results[name] !== true,
+      `checks that failed: ${Object.entries(results).filter(([, r]) => r !== true).map(([n]) => n).join(' | ') || 'none'}`);
+  }
 }
 
 console.log(`\ncheck-pending: ${passed} passed, ${failed} failed`);

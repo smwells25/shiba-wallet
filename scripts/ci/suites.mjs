@@ -95,6 +95,12 @@ export const APP_SCRIPTS = {
   // a broken rule (stand-in endpoints only).
   'check-inclusion.mjs': { kind: 'offline', summary: 'counts' },
   'inclusion-mutant.mjs': { kind: 'helper' },
+  // The wallet's one rule for "was this smart-account operation included?"
+  // (src/wallet/operation-inclusion.ts): the receipt, the lookup by hash only
+  // after no receipt (a block in it means included, outcome not known), the
+  // lane read only after nothing was found, planted mutants (stand-in bundler
+  // and lane read only).
+  'check-operation-inclusion.mjs': { kind: 'offline', summary: 'counts' },
   'check-inbox.mjs': { kind: 'offline', summary: 'counts' }, // Phase 22 item 5: the notifications inbox and deep links (features 83 and 80; fakes only).
   'check-i18n.mjs': { kind: 'offline', summary: 'counts' }, // Phase 22 item 6: localisation groundwork (feature 91): the tables, the accessor, byte identity, the language choice (fakes only).
   // Phase 29 item 5, slice p29-K: the standing source scan for user-facing English

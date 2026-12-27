@@ -4927,9 +4927,11 @@ export function addAaBroadcastRecorder(recorder: AaBroadcastRecorder): () => voi
  * operations per re-read) or the card's "Check status". An operation whose
  * own screen had already read the receipt (the Lend screen's "Supplied …"
  * line comes from it) therefore stayed listed until Activity was opened on
- * that network and got to it. The evidence is the same one those two use: a
- * receipt from eth_getUserOperationReceipt (pending-transactions.ts
- * checkUserOperation), so nothing is called settled without having been read.
+ * that network and got to it. The evidence is a receipt from
+ * eth_getUserOperationReceipt, which those two accept too
+ * (pending-transactions.ts checkUserOperation, which also settles an
+ * operation whose lookup by hash names the block that included it), so
+ * nothing is called settled without having been read.
  * Bookkeeping only: a recorder's error is ignored.
  */
 export async function settleAaOperationIncluded(chain: string, userOpHash: string): Promise<void> {

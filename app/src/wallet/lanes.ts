@@ -149,9 +149,10 @@ export function recordLaneNonce(record: Pick<PendingUserOpRecord, 'nonceKey' | '
  * has no eth_getUserOperationByHash method (packages/chains-evm/src/rpc.ts
  * BundlerClient: supportedEntryPoints, the estimates, sendUserOperation and
  * getUserOperationReceipt only); the app calls it through the raw transport
- * and reads only whether the answer is null (pending-transactions.ts
- * checkUserOperation); the answer's layout is not validated anywhere in this
- * repository; and in Alto's source (214b76b7,
+ * and reads only whether the answer is null and whether it names a block
+ * (operation-inclusion.ts readOperationInclusion, for pending-transactions.ts
+ * checkUserOperation); the rest of the answer's layout is not validated
+ * anywhere in this repository; and in Alto's source (214b76b7,
  * src/rpc/methods/eth_getUserOperationByHash.ts) the method finds only
  * operations already in a block, so it would not return the nonce of an
  * operation that is still waiting, the one case that matters here. Taking

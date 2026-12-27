@@ -11,6 +11,7 @@ import { base58 } from '@scure/base';
 import { formatUnits } from './balances.ts';
 import { t } from '../i18n/index.ts';
 import { transactionInclusion, type ChainReader } from './inclusion.ts';
+import { readOperationInclusion } from './operation-inclusion.ts';
 
 /**
  * Stuck and failed transactions (feature 95, the transaction half): the
@@ -2088,14 +2089,25 @@ export type UserOpStatus =
   | { state: 'place-used' };
 
 /**
- * One status read for a smart-account operation through its bundler:
- * eth_getUserOperationReceipt (null "in case the UserOperation is not yet
- * included in a block"), then eth_getUserOperationByHash, which per
- * ERC-7769 (ethereum/ERCs 0578f46b, ERCS/erc-7769.md lines 218–235) returns
- * the operation with a null blockNumber while it is pending in the bundler's
- * mempool — or MAY return null then — and null otherwise. So a null answer
- * cannot prove the operation was dropped; only after
- * USEROP_UNKNOWN_AFTER_MS of no record at all is "Send again" offered.
+ * One status read for a smart-account operation through its bundler, by the
+ * wallet's one rule (./operation-inclusion.ts readOperationInclusion): the
+ * receipt; only without one, eth_getUserOperationByHash; only when that finds
+ * nothing, the lane read for a record with a nonce. What this card makes of
+ * each answer:
+ *  - a receipt: 'included' with its success flag and bundle transaction;
+ *  - no receipt, and the lookup names the block that included it: 'included'
+ *    with its success not known (null) and the lookup's transaction hash,
+ *    as the pending list treats a regular transaction a block included
+ *    without a receipt (groupStatus: settled, success null). It is never
+ *    offered "Send again";
+ *  - the lookup returns the operation without a block: 'in-bundler';
+ *  - not found and the lane moved past: 'place-used';
+ *  - not found: 'unknown'. A null answer cannot prove the operation was
+ *    dropped (ERC-7769 lets a bundler answer null for a pending one), so
+ *    only after USEROP_UNKNOWN_AFTER_MS of no record at all is "Send again"
+ *    offered.
+ * A lookup that fails counts as "not found" (some bundlers do not serve the
+ * method); a failed receipt read throws.
  */
 export async function checkUserOperation(
   bundler: (method: string, params: unknown[]) => Promise<unknown>,
@@ -2113,29 +2125,20 @@ export async function checkUserOperation(
     placeUsed?: (record: Pick<PendingUserOpRecord, 'nonceKey' | 'nonce'>) => Promise<boolean>;
   } = {},
 ): Promise<UserOpStatus> {
-  const receipt = (await bundler('eth_getUserOperationReceipt', [record.userOpHash])) as Record<string, unknown> | null;
-  if (receipt && typeof receipt === 'object') {
-    const success = typeof receipt.success === 'boolean' ? receipt.success : receipt.success === '0x1' ? true : receipt.success === '0x0' ? false : null;
-    const inner = receipt.receipt as Record<string, unknown> | undefined;
-    const txHash =
-      inner && typeof inner.transactionHash === 'string' && /^0x[0-9a-fA-F]{64}$/.test(inner.transactionHash)
-        ? inner.transactionHash
-        : null;
-    return { state: 'included', success, txHash };
+  const found = await readOperationInclusion(bundler, record, {
+    lookupErrors: 'not-found',
+    ...(options.placeUsed ? { placeUsed: options.placeUsed } : {}),
+  });
+  switch (found.state) {
+    case 'included':
+      return { state: 'included', success: found.success, txHash: found.txHash };
+    case 'waiting':
+      return { state: 'in-bundler' };
+    case 'place-used':
+      return { state: 'place-used' };
+    default:
+      return { state: 'unknown', resendOffered: nowMs - record.sentAt >= USEROP_UNKNOWN_AFTER_MS };
   }
-  let op: unknown = null;
-  try {
-    op = await bundler('eth_getUserOperationByHash', [record.userOpHash]);
-  } catch {
-    // Some bundlers do not serve the lookup; treat as "no record".
-    op = null;
-  }
-  if (op && typeof op === 'object') return { state: 'in-bundler' };
-  if (options.placeUsed && typeof record.nonce === 'string' && typeof record.nonceKey === 'string') {
-    const used = await options.placeUsed(record).catch(() => false);
-    if (used === true) return { state: 'place-used' };
-  }
-  return { state: 'unknown', resendOffered: nowMs - record.sentAt >= USEROP_UNKNOWN_AFTER_MS };
 }
 
 /**
