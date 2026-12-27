@@ -258,10 +258,10 @@ AGENTS.md` finds the words as they were cited.
 
 ## Phase history
 
-Phases 1 to 33 are closed. One bullet per phase: docs/HISTORY-INDEX.md.
+Phases 1 to 34 are closed. One bullet per phase: docs/HISTORY-INDEX.md.
 Full records: docs/HISTORY.md (1 to 12), docs/HISTORY-phases-13-27.md
 (13 to 27; grep it, never read it whole) and docs/phases/phase-28.md
-to docs/phases/phase-33.md (grep them for the item or pass; in each
+to docs/phases/phase-34.md (grep them for the item or pass; in each
 the closing status and the plan or running status are the last two
 sections).
 
@@ -274,7 +274,8 @@ sources, are in docs/OPEN_ITEMS.md, part 3. These must not be missed:
   after the pre-push checks recorded with every push (phase 34 is
   pushed up to fc7fb37). NO ANSWER NAMES PHASE 35: ITS COMMITS STAY
   LOCAL until the Chairperson says they may be pushed (asked on
-  2026-12-26).
+  2026-12-26). Phase 34's last commits (its design document and its
+  closing records) stand on top of them and stay local with them.
 - A feature in the app that grants, shows or ends a mandate is NOT
   approved, and no module is installed on any account of the
   emulator's real wallet.
@@ -332,22 +333,18 @@ alone (docs/phases/phase-35.md). Its rules: no new feature; a change
 meant to leave behaviour as it is shows it by the runner before and
 after and by mutations; the key vault is not restructured; no
 dependency upgrade; nothing cited as evidence is removed. ITS COMMITS
-ARE LOCAL. Done: stage 1 (check tooling, the scan, the offline guard,
-the runner's `--suite` and `--jobs`, documents and records), four
-defect repairs, the four reviews and THE ARCHITECT'S PLAN OF TWENTY
-SLICES (p35-0b; its ten decisions wait for the Chairperson, Q-02), of
-which slices 2, 3 and 4 are done (last code commit fe18288) and slice 1
-is being built. NOT SEEN ON A DEVICE: the slices of 2026-12-26 (C-82).
-NOT RUN ON LINUX, which CI uses: the new scan, guard and runner (C-81).
-A new size or colour literal in a style fails check-source-query
-(docs/CONTRIBUTING.md). Counts: engine 1,636; app 15,193 across 78
-suites; repo suites 3,656 across 21. Open items: the rows of
-docs/OPEN_ITEMS.md whose "Since" is 35.
-
-PHASE 34's last item of work is delivered: the design of a mandate
-feature as a document (docs/AGENT_MANDATE_FEATURE.md, p34-8), whose
-conditional go for Ethereum Sepolia is put to the Chairperson (Q-42);
-nothing of it is built. Its closing status is still to be written
-(docs/phases/phase-34.md); items 10 and 11 are taken up by phase 35;
-the forwarder's first real start and parallel sends for real wait
-until after the cleanup. Its last code commit is cc6ec52.
+ARE LOCAL. Done: stage 1, four defect repairs, the four reviews and THE
+ARCHITECT'S PLAN OF TWENTY SLICES (p35-0b; its ten decisions wait for
+the Chairperson, Q-02), of which slices 1 to 5 and 18 are done (last
+code commit 52437ba); slice 6 is next. SEEN ON THE EMULATOR (p35-emu1):
+the slices up to slice 4, no difference; NOT SEEN: slice 5's screens
+and the account list's reset (C-82). The AVD's Android system restarted
+by itself on 2026-12-27 UTC; the wallet was intact (C-87). NOT RUN ON
+LINUX, which CI uses: the new scan, guard and runner (C-81). For new
+code (docs/CONTRIBUTING.md): a new size or colour literal in a style
+fails check-source-query; a reworded English string needs the
+snapshot's update command; a check of Home or Send asks through
+app/scripts/screen-parts.mjs. Counts: engine 1,636; app 15,525 across
+80 suites; repo suites 3,656 across 21. Open items: the rows of
+docs/OPEN_ITEMS.md whose "Since" is 35. Phase 34 closed on 2026-12-26
+with its mandate question open (Q-42).

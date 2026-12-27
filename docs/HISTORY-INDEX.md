@@ -153,3 +153,20 @@ anything out (the rule is in AGENTS.md, under the read-first table).
   request sheets repaired for a screen reader; the purchase card in
   Spanish. Closed with ten items not started, carried into phase 34.
   Full record and closing status: docs/phases/phase-33.md.
+- Phase 34 (2026-12-26): the evidence for an agent's mandate, and the
+  mandate itself outside the app. The app refuses the two kinds of
+  typed data by which a dApp could have a smart account sign a spending
+  module into place; a prototype under scripts/prototypes/agent-mandate
+  ran a whole mandate on Ethereum Sepolia (granted, paid within, every
+  way of exceeding it refused, ended, recovered from the chain by a
+  restored wallet, ended against a racing payment); the five deployed
+  contracts it rests on matched to published source by a compilation
+  of our own; a local forwarding program for a throwaway wallet's
+  bundler, on stand-ins only; the threat model's findings register
+  continued to F-121; the secret scan's rule on runs of word-list words
+  changed at the Chairperson's question; and the design of a mandate
+  feature as a document (docs/AGENT_MANDATE_FEATURE.md), with a
+  conditional go for one test network put to the Chairperson. One
+  finding on third-party code is kept private. Closed with what phase
+  33 carried not started, and with two document items taken over by
+  phase 35. Full record and closing status: docs/phases/phase-34.md.

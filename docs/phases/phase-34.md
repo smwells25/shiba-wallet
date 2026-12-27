@@ -1662,6 +1662,155 @@ a key derived from the phrase, and a payment included before an ending.
 The citations the CTO did not sample. The design has not been seen by
 the user-experience reviewers. The estimate of hours.
 
-**Where phase 34 stands.** Item 8 was its last item of work. Its
-closing status is written with the next batch of records; what it
-leaves open is already in docs/OPEN_ITEMS.md.
+**Where phase 34 stands.** Item 8 was its last item of work. The
+closing status follows.
+
+## Phase 34 closing status (2026-12-26)
+
+Phase 34 opened on 2026-12-26 and is closed the same day by the CTO:
+item 8 was its last item of work (p34-8), and the Chairperson's message
+that opened phase 35 ("please open and begin phase 35") left this phase
+open only for what was still being written. It is closed with open
+items, as the phases before it were; each stands in docs/OPEN_ITEMS.md
+under the id given here, and nothing is restated. The plan's thirteen items,
+the three added at the opening and the one added by the Chairperson's
+question, and what became of each:
+
+Part 1, what phase 33 handed over:
+
+1. The rest of what phase 33 carried (its items 1, 15, 16 to 20 and
+   23). NOT STARTED in this phase: no entry works on any of them. They
+   stay carried: the unseen lines of phases 31 and 32 (C-31, C-33,
+   C-34, C-35); the proposals S5 to S7 and the lane-guard repairs not
+   seen on a device (C-22, C-23; the product questions Q-26 to Q-31);
+   the keyboard on iOS and Android (C-09, C-10); two defects of Expo
+   Go's frame (C-16, C-17); the Spanish leftovers (C-11); the lines of
+   phase 28 never seen (C-01 to C-04); seed import on Android (C-18);
+   a release build (C-37). Phase 35's review of the flows passed some
+   of these lines and records what it saw (docs/phases/phase-35.md,
+   p35-0b).
+2. The TalkBack repairs. DONE in phase 33 before the opening (p33-25b,
+   p33-25d). Left: C-42, C-43, C-44, and the wording questions (C-54;
+   Q-33, Q-35 to Q-39).
+3. One sheet of the open questions. DONE (p34-3; the sheet is kept
+   outside the repository). The register made in phase 35
+   (docs/OPEN_ITEMS.md, part 2) carries the questions that are in the
+   tracked records.
+
+Part 2, the evidence a mandate feature would need:
+
+4. The deployed contracts matched to source. DONE, further than
+   planned: by the framework's own deployment records, Sourcify's
+   metadata and every source hash (p34-4), and then by a compilation
+   of our own (p34-4b, recorded in "The Chairperson's answers of
+   2026-12-26 (second message), and what followed"): the four
+   enforcers byte for byte, the DelegationManager in everything but
+   its seven immutable values, each decoded and as it must be. The
+   deployed code is the published source at commit 2125bb6. Left:
+   the CTO did not repeat the build (C-63).
+5. What the published audits cover. DONE (p34-4), by reading; it is
+   not an audit.
+6. The main network, read-only. DONE (p34-4).
+7. What the prototype left untried. PARTLY (p34-7a, d56396b): a
+   mandate recovered from the chain's logs and ended from a restored
+   wallet, and an ending raced against a payment for real, twice; the
+   ending stood first both times, and a payment included before an
+   ending was not seen. Left: why a refused redemption can need
+   several times the gas it uses (C-47); the limits of the live runs
+   (C-46); what the entry lists as not tried.
+8. A design for the feature, as a document. DONE (p34-8, ed0aba2;
+   docs/AGENT_MANDATE_FEATURE.md): a conditional go for Ethereum
+   Sepolia only. C-60 is closed by it. Left: the documents it found
+   out of date (C-85), and everything its section 15 lists as not
+   verified.
+
+Part 3, the documents:
+
+9. The threat model's findings register. DONE (p34-9): continued to
+   F-121, with T-100. Left: the rows were written from the records and
+   the code was not read again (C-48).
+10. docs/MAINNET_READINESS.md and docs/AUDIT_SCOPE.md. NOT STARTED;
+    TAKEN OVER BY PHASE 35 (C-49, C-50).
+11. The feature table and the leadership page. NOT STARTED; TAKEN OVER
+    BY PHASE 35 (C-51).
+
+Part 4, the Chairperson's decisions:
+
+12. Whether a mandate feature is built on test networks in a later
+    phase. PUT, NOT ANSWERED (Q-42, with the amendment to decisions D4
+    and D8 that the design needs). Until an answer the hold stands
+    (H-12).
+13. The decisions carried in AGENTS.md. The refusal of the two kinds
+    of typed data: ANSWERED, yes, at the opening. The audit firm, its
+    budget and scope: NOT ANSWERED (Q-09).
+
+Added at the opening:
+
+14. The app refuses the two kinds of typed data on every dApp
+    connection. DONE (p34-14, b300931). Left: not seen on a device,
+    and its two sentences are English only (C-45).
+15. The forwarding program for a throwaway wallet's bundler. PARTLY
+    (p34-15, 3c4abbd): built, and run on stand-ins only. Its first
+    start against the real bundler, the smart account in the
+    development build, parallel sends seen for real and the iOS
+    Simulator wait until after the cleanup (C-61, with C-36, C-19 and
+    C-08 behind it). One point of p34-15 had no row and gets one now
+    (C-88).
+16. The prototype of the mandate. DONE (p34-16a, a1389f7; p34-16b, the
+    live pass; p34-16c, 2f79e29 and 26deea9): the whole story ran on
+    Ethereum Sepolia and every bound held, with the limits recorded
+    (C-46, C-47). The second slice its README describes, Scout buying
+    under a mandate, is not built (C-88). The test coins of its
+    throwaway accounts were returned and their keys deleted.
+
+Added by the Chairperson's question of 2026-12-26:
+
+17. The pre-commit secret scan's rule on runs of word-list words, and
+    the scan's first test suite. DONE (p34-17, cc6ec52). The CTO
+    undoes the change if the Chairperson says so (H-19). The scan's
+    other rule, on structural lines of the secrets folder's files, is
+    unchanged (C-56, Q-19). The scan's speed was taken up by phase 35
+    (C-75, closed there).
+
+One finding of the phase on third-party code is kept private by the
+Chairperson's decision of 2026-12-26 (H-04; docs/THREAT_MODEL.md, row
+F-118); the commits were rebuilt without it before the first push, as
+"The commits rebuilt before the push" above records.
+
+Pushing. The phase's first fifteen commits are pushed (up to fc7fb37;
+CI succeeded). Its last two commits (ed0aba2, the design document, and
+444783e, its record) and this closing status are approved by the same
+answer but stand on top of phase 35's commits, which no answer names
+(Q-01), so they are local until that question is answered.
+
+Counts. At the first push (fc7fb37): engine 1,566; app 14,364 across 75
+suites; repository suites 3,466 across 19. The phase's last code commit
+is cc6ec52; the commits after it change documents only.
+
+What the phase delivered, in one paragraph: the app refuses the two
+kinds of typed data that would let a dApp install a spending module
+behind the user's back; a mandate for an agent, enforced by deployed
+contracts, ran whole on Ethereum Sepolia outside the app, was
+recovered from the chain by a restored wallet and ended against a
+racing payment; the contracts it rests on were matched to published
+source by a compilation of our own; a forwarding program for a
+throwaway wallet's bundler exists and has run on stand-ins; the
+findings register runs to phase 33's findings and this phase's; and a
+design says what a mandate feature
+in the app would be, what it would cost and under which four
+conditions it could be built on one test network.
+
+Questions the phase put to the Chairperson that are not answered:
+whether the mandate feature is built (Q-42), and whether phase 35's
+commits may be pushed (Q-01, first asked with this phase's first
+push).
+
+## The phase 34 running status, moved verbatim from AGENTS.md at the close
+
+PHASE 34's last item of work is delivered: the design of a mandate
+feature as a document (docs/AGENT_MANDATE_FEATURE.md, p34-8), whose
+conditional go for Ethereum Sepolia is put to the Chairperson (Q-42);
+nothing of it is built. Its closing status is still to be written
+(docs/phases/phase-34.md); items 10 and 11 are taken up by phase 35;
+the forwarder's first real start and parallel sends for real wait
+until after the cleanup. Its last code commit is cc6ec52.

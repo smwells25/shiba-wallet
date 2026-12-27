@@ -1291,3 +1291,350 @@ that suite. The suite then passed in 33 runs, 30 of them six at a
 time, and the second whole run was ALL GREEN (engine 1,636; app 15,193
 across 78 suites; repository suites 3,656 across 21); both logs are
 kept. The cause was not found; it is register row C-84.
+
+### p35-s1 (2026-12-26): the English of the app is pinned by one snapshot with an update command (stage 3, slice 1; commit 7cf300e)
+
+One builder on Opus; check scripts, two fixtures and one section of
+docs/CONTRIBUTING.md; no file of the app's source changes.
+
+check-i18n compared every English entry with the text the app showed
+at commit c5baff6 and kept bookkeeping for each id (the old text, or
+listed as new, or listed as changed), so that moving or rewording a
+sentence failed for reasons that had nothing to do with the change.
+That bookkeeping is retired. In its place one snapshot,
+app/scripts/fixtures/i18n-english-snapshot.json, holds every English
+entry as an array of { id, en } sorted by id (3,919 entries), and
+`node scripts/check-i18n.mjs --update-english-snapshot` is the one step
+after a deliberate rewording: it rewrites the snapshot, re-records the
+golden calls whose English changed, prints every change and writes no
+file that has nothing to change. The fixture of c5baff6 and the golden
+files stay in the repository.
+
+**Three constraints the slice met, and how each was settled.**
+
+- A snapshot written as an object keyed by id lets the pre-commit
+  secret scan see runs of word-list words across entries: its search
+  for recovery phrases reads the whole file. The array form keeps each
+  entry's text apart from the next.
+- The agent-purchase demonstration is a removable module, and its
+  forty English entries may not stand in a general file outside its
+  marked blocks. They are in a snapshot of their own inside the
+  module's folder, registered between the module's markers.
+- check-agent-purchase-app pins the exact list of files in that
+  folder, and the builder stopped there to ask. The CTO read the check
+  and the removable-module registry and chose to list the new file
+  there, with a new check that no file of the app names it and that it
+  holds only the module's ids (180 → 184 checks), over a stand-alone
+  folder, where three checks walk every file.
+
+**An order of the CTO that was wrong, and withdrawn.** Following the
+architect's plan, the CTO twice told the builder not to bring back any
+comparison with the English recorded in the golden files
+(app/scripts/fixtures/i18n-*-golden.json: 1,196 recorded calls of the
+functions that put sentences together, each with its arguments and the
+English returned). Reading the old and the new suite side by side
+showed that the replay of those calls is a check of behaviour that the
+snapshot does not replace: the snapshot pins what each entry says, the
+replay pins how a function fills and joins entries. The CTO planted
+three composition bugs in the tree without the replay; all three were
+still caught, but by suites that cover 3 of about 157 such functions.
+The order was withdrawn, the replay restored, and the update command
+extended to re-record a golden call's output when a rewording changes
+it. The lesson is recorded here on purpose: the architect's plan is no
+substitute for reading what a retired check protects.
+
+check-i18n: 482 checks before, 487 after (482 − 11 − 16 + 4 + 18 + 10;
+27 retired with the bookkeeping, 32 added); 118 mutants.
+
+The CTO's review, in a tree of its own: two values swapped in
+tokenGasFeeSentence (caught by the replay and by a Spanish check), a
+wrong id in accountSwitcherLabel (six failures), a sentence of the
+demonstration reworded (its snapshot), a Spanish placeholder renamed
+(the placeholder check), the module's snapshot file missing (caught).
+Rewording `tokenGas.circle.fee` and running the update command changed
+exactly one snapshot entry and fifteen golden outputs; afterwards only
+the check that pins a few sentences word for word inside the suite
+failed, which is edited by hand (docs/CONTRIBUTING.md says so). The
+update command with nothing changed wrote nothing.
+
+**One failure in the first whole run, not repeated.** The first whole
+run on the slice's tree failed one engine test
+(test/smart-account.test.ts, "buildUnsignedOperation signs, byte for
+byte…": `Error: Test timed out in 5000ms.`) at a load average of 64,
+while builders' runners and the emulator used the machine (625 s). The
+slice touches no engine file. The second whole run was ALL GREEN
+(engine 1,636; app 15,202 across 78 suites; repository suites 3,656
+across 21; 414.8 s). Both logs are kept; the failure is added to
+register row C-84.
+
+### p35-s18 (2026-12-26): the checks of Home and Send ask about the screen's parts, not about the text of one file (stage 3, slice 18; commit 5876c07)
+
+One builder on Opus, two rounds; check scripts and one section of
+docs/CONTRIBUTING.md; no file under app/src or packages changes. The
+slice was taken ahead of the plan's order, before the rebuilds of Home
+and Send that it prepares: its one prerequisite is slice 4, and the
+plan marks it as work that can run beside other slices.
+
+Many checks of the two screens searched the text of HomeScreen.tsx or
+SendScreen.tsx for a line as it is written today. A rebuild splits a
+screen into several files, and such a check would then fail for no
+reason or, worse, pass because the line it guards against stands where
+it does not look. New helper app/scripts/screen-parts.mjs defines one
+screen's parts (the route file src/screens/<Name>Screen.tsx, which
+must exist; its views file when there is one; every .ts and .tsx file
+under src/screens/<name>/) and asks questions over all of them by
+structure: the calls made and their arguments, the elements drawn and
+their attributes, the conditions a node sits under, the order of calls
+in a function. Code placed anywhere else is not seen, and a part that
+cannot be found makes a check fail, never pass. Eighteen suites use
+it; new suite check-screen-parts (94 checks) checks the helper itself
+on in-memory sources with mutants of the helper.
+
+**Safety and wiring.** A check that protects something the user relies
+on (the device check before every signature, the spending-limit notice
+on every confirm, the watch-only notice, the Ordinals warning, what
+Hide amounts masks) is rewritten over the parts. A check that only
+pins how a screen happens to be written is named "wiring:" and carries
+the comment `// wiring pin (<Screen>.tsx): a rebuild of the screen may
+drop or move this on purpose.`; the comment stands at 140 places in 32
+suites. docs/CONTRIBUTING.md states the rule: a wiring check may go
+with the code it pins, said in the commit; a safety check is rewritten
+over the new parts and still fails for its mutation.
+
+**Round 1, and what the CTO sent back.** Five mutations of the CTO
+were caught (the device check replaced by a stub, one spending-limit
+notice removed, Home's watch-only notice removed, the confirm's
+Ordinals warning never shown, a new file under src/screens/send/ that
+signs without the device check). In three of the five runs the suite
+printed its failure and then stopped with an uncaught error ("the
+mutation anchor occurs 0 times"): the suites' own mutants were
+anchored on the literal text of the screen, so the first change to a
+screen would have stopped the suite before its later checks ran. The
+CTO ordered mutants that never throw for a lost anchor and are derived
+from the node the check located. The CTO also overruled three "wiring"
+marks, which are safety: Home's spoken Solana token lines going
+through the masking function, the amount held outside the wallet
+masked by Hide amounts, and test tokens left unpriced through
+tokenPriceAssetId.
+
+**Round 2.** `mutantTree(q, edits)` answers { tree } or { reason } and
+never throws; `mutantCaught(q, edits, isCaught)` turns a mutant that
+cannot be built into one failed check whose detail begins "mutant
+could not be built:"; an edit is literal ([file, from, to]) or derived
+from a node ({ node, to, what }). The CTO's seven mutations on the
+tip, all caught and no suite stopped: the device check stub (check-aa,
+10 failures), the spending-limit notice (check-spending-policy), the
+watch-only notice (check-watch-only), the Ordinals warning
+(check-doge), Home speaking the plain Solana token line (check-activity
+and check-spl-tokens), Home pricing a token by its plain asset id
+(check-home), a new part of Send signing without the device check
+(check-aa).
+
+The whole offline runner on the slice's tree: ALL GREEN (engine 1,636;
+app 15,365 across 79 suites; repository suites 3,656 across 21;
+427 s).
+
+**Limits.** The parts rule is a convention: a rebuild that puts a
+screen's code outside the three places has to extend `screenParts`,
+and the checks fail until it does. Whether each of the 140 wiring
+marks is rightly a wiring mark was read by the builder and sampled by
+the CTO, not read one by one; a rebuild that drops one says so in its
+commit, which is where a wrong mark would be seen.
+
+### p35-emu1 (2026-12-27 UTC): the slices of 2026-12-26 seen on the emulator; the Android system had restarted by itself (C-82, C-78; no code)
+
+One agent on Opus drove the emulator from 03:11 to 04:46 UTC. It
+changed no tracked file, ran no Gradle, opened nothing in the secrets
+folder, signed, sent and approved nothing (every review was left by
+Back), never opened a recovery phrase or key screen, and never pressed
+"Reset account list", which was never shown. The CTO checked afterwards
+that the processes it names are the ones running, that the kept files
+exist, and compared the twenty kept pairs of captures itself.
+
+**The device as found: the Android system had restarted before the
+pass.** The emulator's process (41599) and its caffeinate were running
+as recorded, but the device log shows the system process failing at
+01:42:24 UTC ("FATAL EXCEPTION IN SYSTEM PROCESS: batterystats-handler
+… failed to set system property"), every app ending with
+DeadSystemException at 01:44:30, several restarts of the framework, a
+second failure at 02:22:10 ("Lost network stack", which the message
+itself calls a side effect), and a stable start at about 02:30 UTC.
+Nobody was driving the emulator at 01:42; the cause was not looked
+for. The agent found the screen asleep behind the keyguard ("PIN is
+required after device restarts") and no Expo Go task. It read
+isKeyguardShowing first, typed the device PIN recorded for the AVD,
+answered "Wait" to one "System UI isn't responding", opened the app
+and unlocked the wallet with the enrolled finger. THE WALLET WAS
+INTACT: the same seven accounts in the same order, Account 1 active,
+Ethereum Sepolia, every setting as docs/DEVICE_STATE.md records it.
+The evidence is in the git-ignored
+.local/p35/emu1/consoles/system-crash-found.txt.
+
+**Metro.** The app is now served from the scratchpad worktree wt-app44
+at 444783e (the app's code as of fe18288; slices 1 and 18 change check
+scripts only). The agent stopped the old Metro after checking its two
+process ids against the state file.
+
+**The account list after 32ebe4f (C-82, first part): SEEN.** The app
+loads after a reload with no red screen; Settings → Accounts lists the
+same accounts, names and order (the screen's dump and its pixels are
+identical to the capture taken on the old code); no unreadable-list
+notice and no "Reset account list" button is shown; switching to
+Account 2 and back works. NOT TRIED: the notice and the reset
+themselves, which need a throwaway wallet with a damaged list.
+
+**The move of d2a1aa2 (C-82, second part): SEEN, no difference.**
+Twenty captures were taken on the old code and again on the new:
+Home, Settings (top, the Accounts section with its warning box, the
+switches in light and in dark mode, the choice chips), the Staking,
+Bridge and Lend forms and reviews, the Handle form and its name
+check, and the Send form. Fourteen pairs are the same bytes. Of the
+six others, the CTO's own comparison finds: one differs only in the
+status bar's clock; one in an eleven-pixel strip at the right edge,
+where the scroll indicator was caught at another moment of its fade;
+four in live figures only (a fee, a block number, a reserve's
+figures). No difference in spacing, size, font, colour or text.
+Reviews were reached with the smallest amounts that quote (1 wei on
+Staking, 0.000002 test ETH on Bridge, 0.000001 USDC on Lend, which is
+shown on Arbitrum Sepolia only; the network was switched there and
+back three times). Handle was taken only to "Step 1 of 2": its next
+step stores a pending registration on the phone.
+
+**Heard with TalkBack (C-78, and the pieces of d2a1aa2).** Word for
+word: "From account: Account 1, 0x772e…F44F" on the regular review of
+Staking, of Bridge and of Lend, and "Owner account (signs): Account 1,
+0x772e…F44F" on the smart-account review of each (the screens' own
+"Use the smart account" switch, which is not saved, was turned on to
+reach them). f75c7fa changed nine places, three on each screen: these
+are six readings, and the pass does not show which of each screen's
+two "From account" places was heard, so one place per screen may be
+unheard. Nothing was heard in Spanish. A Button: "Review. Button"; a
+disabled one: "Review. Button. disabled"; a selected choice chip:
+"selected. Stake → stETH. Button" (the tick is not read; the
+unselected chip is read without "not selected", which is Android's
+usual form). Send's recipient field: "Recipient", then "0x… or ENS
+name. Edit box. Enter an Ethereum address (0x…) or an ENS name such
+as nick.eth. for Recipient".
+
+**A warning box is not announced as a warning outside the request
+sheets.** The Staking screen's warning is read as its text alone,
+without "Warning". The CTO's brief expected the word; the brief was
+wrong about the code: app/src/ui/WarningBox.tsx adds "Warning:" only
+where the WalletConnect request sheets ask for it (p33-25b). Whether
+every warning box should say so is already asked (docs/OPEN_ITEMS.md,
+Q-36); this hearing is what the question's other answer sounds like
+today.
+
+TalkBack was turned off afterwards; the system's three settings lists
+are line for line as at the start, and TalkBack's own preference file
+differs only in counters and time stamps.
+
+**Other things noticed, none caused by the new code.** After a switch
+between light and dark mode the first frame is unsettled for a few
+seconds (the header under the status bar, the test-network banner at
+the bottom edge) on the old code and the new. TalkBack reads "(Kernel
+v3.3 (ERC-7579))" on Send as "ERC-7579 2 Right paren". Chrome was
+running after the system's restart and was left alone.
+
+### p35-s5 (2026-12-26): one reader for "was this transaction included?" (stage 3, slice 5; commit 52437ba)
+
+One builder on Opus, three rounds. This slice changes behaviour on
+purpose, in one case: a transaction that the node lists in a block but
+for which it returns no receipt. p33-15c repaired that case in the
+inheritance scan and in the direct revocation of a session; the
+census found the old reading ("a null receipt means not included") in
+the app's other waits (WAL-1 of the census). The rule now stands once.
+
+**The rule and the reader (new app/src/wallet/inclusion.ts).** The
+receipt decides. Only when the receipt is null is the transaction
+itself asked for (eth_getTransactionByHash): with a block number it is
+included and its outcome is not known (success null); listed without a
+block it is waiting; null means not found; a read that fails throws.
+`readInclusion` reads once; `waitForInclusion` is the one poller, with
+one set of defaults (two minutes, a read every four seconds), a
+deadline measured once and returned, and two choices each caller
+states: what a failed read means (ends the wait; counts as "not seen";
+or only a failed lookup counts as "not seen") and what an inclusion
+without a receipt does (the answer at once, or the wait goes on for
+the receipt to the end). `transactionInclusion` and its types stay
+exported from pending-transactions.ts under their names.
+
+**The callers moved, each keeping its own decision on "included,
+outcome not known".**
+
+- sessions.ts, the direct revocation: the answer at once, since the
+  permission read back from the chain decides; the wait's deadline is
+  passed on to that read (as 15f5cbe required).
+- handle.ts: the progress read keeps a step "pending" when the outcome
+  is unknown, as the plan's exception asks (the resolver read that
+  p33-15c needed is still not verified; S6 and S7 of p33-15a stay
+  open, C-22). The wait (three minutes) now answers "included" where
+  it answered "timeout", and the Handle screen says so with an
+  existing sentence.
+- delegation.ts (the EIP-7702 upgrade) and recovery.ts (a guardian's
+  approval): `success` may now be null. The Upgrade screen shows
+  "Included — status: …" with the status read from the chain, never
+  "included but failed"; the Recover screen says "included" and reads
+  the stage from the chain, never "reverted".
+- recovery.ts, the owner change's block: from the receipt or, without
+  one, from the lookup.
+- lending.ts: returns the receipt or null as before (there are no logs
+  to describe without a receipt).
+
+Not moved, with the CTO's agreement: the bridge's source-receipt
+reader, the reader of an ENS renewal in the activity sentences and the
+handle's renewal result. Each reads a receipt's logs, which the lookup
+cannot give.
+
+**The CTO's four decisions on what the builder asked.** (1) The
+deadline is as built: it bounds the loop, is returned and is passed
+on. Giving up a single read that hangs at the deadline would be a
+further change of behaviour and is left open (C-86). (2) The three
+readers above stay. (3) The Handle screen's answer to "included,
+outcome not known" reuses `handle.tx.notSeen`, which says "after two
+minutes" where this wait lasts three; a sentence of its own goes to
+the review of the words (C-86). (4) The wording of the Upgrade and
+Recover screens for an unknown outcome goes to the same review.
+
+**The review, by round.** Round 1: the CTO read inclusion.ts whole and
+every caller's change. Six mutations were caught (the rule never
+asking the lookup: fourteen failures in check-inclusion and failures
+in five other suites; the handle's progress read calling a
+receipt-less inclusion done; the handle's wait calling it a timeout;
+recovery reading every failed read as "not seen"; a receipt without a
+status counted as success; lending returning an empty receipt). TWO
+WERE NOT CAUGHT: the upgrade's wait reading a failed receipt read as
+"not seen", and the direct revocation waiting to the end for a receipt
+it does not need. The CTO ordered a check for each and, since two
+escaped, a check of every option that every caller passes. Round 2
+added those, by behaviour on a faked clock (`underFakeClock` in
+app/scripts/inclusion-mutant.mjs: node:test's fake timers, so a
+caller's own two-minute default runs in no real time), each option
+with a copy of the caller that passes another value and fails the
+check named for it; the two mutations are caught, and so are three
+more of the CTO's (the handle's default wait shortened, lending
+answering at once, the deadline not passed on). One gap remained: the
+owner change swallowing a failed inclusion read ("leaves the block
+unrecorded, as before") was pinned by nothing. Round 3 pinned it for
+both reads that can fail, and made the one case that had failed by an
+uncaught error (a replacement broadcast included instead of the
+record's own) fail by a named check.
+
+New suite check-inclusion (60 checks). No file under app/src changed
+after round 1. The whole offline runner on the slice's tree: ALL GREEN
+(engine 1,636; app 15,525 across 80 suites; repository suites 3,656
+across 21; 261 s).
+
+**Limits.** The repaired case is shown on stand-ins only; no public
+node was asked in this slice (docs/phases/phase-33.md, p33-21c,
+finding 1, records the case). Changing the pinned line of the
+owner change on disk makes check-recovery stop at its mutant's lost
+anchor, which names the line, before its named checks print. The
+faked-clock checks assume that nothing else in the code under test
+waits on setTimeout. check-lending cannot tell the old rule from the
+new one for its caller: both return null without a receipt.
+
+**To be seen on the emulator in a later pass (C-82):** the pending
+card on Activity, a Bridge record, the Upgrade screen's "Included —
+status", the Recover screen's note, the Handle's setAddress step, the
+Lend screen's success view and a direct revocation in Sessions.

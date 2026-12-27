@@ -49,19 +49,28 @@ the old state moves into the history below.
   WalletConnect connection listed (docs/phases/phase-33.md, p33-25e and
   p33-22d). Expo Go's Home is 136 px short until a reload
   (docs/OPEN_ITEMS.md, C-17).
-- The last recorded processes (2026-12-26 UTC): the emulator 41599 and
+- The last recorded processes (2026-12-27 UTC): the emulator 41599 and
   its caffeinate 41881, started by pass p33-22b after a graceful close;
-  Metro on port 8081 from the scratchpad worktree wt-app43 at 7e36fab
-  (process ids 42946 and 42992; the app served has p33-25d and p33-15d),
-  left by pass p33-25e. The last recorded pass is phase 35's review of
-  the flows (2026-12-26; docs/phases/phase-35.md, p35-0b). It left Expo
-  Go in front on the real wallet's Home, scrolled to the top, Account 1,
-  Ethereum Sepolia, the language "System" (English), screen protection
-  off, auto-lock at one minute; it changed no setting, signed, sent,
-  approved and paired nothing, and never opened the recovery phrase
-  screen. It reloaded the app once from Expo Go's menu (which also
-  cleared Home's short frame, C-17), force-stopped Chrome after two
-  swipes on Activity had opened it, and did not touch Metro.
+  Metro on port 8081 from the scratchpad worktree wt-app44 at 444783e
+  (the npm process 16373 and the node process 16394; the app served is
+  the code of fe18288, with the slices of 2026-12-26 up to slice 4),
+  left by pass p35-emu1. That pass is the last recorded one
+  (docs/phases/phase-35.md, p35-emu1). It left Expo Go in front on the
+  real wallet's Home, scrolled to the top, Account 1, Ethereum Sepolia,
+  light mode, the language "System" (English), screen protection off,
+  auto-lock at one minute, TalkBack off and every accessibility setting
+  as found, the Google keyboard, and no WalletConnect connection; it
+  signed, sent, approved and paired nothing, and never opened the
+  recovery phrase screen. Chrome was running when it began and was left
+  alone.
+- THE ANDROID SYSTEM OF THE AVD RESTARTED BY ITSELF on 2026-12-27 at
+  01:42 UTC, before that pass and while nobody drove the emulator (its
+  system process failed; a stable start followed at about 02:30 UTC).
+  The emulator's process kept running and the real wallet was intact.
+  After such a restart the keyguard asks for the device PIN ("PIN is
+  required after device restarts") and Expo Go has to be opened again;
+  the rule on keyguard input applies (AGENTS.md, Standing rules). The
+  cause is not known (docs/OPEN_ITEMS.md, C-87).
 - The emulator's snapshot is of 2026-12-26 06:09 UTC. A snapshot is
   renewed only by a graceful close: after a crash or a restart of the
   Mac the device returns to the last one.
@@ -130,6 +139,7 @@ that, each pass that changed Metro left the same state otherwise:
 | p33-26a | wt-app41 | d1b56c0 | process ids 96671 and 96698; the app served has p33-26; the language setting "System", English in use, as that pass found it. Pass p33-25a left that Metro and one WalletConnect connection to Scout listed on the phone |
 | p33-25c | wt-app42 | bef115d | the leftover WalletConnect connection went after a force-stop and start of Expo Go |
 | p33-25e | wt-app43 | 7e36fab | process ids 42946 and 42992; the app served has p33-25d and p33-15d; NO WalletConnect CONNECTION IS LISTED; TalkBack off and every accessibility setting as found |
+| p35-emu1 (2026-12-27 UTC) | wt-app44 | 444783e | process ids 16373 and 16394; the app served is the code of fe18288; found after the Android system had restarted by itself (C-87); no WalletConnect connection; TalkBack off and every accessibility setting as found |
 
 The older Metro worktrees were removed.
 
