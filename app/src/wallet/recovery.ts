@@ -115,6 +115,7 @@ import {
   smartAccountSaltFor,
 } from './account-ids.ts';
 import { suggestFeesRetryingOnce } from './fee-read.ts';
+import { readInclusion, waitForInclusion } from './inclusion.ts';
 
 // Re-exported for the screens and check scripts that import them from this module.
 export { describeGuardianExposure, formatDuration, proposalStatusText } from './recovery-text.ts';
@@ -2371,25 +2372,27 @@ export async function sendApproveWithSig(
   return txid;
 }
 
-/** Polls for a transaction receipt; true when it succeeded. Throws on timeout. */
+/**
+ * Waits for a transaction to be included (inclusion.ts waitForInclusion: two
+ * minutes, one read every four seconds; a failed receipt read ends the wait,
+ * as it always has). `success` is the receipt's status, or null when the
+ * endpoint lists the transaction in a block but returned no receipt by the
+ * end of the wait (included, its outcome not known); `blockNumber` is the
+ * including block in decimal. Throws on timeout.
+ */
 export async function waitForTransaction(
   node: JsonRpcTransport,
   txHash: string,
   options: { timeoutMs?: number; pollMs?: number } = {},
-): Promise<{ success: boolean; blockNumber: string | null }> {
-  const deadline = Date.now() + (options.timeoutMs ?? 120_000);
-  const pollMs = options.pollMs ?? 4_000;
-  for (;;) {
-    const receipt = (await node('eth_getTransactionReceipt', [txHash])) as { status?: string; blockNumber?: string } | null;
-    if (receipt) {
-      return {
-        success: receipt.status === '0x1',
-        blockNumber: typeof receipt.blockNumber === 'string' ? BigInt(receipt.blockNumber).toString(10) : null,
-      };
-    }
-    if (Date.now() + pollMs > deadline) throw new Error(`Timed out waiting for transaction ${txHash}`);
-    await new Promise((resolve) => setTimeout(resolve, pollMs));
-  }
+): Promise<{ success: boolean | null; blockNumber: string | null }> {
+  const waited = await waitForInclusion(node, txHash, {
+    timeoutMs: options.timeoutMs ?? 120_000,
+    pollMs: options.pollMs ?? 4_000,
+    readErrors: 'lookup-retry',
+    withoutReceipt: 'wait-for-receipt',
+  });
+  if (waited.state !== 'included') throw new Error(`Timed out waiting for transaction ${txHash}`);
+  return { success: waited.success, blockNumber: waited.blockNumber.toString(10) };
 }
 
 // ---------------------------------------------------------------------------
@@ -3476,8 +3479,11 @@ export async function finalizeOwnerRotation(args: {
     let txHash = args.receipt?.txHash ? args.receipt.txHash.toLowerCase() : null;
     let blockNumber: string | null = null;
     if (txHash) {
-      const r = (await args.node('eth_getTransactionReceipt', [txHash]).catch(() => null)) as { blockNumber?: string } | null;
-      if (r && typeof r.blockNumber === 'string') blockNumber = BigInt(r.blockNumber).toString(10);
+      // The including block by the wallet's inclusion rule (inclusion.ts): from the receipt, or, when the endpoint
+      // returns none, from the transaction lookup. Only the block is taken; the owner was already read from the chain
+      // above. A read that fails leaves the block unrecorded, as before.
+      const found = await readInclusion(args.node, txHash).catch(() => null);
+      if (found && found.state === 'included') blockNumber = found.blockNumber.toString(10);
     } else {
       const found = await findRecoveryTransaction(args.node, args.account, args.newOwner.address, { ecdsaValidator }).catch(() => null);
       if (found) {

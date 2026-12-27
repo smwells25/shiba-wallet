@@ -70,6 +70,7 @@ import * as sessions from '../src/wallet/sessions.ts';
 import * as send from '../src/wallet/send.ts';
 import { en } from '../src/i18n/en.ts';
 import { mutantLoader } from './harness.mjs';
+import { inclusionMutants, NULL_MEANS_PENDING, underFakeClock } from './inclusion-mutant.mjs';
 
 let passed = 0;
 let failed = 0;
@@ -577,9 +578,20 @@ console.log('\ncheck-direct-revoke: 5. the whole path against fakes: offer → q
       data: sessions.directRevokeData(sp), maxFeePerGas: '3000000000', maxPriorityFeePerGas: '1000000000', gasLimit: '250000', sentAt: Date.now(), action, replaces,
     });
     w.state.receipts.set(H(0xe2), { blockNumber: '0x65', status: '0x1' });
-    const viaSpeedUp = await sessions.finalizeSessionDirectRevoke(w.node, sp, st, { pollMs: 1, timeoutMs: 0, pendingRecords: [txRec(H(0xe1), 'send'), txRec(H(0xe2), 'speed-up', H(0xe1))] });
+    // Run against `mod` from the record as saved above (revoking, its own hash 0xe1); a rejection is returned as `e`,
+    // so that a module that does not follow the speed-up fails the named check below instead of ending the suite.
+    const followSpeedUp = async (mod) => {
+      await sessions.saveSessionRecord(sp, st);
+      return mod.finalizeSessionDirectRevoke(w.node, sp, st, { pollMs: 1, timeoutMs: 0, pendingRecords: [txRec(H(0xe1), 'send'), txRec(H(0xe2), 'speed-up', H(0xe1))] })
+        .then((v) => ({ v }), (e) => ({ e }));
+    };
+    const followed = (r) => r.v?.record.localStatus === 'revoked' && r.v.receipt.txHash === H(0xe2) && r.v.record.revokeTxHash === H(0xe2);
+    const viaSpeedUp = await followSpeedUp(sessions);
     check('a speed-up of it from Activity (listed in the pending list) is included instead → followed, read back, revoked, its hash kept',
-      viaSpeedUp.record.localStatus === 'revoked' && viaSpeedUp.receipt.txHash === H(0xe2) && viaSpeedUp.record.revokeTxHash === H(0xe2));
+      followed(viaSpeedUp), viaSpeedUp.e?.message);
+    const ownHashOnly = await followSpeedUp(await mutants.mutate('src/wallet/sessions.ts', [['waitForInclusion(node, hashes, {', 'waitForInclusion(node, hashes.slice(0, 1), {']]));
+    check('MUTANT caught: only the record\'s own hash waited on (the replacement broadcast that carries the same revocation, the one included, not read) → not followed',
+      !followed(ownHashOnly), ownHashOnly.e?.message ?? ownHashOnly.v?.record.localStatus);
   } finally {
     w.stop();
   }
@@ -590,7 +602,7 @@ console.log('\ncheck-direct-revoke: 5. the whole path against fakes: offer → q
   // makes the record revoked: the permission read back from the chain decides.
   console.log('\ncheck-direct-revoke: 5b. a null receipt for an included revoking transaction (p33-15c)');
   const TX = H(0xd5);
-  const run = async ({ receipt = null, byHash, installed, wrap = null, pendingRecords = [] }) => {
+  const run = async ({ receipt = null, byHash, installed, wrap = null, pendingRecords = [], mod = sessions, opts = { pollMs: 1, timeoutMs: 0 }, fakeClock = false }) => {
     const w = await world();
     try {
       const st = memStore();
@@ -600,9 +612,13 @@ console.log('\ncheck-direct-revoke: 5. the whole path against fakes: offer → q
       if (byHash !== undefined) w.state.byHash.set(TX, byHash);
       w.state.installed = installed;
       const node = wrap ? wrap(w.node) : w.node;
-      const out = await sessions.finalizeSessionDirectRevoke(node, record, st, { pollMs: 1, timeoutMs: 0, pendingRecords }).then((v) => ({ v }), (e) => ({ e }));
+      const call = () => mod.finalizeSessionDirectRevoke(node, record, st, { ...opts, pendingRecords });
+      // With fakeClock the call runs under underFakeClock (setTimeout and Date faked), so its own defaults can be
+      // seen in full: `pauses` and `elapsedMs` are the pauses it took and the fake time they lasted.
+      const clocked = fakeClock ? await underFakeClock(call) : null;
+      const out = clocked ? (clocked.error !== undefined ? { e: clocked.error } : { v: clocked.value }) : await call().then((v) => ({ v }), (e) => ({ e }));
       const stored = (await sessions.loadSessions(st)).records[0];
-      return { ...out, stored, calls: w.state.calls, record };
+      return { ...out, stored, calls: w.state.calls, record, pauses: clocked?.pauses ?? null, elapsedMs: clocked?.elapsedMs ?? null };
     } finally {
       w.stop();
     }
@@ -665,6 +681,57 @@ console.log('\ncheck-direct-revoke: 5. the whole path against fakes: offer → q
   const i = await run({ byHash: { blockNumber: '0x64' }, installed: false, wrap: recordPinned });
   check('5b: with success unknown the permission is read as of the including block (eth_call at 0x64), as after a successful receipt',
     i.v?.record.localStatus === 'revoked' && pinnedReads.length > 0 && pinnedReads.every((tag) => tag === '0x64'), JSON.stringify(pinnedReads));
+  // The same case against a copy of sessions.ts whose inclusion rule (src/wallet/inclusion.ts) is broken back to
+  // "a null receipt means not included": the copy must fail it, so the case above depends on the shared rule.
+  const ruleCopies = inclusionMutants({ root: APP_ROOT, tag: 'direct-revoke-inclusion' });
+  const brokenRule = await ruleCopies.rule(NULL_MEANS_PENDING);
+  const brokenSessions = await ruleCopies.callerWith('src/wallet/sessions.ts', brokenRule.url);
+  const bm = await run({ byHash: { blockNumber: '0x64' }, installed: false, mod: brokenSessions });
+  check('5b: MUTANT caught: with the inclusion rule broken back to "a null receipt means not included", the listed revocation reads as not included yet and the record is not revoked',
+    bm.e?.message === 'The revoking transaction is not included yet.' && bm.stored.localStatus === 'revoking', bm.e?.message ?? bm.v?.record.localStatus);
+
+  // What finalizeSessionDirectRevoke asks of the wait (its options to waitForInclusion), each shown by behaviour on a
+  // fake clock (its own two-minute default then runs in no real time), and each with a copy of sessions.ts that
+  // passes another value and fails the check named for it.
+  const NOT_YET = 'The revoking transaction is not included yet.';
+  const receiptReads = (r) => asked(r, 'eth_getTransactionReceipt');
+  const REVOKE_WAIT = {
+    async 'finalize (options): a null receipt and the transaction listed in block 100 → answered after the first round of reads (one receipt read, one lookup, no pause), not after the whole wait'(mod) {
+      const r = await run({ byHash: { blockNumber: '0x64' }, installed: false, mod, opts: {}, fakeClock: true });
+      return r.v?.record.localStatus === 'revoked' && r.v.receipt.success === null && r.pauses === 0 && receiptReads(r) === 1 && asked(r, 'eth_getTransactionByHash') === 1;
+    },
+    async 'finalize (options): a FAILED lookup after a null receipt is thrown at once (no pause), not read as "not included yet"'(mod) {
+      const r = await run({ byHash: { blockNumber: '0x64' }, installed: false, wrap: failingLookup, mod, opts: {}, fakeClock: true });
+      return r.e?.message === 'fake: lookup timed out' && r.pauses === 0;
+    },
+    async 'finalize (options): a FAILED receipt read is thrown at once (no pause)'(mod) {
+      const r = await run({ byHash: { blockNumber: '0x64' }, installed: false, wrap: failingReceipt, mod, opts: {}, fakeClock: true });
+      return r.e?.message === 'fake: receipt timed out' && r.pauses === 0;
+    },
+    async 'finalize (options): its defaults are two minutes, one read every three seconds (never shown: 41 receipt reads, 40 pauses, 120 s, then "not included yet")'(mod) {
+      const r = await run({ byHash: null, installed: false, mod, opts: {}, fakeClock: true });
+      return r.e?.message === NOT_YET && r.pauses === 40 && r.elapsedMs === 120_000 && receiptReads(r) === 41;
+    },
+    async 'finalize (options): the caller\'s timeoutMs and pollMs are used (8 s, 2 s apart: 5 receipt reads, 4 pauses, then "not included yet")'(mod) {
+      const r = await run({ byHash: null, installed: false, mod, opts: { timeoutMs: 8_000, pollMs: 2_000 }, fakeClock: true });
+      return r.e?.message === NOT_YET && r.pauses === 4 && receiptReads(r) === 5;
+    },
+  };
+  for (const [name, rule] of Object.entries(REVOKE_WAIT)) check(name, await rule(sessions));
+  const REVOKE_WAIT_MUTANTS = [
+    ['an inclusion without a receipt waited on to the end (withoutReceipt \'wait-for-receipt\')', [["withoutReceipt: 'return',", "withoutReceipt: 'wait-for-receipt',"]], 'finalize (options): a null receipt and the transaction listed'],
+    ['a failed lookup read as "not seen" (readErrors \'lookup-retry\')', [["readErrors: 'throw',", "readErrors: 'lookup-retry',"]], 'finalize (options): a FAILED lookup'],
+    ['every failed read read as "not seen" (readErrors \'retry\')', [["readErrors: 'throw',", "readErrors: 'retry',"]], 'finalize (options): a FAILED receipt read'],
+    ['a default of one minute', [['timeoutMs: options.timeoutMs ?? 120_000,', 'timeoutMs: options.timeoutMs ?? 60_000,']], 'finalize (options): its defaults'],
+    ['a default pause of four seconds', [['timeoutMs: options.timeoutMs ?? 120_000,\n    pollMs: options.pollMs ?? 3_000,', 'timeoutMs: options.timeoutMs ?? 120_000,\n    pollMs: options.pollMs ?? 4_000,']], 'finalize (options): its defaults'],
+    ['the caller\'s timeoutMs ignored', [['timeoutMs: options.timeoutMs ?? 120_000,', 'timeoutMs: 120_000,']], 'finalize (options): the caller\'s timeoutMs'],
+    ['the caller\'s pollMs ignored', [['timeoutMs: options.timeoutMs ?? 120_000,\n    pollMs: options.pollMs ?? 3_000,', 'timeoutMs: options.timeoutMs ?? 120_000,\n    pollMs: 3_000,']], 'finalize (options): the caller\'s timeoutMs'],
+  ];
+  for (const [label, pairs, prefix] of REVOKE_WAIT_MUTANTS) {
+    const mod = await ruleCopies.loader.mutate('src/wallet/sessions.ts', pairs);
+    const [name, rule] = Object.entries(REVOKE_WAIT).find(([n]) => n.startsWith(prefix));
+    check(`MUTANT caught: ${label}, by "${name}"`, !(await rule(mod)));
+  }
 }
 {
   // The read back as of the including block waits for a node that is behind that block, but never past the
@@ -707,7 +774,7 @@ console.log('\ncheck-direct-revoke: 5. the whole path against fakes: offer → q
   {
     // The mutant drops the deadline passed to the read. It is caught when it is still waiting well after the
     // deadline; the node then reaches the block, so the mutant's wait ends at its next poll instead of 30 s later.
-    const m = await sessionsMutant([['                notAfter: deadline,\n', '']]);
+    const m = await sessionsMutant([['          notAfter: deadline,\n', '']]);
     const s = await setUp();
     try {
       const call = finalizeWith(m, s).then(() => 'returned', () => 'returned');

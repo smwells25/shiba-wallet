@@ -140,6 +140,7 @@ import {
   formatDuration,
   getRecoveryProgress,
   getRecoveryRecord,
+  waitForTransaction,
   checkOwnerRotationTarget,
   listPendingOwnerRotations,
   loadRecoveryProgressList,
@@ -188,7 +189,9 @@ import {
 } from '../src/wallet/recovery.ts';
 import { GUARDIAN_WC_REFUSAL, WcRequestRejection, parseWcRequest } from '../src/wallet/walletconnect.ts';
 import { KERNEL_ACCOUNT_0, OWNER_0, TEST_MNEMONIC, decodeKernelExecute, fakeBundler, fakeKernelNode, memoryStore } from './fakes-kernel.mjs';
-import { check, failed, passed, mutantLoader } from './harness.mjs';
+import { check, errOf, failed, passed, mutantLoader } from './harness.mjs';
+import { inclusionMutants, underFakeClock } from './inclusion-mutant.mjs';
+import { appSource, createSourceQuery } from './source-query.mjs';
 
 async function caught(fn) {
   try {
@@ -1785,6 +1788,184 @@ console.log('check-recovery: owner rotation ("Change owner")');
     node.get(ACCOUNT).owner = outsider.address;
     const other = await finalizeOwnerRotation({ node, chain: M, account: ACCOUNT, previousOwner: OWNER_0, newOwner: W9, removeGuardians: false, userOpHash: sub.userOpHash, config, store });
     check('owned by neither → other-owner, nothing changed', other.state === 'other-owner' && same(other.owner, outsider.address));
+  }
+
+  // The owner change's block when the node answers a NULL receipt for the bundle transaction but lists it in block
+  // 100 (the wallet's inclusion rule, src/wallet/inclusion.ts): the block comes from the lookup. A copy of recovery.ts
+  // loaded against the rule broken back to "a null receipt means not included" loses it, which shows that this
+  // caller reads inclusion through the one rule.
+  {
+    const TXB = '0x' + 'cb'.repeat(32);
+    // `answers` gives the stand-in endpoint's receipt and lookup for the owner change's transaction (either may throw);
+    // by default a null receipt and the transaction listed in block 100. A rejection of finalize is returned as `error`.
+    const listedIn100 = { receipt: () => null, lookup: (hash) => (same(hash, TXB) ? { hash: TXB, blockNumber: '0x64' } : null) };
+    const settleWith = async (finalize, answers = listedIn100) => {
+      const inner = fakeGuardianNode();
+      inner.add(ACCOUNT, { owner: OWNER_0 });
+      const bundler = fakeBundler({ receipt: { success: true, receipt: { transactionHash: TXB } } });
+      const bundle = kernelBundle(inner, bundler);
+      const store = await freshStores();
+      const config = await getAaConfig(M, store);
+      const rotation = await prepareOwnerRotationQuote(bundle, rotateArgs(store, config));
+      const sub = await submitOwnerRotation({ rotation, chain: M, store, submit: (q) => sendAa(bundle, owner, q) });
+      inner.get(ACCOUNT).owner = newOwner.address;
+      const asked = [];
+      const node = async (method, params) => {
+        if (method === 'eth_getTransactionReceipt') {
+          asked.push('receipt');
+          return answers.receipt(params[0]);
+        }
+        if (method === 'eth_getTransactionByHash') {
+          asked.push('lookup');
+          return answers.lookup(params[0]);
+        }
+        return inner(method, params);
+      };
+      let out = null;
+      let error = null;
+      try {
+        out = await finalize({ node, chain: M, account: ACCOUNT, previousOwner: OWNER_0, newOwner: W9, removeGuardians: false, userOpHash: sub.userOpHash, receipt: { success: true, txHash: TXB }, config, store });
+      } catch (e) {
+        error = e;
+      }
+      return { out, error, tail: (await getRecoveryRecord(M, ACCOUNT, store)).metadata.owners.at(-1), asked };
+    };
+    const real = await settleWith(finalizeOwnerRotation);
+    check('inclusion rule: a null receipt for the owner change\'s transaction, listed in block 100 → done, and the history gets its hash and block 100 from the lookup',
+      real.out.state === 'done' && real.tail.txHash === TXB && real.tail.blockNumber === '100' && real.asked.join() === 'receipt,lookup', JSON.stringify({ state: real.out.state, tail: real.tail, asked: real.asked }));
+    const inclusionCopies = inclusionMutants({ root: join(dirname(fileURLToPath(import.meta.url)), '..'), tag: 'recovery-inclusion' });
+    const broken = await inclusionCopies.rule();
+    const mrec = await inclusionCopies.callerWith('src/wallet/recovery.ts', broken.url);
+    const viaBroken = await settleWith(mrec.finalizeOwnerRotation);
+    check('MUTANT caught: with the rule broken back to "a null receipt means not included", the block is lost (null)', viaBroken.out.state === 'done' && viaBroken.tail.blockNumber === null, String(viaBroken.tail.blockNumber));
+    // A read of the inclusion that fails (the receipt read, or the lookup after a null receipt) does not stop the
+    // rotation: the owner was already read from the chain, so it finishes with the transaction's hash recorded and
+    // its block left unrecorded. A copy of recovery.ts without the `.catch` on that read throws instead.
+    const failingReads = {
+      'the receipt read fails': { receipt: () => { throw new Error('fake: receipt read failed'); }, lookup: () => null },
+      'a null receipt, then the lookup fails': { receipt: () => null, lookup: () => { throw new Error('fake: lookup failed'); } },
+    };
+    const unrecordedBlock = (r) => r.error === null && r.out?.state === 'done' && r.tail?.txHash === TXB && r.tail.blockNumber === null;
+    const withoutCatch = await inclusionCopies.loader.mutate('src/wallet/recovery.ts', [[
+      'const found = await readInclusion(args.node, txHash).catch(() => null);',
+      'const found = await readInclusion(args.node, txHash);',
+    ]]);
+    for (const [label, answers] of Object.entries(failingReads)) {
+      const r = await settleWith(finalizeOwnerRotation, answers);
+      check(`finalizeOwnerRotation: ${label} → the rotation still finishes ("done"), the transaction's hash recorded, its block left unrecorded (null), nothing thrown`,
+        unrecordedBlock(r), JSON.stringify({ state: r.out?.state, error: r.error?.message, tail: r.tail, asked: r.asked }));
+      const m = await settleWith(withoutCatch.finalizeOwnerRotation, answers);
+      check(`MUTANT caught: the failed read not caught (\`.catch\` removed) — ${label}: the rotation throws`, m.error !== null && !unrecordedBlock(m), m.error?.message);
+    }
+
+    // waitForTransaction (the guardians' approvals sent by this phone): a receipt gives its status; a null receipt
+    // with the transaction listed in a block is included with its outcome unknown (success null) and its block,
+    // never a time-out.
+    const answering = (receipt, byHash) => async (method) => {
+      if (method === 'eth_getTransactionReceipt') return receipt;
+      if (method === 'eth_getTransactionByHash') return byHash;
+      throw new Error(`unexpected ${method}`);
+    };
+    const ok = await waitForTransaction(answering({ status: '0x1', blockNumber: '0x64' }, null), TXB, { timeoutMs: 0, pollMs: 1 });
+    const reverted = await waitForTransaction(answering({ status: '0x0', blockNumber: '0x65' }, null), TXB, { timeoutMs: 0, pollMs: 1 });
+    check('waitForTransaction: a receipt → its status and block (decimal)', ok.success === true && ok.blockNumber === '100' && reverted.success === false && reverted.blockNumber === '101');
+    const listed = await waitForTransaction(answering(null, { blockNumber: '0x64' }), TXB, { timeoutMs: 0, pollMs: 1 }).catch((e) => e);
+    check('waitForTransaction: a NULL receipt and the transaction listed in block 100 → included, success unknown (null), block 100; not "timed out"',
+      listed.success === null && listed.blockNumber === '100', listed?.message);
+    const neverSeen = await errOf(waitForTransaction(answering(null, null), TXB, { timeoutMs: 0, pollMs: 1 }));
+    check('waitForTransaction: nothing shows it → "Timed out waiting for transaction …", as before', neverSeen?.message === `Timed out waiting for transaction ${TXB}`);
+    const brokenWait = await errOf(mrec.waitForTransaction(answering(null, { blockNumber: '0x64' }), TXB, { timeoutMs: 0, pollMs: 1 }));
+    check('MUTANT caught: with the rule broken back, the listed transaction times out', brokenWait?.message === `Timed out waiting for transaction ${TXB}`);
+    const failedLookup = await waitForTransaction(async (method) => {
+      if (method === 'eth_getTransactionReceipt') return null;
+      throw new Error('lookup down');
+    }, TXB, { timeoutMs: 0, pollMs: 1 }).then(() => 'resolved', (e) => e.message);
+    check('waitForTransaction: a failed lookup after a null receipt is "not seen yet" (the wait ends as a time-out, as before the lookup existed), not the lookup\'s error',
+      failedLookup === `Timed out waiting for transaction ${TXB}`, failedLookup);
+    const failedReceipt = await errOf(waitForTransaction(async () => { throw new Error('receipt down'); }, TXB, { timeoutMs: 0, pollMs: 1 }));
+    check('waitForTransaction: a failed receipt read ends the wait with its error, as before', failedReceipt?.message === 'receipt down');
+
+    // What waitForTransaction asks of the wait (its options to waitForInclusion), each shown by behaviour on a fake
+    // clock (underFakeClock: setTimeout and Date faked, so the two-minute default runs in no real time), and each
+    // with a copy of recovery.ts that passes another value and fails the check named for it.
+    const counted = ({ receipt, lookup }) => {
+      const count = { receipt: 0, lookup: 0 };
+      const node = async (method) => {
+        if (method === 'eth_getTransactionReceipt') return receipt(count.receipt++);
+        if (method === 'eth_getTransactionByHash') return lookup(count.lookup++);
+        throw new Error(`unexpected ${method}`);
+      };
+      node.count = count;
+      return node;
+    };
+    const TIMED_OUT = `Timed out waiting for transaction ${TXB}`;
+    const TX_WAIT = {
+      async 'waitForTransaction (options): a FAILED receipt read ends the wait at once with its error (no pause)'(mod) {
+        const node = counted({ receipt: () => { throw new Error('receipt down'); }, lookup: () => null });
+        const r = await underFakeClock(() => mod.waitForTransaction(node, TXB, { timeoutMs: 60_000 }));
+        return r.error?.message === 'receipt down' && r.pauses === 0;
+      },
+      async 'waitForTransaction (options): a FAILED lookup after a null receipt is "not seen" and the wait goes on (the receipt at the third read: success, two pauses)'(mod) {
+        const node = counted({ receipt: (seen) => (seen < 2 ? null : { status: '0x1', blockNumber: '0x64' }), lookup: () => { throw new Error('lookup down'); } });
+        const r = await underFakeClock(() => mod.waitForTransaction(node, TXB, { timeoutMs: 60_000 }));
+        return r.value?.success === true && r.pauses === 2 && node.count.receipt === 3;
+      },
+      async 'waitForTransaction (options): listed in a block with no receipt → it keeps reading for the receipt until the time is up (8 s, 4 s apart: 3 reads, 2 pauses), then success null, block 100'(mod) {
+        const node = counted({ receipt: () => null, lookup: () => ({ blockNumber: '0x64' }) });
+        const r = await underFakeClock(() => mod.waitForTransaction(node, TXB, { timeoutMs: 8_000, pollMs: 4_000 }));
+        return r.value?.success === null && r.value.blockNumber === '100' && r.pauses === 2 && node.count.receipt === 3;
+      },
+      async 'waitForTransaction (options): its defaults are two minutes, one read every four seconds (never shown: 31 reads, 30 pauses, 120 s, then "timed out")'(mod) {
+        const node = counted({ receipt: () => null, lookup: () => null });
+        const r = await underFakeClock(() => mod.waitForTransaction(node, TXB));
+        return r.error?.message === TIMED_OUT && r.pauses === 30 && r.elapsedMs === 120_000 && node.count.receipt === 31;
+      },
+      async 'waitForTransaction (options): the caller\'s timeoutMs and pollMs are used (8 s, 2 s apart: 5 reads, 4 pauses, then "timed out")'(mod) {
+        const node = counted({ receipt: () => null, lookup: () => null });
+        const r = await underFakeClock(() => mod.waitForTransaction(node, TXB, { timeoutMs: 8_000, pollMs: 2_000 }));
+        return r.error?.message === TIMED_OUT && r.pauses === 4 && node.count.receipt === 5;
+      },
+    };
+    const recoveryModule = await import('../src/wallet/recovery.ts');
+    for (const [name, rule] of Object.entries(TX_WAIT)) check(name, await rule(recoveryModule));
+    const TX_WAIT_MUTANTS = [
+      ['a failed receipt read counted as "not seen" (readErrors \'retry\')', [["readErrors: 'lookup-retry',", "readErrors: 'retry',"]], 'waitForTransaction (options): a FAILED receipt read'],
+      ['a failed lookup ending the wait (readErrors \'throw\')', [["readErrors: 'lookup-retry',", "readErrors: 'throw',"]], 'waitForTransaction (options): a FAILED lookup'],
+      ['an inclusion without a receipt answered at once (withoutReceipt \'return\')', [["withoutReceipt: 'wait-for-receipt',", "withoutReceipt: 'return',"]], 'waitForTransaction (options): listed in a block'],
+      ['a default of one minute', [['timeoutMs: options.timeoutMs ?? 120_000,', 'timeoutMs: options.timeoutMs ?? 60_000,']], 'waitForTransaction (options): its defaults'],
+      ['a default pause of three seconds', [['pollMs: options.pollMs ?? 4_000,', 'pollMs: options.pollMs ?? 3_000,']], 'waitForTransaction (options): its defaults'],
+      ['the caller\'s timeoutMs ignored', [['timeoutMs: options.timeoutMs ?? 120_000,', 'timeoutMs: 120_000,']], 'waitForTransaction (options): the caller\'s timeoutMs'],
+      ['the caller\'s pollMs ignored', [['pollMs: options.pollMs ?? 4_000,', 'pollMs: 4_000,']], 'waitForTransaction (options): the caller\'s timeoutMs'],
+    ];
+    for (const [label, pairs, prefix] of TX_WAIT_MUTANTS) {
+      const mod = await inclusionCopies.loader.mutate('src/wallet/recovery.ts', pairs);
+      const [name, rule] = Object.entries(TX_WAIT).find(([n]) => n.startsWith(prefix));
+      check(`MUTANT caught: ${label}, by "${name}"`, !(await rule(mod)));
+    }
+
+    // The Recover screen's answer to the wait, run from the screen's own source (Node cannot render the screen):
+    // success null says "included" and reads the stage from the chain, never "reverted".
+    const SCREEN = 'src/screens/RecoverAccountScreen.tsx';
+    const noteAfter = (q, answer) => {
+      const call = q.calls(q.findFunction(SCREEN, 'onApproveSend')).find((c) => c.name === 'waitForTransaction');
+      const onDone = call.node.parent.parent.arguments[0].getText();
+      const notes = [];
+      let refreshed = 0;
+      // eslint-disable-next-line no-new-func
+      new Function('setTxNote', 't', 'refreshStage', 'txid', `return (${onDone});`)((n) => notes.push(n), (k) => k, () => { refreshed += 1; }, TXB)(answer);
+      return `${notes.join()}|${refreshed}`;
+    };
+    const screenOk = (q) =>
+      noteAfter(q, { success: true, blockNumber: '100' }) === 'recover.txIncluded|1' &&
+      noteAfter(q, { success: false, blockNumber: '100' }) === 'recover.txReverted|1' &&
+      noteAfter(q, { success: null, blockNumber: '100' }) === 'recover.txIncluded|1';
+    check('the Recover screen: included → "included" and the stage read again; reverted → "reverted"; included with its outcome unknown → "included" and the stage read again',
+      screenOk(appSource));
+    const screenText = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', SCREEN), 'utf8');
+    const OLD = "setTxNote(success ? t('recover.txIncluded', { txid }) : t('recover.txReverted', { txid }));";
+    const NEW = "setTxNote(success === false ? t('recover.txReverted', { txid }) : t('recover.txIncluded', { txid }));";
+    check('MUTANT caught: the screen\'s earlier mapping (null read as "reverted")',
+      screenText.includes(NEW) && !screenOk(createSourceQuery({ overlay: { [SCREEN]: screenText.replace(NEW, OLD) } })));
   }
 }
 

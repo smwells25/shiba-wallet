@@ -10,6 +10,7 @@ import type { AaOperationKind, AaOperationSentEvent, AaSendQuote } from './aa.ts
 import { base58 } from '@scure/base';
 import { formatUnits } from './balances.ts';
 import { t } from '../i18n/index.ts';
+import { transactionInclusion, type ChainReader } from './inclusion.ts';
 
 /**
  * Stuck and failed transactions (feature 95, the transaction half): the
@@ -1457,41 +1458,10 @@ export function groupForHash(groups: readonly NonceGroup[], hash: string): Nonce
   return groups.find((g) => g.txs.some((t) => t.hash === h)) ?? null;
 }
 
-/** Read-only chain access the resolution needs (a JSON-RPC transport satisfies it through nodeReader). */
-export interface ChainReader {
-  /** eth_getTransactionReceipt: null while not included. */
-  receipt(hash: string): Promise<{ blockNumber: bigint; success: boolean } | null>;
-  /** eth_getTransactionByHash: null when the endpoint does not know it; blockNumber null while pending. */
-  transaction(hash: string): Promise<{ blockNumber: bigint | null } | null>;
-  /** eth_getTransactionCount(address, tag). */
-  nonce(address: string, tag: 'latest' | 'pending'): Promise<bigint>;
-}
-
-/** A ChainReader over a JSON-RPC transport. Malformed answers throw. */
-export function nodeReader(transport: (method: string, params: unknown[]) => Promise<unknown>): ChainReader {
-  const quantity = (v: unknown, what: string): bigint => {
-    if (typeof v !== 'string' || !/^0x[0-9a-fA-F]+$/.test(v)) throw new Error(`Malformed ${what} from the endpoint.`);
-    return BigInt(v);
-  };
-  return {
-    async receipt(hash) {
-      const r = (await transport('eth_getTransactionReceipt', [hash])) as Record<string, unknown> | null;
-      if (r === null || r === undefined) return null;
-      if (typeof r !== 'object') throw new Error('Malformed receipt from the endpoint.');
-      if (r.blockNumber === null || r.blockNumber === undefined) return null;
-      return { blockNumber: quantity(r.blockNumber, 'receipt block number'), success: r.status === '0x1' };
-    },
-    async transaction(hash) {
-      const t = (await transport('eth_getTransactionByHash', [hash])) as Record<string, unknown> | null;
-      if (t === null || t === undefined) return null;
-      if (typeof t !== 'object') throw new Error('Malformed transaction from the endpoint.');
-      return { blockNumber: t.blockNumber === null || t.blockNumber === undefined ? null : quantity(t.blockNumber, 'block number') };
-    },
-    async nonce(address, tag) {
-      return quantity(await transport('eth_getTransactionCount', [address, tag]), 'nonce');
-    },
-  };
-}
+// ChainReader and nodeReader (the reads of one endpoint) live in inclusion.ts
+// with the rule they serve; exported from here too, under the same names.
+export type { ChainReader } from './inclusion.ts';
+export { nodeReader } from './inclusion.ts';
 
 export type GroupStatus =
   | {
@@ -1568,30 +1538,9 @@ export function resolvedOriginalFor(group: NonceGroup, mined: PendingTxRecord, o
   return rootSendOf(group, mined).hash;
 }
 
-/**
- * Whether one endpoint shows a transaction as included, and with what
- * outcome. The receipt decides it when the endpoint returns one. Some
- * endpoints answer a null receipt for a transaction they list as included
- * (the phase 18 finding: one backend of the Sepolia default endpoint does;
- * phase 33 slice p33-21c saw a public Sepolia node do it for transactions
- * about 32,000 blocks old), so when the receipt is null, a transaction that
- * eth_getTransactionByHash lists with a block number counts as included too,
- * its success then unknown (null). Null when neither read shows it in a
- * block: the endpoint does not know it, or lists it as still waiting. A read
- * that fails throws, so a caller can tell "the endpoint does not know" from
- * "the endpoint did not answer". A caller that needs the outcome must decide
- * a null success from the chain's state, never from this lookup alone: a
- * reverted transaction is included too.
- */
-export async function transactionInclusion(
-  reader: Pick<ChainReader, 'receipt' | 'transaction'>,
-  hash: string,
-): Promise<{ blockNumber: bigint; success: boolean | null } | null> {
-  const receipt = await reader.receipt(hash);
-  if (receipt) return receipt;
-  const listed = await reader.transaction(hash);
-  return listed && listed.blockNumber !== null ? { blockNumber: listed.blockNumber, success: null } : null;
-}
+// transactionInclusion, the rule by which the wallet decides whether a
+// transaction was included, lives in inclusion.ts; exported from here too.
+export { transactionInclusion } from './inclusion.ts';
 
 /**
  * Where one nonce stands: a receipt for any of its broadcasts decides it

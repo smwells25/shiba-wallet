@@ -832,6 +832,9 @@ export function HandleScreen({ navigation }: Props) {
       }
       const status = await waitForTx(simulationTransport(sendUrl), sent.txid);
       if (status === 'success') await afterStep(doneJob, sent);
+      // Included with no receipt by the end of the wait: its outcome is not known, so the card reads the chain
+      // again (Check now) rather than saying it is not included.
+      else if (status === 'included') backToMain(t('handle.tx.notSeen', { hash: sent.txid }));
       else backToMain(status === 'reverted' ? t('handle.tx.reverted', { hash: sent.txid }) : t('handle.tx.timeout', { hash: sent.txid }));
     } catch (e) {
       const d = describeSendError(e, symbol, symbol);

@@ -50,6 +50,7 @@ import {
   type JsonRpcTransport,
 } from '@shiba-wallet/chains-evm';
 import { formatUnits } from './balances.ts';
+import { readInclusionOnce, waitForInclusion, type Inclusion } from './inclusion.ts';
 import { STORE_KEYS, readStoreItem, removeStoreItem, writeStoreItem, type KeyValueStore, type RemovableKeyValueStore } from './store-keys.ts';
 import { isFeatureAllowed, readinessRefusal } from '../config/readiness.ts';
 import { evmProfileByCaip2 } from '../config/evm-chain.ts';
@@ -643,33 +644,51 @@ export async function readHandleProgress(node: JsonRpcTransport, record: Pending
   return { kind: 'ready', expiresAt: readiness.expiresAt, latest: latest.timestamp };
 }
 
-/** One transaction's outcome: mined successfully, mined but reverted, or not mined yet. */
+/**
+ * One transaction's outcome for the progress read: mined successfully, mined
+ * but reverted, or not known to be done ('pending'). Read by the wallet's
+ * inclusion rule (inclusion.ts). A transaction the endpoint lists in a block
+ * without a receipt is included with its outcome unknown, and that stays
+ * 'pending', as it always was: the setAddress step is then offered again,
+ * because the step can be called done only from the owner's resolver's own
+ * address record, which no verified read reaches before the name is
+ * registered. A failed receipt read throws, as before; a failed lookup after
+ * a null receipt leaves the answer 'pending'.
+ */
 export async function readTxStatus(node: JsonRpcTransport, hash: string): Promise<'success' | 'reverted' | 'pending'> {
-  const receipt = (await node('eth_getTransactionReceipt', [hash])) as { status?: unknown } | null;
-  if (!receipt) return 'pending';
-  return receipt.status === '0x1' ? 'success' : 'reverted';
+  const found = await readInclusionOnce(node, hash, 'lookup-retry');
+  return handleStepStatus(found);
 }
 
-/** Polls a transaction's receipt until it is mined or the time is up. */
+/** The progress read's decision on one inclusion (see readTxStatus): only a receipt says a step is done or failed. */
+export function handleStepStatus(found: Inclusion | null): 'success' | 'reverted' | 'pending' {
+  if (found === null || found.state !== 'included' || found.success === null) return 'pending';
+  return found.success ? 'success' : 'reverted';
+}
+
+/**
+ * Waits for a transaction this screen just sent (inclusion.ts
+ * waitForInclusion: three minutes, one read every four seconds, a failed read
+ * counted as "not seen yet"). A receipt gives 'success' or 'reverted'. A
+ * transaction the endpoint still lists in a block without a receipt at the
+ * end of the wait is 'included' (its outcome not known), never 'timeout';
+ * 'timeout' means nothing showed it in a block.
+ */
 export async function waitForTx(
   node: JsonRpcTransport,
   hash: string,
   options: { timeoutMs?: number; pollMs?: number; sleep?: (ms: number) => Promise<void> } = {},
-): Promise<'success' | 'reverted' | 'timeout'> {
-  const timeoutMs = options.timeoutMs ?? 180_000;
-  const pollMs = options.pollMs ?? 4_000;
-  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
-  for (let waited = 0; ; waited += pollMs) {
-    let status: 'success' | 'reverted' | 'pending' = 'pending';
-    try {
-      status = await readTxStatus(node, hash);
-    } catch {
-      status = 'pending';
-    }
-    if (status !== 'pending') return status;
-    if (waited >= timeoutMs) return 'timeout';
-    await sleep(pollMs);
-  }
+): Promise<'success' | 'reverted' | 'included' | 'timeout'> {
+  const waited = await waitForInclusion(node, hash, {
+    timeoutMs: options.timeoutMs ?? 180_000,
+    pollMs: options.pollMs ?? 4_000,
+    readErrors: 'retry',
+    withoutReceipt: 'wait-for-receipt',
+    ...(options.sleep ? { sleep: options.sleep } : {}),
+  });
+  if (waited.state !== 'included') return 'timeout';
+  if (waited.success === null) return 'included';
+  return waited.success ? 'success' : 'reverted';
 }
 
 /**

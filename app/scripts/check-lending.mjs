@@ -39,6 +39,8 @@ import { es } from '../src/i18n/es.ts';
 import { setActiveLanguage } from '../src/i18n/index.ts';
 import { KERNEL_ACCOUNT_0, OWNER_0, TEST_MNEMONIC, decodeKernelExecute, fakeBundler, fakeKernelNode } from './fakes-kernel.mjs';
 import { check, failed, passed } from './harness.mjs';
+import ts from 'typescript';
+import { appSource, createSourceQuery } from './source-query.mjs';
 
 async function rejection(fn) {
   try {
@@ -476,11 +478,102 @@ console.log('check-lending: errors and the receipt');
   check('another holder: no event is claimed for it', JSON.stringify(L.lendingOutcomeLines(supplyLogs, { deployment: D, holder: OTHER }, 0n)) ===
     JSON.stringify(['The receipt holds no Supply or Withdraw event from Aave’s Pool for this account.']));
   let sleeps = 0;
-  const answers = [null, null, { logs: supplyLogs }];
-  const r = await L.waitForTransactionReceipt(async () => answers.shift(), '0x' + '11'.repeat(32), { pollMs: 1, timeoutMs: 10, sleep: async () => { sleeps += 1; } });
+  // The receipt answers on the third read; until then the endpoint does not know the transaction (the lookup that
+  // follows a null receipt answers null).
+  const answers = [null, null, { blockNumber: '0x64', status: '0x1', logs: supplyLogs }];
+  const receiptNode = async (method) => (method === 'eth_getTransactionReceipt' ? answers.shift() : method === 'eth_getTransactionByHash' ? null : undefined);
+  const r = await L.waitForTransactionReceipt(receiptNode, '0x' + '11'.repeat(32), { pollMs: 1, timeoutMs: 10, sleep: async () => { sleeps += 1; } });
   check('waitForTransactionReceipt: polls until the receipt answers', r !== null && Array.isArray(r.logs) && sleeps === 2);
   const t = await L.waitForTransactionReceipt(async () => { throw new Error('down'); }, '0x' + '11'.repeat(32), { pollMs: 5, timeoutMs: 10, sleep: async () => {} });
   check('…a failed read is "not yet", and the wait ends with null at the limit', t === null);
+  // A NULL receipt while the endpoint lists the transaction in block 100 (the wallet's inclusion rule,
+  // src/wallet/inclusion.ts): included, but with no receipt there are no logs to describe, so the decision stays
+  // what it was: the wait reads on for the receipt until the time is up and answers null (the screen's "No receipt
+  // yet" line). The rule broken back to "a null receipt means not included" gives the same answer here by design, so
+  // no mutant can tell the two apart in this caller; what is checked is that the wait goes on to the end and that a
+  // receipt arriving meanwhile is still taken.
+  {
+    const H11 = '0x' + '11'.repeat(32);
+    let reads = 0;
+    const listedNode = async (method) => {
+      if (method === 'eth_getTransactionReceipt') { reads += 1; return null; }
+      if (method === 'eth_getTransactionByHash') return { blockNumber: '0x64' };
+      return undefined;
+    };
+    const listed = await L.waitForTransactionReceipt(listedNode, H11, { pollMs: 3, timeoutMs: 9, sleep: async () => {} });
+    check('waitForTransactionReceipt: a NULL receipt but listed in block 100 → null (no logs to describe) after reading to the end of the wait (4 reads in 9 ms, 3 ms apart)', listed === null && reads === 4);
+    let n = 0;
+    const later = await L.waitForTransactionReceipt(async (method) => {
+      if (method === 'eth_getTransactionReceipt') return (n += 1) < 3 ? null : { blockNumber: '0x64', status: '0x1', logs: supplyLogs };
+      return method === 'eth_getTransactionByHash' ? { blockNumber: '0x64' } : undefined;
+    }, H11, { pollMs: 3, timeoutMs: 9, sleep: async () => {} });
+    check('…and a receipt that comes during the wait is returned, logs and all', later !== null && Array.isArray(later.logs) && later.logs.length === supplyLogs.length);
+  }
+  // What waitForTransactionReceipt asks of the wait (its options to waitForInclusion), each shown by behaviour with a
+  // stand-in pause that records what it is asked, and each with a copy of lending.ts that passes another value and
+  // fails the check named for it.
+  {
+    const H11 = '0x' + '11'.repeat(32);
+    const counted = (receipt, lookup = () => null) => {
+      const count = { receipt: 0, lookup: 0 };
+      const node = async (method) => {
+        if (method === 'eth_getTransactionReceipt') return receipt(count.receipt++);
+        if (method === 'eth_getTransactionByHash') return lookup(count.lookup++);
+        return undefined;
+      };
+      node.count = count;
+      return node;
+    };
+    const pauses = () => {
+      const asked = [];
+      return { asked, pause: async (ms) => { asked.push(ms); } };
+    };
+    const RECEIPT_WAIT = {
+      async 'waitForTransactionReceipt (options): its defaults are two minutes, one read every three seconds (never shown: 41 reads, 40 pauses of 3 s, then null)'(mod) {
+        const n = counted(() => null);
+        const p = pauses();
+        return (await mod.waitForTransactionReceipt(n, H11, { sleep: p.pause })) === null && n.count.receipt === 41 && p.asked.length === 40 && p.asked.every((ms) => ms === 3_000);
+      },
+      async 'waitForTransactionReceipt (options): the caller\'s timeoutMs and pollMs are used (8 s, 2 s apart: 5 reads, 4 pauses of 2 s)'(mod) {
+        const n = counted(() => null);
+        const p = pauses();
+        return (await mod.waitForTransactionReceipt(n, H11, { sleep: p.pause, timeoutMs: 8_000, pollMs: 2_000 })) === null && n.count.receipt === 5 && p.asked.length === 4 && p.asked.every((ms) => ms === 2_000);
+      },
+      async 'waitForTransactionReceipt (options): the caller\'s sleep is the pause used (40 ms, 20 ms apart: 2 pauses through it)'(mod) {
+        const p = pauses();
+        return (await mod.waitForTransactionReceipt(counted(() => null), H11, { sleep: p.pause, timeoutMs: 40, pollMs: 20 })) === null && p.asked.length === 2;
+      },
+      async 'waitForTransactionReceipt (options): a failed receipt read, and a failed lookup, are "not yet" and the wait goes on (the receipt at the third read is returned)'(mod) {
+        const p = pauses();
+        const n = counted((seen) => {
+          if (seen === 0) throw new Error('receipt down');
+          return seen === 1 ? null : { blockNumber: '0x64', status: '0x1', logs: supplyLogs };
+        }, () => { throw new Error('lookup down'); });
+        const got = await mod.waitForTransactionReceipt(n, H11, { sleep: p.pause, timeoutMs: 60_000 }).catch(() => 'threw');
+        return got !== null && got !== 'threw' && Array.isArray(got.logs) && n.count.receipt === 3 && p.asked.length === 2;
+      },
+      async 'waitForTransactionReceipt (options): listed in a block with no receipt → it keeps reading for the receipt to the end (8 s, 4 s apart: 3 reads, 2 pauses), then null'(mod) {
+        const n = counted(() => null, () => ({ blockNumber: '0x64' }));
+        const p = pauses();
+        return (await mod.waitForTransactionReceipt(n, H11, { sleep: p.pause, timeoutMs: 8_000, pollMs: 4_000 })) === null && n.count.receipt === 3 && p.asked.length === 2;
+      },
+    };
+    for (const [name, rule] of Object.entries(RECEIPT_WAIT)) check(name, await rule(L));
+    const RECEIPT_WAIT_MUTANTS = [
+      ['a default of one minute', 'timeoutMs: options.timeoutMs ?? 120_000,\n    pollMs: options.pollMs ?? 3_000,\n    readErrors', 'timeoutMs: options.timeoutMs ?? 60_000,\n    pollMs: options.pollMs ?? 3_000,\n    readErrors', 'waitForTransactionReceipt (options): its defaults'],
+      ['a default pause of four seconds', 'pollMs: options.pollMs ?? 3_000,\n    readErrors', 'pollMs: options.pollMs ?? 4_000,\n    readErrors', 'waitForTransactionReceipt (options): its defaults'],
+      ['the caller\'s timeoutMs ignored', 'timeoutMs: options.timeoutMs ?? 120_000,\n    pollMs: options.pollMs ?? 3_000,\n    readErrors', 'timeoutMs: 120_000,\n    pollMs: options.pollMs ?? 3_000,\n    readErrors', 'waitForTransactionReceipt (options): the caller\'s timeoutMs'],
+      ['the caller\'s pollMs ignored', 'pollMs: options.pollMs ?? 3_000,\n    readErrors', 'pollMs: 3_000,\n    readErrors', 'waitForTransactionReceipt (options): the caller\'s timeoutMs'],
+      ['the caller\'s sleep not passed on (the real pause used)', '    ...(options.sleep ? { sleep: options.sleep } : {}),\n  });\n  return waited', '  });\n  return waited', 'waitForTransactionReceipt (options): the caller\'s sleep'],
+      ['a failed read ending the wait (readErrors \'throw\')', "readErrors: 'retry',\n    withoutReceipt: 'wait-for-receipt',\n    ...(options.sleep ? { sleep: options.sleep } : {}),\n  });\n  return waited", "readErrors: 'throw',\n    withoutReceipt: 'wait-for-receipt',\n    ...(options.sleep ? { sleep: options.sleep } : {}),\n  });\n  return waited", 'waitForTransactionReceipt (options): a failed receipt read'],
+      ['a failed receipt read ending the wait (readErrors \'lookup-retry\')', "readErrors: 'retry',\n    withoutReceipt: 'wait-for-receipt',\n    ...(options.sleep ? { sleep: options.sleep } : {}),\n  });\n  return waited", "readErrors: 'lookup-retry',\n    withoutReceipt: 'wait-for-receipt',\n    ...(options.sleep ? { sleep: options.sleep } : {}),\n  });\n  return waited", 'waitForTransactionReceipt (options): a failed receipt read'],
+      ['an inclusion without a receipt answered at once (withoutReceipt \'return\')', "withoutReceipt: 'wait-for-receipt',\n    ...(options.sleep ? { sleep: options.sleep } : {}),\n  });\n  return waited", "withoutReceipt: 'return',\n    ...(options.sleep ? { sleep: options.sleep } : {}),\n  });\n  return waited", 'waitForTransactionReceipt (options): listed in a block'],
+    ];
+    for (const [label, from, to, prefix] of RECEIPT_WAIT_MUTANTS) {
+      const [name, rule] = Object.entries(RECEIPT_WAIT).find(([n]) => n.startsWith(prefix));
+      caught(`waitForTransactionReceipt with ${label}, by "${name}"`, !(await rule(await lendingMutant(from, to))));
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -511,9 +604,50 @@ console.log('check-lending: the screen, the route and the Home link (source pins
   };
   check('finding 7: the approve step shows the balance-change preview of the approval (from the account, to the token, its calldata), between the fee and the risk card', approveOk(screen));
   check('…mutant caught: the approve step without its preview', !approveOk(screen.replace(/\s*\{\/\* Pass p26-emu2 finding 7[^\n]*\n\s*<BalanceChangePreview\s+url=\{quotedUrl\}[\s\S]*?\/>/, '')));
-  check('the success view: the receipt read, the explorer button gated on explorerTxBase, the note field for both paths',
-    screen.includes('waitForTransactionReceipt(node, sent.txid)') && screen.includes('lendingOutcomeLines(receiptLogsOf(receipt), p, after)') &&
-      screen.includes("result?.explorerUrl && evmChain.explorerTxBase ?") && (screen.match(/<TransactionNoteField/g) ?? []).length === 2);
+  check('the success view: the explorer button gated on explorerTxBase, the note field for both paths',
+    screen.includes("result?.explorerUrl && evmChain.explorerTxBase ?") && (screen.match(/<TransactionNoteField/g) ?? []).length === 2);
+  // The receipt read of the success view, run from the screen's own source (Node cannot render the screen): onSend
+  // hands readOutcome a reader that waits for the receipt of the transaction just sent, on the endpoint it was sent
+  // through; readOutcome shows "no receipt yet" for a null answer and otherwise the lines of the receipt's logs.
+  const SCREEN = 'src/screens/LendScreen.tsx';
+  const successView = async (q) => {
+    const onSend = q.findFunction(SCREEN, 'onSend');
+    const call = q.calls(onSend).find((c) => c.name === 'readOutcome');
+    const readerText = call.node.arguments[1].getText();
+    const asked = [];
+    // eslint-disable-next-line no-new-func
+    const reader = new Function('waitForTransactionReceipt', 'node', 'sent', `return (${readerText});`)(async (...args) => { asked.push(args); return { logs: ['L'] }; }, 'NODE', { txid: '0xabc' });
+    await reader();
+    // readOutcome carries TypeScript annotations: compiled to plain JavaScript before it is run.
+    const readOutcome = ts.transpileModule(`const __readOutcome = ${q.findFunction(SCREEN, 'readOutcome').node.getText()};`,
+      { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText.replace(/^export \{\};?\s*$/m, '');
+    const run = async (receipt) => {
+      const outcomes = [];
+      const linesFrom = [];
+      // eslint-disable-next-line no-new-func
+      const fn = new Function('setOutcome', 'readLendingPosition', 'lendingOutcomeLines', 'receiptLogsOf', `${readOutcome}\nreturn __readOutcome;`)(
+        (o) => outcomes.push(o),
+        async () => ({ supplied: 5n }),
+        (logs, plan, after) => { linesFrom.push({ logs, after }); return ['line']; },
+        (r) => (r === null ? [] : r.logs),
+      );
+      await fn({ deployment: 'D', holder: 'H' }, async () => receipt, () => 'NODE');
+      return { outcomes, linesFrom };
+    };
+    const none = await run(null);
+    const some = await run({ logs: ['L1'] });
+    return asked.length === 1 && asked[0][0] === 'NODE' && asked[0][1] === '0xabc' &&
+      none.outcomes.at(-1)?.state === 'timeout' && none.linesFrom.length === 0 &&
+      some.outcomes.at(-1)?.state === 'done' && some.linesFrom.length === 1 && some.linesFrom[0].logs[0] === 'L1' && some.linesFrom[0].after === 5n;
+  };
+  check('the success view\'s receipt read: the receipt of the transaction just sent (on its endpoint) is waited for; no receipt → "no receipt yet"; a receipt → its logs described with the position read after it',
+    await successView(appSource));
+  const screenText = read(SCREEN);
+  const mutatedView = async (from, to) => screenText.includes(from) && !(await successView(createSourceQuery({ overlay: { [SCREEN]: screenText.replace(from, to) } })));
+  check('…mutant caught: the success view without the receipt read (the reader answers nothing)',
+    await mutatedView('void readOutcome(plan, () => waitForTransactionReceipt(node, sent.txid), () => node);', 'void readOutcome(plan, async () => null, () => node);'));
+  check('…mutant caught: the success view not describing the receipt\'s logs',
+    await mutatedView('lendingOutcomeLines(receiptLogsOf(receipt), p, after)', 'lendingOutcomeLines([], p, after)'));
   check('Max fills the USDC held (exact), "Withdraw all" is a switch for a withdrawal', screen.includes('setAmountText(formatLending(position.walletBalance, deployment))') &&
     screen.includes("action = { kind: 'withdraw', amount: 'all' };"));
   check('the intro and the honesty lines come first on the form (LendIntro) and name the single key, freeze, liquidity, interest, no borrowing, own account, audits',

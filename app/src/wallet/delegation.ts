@@ -36,6 +36,7 @@ import {
 } from './send.ts';
 import { isBroadcastOutcomeUnknown } from './broadcast-outcome.ts';
 import { suggestFeesRetryingOnce } from './fee-read.ts';
+import { waitForInclusion } from './inclusion.ts';
 
 /**
  * EIP-7702 "Upgrade this account" glue for the app (phase 8 item 1, app
@@ -932,9 +933,14 @@ export async function sendSetCodeTx(
 }
 
 /**
- * Polls for the set-code transaction's receipt, then re-reads the account's
- * status (forced, so the cache holds the post-transaction truth). Throws on
- * timeout; the transaction may still be included later.
+ * Waits for the set-code transaction to be included (inclusion.ts
+ * waitForInclusion: two minutes, one read every four seconds; a failed
+ * receipt read ends the wait, as it always has), then re-reads the account's
+ * status (forced, so the cache holds the post-transaction truth). `success`
+ * is the receipt's status, or null when the endpoint lists the transaction
+ * in a block but returned no receipt by the end of the wait: its outcome is
+ * then not known, and the status read from the chain is what tells it.
+ * Throws on timeout; the transaction may still be included later.
  */
 export async function waitForSetCode(
   url: string,
@@ -946,23 +952,21 @@ export async function waitForSetCode(
     timeoutMs?: number;
     pollMs?: number;
   } = {},
-): Promise<{ success: boolean; status: AccountDelegation }> {
+): Promise<{ success: boolean | null; status: AccountDelegation }> {
   const node = (options.transportFor ?? httpTransport)(url);
-  const deadline = Date.now() + (options.timeoutMs ?? 120_000);
-  const pollMs = options.pollMs ?? 4_000;
-  for (;;) {
-    const receipt = (await node('eth_getTransactionReceipt', [txid])) as { status?: string } | null;
-    if (receipt) {
-      const status = await readAccountDelegation(url, address, {
-        ...(options.chainId !== undefined ? { chainId: options.chainId } : {}),
-        ...(options.transportFor ? { transportFor: options.transportFor } : {}),
-        force: true,
-      });
-      // The forced read replaced the cached entry; tell subscribers.
-      for (const listener of [...listeners]) listener();
-      return { success: receipt.status === '0x1', status };
-    }
-    if (Date.now() + pollMs > deadline) throw new Error(`Timed out waiting for transaction ${txid}`);
-    await new Promise((resolve) => setTimeout(resolve, pollMs));
-  }
+  const waited = await waitForInclusion(node, txid, {
+    timeoutMs: options.timeoutMs ?? 120_000,
+    pollMs: options.pollMs ?? 4_000,
+    readErrors: 'lookup-retry',
+    withoutReceipt: 'wait-for-receipt',
+  });
+  if (waited.state !== 'included') throw new Error(`Timed out waiting for transaction ${txid}`);
+  const status = await readAccountDelegation(url, address, {
+    ...(options.chainId !== undefined ? { chainId: options.chainId } : {}),
+    ...(options.transportFor ? { transportFor: options.transportFor } : {}),
+    force: true,
+  });
+  // The forced read replaced the cached entry; tell subscribers.
+  for (const listener of [...listeners]) listener();
+  return { success: waited.success, status };
 }

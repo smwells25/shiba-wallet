@@ -241,10 +241,12 @@ export function UpgradeAccountScreen({ navigation }: Props) {
       if (nextConfig) setConfig(nextConfig);
       setResult({ ...sent, action: quote.action, receipt: 'pending' });
       setPhase('success');
+      // success null: included, but the endpoint returned no receipt, so its outcome is not known; the line then
+      // says it was included and shows the status read from the chain, never "included but failed".
       void waitForSetCode(url, sent.txid, quote.from, { chainId }).then(
         ({ success }) =>
           setResult((prev) =>
-            prev && prev.txid === sent.txid ? { ...prev, receipt: success ? 'confirmed' : 'failed' } : prev,
+            prev && prev.txid === sent.txid ? { ...prev, receipt: success === false ? 'failed' : 'confirmed' } : prev,
           ),
         () =>
           setResult((prev) => (prev && prev.txid === sent.txid ? { ...prev, receipt: 'timeout' } : prev)),

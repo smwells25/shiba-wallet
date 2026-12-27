@@ -91,6 +91,8 @@ import {
 import { computeRiskLines, gatherRiskFacts, isExpectedOwnDelegation } from '../src/wallet/risk.ts';
 import { OWNER_0, TEST_MNEMONIC, decodeKernelExecute, fakeBundler, fakeKernelNode, fromRpcOp, memoryStore } from './fakes-kernel.mjs';
 import { check, failed, passed } from './harness.mjs';
+import { inclusionMutants, underFakeClock } from './inclusion-mutant.mjs';
+import { appSource, createSourceQuery } from './source-query.mjs';
 
 async function checkRejects(name, fn, messagePart) {
   try {
@@ -133,7 +135,7 @@ const DELEGATE_CODE = '0x60806040526004361015610013575b';
  * unless `delegateCode` says otherwise ('0x' = not deployed on this chain,
  * as on Hoodi). Records every call and every raw transaction.
  */
-function fake7702Node({ chainIdHex = '0x1', code = {}, nonce = 5n, balance = 10n ** 18n, receipt = { status: '0x1' }, oracle = null, delegateCode = DELEGATE_CODE } = {}) {
+function fake7702Node({ chainIdHex = '0x1', code = {}, nonce = 5n, balance = 10n ** 18n, receipt = { status: '0x1', blockNumber: '0x64' }, byHash = null, oracle = null, delegateCode = DELEGATE_CODE } = {}) {
   if (!(PINNED.toLowerCase() in code)) code[PINNED.toLowerCase()] = delegateCode;
   const calls = [];
   const raws = [];
@@ -162,6 +164,7 @@ function fake7702Node({ chainIdHex = '0x1', code = {}, nonce = 5n, balance = 10n
       return ethers.keccak256(params[0]);
     }
     if (method === 'eth_getTransactionReceipt') return receipt;
+    if (method === 'eth_getTransactionByHash') return byHash;
     throw new Error(`fake 7702 node: unexpected method ${method}`);
   };
   transport.calls = calls;
@@ -414,6 +417,108 @@ const EXPLORER = 'https://sepolia.etherscan.io/tx/';
   const receiptNode = fake7702Node({ chainIdHex: '0xaa36a7', code: { [OWNER_0.toLowerCase()]: indicator(PINNED) } });
   const waited = await waitForSetCode(NODE_URL, sent.txid, OWNER_0, { chainId: 11155111n, transportFor: () => receiptNode, pollMs: 1 });
   check('waitForSetCode: receipt status 0x1, status re-read = kernel-v3.3 and cached', waited.success && waited.status.kind === 'kernel-v3.3' && cachedAccountDelegation(NODE_URL, OWNER_0, 11155111n)?.kind === 'kernel-v3.3');
+
+  // A NULL receipt for the set-code transaction while the node lists it in block 100 (the wallet's inclusion rule,
+  // src/wallet/inclusion.ts): included with its outcome unknown (success null), and the status is read from the
+  // chain; never a time-out. A copy of delegation.ts loaded against the rule broken back to "a null receipt means not
+  // included" times out instead.
+  {
+    const listedNode = () => fake7702Node({ chainIdHex: '0xaa36a7', code: { [OWNER_0.toLowerCase()]: indicator(PINNED) }, receipt: null, byHash: { blockNumber: '0x64' } });
+    const viaLookup = await waitForSetCode(NODE_URL, sent.txid, OWNER_0, { chainId: 11155111n, transportFor: listedNode, timeoutMs: 0, pollMs: 1 }).catch((e) => e);
+    check('waitForSetCode: a NULL receipt and the transaction listed in block 100 → included with its outcome unknown (success null), the status re-read from the chain (kernel-v3.3)',
+      viaLookup.success === null && viaLookup.status?.kind === 'kernel-v3.3', viaLookup?.message);
+    const unseen = await waitForSetCode(NODE_URL, sent.txid, OWNER_0, { chainId: 11155111n, transportFor: () => fake7702Node({ chainIdHex: '0xaa36a7', receipt: null, byHash: null }), timeoutMs: 0, pollMs: 1 }).then(() => null, (e) => e);
+    check('waitForSetCode: nothing shows it → "Timed out waiting for transaction …", as before', unseen?.message === `Timed out waiting for transaction ${sent.txid}`);
+    const reverted = await waitForSetCode(NODE_URL, sent.txid, OWNER_0, { chainId: 11155111n, transportFor: () => fake7702Node({ chainIdHex: '0xaa36a7', code: { [OWNER_0.toLowerCase()]: indicator(PINNED) }, receipt: { status: '0x0', blockNumber: '0x64' } }), timeoutMs: 0, pollMs: 1 });
+    check('waitForSetCode: a reverted receipt → success false (not unknown)', reverted.success === false);
+    const copies = inclusionMutants({ root: join(dirname(fileURLToPath(import.meta.url)), '..'), tag: '7702-inclusion' });
+    const broken = await copies.rule();
+    const mdel = await copies.callerWith('src/wallet/delegation.ts', broken.url);
+    const viaBroken = await mdel.waitForSetCode(NODE_URL, sent.txid, OWNER_0, { chainId: 11155111n, transportFor: listedNode, timeoutMs: 0, pollMs: 1 }).then(() => null, (e) => e);
+    check('MUTANT caught: with the rule broken back, the listed set-code transaction times out', viaBroken?.message === `Timed out waiting for transaction ${sent.txid}`);
+
+    // What waitForSetCode asks of the wait (its options to waitForInclusion), each shown by behaviour on a fake clock
+    // (underFakeClock: setTimeout and Date faked, so its own two-minute default runs in no real time), and each
+    // with a copy of delegation.ts that passes another value and fails the check named for it.
+    const upgraded = { [OWNER_0.toLowerCase()]: indicator(PINNED) };
+    // A stand-in whose receipt and lookup answers depend on the number of earlier reads (`seen`); a function may throw.
+    const scripted = ({ receipt, lookup }) => {
+      const base = fake7702Node({ chainIdHex: '0xaa36a7', code: { ...upgraded } });
+      const count = { receipt: 0, lookup: 0 };
+      const node = async (method, params) => {
+        if (method === 'eth_getTransactionReceipt') return receipt(count.receipt++);
+        if (method === 'eth_getTransactionByHash') return lookup(count.lookup++);
+        return base(method, params);
+      };
+      node.count = count;
+      return node;
+    };
+    const waitOn = (mod, node, opts = {}) =>
+      underFakeClock(() => mod.waitForSetCode(NODE_URL, sent.txid, OWNER_0, { chainId: 11155111n, transportFor: () => node, ...opts }));
+    const TIMED_OUT = `Timed out waiting for transaction ${sent.txid}`;
+    const SET_CODE_WAIT = {
+      async 'waitForSetCode: a FAILED receipt read ends the wait at once with its error, as before (no pause, no "timed out")'(mod) {
+        const node = scripted({ receipt: () => { throw new Error('fake: receipt read failed'); }, lookup: () => null });
+        const r = await waitOn(mod, node, { timeoutMs: 60_000 });
+        return r.error?.message === 'fake: receipt read failed' && r.pauses === 0 && node.count.receipt === 1;
+      },
+      async 'waitForSetCode: a FAILED lookup after a null receipt is "not seen" and the wait goes on (here the receipt comes at the third read: success, two pauses)'(mod) {
+        const node = scripted({ receipt: (seen) => (seen < 2 ? null : { status: '0x1', blockNumber: '0x64' }), lookup: () => { throw new Error('fake: lookup failed'); } });
+        const r = await waitOn(mod, node, { timeoutMs: 60_000 });
+        return r.value?.success === true && r.pauses === 2 && node.count.receipt === 3;
+      },
+      async 'waitForSetCode: listed in a block with no receipt → it keeps reading for the receipt until the time is up (8 s, 4 s apart: 3 reads, 2 pauses), then success null'(mod) {
+        const node = scripted({ receipt: () => null, lookup: () => ({ blockNumber: '0x64' }) });
+        const r = await waitOn(mod, node, { timeoutMs: 8_000, pollMs: 4_000 });
+        return r.value?.success === null && r.value.status?.kind === 'kernel-v3.3' && r.pauses === 2 && node.count.receipt === 3;
+      },
+      async 'waitForSetCode: its defaults are two minutes, one read every four seconds (never shown: 31 reads, 30 pauses, then "timed out")'(mod) {
+        const node = scripted({ receipt: () => null, lookup: () => null });
+        const r = await waitOn(mod, node);
+        return r.error?.message === TIMED_OUT && r.pauses === 30 && r.elapsedMs === 120_000 && node.count.receipt === 31;
+      },
+      async 'waitForSetCode: the caller\'s timeoutMs and pollMs are used (8 s, 2 s apart: 5 reads, 4 pauses, then "timed out")'(mod) {
+        const node = scripted({ receipt: () => null, lookup: () => null });
+        const r = await waitOn(mod, node, { timeoutMs: 8_000, pollMs: 2_000 });
+        return r.error?.message === TIMED_OUT && r.pauses === 4 && node.count.receipt === 5;
+      },
+    };
+    const delegationModule = await import('../src/wallet/delegation.ts');
+    for (const [name, rule] of Object.entries(SET_CODE_WAIT)) check(name, await rule(delegationModule));
+    const DELEGATION = 'src/wallet/delegation.ts';
+    const SET_CODE_MUTANTS = [
+      ['a failed receipt read counted as "not seen" (readErrors \'retry\')', [["readErrors: 'lookup-retry',", "readErrors: 'retry',"]], 'waitForSetCode: a FAILED receipt read'],
+      ['a failed lookup ending the wait (readErrors \'throw\')', [["readErrors: 'lookup-retry',", "readErrors: 'throw',"]], 'waitForSetCode: a FAILED lookup'],
+      ['an inclusion without a receipt answered at once (withoutReceipt \'return\')', [["withoutReceipt: 'wait-for-receipt',", "withoutReceipt: 'return',"]], 'waitForSetCode: listed in a block'],
+      ['a default of one minute', [['timeoutMs: options.timeoutMs ?? 120_000,', 'timeoutMs: options.timeoutMs ?? 60_000,']], 'waitForSetCode: its defaults'],
+      ['a default pause of three seconds', [['pollMs: options.pollMs ?? 4_000,', 'pollMs: options.pollMs ?? 3_000,']], 'waitForSetCode: its defaults'],
+      ['the caller\'s timeoutMs ignored', [['timeoutMs: options.timeoutMs ?? 120_000,', 'timeoutMs: 120_000,']], 'waitForSetCode: the caller\'s timeoutMs'],
+      ['the caller\'s pollMs ignored', [['pollMs: options.pollMs ?? 4_000,', 'pollMs: 4_000,']], 'waitForSetCode: the caller\'s timeoutMs'],
+    ];
+    for (const [label, pairs, prefix] of SET_CODE_MUTANTS) {
+      const mod = await copies.loader.mutate(DELEGATION, pairs);
+      const [name, rule] = Object.entries(SET_CODE_WAIT).find(([n]) => n.startsWith(prefix));
+      check(`MUTANT caught: ${label}, by "${name}"`, !(await rule(mod)));
+    }
+
+    // The Upgrade screen's answer to the wait, run from the screen's own source (Node cannot render the screen):
+    // success null shows "Included — status: …" with the status read from the chain, never "included but failed".
+    const SCREEN = 'src/screens/UpgradeAccountScreen.tsx';
+    const receiptAfter = (q, answer) => {
+      const call = q.calls(q.findFunction(SCREEN, 'onConfirm')).find((c) => c.name === 'waitForSetCode');
+      const onDone = call.node.parent.parent.arguments[0].getText();
+      let state = { txid: '0xabc', receipt: 'pending' };
+      // eslint-disable-next-line no-new-func
+      new Function('setResult', 'sent', `return (${onDone});`)((update) => { state = update(state); }, { txid: '0xabc' })(answer);
+      return state.receipt;
+    };
+    const screenOk = (q) => receiptAfter(q, { success: true }) === 'confirmed' && receiptAfter(q, { success: false }) === 'failed' && receiptAfter(q, { success: null }) === 'confirmed';
+    check('the Upgrade screen: success → "confirmed" (Included — status), reverted → "failed", included with its outcome unknown → "confirmed" (the status read from the chain)', screenOk(appSource));
+    const screenText = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', SCREEN), 'utf8');
+    const NEW = "receipt: success === false ? 'failed' : 'confirmed'";
+    check('MUTANT caught: the screen\'s earlier mapping (null read as "included but failed")',
+      screenText.includes(NEW) && !screenOk(createSourceQuery({ overlay: { [SCREEN]: screenText.replace(NEW, "receipt: success ? 'confirmed' : 'failed'") } })));
+  }
 
   // Refusals (nothing broadcast).
   const n2 = fake7702Node({ chainIdHex: '0xaa36a7', nonce: 7n });

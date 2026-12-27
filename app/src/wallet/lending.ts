@@ -31,6 +31,7 @@ import { prepareAaCalls, type AaClientBundle, type AaSendQuote } from './aa.ts';
 import { assertFeatureAllowed, isFeatureAllowed, readinessRefusal } from '../config/readiness.ts';
 import { evmProfileByCaip2, isBuiltInEvmChain } from '../config/evm-chain.ts';
 import { t, translateIn, type Params, type StringId } from '../i18n/index.ts';
+import { waitForInclusion } from './inclusion.ts';
 
 /**
  * Lending glue (feature 61, phase 26 item 2, the app half; design in
@@ -446,26 +447,27 @@ export function receiptLogsOf(receipt: unknown): ReceiptLog[] {
   return list.map(asLog).filter((l): l is ReceiptLog => l !== null);
 }
 
-/** Polls eth_getTransactionReceipt until it answers (null on timeout). */
+/**
+ * Waits for the receipt of a transaction this screen just sent (inclusion.ts
+ * waitForInclusion: two minutes, one read every three seconds, a failed read
+ * counted as "not yet") and returns it as the endpoint sent it, for its logs.
+ * Null when there is no receipt by the end of the wait: also when the
+ * endpoint lists the transaction in a block without returning its receipt,
+ * since there are then no logs to describe.
+ */
 export async function waitForTransactionReceipt(
   node: JsonRpcTransport,
   hash: string,
   options: { timeoutMs?: number; pollMs?: number; sleep?: (ms: number) => Promise<void> } = {},
 ): Promise<Record<string, unknown> | null> {
-  const timeoutMs = options.timeoutMs ?? 120_000;
-  const pollMs = options.pollMs ?? 3_000;
-  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
-  for (let waited = 0; waited <= timeoutMs; waited += pollMs) {
-    try {
-      const receipt = await node('eth_getTransactionReceipt', [hash]);
-      if (typeof receipt === 'object' && receipt !== null) return receipt as Record<string, unknown>;
-    } catch {
-      // a failed read is "not yet"
-    }
-    if (waited + pollMs > timeoutMs) break;
-    await sleep(pollMs);
-  }
-  return null;
+  const waited = await waitForInclusion(node, hash, {
+    timeoutMs: options.timeoutMs ?? 120_000,
+    pollMs: options.pollMs ?? 3_000,
+    readErrors: 'retry',
+    withoutReceipt: 'wait-for-receipt',
+    ...(options.sleep ? { sleep: options.sleep } : {}),
+  });
+  return waited.state === 'included' ? waited.receipt : null;
 }
 
 /**

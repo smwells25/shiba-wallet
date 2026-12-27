@@ -356,9 +356,11 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
       setApproveQuote(null);
       setTxNote(t('recover.txSent', { txid }));
       setPhase('progress');
+      // success null: included, but the endpoint returned no receipt, so its outcome is not known. The note then says
+      // it was included (never that it reverted), and the stage read from the chain shows what the approvals did.
       void waitForTransaction(node, txid).then(
         ({ success }) => {
-          setTxNote(success ? t('recover.txIncluded', { txid }) : t('recover.txReverted', { txid }));
+          setTxNote(success === false ? t('recover.txReverted', { txid }) : t('recover.txIncluded', { txid }));
           refreshStage();
         },
         () => setTxNote(t('recover.txTimeout', { txid })),

@@ -49,6 +49,8 @@ import { STORE_KEYS, profileBoundStore, scopedStoreKey } from '../src/wallet/sto
 import { simulationTransport, describeAssetChanges, ENS_NAME_TOKEN_PHRASE } from '../src/wallet/simulation.ts';
 import { recordKindOfKey } from '../src/wallet/records-backup.ts';
 import { check, failed, memoryStore, passed } from './harness.mjs';
+import { inclusionMutants } from './inclusion-mutant.mjs';
+import { appSource, createSourceQuery } from './source-query.mjs';
 
 async function rejection(fn) {
   try {
@@ -133,6 +135,7 @@ function fakeNode(over = {}) {
     commitTime: 0n,
     code: {},
     receipts: {},
+    txs: {}, // eth_getTransactionByHash answers by hash (null when absent)
     nameState: null, // { status, owner }
     reverse: null, // name string
     registerRevert: null, // revert data or null
@@ -151,6 +154,7 @@ function fakeNode(over = {}) {
       return '0x';
     }
     if (method === 'eth_getTransactionReceipt') return state.receipts[params[0]] ?? null;
+    if (method === 'eth_getTransactionByHash') return state.txs[params[0]] ?? null;
     if (method !== 'eth_call') throw new Error(`fake node: unexpected ${method}`);
     const { to, data } = params[0];
     const s = data.slice(0, 10);
@@ -391,10 +395,45 @@ console.log('check-handle: the resume path, read from the chain');
   const hash = '0x' + 'cd'.repeat(32);
   p = await at({ allowance: 0n }, ex);
   check('…setAddress with no stored hash → next call 0', p.kind === 'prepare' && p.next === 0);
-  p = await at({ receipts: { [hash]: { status: '0x1' } } }, { ...ex, recordTx: hash });
+  p = await at({ receipts: { [hash]: { status: '0x1', blockNumber: '0x64' } } }, { ...ex, recordTx: hash });
   check('…its stored hash mined successfully → next call 1', p.kind === 'prepare' && p.next === 1);
-  p = await at({ receipts: { [hash]: { status: '0x0' } } }, { ...ex, recordTx: hash });
+  p = await at({ receipts: { [hash]: { status: '0x0', blockNumber: '0x64' } } }, { ...ex, recordTx: hash });
   check('…its stored hash reverted → call 0 again', p.kind === 'prepare' && p.next === 0);
+  // The node answers a NULL receipt for the stored setAddress hash but lists it in block 100 (the wallet's inclusion
+  // rule, src/wallet/inclusion.ts): included, its outcome unknown. The decision stays what it always was: only a receipt
+  // says the step is done, so step 0 is offered again (the step can be called done only from the resolver's own
+  // address record, which no verified read reaches before the name is registered). The lookup is asked: the decision
+  // is taken on the rule's answer, in handleStepStatus.
+  {
+    const node = fakeNode({ ...base, now: C + 100n, txs: { [hash]: { blockNumber: '0x64' } } });
+    p = await H.readHandleProgress(node, { ...ex, recordTx: hash });
+    check('…its stored hash with a NULL receipt but listed in block 100 → call 0 again (the kept decision: only a receipt says the step is done); the lookup was asked',
+      p.kind === 'prepare' && p.next === 0 && node.calls.includes('eth_getTransactionByHash') && (await H.readTxStatus(node, hash)) === 'pending');
+    check('…the decision on the rule\'s answer: a receipt\'s success or failure decides, anything else (in a block without a receipt, waiting, unknown, unread) is "pending"',
+      H.handleStepStatus({ state: 'included', blockNumber: 1n, success: true, receipt: {} }) === 'success' &&
+        H.handleStepStatus({ state: 'included', blockNumber: 1n, success: false, receipt: {} }) === 'reverted' &&
+        H.handleStepStatus({ state: 'included', blockNumber: 1n, success: null, receipt: null }) === 'pending' &&
+        H.handleStepStatus({ state: 'waiting' }) === 'pending' && H.handleStepStatus({ state: 'not-found' }) === 'pending' && H.handleStepStatus(null) === 'pending');
+    const m = await handleMutant("if (found === null || found.state !== 'included' || found.success === null) return 'pending';", "if (found === null || found.state !== 'included') return 'pending';\n  if (found.success === null) return 'success';");
+    const mp = await m.readHandleProgress(fakeNode({ ...base, now: C + 100n, txs: { [hash]: { blockNumber: '0x64' } } }), { ...ex, recordTx: hash });
+    caught('an inclusion without a receipt counted as the setAddress step done (the kept decision changed)', mp.kind === 'prepare' && mp.next === 1);
+    const failingLookup = fakeNode({ ...base, now: C + 100n });
+    const realTransport = failingLookup;
+    const flaky = async (method, params) => {
+      if (method === 'eth_getTransactionByHash') throw new Error('lookup down');
+      return realTransport(method, params);
+    };
+    check('…a failed lookup after a null receipt leaves the step "pending" (as before the lookup was asked); a failed receipt read still throws',
+      (await H.readTxStatus(flaky, hash)) === 'pending' &&
+        (await rejection(() => H.readTxStatus(async () => { throw new Error('receipt down'); }, hash)))?.message === 'receipt down');
+    // The read's choice of what a failed read means (readErrors 'lookup-retry'), each other value failing the check above.
+    const failedReads = async (mod) => (await mod.readTxStatus(flaky, hash).catch(() => 'threw')) === 'pending' &&
+      (await rejection(() => mod.readTxStatus(async () => { throw new Error('receipt down'); }, hash)))?.message === 'receipt down';
+    caught('readTxStatus reading every failed read as "not seen" (readErrors \'retry\'): a failed receipt read becomes "pending"',
+      !(await failedReads(await handleMutant("readInclusionOnce(node, hash, 'lookup-retry')", "readInclusionOnce(node, hash, 'retry')"))));
+    caught('readTxStatus throwing a failed lookup (readErrors \'throw\')',
+      !(await failedReads(await handleMutant("readInclusionOnce(node, hash, 'lookup-retry')", "readInclusionOnce(node, hash, 'throw')"))));
+  }
   p = await at({ nameState: { status: 2, owner: DEV }, reverse: '' });
   check('registered to the owner, no reverse record → reverse', p.kind === 'reverse');
   p = await at({ nameState: { status: 2, owner: DEV }, reverse: 'shibawallet-fixture.eth' });
@@ -575,9 +614,108 @@ console.log('check-handle: waiting for a transaction');
   const h = '0x' + 'ee'.repeat(32);
   const sleep = async () => undefined;
   check('mined → success; reverted → reverted; never → timeout',
-    (await H.waitForTx(fakeNode({ receipts: { [h]: { status: '0x1' } } }), h, { sleep })) === 'success' &&
-      (await H.waitForTx(fakeNode({ receipts: { [h]: { status: '0x0' } } }), h, { sleep })) === 'reverted' &&
+    (await H.waitForTx(fakeNode({ receipts: { [h]: { status: '0x1', blockNumber: '0x64' } } }), h, { sleep })) === 'success' &&
+      (await H.waitForTx(fakeNode({ receipts: { [h]: { status: '0x0', blockNumber: '0x64' } } }), h, { sleep })) === 'reverted' &&
       (await H.waitForTx(fakeNode(), h, { sleep, timeoutMs: 8_000, pollMs: 4_000 })) === 'timeout');
+  // A NULL receipt while the node lists the transaction in block 100 (the wallet's inclusion rule,
+  // src/wallet/inclusion.ts): the reads go on for the receipt until the time is up, then the answer is 'included'
+  // (its outcome unknown), never 'timeout'. A copy of handle.ts loaded against the rule broken back to "a null receipt
+  // means not included" says 'timeout'.
+  const listed = () => fakeNode({ txs: { [h]: { blockNumber: '0x64' } } });
+  const listedNode = listed();
+  check('a NULL receipt but listed in block 100 → "included" (outcome unknown) after reading to the end of the wait (3 reads in 8 s, 4 s apart), not "timeout"',
+    (await H.waitForTx(listedNode, h, { sleep, timeoutMs: 8_000, pollMs: 4_000 })) === 'included' && listedNode.calls.filter((c) => c === 'eth_getTransactionReceipt').length === 3);
+  check('…and a receipt that comes during the wait still decides it', (await H.waitForTx(fakeNode({ txs: { [h]: { blockNumber: '0x64' } }, receipts: { [h]: { status: '0x0', blockNumber: '0x64' } } }), h, { sleep })) === 'reverted');
+  const copies = inclusionMutants({ root: APP_ROOT, tag: 'handle-inclusion' });
+  const broken = await copies.rule();
+  const mh = await copies.callerWith('src/wallet/handle.ts', broken.url);
+  caught('waitForTx with the inclusion rule broken back ("a null receipt means not included") says "timeout" for the listed transaction',
+    (await mh.waitForTx(listed(), h, { sleep, timeoutMs: 8_000, pollMs: 4_000 })) === 'timeout');
+
+  // What waitForTx asks of the wait (its options to waitForInclusion), each shown by behaviour with a stand-in pause
+  // that records what it is asked, and each with a copy of handle.ts that passes another value and fails the check
+  // named for it.
+  const pauses = () => {
+    const asked = [];
+    const pause = async (ms) => { asked.push(ms); };
+    return { asked, pause };
+  };
+  const receiptReads = (n) => n.calls.filter((c) => c === 'eth_getTransactionReceipt').length;
+  const TX_WAIT = {
+    async 'waitForTx (options): its defaults are three minutes, one read every four seconds (never shown: 46 reads, 45 pauses of 4 s, then "timeout")'(mod) {
+      const n = fakeNode();
+      const p = pauses();
+      return (await mod.waitForTx(n, h, { sleep: p.pause })) === 'timeout' && receiptReads(n) === 46 && p.asked.length === 45 && p.asked.every((ms) => ms === 4_000);
+    },
+    async 'waitForTx (options): the caller\'s sleep is the pause used (40 ms, 20 ms apart: 2 pauses through it)'(mod) {
+      const p = pauses();
+      return (await mod.waitForTx(fakeNode(), h, { sleep: p.pause, timeoutMs: 40, pollMs: 20 })) === 'timeout' && p.asked.length === 2;
+    },
+    async 'waitForTx (options): the caller\'s timeoutMs and pollMs are used (8 s, 2 s apart: 5 reads, 4 pauses of 2 s)'(mod) {
+      const n = fakeNode();
+      const p = pauses();
+      return (await mod.waitForTx(n, h, { sleep: p.pause, timeoutMs: 8_000, pollMs: 2_000 })) === 'timeout' && receiptReads(n) === 5 && p.asked.length === 4 && p.asked.every((ms) => ms === 2_000);
+    },
+    async 'waitForTx (options): a failed receipt read, and a failed lookup, are "not seen yet" and the wait goes on (the receipt at the third read: success)'(mod) {
+      const p = pauses();
+      let reads = 0;
+      const flaky = async (method) => {
+        if (method === 'eth_getTransactionReceipt') {
+          reads += 1;
+          if (reads === 1) throw new Error('receipt down');
+          return reads === 2 ? null : { status: '0x1', blockNumber: '0x64' };
+        }
+        if (method === 'eth_getTransactionByHash') throw new Error('lookup down');
+        throw new Error(`unexpected ${method}`);
+      };
+      return (await mod.waitForTx(flaky, h, { sleep: p.pause, timeoutMs: 60_000 }).catch(() => 'threw')) === 'success' && reads === 3 && p.asked.length === 2;
+    },
+    async 'waitForTx (options): listed in a block with no receipt → it keeps reading for the receipt to the end (8 s, 4 s apart: 3 reads, 2 pauses), then "included"'(mod) {
+      const n = listed();
+      const p = pauses();
+      return (await mod.waitForTx(n, h, { sleep: p.pause, timeoutMs: 8_000, pollMs: 4_000 })) === 'included' && receiptReads(n) === 3 && p.asked.length === 2;
+    },
+  };
+  for (const [name, rule] of Object.entries(TX_WAIT)) check(name, await rule(H));
+  const TX_WAIT_MUTANTS = [
+    ['a default of two minutes', 'timeoutMs: options.timeoutMs ?? 180_000,', 'timeoutMs: options.timeoutMs ?? 120_000,', 'waitForTx (options): its defaults'],
+    ['a default pause of three seconds', 'pollMs: options.pollMs ?? 4_000,', 'pollMs: options.pollMs ?? 3_000,', 'waitForTx (options): its defaults'],
+    ['the caller\'s timeoutMs ignored', 'timeoutMs: options.timeoutMs ?? 180_000,', 'timeoutMs: 180_000,', 'waitForTx (options): the caller\'s timeoutMs'],
+    ['the caller\'s pollMs ignored', 'pollMs: options.pollMs ?? 4_000,', 'pollMs: 4_000,', 'waitForTx (options): the caller\'s timeoutMs'],
+    ['the caller\'s sleep not passed on (the real pause used)', '    ...(options.sleep ? { sleep: options.sleep } : {}),\n', '', 'waitForTx (options): the caller\'s sleep'],
+    ['a failed read ending the wait (readErrors \'throw\')', "readErrors: 'retry',", "readErrors: 'throw',", 'waitForTx (options): a failed receipt read'],
+    ['a failed receipt read ending the wait (readErrors \'lookup-retry\')', "readErrors: 'retry',", "readErrors: 'lookup-retry',", 'waitForTx (options): a failed receipt read'],
+    ['an inclusion without a receipt answered at once (withoutReceipt \'return\')', "withoutReceipt: 'wait-for-receipt',\n    ...(options.sleep", "withoutReceipt: 'return',\n    ...(options.sleep", 'waitForTx (options): listed in a block'],
+  ];
+  for (const [label, from, to, prefix] of TX_WAIT_MUTANTS) {
+    const [name, rule] = Object.entries(TX_WAIT).find(([n]) => n.startsWith(prefix));
+    caught(`waitForTx with ${label}, by "${name}"`, !(await rule(await handleMutant(from, to))));
+  }
+
+  // The Handle screen's answer to the wait, run from the screen's own source (Node cannot render the screen): the
+  // statement that follows waitForTx in onEoaApprove, with stand-ins for what it calls.
+  const SCREEN = 'src/screens/HandleScreen.tsx';
+  const outcomeAfter = async (q, status) => {
+    const call = q.calls(q.findFunction(SCREEN, 'onEoaApprove')).find((c) => c.name === 'waitForTx');
+    let statement = call.node;
+    while (statement && !(statement.parent && Array.isArray(statement.parent.statements))) statement = statement.parent;
+    const list = statement.parent.statements;
+    const next = list[list.indexOf(statement) + 1].getText();
+    const seen = [];
+    // eslint-disable-next-line no-new-func
+    const run = new Function('status', 'afterStep', 'backToMain', 't', 'sent', 'doneJob', `return (async () => { ${next} })();`);
+    await run(status, async () => { seen.push('afterStep'); }, (text) => { seen.push(text); }, (key) => key, { txid: '0xabc' }, {});
+    return seen.join();
+  };
+  const screenOk = async (q) =>
+    (await outcomeAfter(q, 'success')) === 'afterStep' && (await outcomeAfter(q, 'reverted')) === 'handle.tx.reverted' &&
+    (await outcomeAfter(q, 'timeout')) === 'handle.tx.timeout' && (await outcomeAfter(q, 'included')) === 'handle.tx.notSeen';
+  check('the Handle screen after waitForTx: success → the next step; reverted → "included but failed"; timeout → "not included yet"; included with its outcome unknown → "was included … Tap Check now"',
+    await screenOk(appSource));
+  const screenText = source(SCREEN);
+  const BRANCH = "      else if (status === 'included') backToMain(t('handle.tx.notSeen', { hash: sent.txid }));\n";
+  caught('the Handle screen without its "included" branch (an inclusion without a receipt told as "not included yet")',
+    screenText.includes(BRANCH) && !(await screenOk(createSourceQuery({ overlay: { [SCREEN]: screenText.replace(BRANCH, '') } }))));
 }
 
 // ---------------------------------------------------------------------------

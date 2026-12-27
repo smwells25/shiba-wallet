@@ -88,6 +88,13 @@ export const APP_SCRIPTS = {
   // when it is offered, every refusal, the fee, the whole path, and mutants
   // of the set-up rule and the owner checks (fakes only).
   'check-direct-revoke.mjs': { kind: 'offline', summary: 'counts' },
+  // The wallet's one rule for "was this regular transaction included?" and the
+  // one wait built on it (src/wallet/inclusion.ts): the receipt read, the
+  // lookup after a null receipt, the deadline, planted mutants; and the helper
+  // inclusion-mutant.mjs with which the callers' suites load a caller against
+  // a broken rule (stand-in endpoints only).
+  'check-inclusion.mjs': { kind: 'offline', summary: 'counts' },
+  'inclusion-mutant.mjs': { kind: 'helper' },
   'check-inbox.mjs': { kind: 'offline', summary: 'counts' }, // Phase 22 item 5: the notifications inbox and deep links (features 83 and 80; fakes only).
   'check-i18n.mjs': { kind: 'offline', summary: 'counts' }, // Phase 22 item 6: localisation groundwork (feature 91): the tables, the accessor, byte identity, the language choice (fakes only).
   // Phase 29 item 5, slice p29-K: the standing source scan for user-facing English
