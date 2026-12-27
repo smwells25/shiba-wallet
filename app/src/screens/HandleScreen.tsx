@@ -120,7 +120,8 @@ import {
   type SubnameState,
 } from '../wallet/handle';
 import { CallLines, Note, handleStyles, primaryNames, usePrimaryName } from './HandleViews';
-import { NetworkBadge, Row, exact18, stakingStyles as styles } from './StakingViews';
+import { NetworkBadge, Row, exact18 } from './StakingViews';
+import { confirmStyles as styles } from '../ui/confirm-styles';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Handle'>;
 

@@ -57,7 +57,10 @@ import { appSource, createSourceQuery } from './source-query.mjs';
 const read = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
 const sheet = read('components/WcApprovalSheet.tsx');
 const provider = read('wallet/WalletConnectContext.tsx');
+// The Button and WarningBox live in src/ui (components.tsx exports them again).
 const components = read('components.tsx');
+const button = read('ui/Button.tsx');
+const warningBox = read('ui/WarningBox.tsx');
 const a11ySrc = read('a11y.ts');
 
 /** The source of one top-level function of a file, up to the next one. */
@@ -317,8 +320,8 @@ const buttonStateOk = predicate((src) => {
   const fn = fnOf(src, 'Button');
   return /accessibilityState=\{\{ disabled, \.\.\.\(selected !== undefined \? \{ selected \} : \{\}\) \}\}/.test(fn) && fn.includes('disabled={disabled}');
 });
-check('finding 3: the held-back state is the Button\'s accessibilityState disabled (components.tsx), unchanged', buttonStateOk(components));
-check('…(mutant) the disabled state not exposed is caught', !buttonStateOk(mutate(components, 'accessibilityState={{ disabled, ', 'accessibilityState={{ ')));
+check('finding 3: the held-back state is the Button\'s accessibilityState disabled (ui/Button.tsx), unchanged', buttonStateOk(button));
+check('…(mutant) the disabled state not exposed is caught', !buttonStateOk(mutate(button, 'accessibilityState={{ disabled, ', 'accessibilityState={{ ')));
 
 // The rule of p32-1k is not weakened for anybody: nothing on the sheet asks whether a screen reader runs.
 const noReaderBranch = predicate((srcs) => srcs.every((src) => !/isScreenReaderEnabled|screenReaderChanged|isAccessibilityServiceEnabled|accessibilityServiceChanged/.test(src)) &&
@@ -326,10 +329,10 @@ const noReaderBranch = predicate((srcs) => srcs.every((src) => !/isScreenReaderE
   srcs[0].includes('  const approveRequestTap = () => {\n    if (!endReachedNow() || earlierAnswerRunning) return;\n') &&
   srcs[0].includes('if (endReachedNow() && !earlierAnswerRunning) void onApprove(null, false, connectAs, undefined, identityAck);'));
 check('the rule of p32-1k holds for everybody: the sheet, its provider, the components and the helpers never ask whether a screen reader runs, and approveLocked and both tap guards are as before',
-  noReaderBranch([sheet, provider, components, a11ySrc]));
+  noReaderBranch([sheet, provider, components, button, warningBox, a11ySrc]));
 check('…(mutant) the rule relaxed while a screen reader runs is caught',
   !noReaderBranch([mutate(sheet, 'const approveLocked = identityLocked || !reach.allowed || earlierAnswerRunning;',
-    'const screenReader = useScreenReader(AccessibilityInfo.isScreenReaderEnabled);\n  const approveLocked = identityLocked || (!reach.allowed && !screenReader) || earlierAnswerRunning;'), provider, components, a11ySrc]));
+    'const screenReader = useScreenReader(AccessibilityInfo.isScreenReaderEnabled);\n  const approveLocked = identityLocked || (!reach.allowed && !screenReader) || earlierAnswerRunning;'), provider, components, button, warningBox, a11ySrc]));
 
 // Finding 4: every warning box on the sheet is spoken as a warning.
 const warningOk = predicate((sheetSrc, compSrc) => {
@@ -344,9 +347,9 @@ const warningOk = predicate((sheetSrc, compSrc) => {
     frame.indexOf('<SheetContexts title={title}>') < frame.indexOf('<ScrollView') && frame.indexOf('</SheetContexts>') > frame.indexOf('{frame.after}');
 });
 check('finding 4: inside every request frame (content and footer) a warning box is spoken "Warning: " and its whole sentence; every other screen is as before (the default is false)',
-  warningOk(sheet, components));
-check('…(mutant) the sheet not asking for it is caught', !warningOk(mutate(sheet, '<WarningSpeechContext.Provider value={true}>', '<WarningSpeechContext.Provider value={false}>'), components));
-check('…(mutant) a warning box without its spoken prefix is caught', !warningOk(sheet, mutate(components, '<Text {...spokenProps} style={[styles.warningText', '<Text style={[styles.warningText')));
+  warningOk(sheet, warningBox));
+check('…(mutant) the sheet not asking for it is caught', !warningOk(mutate(sheet, '<WarningSpeechContext.Provider value={true}>', '<WarningSpeechContext.Provider value={false}>'), warningBox));
+check('…(mutant) a warning box without its spoken prefix is caught', !warningOk(sheet, mutate(warningBox, '<Text {...spokenProps} style={[styles.warningText', '<Text style={[styles.warningText')));
 
 // Finding 5: rows are one stop, the value whole; "Exactly what is signed" is a heading.
 const rowsOk = predicate((src) => {

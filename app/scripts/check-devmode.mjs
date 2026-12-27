@@ -1737,7 +1737,7 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
     return out;
   };
 
-  // (1) Every TextInput is named through components.tsx: useFieldLabels
+  // (1) Every TextInput is named through ui/field-labels.tsx: useFieldLabels
   // (".input}", which also ties it to its visible label with
   // accessibilityLabelledBy on Android) or fieldA11y (no visible label).
   // A bare accessibilityLabel on a TextInput is refused: TalkBack read the
@@ -1756,11 +1756,11 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
     inputProblems([...files, { f: 'mutant.tsx', src: '<TextInput value={x} accessibilityLabel="Fee budget" />' }]).length === 1);
   check('…mutant caught (p20d finding 1): a TextInput named by fieldA11y with no label view to point at',
     inputProblems([...files, { f: 'mutant.tsx', src: "<TextInput {...fieldA11y('Alert price')} value={x} />" }]).length === 1);
-  // Every fieldA11y call outside components.tsx (where useFieldLabels calls it
+  // Every fieldA11y call outside ui/field-labels.tsx (where useFieldLabels calls it
   // with its nativeID) names a labelId: on Android a field with a placeholder
   // is named only by the view it is labelled by.
   const fieldA11yProblems = (all) => all.flatMap(({ f, src }) =>
-    f === 'components.tsx' ? [] : [...src.matchAll(/\bfieldA11y\(/g)].filter((m) => !/^fieldA11y\([^)]*labelId/.test(src.slice(m.index))).map(() => f));
+    f === 'ui/field-labels.tsx' ? [] : [...src.matchAll(/\bfieldA11y\(/g)].filter((m) => !/^fieldA11y\([^)]*labelId/.test(src.slice(m.index))).map(() => f));
   check('p20d finding 1: no fieldA11y call in app/src lacks a labelId — every field is labelled by a visible or hidden label view (allow-list empty)',
     fieldA11yProblems(files).length === 0, fieldA11yProblems(files).join(', '));
   check('…mutant caught: a label-less fieldA11y call (the old Price-alerts field)',
@@ -1776,12 +1776,17 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
   });
   check('…every fieldLabel(key).input has a fieldLabel(key).label on a visible label in the same file',
     pairProblems(files).length === 0, pairProblems(files).join(', '));
-  const comps = files.find((x) => x.f === 'components.tsx').src;
+  // The field-label helpers, the Button and switchColors live in src/ui
+  // (components.tsx exports them again); switch-colors.ts is a .ts file,
+  // which the walk above leaves out, so it is read by itself.
+  const fieldLabelsSrc = files.find((x) => x.f === 'ui/field-labels.tsx').src;
+  const buttonSrc = files.find((x) => x.f === 'ui/Button.tsx').src;
+  const switchColorsSrc = stripComments(readFs(`${root}ui/switch-colors.ts`, 'utf8'));
   check('…the helpers: fieldA11y sets accessibilityLabel (+ labelledBy and hint when given); useFieldLabels gives the label a useId nativeID and the input accessibilityLabelledBy to it (source)',
-    comps.includes('accessibilityLabel: label,') &&
-      comps.includes("...(opts.labelId !== undefined ? { accessibilityLabelledBy: opts.labelId } : {}),") &&
-      comps.includes('const base = useId();') && comps.includes('const nativeID = `field-${base}-${key}`;') &&
-      comps.includes('input: fieldA11y(label, { labelId: nativeID, ...(hint !== undefined ? { hint } : {}) }),'));
+    fieldLabelsSrc.includes('accessibilityLabel: label,') &&
+      fieldLabelsSrc.includes("...(opts.labelId !== undefined ? { accessibilityLabelledBy: opts.labelId } : {}),") &&
+      fieldLabelsSrc.includes('const base = useId();') && fieldLabelsSrc.includes('const nativeID = `field-${base}-${key}`;') &&
+      fieldLabelsSrc.includes('input: fieldA11y(label, { labelId: nativeID, ...(hint !== undefined ? { hint } : {}) }),'));
   const pairMutant = files.map((x) => (x.f === 'screens/ImportKeyScreen.tsx' ? { ...x, src: x.src.replace("{...fieldLabel('key', 'Ethereum private key').label} ", '') } : x));
   check('…mutant caught: a labelled field whose visible label lost its nativeID', pairProblems(pairMutant).length === 1);
   // Phase 22: no screen uses HiddenFieldLabel any more (the last four paste
@@ -1816,17 +1821,17 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
       /export function HiddenFieldLabel\(\{ field \}: \{ field: FieldLabel \}\) \{\s*return \(\s*<Text \{\.\.\.field\.label\} accessibilityLabel=\{field\.text\} accessibilityElementsHidden style=\{HIDDEN_FIELD_LABEL_STYLE\}>\s*\{field\.text\}\s*<\/Text>/.test(src) &&
       !/export function HiddenFieldLabel[^]*?importantForAccessibility[^]*?<\/Text>/.test(src);
     check('p21b finding 1: HiddenFieldLabel spreads the field label (its nativeID), keeps the DEFAULT importance on Android (no importantForAccessibility — TalkBack does not read a not-important labelling node), speaks the field’s own name as its accessibilityLabel, is hidden from VoiceOver, and draws field.text with that style (source)',
-      hiddenComponentOk(comps));
+      hiddenComponentOk(fieldLabelsSrc));
     check('…mutant caught (p21b finding 1): the hidden label with importantForAccessibility "no" again (the field loses its name under TalkBack)',
-      !hiddenComponentOk(comps.replace(' accessibilityLabel={field.text} accessibilityElementsHidden', ' accessibilityLabel={field.text} importantForAccessibility="no" accessibilityElementsHidden')));
+      !hiddenComponentOk(fieldLabelsSrc.replace(' accessibilityLabel={field.text} accessibilityElementsHidden', ' accessibilityLabel={field.text} importantForAccessibility="no" accessibilityElementsHidden')));
     check('…mutant caught (p21b finding 1): the hidden label without the field’s name as its spoken label',
-      !hiddenComponentOk(comps.replace(' accessibilityLabel={field.text} accessibilityElementsHidden', ' accessibilityElementsHidden')));
+      !hiddenComponentOk(fieldLabelsSrc.replace(' accessibilityLabel={field.text} accessibilityElementsHidden', ' accessibilityElementsHidden')));
     // The hidden style is drawn ONLY by HiddenFieldLabel, so every hidden
     // label in app/src carries the props above (no hand-rolled copy).
     const styleUsers = files.filter(({ f, src }) => f !== 'a11y.ts' && /HIDDEN_FIELD_LABEL_STYLE\b/.test(src.replace(/^import\b[^;]*HIDDEN_FIELD_LABEL_STYLE[^;]*;/gm, '')));
-    check('…HIDDEN_FIELD_LABEL_STYLE is applied only inside HiddenFieldLabel (components.tsx), once',
-      styleUsers.length === 1 && styleUsers[0].f === 'components.tsx' &&
-        (comps.match(/style=\{HIDDEN_FIELD_LABEL_STYLE\}/g) ?? []).length === 1,
+    check('…HIDDEN_FIELD_LABEL_STYLE is applied only inside HiddenFieldLabel (ui/field-labels.tsx), once',
+      styleUsers.length === 1 && styleUsers[0].f === 'ui/field-labels.tsx' &&
+        (fieldLabelsSrc.match(/style=\{HIDDEN_FIELD_LABEL_STYLE\}/g) ?? []).length === 1,
       styleUsers.map((x) => x.f).join(', '));
     check('…mutant caught: a hand-rolled hidden label elsewhere (default importance, a swipe stop)',
       [...files, { f: 'mutant.tsx', src: '<Text nativeID={id} style={HIDDEN_FIELD_LABEL_STYLE}>Name</Text>' }]
@@ -1835,7 +1840,7 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
     // the <TextInput> it names, whose first prop spreads fn(KEY, …).input:
     // if a screen reader ever reaches the label, it is next to its field.
     const hiddenOrderProblems = (all) => all.flatMap(({ f, src }) => {
-      if (f === 'components.tsx') return [];
+      if (f === 'ui/field-labels.tsx') return [];
       const out = [];
       const re = /<HiddenFieldLabel\s+field=\{(\w+)\(\s*('[^']*'|`[^`]*`),[^]*?\/>/g;
       let m;
@@ -1857,7 +1862,7 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
       }
       return out;
     });
-    const hiddenCount = files.reduce((n, { f, src }) => n + (f === 'components.tsx' ? 0 : (src.match(/<HiddenFieldLabel\b/g) ?? []).length), 0);
+    const hiddenCount = files.reduce((n, { f, src }) => n + (f === 'ui/field-labels.tsx' ? 0 : (src.match(/<HiddenFieldLabel\b/g) ?? []).length), 0);
     check('p21a finding 1b / p21b finding 1: every HiddenFieldLabel call site renders the label as the first child of a plain View, IMMEDIATELY before the TextInput it names (same key), none elsewhere (source scan of app/src; since phase 22 no call site is left, which is accepted — the component is kept for future use)',
       hiddenOrderProblems(files).length === 0, `${hiddenCount} call sites; problems: ${hiddenOrderProblems(files).join(', ')}`);
     // The order rule itself, on a synthetic well-formed site and its mutants
@@ -2275,8 +2280,8 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
     switchProblems(files).length === 0 && switchCount >= 25, `${switchCount} switches; problems: ${switchProblems(files).join(', ')}`);
   check('…mutant caught: a Switch with the platform colours', switchProblems([...files, { f: 'mutant.tsx', src: '<Switch value={on} onValueChange={setOn} />' }]).length === 1);
   check('…switchColors: off track controlBorder, on track accent, thumb switchThumb, iOS background controlBorder (source)',
-    comps.includes('trackColor: { false: theme.controlBorder, true: theme.accent },') && comps.includes('thumbColor: theme.switchThumb,') &&
-      comps.includes('ios_backgroundColor: theme.controlBorder,'));
+    switchColorsSrc.includes('trackColor: { false: theme.controlBorder, true: theme.accent },') && switchColorsSrc.includes('thumbColor: theme.switchThumb,') &&
+      switchColorsSrc.includes('ios_backgroundColor: theme.controlBorder,'));
 
   // (14, 18) The control token: WCAG 2.2 SC 1.4.11 asks 3:1 for the parts
   // of a control a person must find (a field's outline, a switch's track).
@@ -2323,8 +2328,8 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
   const chip = settings.slice(settings.indexOf('  choiceChip: {'), settings.indexOf('  },', settings.indexOf('  choiceChip: {')));
   check('finding 20: Developer chips keep flexBasis 40% / minWidth 140 and gain minHeight 56 with the label centred vertically (source)',
     chip.includes("flexBasis: '40%',") && chip.includes('minWidth: 140,') && chip.includes('minHeight: 56,') && chip.includes("justifyContent: 'center',"));
-  check('…and a wrapped button label is centred horizontally (components.tsx buttonLabel textAlign center)',
-    /buttonLabel: \{[^}]*textAlign: 'center',/.test(comps));
+  check('…and a wrapped button label is centred horizontally (ui/Button.tsx buttonLabel textAlign center)',
+    /buttonLabel: \{[^}]*textAlign: 'center',/.test(buttonSrc));
 
   // (11) Settings' Edit buttons name what they edit.
   check('finding 11: the AA-field Edit button is spoken "Edit the <field>", so the 0x key reads "Edit the 0x API key" (source)',

@@ -898,7 +898,7 @@ console.log('check-agent-purchase-app: the card and the line in Spanish (slice p
       LINE_TEXT.PAYMENT_LINE_UNEXPLAINED === E('line.unexplained') &&
       LINE_TEXT.paymentLineOtherNetwork('H', 'N') === fillT(E('line.otherNetwork'), { here: 'H', named: 'N' }) &&
       LINE_TEXT.PAYMENT_LINE_DIFFERS_TOO_LONG === E('line.differsTooLong') && LINE_TEXT.PAYMENT_LINE_ALL_PAID === E('line.allPaid'));
-  // The sheet's warning box shows a sentence that is exactly an English entry in the chosen language (components.tsx
+  // The sheet's warning box shows a sentence that is exactly an English entry in the chosen language (ui/WarningBox.tsx
   // WarningBox, localize). The English warnings without a placeholder are such entries now: in Spanish they become the
   // same Spanish the card gives, and a Spanish warning is left as it is.
   const plainWarnings = ['card.namesUnverified', 'card.hiddenCharacters', 'line.differsTooLong', 'line.allPaid'];

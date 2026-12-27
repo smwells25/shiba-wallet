@@ -83,8 +83,8 @@ import {
   StakeOutcomeCard,
   StakingBalancesCard,
   exact18,
-  stakingStyles as styles,
 } from './StakingViews';
+import { confirmStyles as styles } from '../ui/confirm-styles';
 
 /**
  * The route is registered by the CTO (navigation.ts `Staking: undefined`,

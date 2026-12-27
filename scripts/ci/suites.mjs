@@ -174,6 +174,13 @@ export const APP_SCRIPTS = {
   // mutants of the helper (no app file is read except one sanity check).
   'source-query.mjs': { kind: 'helper' },
   'check-source-query.mjs': { kind: 'offline', summary: 'counts' },
+  // The home of the shared user-interface pieces (src/ui) and the shared
+  // sizes (src/theme-tokens.ts): the moved code is the same binding, text,
+  // imports and stylesheet values as before the move (a recorded fixture),
+  // the tokens' exact values, and the self-test of moved-code.mjs with
+  // mutants of the helper (no network).
+  'moved-code.mjs': { kind: 'helper' },
+  'check-ui-home.mjs': { kind: 'offline', summary: 'counts' },
 
   // Offline: OP-stack L1 data fee in the EOA send quotes (fake GasPriceOracle);
   // --live adds a read-only getL1Fee quote on Base Sepolia.

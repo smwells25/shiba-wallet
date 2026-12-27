@@ -256,24 +256,10 @@ export function StakeOutcomeCard({ url, plan, theme, nativeSymbol }: { url: stri
   );
 }
 
-export const stakingStyles = StyleSheet.create({
-  content: { padding: 16, gap: 14, paddingBottom: 48 },
-  center: { alignItems: 'center', justifyContent: 'center', gap: 10, padding: 12 },
-  label: { fontSize: 13, fontWeight: '600', marginTop: 4 },
-  input: { borderRadius: 10, borderWidth: 1, paddingVertical: 12, paddingHorizontal: 14, fontSize: 15 },
-  choiceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  choiceButton: { paddingHorizontal: 16 },
-  fieldError: { fontSize: 13, lineHeight: 18 },
-  notice: { fontSize: 13, lineHeight: 19, fontWeight: '600' },
-  hint: { fontSize: 13, lineHeight: 19 },
-  stepTitle: { fontSize: 17, fontWeight: '700' },
-  simulationOk: { fontSize: 14, fontWeight: '600' },
-  successTitle: { fontSize: 26, fontWeight: '700', textAlign: 'center', marginTop: 8 },
-  box: { borderRadius: 12, borderWidth: 1, padding: 14 },
-  monoText: { fontFamily: mono, fontSize: 13, lineHeight: 19 },
-  toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  toggleLabel: { fontSize: 14, flex: 1 },
-});
+// The stylesheet that the confirm and form screens of Staking, Lend, Bridge
+// and the wallet handle share lives in src/ui; it is exported here as well
+// under the name it had when it was this screen's own.
+export { confirmStyles as stakingStyles } from '../ui/confirm-styles';
 
 const styles = StyleSheet.create({
   badge: { borderRadius: 12, borderWidth: 1.5, padding: 12, alignItems: 'center' },

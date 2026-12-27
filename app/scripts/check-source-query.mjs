@@ -921,8 +921,8 @@ console.log('check-source-query: the helper on in-memory fixtures');
 await runChecks(real, check);
 
 // The default instance reads the app's own sources.
-check('appSource: the default query reads app/ (it finds src/components.tsx\'s switchColors)',
-  real.appSource.findFunction('src/components.tsx', 'switchColors').name === 'switchColors');
+check('appSource: the default query reads app/ (it finds src/ui/switch-colors.ts\'s switchColors)',
+  real.appSource.findFunction('src/ui/switch-colors.ts', 'switchColors').name === 'switchColors');
 
 // ---------------------------------------------------------------------------
 // Mutants of the helper: each one must make at least one check above fail

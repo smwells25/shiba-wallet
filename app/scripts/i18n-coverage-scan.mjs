@@ -30,7 +30,7 @@
 //     inside a template literal;
 //   - the message of an error thrown with `new Error('…')` and later shown through `e.message`;
 //   - text that reaches a screen through a prop of an unusual name not listed below, or through navigation params;
-//   - files outside app/src/screens and app/src/components (App.tsx's header titles, src/components.tsx);
+//   - files outside app/src/screens and app/src/components (App.tsx's header titles, src/components.tsx, src/ui);
 //   - whether the Spanish is right: the scan only sees whether a text goes through the tables.
 
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
@@ -51,7 +51,7 @@ const ACCESSOR_CALLS = new Set(['t', 'tx', 'localize', 'localized', 'localizeTex
 const SHOWING_CALLS = new Set(['Alert.alert', 'Alert.prompt']);
 /** Calls that give a device prompt its title. */
 const PROMPT_CALLS = new Set(['requireLocalAuth']);
-/** Shared components (src/components.tsx) that localize these props; `children` means a string child. */
+/** Shared components (src/ui, exported again by src/components.tsx) that localize these props; `children` means a string child. */
 const SHARED_SINKS = {
   Button: new Set(['title', 'accessibilityLabel', 'accessibilityHint']),
   WarningBox: new Set(['children']),
@@ -119,7 +119,7 @@ function localizingFunctions(sf) {
     if (ts.isFunctionDeclaration(n) && n.name) consider(n.name.text, n.parameters, n.body);
     if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer && (ts.isArrowFunction(n.initializer) || ts.isFunctionExpression(n.initializer)))
       consider(n.name.text, n.initializer.parameters, n.initializer.body);
-    // const fieldLabel = useFieldLabels(): its 2nd and 3rd arguments are localized (src/components.tsx useFieldLabels).
+    // const fieldLabel = useFieldLabels(): its 2nd and 3rd arguments are localized (src/ui/field-labels.tsx useFieldLabels).
     if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer && ts.isCallExpression(n.initializer) && n.initializer.expression.getText(sf) === 'useFieldLabels')
       out.set(n.name.text, new Set([1, 2]));
     ts.forEachChild(n, visit);

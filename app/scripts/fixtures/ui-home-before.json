@@ -1,0 +1,333 @@
+{
+ "about": "The exports, declarations, imports and stylesheets of the two files that the shared user-interface pieces and the confirm screens' stylesheet moved out of, as they were before the move (recorded from git at the commit named). check-ui-home.mjs compares the moved code with these.",
+ "recordedFrom": "32080cf",
+ "exports": {
+  "src/components.tsx": [
+   "Button",
+   "FieldA11y",
+   "FieldLabel",
+   "HiddenFieldLabel",
+   "ImportedKeyNotice",
+   "TestNetworksOnlyCard",
+   "WarningBox",
+   "WarningSpeechContext",
+   "WatchOnlyNotice",
+   "WordGrid",
+   "fieldA11y",
+   "screenStyle",
+   "switchColors",
+   "useFieldLabels"
+  ],
+  "src/screens/StakingViews.tsx": [
+   "NetworkBadge",
+   "QuotedStatementCard",
+   "Row",
+   "StakeOutcomeCard",
+   "StakingBalancesCard",
+   "exact18",
+   "stakingStyles"
+  ]
+ },
+ "declarations": {
+  "src/components.tsx": {
+   "Button": "export function Button({ title: englishTitle, onPress, variant = 'primary', disabled = false, selected, accessibilityLabel: englishLabel, accessibilityHint: englishHint, style, }: { title: string; onPress: () => void; variant?: 'primary' | 'secondary' | 'destructive'; disabled?: boolean; selected?: boolean; accessibilityLabel?: string; accessibilityHint?: string; style?: ViewStyle; }) { const theme = useTheme(); const { language } = useI18n(); const title = localizeIn(language, englishTitle); const accessibilityLabel = englishLabel === undefined ? undefined : localizeIn(language, englishLabel); const accessibilityHint = englishHint === undefined ? undefined : localizeIn(language, englishHint); const background = variant === 'primary' ? theme.accent : variant === 'destructive' ? theme.danger : 'transparent'; const color = variant === 'secondary' ? theme.accent : variant === 'destructive' ? theme.onDanger : theme.onAccent; const spokenLabel = accessibilityLabel ?? (selected !== undefined ? title.replace(/^✓\\s*/, '') : undefined); return (<Pressable accessibilityRole=\"button\" accessibilityState={{ disabled, ...(selected !== undefined ? { selected } : {}) }} {...(spokenLabel !== undefined ? { accessibilityLabel: spokenLabel } : {})} {...(accessibilityHint !== undefined ? { accessibilityHint } : {})} onPress={onPress} disabled={disabled} style={({ pressed }) => [ styles.button, { backgroundColor: background, borderColor: variant === 'secondary' ? theme.accent : background, opacity: disabled ? 0.4 : pressed ? 0.75 : 1, }, style, ]}> <Text style={[styles.buttonLabel, { color }]}>{title}</Text> </Pressable>); }",
+   "FieldA11y": "export interface FieldA11y { accessibilityLabel: string; accessibilityLabelledBy?: string; accessibilityHint?: string; }",
+   "FieldLabel": "export interface FieldLabel { text: string; label: { nativeID: string; }; input: FieldA11y; }",
+   "HiddenFieldLabel": "export function HiddenFieldLabel({ field }: { field: FieldLabel; }) { return (<Text {...field.label} accessibilityLabel={field.text} accessibilityElementsHidden style={HIDDEN_FIELD_LABEL_STYLE}> {field.text} </Text>); }",
+   "ImportedKeyNotice": "export function ImportedKeyNotice({ show = true }: { show?: boolean; }) { if (!show) return null; return <WarningBox>{IMPORTED_KEY_NOT_BACKED_UP}</WarningBox>; }",
+   "TestNetworksOnlyCard": "export function TestNetworksOnlyCard({ feature, hint, style, titleStyle, bodyStyle, hintStyle, }: { feature: FeatureReadiness; hint: string; style?: ViewStyle; titleStyle?: TextStyle; bodyStyle?: TextStyle; hintStyle?: TextStyle; }) { const theme = useTheme(); const { localize } = useI18n(); return (<View style={[ style ?? styles.readinessCard, { backgroundColor: theme.card, borderColor: theme.border }, ]}> <Text accessibilityRole=\"header\" style={[titleStyle ?? styles.readinessTitle, { color: theme.text }]}> {readinessCardTitleText(feature)} </Text> <Text style={[bodyStyle ?? styles.readinessBody, { color: theme.text }]}>{readinessReasonText(feature, 'unknown')}</Text> <Text style={[hintStyle ?? styles.readinessHint, { color: theme.textMuted }]}>{hint === READINESS_TESTNET_HINT ? readinessHintText() : localize(hint)}</Text> </View>); }",
+   "WarningBox": "export function WarningBox({ children, announce = false }: { children: React.ReactNode; announce?: boolean; }) { const theme = useTheme(); const { localize } = useI18n(); const shown = typeof children === 'string' ? localize(children) : children; const spokenAsWarning = useContext(WarningSpeechContext); const spokenProps = spokenAsWarning && typeof shown === 'string' ? { accessibilityLabel: spokenWarningText(shown) } : {}; const ref = useRef<View>(null); const focus = useRef<AnnounceFocus | null>(null); const spoken = typeof children === 'string' ? children : null; useEffect(() => { if (!announce) return; const controller = createAnnounceFocus({ send: () => { if (ref.current) AccessibilityInfo.sendAccessibilityEvent(ref.current, 'focus'); }, schedule: (run, ms) => setTimeout(run, ms), cancel: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>), }); focus.current = controller; return () => { controller.dispose(); if (focus.current === controller) focus.current = null; }; }, [announce]); useEffect(() => { focus.current?.textChanged(announce ? (spoken ?? '') : null); }, [announce, spoken]); return (<View ref={ref} {...(announce ? { accessible: true, accessibilityLiveRegion: 'polite' as const, onLayout: () => focus.current?.laidOut() } : {})} style={[ styles.warning, { backgroundColor: theme.warningSurface, borderColor: theme.warningBorder }, ]}> <Text {...spokenProps} style={[styles.warningText, { color: theme.warningText }]}> {shown} </Text> </View>); }",
+   "WarningSpeechContext": "export const WarningSpeechContext = createContext(false);",
+   "WatchOnlyNotice": "export function WatchOnlyNotice({ show = true }: { show?: boolean; }) { if (!show) return null; return <WarningBox>{WATCH_ONLY_NOTICE}</WarningBox>; }",
+   "WordGrid": "export function WordGrid({ words }: { words: string[]; }) { const theme = useTheme(); return (<View style={styles.grid}> {words.map((word, i) => (<View key={`${i}-${word}`} style={[styles.wordChip, { backgroundColor: theme.card, borderColor: theme.border }]}> <Text style={[styles.wordIndex, { color: theme.textMuted }]}>{i + 1}</Text> <Text style={[styles.word, { color: theme.text }]}>{word}</Text> </View>))} </View>); }",
+   "fieldA11y": "export function fieldA11y(label: string, opts: { labelId?: string; hint?: string; } = {}): FieldA11y { return { accessibilityLabel: label, ...(opts.labelId !== undefined ? { accessibilityLabelledBy: opts.labelId } : {}), ...(opts.hint !== undefined ? { accessibilityHint: opts.hint } : {}), }; }",
+   "screenStyle": "export function screenStyle(theme: Theme): ViewStyle { return { flex: 1, backgroundColor: theme.background }; }",
+   "switchColors": "export function switchColors(theme: Theme): Required<Pick<SwitchProps, 'trackColor' | 'thumbColor' | 'ios_backgroundColor'>> { return { trackColor: { false: theme.controlBorder, true: theme.accent }, thumbColor: theme.switchThumb, ios_backgroundColor: theme.controlBorder, }; }",
+   "useFieldLabels": "export function useFieldLabels(): (key: string, label: string, hint?: string) => FieldLabel { const base = useId(); const { language } = useI18n(); return useCallback((key: string, englishLabel: string, englishHint?: string): FieldLabel => { const label = localizeIn(language, englishLabel); const hint = englishHint === undefined ? undefined : localizeIn(language, englishHint); const nativeID = `field-${base}-${key}`; return { text: label, label: { nativeID }, input: fieldA11y(label, { labelId: nativeID, ...(hint !== undefined ? { hint } : {}) }), }; }, [base, language]); }"
+  },
+  "src/screens/StakingViews.tsx": {
+   "stakingStyles": "export const stakingStyles = StyleSheet.create({ content: { padding: 16, gap: 14, paddingBottom: 48 }, center: { alignItems: 'center', justifyContent: 'center', gap: 10, padding: 12 }, label: { fontSize: 13, fontWeight: '600', marginTop: 4 }, input: { borderRadius: 10, borderWidth: 1, paddingVertical: 12, paddingHorizontal: 14, fontSize: 15 }, choiceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }, choiceButton: { paddingHorizontal: 16 }, fieldError: { fontSize: 13, lineHeight: 18 }, notice: { fontSize: 13, lineHeight: 19, fontWeight: '600' }, hint: { fontSize: 13, lineHeight: 19 }, stepTitle: { fontSize: 17, fontWeight: '700' }, simulationOk: { fontSize: 14, fontWeight: '600' }, successTitle: { fontSize: 26, fontWeight: '700', textAlign: 'center', marginTop: 8 }, box: { borderRadius: 12, borderWidth: 1, padding: 14 }, monoText: { fontFamily: mono, fontSize: 13, lineHeight: 19 }, toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 }, toggleLabel: { fontSize: 14, flex: 1 }, });",
+   "mono": "const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });"
+  }
+ },
+ "imports": {
+  "src/components.tsx": {
+   "React": "react#default",
+   "createContext": "react#createContext",
+   "useCallback": "react#useCallback",
+   "useContext": "react#useContext",
+   "useEffect": "react#useEffect",
+   "useId": "react#useId",
+   "useRef": "react#useRef",
+   "AccessibilityInfo": "react-native#AccessibilityInfo",
+   "Pressable": "react-native#Pressable",
+   "StyleSheet": "react-native#StyleSheet",
+   "Text": "react-native#Text",
+   "TextStyle": "react-native#TextStyle",
+   "View": "react-native#View",
+   "ViewStyle": "react-native#ViewStyle",
+   "SwitchProps": "react-native#SwitchProps",
+   "Theme": "src/theme.ts#Theme",
+   "useTheme": "src/theme.ts#useTheme",
+   "READINESS_TESTNET_HINT": "src/config/readiness.ts#READINESS_TESTNET_HINT",
+   "FeatureReadiness": "src/config/readiness.ts#FeatureReadiness",
+   "IMPORTED_KEY_NOT_BACKED_UP": "src/wallet/account-ids.ts#IMPORTED_KEY_NOT_BACKED_UP",
+   "WATCH_ONLY_NOTICE": "src/wallet/account-ids.ts#WATCH_ONLY_NOTICE",
+   "createAnnounceFocus": "src/a11y.ts#createAnnounceFocus",
+   "HIDDEN_FIELD_LABEL_STYLE": "src/a11y.ts#HIDDEN_FIELD_LABEL_STYLE",
+   "spokenWarningText": "src/a11y.ts#spokenWarningText",
+   "AnnounceFocus": "src/a11y.ts#AnnounceFocus",
+   "localizeIn": "src/i18n/index.ts#localizeIn",
+   "useI18n": "src/i18n/useI18n.ts#useI18n",
+   "readinessCardTitleText": "src/i18n/readiness-text.ts#readinessCardTitleText",
+   "readinessHintText": "src/i18n/readiness-text.ts#readinessHintText",
+   "readinessReasonText": "src/i18n/readiness-text.ts#readinessReasonText"
+  },
+  "src/screens/StakingViews.tsx": {
+   "React": "react#default",
+   "useEffect": "react#useEffect",
+   "useState": "react#useState",
+   "Linking": "react-native#Linking",
+   "Platform": "react-native#Platform",
+   "Pressable": "react-native#Pressable",
+   "StyleSheet": "react-native#StyleSheet",
+   "Text": "react-native#Text",
+   "View": "react-native#View",
+   "evmHttpTransport": "@shiba-wallet/chains-evm#httpTransport",
+   "StakeOutcomePreview": "@shiba-wallet/chains-evm#StakeOutcomePreview",
+   "Theme": "src/theme.ts#Theme",
+   "WarningBox": "src/components.tsx#WarningBox",
+   "T": "src/i18n/T.tsx#T",
+   "useI18n": "src/i18n/useI18n.ts#useI18n",
+   "localize": "src/i18n/index.ts#localize",
+   "t": "src/i18n/index.ts#t",
+   "tx": "src/i18n/index.ts#tx",
+   "maskedSpokenProps": "src/a11y.ts#maskedSpokenProps",
+   "spokenSiteName": "src/a11y.ts#spokenSiteName",
+   "spokenTokenName": "src/a11y.ts#spokenTokenName",
+   "withShortAddresses": "src/a11y.ts#withShortAddresses",
+   "stakingTokenName": "src/wallet/tokens.ts#stakingTokenName",
+   "formatUnits": "src/wallet/balances.ts#formatUnits",
+   "STETH_REBASING_NOTE": "src/wallet/staking.ts#STETH_REBASING_NOTE",
+   "previewStakingPlan": "src/wallet/staking.ts#previewStakingPlan",
+   "stakeOutcomeSimulatedLines": "src/wallet/staking.ts#stakeOutcomeSimulatedLines",
+   "stakingSummaryLines": "src/wallet/staking.ts#stakingSummaryLines",
+   "QuotedStatement": "src/wallet/staking.ts#QuotedStatement",
+   "StakingBalances": "src/wallet/staking.ts#StakingBalances",
+   "StakingPlan": "src/wallet/staking.ts#StakingPlan"
+  }
+ },
+ "styles": {
+  "src/components.tsx#styles": {
+   "button": {
+    "borderRadius": 12,
+    "borderWidth": 1.5,
+    "paddingVertical": 14,
+    "paddingHorizontal": 20,
+    "alignItems": "center"
+   },
+   "buttonLabel": {
+    "fontSize": 16,
+    "fontWeight": "600",
+    "textAlign": "center"
+   },
+   "warning": {
+    "borderRadius": 12,
+    "borderWidth": 1,
+    "padding": 14
+   },
+   "warningText": {
+    "fontSize": 14,
+    "lineHeight": 20
+   },
+   "readinessCard": {
+    "borderWidth": 1,
+    "borderRadius": 10,
+    "padding": 12,
+    "gap": 6
+   },
+   "readinessTitle": {
+    "fontSize": 15,
+    "fontWeight": "700"
+   },
+   "readinessBody": {
+    "fontSize": 14,
+    "lineHeight": 20
+   },
+   "readinessHint": {
+    "fontSize": 13,
+    "lineHeight": 19
+   },
+   "grid": {
+    "flexDirection": "row",
+    "flexWrap": "wrap",
+    "gap": 8
+   },
+   "wordChip": {
+    "flexDirection": "row",
+    "alignItems": "center",
+    "borderRadius": 10,
+    "borderWidth": 1,
+    "paddingVertical": 10,
+    "paddingHorizontal": 12,
+    "width": "48%",
+    "gap": 8
+   },
+   "wordIndex": {
+    "fontSize": 12,
+    "width": 18,
+    "textAlign": "right"
+   },
+   "word": {
+    "fontSize": 15,
+    "fontWeight": "500"
+   }
+  },
+  "src/screens/StakingViews.tsx#stakingStyles": {
+   "content": {
+    "padding": 16,
+    "gap": 14,
+    "paddingBottom": 48
+   },
+   "center": {
+    "alignItems": "center",
+    "justifyContent": "center",
+    "gap": 10,
+    "padding": 12
+   },
+   "label": {
+    "fontSize": 13,
+    "fontWeight": "600",
+    "marginTop": 4
+   },
+   "input": {
+    "borderRadius": 10,
+    "borderWidth": 1,
+    "paddingVertical": 12,
+    "paddingHorizontal": 14,
+    "fontSize": 15
+   },
+   "choiceRow": {
+    "flexDirection": "row",
+    "flexWrap": "wrap",
+    "gap": 10
+   },
+   "choiceButton": {
+    "paddingHorizontal": 16
+   },
+   "fieldError": {
+    "fontSize": 13,
+    "lineHeight": 18
+   },
+   "notice": {
+    "fontSize": 13,
+    "lineHeight": 19,
+    "fontWeight": "600"
+   },
+   "hint": {
+    "fontSize": 13,
+    "lineHeight": 19
+   },
+   "stepTitle": {
+    "fontSize": 17,
+    "fontWeight": "700"
+   },
+   "simulationOk": {
+    "fontSize": 14,
+    "fontWeight": "600"
+   },
+   "successTitle": {
+    "fontSize": 26,
+    "fontWeight": "700",
+    "textAlign": "center",
+    "marginTop": 8
+   },
+   "box": {
+    "borderRadius": 12,
+    "borderWidth": 1,
+    "padding": 14
+   },
+   "monoText": {
+    "fontFamily": {
+     "expr": "Platform.select({ ios: 'Menlo', default: 'monospace' })"
+    },
+    "fontSize": 13,
+    "lineHeight": 19
+   },
+   "toggleRow": {
+    "flexDirection": "row",
+    "alignItems": "center",
+    "gap": 10
+   },
+   "toggleLabel": {
+    "fontSize": 14,
+    "flex": 1
+   }
+  },
+  "src/screens/StakingViews.tsx#styles": {
+   "badge": {
+    "borderRadius": 12,
+    "borderWidth": 1.5,
+    "padding": 12,
+    "alignItems": "center"
+   },
+   "badgeText": {
+    "fontSize": 15,
+    "fontWeight": "700"
+   },
+   "row": {
+    "borderBottomWidth": {
+     "expr": "StyleSheet.hairlineWidth"
+    },
+    "paddingBottom": 10,
+    "gap": 4
+   },
+   "rowLabel": {
+    "fontSize": 12,
+    "textTransform": "uppercase",
+    "letterSpacing": 0.5
+   },
+   "rowValue": {
+    "fontSize": 16,
+    "fontWeight": "600",
+    "fontVariant": [
+     "tabular-nums"
+    ]
+   },
+   "rowSub": {
+    "fontSize": 13,
+    "fontVariant": [
+     "tabular-nums"
+    ]
+   },
+   "card": {
+    "borderRadius": 12,
+    "borderWidth": 1,
+    "padding": 14,
+    "gap": 8
+   },
+   "cardTitle": {
+    "fontSize": 15,
+    "fontWeight": "700"
+   },
+   "quote": {
+    "fontSize": 14,
+    "lineHeight": 20,
+    "fontStyle": "italic",
+    "borderLeftWidth": 3,
+    "paddingLeft": 10
+   },
+   "hint": {
+    "fontSize": 13,
+    "lineHeight": 19
+   },
+   "summary": {
+    "fontSize": 16,
+    "fontWeight": "600",
+    "fontVariant": [
+     "tabular-nums"
+    ]
+   }
+  }
+ }
+}

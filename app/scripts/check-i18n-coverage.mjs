@@ -34,7 +34,7 @@
 //     inside a template literal;
 //   - the message of an error thrown with `new Error('…')` and later shown through `e.message`;
 //   - text that reaches a screen through a prop of an unusual name, or through navigation params;
-//   - files outside app/src/screens and app/src/components (src/components.tsx; of App.tsx only the route titles,
+//   - files outside app/src/screens and app/src/components (src/components.tsx, src/ui; of App.tsx only the route titles,
 //     and whether each route has one, are read), and header titles a screen builds in a variable or a function
 //     (SendScreen's, Solana token send's);
 //   - a text the allow-list names: an entry "pinned by check-X" stays English until that pin is revisited (the four

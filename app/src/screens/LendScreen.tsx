@@ -66,7 +66,8 @@ import {
   type LendingPlan,
 } from '../wallet/lending';
 import { LendIntro, LendPositionCard, LendReserveCard } from './LendViews';
-import { NetworkBadge, Row, stakingStyles as styles } from './StakingViews';
+import { NetworkBadge, Row } from './StakingViews';
+import { confirmStyles as styles } from '../ui/confirm-styles';
 
 /**
  * The route is registered in navigation.ts (`Lend: undefined`) and App.tsx;

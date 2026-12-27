@@ -124,7 +124,8 @@ import {
   type BridgeReaders,
   type BridgeTransferRecord,
 } from '../wallet/bridge';
-import { NetworkBadge, Row, exact18, stakingStyles as styles } from './StakingViews';
+import { NetworkBadge, Row, exact18 } from './StakingViews';
+import { confirmStyles as styles } from '../ui/confirm-styles';
 import { BridgeWarning, ProviderRadioRow, TransferStatusCard, TrustStatementCard, type ProviderRowQuote } from './BridgeViews';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Bridge'>;

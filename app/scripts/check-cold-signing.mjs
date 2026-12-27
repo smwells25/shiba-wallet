@@ -667,10 +667,10 @@ console.log('check-cold-signing: zero secure-store reads, no signing anywhere in
   check('…mutant caught: the old chips, all secondary with no mark',
     chipProblems(screen.replace("variant={tokenId === null ? 'primary' : 'secondary'}", 'variant="secondary"')).length === 1 &&
       chipProblems(screen.replace('title={assetChipTitle(t.symbol, tokenId === id)}', 'title={t.symbol}')).length === 1);
-  const components = source('src/components.tsx');
-  check('…and Button reports selected to screen readers and leaves the "✓" out of the spoken label (components.tsx)',
-    components.includes('accessibilityState={{ disabled, ...(selected !== undefined ? { selected } : {}) }}') &&
-      components.includes("accessibilityLabel ?? (selected !== undefined ? title.replace(/^✓\\s*/, '') : undefined);"));
+  const button = source('src/ui/Button.tsx');
+  check('…and Button reports selected to screen readers and leaves the "✓" out of the spoken label (ui/Button.tsx)',
+    button.includes('accessibilityState={{ disabled, ...(selected !== undefined ? { selected } : {}) }}') &&
+      button.includes("accessibilityLabel ?? (selected !== undefined ? title.replace(/^✓\\s*/, '') : undefined);"));
 }
 
 // ===========================================================================

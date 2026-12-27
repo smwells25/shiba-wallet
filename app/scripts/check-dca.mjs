@@ -988,7 +988,7 @@ console.log('check-dca: pass p20c findings 8 and 17 (the refusal announced once;
     ss.includes("accessibilityHint={t('sessions.dca.hint', { symbol })}") &&
       EN_TABLE['sessions.dca.hint'] === 'Swap a fixed amount of {symbol} for USDC once per period, each swap after you confirm it.' &&
       !ss.includes('Swap a fixed amount of test ETH'));
-  const comp = src('../src/components.tsx');
+  const comp = src('../src/ui/WarningBox.tsx');
   // Pass p20d finding 2: the focus is no longer sent at commit time (it
   // moved for an instant refusal but not for one arriving after the async
   // review); it is sent after the box is laid out, then a settle delay.

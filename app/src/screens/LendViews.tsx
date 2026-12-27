@@ -5,7 +5,8 @@ import type { Theme } from '../theme';
 import { t } from '../i18n/index';
 import { withShortAddresses } from '../a11y';
 import { formatLending, reserveStateLines } from '../wallet/lending';
-import { Row, stakingStyles as styles } from './StakingViews';
+import { Row } from './StakingViews';
+import { confirmStyles as styles } from '../ui/confirm-styles';
 
 /**
  * Presentational pieces of the Lend screen (phase 26 item 2): what Aave and
