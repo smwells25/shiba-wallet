@@ -24,6 +24,7 @@ import {
 } from '../wallet/contacts';
 import { tx } from '../i18n/index';
 import { T } from '../i18n/T';
+import { typeScale } from '../theme-tokens';
 
 /**
  * Shared contact UI for the send flow (phase 6 item 4). The anti-poisoning
@@ -237,17 +238,17 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   contactLabel: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   contactName: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: typeScale.headline.fontSize,
+    fontWeight: typeScale.headline.fontWeight,
   },
   address: {
     fontFamily: mono,
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
   modal: {
@@ -257,14 +258,14 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   modalTitle: {
-    fontSize: 20,
-    fontWeight: '700',
+    fontSize: typeScale.title2.fontSize,
+    fontWeight: typeScale.title2.fontWeight,
   },
   list: {
     gap: 10,
   },
   hint: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
   link: {
@@ -272,7 +273,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   linkText: {
-    fontSize: 14,
+    fontSize: typeScale.callout.fontSize,
     fontWeight: '600',
   },
   input: {
@@ -280,7 +281,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingVertical: 10,
     paddingHorizontal: 12,
-    fontSize: 14,
+    fontSize: typeScale.body.fontSize,
   },
   buttonRow: {
     flexDirection: 'row',

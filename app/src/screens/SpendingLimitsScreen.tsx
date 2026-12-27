@@ -51,6 +51,7 @@ import {
   type SpendingScope,
   type WindowUnit,
 } from '../wallet/spending-policy';
+import { typeScale } from '../theme-tokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SpendingLimits'>;
 
@@ -795,10 +796,10 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   networkLine: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
   },
   sectionTitle: {
-    fontSize: 17,
+    fontSize: typeScale.title3.fontSize,
     fontWeight: '600',
     marginTop: 8,
   },
@@ -812,23 +813,23 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   cardTitle: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: typeScale.bodyStrong.fontSize,
+    fontWeight: typeScale.bodyStrong.fontWeight,
   },
   body: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     lineHeight: 21,
   },
   hint: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 18,
   },
   mono: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
     fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }),
   },
   label: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     fontWeight: '600',
     marginTop: 4,
   },
@@ -837,7 +838,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingVertical: 12,
     paddingHorizontal: 14,
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
   },
   choiceRow: {
     flexDirection: 'row',
@@ -854,11 +855,11 @@ const styles = StyleSheet.create({
   },
   switchLabel: {
     flex: 1,
-    fontSize: 14,
+    fontSize: typeScale.callout.fontSize,
     lineHeight: 19,
   },
   error: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 18,
   },
 });

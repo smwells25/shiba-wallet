@@ -125,6 +125,7 @@ import { passkeyGateNow } from '../wallet/passkey-native';
 import { localize, t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { typeScale } from '../theme-tokens';
 
 const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
 
@@ -1659,7 +1660,7 @@ function SiweSummaryCard({
             selectable
             importantForAccessibility="no"
             accessibilityElementsHidden
-            style={[styles.fieldValue, { color: theme.text }, row.mono ? { fontFamily: mono, fontSize: 13 } : null]}
+            style={[styles.fieldValue, { color: theme.text }, row.mono ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null]}
           >
             {row.value}
           </Text>
@@ -2387,7 +2388,7 @@ function TypedDataSummaryCard({
             style={[
               styles.fieldValue,
               { color: row.emphasis ? theme.danger : theme.text },
-              row.mono ? { fontFamily: mono, fontSize: 13 } : null,
+              row.mono ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null,
             ]}
           >
             {row.value}
@@ -2441,7 +2442,7 @@ function Field({
         style={[
           styles.fieldValue,
           { color: theme.text },
-          monoValue ? { fontFamily: mono, fontSize: 13 } : null,
+          monoValue ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null,
         ]}
       >
         {value}
@@ -2487,16 +2488,16 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   hint: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
   modalTitle: {
-    fontSize: 20,
-    fontWeight: '700',
+    fontSize: typeScale.title2.fontSize,
+    fontWeight: typeScale.title2.fontWeight,
   },
   summaryTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: typeScale.headline.fontSize,
+    fontWeight: typeScale.headline.fontWeight,
   },
   fieldRow: {
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -2504,12 +2505,12 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   fieldLabel: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   fieldValue: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     fontWeight: '600',
   },
   box: {
@@ -2519,7 +2520,7 @@ const styles = StyleSheet.create({
   },
   monoText: {
     fontFamily: mono,
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
   mainnetBadge: {
@@ -2529,11 +2530,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   mainnetBadgeText: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     fontWeight: '700',
   },
   simulationOk: {
-    fontSize: 14,
+    fontSize: typeScale.callout.fontSize,
     fontWeight: '600',
   },
   overrideRow: {
@@ -2542,7 +2543,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   overrideLabel: {
-    fontSize: 14,
+    fontSize: typeScale.callout.fontSize,
     flex: 1,
   },
 });

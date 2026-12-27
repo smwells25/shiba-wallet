@@ -16,6 +16,7 @@ import { recoveryPhraseWords } from '../wallet/phrase-input';
 import { t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { typeScale } from '../theme-tokens';
 
 const VALID_WORD_COUNTS = [12, 15, 18, 21, 24];
 
@@ -122,22 +123,22 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   heading: {
-    fontSize: 24,
-    fontWeight: '700',
+    fontSize: typeScale.title1.fontSize,
+    fontWeight: typeScale.title1.fontWeight,
   },
   input: {
     borderRadius: 12,
     borderWidth: 1,
     minHeight: 120,
     padding: 14,
-    fontSize: 16,
+    fontSize: typeScale.body.fontSize,
     textAlignVertical: 'top',
   },
   count: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
   },
   error: {
-    fontSize: 14,
+    fontSize: typeScale.callout.fontSize,
     lineHeight: 20,
   },
 });

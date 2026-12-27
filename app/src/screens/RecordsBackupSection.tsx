@@ -35,6 +35,7 @@ import {
 } from '../wallet/records-backup';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { typeScale } from '../theme-tokens';
 
 /** "The file was not restored: <sentence>" — every refusal is a plain sentence. */
 export const RECORDS_BACKUP_IMPORT_REFUSED_PREFIX = 'The file was not restored:';
@@ -199,11 +200,11 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: typeScale.title3.fontSize,
+    fontWeight: typeScale.title3.fontWeight,
   },
   hint: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
 });

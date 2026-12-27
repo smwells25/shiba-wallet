@@ -15,6 +15,7 @@ import { isBrowserTopic } from '../wallet/browser-bridge';
 import { localize, t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { typeScale } from '../theme-tokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Connections'>;
 
@@ -319,11 +320,11 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: typeScale.title3.fontSize,
+    fontWeight: typeScale.title3.fontWeight,
   },
   hint: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
   input: {
@@ -331,7 +332,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingVertical: 12,
     paddingHorizontal: 14,
-    fontSize: 14,
+    fontSize: typeScale.body.fontSize,
   },
   card: {
     borderRadius: 12,
@@ -340,10 +341,10 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   cardTitle: {
-    fontSize: 15,
+    fontSize: typeScale.headline.fontSize,
     fontWeight: '600',
   },
   cardLine: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
   },
 });

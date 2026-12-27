@@ -24,6 +24,7 @@ import {
 import { tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { typeScale } from '../theme-tokens';
 
 /**
  * Full-screen QR scanning modal. Purely a convenience layer: every caller
@@ -157,7 +158,7 @@ const styles = StyleSheet.create({
     gap: 20,
   },
   rationale: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     lineHeight: 22,
     textAlign: 'center',
   },
@@ -181,7 +182,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   message: {
-    fontSize: 14,
+    fontSize: typeScale.callout.fontSize,
     lineHeight: 21,
     textAlign: 'center',
   },

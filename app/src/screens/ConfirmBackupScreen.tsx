@@ -9,6 +9,7 @@ import { useWallet } from '../wallet/WalletContext';
 import { t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { typeScale } from '../theme-tokens';
 
 interface Question {
   /** Zero-based position of the word being asked about. */
@@ -140,19 +141,19 @@ const styles = StyleSheet.create({
     gap: 20,
   },
   heading: {
-    fontSize: 24,
-    fontWeight: '700',
+    fontSize: typeScale.title1.fontSize,
+    fontWeight: typeScale.title1.fontWeight,
   },
   subtitle: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     lineHeight: 21,
   },
   question: {
     gap: 10,
   },
   questionLabel: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: typeScale.bodyStrong.fontSize,
+    fontWeight: typeScale.bodyStrong.fontWeight,
   },
   choices: {
     flexDirection: 'row',

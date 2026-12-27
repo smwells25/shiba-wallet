@@ -20,6 +20,7 @@ import {
   type PinCostRow,
 } from '../wallet/pin-cost';
 import { currentPinHashPath, pinHashPathLine, resolvePinHashPath, type PinHashPath } from '../wallet/pin-native-scrypt';
+import { typeScale } from '../theme-tokens';
 
 /**
  * Settings → Developer → "Measure the PIN hashing cost" (rendered by
@@ -136,7 +137,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   hint: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
   running: {

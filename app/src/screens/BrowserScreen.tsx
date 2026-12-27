@@ -35,6 +35,7 @@ import { browserBarConnection, browserTopicFor } from '../wallet/browser-bridge'
 import { localize, t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { typeScale } from '../theme-tokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Apps'>;
 
@@ -603,13 +604,13 @@ const styles = StyleSheet.create({
   hiddenWhileLocked: { flex: 1, display: 'none' },
   panel: { borderBottomWidth: 1, paddingHorizontal: 12, paddingVertical: 8, gap: 8 },
   content: { padding: 24, gap: 16 },
-  title: { fontSize: 18, fontWeight: '700' },
-  hint: { fontSize: 13, lineHeight: 19 },
+  title: { fontSize: typeScale.title3.fontSize, fontWeight: typeScale.title3.fontWeight },
+  hint: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },
   card: { borderRadius: 12, borderWidth: 1, padding: 14, gap: 8 },
-  cardTitle: { fontSize: 15, fontWeight: '600' },
-  cardLine: { fontSize: 13, lineHeight: 18 },
+  cardTitle: { fontSize: typeScale.headline.fontSize, fontWeight: '600' },
+  cardLine: { fontSize: typeScale.footnote.fontSize, lineHeight: 18 },
   bar: { borderBottomWidth: 1, paddingHorizontal: 12, paddingVertical: 8, gap: 6 },
-  barOrigin: { fontSize: 14, fontWeight: '600' },
-  barLine: { fontSize: 12, lineHeight: 16 },
+  barOrigin: { fontSize: typeScale.callout.fontSize, fontWeight: '600' },
+  barLine: { fontSize: typeScale.caption.fontSize, lineHeight: 16 },
   barButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });

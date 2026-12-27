@@ -48,6 +48,7 @@ import {
 import { t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { typeScale } from '../theme-tokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PriceAlerts'>;
 
@@ -374,17 +375,17 @@ function WatchRow({
 const styles = StyleSheet.create({
   content: { padding: 24, gap: 24 },
   section: { gap: 12 },
-  sectionTitle: { fontSize: 18, fontWeight: '700' },
-  body: { fontSize: 15, lineHeight: 22 },
-  hint: { fontSize: 13, lineHeight: 19 },
+  sectionTitle: { fontSize: typeScale.title3.fontSize, fontWeight: typeScale.title3.fontWeight },
+  body: { fontSize: typeScale.body.fontSize, lineHeight: 22 },
+  hint: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },
   card: { borderRadius: 12, borderWidth: 1, padding: 14, gap: 10 },
-  symbol: { fontSize: 16, fontWeight: '700' },
-  price: { fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  symbol: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },
+  price: { fontSize: typeScale.title2.fontSize, fontWeight: typeScale.title2.fontWeight, fontVariant: ['tabular-nums'] },
   alertRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   alertText: { flex: 1, gap: 2 },
-  alertRule: { fontSize: 15, fontWeight: '600' },
+  alertRule: { fontSize: typeScale.body.fontSize, fontWeight: '600' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   chip: { flexGrow: 1, flexBasis: '40%', minWidth: 120, paddingVertical: 10 },
   smallButton: { paddingVertical: 8, paddingHorizontal: 12 },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 },
+  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: typeScale.body.fontSize },
 });

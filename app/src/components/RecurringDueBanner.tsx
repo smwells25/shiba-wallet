@@ -20,6 +20,7 @@ import {
 import { DCA_SOURCE, markNodeErrors, type SessionRecord } from '../wallet/sessions';
 import { appInbox } from '../wallet/inbox';
 import { recurringBannerInboxEvent } from '../wallet/notifications';
+import { typeScale } from '../theme-tokens';
 
 /**
  * Runs a node operation on the active EVM endpoint under the shared failover
@@ -209,7 +210,7 @@ export function RecurringDueBanner() {
 
 const styles = StyleSheet.create({
   banner: { borderTopWidth: 2, paddingHorizontal: 16, paddingVertical: 10, gap: 8 },
-  text: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
+  text: { fontSize: typeScale.callout.fontSize, lineHeight: 20, fontWeight: '600' },
   buttons: { flexDirection: 'row', gap: 8 },
   button: { flex: 1 },
 });

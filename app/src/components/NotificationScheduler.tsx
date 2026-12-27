@@ -26,6 +26,7 @@ import {
   type NotificationsStatus,
 } from '../wallet/notifications';
 import { readStatusNow, useOnAppActive } from './RecurringDueBanner';
+import { typeScale } from '../theme-tokens';
 
 /** How often the found-takeover list is re-read while the Inheritance screen is in front (marks results seen). */
 const LOOKING_POLL_MS = 3_000;
@@ -330,8 +331,8 @@ export function NotificationSettingsSection() {
 // Matches SettingsScreen's section, toggle and hint styles.
 const styles = StyleSheet.create({
   block: { gap: 12, marginTop: 8 },
-  subTitle: { fontSize: 16, fontWeight: '700' },
+  subTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },
   toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  toggleLabel: { fontSize: 15, fontWeight: '600', flexShrink: 1, marginRight: 12 },
-  hint: { fontSize: 13, lineHeight: 19 },
+  toggleLabel: { fontSize: typeScale.body.fontSize, fontWeight: '600', flexShrink: 1, marginRight: 12 },
+  hint: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },
 });

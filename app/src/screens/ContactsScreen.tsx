@@ -32,6 +32,7 @@ import {
   validateContactAddress,
   type Contact,
 } from '../wallet/contacts';
+import { typeScale } from '../theme-tokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Contacts'>;
 
@@ -436,15 +437,15 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: typeScale.title3.fontSize,
+    fontWeight: typeScale.title3.fontWeight,
   },
   hint: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
   error: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
   card: {
@@ -454,12 +455,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   contactName: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: typeScale.headline.fontSize,
+    fontWeight: typeScale.headline.fontWeight,
   },
   address: {
     fontFamily: mono,
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
   buttonRow: {
@@ -492,7 +493,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingVertical: 10,
     paddingHorizontal: 12,
-    fontSize: 14,
+    fontSize: typeScale.body.fontSize,
   },
 });
 

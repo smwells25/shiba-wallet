@@ -10,6 +10,7 @@ import { REVEAL_IMPORTED_COPY_NOTE } from '../wallet/imported-keys';
 import { tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { typeScale } from '../theme-tokens';
 
 /** Screen-capture guard key, distinct from the phrase reveal's ('seed-reveal'). */
 const CAPTURE_KEY = 'imported-key-reveal';
@@ -103,11 +104,11 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   title: {
-    fontSize: 20,
-    fontWeight: '700',
+    fontSize: typeScale.title2.fontSize,
+    fontWeight: typeScale.title2.fontWeight,
   },
   address: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     fontVariant: ['tabular-nums'],
   },
   keyBox: {
@@ -116,12 +117,12 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   key: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     fontVariant: ['tabular-nums'],
     lineHeight: 22,
   },
   note: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
 });

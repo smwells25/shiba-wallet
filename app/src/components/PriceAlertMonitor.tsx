@@ -21,6 +21,7 @@ import {
 } from '../wallet/price-alerts';
 import { useOnAppActive } from './RecurringDueBanner';
 import { useI18n } from '../i18n/useI18n';
+import { typeScale } from '../theme-tokens';
 
 /**
  * Price alerts (phase 20 item 1, feature 98; ../wallet/price-alerts.ts).
@@ -163,7 +164,7 @@ export function PriceAlertMonitor() {
 
 const styles = StyleSheet.create({
   banner: { borderTopWidth: 2, paddingHorizontal: 16, paddingVertical: 10, gap: 8 },
-  text: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
+  text: { fontSize: typeScale.callout.fontSize, lineHeight: 20, fontWeight: '600' },
   buttons: { flexDirection: 'row', gap: 8 },
   button: { flex: 1 },
 });

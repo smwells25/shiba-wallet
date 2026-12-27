@@ -41,6 +41,7 @@ import {
 import { localize, t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { typeScale } from '../theme-tokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProveOwnership'>;
 
@@ -352,7 +353,7 @@ function Row({
   return (
     <View style={[styles.row, { borderColor: theme.border }]}>
       <Text accessibilityLabel={shownLabel} style={[styles.label, { color: theme.textMuted }]}>{shownLabel}</Text>
-      <Text selectable style={[styles.value, { color: theme.text }, monoValue ? { fontFamily: mono, fontSize: 13 } : null]}>
+      <Text selectable style={[styles.value, { color: theme.text }, monoValue ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null]}>
         {value}
       </Text>
     </View>
@@ -369,20 +370,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: {
-    fontSize: 20,
-    fontWeight: '700',
+    fontSize: typeScale.title2.fontSize,
+    fontWeight: typeScale.title2.fontWeight,
   },
   note: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
   label: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   value: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     fontWeight: '600',
   },
   row: {
@@ -402,7 +403,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingVertical: 10,
     paddingHorizontal: 12,
-    fontSize: 14,
+    fontSize: typeScale.body.fontSize,
   },
   multiline: {
     minHeight: 110,

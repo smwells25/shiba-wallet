@@ -14,6 +14,7 @@ import {
 import { t } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { typeScale } from '../theme-tokens';
 
 /**
  * The route gate for accounts no key of this wallet can sign for alone:
@@ -101,11 +102,11 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   refusal: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     lineHeight: 21,
   },
   hint: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
 });

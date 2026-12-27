@@ -5,6 +5,7 @@ import { useI18n } from '../i18n/useI18n';
 import { solanaDevnetBannerText } from '../i18n/banner';
 import { usePrefs } from '../wallet/PrefsContext';
 import { solanaDevnetBannerShown } from '../wallet/spl-tokens';
+import { typeScale } from '../theme-tokens';
 
 /**
  * The Solana devnet banner (pass p24-solana finding 2): the app-wide TESTNET
@@ -36,7 +37,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   text: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     fontWeight: '600',
     textAlign: 'center',
   },

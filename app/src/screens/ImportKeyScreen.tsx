@@ -29,6 +29,7 @@ import {
 import { t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { typeScale } from '../theme-tokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ImportKey'>;
 
@@ -274,15 +275,15 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   heading: {
-    fontSize: 24,
-    fontWeight: '700',
+    fontSize: typeScale.title1.fontSize,
+    fontWeight: typeScale.title1.fontWeight,
   },
   hint: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
   label: {
-    fontSize: 14,
+    fontSize: typeScale.callout.fontSize,
     fontWeight: '600',
   },
   input: {
@@ -290,7 +291,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingVertical: 10,
     paddingHorizontal: 12,
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
   },
   row: {
     flexDirection: 'row',
@@ -306,11 +307,11 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   address: {
-    fontSize: 14,
+    fontSize: typeScale.callout.fontSize,
     fontVariant: ['tabular-nums'],
   },
   error: {
-    fontSize: 14,
+    fontSize: typeScale.callout.fontSize,
     lineHeight: 20,
   },
 });

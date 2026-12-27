@@ -4,6 +4,7 @@ import { useTheme } from '../theme';
 import { useI18n } from '../i18n/useI18n';
 import { usePrefs } from '../wallet/PrefsContext';
 import { bitcoinSignetBannerShown, bitcoinSignetText } from '../wallet/bitcoin-signet';
+import { typeScale } from '../theme-tokens';
 
 /**
  * The Bitcoin signet banner (phase 28 item 2), in the pattern of
@@ -34,7 +35,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   text: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     fontWeight: '600',
     textAlign: 'center',
   },

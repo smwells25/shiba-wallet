@@ -36,6 +36,7 @@ import {
   type InboxEntry,
   type InboxState,
 } from '../wallet/inbox';
+import { typeScale } from '../theme-tokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Inbox'>;
 
@@ -200,11 +201,11 @@ export function InboxScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   content: { padding: 24, gap: 24 },
   section: { gap: 12 },
-  sectionTitle: { fontSize: 18, fontWeight: '700' },
-  body: { fontSize: 15, lineHeight: 22 },
-  hint: { fontSize: 13, lineHeight: 19 },
+  sectionTitle: { fontSize: typeScale.title3.fontSize, fontWeight: typeScale.title3.fontWeight },
+  body: { fontSize: typeScale.body.fontSize, lineHeight: 22 },
+  hint: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },
   card: { borderRadius: 12, borderWidth: 1, padding: 14, gap: 6 },
-  meta: { fontSize: 13 },
-  entryTitle: { fontSize: 16, fontWeight: '600' },
-  entryText: { fontSize: 14, lineHeight: 20 },
+  meta: { fontSize: typeScale.footnote.fontSize },
+  entryTitle: { fontSize: typeScale.bodyStrong.fontSize, fontWeight: typeScale.bodyStrong.fontWeight },
+  entryText: { fontSize: typeScale.callout.fontSize, lineHeight: 20 },
 });

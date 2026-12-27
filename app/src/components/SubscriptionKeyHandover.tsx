@@ -22,6 +22,7 @@ import {
   type SecretFileShareDeps,
 } from '../wallet/subscriptions';
 import { useI18n } from '../i18n/useI18n';
+import { typeScale } from '../theme-tokens';
 
 function deleteQuietly(item: { delete: () => void }): void {
   try {
@@ -131,5 +132,5 @@ export function SubscriptionKeyHandoverActions({ text, fileName }: { text: strin
 
 const styles = StyleSheet.create({
   stack: { gap: 8 },
-  hint: { fontSize: 13, lineHeight: 19 },
+  hint: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },
 });

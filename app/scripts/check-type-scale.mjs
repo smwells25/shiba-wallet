@@ -112,6 +112,16 @@ const SNAPPED = [
   'src/screens/TokensScreen.tsx styles.input 14 -> 15 (body)',
   'src/screens/SolanaTokensScreen.tsx styles.input 14 -> 15 (body)',
   'src/screens/SolanaTokenSendScreen.tsx styles.input 14 -> 15 (body)',
+  'src/components/AccountsSection.tsx styles.input 14 -> 15 (body)',
+  'src/components/Contacts.tsx styles.input 14 -> 15 (body)',
+  'src/screens/BrowserScreen.tsx styles.cardTitle 15 -> 16 (headline)',
+  'src/screens/ConnectionsScreen.tsx styles.input 14 -> 15 (body)',
+  'src/screens/ConnectionsScreen.tsx styles.cardTitle 15 -> 16 (headline)',
+  'src/screens/ContactsScreen.tsx styles.input 14 -> 15 (body)',
+  'src/screens/ImportScreen.tsx styles.input 16 -> 15 (body)',
+  'src/screens/PriceAlertsScreen.tsx styles.input 16 -> 15 (body)',
+  'src/screens/ProveOwnershipScreen.tsx styles.input 14 -> 15 (body)',
+  'src/screens/SpendingLimitsScreen.tsx styles.sectionTitle 17 -> 18 (title3)',
 ];
 
 const FILES = LIST.batches.flatMap((b) => b.files);
@@ -688,6 +698,46 @@ treeMutant('the Solana send form\'s recipient TextInput given the hint style', '
   'style={[styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }]}', 'style={[styles.hint, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }]}',
   (q) => inputProblems(q, LIST, scale), /SolanaTokenSendScreen\.tsx styles\.hint is given to <TextInput style> at src\/screens\/SolanaTokenSendScreen\.tsx:\d+ and is drawn at 13 \(footnote\), not at the body step/);
 
+// The remaining screens and shared components.
+const WC_SHEET = 'src/components/WcApprovalSheet.tsx';
+const LIMITS = 'src/screens/SpendingLimitsScreen.tsx';
+const BROWSER = 'src/screens/BrowserScreen.tsx';
+const IMPORT = 'src/screens/ImportScreen.tsx';
+treeMutant('a number written again in the connected app approval sheet (its hint 13)', WC_SHEET,
+  '  hint: {\n    fontSize: typeScale.footnote.fontSize,', '  hint: {\n    fontSize: 13,', (q) => literalProblems(q, scale), /WcApprovalSheet\.tsx:\d+ \(styles\.hint\): fontSize written as 13$/);
+treeMutant('a number written again in a field\'s inline monospace style of the approval sheet, seen by the shared scan (13)', WC_SHEET,
+  'monoValue ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null', 'monoValue ? { fontFamily: mono, fontSize: 13 } : null', scanProblems, /WcApprovalSheet\.tsx:\d+ .*fontSize 13$/);
+treeMutant('a size added inline on an element (the approval sheet\'s title given fontSize 22)', WC_SHEET,
+  '<Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>{title}</Text>',
+  '<Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text, fontSize: 22 }]}>{title}</Text>',
+  (q) => literalProblems(q, scale), /WcApprovalSheet\.tsx:\d+ \(.*: inline style \d+\): fontSize written as 22\b/);
+treeMutant('…the same, seen by the shared scan', WC_SHEET,
+  '<Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>{title}</Text>',
+  '<Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text, fontSize: 22 }]}>{title}</Text>',
+  scanProblems, /WcApprovalSheet\.tsx:\d+ .*fontSize 22$/);
+treeMutant('a moved size written back as its number (Spending limits\' section title 17)', LIMITS,
+  '  sectionTitle: {\n    fontSize: typeScale.title3.fontSize,', '  sectionTitle: {\n    fontSize: 17,', (q) => literalProblems(q, scale), /SpendingLimitsScreen\.tsx:\d+ \(styles\.sectionTitle\): fontSize written as 17$/);
+treeMutant('a place at another step (Spending limits\' section title at headline)', LIMITS,
+  '  sectionTitle: {\n    fontSize: typeScale.title3.fontSize,', '  sectionTitle: {\n    fontSize: typeScale.headline.fontSize,',
+  (q) => placeProblems(q, LIST), /SpendingLimitsScreen\.tsx:\d+ styles\.sectionTitle names headline; the list says title3/);
+treeMutant('a weight taken from another step than the size (Spending limits\' card title: size bodyStrong, weight headline)', LIMITS,
+  '    fontSize: typeScale.bodyStrong.fontSize,\n    fontWeight: typeScale.bodyStrong.fontWeight,', '    fontSize: typeScale.bodyStrong.fontSize,\n    fontWeight: typeScale.headline.fontWeight,',
+  (q) => placeProblems(q, LIST), /SpendingLimitsScreen\.tsx:\d+ styles\.cardTitle takes its weight from headline, its size from bodyStrong/);
+treeMutant('a kept weight taken from the step where it is written (Browser\'s card title 600 made headline\'s 700)', BROWSER,
+  "  cardTitle: { fontSize: typeScale.headline.fontSize, fontWeight: '600' },", '  cardTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },',
+  (q) => placeProblems(q, LIST), /BrowserScreen\.tsx:\d+ styles\.cardTitle: weight is token; the list says kept/);
+treeMutant('…the same, seen as drawn at another weight', BROWSER,
+  "  cardTitle: { fontSize: typeScale.headline.fontSize, fontWeight: '600' },", '  cardTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },',
+  (q) => drawnProblems(q, scale, LIST), /BrowserScreen\.tsx styles\.cardTitle is drawn at weight 700; the list says 600/);
+treeMutant('a text field at another step (the recovery phrase box at bodyStrong, its size before)', IMPORT,
+  '    padding: 14,\n    fontSize: typeScale.body.fontSize,', '    padding: 14,\n    fontSize: typeScale.bodyStrong.fontSize,',
+  (q) => placeProblems(q, LIST), /ImportScreen\.tsx:\d+ styles\.input names bodyStrong; the list says body/);
+treeMutant('a text field given a smaller style (Price alerts\' price field given the hint style)', 'src/screens/PriceAlertsScreen.tsx',
+  'style={[styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.background }]}', 'style={[styles.hint, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.background }]}',
+  (q) => inputProblems(q, LIST, scale), /PriceAlertsScreen\.tsx styles\.hint is given to <TextInput style> at src\/screens\/PriceAlertsScreen\.tsx:\d+ and is drawn at 13 \(footnote\), not at the body step/);
+treeMutant('a number written again for a text field, seen by the shared scan (Contacts\' name field 14)', 'src/screens/ContactsScreen.tsx',
+  '    paddingHorizontal: 12,\n    fontSize: typeScale.body.fontSize,', '    paddingHorizontal: 12,\n    fontSize: 14,', scanProblems, /ContactsScreen\.tsx:\d+ \(input\): fontSize 14$/);
+
 // The scale itself changed: a copy of the tokens module.
 {
   const loader = mutantLoader({ root: APP_ROOT, tag: 'type-scale' });
@@ -713,6 +763,9 @@ treeMutant('the Solana send form\'s recipient TextInput given the hint style', '
   await scaleMutant('the title3 step made smaller (18 to 17), which moves the Sessions title', /SessionsScreen\.tsx styles\.title is drawn at 17 \(typeScale\.title3\); the list says 18/, '  title3: { fontSize: 18, fontWeight: fontWeight.bold },', '  title3: { fontSize: 17, fontWeight: fontWeight.bold },');
   await scaleMutant('the tag step made smaller (11 to 10), which moves Activity\'s status chips', /ActivityScreen\.tsx styles\.chipText is drawn at 10 \(typeScale\.tag\); the list says 11/, '  tag: { fontSize: 11, fontWeight: fontWeight.bold },', '  tag: { fontSize: 10, fontWeight: fontWeight.bold },');
   await scaleMutant('the display step made smaller (32 to 30), which moves Activity\'s unavailable mark', /ActivityScreen\.tsx styles\.unavailableMark is drawn at 30 \(typeScale\.display\); the list says 32/, '  display: { fontSize: 32, fontWeight: fontWeight.bold },', '  display: { fontSize: 30, fontWeight: fontWeight.bold },');
+  await scaleMutant('the title2 step made larger (20 to 22), which moves the connected app approval sheet\'s title', /WcApprovalSheet\.tsx styles\.modalTitle is drawn at 22 \(typeScale\.title2\); the list says 20/, '  title2: { fontSize: 20, fontWeight: fontWeight.bold },', '  title2: { fontSize: 22, fontWeight: fontWeight.bold },');
+  await scaleMutant('the body step made larger (15 to 16), which moves the recovery phrase box', /ImportScreen\.tsx styles\.input is drawn at 16 \(typeScale\.body\); the list says 15/, '  body: { fontSize: 15 },', '  body: { fontSize: 16 },');
+  await scaleMutant('the title3 step made smaller (18 to 17), which moves Spending limits\' section titles', /SpendingLimitsScreen\.tsx styles\.sectionTitle is drawn at 17 \(typeScale\.title3\); the list says 18/, '  title3: { fontSize: 18, fontWeight: fontWeight.bold },', '  title3: { fontSize: 17, fontWeight: fontWeight.bold },');
   await scaleMutant('the bodyStrong step drawn bold (600 to 700)', /styles\.summary is drawn at weight 700; the list says 600/, '  bodyStrong: { fontSize: 16, fontWeight: fontWeight.semibold },', '  bodyStrong: { fontSize: 16, fontWeight: fontWeight.bold },');
 }
 
@@ -865,6 +918,29 @@ treeMutant('the Solana send form\'s recipient TextInput given the hint style', '
     p.row = 'tag';
     p.step = 'tag';
     p.now.fontSize = 11;
+  });
+  listMutant('the recovery phrase box\'s move with its row taken away', /ImportScreen\.tsx styles\.input: moved from 16 to 15 without a row of the table/, (c) => {
+    const p = at(c, IMPORT, 'styles.input');
+    if (!p) return false;
+    delete p.row;
+  });
+  listMutant('Spending limits\' section title moved under the row allowed for one place only', /SpendingLimitsScreen\.tsx styles\.sectionTitle: the row "modal title at 17" moves only src\/screens\/ActivityScreen\.tsx styles\.modalTitle/, (c) => {
+    const p = at(c, LIMITS, 'styles.sectionTitle');
+    if (!p) return false;
+    p.row = 'modal title at 17';
+  });
+  listMutant('Browser\'s card title said to take its weight from headline, which is 700, while it is drawn at 600', /BrowserScreen\.tsx styles\.cardTitle: the weight is said to come from headline, whose weight is 700/, (c) => {
+    const p = at(c, BROWSER, 'styles.cardTitle');
+    if (!p) return false;
+    p.weight = 'token';
+  });
+  listMutant('the approval sheet\'s badge text 15 recorded as moved to headline by the card-title row (it is no card title, and the move is not in SNAPPED)', /the moved places are .*SNAPPED says/, (c) => {
+    const p = at(c, WC_SHEET, 'styles.mainnetBadgeText');
+    if (!p) return false;
+    p.row = 'card title';
+    p.step = 'headline';
+    p.now.fontSize = 16;
+    p.weight = 'token';
   });
 }
 

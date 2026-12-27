@@ -43,6 +43,7 @@ import {
 } from '../wallet/watch-only';
 import { T } from '../i18n/T';
 import { localize, t, tx } from '../i18n/index';
+import { typeScale } from '../theme-tokens';
 
 /**
  * Settings → Accounts (phase 6 item 3): list, add, rename, hide and show
@@ -603,15 +604,15 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: typeScale.title3.fontSize,
+    fontWeight: typeScale.title3.fontWeight,
   },
   subTitle: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     fontWeight: '700',
   },
   hint: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
   row: {
@@ -627,16 +628,16 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   rowName: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     fontWeight: '600',
     flex: 1,
   },
   tag: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
     fontWeight: '600',
   },
   address: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     fontVariant: ['tabular-nums'],
   },
   links: {
@@ -644,7 +645,7 @@ const styles = StyleSheet.create({
     gap: 20,
   },
   link: {
-    fontSize: 14,
+    fontSize: typeScale.callout.fontSize,
     fontWeight: '600',
   },
   editor: {
@@ -655,7 +656,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingVertical: 10,
     paddingHorizontal: 12,
-    fontSize: 14,
+    fontSize: typeScale.body.fontSize,
   },
   buttons: {
     flexDirection: 'row',

@@ -19,6 +19,7 @@ import { listTokens } from '../wallet/tokens';
 import { T } from '../i18n/T';
 import { t, tx } from '../i18n/index';
 import { useI18n } from '../i18n/useI18n';
+import { typeScale } from '../theme-tokens';
 
 const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
 
@@ -328,15 +329,15 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
   },
   title: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     fontWeight: '700',
   },
   line: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
   label: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     fontWeight: '600',
     marginTop: 4,
   },
@@ -345,12 +346,12 @@ const styles = StyleSheet.create({
   },
   address: {
     fontFamily: mono,
-    fontSize: 14,
+    fontSize: typeScale.callout.fontSize,
     lineHeight: 20,
   },
   uri: {
     fontFamily: mono,
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
     lineHeight: 18,
   },
   input: {
@@ -358,7 +359,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingVertical: 12,
     paddingHorizontal: 14,
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
   },
   chips: {
     flexDirection: 'row',
