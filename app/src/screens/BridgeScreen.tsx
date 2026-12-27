@@ -947,7 +947,7 @@ export function BridgeScreen({ navigation }: Props) {
       <ScrollView key="bridge-approve" style={screenStyle(theme)} contentContainerStyle={styles.content}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}><T>Step 1 of 2 — Approve exactly the amount</T></Text>
-        <Row label="From account" value={activeAccount?.name ?? '—'} sub={account.address} spoken={`From account: ${activeAccount?.name ?? 'unknown'}, ${spokenShortAddress(account.address)}`} theme={theme} />
+        <Row label="From account" value={activeAccount?.name ?? '—'} sub={account.address} spoken={`${t('send.row.from')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`} theme={theme} />
         <ImportedKeyNotice show={activeAccount?.imported === true} />
         {confirmBody(plan)}
         <Row label={t('bridge.row.maxFeeApproval', { symbol })} value={`${exact18(eoaQuote.fee)} ${symbol}`} theme={theme} />
@@ -992,7 +992,7 @@ export function BridgeScreen({ navigation }: Props) {
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         {notice ? <Text style={[styles.hint, { color: theme.success }]}>{localize(notice)}</Text> : null}
         {approveTxid ? <Text style={[styles.hint, { color: theme.textMuted }]}>{t('staking.success.approvalTx', { hash: approveTxid })}</Text> : null}
-        <Row label="From account" value={activeAccount?.name ?? '—'} sub={account.address} spoken={`From account: ${activeAccount?.name ?? 'unknown'}, ${spokenShortAddress(account.address)}`} theme={theme} />
+        <Row label="From account" value={activeAccount?.name ?? '—'} sub={account.address} spoken={`${t('send.row.from')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`} theme={theme} />
         <ImportedKeyNotice show={activeAccount?.imported === true} />
         {confirmBody(plan)}
         <Row label={t('bridge.row.maxFeeOn', { source: plan.sourceLabel, symbol })} value={`${exact18(eoaQuote.fee)} ${symbol}`} theme={theme} />
@@ -1035,7 +1035,7 @@ export function BridgeScreen({ navigation }: Props) {
       <ScrollView key="bridge-aa-confirm" style={screenStyle(theme)} contentContainerStyle={styles.content}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}>{t('staking.aa.title', { type: localize(aaAccountTypeLabel(aaQuote.accountType)) })}</Text>
-        <Row label="Owner account (signs)" value={activeAccount?.name ?? '—'} sub={account.address} spoken={`Owner account (signs): ${activeAccount?.name ?? 'unknown'}, ${spokenShortAddress(account.address)}`} theme={theme} />
+        <Row label="Owner account (signs)" value={activeAccount?.name ?? '—'} sub={account.address} spoken={`${t('send.aa.row.owner')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`} theme={theme} />
         <ImportedKeyNotice show={activeAccount?.imported === true} />
         <Row label={aaSenderLabel(aaQuote)} value={aaQuote.sender} mono theme={theme} />
         {confirmBody(plan)}

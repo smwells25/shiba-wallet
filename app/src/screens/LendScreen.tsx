@@ -646,7 +646,7 @@ export function LendScreen({ navigation }: Props) {
       <ScrollView key="lend-approve" style={screenStyle(theme)} contentContainerStyle={styles.content}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}><T>Step 1 of 2 — Approve</T></Text>
-        <Row label="From account" value={activeAccount?.name ?? '—'} sub={account.address} spoken={`From account: ${activeAccount?.name ?? 'unknown'}, ${spokenShortAddress(account.address)}`} theme={theme} />
+        <Row label="From account" value={activeAccount?.name ?? '—'} sub={account.address} spoken={`${t('send.row.from')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`} theme={theme} />
         <ImportedKeyNotice show={activeAccount?.imported === true} />
         <Text style={[styles.hint, { color: theme.text }]}>
           {t('lend.approve.intro', { amount: fmt(plan.approval.amount), symbol: plan.approval.symbol })}
@@ -684,7 +684,7 @@ export function LendScreen({ navigation }: Props) {
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         {plan.approval ? <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}><T>Step 2 of 2</T></Text> : null}
         {notice ? <Text style={[styles.notice, { color: theme.accent }]}>{notice}</Text> : null}
-        <Row label="From account" value={activeAccount?.name ?? '—'} sub={account.address} spoken={`From account: ${activeAccount?.name ?? 'unknown'}, ${spokenShortAddress(account.address)}`} theme={theme} />
+        <Row label="From account" value={activeAccount?.name ?? '—'} sub={account.address} spoken={`${t('send.row.from')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`} theme={theme} />
         <ImportedKeyNotice show={activeAccount?.imported === true} />
         {amountRow}
         <Text accessibilityRole="header" style={[styles.label, { color: theme.textMuted }]}>{t('lend.calls.title')}</Text>
@@ -729,7 +729,7 @@ export function LendScreen({ navigation }: Props) {
       <ScrollView key="lend-aa-confirm" style={screenStyle(theme)} contentContainerStyle={styles.content}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}>{t('staking.aa.title', { type: localize(aaAccountTypeLabel(aaQuote.accountType)) })}</Text>
-        <Row label="Owner account (signs)" value={activeAccount?.name ?? '—'} sub={account.address} spoken={`Owner account (signs): ${activeAccount?.name ?? 'unknown'}, ${spokenShortAddress(account.address)}`} theme={theme} />
+        <Row label="Owner account (signs)" value={activeAccount?.name ?? '—'} sub={account.address} spoken={`${t('send.aa.row.owner')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`} theme={theme} />
         <ImportedKeyNotice show={activeAccount?.imported === true} />
         <Row label={aaSenderLabel(aaQuote)} value={aaQuote.sender} mono theme={theme} />
         {amountRow}

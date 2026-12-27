@@ -1139,8 +1139,12 @@ console.log('\ncheck-staking: pass p20c finding 6 (what TalkBack says on the Sta
   check('the smart-account switch is read once: it carries the visible label, the label text is hidden (source)', switchOk(screen));
   check('…mutant caught: the old pair (switch "Stake from the smart account" + a spoken label)',
     !switchOk(screen.replace("accessibilityLabel={tx('Use the smart account')}", 'accessibilityLabel="Stake from the smart account"')));
-  check('the From / Owner account rows speak the address short (source)',
-    (screen.match(/spoken=\{`(From account|Owner account \(signs\)): \$\{activeAccount\?\.name \?\? 'unknown'\}, \$\{spokenShortAddress\(account\.address\)\}`\}/g) ?? []).length === 3);
+  // The label and the fallback name come from the string table (check-sheet-a11y proves the English is unchanged).
+  const shortRows = (src) =>
+    (src.match(/spoken=\{`\$\{t\('(send\.row\.from|send\.aa\.row\.owner)'\)\}: \$\{activeAccount\?\.name \?\? t\('settings\.unknown'\)\}, \$\{spokenShortAddress\(account\.address\)\}`\}/g) ?? []).length;
+  check('the From / Owner account rows speak the address short (source)', shortRows(screen) === 3);
+  check('…mutant caught: one row speaking the full address',
+    shortRows(screen.replace('spokenShortAddress(account.address)}`}', 'account.address}`}')) === 2);
   // Pass p20d finding 3: TalkBack stopped a second time on the amount
   // ("0.001315… stETH. Actions available"): a selectable Text is its own
   // focusable, long-clickable node. With a spoken row label, the amount is

@@ -18,7 +18,12 @@
 // At the end, through scripts/source-query.mjs (the syntax tree, not the
 // text): every <Switch> under app/src has a spoken name and the app's
 // colours, and the two consent switches of the sheet are named with the
-// sentence drawn beside them, in English and in Spanish.
+// sentence drawn beside them, in English and in Spanish. Every `spoken`
+// attribute under app/src (a row's one spoken stop) has no text written
+// outside the string table, so it is spoken in the chosen language; the nine
+// account rows of the Bridge, Staking and Lend confirms say in English word
+// for word what they said before, and their visible label, value and
+// address line are unchanged.
 //
 // What it cannot prove: what TalkBack or VoiceOver really do with these
 // props and events (whether the hidden screen behind is really skipped,
@@ -30,6 +35,7 @@
 //   node scripts/check-sheet-a11y.mjs
 
 import { readFileSync } from 'node:fs';
+import ts from 'typescript';
 import {
   ANNOUNCE_FOCUS_SETTLE_MS,
   approveButtonSpokenLabel,
@@ -38,10 +44,12 @@ import {
   createOpeningFocus,
   sheetOpeningSpokenLabel,
   spokenRowLabel,
+  spokenShortAddress,
   spokenWarningText,
   withShortAddresses,
 } from '../src/a11y.ts';
 import { localize, setActiveLanguage, t } from '../src/i18n/index.ts';
+import { en } from '../src/i18n/en.ts';
 import { IDENTITY_RISK_SWITCH_LABEL } from '../src/wallet/walletconnect.ts';
 import { check, failed, passed } from './harness.mjs';
 import { appSource, createSourceQuery } from './source-query.mjs';
@@ -478,6 +486,154 @@ check('…(mutant) a name written as an English literal instead of a table entry
     const q = sheetMutant("accessibilityLabel={t('wc.identity.approveAnyway')}", "accessibilityLabel={'I understand the risk — let me approve anyway'}");
     return q !== null && !nameMatchesText(q).ok;
   })());
+
+// ---------------------------------------------------------------------------
+// Every spoken attribute is built from the string table (structural)
+// ---------------------------------------------------------------------------
+// A `spoken` attribute becomes a row's accessibilityLabel as it is
+// (screens/StakingViews.tsx Row), so English written into it stays English in
+// Spanish. These checks walk the syntax tree of every file under app/src and
+// look at each `spoken` attribute's value, at every place whose text becomes
+// part of the spoken sentence: the value itself, both branches of a ?: and
+// both sides of +, ?? and ||, the parts and placeholders of a template, and
+// the values of the placeholders object given to t() or tx(). A string
+// literal there that holds a letter is English written outside the table,
+// unless it is the first argument of t() or tx() (a table id or a table text
+// the compiler checks) or of localize() with a text that is an English table
+// entry. The arguments of any other call (a helper such as
+// handleOwnerRowSpoken('smart', …), whose 'smart' is a kind, not text), a
+// variable and a property cannot be judged here and are not looked into.
+
+/** The letter-bearing literals that end up, as written, in the text of an expression without coming from the string table. */
+function untranslatedLiterals(expr) {
+  const found = [];
+  const english = new Set(Object.values(en));
+  const lettered = (text) => /\p{L}/u.test(text);
+  const visit = (n) => {
+    if (ts.isParenthesizedExpression(n) || ts.isAsExpression(n) || ts.isNonNullExpression(n)) return visit(n.expression);
+    if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) {
+      if (lettered(n.text)) found.push(n.text);
+      return;
+    }
+    if (ts.isTemplateExpression(n)) {
+      for (const part of [n.head, ...n.templateSpans.map((span) => span.literal)]) if (lettered(part.text)) found.push(part.text);
+      n.templateSpans.forEach((span) => visit(span.expression));
+      return;
+    }
+    if (ts.isConditionalExpression(n)) {
+      visit(n.whenTrue);
+      visit(n.whenFalse);
+      return;
+    }
+    if (ts.isBinaryExpression(n) && [ts.SyntaxKind.PlusToken, ts.SyntaxKind.QuestionQuestionToken, ts.SyntaxKind.BarBarToken].includes(n.operatorToken.kind)) {
+      visit(n.left);
+      visit(n.right);
+      return;
+    }
+    if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && ['t', 'tx', 'localize'].includes(n.expression.text) && n.arguments.length > 0) {
+      const [first, params] = n.arguments;
+      const literal = ts.isStringLiteral(first) || ts.isNoSubstitutionTemplateLiteral(first);
+      if (!literal || (n.expression.text === 'localize' && !english.has(first.text))) visit(first);
+      if (params && ts.isObjectLiteralExpression(params)) {
+        for (const prop of params.properties) if (ts.isPropertyAssignment(prop)) visit(prop.initializer);
+      }
+    }
+    // Any other call, an identifier or a property: its text cannot be judged here.
+  };
+  visit(expr);
+  return found;
+}
+
+/** Every `spoken` attribute under app/src: where it is, its value's normalized text, and what it holds outside the table. */
+function spokenAttributes(q) {
+  const out = [];
+  q.scanTree('src', (rel, sf) => {
+    const walk = (n) => {
+      if (ts.isJsxAttribute(n) && n.name.getText(sf) === 'spoken') {
+        const init = n.initializer;
+        const expr = init && ts.isJsxExpression(init) ? init.expression : init;
+        const line = sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
+        out.push({ rel, line, text: expr ? expr.getText(sf) : '', english: expr ? untranslatedLiterals(expr) : [] });
+      }
+      ts.forEachChild(n, walk);
+    };
+    walk(sf);
+  });
+  return out;
+}
+const spokenProblems = (q) => spokenAttributes(q).filter((a) => a.english.length > 0).map((a) => `${a.rel}:${a.line} ${JSON.stringify(a.english)}`);
+{
+  const all = spokenAttributes(appSource);
+  const problems = spokenProblems(appSource);
+  check(`every spoken attribute under app/src is built from the string table: no bare string literal and no English written in a template (${all.length} attributes in ${new Set(all.map((a) => a.rel)).size} files, found by structure)`,
+    all.length >= 30 && problems.length === 0, JSON.stringify(problems));
+}
+const SPOKEN_FILES = { bridge: 'src/screens/BridgeScreen.tsx', staking: 'src/screens/StakingScreen.tsx', lend: 'src/screens/LendScreen.tsx' };
+const FROM_SPOKEN = "spoken={`${t('send.row.from')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`}";
+const OWNER_SPOKEN = "spoken={`${t('send.aa.row.owner')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`}";
+const withFile = (rel, from, to) => {
+  const text = readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
+  const m = mutate(text, from, to);
+  return m === null ? null : createSourceQuery({ base: appSource, overlay: { [rel]: m } });
+};
+/** True when the spoken check, run on the mutated tree `q`, reports a problem in `rel` (null `q`: the mutation was not made, so not caught). */
+const caughtBySpokenCheck = (q, rel) => q !== null && spokenProblems(q).some((p) => p.startsWith(`${rel}:`));
+check('…(mutant) a Bridge account row\'s spoken label written in English again (the old template) is caught',
+  caughtBySpokenCheck(withFile(SPOKEN_FILES.bridge, FROM_SPOKEN, "spoken={`From account: ${activeAccount?.name ?? 'unknown'}, ${spokenShortAddress(account.address)}`}"), SPOKEN_FILES.bridge));
+check('…(mutant) a Staking owner row\'s spoken label given as a bare string literal is caught',
+  caughtBySpokenCheck(withFile(SPOKEN_FILES.staking, OWNER_SPOKEN, 'spoken="Owner account (signs)"'), SPOKEN_FILES.staking));
+check('…(mutant) only the fallback name put back as the English literal "unknown" is caught',
+  caughtBySpokenCheck(withFile(SPOKEN_FILES.lend, FROM_SPOKEN, "spoken={`${t('send.row.from')}: ${activeAccount?.name ?? 'unknown'}, ${spokenShortAddress(account.address)}`}"), SPOKEN_FILES.lend));
+check('…(mutant) the label joined with + from an English literal, or written as a template without placeholders, is caught',
+  caughtBySpokenCheck(withFile(SPOKEN_FILES.lend, OWNER_SPOKEN, "spoken={'Owner account (signs): ' + (activeAccount?.name ?? t('settings.unknown'))}"), SPOKEN_FILES.lend) &&
+    caughtBySpokenCheck(withFile(SPOKEN_FILES.bridge, OWNER_SPOKEN, 'spoken={`Owner account (signs)`}'), SPOKEN_FILES.bridge));
+check('…(mutant) English text in a placeholder of t() is caught',
+  caughtBySpokenCheck(withFile(SPOKEN_FILES.bridge, FROM_SPOKEN, "spoken={t('wc.approve.available', { button: 'From account' })}"), SPOKEN_FILES.bridge));
+check('…(mutant) a localize() of a text that is not a table entry is caught; one of a table entry is not',
+  caughtBySpokenCheck(withFile(SPOKEN_FILES.staking, FROM_SPOKEN, "spoken={localize('From the account')}"), SPOKEN_FILES.staking) &&
+    !caughtBySpokenCheck(withFile(SPOKEN_FILES.staking, FROM_SPOKEN, "spoken={localize('From account')}"), SPOKEN_FILES.staking));
+check('…(mutant) a new screen whose row speaks an English template over several lines is caught',
+  caughtBySpokenCheck(createSourceQuery({ base: appSource, overlay: { 'src/screens/MutantSpokenScreen.tsx':
+    "import { Row } from './StakingViews';\nexport function M({ total, theme }) {\n  return (\n    <Row\n      label=\"Total\"\n      value={total}\n      spoken={`Total: ${\n        total\n      }`}\n      theme={theme}\n    />\n  );\n}\n" } }), 'src/screens/MutantSpokenScreen.tsx'));
+
+// The nine account rows of the Bridge, Staking and Lend confirms: each spoken label, evaluated from its source, is in
+// English word for word the sentence it was before, and in Spanish the table's words; the row's visible label, value
+// and address line are the same attributes as before.
+{
+  const OLD = {
+    'send.row.from': (name, address) => `From account: ${name ?? 'unknown'}, ${spokenShortAddress(address)}`,
+    'send.aa.row.owner': (name, address) => `Owner account (signs): ${name ?? 'unknown'}, ${spokenShortAddress(address)}`,
+  };
+  const VISIBLE = { 'send.row.from': 'From account', 'send.aa.row.owner': 'Owner account (signs)' };
+  const rows = Object.values(SPOKEN_FILES).flatMap((rel) =>
+    appSource.jsxElements(rel, 'Row').filter((el) => /t\('(send\.row\.from|send\.aa\.row\.owner)'\)/.test(el.text('spoken') ?? '')));
+  const ADDRESS_9 = '0x9858EfFD232B4033E47d90003D41EC34EcaEda94';
+  const speak = (el, account) => {
+    // The attribute's expression is plain JavaScript; it is run with the screen's names bound to the real helpers.
+    const fn = new Function('t', 'spokenShortAddress', 'activeAccount', 'account', `return (${el.text('spoken')});`);
+    return fn(t, spokenShortAddress, account, { address: ADDRESS_9 });
+  };
+  const idOf = (el) => /t\('(send\.row\.from|send\.aa\.row\.owner)'\)/.exec(el.text('spoken'))[1];
+  const perFile = Object.values(SPOKEN_FILES).map((rel) => rows.filter((el) => el.rel === rel).map(idOf).join(','));
+  check('the nine account rows are found: in each of Bridge, Staking and Lend two "From account" rows and one "Owner account (signs)" row',
+    rows.length === 9 && perFile.every((ids) => ids === 'send.row.from,send.row.from,send.aa.row.owner'), JSON.stringify(perFile));
+  setActiveLanguage('en');
+  const english = rows.map((el) => [{ name: 'Savings' }, undefined].map((acc) => ({ now: speak(el, acc), before: OLD[idOf(el)](acc?.name, ADDRESS_9) })));
+  check('…in English each says word for word what it said before, with a name and with none ("unknown")',
+    english.every((pair) => pair.every((x) => x.now === x.before)), JSON.stringify(english[0]));
+  setActiveLanguage('es');
+  const spanish = rows.map((el) => [speak(el, { name: 'Ahorros' }), speak(el, undefined)]);
+  setActiveLanguage('en');
+  check('…in Spanish each is spoken with the table\'s words ("Cuenta de origen" / "Cuenta propietaria (firma)", "desconocido"), no English word left',
+    spanish.every(([named, unnamed], i) => {
+      const id = idOf(rows[i]);
+      const label = id === 'send.row.from' ? 'Cuenta de origen' : 'Cuenta propietaria (firma)';
+      const short = spokenShortAddress(ADDRESS_9);
+      return named === `${label}: Ahorros, ${short}` && unnamed === `${label}: desconocido, ${short}` && !/From account|Owner account|unknown/.test(named + unnamed);
+    }), JSON.stringify(spanish.slice(0, 3)));
+  check('…nothing a sighted user sees changes: each row\'s visible label is the same English table text, its value and its address line the same expressions',
+    rows.every((el) => el.attributes.get('label')?.kind === 'string' && el.text('label') === VISIBLE[idOf(el)] && el.text('value') === "activeAccount?.name ?? '—'" && el.text('sub') === 'account.address'));
+}
 
 console.log('');
 console.log(`check-sheet-a11y: ${passed} passed, ${failed} failed`);
