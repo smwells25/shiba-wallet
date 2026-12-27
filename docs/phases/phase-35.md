@@ -3486,7 +3486,7 @@ the Apps browser, and the descriptions of Activity rows with the
 paragraph above them. The chip "cuenta inteligente" at its new size
 makes the first Activity row wrap to three lines (325 px against 277
 in English); there is no Spanish capture from before to compare with.
-These go to the reviewers of the words and the look (C-90).
+These go to the reviewers of the words and the look (C-97).
 
 **The send was withheld, and why.** The brief told the agent not to
 confirm if the review showed a refusal or warning the pass before had
@@ -3515,7 +3515,7 @@ code under test. It is also a weakness in the wording, older than
 this phase: for a smart-account sender no search could have confirmed
 a transfer, so "cannot tell" is the truer opening in both cases. It
 changes what a user reads on a review that moves funds, so it is put
-to the Chairperson with a recommendation and not repaired here (Q-32).
+to the Chairperson with a recommendation and not repaired here (Q-43).
 
 **What the pass did that the brief did not ask.** A tap in the
 Spanish run opened an Activity row's explorer page in Chrome, closed
