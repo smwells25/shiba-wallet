@@ -15,6 +15,11 @@
 // slice says. Every source check is run against a mutated copy of the source
 // as well, and must fail there.
 //
+// At the end, through scripts/source-query.mjs (the syntax tree, not the
+// text): every <Switch> under app/src has a spoken name and the app's
+// colours, and the two consent switches of the sheet are named with the
+// sentence drawn beside them, in English and in Spanish.
+//
 // What it cannot prove: what TalkBack or VoiceOver really do with these
 // props and events (whether the hidden screen behind is really skipped,
 // whether the focus event lands on the first line, whether an announcement
@@ -36,8 +41,10 @@ import {
   spokenWarningText,
   withShortAddresses,
 } from '../src/a11y.ts';
-import { setActiveLanguage, t } from '../src/i18n/index.ts';
+import { localize, setActiveLanguage, t } from '../src/i18n/index.ts';
+import { IDENTITY_RISK_SWITCH_LABEL } from '../src/wallet/walletconnect.ts';
 import { check, failed, passed } from './harness.mjs';
+import { appSource, createSourceQuery } from './source-query.mjs';
 
 const read = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
 const sheet = read('components/WcApprovalSheet.tsx');
@@ -361,6 +368,116 @@ check('finding 5: the raw message and the payment line are left as they were (sp
 // Reject stays reachable and working: never disabled, never wrapped.
 check('Reject and Decline stay plain Buttons, never disabled, seven of them as before',
   (sheet.match(/<Button title="(?:Reject|Decline)" variant="secondary" onPress=\{onReject\} \/>/g) ?? []).length === 7 && !/<Button title="(?:Reject|Decline)"[^>]*disabled/.test(sheet));
+
+// ---------------------------------------------------------------------------
+// Every switch in the app has a name (structural, through source-query.mjs)
+// ---------------------------------------------------------------------------
+// These checks read the syntax tree, not the text: a switch written over
+// several lines, with its props in another order, or moved to another file
+// under app/src is still found. The mutants are copies of the tree with one
+// file replaced (an overlay), never written to disk.
+
+/** True when a label attribute gives no spoken name: it is missing, or it is a literal that is empty, only spaces, undefined, null or false. */
+const blankLabel = (label) => !label || label.text.trim() === '' || /^(undefined|null|false|(['"`])\s*\2)$/.test(label.text.trim());
+
+/** Every <Switch> under app/src that has no spoken name, or does not take the app's colours; and any Switch imported under another name. */
+function switchProblems(q) {
+  const problems = [];
+  const elements = q.jsxElementsIn('src', 'Switch');
+  for (const el of elements) {
+    const label = el.attributes.get('accessibilityLabel');
+    if (blankLabel(label)) problems.push(`${el.rel}:${el.line} has no accessibilityLabel`);
+    if (!el.spreads.includes('switchColors(theme)')) problems.push(`${el.rel}:${el.line} does not spread switchColors(theme)`);
+  }
+  const importers = [];
+  for (const rel of q.scanTree('src')) {
+    for (const imp of q.imports(rel)) {
+      if (imp.module !== 'react-native' || imp.imported !== 'Switch' || imp.typeOnly) continue;
+      importers.push(rel);
+      if (imp.local !== 'Switch') problems.push(`${rel}:${imp.line} imports Switch as ${imp.local}, which these checks would not see`);
+      if (!elements.some((el) => el.rel === rel)) problems.push(`${rel} imports Switch but no <Switch> element was found in it`);
+    }
+  }
+  return { problems, count: elements.length, files: new Set(elements.map((el) => el.rel)).size, importers: importers.length };
+}
+
+const SHEET_REL = 'src/components/WcApprovalSheet.tsx';
+const realSwitches = switchProblems(appSource);
+check(`every <Switch> under app/src has a spoken name (accessibilityLabel) (${realSwitches.count} switches in ${realSwitches.files} files, found by structure)`,
+  realSwitches.count > 0 && realSwitches.problems.filter((p) => p.includes('accessibilityLabel')).length === 0,
+  JSON.stringify(realSwitches.problems));
+check('…and each spreads switchColors(theme); no file imports Switch under another name; every file that imports Switch has its switches found',
+  realSwitches.importers === realSwitches.files && realSwitches.problems.length === 0, JSON.stringify(realSwitches.problems));
+
+const withSheet = (text) => createSourceQuery({ overlay: { [SHEET_REL]: text }, base: appSource });
+const sheetMutant = (from, to) => {
+  const m = mutate(sheet, from, to);
+  return m === null ? null : withSheet(m);
+};
+/** True when the switch check, run on the mutated tree `q`, reports a problem matching `pattern` (null `q`: the mutation was not made, so not caught). */
+const caughtBySwitchCheck = (q, pattern = /has no accessibilityLabel/) => q !== null && switchProblems(q).problems.some((p) => pattern.test(p));
+check('…(mutant) the dApp sheet\'s "Send anyway" switch without its name is caught',
+  caughtBySwitchCheck(sheetMutant(" onValueChange={setOverrideSimulation} accessibilityLabel={t('send.anyway')} />", ' onValueChange={setOverrideSimulation} />')));
+check('…(mutant) the dApp sheet\'s identity-risk switch without its name is caught',
+  caughtBySwitchCheck(sheetMutant(" onValueChange={setAcknowledged} accessibilityLabel={t('wc.identity.approveAnyway')} />", ' onValueChange={setAcknowledged} />')));
+check('…(mutant) a name given as an empty string is caught',
+  caughtBySwitchCheck(sheetMutant("accessibilityLabel={t('send.anyway')}", 'accessibilityLabel=""')));
+check('…(mutant) a name given as undefined, as null, or as a string of spaces is caught',
+  ['{undefined}', '{null}', '{" "}', '"  "'].every((value) => caughtBySwitchCheck(sheetMutant("accessibilityLabel={t('send.anyway')}", `accessibilityLabel=${value}`))));
+check('…(mutant) a new switch in another file, over several lines with its props reordered and no name, is caught',
+  caughtBySwitchCheck(createSourceQuery({ base: appSource, overlay: { 'src/screens/MutantSwitchScreen.tsx':
+    "import { Switch } from 'react-native';\nexport function M({ on, setOn, theme }) {\n  return (\n    <Switch\n      onValueChange={setOn}\n      value={on}\n      {...switchColors(theme)}\n    />\n  );\n}\n" } })));
+check('…(mutant) a switch imported under another name, which a search for <Switch would miss, is caught',
+  caughtBySwitchCheck(createSourceQuery({ base: appSource, overlay: { 'src/screens/MutantSwitchScreen.tsx':
+    "import { Switch as Toggle } from 'react-native';\nexport function M({ on, setOn }) {\n  return <Toggle value={on} onValueChange={setOn} />;\n}\n" } }), /imports Switch as Toggle/));
+
+// The two switches of the dApp sheet: the spoken name is the sentence drawn beside the switch, in English and in Spanish.
+/**
+ * For each consent switch of the sheet: the string-table id its label names
+ * (`t('<id>')`) and the English text of the <T> beside it, in the same row.
+ * A text given as `{NAME}` is looked up in `constants`.
+ */
+function sheetSwitchNames(q, constants) {
+  return q.jsxElements(SHEET_REL, 'Switch').map((el) => {
+    const id = /^t\('([^']+)'\)$/.exec(el.text('accessibilityLabel') ?? '')?.[1] ?? null;
+    const row = q.parentElement(el);
+    const shown = row ? q.jsxElementsWithin(row, 'T').map((x) => x.childText) : [];
+    const expr = shown.length === 1 ? /^\{(\w+)\}$/.exec(shown[0]) : null;
+    const english = shown.length !== 1 ? null : expr ? (constants[expr[1]] ?? null) : shown[0];
+    return { line: el.line, value: el.text('value'), id, english };
+  });
+}
+const nameMatchesText = (q) => {
+  const rows = sheetSwitchNames(q, { IDENTITY_RISK_SWITCH_LABEL });
+  const ok = rows.length === 2 && rows.map((r) => r.value).join() === 'overrideSimulation,acknowledged' &&
+    rows.every((r) => r.id !== null && r.english !== null && ['en', 'es'].every((lang) => {
+      setActiveLanguage(lang);
+      const same = t(r.id) === localize(r.english) && (lang !== 'en' || t(r.id) === r.english);
+      setActiveLanguage('en');
+      return same;
+    }));
+  return { ok, rows };
+};
+const sheetNames = nameMatchesText(appSource);
+check('the dApp sheet\'s two consent switches ("Send anyway" and the identity-risk acknowledgement) are named from the string table with the very sentence shown beside each, in English and in Spanish',
+  sheetNames.ok, JSON.stringify(sheetNames.rows));
+check('…(mutant) the two names swapped is caught',
+  (() => {
+    const m1 = mutate(sheet, "accessibilityLabel={t('send.anyway')}", 'accessibilityLabel={t(\'__A__\')}');
+    const m2 = m1 && mutate(m1, "accessibilityLabel={t('wc.identity.approveAnyway')}", "accessibilityLabel={t('send.anyway')}");
+    const m3 = m2 && mutate(m2, "accessibilityLabel={t('__A__')}", "accessibilityLabel={t('wc.identity.approveAnyway')}");
+    return m3 !== null && !nameMatchesText(withSheet(m3)).ok;
+  })());
+check('…(mutant) the "Send anyway" switch named with the other screens\' longer sentence (send.anyway.label) is caught',
+  (() => {
+    const q = sheetMutant("accessibilityLabel={t('send.anyway')}", "accessibilityLabel={t('send.anyway.label')}");
+    return q !== null && !nameMatchesText(q).ok;
+  })());
+check('…(mutant) a name written as an English literal instead of a table entry is caught',
+  (() => {
+    const q = sheetMutant("accessibilityLabel={t('wc.identity.approveAnyway')}", "accessibilityLabel={'I understand the risk — let me approve anyway'}");
+    return q !== null && !nameMatchesText(q).ok;
+  })());
 
 console.log('');
 console.log(`check-sheet-a11y: ${passed} passed, ${failed} failed`);

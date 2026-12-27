@@ -168,6 +168,12 @@ export const APP_SCRIPTS = {
   // them, the rejection helpers, the in-memory store, the mutant loader, and
   // broken copies of the harness that must each be caught (no network).
   'check-harness.mjs': { kind: 'offline', summary: 'counts' },
+  // Structural questions about the app's source (functions, calls followed
+  // across files, JSX elements and their attributes) through the app's own
+  // TypeScript compiler API, and its self-test on in-memory sources with
+  // mutants of the helper (no app file is read except one sanity check).
+  'source-query.mjs': { kind: 'helper' },
+  'check-source-query.mjs': { kind: 'offline', summary: 'counts' },
 
   // Offline: OP-stack L1 data fee in the EOA send quotes (fake GasPriceOracle);
   // --live adds a read-only getL1Fee quote on Base Sepolia.

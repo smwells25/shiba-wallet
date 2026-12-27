@@ -1422,7 +1422,7 @@ function RequestBody({
                 {t('wc.tx.simFailed', { reason: txQuote.quote.simulation.ok === false ? txQuote.quote.simulation.reason : '' })}
               </WarningBox>
               <View style={styles.overrideRow}>
-                <Switch {...switchColors(theme)} value={overrideSimulation} onValueChange={setOverrideSimulation} />
+                <Switch {...switchColors(theme)} value={overrideSimulation} onValueChange={setOverrideSimulation} accessibilityLabel={t('send.anyway')} />
                 <Text style={[styles.overrideLabel, { color: theme.text }]}>
                   <T>Send anyway (I understand it will probably fail)</T>
                 </Text>
@@ -2259,7 +2259,7 @@ function IdentityBanner({
       {identity.siweGate ? <WarningBox>{identity.siweGate}</WarningBox> : null}
       {identity.requiresAcknowledgement ? (
         <View style={styles.overrideRow}>
-          <Switch {...switchColors(theme)} value={acknowledged} onValueChange={setAcknowledged} />
+          <Switch {...switchColors(theme)} value={acknowledged} onValueChange={setAcknowledged} accessibilityLabel={t('wc.identity.approveAnyway')} />
           <Text style={[styles.overrideLabel, { color: theme.text }]}><T>{IDENTITY_RISK_SWITCH_LABEL}</T></Text>
         </View>
       ) : null}
