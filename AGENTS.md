@@ -86,6 +86,8 @@ docs/                      Plain-English documents for leadership & engineers
   PERSONAL_AGENT_DEMO.md   The design of the phase 31 demonstration
   AGENT_MANDATE.md         A spending limit for an agent that the chain
                            enforces: design and recommendation (phase 33)
+  AGENT_MANDATE_FEATURE.md The design of a mandate feature in the app, as
+                           a document, with a go or no-go (phase 34)
   DEMO.md                  Presenter's walkthrough on the emulator
   OPEN_ITEMS.md            The one register of what is open: carried work,
                            questions for the Chairperson, holds
@@ -342,8 +344,10 @@ A new size or colour literal in a style fails check-source-query
 suites; repo suites 3,656 across 21. Open items: the rows of
 docs/OPEN_ITEMS.md whose "Since" is 35.
 
-PHASE 34 IS STILL OPEN (docs/phases/phase-34.md) for its item 8, the
-design of a mandate feature as a document (C-60); items 10 and 11 are
-taken up by phase 35; the forwarder's first real start and parallel
-sends for real wait until after the cleanup. Its last code commit is
-cc6ec52.
+PHASE 34's last item of work is delivered: the design of a mandate
+feature as a document (docs/AGENT_MANDATE_FEATURE.md, p34-8), whose
+conditional go for Ethereum Sepolia is put to the Chairperson (Q-42);
+nothing of it is built. Its closing status is still to be written
+(docs/phases/phase-34.md); items 10 and 11 are taken up by phase 35;
+the forwarder's first real start and parallel sends for real wait
+until after the cleanup. Its last code commit is cc6ec52.

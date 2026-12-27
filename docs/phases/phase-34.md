@@ -1575,3 +1575,93 @@ cc6ec52, 5421b0e, fc7fb37.
 
 PHASE 35'S COMMITS ARE NOT PUSHED: the approval names phase 34, and the
 question is put to the Chairperson.
+
+### p34-8 (2026-12-26): the design of a mandate feature, as a document, ending in a conditional go for one test network (item 8; documents only; commit ed0aba2)
+
+**What.** docs/AGENT_MANDATE_FEATURE.md, the design the plan's item 8
+asks for (register row C-60): a first part for the Chairperson, and the
+design itself. It builds on docs/AGENT_MANDATE.md and on the
+prototype's record above (p34-4, p34-16a, p34-16b, p34-16c, p34-7a and
+the build of the five contracts). No code was written, no prototype
+was run, nothing was read from a network and no emulator was used.
+
+**What it proposes, in short.** One mandate per mandate account, and a
+mandate account that is never given the executor a second time, because
+installing it again revives every delegation the account ever signed.
+The account's address derives from the recovery phrase (the owner's
+address and a salt of 2^255 plus a running number), so a restored
+wallet finds every mandate account. Every step of the owner is an
+ordinary transaction from the regular account, with no bundler, so
+that an ending never waits for one. The ending is always the uninstall
+of the executor, which needs no copy of the delegation. The terms are
+kept on the phone and, for a restore, in the encrypted records backup
+as a tenth kind of record; the agent's copy and the network's logs are
+checked fallbacks, and a restored wallet that finds a mandate account
+with the executor installed and no record says that it may be live and
+offers to end it. The screens are written out line by line with the
+source of each line and what is shown when the source cannot be read;
+while an ending waits, the screen states the most that can still be
+paid, on the assumption that a payment can be included first. Each of
+the six rules of docs/AGENT_MANDATE.md, section 7, is given the
+function that would enforce it, the check with its planted mutation,
+and what happens if it is bypassed; rule 5 (an onward delegation's
+limit of one use) cannot be enforced by the wallet, and the document
+says so. Ethereum Sepolia and Circle's test USDC only, by the
+readiness row and by a second gate that compares the contracts' code
+hashes.
+
+**Its recommendation.** A conditional go for building the feature on
+Ethereum Sepolia only, in a later phase, and a no-go for any main
+network. The four conditions: the CTO's weighing of the finding kept
+in the private findings file (docs/THREAT_MODEL.md, row F-118); the
+Chairperson's decision that the audit condition of docs/AGENT_MANDATE.md,
+section 12, applies to main networks; recorded amendments to decisions
+D4 and D8 (the salt of a mandate account) and to the records backup;
+and hold H-12 replaced by an approval that names test networks and
+throwaway wallets. The cost is estimated, not measured, at 126 to 176
+builder hours in twelve slices. This is Q-42, which is now put.
+
+**The CTO's view, where it adds to the document's.** The feature is new
+functionality, so it follows the cleanup and is not part of it. The
+document's own last "not established" item weighs most: no agent in
+the project redeems a mandate, so the build would need the agent
+stand-in of its slice 9 to have a user at all. The questions the
+document leaves for the CTO are answered so: a restore pass may wipe
+and restore the development build's throwaway wallet and never
+anything in Expo Go; the user-experience reviewers see the screens
+before a build, and because the flow moves funds, the Chairperson sees
+the reviewed screens first; the amendment to decisions D4 and D8 is put
+to the Chairperson with Q-42, since it changes how an address derives
+from the recovery phrase.
+
+**How it was made and checked.** Written by an agent on Opus from a
+brief that named the sources and forbade the private matter; read whole
+by the CTO. The CTO checked 58 of its citations of files and lines
+against the tree, and each names what stands there; one quoted an
+expression without its default value, which was corrected. The gas
+figures, block
+numbers, step names and the five contract addresses were found in the
+records and in the prototype's library as cited; 1,058,472 is the sum
+of three rows of p34-16b's table. The readiness table has 28 rows, 20
+of them enforced, as the document says. The CTO changed the sentences
+that referred to the private findings file so that they cite only the
+public row F-118, removed one sentence, and added the note on line
+numbers. The whole offline runner passed on the tree with the document
+and these records.
+
+**What the document found out of date elsewhere** (not corrected here;
+register row C-85): four places of docs/AGENT_MANDATE.md, the row count
+in docs/AUDIT_SCOPE.md section 3.2, one sentence of docs/ARCHITECTURE.md
+section 3.5, and row C1 of docs/THREAT_MODEL.md.
+
+**Not verified.** Everything the document marks NOT VERIFIED or lists
+in its section 15: among them that the factory accepts a salt at or
+above 2^255 and deploys to the predicted address, what the period
+enforcer returns before a first redemption, a mandate account owned by
+a key derived from the phrase, and a payment included before an ending.
+The citations the CTO did not sample. The design has not been seen by
+the user-experience reviewers. The estimate of hours.
+
+**Where phase 34 stands.** Item 8 was its last item of work. Its
+closing status is written with the next batch of records; what it
+leaves open is already in docs/OPEN_ITEMS.md.
