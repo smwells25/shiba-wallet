@@ -21,9 +21,9 @@
 
 import { evmKeyProvider, mnemonicToSeed } from '@shiba-wallet/core';
 import { ENTRYPOINT_V07, selector, toHex } from '@shiba-wallet/chains-evm';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import {
   AA_FUNDING_TITLE,
   AA_ESTIMATE_RETRIES,
@@ -114,7 +114,7 @@ import {
   saveSpendingPolicy,
 } from '../src/wallet/spending-policy.ts';
 import { EVM_BASE_SEPOLIA, EVM_SEPOLIA } from '../src/config/evm-chain.ts';
-import { check, failed, passed } from './harness.mjs';
+import { check, failed, passed, valueReexportSpecifiers, writeModuleCopies } from './harness.mjs';
 import { appSource } from './source-query.mjs';
 import { branchesIn, callSites, callsUnder, catchAround, elementsIn, functionIn, inOrder, mutantCaught, removed, screenParts } from './screen-parts.mjs';
 
@@ -151,14 +151,14 @@ const APP_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MUTANT_DIR = join(dirname(fileURLToPath(import.meta.url)), `.mutants-aa-${process.pid}`);
 let mutantCount = 0;
 process.on('exit', () => rmSync(MUTANT_DIR, { recursive: true, force: true }));
-async function importMutant(relPath, source) {
-  const originalDir = dirname(join(APP_ROOT, relPath));
-  const rewritten = source.replace(/(from\s+)'(\.{1,2}\/[^']+)'/g, (_m, kw, spec) => `${kw}'${pathToFileURL(resolve(originalDir, spec)).href}'`);
-  mkdirSync(MUTANT_DIR, { recursive: true });
+// Every mutant here is a copy of aa.ts. It comes with a fresh copy of each
+// file aa.ts re-exports values from (aa-submit.ts), so that it has state and
+// imports of its own, as a copy of the whole module had; each [from, to] pair
+// replaces the first occurrence of its anchor, which may lie in either file
+// (harness.mjs writeModuleCopies refuses an anchor found in neither).
+async function importAaMutant(pairs) {
   mutantCount += 1;
-  const file = join(MUTANT_DIR, `m${mutantCount}-${relPath.split('/').pop()}`);
-  writeFileSync(file, rewritten);
-  return import(pathToFileURL(file).href);
+  return import(writeModuleCopies({ root: APP_ROOT, dir: MUTANT_DIR, prefix: `m${mutantCount}`, rel: 'src/wallet/aa.ts', pairs }).url);
 }
 
 function memoryStore() {
@@ -698,10 +698,8 @@ await flushSpendingWrites();
     // signed limits' worst case). Both the spending review and the recorded
     // spend read aaQuoteSpendInput (spending-policy.ts and aa.ts sendAa).
     const spendAnchor = '  return { spender: quote.sender, calls: quote.calls, fee: quote.sponsored ? 0n : quote.fee };';
-    const spendSrc = readFileSync(new URL('../src/wallet/aa.ts', import.meta.url), 'utf8');
-    if (!spendSrc.includes(spendAnchor)) throw new Error('mutation anchor not found: aaQuoteSpendInput');
-    const bare = await importMutant('src/wallet/aa.ts', spendSrc.replace(spendAnchor,
-      '  return { spender: quote.sender, calls: quote.calls, fee: quote.sponsored ? 0n : quote.fee - ((quote as AaSendQuote).gasMargin?.margin ?? 0n) * (quote as AaSendQuote).maxFeePerGas };'));
+    const bare = await importAaMutant([[spendAnchor,
+      '  return { spender: quote.sender, calls: quote.calls, fee: quote.sponsored ? 0n : quote.fee - ((quote as AaSendQuote).gasMargin?.margin ?? 0n) * (quote as AaSendQuote).maxFeePerGas };']]);
     check('MUTANT (the spending input without the margin) is caught: it counts the signed worst case, so the check above would fail',
       bare.aaQuoteSpendInput(sendQuote).fee === signedWorst && bare.aaQuoteSpendInput(sendQuote).fee !== sendQuote.fee);
   }
@@ -1248,9 +1246,7 @@ stopAaState();
   const foundMutant = async (name, from, to) => {
     let r;
     try {
-      const aaText = readFileSync(new URL('../src/wallet/aa.ts', import.meta.url), 'utf8');
-      if (!aaText.includes(from)) throw new Error(`mutation anchor not found: ${from}`);
-      r = await foundRun(await importMutant('src/wallet/aa.ts', aaText.replace(from, to)));
+      r = await foundRun(await importAaMutant([[from, to]]));
     } catch (e) {
       check(name, false, `the mutant could not be run: ${e?.message ?? e}`);
       return;
@@ -1350,10 +1346,8 @@ stopAaState();
     let m3 = null;
     let m3Error = null;
     try {
-      const aaText = readFileSync(new URL('../src/wallet/aa.ts', import.meta.url), 'utf8');
       const from = "        return { accepted: 'found-after-error', userOpHash: done.event.userOpHash, userOp: done.op };\n";
-      if (!aaText.includes(from)) throw new Error(`mutation anchor not found: ${from}`);
-      m3 = await importMutant('src/wallet/aa.ts', aaText.replace(from, "        return { accepted: 'answer', result: { userOpHash: done.event.userOpHash, userOp: done.op } as unknown as T };\n"));
+      m3 = await importAaMutant([[from, "        return { accepted: 'answer', result: { userOpHash: done.event.userOpHash, userOp: done.op } as unknown as T };\n"]]);
     } catch (e) {
       m3Error = e;
     }
@@ -2206,11 +2200,7 @@ await (async () => {
     check('the deposit note says it cannot be sent and is not withdrawable here', /cannot be sent as an amount \(Max leaves it out\)/.test(AA_DEPOSIT_NOTE) && /does not offer a way to withdraw it/.test(AA_DEPOSIT_NOTE));
 
     // Mutation checks: broken copies of aa.ts must fail the checks above.
-    const aaSource = readFileSync(new URL('../src/wallet/aa.ts', import.meta.url), 'utf8');
-    const loadAaMutant = async (from, to) => {
-      if (!aaSource.includes(from)) throw new Error(`mutation anchor not found: ${from}`);
-      return importMutant('src/wallet/aa.ts', aaSource.replace(from, to));
-    };
+    const loadAaMutant = async (from, to) => importAaMutant([[from, to]]);
     {
       const m = await loadAaMutant('const min = floor.lowest ?? floor;', 'const min = floor;');
       // A +105 % rise of the standard tier: above the quote, while its slow
@@ -2729,13 +2719,8 @@ await (async () => {
 
   // Mutant: a title that names what the form held (the requested amount)
   // instead of the quote's amount must fail the checks above.
-  const aaSource = readFileSync(new URL('../src/wallet/aa.ts', import.meta.url), 'utf8');
   const promptAnchor = '  return `Approve sending ${exactAmountText(quote.amount, decimals)} ${symbol}`;\n}';
-  if (!aaSource.includes(promptAnchor)) throw new Error('mutation anchor not found: sendApprovalPromptTitle');
-  const m = await importMutant(
-    'src/wallet/aa.ts',
-    aaSource.replace(promptAnchor, '  return `Approve sending ${exactAmountText(quote.maxAdjustment?.requested ?? quote.amount, decimals)} ${symbol}`;\n}'),
-  );
+  const m = await importAaMutant([[promptAnchor, '  return `Approve sending ${exactAmountText(quote.maxAdjustment?.requested ?? quote.amount, decimals)} ${symbol}`;\n}']]);
   check('M-P1 caught: a title from the form figure names the pre-trim amount (the trimmed-Max check above would fail)',
     m.sendApprovalPromptTitle(evmTrim, 'test ETH', 18) === `Approve sending ${typedLive} test ETH`);
 
@@ -3003,11 +2988,9 @@ await (async () => {
     // The old zero-value probe (a mutant of aa.ts): Max reserved 11,300 gas
     // too little, so Review lowered the amount and the sentence blamed a fee
     // rise that did not happen (the per-gas fee is the same MAXFEE).
-    const aaSourceForProbe = readFileSync(new URL('../src/wallet/aa.ts', import.meta.url), 'utf8');
     // Slice p29-H: the probe passes the Send screen's lane option on.
     const probeAnchor = '    probe = await prepareAaSend(bundle, ownerAddress, to, AA_MAX_PROBE_VALUE_WEI, laneOption);';
-    if (!aaSourceForProbe.includes(probeAnchor)) throw new Error('mutation anchor not found: the Max probe');
-    const zeroProbe = await importMutant('src/wallet/aa.ts', aaSourceForProbe.replace(probeAnchor, '    probe = await prepareAaSend(bundle, ownerAddress, to, 0n, laneOption);'));
+    const zeroProbe = await importAaMutant([[probeAnchor, '    probe = await prepareAaSend(bundle, ownerAddress, to, 0n, laneOption);']]);
     const oldMax = await zeroProbe.maxAaSend(valueAwareBundle(), owner.address, RECIPIENT);
     const oldQuote = await prepareAaSend(valueAwareBundle(), owner.address, RECIPIENT, oldMax, { fromMax: true });
     check('MUTANT (the zero-value Max probe) is caught: it reserves the zero-value fee, and Review lowers the amount with the false "the network fee rose" sentence at an unchanged per-gas fee',
@@ -3111,15 +3094,12 @@ await (async () => {
     // IN-SUITE MUTANTS (aa.ts): the reason ignored by the sentence, and the
     // reservation ignored by the quote. Both must give the false "the network
     // fee rose" sentence for the reproduced case above.
-    const aaSourceForReason = readFileSync(new URL('../src/wallet/aa.ts', import.meta.url), 'utf8');
     const reasonAnchor = "  const reason = quote.maxAdjustment.reason ?? 'fee';";
-    if (!aaSourceForReason.includes(reasonAnchor)) throw new Error('mutation anchor not found: the sentence reason');
-    const ignoresReason = await importMutant('src/wallet/aa.ts', aaSourceForReason.replace(reasonAnchor, "  const reason = 'fee';"));
+    const ignoresReason = await importAaMutant([[reasonAnchor, "  const reason = 'fee';"]]);
     check('MUTANT (the reason ignored by aaMaxAdjustmentSentence) is caught: it says "the network fee rose" for the reproduced gas case',
       /because the network fee rose after you tapped Max/.test(ignoresReason.aaMaxAdjustmentSentence(gasQuote, String) ?? '') && !/network fee rose/.test(gasSentence ?? ''));
     const quoteAnchor = '          maxAdjustment: options.maxReserved\n';
-    if (!aaSourceForReason.includes(quoteAnchor)) throw new Error('mutation anchor not found: the quote reason');
-    const dropsReserved = await importMutant('src/wallet/aa.ts', aaSourceForReason.replace(quoteAnchor, '          maxAdjustment: false\n'));
+    const dropsReserved = await importAaMutant([[quoteAnchor, '          maxAdjustment: false\n']]);
     const dropped = await dropsReserved.prepareAaSend(valueAwareWith(), owner.address, RECIPIENT, oldDetails.amount, { fromMax: true, maxReserved: oldDetails.reserved });
     check('MUTANT (the reservation ignored by prepareAaCalls) is caught: no reason, so the false "the network fee rose" sentence',
       dropped.maxAdjustment?.reason === undefined && /because the network fee rose after you tapped Max/.test(dropsReserved.aaMaxAdjustmentSentence(dropped, String) ?? ''));
@@ -3271,11 +3251,7 @@ await (async () => {
     `${sent?.message ?? ''} signatures=${signatures} sends=${recovering.state.sends}`);
 
   // Mutation checks: broken copies of aa.ts must fail the checks above.
-  const aaSource = readFileSync(new URL('../src/wallet/aa.ts', import.meta.url), 'utf8');
-  const mutant = async (from, to) => {
-    if (!aaSource.includes(from)) throw new Error(`mutation anchor not found: ${from}`);
-    return importMutant('src/wallet/aa.ts', aaSource.replace(from, to));
-  };
+  const mutant = async (from, to) => importAaMutant([[from, to]]);
   {
     // M-I1: the quote's estimate unchecked (the code before this fix).
     const m = await mutant(
@@ -3386,10 +3362,16 @@ await (async () => {
     const own = scripted([REAL], { chainId: 421_614n, estimateRetries: NO_WAIT });
     check('per chain: a bundle built for Arbitrum Sepolia carries the longer policy, one for Sepolia the old one, and an explicit policy still wins',
       arb.bundle.estimateRetries === AA_ESTIMATE_RETRIES_BURSTY && sep.bundle.estimateRetries === AA_ESTIMATE_RETRIES && own.bundle.estimateRetries === NO_WAIT);
-    const sources = ['aa.ts', 'token-gas.ts', 'passkeys.ts', 'recovery.ts'].map((f) => readFileSync(new URL(`../src/wallet/${f}`, import.meta.url), 'utf8'));
+    // aa.ts is read with the files it re-exports values from (aa-submit.ts), which are part of the module it offers.
+    const walletText = (f) => readFileSync(new URL(`../src/wallet/${f}`, import.meta.url), 'utf8');
+    const aaParts = valueReexportSpecifiers(walletText('aa.ts')).map((spec) => spec.slice(2));
+    const sources = ['aa.ts', 'token-gas.ts', 'passkeys.ts', 'recovery.ts', ...aaParts].map(walletText);
+    const noFlatFallback = (texts) => texts.every((src) => !/\?\? AA_ESTIMATE_RETRIES\b|estimateRetries: AA_ESTIMATE_RETRIES\b|,\s*AA_ESTIMATE_RETRIES,\s*\)/.test(src));
     check('per chain (source): the three bundle constructors default to aaEstimateRetriesFor, and no client or estimate falls back to the flat AA_ESTIMATE_RETRIES any more',
       (sources[0].match(/options\.estimateRetries \?\? aaEstimateRetriesFor\(/g) ?? []).length === 3 &&
-        sources.every((src) => !/\?\? AA_ESTIMATE_RETRIES\b|estimateRetries: AA_ESTIMATE_RETRIES\b|,\s*AA_ESTIMATE_RETRIES,\s*\)/.test(src)));
+        aaParts.includes('aa-submit.ts') && noFlatFallback(sources));
+    check('…mutant caught: a fallback to the flat AA_ESTIMATE_RETRIES in aa-submit.ts (the file aa.ts re-exports) is refused',
+      !noFlatFallback([...sources.slice(0, -1), `${sources.at(-1)}\nconst retries = bundle.estimateRetries ?? AA_ESTIMATE_RETRIES;\n`]));
     // The screens run the pre-prompt check before the device prompt (Lend and the wallet handle, the pass's two screens).
     const lend = readFileSync(new URL('../src/screens/LendScreen.tsx', import.meta.url), 'utf8');
     const handle = readFileSync(new URL('../src/screens/HandleScreen.tsx', import.meta.url), 'utf8');
@@ -4070,14 +4052,12 @@ await (async () => {
         'Insufficient funds: the smart account pays its own gas (no paymaster), and this operation’s network fee exceeds the balance of 0 wei'));
   check('control: a send WITH an amount keeps the amount sentence',
     aaFundingMessage({ sender: SENDER, amount: 5n, fee: null, balance: 4n, sponsored: false }).includes('sending 5 wei plus its network fee'));
-  const aaSrc = readFileSync(new URL('../src/wallet/aa.ts', import.meta.url), 'utf8');
   // Mutant: the estimate catch without the set-up branch (the code before this fix, with the old sentence).
   const anchorFrom = 'const sendsNothing = candidate.every((c) => c.value === 0n);';
-  if (!aaSrc.includes(anchorFrom)) throw new Error('mutation anchor not found');
-  const m1 = await importMutant('src/wallet/aa.ts', aaSrc.replace(anchorFrom, 'const sendsNothing = false;').replace(
-    '  if (p.amount === 0n) {\n    // An operation that sends no native currency',
-    '  if (false) {\n    // An operation that sends no native currency',
-  ));
+  const m1 = await importAaMutant([
+    [anchorFrom, 'const sendsNothing = false;'],
+    ['  if (p.amount === 0n) {\n    // An operation that sends no native currency', '  if (false) {\n    // An operation that sends no native currency'],
+  ]);
   const e1 = await run(m1);
   check('MUTANT caught: the old catch says "sending 0 wei plus its network fee", which the checks above refuse',
     (e1?.message ?? '').includes(OLD_SENTENCE) && !(e1?.message ?? '').startsWith('The bundler refused to estimate'), e1?.message);
@@ -4246,10 +4226,8 @@ await (async () => {
       describeAaError(new Error('RPC error -32602: invalid params (eth_estimateUserOperationGas)'), { accountType: 'kernel-v3.3', deployed: true }) === null);
   check('…a 503 still reads as unreachable on the send path (only 401 and 403 changed)',
     describeSendError(await refusedBy(503, 'eth_estimateUserOperationGas'), 'test ETH').title === 'Could not reach the network endpoint. Check your connection.');
-  const aaSource = readFileSync(new URL('../src/wallet/aa.ts', import.meta.url), 'utf8');
   const branch = '  const accessRefused = describeEndpointAccessRefusal(error);\n  if (accessRefused) {\n';
-  if (!aaSource.includes(branch)) throw new Error('mutation anchor not found (the access branch in describeAaError)');
-  const m = await importMutant('src/wallet/aa.ts', aaSource.replace(branch, '  const accessRefused = null;\n  if (accessRefused) {\n'));
+  const m = await importAaMutant([[branch, '  const accessRefused = null;\n  if (accessRefused) {\n']]);
   check('MUTANT caught: without the branch describeAaError gives no access title (the Max error fell to "Could not reach" in the pass)',
     m.describeAaError(e403, { accountType: 'kernel-v3.3', deployed: null })?.title !== "The endpoint refused this app's access.");
 })();

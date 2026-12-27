@@ -36,7 +36,7 @@ import {
   evaluateBeforeSigning,
   saveSpendingPolicy,
 } from '../src/wallet/spending-policy.ts';
-import { check, failed, memoryStore, mutantLoader, passed } from './harness.mjs';
+import { check, failed, memoryStore, mutantLoader, passed, valueReexportSpecifiers, writeModuleCopies } from './harness.mjs';
 
 const {
   CANCEL_EXPLAINER,
@@ -1731,8 +1731,15 @@ console.log('check-pending: the minimum-fee rehearsal (Settings → Developer, p
   check('Settings → Developer renders the switch and its note only where minimumFeeRehearsalOffered (test networks)', gateOk(settingsSrc));
   const ungated = settingsSrc.replace('{minimumFeeRehearsalOffered(evmChain.caip2) ? (', '{true ? (');
   check('…mutant caught: the switch rendered on every network', ungated !== settingsSrc && !gateOk(ungated));
+  // aa.ts is read with the files it re-exports values from (aa-submit.ts), which are part of the module it offers.
   const aaSrc = readFileSync(join(HERE_M, '../src/wallet/aa.ts'), 'utf8');
-  check('aa.ts (every smart-account quote) never reads the rehearsal', !/MinimumFee|minimumFee/.test(aaSrc));
+  const aaPartSpecs = valueReexportSpecifiers(aaSrc);
+  const aaTexts = [aaSrc, ...aaPartSpecs.map((spec) => readFileSync(join(HERE_M, '../src/wallet', spec), 'utf8'))];
+  const neverReadsRehearsal = (texts) => texts.every((text) => !/MinimumFee|minimumFee/.test(text));
+  check('aa.ts (every smart-account quote) never reads the rehearsal (aa.ts and aa-submit.ts, which it re-exports)',
+    aaPartSpecs.includes('./aa-submit.ts') && neverReadsRehearsal(aaTexts));
+  check('…mutant caught: a read of the rehearsal in aa-submit.ts is refused',
+    !neverReadsRehearsal([aaSrc, ...aaTexts.slice(1).map((text) => `${text}\nconst rehearsal = minimumFeeRehearsalOffered(chain);\n`)]));
 
   unsub();
   evm.setCustomEvmProfiles([]);
@@ -2846,8 +2853,9 @@ console.log('check-pending: phase 26 item 4 — a removed account\'s records are
   try {
     const aaSrc = readFileSync(join(HERE_P, '../src/wallet/aa.ts'), 'utf8');
     const SETTLE = '  await settleAaOperationIncluded(eip155Caip2(bundle.chainId), userOpHash);\n';
-    wr(join(dir, 'aa-no-settle.ts'), toUrls(aaSrc.replace(SETTLE, '')));
-    const m1 = await import(toUrl(join(dir, 'aa-no-settle.ts')).href);
+    // The copy of aa.ts comes with a fresh copy of each file it re-exports values from (aa-submit.ts, where the
+    // recorders live), so that it has state and imports of its own.
+    const m1 = await import(writeModuleCopies({ root: join(HERE_P, '..'), dir, prefix: 'no-settle', rel: 'src/wallet/aa.ts', pairs: [[SETTLE, '']] }).url);
     const r1 = await runWith(m1, pending.pendingUserOpBroadcastRecorder, seeded(), async () => RECEIPT);
     check('MUTANT caught: waitForAaReceipt without the settle leaves the read operation listed', aaSrc.includes(SETTLE) && r1.left === `${CHAIN}/e1,${ARB}/e1,${ARB}/e2`, r1.left);
     const pSrc = readFileSync(join(HERE_P, '../src/wallet/pending-transactions.ts'), 'utf8');

@@ -235,7 +235,7 @@ import { USEROP_HASH, decodeKernelExecute, fakeBundler, fakeKernelNode, fromRpcO
 // stands in the string table; the source pins read the accessor call and the
 // entry (scripts/check-i18n.mjs proves each entry is the English shown before).
 import { en as EN_TABLE } from '../src/i18n/en.ts';
-import { check, failed, passed } from './harness.mjs';
+import { check, failed, passed, writeModuleCopies } from './harness.mjs';
 
 async function caught(fn) {
   try {
@@ -261,6 +261,13 @@ let mutants = 0;
 process.on('exit', () => rmSync(MUTANT_DIR, { recursive: true, force: true }));
 /** A deliberately broken copy of an app module (relative imports rewritten to the real files). */
 async function importMutant(relPath, from, to) {
+  if (relPath === 'src/wallet/aa.ts') {
+    // A copy of aa.ts comes with a fresh copy of each file it re-exports
+    // values from (aa-submit.ts): state and imports of its own, and the
+    // anchor may lie in either file.
+    mutants += 1;
+    return import(writeModuleCopies({ root: join(HERE, '..'), dir: MUTANT_DIR, prefix: `m${mutants}`, rel: relPath, pairs: [[from, to]] }).url);
+  }
   const original = readFileSync(join(HERE, '..', relPath), 'utf8');
   if (!original.includes(from)) throw new Error(`mutation anchor not found in ${relPath}: ${from}`);
   const source = original.replace(from, to);

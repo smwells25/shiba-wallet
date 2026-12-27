@@ -37,6 +37,7 @@ import * as evmChainModule from '../src/config/evm-chain.ts';
 import { EVM_BASE_SEPOLIA, EVM_MAINNET, EVM_SEPOLIA } from '../src/config/evm-chain.ts';
 import { localDateLabel } from '../src/config/dates.ts';
 import { protectionDate } from '../src/wallet/phrase-protection-copy.ts';
+import { valueReexportSpecifiers } from './harness.mjs';
 import { appSource } from './source-query.mjs';
 import ts from 'typescript';
 import { callSites, declarationsIn, elementsIn, guardsOf, mutantCaught, mutantTree, removed, screenParts } from './screen-parts.mjs';
@@ -268,13 +269,24 @@ for (const [file, name] of [
       /onRefresh=\{\(\) => \{[^}]*setToolsRefresh\(\(value\) => value \+ 1\);/s.test(home),
   );
   const aa = source('../src/wallet/aa.ts');
-  const save = aa.slice(aa.indexOf('async function saveConfigMap('), aa.indexOf('export type AaConfigChangedListener'));
-  check(
-    'every AA config write notifies after it succeeded (one write path)',
+  // The files aa.ts re-exports values from (aa-submit.ts) are part of the module it offers: no write there either.
+  const aaPartSpecs = valueReexportSpecifiers(aa);
+  const aaParts = aaPartSpecs.map((spec) => source(`../src/wallet/${spec.slice(2)}`));
+  const otherWrite = /writeStoreItem\(store, AA_CONFIG_KEY|store\.setItem\(AA_CONFIG_KEY/;
+  const oneWritePath = (aaText, parts) => {
+    const save = aaText.slice(aaText.indexOf('async function saveConfigMap('), aaText.indexOf('export type AaConfigChangedListener'));
     // The write goes through the storage seam (store-keys.ts writeStoreItem).
-    save.indexOf('await writeStoreItem(store, AA_CONFIG_KEY') !== -1 &&
+    return save.indexOf('await writeStoreItem(store, AA_CONFIG_KEY') !== -1 &&
       save.indexOf('notifyAaConfigChanged();') > save.indexOf('await writeStoreItem(store, AA_CONFIG_KEY') &&
-      !/writeStoreItem\(store, AA_CONFIG_KEY|store\.setItem\(AA_CONFIG_KEY/.test(aa.replace(save, '')),
+      !otherWrite.test(aaText.replace(save, '')) && parts.every((part) => !otherWrite.test(part));
+  };
+  check(
+    'every AA config write notifies after it succeeded (one write path, in aa.ts and in aa-submit.ts, which it re-exports)',
+    aaPartSpecs.includes('./aa-submit.ts') && oneWritePath(aa, aaParts),
+  );
+  check(
+    '…mutant caught: a second write of the AA configuration in aa-submit.ts is refused',
+    !oneWritePath(aa, aaParts.map((part) => `${part}\nawait writeStoreItem(store, AA_CONFIG_KEY, '{}');\n`)),
   );
 }
 

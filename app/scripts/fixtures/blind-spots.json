@@ -382,6 +382,7 @@
     "AaFeeRoseError (unknown binding: variable)",
     "AaFundingError (unknown binding: variable)",
     "AaLaneBusyError (unknown binding: variable)",
+    "AaLaneRefusalError (unknown binding: imported value)",
     "AaLaneRefusalError (unknown binding: variable)",
     "AaReservedShortfallError (unknown binding: variable)",
     "B64URL_INDEX.get (member of an unknown object: variable)",
@@ -804,6 +805,7 @@
   ],
   "dca: onReview": [
     "AaFundingError (unknown binding: variable)",
+    "AaLaneRefusalError (unknown binding: imported value)",
     "AaLaneRefusalError (unknown binding: variable)",
     "AaReservedShortfallError (unknown binding: variable)",
     "EVM_CHAIN_ID.split (member of an unknown object: imported value)",
@@ -861,6 +863,7 @@
   ],
   "dca: onSubReview": [
     "AaFundingError (unknown binding: variable)",
+    "AaLaneRefusalError (unknown binding: imported value)",
     "AaLaneRefusalError (unknown binding: variable)",
     "AaReservedShortfallError (unknown binding: variable)",
     "EVM_CHAIN_ID.split (member of an unknown object: imported value)",
@@ -920,6 +923,7 @@
   ],
   "dca: onDcaReview": [
     "AaFundingError (unknown binding: variable)",
+    "AaLaneRefusalError (unknown binding: imported value)",
     "AaLaneRefusalError (unknown binding: variable)",
     "AaReservedShortfallError (unknown binding: variable)",
     "EVM_CHAIN_ID.split (member of an unknown object: imported value)",

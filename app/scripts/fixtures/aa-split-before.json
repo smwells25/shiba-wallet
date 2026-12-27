@@ -1,0 +1,1658 @@
+{
+ "_source": "Recorded from src/wallet/aa.ts before the submission funnel moved to src/wallet/aa-submit.ts (commit 6594166), by `node scripts/check-aa-split.mjs --record <the app folder of that tree>`. declarations: every top-level declaration in file order, with the sha256 of its normalized text (moved-code.mjs declarationText); imports: importTargets; evaluationOrder: the app files Node evaluates when it loads aa.ts, in order.",
+ "exports": {
+  "AA_ACCOUNT_TYPES": "variable",
+  "AA_BURSTY_ESTIMATE_CHAIN_IDS": "variable",
+  "AA_DEPOSIT_NOTE": "variable",
+  "AA_DEPOSIT_ROW_LABEL": "variable",
+  "AA_DEPOSIT_TOPUP_VERIFICATION_GAS": "variable",
+  "AA_ENDPOINT_FIELDS": "variable",
+  "AA_ESTIMATE_RETRIES": "variable",
+  "AA_ESTIMATE_RETRIES_BURSTY": "variable",
+  "AA_FEE_FLOOR_HEADROOM_PERCENT": "variable",
+  "AA_FEE_ROSE_NEXT_STEP": "variable",
+  "AA_FEE_ROSE_TITLE": "variable",
+  "AA_FUNDING_TITLE": "variable",
+  "AA_GAS_ESTIMATE_MARGIN_PERCENT": "variable",
+  "AA_GAS_GREW_TITLE": "variable",
+  "AA_IMPOSSIBLE_ESTIMATE_SENTENCE": "variable",
+  "AA_IMPOSSIBLE_ESTIMATE_TITLE": "variable",
+  "AA_MAX_PROBE_VALUE_WEI": "variable",
+  "AA_MAX_TRIM_ROUNDS": "variable",
+  "AA_MULTISIG_FUNDING_TITLE": "variable",
+  "AA_QUOTE_ALREADY_USED": "variable",
+  "AA_REVIEW_AGAIN_TITLE": "variable",
+  "AA_SELF_PAID_FEE_SENTENCE": "variable",
+  "AA_SHARED_SETTINGS_UNREADABLE": "variable",
+  "AaAccountType": "type",
+  "AaBroadcastRecordState": "type",
+  "AaBroadcastRecorder": "interface",
+  "AaCallsQuote": "type",
+  "AaChainConfig": "interface",
+  "AaClientBundle": "interface",
+  "AaConfigChangedListener": "type",
+  "AaErc20Target": "interface",
+  "AaErc7677TokenGas": "interface",
+  "AaFactoryAccountType": "type",
+  "AaFeeRoseError": "class",
+  "AaFeeRoseReason": "type",
+  "AaFundingError": "class",
+  "AaGasEstimateSource": "type",
+  "AaGasMargin": "interface",
+  "AaKernelAddresses": "interface",
+  "AaLaneBusyError": "class",
+  "AaLaneContext": "interface",
+  "AaLaneRefusalError": "class",
+  "AaLaneRefusalReason": "type",
+  "AaOperationBase": "type",
+  "AaOperationKind": "type",
+  "AaOperationResend": "interface",
+  "AaOperationSentEvent": "interface",
+  "AaOperationSentListener": "type",
+  "AaQuoteResendPin": "interface",
+  "AaQuoteRootLane": "interface",
+  "AaReceiptSummary": "interface",
+  "AaResendPin": "interface",
+  "AaReservedShortfallError": "class",
+  "AaRevocationLanes": "interface",
+  "AaSendMeta": "interface",
+  "AaSendQuote": "interface",
+  "AaSendScreenLanes": "interface",
+  "AaSentEvent": "interface",
+  "AaSentListener": "type",
+  "AaSigningLimits": "type",
+  "AaSubmission": "type",
+  "AaTokenGas": "interface",
+  "AaTokenSpend": "interface",
+  "AaTokenTransfer": "interface",
+  "BundlerFeeFloor": "interface",
+  "COLD_AA_7702_REFUSAL": "variable",
+  "COLD_AA_ACCOUNT_INDEX": "variable",
+  "COLD_AA_NOT_KERNEL_REFUSAL": "variable",
+  "COLD_AA_RECOVERED_REFUSAL": "variable",
+  "COLD_AA_SETTINGS_INCOMPLETE": "variable",
+  "COLD_AA_UNPINNED_KERNEL_REFUSAL": "variable",
+  "DroppedOnLane": "interface",
+  "EIP7702_STUB_R": "variable",
+  "EIP7702_STUB_S": "variable",
+  "EIP7702_UNANNOUNCED_REFUSAL": "variable",
+  "FactoryVerification": "interface",
+  "KERNEL_BUNDLER_NOTE": "variable",
+  "KERNEL_DEPLOYMENT_NEUTRAL_NOTE": "variable",
+  "KERNEL_DEPLOYMENT_NO_BUNDLER_NOTE": "variable",
+  "KERNEL_PREFILL": "variable",
+  "LastAaMaxResult": "type",
+  "MULTISIG_CONFIG_BUNDLE_REFUSAL": "variable",
+  "MaxAaReservation": "interface",
+  "OwnerSmartAccountHoldings": "type",
+  "PREVIEW_AA_BATCH_NOTE": "variable",
+  "QUOTE_FAILED_TITLE": "variable",
+  "RECOVERED_7702_CONFLICT": "variable",
+  "ROTATION_TARGET_HAS_OTHER_ACCOUNT": "variable",
+  "RecoveredAccountLink": "interface",
+  "SMART_ACCOUNT_DEPLOYED_NOTE": "variable",
+  "SMART_ACCOUNT_NOT_DEPLOYED_NOTE": "variable",
+  "SendApprovalQuote": "type",
+  "SmartAccountAddressInfo": "interface",
+  "TOKEN_GAS_ACCOUNT_REFUSAL": "variable",
+  "TOKEN_GAS_ESTIMATION_CEILING": "variable",
+  "TOKEN_GAS_PADDING_PCT": "variable",
+  "TransportFactory": "type",
+  "aaAccountTypeLabel": "function",
+  "aaAccountTypeSignsMessages": "function",
+  "aaAmountShortfallTitle": "function",
+  "aaBundleLaneKey": "function",
+  "aaCanPaySelf": "function",
+  "aaErc20TransferCalls": "function",
+  "aaEstimateFundingMessage": "function",
+  "aaEstimateRetriesFor": "function",
+  "aaFeeFromBalance": "function",
+  "aaFeeRoseTitle": "function",
+  "aaFundingMessage": "function",
+  "aaFundingTitleFor": "function",
+  "aaGasEstimateField": "function",
+  "aaGasEstimateMarginPercentFor": "function",
+  "aaGasStandInSentence": "function",
+  "aaGasStandInUsed": "function",
+  "aaKernelPrefillFor": "function",
+  "aaLaneOf": "function",
+  "aaMaxAdjustmentSentence": "function",
+  "aaPreCheckedEstimateFor": "function",
+  "aaPreviewNote": "function",
+  "aaQuoteAlongsideNotice": "function",
+  "aaQuoteDroppedNotice": "function",
+  "aaQuoteGasFromEstimate": "function",
+  "aaQuoteHasPrePromptEstimate": "function",
+  "aaQuoteLane": "function",
+  "aaQuoteLaneNotice": "function",
+  "aaQuoteReservation": "function",
+  "aaQuoteSpendInput": "function",
+  "aaReadinessBlock": "function",
+  "aaResendNeedsSameWay": "function",
+  "aaRiskWarningTarget": "function",
+  "aaSelfPaidFeeSentence": "function",
+  "aaSendApprovalPrompt": "function",
+  "aaSenderLabel": "function",
+  "aaTypeFeatures": "function",
+  "aaUserCalls": "function",
+  "aaWorstCaseSentence": "function",
+  "addAaBroadcastRecorder": "function",
+  "addAaConfigChangedListener": "function",
+  "addAaOperationSentListener": "function",
+  "addAaSentListener": "function",
+  "addressOnlyOwner": "function",
+  "applyPriorityFeeFloor": "function",
+  "assertAaLaneFree": "function",
+  "assertAaTokenChain": "function",
+  "assertErc7677ApprovalCall": "function",
+  "assertQuoteFeesMeetBundlerFloor": "function",
+  "assertResendPinBeforeSigning": "function",
+  "assertTokenGasPermit": "function",
+  "bundlerFeeFloor": "function",
+  "bundlerPriorityFeeFloor": "function",
+  "bundlerVerifiedLine": "function",
+  "carryAaQuoteLane": "function",
+  "carryPrePromptEstimate": "function",
+  "checkAaLaneFree": "function",
+  "checkAaQuoteBeforeApproval": "function",
+  "claimQuoteForSubmission": "function",
+  "clearAaBundlerUrl": "function",
+  "clearAaFactory": "function",
+  "clearAaPaymaster": "function",
+  "clearAllEip7702Owners": "function",
+  "clearAllRecoveredAccounts": "function",
+  "coldOwnerAaRefusal": "function",
+  "createAaClient": "function",
+  "createAaClientFromConfig": "function",
+  "createColdOwnerAaClient": "function",
+  "createMultisigAaClient": "function",
+  "depositAsZeroSigningLimits": "function",
+  "describeAaError": "function",
+  "describeBundlerLaneRefusal": "function",
+  "droppedPlaceTaken": "function",
+  "effectiveAaAccountType": "function",
+  "eip155ChainIdOf": "function",
+  "erc7677QuoteEstimateBundler": "function",
+  "erc7677QuoteFeeFloor": "function",
+  "erc7677TokenGasClient": "function",
+  "exactAmountText": "function",
+  "feeFloorShortfall": "function",
+  "fetchTokenBalanceVia": "function",
+  "fetchUserOpReceipt": "function",
+  "forgetAaConfigForChain": "function",
+  "forgetSmartAccountAddress": "function",
+  "getAaConfig": "function",
+  "hasCompleteAaSettings": "function",
+  "isAaConfigured": "function",
+  "isAaLaneBusyError": "function",
+  "isAaLaneRefusalError": "function",
+  "isAlchemyBundlerUrl": "function",
+  "isBundlerFeeFloorRefusal": "function",
+  "isEip7702Owner": "function",
+  "isImpossibleGasEstimateError": "function",
+  "isPrefundError": "function",
+  "kernelDeploymentNote": "function",
+  "loadSmartAccountAddress": "function",
+  "maskUrlForDisplay": "function",
+  "maxAaErc20Send": "function",
+  "maxAaSend": "function",
+  "maxAaSendDetails": "function",
+  "moveRecoveredAccountLink": "function",
+  "notifyAaOperationSent": "function",
+  "paymasterProbeTransport": "function",
+  "prepareAaCalls": "function",
+  "prepareAaErc20Send": "function",
+  "prepareAaSend": "function",
+  "previewErc7677TokenGasNote": "function",
+  "previewTokenGasBatchNote": "function",
+  "previewTokenGasNote": "function",
+  "quoteFeesOverFloor": "function",
+  "readLaneSequence": "function",
+  "readOwnerSmartAccountHoldings": "function",
+  "readPhoneOperationStates": "function",
+  "recoveredAccountFor": "function",
+  "refuseUsedQuote": "function",
+  "registerAaQuoteLane": "function",
+  "registerPrePromptEstimate": "function",
+  "resendPinForRoute": "function",
+  "resendPinSignGuard": "function",
+  "reservedNativeAmountText": "function",
+  "reservedTokenAmountText": "function",
+  "resolveAaSender": "function",
+  "retitleQuoteFailure": "function",
+  "rootLaneSignGuard": "function",
+  "sendAa": "function",
+  "sendApprovalPromptTitle": "function",
+  "sendFormTokenFeeSentence": "function",
+  "setAaBundlerUrl": "function",
+  "setAaFactory": "function",
+  "setAaKernelFactory": "function",
+  "setAaPaymaster": "function",
+  "setAccountEip7702": "function",
+  "setRecoveredAccount": "function",
+  "settleAaOperationIncluded": "function",
+  "shortUserOpHash": "function",
+  "showsSmartAccountAddressOnSend": "function",
+  "showsSmartAccountOnReceive": "function",
+  "signHashAsSmartAccount": "function",
+  "signedFeeGuard": "function",
+  "smartAccountAddressLabel": "function",
+  "smartAccountDeploymentNote": "function",
+  "statedFeeMinimumScope": "function",
+  "stubEip7702Authorization": "function",
+  "submitWithPendingRecord": "function",
+  "subscribeAaStateChanges": "function",
+  "summarizeAaReceipt": "function",
+  "tokenGasThroughPhrase": "function",
+  "verifyAaBundler": "function",
+  "verifyAaBundlerChain": "function",
+  "verifyAaFactory": "function",
+  "verifyAaPaymaster": "function",
+  "waitForAaReceipt": "function",
+  "withAaGasEstimateMargin": "function",
+  "withFeeFloorHeadroom": "function"
+ },
+ "declarations": [
+  [
+   "AA_CONFIG_KEY",
+   "ec291b12c62b269dee0f23acf0ad4d931b3e86c5c0fce9132084bc4b35099242"
+  ],
+  [
+   "TransportFactory",
+   "b98089b12f3ca107bbd956fa39fb6a8487ab2a73ceabf541931055b70b76b578"
+  ],
+  [
+   "AaFactoryAccountType",
+   "c2bb28f7cd0125cfe7ce2a23de719a5f637d4bd43712ec188754151b6423ba8d"
+  ],
+  [
+   "AaAccountType",
+   "c192a3383055cb1168cc021b6d967ed7cb27927dc6d2be60fe387288d05baf9a"
+  ],
+  [
+   "AA_ACCOUNT_TYPES",
+   "79ca9db9da8889a6b3ad0eca9670c411be367e14cdf3882459afc6c8eccbd44e"
+  ],
+  [
+   "aaAccountTypeLabel",
+   "09a94f982953b0820f9cc3caecc3b45e800396815e070bf903894c4cab5161ae"
+  ],
+  [
+   "aaAccountTypeSignsMessages",
+   "e24a41a72e166a1e72e752652c9180af43362474ea1af30a975f11e68e9c3801"
+  ],
+  [
+   "KERNEL_PREFILL",
+   "2a4644cb502ce3e991771d3aa742dea639408f1ae8931d8d6d1991799de27592"
+  ],
+  [
+   "KERNEL_BUNDLER_NOTE",
+   "014adc49f7b5e68b786296476cbe0b63b2f7167b42ad18e0b4b58174f62407e9"
+  ],
+  [
+   "AaChainConfig",
+   "4769641eb7beeef41ed2d248e1d34213ceb42ae752fc74799cd40ef9e0b5300a"
+  ],
+  [
+   "RecoveredAccountLink",
+   "100f669c73bf4b79e4a0a48b352161b8d57ca33ff7c9e480f5136fa44f3ee2c6"
+  ],
+  [
+   "EMPTY_CONFIG",
+   "f7927a0e638da48ceddc892e499383af77c104c3c3d6504da84b9367c0239a1a"
+  ],
+  [
+   "ADDRESS_PATTERN",
+   "256449be72ac71e98af5b9476bdb56bd0029c2ec95099c15d259b20aaafc8396"
+  ],
+  [
+   "normalizeRecoveredLinks",
+   "ff7b60c081c204d7985cfafa3a70ecf36f163ce5abc3e063d8db91adb8221126"
+  ],
+  [
+   "ConfigMap",
+   "403b9bd494f2f5d07975fcfeb994ebdb575bd98e459f56b85f1a55ac8712517a"
+  ],
+  [
+   "AA_ENDPOINT_FIELDS",
+   "a8b5b18e570f5ead8638f6ccc688b74d431285b785f0256df12326ea4f0560ed"
+  ],
+  [
+   "ENDPOINT_FIELD_SET",
+   "4c2769e4efddc958d4f08159489d708cecac209cf6668b51cc2c85c37dfc948c"
+  ],
+  [
+   "AA_SHARED_SETTINGS_UNREADABLE",
+   "308928facb22165da22a612e21b2f403b12ef37ad1511a774bd106089179214b"
+  ],
+  [
+   "splitEntry",
+   "bc5492b7481d4793a41d025536438fc4712f6dfcd453069e8ab3d53b68c06c4d"
+  ],
+  [
+   "readConfigMap",
+   "a60d9917dcbad764dbdde1a164f5b667e397e7cea42bad55c29198d2f02f562d"
+  ],
+  [
+   "sharedSettingsStore",
+   "ad29f90bd3e7d8674cb33079e03935af6c172d8599c3519ed680ad6b8bd07e78"
+  ],
+  [
+   "loadConfigMap",
+   "9feaac8e8585394a4a48bf4659b348a164a47d57cb568bd05d0e90a023c904c2"
+  ],
+  [
+   "saveConfigMap",
+   "5c4be4ca728dafb8a391b34ad739d02b3b4ffd6e3b1b383406404a95b546576a"
+  ],
+  [
+   "AaConfigChangedListener",
+   "86ddb61e02e6d195ee66bb238e26e4bacfa070279ffc015bb4fedbe207813db4"
+  ],
+  [
+   "configChangedListeners",
+   "c2855453c1d9333e9967051bc948c1117dbffecc22602856a67c879f15978206"
+  ],
+  [
+   "addAaConfigChangedListener",
+   "b80350f201c545fb157b7191a2c3c563c9ecb47d8c68e1c287c8fabbcdfc0558"
+  ],
+  [
+   "notifyAaConfigChanged",
+   "d4b4467f59bd2f6f9fb1db5bbac1769669e62a0148064733d5fc1c2ca9532484"
+  ],
+  [
+   "checkStoredUrl",
+   "57734f66417c610da7fdcf02d2c083cbf03dcc40e67a1795030033ad9c6b6bde"
+  ],
+  [
+   "normalizeEntry",
+   "06e33fa66400c61b8f596a31f530962194dcd83676cfd79ddc6f838ffaae1cc6"
+  ],
+  [
+   "forgetAaConfigForChain",
+   "3e9d34f8f76817b75ef6584254ce88add9ab43f17c69281a63553700d9a9663e"
+  ],
+  [
+   "aaKernelPrefillFor",
+   "bf1a10197cf7a775b971660c3ccc8d79931c8216baca60b4604eba3a58ee4dc7"
+  ],
+  [
+   "getAaConfig",
+   "d97b1dae8be25ea5b22f6bfd2e7252a755540c6401d2ebcbd925075323a55eb8"
+  ],
+  [
+   "isEip7702Owner",
+   "3007f5e73cee58ce710717a81513d2dcbccd143e81c924bcdbb2ba3308f65dec"
+  ],
+  [
+   "effectiveAaAccountType",
+   "0b767364af5b2428bf6415393ed347ceb9f366bbe87256f2fa8f175e15c28ade"
+  ],
+  [
+   "recoveredAccountFor",
+   "0a773674708cd61db95c8a3b68cf7d1503dc217b8d1264876463e0e7ddcb7ad7"
+  ],
+  [
+   "isAaConfigured",
+   "3b2c3b5cdb199c0ad9bb578fa0f13f505baa7478e026c15bfaad4ce33ab4aabb"
+  ],
+  [
+   "hasCompleteAaSettings",
+   "89ca4d6efbff9236fee8f4c57dfe32cf9813f46211a771f07c76edbb415dac55"
+  ],
+  [
+   "aaTypeFeatures",
+   "8cde6528d23ff05be4d0851d9a09a699d87578d24f04823b755fb54fc0b7f937"
+  ],
+  [
+   "aaReadinessBlock",
+   "89f34056428c931bb675bcef5b4fdc56728af33238dfdbedca76dc61dccf45c9"
+  ],
+  [
+   "assertAnyAaTypeAllowed",
+   "30caa4bba6e9ad8e9ff637a1e8b37801098594a42e34217174de2fccfdf03fcb"
+  ],
+  [
+   "eip155ChainIdOf",
+   "faa2ae8ee1dce20492dbff2206bbf108b41c35b31bc0469f33c8030f87de6918"
+  ],
+  [
+   "wordToAddress",
+   "bcd0445dc629d0a8d0e141784c781902246a6d4f586924bd2f9663992c2c48ae"
+  ],
+  [
+   "ethCall",
+   "b3826365788680d0daffb88e962cfe422fd0d76579a6e6a9d9b5fef7f44ef7d4"
+  ],
+  [
+   "FactoryVerification",
+   "b55332ed2617c94970c9b9d98f806b1c1ac1d9bee2814b52aff2551dabdefa03"
+  ],
+  [
+   "verifyAaFactory",
+   "a1d6f381bc724c416cc8da222cac19159462f5c8ef6373bc05d46ddf914d6973"
+  ],
+  [
+   "maskUrlForDisplay",
+   "49b36ecf16b76dab8709419aa8757d2802c4d0b1917875a9232a0bfa8c95bdd5"
+  ],
+  [
+   "bundlerPriorityFeeFloor",
+   "ff4a0644b3c6d5444819db55a233d4b287e1231ad75636fd4b62d130e4b963e4"
+  ],
+  [
+   "BundlerFeeFloor",
+   "ba6f6cdd80942a1d64a4151db6300511b55523a91436e2a9dfa4deae1bb71e0c"
+  ],
+  [
+   "bundlerFeeFloor",
+   "d21a1d77ad1276e06ecaba3c991b8a7ca4f983b5786d564e921ff1f6b02855d3"
+  ],
+  [
+   "isHexQuantity",
+   "0a02bc8197e45d6400eb4ba3061928aa3b6ab8858b42f7497ee28fc63946a457"
+  ],
+  [
+   "rundlerPriorityFee",
+   "31f73fc9d217c41dfed6b4ec0ccbe62ddba15c5c10b9e4af357ca6e65eb09fb7"
+  ],
+  [
+   "pimlicoFeeFloor",
+   "ee93466c9f6b42d1c2ace0b9d1bbe2d3309263e396ece0a5c993da2dcd1f7276"
+  ],
+  [
+   "applyPriorityFeeFloor",
+   "eaab0729b0abb64acfee6f460f6c9256555e3e613a78160b57c82cc392e77af4"
+  ],
+  [
+   "AA_FEE_FLOOR_HEADROOM_PERCENT",
+   "e522f0ef9265d92aa833db72a00c48df3716cf62d26d406e45eb2a9f1403e85a"
+  ],
+  [
+   "withFeeFloorHeadroom",
+   "6fdf613896f2f92f098f6c090d6db40e5d64c44369103660a6e313874616b99b"
+  ],
+  [
+   "AA_GAS_ESTIMATE_MARGIN_PERCENT",
+   "5112ee6214d5a70786e83879cebab5926afdc50ba631e06d4818fd5207c55cd3"
+  ],
+  [
+   "aaGasEstimateMarginPercentFor",
+   "0de19c9178aabe485fdeebaa442f143f5cf7e4c3ab214be7b76b5d15693205d7"
+  ],
+  [
+   "withAaGasEstimateMargin",
+   "d6c8c421adfb7a0482d122132e61d48275539414eeefcf6a2fe857c67bd3e47c"
+  ],
+  [
+   "AaGasMargin",
+   "df306b09570851e0befb60c9b54e5f0c24c2156cddd35f1b58a529f7acce8858"
+  ],
+  [
+   "operationGasTotal",
+   "7eeebe24818c9c2246393214642ec17b7444f91e0944402a1652e0e25cf991b1"
+  ],
+  [
+   "aaQuoteGasFromEstimate",
+   "60f0b0c3bd8878b85ecec0f69a49d416370422d9f6e6fa3bf898f1361de82727"
+  ],
+  [
+   "quoteFeesOverFloor",
+   "87208ae97483a0469e76ae978a65a661151cba8e3be7c4af51cb429154b79ae1"
+  ],
+  [
+   "AA_FEE_ROSE_TITLE",
+   "55dbdd215757988831b2871d9c4a820c5b7c400b625628fe4c73e572301cb152"
+  ],
+  [
+   "AA_GAS_GREW_TITLE",
+   "3b0ab233a36abb0e8b19d622a831499017733d5c4d1cb124664a5b18ee3c77f4"
+  ],
+  [
+   "AA_REVIEW_AGAIN_TITLE",
+   "21763315927a55eac489ce10455d890b82cb3ea654b9c96a04f4067d1d90b9d2"
+  ],
+  [
+   "AA_FEE_ROSE_NEXT_STEP",
+   "1a8459e6a9c6e81b945cb68afb0fc63067162cecc19c600a8fdc144e89d0b279"
+  ],
+  [
+   "AA_ESTIMATE_RETRIES",
+   "129114cc4cbc532a237790540d1a7fa131bc8d43f5ba3ccb577e00ea04995f63"
+  ],
+  [
+   "AA_ESTIMATE_RETRIES_BURSTY",
+   "002fa7f4c48b582f634ec4d16f2fadca6e2f49bbe3026dccc684fe25d72d6af2"
+  ],
+  [
+   "AA_BURSTY_ESTIMATE_CHAIN_IDS",
+   "31e46c3e4e46e71a788dde9999eccecc195e03458ce638d5ea16bd7fe1349c94"
+  ],
+  [
+   "aaEstimateRetriesFor",
+   "a1388bd5a55f36b2779a98d69b8b3d75ce7040fbb010a896f3eceb27bbe54cdd"
+  ],
+  [
+   "AA_IMPOSSIBLE_ESTIMATE_TITLE",
+   "6cd384a3fc2a49da3836650a692f3bab6f6b36fda6270ca90205c6eae3ad8b3d"
+  ],
+  [
+   "AA_IMPOSSIBLE_ESTIMATE_SENTENCE",
+   "17680d3cdb27741852ec8e30bbcd5f388382001ead6650cbc9ffc594c704bc09"
+  ],
+  [
+   "isImpossibleGasEstimateError",
+   "505b400017e9d9d982bc54b834abaa6f7b4294b5b0206d33c06e935c9db8ddfa"
+  ],
+  [
+   "AaFeeRoseReason",
+   "71a793f5d0711dface329f048d8698577bd5e827f6e52f2bcd76fb9ff98e1ddf"
+  ],
+  [
+   "AaFeeRoseError",
+   "5ca7d5854294e173522c9c296e8bbd077cd6fe5f1688b0d3a96733c487f22ebb"
+  ],
+  [
+   "aaFeeRoseTitle",
+   "7c300b233ff936f49f56a9e4df2f1ecf2c4bb5bc0eac173c720814a7ec675cc4"
+  ],
+  [
+   "gwei",
+   "0333aab0f150c0f2576488d62fc65e4a8fef5c712c3c9d82295be6b365e7c8a5"
+  ],
+  [
+   "feeFloorShortfall",
+   "58398095d4a77bac006c1647ae605d2a5bbe8753f2dda38b2e2d12f7c0c7b261"
+  ],
+  [
+   "assertQuoteFeesMeetBundlerFloor",
+   "da70da8737d99cff467c79cd9cd23c2cc799bdaf71317e4dca99e2699ace146d"
+  ],
+  [
+   "aaGasGrewMessage",
+   "8b687ecfbad1e6caedec0b10ab2a1376d8d6d08ec301fc8e3573e036ed3e9ec7"
+  ],
+  [
+   "signedFeeGuard",
+   "13366b5e7f88fc5d4957cc24710e2c008c8fba5096b77a27d43bb9a9264907be"
+  ],
+  [
+   "isBundlerFeeFloorRefusal",
+   "0af1a49ec4ae82df0d8a3314b6ed62ab6da4f2d210dc0b91cb60835c1bd6ce28"
+  ],
+  [
+   "chainNameForMessage",
+   "7b8daa80807bb0163278aedcff7129bdf55843bb1962f383ef6d7a4e1f22453f"
+  ],
+  [
+   "verifyAaBundlerChain",
+   "e9fda0a2b29e23d75db997f966f133241f114d42dd8056f72a08814008203e88"
+  ],
+  [
+   "verifyAaBundler",
+   "da64e232c7ea43a4dd15472a39adae2a9d8ed9fbe9622e4823d91e9995b87e9c"
+  ],
+  [
+   "setAaBundlerUrl",
+   "ab5b37b73d3651713172eb66a80e9a1d18d4ef9d930b054015888487f6eb5d2a"
+  ],
+  [
+   "setAaFactory",
+   "fc291895c42b9997c47602b327cc08523e124ed6a29fc37a751bb0b107394ac3"
+  ],
+  [
+   "setAaKernelFactory",
+   "fdceeba60a1b730e50b896e7a33a0b9292164c02bb6ae4e0d8774b59bfd14e42"
+  ],
+  [
+   "clearAaBundlerUrl",
+   "2492ff369040f80ff171d967aed2910f4619b4a973fe1c285fb42c469f9141d6"
+  ],
+  [
+   "clearAaFactory",
+   "ba00d03c4119e3033607aa0971ebe5e31de4b49efbde2c62a8161cf5cd71952d"
+  ],
+  [
+   "setAccountEip7702",
+   "1945a40d17f979b5062df358031484963145fb77de42b36651dfcc055db2f7ca"
+  ],
+  [
+   "RECOVERED_7702_CONFLICT",
+   "42657ce0f2999f8536a1e518cc56294afbe9419f4e544ada759bbd929d3e5d46"
+  ],
+  [
+   "setRecoveredAccount",
+   "ddabc47900c67c2da83a439f7f271554ad0185b2f45c08cc928b5e5ecdc4393f"
+  ],
+  [
+   "ROTATION_TARGET_HAS_OTHER_ACCOUNT",
+   "d631abad772e3a40865f31bcd7f6cbfb2a7f52939ee4b36e0b89743b1e9c8e71"
+  ],
+  [
+   "moveRecoveredAccountLink",
+   "228360f43afce4122df3e6c7f407c34ed622f16456eaec7f22d7796dd796c766"
+  ],
+  [
+   "clearAllRecoveredAccounts",
+   "3ecf0a576270b927c8373f93605be75ded001e7bd6d3ee1960d07d20303a49b8"
+  ],
+  [
+   "clearAllEip7702Owners",
+   "e5337974fb3ed48c582aaf7fbbaac091d68d9039c0fa51e6b5ef592de5db12c9"
+  ],
+  [
+   "verifyAaPaymaster",
+   "f8b3ea43116877fa3916719b716fcf3e61103a69f0dffb86d8c5b8c1890cbc9b"
+  ],
+  [
+   "paymasterProbeTransport",
+   "ae7f65e273333f2f02653f8253ec439e522aaa81b3f009ead6a779863ddacc36"
+  ],
+  [
+   "setAaPaymaster",
+   "6a27a51722f9fdf938ec88834d3993527de2991c0354f5d5f2e4e72c17b74c6d"
+  ],
+  [
+   "AA_DEPOSIT_TOPUP_VERIFICATION_GAS",
+   "1f6e455201ac5fb76e5df12d1171caf24f8b110264a330c61be5c85bf19f360a"
+  ],
+  [
+   "clearAaPaymaster",
+   "de7f96971ec54a15f00b85aa8fee1be8d00ad4374c5ae93a13b8fbb0625463cc"
+  ],
+  [
+   "AaClientBundle",
+   "2271267978d6d00389cbafd3d7d8339e565709a5338dc0bf7b26249f5ff7e514"
+  ],
+  [
+   "EIP7702_STUB_R",
+   "39db7708330d4e45fe29334db1ef74b8d0ec0e325787fd55a0cec575bebd2225"
+  ],
+  [
+   "EIP7702_STUB_S",
+   "9ec9a9925f50ad278d8b5279bc781b341d94990a4243e7abe384e29f3aedf050"
+  ],
+  [
+   "stubEip7702Authorization",
+   "594937256c9326520cd6ed0b92c602320500e64d5ad778189fcc8cdde9952ed0"
+  ],
+  [
+   "EIP7702_UNANNOUNCED_REFUSAL",
+   "358bb832eca91e007b7c028623b1ac3cfed04b74e409f035a82adcc0f1da73b3"
+  ],
+  [
+   "AaKernelAddresses",
+   "55937deaba9fd56f8f305ae54fd253c10a2692ff29f17695048090784a58b01b"
+  ],
+  [
+   "createAaClient",
+   "227705b3d6f0894e2a898c3362414c8353dc4ddd675db80812b8ac83c0addf7f"
+  ],
+  [
+   "createKernel7702Bundle",
+   "d91cc6e5a1dc4bb5b6f6190cc46d6b159e04cf53e24ac1014f6dba2932d86121"
+  ],
+  [
+   "createAaClientFromConfig",
+   "a3a0597254d6d85b0791816304eec360413e730f7374262a2de389924e11fc68"
+  ],
+  [
+   "MULTISIG_CONFIG_BUNDLE_REFUSAL",
+   "6bced6ea847315367981e2c1a7b2838d10f854e91a547694b68f355b367229e3"
+  ],
+  [
+   "createMultisigAaClient",
+   "9569684108fad2f68c7e97c2c6eaeb04246f7dd3cf8e99af1125f25c6ac7a691"
+  ],
+  [
+   "COLD_AA_ACCOUNT_INDEX",
+   "6586ec78768c4a56cf9109a29068ca65084ac66d3e0d384a27e559e0edc6857b"
+  ],
+  [
+   "COLD_AA_SETTINGS_INCOMPLETE",
+   "d2ef363fec42abd69fba7dcf97702bca982e3f03393627f6ac9b85c889d5f5e7"
+  ],
+  [
+   "COLD_AA_NOT_KERNEL_REFUSAL",
+   "fa9ecedbcc317eb387e3d46db460c3d427003cdcb5b97054950cf60a62ff91a8"
+  ],
+  [
+   "COLD_AA_7702_REFUSAL",
+   "47b779a420e9bf3c122e1594f4b6560bab4a9777e4eecff14ad5e9bff7ed144e"
+  ],
+  [
+   "COLD_AA_RECOVERED_REFUSAL",
+   "83069f445f73f8fc2cb5c53b81f70a5f53eafbd994d9ed3dea6e0b2654e38356"
+  ],
+  [
+   "COLD_AA_UNPINNED_KERNEL_REFUSAL",
+   "ae402929c78742d5946bf49b90cc47574e00dc52708c17a6c0497ab60aaf4b4e"
+  ],
+  [
+   "sameAddress",
+   "75e51e9ea6c3a9aa00bc022a1a3838d9d45ca74a5f0fe9db2c9b86f9929c7cfd"
+  ],
+  [
+   "coldOwnerAaRefusal",
+   "9a6ef9de3d8f38c4a4f4675daa96e1b8a83193210b6ba612862bc09ff7ccb9ff"
+  ],
+  [
+   "createColdOwnerAaClient",
+   "728c7476fc02bd4387a4739ca1c57ebeba0e54ec103c0d73819b74ccc9832040"
+  ],
+  [
+   "addressOnlyOwner",
+   "c1b6626bb84e45fb4d60c8e82a9ccc236a938b888109e34c0764d9d075cef522"
+  ],
+  [
+   "resolveAaSender",
+   "ea5ae337d0fe2ddd750d17cb493089d130a1fdc6f945394803fd8c88bd94be17"
+  ],
+  [
+   "fetchTokenBalanceVia",
+   "38fb2f9c7fe3315819ec86a4a8c2f9a113f4654ee20c107ae01180629f830869"
+  ],
+  [
+   "AaTokenSpend",
+   "3f3ec66deb4cee702048a81c86a31ce704f0f22f8c17cdb73b6c528c7e9dc205"
+  ],
+  [
+   "AaTokenTransfer",
+   "b35e6e313a6f67076505a819b2437cd4664b96df130d86b6b3a2d16288196fab"
+  ],
+  [
+   "AaSendQuote",
+   "299e2e9f44f403dcf611c94a38ce7a8fece18a40b315fe105eaf0f45139a3de9"
+  ],
+  [
+   "AaTokenGas",
+   "3fd855814d43a9219a356f40b5a9024cdbf06b09e805c7eacf4ce3a183312a12"
+  ],
+  [
+   "AaErc7677TokenGas",
+   "dae021b30eceb7854d59a02018803b8c69b452f1a09042fb0ecc1ad95fc7a196"
+  ],
+  [
+   "TOKEN_GAS_ESTIMATION_CEILING",
+   "66ace75d5ba86c29b99ef27f3fc3e5e265aba169ce2f614f549764f452f0b0b3"
+  ],
+  [
+   "TOKEN_GAS_PADDING_PCT",
+   "1ee867d1b87c9281c906927263bcc11539b72b8ca0e486c3e08b75512b197e73"
+  ],
+  [
+   "TOKEN_GAS_ACCOUNT_REFUSAL",
+   "faa3382e5efabd288feebc0a3b19295f7e18a495564219a6c46220048d85e25f"
+  ],
+  [
+   "AaCallsQuote",
+   "e345ca74c74618575dda2afe1b0cac584b371ccafed9dd2557d26514ed9aa7fd"
+  ],
+  [
+   "AA_FUNDING_TITLE",
+   "8e7d3164ef882f0e0af790b8250ba07acceafd39874a71e5cd89a458d7a9e278"
+  ],
+  [
+   "AA_MULTISIG_FUNDING_TITLE",
+   "7a40b5ca070534b049432756b2204763926bfd962a05dfa0813e9fc99d5ce230"
+  ],
+  [
+   "MULTISIG_PAYS_FEE",
+   "8cdd3f35aba4b0f65ae5ce035b41a56dfb201f1d8e41ca50d558b90e1d4f64d6"
+  ],
+  [
+   "aaFundingTitleFor",
+   "1d7b4c97050b7a6f4e2821e1c6b4eb70b673427e9906c4a65c21d341f70ccaa5"
+  ],
+  [
+   "QUOTE_FAILED_TITLE",
+   "eed08d49a5078d872b4c923dbc4ad6e6bb4e4d163081c74817f53eeb350bc7a5"
+  ],
+  [
+   "GENERIC_SEND_FAILURE_TITLE",
+   "555d2ee5a2f6fc0927e5da4344dc1e7780756fcb7dc90526f476287a97b8caf1"
+  ],
+  [
+   "retitleQuoteFailure",
+   "4dc27e464daaa24d8e189dbc897d18aeff7c7613341d9e1d0c6de243ba88abe2"
+  ],
+  [
+   "aaAmountShortfallTitle",
+   "f3b41a2d11634d886b7c2d95559119cdb7c93822c5eb4c4ca76b7f0e59933ad3"
+  ],
+  [
+   "nativeSymbolFor",
+   "a917eed269839cd2dc7a7b973a1f7a06c4ab6dd6ed6ff43b9cd4b77e6ed0c16a"
+  ],
+  [
+   "AaFundingError",
+   "bb2af50168d9efebe0ed80af426c5d824f9ab304890520737e2a4b3712f6439a"
+  ],
+  [
+   "isPrefundError",
+   "ef3aa76af88a6968510203ec9ef683359b60d57ec8ca318c043fccd3fe2e153d"
+  ],
+  [
+   "aaFundingMessage",
+   "2d650daeb1bb3c7c90fa09926eb045b7e5efc49679077919559889e9c1331157"
+  ],
+  [
+   "aaMultisigFundingMessage",
+   "644befb2ed10d8d78d1da060acad7280ef494e4b72156cba87291329c5ef6b34"
+  ],
+  [
+   "aaEstimateFundingMessage",
+   "c878ed81b9eb473598ed95d666d62ad1eae6c56c969a8e4c931f6d688f6b6f91"
+  ],
+  [
+   "aaCanPaySelf",
+   "b5fb960f944186000bf57d8a3cecae73113e0a9eff5601a47827b3a6b639f925"
+  ],
+  [
+   "aaFeeFromBalance",
+   "2b3a2db268945bbea15c2914e335af8c0777c87957845bd7b9f13b7ecc30bfaf"
+  ],
+  [
+   "AA_DEPOSIT_ROW_LABEL",
+   "149560c55341cfb76f9aa34e487eb92d4d3acf0920a8ba56d528b9d812a8bd69"
+  ],
+  [
+   "AA_DEPOSIT_NOTE",
+   "123dfbae30e13b37bc8b6bbdfcbafd7c7c54db8d2ed7c831d3172ae6dbd13e6c"
+  ],
+  [
+   "AA_SELF_PAID_FEE_SENTENCE",
+   "b4b24886338881eb948cd2c45fad3496adb13bce3de25d28c96ce11bee4e52b4"
+  ],
+  [
+   "aaSelfPaidFeeSentence",
+   "837c31a36d7f40fc5af33caf18959795142564eb0c96b84ab5eed00272b56396"
+  ],
+  [
+   "aaWorstCaseSentence",
+   "4693fa8876da3e50f7107a54971c1a7e63895a7748ca095aac83f7c1332a2505"
+  ],
+  [
+   "AA_MAX_TRIM_ROUNDS",
+   "a27c3a2e12571173eac6ca950e3e7aa0d97da20df1c200b6742394f3b2896831"
+  ],
+  [
+   "aaMaxAdjustmentSentence",
+   "fb877b186503adf1b1da664e1721e76c6fabe2debee14cffc3d3951f733f6feb"
+  ],
+  [
+   "KERNEL_DEPLOYMENT_NEUTRAL_NOTE",
+   "6dc2b984b438fc2e4098bcbebd49a20f24314d2d61c8b51ba31444040280193c"
+  ],
+  [
+   "isAlchemyBundlerUrl",
+   "b1fa356a690e695ec707dcef3df8b4cbcf9a25f9a7faabea7b2ca0ebab12447d"
+  ],
+  [
+   "KERNEL_DEPLOYMENT_NO_BUNDLER_NOTE",
+   "102297db14c6abcb469095b952cdd8b18f9b63f635b2433bfad41e898ed21fbd"
+  ],
+  [
+   "kernelDeploymentNote",
+   "50543cb72dcc41f0d706c1e439aab8c687aa12b6a206fc0b4f859dd6a61958e6"
+  ],
+  [
+   "bundlerVerifiedLine",
+   "1e7cfae844ebda6a597f4a66d546302d0056b337a3387625d0f60aa423c2cbbc"
+  ],
+  [
+   "aaSendApprovalPrompt",
+   "59b72c2d1c37f301ab3b43349cb75bc989df3cca4adc74a9b59585407e1ff49b"
+  ],
+  [
+   "exactAmountText",
+   "177ac51b786e15bbc654c5bdb1f790cb83a4373c6575637e1a60f6b5058522ad"
+  ],
+  [
+   "SendApprovalQuote",
+   "eff2484b2d36a70cbae525745a0b074be3d84ee1a41cb1d5f181dd177aa51f94"
+  ],
+  [
+   "sendApprovalPromptTitle",
+   "b07f2fefe81ae1facee47b02993f6f8f1f944a0caf5379fd24821a280d115c28"
+  ],
+  [
+   "tokenGasThroughPhrase",
+   "909b05af51bfb1376b69e442600cf9a9e3e62fc8b6bc84f9cc1a039ae0c307cc"
+  ],
+  [
+   "sendFormTokenFeeSentence",
+   "e4b63679d557727e8d9681301e8e7904df34af76f9fb1a7d839ef838f353edb9"
+  ],
+  [
+   "SmartAccountAddressInfo",
+   "5025cd9977c23a68fbffc7d2ced8d0be2fc7e4a5e6b56a33bbc78563dce710eb"
+  ],
+  [
+   "SMART_ACCOUNT_NOT_DEPLOYED_NOTE",
+   "f05734c39206ea87c0ddd8cd408458cf575dc127a164f85371ae3640271d6345"
+  ],
+  [
+   "SMART_ACCOUNT_DEPLOYED_NOTE",
+   "87e5998b1c8bbb4b393bbc48903348a2e2af9e86546665423f50d6ec70a74b83"
+  ],
+  [
+   "smartAccountDeploymentNote",
+   "e5679c900b805efd1d3f5c5a13fa8021128134b78975fa5be591af147816063a"
+  ],
+  [
+   "smartAccountAddressLabel",
+   "6957510e01039b32edd3c0879f6db9227b089fa1233e5bfc5fe4f4bb2e42fd97"
+  ],
+  [
+   "showsSmartAccountAddressOnSend",
+   "926adb19d99c8d87527f2d38d3ee9c1bc17708148cf5996e0186e445acbc9080"
+  ],
+  [
+   "showsSmartAccountOnReceive",
+   "cd2e1abbf7b4e4c42a809037ebeddb21ee0b346c0d484086cb738befa5e6c283"
+  ],
+  [
+   "smartAccountAddressCache",
+   "904345f0da6712ad0b51bbe7437009f008381dbd8cf8a3d375776709d36d1a25"
+  ],
+  [
+   "forgetSmartAccountAddress",
+   "2c6cad3fbc19fd1a3e02f9c0bab981edcf2034e34ce1a6730de906d11196896d"
+  ],
+  [
+   "loadSmartAccountAddress",
+   "3b5e19c9b8492f22bd4ba5be759d9f950fd474149b92fadc943407ce7884ed0a"
+  ],
+  [
+   "OwnerSmartAccountHoldings",
+   "f1ee0fdfad70749ff212d72334e2ef83069cea31bb6b17ec40be41c56fe59abf"
+  ],
+  [
+   "readOwnerSmartAccountHoldings",
+   "d1c950c75f16e30001b9d7bc40a96966458007dcf60727648e7dcfb620aee49a"
+  ],
+  [
+   "prepareAaCalls",
+   "112685946c869f8d244caca5f8ce09e5fe30c6a854edc8673c2e80bd36a40eea"
+  ],
+  [
+   "aaUserCalls",
+   "9cd378618b4a940c22d0ae1e21c12339e66ceaab45131efcb2d04ff74db8550a"
+  ],
+  [
+   "aaRiskWarningTarget",
+   "a548a9b48f4d19281a4e86576fb3eead9508a35424c966a655cb0b0c8afbd180"
+  ],
+  [
+   "aaSenderLabel",
+   "0641fc86d23152b36bc2d6e1ec98355bed8d9001863e9b07350738eed0fea03f"
+  ],
+  [
+   "prepareAaSend",
+   "5c893c30ebc58a0333a5c5a23e1db5d65a057c0b26f58fd4fb494ceb0384ae2e"
+  ],
+  [
+   "aaErc20TransferCalls",
+   "d25d943ef10220c760537b7a179ae50b98d916c86165ff0732a38155f0955fdf"
+  ],
+  [
+   "AaErc20Target",
+   "2dc21afdc4ccd7fd1d32babbd3b555f45ee62a45fe56f75e8886ca0541719815"
+  ],
+  [
+   "assertAaTokenChain",
+   "bb52e4361dc5a8be1f12ee14c6b63497dfc40e8251ae581060d7caa4844bdd6b"
+  ],
+  [
+   "prepareAaErc20Send",
+   "499ac85e20ae5eb01f534e00ce2642337e9be9edd2a474fb7bed35baa0337cdb"
+  ],
+  [
+   "maxAaErc20Send",
+   "d47f6e4cd4ed48f6d14a02e80dc3ba34ac9869a9a2d095db019771afd05e5fa8"
+  ],
+  [
+   "AA_MAX_PROBE_VALUE_WEI",
+   "e2efc5256d041f73f721f1db1b3e1875851e0df69dccf60fc7189cf6a2826cf9"
+  ],
+  [
+   "maxAaSend",
+   "2cc969225b953873b90d4f984bb0b427e2911e48a608c67d4f0b446cb6a7df32"
+  ],
+  [
+   "MaxAaReservation",
+   "7cba92218ba8148c14384d7ebaa80e7d37afe181995d9f6b2c6a49e48ec2d651"
+  ],
+  [
+   "LastAaMaxResult",
+   "7f55878f4100a4f002520ef69fc0c8b1184d8ec05eb14da65f85a9011f640a82"
+  ],
+  [
+   "maxAaSendDetails",
+   "3b6f0eca2c5ac56dc6baf7e723282c1535cce298cff6a6c353585c1df2e995fa"
+  ],
+  [
+   "AaSentEvent",
+   "ddebc89c2a07dfd4ec2958522881ff61b4ffd99a0cca11fbbb9561334137e71f"
+  ],
+  [
+   "AaSentListener",
+   "a4f8ccc3070479f2a071c3bf31bc67fe8c62a89d78068fbf3ec701ee8a2ffabb"
+  ],
+  [
+   "sentListeners",
+   "fe71ad6b91dc4dc9e42e41fd7f7a1ee74a9e8eefea2dd70ea68570349803cb99"
+  ],
+  [
+   "addAaSentListener",
+   "ac49a60db63d6e973e9a5df324de01a107574ce7aba5c2a17da109787eca3f64"
+  ],
+  [
+   "subscribeAaStateChanges",
+   "8475fe93039242765ba90feb98581974d5e1e75d0937b1d927b54cdbadd54c6d"
+  ],
+  [
+   "notifyAaSent",
+   "cb6eae611411d811abdc4b387d6c21983e8d0673f004f3198da9a3699a775d39"
+  ],
+  [
+   "AaOperationKind",
+   "365a584c2b3558f7af045ea34020dbe0051b0e56953b62ffb48dda5d0cde4c69"
+  ],
+  [
+   "AaOperationResend",
+   "d75f80b88b0bb49b779c5bcab7c62354d0ac29cef428b5ac7d9416712c381afc"
+  ],
+  [
+   "AaSendMeta",
+   "4e601ddad68a9b25a575394bf440446c40c7d57282b381bd5760a7c61336f2a6"
+  ],
+  [
+   "AaOperationSentEvent",
+   "7143bbfb9c87be50e14c3b521eb1cb959ae0d5410b6fff9dbc5071d25d617ec6"
+  ],
+  [
+   "AaOperationSentListener",
+   "9c48686d1a92157827cc476ab423504c26eafeecc40fa5d9a4948a1197786b29"
+  ],
+  [
+   "operationSentListeners",
+   "97aaf45691de1ffcb877847254bdfb447c8deca6818c882248bbcbb71f8d2523"
+  ],
+  [
+   "addAaOperationSentListener",
+   "e82adefb5bc24565eacb06f7d8e350b93a6b253641838ab22b6996849813102c"
+  ],
+  [
+   "notifyAaOperationSent",
+   "f39846f6ba8a7cfee4efb851e314ebba4e17b14afc3cbc6164f94017bc43bbdb"
+  ],
+  [
+   "AaOperationBase",
+   "8d77266525432e42a6846e4e3e970ab5c218d8a8d0e07fb13f9eb3874d8cbd3e"
+  ],
+  [
+   "AaBroadcastRecordState",
+   "9bed884ca0b3bd3eaa85e02c8249486f1a5bfd793d651128d405c3e3eb6142e0"
+  ],
+  [
+   "AaBroadcastRecorder",
+   "101d8c609f3a4de0d41a34cd6561d13a9193bc4ee7110290fec13e57f8cb18e3"
+  ],
+  [
+   "broadcastRecorders",
+   "10a23924c567b5db0668fe1452c34ace430c5725c71bf8b8dac7bdbfb2226dec"
+  ],
+  [
+   "RecorderState",
+   "0e9c0d3e52425d020b761211a69082255f03f02c191ef9f9681480c9ca5e99d4"
+  ],
+  [
+   "addAaBroadcastRecorder",
+   "9279886a1407da191f85788963cc6600370e2906ed40c3e5878284102e3f17d7"
+  ],
+  [
+   "settleAaOperationIncluded",
+   "929698c4c75d5b97607ef1520529448fff4bde72243bbbceebbeaa82672cda45"
+  ],
+  [
+   "AaGasEstimateSource",
+   "032bd7cec1db7d6de26999d8ab4f89d9ed4e5a4dbceeea3df62639c78f5444c8"
+  ],
+  [
+   "GAS_STAND_IN_MEMORY",
+   "7e1f3d05218a4c75a2e55c24bc48b61f92ced5a3bfbe74a12fcd8947bb78a2c9"
+  ],
+  [
+   "gasStandInHashes",
+   "d9a3e32f6c16c21aca01308726daee7b6e4889d5014f2439ffd67bc2ca468c34"
+  ],
+  [
+   "rememberGasStandIn",
+   "2512d53f67fb5120e8d3d6a4df46938b009812437d86cc2a200fa71facd3ebef"
+  ],
+  [
+   "aaGasStandInUsed",
+   "39bca14f22831276473fdabab697d6e4d47e8e98964858bc606c05eec24f6375"
+  ],
+  [
+   "aaGasEstimateField",
+   "79e2ad5e318950af9d25b4d091ae538d2a2dc6f157598e6386f4721fe36de67c"
+  ],
+  [
+   "aaGasStandInSentence",
+   "eb31351ce957ceb76b162e7aa696ee9168e98e42d3de0aadc575be0b31313972"
+  ],
+  [
+   "AaSubmission",
+   "e8a6681421d48b56900d8026d0960b0dd0971fccac132a7314066fac86cff0ec"
+  ],
+  [
+   "submitWithPendingRecord",
+   "97063df637eaebaa0b633b25cc6b6af814e728d550fb1f8b25a01e6283bf0b1c"
+  ],
+  [
+   "aaQuoteSpendInput",
+   "4d9ec0ce309ee8eb52167e3f0f8d2c562780dac99d83f35df5b66656cef5018c"
+  ],
+  [
+   "assertTokenGasPermit",
+   "728855c66bd841559fa64d555e1c775c4c049850a32a94453715e040639d8e5e"
+  ],
+  [
+   "tokenGasClient",
+   "99f6b5861dcde6b1ec993d82c0107e71c477cfe8e8caa6c04de1b1b23c21add8"
+  ],
+  [
+   "assertErc7677ApprovalCall",
+   "80547427ae8b6493647b3069c5f1afd6f49d181248bd1562f2ec7a8768277193"
+  ],
+  [
+   "erc7677QuoteEstimateBundler",
+   "19716665fbfb4ef38c850f2b9fed3618aae7c639393e4d28ed9c9d45dbcf18e4"
+  ],
+  [
+   "erc7677EstimateTransport",
+   "01b65d5503232e96439afed129ebbf2dbee6c29d9aa94b01111b26ad2fb250a3"
+  ],
+  [
+   "erc7677QuoteFeeFloor",
+   "82c76f141e7ff3846a3ef6f1f45873b2308f9692c276fd33219fa06745aa7398"
+  ],
+  [
+   "erc7677TokenGasClient",
+   "55cbabcbc477888658da7c3094c9dd2b01efec264f5829d437677252e2b97708"
+  ],
+  [
+   "submittedQuotes",
+   "9a3439c413524011c8761b916b6f1030d2bc78d620d2c36047a322ed46435bcc"
+  ],
+  [
+   "prePromptEstimates",
+   "a37c7892d1c815a187b89f8dac2d77c28726e151fb0187ad88a74ea828a94fed"
+  ],
+  [
+   "AaSigningLimits",
+   "ba228bf8cf65207f1abda314dfb7b1ca2587c5bd588d5d8710047d07c31234a1"
+  ],
+  [
+   "depositAsZeroSigningLimits",
+   "5e7c6181f5cf278a89fc5143c938c00c02ce5c67368ab2e32a89d1a34b679bbc"
+  ],
+  [
+   "PrePromptEstimateEntry",
+   "599854976ea47e9546ce4114a7c6c241d0680885fe390c00c076508a758ceb54"
+  ],
+  [
+   "registerPrePromptEstimate",
+   "f8a32c4aa96c380d2992b728bc22355d8bc78e2c1ab9941ce890b0368abc43c3"
+  ],
+  [
+   "carryPrePromptEstimate",
+   "7b8a8b55d2571513dc700fb767956a7b12530b3a3685baad372ecce8d7dc41a2"
+  ],
+  [
+   "prePromptPassed",
+   "386637b0968087b11e1e1913b7af7b1ca38a237e2a50c377a41396d569c2e60e"
+  ],
+  [
+   "aaPreCheckedEstimateFor",
+   "f2205cd709d1304bca0407b2eb41e8849d19e3310668467e24348b2d4acec9d2"
+  ],
+  [
+   "aaQuoteHasPrePromptEstimate",
+   "35f1c46ca8ed686b5d45f2f43a7315ffd38afadbbd986372524a55739e0c0482"
+  ],
+  [
+   "AA_QUOTE_ALREADY_USED",
+   "ede4cd0939e2c7489638952c151f333b6d28b366ec3bcf95a6de1b7a18027a9b"
+  ],
+  [
+   "claimQuoteForSubmission",
+   "0310bc55ebef75ddc3139b993235a2492480ab70061376e255269e9e759f5e17"
+  ],
+  [
+   "refuseUsedQuote",
+   "2286225e62376287a10ad815fcbde1f1e6f1b5fbdc9ef0c5ab126bb46a3540ba"
+  ],
+  [
+   "AaLaneContext",
+   "74c587fdf0214a73d3eeeb7d39bd711081a11995c064b0b2e81949e2c5767af8"
+  ],
+  [
+   "GET_NONCE_SIGNATURE",
+   "9528a76941dc5c8accb852de0709b5bf23b8dafe129f726a8d45fd6e49003a36"
+  ],
+  [
+   "readLaneSequence",
+   "5523f91d746427427a25fe6c842c202c9784a32ac8f6000a9488fc183d7bfc45"
+  ],
+  [
+   "aaBundleLaneKey",
+   "74026fd1c669b4380994f42c5d297c643282afebb40bd35063186b78a9413077"
+  ],
+  [
+   "aaLaneOf",
+   "aa5edc9b5f240bfa31651178e8badf6a7726da9f0d50859b33f219b21e142c80"
+  ],
+  [
+   "phoneRecordsOnLane",
+   "4f8c70398c0d481d2a24380180c7f97ba2f14cdf4d54d82ae3df391519c11d7f"
+  ],
+  [
+   "phoneRecordsWhere",
+   "5855cbea6d424a13d82e39ecd0c6a2cede2e041ed40d22ba43e895c76477b91c"
+  ],
+  [
+   "checkAaLaneFree",
+   "8516111441deb986d957dd9761754814ea0889a2e66ca940f7ce08f97f0d6ae7"
+  ],
+  [
+   "readRecordStates",
+   "39a4be162e622da85c6401a424d8fbfe7743291fee1ea5edc9ca039c1f4786fc"
+  ],
+  [
+   "readPhoneOperationStates",
+   "f9c21401235f6a6fee7ec5e8deb44babed0b304a814c13d20e22d735928ff13b"
+  ],
+  [
+   "shortUserOpHash",
+   "f447040f046401689e703bb9efdf6f859b637e93a13b80d59a148004acdeafd0"
+  ],
+  [
+   "AaLaneBusyError",
+   "3f0aa683959cf47b9015f842c5a14ef3474d4069e3ae53340335defb5eab2263"
+  ],
+  [
+   "isAaLaneBusyError",
+   "0cf980c507e76ffa38cb77f5d9e6c594eac6bbf0b2e9a4382ff1efa2d618fa29"
+  ],
+  [
+   "assertAaLaneFree",
+   "ab83b8e4be65311277d0b76e5c88ddeb946c291ac9e8d037724232a9b6d6b87d"
+  ],
+  [
+   "quoteLanes",
+   "6bc92972e409f1201dba8568f87365b048b4ae29aeb0d1d7ec6a6f894f63d238"
+  ],
+  [
+   "registerAaQuoteLane",
+   "a4d0459f77772cf2303b199901e85a89a96f0fdc50d690e51daaa5f5f6cbb130"
+  ],
+  [
+   "carryAaQuoteLane",
+   "c2cc3970d869b5c9fa1d17909cc77e9c0a7b9bb454b611dd0105d411022e167d"
+  ],
+  [
+   "aaQuoteLane",
+   "02a5ffa1e292c02da8c7ada7be5b0a37a30a680339c9e369d041ee3f5079ffd3"
+  ],
+  [
+   "aaQuoteLaneNotice",
+   "b5b0e8d26b38012d6517074be11c57de8b6b8ffc3cef2231eeec07a70c63b119"
+  ],
+  [
+   "AaResendPin",
+   "413b8700915b6bc85aaa010e4d38965cd54cc0f44ac5570d98ea3536d331e3ae"
+  ],
+  [
+   "AaSendScreenLanes",
+   "5ec18f49a29d8170357cf849aa1d2b7a732ff5e852ee720bbbe93adceaf1e2ae"
+  ],
+  [
+   "AaRevocationLanes",
+   "fa003a1e1a52f9e3693963992a8daa338822702a944574f81dd6776fdd49344a"
+  ],
+  [
+   "AaQuoteRootLane",
+   "6c9569396ee164d9c5f4f2474e3e1678cc3f80c9ae4609af8a2cd7b349c00c62"
+  ],
+  [
+   "AaLaneRefusalReason",
+   "c281bd4b0fa12ea7630314370dcf3c2c3ac16bc8d2f940a04be5ef21bbe8929b"
+  ],
+  [
+   "AaLaneRefusalError",
+   "3a200550f4fbf611e1e18b33ce3b7c26e51fd3d434f8ea816acdf1ca1222a08b"
+  ],
+  [
+   "isAaLaneRefusalError",
+   "4cb077834f4327f08b7c2035432e4b0c5a3ea1e7aead41c8b4c875c43317a84c"
+  ],
+  [
+   "AaReservedShortfallError",
+   "552f3d3712201db7db2e811ceaa48438e2f2e0d0d7eb8c797ddc0ca345c156b7"
+  ],
+  [
+   "aaResendNeedsSameWay",
+   "113922439c907398750e1897cc8061eaff9eb727facc12aa6ea60750af036099"
+  ],
+  [
+   "AaQuoteResendPin",
+   "ad052cfbb36a2bd46ca36e520f591d424afb8f707618659cf108981e7b56c22e"
+  ],
+  [
+   "resendPinForRoute",
+   "b5fa1cea936a6b0cd949e20c88f614326e393d57c369a38a930df602e85999ba"
+  ],
+  [
+   "assertResendPinBeforeSigning",
+   "ec624be050d592237d4c8f10abd46aa183903ffb29323c3b39ceb3012e5f4694"
+  ],
+  [
+   "resendPinSignGuard",
+   "1b0e504d3fc2efa9bb863c98e007eb8af5760e918be9af611e1fc1ea61af28b7"
+  ],
+  [
+   "rootLaneClassesOf",
+   "674c15f8581a7d693c10073c89c7fe6f26c4b78f6991fd6dd1e0f9ef342c74f1"
+  ],
+  [
+   "planAaQuoteLanes",
+   "499650563ddbe0c69f7beb7376ef71a00e78ceee5528a74f850081cd7df089ed"
+  ],
+  [
+   "DroppedOnLane",
+   "5f87e17b64bb6cbe44cbce70e3c4f30571c19285e11adcd4979bb94182b6fe9b"
+  ],
+  [
+   "droppedPlaceTaken",
+   "bbc691e7ed02f7dd375b61afcad03414ef8a968c8e2489268ff8a69f58b52f87"
+  ],
+  [
+   "aaQuoteReservation",
+   "28bbaa4bf3c412f102f8dbaf50886dac470eab354ed0ffa4af69ba2b9fa9d52c"
+  ],
+  [
+   "aaQuoteAlongsideNotice",
+   "b1788ae3b8787173b63ccbb52837ff397698e951b75576667b9e9a38d4a8d629"
+  ],
+  [
+   "aaQuoteDroppedNotice",
+   "05d06217e794e3b48cc608efab5a3cbea18699bec7230eb7e1a44c47d7bc87e3"
+  ],
+  [
+   "reservedNativeAmountText",
+   "18236a0f09b612d09fbe80345a93fa3c347f8fe61f408067ab46e4499a46ff3c"
+  ],
+  [
+   "reservedTokenAmountText",
+   "7542f5af06b41e27520ebcc37982c1950ada716986dd572bfe0d88b1a296229f"
+  ],
+  [
+   "reservedBalanceNote",
+   "13e6214871808de4d32358699395c17f66d26b1a718fc7ad23a8a597861c3831"
+  ],
+  [
+   "checkAaQuoteBeforeApproval",
+   "6b0634ebeaa3a8394b1439a52344a819e7505a10c1c521b4431dc5f43be456be"
+  ],
+  [
+   "aaReserveField",
+   "ec8a416ae92be6604883ad9cdd10dfece8c46eda3dd648a5ff9fc749cb2e4523"
+  ],
+  [
+   "rootLaneSignGuard",
+   "4e3106f9a00b84ad37ca5006cd97f9480a98ae8c7f2a645938e75a178f07b894"
+  ],
+  [
+   "sendAa",
+   "7e9dd6d600179b688d05a279e840226c72c852276c0de32349b544f50b566921"
+  ],
+  [
+   "statedFeeMinimumScope",
+   "4f60ec11b8b032d14c5e15a3d1a30e349f45926393937cf89967df8feb089c58"
+  ],
+  [
+   "learnStatedFeeMinimum",
+   "f2535723073527004b3aebc462bb0bba421e778e64918eabb26abeac394daaf8"
+  ],
+  [
+   "signHashAsSmartAccount",
+   "695e7f8bb1e27fc018ed632a65ff97ce040ba15deb0a94c54bb9fed4beb8bee1"
+  ],
+  [
+   "PREVIEW_AA_BATCH_NOTE",
+   "4b1eabdca384b4f7410dc973256e705e08aca631bc139a842c609444d1dd68dd"
+  ],
+  [
+   "previewTokenGasNote",
+   "658e57f73ae4da8367308086860f5ff067a734901b2453afc3259971e3900ec2"
+  ],
+  [
+   "previewTokenGasBatchNote",
+   "3584e03c4191985b03756175a0cf1466650782b60a91f7557d851ec68bc33cba"
+  ],
+  [
+   "previewErc7677TokenGasNote",
+   "61463fe53af8ec2e72d0cd0950a8e3dafd8ffc0eb84e547f78e610c19f52a635"
+  ],
+  [
+   "aaPreviewNote",
+   "c0e696e7dd2c4f121ac11dbe2fffd00b05dd53d2c69fe9ac6c005b3fee88817a"
+  ],
+  [
+   "BUNDLER_LANE_REFUSALS",
+   "2ac478cc736e426d54324e1f4da36f8e48b8ef0ace0713f314b5f54750bff15d"
+  ],
+  [
+   "describeBundlerLaneRefusal",
+   "f9bc2095f86ccc7bec39af1ee86e22a00fcaa61182850e9b1de0255d4e31a95a"
+  ],
+  [
+   "describeAaError",
+   "bb4dcecc287ef1abe838676946f02a0c02d0dfc984ce421ca821575320b40d96"
+  ],
+  [
+   "AaReceiptSummary",
+   "58dbf75e2f64d641b857ff07fb88deb0e04dc7aea14c00654f4ef56358008524"
+  ],
+  [
+   "TX_HASH_PATTERN",
+   "8403cf322d4096baedd385261f1a6901ae0c67c755cafffe37996cdd1249b511"
+  ],
+  [
+   "summarizeAaReceipt",
+   "ebaa52212cd0c66d07a3471f225f4fa7bfc54b659aeaf7cff17ec264b770f9dd"
+  ],
+  [
+   "waitForAaReceipt",
+   "c4dd7aa06d1a8b6867138de991d4566f612cad3fefc61d7b638b7e1237166469"
+  ],
+  [
+   "fetchUserOpReceipt",
+   "b3fd662daff195604dd4e8cc1d10403652d3e1cefca860b54864d7aacd0a3194"
+  ]
+ ],
+ "state": [
+  "ENDPOINT_FIELD_SET",
+  "configChangedListeners",
+  "smartAccountAddressCache",
+  "sentListeners",
+  "operationSentListeners",
+  "broadcastRecorders",
+  "gasStandInHashes",
+  "submittedQuotes",
+  "prePromptEstimates",
+  "prePromptPassed",
+  "quoteLanes"
+ ],
+ "imports": {
+  "AsyncStorage": "src/wallet/store-keys.ts#AsyncStorage",
+  "PRIMARY_STORE_PROFILE": "src/wallet/store-keys.ts#PRIMARY_STORE_PROFILE",
+  "profileBoundStore": "src/wallet/store-keys.ts#profileBoundStore",
+  "readStoreItem": "src/wallet/store-keys.ts#readStoreItem",
+  "storeProfileOf": "src/wallet/store-keys.ts#storeProfileOf",
+  "writeStoreItem": "src/wallet/store-keys.ts#writeStoreItem",
+  "STORE_KEYS": "src/wallet/store-keys.ts#STORE_KEYS",
+  "DerivedAccount": "@shiba-wallet/core#DerivedAccount",
+  "toChecksumAddress": "@shiba-wallet/core#toChecksumAddress",
+  "BundlerClient": "@shiba-wallet/chains-evm#BundlerClient",
+  "ENTRYPOINT_V07": "@shiba-wallet/chains-evm#ENTRYPOINT_V07",
+  "KERNEL_V3_3": "@shiba-wallet/chains-evm#KERNEL_V3_3",
+  "NodeClient": "@shiba-wallet/chains-evm#NodeClient",
+  "SmartAccountClient": "@shiba-wallet/chains-evm#SmartAccountClient",
+  "KERNEL_V3_3_7702_DELEGATE": "@shiba-wallet/chains-evm#KERNEL_V3_3_7702_DELEGATE",
+  "KERNEL_MULTISIG_VALIDATOR": "@shiba-wallet/chains-evm#KERNEL_MULTISIG_VALIDATOR",
+  "MULTISIG_ERC1271_REFUSAL": "@shiba-wallet/chains-evm#MULTISIG_ERC1271_REFUSAL",
+  "PERMIT_DEADLINE_MAX": "@shiba-wallet/chains-evm#PERMIT_DEADLINE_MAX",
+  "TokenGasChargeAboveLimitError": "@shiba-wallet/chains-evm#TokenGasChargeAboveLimitError",
+  "createCirclePaymasterTransport": "@shiba-wallet/chains-evm#createCirclePaymasterTransport",
+  "createErc7677TokenPaymasterTransport": "@shiba-wallet/chains-evm#createErc7677TokenPaymasterTransport",
+  "createKernel7702AccountSpec": "@shiba-wallet/chains-evm#createKernel7702AccountSpec",
+  "createKernelAccountSpec": "@shiba-wallet/chains-evm#createKernelAccountSpec",
+  "createKernelMultisigSpec": "@shiba-wallet/chains-evm#createKernelMultisigSpec",
+  "createSimpleAccountSpec": "@shiba-wallet/chains-evm#createSimpleAccountSpec",
+  "decodeUint256": "@shiba-wallet/chains-evm#decodeUint256",
+  "kernelRecoveredAccountSpec": "@shiba-wallet/chains-evm#kernelRecoveredAccountSpec",
+  "encodeErc20BalanceOf": "@shiba-wallet/chains-evm#encodeErc20BalanceOf",
+  "encodeErc20Transfer": "@shiba-wallet/chains-evm#encodeErc20Transfer",
+  "encodeFunctionCall": "@shiba-wallet/chains-evm#encodeFunctionCall",
+  "erc7677TokenApproveCall": "@shiba-wallet/chains-evm#erc7677TokenApproveCall",
+  "httpTransport": "@shiba-wallet/chains-evm#httpTransport",
+  "readDelegationStatus": "@shiba-wallet/chains-evm#readDelegationStatus",
+  "requiredPrefund": "@shiba-wallet/chains-evm#requiredPrefund",
+  "signHashForSmartAccount": "@shiba-wallet/chains-evm#signHashForSmartAccount",
+  "signedGasLimits": "@shiba-wallet/chains-evm#signedGasLimits",
+  "toBytes": "@shiba-wallet/chains-evm#toBytes",
+  "toHex": "@shiba-wallet/chains-evm#toHex",
+  "verifyKernelDeployment": "@shiba-wallet/chains-evm#verifyKernelDeployment",
+  "Call": "@shiba-wallet/chains-evm#Call",
+  "GasEstimate": "@shiba-wallet/chains-evm#GasEstimate",
+  "GasEstimateSource": "@shiba-wallet/chains-evm#GasEstimateSource",
+  "GasPaddingPct": "@shiba-wallet/chains-evm#GasPaddingPct",
+  "JsonRpcTransport": "@shiba-wallet/chains-evm#JsonRpcTransport",
+  "MultisigApproval": "@shiba-wallet/chains-evm#MultisigApproval",
+  "MultisigConfig": "@shiba-wallet/chains-evm#MultisigConfig",
+  "PermitRequest": "@shiba-wallet/chains-evm#PermitRequest",
+  "PreCheckedGasEstimate": "@shiba-wallet/chains-evm#PreCheckedGasEstimate",
+  "SignedEip7702Authorization": "@shiba-wallet/chains-evm#SignedEip7702Authorization",
+  "SmartAccountSignature": "@shiba-wallet/chains-evm#SmartAccountSignature",
+  "SmartAccountSpec": "@shiba-wallet/chains-evm#SmartAccountSpec",
+  "UserOperation": "@shiba-wallet/chains-evm#UserOperation",
+  "EVM_CHAIN_ID": "src/wallet/send.ts#EVM_CHAIN_ID",
+  "MAX_ESTIMATE_VALUE_WEI": "src/wallet/send.ts#MAX_ESTIMATE_VALUE_WEI",
+  "maxAdjustmentReason": "src/wallet/send.ts#maxAdjustmentReason",
+  "validateRecipient": "src/wallet/send.ts#validateRecipient",
+  "LastMaxResult": "src/wallet/send.ts#LastMaxResult",
+  "MaxAdjustmentReason": "src/wallet/send.ts#MaxAdjustmentReason",
+  "formatUnits": "src/wallet/balances.ts#formatUnits",
+  "KeyValueStore": "src/wallet/tokens.ts#KeyValueStore",
+  "isMultisigAccountId": "src/wallet/account-ids.ts#isMultisigAccountId",
+  "smartAccountSaltFor": "src/wallet/account-ids.ts#smartAccountSaltFor",
+  "assertSecureEndpointUrl": "src/config/endpoint-url.ts#assertSecureEndpointUrl",
+  "describeEndpointAccessRefusal": "src/config/endpoint-probe.ts#describeEndpointAccessRefusal",
+  "assertWalletDelegate": "src/wallet/delegation.ts#assertWalletDelegate",
+  "invalidateAccountDelegation": "src/wallet/delegation.ts#invalidateAccountDelegation",
+  "kernelDelegateMissingMessage": "src/wallet/delegation.ts#kernelDelegateMissingMessage",
+  "readWalletDelegateDeployed": "src/wallet/delegation.ts#readWalletDelegateDeployed",
+  "FeatureNotAllowedError": "src/config/readiness.ts#FeatureNotAllowedError",
+  "assertFeatureAllowed": "src/config/readiness.ts#assertFeatureAllowed",
+  "eip155Caip2": "src/config/readiness.ts#eip155Caip2",
+  "isFeatureAllowed": "src/config/readiness.ts#isFeatureAllowed",
+  "FeatureId": "src/config/readiness.ts#FeatureId",
+  "evmProfileByCaip2": "src/config/evm-chain.ts#evmProfileByCaip2",
+  "isBuiltInEvmChain": "src/config/evm-chain.ts#isBuiltInEvmChain",
+  "networkDefaultFor": "src/config/defaults.ts#networkDefaultFor",
+  "PREVIEW_AA_NOTE": "src/wallet/simulation.ts#PREVIEW_AA_NOTE",
+  "suggestFeesRetryingOnce": "src/wallet/fee-read.ts#suggestFeesRetryingOnce",
+  "BroadcastOutcomeUnknownError": "src/wallet/broadcast-outcome.ts#BroadcastOutcomeUnknownError",
+  "broadcastOutcomeReasonOf": "src/wallet/broadcast-outcome.ts#broadcastOutcomeReasonOf",
+  "describeBroadcastOutcome": "src/wallet/broadcast-outcome.ts#describeBroadcastOutcome",
+  "isBroadcastOutcomeUnknown": "src/wallet/broadcast-outcome.ts#isBroadcastOutcomeUnknown",
+  "lookUpOnceAfterError": "src/wallet/broadcast-outcome.ts#lookUpOnceAfterError",
+  "countSpendBeforeBroadcast": "src/wallet/broadcast-spend.ts#countSpendBeforeBroadcast",
+  "releaseSpendAfterRefusal": "src/wallet/broadcast-spend.ts#releaseSpendAfterRefusal",
+  "spendAccepted": "src/wallet/broadcast-spend.ts#spendAccepted",
+  "BroadcastSpend": "src/wallet/broadcast-spend.ts#BroadcastSpend",
+  "BroadcastSpendStates": "src/wallet/broadcast-spend.ts#BroadcastSpendStates",
+  "t": "src/i18n/index.ts#t",
+  "MAX_WAITING_PER_ACCOUNT": "src/wallet/lanes.ts#MAX_WAITING_PER_ACCOUNT",
+  "NO_RESERVATION": "src/wallet/lanes.ts#NO_RESERVATION",
+  "ROOT_LANE_KEY": "src/wallet/lanes.ts#ROOT_LANE_KEY",
+  "allocateRootLane": "src/wallet/lanes.ts#allocateRootLane",
+  "availableAfterReservation": "src/wallet/lanes.ts#availableAfterReservation",
+  "followRootLane": "src/wallet/lanes.ts#followRootLane",
+  "laneEligible": "src/wallet/lanes.ts#laneEligible",
+  "laneKeyOfNonce": "src/wallet/lanes.ts#laneKeyOfNonce",
+  "laneRecordState": "src/wallet/lanes.ts#laneRecordState",
+  "laneVerdict": "src/wallet/lanes.ts#laneVerdict",
+  "nextLaneRead": "src/wallet/lanes.ts#nextLaneRead",
+  "recordIsOnLane": "src/wallet/lanes.ts#recordIsOnLane",
+  "recordLaneNonce": "src/wallet/lanes.ts#recordLaneNonce",
+  "revocationMustFollow": "src/wallet/lanes.ts#revocationMustFollow",
+  "rootLaneClass": "src/wallet/lanes.ts#rootLaneClass",
+  "sequenceOfNonce": "src/wallet/lanes.ts#sequenceOfNonce",
+  "stateOccupiesLane": "src/wallet/lanes.ts#stateOccupiesLane",
+  "sumReservations": "src/wallet/lanes.ts#sumReservations",
+  "LaneAllocation": "src/wallet/lanes.ts#LaneAllocation",
+  "LaneId": "src/wallet/lanes.ts#LaneId",
+  "LaneReads": "src/wallet/lanes.ts#LaneReads",
+  "LaneRecordState": "src/wallet/lanes.ts#LaneRecordState",
+  "LaneReservation": "src/wallet/lanes.ts#LaneReservation",
+  "LaneVerdict": "src/wallet/lanes.ts#LaneVerdict",
+  "RootLaneClass": "src/wallet/lanes.ts#RootLaneClass",
+  "PendingUserOpRecord": "src/wallet/pending-transactions.ts#PendingUserOpRecord",
+  "bundlerKeyFor": "src/wallet/stated-fee-minimum.ts#bundlerKeyFor",
+  "rememberStatedFeeMinimum": "src/wallet/stated-fee-minimum.ts#rememberStatedFeeMinimum",
+  "StatedFeeMinimumScope": "src/wallet/stated-fee-minimum.ts#StatedFeeMinimumScope",
+  "zeroDevPimlicoRouteUrl": "src/wallet/zerodev-provider-route.ts#zeroDevPimlicoRouteUrl"
+ },
+ "evaluationOrder": [
+  "src/wallet/store-keys.ts",
+  "src/wallet/balances.ts",
+  "src/i18n/en.ts",
+  "src/i18n/es.ts",
+  "src/i18n/index.ts",
+  "src/config/endpoint-probe.ts",
+  "src/config/evm-chain.ts",
+  "src/wallet/fee-read.ts",
+  "src/wallet/pin-native-scrypt.ts",
+  "src/wallet/phrase-input.ts",
+  "src/wallet/pin.ts",
+  "src/wallet/duress.ts",
+  "src/config/readiness.ts",
+  "src/wallet/inclusion.ts",
+  "src/wallet/operation-inclusion.ts",
+  "src/wallet/pending-transactions.ts",
+  "src/wallet/broadcast-outcome.ts",
+  "src/wallet/broadcast-spend.ts",
+  "src/wallet/send.ts",
+  "src/wallet/account-ids.ts",
+  "src/config/endpoint-url.ts",
+  "src/wallet/delegation.ts",
+  "src/config/defaults.ts",
+  "src/wallet/erc20.ts",
+  "src/wallet/names.ts",
+  "src/wallet/custom-networks.ts",
+  "src/config/prefs.ts",
+  "src/wallet/tokens.ts",
+  "src/wallet/simulation.ts",
+  "src/wallet/lanes.ts",
+  "src/wallet/stated-fee-minimum.ts",
+  "src/wallet/zerodev-provider-route.ts",
+  "src/wallet/aa.ts"
+ ]
+}

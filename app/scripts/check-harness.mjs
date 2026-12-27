@@ -20,7 +20,12 @@
 //     relative imports of the copy pointed at the real files; the file names
 //     and the count; the original never written; the folder removed when the
 //     process ends, normally or by process.exit(1);
-//  7. the mutant folders under app/scripts are ignored by git.
+//  7. writeModuleCopies: a copy of a module with fresh copies of the modules
+//     it re-exports values from (and only those), anchors searched in the
+//     module and then in those modules in order, links applied in every
+//     copy, a missing anchor refused before anything is written, the
+//     originals never written;
+//  8. the mutant folders under app/scripts are ignored by git.
 //
 // This suite counts with a check function of its own, so that a broken
 // harness cannot hide its own failures.
@@ -174,8 +179,57 @@ writeFileSync(join(FIXTURE_ROOT, 'pkg', 'main.mjs'), MAIN_TEXT);
 writeFileSync(join(FIXTURE_ROOT, 'pkg', 'dep.mjs'), "export const shared = { id: 'dep' };\n");
 writeFileSync(join(FIXTURE_ROOT, 'lib', 'other.mjs'), "export const other = { id: 'other' };\n");
 
+// A module split in two: split/main.mjs re-exports values from split/part.mjs
+// (twice, to show that each file is copied once) and from split/sub/star.mjs,
+// which lies in another folder so that a copy resolving its imports from the
+// wrong folder fails to load.
+mkdirSync(join(FIXTURE_ROOT, 'split', 'sub'), { recursive: true });
+const SPLIT_MAIN_TEXT = [
+  "import { register } from './part.mjs';",
+  "import { shared } from '../pkg/dep.mjs';",
+  "import { linked as mainLinkedValue } from './linked.mjs';",
+  "export const MAIN_MARK = 'MAIN-ANCHOR';",
+  "export const MAIN_BOTH = 'BOTH-ANCHOR';",
+  'export const viaMain = (x) => register(x);',
+  'export const mainShared = shared;',
+  'export const mainLinked = mainLinkedValue;',
+  "export { register, count, PART_MARK, PART_BOTH, PART_SIDE } from './part.mjs';",
+  "export { partShared, partLinked } from './part.mjs';",
+  "export * from './sub/star.mjs';",
+  '',
+].join('\n');
+const SPLIT_PART_TEXT = [
+  "import { shared } from '../pkg/dep.mjs';",
+  "import { linked } from './linked.mjs';",
+  'const items = new Set();',
+  "export const PART_MARK = 'PART-ANCHOR';",
+  "export const PART_BOTH = 'BOTH-ANCHOR';",
+  "export const PART_SIDE = 'SIDE-ANCHOR';",
+  'export const register = (x) => {',
+  '  items.add(x);',
+  '  return items.size;',
+  '};',
+  'export const count = () => items.size;',
+  'export const partShared = shared;',
+  'export const partLinked = linked;',
+  '',
+].join('\n');
+const SPLIT_STAR_TEXT = [
+  "import { shared } from '../../pkg/dep.mjs';",
+  "export const STAR_MARK = 'STAR-ANCHOR';",
+  "export const STAR_AGAIN = 'STAR-ANCHOR';",
+  "export const STAR_SIDE = 'SIDE-ANCHOR';",
+  'export const starShared = shared;',
+  '',
+].join('\n');
+writeFileSync(join(FIXTURE_ROOT, 'split', 'main.mjs'), SPLIT_MAIN_TEXT);
+writeFileSync(join(FIXTURE_ROOT, 'split', 'part.mjs'), SPLIT_PART_TEXT);
+writeFileSync(join(FIXTURE_ROOT, 'split', 'sub', 'star.mjs'), SPLIT_STAR_TEXT);
+writeFileSync(join(FIXTURE_ROOT, 'split', 'linked.mjs'), "export const linked = { id: 'linked' };\n");
+writeFileSync(join(FIXTURE_ROOT, 'split', 'linked-alt.mjs'), "export const linked = { id: 'linked-alt' };\n");
+
 // ---------------------------------------------------------------------------
-// The battery: every check of points 1 to 6, run against one copy of the
+// The battery: every check of points 1 to 7, run against one copy of the
 // harness. Returns [name, ok, detail] triples instead of counting them, so
 // that it can be run against broken copies too.
 // ---------------------------------------------------------------------------
@@ -368,6 +422,82 @@ async function battery(h, url) {
     }
   });
 
+  // 7. writeModuleCopies.
+  await attempt('writeModuleCopies', async () => {
+    expect('valueReexportSpecifiers: the re-exported modules in order, each once, imports left out',
+      same(h.valueReexportSpecifiers(SPLIT_MAIN_TEXT), ['./part.mjs', './sub/star.mjs']), JSON.stringify(h.valueReexportSpecifiers(SPLIT_MAIN_TEXT)));
+    const typeOnly = "export type { A } from './types.ts';\nexport {\n  b,\n  type C,\n} from './b.ts';\nexport { d };\n";
+    expect('valueReexportSpecifiers: a re-export of types alone is left out, a multi-line one with a value is kept',
+      same(h.valueReexportSpecifiers(typeOnly), ['./b.ts']), JSON.stringify(h.valueReexportSpecifiers(typeOnly)));
+    const dir = join(SCRATCH, `copies-${run}`);
+    const realMain = await import(pathToFileURL(join(FIXTURE_ROOT, 'split', 'main.mjs')).href);
+    const realDep = await import(pathToFileURL(join(FIXTURE_ROOT, 'pkg', 'dep.mjs')).href);
+    const alt = await import(pathToFileURL(join(FIXTURE_ROOT, 'split', 'linked-alt.mjs')).href);
+    const realLinked = await import(pathToFileURL(join(FIXTURE_ROOT, 'split', 'linked.mjs')).href);
+    realMain.register('real');
+
+    const w1 = h.writeModuleCopies({
+      root: FIXTURE_ROOT, dir, prefix: `w${run}a`, rel: 'split/main.mjs',
+      pairs: [["'PART-ANCHOR'", "'PART-CHANGED'"], ["'MAIN-ANCHOR'", "'MAIN-CHANGED'"], ["'BOTH-ANCHOR'", "'BOTH-CHANGED'"], ["'SIDE-ANCHOR'", "'SIDE-CHANGED'"], ['STAR-ANCHOR', '$&-X']],
+    });
+    expect('writeModuleCopies: the copy of the module and one copy of each re-exported module, named <prefix>-<file name>',
+      same(w1.files, [join(dir, `w${run}a-main.mjs`), join(dir, `w${run}a-part.mjs`), join(dir, `w${run}a-star.mjs`)]) && w1.url === pathToFileURL(w1.files[0]).href,
+      JSON.stringify(w1.files));
+    const c1 = await import(w1.url);
+    expect('writeModuleCopies: an anchor in the module is replaced there, one in a re-exported module is replaced there',
+      c1.MAIN_MARK === 'MAIN-CHANGED' && c1.PART_MARK === 'PART-CHANGED', `${c1.MAIN_MARK} ${c1.PART_MARK}`);
+    expect('writeModuleCopies: an anchor in the module and in a re-exported one is replaced in the module only',
+      c1.MAIN_BOTH === 'BOTH-CHANGED' && c1.PART_BOTH === 'BOTH-ANCHOR', `${c1.MAIN_BOTH} ${c1.PART_BOTH}`);
+    expect('writeModuleCopies: re-exported modules are searched in the order the module names them',
+      c1.PART_SIDE === 'SIDE-CHANGED' && c1.STAR_SIDE === 'SIDE-ANCHOR', `${c1.PART_SIDE} ${c1.STAR_SIDE}`);
+    expect('writeModuleCopies: only the first occurrence is replaced, and "$&" is the anchor (String.prototype.replace)',
+      c1.STAR_MARK === 'STAR-ANCHOR-X' && c1.STAR_AGAIN === 'STAR-ANCHOR', `${c1.STAR_MARK} ${c1.STAR_AGAIN}`);
+    expect('writeModuleCopies: the copy has state of its own, shared by its own code and the re-exported copy',
+      c1.count() === 0 && c1.viaMain('x') === 1 && c1.count() === 1 && realMain.count() === 1, `${c1.count()} ${realMain.count()}`);
+    expect('writeModuleCopies: every other relative import, in every copy, reaches the real module beside the original',
+      c1.mainShared === realDep.shared && c1.partShared === realDep.shared && c1.starShared === realDep.shared && c1.partLinked === realLinked.linked);
+    const w2 = h.writeModuleCopies({ root: FIXTURE_ROOT, dir, prefix: `w${run}b`, rel: 'split/main.mjs', links: { './linked.mjs': pathToFileURL(join(FIXTURE_ROOT, 'split', 'linked-alt.mjs')).href } });
+    const c2 = await import(w2.url);
+    expect('writeModuleCopies: links apply in the module and in the re-exported modules',
+      c2.mainLinked === alt.linked && c2.partLinked === alt.linked && c2.MAIN_MARK === 'MAIN-ANCHOR');
+    const before = readdirSync(dir).length;
+    const missing = (() => {
+      try {
+        h.writeModuleCopies({ root: FIXTURE_ROOT, dir, prefix: `w${run}c`, rel: 'split/main.mjs', pairs: [["'MAIN-ANCHOR'", "'Y'"], ['no such text', 'z']] });
+        return null;
+      } catch (e) {
+        return e;
+      }
+    })();
+    expect('writeModuleCopies: a missing anchor is refused with "mutation anchor not found in <rel> or <re-exported files>: <from>", nothing written',
+      missing instanceof Error && missing.message === 'mutation anchor not found in split/main.mjs or split/part.mjs, split/sub/star.mjs: no such text' && readdirSync(dir).length === before,
+      missing?.message);
+    const plain = (() => {
+      try {
+        h.writeModuleCopies({ root: FIXTURE_ROOT, dir, prefix: `w${run}d`, rel: 'pkg/main.mjs', pairs: [['no such text', 'z']] });
+        return null;
+      } catch (e) {
+        return e;
+      }
+    })();
+    expect('writeModuleCopies: for a module that re-exports nothing the refusal names it alone',
+      plain instanceof Error && plain.message === 'mutation anchor not found in pkg/main.mjs: no such text', plain?.message);
+    const w3 = h.writeModuleCopies({ root: FIXTURE_ROOT, dir, prefix: `w${run}e`, rel: 'pkg/main.mjs', pairs: [["'ANCHOR-1'", "'ONE'"]] });
+    const c3 = await import(w3.url);
+    expect('writeModuleCopies: a module that re-exports nothing is copied alone',
+      w3.files.length === 1 && c3.value() === 'ONE' && c3.shared === realDep.shared, JSON.stringify(w3.files));
+    expect('writeModuleCopies: the originals are unchanged',
+      readFileSync(join(FIXTURE_ROOT, 'split', 'main.mjs'), 'utf8') === SPLIT_MAIN_TEXT && readFileSync(join(FIXTURE_ROOT, 'split', 'part.mjs'), 'utf8') === SPLIT_PART_TEXT &&
+        readFileSync(join(FIXTURE_ROOT, 'split', 'sub', 'star.mjs'), 'utf8') === SPLIT_STAR_TEXT);
+    let badPrefix = null;
+    try {
+      h.writeModuleCopies({ root: FIXTURE_ROOT, dir, prefix: '../x', rel: 'split/main.mjs' });
+    } catch (e) {
+      badPrefix = e;
+    }
+    expect('writeModuleCopies: refuses a prefix that is not letters, digits and dashes', badPrefix instanceof Error);
+  });
+
   return results;
 }
 
@@ -418,6 +548,16 @@ const MUTANTS = [
   ['the count is not kept', '      count += 1;\n', '\n'],
   ['the copy keeps the name of the original only', 'join(dir, `m${count}-${rel.split(\'/\').pop()}`)', 'join(dir, `${count}-${rel.split(\'/\').pop()}`)'],
   ['the folder is not named by the process', '`.mutants-${tag}-${process.pid}`', '`.mutants-${tag}`'],
+  ['writeModuleCopies copies no re-exported module', 'const specs = valueReexportSpecifiers(texts[0]);', 'const specs = [];'],
+  ['the copy of the module reaches the real re-exported modules', '    if (i === 0) for (const [spec, url] of companionUrls)', '    if (i === -1) for (const [spec, url] of companionUrls)'],
+  ['anchors searched in the module only', 'const at = texts.findIndex((text) => text.includes(from));', 'const at = texts[0].includes(from) ? 0 : -1;'],
+  ['anchors searched from the last re-exported module back', 'const at = texts.findIndex((text) => text.includes(from));', 'const at = texts.findLastIndex((text) => text.includes(from));'],
+  ['links applied to the module only', '    for (const [spec, url] of Object.entries(links)) out =', '    if (i === 0) for (const [spec, url] of Object.entries(links)) out ='],
+  ['a re-export of types alone counted', "/^export\\s*(?:\\*|\\{[^}]*\\})\\s*from", "/^export\\s*(?:type\\s*)?(?:\\*|\\{[^}]*\\})\\s*from"],
+  ['a re-exported module named twice is listed twice', '    if (!found.includes(match[1])) found.push(match[1]);', '    found.push(match[1]);'],
+  ['writeModuleCopies replaces every occurrence', 'texts[at] = texts[at].replace(from, to);', 'texts[at] = texts[at].split(from).join(to);'],
+  ['each copy resolves its imports from the folder of the module', 'const originalDir = dirname(paths[i]);', 'const originalDir = dirname(paths[0]);'],
+  ['writeModuleCopies writes before it checks its anchors', '  const names = [rel, ...paths.slice(1).map((path) => relative(root, path))];\n', "  const names = [rel, ...paths.slice(1).map((path) => relative(root, path))];\n  mkdirSync(dir, { recursive: true });\n  writeFileSync(join(dir, `${prefix}-early.mjs`), '');\n"],
 ];
 /** Loads a copy of the harness text from MUTANT_ROOT and runs the battery on it; returns the failing checks. */
 async function batteryOnCopy(name, text) {

@@ -27,6 +27,11 @@ export const APP_SCRIPTS = {
   'check-aa.mjs': { kind: 'offline', summary: 'counts' },
   'check-aa-kernel.mjs': { kind: 'offline', summary: 'counts' },
   'check-aa-urls.mjs': { kind: 'offline', summary: 'counts' },
+  // The submission funnel, the lane guard and the planning of parallel sends
+  // moved from wallet/aa.ts to wallet/aa-submit.ts: aa.ts's exports, the moved
+  // text, the module state and the load order against a record of aa.ts before
+  // the move (fixtures/aa-split-before.json).
+  'check-aa-split.mjs': { kind: 'offline', summary: 'counts' },
   // Phase 16 item 2: the in-app browser's allowlisted-sites slice (origin
   // rules, frame rule, method table, read proxy, the bridge through the real
   // WcController with the real provider script in a fake page; fakes only).

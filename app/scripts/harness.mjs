@@ -13,6 +13,9 @@
 //   memoryStore(initial)            an in-memory stand-in for AsyncStorage
 //   mutantLoader({ root, tag })     loads a deliberately broken copy of an
 //                                   app module for a mutation check
+//   writeModuleCopies(...)          writes such a copy of a module together
+//                                   with fresh copies of the modules it
+//                                   re-exports values from
 //
 // The output of check is exactly what every script printed before it was
 // shared: "  ok   <name>" on standard output for a check that holds, and
@@ -25,7 +28,7 @@
 // Its own suite is check-harness.mjs.
 
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -208,4 +211,76 @@ export function mutantLoader({ root, tag }) {
       return import(pathToFileURL(file).href);
     },
   };
+}
+
+/**
+ * The relative modules that the module text `source` re-exports values from
+ * ("export { a, b } from './x.ts'" or "export * from './x.ts'"), in the order
+ * the text names them, each once. A re-export of types alone
+ * ("export type { … } from") is left out: Node erases it, so it loads nothing.
+ */
+export function valueReexportSpecifiers(source) {
+  const found = [];
+  for (const match of source.matchAll(/^export\s*(?:\*|\{[^}]*\})\s*from\s*'(\.{1,2}\/[^']+)'/gm)) {
+    if (!found.includes(match[1])) found.push(match[1]);
+  }
+  return found;
+}
+
+/**
+ * Writes a deliberately broken copy of the module `rel` (a path under
+ * `root`) into the folder `dir`, together with a fresh copy of every module
+ * that `rel` re-exports values from, and returns the file URL of the copy of
+ * `rel` (to import) with the paths of all the files written.
+ *
+ * Why the re-exported modules are copied too: when the code of a module is
+ * split into a second file that the first re-exports, a copy of the first
+ * that pointed at the real second file would share the second file's state
+ * (its listeners and registries) and its imports with the real module, where
+ * a copy made before the split had state and imports of its own. Copying both
+ * keeps a mutant what it was: a separate instance of the whole module.
+ *
+ * Each [from, to] pair replaces the first occurrence of `from` with `to`
+ * (as String.prototype.replace does, so "$&" stands for the anchor), in order,
+ * searched first in `rel` and then in each re-exported module in the order
+ * `rel` names them. An anchor found in none of them is refused with
+ * "mutation anchor not found in <rel> or <re-exported files>: <from>" (or
+ * "in <rel>: <from>" when there is none), and nothing is written.
+ *
+ * `links` maps an import specifier, exactly as the files write it, to the
+ * URL to use instead, in every copy (for a mutant that must reach another
+ * mutant). Every other relative import points at the real file beside the
+ * original, except that the copy of `rel` reaches the copies of the modules
+ * it re-exports. The files are named <prefix>-<file name>.
+ */
+export function writeModuleCopies({ root, dir, prefix, rel, pairs = [], links = {} }) {
+  if (typeof root !== 'string' || root === '') throw new Error('writeModuleCopies needs a root folder');
+  if (typeof prefix !== 'string' || !/^[A-Za-z0-9-]+$/.test(prefix)) throw new Error('writeModuleCopies needs a prefix of letters, digits and dashes');
+  const mainPath = join(root, rel);
+  const mainDir = dirname(mainPath);
+  const texts = [readFileSync(mainPath, 'utf8')];
+  const specs = valueReexportSpecifiers(texts[0]);
+  const paths = [mainPath, ...specs.map((spec) => resolve(mainDir, spec))];
+  for (const path of paths.slice(1)) texts.push(readFileSync(path, 'utf8'));
+  const names = [rel, ...paths.slice(1).map((path) => relative(root, path))];
+  for (const [from, to] of pairs) {
+    const at = texts.findIndex((text) => text.includes(from));
+    if (at < 0) {
+      const where = names.length > 1 ? `${names[0]} or ${names.slice(1).join(', ')}` : names[0];
+      throw new Error(`mutation anchor not found in ${where}: ${from}`);
+    }
+    texts[at] = texts[at].replace(from, to);
+  }
+  const files = paths.map((path) => join(dir, `${prefix}-${path.split('/').pop()}`));
+  const companionUrls = new Map(specs.map((spec, i) => [spec, pathToFileURL(files[i + 1]).href]));
+  const pointed = texts.map((text, i) => {
+    let out = text;
+    for (const [spec, url] of Object.entries(links)) out = out.split(`from '${spec}'`).join(`from '${url}'`);
+    if (i === 0) for (const [spec, url] of companionUrls) out = out.split(`from '${spec}'`).join(`from '${url}'`);
+    const originalDir = dirname(paths[i]);
+    return out.replace(/(from\s+)'(\.{1,2}\/[^']+)'/g, (_m, kw, spec) => `${kw}'${pathToFileURL(resolve(originalDir, spec)).href}'`);
+  });
+  mkdirSync(dir, { recursive: true });
+  pointed.forEach((text, i) => writeFileSync(files[i], text));
+  return { url: pathToFileURL(files[0]).href, files };
 }

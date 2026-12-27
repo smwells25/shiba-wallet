@@ -64,7 +64,7 @@ import * as pending from '../src/wallet/pending-transactions.ts';
 import { FEATURE_READINESS, featureReadiness, isFeatureAllowed, readinessRefusal } from '../src/config/readiness.ts';
 import { createKeyVault } from '../src/wallet/storage.ts';
 import { formatUnits } from '../src/wallet/balances.ts';
-import { check, failed, memoryStore, passed } from './harness.mjs';
+import { check, failed, memoryStore, passed, writeModuleCopies } from './harness.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = resolvePath(HERE, '..');
@@ -93,6 +93,16 @@ const MUTANT_DIR = join(HERE, `.mutants-cold-aa-${process.pid}`);
 let mutantCount = 0;
 process.on('exit', () => rmSync(MUTANT_DIR, { recursive: true, force: true }));
 async function mutant(rel, ...pairs) {
+  if (rel === 'src/wallet/aa.ts') {
+    // A copy of aa.ts comes with a fresh copy of each file it re-exports
+    // values from (aa-submit.ts): state and imports of its own, and an
+    // anchor may lie in either file. The copy of aa.ts keeps its name,
+    // m<n>-aa.ts, which M11 below reaches.
+    const list = [];
+    for (let i = 0; i < pairs.length; i += 2) list.push([pairs[i], pairs[i + 1]]);
+    mutantCount += 1;
+    return import(writeModuleCopies({ root: APP_ROOT, dir: MUTANT_DIR, prefix: `m${mutantCount}`, rel, pairs: list }).url);
+  }
   let text = source(rel);
   for (let i = 0; i < pairs.length; i += 2) {
     if (!text.includes(pairs[i])) throw new Error(`mutation anchor not found in ${rel}: ${pairs[i]}`);

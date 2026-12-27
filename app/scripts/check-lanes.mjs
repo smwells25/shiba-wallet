@@ -67,6 +67,7 @@ import { en } from '../src/i18n/en.ts';
 import ts from 'typescript';
 import { appSource } from './source-query.mjs';
 import { callSites, elementsIn, guardsOf, mutantCaught, screenParts } from './screen-parts.mjs';
+import { writeModuleCopies } from './harness.mjs';
 import { es } from '../src/i18n/es.ts';
 
 let passed = 0;
@@ -89,7 +90,15 @@ const APP_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MUTANT_DIR = join(dirname(fileURLToPath(import.meta.url)), `.mutants-lanes-${process.pid}`);
 let mutantCount = 0;
 process.on('exit', () => rmSync(MUTANT_DIR, { recursive: true, force: true }));
+// A copy of aa.ts comes with a fresh copy of each file it re-exports values
+// from (aa-submit.ts), so that it has the lane guard's state and imports of
+// its own and an anchor may lie in either file (harness.mjs writeModuleCopies).
+const AA_REL = 'src/wallet/aa.ts';
 function writeMutant(relPath, from, to, links = {}) {
+  if (relPath === AA_REL) {
+    mutantCount += 1;
+    return writeModuleCopies({ root: APP_ROOT, dir: MUTANT_DIR, prefix: `m${mutantCount}`, rel: AA_REL, pairs: [[from, to]], links }).url;
+  }
   const original = readFileSync(join(APP_ROOT, relPath), 'utf8');
   if (!original.includes(from)) throw new Error(`mutation anchor not found in ${relPath}: ${from}`);
   let source = original.replace(from, to);
@@ -103,22 +112,10 @@ function writeMutant(relPath, from, to, links = {}) {
   return pathToFileURL(file).href;
 }
 const importMutant = (relPath, from, to, links) => import(writeMutant(relPath, from, to, links));
-/** A copy of aa.ts with several replacements (each anchor must be found), its relative imports pointed at the real files. */
+/** A copy of aa.ts (with aa-submit.ts) with several replacements (each anchor must be found), its other relative imports pointed at the real files. */
 async function aaMutantMany(pairs) {
-  const original = readFileSync(join(APP_ROOT, 'src/wallet/aa.ts'), 'utf8');
-  let changed = original;
-  for (const [from, to] of pairs) {
-    if (!changed.includes(from)) throw new Error(`mutation anchor not found in src/wallet/aa.ts: ${from}`);
-    const at = changed.indexOf(from);
-    changed = changed.slice(0, at) + to + changed.slice(at + from.length);
-  }
-  const originalDir = dirname(join(APP_ROOT, 'src/wallet/aa.ts'));
-  changed = changed.replace(/(from\s+)'(\.{1,2}\/[^']+)'/g, (_m, kw, spec) => `${kw}'${pathToFileURL(resolve(originalDir, spec)).href}'`);
-  mkdirSync(MUTANT_DIR, { recursive: true });
   mutantCount += 1;
-  const file = join(MUTANT_DIR, `m${mutantCount}-aa.ts`);
-  writeFileSync(file, changed);
-  return import(pathToFileURL(file).href);
+  return import(writeModuleCopies({ root: APP_ROOT, dir: MUTANT_DIR, prefix: `m${mutantCount}`, rel: AA_REL, pairs }).url);
 }
 /** aa.ts running on a mutant of lanes.ts. */
 async function aaOnMutantLanes(from, to) {

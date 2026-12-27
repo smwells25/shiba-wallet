@@ -117,7 +117,7 @@ import {
   signHashWithPasskey,
 } from '../src/wallet/passkeys.ts';
 import { KERNEL_ACCOUNT_0, OWNER_0, TEST_MNEMONIC, decodeKernelExecute, fakeKernelNode, fromRpcOp, memoryStore } from './fakes-kernel.mjs';
-import { check, failed, mutantLoader, passed } from './harness.mjs';
+import { check, failed, mutantLoader, passed, writeModuleCopies } from './harness.mjs';
 import { appSource, packageLoadRows } from './source-query.mjs';
 
 async function caught(fn) {
@@ -1068,8 +1068,12 @@ console.log('check-passkeys: passkey-signed operation (the owner key is never us
     const pkSrc = readFileSync(new URL('../src/wallet/passkeys.ts', import.meta.url), 'utf8');
     const aaAnchor = '      const wouldSign = await entry.signingClient.gasLimitsForEstimate(passed.op, passed.estimate);';
     if (!aaSrc.includes(aaAnchor)) throw new Error('mutation anchor not found: the pre-prompt comparison');
-    const aaFile = join(MDIR, 'm1-aa.ts');
-    writeFileSync(aaFile, rewrite(aaSrc.replace(aaAnchor, '      const wouldSign = { ...(await entry.signingClient.gasLimitsForEstimate(passed.op, passed.estimate)), preVerificationGas: passed.estimate.preVerificationGas };'), walletDir));
+    // The copy of aa.ts comes with a fresh copy of each file it re-exports
+    // values from (aa-submit.ts), so that it has state and imports of its own.
+    const aaFile = fileURLToPath(writeModuleCopies({
+      root: resolve(walletDir, '..', '..'), dir: MDIR, prefix: 'm1', rel: 'src/wallet/aa.ts',
+      pairs: [[aaAnchor, '      const wouldSign = { ...(await entry.signingClient.gasLimitsForEstimate(passed.op, passed.estimate)), preVerificationGas: passed.estimate.preVerificationGas };']],
+    }).url);
     const pkFile = join(MDIR, 'm1-passkeys.ts');
     writeFileSync(pkFile, rewrite(pkSrc, walletDir).replace(`'${pathToFileURL(resolve(walletDir, './aa.ts')).href}'`, `'${pathToFileURL(aaFile).href}'`));
     const mAa = await import(pathToFileURL(aaFile).href);
