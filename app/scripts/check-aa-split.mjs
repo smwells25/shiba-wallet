@@ -8,8 +8,11 @@
 //                   setters
 //   aa-client.ts    the client construction, the shape of a quote and the
 //                   clients of the USDC-fee routes
+//   aa-wording.ts   the wording of a smart-account send
+//   aa-display.ts   the smart-account address for display and the receipt
+//                   inspection
 //   aa-cold.ts      the cold-owner client and its refusals
-//   aa.ts           the rest of the code, and the names of the others
+//   aa.ts           the send path itself, and the names of the others
 //
 // The moves are meant to change nothing at all, so this suite shows, against
 // a record of aa.ts taken before the first move (fixtures/aa-split-before.json):
@@ -153,6 +156,23 @@ const MOVED_TO = {
     'COLD_AA_RECOVERED_REFUSAL', 'COLD_AA_UNPINNED_KERNEL_REFUSAL', 'sameAddress', 'coldOwnerAaRefusal',
     'createColdOwnerAaClient',
   ],
+  [WORDING]: [
+    'AA_FUNDING_TITLE', 'AA_MULTISIG_FUNDING_TITLE', 'MULTISIG_PAYS_FEE', 'aaFundingTitleFor', 'QUOTE_FAILED_TITLE',
+    'GENERIC_SEND_FAILURE_TITLE', 'retitleQuoteFailure', 'aaAmountShortfallTitle', 'nativeSymbolFor',
+    'AaFundingError', 'isPrefundError', 'aaFundingMessage', 'aaMultisigFundingMessage', 'aaEstimateFundingMessage',
+    'aaCanPaySelf', 'aaFeeFromBalance', 'AA_DEPOSIT_ROW_LABEL', 'AA_DEPOSIT_NOTE', 'AA_SELF_PAID_FEE_SENTENCE',
+    'aaSelfPaidFeeSentence', 'aaWorstCaseSentence', 'AA_MAX_TRIM_ROUNDS', 'aaMaxAdjustmentSentence',
+    'KERNEL_DEPLOYMENT_NEUTRAL_NOTE', 'isAlchemyBundlerUrl', 'KERNEL_DEPLOYMENT_NO_BUNDLER_NOTE',
+    'kernelDeploymentNote', 'bundlerVerifiedLine', 'aaSendApprovalPrompt', 'exactAmountText', 'SendApprovalQuote',
+    'sendApprovalPromptTitle', 'tokenGasThroughPhrase', 'sendFormTokenFeeSentence',
+  ],
+  [DISPLAY]: [
+    'SmartAccountAddressInfo', 'SMART_ACCOUNT_NOT_DEPLOYED_NOTE', 'SMART_ACCOUNT_DEPLOYED_NOTE',
+    'smartAccountDeploymentNote', 'smartAccountAddressLabel', 'showsSmartAccountAddressOnSend',
+    'showsSmartAccountOnReceive', 'smartAccountAddressCache', 'forgetSmartAccountAddress', 'loadSmartAccountAddress',
+    'OwnerSmartAccountHoldings', 'readOwnerSmartAccountHoldings', 'AaReceiptSummary', 'TX_HASH_PATTERN',
+    'summarizeAaReceipt', 'waitForAaReceipt', 'fetchUserOpReceipt',
+  ],
 };
 
 /**
@@ -172,6 +192,7 @@ const FOR_FAMILY = {
   [SUB]: ['ethCall', 'planAaQuoteLanes'],
   [CONFIG]: ['aaGasGrewMessage', 'chainNameForMessage'],
   [CLIENT]: ['tokenGasClient'],
+  [WORDING]: ['MULTISIG_PAYS_FEE', 'nativeSymbolFor'],
 };
 
 /**
@@ -180,7 +201,7 @@ const FOR_FAMILY = {
  * file → name → where.
  */
 const LOCAL_HOMONYMS = {
-  [AA]: { gwei: 'the parameter `gwei` of aaWorstCaseSentence (already formatted by the screen), not aa-config.ts\'s gwei()' },
+  [WORDING]: { gwei: 'the parameter `gwei` of aaWorstCaseSentence (already formatted by the screen), not aa-config.ts\'s gwei()' },
 };
 
 /**

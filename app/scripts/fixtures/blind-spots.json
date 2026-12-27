@@ -381,7 +381,7 @@
     "(options.transportFor ?? httpTransport)() (computed callee)",
     "AaFeeRoseError (unknown binding: imported value)",
     "AaFeeRoseError (unknown binding: variable)",
-    "AaFundingError (unknown binding: variable)",
+    "AaFundingError (unknown binding: imported value)",
     "AaLaneBusyError (unknown binding: variable)",
     "AaLaneRefusalError (unknown binding: imported value)",
     "AaLaneRefusalError (unknown binding: variable)",
@@ -805,7 +805,7 @@
     "transport (unknown binding: parameter)"
   ],
   "dca: onReview": [
-    "AaFundingError (unknown binding: variable)",
+    "AaFundingError (unknown binding: imported value)",
     "AaLaneRefusalError (unknown binding: imported value)",
     "AaLaneRefusalError (unknown binding: variable)",
     "AaReservedShortfallError (unknown binding: variable)",
@@ -863,7 +863,7 @@
     "transportFor (unknown binding: variable)"
   ],
   "dca: onSubReview": [
-    "AaFundingError (unknown binding: variable)",
+    "AaFundingError (unknown binding: imported value)",
     "AaLaneRefusalError (unknown binding: imported value)",
     "AaLaneRefusalError (unknown binding: variable)",
     "AaReservedShortfallError (unknown binding: variable)",
@@ -923,7 +923,7 @@
     "transportFor (unknown binding: variable)"
   ],
   "dca: onDcaReview": [
-    "AaFundingError (unknown binding: variable)",
+    "AaFundingError (unknown binding: imported value)",
     "AaLaneRefusalError (unknown binding: imported value)",
     "AaLaneRefusalError (unknown binding: variable)",
     "AaReservedShortfallError (unknown binding: variable)",

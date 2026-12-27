@@ -92,7 +92,18 @@ async function rejection(fn) {
 const MUTANT_DIR = join(HERE, `.mutants-cold-aa-${process.pid}`);
 let mutantCount = 0;
 process.on('exit', () => rmSync(MUTANT_DIR, { recursive: true, force: true }));
+// A mutant that cannot be built is one FAIL line naming it; the checks that
+// follow then run on the real module (so a check that the mutant is caught
+// fails as well), and the suite goes on to its summary.
 async function mutant(rel, ...pairs) {
+  try {
+    return await buildMutant(rel, ...pairs);
+  } catch (e) {
+    check(`a mutant of ${rel} could be built (${pairs.filter((_p, i) => i % 2 === 0).map((from) => JSON.stringify(from.slice(0, 60))).join(', ')})`, false, String(e && e.message));
+    return import(pathToFileURL(join(APP_ROOT, rel)).href);
+  }
+}
+async function buildMutant(rel, ...pairs) {
   if (rel === 'src/wallet/aa.ts') {
     // A copy of aa.ts comes with a fresh copy of each file it re-exports
     // values from (aa-submit.ts and the other modules split out of aa.ts):

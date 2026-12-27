@@ -1147,28 +1147,32 @@ console.log('check-passkeys: passkey-signed operation (the owner key is never us
     mkdirSync(MDIR, { recursive: true });
     const rewrite = (src, dir) => src.replace(/(from\s+)'(\.{1,2}\/[^']+)'/g, (_m, kw, spec) => `${kw}'${pathToFileURL(resolve(dir, spec)).href}'`);
     const walletDir = dirname(fileURLToPath(new URL('../src/wallet/passkeys.ts', import.meta.url)));
-    const aaSrc = readFileSync(new URL('../src/wallet/aa.ts', import.meta.url), 'utf8');
     const pkSrc = readFileSync(new URL('../src/wallet/passkeys.ts', import.meta.url), 'utf8');
-    const aaAnchor = '      const wouldSign = await entry.signingClient.gasLimitsForEstimate(passed.op, passed.estimate);';
-    if (!aaSrc.includes(aaAnchor)) throw new Error('mutation anchor not found: the pre-prompt comparison');
-    // The copy of aa.ts comes with a fresh copy of each file it re-exports
-    // values from (aa-submit.ts and the other modules split out of aa.ts), so
-    // that it has state and imports of its own.
-    const aaFile = fileURLToPath(writeModuleCopies({
-      root: resolve(walletDir, '..', '..'), dir: MDIR, prefix: 'm1', rel: 'src/wallet/aa.ts',
-      pairs: [[aaAnchor, '      const wouldSign = { ...(await entry.signingClient.gasLimitsForEstimate(passed.op, passed.estimate)), preVerificationGas: passed.estimate.preVerificationGas };']],
-    }).url);
-    const pkFile = join(MDIR, 'm1-passkeys.ts');
-    writeFileSync(pkFile, rewrite(pkSrc, walletDir).replace(`'${pathToFileURL(resolve(walletDir, './aa.ts')).href}'`, `'${pathToFileURL(aaFile).href}'`));
-    const mAa = await import(pathToFileURL(aaFile).href);
-    const mPk = await import(pathToFileURL(pkFile).href);
-    const mb = mPk.createPasskeyBundle(bundle, record, makePasskeyAssert(auth, record));
-    const mq = await mPk.preparePasskeyCalls(mb, calls);
-    bundler.estimateOverride = grownPvg(4_759n);
-    const missed = await caught(() => mAa.checkAaQuoteBeforeApproval(mb.bundler, mq));
-    bundler.estimateOverride = null;
-    check('MUTANT (the padding ignored in the pre-prompt comparison) is caught: the same estimate passes the check and would reach the passkey prompt',
-      mq.fee === q2.fee && missed === null, missed?.message);
+    // A mutant that cannot be built (its anchor gone from aa.ts and the files it re-exports) is one FAIL line.
+    try {
+      const aaAnchor = '      const wouldSign = await entry.signingClient.gasLimitsForEstimate(passed.op, passed.estimate);';
+      // The copy of aa.ts comes with a fresh copy of each file it re-exports
+      // values from (aa-submit.ts and the other modules split out of aa.ts), so
+      // that it has state and imports of its own.
+      const aaFile = fileURLToPath(writeModuleCopies({
+        root: resolve(walletDir, '..', '..'), dir: MDIR, prefix: 'm1', rel: 'src/wallet/aa.ts',
+        pairs: [[aaAnchor, '      const wouldSign = { ...(await entry.signingClient.gasLimitsForEstimate(passed.op, passed.estimate)), preVerificationGas: passed.estimate.preVerificationGas };']],
+      }).url);
+      const pkFile = join(MDIR, 'm1-passkeys.ts');
+      writeFileSync(pkFile, rewrite(pkSrc, walletDir).replace(`'${pathToFileURL(resolve(walletDir, './aa.ts')).href}'`, `'${pathToFileURL(aaFile).href}'`));
+      const mAa = await import(pathToFileURL(aaFile).href);
+      const mPk = await import(pathToFileURL(pkFile).href);
+      const mb = mPk.createPasskeyBundle(bundle, record, makePasskeyAssert(auth, record));
+      const mq = await mPk.preparePasskeyCalls(mb, calls);
+      bundler.estimateOverride = grownPvg(4_759n);
+      const missed = await caught(() => mAa.checkAaQuoteBeforeApproval(mb.bundler, mq));
+      bundler.estimateOverride = null;
+      check('MUTANT (the padding ignored in the pre-prompt comparison) is caught: the same estimate passes the check and would reach the passkey prompt',
+        mq.fee === q2.fee && missed === null, missed?.message);
+    } catch (e) {
+      bundler.estimateOverride = null;
+      check('MUTANT (the padding ignored in the pre-prompt comparison): the mutant could be built and its checks run', false, String(e && e.message));
+    }
     const feeAnchor = '  const quote: AaSendQuote = { ...base, passkey: true };';
     if (!pkSrc.includes(feeAnchor)) throw new Error('mutation anchor not found: the passkey quote');
     const pkFile2 = join(MDIR, 'm2-passkeys.ts');

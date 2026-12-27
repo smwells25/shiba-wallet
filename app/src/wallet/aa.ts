@@ -2,7 +2,6 @@
 // were; ./aa-config.ts uses it.
 import './store-keys.ts';
 import type { DerivedAccount } from '@shiba-wallet/core';
-import { toChecksumAddress } from '@shiba-wallet/core';
 import {
   BundlerClient,
   ENTRYPOINT_V07,
@@ -11,11 +10,9 @@ import {
   MULTISIG_ERC1271_REFUSAL,
   encodeErc20Transfer,
   erc7677TokenApproveCall,
-  httpTransport,
   readDelegationStatus,
   requiredPrefund,
   signHashForSmartAccount,
-  toBytes,
   type Call,
   type GasEstimateSource,
   type JsonRpcTransport,
@@ -26,7 +23,6 @@ import {
 // Explicit .ts extensions: this module is imported by scripts/check-aa.mjs
 // under Node's type stripping, which resolves relative specifiers literally.
 import { MAX_ESTIMATE_VALUE_WEI, maxAdjustmentReason, type LastMaxResult } from './send.ts';
-import { formatUnits } from './balances.ts';
 // Imported here only so that the modules are evaluated in the order they
 // were; ./aa-client.ts uses it.
 import './account-ids.ts';
@@ -40,7 +36,6 @@ import {
   readWalletDelegateDeployed,
 } from './delegation.ts';
 import { assertFeatureAllowed, eip155Caip2 } from '../config/readiness.ts';
-import { evmProfileByCaip2 } from '../config/evm-chain.ts';
 import { networkDefaultFor } from '../config/defaults.ts';
 import { PREVIEW_AA_NOTE } from './simulation.ts';
 import { suggestFeesRetryingOnce } from './fee-read.ts';
@@ -59,20 +54,20 @@ import { rememberStatedFeeMinimum, type StatedFeeMinimumScope } from './stated-f
 // were; ./aa-client.ts uses it.
 import './zerodev-provider-route.ts';
 // The other modules of the smart-account family are loaded after every other
-// import, in this order: ./aa-submit.ts, ./aa-config.ts, ./aa-client.ts and
-// ./aa-cold.ts (./aa-cold.ts only through the export clause that names its
-// exports again). Each module they load has then been loaded already, so the
-// other modules are evaluated in the order they were before their code moved
-// out of this file. This module exports their names again (below), so every
-// importer of this module keeps working. No module of the family imports this
-// one, and each loads at run time only modules of the family named before it
-// in that list (types are taken in whole `import type` statements, which
-// Node's type stripping and the bundle's transform erase), so there is no
-// import cycle at run time. The submission funnel, the lane guard and the
-// planning of parallel sends live in ./aa-submit.ts.
+// import, in this order: ./aa-submit.ts, ./aa-config.ts, ./aa-client.ts,
+// ./aa-wording.ts, ./aa-display.ts and ./aa-cold.ts (./aa-cold.ts only
+// through the export clause that names its exports again). Each module they
+// load has then been loaded already, so the other modules are evaluated in
+// the order they were before their code moved out of this file. This module
+// exports their names again (below), so every importer of this module keeps
+// working. No module of the family imports this one, and each loads at run
+// time only modules of the family named before it in that list (types are
+// taken in whole `import type` statements, which Node's type stripping and
+// the bundle's transform erase), so there is no import cycle at run time. The
+// submission funnel, the lane guard and the planning of parallel sends live
+// in ./aa-submit.ts.
 import {
   notifyAaOperationSent,
-  settleAaOperationIncluded,
   submitWithPendingRecord,
   readLaneSequence,
   aaLaneOf,
@@ -95,17 +90,10 @@ import {
   type AaQuoteResendPin,
 } from './aa-submit.ts';
 import {
-  type TransportFactory,
   type AaAccountType,
   aaAccountTypeLabel,
   KERNEL_BUNDLER_NOTE,
-  type AaChainConfig,
   addAaConfigChangedListener,
-  isEip7702Owner,
-  recoveredAccountFor,
-  isAaConfigured,
-  hasCompleteAaSettings,
-  maskUrlForDisplay,
   bundlerFeeFloor,
   aaGasEstimateMarginPercentFor,
   aaQuoteGasFromEstimate,
@@ -126,7 +114,6 @@ import {
 import {
   type AaClientBundle,
   stubEip7702Authorization,
-  createAaClientFromConfig,
   addressOnlyOwner,
   resolveAaSender,
   fetchTokenBalanceVia,
@@ -137,6 +124,24 @@ import {
   tokenGasClient,
   erc7677TokenGasClient,
 } from './aa-client.ts';
+import {
+  AA_FUNDING_TITLE,
+  AA_MULTISIG_FUNDING_TITLE,
+  MULTISIG_PAYS_FEE,
+  aaFundingTitleFor,
+  aaAmountShortfallTitle,
+  nativeSymbolFor,
+  AaFundingError,
+  isPrefundError,
+  aaFundingMessage,
+  aaEstimateFundingMessage,
+  aaCanPaySelf,
+  aaFeeFromBalance,
+  AA_MAX_TRIM_ROUNDS,
+  isAlchemyBundlerUrl,
+  exactAmountText,
+} from './aa-wording.ts';
+import { forgetSmartAccountAddress } from './aa-display.ts';
 export {
   addAaOperationSentListener,
   notifyAaOperationSent,
@@ -301,6 +306,64 @@ export type {
   AaCallsQuote,
 } from './aa-client.ts';
 
+// The wording of a smart-account send lives in ./aa-wording.ts.
+export {
+  AA_FUNDING_TITLE,
+  AA_MULTISIG_FUNDING_TITLE,
+  aaFundingTitleFor,
+  QUOTE_FAILED_TITLE,
+  retitleQuoteFailure,
+  aaAmountShortfallTitle,
+  AaFundingError,
+  isPrefundError,
+  aaFundingMessage,
+  aaEstimateFundingMessage,
+  aaCanPaySelf,
+  aaFeeFromBalance,
+  AA_DEPOSIT_ROW_LABEL,
+  AA_DEPOSIT_NOTE,
+  AA_SELF_PAID_FEE_SENTENCE,
+  aaSelfPaidFeeSentence,
+  aaWorstCaseSentence,
+  AA_MAX_TRIM_ROUNDS,
+  aaMaxAdjustmentSentence,
+  KERNEL_DEPLOYMENT_NEUTRAL_NOTE,
+  isAlchemyBundlerUrl,
+  KERNEL_DEPLOYMENT_NO_BUNDLER_NOTE,
+  kernelDeploymentNote,
+  bundlerVerifiedLine,
+  aaSendApprovalPrompt,
+  exactAmountText,
+  sendApprovalPromptTitle,
+  tokenGasThroughPhrase,
+  sendFormTokenFeeSentence,
+} from './aa-wording.ts';
+export type {
+  SendApprovalQuote,
+} from './aa-wording.ts';
+
+// The smart-account address for display and the receipt inspection live in
+// ./aa-display.ts.
+export {
+  SMART_ACCOUNT_NOT_DEPLOYED_NOTE,
+  SMART_ACCOUNT_DEPLOYED_NOTE,
+  smartAccountDeploymentNote,
+  smartAccountAddressLabel,
+  showsSmartAccountAddressOnSend,
+  showsSmartAccountOnReceive,
+  forgetSmartAccountAddress,
+  loadSmartAccountAddress,
+  readOwnerSmartAccountHoldings,
+  summarizeAaReceipt,
+  waitForAaReceipt,
+  fetchUserOpReceipt,
+} from './aa-display.ts';
+export type {
+  SmartAccountAddressInfo,
+  OwnerSmartAccountHoldings,
+  AaReceiptSummary,
+} from './aa-display.ts';
+
 // The cold-owner client and its refusals live in ./aa-cold.ts.
 export {
   COLD_AA_ACCOUNT_INDEX,
@@ -377,749 +440,6 @@ export {
  * shown to the user verbatim (describeAaError), and the first operation of
  * a Kernel account needs a bundler that accepts Kernel deployments.
  */
-
-// ---------------------------------------------------------------------------
-// Funding, quote-failure wording, approval prompt and bundler-host notes
-// (phase 11 item 2 follow-ups: bugs A, B and C of the in-app Kernel
-// deployment run on 2026-10-03)
-// ---------------------------------------------------------------------------
-
-/** Alert/form title for a smart account that cannot pay for the operation. */
-export const AA_FUNDING_TITLE = 'Your smart account needs funds first.';
-
-/**
- * The same title for a multi-signature account ('kernel-multisig'): a
- * multisig has no owner address and is not "your smart account" in the
- * single-owner sense (finding 4 of the 2026-10-10 multisig emulator pass).
- */
-export const AA_MULTISIG_FUNDING_TITLE = 'This multisig account needs funds first.';
-
-/** How the multisig funding sentences say who pays the fee. */
-const MULTISIG_PAYS_FEE = 'the multisig pays its own network fee from its balance and EntryPoint deposit';
-
-/** The funding title for an account type: the multisig wording for 'kernel-multisig', else AA_FUNDING_TITLE. */
-export function aaFundingTitleFor(accountType: AaAccountType | null | undefined): string {
-  return accountType === 'kernel-multisig' ? AA_MULTISIG_FUNDING_TITLE : AA_FUNDING_TITLE;
-}
-
-/**
- * Title for any failure while a quote is being prepared (review step). Nothing
- * has been signed or sent at that point, so "could not be sent" would be
- * wrong.
- */
-export const QUOTE_FAILED_TITLE = 'The quote could not be prepared.';
-
-/** The generic title describeSendError (./send.ts) uses for unrecognized errors. */
-const GENERIC_SEND_FAILURE_TITLE = 'The transaction could not be sent.';
-
-/**
- * Re-titles a described error for the quote (review) step: the generic
- * "could not be sent" title becomes QUOTE_FAILED_TITLE; specific titles
- * (insufficient funds, unreachable endpoint, …) are kept, and the detail (and
- * any technical line) is never changed.
- */
-export function retitleQuoteFailure<D extends { title: string; detail: string }>(described: D): D {
-  return described.title === GENERIC_SEND_FAILURE_TITLE ? { ...described, title: QUOTE_FAILED_TITLE } : described;
-}
-
-/**
- * Title for a refusal where the smart account holds funds — enough to pay
- * for some send — but not for THIS amount (plus the network fee when the
- * account pays it in the same currency). AA_FUNDING_TITLE stays for an
- * account that could not pay for any send at all (empty, or unable to cover
- * even the fee).
- */
-export function aaAmountShortfallTitle(symbol: string, withFee: boolean): string {
-  return withFee
-    ? `Not enough ${symbol} for this amount plus the network fee.`
-    : `Not enough ${symbol} for this amount.`;
-}
-
-/** The chain's display currency ("ETH", "test ETH") for funding titles. */
-function nativeSymbolFor(chainId: bigint): string {
-  return evmProfileByCaip2(`eip155:${chainId}`)?.displaySymbol ?? 'ETH';
-}
-
-/**
- * Thrown when the smart account cannot pay for an operation (the wallet's
- * own check, or a bundler AA21 "didn't pay prefund" answer). `sender` is the
- * smart account that needs the funds; `title` is what describeAaError shows
- * (AA_FUNDING_TITLE unless the refusal is an amount shortfall, see
- * aaAmountShortfallTitle).
- */
-export class AaFundingError extends Error {
-  sender: string;
-  title: string;
-  // No TS parameter properties: Node's strip-only type stripping rejects them.
-  constructor(sender: string, message: string, title: string = AA_FUNDING_TITLE) {
-    super(message);
-    this.sender = sender;
-    this.title = title;
-    this.name = 'AaFundingError';
-  }
-}
-
-/**
- * True for the EntryPoint's AA21 failure code ("didn't pay prefund"): the
- * account's balance plus its EntryPoint deposit cannot cover the operation's
- * prefund (account-abstraction v0.7.0 EntryPoint._validateAccountPrepayment).
- */
-export function isPrefundError(message: string): boolean {
-  return /\bAA21\b/.test(message);
-}
-
-/**
- * The plain-language funding message. It always names the smart account's
- * full address, because that address (not the owner's) is the one to fund,
- * and a new account's address appears nowhere else until it is used. Amounts
- * are exact wei. `fee` null means the fee is not known yet (the check ran
- * before the bundler estimate).
- *
- * `deployed` decides the last sentence: only an account that is not deployed
- * yet is told that it can be funded before deployment (the rehearsal of
- * 2026-10-03 showed that sentence for a deployed account, finding 8); null
- * (unknown) omits it. `deposit` is the account's EntryPoint deposit when it
- * was read: the EntryPoint v0.7 takes the prefund from the deposit first and
- * asks the account only for the rest (_validateAccountPrepayment), so a
- * non-zero deposit is named as part of what pays the fee.
- */
-export function aaFundingMessage(p: {
-  sender: string;
-  amount: bigint;
-  fee: bigint | null;
-  balance: bigint;
-  sponsored: boolean;
-  deployed?: boolean | null;
-  deposit?: bigint | null;
-  /** True for a multi-signature account: its own sentences (no owner address; see aaMultisigFundingMessage). */
-  multisig?: boolean;
-}): string {
-  if (p.multisig === true) return aaMultisigFundingMessage(p);
-  const fund =
-    `Fund the smart account address ${p.sender} (not the owner address), then review again.` +
-    (p.deployed === false
-      ? ' A smart account can receive funds before it is deployed; the first send deploys it.'
-      : '');
-  if (p.sponsored) {
-    return (
-      `Insufficient funds: sending ${p.amount} wei exceeds the balance of ${p.balance} wei held by ` +
-      `the smart account ${p.sender} (gas is sponsored, but the amount is not). ${fund}`
-    );
-  }
-  const deposit = p.deposit ?? 0n;
-  if (p.amount === 0n) {
-    // An operation that sends no native currency (a set-up such as a session
-    // or subscription install, a token send): saying "sending 0 wei plus its
-    // network fee" (the 2026-10-09 rehearsal) names an amount nobody chose.
-    const fee = p.fee === null ? 'this operation’s network fee' : `this operation’s worst-case fee of ${p.fee} wei`;
-    const heldZero =
-      deposit > 0n
-        ? `the balance of ${p.balance} wei held by the smart account ${p.sender} plus its EntryPoint deposit ` +
-          `of ${deposit} wei`
-        : `the balance of ${p.balance} wei held by the smart account ${p.sender}`;
-    return `Insufficient funds: the smart account pays its own gas (no paymaster), and ${fee} exceeds ${heldZero}. ${fund}`;
-  }
-  const feePart = p.fee === null ? 'its network fee' : `a worst-case fee of ${p.fee} wei`;
-  const held =
-    deposit > 0n
-      ? `the balance of ${p.balance} wei held by the smart account ${p.sender} plus its EntryPoint ` +
-        `deposit of ${deposit} wei (the deposit can pay only the fee, not the amount)`
-      : `the balance of ${p.balance} wei held by the smart account ${p.sender}`;
-  return (
-    'Insufficient funds: the smart account pays its own gas (no paymaster), and sending ' +
-    `${p.amount} wei plus ${feePart} exceeds ${held}. ${fund}`
-  );
-}
-
-/**
- * aaFundingMessage for a multi-signature account (finding 4 of the
- * 2026-10-10 multisig emulator pass, where the smart-account text said "Fund
- * the smart account address … (not the owner address)" although a multisig
- * has no owner address). The same facts and amounts, in the multisig's own
- * words: who pays the fee, which address to fund, and that a multisig can be
- * funded before its first operation deploys it.
- */
-function aaMultisigFundingMessage(p: {
-  sender: string;
-  amount: bigint;
-  fee: bigint | null;
-  balance: bigint;
-  sponsored: boolean;
-  deployed?: boolean | null;
-  deposit?: bigint | null;
-}): string {
-  const fund =
-    `Fund the multisig address ${p.sender}, then review again.` +
-    (p.deployed === false
-      ? ' A multisig can receive funds before it is deployed; its first operation deploys it.'
-      : '');
-  if (p.sponsored) {
-    return (
-      `Insufficient funds: sending ${p.amount} wei exceeds the balance of ${p.balance} wei held by ` +
-      `the multisig ${p.sender} (gas is sponsored, but the amount is not). ${fund}`
-    );
-  }
-  const deposit = p.deposit ?? 0n;
-  if (p.amount === 0n) {
-    const fee = p.fee === null ? 'this operation’s network fee' : `this operation’s worst-case fee of ${p.fee} wei`;
-    const heldZero =
-      deposit > 0n
-        ? `the balance of ${p.balance} wei held by the multisig ${p.sender} plus its EntryPoint deposit of ${deposit} wei`
-        : `the balance of ${p.balance} wei held by the multisig ${p.sender}`;
-    return `Insufficient funds: ${MULTISIG_PAYS_FEE}, and ${fee} exceeds ${heldZero}. ${fund}`;
-  }
-  const feePart = p.fee === null ? 'its network fee' : `a worst-case fee of ${p.fee} wei`;
-  const held =
-    deposit > 0n
-      ? `the balance of ${p.balance} wei held by the multisig ${p.sender} plus its EntryPoint deposit of ` +
-        `${deposit} wei (the deposit can pay only the fee, not the amount)`
-      : `the balance of ${p.balance} wei held by the multisig ${p.sender}`;
-  return `Insufficient funds: ${MULTISIG_PAYS_FEE}, and sending ${p.amount} wei plus ${feePart} exceeds ${held}. ${fund}`;
-}
-
-/**
- * The funding message for an AA21 ("didn't pay prefund") refusal of the
- * bundler's ESTIMATE of an operation that sends no native currency (a
- * set-up: a session, subscription, recurring-payment, guardian or passkey
- * install; finding 2 of the 2026-10-09 recurring-payments rehearsal, where
- * the old text read "sending 0 wei plus its network fee exceeds the
- * balance…" and named nothing to fund). AA21 means the EntryPoint's
- * validation could not collect the operation's worst-case fee (its
- * prefund) from the account's deposit plus balance (account-abstraction
- * v0.7.0, EntryPoint._validateAccountPrepayment); the bundler computes
- * that prefund from gas limits it never returned, so no exact figure
- * exists to show. The caller appends the bundler's own text as technical
- * detail.
- */
-export function aaEstimateFundingMessage(p: {
-  sender: string;
-  balance: bigint;
-  deposit?: bigint | null;
-  deployed?: boolean | null;
-  /** True for a multi-signature account: the multisig's own sentences. */
-  multisig?: boolean;
-}): string {
-  const deposit = p.deposit ?? 0n;
-  const holds =
-    deposit > 0n
-      ? `It holds ${p.balance} wei plus an EntryPoint deposit of ${deposit} wei`
-      : `It holds ${p.balance} wei`;
-  if (p.multisig === true) {
-    return (
-      `The bundler refused to estimate this operation because the multisig ${p.sender} cannot pay the ` +
-      `operation's network fee: ${MULTISIG_PAYS_FEE}. ${holds}, and the network fee must be available up ` +
-      'front, before the operation runs. The exact fee is not known, because the bundler refused the ' +
-      `estimate itself. Fund the multisig address ${p.sender}, then review again.` +
-      (p.deployed === false
-        ? ' A multisig can receive funds before it is deployed; its first operation deploys it.'
-        : '')
-    );
-  }
-  return (
-    `The bundler refused to estimate this operation because the smart account ${p.sender} cannot pay ` +
-    `the operation's network fee. ${holds}, and the network fee must be available up front, before ` +
-    'the operation runs. The exact fee is not known, because the bundler refused the estimate itself. ' +
-    `Fund the smart account address ${p.sender} (not the owner address), then review again.` +
-    (p.deployed === false
-      ? ' A smart account can receive funds before it is deployed; the first operation deploys it.'
-      : '')
-  );
-}
-
-/**
- * True when a self-paid operation is affordable: the EntryPoint v0.7 takes
- * the prefund (the worst-case fee) from the account's deposit first and the
- * account pays only the missing part from its balance during validation
- * (EntryPoint._validateAccountPrepayment); the amount itself always comes
- * from the balance. `deposit` null (not read) counts as zero.
- */
-export function aaCanPaySelf(p: { amount: bigint; fee: bigint; balance: bigint; deposit: bigint | null }): boolean {
-  return p.amount + aaFeeFromBalance(p.fee, p.deposit) <= p.balance;
-}
-
-/**
- * The part of a self-paid operation's worst-case fee that the account's
- * BALANCE must supply: the EntryPoint v0.7 takes the prefund from the
- * deposit first and asks the account for the rest during validation
- * (EntryPoint._validateAccountPrepayment). `deposit` null (not read) counts
- * as zero. The single rule aaCanPaySelf and the subscription review use.
- */
-export function aaFeeFromBalance(fee: bigint, deposit: bigint | null | undefined): bigint {
-  const d = deposit ?? 0n;
-  return fee > d ? fee - d : 0n;
-}
-
-/** Row label for a smart account's EntryPoint deposit on a confirm screen. */
-export const AA_DEPOSIT_ROW_LABEL = 'EntryPoint deposit (pays fees first)';
-
-/**
- * What the deposit is, under its row. EntryPoint v0.7 (account-abstraction
- * v0.7.0, core/EntryPoint.sol): during validation the account is asked
- * only for requiredPrefund minus its deposit (_validateAccountPrepayment),
- * the prefund is then taken from the deposit, and after execution the
- * unused part of the prefund is credited back to the DEPOSIT
- * (_postExecution, `_incrementDeposit(refundAddress, refund)` with the
- * sender as refundAddress when there is no paymaster), not to the account's
- * balance. The wallet offers no withdrawal (EntryPoint.withdrawTo would
- * need an operation of its own), so the deposit is used up by later fees.
- */
-export const AA_DEPOSIT_NOTE =
-  'The EntryPoint holds this deposit for the smart account and takes network fees from it first. It ' +
-  'cannot be sent as an amount (Max leaves it out), and this wallet does not offer a way to withdraw it; ' +
-  'later operations use it for their fees.';
-
-/** The plain sentence when the smart account has no EntryPoint deposit (or it could not be read). */
-export const AA_SELF_PAID_FEE_SENTENCE = 'The smart account pays its own gas from its own balance.';
-
-/**
- * Who pays a self-paid smart-account fee, for the confirm screen (finding 7
- * of the 2026-10-04 private-key run: "The smart account pays its own gas
- * from its own balance." was shown although the deposit paid). The rules
- * are EntryPoint v0.7's, as in AA_DEPOSIT_NOTE: a deposit at or above the
- * worst-case fee pays all of it; a smaller one pays first and the balance
- * tops it up by the rest of the worst case, whose unused part then stays in
- * the deposit. `format` renders a wei amount with its unit.
- */
-export function aaSelfPaidFeeSentence(
-  p: { fee: bigint; deposit?: bigint | null },
-  format: (wei: bigint) => string,
-): string {
-  // The sentences come from the string table (phase 23 item 8, the second
-  // localisation pass); in English they are exactly the earlier text
-  // (scripts/check-i18n.mjs), and AA_SELF_PAID_FEE_SENTENCE is the first.
-  const deposit = p.deposit ?? 0n;
-  if (deposit <= 0n) return t('aa.fee.selfPaid');
-  if (deposit >= p.fee) return t('aa.fee.depositCovers', { deposit: format(deposit) });
-  return t('aa.fee.depositFirst', { deposit: format(deposit), rest: format(p.fee - deposit) });
-}
-
-/**
- * The self-paid smart-account confirm's sentence under the worst-case fee
- * (string 'send.aa.worstCase', phase 29 item 1 (a)): the max fee per gas
- * (`gwei`, already formatted by the screen) times the gas the fee is priced
- * at, and what that gas is: the gas total of the limits from the bundler's
- * estimate plus the margin, with the percentage taken from the quote
- * (AaSendQuote.gasMargin, which comes from AA_GAS_ESTIMATE_MARGIN_PERCENT),
- * never from a literal. A quote without gasMargin (none is made by the
- * wallet for a self-paid operation) is stated with a zero margin, which is
- * then what its fee is priced at.
- */
-export function aaWorstCaseSentence(
-  quote: Pick<AaSendQuote, 'callGasLimit' | 'verificationGasLimit' | 'preVerificationGas' | 'gasMargin'>,
-  gwei: string,
-): string {
-  const estimate = quote.gasMargin?.estimateGasTotal ?? quote.callGasLimit + quote.verificationGasLimit + quote.preVerificationGas;
-  const margin = quote.gasMargin?.margin ?? 0n;
-  const percent = quote.gasMargin?.percent ?? 0n;
-  return t('send.aa.worstCase', {
-    gwei,
-    gas: (estimate + margin).toString(),
-    estimate: estimate.toString(),
-    margin: margin.toString(),
-    percent: percent.toString(),
-  });
-}
-
-/**
- * Upper bound on re-pricing rounds when a smart-account Max amount is
- * lowered at quote time (the EOA path's MAX_TRIM_ROUNDS in ./send.ts, same
- * reason): the amount is part of the calldata the bundler prices
- * (preVerificationGas charges zero and non-zero calldata bytes
- * differently), so after lowering it the operation is estimated again.
- * After the bound the ordinary funding refusal applies.
- */
-export const AA_MAX_TRIM_ROUNDS = 3;
-
-/**
- * The confirm screen's sentence for a smart-account Max amount that the
- * quote lowered. `format` renders wei in the chain's display units.
- */
-export function aaMaxAdjustmentSentence(
-  quote: Pick<AaSendQuote, 'amount' | 'maxAdjustment'>,
-  format: (value: bigint) => string,
-): string | null {
-  if (!quote.maxAdjustment) return null;
-  // Through the string table (phase 23 item 8, fourth pass); in English
-  // exactly the sentence this function built before when the fee rose (or
-  // no reason is known). The other two reasons have their own sentences, so
-  // the confirm never says the fee rose when it did not (the regular-account
-  // rule of send.ts maxAdjustmentSentence, for the smart account).
-  const values = { requested: format(quote.maxAdjustment.requested), amount: format(quote.amount) };
-  const reason = quote.maxAdjustment.reason ?? 'fee';
-  if (reason === 'gas') return t('aa.maxAdjustmentGas', values);
-  if (reason === 'balance') return t('aa.maxAdjustmentBalance', values);
-  return t('aa.maxAdjustment', values);
-}
-
-/** Neutral confirm-screen sentence for a Kernel deployment through any non-Alchemy bundler. */
-export const KERNEL_DEPLOYMENT_NEUTRAL_NOTE = 'Deployment goes through the configured bundler.';
-
-/**
- * True when the configured bundler is an Alchemy endpoint (host g.alchemy.com
- * or a subdomain of it, e.g. eth-sepolia.g.alchemy.com). The host is taken
- * from maskUrlForDisplay's output, never from the full URL, so the API key
- * in the path or query is never inspected or passed along.
- */
-export function isAlchemyBundlerUrl(bundlerUrl: string | null | undefined): boolean {
-  if (!bundlerUrl) return false;
-  const match = /^https?:\/\/([^/?#]+)/i.exec(maskUrlForDisplay(bundlerUrl));
-  if (!match) return false;
-  const host = match[1]!.toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '');
-  return host === 'g.alchemy.com' || host.endsWith('.g.alchemy.com');
-}
-
-/**
- * Settings sentence for a Kernel account on a chain with no bundler saved
- * yet: the neutral sentence would claim a "configured bundler" that does
- * not exist (Base Sepolia finding 5).
- */
-export const KERNEL_DEPLOYMENT_NO_BUNDLER_NOTE =
-  'No bundler is configured yet; once one is saved, the first smart-account send deploys the account through it.';
-
-/**
- * The note for an operation that deploys a Kernel account (Send confirm and
- * the Settings AA section): the Alchemy limitation (KERNEL_BUNDLER_NOTE)
- * only when the configured bundler is Alchemy's, the no-bundler sentence
- * when none is saved, otherwise the neutral sentence.
- */
-export function kernelDeploymentNote(bundlerUrl: string | null | undefined): string {
-  if (!bundlerUrl) return KERNEL_DEPLOYMENT_NO_BUNDLER_NOTE;
-  return isAlchemyBundlerUrl(bundlerUrl) ? KERNEL_BUNDLER_NOTE : KERNEL_DEPLOYMENT_NEUTRAL_NOTE;
-}
-
-/**
- * The Settings status line for a saved bundler. It names the chain id the
- * bundler reported through eth_chainId when the save ran that check
- * (verifyAaBundlerChain, which runs first), and says that the check did not
- * run for a bundler saved before it existed, instead of implying it did.
- * `checked` is the already formatted local date (config/dates.ts).
- */
-export function bundlerVerifiedLine(
-  config: Pick<AaChainConfig, 'bundlerChainIdVerified'>,
-  chainLabel: string,
-  checked: string,
-): string {
-  // Through the string table (phase 23 item 8, fourth pass); in English
-  // exactly the lines this function built before.
-  if (config.bundlerChainIdVerified) {
-    return t('settings.aa.bundlerVerified', { chainId: String(config.bundlerChainIdVerified), network: chainLabel, date: checked });
-  }
-  return t('settings.aa.bundlerVerifiedOld', { date: checked });
-}
-
-/**
- * The biometric prompt title for a smart-account send, naming the amount
- * and asset like the regular-address path ("Approve sending 0.0001 test
- * ETH") plus where it comes from. `amountWithSymbol` is the QUOTED amount
- * (the one that will be signed) followed by the asset symbol; the Send
- * screen builds it through sendApprovalPromptTitle, never from the form.
- */
-export function aaSendApprovalPrompt(
-  quote: Pick<AaSendQuote, 'eip7702' | 'recovered'>,
-  amountWithSymbol: string,
-): string {
-  const from = quote.eip7702
-    ? 'your upgraded account'
-    : quote.recovered
-      ? 'your recovered smart account'
-      : 'your smart account';
-  return `Approve sending ${amountWithSymbol} from ${from}`;
-}
-
-/**
- * Full-precision display of a base-unit amount: every digit, trailing zeros
- * dropped, never rounded. The Send screen's confirm "Amount" rows and its
- * biometric prompt both use this, so the two always show the same figure.
- */
-export function exactAmountText(amount: bigint, decimals: number): string {
-  return formatUnits(amount, decimals, decimals);
-}
-
-/**
- * The fields of a Send quote that the biometric prompt title is built from.
- * The shapes are structural so this module needs no import of the regular,
- * token or NFT send modules; the real quote objects satisfy them.
- */
-export type SendApprovalQuote =
-  | Pick<AaSendQuote, 'kind' | 'amount' | 'token' | 'eip7702' | 'recovered'>
-  | { kind: 'erc20'; amount: bigint; symbol: string; decimals: number }
-  | { kind: 'evm' | 'sol' | 'utxo'; amount: bigint };
-
-/**
- * The biometric prompt title for a Send of a coin or a fungible token,
- * built from the QUOTE, which is exactly what will be signed. It must never
- * come from the amount field's text: when the quote lowered a Max amount
- * (maxAdjustment on a regular-address or smart-account quote), the form
- * still holds the higher figure, and the prompt must name the lowered one.
- *
- * `symbol` and `decimals` describe the native asset (or, for the regular
- * Bitcoin, Dogecoin and Solana paths, the account's coin). A quote that
- * carries its own token fields (an ERC-20 quote, or a smart-account quote
- * with `token`) uses those, as the confirm screen does. The amount text is
- * exactAmountText, the same as the confirm's "Amount" row. For an amount
- * typed in canonical form ("0.0001", "2", "1.5") the title is the same
- * string as the earlier title built from the typed text; a typed form with
- * trailing zeros ("1.50") is now shown as the confirm shows it ("1.5").
- *
- * NFT sends keep their own title (the item's name, and a count for
- * ERC-1155), built on the Send screen from the quote.
- */
-export function sendApprovalPromptTitle(
-  quote: SendApprovalQuote,
-  symbol: string,
-  decimals: number,
-): string {
-  if (quote.kind === 'aa') {
-    const amountWithSymbol = quote.token
-      ? `${exactAmountText(quote.token.amount, quote.token.decimals)} ${quote.token.symbol}`
-      : `${exactAmountText(quote.amount, decimals)} ${symbol}`;
-    return aaSendApprovalPrompt(quote, amountWithSymbol);
-  }
-  if (quote.kind === 'erc20') {
-    return `Approve sending ${exactAmountText(quote.amount, quote.decimals)} ${quote.symbol}`;
-  }
-  return `Approve sending ${exactAmountText(quote.amount, decimals)} ${symbol}`;
-}
-
-/**
- * How the Send form names the paymaster that takes the USDC fee. These are
- * the same phrases tokenGasConfirmLines (token-gas.ts) returns as
- * `throughPhrase` for each source, so the form and the confirm agree.
- */
-export function tokenGasThroughPhrase(
-  source: { kind: 'circle' } | { kind: 'erc7677'; vendor: string },
-): string {
-  return source.kind === 'erc7677' ? `${source.vendor}\u2019s paymaster` : 'Circle\u2019s paymaster';
-}
-
-/**
- * The fee sentence in the Send form's token box ("Sending USDC … from your
- * smart account."). It follows the fee mode the form will quote: with the
- * USDC-fee choice switched on (`feeToken` given), the fee is paid in that
- * token through the paymaster; otherwise in the native asset, as before.
- */
-export function sendFormTokenFeeSentence(p: {
-  nativeSymbol: string;
-  tokenSymbol: string;
-  feeToken: { symbol: string; throughPhrase: string } | null;
-}): string {
-  if (!p.feeToken) return `The network fee is paid in ${p.nativeSymbol}, not in ${p.tokenSymbol}.`;
-  return (
-    `The network fee is paid in ${p.feeToken.symbol} through ${p.feeToken.throughPhrase}, ` +
-    `not in ${p.nativeSymbol}; Review shows the most it can cost.`
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Smart-account address for display (Send form, Receive)
-// ---------------------------------------------------------------------------
-
-/** The smart-account address of one owner on one chain, for display. */
-export interface SmartAccountAddressInfo {
-  /** EIP-55 address (counterfactual until deployed). */
-  address: string;
-  /** True when eth_getCode at the address is non-empty. */
-  deployed: boolean;
-  accountType: AaAccountType;
-  /** True for a recovered Kernel account attached to the owner. */
-  recovered: boolean;
-}
-
-/** Deployment state line under a displayed smart-account address. */
-export const SMART_ACCOUNT_NOT_DEPLOYED_NOTE = 'Not deployed yet — the first send deploys it.';
-export const SMART_ACCOUNT_DEPLOYED_NOTE = 'Deployed.';
-
-export function smartAccountDeploymentNote(deployed: boolean): string {
-  return deployed ? SMART_ACCOUNT_DEPLOYED_NOTE : SMART_ACCOUNT_NOT_DEPLOYED_NOTE;
-}
-
-/** Row label for a displayed smart-account address. */
-export function smartAccountAddressLabel(info: Pick<SmartAccountAddressInfo, 'accountType' | 'recovered'>): string {
-  if (info.recovered) return 'Recovered smart account (Kernel v3.3)';
-  if (info.accountType === 'kernel-v3.3') return 'Smart account (Kernel v3.3)';
-  if (info.accountType === 'simple') return 'Smart account (SimpleAccount)';
-  return 'Smart account';
-}
-
-/**
- * Send form: true when the smart-account toggle is offered (isAaConfigured)
- * and the smart account has an address of its own. An EIP-7702 upgraded
- * owner sends from its own address, so there is nothing extra to show.
- */
-export function showsSmartAccountAddressOnSend(config: AaChainConfig, owner: string | null | undefined): boolean {
-  return Boolean(owner) && isAaConfigured(config, owner) && !isEip7702Owner(config, owner);
-}
-
-/**
- * Receive: true only when the chain's smart-account configuration is
- * complete (and allowed on this network) and the owner's account type is a
- * factory-deployed Kernel v3.3. Not for SimpleAccount, not for an EIP-7702
- * upgrade (same address as the EOA), and not for a recovered account (the
- * Receive screen already names that one with its own note).
- */
-export function showsSmartAccountOnReceive(config: AaChainConfig, owner: string | null | undefined): boolean {
-  return (
-    Boolean(owner) &&
-    isAaConfigured(config, owner) &&
-    !isEip7702Owner(config, owner) &&
-    recoveredAccountFor(config, owner) === null &&
-    config.accountType === 'kernel-v3.3'
-  );
-}
-
-const smartAccountAddressCache = new Map<string, SmartAccountAddressInfo>();
-
-/** Forgets cached display info for `address` (all owners/chains), or everything. */
-export function forgetSmartAccountAddress(address?: string): void {
-  if (address === undefined) {
-    smartAccountAddressCache.clear();
-    return;
-  }
-  const lower = address.toLowerCase();
-  for (const [key, info] of smartAccountAddressCache) {
-    if (info.address.toLowerCase() === lower) smartAccountAddressCache.delete(key);
-  }
-}
-
-/**
- * Reads the owner's smart-account address and deployment state for display.
- * Read-only and node-only: eth_chainId (must equal `chainId`), the spec's
- * getAddress (for Kernel, the factory's answer checked against the local
- * CREATE2 prediction), then eth_getCode. No bundler call, no key. Cached per
- * chain + account index + owner + configured factory/type for the session;
- * the entry is dropped when an operation from that address is accepted
- * (sendAa), so "not deployed yet" updates after the deploying send. Returns
- * null for an EIP-7702 upgraded owner (same address as the EOA).
- */
-export async function loadSmartAccountAddress(
-  config: AaChainConfig,
-  options: {
-    nodeUrl: string;
-    chainId: bigint;
-    accountIndex: number;
-    ownerAddress: string;
-    transportFor?: TransportFactory;
-    /** Bypass the cache. */
-    force?: boolean;
-  },
-): Promise<SmartAccountAddressInfo | null> {
-  if (isEip7702Owner(config, options.ownerAddress)) return null;
-  const recovered = recoveredAccountFor(config, options.ownerAddress);
-  const key = [
-    config.chain ?? '',
-    options.chainId.toString(),
-    String(options.accountIndex),
-    options.ownerAddress.toLowerCase(),
-    config.accountType,
-    (config.factory ?? '').toLowerCase(),
-    (recovered ?? '').toLowerCase(),
-  ].join('|');
-  if (!options.force) {
-    const cached = smartAccountAddressCache.get(key);
-    if (cached) return cached;
-  }
-  const bundle = createAaClientFromConfig(config, {
-    nodeUrl: options.nodeUrl,
-    chainId: options.chainId,
-    accountIndex: options.accountIndex,
-    ownerAddress: options.ownerAddress,
-    ...(options.transportFor ? { transportFor: options.transportFor } : {}),
-  });
-  const endpointChain = await new NodeClient(bundle.node).chainId();
-  if (endpointChain !== options.chainId) {
-    throw new Error(
-      `Endpoint is chain id ${endpointChain}, expected ${options.chainId}. Check the RPC endpoint in Settings.`,
-    );
-  }
-  const address = toChecksumAddress(
-    toBytes((await resolveAaSender(bundle, options.ownerAddress)).toLowerCase()),
-  );
-  const code = await bundle.node('eth_getCode', [address, 'latest']);
-  const deployed = typeof code === 'string' && !/^0x0*$/i.test(code);
-  const info: SmartAccountAddressInfo = {
-    address,
-    deployed,
-    accountType: bundle.accountType,
-    recovered: recovered !== null,
-  };
-  smartAccountAddressCache.set(key, info);
-  return info;
-}
-
-/**
- * What an owner key controls besides its own address on one network, for
- * the "remove this imported key" dialog (finding 5 of the 2026-10-04
- * private-key run: the dialog said "Funds on-chain are not moved" without
- * naming the smart account and its EntryPoint deposit, which the key alone
- * controls):
- *  - 'none': the network has no complete smart-account settings for this
- *    owner, so the wallet never built a smart account for it here;
- *  - 'smart-account': the owner's factory smart account (Kernel or
- *    SimpleAccount), its deployment state, balance and EntryPoint deposit;
- *  - 'eip7702': the owner's own address is upgraded with EIP-7702 here; its
- *    EntryPoint deposit (the address's own balance is the account's);
- *  - 'unknown': settings exist but a read failed (best effort; the caller
- *    says so instead of blocking).
- */
-export type OwnerSmartAccountHoldings =
-  | { kind: 'none' }
-  | {
-      kind: 'smart-account';
-      network: string;
-      symbol: string;
-      address: string;
-      deployed: boolean;
-      balance: bigint;
-      deposit: bigint;
-    }
-  | { kind: 'eip7702'; network: string; symbol: string; address: string; deposit: bigint }
-  | { kind: 'unknown'; network: string };
-
-/**
- * Reads OwnerSmartAccountHoldings for `ownerAddress` on the network
- * `config` belongs to. Read-only and node-only (eth_chainId, the spec's
- * getAddress, eth_getCode, eth_getBalance and the EntryPoint's balanceOf);
- * no bundler call and no key. Never throws: any failure is 'unknown'.
- */
-export async function readOwnerSmartAccountHoldings(
-  config: AaChainConfig,
-  options: {
-    nodeUrl: string;
-    chainId: bigint;
-    accountIndex: number;
-    ownerAddress: string;
-    transportFor?: TransportFactory;
-  },
-): Promise<OwnerSmartAccountHoldings> {
-  const network = evmProfileByCaip2(`eip155:${options.chainId}`)?.label ?? `chain id ${options.chainId}`;
-  const symbol = nativeSymbolFor(options.chainId);
-  try {
-    if (!hasCompleteAaSettings(config, options.ownerAddress)) return { kind: 'none' };
-    const bundle = createAaClientFromConfig(config, {
-      nodeUrl: options.nodeUrl,
-      chainId: options.chainId,
-      accountIndex: options.accountIndex,
-      ownerAddress: options.ownerAddress,
-      ...(options.transportFor ? { transportFor: options.transportFor } : {}),
-    });
-    const node = new NodeClient(bundle.node);
-    if ((await node.chainId()) !== options.chainId) return { kind: 'unknown', network };
-    if (isEip7702Owner(config, options.ownerAddress)) {
-      const deposit = await bundle.client.getEntryPointDeposit(options.ownerAddress);
-      return { kind: 'eip7702', network, symbol, address: options.ownerAddress, deposit };
-    }
-    const address = toChecksumAddress(toBytes((await resolveAaSender(bundle, options.ownerAddress)).toLowerCase()));
-    const [code, balance, deposit] = await Promise.all([
-      bundle.node('eth_getCode', [address, 'latest']),
-      node.getBalance(address),
-      bundle.client.getEntryPointDeposit(address),
-    ]);
-    const deployed = typeof code === 'string' && !/^0x0*$/i.test(code);
-    return { kind: 'smart-account', network, symbol, address, deployed, balance, deposit };
-  } catch {
-    return { kind: 'unknown', network };
-  }
-}
 
 /**
  * Builds the AA quote for any list of calls: verifies the node endpoint's
@@ -3053,82 +2373,4 @@ export function describeAaError(
     };
   }
   return null;
-}
-
-// ---------------------------------------------------------------------------
-// Receipt inspection (bundler-dependent shape; never fabricate)
-// ---------------------------------------------------------------------------
-
-export interface AaReceiptSummary {
-  /** UserOperation success flag when the bundler reported one, else null. */
-  success: boolean | null;
-  /** The including transaction's hash when one was found, else null. */
-  txHash: string | null;
-}
-
-const TX_HASH_PATTERN = /^0x[0-9a-fA-F]{64}$/;
-
-/**
- * Extracts what the UI needs from an eth_getUserOperationReceipt result.
- * The ERC-4337 spec shape nests a full transaction receipt under `receipt`
- * (whose `transactionHash` is the including transaction), with a `success`
- * flag at the top level — but the exact shape is bundler-dependent, so
- * every field is inspected defensively and anything unrecognized yields
- * null rather than a guessed value.
- */
-export function summarizeAaReceipt(receipt: unknown): AaReceiptSummary {
-  if (typeof receipt !== 'object' || receipt === null) {
-    return { success: null, txHash: null };
-  }
-  const r = receipt as Record<string, unknown>;
-
-  let success: boolean | null = null;
-  if (typeof r.success === 'boolean') success = r.success;
-  else if (r.success === '0x1') success = true;
-  else if (r.success === '0x0') success = false;
-
-  let txHash: string | null = null;
-  const inner = r.receipt;
-  if (typeof inner === 'object' && inner !== null) {
-    const h = (inner as Record<string, unknown>).transactionHash;
-    if (typeof h === 'string' && TX_HASH_PATTERN.test(h)) txHash = h;
-  }
-  if (txHash === null && typeof r.transactionHash === 'string' && TX_HASH_PATTERN.test(r.transactionHash)) {
-    // Some bundlers flatten the transaction hash to the top level.
-    txHash = r.transactionHash;
-  }
-
-  return { success, txHash };
-}
-
-/**
- * Polls the bundler for the UserOperation receipt (SmartAccountClient's
- * own waitForReceipt loop, which returns only a non-null receipt) and
- * summarizes it. Throws on timeout — the operation may still land later;
- * the userOpHash remains the lookup key, and its pending record stays.
- * Once the receipt is read, the operation's "Pending on this phone" record
- * is settled (settleAaOperationIncluded; pass p28-emu5 finding 6), whether
- * the operation succeeded or reverted, as Activity's own check does.
- */
-export async function waitForAaReceipt(
-  bundle: AaClientBundle,
-  userOpHash: string,
-  options: { timeoutMs?: number; pollMs?: number } = {},
-): Promise<{ raw: unknown; summary: AaReceiptSummary }> {
-  const raw = await bundle.client.waitForReceipt(userOpHash, options);
-  await settleAaOperationIncluded(eip155Caip2(bundle.chainId), userOpHash);
-  return { raw, summary: summarizeAaReceipt(raw) };
-}
-
-/**
- * One eth_getUserOperationReceipt lookup (null while not included) against
- * a bundler URL — the ERC-5792 wallet_getCallsStatus path, which must not
- * block on polling.
- */
-export async function fetchUserOpReceipt(
-  bundlerUrl: string,
-  userOpHash: string,
-  transportFor: TransportFactory = httpTransport,
-): Promise<unknown> {
-  return new BundlerClient(transportFor(bundlerUrl), ENTRYPOINT_V07).getUserOperationReceipt(userOpHash);
 }

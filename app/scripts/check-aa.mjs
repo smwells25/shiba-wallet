@@ -166,10 +166,18 @@ process.on('exit', () => rmSync(MUTANT_DIR, { recursive: true, force: true }));
 // out of aa.ts, which import one another's copies), so that it has state and
 // imports of its own, as a copy of the whole module had; each [from, to] pair
 // replaces the first occurrence of its anchor, which may lie in any of those
-// files (harness.mjs writeModuleCopies refuses an anchor found in none).
+// files (harness.mjs writeModuleCopies refuses an anchor found in none). A
+// mutant that cannot be built is one FAIL line naming its anchors; the checks
+// that follow then run on the real module (so a check that the mutant is
+// caught fails as well), and the suite goes on to its summary.
 async function importAaMutant(pairs) {
   mutantCount += 1;
-  return import(writeModuleCopies({ root: APP_ROOT, dir: MUTANT_DIR, prefix: `m${mutantCount}`, rel: 'src/wallet/aa.ts', pairs }).url);
+  try {
+    return await import(writeModuleCopies({ root: APP_ROOT, dir: MUTANT_DIR, prefix: `m${mutantCount}`, rel: 'src/wallet/aa.ts', pairs }).url);
+  } catch (e) {
+    check(`a mutant of aa.ts could be built (${pairs.map(([from]) => JSON.stringify(from.slice(0, 60))).join(', ')})`, false, String(e && e.message));
+    return import('../src/wallet/aa.ts');
+  }
 }
 
 function memoryStore() {

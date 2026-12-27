@@ -261,8 +261,21 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const MUTANT_DIR = join(HERE, `.mutants-multisig-${process.pid}`);
 let mutants = 0;
 process.on('exit', () => rmSync(MUTANT_DIR, { recursive: true, force: true }));
-/** A deliberately broken copy of an app module (relative imports rewritten to the real files). */
+/**
+ * A deliberately broken copy of an app module (relative imports rewritten to
+ * the real files). A mutant that cannot be built is one FAIL line naming it;
+ * the checks that follow then run on the real module (so a check that the
+ * mutant is caught fails as well), and the suite goes on to its summary.
+ */
 async function importMutant(relPath, from, to) {
+  try {
+    return await buildMutant(relPath, from, to);
+  } catch (e) {
+    check(`a mutant of ${relPath} could be built (${JSON.stringify(from.slice(0, 60))})`, false, String(e && e.message));
+    return import(pathToFileURL(join(HERE, '..', relPath)).href);
+  }
+}
+async function buildMutant(relPath, from, to) {
   if (relPath === 'src/wallet/aa.ts') {
     // A copy of aa.ts comes with a fresh copy of each file it re-exports
     // values from (aa-submit.ts and the other modules split out of aa.ts):
