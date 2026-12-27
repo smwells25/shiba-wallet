@@ -9,6 +9,12 @@ and counsel should review it. Both app stores require a privacy policy
 URL, and Apple also requires a link to it inside the app
 (`docs/STORE_LISTING.md`, section 4); the app does not have that link yet.
 
+Section 2 was brought up to date on 2026-12-26 against the code at commit
+`fc7fb37`: the test networks other than Ethereum Sepolia, bridging, the
+in-app browser, price history and the order in which NFT images are
+fetched were added or corrected. The rest of the notice was not reviewed
+again on that date.
+
 Shiba Wallet is a non-custodial wallet. That phrase has a concrete meaning
 here: the recovery phrase and every private key are created on your phone,
 stay on your phone, and are never sent to us or to anyone else. We do not
@@ -56,21 +62,39 @@ answer:
 | Network | Default providers (in order) |
 |---|---|
 | Ethereum | `ethereum-rpc.publicnode.com`, then `ethereum.publicnode.com` (PublicNode) |
-| Ethereum Sepolia (test mode only) | `ethereum-sepolia-rpc.publicnode.com`, `eth-sepolia-testnet.api.pocket.network`, `0xrpc.io`, `public.1rpc.io` |
+| Ethereum Sepolia (test network) | `ethereum-sepolia-rpc.publicnode.com`, `eth-sepolia-testnet.api.pocket.network`, `0xrpc.io`, `public.1rpc.io` |
+| Base Sepolia (test network) | `base-sepolia-rpc.publicnode.com`, `sepolia.base.org`, `base-sepolia-testnet.api.pocket.network` |
+| Arbitrum Sepolia (test network) | `arbitrum-sepolia-rpc.publicnode.com`, `sepolia-rollup.arbitrum.io`, `arb-sepolia-testnet.api.pocket.network` |
+| OP Sepolia (test network) | `optimism-sepolia-rpc.publicnode.com`, `sepolia.optimism.io`, `op-sepolia-testnet.api.pocket.network` |
+| Hoodi (test network) | `ethereum-hoodi-rpc.publicnode.com`, `rpc.hoodi.ethpandaops.io`, `0xrpc.io` |
 | Bitcoin | `blockstream.info`, then `mempool.space` |
+| Bitcoin signet (test network) | `mempool.space`, then `blockstream.info` |
 | Solana | `api.mainnet.solana.com`, `api.mainnet-beta.solana.com`, `solana.publicnode.com` |
+| Solana devnet (test network) | `api.devnet.solana.com`, then `solana-devnet.api.onfinality.io` |
 | Dogecoin | None. Dogecoin works only after you enter a Blockbook server in Settings |
+| An EVM network you add yourself | Only the RPC address you entered for it |
+
+The Ethereum test networks are used only when you choose one under
+**Settings → Developer → Test network**; Bitcoin signet and Solana devnet
+only while **Use Bitcoin signet** or **Use Solana devnet** is on in the
+same section.
 
 What these providers receive: every address of yours that the app looks
 up (all of your accounts on all four networks, each time balances are
-refreshed), the transactions you broadcast, and the transactions the app
-asks them to simulate before you approve. Because one phone asks about all
-of its addresses from one IP address, a provider can link your Ethereum,
-Bitcoin and Solana addresses to each other.
+refreshed, and any address you add as a watch-only account), the
+transactions you broadcast, and the transactions the app asks them to
+simulate before you approve. Because one phone asks about all of its
+addresses from one IP address, a provider can link your Ethereum, Bitcoin
+and Solana addresses to each other. An ENS name you type is resolved
+through the same provider; a name whose resolver would send the wallet to
+another server (CCIP-Read) is refused, not followed.
 
 You can replace any default with a provider you choose in **Settings →
 Network endpoints**. The app then sends these requests only to your
-provider for that network.
+provider for that network, with one exception: while the Bridge screen
+follows a transfer to or from another network (section 2.9), it reads that
+other network through the built-in defaults in the table above, even if
+you replaced them.
 
 ### 2.2 WalletConnect (only when you use it)
 
@@ -111,6 +135,14 @@ To show approximate values in US dollars, the app asks CoinGecko
 sees your IP address and which assets are being priced. It does not
 receive your addresses or balances.
 
+The profit-and-loss panel on the Portfolio screen also asks CoinGecko
+for the price history of the asset shown, from about a day before your
+oldest transfer of it with someone else in the loaded Activity history (at
+most 365 days back) until now. The start of that period therefore tells
+CoinGecko roughly when that transfer happened.
+Price alerts, if you set any, use the same price requests while the
+wallet is open; with no alert set, no price is requested for them.
+
 Turn this off with **Settings → Prices → Show fiat values**. When it is
 off, the app makes no request to CoinGecko at all. Assets on test
 networks are never priced. If you add an optional CoinGecko key in Settings, the app
@@ -123,14 +155,16 @@ Settings. Once it is on:
 
 - The **NFT indexer you chose** (for example an Alchemy NFT API address)
   receives your address and returns the NFTs it holds.
-- **NFT images** are downloaded by the app from wherever the NFT says its
-  image lives. For images stored on IPFS, the app uses the public gateway
-  `ipfs.io`; for other images, it contacts the image's own web server
-  directly. Those servers see your IP address and which images you load.
-  An NFT sent to you unsolicited with a unique image address is a known
-  way for a stranger to learn a holder's IP address. To limit this, the
-  app does not load images for collections the indexer flags as spam, and
-  it never displays SVG images.
+- **NFT images** are downloaded by the app, first from the copies the
+  indexer itself hosts, and only if those are missing from wherever the
+  NFT says its image lives. For images stored on IPFS, the app uses the
+  public gateway `ipfs.io`; for other images, it contacts the image's own
+  web server directly. Those servers see your IP address and which images
+  you load. An NFT sent to you unsolicited with a unique image address is
+  a known way for a stranger to learn a holder's IP address. To limit
+  this, for an NFT the indexer flags as spam the app loads only the
+  indexer's own copies, never the image's own address, and it never
+  renders an SVG image.
 
 ### 2.5 Services you configure yourself (all optional)
 
@@ -141,7 +175,7 @@ to your account with that provider.
 
 | Service | What it is used for | What it receives |
 |---|---|---|
-| Ethereum history indexer | The Activity list for Ethereum | Your address |
+| Ethereum history indexer (one per EVM network) | The Activity list on EVM networks, which also lists your smart account's transfers, and "Find my tokens" | Your address and your smart account's address |
 | Dogecoin Blockbook server | Dogecoin balances, history and sending | Your Dogecoin address and the transactions you send |
 | Swap quotes (0x, `api.0x.org`) | The Swap screen | Your address as the trader, the tokens and the amount |
 | ERC-4337 bundler | Smart-account transactions (test networks only today) | Your smart-account address and every operation you send through it |
@@ -152,9 +186,16 @@ key embedded in an address is not displayed on screen.
 
 ### 2.6 Things that happen only when you tap them
 
-- **Block explorer links** (`etherscan.io`, `blockstream.info`,
-  `solscan.io`) open in your web browser when you tap a transaction. The
-  explorer and your browser then see the transaction you opened.
+- **Block explorer links** open in your web browser when you tap a
+  transaction or an NFT: `etherscan.io` for Ethereum, the test networks'
+  explorers (`sepolia.etherscan.io`, `sepolia.basescan.org`,
+  `sepolia.arbiscan.io`, `sepolia-optimism.etherscan.io`,
+  `hoodi.etherscan.io`), `blockstream.info` for Bitcoin, `solscan.io` for
+  Solana, and for an EVM network you added, the explorer you entered for
+  it. The explorer and your browser then see the transaction you opened.
+- **Risk statements** on the Staking screen link to the staking
+  provider's own pages (`help.lido.fi`, `docs.rocketpool.net`), which open
+  in your web browser when you tap them.
 - **Sharing** a recovery record, an address or a QR code uses the phone's
   share sheet; whatever you share goes where you send it.
 - **Copying** an address puts it on the phone's clipboard, where other
@@ -236,6 +277,46 @@ scheduled and removes the wallet's reminders that are still shown in the
 notification shade; revoking or forgetting a recurring payment does the
 same for that payment's reminder. Android asks for permission to show notifications the first
 time you turn this on.
+
+### 2.9 Bridging between test networks (only when you use it)
+
+The Bridge screen moves test coins between test networks; it is not
+offered on any main network. After you send a transfer, and every 15
+seconds while the Bridge screen is open and a transfer is not finished,
+the app asks:
+
+- **the other network's providers**, through the built-in defaults of
+  section 2.1, for the transactions, logs and blocks that show where the
+  transfer is;
+- for a LayerZero transfer, **LayerZero Scan**
+  (`scan-testnet.layerzero-api.com`), which receives the hash of the
+  sending transaction;
+- for a USDC transfer through Circle, **Circle's attestation service** for
+  test networks (`iris-api-sandbox.circle.com`), which receives the hash of
+  the sending transaction and the number Circle uses for the sending
+  network;
+- for a transfer sent from your smart account, before its transaction is
+  known, **your ERC-4337 bundler** (section 2.5) for the operation's
+  receipt.
+
+A transaction hash identifies your address on a public blockchain, so
+each of these services can link the transfer, and your IP address, to
+your address.
+
+### 2.10 The in-app browser (test networks only, only when you open it)
+
+The in-app browser (**Apps**) opens only a fixed list of two sites:
+Uniswap (`app.uniswap.org`) and ENS's app for Ethereum Sepolia
+(`app.ens.dev`). The site, and any other server its pages load content
+from, sees your IP address and what you do on the page. A site learns your
+address only when you approve its connection request, and then, as with
+WalletConnect, the address and network you approve and everything you
+choose to sign or send. Requests a site makes to read the blockchain go to
+your network provider for the active network (section 2.1). The browser
+keeps no cache and refuses third-party cookies; on iOS it keeps no website
+data after it closes, while on Android it clears cookies and the cache
+when it opens but a site's own local storage can remain. A link to any
+other site opens in your phone's own browser, and only after you confirm.
 
 ---
 
@@ -412,15 +493,41 @@ These must be settled before this draft is published:
 ## Sources (for maintainers)
 
 - Default endpoints: `app/src/config/evm-chain.ts`
-  (`MAINNET_RPC_DEFAULTS`, `SEPOLIA_RPC_DEFAULTS`),
+  (`MAINNET_RPC_DEFAULTS`, `SEPOLIA_RPC_DEFAULTS`,
+  `BASE_SEPOLIA_RPC_DEFAULTS`, `ARBITRUM_SEPOLIA_RPC_DEFAULTS`,
+  `OP_SEPOLIA_RPC_DEFAULTS`, `HOODI_RPC_DEFAULTS`),
   `app/src/config/defaults.ts` (`BITCOIN_ESPLORA_DEFAULTS`,
-  `SOLANA_RPC_DEFAULTS`; Dogecoin has no default).
+  `BITCOIN_SIGNET_ESPLORA_DEFAULTS`, `SOLANA_RPC_DEFAULTS`,
+  `SOLANA_DEVNET_RPC_DEFAULTS`; Dogecoin has no default); custom networks
+  in `app/src/wallet/custom-networks.ts`.
+- ENS: `app/src/wallet/ens-names.ts` and
+  `packages/chains-evm/src/ens.ts` (CCIP-Read refused).
 - Prices: `packages/prices/src/coingecko.ts` (base
-  `https://api.coingecko.com/api/v3`), `app/src/wallet/prices.ts`
-  (`PRICE_CURRENCY = 'usd'`, the key guard), `app/src/config/prefs.ts`
-  (`showFiat` default `true`, `hideAmounts` default `false`).
-- IPFS and images: `app/src/wallet/nfts.ts` (`IPFS_GATEWAY`, SVG refusal,
-  spam handling, in-memory cache).
+  `https://api.coingecko.com/api/v3`), `packages/prices/src/history.ts`
+  (price history), `app/src/wallet/prices.ts` (`PRICE_CURRENCY = 'usd'`,
+  the key guard, `fetchPriceHistory`), `app/src/wallet/price-alerts.ts`,
+  `app/src/config/prefs.ts` (`showFiat` default `true`, `hideAmounts`
+  default `false`).
+- IPFS and images: `app/src/wallet/nfts.ts` (`IPFS_GATEWAY`,
+  `imageCandidates`, SVG refusal, spam handling, in-memory cache).
+- History indexer: `app/src/wallet/indexer.ts`,
+  `app/src/wallet/smart-account-history.ts`,
+  `app/src/wallet/token-discovery.ts`.
+- Bridging: `app/src/wallet/bridge.ts` (`LAYERZERO_SCAN_TESTNET_API`,
+  `CIRCLE_IRIS_SANDBOX_API`, `defaultChainTransport`),
+  `app/src/screens/BridgeScreen.tsx` (`bridgeReadersFor`, the 15-second
+  tracking), `app/src/config/readiness.ts` (row `bridge`, test networks
+  only).
+- In-app browser: `app/src/wallet/browser-sites.ts` (`BROWSER_SITES`,
+  the navigation rule), `app/src/screens/BrowserScreen.tsx` (the web
+  view's settings), `app/src/wallet/browser-bridge.ts` (read requests to
+  the wallet's endpoint), `app/src/config/readiness.ts` (row
+  `dapp-browser`, test networks only).
+- Explorer and staking links: `explorerTxBase` in
+  `app/src/config/evm-chain.ts`, `explorerTxUrl` in
+  `app/src/wallet/history.ts`, `NFT_EXPLORER_BASE` in
+  `app/src/wallet/nfts.ts`, the risk statements in
+  `app/src/wallet/staking.ts`.
 - Swaps: `packages/chains-evm/src/swap.ts` (`https://api.0x.org`).
 - WalletConnect: `app/src/wallet/walletconnect.ts` (`DEFAULT_WC_PROJECT_ID`,
   `initWalletConnect`), `app/src/wallet/WalletConnectContext.tsx` (launch
@@ -436,7 +543,7 @@ These must be settled before this draft is published:
   the `shiba-wallet.*` keys in `app/src`.
 - Backups: `app/app.json` (`android.allowBackup: false`),
   docs.expo.dev/versions/v57.0.0/config/app (`allowBackup` "Defaults to
-  the Android default, which is `true`"), `@expo/config-plugins` 57.0.9
+  the Android default, which is `true`"), `@expo/config-plugins` 57.0.10
   `build/android/AllowBackup.js` (`config.android?.allowBackup ?? true`),
   `expo-secure-store` 57.0.4 `plugin/build/withSecureStore.js` and
   `android/src/main/res/xml/*`, docs.expo.dev/versions/v57.0.0/sdk/securestore

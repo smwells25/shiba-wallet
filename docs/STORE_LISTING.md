@@ -5,7 +5,10 @@ been entered into App Store Connect or Play Console, because neither
 account exists yet. Every store-policy statement below was checked on the
 date shown against the page cited; policies change, so re-read each page
 on the day of submission. Privacy answers are derived from
-`docs/PRIVACY.md` and must be kept in step with it.
+`docs/PRIVACY.md` and must be kept in step with it. On 2026-12-26 section
+3.7 and the table of section 4.2 were brought into step with the app and
+with `docs/PRIVACY.md` as updated that day (the in-app browser, bridging
+and price history); the rest of the document was not reviewed again.
 
 Companion documents: `docs/RELEASE.md` (build and submission procedure),
 `docs/PRIVACY.md` (the user-facing privacy notice), `docs/THREAT_MODEL.md`
@@ -253,15 +256,18 @@ price claims.
 - **Age rating:** answered through each store's questionnaire (App Store
   Connect "Age Rating", required; Google Play's content-rating
   questionnaire). Points to answer carefully, without presuming the
-  outcome: the app has no user-to-user communication, no web browser and
-  no gambling, but it does display third-party content it does not control
+  outcome: the app has no user-to-user communication and no gambling. It
+  has an in-app browser, offered only on test networks and limited to a
+  fixed list of two sites (`docs/PRIVACY.md` section 2.10); links to any
+  other site open in the phone's own browser after the user confirms. It
+  does display third-party content it does not control
   (NFT images and names, dApp names and icons over WalletConnect, token
   symbols), and it lets users move real money. Many wallet listings carry
   an adult rating for the financial-risk reason; this document does not
   assert which rating the questionnaire will produce.
 - **Review notes (App Store "App Review Information"; Play "App access"):**
   explain that there is no login; that the reviewer can create a new
-  wallet in the app; that Settings → Developer → Sepolia test mode shows
+  wallet in the app; that Settings → Developer → Test network shows
   the test-network features without real funds; that sending needs a
   funded address (offer a Sepolia address funded by the team, never a
   phrase); and that WalletConnect can be tried by pairing with any public
@@ -305,6 +311,9 @@ states its reasoning.
 | CoinGecko prices | Which assets are priced, IP | On by default, can be turned off | CoinGecko | No address or balance is sent. The asset list alone is arguably not user data; conservative answer: Google "App activity → Other actions", optional; Apple: Usage Data → Other Usage Data, not linked. Counsel to decide |
 | NFT images and IPFS gateway | Image URLs fetched, IP | Only after the user configures an NFT indexer | Image hosts, `ipfs.io` | Requests for public content; no user data in the request beyond the URL. Likely not collection; flag for counsel because a unique image URL can identify a holder |
 | User-configured services (indexers, Blockbook, 0x, bundler, paymaster) | Address, API key, operations | Off by default, user-entered | Providers chosen by the user | Same classification as the RPC row, marked optional |
+| CoinGecko price history | Which asset, a time range that starts about a day before the user's oldest transfer of it in the loaded history, IP | Only when the profit-and-loss panel is shown with fiat values on | CoinGecko | As the CoinGecko prices row, but the start of the range reveals roughly when a transfer happened; counsel to decide |
+| Bridge tracking | Hash of the sending transaction (which identifies the user's address on a public chain), Circle's number for the sending network, IP | Only when the user bridges; test networks only today | LayerZero Scan, Circle's attestation service for test networks, the other network's default RPC providers | Same classification as the RPC row, marked optional; counsel to confirm before bridging is offered on a main network |
+| In-app browser | Whatever the user does on the page, IP; the approved address and requests only after the user approves a connection | Only when opened; test networks only today; two allowlisted sites | The site and any server its pages load from | As the dApp connections row for the connection; page traffic is between the user and the site. Counsel to confirm |
 | Camera | Frames for QR scanning | User-initiated | None (processed on device) | Not collected (on-device only) |
 | Biometrics | None reach the app | — | Operating system | Not collected |
 

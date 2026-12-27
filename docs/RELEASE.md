@@ -26,8 +26,8 @@ readiness conditions C1–C3 and W1–W20).
 |---|---|
 | `app/eas.json` | Four build profiles and one submit profile, validated offline against EAS CLI's own schema (section 4) |
 | `app/app.json` | Audited for store readiness (section 3): Android backup off, unused permissions blocked, Face ID and camera texts set. Identifiers deliberately absent |
-| `expo-dev-client` | **Not installed.** Required by the `development` profiles (section 2, step 2) |
-| Engine build on EAS servers | **Not wired.** The engine packages' `dist/` folders are git-ignored, so a cloud build needs a hook that builds them (section 2, step 3) |
+| `expo-dev-client` | Installed (`~57.0.19` in `app/package.json`). Required by the `development` profiles (section 2, step 2) |
+| Engine build on EAS servers | Wired, not yet run on EAS: `app/package.json` has the `eas-build-post-install` script that builds the engine packages, whose `dist/` folders are git-ignored (section 2, step 3) |
 | Expo account, identifiers, Apple and Google accounts | **Inputs needed** (section 2, step 1) |
 | Over-the-air updates (`expo-updates`) | **Not installed, deliberately.** A security decision (section 8) |
 | Splash screen | `app/assets/splash-icon.png` exists but nothing uses it: SDK 57 configures the splash screen through the `expo-splash-screen` plugin, which is not installed (docs.expo.dev/versions/v57.0.0/sdk/splash-screen). Without it, release builds show the platform default |
@@ -55,15 +55,14 @@ readiness conditions C1–C3 and W1–W20).
 
 The eas.json reference says of `developmentClient: true`: "For the build to
 be successful, the project must have `expo-dev-client` installed and
-configured." It is not in `app/package.json` today. From `app/`:
+configured." *Done:* it was installed on 2026-10-02 (commit `4bf76d2`)
+with, from `app/`:
 
 ```sh
 npx expo install expo-dev-client
 ```
 
-This changes `app/package.json` and the lockfile, so it was not done as
-part of this document's change (only configuration and docs were in
-scope). Expo Go is unaffected.
+Expo Go is unaffected.
 
 ### Step 3. Build the engine on EAS servers
 
@@ -79,8 +78,9 @@ additional setup beyond what is provided, add a `postinstall` step to
 **package.json** in your project that builds all necessary dependencies in
 other workspaces." EAS also provides a dedicated hook,
 `eas-build-post-install`, which runs after `npm install` (and on iOS after
-`pod install`) (docs.expo.dev/build-reference/npm-hooks). Proposed
-addition to `app/package.json` `scripts`:
+`pod install`) (docs.expo.dev/build-reference/npm-hooks). *Done:*
+`app/package.json` `scripts` has carried this hook since 2026-10-02 (commit
+`4bf76d2`):
 
 ```json
 "eas-build-post-install": "cd .. && npm ci --ignore-scripts && npm run build"
