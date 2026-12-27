@@ -1547,3 +1547,31 @@ kept outside the repository.
   holds the finding and everything removed, word for word.
 - F-118 stays in the findings register as an open row that points to
   the private file; its rating is unchanged.
+
+### The first push of phase 34, of fifteen commits (2026-12-26)
+
+Under the Chairperson's approval of 2026-12-26 ("you are approved to
+push phase 34"), after the commits had been rebuilt as the section above
+describes. Before the push, all in the main checkout on the commit to
+be pushed (fc7fb37): the whole offline runner with the bundle, ALL
+GREEN (engine 1,566; app 14,364 across 75 suites, 2 live-only skipped;
+repository suites 3,466 across 19; 103 steps passed, 2 skipped; 417 s);
+the secret scan of the whole tree of each of the fifteen commits, clean
+every time (735 to 754 files); the CTO's own search of the 14,318 added
+lines and of every commit message for a pairing link, a symmetric key,
+a path into the secrets folder, a uuid, the user's name or e-mail, an
+API key's prefix, the names of the deleted key files, and the words and
+figures of the finding that stays private: nothing but the documented
+command lines that name the secrets file's variables without their
+values, and long hexadecimal values that are hashes, digests and
+signatures of throwaway test accounts. No commit of the earlier,
+unrebuilt history was reachable from the branch, and the remote was
+still at 651b923.
+
+`git push origin main`: 651b923..fc7fb37. CI for fc7fb37: completed,
+success. The commits pushed: c82be50, 8e7f055, e8631a7, b300931,
+a1389f7, 3c4abbd, 6d917b0, 2f79e29, 26deea9, 538913a, a8b59c6, d56396b,
+cc6ec52, 5421b0e, fc7fb37.
+
+PHASE 35'S COMMITS ARE NOT PUSHED: the approval names phase 34, and the
+question is put to the Chairperson.

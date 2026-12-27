@@ -468,3 +468,152 @@ reach the screen behind a request sheet. Everything else the team
 proposes is made as proposed and reported afterwards. The fourth
 review, of the flows on the Android emulator, was still running when
 this entry was written.
+
+### p35-1 (2026-12-26): one shared harness for the app's check scripts (stage 1, item 2; commit 5207f80)
+
+The census counted 75 copies of the same check function (TST-3). A
+builder (Opus) added app/scripts/harness.mjs and moved onto it the 53
+suites whose copy was byte for byte the same, found by hashing each
+suite's function. The harness exports `check` with its counters as
+live bindings, so a suite reads `passed` and `failed` as it read its
+own variables and keeps its own closing line; `createSuite`, `errOf`,
+`checkRejects`, `memoryStore` and `mutantLoader` come with it. Seven
+suites took the shared store and three the shared mutant loader.
+app/.gitignore now ignores the scratch folders of mutation checks,
+which a stopped run had left as untracked files (TST-13; seen for real
+in this phase's preparation).
+
+**Checks.** A new suite, check-harness (58 checks): the output of check
+compared line for line and stream for stream with a verbatim copy of
+the old function over 396 calls; the live counters, the closing line
+and the exit codes in child processes; 22 broken copies of the harness,
+each caught, after a control with an unchanged copy (the control
+mattered: without it a difference between a real path and a symbolic
+link in the temporary folder had made every broken copy look caught).
+The builder compared every step's output of the whole runner before
+and after: the same lines, one count of text files apart.
+
+**The CTO's review.** Every line removed from or added to the existing
+suites listed and read: 53 copies of the block gone, 53 imports added,
+the local stores and loaders replaced. Four mutations planted by hand
+in the harness, each caught. The whole runner: see p35-2.
+
+**Left:** 22 suites whose check function differs (seven only in the
+stream a failure goes to), and the stores and loaders that differ in
+behaviour. The architect's design and the code disagreed in three
+small places (the stream of a failure line among them); the builder
+followed the code.
+
+### p35-2 (2026-12-26): checks can ask about the source by its structure; the two unnamed switches of the dApp approval sheet named (stage 1, item 2, and the defect UI-7; commit 2f25d9e)
+
+**The helper.** app/scripts/source-query.mjs parses the app's sources
+with the TypeScript compiler API of the app's own installed TypeScript
+and answers: the functions a file defines; the calls inside a
+function, in order; what a function can reach through calls and
+through functions passed on, across files, with the path by which each
+name was first reached; the JSX elements of a tag with their
+attributes. It can run over sources in memory, or over the real tree
+with some files replaced, so a check is tried against a mutated tree
+without a file being written. It has no type checker: a call through a
+parameter, a hook result or a class instance is recorded and not
+followed. Its suite, check-source-query (65 checks), works on fixtures
+in memory and catches 22 broken copies of the helper.
+
+**The repair.** The switch "Send anyway (I understand it will probably
+fail)" and the switch that acknowledges an identity risk, both on the
+dApp approval sheet, had no accessibility label: a screen reader
+announced two consent switches without saying what they consent to
+(found by the census, confirmed by the architect and by the review of
+access as its first finding). Each now carries the sentence shown
+beside it, from the string table, in both languages. No new sentence
+was needed.
+
+**The check that keeps it repaired.** check-sheet-a11y (65 to 77
+checks) now asks, by structure, that every Switch under app/src (35 in
+15 files) has a spoken name and the app's colours, that no file
+imports Switch under another name, and that the two switches of the
+sheet are named with the very sentence drawn beside them.
+
+**The CTO's review.** The helper read whole. The label stripped from
+the first switch of each of the 15 files in turn, through an overlay:
+15 of 15 reported. A GAP FOUND AND CLOSED: a label written as
+undefined, null or a string of spaces passed the builder's rule; the
+rule now refuses them, with a check that fails on the old rule. A
+limit noted for the slices that follow: a check that says "X cannot be
+reached" is only as strong as what the helper could follow, so slice
+p35-3 is asked to make the helper list what it did not follow and to
+have each such check pin that list.
+
+**Runner.** On slices p35-1 and p35-2 together: ALL GREEN, engine
+1,566; app 14,499 across 77 suites (14,364 plus 58, 65 and 12);
+repository suites as before. Repeated on the pushed tip with the two
+documents slices: the same, repository suites 3,466 across 19.
+
+**Not done:** the two labels have not been heard with TalkBack; the
+emulator was in use by the review of the flows.
+
+### p35-D3 (2026-12-26): decision D3 written as the code is; the unused ChainAdapter type removed (stage 1, item 5; commit 84b1a2c)
+
+By the Chairperson's answer 3 and the architect's evaluation (p35-0).
+docs/ARCHITECTURE.md's section 4 now describes what exists and, as
+section 4.4, the common adapter layer as planned new work; decision D3
+is replaced and marked as revised; the root README, docs/AUDIT_SCOPE.md
+(which had the registry keyed by SLIP-44; it is keyed by CAIP-2 chain
+id), the feature table's row 28 and the D3 line of AGENTS.md follow.
+The five-method `ChainAdapter` interface is removed from
+packages/core with its re-export: a type that nothing in the
+repository implemented or imported.
+
+The builder (Opus) checked the architect's replacement text against
+the code sentence by sentence and corrected it in eight places (three
+UTXO key providers come from the shared constructor, not two; only
+bridges have a registry of providers; passkey signers exist already;
+core does not own the transaction pipeline; the three preparatory
+repairs are recommended, not done; and others). Listed and left: the
+package descriptions of chains-utxo and chains-solana and two comments
+in chains-evm that still say "adapter"; three other statements of the
+architecture document the builder doubts ("every cross-layer
+dependency is an interface", an engine-level feature-flag service,
+"feature packages depend on core").
+
+### p35-docs (2026-12-26): the public documents that no longer matched the repository, the privacy notice first (stage 1, item 5; commit 5a214e6)
+
+**docs/PRIVACY.md.** Section 2, which tells a user which outside
+services receive what, was brought up to date against the code and is
+marked with the commit and the date; the rest of the notice was not
+reviewed again. The census had found the bridging services missing.
+THE BUILDER FOUND MORE: the default providers of the five Ethereum
+test networks, of Bitcoin signet and of Solana devnet; networks a user
+adds; price history for the profit-and-loss panel, whose start date
+tells the price service roughly when the user's oldest transfer
+happened; the in-app browser; and that, while the Bridge screen
+follows a transfer, the other network is read through the built-in
+providers even if the user replaced them. ONE SENTENCE WAS WRONG: the
+notice said images of spam NFTs are not loaded; in the code the
+indexer's own copies are tried first for every NFT, and for one
+flagged as spam only those are loaded. The builder lists every outside
+host the code can contact with the file and line that shows it; all
+are now named.
+
+**The others.** docs/STORE_LISTING.md no longer says the app has no
+web browser. app/README.md no longer describes the app of phases 2 to
+4. The root README lists what has been proven on live networks since
+and the folders added since. docs/RELEASE.md, docs/BITCOIN_ASSETS.md,
+docs/DEMO.md and one line of the feature table lose status notes that
+had been overtaken.
+
+**The CTO's review.** Checked again in the code: every host of the new
+rows (the five test networks' defaults, signet, devnet, LayerZero
+Scan, Circle's attestation service, the two browser sites); the
+15-second tracking; the web view's settings and what the library keeps
+on each platform; the order of NFT image candidates and the spam rule;
+the refusal of an off-chain ENS lookup; the 365-day window of the
+price history. All as written. One correction: the notice cited a
+commit hash of the history as it was before the rebuild of phase 34;
+it now cites the pushed commit, at which the app's code is the same.
+
+**Not checked by anyone:** anything at run time or on the wire; the
+sections of the notice after section 2. Not part of this slice:
+AGENTS.md's slimming, the single register of carried-open items, and
+the refresh of docs/MAINNET_READINESS.md, docs/AUDIT_SCOPE.md and the
+feature table.

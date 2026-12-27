@@ -609,10 +609,11 @@ every entry are in docs/phases/phase-34.md. In short:
 
 A feature in the app that grants, shows or ends a mandate is NOT
 approved, and no module is installed on any account of the emulator's
-real wallet. THE PUSH OF PHASE 34 WAS APPROVED on 2026-12-26; its
-commits were first rebuilt to leave one finding out, so every hash of
-phase 34 recorded here is the rebuilt one (docs/phases/phase-34.md,
-"The commits rebuilt before the push"; each push is recorded there).
+real wallet. PHASE 34 IS PUSHED up to fc7fb37 (2026-12-26, CI green),
+by the Chairperson's approval of that day; its commits were first
+rebuilt to leave one finding out, so every hash of phase 34 recorded
+here is the rebuilt one (docs/phases/phase-34.md, "The commits rebuilt
+before the push"; each push is recorded there).
 
 Done so far (full entries in docs/phases/phase-34.md):
 
@@ -709,6 +710,27 @@ they may be pushed. Done so far:
   proposals are marked very significant and wait for the Chairperson;
   one is confirmed in the code: the test-network banner says "not real
   funds" above Bitcoin, Dogecoin and Solana rows on main networks.
+- p35-1 (5207f80): ONE SHARED HARNESS for the app's check scripts
+  (app/scripts/harness.mjs; suite check-harness, 58, with 22 broken
+  copies caught); 53 suites moved onto it with unchanged output. Left:
+  22 suites whose check function differs.
+- p35-2 (2f25d9e): CHECKS CAN ASK ABOUT THE SOURCE BY ITS STRUCTURE
+  (app/scripts/source-query.mjs; suite 65), and the two consent
+  switches of the dApp approval sheet have spoken names; every Switch
+  in the app is checked for one (check-sheet-a11y 77). NOT HEARD WITH
+  TALKBACK.
+- p35-D3 (84b1a2c): docs/ARCHITECTURE.md describes chain support as
+  built, with the common adapter layer as planned new work (section
+  4.4); the unused `ChainAdapter` type is removed from core.
+- p35-docs (5a214e6): docs/PRIVACY.md's section 2 names every outside
+  service the code can contact (bridging, the test networks, price
+  history and the in-app browser were missing; one sentence on spam
+  NFT images was wrong); app/README.md, the root README, the store
+  listing and four status notes brought up to date. Nothing on the wire
+  was observed.
+
+Counts after these: engine 1,566; app 14,499 across 77 suites; repo
+suites 3,466 across 19; the last code commit is 2f25d9e.
 
 The limits of phase 31 hold until a new plan says otherwise: test
 networks only; no hosted component; third-party code only at a pinned
