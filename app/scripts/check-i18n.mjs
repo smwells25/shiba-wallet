@@ -162,6 +162,10 @@ import * as P29Q_INS from '../src/wallet/insights.ts';
 import * as P29Q_NFT from '../src/wallet/nfts.ts';
 import { memoryStore, valueReexportSpecifiers } from './harness.mjs';
 import { appSource } from './source-query.mjs';
+
+// The English of a string-table entry (src/i18n/en.ts read by structure), with its placeholders filled:
+// the sentences of wallet/broadcast-outcome.ts live only in the table.
+const catalogEnglish = (key, params) => appSource.catalogText(key, 'en', params);
 import { readScreen } from './screen-parts.mjs';
 
 // Some calls below format dates through config/dates.ts localDateLabel, which
@@ -927,7 +931,6 @@ const P29K_T_EXPRS = new Set([
   'MULTISIG_SWITCHER_LINE', 'SWITCHER_IMPORTED_LINE', 'WATCH_ONLY_SWITCHER_LINE',
   "sendNote ? '.' : ', and Send starts a token transfer.'", 'found.knownStaking ? KNOWN_STAKING_TOKEN_TAG : UNTRACKED_TOKEN_TAG',
   'IMPORT_KEY_INTRO', 'IMPORT_KEY_CLIPBOARD_WARNING', 'REVEAL_IMPORTED_COPY_NOTE', 'QR_NO_CAMERA_MESSAGE',
-  'PENDING_READ_ONLY_MESSAGE', 'SOLANA_NO_REPLACEMENT_SENTENCE', 'REPLACEMENT_SPENDING_NOTE',
   'PORTFOLIO_WATCHED_NOTE', 'PORTFOLIO_NOT_COUNTED_NOTE', 'PORTFOLIO_ROUNDING_NOTE',
   'PRICE_ALERTS_INTRO', 'PRICE_ALERTS_CHECK_NOTE', 'PRICE_ALERTS_HYSTERESIS_NOTE', 'PRICE_ALERTS_EXPO_GO_NOTE', 'PRICE_ALERTS_STORAGE_NOTE',
   'notifications ? PRICE_ALERTS_NOTIFY_ON_NOTE : PRICE_ALERTS_NOTIFY_OFF_NOTE', 'SUBSCRIPTION_KEY_CLIPBOARD_WARNING',
@@ -1509,26 +1512,30 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
   {
     const enSrc = readFileSync(join(APP, 'src/i18n/en.ts'), 'utf8');
     const esSrc = readFileSync(join(APP, 'src/i18n/es.ts'), 'utf8');
-    const boSrc = readFileSync(join(APP, 'src/wallet/broadcast-outcome.ts'), 'utf8');
     const block = (src) => {
       const b = src.lastIndexOf('// ---- BEGIN phase 33, slice p33-21a:');
       const e = src.lastIndexOf('// ---- END phase 33, slice p33-21a ----');
       return b > 0 && e > b && P33_21A_NEW.every((id) => { const at = src.indexOf(`'${id}'`); return at > b && at < e; }) &&
         ONLY_BLOCKS_THEN_CLOSE.test(src.slice(src.indexOf('\n', e) + 1));
     };
-    check('slice p33-21a: the English sentence equals the constant, names no list on this phone, and has a Spanish draft that names none either',
-      en['broadcast.handedOverUnlisted'] === bcast.BROADCAST_ALREADY_HANDED_OVER_UNLISTED_SENTENCE &&
+    check('slice p33-21a: the English sentence is the message of the refusal for an unlisted transaction, names no list on this phone, and has a Spanish draft that names none either',
+      en['broadcast.handedOverUnlisted'] === new bcast.BroadcastAlreadyHandedOverError('0x01', { listed: false }).message &&
         en['broadcast.handedOverUnlisted'] === 'This transaction was already handed to the network endpoint once and whether it was accepted is still unknown, so this wallet did not hand it over a second time. Look the transaction up in a block explorer before sending anything again.' &&
         es['broadcast.handedOverUnlisted'] === 'Esta transacción ya se entregó una vez al punto de conexión de red y todavía no se sabe si se aceptó, así que esta billetera no la entregó una segunda vez. Busca la transacción en un explorador de bloques antes de volver a enviar nada.' &&
         !/Pending on this phone/.test(en['broadcast.handedOverUnlisted'] + es['broadcast.handedOverUnlisted']));
+    // The describer's choice by behaviour: only `listed: false` takes the unlisted sentence (not a missing, true or
+    // other value), under the one title.
+    const describedAs = (listed) => bcast.describeBroadcastOutcome(listed === undefined ? { name: 'BroadcastAlreadyHandedOverError' } : { name: 'BroadcastAlreadyHandedOverError', listed });
     check('slice p33-21a: one delimited block at the end of each table; the describer uses it only for an error whose listed is false',
-      block(enSrc) && block(esSrc) &&
-        boSrc.includes("const unlisted = (error as { listed?: unknown }).listed === false;\n    return { title: t('broadcast.handedOver.title'), detail: unlisted ? t('broadcast.handedOverUnlisted') : t('broadcast.handedOver') };"));
+      block(enSrc) && block(esSrc) && describedAs(false).detail === en['broadcast.handedOverUnlisted'] &&
+        [undefined, true, 'no', 0, null].every((v) => describedAs(v).detail === en['broadcast.handedOver'] && describedAs(v).title === en['broadcast.handedOver.title']) &&
+        describedAs(false).title === en['broadcast.handedOver.title']);
     const listedDefault = bcast.describeBroadcastOutcome(new bcast.BroadcastAlreadyHandedOverError('0x01'));
     const unlistedOne = bcast.describeBroadcastOutcome(new bcast.BroadcastAlreadyHandedOverError('0x01', { listed: false }));
     check('slice p33-21a: a refusal without the option keeps the listed sentence; with listed false it takes the unlisted one, both under the same title',
-      listedDefault.detail === bcast.BROADCAST_ALREADY_HANDED_OVER_SENTENCE && unlistedOne.detail === bcast.BROADCAST_ALREADY_HANDED_OVER_UNLISTED_SENTENCE &&
-        listedDefault.title === unlistedOne.title && new bcast.BroadcastAlreadyHandedOverError('0x01', { listed: false }).message === bcast.BROADCAST_ALREADY_HANDED_OVER_UNLISTED_SENTENCE);
+      listedDefault.detail === en['broadcast.handedOver'] && unlistedOne.detail === en['broadcast.handedOverUnlisted'] &&
+        listedDefault.title === unlistedOne.title && new bcast.BroadcastAlreadyHandedOverError('0x01', { listed: false }).message === en['broadcast.handedOverUnlisted'] &&
+        new bcast.BroadcastAlreadyHandedOverError('0x01').message === en['broadcast.handedOver']);
     check('slice p33-21a (mutant): an id taken out of the block is refused',
       !block(enSrc.replace("  'broadcast.handedOverUnlisted':", "  'broadcast.handedOverUnlistedX':")) &&
         !block(esSrc.replace("  'broadcast.handedOverUnlisted':", "  'broadcast.handedOverUnlistedX':")));
@@ -1809,11 +1816,6 @@ const P29K_CONSTANT_SOURCES = [
   ['importKey.clipboardNote', 'wallet/imported-keys.ts', 'IMPORT_KEY_CLIPBOARD_WARNING'],
   ['importedKey.reveal.clipboardNote', 'wallet/imported-keys.ts', 'REVEAL_IMPORTED_COPY_NOTE'],
   ['send.minimumFeeRehearsal.warning', 'wallet/send.ts', 'MINIMUM_FEE_REHEARSAL_WARNING'],
-  ['pending.unreadable', 'wallet/pending-transactions.ts', 'PENDING_READ_ONLY_MESSAGE'],
-  ['pending.solana.cannotReplace', 'wallet/pending-transactions.ts', 'SOLANA_NO_REPLACEMENT_SENTENCE'],
-  ['pending.replace.cancelExplainer', 'wallet/pending-transactions.ts', 'CANCEL_EXPLAINER'],
-  ['pending.replace.speedUpExplainer', 'wallet/pending-transactions.ts', 'SPEED_UP_EXPLAINER'],
-  ['pending.replace.spendingNote', 'wallet/pending-transactions.ts', 'REPLACEMENT_SPENDING_NOTE'],
   ['portfolio.fiatOff', 'wallet/portfolio.ts', 'PORTFOLIO_FIAT_OFF_NOTE'],
   ['portfolio.watched.note', 'wallet/portfolio.ts', 'PORTFOLIO_WATCHED_NOTE'],
   ['portfolio.notCounted', 'wallet/portfolio.ts', 'PORTFOLIO_NOT_COUNTED_NOTE'],
@@ -1986,6 +1988,13 @@ const P29P_CONSTANT_SOURCES = [
 ];
 const P29P_CONSTANTS = Object.fromEntries(P29P_CONSTANT_SOURCES);
 // The pinned constants of the wallet modules (the older suites read these).
+// What wallet/broadcast-outcome.ts hands on, for the pairs below: a describer's result for an outcome made as the send
+// paths make it, and the sentence of a description (its detail before the technical line).
+const BCAST_HANDED_ON = {
+  describe: (error) => bcast.describeBroadcastOutcome(error),
+  unknown: (kind, recorded, reason) => ({ name: 'BroadcastOutcomeUnknownError', kind, hash: '0x01', chain: 'eip155:11155111', recorded, technical: 't', reason }),
+  sentenceOf: (described) => described?.detail.split('\n\nTechnical detail: ')[0],
+};
 const CONSTANTS = {
   'inbox.title': inbox.INBOX_TITLE, 'inbox.intro': inbox.INBOX_INTRO, 'inbox.pinNote': inbox.INBOX_PIN_NOTE,
   'inbox.scheduledNote': inbox.INBOX_SCHEDULED_NOTE, 'inbox.scheduledNoteIos': inbox.INBOX_SCHEDULED_NOTE_IOS, 'inbox.empty': inbox.INBOX_EMPTY, 'inbox.readOnly': inbox.INBOX_READ_ONLY_MESSAGE,
@@ -2136,14 +2145,20 @@ const CONSTANTS = {
   'coldAa.feesFixed': coldAa.COLD_AA_FEES_FIXED_NOTE, 'coldAa.scanNote': coldAa.COLD_AA_SCAN_NOTE, 'coldAa.reviewAgain': coldAa.COLD_AA_REVIEW_AGAIN_NOTE,
   'coldAa.submit': coldAa.COLD_AA_SUBMIT_BUTTON, 'coldAa.scanRationale': coldAa.COLD_AA_SCAN_RATIONALE,
   'send.aa.estimatePassed': coldAa.COLD_AA_ESTIMATE_PASSED,
-  'broadcast.unknown.title': bcast.BROADCAST_OUTCOME_UNKNOWN_TITLE, 'broadcast.handedOver.title': bcast.BROADCAST_ALREADY_HANDED_OVER_TITLE,
-  'broadcast.handedOver': bcast.BROADCAST_ALREADY_HANDED_OVER_SENTENCE,
-  'broadcast.handedOverUnlisted': bcast.BROADCAST_ALREADY_HANDED_OVER_UNLISTED_SENTENCE,
-  'broadcast.open.title': bcast.BROADCAST_OUTCOME_OPEN_TITLE, 'broadcast.tx.openUnlisted': bcast.BROADCAST_TX_OPEN_UNLISTED_SENTENCE,
-  'broadcast.userop.open': bcast.BROADCAST_USEROP_OPEN_SENTENCE, 'broadcast.userop.openUnlisted': bcast.BROADCAST_USEROP_OPEN_UNLISTED_SENTENCE,
-  'broadcast.open': bcast.BROADCAST_OPEN_SENTENCE,
+  // wallet/broadcast-outcome.ts keeps no English constants: these entries are what it hands on (a describer's title, an
+  // error's message, the English sentence of an open outcome), made in English.
+  'broadcast.unknown.title': BCAST_HANDED_ON.describe(BCAST_HANDED_ON.unknown('tx', true, 'timeout')).title,
+  'broadcast.handedOver.title': BCAST_HANDED_ON.describe(new bcast.BroadcastAlreadyHandedOverError('0x01')).title,
+  'broadcast.handedOver': new bcast.BroadcastAlreadyHandedOverError('0x01').message,
+  'broadcast.handedOverUnlisted': new bcast.BroadcastAlreadyHandedOverError('0x01', { listed: false }).message,
+  'broadcast.open.title': BCAST_HANDED_ON.describe(BCAST_HANDED_ON.unknown('userop', true, 'server-error')).title,
+  'broadcast.tx.openUnlisted': bcast.broadcastOutcomeSentence('tx', false, 'connection'),
+  'broadcast.userop.open': bcast.broadcastOutcomeSentence('userop', true, 'server-error'),
+  'broadcast.userop.openUnlisted': bcast.broadcastOutcomeSentence('userop', false, 'connection'),
+  'broadcast.open': BCAST_HANDED_ON.sentenceOf(BCAST_HANDED_ON.describe({ name: 'BroadcastUnansweredError', message: 'm', reason: 'connection' })),
   // Slice p31-10: the "nonce too low" outcome whose lookup by hash failed.
-  'broadcast.nonceUsed.title': bcast.BROADCAST_OUTCOME_NONCE_USED_TITLE, 'broadcast.tx.nonceUsedUnlisted': bcast.BROADCAST_TX_NONCE_USED_UNLISTED_SENTENCE,
+  'broadcast.nonceUsed.title': BCAST_HANDED_ON.describe(BCAST_HANDED_ON.unknown('tx', true, 'nonce-used')).title,
+  'broadcast.tx.nonceUsedUnlisted': bcast.broadcastOutcomeSentence('tx', false, 'nonce-used'),
   // Phase 23 item 8 (the third pass): the constants Bridge, Multisig and Home show through the accessor.
   'home.delegation.foreign': FOREIGN_DELEGATE_WARNING,
   'bridge.intro': BR.BRIDGE_INTRO, 'bridge.choiceNote': BR.BRIDGE_CHOICE_NOTE, 'bridge.timeNotPromise': BR.BRIDGE_TIME_NOT_PROMISE,
@@ -2198,7 +2213,7 @@ const CONSTANTS = {
 };
 {
   const bad = Object.entries(CONSTANTS).filter(([id, v]) => en[id] !== v).map(([id, v]) => `${id}: ${JSON.stringify(en[id])} ≠ ${JSON.stringify(v)}`);
-  check(`the ${Object.keys(CONSTANTS).length} entries that the wallet modules also export equal those constants byte for byte`, bad.length === 0, bad.slice(0, 4).join('; '));
+  check(`the ${Object.keys(CONSTANTS).length} entries that the wallet modules also export (or, for wallet/broadcast-outcome.ts, hand on) equal those values byte for byte`, bad.length === 0, bad.slice(0, 4).join('; '));
   check('…the smart-account label for an unknown type is "Smart account" (the fall-through)', aa.smartAccountAddressLabel({ accountType: 'other' }) === 'Smart account');
 }
 
@@ -2536,34 +2551,34 @@ console.log('check-i18n: the second localisation pass (phase 23 item 8)');
   const pseudoUnknown = { name: 'BroadcastOutcomeUnknownError', kind: 'tx', hash: '0xab', chain: 'eip155:11155111', recorded: true, technical: 'timed out' };
   const outcome = bcast.describeBroadcastOutcome(pseudoUnknown);
   const handed = bcast.describeBroadcastOutcome({ name: 'BroadcastAlreadyHandedOverError' });
-  check('broadcast-outcome.ts: the title and the sentence through the table are the constants, the technical line as before',
-    outcome.title === bcast.BROADCAST_OUTCOME_UNKNOWN_TITLE && outcome.detail === `${bcast.BROADCAST_TX_UNKNOWN_SENTENCE}\n\nTechnical detail: Transaction hash: 0xab. timed out` &&
-      handed.title === bcast.BROADCAST_ALREADY_HANDED_OVER_TITLE && handed.detail === bcast.BROADCAST_ALREADY_HANDED_OVER_SENTENCE &&
-      I.t('broadcast.userop.unknown', { seconds: 60 }) === bcast.BROADCAST_USEROP_UNKNOWN_SENTENCE &&
-      I.t('broadcast.tx.unknownUnlisted', { seconds: 60 }) === bcast.BROADCAST_TX_UNKNOWN_UNLISTED_SENTENCE &&
-      I.t('broadcast.userop.unknownUnlisted', { seconds: 60 }) === bcast.BROADCAST_USEROP_UNKNOWN_UNLISTED_SENTENCE &&
-      I.t('broadcast.unknown', { seconds: 60 }) === bcast.BROADCAST_UNKNOWN_SENTENCE);
+  check('broadcast-outcome.ts: the title and the sentence through the table are the entries, the technical line as before',
+    outcome.title === catalogEnglish('broadcast.unknown.title') && outcome.detail === `${catalogEnglish('broadcast.tx.unknown', { seconds: 60, poll: 15 })}\n\nTechnical detail: Transaction hash: 0xab. timed out` &&
+      handed.title === catalogEnglish('broadcast.handedOver.title') && handed.detail === catalogEnglish('broadcast.handedOver') &&
+      bcast.broadcastOutcomeSentence('userop', true) === catalogEnglish('broadcast.userop.unknown', { seconds: 60 }) &&
+      bcast.broadcastOutcomeSentence('tx', false) === catalogEnglish('broadcast.tx.unknownUnlisted', { seconds: 60 }) &&
+      bcast.broadcastOutcomeSentence('userop', false) === catalogEnglish('broadcast.userop.unknownUnlisted', { seconds: 60 }) &&
+      BCAST_HANDED_ON.sentenceOf(bcast.describeBroadcastOutcome(new P29P_ENGINE.BroadcastTimeoutError('eth_sendRawTransaction', 60_000))) === catalogEnglish('broadcast.unknown', { seconds: 60 }));
   // The bounded-broadcast follow-ups: the open-outcome forms (an HTTP 5xx or a
-  // dropped connection) through the table equal the module's constants.
+  // dropped connection) through the table are the table's entries.
   const openErr = { name: 'BroadcastOutcomeUnknownError', kind: 'userop', hash: '0xcd', chain: 'eip155:11155111', recorded: false, technical: 'x', reason: 'server-error' };
   const openOut = bcast.describeBroadcastOutcome(openErr);
   check('broadcast-outcome.ts: an open outcome (server error / dropped connection) has its own title and sentences through the table, never "within 60 seconds"',
-    I.t('broadcast.tx.open', { poll: 15 }) === bcast.BROADCAST_TX_OPEN_SENTENCE &&
-      bcast.broadcastOutcomeSentence('tx', true, 'connection') === bcast.BROADCAST_TX_OPEN_SENTENCE &&
-      bcast.broadcastOutcomeSentence('userop', false, 'server-error') === bcast.BROADCAST_USEROP_OPEN_UNLISTED_SENTENCE &&
-      bcast.broadcastOutcomeSentence('tx', true) === bcast.BROADCAST_TX_UNKNOWN_SENTENCE &&
-      openOut.title === bcast.BROADCAST_OUTCOME_OPEN_TITLE && openOut.detail === `${bcast.BROADCAST_USEROP_OPEN_UNLISTED_SENTENCE}\n\nTechnical detail: UserOperation hash: 0xcd. x` &&
+    new bcast.BroadcastOutcomeUnknownError({ kind: 'tx', hash: '0x01', chain: 'eip155:11155111', recorded: true, technical: 't', reason: 'server-error' }).message === catalogEnglish('broadcast.tx.open', { poll: 15 }) &&
+      bcast.broadcastOutcomeSentence('tx', true, 'connection') === catalogEnglish('broadcast.tx.open', { poll: 15 }) &&
+      bcast.broadcastOutcomeSentence('userop', false, 'server-error') === catalogEnglish('broadcast.userop.openUnlisted') &&
+      bcast.broadcastOutcomeSentence('tx', true) === catalogEnglish('broadcast.tx.unknown', { seconds: 60, poll: 15 }) &&
+      openOut.title === catalogEnglish('broadcast.open.title') && openOut.detail === `${catalogEnglish('broadcast.userop.openUnlisted')}\n\nTechnical detail: UserOperation hash: 0xcd. x` &&
       ['broadcast.open.title', 'broadcast.tx.open', 'broadcast.tx.openUnlisted', 'broadcast.userop.open', 'broadcast.userop.openUnlisted', 'broadcast.open'].every((id) => !/within \{seconds\}|60 seconds/.test(en[id]) && typeof es[id] === 'string' && es[id] !== en[id]));
   // Slice p31-10: the 'nonce-used' outcome of a regular transaction (a "nonce too low" answer whose lookup by hash
-  // failed) through the table equals the module's constants, has its own title, and in Spanish differs from English.
+  // failed) through the table is the table's entries, has its own title, and in Spanish differs from English.
   const nonceErr = { name: 'BroadcastOutcomeUnknownError', kind: 'tx', hash: '0xef', chain: 'eip155:11155111', recorded: true, technical: 'y', reason: 'nonce-used' };
   const nonceOut = bcast.describeBroadcastOutcome(nonceErr);
   check('broadcast-outcome.ts (slice p31-10): the nonce-used outcome has its own title and sentences through the table, never "within 60 seconds" and never "not sent"',
-    I.t('broadcast.tx.nonceUsed', { poll: 15 }) === bcast.BROADCAST_TX_NONCE_USED_SENTENCE &&
-      bcast.broadcastOutcomeSentence('tx', true, 'nonce-used') === bcast.BROADCAST_TX_NONCE_USED_SENTENCE &&
-      bcast.broadcastOutcomeSentence('tx', false, 'nonce-used') === bcast.BROADCAST_TX_NONCE_USED_UNLISTED_SENTENCE &&
+    new bcast.BroadcastOutcomeUnknownError({ kind: 'tx', hash: '0x01', chain: 'eip155:11155111', recorded: true, technical: 't', reason: 'nonce-used' }).message === catalogEnglish('broadcast.tx.nonceUsed', { poll: 15 }) &&
+      bcast.broadcastOutcomeSentence('tx', true, 'nonce-used') === catalogEnglish('broadcast.tx.nonceUsed', { poll: 15 }) &&
+      bcast.broadcastOutcomeSentence('tx', false, 'nonce-used') === catalogEnglish('broadcast.tx.nonceUsedUnlisted') &&
       bcast.broadcastOutcomeReasonOf(nonceErr) === 'nonce-used' &&
-      nonceOut.title === bcast.BROADCAST_OUTCOME_NONCE_USED_TITLE && nonceOut.detail === `${bcast.BROADCAST_TX_NONCE_USED_SENTENCE}\n\nTechnical detail: Transaction hash: 0xef. y` &&
+      nonceOut.title === catalogEnglish('broadcast.nonceUsed.title') && nonceOut.detail === `${catalogEnglish('broadcast.tx.nonceUsed', { poll: 15 })}\n\nTechnical detail: Transaction hash: 0xef. y` &&
       P31_10_NEW.every((id) => !/within \{seconds\}|60 seconds|not sent|nothing was sent/i.test(en[id]) && typeof es[id] === 'string' && es[id] !== en[id]));
   // Call sites: the shared receipt lines and the Row sinks.
   const sendSrc = read('src/screens/SendScreen.tsx');

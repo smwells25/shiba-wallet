@@ -57,6 +57,11 @@ import { acceptMultisigQrScan, splitMultisigQrParts } from '../src/wallet/multis
 import { prepareErc20Send, sendErc20 } from '../src/wallet/send-erc20.ts';
 import { createKeyVault } from '../src/wallet/storage.ts';
 import { check, failed, memoryStore, passed } from './harness.mjs';
+import { appSource } from './source-query.mjs';
+
+// The English of a string-table entry (src/i18n/en.ts read by structure), with its placeholders filled:
+// the sentences of wallet/broadcast-outcome.ts live only in the table.
+const catalogEnglish = (key, params) => appSource.catalogText(key, 'en', params);
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = resolvePath(HERE, '..');
@@ -901,7 +906,7 @@ console.log('check-cold-signing: a cold-signed broadcast with no answer (phase 2
       pending.parseRegistry(store.map.get(pending.PENDING_TX_KEY)).records.length === 1 && events.length === 0);
   const d = send.describeSendError(err, 'test ETH', 'test ETH', { minimumFeeRehearsal: true });
   check('the ColdSign screen\'s wording (describeSendError, even with the rehearsal option): the outcome-unknown title and sentence, never "not sent"',
-    d.title === outcome.BROADCAST_OUTCOME_UNKNOWN_TITLE && d.detail.startsWith(outcome.BROADCAST_TX_UNKNOWN_SENTENCE) && !NOT_SENT.test(d.title + d.detail) && !d.detail.includes(send.TX_UNDERPRICED_REHEARSAL_NOTE));
+    d.title === catalogEnglish('broadcast.unknown.title') && d.detail.startsWith(catalogEnglish('broadcast.tx.unknown', { seconds: 60, poll: 15 })) && !NOT_SENT.test(d.title + d.detail) && !d.detail.includes(send.TX_UNDERPRICED_REHEARSAL_NOTE));
   const again = await rejection(() => send.sendEvmWithSignature(URL_A, WATCHED, quote, v.signature, null, { transport }));
   const twin = await rejection(() => send.sendEvmWithSignature(URL_A, WATCHED, { ...nativeQuote, nonce: 42n }, v.signature, null, { transport }));
   check('the same signature cannot be broadcast again from this phone (same quote, or a new quote object for the same transaction)',

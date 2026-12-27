@@ -129,6 +129,10 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check, failed, passed } from './harness.mjs';
 import { appSource, packageLoadRows } from './source-query.mjs';
+
+// The English of a string-table entry (src/i18n/en.ts read by structure), with its placeholders filled:
+// the sentences of wallet/broadcast-outcome.ts live only in the table.
+const catalogEnglish = (key, params) => appSource.catalogText(key, 'en', params);
 import { readScreen } from './screen-parts.mjs';
 
 async function checkRejects(name, fn, messagePart) {
@@ -2129,17 +2133,17 @@ console.log('check-wc: the sent view after a dApp transaction, batch or browser 
     check('…the request is NOT released back to the queue (a second approval could send twice)', released === false);
     check('…the view: "Submitted, outcome unknown", the open sentence for a listed transaction, then what the dApp was told, the hash kept, not a success colour',
       view?.title === 'Submitted, outcome unknown' && view.outcomeUnknown === true && view.txid === deviceHash &&
-        view.detail === `${bcast.BROADCAST_TX_OPEN_SENTENCE} ${S.WC_OPEN_TX_ANSWERED}` && !/not sent|nothing was sent/i.test(view.detail));
+        view.detail === `${catalogEnglish('broadcast.tx.open', { poll: 15 })} ${S.WC_OPEN_TX_ANSWERED}` && !/not sent|nothing was sent/i.test(view.detail));
     check('…the not-notified variant names the failed reply too',
       S.wcSentResult({ ...base, kind: 'eoa-transaction', txid: TX, userOpHash: null, dappNotified: false, open: { kind: 'tx', hash: TX, recorded: true, reason: 'timeout' } }).detail ===
-        `${bcast.BROADCAST_TX_UNKNOWN_SENTENCE} ${S.WC_OPEN_TX_ANSWERED} ${S.WC_OPEN_NOT_NOTIFIED}`);
+        `${catalogEnglish('broadcast.tx.unknown', { seconds: 60, poll: 15 })} ${S.WC_OPEN_TX_ANSWERED} ${S.WC_OPEN_NOT_NOTIFIED}`);
     const openOp = { kind: 'userop', hash: OP, recorded: true, reason: 'connection' };
     const batchOpen = S.wcSentResult({ ...base, kind: 'batch', txid: null, userOpHash: OP, dappNotified: true, open: openOp });
     check('…a batch with an open outcome: the same title, the operation sentence and the batch-id sentence, the receipt still awaited',
-      batchOpen.title === 'Submitted, outcome unknown' && batchOpen.receiptState === 'pending' && batchOpen.detail === `${bcast.BROADCAST_USEROP_OPEN_SENTENCE} ${S.WC_OPEN_BATCH_ANSWERED}`);
+      batchOpen.title === 'Submitted, outcome unknown' && batchOpen.receiptState === 'pending' && batchOpen.detail === `${catalogEnglish('broadcast.userop.open')} ${S.WC_OPEN_BATCH_ANSWERED}`);
     const lateOpen = S.wcSentResult({ ...base, kind: 'not-included', txid: null, userOpHash: OP, dappNotified: true, open: openOp });
     check('…a smart-account transaction with no receipt in two minutes: never "The bundler accepted the operation"',
-      lateOpen.title === 'Submitted, outcome unknown' && lateOpen.detail === `${bcast.BROADCAST_USEROP_OPEN_SENTENCE} ${S.WC_OPEN_NOT_INCLUDED}` && !/accepted the operation/.test(lateOpen.detail));
+      lateOpen.title === 'Submitted, outcome unknown' && lateOpen.detail === `${catalogEnglish('broadcast.userop.open')} ${S.WC_OPEN_NOT_INCLUDED}` && !/accepted the operation/.test(lateOpen.detail));
     check('…a receipt found means it was included: the ordinary "Transaction sent" view, whatever the open flag',
       S.wcSentResult({ ...base, kind: 'smart-transaction', txid: TX, userOpHash: OP, dappNotified: true, success: true, open: openOp }).title === 'Transaction sent');
     check('…without an open outcome every view is exactly as before (the same objects as above)',

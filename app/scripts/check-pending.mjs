@@ -38,13 +38,15 @@ import {
 } from '../src/wallet/spending-policy.ts';
 import { check, failed, memoryStore, mutantLoader, passed, valueReexportSpecifiers, writeModuleCopies } from './harness.mjs';
 import { appSource } from './source-query.mjs';
+
+// The English of a string-table entry (src/i18n/en.ts read by structure), with its placeholders filled:
+// the sentences of wallet/broadcast-outcome.ts live only in the table.
+const catalogEnglish = (key, params) => appSource.catalogText(key, 'en', params);
 import { readScreen } from './screen-parts.mjs';
 
 const {
-  CANCEL_EXPLAINER,
   MAX_PENDING_RECORDS,
   ORIGINAL_MINED_FIRST_SENTENCE,
-  PENDING_READ_ONLY_MESSAGE,
   PENDING_TX_KEY,
   REPLACEMENT_FEES_STALE,
   REPLACEMENT_QUOTE_USED,
@@ -275,7 +277,9 @@ const rec = (n, over = {}, replacement = null) =>
   const before = damaged.map.get(PENDING_TX_KEY);
   const wrote = await recordPendingTransaction(rec(7), damaged);
   check('a damaged registry refuses the recorder (false) and keeps the stored text', wrote === false && damaged.map.get(PENDING_TX_KEY) === before);
-  check('the read-only sentence names the reset', PENDING_READ_ONLY_MESSAGE.includes('Reset the pending list'));
+  const refusal = await pending.forgetPendingTransaction({ chain: r.chain, hash: r.hash }, damaged).then(() => null, (e) => e);
+  check('the read-only sentence names the reset', refusal?.message === catalogEnglish('pending.unreadable') && refusal.message.includes('Reset the pending list') &&
+    damaged.map.get(PENDING_TX_KEY) === before, String(refusal?.message));
   await resetPendingRegistry(damaged);
   check('reset clears it', (await loadPendingRegistry(damaged)).records.length === 0 && !(await loadPendingRegistry(damaged)).readOnly);
 
@@ -762,11 +766,11 @@ console.log('check-pending: the bounded broadcast (phase 23 item 8)');
 
   check('BROADCAST_TIMEOUT_MS is 60 seconds and every sentence names it',
     BROADCAST_TIMEOUT_MS === 60_000 &&
-      [outcome.BROADCAST_TX_UNKNOWN_SENTENCE, outcome.BROADCAST_TX_UNKNOWN_UNLISTED_SENTENCE, outcome.BROADCAST_USEROP_UNKNOWN_SENTENCE, outcome.BROADCAST_USEROP_UNKNOWN_UNLISTED_SENTENCE, outcome.BROADCAST_UNKNOWN_SENTENCE].every((x) => x.includes('within 60 seconds')));
+      [catalogEnglish('broadcast.tx.unknown', { seconds: 60, poll: 15 }), catalogEnglish('broadcast.tx.unknownUnlisted', { seconds: 60 }), catalogEnglish('broadcast.userop.unknown', { seconds: 60 }), catalogEnglish('broadcast.userop.unknownUnlisted', { seconds: 60 }), catalogEnglish('broadcast.unknown', { seconds: 60 })].every((x) => x.includes('within 60 seconds')));
   check('no outcome-unknown sentence says "not sent" or "nothing was sent"',
-    [outcome.BROADCAST_OUTCOME_UNKNOWN_TITLE, outcome.BROADCAST_TX_UNKNOWN_SENTENCE, outcome.BROADCAST_TX_UNKNOWN_UNLISTED_SENTENCE, outcome.BROADCAST_USEROP_UNKNOWN_SENTENCE, outcome.BROADCAST_USEROP_UNKNOWN_UNLISTED_SENTENCE, outcome.BROADCAST_UNKNOWN_SENTENCE, outcome.BROADCAST_ALREADY_HANDED_OVER_SENTENCE].every((x) => !NOT_SENT.test(x)));
+    [catalogEnglish('broadcast.unknown.title'), catalogEnglish('broadcast.tx.unknown', { seconds: 60, poll: 15 }), catalogEnglish('broadcast.tx.unknownUnlisted', { seconds: 60 }), catalogEnglish('broadcast.userop.unknown', { seconds: 60 }), catalogEnglish('broadcast.userop.unknownUnlisted', { seconds: 60 }), catalogEnglish('broadcast.unknown', { seconds: 60 }), catalogEnglish('broadcast.handedOver')].every((x) => !NOT_SENT.test(x)));
   check('the listed sentence points at Pending on this phone and its 15-second check',
-    outcome.BROADCAST_TX_UNKNOWN_SENTENCE.includes('Pending on this phone') && outcome.BROADCAST_TX_UNKNOWN_SENTENCE.includes('every 15 seconds') && /do not send it again/.test(outcome.BROADCAST_TX_UNKNOWN_SENTENCE));
+    catalogEnglish('broadcast.tx.unknown', { seconds: 60, poll: 15 }).includes('Pending on this phone') && catalogEnglish('broadcast.tx.unknown', { seconds: 60, poll: 15 }).includes('every 15 seconds') && /do not send it again/.test(catalogEnglish('broadcast.tx.unknown', { seconds: 60, poll: 15 })));
 
   // 1. sendEvm, a node that never answers the broadcast.
   const node = fakeNode();
@@ -798,7 +802,7 @@ console.log('check-pending: the bounded broadcast (phase 23 item 8)');
     mock.timers.tick(1);
     err = await p;
     check('at 60 s: BroadcastOutcomeUnknownError for the transaction, listed', err?.name === 'BroadcastOutcomeUnknownError' && err.kind === 'tx' && err.hash === hash && err.recorded === true && err.chain === CHAIN);
-    check('…its message is the outcome-unknown sentence', err?.message === outcome.BROADCAST_TX_UNKNOWN_SENTENCE);
+    check('…its message is the outcome-unknown sentence', err?.message === catalogEnglish('broadcast.tx.unknown', { seconds: 60, poll: 15 }));
     check('…the request was aborted', entry?.signal.aborted === true);
   } finally {
     mock.timers.reset();
@@ -818,7 +822,7 @@ console.log('check-pending: the bounded broadcast (phase 23 item 8)');
   check('no sent listener fired (the spending recorder counts accepted sends only)', events.length === 0);
   const described = send.describeSendError(err, 'test ETH', 'test ETH');
   check('describeSendError: the outcome-unknown title and sentence, the hash in the technical line',
-    described.title === outcome.BROADCAST_OUTCOME_UNKNOWN_TITLE && described.detail.startsWith(outcome.BROADCAST_TX_UNKNOWN_SENTENCE) && described.detail.includes(err?.hash ?? '#'));
+    described.title === catalogEnglish('broadcast.unknown.title') && described.detail.startsWith(catalogEnglish('broadcast.tx.unknown', { seconds: 60, poll: 15 })) && described.detail.includes(err?.hash ?? '#'));
   check('…never worded as not sent', !NOT_SENT.test(described.title) && !NOT_SENT.test(described.detail));
   check('isEndpointFailure is false for an unknown outcome (no failover = no second broadcast)', !isEndpointFailure(err) && !isEndpointFailure(new (await import('@shiba-wallet/chains-evm')).BroadcastTimeoutError('eth_sendRawTransaction', 60_000)));
   const worded = Object.assign(new Error('request timed out (aborted)'), { name: 'BroadcastTimeoutError' });
@@ -835,7 +839,7 @@ console.log('check-pending: the bounded broadcast (phase 23 item 8)');
   check('…nor a new quote object for the identical transaction (same signed hash)', twin?.name === 'BroadcastAlreadyHandedOverError' && silent.seen.filter((x) => x.method === 'eth_sendRawTransaction').length === before);
   check('…and the screens can ask before the device check', send.broadcastOutcomeUnknownFor(quote) === true && send.broadcastOutcomeUnknownFor(evmQuote(11n)) === false);
   const dAgain = send.describeSendError(again, 'test ETH', 'test ETH');
-  check('…described with its own title, never as not sent', dAgain.title === outcome.BROADCAST_ALREADY_HANDED_OVER_TITLE && dAgain.detail === outcome.BROADCAST_ALREADY_HANDED_OVER_SENTENCE && !NOT_SENT.test(dAgain.detail));
+  check('…described with its own title, never as not sent', dAgain.title === catalogEnglish('broadcast.handedOver.title') && dAgain.detail === catalogEnglish('broadcast.handedOver') && !NOT_SENT.test(dAgain.detail));
   check('…and the record is untouched', recordsOf(store).length === 1);
 
   // 3. A node refusal leaves no record of the refused transaction.
@@ -1032,11 +1036,11 @@ console.log('check-pending: an HTTP 5xx or a dropped connection is an open outco
   check('HTTP 502 on eth_sendRawTransaction: BroadcastOutcomeUnknownError (reason server-error) under the device hash, listed',
     e1?.name === 'BroadcastOutcomeUnknownError' && e1.reason === 'server-error' && e1.hash === h1 && e1.kind === 'tx' && e1.recorded === true, String(e1?.message));
   check('…its message is the open sentence (a server error or a dropped connection; the endpoint may have accepted it), never the 60-second one',
-    e1?.message === outcome.BROADCAST_TX_OPEN_SENTENCE && /may have accepted it/.test(e1.message) && !/within 60 seconds/.test(e1.message) && !NOT_SENT.test(e1.message));
+    e1?.message === catalogEnglish('broadcast.tx.open', { poll: 15 }) && /may have accepted it/.test(e1.message) && !/within 60 seconds/.test(e1.message) && !NOT_SENT.test(e1.message));
   check('…the record stays (Pending on this phone lists it)', recordsOf(store).some((r) => r.hash === h1));
   const d1 = send.describeSendError(e1, 'test ETH', 'test ETH');
   check('describeSendError: "No usable answer from the network.", the open sentence, the hash and the raw cause (HTTP 502) in the technical line, never "not sent"',
-    d1.title === outcome.BROADCAST_OUTCOME_OPEN_TITLE && d1.title === 'No usable answer from the network.' && d1.detail.startsWith(outcome.BROADCAST_TX_OPEN_SENTENCE) &&
+    d1.title === catalogEnglish('broadcast.open.title') && d1.title === 'No usable answer from the network.' && d1.detail.startsWith(catalogEnglish('broadcast.tx.open', { poll: 15 })) &&
       d1.detail.includes('RPC HTTP error 502 for eth_sendRawTransaction') && d1.detail.includes(h1 ?? '#') && !NOT_SENT.test(d1.title + d1.detail), d1.detail);
   check('…no endpoint failover (by name, the engine\'s error and the wrapper)', !isEndpointFailure(e1) &&
     !isEndpointFailure(Object.assign(new Error('RPC HTTP error 502 for eth_sendRawTransaction'), { name: 'BroadcastUnansweredError' })));
@@ -1055,7 +1059,7 @@ console.log('check-pending: an HTTP 5xx or a dropped connection is an open outco
   const e2 = await send.sendEvm(URL, signer, evmQuote(32n), null).then(() => null, (e) => e);
   const h2 = fDrop.seen[0]?.hash;
   check('a dropped connection on the broadcast: open outcome (reason connection), listed, the raw cause kept', e2?.name === 'BroadcastOutcomeUnknownError' && e2.reason === 'connection' &&
-    recordsOf(store).some((r) => r.hash === h2) && /Connection reset/.test(e2.technical) && e2.message === outcome.BROADCAST_TX_OPEN_SENTENCE);
+    recordsOf(store).some((r) => r.hash === h2) && /Connection reset/.test(e2.technical) && e2.message === catalogEnglish('broadcast.tx.open', { poll: 15 }));
   check('…counted and kept', (await countedFor(h2)).length === 2);
   check('…never an endpoint failure (no second broadcast elsewhere)', !isEndpointFailure(e2));
 
@@ -1329,11 +1333,11 @@ console.log('check-pending: an error answer is "not sent" only without evidence 
     f6.error?.name === 'BroadcastOutcomeUnknownError' && f6.error.reason === 'nonce-used' && f6.error.kind === 'tx' && f6.error.recorded === true &&
       f6.error.hash === f6.hash && f6.error.chain === CHAIN && f6.sent === 0, String(f6.error?.message));
   check('…its message is the nonce-used sentence; the technical line keeps the node\'s answer and why the lookup failed',
-    f6.error?.message === outcome.BROADCAST_TX_NONCE_USED_SENTENCE && /nonce too low/.test(f6.error.technical) && /header not found/.test(f6.error.technical));
+    f6.error?.message === catalogEnglish('broadcast.tx.nonceUsed', { poll: 15 }) && /nonce too low/.test(f6.error.technical) && /header not found/.test(f6.error.technical));
   check('…the record stays and the spend stays counted', recordsOf(store).some((r) => r.hash === f6.hash) && (await countedFor(f6.hash)).length === 2);
   const d6 = send.describeSendError(f6.error, 'test ETH', 'test ETH');
   check('…describeSendError: its own title and sentence, the hash in the technical line, never "not sent"',
-    d6.title === outcome.BROADCAST_OUTCOME_NONCE_USED_TITLE && d6.detail.startsWith(outcome.BROADCAST_TX_NONCE_USED_SENTENCE) && d6.detail.includes(f6.hash ?? '#') &&
+    d6.title === catalogEnglish('broadcast.nonceUsed.title') && d6.detail.startsWith(catalogEnglish('broadcast.tx.nonceUsed', { poll: 15 })) && d6.detail.includes(f6.hash ?? '#') &&
       !NOT_SENT.test(d6.title + d6.detail), d6.detail);
   check('…never an endpoint failure (no failover, no second broadcast elsewhere)', !isEndpointFailure(f6.error));
   const f6again = await (async () => {
@@ -1959,7 +1963,7 @@ console.log('check-pending: every smart-account path is recorded (phase 20 item 
 console.log('check-pending: user-facing copy');
 // ---------------------------------------------------------------------------
 {
-  check('cancel explainer says it can fail', CANCEL_EXPLAINER.includes('if the original is included first, the cancellation is rejected'));
+  check('cancel explainer says it can fail', catalogEnglish('pending.replace.cancelExplainer').includes('if the original is included first, the cancellation is rejected'));
   check('the cancel risk line calls the recipient "yourself"', cancelRiskLine(FROM) === `This cancellation sends 0 to yourself (${FROM}), the account it comes from. Only the network fee is paid.`);
 }
 
@@ -2523,7 +2527,7 @@ console.log('check-pending: phase 25 item 0b — Solana token transfers in the r
 
   // Sentences, exact.
   check('the card sentences, exact',
-    pending.SOLANA_NO_REPLACEMENT_SENTENCE ===
+    catalogEnglish('pending.solana.cannotReplace') ===
       'A Solana transaction cannot be sped up or cancelled: Solana has no account nonce to send a replacement under, and once its recent blockhash expires (after 150 slots) it can no longer be included.' &&
       pending.solanaCardTitle(sol(), T0 + 30_000) === `Solana token send ${sig(1).slice(0, 4)}…${sig(1).slice(-4)}: 1 USDC to 9WMg…471n, sent less than a minute ago.` &&
       pending.solanaCardTitle(sol({ amount: '1500000' }), T0 + 125_000).endsWith('1.5 USDC to 9WMg…471n, sent 2 minutes ago.') &&
@@ -2575,7 +2579,7 @@ console.log('check-pending: phase 25 item 0b — Solana token transfers in the r
   const comp = readFileSync(join(HERE_Z, '../src/components/PendingTransactions.tsx'), 'utf8');
   const solComp = comp.slice(comp.indexOf('export function SolanaPendingTransactionsSection('), comp.indexOf('function ReplacementConfirm('));
   check('the Solana card: the sentence, the status, "Remove from this list" only for a dropped transfer, and no Speed up, Cancel or Send again',
-    solComp.length > 0 && solComp.includes('{SOLANA_NO_REPLACEMENT_SENTENCE}') && solComp.includes('solanaStatusSentence(status)') &&
+    solComp.length > 0 && solComp.includes("{t('pending.solana.cannotReplace')}") && solComp.includes('solanaStatusSentence(status)') &&
       solComp.includes("status?.state === 'not-seen' && status.dropped ? (") && solComp.includes('title="Remove from this list"') &&
       !/Speed up|title="Cancel"|Send again|startReplacement|signWith|requireLocalAuth/.test(solComp));
   check('…re-read on focus and every PENDING_POLL_MS through createSolanaPendingRefresher on the slot’s endpoint',
@@ -2688,7 +2692,7 @@ console.log('check-pending: phase 26 item 4 — a removed account\'s records are
     const { st, writes } = counting({ [PENDING_TX_KEY]: damaged });
     const out = await forgetPendingRecordsOfSender(st, X);
     check('a damaged (read-only) list is refused: nothing written, the stored text byte for byte, the read-only message returned',
-      out.state === 'read-only' && out.message === PENDING_READ_ONLY_MESSAGE && writes() === 0 && st.map.get(PENDING_TX_KEY) === damaged);
+      out.state === 'read-only' && out.message === catalogEnglish('pending.unreadable') && writes() === 0 && st.map.get(PENDING_TX_KEY) === damaged);
   }
   {
     const empty = counting({});
@@ -2720,7 +2724,7 @@ console.log('check-pending: phase 26 item 4 — a removed account\'s records are
         failure.body === 'The account was removed, but its entries in the list of pending transactions on this phone could not be forgotten, so the risk overview may still list them. disk full');
     check('no notice when the entries were forgotten, there were none, or the address is shared; a notice for a read-only list',
       [{ state: 'forgotten', removed: 1 }, { state: 'none' }, { state: 'shared' }].every((o) => removalPendingFailure(o) === null) &&
-        removalPendingFailure({ state: 'read-only', message: PENDING_READ_ONLY_MESSAGE })?.body.endsWith(PENDING_READ_ONLY_MESSAGE));
+        removalPendingFailure({ state: 'read-only', message: catalogEnglish('pending.unreadable') })?.body.endsWith(catalogEnglish('pending.unreadable')));
   }
   check('the removal dialogs\' sentence', removalPendingSentence() ===
     'Its entries in the list of pending transactions on this phone are forgotten too, on every network, except where another account in this wallet has the same address.');
@@ -2780,7 +2784,7 @@ console.log('check-pending: phase 26 item 4 — a removed account\'s records are
     const r3 = counting({ [PENDING_TX_KEY]: doc(ofOthers) });
     await m3.forgetPendingRecordsOfSender(r3.st, X);
     check('MUTANT caught: a forget that writes although nothing changed', r3.writes() === 1);
-    const m4 = await load('ignore-read-only', "      if (current.readOnly) return { state: 'read-only', message: PENDING_READ_ONLY_MESSAGE };\n", '');
+    const m4 = await load('ignore-read-only', "      if (current.readOnly) return { state: 'read-only', message: pendingReadOnlyMessage() };\n", '');
     const dmg = counting({ [PENDING_TX_KEY]: JSON.stringify({ version: 1, records: [...ofX, { kind: 'tx' }] }) });
     await m4.forgetPendingRecordsOfSender(dmg.st, X);
     check('MUTANT caught: a damaged list rewritten (its unreadable record silently dropped)', dmg.writes() === 1);

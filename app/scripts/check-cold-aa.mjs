@@ -65,6 +65,11 @@ import { FEATURE_READINESS, featureReadiness, isFeatureAllowed, readinessRefusal
 import { createKeyVault } from '../src/wallet/storage.ts';
 import { formatUnits } from '../src/wallet/balances.ts';
 import { check, failed, memoryStore, passed, writeModuleCopies } from './harness.mjs';
+import { appSource } from './source-query.mjs';
+
+// The English of a string-table entry (src/i18n/en.ts read by structure), with its placeholders filled:
+// the sentences of wallet/broadcast-outcome.ts live only in the table.
+const catalogEnglish = (key, params) => appSource.catalogText(key, 'en', params);
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = resolvePath(HERE, '..');
@@ -632,10 +637,10 @@ console.log('check-cold-aa: a submission with no answer from the bundler (phase 
     err?.name === 'BroadcastOutcomeUnknownError' && err.kind === 'userop' && err.hash === request.userOpHash.toLowerCase() && err.recorded === true && events.length === 0);
   const d = ca.describeColdAaError(err, 'submit', { deployed: false, sender: SENDER });
   check('described with the outcome-unknown title and the operation sentence, back to the form, never "not sent"',
-    d.title === outcome.BROADCAST_OUTCOME_UNKNOWN_TITLE && d.detail.startsWith(outcome.BROADCAST_USEROP_UNKNOWN_SENTENCE) && d.back === true && !/not sent|nothing was sent/i.test(d.title + d.detail));
+    d.title === catalogEnglish('broadcast.unknown.title') && d.detail.startsWith(catalogEnglish('broadcast.userop.unknown', { seconds: 60 })) && d.back === true && !/not sent|nothing was sent/i.test(d.title + d.detail));
   const again = await rejection(() => ca.submitColdAa({ bundle, request, quote, signatureText: good, nowSeconds: NOW }));
   check('the same signed request cannot be submitted again from this phone (no second request)', again?.name === 'BroadcastAlreadyHandedOverError' && sendRequests === 1);
-  check('…described with its own title, back to the form', ca.describeColdAaError(again, 'submit', { deployed: false }).title === outcome.BROADCAST_ALREADY_HANDED_OVER_TITLE && ca.describeColdAaError(again, 'submit', { deployed: false }).back === true);
+  check('…described with its own title, back to the form', ca.describeColdAaError(again, 'submit', { deployed: false }).title === catalogEnglish('broadcast.handedOver.title') && ca.describeColdAaError(again, 'submit', { deployed: false }).back === true);
 }
 
 // ===========================================================================

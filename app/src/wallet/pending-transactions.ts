@@ -9,7 +9,7 @@ import type { EvmSendQuote } from './send.ts';
 import type { AaOperationKind, AaOperationSentEvent, AaSendQuote } from './aa.ts';
 import { base58 } from '@scure/base';
 import { formatUnits } from './balances.ts';
-import { t } from '../i18n/index.ts';
+import { t, translateIn } from '../i18n/index.ts';
 import { transactionInclusion, type ChainReader } from './inclusion.ts';
 import { readOperationInclusion } from './operation-inclusion.ts';
 
@@ -325,7 +325,7 @@ export interface ReplacementMarker {
  * returns). Nothing secret: these are the fields of a transaction that is
  * public once sent. A Solana transaction has no account nonce to replace it
  * under, so there is no speed-up or cancellation: the record only waits to
- * learn whether a block included it (SOLANA_NO_REPLACEMENT_SENTENCE).
+ * learn whether a block included it (the card says so: 'pending.solana.cannotReplace').
  */
 export interface PendingSolanaRecord {
   kind: 'solana';
@@ -360,10 +360,14 @@ export interface PendingRegistry {
 /** The store: AsyncStorage satisfies it; removeItem is used by the reset when present. */
 export type PendingStore = KeyValueStore & { removeItem?: (key: string) => Promise<void> };
 
-/** Refusal for a write to a damaged registry. */
-export const PENDING_READ_ONLY_MESSAGE =
-  'The list of pending transactions on this phone could not be read, so it was not changed. ' +
-  'Reset the pending list on the Activity screen to start a new one; nothing on the network changes.';
+/**
+ * Refusal for a write to a damaged registry: the string table's
+ * 'pending.unreadable' in English, whatever the app's language, because it
+ * travels as an error's message and as the `message` of a 'read-only'
+ * ForgetSenderOutcome, which removalPendingFailure puts inside its notice as
+ * it is. The pending list's own screens show the entry through t().
+ */
+const pendingReadOnlyMessage = (): string => translateIn('en', 'pending.unreadable');
 
 // ---------------------------------------------------------------------------
 // The replacement fee rule
@@ -500,22 +504,9 @@ export const REPLACEMENT_FEES_STALE =
   'Another transaction for this nonce was sent since this replacement was priced, so its fees are no longer ' +
   'high enough to replace it. Nothing was signed; review it again.';
 
-export const CANCEL_EXPLAINER =
-  'Cancelling sends 0 to your own address with the same nonce and a higher fee. If a block includes the ' +
-  'cancellation first, the original transaction can never be included. You pay the network fee of whichever ' +
-  'one is included. It can fail: if the original is included first, the cancellation is rejected.';
-
-export const SPEED_UP_EXPLAINER =
-  'Speeding up signs the same transaction again — same nonce, recipient, amount, data and gas limit — with ' +
-  'higher fees. Only one of the two can be included; you pay the network fee of that one.';
-
 export function cancelRiskLine(address: string): string {
   return `This cancellation sends 0 to yourself (${address}), the account it comes from. Only the network fee is paid.`;
 }
-
-export const REPLACEMENT_SPENDING_NOTE =
-  "Spending limits: the amount is not counted again (it was counted when the original was sent); this " +
-  "replacement's network fee is counted like any send.";
 
 export const SMART_ACCOUNT_NO_REPLACEMENT_SENTENCE =
   'A smart-account operation cannot be sped up or cancelled from this wallet. Once the bundler accepted it, ' +
@@ -886,8 +877,8 @@ export function pruneRecords(records: readonly PendingRecord[], nowMs: number): 
 }
 
 /**
- * Read-modify-write under the store's queue. Refuses (throws
- * PENDING_READ_ONLY_MESSAGE) when the stored document is damaged.
+ * Read-modify-write under the store's queue. Refuses (throws an error whose
+ * message is pendingReadOnlyMessage) when the stored document is damaged.
  */
 async function update(
   store: PendingStore,
@@ -896,7 +887,7 @@ async function update(
 ): Promise<PendingRecord[]> {
   return serialized(store, async () => {
     const current = await readRegistry(store);
-    if (current.readOnly) throw new Error(PENDING_READ_ONLY_MESSAGE);
+    if (current.readOnly) throw new Error(pendingReadOnlyMessage());
     const next = pruneRecords(change(current.records), nowMs);
     await writeStoreItem(store, PENDING_TX_KEY, JSON.stringify({ version: STORE_VERSION, records: next }));
     return next;
@@ -1340,7 +1331,7 @@ export type ForgetSenderOutcome =
   | { state: 'none' }
   /** Another account of this wallet has the same address, so its records are its records too; nothing was written. */
   | { state: 'shared' }
-  /** The stored list is damaged (the strict parse), so it was not changed (PENDING_READ_ONLY_MESSAGE). */
+  /** The stored list is damaged (the strict parse), so it was not changed (pendingReadOnlyMessage, in English). */
   | { state: 'read-only'; message: string }
   /** The storage refused the read or the write. */
   | { state: 'failed'; message: string };
@@ -1376,7 +1367,7 @@ export async function forgetPendingRecordsOfSender(
   try {
     return await serialized(store, async (): Promise<ForgetSenderOutcome> => {
       const current = await readRegistry(store);
-      if (current.readOnly) return { state: 'read-only', message: PENDING_READ_ONLY_MESSAGE };
+      if (current.readOnly) return { state: 'read-only', message: pendingReadOnlyMessage() };
       const kept = current.records.filter((r) => except.has(r.chain) || !pendingRecordOfAddress(r, address));
       const removed = current.records.length - kept.length;
       if (removed === 0) return { state: 'none' };
@@ -2296,11 +2287,6 @@ export function userOpsFor(records: readonly PendingRecord[], chain: string, own
  */
 export const SOLANA_UNKNOWN_AFTER_MS = 10 * 60 * 1000;
 
-/** Shown on every Solana card while its transfer may still be pending. */
-export const SOLANA_NO_REPLACEMENT_SENTENCE =
-  'A Solana transaction cannot be sped up or cancelled: Solana has no account nonce to send a replacement under, ' +
-  'and once its recent blockhash expires (after 150 slots) it can no longer be included.';
-
 export const SOLANA_NOT_SEEN_SENTENCE =
   'The network endpoint does not list this transaction yet. This list checks again every 15 seconds.';
 
@@ -2461,7 +2447,7 @@ export function solanaStatusSentence(status: SolanaTransferStatus): string {
   return status.dropped ? `${SOLANA_DROPPED_SENTENCE} ${SOLANA_RETRY_SENTENCE}` : SOLANA_NOT_SEEN_SENTENCE;
 }
 
-/** Whether the card still shows SOLANA_NO_REPLACEMENT_SENTENCE (not once it reads "Included …"). */
+/** Whether the card still shows 'pending.solana.cannotReplace' (not once it reads "Included …"). */
 export function solanaShowsNoReplacementSentence(status: SolanaTransferStatus | null | undefined): boolean {
   return status?.state !== 'included';
 }

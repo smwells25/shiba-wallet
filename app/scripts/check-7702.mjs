@@ -94,6 +94,10 @@ import { check, failed, passed } from './harness.mjs';
 import { inclusionMutants, underFakeClock } from './inclusion-mutant.mjs';
 import { appSource, createSourceQuery } from './source-query.mjs';
 
+// The English of a string-table entry (src/i18n/en.ts read by structure), with its placeholders filled:
+// the sentences of wallet/broadcast-outcome.ts live only in the table.
+const catalogEnglish = (key, params) => appSource.catalogText(key, 'en', params);
+
 async function checkRejects(name, fn, messagePart) {
   try {
     const value = await fn();
@@ -889,7 +893,7 @@ console.log('check-7702: the set-code broadcast follows the regular transaction\
   };
   const refusedAgainUnsent = (again) =>
     again.error?.name === 'BroadcastAlreadyHandedOverError' && again.error.listed === false &&
-    again.error.message === outcome.BROADCAST_ALREADY_HANDED_OVER_UNLISTED_SENTENCE &&
+    again.error.message === catalogEnglish('broadcast.handedOverUnlisted') &&
     again.f.count('eth_sendRawTransaction') === 0 && again.f.count('eth_getTransactionByHash') === 0 &&
     again.f.seen.length === 1 && again.f.seen[0].method === 'eth_chainId';
 
@@ -929,11 +933,11 @@ console.log('check-7702: the set-code broadcast follows the regular transaction\
     e5.error?.name === 'BroadcastOutcomeUnknownError' && e5.error.reason === 'nonce-used' && e5.error.kind === 'tx' && e5.error.recorded === false &&
       e5.error.hash === e5.hash && e5.error.chain === SEPOLIA, String(e5.error?.message));
   check('…its message is the unlisted nonce-used sentence; the technical line keeps the node\'s answer and why the lookup failed',
-    e5.error?.message === outcome.BROADCAST_TX_NONCE_USED_UNLISTED_SENTENCE && /nonce too low/.test(e5.error.technical) && /header not found/.test(e5.error.technical));
+    e5.error?.message === catalogEnglish('broadcast.tx.nonceUsedUnlisted') && /nonce too low/.test(e5.error.technical) && /header not found/.test(e5.error.technical));
   check('…the cache was dropped (the truth may have changed); Home not told', e5.cacheDropped && e5.invalidated >= 1 && e5.notified === 0);
   const d5 = send.describeSendError(e5.error, 'test ETH', 'test ETH');
   check('…described with the nonce-used title and the unlisted sentence, the hash in the technical line, never "not sent"',
-    d5.title === outcome.BROADCAST_OUTCOME_NONCE_USED_TITLE && d5.detail.startsWith(outcome.BROADCAST_TX_NONCE_USED_UNLISTED_SENTENCE) &&
+    d5.title === catalogEnglish('broadcast.nonceUsed.title') && d5.detail.startsWith(catalogEnglish('broadcast.tx.nonceUsedUnlisted')) &&
       d5.detail.includes(e5.hash ?? '#') && !NOT_SENT.test(d5.title + d5.detail), d5.detail);
   const e5again = await sendAgain(e5.quote);
   check('…the same quote a second time is refused before it is broadcast (one request: the chain-id check before signing)', refusedAgainUnsent(e5again), JSON.stringify(e5again.f.methods()));
@@ -944,10 +948,10 @@ console.log('check-7702: the set-code broadcast follows the regular transaction\
     g.error?.name === 'BroadcastOutcomeUnknownError' && g.error.reason === 'timeout' && g.error.recorded === false && g.error.hash === g.hash &&
       g.error.chain === SEPOLIA && g.f.count('eth_getTransactionByHash') === 0, String(g.error?.message));
   check('…its message is the unlisted time-out sentence (it names the 60-second bound the app uses)',
-    g.error?.message === outcome.BROADCAST_TX_UNKNOWN_UNLISTED_SENTENCE && BROADCAST_TIMEOUT_MS === 60_000);
+    g.error?.message === catalogEnglish('broadcast.tx.unknownUnlisted', { seconds: 60 }) && BROADCAST_TIMEOUT_MS === 60_000);
   const dg = send.describeSendError(g.error, 'test ETH', 'test ETH');
   check('…described as "No answer from the network in time." with the unlisted sentence, never "not sent"',
-    dg.title === outcome.BROADCAST_OUTCOME_UNKNOWN_TITLE && dg.detail.startsWith(outcome.BROADCAST_TX_UNKNOWN_UNLISTED_SENTENCE) && !NOT_SENT.test(dg.title + dg.detail));
+    dg.title === catalogEnglish('broadcast.unknown.title') && dg.detail.startsWith(catalogEnglish('broadcast.tx.unknownUnlisted', { seconds: 60 })) && !NOT_SENT.test(dg.title + dg.detail));
   check('…the cache was dropped; Home not told', g.cacheDropped && g.notified === 0);
   check('…the same quote a second time is refused before it is broadcast', refusedAgainUnsent(await sendAgain(g.quote)));
 
@@ -955,9 +959,9 @@ console.log('check-7702: the set-code broadcast follows the regular transaction\
   const h = await run(() => ({ status: 502 }), () => { throw new Error('no lookup expected'); });
   check('p33-21a: HTTP 502: BroadcastOutcomeUnknownError (reason server-error), not listed, the open unlisted sentence',
     h.error?.name === 'BroadcastOutcomeUnknownError' && h.error.reason === 'server-error' && h.error.recorded === false &&
-      h.error.message === outcome.BROADCAST_TX_OPEN_UNLISTED_SENTENCE && h.f.count('eth_getTransactionByHash') === 0, String(h.error?.message));
+      h.error.message === catalogEnglish('broadcast.tx.openUnlisted') && h.f.count('eth_getTransactionByHash') === 0, String(h.error?.message));
   const dh = send.describeSendError(h.error, 'test ETH', 'test ETH');
-  check('…described as "No usable answer from the network.", never "not sent"', dh.title === outcome.BROADCAST_OUTCOME_OPEN_TITLE && dh.detail.startsWith(outcome.BROADCAST_TX_OPEN_UNLISTED_SENTENCE) && !NOT_SENT.test(dh.title + dh.detail));
+  check('…described as "No usable answer from the network.", never "not sent"', dh.title === catalogEnglish('broadcast.open.title') && dh.detail.startsWith(catalogEnglish('broadcast.tx.openUnlisted')) && !NOT_SENT.test(dh.title + dh.detail));
   check('…the cache was dropped; Home not told', h.cacheDropped && h.notified === 0);
   check('…the same quote a second time is refused before it is broadcast', refusedAgainUnsent(await sendAgain(h.quote)));
 
@@ -965,13 +969,13 @@ console.log('check-7702: the set-code broadcast follows the regular transaction\
   const k = await run(() => 'drop', () => { throw new Error('no lookup expected'); });
   check('p33-21a: a dropped connection: BroadcastOutcomeUnknownError (reason connection), not listed, the open unlisted sentence',
     k.error?.name === 'BroadcastOutcomeUnknownError' && k.error.reason === 'connection' && k.error.recorded === false &&
-      k.error.message === outcome.BROADCAST_TX_OPEN_UNLISTED_SENTENCE && /fetch failed/.test(k.error.technical), String(k.error?.message));
+      k.error.message === catalogEnglish('broadcast.tx.openUnlisted') && /fetch failed/.test(k.error.technical), String(k.error?.message));
   check('…the cache was dropped; Home not told', k.cacheDropped && k.notified === 0);
   const kAgain = await sendAgain(k.quote);
   check('…the same quote a second time is refused before it is broadcast', refusedAgainUnsent(kAgain));
   const dk = send.describeSendError(kAgain.error, 'test ETH', 'test ETH');
   check('…that refusal is described under "Already handed to the network once." with the sentence that names no list on this phone',
-    dk.title === outcome.BROADCAST_ALREADY_HANDED_OVER_TITLE && dk.detail === outcome.BROADCAST_ALREADY_HANDED_OVER_UNLISTED_SENTENCE && !/Pending on this phone/.test(dk.detail));
+    dk.title === catalogEnglish('broadcast.handedOver.title') && dk.detail === catalogEnglish('broadcast.handedOverUnlisted') && !/Pending on this phone/.test(dk.detail));
   // The identical transaction from a fresh quote object (same nonce, fees and tuple: the same signed bytes).
   const twinNode = fake7702Node({ chainIdHex: '0xaa36a7', nonce: k.quote.nonce });
   const twin = await prepareSetCodeTx({ url: NODE_URL, from: OWNER_0, action: 'upgrade', expectedChainId: SEP, transportFor: () => twinNode });

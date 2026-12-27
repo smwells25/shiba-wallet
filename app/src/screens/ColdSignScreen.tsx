@@ -53,8 +53,6 @@ import { maxErc20Send, prepareErc20Send, type Erc20SendQuote } from '../wallet/s
 import { listTokens } from '../wallet/tokens';
 import { extractScannedAddress } from '../wallet/scan';
 import {
-  CANCEL_EXPLAINER,
-  SPEED_UP_EXPLAINER,
   cancelRiskLine,
   feeLine,
   groupForHash,
@@ -1155,7 +1153,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
         </Text>
         {replacement ? (
           <>
-            <Text style={[styles.hint, { color: theme.textMuted }]}>{cancel ? localize(CANCEL_EXPLAINER) : localize(SPEED_UP_EXPLAINER)}</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}>{cancel ? t('pending.replace.cancelExplainer') : t('pending.replace.speedUpExplainer')}</Text>
             <Text style={[styles.body, { color: theme.text }]}>
               {t('pending.replace.replaces', { hash: shortHash(replacement.replacement.replaces), nonce: replacement.nonce.toString() })}{' '}
               {t('coldSign.newFees', {

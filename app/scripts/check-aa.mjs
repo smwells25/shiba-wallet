@@ -126,6 +126,10 @@ import {
 import { EVM_BASE_SEPOLIA, EVM_SEPOLIA } from '../src/config/evm-chain.ts';
 import { check, failed, passed, valueReexportSpecifiers, writeModuleCopies } from './harness.mjs';
 import { appSource } from './source-query.mjs';
+
+// The English of a string-table entry (src/i18n/en.ts read by structure), with its placeholders filled:
+// the sentences of wallet/broadcast-outcome.ts live only in the table.
+const catalogEnglish = (key, params) => appSource.catalogText(key, 'en', params);
 import { branchesIn, callSites, callsUnder, catchAround, elementsIn, functionIn, inOrder, mutantCaught, readScreen, removed, screenParts } from './screen-parts.mjs';
 
 // Pins on the Send screen come in two kinds. A SAFETY pin (the device check and
@@ -919,7 +923,7 @@ stopAaState();
   check('…no operation-sent event (that channel still means "the bundler accepted it")', accepted.length === 0);
   const dAa = describeAaError(err, { accountType: q.accountType, deployed: q.deployed, sender: q.sender });
   check('describeAaError: the outcome-unknown title and the operation sentence, never "not sent"',
-    dAa?.title === outcome.BROADCAST_OUTCOME_UNKNOWN_TITLE && dAa.detail.startsWith(outcome.BROADCAST_USEROP_UNKNOWN_SENTENCE) && !NOT_SENT.test(dAa.title + dAa.detail));
+    dAa?.title === catalogEnglish('broadcast.unknown.title') && dAa.detail.startsWith(catalogEnglish('broadcast.userop.unknown', { seconds: 60 })) && !NOT_SENT.test(dAa.title + dAa.detail));
   const again = await sendAa(silentBundle, owner, q, { kind: 'swap' }).then(() => null, (e) => e);
   check('the same quote again: refused before anything is signed or sent (claimQuoteForSubmission)',
     again?.message === AA_QUOTE_ALREADY_USED && silent.seen.filter((x) => x.method === 'eth_sendUserOperation').length === 1);
@@ -982,7 +986,7 @@ stopAaState();
     mock.timers.reset();
   }
   check('nothing recorded: the unlisted sentence (look it up in an explorer), still never "not sent"',
-    bareErr?.recorded === false && bareErr.message === outcome.BROADCAST_USEROP_UNKNOWN_UNLISTED_SENTENCE && !NOT_SENT.test(bareErr.message));
+    bareErr?.recorded === false && bareErr.message === catalogEnglish('broadcast.userop.unknownUnlisted', { seconds: 60 }) && !NOT_SENT.test(bareErr.message));
   stopOps();
 }
 
@@ -1062,7 +1066,7 @@ stopAaState();
   check('…the record stays', opsIn(store.map.get(KEY)).some((r) => r.userOpHash === h1));
   const d1 = describeAaError(e1, { accountType: q1.accountType, deployed: q1.deployed, sender: q1.sender });
   check('describeAaError: "No usable answer from the network.", the operation\'s open sentence (the bundler may have accepted it), the raw cause, never "not sent"',
-    d1?.title === outcome.BROADCAST_OUTCOME_OPEN_TITLE && d1.detail.startsWith(outcome.BROADCAST_USEROP_OPEN_SENTENCE) && d1.detail.includes('RPC HTTP error 502 for eth_sendUserOperation') &&
+    d1?.title === catalogEnglish('broadcast.open.title') && d1.detail.startsWith(catalogEnglish('broadcast.userop.open')) && d1.detail.includes('RPC HTTP error 502 for eth_sendUserOperation') &&
       !/within 60 seconds/.test(d1.detail) && !NOT_SENT.test(d1.title + d1.detail));
   check('…never an endpoint failure', !isEndpointFailure(e1));
   const c1 = await countedFor(h1 ?? '#');

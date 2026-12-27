@@ -119,6 +119,11 @@ export const APP_SCRIPTS = {
   // literals in app/src/screens and app/src/components that do not go through the
   // string accessor, with its one allow-list and mutants (no network).
   'check-i18n-coverage.mjs': { kind: 'offline', summary: 'counts' },
+  // The sentences of the wallet layer live only in the string table: the
+  // moved English constants are gone, and every sentence the moved code and
+  // the screens show is rendered in English and in Spanish against a record
+  // taken before the move (fixtures/wallet-words-before.json).
+  'check-wallet-words.mjs': { kind: 'offline', summary: 'counts' },
   'check-cold-signing.mjs': { kind: 'offline', summary: 'counts' }, // Phase 22 item 3: cold signing for a watch-only account, the QR half (feature 11; fakes only).
   'check-cold-aa.mjs': { kind: 'offline', summary: 'counts' }, // Phase 23 item 5: cold signing for a watched owner's smart account, the app half (feature 11; fakes only).
   'check-handle.mjs': { kind: 'offline', summary: 'counts' }, // Phase 23 item 6: the wallet handle (ENSv2 on Sepolia; fakes and the engine's recorded Sepolia answers).

@@ -40,13 +40,14 @@
 // regular transaction's rules too (send.ts broadcastUnlisted), without a
 // pending record, so they take the sentences for a transaction that is not
 // listed. This module holds the error types, the
-// sentences and the one bounded lookup (lookUpOnceAfterError); it imports
+// choice of their sentences (the sentences themselves are entries of the
+// string table) and the one bounded lookup (lookUpOnceAfterError); it imports
 // only the engine and the pending registry's constants, so send.ts, aa.ts,
 // sessions.ts and the describers can all use it without a cycle.
 
 import { BROADCAST_TIMEOUT_MS, isBroadcastTimeoutError, isBroadcastUnansweredError } from '@shiba-wallet/chains-evm';
 import { PENDING_POLL_MS } from './pending-transactions.ts';
-import { t } from '../i18n/index.ts';
+import { t, translateIn, type Params, type StringId } from '../i18n/index.ts';
 
 /** What was handed over: a regular transaction or a smart-account operation. */
 export type BroadcastKind = 'tx' | 'userop';
@@ -132,117 +133,62 @@ export async function lookUpOnceAfterError(
 const WAIT_SECONDS = Math.round(BROADCAST_TIMEOUT_MS / 1000);
 const POLL_SECONDS = Math.round(PENDING_POLL_MS / 1000);
 
-export const BROADCAST_OUTCOME_UNKNOWN_TITLE = 'No answer from the network in time.';
+/**
+ * A sentence of the string table (src/i18n/en.ts, with its Spanish draft in
+ * es.ts) named by its key, with the parameters it is filled with. The
+ * sentences of this module live only in the table: the screens show them in
+ * the chosen language through t(), and the errors carry them in English
+ * through translateIn('en', ...), whatever the app's language, because other
+ * modules read an error's message as it is; wc-sent.ts puts the English
+ * sentence in a WalletConnect view, which the inbox keeps.
+ */
+export type Wording = { key: StringId; params?: Params };
 
-/** A regular transaction, listed under Pending on this phone (the usual case). */
-export const BROADCAST_TX_UNKNOWN_SENTENCE =
-  `The network endpoint did not answer within ${WAIT_SECONDS} seconds, so this wallet does not know whether ` +
-  'the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every ' +
-  `${POLL_SECONDS} seconds; do not send it again until that list says what happened.`;
+/** A wording in English, whatever the app's language: an error's message, and the sentence wc-sent.ts shows. */
+function englishOf(wording: Wording): string {
+  return translateIn('en', wording.key, wording.params);
+}
 
-/** A regular transaction whose pending record could not be written. */
-export const BROADCAST_TX_UNKNOWN_UNLISTED_SENTENCE =
-  `The network endpoint did not answer within ${WAIT_SECONDS} seconds, so this wallet does not know whether ` +
-  'the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a ' +
-  'block explorer before sending anything again.';
-
-/** A smart-account operation, listed under Pending on this phone. */
-export const BROADCAST_USEROP_UNKNOWN_SENTENCE =
-  `The bundler did not answer within ${WAIT_SECONDS} seconds, so this wallet does not know whether it ` +
-  'received the operation. It is listed under Pending on this phone in Activity; tap Check status there, and ' +
-  'do not send it again until that list says what happened.';
-
-/** A smart-account operation whose pending record could not be written. */
-export const BROADCAST_USEROP_UNKNOWN_UNLISTED_SENTENCE =
-  `The bundler did not answer within ${WAIT_SECONDS} seconds, so this wallet does not know whether it ` +
-  'received the operation, and it could not add it to Pending on this phone. Look the operation up in an ' +
-  'ERC-4337 explorer before sending anything again.';
-
-/** A broadcast that timed out on a path that keeps no pending record (the engine's bare error). */
-export const BROADCAST_UNKNOWN_SENTENCE =
-  `The network did not answer within ${WAIT_SECONDS} seconds, so this wallet does not know whether it was ` +
-  'sent. Check this account in a block explorer before sending anything again.';
+/** A wording in the app's language at the time of the call. */
+function localizedOf(wording: Wording): string {
+  return t(wording.key, wording.params);
+}
 
 /**
- * The title when the answer arrived broken (an HTTP 5xx, a dropped
- * connection): "in time" would be wrong, the endpoint may have answered at
- * once.
+ * The sentence for an open outcome: the ONE choice, by what was handed over
+ * (`kind`), by whether the pending registry holds it (`recorded`) and by why
+ * the outcome is open (`reason`). broadcastOutcomeSentence gives it in
+ * English, describeBroadcastOutcome in the app's language.
  */
-export const BROADCAST_OUTCOME_OPEN_TITLE = 'No usable answer from the network.';
-
-/** A regular transaction whose answer was a server error or never arrived intact, listed under Pending on this phone. */
-export const BROADCAST_TX_OPEN_SENTENCE =
-  'The network endpoint answered with a server error, or the connection failed before its answer arrived, so ' +
-  'this wallet does not know whether the transaction was sent: the endpoint may have accepted it. It is listed ' +
-  `under Pending on this phone in Activity, which checks it every ${POLL_SECONDS} seconds; do not send it again ` +
-  'until that list says what happened.';
-
-/** The same, when its pending record could not be written. */
-export const BROADCAST_TX_OPEN_UNLISTED_SENTENCE =
-  'The network endpoint answered with a server error, or the connection failed before its answer arrived, so ' +
-  'this wallet does not know whether the transaction was sent: the endpoint may have accepted it, and this wallet ' +
-  'could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything ' +
-  'again.';
-
-/** A smart-account operation whose answer was a server error or never arrived intact, listed under Pending on this phone. */
-export const BROADCAST_USEROP_OPEN_SENTENCE =
-  'The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet ' +
-  'does not know whether it received the operation: it may have accepted it. It is listed under Pending on this ' +
-  'phone in Activity; tap Check status there, and do not send it again until that list says what happened.';
-
-/** The same, when its pending record could not be written. */
-export const BROADCAST_USEROP_OPEN_UNLISTED_SENTENCE =
-  'The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet ' +
-  'does not know whether it received the operation: it may have accepted it, and this wallet could not add it to ' +
-  'Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again.';
-
-/** The engine's bare error (a path that keeps no pending record). */
-export const BROADCAST_OPEN_SENTENCE =
-  'The network answered with a server error, or the connection failed before its answer arrived, so this wallet ' +
-  'does not know whether it was sent: it may have been accepted. Check this account in a block explorer before ' +
-  'sending anything again.';
+export function broadcastOutcomeWording(kind: BroadcastKind, recorded: boolean, reason: BroadcastOutcomeReason): Wording {
+  // 'nonce-used' is raised for regular transactions only (send.ts
+  // broadcastRecorded); an operation given it would take the open sentences.
+  if (reason === 'nonce-used' && kind === 'tx') {
+    return recorded ? { key: 'broadcast.tx.nonceUsed', params: { poll: POLL_SECONDS } } : { key: 'broadcast.tx.nonceUsedUnlisted' };
+  }
+  if (reason !== 'timeout') {
+    if (kind === 'tx') return recorded ? { key: 'broadcast.tx.open', params: { poll: POLL_SECONDS } } : { key: 'broadcast.tx.openUnlisted' };
+    return recorded ? { key: 'broadcast.userop.open' } : { key: 'broadcast.userop.openUnlisted' };
+  }
+  if (kind === 'tx') {
+    return recorded
+      ? { key: 'broadcast.tx.unknown', params: { seconds: WAIT_SECONDS, poll: POLL_SECONDS } }
+      : { key: 'broadcast.tx.unknownUnlisted', params: { seconds: WAIT_SECONDS } };
+  }
+  return recorded
+    ? { key: 'broadcast.userop.unknown', params: { seconds: WAIT_SECONDS } }
+    : { key: 'broadcast.userop.unknownUnlisted', params: { seconds: WAIT_SECONDS } };
+}
 
 /**
- * Slice p31-10: the title when the endpoint answered "nonce too low" and
- * could not then be asked for the transaction by its hash. "No answer" and
- * "No usable answer" would both be wrong: it answered, but the answer does
- * not settle whether this transaction went through.
+ * The refusal of a second attempt: the sentence that points at Pending on
+ * this phone when a list there holds the transaction (`listed`), else the one
+ * that names no list (the EIP-7702 set-code transaction and the guardian
+ * approveWithSig transaction, send.ts broadcastUnlisted).
  */
-export const BROADCAST_OUTCOME_NONCE_USED_TITLE = 'Not known whether the transaction was sent.';
-
-/** The same case, a regular transaction listed under Pending on this phone. */
-export const BROADCAST_TX_NONCE_USED_SENTENCE =
-  'The network endpoint answered that this transaction\'s nonce is already used. That also happens when this very ' +
-  'transaction was included moments ago, and asking the endpoint for the transaction by its hash failed, so this ' +
-  'wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, ' +
-  `which checks it every ${POLL_SECONDS} seconds; do not send it again until that list says what happened.`;
-
-/** The same, when its pending record could not be written. */
-export const BROADCAST_TX_NONCE_USED_UNLISTED_SENTENCE =
-  'The network endpoint answered that this transaction\'s nonce is already used. That also happens when this very ' +
-  'transaction was included moments ago, and asking the endpoint for the transaction by its hash failed, so this ' +
-  'wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look ' +
-  'the transaction up in a block explorer before sending anything again.';
-
-export const BROADCAST_ALREADY_HANDED_OVER_TITLE = 'Already handed to the network once.';
-
-/** The same quote approved again after its broadcast got no answer. */
-export const BROADCAST_ALREADY_HANDED_OVER_SENTENCE =
-  'This transaction was already handed to the network endpoint once and whether it was accepted is still ' +
-  'unknown, so this wallet did not hand it over a second time. Check Pending on this phone in Activity; ' +
-  'review a new send only if that list says it was dropped.';
-
-/**
- * The same refusal for a transaction that no list on this phone holds (slice
- * p33-21a): the EIP-7702 set-code transaction and the guardian approveWithSig
- * transaction (send.ts broadcastUnlisted), which are not listed under Pending
- * on this phone, so the sentence above would point at a list that does not
- * show them.
- */
-export const BROADCAST_ALREADY_HANDED_OVER_UNLISTED_SENTENCE =
-  'This transaction was already handed to the network endpoint once and whether it was accepted is still ' +
-  'unknown, so this wallet did not hand it over a second time. Look the transaction up in a block explorer ' +
-  'before sending anything again.';
+function handedOverWording(listed: boolean): Wording {
+  return { key: listed ? 'broadcast.handedOver' : 'broadcast.handedOverUnlisted' };
+}
 
 /**
  * A broadcast that got no answer in time, after the send path recorded it
@@ -268,7 +214,7 @@ export class BroadcastOutcomeUnknownError extends Error {
     reason?: BroadcastOutcomeReason;
   }) {
     const reason = args.reason ?? 'timeout';
-    super(broadcastOutcomeSentence(args.kind, args.recorded, reason));
+    super(englishOf(broadcastOutcomeWording(args.kind, args.recorded, reason)));
     this.name = 'BroadcastOutcomeUnknownError';
     this.kind = args.kind;
     this.hash = args.hash;
@@ -289,29 +235,20 @@ export class BroadcastAlreadyHandedOverError extends Error {
   readonly listed: boolean;
   constructor(hash: string, options: { listed?: boolean } = {}) {
     const listed = options.listed !== false;
-    super(listed ? BROADCAST_ALREADY_HANDED_OVER_SENTENCE : BROADCAST_ALREADY_HANDED_OVER_UNLISTED_SENTENCE);
+    super(englishOf(handedOverWording(listed)));
     this.name = 'BroadcastAlreadyHandedOverError';
     this.hash = hash;
     this.listed = listed;
   }
 }
 
+/** The sentence for an open outcome in English (broadcastOutcomeWording). */
 export function broadcastOutcomeSentence(
   kind: BroadcastKind,
   recorded: boolean,
   reason: BroadcastOutcomeReason = 'timeout',
 ): string {
-  // 'nonce-used' is raised for regular transactions only (send.ts
-  // broadcastRecorded); an operation given it would take the open sentences.
-  if (reason === 'nonce-used' && kind === 'tx') {
-    return recorded ? BROADCAST_TX_NONCE_USED_SENTENCE : BROADCAST_TX_NONCE_USED_UNLISTED_SENTENCE;
-  }
-  if (reason !== 'timeout') {
-    if (kind === 'tx') return recorded ? BROADCAST_TX_OPEN_SENTENCE : BROADCAST_TX_OPEN_UNLISTED_SENTENCE;
-    return recorded ? BROADCAST_USEROP_OPEN_SENTENCE : BROADCAST_USEROP_OPEN_UNLISTED_SENTENCE;
-  }
-  if (kind === 'tx') return recorded ? BROADCAST_TX_UNKNOWN_SENTENCE : BROADCAST_TX_UNKNOWN_UNLISTED_SENTENCE;
-  return recorded ? BROADCAST_USEROP_UNKNOWN_SENTENCE : BROADCAST_USEROP_UNKNOWN_UNLISTED_SENTENCE;
+  return englishOf(broadcastOutcomeWording(kind, recorded, reason));
 }
 
 function nameOf(error: unknown): string | null {
@@ -353,13 +290,13 @@ export function isBroadcastAlreadyHandedOver(error: unknown): boolean {
  * describeAaError and the recurring-payment and recurring-swap describers.
  */
 export function describeBroadcastOutcome(error: unknown): { title: string; detail: string; technical?: string } | null {
-  // The title and the sentence through the string table (phase 23 item 8):
-  // in English exactly the constants above (scripts/check-i18n.mjs); the
-  // technical line (the hash and the engine's own message) stays as written.
+  // The title and the sentence through the string table, in the app's
+  // language; the technical line (the hash and the engine's own message)
+  // stays as written.
   if (isBroadcastAlreadyHandedOver(error)) {
     // Slice p33-21a: a transaction that no list on this phone holds gets the sentence that does not name one.
-    const unlisted = (error as { listed?: unknown }).listed === false;
-    return { title: t('broadcast.handedOver.title'), detail: unlisted ? t('broadcast.handedOverUnlisted') : t('broadcast.handedOver') };
+    const listed = (error as { listed?: unknown }).listed !== false;
+    return { title: t('broadcast.handedOver.title'), detail: localizedOf(handedOverWording(listed)) };
   }
   if (nameOf(error) === 'BroadcastOutcomeUnknownError') {
     const e = error as BroadcastOutcomeUnknownError;
@@ -368,7 +305,7 @@ export function describeBroadcastOutcome(error: unknown): { title: string; detai
     const technical = `${label}: ${e.hash}. ${e.technical}`;
     return {
       title: outcomeTitle(e.kind, reason),
-      detail: t('broadcast.detail', { sentence: localizedOutcomeSentence(e.kind, e.recorded, reason), technical }),
+      detail: t('broadcast.detail', { sentence: localizedOf(broadcastOutcomeWording(e.kind, e.recorded, reason)), technical }),
       technical,
     };
   }
@@ -395,21 +332,4 @@ export function describeBroadcastOutcome(error: unknown): { title: string; detai
 function outcomeTitle(kind: BroadcastKind, reason: BroadcastOutcomeReason): string {
   if (reason === 'nonce-used' && kind === 'tx') return t('broadcast.nonceUsed.title');
   return reason === 'timeout' ? t('broadcast.unknown.title') : t('broadcast.open.title');
-}
-
-/** broadcastOutcomeSentence in the chosen language (the same English). */
-function localizedOutcomeSentence(kind: BroadcastKind, recorded: boolean, reason: BroadcastOutcomeReason): string {
-  if (reason === 'nonce-used' && kind === 'tx') {
-    return recorded ? t('broadcast.tx.nonceUsed', { poll: POLL_SECONDS }) : t('broadcast.tx.nonceUsedUnlisted');
-  }
-  if (reason !== 'timeout') {
-    if (kind === 'tx') return recorded ? t('broadcast.tx.open', { poll: POLL_SECONDS }) : t('broadcast.tx.openUnlisted');
-    return recorded ? t('broadcast.userop.open') : t('broadcast.userop.openUnlisted');
-  }
-  if (kind === 'tx') {
-    return recorded
-      ? t('broadcast.tx.unknown', { seconds: WAIT_SECONDS, poll: POLL_SECONDS })
-      : t('broadcast.tx.unknownUnlisted', { seconds: WAIT_SECONDS });
-  }
-  return recorded ? t('broadcast.userop.unknown', { seconds: WAIT_SECONDS }) : t('broadcast.userop.unknownUnlisted', { seconds: WAIT_SECONDS });
 }

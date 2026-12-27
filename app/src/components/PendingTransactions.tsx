@@ -33,12 +33,8 @@ import {
   type EvmReplacementQuote,
 } from '../wallet/send';
 import {
-  CANCEL_EXPLAINER,
   PENDING_POLL_MS,
-  PENDING_READ_ONLY_MESSAGE,
-  REPLACEMENT_SPENDING_NOTE,
   SMART_ACCOUNT_NO_REPLACEMENT_SENTENCE,
-  SPEED_UP_EXPLAINER,
   USEROP_RESEND_LINE,
   cancelRiskLine,
   checkUserOperation,
@@ -74,7 +70,6 @@ import {
   type ReplacementAction,
   type ResolvedRecord,
   type UserOpStatus,
-  SOLANA_NO_REPLACEMENT_SENTENCE,
   createSolanaPendingRefresher,
   forgetSolanaTransfer,
   solanaCardTitle,
@@ -85,7 +80,7 @@ import {
   type SolanaTransferStatus,
 } from '../wallet/pending-transactions';
 import { SOLANA_SLOT_CHAIN_ID, solanaClient } from '../wallet/spl-tokens';
-import { localize, t, tx } from '../i18n/index';
+import { t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
 
@@ -454,7 +449,7 @@ export function PendingTransactionsSection({
       )}
       {registry.readOnly && !onlyHash ? (
         <View style={card}>
-          <Text style={[styles.text, { color: theme.warningText }]}><T>{PENDING_READ_ONLY_MESSAGE}</T></Text>
+          <Text style={[styles.text, { color: theme.warningText }]}>{t('pending.unreadable')}</Text>
           <Button
             title="Reset the pending list"
             variant="secondary"
@@ -594,7 +589,7 @@ export function PendingTransactionsSection({
  * with one getSignatureStatuses request; a transfer a block included is
  * removed from the list and shown once more as "Included …". No Speed up or
  * Cancel: Solana has no account nonce to replace a transaction under
- * (SOLANA_NO_REPLACEMENT_SENTENCE). A transfer the endpoint has not known
+ * ('pending.solana.cannotReplace'). A transfer the endpoint has not known
  * for ten minutes reads "most likely dropped" and can be removed from the
  * list; nothing is ever resent from here.
  *
@@ -661,14 +656,14 @@ export function SolanaPendingTransactionsSection({
       )}
       {view.registry.readOnly && !onlySignature ? (
         <View style={card}>
-          <Text style={[styles.text, { color: theme.warningText }]}><T>{PENDING_READ_ONLY_MESSAGE}</T></Text>
+          <Text style={[styles.text, { color: theme.warningText }]}>{t('pending.unreadable')}</Text>
         </View>
       ) : null}
       {shown.map(({ record, status }) => (
         <View key={record.signature} style={card}>
           <Text style={[styles.text, { color: theme.text }]}>{solanaCardTitle(record, view.nowMs)}</Text>
           {solanaShowsNoReplacementSentence(status) ? (
-            <Text style={[styles.muted, { color: theme.textMuted }]}><T>{SOLANA_NO_REPLACEMENT_SENTENCE}</T></Text>
+            <Text style={[styles.muted, { color: theme.textMuted }]}>{t('pending.solana.cannotReplace')}</Text>
           ) : null}
           {status === null ? (
             <Text style={[styles.muted, { color: theme.textMuted }]}><T>Checking with the network endpoint…</T></Text>
@@ -705,6 +700,7 @@ function ReplacementConfirm({
   onBack: () => void;
 }) {
   const theme = useTheme();
+  useI18n();
   const { evmChain } = usePrefs();
   const symbol = evmChain.displaySymbol;
   const s = draft.state;
@@ -730,7 +726,7 @@ function ReplacementConfirm({
   return (
     <View style={styles.confirm}>
       <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>{draft.action === 'speed-up' ? tx('Speed up') : tx('Cancel the transaction')}</Text>
-      <Text style={[styles.muted, { color: theme.textMuted }]}>{cancel ? localize(CANCEL_EXPLAINER) : localize(SPEED_UP_EXPLAINER)}</Text>
+      <Text style={[styles.muted, { color: theme.textMuted }]}>{cancel ? t('pending.replace.cancelExplainer') : t('pending.replace.speedUpExplainer')}</Text>
       <Text style={[styles.text, { color: theme.text }]}>
         {t('pending.replace.replaces', { hash: shortHash(r.replaces), nonce: q.nonce.toString() })}
       </Text>
@@ -757,7 +753,7 @@ function ReplacementConfirm({
           {t('pending.replace.simFailed', { reason: q.simulation.reason })}
         </Text>
       )}
-      <Text style={[styles.muted, { color: theme.textMuted }]}><T>{REPLACEMENT_SPENDING_NOTE}</T></Text>
+      <Text style={[styles.muted, { color: theme.textMuted }]}>{t('pending.replace.spendingNote')}</Text>
       {s.kind === 'sending' ? (
         <ActivityIndicator color={theme.accent} accessibilityLabel={tx('Sending the replacement')} />
       ) : (

@@ -1,0 +1,1090 @@
+{
+ "_source": "Recorded by `node scripts/check-wallet-words.mjs --record` from the code before the moved constants were removed. constants: each moved constant's value (English, as the module exported it) and its key's Spanish with the same parameters; rows: every sentence the moved code renders, with the app's language set to English and to Spanish.",
+ "constants": {
+  "BROADCAST_OUTCOME_UNKNOWN_TITLE": {
+   "key": "broadcast.unknown.title",
+   "params": null,
+   "en": "No answer from the network in time.",
+   "es": "La red no respondió a tiempo."
+  },
+  "BROADCAST_TX_UNKNOWN_SENTENCE": {
+   "key": "broadcast.tx.unknown",
+   "params": {
+    "seconds": 60,
+    "poll": 15
+   },
+   "en": "The network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened.",
+   "es": "El punto de conexión de red no respondió en 60 segundos, así que esta billetera no sabe si la transacción se envió. Aparece en «Pending on this phone», en Actividad, que la comprueba cada 15 segundos; no la vuelvas a enviar hasta que esa lista diga qué pasó."
+  },
+  "BROADCAST_TX_UNKNOWN_UNLISTED_SENTENCE": {
+   "key": "broadcast.tx.unknownUnlisted",
+   "params": {
+    "seconds": 60
+   },
+   "en": "The network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again.",
+   "es": "El punto de conexión de red no respondió en 60 segundos, así que esta billetera no sabe si la transacción se envió, y no pudo añadirla a «Pending on this phone». Busca la transacción en un explorador de bloques antes de volver a enviar nada."
+  },
+  "BROADCAST_USEROP_UNKNOWN_SENTENCE": {
+   "key": "broadcast.userop.unknown",
+   "params": {
+    "seconds": 60
+   },
+   "en": "The bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened.",
+   "es": "El bundler no respondió en 60 segundos, así que esta billetera no sabe si recibió la operación. Aparece en «Pending on this phone», en Actividad; toca allí «Check status» y no la vuelvas a enviar hasta que esa lista diga qué pasó."
+  },
+  "BROADCAST_USEROP_UNKNOWN_UNLISTED_SENTENCE": {
+   "key": "broadcast.userop.unknownUnlisted",
+   "params": {
+    "seconds": 60
+   },
+   "en": "The bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation, and it could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again.",
+   "es": "El bundler no respondió en 60 segundos, así que esta billetera no sabe si recibió la operación, y no pudo añadirla a «Pending on this phone». Busca la operación en un explorador de ERC-4337 antes de volver a enviar nada."
+  },
+  "BROADCAST_UNKNOWN_SENTENCE": {
+   "key": "broadcast.unknown",
+   "params": {
+    "seconds": 60
+   },
+   "en": "The network did not answer within 60 seconds, so this wallet does not know whether it was sent. Check this account in a block explorer before sending anything again.",
+   "es": "La red no respondió en 60 segundos, así que esta billetera no sabe si se envió. Comprueba esta cuenta en un explorador de bloques antes de volver a enviar nada."
+  },
+  "BROADCAST_OUTCOME_OPEN_TITLE": {
+   "key": "broadcast.open.title",
+   "params": null,
+   "en": "No usable answer from the network.",
+   "es": "La red no dio una respuesta utilizable."
+  },
+  "BROADCAST_TX_OPEN_SENTENCE": {
+   "key": "broadcast.tx.open",
+   "params": {
+    "poll": 15
+   },
+   "en": "The network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened.",
+   "es": "El punto de conexión de red respondió con un error del servidor, o la conexión falló antes de que llegara su respuesta, así que esta billetera no sabe si la transacción se envió: puede que el punto de conexión la haya aceptado. Aparece en «Pending on this phone», en Actividad, que la comprueba cada 15 segundos; no la envíes de nuevo hasta que esa lista diga qué ocurrió."
+  },
+  "BROADCAST_TX_OPEN_UNLISTED_SENTENCE": {
+   "key": "broadcast.tx.openUnlisted",
+   "params": null,
+   "en": "The network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it, and this wallet could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again.",
+   "es": "El punto de conexión de red respondió con un error del servidor, o la conexión falló antes de que llegara su respuesta, así que esta billetera no sabe si la transacción se envió: puede que el punto de conexión la haya aceptado, y esta billetera no pudo añadirla a «Pending on this phone». Busca la transacción en un explorador de bloques antes de volver a enviar nada."
+  },
+  "BROADCAST_USEROP_OPEN_SENTENCE": {
+   "key": "broadcast.userop.open",
+   "params": null,
+   "en": "The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened.",
+   "es": "El bundler respondió con un error del servidor, o la conexión falló antes de que llegara su respuesta, así que esta billetera no sabe si recibió la operación: puede que la haya aceptado. Aparece en «Pending on this phone», en Actividad; toca allí «Check status» y no la envíes de nuevo hasta que esa lista diga qué ocurrió."
+  },
+  "BROADCAST_USEROP_OPEN_UNLISTED_SENTENCE": {
+   "key": "broadcast.userop.openUnlisted",
+   "params": null,
+   "en": "The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again.",
+   "es": "El bundler respondió con un error del servidor, o la conexión falló antes de que llegara su respuesta, así que esta billetera no sabe si recibió la operación: puede que la haya aceptado, y esta billetera no pudo añadirla a «Pending on this phone». Busca la operación en un explorador ERC-4337 antes de volver a enviar nada."
+  },
+  "BROADCAST_OPEN_SENTENCE": {
+   "key": "broadcast.open",
+   "params": null,
+   "en": "The network answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it was sent: it may have been accepted. Check this account in a block explorer before sending anything again.",
+   "es": "La red respondió con un error del servidor, o la conexión falló antes de que llegara su respuesta, así que esta billetera no sabe si se envió: puede que se haya aceptado. Revisa esta cuenta en un explorador de bloques antes de volver a enviar nada."
+  },
+  "BROADCAST_OUTCOME_NONCE_USED_TITLE": {
+   "key": "broadcast.nonceUsed.title",
+   "params": null,
+   "en": "Not known whether the transaction was sent.",
+   "es": "No se sabe si la transacción se envió."
+  },
+  "BROADCAST_TX_NONCE_USED_SENTENCE": {
+   "key": "broadcast.tx.nonceUsed",
+   "params": {
+    "poll": 15
+   },
+   "en": "The network endpoint answered that this transaction's nonce is already used. That also happens when this very transaction was included moments ago, and asking the endpoint for the transaction by its hash failed, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened.",
+   "es": "El punto de conexión de red respondió que el nonce de esta transacción ya está usado. Eso también ocurre cuando esta misma transacción se incluyó hace un momento, y preguntar al punto de conexión por la transacción con su hash falló, así que esta billetera no sabe si la transacción se envió. Aparece en Pendiente en este teléfono, en Actividad, que la revisa cada 15 segundos; no la vuelvas a enviar hasta que esa lista diga qué pasó."
+  },
+  "BROADCAST_TX_NONCE_USED_UNLISTED_SENTENCE": {
+   "key": "broadcast.tx.nonceUsedUnlisted",
+   "params": null,
+   "en": "The network endpoint answered that this transaction's nonce is already used. That also happens when this very transaction was included moments ago, and asking the endpoint for the transaction by its hash failed, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again.",
+   "es": "El punto de conexión de red respondió que el nonce de esta transacción ya está usado. Eso también ocurre cuando esta misma transacción se incluyó hace un momento, y preguntar al punto de conexión por la transacción con su hash falló, así que esta billetera no sabe si la transacción se envió, y no pudo añadirla a Pendiente en este teléfono. Busca la transacción en un explorador de bloques antes de volver a enviar nada."
+  },
+  "BROADCAST_ALREADY_HANDED_OVER_TITLE": {
+   "key": "broadcast.handedOver.title",
+   "params": null,
+   "en": "Already handed to the network once.",
+   "es": "Ya se entregó una vez a la red."
+  },
+  "BROADCAST_ALREADY_HANDED_OVER_SENTENCE": {
+   "key": "broadcast.handedOver",
+   "params": null,
+   "en": "This transaction was already handed to the network endpoint once and whether it was accepted is still unknown, so this wallet did not hand it over a second time. Check Pending on this phone in Activity; review a new send only if that list says it was dropped.",
+   "es": "Esta transacción ya se entregó una vez al punto de conexión de red y todavía no se sabe si se aceptó, así que esta billetera no la entregó una segunda vez. Revisa «Pending on this phone», en Actividad; revisa un envío nuevo solo si esa lista dice que se descartó."
+  },
+  "BROADCAST_ALREADY_HANDED_OVER_UNLISTED_SENTENCE": {
+   "key": "broadcast.handedOverUnlisted",
+   "params": null,
+   "en": "This transaction was already handed to the network endpoint once and whether it was accepted is still unknown, so this wallet did not hand it over a second time. Look the transaction up in a block explorer before sending anything again.",
+   "es": "Esta transacción ya se entregó una vez al punto de conexión de red y todavía no se sabe si se aceptó, así que esta billetera no la entregó una segunda vez. Busca la transacción en un explorador de bloques antes de volver a enviar nada."
+  },
+  "PENDING_READ_ONLY_MESSAGE": {
+   "key": "pending.unreadable",
+   "params": null,
+   "en": "The list of pending transactions on this phone could not be read, so it was not changed. Reset the pending list on the Activity screen to start a new one; nothing on the network changes.",
+   "es": "No se pudo leer la lista de transacciones pendientes de este teléfono, así que no se cambió. Restablece la lista de pendientes en la pantalla Actividad para empezar una nueva; no cambia nada en la red."
+  },
+  "SOLANA_NO_REPLACEMENT_SENTENCE": {
+   "key": "pending.solana.cannotReplace",
+   "params": null,
+   "en": "A Solana transaction cannot be sped up or cancelled: Solana has no account nonce to send a replacement under, and once its recent blockhash expires (after 150 slots) it can no longer be included.",
+   "es": "Una transacción de Solana no se puede acelerar ni cancelar: Solana no tiene un nonce de cuenta con el que enviar una sustitución, y en cuanto caduca su blockhash reciente (tras 150 slots) ya no se puede incluir."
+  },
+  "CANCEL_EXPLAINER": {
+   "key": "pending.replace.cancelExplainer",
+   "params": null,
+   "en": "Cancelling sends 0 to your own address with the same nonce and a higher fee. If a block includes the cancellation first, the original transaction can never be included. You pay the network fee of whichever one is included. It can fail: if the original is included first, the cancellation is rejected.",
+   "es": "Cancelar envía 0 a tu propia dirección con el mismo nonce y una comisión más alta. Si un bloque incluye primero la cancelación, la transacción original ya no podrá incluirse nunca. Pagas la comisión de red de la que se incluya. Puede fallar: si la original se incluye primero, la cancelación se rechaza."
+  },
+  "SPEED_UP_EXPLAINER": {
+   "key": "pending.replace.speedUpExplainer",
+   "params": null,
+   "en": "Speeding up signs the same transaction again — same nonce, recipient, amount, data and gas limit — with higher fees. Only one of the two can be included; you pay the network fee of that one.",
+   "es": "Acelerar vuelve a firmar la misma transacción (mismo nonce, destinatario, importe, datos y límite de gas) con comisiones más altas. Solo una de las dos puede incluirse; pagas la comisión de red de esa."
+  },
+  "REPLACEMENT_SPENDING_NOTE": {
+   "key": "pending.replace.spendingNote",
+   "params": null,
+   "en": "Spending limits: the amount is not counted again (it was counted when the original was sent); this replacement's network fee is counted like any send.",
+   "es": "Límites de gasto: el importe no se vuelve a contar (se contó cuando se envió la original); la comisión de red de esta sustitución se cuenta como la de cualquier envío."
+  }
+ },
+ "rows": [
+  {
+   "section": "error",
+   "id": "BroadcastOutcomeUnknownError message: tx, recorded true, reason (not given)",
+   "en": "The network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened.",
+   "es": "The network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in that language: tx, recorded true, reason (not given)",
+   "en": "No answer from the network in time.\nThe network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened.\n\nTechnical detail: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so",
+   "es": "La red no respondió a tiempo.\nEl punto de conexión de red no respondió en 60 segundos, así que esta billetera no sabe si la transacción se envió. Aparece en «Pending on this phone», en Actividad, que la comprueba cada 15 segundos; no la vuelvas a enviar hasta que esa lista diga qué pasó.\n\nDetalle técnico: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so"
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in English: tx, recorded true, reason (not given)",
+   "en": "No answer from the network in time.\nThe network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened.\n\nTechnical detail: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so",
+   "es": "La red no respondió a tiempo.\nEl punto de conexión de red no respondió en 60 segundos, así que esta billetera no sabe si la transacción se envió. Aparece en «Pending on this phone», en Actividad, que la comprueba cada 15 segundos; no la vuelvas a enviar hasta que esa lista diga qué pasó.\n\nDetalle técnico: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so"
+  },
+  {
+   "section": "english",
+   "id": "broadcastOutcomeSentence: tx, recorded true, reason (not given)",
+   "en": "The network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened.",
+   "es": "The network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened."
+  },
+  {
+   "section": "error",
+   "id": "BroadcastOutcomeUnknownError message: tx, recorded true, reason timeout",
+   "en": "The network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened.",
+   "es": "The network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in that language: tx, recorded true, reason timeout",
+   "en": "No answer from the network in time.\nThe network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened.\n\nTechnical detail: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so",
+   "es": "La red no respondió a tiempo.\nEl punto de conexión de red no respondió en 60 segundos, así que esta billetera no sabe si la transacción se envió. Aparece en «Pending on this phone», en Actividad, que la comprueba cada 15 segundos; no la vuelvas a enviar hasta que esa lista diga qué pasó.\n\nDetalle técnico: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so"
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in English: tx, recorded true, reason timeout",
+   "en": "No answer from the network in time.\nThe network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened.\n\nTechnical detail: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so",
+   "es": "La red no respondió a tiempo.\nEl punto de conexión de red no respondió en 60 segundos, así que esta billetera no sabe si la transacción se envió. Aparece en «Pending on this phone», en Actividad, que la comprueba cada 15 segundos; no la vuelvas a enviar hasta que esa lista diga qué pasó.\n\nDetalle técnico: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so"
+  },
+  {
+   "section": "english",
+   "id": "broadcastOutcomeSentence: tx, recorded true, reason timeout",
+   "en": "The network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened.",
+   "es": "The network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened."
+  },
+  {
+   "section": "error",
+   "id": "BroadcastOutcomeUnknownError message: tx, recorded true, reason server-error",
+   "en": "The network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened.",
+   "es": "The network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in that language: tx, recorded true, reason server-error",
+   "en": "No usable answer from the network.\nThe network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened.\n\nTechnical detail: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so",
+   "es": "La red no dio una respuesta utilizable.\nEl punto de conexión de red respondió con un error del servidor, o la conexión falló antes de que llegara su respuesta, así que esta billetera no sabe si la transacción se envió: puede que el punto de conexión la haya aceptado. Aparece en «Pending on this phone», en Actividad, que la comprueba cada 15 segundos; no la envíes de nuevo hasta que esa lista diga qué ocurrió.\n\nDetalle técnico: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so"
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in English: tx, recorded true, reason server-error",
+   "en": "No usable answer from the network.\nThe network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened.\n\nTechnical detail: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so",
+   "es": "La red no dio una respuesta utilizable.\nEl punto de conexión de red respondió con un error del servidor, o la conexión falló antes de que llegara su respuesta, así que esta billetera no sabe si la transacción se envió: puede que el punto de conexión la haya aceptado. Aparece en «Pending on this phone», en Actividad, que la comprueba cada 15 segundos; no la envíes de nuevo hasta que esa lista diga qué ocurrió.\n\nDetalle técnico: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so"
+  },
+  {
+   "section": "english",
+   "id": "broadcastOutcomeSentence: tx, recorded true, reason server-error",
+   "en": "The network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened.",
+   "es": "The network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened."
+  },
+  {
+   "section": "error",
+   "id": "BroadcastOutcomeUnknownError message: tx, recorded true, reason connection",
+   "en": "The network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened.",
+   "es": "The network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in that language: tx, recorded true, reason connection",
+   "en": "No usable answer from the network.\nThe network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened.\n\nTechnical detail: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so",
+   "es": "La red no dio una respuesta utilizable.\nEl punto de conexión de red respondió con un error del servidor, o la conexión falló antes de que llegara su respuesta, así que esta billetera no sabe si la transacción se envió: puede que el punto de conexión la haya aceptado. Aparece en «Pending on this phone», en Actividad, que la comprueba cada 15 segundos; no la envíes de nuevo hasta que esa lista diga qué ocurrió.\n\nDetalle técnico: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so"
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in English: tx, recorded true, reason connection",
+   "en": "No usable answer from the network.\nThe network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened.\n\nTechnical detail: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so",
+   "es": "La red no dio una respuesta utilizable.\nEl punto de conexión de red respondió con un error del servidor, o la conexión falló antes de que llegara su respuesta, así que esta billetera no sabe si la transacción se envió: puede que el punto de conexión la haya aceptado. Aparece en «Pending on this phone», en Actividad, que la comprueba cada 15 segundos; no la envíes de nuevo hasta que esa lista diga qué ocurrió.\n\nDetalle técnico: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so"
+  },
+  {
+   "section": "english",
+   "id": "broadcastOutcomeSentence: tx, recorded true, reason connection",
+   "en": "The network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened.",
+   "es": "The network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened."
+  },
+  {
+   "section": "error",
+   "id": "BroadcastOutcomeUnknownError message: tx, recorded true, reason nonce-used",
+   "en": "The network endpoint answered that this transaction's nonce is already used. That also happens when this very transaction was included moments ago, and asking the endpoint for the transaction by its hash failed, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened.",
+   "es": "The network endpoint answered that this transaction's nonce is already used. That also happens when this very transaction was included moments ago, and asking the endpoint for the transaction by its hash failed, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in that language: tx, recorded true, reason nonce-used",
+   "en": "Not known whether the transaction was sent.\nThe network endpoint answered that this transaction's nonce is already used. That also happens when this very transaction was included moments ago, and asking the endpoint for the transaction by its hash failed, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened.\n\nTechnical detail: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so",
+   "es": "No se sabe si la transacción se envió.\nEl punto de conexión de red respondió que el nonce de esta transacción ya está usado. Eso también ocurre cuando esta misma transacción se incluyó hace un momento, y preguntar al punto de conexión por la transacción con su hash falló, así que esta billetera no sabe si la transacción se envió. Aparece en Pendiente en este teléfono, en Actividad, que la revisa cada 15 segundos; no la vuelvas a enviar hasta que esa lista diga qué pasó.\n\nDetalle técnico: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so"
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in English: tx, recorded true, reason nonce-used",
+   "en": "Not known whether the transaction was sent.\nThe network endpoint answered that this transaction's nonce is already used. That also happens when this very transaction was included moments ago, and asking the endpoint for the transaction by its hash failed, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened.\n\nTechnical detail: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so",
+   "es": "No se sabe si la transacción se envió.\nEl punto de conexión de red respondió que el nonce de esta transacción ya está usado. Eso también ocurre cuando esta misma transacción se incluyó hace un momento, y preguntar al punto de conexión por la transacción con su hash falló, así que esta billetera no sabe si la transacción se envió. Aparece en Pendiente en este teléfono, en Actividad, que la revisa cada 15 segundos; no la vuelvas a enviar hasta que esa lista diga qué pasó.\n\nDetalle técnico: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so"
+  },
+  {
+   "section": "english",
+   "id": "broadcastOutcomeSentence: tx, recorded true, reason nonce-used",
+   "en": "The network endpoint answered that this transaction's nonce is already used. That also happens when this very transaction was included moments ago, and asking the endpoint for the transaction by its hash failed, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened.",
+   "es": "The network endpoint answered that this transaction's nonce is already used. That also happens when this very transaction was included moments ago, and asking the endpoint for the transaction by its hash failed, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened."
+  },
+  {
+   "section": "error",
+   "id": "BroadcastOutcomeUnknownError message: tx, recorded false, reason (not given)",
+   "en": "The network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again.",
+   "es": "The network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in that language: tx, recorded false, reason (not given)",
+   "en": "No answer from the network in time.\nThe network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again.\n\nTechnical detail: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so",
+   "es": "La red no respondió a tiempo.\nEl punto de conexión de red no respondió en 60 segundos, así que esta billetera no sabe si la transacción se envió, y no pudo añadirla a «Pending on this phone». Busca la transacción en un explorador de bloques antes de volver a enviar nada.\n\nDetalle técnico: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so"
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in English: tx, recorded false, reason (not given)",
+   "en": "No answer from the network in time.\nThe network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again.\n\nTechnical detail: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so",
+   "es": "La red no respondió a tiempo.\nEl punto de conexión de red no respondió en 60 segundos, así que esta billetera no sabe si la transacción se envió, y no pudo añadirla a «Pending on this phone». Busca la transacción en un explorador de bloques antes de volver a enviar nada.\n\nDetalle técnico: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so"
+  },
+  {
+   "section": "english",
+   "id": "broadcastOutcomeSentence: tx, recorded false, reason (not given)",
+   "en": "The network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again.",
+   "es": "The network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again."
+  },
+  {
+   "section": "error",
+   "id": "BroadcastOutcomeUnknownError message: tx, recorded false, reason timeout",
+   "en": "The network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again.",
+   "es": "The network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in that language: tx, recorded false, reason timeout",
+   "en": "No answer from the network in time.\nThe network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again.\n\nTechnical detail: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so",
+   "es": "La red no respondió a tiempo.\nEl punto de conexión de red no respondió en 60 segundos, así que esta billetera no sabe si la transacción se envió, y no pudo añadirla a «Pending on this phone». Busca la transacción en un explorador de bloques antes de volver a enviar nada.\n\nDetalle técnico: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so"
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in English: tx, recorded false, reason timeout",
+   "en": "No answer from the network in time.\nThe network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again.\n\nTechnical detail: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so",
+   "es": "La red no respondió a tiempo.\nEl punto de conexión de red no respondió en 60 segundos, así que esta billetera no sabe si la transacción se envió, y no pudo añadirla a «Pending on this phone». Busca la transacción en un explorador de bloques antes de volver a enviar nada.\n\nDetalle técnico: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so"
+  },
+  {
+   "section": "english",
+   "id": "broadcastOutcomeSentence: tx, recorded false, reason timeout",
+   "en": "The network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again.",
+   "es": "The network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again."
+  },
+  {
+   "section": "error",
+   "id": "BroadcastOutcomeUnknownError message: tx, recorded false, reason server-error",
+   "en": "The network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it, and this wallet could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again.",
+   "es": "The network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it, and this wallet could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in that language: tx, recorded false, reason server-error",
+   "en": "No usable answer from the network.\nThe network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it, and this wallet could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again.\n\nTechnical detail: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so",
+   "es": "La red no dio una respuesta utilizable.\nEl punto de conexión de red respondió con un error del servidor, o la conexión falló antes de que llegara su respuesta, así que esta billetera no sabe si la transacción se envió: puede que el punto de conexión la haya aceptado, y esta billetera no pudo añadirla a «Pending on this phone». Busca la transacción en un explorador de bloques antes de volver a enviar nada.\n\nDetalle técnico: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so"
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in English: tx, recorded false, reason server-error",
+   "en": "No usable answer from the network.\nThe network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it, and this wallet could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again.\n\nTechnical detail: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so",
+   "es": "La red no dio una respuesta utilizable.\nEl punto de conexión de red respondió con un error del servidor, o la conexión falló antes de que llegara su respuesta, así que esta billetera no sabe si la transacción se envió: puede que el punto de conexión la haya aceptado, y esta billetera no pudo añadirla a «Pending on this phone». Busca la transacción en un explorador de bloques antes de volver a enviar nada.\n\nDetalle técnico: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so"
+  },
+  {
+   "section": "english",
+   "id": "broadcastOutcomeSentence: tx, recorded false, reason server-error",
+   "en": "The network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it, and this wallet could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again.",
+   "es": "The network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it, and this wallet could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again."
+  },
+  {
+   "section": "error",
+   "id": "BroadcastOutcomeUnknownError message: tx, recorded false, reason connection",
+   "en": "The network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it, and this wallet could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again.",
+   "es": "The network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it, and this wallet could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in that language: tx, recorded false, reason connection",
+   "en": "No usable answer from the network.\nThe network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it, and this wallet could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again.\n\nTechnical detail: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so",
+   "es": "La red no dio una respuesta utilizable.\nEl punto de conexión de red respondió con un error del servidor, o la conexión falló antes de que llegara su respuesta, así que esta billetera no sabe si la transacción se envió: puede que el punto de conexión la haya aceptado, y esta billetera no pudo añadirla a «Pending on this phone». Busca la transacción en un explorador de bloques antes de volver a enviar nada.\n\nDetalle técnico: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so"
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in English: tx, recorded false, reason connection",
+   "en": "No usable answer from the network.\nThe network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it, and this wallet could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again.\n\nTechnical detail: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so",
+   "es": "La red no dio una respuesta utilizable.\nEl punto de conexión de red respondió con un error del servidor, o la conexión falló antes de que llegara su respuesta, así que esta billetera no sabe si la transacción se envió: puede que el punto de conexión la haya aceptado, y esta billetera no pudo añadirla a «Pending on this phone». Busca la transacción en un explorador de bloques antes de volver a enviar nada.\n\nDetalle técnico: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so"
+  },
+  {
+   "section": "english",
+   "id": "broadcastOutcomeSentence: tx, recorded false, reason connection",
+   "en": "The network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it, and this wallet could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again.",
+   "es": "The network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it, and this wallet could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again."
+  },
+  {
+   "section": "error",
+   "id": "BroadcastOutcomeUnknownError message: tx, recorded false, reason nonce-used",
+   "en": "The network endpoint answered that this transaction's nonce is already used. That also happens when this very transaction was included moments ago, and asking the endpoint for the transaction by its hash failed, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again.",
+   "es": "The network endpoint answered that this transaction's nonce is already used. That also happens when this very transaction was included moments ago, and asking the endpoint for the transaction by its hash failed, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in that language: tx, recorded false, reason nonce-used",
+   "en": "Not known whether the transaction was sent.\nThe network endpoint answered that this transaction's nonce is already used. That also happens when this very transaction was included moments ago, and asking the endpoint for the transaction by its hash failed, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again.\n\nTechnical detail: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so",
+   "es": "No se sabe si la transacción se envió.\nEl punto de conexión de red respondió que el nonce de esta transacción ya está usado. Eso también ocurre cuando esta misma transacción se incluyó hace un momento, y preguntar al punto de conexión por la transacción con su hash falló, así que esta billetera no sabe si la transacción se envió, y no pudo añadirla a Pendiente en este teléfono. Busca la transacción en un explorador de bloques antes de volver a enviar nada.\n\nDetalle técnico: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so"
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in English: tx, recorded false, reason nonce-used",
+   "en": "Not known whether the transaction was sent.\nThe network endpoint answered that this transaction's nonce is already used. That also happens when this very transaction was included moments ago, and asking the endpoint for the transaction by its hash failed, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again.\n\nTechnical detail: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so",
+   "es": "No se sabe si la transacción se envió.\nEl punto de conexión de red respondió que el nonce de esta transacción ya está usado. Eso también ocurre cuando esta misma transacción se incluyó hace un momento, y preguntar al punto de conexión por la transacción con su hash falló, así que esta billetera no sabe si la transacción se envió, y no pudo añadirla a Pendiente en este teléfono. Busca la transacción en un explorador de bloques antes de volver a enviar nada.\n\nDetalle técnico: Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so\n[technical] Transaction hash: 0xabababababababababababababababababababababababababababababababab. the engine said so"
+  },
+  {
+   "section": "english",
+   "id": "broadcastOutcomeSentence: tx, recorded false, reason nonce-used",
+   "en": "The network endpoint answered that this transaction's nonce is already used. That also happens when this very transaction was included moments ago, and asking the endpoint for the transaction by its hash failed, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again.",
+   "es": "The network endpoint answered that this transaction's nonce is already used. That also happens when this very transaction was included moments ago, and asking the endpoint for the transaction by its hash failed, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again."
+  },
+  {
+   "section": "error",
+   "id": "BroadcastOutcomeUnknownError message: userop, recorded true, reason (not given)",
+   "en": "The bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened.",
+   "es": "The bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in that language: userop, recorded true, reason (not given)",
+   "en": "No answer from the network in time.\nThe bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened.\n\nTechnical detail: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so",
+   "es": "La red no respondió a tiempo.\nEl bundler no respondió en 60 segundos, así que esta billetera no sabe si recibió la operación. Aparece en «Pending on this phone», en Actividad; toca allí «Check status» y no la vuelvas a enviar hasta que esa lista diga qué pasó.\n\nDetalle técnico: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so"
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in English: userop, recorded true, reason (not given)",
+   "en": "No answer from the network in time.\nThe bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened.\n\nTechnical detail: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so",
+   "es": "La red no respondió a tiempo.\nEl bundler no respondió en 60 segundos, así que esta billetera no sabe si recibió la operación. Aparece en «Pending on this phone», en Actividad; toca allí «Check status» y no la vuelvas a enviar hasta que esa lista diga qué pasó.\n\nDetalle técnico: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so"
+  },
+  {
+   "section": "english",
+   "id": "broadcastOutcomeSentence: userop, recorded true, reason (not given)",
+   "en": "The bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened.",
+   "es": "The bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened."
+  },
+  {
+   "section": "error",
+   "id": "BroadcastOutcomeUnknownError message: userop, recorded true, reason timeout",
+   "en": "The bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened.",
+   "es": "The bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in that language: userop, recorded true, reason timeout",
+   "en": "No answer from the network in time.\nThe bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened.\n\nTechnical detail: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so",
+   "es": "La red no respondió a tiempo.\nEl bundler no respondió en 60 segundos, así que esta billetera no sabe si recibió la operación. Aparece en «Pending on this phone», en Actividad; toca allí «Check status» y no la vuelvas a enviar hasta que esa lista diga qué pasó.\n\nDetalle técnico: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so"
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in English: userop, recorded true, reason timeout",
+   "en": "No answer from the network in time.\nThe bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened.\n\nTechnical detail: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so",
+   "es": "La red no respondió a tiempo.\nEl bundler no respondió en 60 segundos, así que esta billetera no sabe si recibió la operación. Aparece en «Pending on this phone», en Actividad; toca allí «Check status» y no la vuelvas a enviar hasta que esa lista diga qué pasó.\n\nDetalle técnico: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so"
+  },
+  {
+   "section": "english",
+   "id": "broadcastOutcomeSentence: userop, recorded true, reason timeout",
+   "en": "The bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened.",
+   "es": "The bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened."
+  },
+  {
+   "section": "error",
+   "id": "BroadcastOutcomeUnknownError message: userop, recorded true, reason server-error",
+   "en": "The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened.",
+   "es": "The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in that language: userop, recorded true, reason server-error",
+   "en": "No usable answer from the network.\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened.\n\nTechnical detail: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so",
+   "es": "La red no dio una respuesta utilizable.\nEl bundler respondió con un error del servidor, o la conexión falló antes de que llegara su respuesta, así que esta billetera no sabe si recibió la operación: puede que la haya aceptado. Aparece en «Pending on this phone», en Actividad; toca allí «Check status» y no la envíes de nuevo hasta que esa lista diga qué ocurrió.\n\nDetalle técnico: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so"
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in English: userop, recorded true, reason server-error",
+   "en": "No usable answer from the network.\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened.\n\nTechnical detail: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so",
+   "es": "La red no dio una respuesta utilizable.\nEl bundler respondió con un error del servidor, o la conexión falló antes de que llegara su respuesta, así que esta billetera no sabe si recibió la operación: puede que la haya aceptado. Aparece en «Pending on this phone», en Actividad; toca allí «Check status» y no la envíes de nuevo hasta que esa lista diga qué ocurrió.\n\nDetalle técnico: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so"
+  },
+  {
+   "section": "english",
+   "id": "broadcastOutcomeSentence: userop, recorded true, reason server-error",
+   "en": "The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened.",
+   "es": "The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened."
+  },
+  {
+   "section": "error",
+   "id": "BroadcastOutcomeUnknownError message: userop, recorded true, reason connection",
+   "en": "The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened.",
+   "es": "The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in that language: userop, recorded true, reason connection",
+   "en": "No usable answer from the network.\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened.\n\nTechnical detail: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so",
+   "es": "La red no dio una respuesta utilizable.\nEl bundler respondió con un error del servidor, o la conexión falló antes de que llegara su respuesta, así que esta billetera no sabe si recibió la operación: puede que la haya aceptado. Aparece en «Pending on this phone», en Actividad; toca allí «Check status» y no la envíes de nuevo hasta que esa lista diga qué ocurrió.\n\nDetalle técnico: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so"
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in English: userop, recorded true, reason connection",
+   "en": "No usable answer from the network.\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened.\n\nTechnical detail: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so",
+   "es": "La red no dio una respuesta utilizable.\nEl bundler respondió con un error del servidor, o la conexión falló antes de que llegara su respuesta, así que esta billetera no sabe si recibió la operación: puede que la haya aceptado. Aparece en «Pending on this phone», en Actividad; toca allí «Check status» y no la envíes de nuevo hasta que esa lista diga qué ocurrió.\n\nDetalle técnico: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so"
+  },
+  {
+   "section": "english",
+   "id": "broadcastOutcomeSentence: userop, recorded true, reason connection",
+   "en": "The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened.",
+   "es": "The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened."
+  },
+  {
+   "section": "error",
+   "id": "BroadcastOutcomeUnknownError message: userop, recorded true, reason nonce-used",
+   "en": "The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened.",
+   "es": "The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in that language: userop, recorded true, reason nonce-used",
+   "en": "No usable answer from the network.\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened.\n\nTechnical detail: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so",
+   "es": "La red no dio una respuesta utilizable.\nEl bundler respondió con un error del servidor, o la conexión falló antes de que llegara su respuesta, así que esta billetera no sabe si recibió la operación: puede que la haya aceptado. Aparece en «Pending on this phone», en Actividad; toca allí «Check status» y no la envíes de nuevo hasta que esa lista diga qué ocurrió.\n\nDetalle técnico: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so"
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in English: userop, recorded true, reason nonce-used",
+   "en": "No usable answer from the network.\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened.\n\nTechnical detail: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so",
+   "es": "La red no dio una respuesta utilizable.\nEl bundler respondió con un error del servidor, o la conexión falló antes de que llegara su respuesta, así que esta billetera no sabe si recibió la operación: puede que la haya aceptado. Aparece en «Pending on this phone», en Actividad; toca allí «Check status» y no la envíes de nuevo hasta que esa lista diga qué ocurrió.\n\nDetalle técnico: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so"
+  },
+  {
+   "section": "english",
+   "id": "broadcastOutcomeSentence: userop, recorded true, reason nonce-used",
+   "en": "The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened.",
+   "es": "The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened."
+  },
+  {
+   "section": "error",
+   "id": "BroadcastOutcomeUnknownError message: userop, recorded false, reason (not given)",
+   "en": "The bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation, and it could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again.",
+   "es": "The bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation, and it could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in that language: userop, recorded false, reason (not given)",
+   "en": "No answer from the network in time.\nThe bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation, and it could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again.\n\nTechnical detail: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so",
+   "es": "La red no respondió a tiempo.\nEl bundler no respondió en 60 segundos, así que esta billetera no sabe si recibió la operación, y no pudo añadirla a «Pending on this phone». Busca la operación en un explorador de ERC-4337 antes de volver a enviar nada.\n\nDetalle técnico: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so"
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in English: userop, recorded false, reason (not given)",
+   "en": "No answer from the network in time.\nThe bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation, and it could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again.\n\nTechnical detail: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so",
+   "es": "La red no respondió a tiempo.\nEl bundler no respondió en 60 segundos, así que esta billetera no sabe si recibió la operación, y no pudo añadirla a «Pending on this phone». Busca la operación en un explorador de ERC-4337 antes de volver a enviar nada.\n\nDetalle técnico: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so"
+  },
+  {
+   "section": "english",
+   "id": "broadcastOutcomeSentence: userop, recorded false, reason (not given)",
+   "en": "The bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation, and it could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again.",
+   "es": "The bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation, and it could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again."
+  },
+  {
+   "section": "error",
+   "id": "BroadcastOutcomeUnknownError message: userop, recorded false, reason timeout",
+   "en": "The bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation, and it could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again.",
+   "es": "The bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation, and it could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in that language: userop, recorded false, reason timeout",
+   "en": "No answer from the network in time.\nThe bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation, and it could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again.\n\nTechnical detail: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so",
+   "es": "La red no respondió a tiempo.\nEl bundler no respondió en 60 segundos, así que esta billetera no sabe si recibió la operación, y no pudo añadirla a «Pending on this phone». Busca la operación en un explorador de ERC-4337 antes de volver a enviar nada.\n\nDetalle técnico: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so"
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in English: userop, recorded false, reason timeout",
+   "en": "No answer from the network in time.\nThe bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation, and it could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again.\n\nTechnical detail: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so",
+   "es": "La red no respondió a tiempo.\nEl bundler no respondió en 60 segundos, así que esta billetera no sabe si recibió la operación, y no pudo añadirla a «Pending on this phone». Busca la operación en un explorador de ERC-4337 antes de volver a enviar nada.\n\nDetalle técnico: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so"
+  },
+  {
+   "section": "english",
+   "id": "broadcastOutcomeSentence: userop, recorded false, reason timeout",
+   "en": "The bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation, and it could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again.",
+   "es": "The bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation, and it could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again."
+  },
+  {
+   "section": "error",
+   "id": "BroadcastOutcomeUnknownError message: userop, recorded false, reason server-error",
+   "en": "The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again.",
+   "es": "The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in that language: userop, recorded false, reason server-error",
+   "en": "No usable answer from the network.\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again.\n\nTechnical detail: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so",
+   "es": "La red no dio una respuesta utilizable.\nEl bundler respondió con un error del servidor, o la conexión falló antes de que llegara su respuesta, así que esta billetera no sabe si recibió la operación: puede que la haya aceptado, y esta billetera no pudo añadirla a «Pending on this phone». Busca la operación en un explorador ERC-4337 antes de volver a enviar nada.\n\nDetalle técnico: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so"
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in English: userop, recorded false, reason server-error",
+   "en": "No usable answer from the network.\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again.\n\nTechnical detail: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so",
+   "es": "La red no dio una respuesta utilizable.\nEl bundler respondió con un error del servidor, o la conexión falló antes de que llegara su respuesta, así que esta billetera no sabe si recibió la operación: puede que la haya aceptado, y esta billetera no pudo añadirla a «Pending on this phone». Busca la operación en un explorador ERC-4337 antes de volver a enviar nada.\n\nDetalle técnico: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so"
+  },
+  {
+   "section": "english",
+   "id": "broadcastOutcomeSentence: userop, recorded false, reason server-error",
+   "en": "The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again.",
+   "es": "The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again."
+  },
+  {
+   "section": "error",
+   "id": "BroadcastOutcomeUnknownError message: userop, recorded false, reason connection",
+   "en": "The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again.",
+   "es": "The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in that language: userop, recorded false, reason connection",
+   "en": "No usable answer from the network.\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again.\n\nTechnical detail: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so",
+   "es": "La red no dio una respuesta utilizable.\nEl bundler respondió con un error del servidor, o la conexión falló antes de que llegara su respuesta, así que esta billetera no sabe si recibió la operación: puede que la haya aceptado, y esta billetera no pudo añadirla a «Pending on this phone». Busca la operación en un explorador ERC-4337 antes de volver a enviar nada.\n\nDetalle técnico: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so"
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in English: userop, recorded false, reason connection",
+   "en": "No usable answer from the network.\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again.\n\nTechnical detail: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so",
+   "es": "La red no dio una respuesta utilizable.\nEl bundler respondió con un error del servidor, o la conexión falló antes de que llegara su respuesta, así que esta billetera no sabe si recibió la operación: puede que la haya aceptado, y esta billetera no pudo añadirla a «Pending on this phone». Busca la operación en un explorador ERC-4337 antes de volver a enviar nada.\n\nDetalle técnico: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so"
+  },
+  {
+   "section": "english",
+   "id": "broadcastOutcomeSentence: userop, recorded false, reason connection",
+   "en": "The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again.",
+   "es": "The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again."
+  },
+  {
+   "section": "error",
+   "id": "BroadcastOutcomeUnknownError message: userop, recorded false, reason nonce-used",
+   "en": "The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again.",
+   "es": "The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in that language: userop, recorded false, reason nonce-used",
+   "en": "No usable answer from the network.\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again.\n\nTechnical detail: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so",
+   "es": "La red no dio una respuesta utilizable.\nEl bundler respondió con un error del servidor, o la conexión falló antes de que llegara su respuesta, así que esta billetera no sabe si recibió la operación: puede que la haya aceptado, y esta billetera no pudo añadirla a «Pending on this phone». Busca la operación en un explorador ERC-4337 antes de volver a enviar nada.\n\nDetalle técnico: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so"
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome, the error made in English: userop, recorded false, reason nonce-used",
+   "en": "No usable answer from the network.\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again.\n\nTechnical detail: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so",
+   "es": "La red no dio una respuesta utilizable.\nEl bundler respondió con un error del servidor, o la conexión falló antes de que llegara su respuesta, así que esta billetera no sabe si recibió la operación: puede que la haya aceptado, y esta billetera no pudo añadirla a «Pending on this phone». Busca la operación en un explorador ERC-4337 antes de volver a enviar nada.\n\nDetalle técnico: UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so\n[technical] UserOperation hash: 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. the engine said so"
+  },
+  {
+   "section": "english",
+   "id": "broadcastOutcomeSentence: userop, recorded false, reason nonce-used",
+   "en": "The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again.",
+   "es": "The bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again."
+  },
+  {
+   "section": "error",
+   "id": "BroadcastAlreadyHandedOverError message: no options",
+   "en": "This transaction was already handed to the network endpoint once and whether it was accepted is still unknown, so this wallet did not hand it over a second time. Check Pending on this phone in Activity; review a new send only if that list says it was dropped.",
+   "es": "This transaction was already handed to the network endpoint once and whether it was accepted is still unknown, so this wallet did not hand it over a second time. Check Pending on this phone in Activity; review a new send only if that list says it was dropped."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome of BroadcastAlreadyHandedOverError: no options",
+   "en": "Already handed to the network once.\nThis transaction was already handed to the network endpoint once and whether it was accepted is still unknown, so this wallet did not hand it over a second time. Check Pending on this phone in Activity; review a new send only if that list says it was dropped.",
+   "es": "Ya se entregó una vez a la red.\nEsta transacción ya se entregó una vez al punto de conexión de red y todavía no se sabe si se aceptó, así que esta billetera no la entregó una segunda vez. Revisa «Pending on this phone», en Actividad; revisa un envío nuevo solo si esa lista dice que se descartó."
+  },
+  {
+   "section": "error",
+   "id": "BroadcastAlreadyHandedOverError message: {}",
+   "en": "This transaction was already handed to the network endpoint once and whether it was accepted is still unknown, so this wallet did not hand it over a second time. Check Pending on this phone in Activity; review a new send only if that list says it was dropped.",
+   "es": "This transaction was already handed to the network endpoint once and whether it was accepted is still unknown, so this wallet did not hand it over a second time. Check Pending on this phone in Activity; review a new send only if that list says it was dropped."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome of BroadcastAlreadyHandedOverError: {}",
+   "en": "Already handed to the network once.\nThis transaction was already handed to the network endpoint once and whether it was accepted is still unknown, so this wallet did not hand it over a second time. Check Pending on this phone in Activity; review a new send only if that list says it was dropped.",
+   "es": "Ya se entregó una vez a la red.\nEsta transacción ya se entregó una vez al punto de conexión de red y todavía no se sabe si se aceptó, así que esta billetera no la entregó una segunda vez. Revisa «Pending on this phone», en Actividad; revisa un envío nuevo solo si esa lista dice que se descartó."
+  },
+  {
+   "section": "error",
+   "id": "BroadcastAlreadyHandedOverError message: listed true",
+   "en": "This transaction was already handed to the network endpoint once and whether it was accepted is still unknown, so this wallet did not hand it over a second time. Check Pending on this phone in Activity; review a new send only if that list says it was dropped.",
+   "es": "This transaction was already handed to the network endpoint once and whether it was accepted is still unknown, so this wallet did not hand it over a second time. Check Pending on this phone in Activity; review a new send only if that list says it was dropped."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome of BroadcastAlreadyHandedOverError: listed true",
+   "en": "Already handed to the network once.\nThis transaction was already handed to the network endpoint once and whether it was accepted is still unknown, so this wallet did not hand it over a second time. Check Pending on this phone in Activity; review a new send only if that list says it was dropped.",
+   "es": "Ya se entregó una vez a la red.\nEsta transacción ya se entregó una vez al punto de conexión de red y todavía no se sabe si se aceptó, así que esta billetera no la entregó una segunda vez. Revisa «Pending on this phone», en Actividad; revisa un envío nuevo solo si esa lista dice que se descartó."
+  },
+  {
+   "section": "error",
+   "id": "BroadcastAlreadyHandedOverError message: listed false",
+   "en": "This transaction was already handed to the network endpoint once and whether it was accepted is still unknown, so this wallet did not hand it over a second time. Look the transaction up in a block explorer before sending anything again.",
+   "es": "This transaction was already handed to the network endpoint once and whether it was accepted is still unknown, so this wallet did not hand it over a second time. Look the transaction up in a block explorer before sending anything again."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome of BroadcastAlreadyHandedOverError: listed false",
+   "en": "Already handed to the network once.\nThis transaction was already handed to the network endpoint once and whether it was accepted is still unknown, so this wallet did not hand it over a second time. Look the transaction up in a block explorer before sending anything again.",
+   "es": "Ya se entregó una vez a la red.\nEsta transacción ya se entregó una vez al punto de conexión de red y todavía no se sabe si se aceptó, así que esta billetera no la entregó una segunda vez. Busca la transacción en un explorador de bloques antes de volver a enviar nada."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome of a plain object without listed",
+   "en": "Already handed to the network once.\nThis transaction was already handed to the network endpoint once and whether it was accepted is still unknown, so this wallet did not hand it over a second time. Check Pending on this phone in Activity; review a new send only if that list says it was dropped.",
+   "es": "Ya se entregó una vez a la red.\nEsta transacción ya se entregó una vez al punto de conexión de red y todavía no se sabe si se aceptó, así que esta billetera no la entregó una segunda vez. Revisa «Pending on this phone», en Actividad; revisa un envío nuevo solo si esa lista dice que se descartó."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome of a plain object, listed false",
+   "en": "Already handed to the network once.\nThis transaction was already handed to the network endpoint once and whether it was accepted is still unknown, so this wallet did not hand it over a second time. Look the transaction up in a block explorer before sending anything again.",
+   "es": "Ya se entregó una vez a la red.\nEsta transacción ya se entregó una vez al punto de conexión de red y todavía no se sabe si se aceptó, así que esta billetera no la entregó una segunda vez. Busca la transacción en un explorador de bloques antes de volver a enviar nada."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome of a plain object, listed \"no\"",
+   "en": "Already handed to the network once.\nThis transaction was already handed to the network endpoint once and whether it was accepted is still unknown, so this wallet did not hand it over a second time. Check Pending on this phone in Activity; review a new send only if that list says it was dropped.",
+   "es": "Ya se entregó una vez a la red.\nEsta transacción ya se entregó una vez al punto de conexión de red y todavía no se sabe si se aceptó, así que esta billetera no la entregó una segunda vez. Revisa «Pending on this phone», en Actividad; revisa un envío nuevo solo si esa lista dice que se descartó."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome of the engine's bare timeout",
+   "en": "No answer from the network in time.\nThe network did not answer within 60 seconds, so this wallet does not know whether it was sent. Check this account in a block explorer before sending anything again.\n\nTechnical detail: No answer to eth_sendRawTransaction within 60 seconds, so whether it was accepted is unknown.\n[technical] No answer to eth_sendRawTransaction within 60 seconds, so whether it was accepted is unknown.",
+   "es": "La red no respondió a tiempo.\nLa red no respondió en 60 segundos, así que esta billetera no sabe si se envió. Comprueba esta cuenta en un explorador de bloques antes de volver a enviar nada.\n\nDetalle técnico: No answer to eth_sendRawTransaction within 60 seconds, so whether it was accepted is unknown.\n[technical] No answer to eth_sendRawTransaction within 60 seconds, so whether it was accepted is unknown."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome of the engine's server error",
+   "en": "No usable answer from the network.\nThe network answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it was sent: it may have been accepted. Check this account in a block explorer before sending anything again.\n\nTechnical detail: No usable answer to eth_sendRawTransaction (the endpoint answered with a server error; cause: HTTP 502), so whether it was accepted is unknown.\n[technical] No usable answer to eth_sendRawTransaction (the endpoint answered with a server error; cause: HTTP 502), so whether it was accepted is unknown.",
+   "es": "La red no dio una respuesta utilizable.\nLa red respondió con un error del servidor, o la conexión falló antes de que llegara su respuesta, así que esta billetera no sabe si se envió: puede que se haya aceptado. Revisa esta cuenta en un explorador de bloques antes de volver a enviar nada.\n\nDetalle técnico: No usable answer to eth_sendRawTransaction (the endpoint answered with a server error; cause: HTTP 502), so whether it was accepted is unknown.\n[technical] No usable answer to eth_sendRawTransaction (the endpoint answered with a server error; cause: HTTP 502), so whether it was accepted is unknown."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome of the engine's failed connection",
+   "en": "No usable answer from the network.\nThe network answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it was sent: it may have been accepted. Check this account in a block explorer before sending anything again.\n\nTechnical detail: No usable answer to eth_sendUserOperation (the connection failed; cause: fetch failed), so whether it was accepted is unknown.\n[technical] No usable answer to eth_sendUserOperation (the connection failed; cause: fetch failed), so whether it was accepted is unknown.",
+   "es": "La red no dio una respuesta utilizable.\nLa red respondió con un error del servidor, o la conexión falló antes de que llegara su respuesta, así que esta billetera no sabe si se envió: puede que se haya aceptado. Revisa esta cuenta en un explorador de bloques antes de volver a enviar nada.\n\nDetalle técnico: No usable answer to eth_sendUserOperation (the connection failed; cause: fetch failed), so whether it was accepted is unknown.\n[technical] No usable answer to eth_sendUserOperation (the connection failed; cause: fetch failed), so whether it was accepted is unknown."
+  },
+  {
+   "section": "describe",
+   "id": "describeBroadcastOutcome of any other error",
+   "en": "null",
+   "es": "null"
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult eoa-transaction, open tx recorded true reason timeout, dApp notified true",
+   "en": "Submitted, outcome unknown\nThe network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice.",
+   "es": "Submitted, outcome unknown\nThe network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult eoa-transaction, open tx recorded true reason timeout, dApp notified false",
+   "en": "Submitted, outcome unknown, dApp not notified\nThe network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything.",
+   "es": "Submitted, outcome unknown, dApp not notified\nThe network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult eoa-transaction, open tx recorded true reason server-error, dApp notified true",
+   "en": "Submitted, outcome unknown\nThe network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice.",
+   "es": "Submitted, outcome unknown\nThe network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult eoa-transaction, open tx recorded true reason server-error, dApp notified false",
+   "en": "Submitted, outcome unknown, dApp not notified\nThe network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything.",
+   "es": "Submitted, outcome unknown, dApp not notified\nThe network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult eoa-transaction, open tx recorded true reason connection, dApp notified true",
+   "en": "Submitted, outcome unknown\nThe network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice.",
+   "es": "Submitted, outcome unknown\nThe network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult eoa-transaction, open tx recorded true reason connection, dApp notified false",
+   "en": "Submitted, outcome unknown, dApp not notified\nThe network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything.",
+   "es": "Submitted, outcome unknown, dApp not notified\nThe network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult eoa-transaction, open tx recorded true reason nonce-used, dApp notified true",
+   "en": "Submitted, outcome unknown\nThe network endpoint answered that this transaction's nonce is already used. That also happens when this very transaction was included moments ago, and asking the endpoint for the transaction by its hash failed, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice.",
+   "es": "Submitted, outcome unknown\nThe network endpoint answered that this transaction's nonce is already used. That also happens when this very transaction was included moments ago, and asking the endpoint for the transaction by its hash failed, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult eoa-transaction, open tx recorded true reason nonce-used, dApp notified false",
+   "en": "Submitted, outcome unknown, dApp not notified\nThe network endpoint answered that this transaction's nonce is already used. That also happens when this very transaction was included moments ago, and asking the endpoint for the transaction by its hash failed, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything.",
+   "es": "Submitted, outcome unknown, dApp not notified\nThe network endpoint answered that this transaction's nonce is already used. That also happens when this very transaction was included moments ago, and asking the endpoint for the transaction by its hash failed, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone in Activity, which checks it every 15 seconds; do not send it again until that list says what happened. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult eoa-transaction, open tx recorded false reason timeout, dApp notified true",
+   "en": "Submitted, outcome unknown\nThe network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice.",
+   "es": "Submitted, outcome unknown\nThe network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult eoa-transaction, open tx recorded false reason timeout, dApp notified false",
+   "en": "Submitted, outcome unknown, dApp not notified\nThe network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything.",
+   "es": "Submitted, outcome unknown, dApp not notified\nThe network endpoint did not answer within 60 seconds, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult eoa-transaction, open tx recorded false reason server-error, dApp notified true",
+   "en": "Submitted, outcome unknown\nThe network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it, and this wallet could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice.",
+   "es": "Submitted, outcome unknown\nThe network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it, and this wallet could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult eoa-transaction, open tx recorded false reason server-error, dApp notified false",
+   "en": "Submitted, outcome unknown, dApp not notified\nThe network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it, and this wallet could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything.",
+   "es": "Submitted, outcome unknown, dApp not notified\nThe network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it, and this wallet could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult eoa-transaction, open tx recorded false reason connection, dApp notified true",
+   "en": "Submitted, outcome unknown\nThe network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it, and this wallet could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice.",
+   "es": "Submitted, outcome unknown\nThe network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it, and this wallet could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult eoa-transaction, open tx recorded false reason connection, dApp notified false",
+   "en": "Submitted, outcome unknown, dApp not notified\nThe network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it, and this wallet could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything.",
+   "es": "Submitted, outcome unknown, dApp not notified\nThe network endpoint answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether the transaction was sent: the endpoint may have accepted it, and this wallet could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult eoa-transaction, open tx recorded false reason nonce-used, dApp notified true",
+   "en": "Submitted, outcome unknown\nThe network endpoint answered that this transaction's nonce is already used. That also happens when this very transaction was included moments ago, and asking the endpoint for the transaction by its hash failed, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice.",
+   "es": "Submitted, outcome unknown\nThe network endpoint answered that this transaction's nonce is already used. That also happens when this very transaction was included moments ago, and asking the endpoint for the transaction by its hash failed, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult eoa-transaction, open tx recorded false reason nonce-used, dApp notified false",
+   "en": "Submitted, outcome unknown, dApp not notified\nThe network endpoint answered that this transaction's nonce is already used. That also happens when this very transaction was included moments ago, and asking the endpoint for the transaction by its hash failed, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything.",
+   "es": "Submitted, outcome unknown, dApp not notified\nThe network endpoint answered that this transaction's nonce is already used. That also happens when this very transaction was included moments ago, and asking the endpoint for the transaction by its hash failed, so this wallet does not know whether the transaction was sent, and it could not add it to Pending on this phone. Look the transaction up in a block explorer before sending anything again. The dApp was given this transaction's hash, computed on this phone before it was handed over, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult batch, open userop recorded true reason timeout, dApp notified true",
+   "en": "Submitted, outcome unknown\nThe bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice.",
+   "es": "Submitted, outcome unknown\nThe bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult batch, open userop recorded true reason timeout, dApp notified false",
+   "en": "Submitted, outcome unknown, dApp not notified\nThe bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything.",
+   "es": "Submitted, outcome unknown, dApp not notified\nThe bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult not-included, open userop recorded true reason timeout, dApp notified true",
+   "en": "Submitted, outcome unknown\nThe bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice.",
+   "es": "Submitted, outcome unknown\nThe bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult not-included, open userop recorded true reason timeout, dApp notified false",
+   "en": "Submitted, outcome unknown, dApp not notified\nThe bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything.",
+   "es": "Submitted, outcome unknown, dApp not notified\nThe bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult batch, open userop recorded true reason server-error, dApp notified true",
+   "en": "Submitted, outcome unknown\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice.",
+   "es": "Submitted, outcome unknown\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult batch, open userop recorded true reason server-error, dApp notified false",
+   "en": "Submitted, outcome unknown, dApp not notified\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything.",
+   "es": "Submitted, outcome unknown, dApp not notified\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult not-included, open userop recorded true reason server-error, dApp notified true",
+   "en": "Submitted, outcome unknown\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice.",
+   "es": "Submitted, outcome unknown\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult not-included, open userop recorded true reason server-error, dApp notified false",
+   "en": "Submitted, outcome unknown, dApp not notified\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything.",
+   "es": "Submitted, outcome unknown, dApp not notified\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult batch, open userop recorded true reason connection, dApp notified true",
+   "en": "Submitted, outcome unknown\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice.",
+   "es": "Submitted, outcome unknown\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult batch, open userop recorded true reason connection, dApp notified false",
+   "en": "Submitted, outcome unknown, dApp not notified\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything.",
+   "es": "Submitted, outcome unknown, dApp not notified\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult not-included, open userop recorded true reason connection, dApp notified true",
+   "en": "Submitted, outcome unknown\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice.",
+   "es": "Submitted, outcome unknown\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult not-included, open userop recorded true reason connection, dApp notified false",
+   "en": "Submitted, outcome unknown, dApp not notified\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything.",
+   "es": "Submitted, outcome unknown, dApp not notified\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult batch, open userop recorded true reason nonce-used, dApp notified true",
+   "en": "Submitted, outcome unknown\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice.",
+   "es": "Submitted, outcome unknown\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult batch, open userop recorded true reason nonce-used, dApp notified false",
+   "en": "Submitted, outcome unknown, dApp not notified\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything.",
+   "es": "Submitted, outcome unknown, dApp not notified\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult not-included, open userop recorded true reason nonce-used, dApp notified true",
+   "en": "Submitted, outcome unknown\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice.",
+   "es": "Submitted, outcome unknown\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult not-included, open userop recorded true reason nonce-used, dApp notified false",
+   "en": "Submitted, outcome unknown, dApp not notified\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything.",
+   "es": "Submitted, outcome unknown, dApp not notified\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it. It is listed under Pending on this phone in Activity; tap Check status there, and do not send it again until that list says what happened. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult batch, open userop recorded false reason timeout, dApp notified true",
+   "en": "Submitted, outcome unknown\nThe bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation, and it could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice.",
+   "es": "Submitted, outcome unknown\nThe bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation, and it could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult batch, open userop recorded false reason timeout, dApp notified false",
+   "en": "Submitted, outcome unknown, dApp not notified\nThe bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation, and it could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything.",
+   "es": "Submitted, outcome unknown, dApp not notified\nThe bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation, and it could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult not-included, open userop recorded false reason timeout, dApp notified true",
+   "en": "Submitted, outcome unknown\nThe bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation, and it could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice.",
+   "es": "Submitted, outcome unknown\nThe bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation, and it could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult not-included, open userop recorded false reason timeout, dApp notified false",
+   "en": "Submitted, outcome unknown, dApp not notified\nThe bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation, and it could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything.",
+   "es": "Submitted, outcome unknown, dApp not notified\nThe bundler did not answer within 60 seconds, so this wallet does not know whether it received the operation, and it could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult batch, open userop recorded false reason server-error, dApp notified true",
+   "en": "Submitted, outcome unknown\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice.",
+   "es": "Submitted, outcome unknown\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult batch, open userop recorded false reason server-error, dApp notified false",
+   "en": "Submitted, outcome unknown, dApp not notified\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything.",
+   "es": "Submitted, outcome unknown, dApp not notified\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult not-included, open userop recorded false reason server-error, dApp notified true",
+   "en": "Submitted, outcome unknown\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice.",
+   "es": "Submitted, outcome unknown\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult not-included, open userop recorded false reason server-error, dApp notified false",
+   "en": "Submitted, outcome unknown, dApp not notified\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything.",
+   "es": "Submitted, outcome unknown, dApp not notified\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult batch, open userop recorded false reason connection, dApp notified true",
+   "en": "Submitted, outcome unknown\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice.",
+   "es": "Submitted, outcome unknown\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult batch, open userop recorded false reason connection, dApp notified false",
+   "en": "Submitted, outcome unknown, dApp not notified\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything.",
+   "es": "Submitted, outcome unknown, dApp not notified\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult not-included, open userop recorded false reason connection, dApp notified true",
+   "en": "Submitted, outcome unknown\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice.",
+   "es": "Submitted, outcome unknown\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult not-included, open userop recorded false reason connection, dApp notified false",
+   "en": "Submitted, outcome unknown, dApp not notified\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything.",
+   "es": "Submitted, outcome unknown, dApp not notified\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult batch, open userop recorded false reason nonce-used, dApp notified true",
+   "en": "Submitted, outcome unknown\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice.",
+   "es": "Submitted, outcome unknown\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult batch, open userop recorded false reason nonce-used, dApp notified false",
+   "en": "Submitted, outcome unknown, dApp not notified\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything.",
+   "es": "Submitted, outcome unknown, dApp not notified\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. The dApp was given the batch id for this operation, as for an accepted batch, so the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult not-included, open userop recorded false reason nonce-used, dApp notified true",
+   "en": "Submitted, outcome unknown\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice.",
+   "es": "Submitted, outcome unknown\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice."
+  },
+  {
+   "section": "wc-sent",
+   "id": "wcSentResult not-included, open userop recorded false reason nonce-used, dApp notified false",
+   "en": "Submitted, outcome unknown, dApp not notified\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything.",
+   "es": "Submitted, outcome unknown, dApp not notified\nThe bundler answered with a server error, or the connection failed before its answer arrived, so this wallet does not know whether it received the operation: it may have accepted it, and this wallet could not add it to Pending on this phone. Look the operation up in an ERC-4337 explorer before sending anything again. No receipt arrived within two minutes, so the dApp was told no transaction hash is available yet, and the request is not offered again: approving it a second time could send it twice. The reply to the dApp failed as well; check the hash below in a block explorer before retrying anything."
+  },
+  {
+   "section": "pending",
+   "id": "a write to a damaged pending list: the refusal's message",
+   "en": "The list of pending transactions on this phone could not be read, so it was not changed. Reset the pending list on the Activity screen to start a new one; nothing on the network changes.",
+   "es": "The list of pending transactions on this phone could not be read, so it was not changed. Reset the pending list on the Activity screen to start a new one; nothing on the network changes."
+  },
+  {
+   "section": "pending",
+   "id": "forgetPendingRecordsOfSender on a damaged pending list: the outcome",
+   "en": "{\"state\":\"read-only\",\"message\":\"The list of pending transactions on this phone could not be read, so it was not changed. Reset the pending list on the Activity screen to start a new one; nothing on the network changes.\"}",
+   "es": "{\"state\":\"read-only\",\"message\":\"The list of pending transactions on this phone could not be read, so it was not changed. Reset the pending list on the Activity screen to start a new one; nothing on the network changes.\"}"
+  },
+  {
+   "section": "pending",
+   "id": "removalPendingFailure of the read-only outcome (the notice after a removal)",
+   "en": "Pending list not updated\nThe account was removed, but its entries in the list of pending transactions on this phone could not be forgotten, so the risk overview may still list them. The list of pending transactions on this phone could not be read, so it was not changed. Reset the pending list on the Activity screen to start a new one; nothing on the network changes.",
+   "es": "Lista de pendientes sin actualizar\nLa cuenta se quitó, pero sus entradas en la lista de transacciones pendientes de este teléfono no se pudieron olvidar, así que el resumen de riesgos aún puede mostrarlas. The list of pending transactions on this phone could not be read, so it was not changed. Reset the pending list on the Activity screen to start a new one; nothing on the network changes."
+  },
+  {
+   "section": "pending",
+   "id": "removalPendingFailure of an outcome made in English (the notice after a removal)",
+   "en": "Pending list not updated\nThe account was removed, but its entries in the list of pending transactions on this phone could not be forgotten, so the risk overview may still list them. The list of pending transactions on this phone could not be read, so it was not changed. Reset the pending list on the Activity screen to start a new one; nothing on the network changes.",
+   "es": "Lista de pendientes sin actualizar\nLa cuenta se quitó, pero sus entradas en la lista de transacciones pendientes de este teléfono no se pudieron olvidar, así que el resumen de riesgos aún puede mostrarlas. The list of pending transactions on this phone could not be read, so it was not changed. Reset the pending list on the Activity screen to start a new one; nothing on the network changes."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/PendingTransactions.tsx › PendingTransactionsSection › when registry.readOnly && !onlyHash › pending.unreadable #1",
+   "en": "The list of pending transactions on this phone could not be read, so it was not changed. Reset the pending list on the Activity screen to start a new one; nothing on the network changes.",
+   "es": "No se pudo leer la lista de transacciones pendientes de este teléfono, así que no se cambió. Restablece la lista de pendientes en la pantalla Actividad para empezar una nueva; no cambia nada en la red."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/PendingTransactions.tsx › SolanaPendingTransactionsSection › when view.registry.readOnly && !onlySignature › pending.unreadable #1",
+   "en": "The list of pending transactions on this phone could not be read, so it was not changed. Reset the pending list on the Activity screen to start a new one; nothing on the network changes.",
+   "es": "No se pudo leer la lista de transacciones pendientes de este teléfono, así que no se cambió. Restablece la lista de pendientes en la pantalla Actividad para empezar una nueva; no cambia nada en la red."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/PendingTransactions.tsx › SolanaPendingTransactionsSection › when solanaShowsNoReplacementSentence(status) › pending.solana.cannotReplace #1",
+   "en": "A Solana transaction cannot be sped up or cancelled: Solana has no account nonce to send a replacement under, and once its recent blockhash expires (after 150 slots) it can no longer be included.",
+   "es": "Una transacción de Solana no se puede acelerar ni cancelar: Solana no tiene un nonce de cuenta con el que enviar una sustitución, y en cuanto caduca su blockhash reciente (tras 150 slots) ya no se puede incluir."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/PendingTransactions.tsx › ReplacementConfirm › when cancel › pending.replace.cancelExplainer #1",
+   "en": "Cancelling sends 0 to your own address with the same nonce and a higher fee. If a block includes the cancellation first, the original transaction can never be included. You pay the network fee of whichever one is included. It can fail: if the original is included first, the cancellation is rejected.",
+   "es": "Cancelar envía 0 a tu propia dirección con el mismo nonce y una comisión más alta. Si un bloque incluye primero la cancelación, la transacción original ya no podrá incluirse nunca. Pagas la comisión de red de la que se incluya. Puede fallar: si la original se incluye primero, la cancelación se rechaza."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/PendingTransactions.tsx › ReplacementConfirm › when not cancel › pending.replace.speedUpExplainer #1",
+   "en": "Speeding up signs the same transaction again — same nonce, recipient, amount, data and gas limit — with higher fees. Only one of the two can be included; you pay the network fee of that one.",
+   "es": "Acelerar vuelve a firmar la misma transacción (mismo nonce, destinatario, importe, datos y límite de gas) con comisiones más altas. Solo una de las dos puede incluirse; pagas la comisión de red de esa."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/PendingTransactions.tsx › ReplacementConfirm › pending.replace.spendingNote #1",
+   "en": "Spending limits: the amount is not counted again (it was counted when the original was sent); this replacement's network fee is counted like any send.",
+   "es": "Límites de gasto: el importe no se vuelve a contar (se contó cuando se envió la original); la comisión de red de esta sustitución se cuenta como la de cualquier envío."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when phase === 'review' && quote and replacement and cancel › pending.replace.cancelExplainer #1",
+   "en": "Cancelling sends 0 to your own address with the same nonce and a higher fee. If a block includes the cancellation first, the original transaction can never be included. You pay the network fee of whichever one is included. It can fail: if the original is included first, the cancellation is rejected.",
+   "es": "Cancelar envía 0 a tu propia dirección con el mismo nonce y una comisión más alta. Si un bloque incluye primero la cancelación, la transacción original ya no podrá incluirse nunca. Pagas la comisión de red de la que se incluya. Puede fallar: si la original se incluye primero, la cancelación se rechaza."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when phase === 'review' && quote and replacement and not cancel › pending.replace.speedUpExplainer #1",
+   "en": "Speeding up signs the same transaction again — same nonce, recipient, amount, data and gas limit — with higher fees. Only one of the two can be included; you pay the network fee of that one.",
+   "es": "Acelerar vuelve a firmar la misma transacción (mismo nonce, destinatario, importe, datos y límite de gas) con comisiones más altas. Solo una de las dos puede incluirse; pagas la comisión de red de esa."
+  }
+ ]
+}

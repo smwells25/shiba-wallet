@@ -192,6 +192,10 @@ import { KERNEL_ACCOUNT_0, OWNER_0, TEST_MNEMONIC, decodeKernelExecute, fakeBund
 import { check, errOf, failed, passed, mutantLoader } from './harness.mjs';
 import { inclusionMutants, underFakeClock } from './inclusion-mutant.mjs';
 import { appSource, createSourceQuery } from './source-query.mjs';
+
+// The English of a string-table entry (src/i18n/en.ts read by structure), with its placeholders filled:
+// the sentences of wallet/broadcast-outcome.ts live only in the table.
+const catalogEnglish = (key, params) => appSource.catalogText(key, 'en', params);
 import { readScreen } from './screen-parts.mjs';
 
 async function caught(fn) {
@@ -1473,7 +1477,7 @@ console.log('check-recovery: the approveWithSig broadcast follows the regular tr
   };
   const refusedAgainUnsent = (again) =>
     again.error?.name === 'BroadcastAlreadyHandedOverError' && again.error.listed === false &&
-    again.error.message === outcome.BROADCAST_ALREADY_HANDED_OVER_UNLISTED_SENTENCE &&
+    again.error.message === catalogEnglish('broadcast.handedOverUnlisted') &&
     again.f.count('eth_sendRawTransaction') === 0 && again.f.count('eth_getTransactionByHash') === 0 &&
     again.f.seen.length === 1 && again.f.seen[0].method === 'eth_chainId';
 
@@ -1497,29 +1501,29 @@ console.log('check-recovery: the approveWithSig broadcast follows the regular tr
   const e5 = await run(() => rpcError('nonce too low: next nonce 30, tx nonce 29'), () => rpcError('header not found'));
   check('p33-21a: approveWithSig, "nonce too low" then a failed lookup: the open outcome (nonce-used), not listed, the unlisted sentence, under the device hash and the chain',
     e5.error?.name === 'BroadcastOutcomeUnknownError' && e5.error.reason === 'nonce-used' && e5.error.recorded === false && e5.error.hash === e5.hash &&
-      e5.error.chain === M && e5.error.message === outcome.BROADCAST_TX_NONCE_USED_UNLISTED_SENTENCE && e5.notified === 0, String(e5.error?.message));
+      e5.error.chain === M && e5.error.message === catalogEnglish('broadcast.tx.nonceUsedUnlisted') && e5.notified === 0, String(e5.error?.message));
   check('…the same quote a second time is refused before it is broadcast', refusedAgainUnsent(await sendAgain(e5.quote)));
   const g = await run(() => 'silent', () => { throw new Error('no lookup expected'); }, 30);
   check('p33-21a: approveWithSig, no answer within the bound: the unknown outcome (timeout), not listed, the unlisted sentence, no lookup',
     g.error?.name === 'BroadcastOutcomeUnknownError' && g.error.reason === 'timeout' && g.error.recorded === false &&
-      g.error.message === outcome.BROADCAST_TX_UNKNOWN_UNLISTED_SENTENCE && g.f.count('eth_getTransactionByHash') === 0 && g.notified === 0, String(g.error?.message));
+      g.error.message === catalogEnglish('broadcast.tx.unknownUnlisted', { seconds: 60 }) && g.f.count('eth_getTransactionByHash') === 0 && g.notified === 0, String(g.error?.message));
   check('…the same quote a second time is refused before it is broadcast', refusedAgainUnsent(await sendAgain(g.quote)));
   const h = await run(() => ({ status: 503 }), () => { throw new Error('no lookup expected'); });
   check('p33-21a: approveWithSig, HTTP 503: the open outcome (server-error), not listed, the unlisted sentence',
     h.error?.name === 'BroadcastOutcomeUnknownError' && h.error.reason === 'server-error' && h.error.recorded === false &&
-      h.error.message === outcome.BROADCAST_TX_OPEN_UNLISTED_SENTENCE && h.notified === 0, String(h.error?.message));
+      h.error.message === catalogEnglish('broadcast.tx.openUnlisted') && h.notified === 0, String(h.error?.message));
   check('…the same quote a second time is refused before it is broadcast', refusedAgainUnsent(await sendAgain(h.quote)));
   const k = await run(() => 'drop', () => { throw new Error('no lookup expected'); });
   check('p33-21a: approveWithSig, a dropped connection: the open outcome (connection), not listed, the unlisted sentence',
     k.error?.name === 'BroadcastOutcomeUnknownError' && k.error.reason === 'connection' && k.error.recorded === false &&
-      k.error.message === outcome.BROADCAST_TX_OPEN_UNLISTED_SENTENCE && k.notified === 0, String(k.error?.message));
+      k.error.message === catalogEnglish('broadcast.tx.openUnlisted') && k.notified === 0, String(k.error?.message));
   const kAgain = await sendAgain(k.quote);
   check('…the same quote a second time is refused before it is broadcast', refusedAgainUnsent(kAgain));
   check('…nor is the same signed transaction from a fresh quote object', refusedAgainUnsent(await sendAgain({ ...k.quote })));
   for (const [label, err] of [['nonce-used', e5.error], ['timeout', g.error], ['server error', h.error], ['dropped connection', k.error], ['second attempt', kAgain.error]]) {
     const described = send.describeSendError(err, 'test ETH', 'test ETH');
     check(`p33-21a: the Recover screen's describer for the ${label} case: its own title, never "not sent", never the listed sentence`,
-      [outcome.BROADCAST_OUTCOME_NONCE_USED_TITLE, outcome.BROADCAST_OUTCOME_UNKNOWN_TITLE, outcome.BROADCAST_OUTCOME_OPEN_TITLE, outcome.BROADCAST_ALREADY_HANDED_OVER_TITLE].includes(described.title) &&
+      [catalogEnglish('broadcast.nonceUsed.title'), catalogEnglish('broadcast.unknown.title'), catalogEnglish('broadcast.open.title'), catalogEnglish('broadcast.handedOver.title')].includes(described.title) &&
         !NOT_SENT.test(described.title + described.detail) && !described.detail.includes('It is listed under Pending on this phone') &&
         !described.detail.includes('Check Pending on this phone in Activity'), described.detail);
   }
