@@ -773,16 +773,18 @@ console.log('check-cold-signing: the off-line half (scripts/testnet/cold-signer.
 console.log('check-cold-signing: the exact strings');
 // ===========================================================================
 {
+  // A sentence that lives only in the string table is named by its key and read there ({ key }); the others are
+  // the module's exported constants, by name.
   const exact = [
-    ['COLD_SIGN_CHOICE_TITLE', 'Send with an off-line signer'],
+    [{ key: 'home.link.coldSign' }, 'Send with an off-line signer'],
     ['COLD_SIGN_HOME_LINK', 'Send with an off-line signer ↗'],
-    ['COLD_SIGN_LINK_HINT', 'Prepares a send for this watched address that an off-line signer holding its key signs'],
+    [{ key: 'home.link.coldSign.hint' }, 'Prepares a send for this watched address that an off-line signer holding its key signs'],
     ['COLD_SIGN_INTRO', 'This address is watched: this wallet holds no key for it. You can still prepare a send here and have it signed by an off-line signer that holds the key, such as another device kept away from the internet. The wallet shows the unsigned transaction as QR codes, the signer signs it, and you scan its signature back. Nothing is sent until the wallet has checked that signature.'],
-    ['COLD_SIGN_QR_CONTENTS', 'These QR codes contain only the unsigned transaction (the network, the sending address, the nonce, the fees, the recipient, the amount and the call data), a plain summary and a request number. They contain no key and no secret: anyone who sees them learns what you plan to send, but cannot send it.'],
-    ['COLD_SIGN_CHECK_ON_SIGNER', 'Before signing, check on the off-line signer that it shows the same recipient, amount, network and fee as this screen. Sign only if they match.'],
-    ['COLD_SIGN_FORMAT_NOTE', 'This is Shiba Wallet’s own request format (shiba-wallet/cold-sign-request, version 1), not the EIP-4527 format some hardware signers read, so the off-line signer must understand this format.'],
-    ['COLD_SIGN_SCAN_NOTE', 'Scan the signature the off-line signer shows. A signature for a different request, from a different key or over changed transaction details is refused. The wallet broadcasts only after it has checked that the watched address signed exactly the transaction shown above.'],
-    ['COLD_SIGN_REVIEW_AGAIN_NOTE', 'The request is kept only while this screen is open. If you leave, review the send again and have the new request signed; an old signature is refused for a new request.'],
+    [{ key: 'coldSign.qrContents' }, 'These QR codes contain only the unsigned transaction (the network, the sending address, the nonce, the fees, the recipient, the amount and the call data), a plain summary and a request number. They contain no key and no secret: anyone who sees them learns what you plan to send, but cannot send it.'],
+    [{ key: 'coldSign.checkOnSigner' }, 'Before signing, check on the off-line signer that it shows the same recipient, amount, network and fee as this screen. Sign only if they match.'],
+    [{ key: 'coldSign.format' }, 'This is Shiba Wallet’s own request format (shiba-wallet/cold-sign-request, version 1), not the EIP-4527 format some hardware signers read, so the off-line signer must understand this format.'],
+    [{ key: 'coldSign.scanNote' }, 'Scan the signature the off-line signer shows. A signature for a different request, from a different key or over changed transaction details is refused. The wallet broadcasts only after it has checked that the watched address signed exactly the transaction shown above.'],
+    [{ key: 'coldSign.keptWhileOpen' }, 'The request is kept only while this screen is open. If you leave, review the send again and have the new request signed; an old signature is refused for a new request.'],
     ['COLD_SIGN_OTHER_REQUEST', 'This signature belongs to another signing request, not the one shown on this screen, so it was refused. Nothing was sent. Scan the signature the off-line signer made for this request.'],
     ['COLD_SIGN_HASH_MISMATCH', 'The off-line signer signed different transaction details from the ones shown here (the signing hash differs), so the signature was refused. Nothing was sent. Check that the signer read this request, and compare the recipient and amount it shows with this screen.'],
     ['COLD_SIGN_NOT_A_SIGNATURE', 'This is not a Shiba Wallet cold-signing signature. Nothing was sent. Scan the signature QR code the off-line signer shows after it signs.'],
@@ -791,11 +793,12 @@ console.log('check-cold-signing: the exact strings');
     ['COLD_SIGN_HAS_KEY_REFUSAL', 'Signing with an off-line signer is offered only for a watch-only account. This account’s key is in this wallet, so send from the Send screen instead.'],
     ['COLD_SIGN_MULTISIG_REFUSAL', 'Signing with an off-line signer is not offered for a multi-signature account: its operations are signing requests for its co-signers, built on the Multisig screen.'],
     ['COLD_SIGN_QR_DAMAGED', 'This QR code looks like part of a Shiba Wallet cold-signing code, but it is damaged. Scan it again.'],
-    ['COLD_SIGN_SHOW_BUTTON', 'Show for the off-line signer'],
-    ['COLD_SIGN_SCAN_BUTTON', 'Scan the signature'],
-    ['COLD_SIGN_BROADCAST_BUTTON', 'Broadcast the signed transaction'],
+    [{ key: 'coldSign.show' }, 'Show for the off-line signer'],
+    [{ key: 'coldSign.scanSignature' }, 'Scan the signature'],
+    [{ key: 'coldSign.broadcast' }, 'Broadcast the signed transaction'],
   ];
-  const wrong = exact.filter(([k, v]) => cs[k] !== v).map(([k]) => k);
+  const valueOf = (k) => (typeof k === 'string' ? cs[k] : catalogEnglish(k.key));
+  const wrong = exact.filter(([k, v]) => valueOf(k) !== v).map(([k]) => (typeof k === 'string' ? k : k.key));
   check(`the ${exact.length} fixed sentences and labels are exact`, wrong.length === 0, wrong.join(', '));
   check('coldSignWrongSigner and coldSignVerifiedLine (exact)',
     cs.coldSignWrongSigner('0xA', '0xB') === 'This signature was made by 0xA, not by the watched address 0xB, so it was refused. Nothing was sent. Sign with the key of the watched address.' &&

@@ -26,17 +26,12 @@ import {
   type AaSendQuote,
 } from '../wallet/aa';
 import {
-  COLD_AA_ACCOUNT_NOTE,
-  COLD_AA_ESTIMATE_PASSED,
-  COLD_AA_OWNER_ROW_LABEL,
-  COLD_AA_PAYMASTER_NOT_USED_NOTE,
   acceptColdAaQrScan,
   coldAaQrPartCaption,
   splitColdAaQrParts,
   type ColdAaAccount,
 } from '../wallet/cold-aa';
 import {
-  COLD_SIGN_QR_TOO_LARGE,
   acceptColdSignQrScan,
   coldSignQrPagedNote,
   coldSignQrPartCaption,
@@ -45,7 +40,6 @@ import {
   type ColdSignQrScan,
   type ColdSignQrScanResult,
 } from '../wallet/cold-signing';
-import { T } from '../i18n/T';
 
 /**
  * Which kind of multi-part QR code a view shows or reads: the regular
@@ -82,7 +76,7 @@ export function ColdSignPayloadQr({ payload, caption, kind = COLD_SIGN_QR_KIND }
   const parts = kind.split(payload);
   const [page, setPage] = useState(0);
   if (!parts) {
-    return <Text style={[styles.hint, { color: theme.textMuted }]}><T>{COLD_SIGN_QR_TOO_LARGE}</T></Text>;
+    return <Text style={[styles.hint, { color: theme.textMuted }]}>{t('coldSign.tooLarge')}</Text>;
   }
   const total = parts.length;
   const index = Math.min(page, total - 1);
@@ -197,8 +191,8 @@ export function ColdAaAccountCard({
   const fmt = (wei: bigint) => `${formatUnits(wei, 18, 18)} ${symbol}`;
   return (
     <View style={styles.stack}>
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(COLD_AA_ACCOUNT_NOTE)}</Text>
-      {paymasterConfigured ? <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(COLD_AA_PAYMASTER_NOT_USED_NOTE)}</Text> : null}
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{t('coldAa.accountNote')}</Text>
+      {paymasterConfigured ? <Text style={[styles.hint, { color: theme.textMuted }]}>{t('coldAa.paymasterNotUsed')}</Text> : null}
       {error ? <Text style={[styles.body, { color: theme.danger }]}>{error}</Text> : null}
       {account ? (
         <>
@@ -262,7 +256,7 @@ export function ColdAaConfirm({
         <InfoRow label={tx('Amount')} value={fmt(quote.amount)} theme={theme} />
       )}
       {adjustment ? <WarningBox>{adjustment}</WarningBox> : null}
-      <InfoRow label={localize(COLD_AA_OWNER_ROW_LABEL)} value={owner} monoValue theme={theme} />
+      <InfoRow label={t('coldAa.ownerRow')} value={owner} monoValue theme={theme} />
       <InfoRow label={aaSenderLabel(quote)} value={quote.sender} monoValue theme={theme} />
       <InfoRow label={t('send.aa.row.smartBalance', { symbol })} value={fmt(quote.senderBalance)} theme={theme} />
       <InfoRow label={tx('Deployment')} value={quote.deployed ? tx('Already deployed') : tx('Will deploy with this send')} theme={theme} />
@@ -282,7 +276,7 @@ export function ColdAaConfirm({
       />
       <RiskWarnings url={url} wallet={quote.sender} {...aaRiskWarningTarget(quote)} transfersSubmittedByOthers={true} />
       <SpendingPolicyNotice owner={owner} quote={quote} from={owner} />
-      <Text style={[styles.body, { color: theme.success }]}>{localize(COLD_AA_ESTIMATE_PASSED)}</Text>
+      <Text style={[styles.body, { color: theme.success }]}>{t('send.aa.estimatePassed')}</Text>
     </View>
   );
 }

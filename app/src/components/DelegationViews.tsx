@@ -3,8 +3,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import { typeScale } from '../theme-tokens';
 import { WarningBox } from '../components';
 import { useTheme } from '../theme';
-import { SET_CODE_WARNING, UPGRADE_RECEIVE_NOTE } from '../wallet/delegation';
-import { localize, t } from '../i18n/index';
+import { t } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
 
@@ -40,7 +39,7 @@ export function Eip7702QuoteNotice({
   return (
     <View style={styles.block}>
       <WarningBox>
-        {`${noun === 'send' ? t('delegation.upgrades.send') : noun === 'swap' ? t('delegation.upgrades.swap') : t('delegation.upgrades.other', { noun })} ${localize(SET_CODE_WARNING)}`}
+        {`${noun === 'send' ? t('delegation.upgrades.send') : noun === 'swap' ? t('delegation.upgrades.swap') : t('delegation.upgrades.other', { noun })} ${t('delegation.setCodeWarning')}`}
       </WarningBox>
       <Text style={[styles.label, { color: theme.textMuted }]}><T>Delegate (Kernel v3.3 implementation)</T></Text>
       <Text selectable style={[styles.mono, { color: theme.text }]}>
@@ -48,7 +47,7 @@ export function Eip7702QuoteNotice({
       </Text>
       <Text style={[styles.hint, { color: theme.textMuted }]}>
         <T>Your address stays the same and your recovery phrase still controls it. You can undo the upgrade at any time from Upgrade this account.</T>{' '}
-        <T>{UPGRADE_RECEIVE_NOTE}</T>
+        {t('delegation.receiveNote')}
       </Text>
     </View>
   );

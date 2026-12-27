@@ -79,7 +79,7 @@ import * as wo from '../src/wallet/watch-only.ts';
 import { RECOVERED_NOT_DERIVABLE_NOTE } from '../src/wallet/recovery.ts';
 import * as aa from '../src/wallet/aa.ts';
 import { REBASING_TOKEN_NOTE } from '../src/wallet/tokens.ts';
-import { COLD_SIGN_HOME_LINK, COLD_SIGN_LINK_HINT } from '../src/wallet/cold-signing.ts';
+import { COLD_SIGN_HOME_LINK } from '../src/wallet/cold-signing.ts';
 import * as as from '../src/wallet/activity-sentences.ts';
 import { LOAD_MORE_RETRY_FOOTER } from '../src/wallet/history-controller.ts';
 import { NOTE_PRIVACY_LINE } from '../src/wallet/notes.ts';
@@ -111,7 +111,7 @@ import { MULTISIG_ACCOUNTS_LIST_HINT } from '../src/wallet/multisig.ts';
 // Phase 23 item 8 (the third pass): Bridge, Multisig and the rest of Home.
 import * as BR from '../src/wallet/bridge.ts';
 import * as MS from '../src/wallet/multisig.ts';
-import { FOREIGN_DELEGATE_WARNING, delegationLabelSuffix } from '../src/wallet/delegation.ts';
+import { delegationLabelSuffix } from '../src/wallet/delegation.ts';
 import { MULTISIG_UNVERIFIED_NETWORK_NOTE } from '../src/config/evm-chain.ts';
 import { tokenSendFeeSentence } from '../src/wallet/token-gas.ts';
 // Phase 23 item 8 (the fifth pass): the Settings endpoint tag and its fallback note.
@@ -947,11 +947,10 @@ const P29L_T_EXPRS = new Set([
   'WC_SENT_PENDING_LINE', 'WC_SENT_TIMEOUT_LINE', 'KERNEL_BUNDLER_NOTE', 'SESSIONS_INSTALL_MODE_NOTE', 'IDENTITY_RISK_SWITCH_LABEL',
   'APPROVALS_EXPLAINER', 'NO_ENDPOINT_NOTE',
   'recurring ? RECURRING_START_NOTE : SUBSCRIPTION_START_NOTE', 'recurring ? RECURRING_AUDIT_NOTE : SUBSCRIPTION_AUDIT_NOTE',
-  'UPGRADE_RECEIVE_NOTE', 'DCA_FORM_INTRO', 'DCA_SPENDING_NOTE', 'DCA_START_NOTE', 'DCA_WHILE_OPEN_NOTE', 'DCA_PAY_PROMPT_NOTE', 'DCA_AUDIT_NOTE',
-  'DCA_INSTALL_PADDING_NOTE', 'REVOKE_NOTE', 'upgrade ? SET_CODE_NO_SIMULATION_NOTE : REVOKE_NO_SIMULATION_NOTE',
+  'DCA_FORM_INTRO', 'DCA_SPENDING_NOTE', 'DCA_START_NOTE', 'DCA_WHILE_OPEN_NOTE', 'DCA_PAY_PROMPT_NOTE', 'DCA_AUDIT_NOTE',
+  'DCA_INSTALL_PADDING_NOTE',
   'PASSKEY_EXPLANATION', 'PASSKEY_AUDIT_NOTE', 'PASSKEY_WIPE_NOTE',
-  'COLD_SIGN_QR_CONTENTS', 'COLD_SIGN_FORMAT_NOTE', 'COLD_SIGN_SCAN_NOTE', 'COLD_SIGN_REVIEW_AGAIN_NOTE',
-  'COLD_SIGN_QR_TOO_LARGE', 'GUARDIANS_TRADE_OFF', 'HEIR_SIDE_NOTE', 'HEIR_NEW_OWNER_NOTE', 'NEW_WALLET_PAYS_NOTE', 'GUARDIAN_SUBMITS_NOTE',
+  'GUARDIANS_TRADE_OFF', 'HEIR_SIDE_NOTE', 'HEIR_NEW_OWNER_NOTE', 'NEW_WALLET_PAYS_NOTE', 'GUARDIAN_SUBMITS_NOTE',
   'RECOVERY_RECORD_NOTE', 'GUARDIANS_AUDIT_NOTE', 'NO_VETO_ACK_TEXT', 'GUARDIANS_MAINNET_ACK', 'HEIRS_ON_GUARDIANS_NOTE', 'PROPOSAL_DISCOVERY_NOTE',
   'OWNER_ROTATION_IMPORTED_NOT_OFFERED', 'INHERITANCE_REMOVE_NOTE', 'INHERITANCE_ACK_TEXT', 'INHERITANCE_PRODUCTION_NEEDS',
 ]);
@@ -1860,11 +1859,6 @@ const P29L_CONSTANT_SOURCES = [
   ['recovery.trust.anyKey', 'wallet/recovery.ts', 'GUARDIANS_TRUST_LINES.0'],
   ['recovery.trust.signMessages', 'wallet/recovery.ts', 'GUARDIANS_TRUST_LINES.1'],
   ['recovery.trust.choose', 'wallet/recovery.ts', 'GUARDIANS_TRUST_LINES.2'],
-  ['coldSign.qrContents', 'wallet/cold-signing.ts', 'COLD_SIGN_QR_CONTENTS'],
-  ['coldSign.checkOnSigner', 'wallet/cold-signing.ts', 'COLD_SIGN_CHECK_ON_SIGNER'],
-  ['coldSign.format', 'wallet/cold-signing.ts', 'COLD_SIGN_FORMAT_NOTE'],
-  ['coldSign.scanNote', 'wallet/cold-signing.ts', 'COLD_SIGN_SCAN_NOTE'],
-  ['coldSign.keptWhileOpen', 'wallet/cold-signing.ts', 'COLD_SIGN_REVIEW_AGAIN_NOTE'],
   ['wc.perm.erc7715Note', 'wallet/sessions.ts', 'ERC7715_LIMITATION_NOTE'],
   ['approvals.intro', 'wallet/approvals.ts', 'APPROVALS_EXPLAINER'],
   ['approvals.revokeErc20Note', 'wallet/approvals.ts', 'REVOKE_ERC20_NOTE'],
@@ -1873,8 +1867,6 @@ const P29L_CONSTANT_SOURCES = [
   ['sessions.subscription.startsWhen', 'wallet/subscriptions.ts', 'SUBSCRIPTION_START_NOTE'],
   ['sessions.recurring.audit', 'wallet/recurring.ts', 'RECURRING_AUDIT_NOTE'],
   ['sessions.subscription.audit', 'wallet/subscriptions.ts', 'SUBSCRIPTION_AUDIT_NOTE'],
-  ['delegation.setCodeWarning', 'wallet/delegation.ts', 'SET_CODE_WARNING'],
-  ['delegation.receiveNote', 'wallet/delegation.ts', 'UPGRADE_RECEIVE_NOTE'],
   ['dca.form.intro', 'wallet/dca.ts', 'DCA_FORM_INTRO'],
   ['dca.whileOpen', 'wallet/dca.ts', 'DCA_WHILE_OPEN_NOTE'],
   ['dca.spendingNote', 'wallet/dca.ts', 'DCA_SPENDING_NOTE'],
@@ -1882,10 +1874,6 @@ const P29L_CONSTANT_SOURCES = [
   ['dca.confirmEach', 'wallet/dca.ts', 'DCA_PAY_PROMPT_NOTE'],
   ['dca.audit', 'wallet/dca.ts', 'DCA_AUDIT_NOTE'],
   ['dca.setupGas', 'wallet/dca.ts', 'DCA_INSTALL_PADDING_NOTE'],
-  ['upgrade.pendingNotDeployed', 'wallet/delegation.ts', 'PENDING_UPGRADE_UNAVAILABLE_WARNING'],
-  ['upgrade.noSimulation.upgrade', 'wallet/delegation.ts', 'SET_CODE_NO_SIMULATION_NOTE'],
-  ['upgrade.noSimulation.revoke', 'wallet/delegation.ts', 'REVOKE_NO_SIMULATION_NOTE'],
-  ['upgrade.revokeNote', 'wallet/delegation.ts', 'REVOKE_NOTE'],
   ['passkey.wipeNote', 'wallet/passkeys.ts', 'PASSKEY_WIPE_NOTE'],
 ];
 // The size of slice p29-L's block: the ids recorded from 44c7e43, and how many are literals, templates and composites.
@@ -2035,7 +2023,7 @@ const CONSTANTS = {
   'receive.smart.label.simple': aa.smartAccountAddressLabel({ accountType: 'simple' }),
   'receive.smart.label': aa.smartAccountAddressLabel({ accountType: 'kernel-7702' }),
   'home.rebasing': REBASING_TOKEN_NOTE,
-  'home.link.coldSign': COLD_SIGN_HOME_LINK.replace(/\s+↗$/, ''), 'home.link.coldSign.hint': COLD_SIGN_LINK_HINT,
+  'home.link.coldSign': COLD_SIGN_HOME_LINK.replace(/\s+↗$/, ''),
   'activity.row.unavailable': as.ROW_DETAILS_UNAVAILABLE_LINE, 'activity.row.loading': as.ROW_DETAILS_LOADING_LABEL,
   'activity.failedIncoming': as.FAILED_INCOMING_TITLE, 'activity.loadMoreRetry': LOAD_MORE_RETRY_FOOTER,
   'activity.note.privacy': NOTE_PRIVACY_LINE,
@@ -2139,12 +2127,9 @@ const CONSTANTS = {
   'sessions.recurring.payPrompt': recMod.RECURRING_PAY_PROMPT_NOTE, 'sessions.recurring.spending': recMod.RECURRING_SPENDING_NOTE,
   'sessions.recurring.whileOpen': recMod.RECURRING_WHILE_OPEN_NOTE, 'sessions.dca.reservation': dcaMod.DCA_ESTIMATE_RESERVATION_NOTE,
   'dca.cardNote': dcaMod.DCA_CARD_NOTE, 'dca.completed': dcaMod.DCA_COMPLETED_TEXT,
-  'coldAa.requestCaption': coldAa.COLD_AA_REQUEST_CAPTION, 'coldAa.switch': coldAa.COLD_AA_SWITCH_LABEL, 'coldAa.switch.hint': coldAa.COLD_AA_SWITCH_HINT,
-  'coldAa.accountNote': coldAa.COLD_AA_ACCOUNT_NOTE, 'coldAa.paymasterNotUsed': coldAa.COLD_AA_PAYMASTER_NOT_USED_NOTE, 'coldAa.ownerRow': coldAa.COLD_AA_OWNER_ROW_LABEL,
-  'coldAa.qrContents': coldAa.COLD_AA_QR_CONTENTS, 'coldAa.checkOnSigner': coldAa.COLD_AA_CHECK_ON_SIGNER, 'coldAa.formatNote': coldAa.COLD_AA_FORMAT_NOTE,
-  'coldAa.feesFixed': coldAa.COLD_AA_FEES_FIXED_NOTE, 'coldAa.scanNote': coldAa.COLD_AA_SCAN_NOTE, 'coldAa.reviewAgain': coldAa.COLD_AA_REVIEW_AGAIN_NOTE,
-  'coldAa.submit': coldAa.COLD_AA_SUBMIT_BUTTON, 'coldAa.scanRationale': coldAa.COLD_AA_SCAN_RATIONALE,
-  'send.aa.estimatePassed': coldAa.COLD_AA_ESTIMATE_PASSED,
+  // wallet/cold-aa.ts keeps no English constants for its screen copy (it lives only in the table): the caption of a
+  // single code is what the module hands on, in English.
+  'coldAa.requestCaption': coldAa.coldAaQrPartCaption(0, 1),
   // wallet/broadcast-outcome.ts keeps no English constants: these entries are what it hands on (a describer's title, an
   // error's message, the English sentence of an open outcome), made in English.
   'broadcast.unknown.title': BCAST_HANDED_ON.describe(BCAST_HANDED_ON.unknown('tx', true, 'timeout')).title,
@@ -2160,7 +2145,6 @@ const CONSTANTS = {
   'broadcast.nonceUsed.title': BCAST_HANDED_ON.describe(BCAST_HANDED_ON.unknown('tx', true, 'nonce-used')).title,
   'broadcast.tx.nonceUsedUnlisted': bcast.broadcastOutcomeSentence('tx', false, 'nonce-used'),
   // Phase 23 item 8 (the third pass): the constants Bridge, Multisig and Home show through the accessor.
-  'home.delegation.foreign': FOREIGN_DELEGATE_WARNING,
   'bridge.intro': BR.BRIDGE_INTRO, 'bridge.choiceNote': BR.BRIDGE_CHOICE_NOTE, 'bridge.timeNotPromise': BR.BRIDGE_TIME_NOT_PROMISE,
   'bridge.feeBeforeQuote': BR.BRIDGE_FEE_BEFORE_QUOTE, 'bridge.singleProvider': BR.BRIDGE_SINGLE_PROVIDER_NOTE,
   'bridge.amount.placeholder': BR.BRIDGE_AMOUNT_PLACEHOLDER, 'bridge.amount.placeholderUsdc': BR.BRIDGE_USDC_AMOUNT_PLACEHOLDER,
@@ -3956,8 +3940,8 @@ console.log('check-i18n: slice p29-N (phase 29 item 5, the Spanish sweep, fourth
 // scripts/fixtures/i18n-p29n-golden.json are replayed here with Spanish active and compared with the same calls in
 // English now. What leaves the screen stays English: the stored one-line summaries and
 // record labels of subscriptions, recurring payments and swaps, the due state's reasons (other English sentences
-// build on them), the engine's multisig refusal that aa.ts throws, the UPGRADE_EXPLANATION constant, and the
-// multisig shape label (it is part of shared texts).
+// build on them), the engine's multisig refusal that aa.ts throws, the constant cold-signing.ts keeps for a script's
+// error message (COLD_SIGN_QR_TOO_LARGE), and the multisig shape label (it is part of shared texts).
 let P29N_MUTANTS = 0;
 let P29N_CAUGHT = 0;
 function caughtN(name, wasCaught) {
@@ -4060,11 +4044,11 @@ const sameInSpanishN = (c) => (c.fn === 'refusedNote' || c.fn === 'lidoHonestyLi
   // What leaves the screen stays English with Spanish active.
   const leaving = () => [
     subsMod.subscriptionNames('', '0x000000000000000000000000000000000000bEEF', null).recordLabel, recMod.recurringNames('', '0x000000000000000000000000000000000000bEEF', null).recordLabel,
-    P29N_DEL.UPGRADE_EXPLANATION, TGM.erc7677PaymasterName('Pimlico'), MS.multisigShapeLabel({ signers: [{ weight: 1 }, { weight: 1 }, { weight: 1 }], threshold: 2 }), SIMM.ENS_NAME_TOKEN_PHRASE,
+    M_CS.COLD_SIGN_QR_TOO_LARGE, TGM.erc7677PaymasterName('Pimlico'), MS.multisigShapeLabel({ signers: [{ weight: 1 }, { weight: 1 }, { weight: 1 }], threshold: 2 }), SIMM.ENS_NAME_TOKEN_PHRASE,
   ];
   const leavingEn = leaving();
   const leavingEs = (() => { I.setActiveLanguage('es'); try { return leaving(); } finally { I.setActiveLanguage('en'); } })();
-  check('slice p29-N: the stored record labels, the UPGRADE_EXPLANATION constant, the paymaster name, the shared multisig shape label and the ENS phrase constant stay English with Spanish active',
+  check('slice p29-N: the stored record labels, the cold-signing constant kept for a script, the paymaster name, the shared multisig shape label and the ENS phrase constant stay English with Spanish active',
     leavingEs.join('\n') === leavingEn.join('\n') && leavingEn[0] === 'Subscription to 0x0000…bEEF' && leavingEn[4] === '2-of-3', leavingEn.join(' | '));
   const recSrcN = read('src/wallet/recurring.ts');
   const dcaSrcN = read('src/wallet/dca.ts');
@@ -4096,7 +4080,7 @@ const sameInSpanishN = (c) => (c.fn === 'refusedNote' || c.fn === 'lidoHonestyLi
     s.mv.includes('{localize(MULTISIG_ERC1271_REFUSAL)}') && (s.inh.match(/• \{localize\(line\)\}/g) ?? []).length === 3 && s.inh.includes('setOptions({ title: localize(INHERITANCE_TITLE) })') &&
     (s.set.match(/\{localize\(network\.note\)\}/g) ?? []).length === 2 && s.up.includes('{upgradeExplanationText()}') &&
     s.conn.includes('setOptions({ title: localize(CONNECTIONS_SCREEN_TITLE) })') && s.conn.includes('<T>Connect a dApp with WalletConnect</T>') && s.conn.includes('<T>WalletConnect connections</T>') &&
-    s.cold.includes('setOptions({ title: localize(COLD_SIGN_SCREEN_TITLE) })') &&
+    s.cold.includes("setOptions({ title: t('home.link.coldSign') })") &&
     s.br.includes("t('browser.title.appsOnNetwork', { network: describeChain(evmChain.caip2) })") && s.br.includes("t('browser.site.openSite', { name: s.name })") &&
     s.sim.includes('const extra = note ? { note: localize(note) } : {};');
   // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.

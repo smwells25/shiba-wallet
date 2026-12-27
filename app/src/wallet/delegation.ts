@@ -259,11 +259,6 @@ export function upgradeAvailabilityUnknownText(network: string): string {
   );
 }
 
-/** A pending "upgrade with the next smart-account send" on a chain where the delegate has no code. */
-export const PENDING_UPGRADE_UNAVAILABLE_WARNING =
-  'An upgrade is pending for this account on this network, but the Kernel v3.3 code it points to is not ' +
-  'deployed here. Cancel it so no smart-account send carries it.';
-
 /**
  * Reads an account's delegation through the engine's readDelegationStatus
  * (eth_getCode) and classifies it: plain / kernel-v3.3 (delegate equals the
@@ -333,83 +328,54 @@ export function shortDelegate(address: string): string {
 }
 
 /**
- * The upgrade explanation (the phase 8 engine design note, recorded in
- * AGENTS.md: "Your address stays the same…").
- */
-export const UPGRADE_EXPLANATION =
-  'Your address stays the same. Your account will run ZeroDev Kernel v3.3 code ' +
-  `(contract ${WALLET_7702_DELEGATE.slice(0, 6)}…${WALLET_7702_DELEGATE.slice(-4)}), which enables batching, sponsored gas ` +
-  'and, later, session keys. Your recovery phrase still controls everything. You can undo ' +
-  'this at any time.';
-
-/**
- * UPGRADE_EXPLANATION as the Upgrade screen shows it, through the string table (slice p29-N): in English
- * exactly the constant above, with the delegate's short address put in as it is.
+ * The Upgrade screen's explanation, through the string table (the entry
+ * 'upgrade.explanation.addressStays', the phase 8 engine design note recorded
+ * in AGENTS.md: "Your address stays the same…"), with the delegate's short
+ * address put in as it is.
  */
 export function upgradeExplanationText(): string {
   return t('upgrade.explanation.addressStays', { contract: shortDelegate(WALLET_7702_DELEGATE) });
 }
 
-/**
- * Receiving caveat. EIP-7702 (Gas Costs): resolving a delegated account's
- * code costs an extra 2,600 gas (cold) or 100 (warm), and a call to the
- * account runs the delegate's code. A plain ETH transfer sent with exactly
- * 21,000 gas has nothing left for that, and AGENTS.md (phase 7 live
- * validation) records a 21,000-gas transfer to a deployed Kernel account
- * failing. Inferred for a delegated EOA from those two facts; not yet
- * observed live for a 7702-upgraded address.
- */
-export const UPGRADE_RECEIVE_NOTE =
-  'After the upgrade, a plain ETH transfer to your address runs the account code. Senders that ' +
-  'use a fixed 21,000-gas limit (some exchanges do) may fail to send to it until you undo the ' +
-  'upgrade; wallets that estimate gas are not affected.';
-
-export const SET_CODE_WARNING =
-  'This changes what code runs at your address. Until you undo it, every call to your address ' +
-  'runs Kernel v3.3.';
-
-/**
- * Why the set-code transaction skips the eth_call pre-flight: eth_call has
- * no field for an authorization list in the request this app sends, so a
- * simulation would run against the account's CURRENT code (none) and show a
- * plain self-call, which says nothing about the delegation.
- */
-export const SET_CODE_NO_SIMULATION_NOTE =
-  'No pre-flight simulation: this transaction installs code at your address, and a simulation ' +
-  'would run against the code that is there now, so it could not show what the upgrade does. ' +
-  'The transaction sends 0 ETH to yourself; only the network fee is spent.';
-
-/**
- * The revocation's own sentence (pass p28-emu5 finding 5: the revoke confirm
- * showed SET_CODE_NO_SIMULATION_NOTE, which says the transaction installs
- * code). What the code establishes for a revocation:
- *  - the transaction is the same self-sponsored type 0x04 transaction to the
- *    account's own address with value 0 and empty data, whose one
- *    authorization names the zero address (prepareSetCodeTx, sendSetCodeTx);
- *    EIP-7702 processes the authorization before the call, and for the zero
- *    address it clears the account's code, so the call then runs no code
- *    (SET_CODE_EXECUTION_GAS: "nothing for a revocation");
- *  - no pre-flight simulation runs for it, for the same reason as for the
- *    upgrade: the eth_call request this app sends has no field for an
- *    authorization list, so a simulation would run the self-call against the
- *    code there now (the current delegate's, the wallet's Kernel or another
- *    one; a revocation is offered for both), which the transaction removes
- *    before its call runs.
- * Value 0 and the account paying its own fee hold for both actions, so the
- * last sentence is the upgrade note's own.
- */
-export const REVOKE_NO_SIMULATION_NOTE =
-  'No pre-flight simulation: this transaction removes the code at your address before its call runs, and a ' +
-  'simulation would run against the code that is there now, so it could not show what removing it does. ' +
-  'The transaction sends 0 ETH to yourself; only the network fee is spent.';
-
-export const REVOKE_NOTE =
-  'Undoing the upgrade is a transaction from this account that sets its code back to none ' +
-  '(an EIP-7702 authorization for the zero address). It costs a normal network fee in ETH ' +
-  '(about 37,000 gas on Sepolia) and cannot be sponsored, because the account itself must send it.';
-
-export const FOREIGN_DELEGATE_WARNING =
-  "This is not the wallet's Kernel delegate. If you did not do this, revoke it now.";
+// The other sentences of the upgrade and its revocation live only in the
+// string table, and the screens show them through t(): the pending upgrade on
+// a network without the delegate's code ('upgrade.pendingNotDeployed'), the
+// set-code warning ('delegation.setCodeWarning'), the receiving caveat
+// ('delegation.receiveNote'), the two no-simulation notes
+// ('upgrade.noSimulation.upgrade' and 'upgrade.noSimulation.revoke'), the
+// revocation's cost ('upgrade.revokeNote') and the foreign-delegate warning
+// ('home.delegation.foreign'). Why three of them say what they say:
+//
+// The receiving caveat. EIP-7702 (Gas Costs): resolving a delegated
+// account's code costs an extra 2,600 gas (cold) or 100 (warm), and a call to
+// the account runs the delegate's code. A plain ETH transfer sent with
+// exactly 21,000 gas has nothing left for that, and AGENTS.md (phase 7 live
+// validation) records a 21,000-gas transfer to a deployed Kernel account
+// failing. Inferred for a delegated EOA from those two facts; not yet
+// observed live for a 7702-upgraded address.
+//
+// Why the set-code transaction skips the eth_call pre-flight: eth_call has
+// no field for an authorization list in the request this app sends, so a
+// simulation would run against the account's CURRENT code (none) and show a
+// plain self-call, which says nothing about the delegation.
+//
+// The revocation's own sentence (the revoke confirm once showed the
+// upgrade's, which says the transaction installs code). What the code
+// establishes for a revocation:
+//  - the transaction is the same self-sponsored type 0x04 transaction to the
+//    account's own address with value 0 and empty data, whose one
+//    authorization names the zero address (prepareSetCodeTx, sendSetCodeTx);
+//    EIP-7702 processes the authorization before the call, and for the zero
+//    address it clears the account's code, so the call then runs no code
+//    (SET_CODE_EXECUTION_GAS: "nothing for a revocation");
+//  - no pre-flight simulation runs for it, for the same reason as for the
+//    upgrade: the eth_call request this app sends has no field for an
+//    authorization list, so a simulation would run the self-call against the
+//    code there now (the current delegate's, the wallet's Kernel or another
+//    one; a revocation is offered for both), which the transaction removes
+//    before its call runs.
+// Value 0 and the account paying its own fee hold for both actions, so the
+// last sentence of the two notes is the same.
 
 /** Status line for the upgrade screen (through the string table, slice p29-L; in English exactly the lines it returned before). */
 export function delegationStatusText(status: AccountDelegation): string {

@@ -153,6 +153,236 @@
    "params": null,
    "en": "Spending limits: the amount is not counted again (it was counted when the original was sent); this replacement's network fee is counted like any send.",
    "es": "Límites de gasto: el importe no se vuelve a contar (se contó cuando se envió la original); la comisión de red de esta sustitución se cuenta como la de cualquier envío."
+  },
+  "COLD_SIGN_CHOICE_TITLE": {
+   "key": "home.link.coldSign",
+   "params": null,
+   "en": "Send with an off-line signer",
+   "es": "Enviar con un firmante sin conexión"
+  },
+  "COLD_SIGN_SCREEN_TITLE": {
+   "key": "home.link.coldSign",
+   "params": null,
+   "en": "Send with an off-line signer",
+   "es": "Enviar con un firmante sin conexión"
+  },
+  "COLD_SIGN_LINK_HINT": {
+   "key": "home.link.coldSign.hint",
+   "params": null,
+   "en": "Prepares a send for this watched address that an off-line signer holding its key signs",
+   "es": "Prepara un envío para esta dirección vigilada que firma un firmante sin conexión que tiene su clave"
+  },
+  "COLD_SIGN_QR_CONTENTS": {
+   "key": "coldSign.qrContents",
+   "params": null,
+   "en": "These QR codes contain only the unsigned transaction (the network, the sending address, the nonce, the fees, the recipient, the amount and the call data), a plain summary and a request number. They contain no key and no secret: anyone who sees them learns what you plan to send, but cannot send it.",
+   "es": "Estos códigos QR contienen solo la transacción sin firmar (la red, la dirección que envía, el nonce, las comisiones, el destinatario, el importe y los datos de la llamada), un resumen en texto y un número de solicitud. No contienen ninguna clave ni ningún secreto: quien los vea sabrá lo que piensas enviar, pero no podrá enviarlo."
+  },
+  "COLD_SIGN_CHECK_ON_SIGNER": {
+   "key": "coldSign.checkOnSigner",
+   "params": null,
+   "en": "Before signing, check on the off-line signer that it shows the same recipient, amount, network and fee as this screen. Sign only if they match.",
+   "es": "Antes de firmar, comprueba en el firmante sin conexión que muestra el mismo destinatario, importe, red y comisión que esta pantalla. Firma solo si coinciden."
+  },
+  "COLD_SIGN_FORMAT_NOTE": {
+   "key": "coldSign.format",
+   "params": null,
+   "en": "This is Shiba Wallet’s own request format (shiba-wallet/cold-sign-request, version 1), not the EIP-4527 format some hardware signers read, so the off-line signer must understand this format.",
+   "es": "Este es el formato de solicitud propio de Shiba Wallet (shiba-wallet/cold-sign-request, versión 1), no el formato EIP-4527 que leen algunos firmantes de hardware, así que el firmante sin conexión debe entender este formato."
+  },
+  "COLD_SIGN_SCAN_NOTE": {
+   "key": "coldSign.scanNote",
+   "params": null,
+   "en": "Scan the signature the off-line signer shows. A signature for a different request, from a different key or over changed transaction details is refused. The wallet broadcasts only after it has checked that the watched address signed exactly the transaction shown above.",
+   "es": "Escanea la firma que muestra el firmante sin conexión. Se rechaza una firma para otra solicitud, de otra clave o sobre datos de la transacción modificados. La billetera solo difunde la transacción después de comprobar que la dirección vigilada firmó exactamente la transacción mostrada arriba."
+  },
+  "COLD_SIGN_REVIEW_AGAIN_NOTE": {
+   "key": "coldSign.keptWhileOpen",
+   "params": null,
+   "en": "The request is kept only while this screen is open. If you leave, review the send again and have the new request signed; an old signature is refused for a new request.",
+   "es": "La solicitud solo se conserva mientras esta pantalla está abierta. Si sales, vuelve a revisar el envío y haz firmar la nueva solicitud; una firma antigua se rechaza para una solicitud nueva."
+  },
+  "COLD_SIGN_SHOW_BUTTON": {
+   "key": "coldSign.show",
+   "params": null,
+   "en": "Show for the off-line signer",
+   "es": "Mostrar para el firmante sin conexión"
+  },
+  "COLD_SIGN_SCAN_BUTTON": {
+   "key": "coldSign.scanSignature",
+   "params": null,
+   "en": "Scan the signature",
+   "es": "Escanear la firma"
+  },
+  "COLD_SIGN_CHECK_PASTED_BUTTON": {
+   "key": "coldSign.checkPasted",
+   "params": null,
+   "en": "Check the pasted signature",
+   "es": "Comprobar la firma pegada"
+  },
+  "COLD_SIGN_BROADCAST_BUTTON": {
+   "key": "coldSign.broadcast",
+   "params": null,
+   "en": "Broadcast the signed transaction",
+   "es": "Difundir la transacción firmada"
+  },
+  "COLD_SIGN_SCAN_RATIONALE": {
+   "key": "coldAa.scanRationale",
+   "params": null,
+   "en": "The camera reads the signature QR code the off-line signer shows. Nothing is sent until the wallet has checked it.",
+   "es": "La cámara lee el código QR de la firma que muestra el firmante sin conexión. No se envía nada hasta que la billetera lo haya comprobado."
+  },
+  "COLD_SIGN_QR_TOO_LARGE": {
+   "key": "coldSign.tooLarge",
+   "params": null,
+   "en": "Too large for QR codes — use Share or Copy instead.",
+   "es": "Demasiado grande para códigos QR: usa Compartir o Copiar en su lugar."
+  },
+  "COLD_AA_REQUEST_CAPTION": {
+   "key": "coldAa.requestCaption",
+   "params": null,
+   "en": "Smart-account signing request",
+   "es": "Solicitud de firma de la cuenta inteligente"
+  },
+  "COLD_AA_NOT_SENT_TITLE": {
+   "key": "sessions.notSent",
+   "params": null,
+   "en": "Not sent",
+   "es": "No se envió"
+  },
+  "COLD_AA_SWITCH_LABEL": {
+   "key": "coldAa.switch",
+   "params": null,
+   "en": "Send from the smart account",
+   "es": "Enviar desde la cuenta inteligente"
+  },
+  "COLD_AA_SWITCH_HINT": {
+   "key": "coldAa.switch.hint",
+   "params": null,
+   "en": "Sends from the watched address’s own Kernel v3.3 smart account instead; the off-line signer signs the operation as its owner",
+   "es": "Envía en su lugar desde la cuenta inteligente Kernel v3.3 propia de la dirección vigilada; el firmante sin conexión firma la operación como su propietario"
+  },
+  "COLD_AA_ACCOUNT_NOTE": {
+   "key": "coldAa.accountNote",
+   "params": null,
+   "en": "The smart account is the watched address’s Kernel v3.3 account at CREATE2 index 0, the address that follows from the owner alone. The off-line signer holds the owner key and signs the operation; the smart account pays its own network fee from its balance and EntryPoint deposit (no paymaster, no fee in a token).",
+   "es": "La cuenta inteligente es la cuenta Kernel v3.3 de la dirección vigilada en el índice CREATE2 0, la dirección que se obtiene solo del propietario. El firmante sin conexión tiene la clave del propietario y firma la operación; la cuenta inteligente paga su propia comisión de red con su saldo y su depósito en el EntryPoint (sin paymaster y sin comisión en un token)."
+  },
+  "COLD_AA_PAYMASTER_NOT_USED_NOTE": {
+   "key": "coldAa.paymasterNotUsed",
+   "params": null,
+   "en": "The sponsorship paymaster saved for this network is not used here: with an off-line signer the smart account pays its own network fee.",
+   "es": "El paymaster de patrocinio guardado para esta red no se usa aquí: con un firmante sin conexión, la cuenta inteligente paga su propia comisión de red."
+  },
+  "COLD_AA_OWNER_ROW_LABEL": {
+   "key": "coldAa.ownerRow",
+   "params": null,
+   "en": "Owner (signs off-line)",
+   "es": "Propietario (firma sin conexión)"
+  },
+  "COLD_AA_ESTIMATE_PASSED": {
+   "key": "send.aa.estimatePassed",
+   "params": null,
+   "en": "Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).",
+   "es": "La estimación de gas del bundler fue correcta (eth_estimateUserOperationGas simuló la operación)."
+  },
+  "COLD_AA_QR_CONTENTS": {
+   "key": "coldAa.qrContents",
+   "params": null,
+   "en": "These QR codes contain only the unsigned smart-account operation (the network, the EntryPoint, the smart account, its owner, the nonce, the gas limits, the fees and the calls), a plain summary, the userOpHash, the digest to sign and a request number. They contain no key and no secret: anyone who sees them learns what you plan to send, but cannot send it.",
+   "es": "Estos códigos QR solo contienen la operación sin firmar de la cuenta inteligente (la red, el EntryPoint, la cuenta inteligente, su propietario, el nonce, los límites de gas, las comisiones y las llamadas), un resumen sencillo, el userOpHash, el resumen que firmar y un número de solicitud. No contienen ninguna clave ni ningún secreto: quien los vea sabe qué piensas enviar, pero no puede enviarlo."
+  },
+  "COLD_AA_CHECK_ON_SIGNER": {
+   "key": "coldAa.checkOnSigner",
+   "params": null,
+   "en": "Before signing, check on the off-line signer that it decodes the same recipient, amount, network, smart account and worst-case fee as this screen. Sign only if they match.",
+   "es": "Antes de firmar, comprueba en el firmante sin conexión que decodifica el mismo destinatario, importe, red, cuenta inteligente y comisión del peor caso que esta pantalla. Firma solo si coinciden."
+  },
+  "COLD_AA_FORMAT_NOTE": {
+   "key": "coldAa.formatNote",
+   "params": null,
+   "en": "This is Shiba Wallet’s own request format (shiba-wallet/cold-sign-userop-request, version 1), not the EIP-4527 format some hardware signers read, so the off-line signer must understand this format.",
+   "es": "Este es el formato de solicitud propio de Shiba Wallet (shiba-wallet/cold-sign-userop-request, versión 1), no el formato EIP-4527 que leen algunos firmantes de hardware, así que el firmante sin conexión debe entender este formato."
+  },
+  "COLD_AA_FEES_FIXED_NOTE": {
+   "key": "coldAa.feesFixed",
+   "params": null,
+   "en": "The network fees are fixed now: the owner’s signature covers them, so they cannot be raised after signing. If the bundler’s minimum fee rises above them before you submit, the wallet refuses to submit, and you review the send again and have a new request signed.",
+   "es": "Las comisiones de red quedan fijas ahora: la firma del propietario las cubre, así que no se pueden subir después de firmar. Si la comisión mínima del bundler sube por encima de ellas antes de que envíes, la billetera se niega a enviar, y vuelves a revisar el envío y haces firmar una solicitud nueva."
+  },
+  "COLD_AA_SCAN_NOTE": {
+   "key": "coldAa.scanNote",
+   "params": null,
+   "en": "Scan the signature the off-line signer shows. A signature for a different request, from a key other than the owner’s or over a changed operation is refused. The wallet submits to the bundler only after it has checked that the owner signed exactly the operation shown above.",
+   "es": "Escanea la firma que muestra el firmante sin conexión. Se rechaza una firma de otra solicitud, de una clave que no sea la del propietario o sobre una operación cambiada. La billetera solo envía al bundler después de comprobar que el propietario firmó exactamente la operación mostrada arriba."
+  },
+  "COLD_AA_REVIEW_AGAIN_NOTE": {
+   "key": "coldAa.reviewAgain",
+   "params": null,
+   "en": "The request is kept only while this screen is open, and only until it expires. If you leave, review the send again and have the new request signed; an old signature is refused for a new request.",
+   "es": "La solicitud se conserva solo mientras esta pantalla esté abierta, y solo hasta que caduque. Si sales, vuelve a revisar el envío y haz firmar la solicitud nueva; una firma antigua se rechaza para una solicitud nueva."
+  },
+  "COLD_AA_SUBMIT_BUTTON": {
+   "key": "coldAa.submit",
+   "params": null,
+   "en": "Submit to the bundler",
+   "es": "Enviar al bundler"
+  },
+  "COLD_AA_SCAN_RATIONALE": {
+   "key": "coldAa.scanRationale",
+   "params": null,
+   "en": "The camera reads the signature QR code the off-line signer shows. Nothing is sent until the wallet has checked it.",
+   "es": "La cámara lee el código QR de la firma que muestra el firmante sin conexión. No se envía nada hasta que la billetera lo haya comprobado."
+  },
+  "PENDING_UPGRADE_UNAVAILABLE_WARNING": {
+   "key": "upgrade.pendingNotDeployed",
+   "params": null,
+   "en": "An upgrade is pending for this account on this network, but the Kernel v3.3 code it points to is not deployed here. Cancel it so no smart-account send carries it.",
+   "es": "Hay una mejora pendiente para esta cuenta en esta red, pero el código Kernel v3.3 al que apunta no está desplegado aquí. Cancélala para que ningún envío desde la cuenta inteligente la lleve."
+  },
+  "UPGRADE_EXPLANATION": {
+   "key": "upgrade.explanation.addressStays",
+   "params": {
+    "contract": "0xd6CE…5b28"
+   },
+   "en": "Your address stays the same. Your account will run ZeroDev Kernel v3.3 code (contract 0xd6CE…5b28), which enables batching, sponsored gas and, later, session keys. Your recovery phrase still controls everything. You can undo this at any time.",
+   "es": "Tu dirección sigue siendo la misma. Tu cuenta ejecutará el código de ZeroDev Kernel v3.3 (contrato 0xd6CE…5b28), que permite agrupar llamadas, el gas patrocinado y, más adelante, las claves de sesión. Tu frase de recuperación lo sigue controlando todo. Puedes deshacerlo en cualquier momento."
+  },
+  "UPGRADE_RECEIVE_NOTE": {
+   "key": "delegation.receiveNote",
+   "params": null,
+   "en": "After the upgrade, a plain ETH transfer to your address runs the account code. Senders that use a fixed 21,000-gas limit (some exchanges do) may fail to send to it until you undo the upgrade; wallets that estimate gas are not affected.",
+   "es": "Después de la mejora, una transferencia simple de ETH a tu dirección ejecuta el código de la cuenta. Los remitentes que usan un límite fijo de 21.000 de gas (algunos exchanges lo hacen) pueden no lograr enviarle fondos hasta que deshagas la mejora; las billeteras que estiman el gas no se ven afectadas."
+  },
+  "SET_CODE_WARNING": {
+   "key": "delegation.setCodeWarning",
+   "params": null,
+   "en": "This changes what code runs at your address. Until you undo it, every call to your address runs Kernel v3.3.",
+   "es": "Esto cambia el código que se ejecuta en tu dirección. Hasta que lo deshagas, cada llamada a tu dirección ejecuta Kernel v3.3."
+  },
+  "SET_CODE_NO_SIMULATION_NOTE": {
+   "key": "upgrade.noSimulation.upgrade",
+   "params": null,
+   "en": "No pre-flight simulation: this transaction installs code at your address, and a simulation would run against the code that is there now, so it could not show what the upgrade does. The transaction sends 0 ETH to yourself; only the network fee is spent.",
+   "es": "Sin simulación previa: esta transacción instala código en tu dirección, y una simulación se ejecutaría contra el código que hay ahora, así que no podría mostrar lo que hace la mejora. La transacción te envía 0 ETH a ti mismo; solo se gasta la comisión de red."
+  },
+  "REVOKE_NO_SIMULATION_NOTE": {
+   "key": "upgrade.noSimulation.revoke",
+   "params": null,
+   "en": "No pre-flight simulation: this transaction removes the code at your address before its call runs, and a simulation would run against the code that is there now, so it could not show what removing it does. The transaction sends 0 ETH to yourself; only the network fee is spent.",
+   "es": "Sin simulación previa: esta transacción elimina el código de tu dirección antes de que se ejecute su llamada, y una simulación se ejecutaría contra el código que hay ahora, así que no podría mostrar lo que hace eliminarlo. La transacción te envía 0 ETH a ti mismo; solo se gasta la comisión de red."
+  },
+  "REVOKE_NOTE": {
+   "key": "upgrade.revokeNote",
+   "params": null,
+   "en": "Undoing the upgrade is a transaction from this account that sets its code back to none (an EIP-7702 authorization for the zero address). It costs a normal network fee in ETH (about 37,000 gas on Sepolia) and cannot be sponsored, because the account itself must send it.",
+   "es": "Deshacer la mejora es una transacción desde esta cuenta que vuelve a dejar su código en ninguno (una autorización EIP-7702 para la dirección cero). Cuesta una comisión de red normal en ETH (unos 37.000 de gas en Sepolia) y no se puede patrocinar, porque la debe enviar la propia cuenta."
+  },
+  "FOREIGN_DELEGATE_WARNING": {
+   "key": "home.delegation.foreign",
+   "params": null,
+   "en": "This is not the wallet's Kernel delegate. If you did not do this, revoke it now.",
+   "es": "Este no es el delegado Kernel de la billetera. Si no lo hiciste tú, revócalo ahora."
   }
  },
  "rows": [
@@ -1039,6 +1269,336 @@
    "es": "Lista de pendientes sin actualizar\nLa cuenta se quitó, pero sus entradas en la lista de transacciones pendientes de este teléfono no se pudieron olvidar, así que el resumen de riesgos aún puede mostrarlas. The list of pending transactions on this phone could not be read, so it was not changed. Reset the pending list on the Activity screen to start a new one; nothing on the network changes."
   },
   {
+   "section": "cold",
+   "id": "describeColdAaError: a refusal of this module (ColdAaRefusedError), stage quote",
+   "en": "The quote could not be prepared.\nthe refusal said so\nback: true",
+   "es": "The quote could not be prepared.\nthe refusal said so\nback: true"
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in Spanish and shown as kept: a refusal of this module (ColdAaRefusedError), stage quote",
+   "en": "The quote could not be prepared.",
+   "es": "The quote could not be prepared."
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in English and shown as kept: a refusal of this module (ColdAaRefusedError), stage quote",
+   "en": "The quote could not be prepared.",
+   "es": "The quote could not be prepared."
+  },
+  {
+   "section": "cold",
+   "id": "describeColdAaError: a refusal of this module (ColdAaRefusedError), stage prepare",
+   "en": "Not sent\nthe refusal said so\nback: true",
+   "es": "Not sent\nthe refusal said so\nback: true"
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in Spanish and shown as kept: a refusal of this module (ColdAaRefusedError), stage prepare",
+   "en": "Not sent",
+   "es": "Not sent"
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in English and shown as kept: a refusal of this module (ColdAaRefusedError), stage prepare",
+   "en": "Not sent",
+   "es": "Not sent"
+  },
+  {
+   "section": "cold",
+   "id": "describeColdAaError: a refusal of this module (ColdAaRefusedError), stage submit",
+   "en": "Not sent\nthe refusal said so\nback: false",
+   "es": "Not sent\nthe refusal said so\nback: false"
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in Spanish and shown as kept: a refusal of this module (ColdAaRefusedError), stage submit",
+   "en": "Not sent",
+   "es": "Not sent"
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in English and shown as kept: a refusal of this module (ColdAaRefusedError), stage submit",
+   "en": "Not sent",
+   "es": "Not sent"
+  },
+  {
+   "section": "cold",
+   "id": "describeColdAaError: the engine's refusal (ColdUserOpRefusedError), stage quote",
+   "en": "The quote could not be prepared.\nthe engine refused\nback: true",
+   "es": "The quote could not be prepared.\nthe engine refused\nback: true"
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in Spanish and shown as kept: the engine's refusal (ColdUserOpRefusedError), stage quote",
+   "en": "The quote could not be prepared.",
+   "es": "The quote could not be prepared."
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in English and shown as kept: the engine's refusal (ColdUserOpRefusedError), stage quote",
+   "en": "The quote could not be prepared.",
+   "es": "The quote could not be prepared."
+  },
+  {
+   "section": "cold",
+   "id": "describeColdAaError: the engine's refusal (ColdUserOpRefusedError), stage prepare",
+   "en": "Not sent\nthe engine refused\nback: true",
+   "es": "Not sent\nthe engine refused\nback: true"
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in Spanish and shown as kept: the engine's refusal (ColdUserOpRefusedError), stage prepare",
+   "en": "Not sent",
+   "es": "Not sent"
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in English and shown as kept: the engine's refusal (ColdUserOpRefusedError), stage prepare",
+   "en": "Not sent",
+   "es": "Not sent"
+  },
+  {
+   "section": "cold",
+   "id": "describeColdAaError: the engine's refusal (ColdUserOpRefusedError), stage submit",
+   "en": "Not sent\nthe engine refused\nback: false",
+   "es": "Not sent\nthe engine refused\nback: false"
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in Spanish and shown as kept: the engine's refusal (ColdUserOpRefusedError), stage submit",
+   "en": "Not sent",
+   "es": "Not sent"
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in English and shown as kept: the engine's refusal (ColdUserOpRefusedError), stage submit",
+   "en": "Not sent",
+   "es": "Not sent"
+  },
+  {
+   "section": "cold",
+   "id": "describeColdAaError: a signature that does not check (ExternalSignatureError), stage quote",
+   "en": "The quote could not be prepared.\nthe signature does not check\nback: true",
+   "es": "The quote could not be prepared.\nthe signature does not check\nback: true"
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in Spanish and shown as kept: a signature that does not check (ExternalSignatureError), stage quote",
+   "en": "The quote could not be prepared.",
+   "es": "The quote could not be prepared."
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in English and shown as kept: a signature that does not check (ExternalSignatureError), stage quote",
+   "en": "The quote could not be prepared.",
+   "es": "The quote could not be prepared."
+  },
+  {
+   "section": "cold",
+   "id": "describeColdAaError: a signature that does not check (ExternalSignatureError), stage prepare",
+   "en": "Not sent\nthe signature does not check\nback: true",
+   "es": "Not sent\nthe signature does not check\nback: true"
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in Spanish and shown as kept: a signature that does not check (ExternalSignatureError), stage prepare",
+   "en": "Not sent",
+   "es": "Not sent"
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in English and shown as kept: a signature that does not check (ExternalSignatureError), stage prepare",
+   "en": "Not sent",
+   "es": "Not sent"
+  },
+  {
+   "section": "cold",
+   "id": "describeColdAaError: a signature that does not check (ExternalSignatureError), stage submit",
+   "en": "Not sent\nthe signature does not check\nback: true",
+   "es": "Not sent\nthe signature does not check\nback: true"
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in Spanish and shown as kept: a signature that does not check (ExternalSignatureError), stage submit",
+   "en": "Not sent",
+   "es": "Not sent"
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in English and shown as kept: a signature that does not check (ExternalSignatureError), stage submit",
+   "en": "Not sent",
+   "es": "Not sent"
+  },
+  {
+   "section": "cold",
+   "id": "describeColdAaError: a feature refused on this network (FeatureNotAllowedError), stage quote",
+   "en": "Not sent\nnot on this network\nback: true",
+   "es": "Not sent\nnot on this network\nback: true"
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in Spanish and shown as kept: a feature refused on this network (FeatureNotAllowedError), stage quote",
+   "en": "Not sent",
+   "es": "Not sent"
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in English and shown as kept: a feature refused on this network (FeatureNotAllowedError), stage quote",
+   "en": "Not sent",
+   "es": "Not sent"
+  },
+  {
+   "section": "cold",
+   "id": "describeColdAaError: a feature refused on this network (FeatureNotAllowedError), stage prepare",
+   "en": "Not sent\nnot on this network\nback: true",
+   "es": "Not sent\nnot on this network\nback: true"
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in Spanish and shown as kept: a feature refused on this network (FeatureNotAllowedError), stage prepare",
+   "en": "Not sent",
+   "es": "Not sent"
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in English and shown as kept: a feature refused on this network (FeatureNotAllowedError), stage prepare",
+   "en": "Not sent",
+   "es": "Not sent"
+  },
+  {
+   "section": "cold",
+   "id": "describeColdAaError: a feature refused on this network (FeatureNotAllowedError), stage submit",
+   "en": "Not sent\nnot on this network\nback: true",
+   "es": "Not sent\nnot on this network\nback: true"
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in Spanish and shown as kept: a feature refused on this network (FeatureNotAllowedError), stage submit",
+   "en": "Not sent",
+   "es": "Not sent"
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in English and shown as kept: a feature refused on this network (FeatureNotAllowedError), stage submit",
+   "en": "Not sent",
+   "es": "Not sent"
+  },
+  {
+   "section": "cold",
+   "id": "describeColdAaError: any other error, stage quote",
+   "en": "The quote could not be prepared.\nsomething else went wrong\nback: true",
+   "es": "The quote could not be prepared.\nsomething else went wrong\nback: true"
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in Spanish and shown as kept: any other error, stage quote",
+   "en": "The quote could not be prepared.",
+   "es": "The quote could not be prepared."
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in English and shown as kept: any other error, stage quote",
+   "en": "The quote could not be prepared.",
+   "es": "The quote could not be prepared."
+  },
+  {
+   "section": "cold",
+   "id": "describeColdAaError: any other error, stage prepare",
+   "en": "Not sent\nsomething else went wrong\nback: true",
+   "es": "Not sent\nsomething else went wrong\nback: true"
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in Spanish and shown as kept: any other error, stage prepare",
+   "en": "Not sent",
+   "es": "Not sent"
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in English and shown as kept: any other error, stage prepare",
+   "en": "Not sent",
+   "es": "Not sent"
+  },
+  {
+   "section": "cold",
+   "id": "describeColdAaError: any other error, stage submit",
+   "en": "Not sent\nsomething else went wrong\nback: false",
+   "es": "Not sent\nsomething else went wrong\nback: false"
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in Spanish and shown as kept: any other error, stage submit",
+   "en": "Not sent",
+   "es": "Not sent"
+  },
+  {
+   "section": "cold",
+   "id": "ColdSignScreen's error title, made with the app in English and shown as kept: any other error, stage submit",
+   "en": "Not sent",
+   "es": "Not sent"
+  },
+  {
+   "section": "cold",
+   "id": "coldAaQrPartCaption(0, 1) as handed on",
+   "en": "Smart-account signing request",
+   "es": "Smart-account signing request"
+  },
+  {
+   "section": "cold",
+   "id": "coldAaQrPartCaption(0, 1) as PayloadQr shows it (it translates an English entry)",
+   "en": "Smart-account signing request",
+   "es": "Solicitud de firma de la cuenta inteligente"
+  },
+  {
+   "section": "cold",
+   "id": "coldAaQrPartCaption(0, 3) as handed on",
+   "en": "Smart-account signing request — part 1 of 3",
+   "es": "Solicitud de firma de la cuenta inteligente: parte 1 de 3"
+  },
+  {
+   "section": "cold",
+   "id": "coldAaQrPartCaption(0, 3) as PayloadQr shows it (it translates an English entry)",
+   "en": "Smart-account signing request — part 1 of 3",
+   "es": "Solicitud de firma de la cuenta inteligente: parte 1 de 3"
+  },
+  {
+   "section": "cold",
+   "id": "coldAaQrPartCaption(2, 3) as handed on",
+   "en": "Smart-account signing request — part 3 of 3",
+   "es": "Solicitud de firma de la cuenta inteligente: parte 3 de 3"
+  },
+  {
+   "section": "cold",
+   "id": "coldAaQrPartCaption(2, 3) as PayloadQr shows it (it translates an English entry)",
+   "en": "Smart-account signing request — part 3 of 3",
+   "es": "Solicitud de firma de la cuenta inteligente: parte 3 de 3"
+  },
+  {
+   "section": "cold",
+   "id": "COLD_SIGN_QR_TOO_LARGE, kept for scripts/testnet/cold-signer.mjs",
+   "en": "Too large for QR codes — use Share or Copy instead.",
+   "es": "Too large for QR codes — use Share or Copy instead."
+  },
+  {
+   "section": "upgrade",
+   "id": "upgradeExplanationText (the Upgrade screen's explanation)",
+   "en": "Your address stays the same. Your account will run ZeroDev Kernel v3.3 code (contract 0xd6CE…5b28), which enables batching, sponsored gas and, later, session keys. Your recovery phrase still controls everything. You can undo this at any time.",
+   "es": "Tu dirección sigue siendo la misma. Tu cuenta ejecutará el código de ZeroDev Kernel v3.3 (contrato 0xd6CE…5b28), que permite agrupar llamadas, el gas patrocinado y, más adelante, las claves de sesión. Tu frase de recuperación lo sigue controlando todo. Puedes deshacerlo en cualquier momento."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/DelegationViews.tsx › Eip7702QuoteNotice › in a longer text › delegation.setCodeWarning #1",
+   "en": "This changes what code runs at your address. Until you undo it, every call to your address runs Kernel v3.3.",
+   "es": "Esto cambia el código que se ejecuta en tu dirección. Hasta que lo deshagas, cada llamada a tu dirección ejecuta Kernel v3.3."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/DelegationViews.tsx › Eip7702QuoteNotice › delegation.receiveNote #1",
+   "en": "After the upgrade, a plain ETH transfer to your address runs the account code. Senders that use a fixed 21,000-gas limit (some exchanges do) may fail to send to it until you undo the upgrade; wallets that estimate gas are not affected.",
+   "es": "Después de la mejora, una transferencia simple de ETH a tu dirección ejecuta el código de la cuenta. Los remitentes que usan un límite fijo de 21.000 de gas (algunos exchanges lo hacen) pueden no lograr enviarle fondos hasta que deshagas la mejora; las billeteras que estiman el gas no se ven afectadas."
+  },
+  {
    "section": "screen",
    "id": "src/components/PendingTransactions.tsx › PendingTransactionsSection › when registry.readOnly && !onlyHash › pending.unreadable #1",
    "en": "The list of pending transactions on this phone could not be read, so it was not changed. Reset the pending list on the Activity screen to start a new one; nothing on the network changes.",
@@ -1076,6 +1636,138 @@
   },
   {
    "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › the screen title (navigation.setOptions) › home.link.coldSign #1",
+   "en": "Send with an off-line signer",
+   "es": "Enviar con un firmante sin conexión"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when (phase === 'aa-show' || phase === 'aa-sending') && aaRequest && aaQuote › coldAa.qrContents #1",
+   "en": "These QR codes contain only the unsigned smart-account operation (the network, the EntryPoint, the smart account, its owner, the nonce, the gas limits, the fees and the calls), a plain summary, the userOpHash, the digest to sign and a request number. They contain no key and no secret: anyone who sees them learns what you plan to send, but cannot send it.",
+   "es": "Estos códigos QR solo contienen la operación sin firmar de la cuenta inteligente (la red, el EntryPoint, la cuenta inteligente, su propietario, el nonce, los límites de gas, las comisiones y las llamadas), un resumen sencillo, el userOpHash, el resumen que firmar y un número de solicitud. No contienen ninguna clave ni ningún secreto: quien los vea sabe qué piensas enviar, pero no puede enviarlo."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when (phase === 'aa-show' || phase === 'aa-sending') && aaRequest && aaQuote › <WarningBox> › coldAa.checkOnSigner #1",
+   "en": "Before signing, check on the off-line signer that it decodes the same recipient, amount, network, smart account and worst-case fee as this screen. Sign only if they match.",
+   "es": "Antes de firmar, comprueba en el firmante sin conexión que decodifica el mismo destinatario, importe, red, cuenta inteligente y comisión del peor caso que esta pantalla. Firma solo si coinciden."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when (phase === 'aa-show' || phase === 'aa-sending') && aaRequest && aaQuote › <ColdSignPayloadQr caption> (handed on; the smart-account kind shows its own caption) › coldAa.requestCaption #1",
+   "en": "Smart-account signing request",
+   "es": "Solicitud de firma de la cuenta inteligente"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when (phase === 'aa-show' || phase === 'aa-sending') && aaRequest && aaQuote › coldAa.formatNote #1",
+   "en": "This is Shiba Wallet’s own request format (shiba-wallet/cold-sign-userop-request, version 1), not the EIP-4527 format some hardware signers read, so the off-line signer must understand this format.",
+   "es": "Este es el formato de solicitud propio de Shiba Wallet (shiba-wallet/cold-sign-userop-request, versión 1), no el formato EIP-4527 que leen algunos firmantes de hardware, así que el firmante sin conexión debe entender este formato."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when (phase === 'aa-show' || phase === 'aa-sending') && aaRequest && aaQuote › coldAa.feesFixed #1",
+   "en": "The network fees are fixed now: the owner’s signature covers them, so they cannot be raised after signing. If the bundler’s minimum fee rises above them before you submit, the wallet refuses to submit, and you review the send again and have a new request signed.",
+   "es": "Las comisiones de red quedan fijas ahora: la firma del propietario las cubre, así que no se pueden subir después de firmar. Si la comisión mínima del bundler sube por encima de ellas antes de que envíes, la billetera se niega a enviar, y vuelves a revisar el envío y haces firmar una solicitud nueva."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when (phase === 'aa-show' || phase === 'aa-sending') && aaRequest && aaQuote › coldAa.scanNote #1",
+   "en": "Scan the signature the off-line signer shows. A signature for a different request, from a key other than the owner’s or over a changed operation is refused. The wallet submits to the bundler only after it has checked that the owner signed exactly the operation shown above.",
+   "es": "Escanea la firma que muestra el firmante sin conexión. Se rechaza una firma de otra solicitud, de una clave que no sea la del propietario o sobre una operación cambiada. La billetera solo envía al bundler después de comprobar que el propietario firmó exactamente la operación mostrada arriba."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when (phase === 'aa-show' || phase === 'aa-sending') && aaRequest && aaQuote › <ColdSignScanButton title> › coldSign.scanSignature #1",
+   "en": "Scan the signature\n[spoken while a code is half read] Scan the next part: Scan the signature",
+   "es": "Escanear la firma\n[spoken while a code is half read] Escanear la siguiente parte: Escanear la firma"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when (phase === 'aa-show' || phase === 'aa-sending') && aaRequest && aaQuote › <ColdSignScanButton rationale> › coldAa.scanRationale #1",
+   "en": "The camera reads the signature QR code the off-line signer shows. Nothing is sent until the wallet has checked it.",
+   "es": "La cámara lee el código QR de la firma que muestra el firmante sin conexión. No se envía nada hasta que la billetera lo haya comprobado."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when (phase === 'aa-show' || phase === 'aa-sending') && aaRequest && aaQuote › <Button title> › coldSign.checkPasted #1",
+   "en": "Check the pasted signature",
+   "es": "Comprobar la firma pegada"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when (phase === 'aa-show' || phase === 'aa-sending') && aaRequest && aaQuote and not phase === 'aa-sending' › <Button title> › coldAa.submit #1",
+   "en": "Submit to the bundler",
+   "es": "Enviar al bundler"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when (phase === 'aa-show' || phase === 'aa-sending') && aaRequest && aaQuote › coldAa.reviewAgain #1",
+   "en": "The request is kept only while this screen is open, and only until it expires. If you leave, review the send again and have the new request signed; an old signature is refused for a new request.",
+   "es": "La solicitud se conserva solo mientras esta pantalla esté abierta, y solo hasta que caduque. Si sales, vuelve a revisar el envío y haz firmar la solicitud nueva; una firma antigua se rechaza para una solicitud nueva."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when (phase === 'aa-review' || phase === 'aa-preparing') && aaQuote and not phase === 'aa-preparing' › <Button title> › coldSign.show #1",
+   "en": "Show for the off-line signer",
+   "es": "Mostrar para el firmante sin conexión"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when (phase === 'show' || phase === 'sending') && request && quote › coldSign.qrContents #1",
+   "en": "These QR codes contain only the unsigned transaction (the network, the sending address, the nonce, the fees, the recipient, the amount and the call data), a plain summary and a request number. They contain no key and no secret: anyone who sees them learns what you plan to send, but cannot send it.",
+   "es": "Estos códigos QR contienen solo la transacción sin firmar (la red, la dirección que envía, el nonce, las comisiones, el destinatario, el importe y los datos de la llamada), un resumen en texto y un número de solicitud. No contienen ninguna clave ni ningún secreto: quien los vea sabrá lo que piensas enviar, pero no podrá enviarlo."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when (phase === 'show' || phase === 'sending') && request && quote › <WarningBox> › coldSign.checkOnSigner #1",
+   "en": "Before signing, check on the off-line signer that it shows the same recipient, amount, network and fee as this screen. Sign only if they match.",
+   "es": "Antes de firmar, comprueba en el firmante sin conexión que muestra el mismo destinatario, importe, red y comisión que esta pantalla. Firma solo si coinciden."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when (phase === 'show' || phase === 'sending') && request && quote › coldSign.format #1",
+   "en": "This is Shiba Wallet’s own request format (shiba-wallet/cold-sign-request, version 1), not the EIP-4527 format some hardware signers read, so the off-line signer must understand this format.",
+   "es": "Este es el formato de solicitud propio de Shiba Wallet (shiba-wallet/cold-sign-request, versión 1), no el formato EIP-4527 que leen algunos firmantes de hardware, así que el firmante sin conexión debe entender este formato."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when (phase === 'show' || phase === 'sending') && request && quote › coldSign.scanNote #1",
+   "en": "Scan the signature the off-line signer shows. A signature for a different request, from a different key or over changed transaction details is refused. The wallet broadcasts only after it has checked that the watched address signed exactly the transaction shown above.",
+   "es": "Escanea la firma que muestra el firmante sin conexión. Se rechaza una firma para otra solicitud, de otra clave o sobre datos de la transacción modificados. La billetera solo difunde la transacción después de comprobar que la dirección vigilada firmó exactamente la transacción mostrada arriba."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when (phase === 'show' || phase === 'sending') && request && quote › <ColdSignScanButton title> › coldSign.scanSignature #1",
+   "en": "Scan the signature\n[spoken while a code is half read] Scan the next part: Scan the signature",
+   "es": "Escanear la firma\n[spoken while a code is half read] Escanear la siguiente parte: Escanear la firma"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when (phase === 'show' || phase === 'sending') && request && quote › <ColdSignScanButton rationale> › coldAa.scanRationale #1",
+   "en": "The camera reads the signature QR code the off-line signer shows. Nothing is sent until the wallet has checked it.",
+   "es": "La cámara lee el código QR de la firma que muestra el firmante sin conexión. No se envía nada hasta que la billetera lo haya comprobado."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when (phase === 'show' || phase === 'sending') && request && quote › <Button title> › coldSign.checkPasted #1",
+   "en": "Check the pasted signature",
+   "es": "Comprobar la firma pegada"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when (phase === 'show' || phase === 'sending') && request && quote and not phase === 'sending' › <Button title> › coldSign.broadcast #1",
+   "en": "Broadcast the signed transaction",
+   "es": "Difundir la transacción firmada"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when (phase === 'show' || phase === 'sending') && request && quote › coldSign.keptWhileOpen #1",
+   "en": "The request is kept only while this screen is open. If you leave, review the send again and have the new request signed; an old signature is refused for a new request.",
+   "es": "La solicitud solo se conserva mientras esta pantalla está abierta. Si sales, vuelve a revisar el envío y haz firmar la nueva solicitud; una firma antigua se rechaza para una solicitud nueva."
+  },
+  {
+   "section": "screen",
    "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when phase === 'review' && quote and replacement and cancel › pending.replace.cancelExplainer #1",
    "en": "Cancelling sends 0 to your own address with the same nonce and a higher fee. If a block includes the cancellation first, the original transaction can never be included. You pay the network fee of whichever one is included. It can fail: if the original is included first, the cancellation is rejected.",
    "es": "Cancelar envía 0 a tu propia dirección con el mismo nonce y una comisión más alta. Si un bloque incluye primero la cancelación, la transacción original ya no podrá incluirse nunca. Pagas la comisión de red de la que se incluya. Puede fallar: si la original se incluye primero, la cancelación se rechaza."
@@ -1085,6 +1777,132 @@
    "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when phase === 'review' && quote and replacement and not cancel › pending.replace.speedUpExplainer #1",
    "en": "Speeding up signs the same transaction again — same nonce, recipient, amount, data and gas limit — with higher fees. Only one of the two can be included; you pay the network fee of that one.",
    "es": "Acelerar vuelve a firmar la misma transacción (mismo nonce, destinatario, importe, datos y límite de gas) con comisiones más altas. Solo una de las dos puede incluirse; pagas la comisión de red de esa."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when phase === 'review' && quote › <Button title> › coldSign.show #1",
+   "en": "Show for the off-line signer",
+   "es": "Mostrar para el firmante sin conexión"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when not replace and aaOffered › <Switch accessibilityLabel> › coldAa.switch #1",
+   "en": "Send from the smart account",
+   "es": "Enviar desde la cuenta inteligente"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when not replace and aaOffered › <Switch accessibilityHint> › coldAa.switch.hint #1",
+   "en": "Sends from the watched address’s own Kernel v3.3 smart account instead; the off-line signer signs the operation as its owner",
+   "es": "Envía en su lugar desde la cuenta inteligente Kernel v3.3 propia de la dirección vigilada; el firmante sin conexión firma la operación como su propietario"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when not replace and aaOffered › coldAa.switch #1",
+   "en": "Send from the smart account",
+   "es": "Enviar desde la cuenta inteligente"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignViews.tsx › ColdSignPayloadQr › when !parts › coldSign.tooLarge #1",
+   "en": "Too large for QR codes — use Share or Copy instead.",
+   "es": "Demasiado grande para códigos QR: usa Compartir o Copiar en su lugar."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignViews.tsx › ColdAaAccountCard › coldAa.accountNote #1",
+   "en": "The smart account is the watched address’s Kernel v3.3 account at CREATE2 index 0, the address that follows from the owner alone. The off-line signer holds the owner key and signs the operation; the smart account pays its own network fee from its balance and EntryPoint deposit (no paymaster, no fee in a token).",
+   "es": "La cuenta inteligente es la cuenta Kernel v3.3 de la dirección vigilada en el índice CREATE2 0, la dirección que se obtiene solo del propietario. El firmante sin conexión tiene la clave del propietario y firma la operación; la cuenta inteligente paga su propia comisión de red con su saldo y su depósito en el EntryPoint (sin paymaster y sin comisión en un token)."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignViews.tsx › ColdAaAccountCard › when paymasterConfigured › coldAa.paymasterNotUsed #1",
+   "en": "The sponsorship paymaster saved for this network is not used here: with an off-line signer the smart account pays its own network fee.",
+   "es": "El paymaster de patrocinio guardado para esta red no se usa aquí: con un firmante sin conexión, la cuenta inteligente paga su propia comisión de red."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignViews.tsx › ColdAaConfirm › <InfoRow label> (this file's own InfoRow) › coldAa.ownerRow #1",
+   "en": "Owner (signs off-line)",
+   "es": "Propietario (firma sin conexión)"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignViews.tsx › ColdAaConfirm › send.aa.estimatePassed #1",
+   "en": "Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).",
+   "es": "La estimación de gas del bundler fue correcta (eth_estimateUserOperationGas simuló la operación)."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/HomeScreen.tsx › renderChainCard › when watchOnly && isEvm › cardLink hint › home.link.coldSign.hint #1",
+   "en": "Prepares a send for this watched address that an off-line signer holding its key signs",
+   "es": "Prepara un envío para esta dirección vigilada que firma un firmante sin conexión que tiene su clave"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/HomeScreen.tsx › HomeScreen › when activeAccount && (delegation.status?.kind === 'other' || delegation.status?.kind === 'contract') and delegation.status.kind === 'other' › in a longer text › home.delegation.foreign #1",
+   "en": "This is not the wallet's Kernel delegate. If you did not do this, revoke it now.",
+   "es": "Este no es el delegado Kernel de la billetera. Si no lo hiciste tú, revócalo ahora."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/HomeScreen.tsx › HomeScreen › when activeAccount && (delegation.status?.kind === 'other' || delegation.status?.kind === 'contract') and delegation.status.kind === 'other' › home.delegation.foreign #1",
+   "en": "This is not the wallet's Kernel delegate. If you did not do this, revoke it now.",
+   "es": "Este no es el delegado Kernel de la billetera. Si no lo hiciste tú, revócalo ahora."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/UpgradeAccountScreen.tsx › UpgradeAccountScreen › when (phase === 'confirm' || phase === 'sending') && quote and upgrade › <WarningBox> › delegation.setCodeWarning #1",
+   "en": "This changes what code runs at your address. Until you undo it, every call to your address runs Kernel v3.3.",
+   "es": "Esto cambia el código que se ejecuta en tu dirección. Hasta que lo deshagas, cada llamada a tu dirección ejecuta Kernel v3.3."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/UpgradeAccountScreen.tsx › UpgradeAccountScreen › when (phase === 'confirm' || phase === 'sending') && quote and upgrade › upgrade.noSimulation.upgrade #1",
+   "en": "No pre-flight simulation: this transaction installs code at your address, and a simulation would run against the code that is there now, so it could not show what the upgrade does. The transaction sends 0 ETH to yourself; only the network fee is spent.",
+   "es": "Sin simulación previa: esta transacción instala código en tu dirección, y una simulación se ejecutaría contra el código que hay ahora, así que no podría mostrar lo que hace la mejora. La transacción te envía 0 ETH a ti mismo; solo se gasta la comisión de red."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/UpgradeAccountScreen.tsx › UpgradeAccountScreen › when (phase === 'confirm' || phase === 'sending') && quote and not upgrade › upgrade.noSimulation.revoke #1",
+   "en": "No pre-flight simulation: this transaction removes the code at your address before its call runs, and a simulation would run against the code that is there now, so it could not show what removing it does. The transaction sends 0 ETH to yourself; only the network fee is spent.",
+   "es": "Sin simulación previa: esta transacción elimina el código de tu dirección antes de que se ejecute su llamada, y una simulación se ejecutaría contra el código que hay ahora, así que no podría mostrar lo que hace eliminarlo. La transacción te envía 0 ETH a ti mismo; solo se gasta la comisión de red."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/UpgradeAccountScreen.tsx › UpgradeAccountScreen › when (phase === 'confirm' || phase === 'sending') && quote and upgrade › delegation.receiveNote #1",
+   "en": "After the upgrade, a plain ETH transfer to your address runs the account code. Senders that use a fixed 21,000-gas limit (some exchanges do) may fail to send to it until you undo the upgrade; wallets that estimate gas are not affected.",
+   "es": "Después de la mejora, una transferencia simple de ETH a tu dirección ejecuta el código de la cuenta. Los remitentes que usan un límite fijo de 21.000 de gas (algunos exchanges lo hacen) pueden no lograr enviarle fondos hasta que deshagas la mejora; las billeteras que estiman el gas no se ven afectadas."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/UpgradeAccountScreen.tsx › UpgradeAccountScreen › when (phase === 'confirm' || phase === 'sending') && quote and not upgrade › upgrade.revokeNote #1",
+   "en": "Undoing the upgrade is a transaction from this account that sets its code back to none (an EIP-7702 authorization for the zero address). It costs a normal network fee in ETH (about 37,000 gas on Sepolia) and cannot be sponsored, because the account itself must send it.",
+   "es": "Deshacer la mejora es una transacción desde esta cuenta que vuelve a dejar su código en ninguno (una autorización EIP-7702 para la dirección cero). Cuesta una comisión de red normal en ETH (unos 37.000 de gas en Sepolia) y no se puede patrocinar, porque la debe enviar la propia cuenta."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/UpgradeAccountScreen.tsx › UpgradeAccountScreen › when upgradeOffered › delegation.receiveNote #1",
+   "en": "After the upgrade, a plain ETH transfer to your address runs the account code. Senders that use a fixed 21,000-gas limit (some exchanges do) may fail to send to it until you undo the upgrade; wallets that estimate gas are not affected.",
+   "es": "Después de la mejora, una transferencia simple de ETH a tu dirección ejecuta el código de la cuenta. Los remitentes que usan un límite fijo de 21.000 de gas (algunos exchanges lo hacen) pueden no lograr enviarle fondos hasta que deshagas la mejora; las billeteras que estiman el gas no se ven afectadas."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/UpgradeAccountScreen.tsx › UpgradeAccountScreen › when not delegation.loading and not status === null and status.kind === 'other' › in a longer text › home.delegation.foreign #1",
+   "en": "This is not the wallet's Kernel delegate. If you did not do this, revoke it now.",
+   "es": "Este no es el delegado Kernel de la billetera. Si no lo hiciste tú, revócalo ahora."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/UpgradeAccountScreen.tsx › UpgradeAccountScreen › when status?.kind === 'plain' && !upgradeOffered && optedIn › <WarningBox> › upgrade.pendingNotDeployed #1",
+   "en": "An upgrade is pending for this account on this network, but the Kernel v3.3 code it points to is not deployed here. Cancel it so no smart-account send carries it.",
+   "es": "Hay una mejora pendiente para esta cuenta en esta red, pero el código Kernel v3.3 al que apunta no está desplegado aquí. Cancélala para que ningún envío desde la cuenta inteligente la lleve."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/UpgradeAccountScreen.tsx › UpgradeAccountScreen › when status?.kind === 'kernel-v3.3' || status?.kind === 'other' › upgrade.revokeNote #1",
+   "en": "Undoing the upgrade is a transaction from this account that sets its code back to none (an EIP-7702 authorization for the zero address). It costs a normal network fee in ETH (about 37,000 gas on Sepolia) and cannot be sponsored, because the account itself must send it.",
+   "es": "Deshacer la mejora es una transacción desde esta cuenta que vuelve a dejar su código en ninguno (una autorización EIP-7702 para la dirección cero). Cuesta una comisión de red normal en ETH (unos 37.000 de gas en Sepolia) y no se puede patrocinar, porque la debe enviar la propia cuenta."
   }
  ]
 }

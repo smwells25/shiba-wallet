@@ -62,7 +62,7 @@ import { createQrPartCodec, type QrPartScan, type QrPartScanResult } from './qr-
 import { evmProfileByCaip2 } from '../config/evm-chain.ts';
 // The string accessor (phase 29 item 5, slice p29-M): only the caption shown under a code goes through it, never a
 // payload or a QR part.
-import { localize, t } from '../i18n/index.ts';
+import { localize, t, translateIn } from '../i18n/index.ts';
 import type { EvmSendQuote } from './send.ts';
 import type { Erc20SendQuote } from './send-erc20.ts';
 
@@ -140,7 +140,13 @@ export function coldSignQrPagedNote(total: number): string {
   return t('coldSign.qrPaged.tooMuchForOne', { total });
 }
 
-export const COLD_SIGN_QR_TOO_LARGE = 'Too large for QR codes — use Share or Copy instead.';
+/**
+ * The string table's 'coldSign.tooLarge' in English, whatever the app's
+ * language. The screens show the entry through t(); this constant stays
+ * exported because scripts/testnet/cold-signer.mjs throws it as an error's
+ * message.
+ */
+export const COLD_SIGN_QR_TOO_LARGE = translateIn('en', 'coldSign.tooLarge');
 
 // ---------------------------------------------------------------------------
 // The request
@@ -677,17 +683,14 @@ export const COLD_SIGN_MULTISIG_REFUSAL =
 // ---------------------------------------------------------------------------
 // Screen copy (pinned by scripts/check-cold-signing.mjs)
 // ---------------------------------------------------------------------------
-
-/** The choice that opens the flow from a watch-only account (Home's and Tokens' link). */
-export const COLD_SIGN_CHOICE_TITLE = 'Send with an off-line signer';
-
-export const COLD_SIGN_SCREEN_TITLE = 'Send with an off-line signer';
+//
+// The flow's other sentences and labels (the screen's title, Home's link
+// hint, the notes beside the codes, the buttons and the scanner's rationale)
+// live only in the string table, under 'coldSign.*', 'home.link.coldSign*'
+// and 'coldAa.scanRationale'; the screens show them through t().
 
 /** Home's link on a watch-only account's Ethereum card (the arrow is dropped from the spoken label). */
 export const COLD_SIGN_HOME_LINK = 'Send with an off-line signer ↗';
-
-/** The link's screen-reader hint. */
-export const COLD_SIGN_LINK_HINT = 'Prepares a send for this watched address that an off-line signer holding its key signs';
 
 export const COLD_SIGN_INTRO =
   'This address is watched: this wallet holds no key for it. You can still prepare a send here and have it signed ' +
@@ -695,33 +698,4 @@ export const COLD_SIGN_INTRO =
   'the unsigned transaction as QR codes, the signer signs it, and you scan its signature back. Nothing is sent until ' +
   'the wallet has checked that signature.';
 
-export const COLD_SIGN_QR_CONTENTS =
-  'These QR codes contain only the unsigned transaction (the network, the sending address, the nonce, the fees, the ' +
-  'recipient, the amount and the call data), a plain summary and a request number. They contain no key and no ' +
-  'secret: anyone who sees them learns what you plan to send, but cannot send it.';
-
-export const COLD_SIGN_CHECK_ON_SIGNER =
-  'Before signing, check on the off-line signer that it shows the same recipient, amount, network and fee as this ' +
-  'screen. Sign only if they match.';
-
-export const COLD_SIGN_FORMAT_NOTE =
-  'This is Shiba Wallet’s own request format (shiba-wallet/cold-sign-request, version 1), not the EIP-4527 format ' +
-  'some hardware signers read, so the off-line signer must understand this format.';
-
-export const COLD_SIGN_SCAN_NOTE =
-  'Scan the signature the off-line signer shows. A signature for a different request, from a different key or over ' +
-  'changed transaction details is refused. The wallet broadcasts only after it has checked that the watched address ' +
-  'signed exactly the transaction shown above.';
-
-export const COLD_SIGN_REVIEW_AGAIN_NOTE =
-  'The request is kept only while this screen is open. If you leave, review the send again and have the new request ' +
-  'signed; an old signature is refused for a new request.';
-
-export const COLD_SIGN_SHOW_BUTTON = 'Show for the off-line signer';
-export const COLD_SIGN_SCAN_BUTTON = 'Scan the signature';
 export const COLD_SIGN_PASTE_LABEL = 'Signature text from the signer';
-export const COLD_SIGN_CHECK_PASTED_BUTTON = 'Check the pasted signature';
-export const COLD_SIGN_BROADCAST_BUTTON = 'Broadcast the signed transaction';
-
-export const COLD_SIGN_SCAN_RATIONALE =
-  'The camera reads the signature QR code the off-line signer shows. Nothing is sent until the wallet has checked it.';

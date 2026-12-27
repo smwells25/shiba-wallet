@@ -90,7 +90,7 @@ import { formatUnits } from './balances.ts';
 import { createQrPartCodec, type QrPartScan, type QrPartScanResult } from './qr-parts.ts';
 import { COLD_SIGN_QR_MAX_PARTS, COLD_SIGN_QR_PART_MAX_BYTES } from './cold-signing.ts';
 // The string accessor (phase 29 item 5, slice p29-M): only the caption shown under a code goes through it.
-import { t } from '../i18n/index.ts';
+import { t, translateIn } from '../i18n/index.ts';
 // Pure data with no imports (see its file comment).
 import { evmProfileByCaip2 } from '../config/evm-chain.ts';
 import {
@@ -135,14 +135,16 @@ export function acceptColdAaQrScan(scan: QrPartScan | null, data: string): QrPar
   return codec.accept(scan, data);
 }
 
-/** The caption under the request's codes. */
-export const COLD_AA_REQUEST_CAPTION = 'Smart-account signing request';
-
-/** "Smart-account signing request — part i of N" (the caption alone for one code). */
+/**
+ * "Smart-account signing request — part i of N" (the caption alone for one
+ * code). A part caption is made in the app's language; a single caption is
+ * the string table's 'coldAa.requestCaption' in English, which the screen
+ * translates itself (components/RecoveryViews.tsx PayloadQr).
+ */
 export function coldAaQrPartCaption(index: number, total: number): string {
-  // A part caption through the string table (slice p29-M; in English exactly the caption built here before); a
-  // single caption is the constant, which the screen translates itself.
-  return total > 1 ? t('multisig.qr.partCaption', { caption: t('coldAa.requestCaption'), n: index + 1, total }) : COLD_AA_REQUEST_CAPTION;
+  return total > 1
+    ? t('multisig.qr.partCaption', { caption: t('coldAa.requestCaption'), n: index + 1, total })
+    : translateIn('en', 'coldAa.requestCaption');
 }
 
 function refusePastedPart(text: string): void {
@@ -211,7 +213,13 @@ export const COLD_AA_SAME_PLACE =
 export const COLD_AA_FEES_DIFFER =
   'This request’s fees differ from the ones you reviewed, so it was refused. Nothing was sent; review the send again.';
 
-export const COLD_AA_NOT_SENT_TITLE = 'Not sent';
+/**
+ * The title of a refusal that sent nothing: the string table's
+ * 'sessions.notSent' in English, whatever the app's language, as
+ * describeColdAaError has always given it (ColdSignScreen keeps the title in
+ * its state and shows it as it is).
+ */
+const notSentTitle = (): string => translateIn('en', 'sessions.notSent');
 
 /**
  * Replaces AA_FEE_ROSE_NEXT_STEP ("Nothing was signed or sent…") when the
@@ -658,9 +666,9 @@ export function describeColdAaError(
       message === COLD_AA_FEES_DIFFER ||
       message === COLD_AA_SAME_PLACE ||
       message === COLD_AA_SENDER_CHANGED;
-    return { title: stage === 'quote' ? QUOTE_FAILED_TITLE : COLD_AA_NOT_SENT_TITLE, detail: message, back };
+    return { title: stage === 'quote' ? QUOTE_FAILED_TITLE : notSentTitle(), detail: message, back };
   }
-  if (name === 'FeatureNotAllowedError') return { title: COLD_AA_NOT_SENT_TITLE, detail: message, back: true };
+  if (name === 'FeatureNotAllowedError') return { title: notSentTitle(), detail: message, back: true };
   const described = describeAaError(error, {
     accountType: 'kernel-v3.3',
     deployed: context.deployed,
@@ -675,7 +683,7 @@ export function describeColdAaError(
         : described.detail;
     return { title: described.title, detail, back: stage !== 'submit' || feeRose };
   }
-  return { title: stage === 'quote' ? QUOTE_FAILED_TITLE : COLD_AA_NOT_SENT_TITLE, detail: message, back: stage !== 'submit' };
+  return { title: stage === 'quote' ? QUOTE_FAILED_TITLE : notSentTitle(), detail: message, back: stage !== 'submit' };
 }
 
 // ---------------------------------------------------------------------------
@@ -690,59 +698,12 @@ export function coldAaNetworkName(chainId: bigint): string {
 // ---------------------------------------------------------------------------
 // Screen copy (pinned by scripts/check-cold-aa.mjs)
 // ---------------------------------------------------------------------------
-
-export const COLD_AA_SWITCH_LABEL = 'Send from the smart account';
-
-export const COLD_AA_SWITCH_HINT =
-  'Sends from the watched address’s own Kernel v3.3 smart account instead; the off-line signer signs the operation ' +
-  'as its owner';
-
-export const COLD_AA_ACCOUNT_NOTE =
-  'The smart account is the watched address’s Kernel v3.3 account at CREATE2 index 0, the address that follows from ' +
-  'the owner alone. The off-line signer holds the owner key and signs the operation; the smart account pays its own ' +
-  'network fee from its balance and EntryPoint deposit (no paymaster, no fee in a token).';
-
-export const COLD_AA_PAYMASTER_NOT_USED_NOTE =
-  'The sponsorship paymaster saved for this network is not used here: with an off-line signer the smart account ' +
-  'pays its own network fee.';
-
-export const COLD_AA_OWNER_ROW_LABEL = 'Owner (signs off-line)';
-
-/** Byte-identical to the Send screen's smart-account confirm line (pinned against its source). */
-export const COLD_AA_ESTIMATE_PASSED = 'Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).';
-
-export const COLD_AA_QR_CONTENTS =
-  'These QR codes contain only the unsigned smart-account operation (the network, the EntryPoint, the smart account, ' +
-  'its owner, the nonce, the gas limits, the fees and the calls), a plain summary, the userOpHash, the digest to ' +
-  'sign and a request number. They contain no key and no secret: anyone who sees them learns what you plan to send, ' +
-  'but cannot send it.';
-
-export const COLD_AA_CHECK_ON_SIGNER =
-  'Before signing, check on the off-line signer that it decodes the same recipient, amount, network, smart account ' +
-  'and worst-case fee as this screen. Sign only if they match.';
-
-export const COLD_AA_FORMAT_NOTE =
-  'This is Shiba Wallet’s own request format (shiba-wallet/cold-sign-userop-request, version 1), not the EIP-4527 ' +
-  'format some hardware signers read, so the off-line signer must understand this format.';
-
-export const COLD_AA_FEES_FIXED_NOTE =
-  'The network fees are fixed now: the owner’s signature covers them, so they cannot be raised after signing. If the ' +
-  'bundler’s minimum fee rises above them before you submit, the wallet refuses to submit, and you review the send ' +
-  'again and have a new request signed.';
-
-export const COLD_AA_SCAN_NOTE =
-  'Scan the signature the off-line signer shows. A signature for a different request, from a key other than the ' +
-  'owner’s or over a changed operation is refused. The wallet submits to the bundler only after it has checked that ' +
-  'the owner signed exactly the operation shown above.';
-
-export const COLD_AA_REVIEW_AGAIN_NOTE =
-  'The request is kept only while this screen is open, and only until it expires. If you leave, review the send ' +
-  'again and have the new request signed; an old signature is refused for a new request.';
-
-export const COLD_AA_SUBMIT_BUTTON = 'Submit to the bundler';
-
-export const COLD_AA_SCAN_RATIONALE =
-  'The camera reads the signature QR code the off-line signer shows. Nothing is sent until the wallet has checked it.';
+//
+// The smart-account view's sentences and labels (the switch, the account and
+// paymaster notes, the owner row, the estimate line, the notes beside the
+// codes, Submit and the scanner's rationale) live only in the string table,
+// under 'coldAa.*' and 'send.aa.estimatePassed'; the screens show them
+// through t().
 
 export function coldAaVerifiedLine(owner: string): string {
   return `Signature checked: made by the owner ${owner} over exactly the operation shown above.`;

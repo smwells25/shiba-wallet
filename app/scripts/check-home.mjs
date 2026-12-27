@@ -783,7 +783,7 @@ console.log('check-home: phase 23 item 8 — the third localisation pass (the re
     src.includes("`${tx('Warning:')} ${t('home.delegation.line',") && src.includes("tx('Tap to review.')") &&
     src.includes("accessibilityHint={tx('Opens the account upgrade screen')}") && src.includes("accessibilityHint={tx('Opens the account upgrade screen to review this')}") &&
     src.includes("accessibilityHint={tx('Opens the guardians screen')}") && src.includes("t('home.recovered.line', {") &&
-    src.includes("localize(FOREIGN_DELEGATE_WARNING)") &&
+    src.includes("t('home.delegation.foreign')") &&
     src.includes("? `${localize(MULTISIG_DEPOSIT_ROW_LABEL)}: ${tx('hidden')}`") && src.includes("? tx('loading')") && src.includes("? tx('loading…')") &&
     (src.match(/tx\('could not be read'\)/g) ?? []).length === 2;
   // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.

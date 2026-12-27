@@ -37,7 +37,7 @@ import {
   multisigOtherNetworkNote,
   watchOnlyFooterText,
 } from '../wallet/watch-only';
-import { COLD_SIGN_HOME_LINK, COLD_SIGN_LINK_HINT } from '../wallet/cold-signing';
+import { COLD_SIGN_HOME_LINK } from '../wallet/cold-signing';
 import { httpTransport } from '@shiba-wallet/chains-evm';
 import { MULTISIG_DEPOSIT_ROW_LABEL, readMultisigFunds } from '../wallet/multisig';
 import { getEndpoint } from '../config/networks';
@@ -66,7 +66,7 @@ import { useSessionEligibility } from '../wallet/useSessionEligibility';
 import { useRecoveryInfo } from '../wallet/useRecoveryInfo';
 import { usePasskeyInfo } from '../wallet/usePasskeyInfo';
 import { shortAccountAddress } from '../wallet/accounts';
-import { delegationLabelSuffix, FOREIGN_DELEGATE_WARNING, upgradeLinkShown, walletDelegateDeployed } from '../wallet/delegation';
+import { delegationLabelSuffix, upgradeLinkShown, walletDelegateDeployed } from '../wallet/delegation';
 import { isFeatureAllowed } from '../config/readiness';
 import { stakingOfferFor } from '../wallet/staking';
 import { lendingLinkShown } from '../wallet/lending';
@@ -857,7 +857,7 @@ export function HomeScreen({ navigation }: Props) {
           {/* Cold signing (feature 11, phase 22 item 3): a watch-only account
               sends only through an off-line signer that holds its key. */}
           {watchOnly && isEvm
-            ? cardLink('cold-sign', COLD_SIGN_HOME_LINK, () => navigation.navigate('ColdSign'), COLD_SIGN_LINK_HINT)
+            ? cardLink('cold-sign', COLD_SIGN_HOME_LINK, () => navigation.navigate('ColdSign'), t('home.link.coldSign.hint'))
             : null}
           {/* The Solana card hides Send at a read balance of exactly 0
               lamports (phase 25 item 0c; wallet/spl-tokens.ts
@@ -1120,7 +1120,7 @@ export function HomeScreen({ navigation }: Props) {
                 accessibilityRole="button"
                 accessibilityLabel={
                   `${tx('Warning:')} ${t('home.delegation.line', { name: activeAccount.name, suffix: delegationLabelSuffix(delegation.status), network: evmChain.label })}. ` +
-                  (delegation.status.kind === 'other' ? `${localize(FOREIGN_DELEGATE_WARNING)} ` : '') +
+                  (delegation.status.kind === 'other' ? `${t('home.delegation.foreign')} ` : '') +
                   tx('Tap to review.')
                 }
                 accessibilityHint={tx('Opens the account upgrade screen to review this')}
@@ -1133,7 +1133,7 @@ export function HomeScreen({ navigation }: Props) {
               >
                 <Text style={[styles.delegationLine, { color: theme.warningText }]}>
                   ⚠ {t('home.delegation.line', { name: activeAccount.name, suffix: delegationLabelSuffix(delegation.status), network: evmChain.label })}.{' '}
-                  {delegation.status.kind === 'other' ? localize(FOREIGN_DELEGATE_WARNING) : ''} {tx('Tap to review.')}
+                  {delegation.status.kind === 'other' ? t('home.delegation.foreign') : ''} {tx('Tap to review.')}
                 </Text>
               </Pressable>
             ) : null}

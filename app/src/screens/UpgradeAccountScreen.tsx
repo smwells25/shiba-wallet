@@ -27,15 +27,7 @@ import {
 import { getEndpoint, withEndpoint } from '../config/networks';
 import { getAaConfig, isEip7702Owner, setAccountEip7702, type AaChainConfig } from '../wallet/aa';
 import {
-  FOREIGN_DELEGATE_WARNING,
-  PENDING_UPGRADE_UNAVAILABLE_WARNING,
-  REVOKE_NOTE,
- 
-  REVOKE_NO_SIMULATION_NOTE,
-  SET_CODE_NO_SIMULATION_NOTE,
-  SET_CODE_WARNING,
   upgradeExplanationText,
-  UPGRADE_RECEIVE_NOTE,
   WALLET_7702_DELEGATE,
   delegationStatusText,
   prepareSetCodeTx,
@@ -345,7 +337,7 @@ export function UpgradeAccountScreen({ navigation }: Props) {
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
           {upgrade ? tx('Upgrade now with a transaction') : tx('Revoke upgrade')}
         </Text>
-        {upgrade ? <WarningBox>{SET_CODE_WARNING}</WarningBox> : null}
+        {upgrade ? <WarningBox>{t('delegation.setCodeWarning')}</WarningBox> : null}
         <Row label={tx('Account (sends and signs)')} value={accountName} sub={quote.from} theme={theme} />
         <Row
           label={upgrade ? tx('New code at your address (delegate)') : tx('New code at your address')}
@@ -394,12 +386,12 @@ export function UpgradeAccountScreen({ navigation }: Props) {
           value={`${exact(quote.balance, 18)} ${evmChain.displaySymbol}`}
           theme={theme}
         />
-        {/* Pass p28-emu5 finding 5: the revocation has its own sentence (delegation.ts REVOKE_NO_SIMULATION_NOTE). */}
-        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{upgrade ? SET_CODE_NO_SIMULATION_NOTE : REVOKE_NO_SIMULATION_NOTE}</T></Text>
+        {/* The revocation has its own sentence: it removes code, where the upgrade's installs it. */}
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{upgrade ? t('upgrade.noSimulation.upgrade') : t('upgrade.noSimulation.revoke')}</Text>
         {upgrade ? (
-          <Text style={[styles.hint, { color: theme.textMuted }]}><T>{UPGRADE_RECEIVE_NOTE}</T></Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}>{t('delegation.receiveNote')}</Text>
         ) : (
-          <Text style={[styles.hint, { color: theme.textMuted }]}><T>{REVOKE_NOTE}</T></Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}>{t('upgrade.revokeNote')}</Text>
         )}
         {phase === 'sending' ? (
           <View style={styles.center}>
@@ -434,7 +426,7 @@ export function UpgradeAccountScreen({ navigation }: Props) {
       {/* What the upgrade enables is described only where it can be done. */}
       {upgradeOffered ? <Text style={[styles.body, { color: theme.text }]}>{upgradeExplanationText()}</Text> : null}
       <Row label={tx('Kernel v3.3 delegate')} value={WALLET_7702_DELEGATE} mono theme={theme} />
-      {upgradeOffered ? <Text style={[styles.hint, { color: theme.textMuted }]}><T>{UPGRADE_RECEIVE_NOTE}</T></Text> : null}
+      {upgradeOffered ? <Text style={[styles.hint, { color: theme.textMuted }]}>{t('delegation.receiveNote')}</Text> : null}
 
       <Text style={[styles.label, { color: theme.textMuted }]}><T>Current status</T></Text>
       {delegation.loading ? (
@@ -446,7 +438,7 @@ export function UpgradeAccountScreen({ navigation }: Props) {
       ) : status.kind === 'other' ? (
         <View style={styles.block}>
           <WarningBox>
-            {`${t('upgrade.delegatedElsewhere', { delegate: status.delegate })} ${localize(FOREIGN_DELEGATE_WARNING)}`}
+            {`${t('upgrade.delegatedElsewhere', { delegate: status.delegate })} ${t('home.delegation.foreign')}`}
           </WarningBox>
         </View>
       ) : status.kind === 'contract' ? (
@@ -468,7 +460,7 @@ export function UpgradeAccountScreen({ navigation }: Props) {
 
       {status?.kind === 'plain' && !upgradeOffered && optedIn ? (
         <View style={styles.block}>
-          <WarningBox>{PENDING_UPGRADE_UNAVAILABLE_WARNING}</WarningBox>
+          <WarningBox>{t('upgrade.pendingNotDeployed')}</WarningBox>
           <Button title="Cancel pending upgrade" variant="secondary" onPress={onCancelPending} />
         </View>
       ) : null}
@@ -526,7 +518,7 @@ export function UpgradeAccountScreen({ navigation }: Props) {
 
       {status?.kind === 'kernel-v3.3' || status?.kind === 'other' ? (
         <View style={styles.block}>
-          <Text style={[styles.hint, { color: theme.textMuted }]}><T>{REVOKE_NOTE}</T></Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}>{t('upgrade.revokeNote')}</Text>
           <Button
             title="Revoke upgrade"
             variant="destructive"

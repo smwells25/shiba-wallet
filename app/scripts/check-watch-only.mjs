@@ -789,7 +789,7 @@ console.log('check-watch-only: honesty and the screens (source checks)');
   // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('…the footer names the Home link by its own words, shown for a watch-only account on an Ethereum network',
     COLD_SIGN_HOME_LINK === 'Send with an off-line signer ↗' && watchOnlyFooterText('X').includes(`"${COLD_SIGN_HOME_LINK.replace(/\s+↗$/, '')}"`) &&
-      /\{watchOnly && isEvm\s*\?\s*cardLink\('cold-sign', COLD_SIGN_HOME_LINK, \(\) => navigation\.navigate\('ColdSign'\), COLD_SIGN_LINK_HINT\)/.test(home));
+      /\{watchOnly && isEvm\s*\?\s*cardLink\('cold-sign', COLD_SIGN_HOME_LINK, \(\) => navigation\.navigate\('ColdSign'\), t\('home\.link\.coldSign\.hint'\)\)/.test(home));
   check('…mutant caught (polish): the old footer saying it cannot send',
     !footerOk((name) => `${name} is an address you watch; this wallet holds no key for it, so it cannot send, swap or sign for it. Balances come from the RPC endpoints in Settings; pull down to refresh. Activity and NFTs read this address from the indexers in Settings.`));
   const acc = src('components/AccountsSection.tsx');

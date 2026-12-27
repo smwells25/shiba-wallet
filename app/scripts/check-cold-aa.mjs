@@ -729,7 +729,7 @@ console.log('check-cold-aa: Submit while an earlier operation of this phone wait
     offRec();
     const d = ca.describeColdAaError(e, 'submit', { deployed: false, sender: SENDER });
     check('the waiting operation holds the request\'s own nonce: refused with COLD_AA_SAME_PLACE, nothing sent, back to the form (the request is dead once that one is included)',
-      e?.message === ca.COLD_AA_SAME_PLACE && w.state.sends.length === 0 && d.back === true && d.title === ca.COLD_AA_NOT_SENT_TITLE && !/nothing was signed/i.test(d.detail));
+      e?.message === ca.COLD_AA_SAME_PLACE && w.state.sends.length === 0 && d.back === true && d.title === catalogEnglish('sessions.notSent') && !/nothing was signed/i.test(d.detail));
   }
   {
     // An earlier, lower place still waits: this request can follow it.
@@ -956,23 +956,25 @@ console.log('check-cold-aa: the screen wiring (source)');
       onAaSubmit.indexOf('submitColdAa(') < onAaSubmit.indexOf('recordAcceptedSpend(') && onAaSubmit.includes('waitForAaReceipt(bundle, userOpHash, { timeoutMs: 120_000, pollMs: 3_000 })') &&
       onAaSubmit.includes("if (d.back) aaBackToForm();"));
   check('a scanned or pasted signature is checked against the STORED request', screen.includes('verifyColdAaSignature(text, aaRequest, nowSeconds());'));
-  check('the request\'s codes use the smart-account kind ("SW-CU:") and its caption; the scanner too',
+  check('the request\'s codes use the smart-account kind ("SW-CU:") and its caption; the signature scanner hands its text to the smart-account handler',
     // Phase 23 item 8: the cold-aa sentences are shown through the string table (localize).
-    screen.includes('<ColdSignPayloadQr payload={payload} caption={localize(COLD_AA_REQUEST_CAPTION)} kind={COLD_AA_QR_KIND} />') &&
+    screen.includes("<ColdSignPayloadQr payload={payload} caption={t('coldAa.requestCaption')} kind={COLD_AA_QR_KIND} />") &&
       /<ColdSignScanButton[\s\S]{0,200}onComplete=\{onAaSignatureText\}/.test(screen) && screen.includes('kind={COLD_AA_QR_KIND}'));
-  check('…the scanner of the smart-account view passes the SW-CU kind', /rationale=\{localize\(COLD_AA_SCAN_RATIONALE\)\}[\s\S]{0,120}/.test(screen));
+  // The signature comes back in codes of the default kind (scripts/testnet/cold-signer.mjs writes every payload it
+  // renders with splitColdSignQrParts), so this scanner passes no kind of its own.
+  check('…the signature scanner of the smart-account view has the smart-account rationale and handler', /rationale=\{t\('coldAa\.scanRationale'\)\}\s*onComplete=\{onAaSignatureText\}/.test(screen));
   check('the switch is offered only when coldOwnerAaRefusal allows it, never in replacement mode', screen.includes('const aaOffered = aaConfig !== null && from !== null && aaRefusal === null && !replace;') &&
-    screen.includes('accessibilityLabel={localize(COLD_AA_SWITCH_LABEL)}'));
+    screen.includes("accessibilityLabel={t('coldAa.switch')}"));
   check('Review and Max follow the switch', screen.includes('onPress={() => void (aaActive ? onAaReview() : onReview())}') && screen.includes('if (aaActive) return onAaMax();'));
   check('the confirm shows the Send screen\'s smart-account rows: "Will deploy with this send", the deposit note, the preview with every call, the risk card, the spending notice',
-    ['Will deploy with this send', '<AaDepositNote', 'batch={quote.calls.map(', '<RiskWarnings url={url} wallet={quote.sender} {...aaRiskWarningTarget(quote)} transfersSubmittedByOthers={true} />', '<SpendingPolicyNotice owner={owner} quote={quote} from={owner} />', '{localize(COLD_AA_ESTIMATE_PASSED)}'].every((s) => views.includes(s)));
+    ['Will deploy with this send', '<AaDepositNote', 'batch={quote.calls.map(', '<RiskWarnings url={url} wallet={quote.sender} {...aaRiskWarningTarget(quote)} transfersSubmittedByOthers={true} />', '<SpendingPolicyNotice owner={owner} quote={quote} from={owner} />', "{t('send.aa.estimatePassed')}"].every((s) => views.includes(s)));
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
-  check('wiring: "Bundler gas estimate passed" is byte-identical to the Send screen\'s line', send.includes(ca.COLD_AA_ESTIMATE_PASSED));
+  check('wiring: "Bundler gas estimate passed" is byte-identical to the Send screen\'s line', send.includes(catalogEnglish('send.aa.estimatePassed')));
   check('the success view: "Sent to bundler ✓", the userOpHash, the receipt states, the note field with the userOpHash',
     screen.includes('Sent to bundler ✓') && screen.includes('<TransactionNoteField network={evmChain.caip2} txid={aaResult.txHash} userOpHash={aaResult.userOpHash} />') &&
       screen.includes('Bundling… waiting for the UserOperation receipt.'));
   check('the request view shows the expiry line, the fixed-fees note and the worst case decoded from the request', screen.includes('{coldAaExpiryLine(aaRequest)}') &&
-    screen.includes('{localize(COLD_AA_FEES_FIXED_NOTE)}') && screen.includes('coldUserOpDetails(aaRequest)'));
+    screen.includes("{t('coldAa.feesFixed')}") && screen.includes('coldUserOpDetails(aaRequest)'));
   check('the regular flow is untouched: its codes keep the default "SW-CS:" kind', screen.includes('<ColdSignPayloadQr payload={payload} caption="Unsigned transaction for the off-line signer" />'));
   check('the views default to the regular kind', views.includes('kind = COLD_SIGN_QR_KIND') && views.includes('split: splitColdSignQrParts,') && views.includes('split: splitColdAaQrParts,'));
 }
@@ -987,22 +989,22 @@ console.log('check-cold-aa: readiness and the exact strings');
   check('…the reason (exact)', f.reason ===
     'Sending from a watched address’s smart account with an off-line signer runs on the Kernel v3.3 account, which has no published audit, and the signing request is this wallet’s own format, which no hardware signer reads yet. The off-line signature fixes the network fees, so a fee rise before submission means a new request and a new signature. This wallet offers it only on test networks.');
   const exact = [
-    [ca.COLD_AA_SWITCH_LABEL, 'Send from the smart account'],
-    [ca.COLD_AA_SUBMIT_BUTTON, 'Submit to the bundler'],
-    [ca.COLD_AA_REQUEST_CAPTION, 'Smart-account signing request'],
-    [ca.COLD_AA_OWNER_ROW_LABEL, 'Owner (signs off-line)'],
-    [ca.COLD_AA_ESTIMATE_PASSED, 'Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).'],
+    [catalogEnglish('coldAa.switch'), 'Send from the smart account'],
+    [catalogEnglish('coldAa.submit'), 'Submit to the bundler'],
+    [catalogEnglish('coldAa.requestCaption'), 'Smart-account signing request'],
+    [catalogEnglish('coldAa.ownerRow'), 'Owner (signs off-line)'],
+    [catalogEnglish('send.aa.estimatePassed'), 'Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).'],
     [ca.COLD_AA_QR_DAMAGED, 'This QR code looks like part of a Shiba Wallet smart-account signing code, but it is damaged. Scan it again.'],
     [ca.COLD_AA_SELF_PAID_ONLY, 'Signing with an off-line signer from a smart account is offered only when the account pays its own network fee: no paymaster and no fee in a token. Nothing was prepared.'],
     [ca.COLD_AA_BUNDLE_REFUSAL, 'This operation can only be prepared for the watched address’s own Kernel v3.3 smart account, paying its own network fee: not for an EIP-7702 account, a recovered or multi-signature account, a passkey or session key, or with a paymaster. Nothing was prepared.'],
     [ca.COLD_AA_FEE_ROSE_AFTER_SIGNING, 'Nothing was sent. The off-line signature covers the old fees and cannot be reused: review the send again and have the new request signed. The wallet never raises the fees of a signed operation.'],
     [ca.COLD_AA_DEPLOYMENT_CHANGED, 'The smart account’s deployment changed since you reviewed this send (another operation deployed it), so the reviewed fee no longer describes it. Nothing was prepared; review the send again.'],
-    [ca.COLD_AA_FORMAT_NOTE, 'This is Shiba Wallet’s own request format (shiba-wallet/cold-sign-userop-request, version 1), not the EIP-4527 format some hardware signers read, so the off-line signer must understand this format.'],
-    [ca.COLD_AA_CHECK_ON_SIGNER, 'Before signing, check on the off-line signer that it decodes the same recipient, amount, network, smart account and worst-case fee as this screen. Sign only if they match.'],
-    [ca.COLD_AA_FEES_FIXED_NOTE, 'The network fees are fixed now: the owner’s signature covers them, so they cannot be raised after signing. If the bundler’s minimum fee rises above them before you submit, the wallet refuses to submit, and you review the send again and have a new request signed.'],
-    [ca.COLD_AA_SCAN_NOTE, 'Scan the signature the off-line signer shows. A signature for a different request, from a key other than the owner’s or over a changed operation is refused. The wallet submits to the bundler only after it has checked that the owner signed exactly the operation shown above.'],
-    [ca.COLD_AA_REVIEW_AGAIN_NOTE, 'The request is kept only while this screen is open, and only until it expires. If you leave, review the send again and have the new request signed; an old signature is refused for a new request.'],
-    [ca.COLD_AA_PAYMASTER_NOT_USED_NOTE, 'The sponsorship paymaster saved for this network is not used here: with an off-line signer the smart account pays its own network fee.'],
+    [catalogEnglish('coldAa.formatNote'), 'This is Shiba Wallet’s own request format (shiba-wallet/cold-sign-userop-request, version 1), not the EIP-4527 format some hardware signers read, so the off-line signer must understand this format.'],
+    [catalogEnglish('coldAa.checkOnSigner'), 'Before signing, check on the off-line signer that it decodes the same recipient, amount, network, smart account and worst-case fee as this screen. Sign only if they match.'],
+    [catalogEnglish('coldAa.feesFixed'), 'The network fees are fixed now: the owner’s signature covers them, so they cannot be raised after signing. If the bundler’s minimum fee rises above them before you submit, the wallet refuses to submit, and you review the send again and have a new request signed.'],
+    [catalogEnglish('coldAa.scanNote'), 'Scan the signature the off-line signer shows. A signature for a different request, from a key other than the owner’s or over a changed operation is refused. The wallet submits to the bundler only after it has checked that the owner signed exactly the operation shown above.'],
+    [catalogEnglish('coldAa.reviewAgain'), 'The request is kept only while this screen is open, and only until it expires. If you leave, review the send again and have the new request signed; an old signature is refused for a new request.'],
+    [catalogEnglish('coldAa.paymasterNotUsed'), 'The sponsorship paymaster saved for this network is not used here: with an off-line signer the smart account pays its own network fee.'],
     [aa.COLD_AA_7702_REFUSAL, 'This address is upgraded with EIP-7702 on this network. The wallet never prepares an operation for an off-line signer that could carry an EIP-7702 authorization, so the smart account is not offered here. Nothing was prepared.'],
     [aa.COLD_AA_RECOVERED_REFUSAL, 'A recovered smart account is attached to this address on this network. Signing with an off-line signer is offered only for the address’s own Kernel v3.3 account, whose address follows from the owner alone, so the smart account is not offered here. Nothing was prepared.'],
     [pending.USEROP_ORIGIN_PHRASES['cold-aa'], 'from an off-line signer'],
@@ -1093,7 +1095,7 @@ console.log('check-cold-aa: a checked signature is dropped when its request expi
   check('the screen watches the expiry while a checked signature is shown, then clears it (Submit disabled) and shows the engine\'s expired sentence',
     /useEffect\(\(\) => \{\n    if \(phase !== 'aa-show' \|\| !aaRequest \|\| !aaSignature\) return undefined;\n    return watchColdAaExpiry\(aaRequest, \(\) => \{\n      setAaSignature\(null\);\n      setSignatureError\(COLD_USEROP_EXPIRED\);\n    \}\);\n  \}, \[phase, aaRequest, aaSignature\]\);/.test(screen) &&
       // Phase 27 item 2: the same button, now also disabled while the pre-prompt guard runs (form changed in place).
-      screen.includes("<Button title={COLD_AA_SUBMIT_BUTTON} disabled={!aaSignature || prePrompt.stage !== 'idle'} onPress={onAaSubmitTap} />"));
+      screen.includes("<Button title={t('coldAa.submit')} disabled={!aaSignature || prePrompt.stage !== 'idle'} onPress={onAaSubmitTap} />"));
   const onAaSubmit = screen.slice(screen.indexOf('const onAaSubmit = async'), screen.indexOf('const onReview = async'));
   check('…and Submit refuses an expired request itself, before the endpoint check and before submitColdAa',
     onAaSubmit.indexOf('if (coldAaRequestExpired(aaRequest, nowSeconds())) {') > 0 &&
@@ -1258,7 +1260,7 @@ console.log('check-cold-aa: mutation checks (broken copies must fail)');
   const { readFileSync: readGuardSrc } = await import('node:fs');
   const guardScreen = readGuardSrc(new URL('../src/screens/ColdSignScreen.tsx', import.meta.url), 'utf8');
   check('phase 27 item 2: Show and Submit run under the guard; their buttons and Back are disabled while it runs',
-    ["  const prePrompt = usePrePromptGuard();\n", "  const onAaShowTap = () => void prePrompt.guard.run(() => onAaShow());\n", "  const onAaSubmitTap = () => void prePrompt.guard.run(() => onAaSubmit());\n", "<Button title={COLD_SIGN_SHOW_BUTTON} onPress={onAaShowTap} disabled={prePrompt.stage !== 'idle'} />\n            <Button title=\"Back\" variant=\"secondary\" onPress={aaBackToForm} disabled={prePrompt.stage !== 'idle'} />", "<Button title={COLD_AA_SUBMIT_BUTTON} disabled={!aaSignature || prePrompt.stage !== 'idle'} onPress={onAaSubmitTap} />\n            {/* The quote was used for this request: going back means a new review. */}\n            <Button title=\"Back\" variant=\"secondary\" onPress={aaBackToForm} disabled={prePrompt.stage !== 'idle'} />"].every((s) => guardScreen.includes(s)) && !guardScreen.includes('onPress={() => void onAaShow()}') && !guardScreen.includes('onPress={() => void onAaSubmit()}'));
+    ["  const prePrompt = usePrePromptGuard();\n", "  const onAaShowTap = () => void prePrompt.guard.run(() => onAaShow());\n", "  const onAaSubmitTap = () => void prePrompt.guard.run(() => onAaSubmit());\n", "<Button title={t('coldSign.show')} onPress={onAaShowTap} disabled={prePrompt.stage !== 'idle'} />\n            <Button title=\"Back\" variant=\"secondary\" onPress={aaBackToForm} disabled={prePrompt.stage !== 'idle'} />", "<Button title={t('coldAa.submit')} disabled={!aaSignature || prePrompt.stage !== 'idle'} onPress={onAaSubmitTap} />\n            {/* The quote was used for this request: going back means a new review. */}\n            <Button title=\"Back\" variant=\"secondary\" onPress={aaBackToForm} disabled={prePrompt.stage !== 'idle'} />"].every((s) => guardScreen.includes(s)) && !guardScreen.includes('onPress={() => void onAaShow()}') && !guardScreen.includes('onPress={() => void onAaSubmit()}'));
   // Phase 28 item 1: the label changed in place (the screen now has its own true lines, below); the condition is unchanged.
   check('phase 27 item 2: …and never the confirm\'s busy line on this screen (its sentence would say an approval prompt follows)', !guardScreen.includes('<PrePromptCheckNote'));
   // Phase 28 item 1: each place shows its OWN true line (ColdSignCheckNote / coldSignCheckText): Show names the spending
@@ -1267,7 +1269,7 @@ console.log('check-cold-aa: mutation checks (broken copies must fail)');
   // Neither says an approval prompt follows (the pin above changed in place: it now forbids the UNTRUE line, not any line).
   const { coldSignCheckText, prePromptStageText } = await import('../src/wallet/pre-prompt-guard.ts');
   const notesOk = (src) =>
-    src.includes("<Button title={COLD_SIGN_SHOW_BUTTON} onPress={onAaShowTap} disabled={prePrompt.stage !== 'idle'} />\n            <Button title=\"Back\" variant=\"secondary\" onPress={aaBackToForm} disabled={prePrompt.stage !== 'idle'} />\n          </>\n        )}\n        {/* Phase 28 item 1: what runs while Show holds the guard (no device prompt follows on this screen). */}\n        <ColdSignCheckNote stage={prePrompt.stage} kind=\"show\" />") &&
+    src.includes("<Button title={t('coldSign.show')} onPress={onAaShowTap} disabled={prePrompt.stage !== 'idle'} />\n            <Button title=\"Back\" variant=\"secondary\" onPress={aaBackToForm} disabled={prePrompt.stage !== 'idle'} />\n          </>\n        )}\n        {/* Phase 28 item 1: what runs while Show holds the guard (no device prompt follows on this screen). */}\n        <ColdSignCheckNote stage={prePrompt.stage} kind=\"show\" />") &&
     src.includes("{/* Phase 28 item 1: what runs while Submit holds the guard (no device prompt follows on this screen). */}\n        <ColdSignCheckNote stage={prePrompt.stage} kind=\"submit\" />") &&
     !src.includes('<PrePromptCheckNote');
   check('phase 28 item 1: Show and Submit each show their own busy line (ColdSignCheckNote show / submit), never the confirm\'s', notesOk(guardScreen));

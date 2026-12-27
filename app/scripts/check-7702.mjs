@@ -48,21 +48,16 @@ import {
   setAccountEip7702,
 } from '../src/wallet/aa.ts';
 import {
-  FOREIGN_DELEGATE_WARNING,
   SET_CODE_AMSTERDAM_ACTIVATION,
   SET_CODE_EXECUTION_GAS,
   SET_CODE_L1_FEE_STUB_R,
   SET_CODE_L1_FEE_STUB_S,
-  UPGRADE_EXPLANATION,
   WALLET_7702_DELEGATE,
   assertWalletDelegate,
   cachedAccountDelegation,
   delegationLabelSuffix,
   invalidateAccountDelegation,
   kernelDelegateMissingMessage,
-  PENDING_UPGRADE_UNAVAILABLE_WARNING,
-  REVOKE_NO_SIMULATION_NOTE,
-  SET_CODE_NO_SIMULATION_NOTE,
   prepareSetCodeTx,
   readAccountDelegation,
   sendSetCodeTx,
@@ -183,18 +178,21 @@ console.log('check-7702: pinned delegate, D6 delegate rule and wording');
 check('WALLET_7702_DELEGATE is the engine KERNEL_V3_3_7702_DELEGATE = the Kernel v3.3 implementation 0xd6CE…5b28', WALLET_7702_DELEGATE === KERNEL_V3_3_7702_DELEGATE && WALLET_7702_DELEGATE === KERNEL_V3_3.implementation && WALLET_7702_DELEGATE === PINNED);
 check('assertWalletDelegate accepts the pinned delegate and the zero address', rejectsSync(() => assertWalletDelegate(PINNED)) === null && rejectsSync(() => assertWalletDelegate(ZERO_ADDRESS)) === null);
 check('assertWalletDelegate refuses any other address (D6)', /only delegates to/.test(rejectsSync(() => assertWalletDelegate(FOREIGN))?.message ?? ''));
+// The upgrade explanation as the Upgrade screen gets it (upgradeExplanationText: the string table's entry with the
+// delegate's short address put in), in English as these checks run.
+const upgradeExplanationEn = upgradeExplanationText();
 check(
   'upgrade explanation carries the design note verbatim in spirit (same address, Kernel v3.3 0xd6CE…5b28, recovery phrase, undo)',
-  UPGRADE_EXPLANATION.startsWith('Your address stays the same.') &&
-    UPGRADE_EXPLANATION.includes('ZeroDev Kernel v3.3 code (contract 0xd6CE…5b28)') &&
-    UPGRADE_EXPLANATION.includes('batching, sponsored gas and, later, session keys') &&
-    UPGRADE_EXPLANATION.includes('Your recovery phrase still controls everything.') &&
-    UPGRADE_EXPLANATION.includes('You can undo this at any time.'),
+  upgradeExplanationEn.startsWith('Your address stays the same.') &&
+    upgradeExplanationEn.includes('ZeroDev Kernel v3.3 code (contract 0xd6CE…5b28)') &&
+    upgradeExplanationEn.includes('batching, sponsored gas and, later, session keys') &&
+    upgradeExplanationEn.includes('Your recovery phrase still controls everything.') &&
+    upgradeExplanationEn.includes('You can undo this at any time.'),
 );
 check('label suffix: upgraded → "Account 1 · upgraded (Kernel v3.3)"', `Account 1${delegationLabelSuffix({ kind: 'kernel-v3.3', delegate: PINNED })}` === 'Account 1 · upgraded (Kernel v3.3)');
 check('label suffix: plain / unknown → nothing', delegationLabelSuffix({ kind: 'plain' }) === '' && delegationLabelSuffix(null) === '');
 check('label suffix: foreign delegate is named and flagged', delegationLabelSuffix({ kind: 'other', delegate: FOREIGN }).includes("not the wallet's Kernel"));
-check('foreign-delegate warning text', FOREIGN_DELEGATE_WARNING === "This is not the wallet's Kernel delegate. If you did not do this, revoke it now.");
+check('foreign-delegate warning text', catalogEnglish('home.delegation.foreign') === "This is not the wallet's Kernel delegate. If you did not do this, revoke it now.");
 
 // ---------------------------------------------------------------------------
 console.log('check-7702: delegation status classification + session cache');
@@ -706,7 +704,7 @@ const HOODI_ID = 560048n;
       'Not available on this network: the Kernel v3.3 code this upgrade points to (0xd6CE…5b28) is not deployed on Hoodi, so delegating to it would leave your address pointing at nothing. The wallet does not offer the upgrade here. Undoing an existing delegation stays available.' &&
       upgradeAvailabilityUnknownText('Hoodi') ===
         'The upgrade is not offered yet: the wallet could not check whether the Kernel v3.3 code this upgrade points to is deployed on Hoodi. Tap Refresh status to check again.' &&
-      PENDING_UPGRADE_UNAVAILABLE_WARNING.includes('Cancel it so no smart-account send carries it.'));
+      catalogEnglish('upgrade.pendingNotDeployed').includes('Cancel it so no smart-account send carries it.'));
 
   // Source: both upgrade actions (and "Use this upgraded account") sit
   // behind upgradeOffered; revoke does not; Home uses upgradeLinkShown.
@@ -719,10 +717,10 @@ const HOODI_ID = 560048n;
   check('Upgrade screen: the not-available status and the unknown sentence are shown; the explanation (batching, sponsored gas) only where offered',
     screen.includes('{delegateDeployed === false ? (\n        <WarningBox>{upgradeNotAvailableText(evmChain.label)}</WarningBox>') &&
       screen.includes('upgradeAvailabilityUnknownText(evmChain.label)') &&
-      // Slice p29-N: the screen shows UPGRADE_EXPLANATION through upgradeExplanationText(), which is that constant in
-      // English (scripts/check-i18n.mjs proves the equality); the anchor moved with it.
+      // The screen shows the explanation through upgradeExplanationText(): the string table's entry with the pinned
+      // delegate's short address put in.
       screen.includes('{upgradeOffered ? <Text style={[styles.body, { color: theme.text }]}>{upgradeExplanationText()}</Text> : null}') &&
-      upgradeExplanationText() === UPGRADE_EXPLANATION);
+      upgradeExplanationText() === catalogEnglish('upgrade.explanation.addressStays', { contract: `${PINNED.slice(0, 6)}…${PINNED.slice(-4)}` }));
   check('Upgrade screen: "Use this upgraded account" needs upgradeOffered; Revoke does not',
     screen.includes("{status?.kind === 'kernel-v3.3' && !optedIn && upgradeOffered ? (") &&
       screen.includes("{status?.kind === 'kernel-v3.3' || status?.kind === 'other' ? ("));
@@ -785,14 +783,16 @@ console.log('check-7702: "Revoke upgrade" — zero-address tuple');
   // The revoke confirm's own no-simulation sentence (until phase 29 it showed the upgrade's, which says the
   // transaction installs code).
   check('phase 29 item 1 (c): the revocation\'s no-simulation sentence, exact, and not the upgrade\'s',
-    REVOKE_NO_SIMULATION_NOTE === 'No pre-flight simulation: this transaction removes the code at your address before its call runs, and a simulation would run against the code that is there now, so it could not show what removing it does. The transaction sends 0 ETH to yourself; only the network fee is spent.' &&
-      !REVOKE_NO_SIMULATION_NOTE.includes('installs') && !REVOKE_NO_SIMULATION_NOTE.includes('upgrade') && REVOKE_NO_SIMULATION_NOTE !== SET_CODE_NO_SIMULATION_NOTE);
+    catalogEnglish('upgrade.noSimulation.revoke') === 'No pre-flight simulation: this transaction removes the code at your address before its call runs, and a simulation would run against the code that is there now, so it could not show what removing it does. The transaction sends 0 ETH to yourself; only the network fee is spent.' &&
+      !catalogEnglish('upgrade.noSimulation.revoke').includes('installs') && !catalogEnglish('upgrade.noSimulation.revoke').includes('upgrade') &&
+      catalogEnglish('upgrade.noSimulation.revoke') !== catalogEnglish('upgrade.noSimulation.upgrade'));
   const upgradeScreenSrc = readFileSync(new URL('../src/screens/UpgradeAccountScreen.tsx', import.meta.url), 'utf8');
-  const noteOk = (src) => src.includes('{upgrade ? SET_CODE_NO_SIMULATION_NOTE : REVOKE_NO_SIMULATION_NOTE}') &&
-    (src.match(/\{SET_CODE_NO_SIMULATION_NOTE\}/g) ?? []).length === 0 && (src.match(/\{REVOKE_NO_SIMULATION_NOTE\}/g) ?? []).length === 0;
+  const pick = "{upgrade ? t('upgrade.noSimulation.upgrade') : t('upgrade.noSimulation.revoke')}";
+  const noteOk = (src) => src.includes(pick) &&
+    (src.match(/t\('upgrade\.noSimulation\.upgrade'\)/g) ?? []).length === 1 && (src.match(/t\('upgrade\.noSimulation\.revoke'\)/g) ?? []).length === 1;
   check('phase 29 item 1 (c): the confirm shows the upgrade\'s sentence for an upgrade and the revocation\'s for a revocation, nowhere else', noteOk(upgradeScreenSrc));
   check('phase 29 item 1 (c) (mutant): the revoke confirm showing the upgrade\'s sentence again is caught',
-    !noteOk(upgradeScreenSrc.replace('{upgrade ? SET_CODE_NO_SIMULATION_NOTE : REVOKE_NO_SIMULATION_NOTE}', '{SET_CODE_NO_SIMULATION_NOTE}')));
+    !noteOk(upgradeScreenSrc.replace(pick, "{t('upgrade.noSimulation.upgrade')}")));
   await checkRejects('revoke refused for a plain account (nothing to undo)', () => prepareSetCodeTx({ url: NODE_URL, from: OWNER_0, action: 'revoke', expectedChainId: 11155111n, transportFor: () => fake7702Node({ chainIdHex: '0xaa36a7' }) }), 'nothing to undo');
 }
 

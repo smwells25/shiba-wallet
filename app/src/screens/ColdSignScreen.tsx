@@ -5,7 +5,7 @@ import { formatAssetId, type FungibleAsset } from '@shiba-wallet/core';
 import { randomBytes } from '@noble/hashes/utils.js';
 import type { RootStackParamList } from '../navigation';
 import { Button, WarningBox, WatchOnlyNotice, screenStyle, switchColors, useFieldLabels } from '../components';
-import { localize, t, tx } from '../i18n/index';
+import { t, tx } from '../i18n/index';
 import { useI18n } from '../i18n/useI18n';
 import { ShareActions } from '../components/RecoveryViews';
 import { QrScanner } from '../components/QrScanner';
@@ -75,17 +75,6 @@ import {
   type AaSendQuote,
 } from '../wallet/aa';
 import {
-  COLD_AA_CHECK_ON_SIGNER,
-  COLD_AA_FEES_FIXED_NOTE,
-  COLD_AA_FORMAT_NOTE,
-  COLD_AA_QR_CONTENTS,
-  COLD_AA_REQUEST_CAPTION,
-  COLD_AA_REVIEW_AGAIN_NOTE,
-  COLD_AA_SCAN_NOTE,
-  COLD_AA_SCAN_RATIONALE,
-  COLD_AA_SUBMIT_BUTTON,
-  COLD_AA_SWITCH_HINT,
-  COLD_AA_SWITCH_LABEL,
   coldAaExpiryLine,
   coldAaRequestExpired,
   coldAaVerifiedLine,
@@ -99,19 +88,8 @@ import {
   type ColdAaAccount,
 } from '../wallet/cold-aa';
 import {
-  COLD_SIGN_BROADCAST_BUTTON,
-  COLD_SIGN_CHECK_ON_SIGNER,
-  COLD_SIGN_CHECK_PASTED_BUTTON,
-  COLD_SIGN_FORMAT_NOTE,
   COLD_SIGN_INTRO,
   COLD_SIGN_PASTE_LABEL,
-  COLD_SIGN_QR_CONTENTS,
-  COLD_SIGN_REVIEW_AGAIN_NOTE,
-  COLD_SIGN_SCAN_BUTTON,
-  COLD_SIGN_SCAN_NOTE,
-  COLD_SIGN_SCAN_RATIONALE,
-  COLD_SIGN_SCREEN_TITLE,
-  COLD_SIGN_SHOW_BUTTON,
   buildColdSignRequest,
   coldSignAccountRefusal,
   coldSignBroadcastQuote,
@@ -284,7 +262,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
   }, []);
 
   useEffect(() => {
-    navigation.setOptions({ title: localize(COLD_SIGN_SCREEN_TITLE) });
+    navigation.setOptions({ title: t('home.link.coldSign') });
   }, [navigation]);
 
   // The active network's tracked tokens (the same list the Send screen reads).
@@ -950,23 +928,23 @@ export function ColdSignScreen({ route, navigation }: Props) {
       <Screen key="cold-aa-show" style={screenStyle(theme)} layout={CONTENT} keyboardShouldPersistTaps="handled">
         <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}><T>For the off-line signer</T></Text>
         <Text style={[styles.body, { color: theme.text }]}>{aaRequest.summary}</Text>
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(COLD_AA_QR_CONTENTS)}</Text>
-        <WarningBox>{COLD_AA_CHECK_ON_SIGNER}</WarningBox>
-        <ColdSignPayloadQr payload={payload} caption={localize(COLD_AA_REQUEST_CAPTION)} kind={COLD_AA_QR_KIND} />
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(COLD_AA_FORMAT_NOTE)}</Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{t('coldAa.qrContents')}</Text>
+        <WarningBox>{t('coldAa.checkOnSigner')}</WarningBox>
+        <ColdSignPayloadQr payload={payload} caption={t('coldAa.requestCaption')} kind={COLD_AA_QR_KIND} />
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{t('coldAa.formatNote')}</Text>
         <ShareActions text={payload} shareTitle={tx('Smart-account signing request')} />
         <Row label={tx('Worst-case network fee in the signed operation')} value={`${fmt(details.worstCaseFee)} ${symbol}`} theme={theme} />
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(COLD_AA_FEES_FIXED_NOTE)}</Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{t('coldAa.feesFixed')}</Text>
         <Text style={[styles.body, { color: theme.text }]}>{coldAaExpiryLine(aaRequest)}</Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>
           {t('coldSign.aa.requestLine', { id: aaRequest.requestId, hash: aaRequest.userOpHash, digest: aaRequest.signingDigest })}
         </Text>
 
         <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}><T>The signature</T></Text>
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(COLD_AA_SCAN_NOTE)}</Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{t('coldAa.scanNote')}</Text>
         <ColdSignScanButton
-          title={localize(COLD_SIGN_SCAN_BUTTON)}
-          rationale={localize(COLD_AA_SCAN_RATIONALE)}
+          title={t('coldSign.scanSignature')}
+          rationale={t('coldAa.scanRationale')}
           onComplete={onAaSignatureText}
           onError={(message) => {
             setAaSignature(null);
@@ -989,7 +967,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
           style={[styles.input, styles.multiline, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }]}
         />
         <Button
-          title={COLD_SIGN_CHECK_PASTED_BUTTON}
+          title={t('coldSign.checkPasted')}
           variant="secondary"
           disabled={signatureText.trim() === ''}
           onPress={() => onAaSignatureText(signatureText)}
@@ -1010,14 +988,14 @@ export function ColdSignScreen({ route, navigation }: Props) {
           <ActivityIndicator color={theme.accent} accessibilityLabel={tx('Submitting the signed operation to the bundler')} />
         ) : (
           <>
-            <Button title={COLD_AA_SUBMIT_BUTTON} disabled={!aaSignature || prePrompt.stage !== 'idle'} onPress={onAaSubmitTap} />
+            <Button title={t('coldAa.submit')} disabled={!aaSignature || prePrompt.stage !== 'idle'} onPress={onAaSubmitTap} />
             {/* The quote was used for this request: going back means a new review. */}
             <Button title="Back" variant="secondary" onPress={aaBackToForm} disabled={prePrompt.stage !== 'idle'} />
           </>
         )}
         {/* Phase 28 item 1: what runs while Submit holds the guard (no device prompt follows on this screen). */}
         <ColdSignCheckNote stage={prePrompt.stage} kind="submit" />
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(COLD_AA_REVIEW_AGAIN_NOTE)}</Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{t('coldAa.reviewAgain')}</Text>
       </Screen>
     );
   }
@@ -1045,7 +1023,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
           <ActivityIndicator color={theme.accent} accessibilityLabel={tx('Preparing the request for the off-line signer')} />
         ) : (
           <>
-            <Button title={COLD_SIGN_SHOW_BUTTON} onPress={onAaShowTap} disabled={prePrompt.stage !== 'idle'} />
+            <Button title={t('coldSign.show')} onPress={onAaShowTap} disabled={prePrompt.stage !== 'idle'} />
             <Button title="Back" variant="secondary" onPress={aaBackToForm} disabled={prePrompt.stage !== 'idle'} />
           </>
         )}
@@ -1063,20 +1041,20 @@ export function ColdSignScreen({ route, navigation }: Props) {
         <WatchOnlyNotice />
         <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}><T>For the off-line signer</T></Text>
         <Text style={[styles.body, { color: theme.text }]}>{request.summary}</Text>
-        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{COLD_SIGN_QR_CONTENTS}</T></Text>
-        <WarningBox>{COLD_SIGN_CHECK_ON_SIGNER}</WarningBox>
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{t('coldSign.qrContents')}</Text>
+        <WarningBox>{t('coldSign.checkOnSigner')}</WarningBox>
         <ColdSignPayloadQr payload={payload} caption="Unsigned transaction for the off-line signer" />
-        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{COLD_SIGN_FORMAT_NOTE}</T></Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{t('coldSign.format')}</Text>
         <ShareActions text={payload} shareTitle="Unsigned transaction" />
         <Text style={[styles.hint, { color: theme.textMuted }]}>
           {t('coldSign.requestLine', { id: request.requestId, hash: request.signingHash })}
         </Text>
 
         <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}><T>The signature</T></Text>
-        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{COLD_SIGN_SCAN_NOTE}</T></Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{t('coldSign.scanNote')}</Text>
         <ColdSignScanButton
-          title={localize(COLD_SIGN_SCAN_BUTTON)}
-          rationale={localize(COLD_SIGN_SCAN_RATIONALE)}
+          title={t('coldSign.scanSignature')}
+          rationale={t('coldAa.scanRationale')}
           onComplete={onSignatureText}
           onError={(message) => {
             setVerified(null);
@@ -1099,7 +1077,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
           style={[styles.input, styles.multiline, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }]}
         />
         <Button
-          title={COLD_SIGN_CHECK_PASTED_BUTTON}
+          title={t('coldSign.checkPasted')}
           variant="secondary"
           disabled={signatureText.trim() === ''}
           onPress={() => onSignatureText(signatureText)}
@@ -1123,7 +1101,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
           <ActivityIndicator color={theme.accent} accessibilityLabel={tx('Broadcasting the signed transaction')} />
         ) : (
           <>
-            <Button title={COLD_SIGN_BROADCAST_BUTTON} disabled={!verified} onPress={() => void onBroadcast()} />
+            <Button title={t('coldSign.broadcast')} disabled={!verified} onPress={() => void onBroadcast()} />
             <Button
               title="Back"
               variant="secondary"
@@ -1135,7 +1113,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
             />
           </>
         )}
-        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{COLD_SIGN_REVIEW_AGAIN_NOTE}</T></Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{t('coldSign.keptWhileOpen')}</Text>
       </Screen>
     );
   }
@@ -1237,7 +1215,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
             <Text style={[styles.body, { color: theme.text }]}>{error.detail}</Text>
           </View>
         ) : null}
-        <Button title={COLD_SIGN_SHOW_BUTTON} disabled={simulationFailed && !overrideSimulation} onPress={() => void onShow()} />
+        <Button title={t('coldSign.show')} disabled={simulationFailed && !overrideSimulation} onPress={() => void onShow()} />
         <Button
           title="Back"
           variant="secondary"
@@ -1269,8 +1247,8 @@ export function ColdSignScreen({ route, navigation }: Props) {
             <>
               <View style={styles.overrideRow}>
                 <Switch {...switchColors(theme)}
-                  accessibilityLabel={localize(COLD_AA_SWITCH_LABEL)}
-                  accessibilityHint={localize(COLD_AA_SWITCH_HINT)}
+                  accessibilityLabel={t('coldAa.switch')}
+                  accessibilityHint={t('coldAa.switch.hint')}
                   value={smartAccount}
                   onValueChange={(v) => {
                     setSmartAccount(v);
@@ -1278,7 +1256,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
                     lastAaMax.current = null;
                   }}
                 />
-                <Text importantForAccessibility="no" accessibilityElementsHidden style={[styles.body, { color: theme.text, flex: 1 }]}>{localize(COLD_AA_SWITCH_LABEL)}</Text>
+                <Text importantForAccessibility="no" accessibilityElementsHidden style={[styles.body, { color: theme.text, flex: 1 }]}>{t('coldAa.switch')}</Text>
               </View>
               {aaActive ? (
                 <ColdAaAccountCard
