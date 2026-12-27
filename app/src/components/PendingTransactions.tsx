@@ -7,6 +7,7 @@ import type { SendRequestPrefill } from '../wallet/payment-request';
 import { Button } from '../components';
 import { withShortAddresses } from '../a11y';
 import { useTheme } from '../theme';
+import { typeScale } from '../theme-tokens';
 import { httpTransport } from '@shiba-wallet/chains-evm';
 import { getEndpoint } from '../config/networks';
 import { requireLocalAuth } from '../wallet/biometric';
@@ -801,10 +802,10 @@ export function resendPrefill(record: PendingUserOpRecord): {
 
 const styles = StyleSheet.create({
   section: { gap: 10, marginBottom: 12 },
-  heading: { fontSize: 16, fontWeight: '700' },
+  heading: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },
   card: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },
-  text: { fontSize: 14, lineHeight: 20 },
-  muted: { fontSize: 13, lineHeight: 18 },
+  text: { fontSize: typeScale.callout.fontSize, lineHeight: 20 },
+  muted: { fontSize: typeScale.footnote.fontSize, lineHeight: 18 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   confirm: { gap: 8, marginTop: 4 },
 });

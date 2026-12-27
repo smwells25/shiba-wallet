@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../theme';
+import { typeScale } from '../theme-tokens';
 import { useI18n } from '../i18n/useI18n';
 import {
   coldSignCheckText,
@@ -92,5 +93,5 @@ function BusyLine({ text }: { text: string | null }) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 },
-  text: { flex: 1, fontSize: 14, lineHeight: 20 },
+  text: { flex: 1, fontSize: typeScale.callout.fontSize, lineHeight: 20 },
 });

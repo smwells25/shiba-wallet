@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../theme';
+import { typeScale } from '../theme-tokens';
 import { maskedSpokenProps, spokenMaskedText } from '../a11y';
 import { usePrefs } from '../wallet/PrefsContext';
 import { requireLocalAuth } from '../wallet/biometric';
@@ -332,19 +333,19 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   title: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     fontWeight: '600',
   },
   line: {
-    fontSize: 14,
+    fontSize: typeScale.callout.fontSize,
     lineHeight: 20,
   },
   muted: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
     lineHeight: 17,
   },
   warning: {
-    fontSize: 14,
+    fontSize: typeScale.callout.fontSize,
     lineHeight: 20,
     fontWeight: '700',
     borderWidth: 1,

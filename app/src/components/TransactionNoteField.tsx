@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard, StyleSheet, Text, TextInput } from 'react-native';
 import { useFieldLabels } from '../components';
 import { useTheme } from '../theme';
+import { typeScale } from '../theme-tokens';
 import { closeNoteView, linkUserOperation, NOTE_PRIVACY_LINE, sanitizeNote, saveNote } from '../wallet/notes';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
@@ -146,7 +147,7 @@ export function TransactionNoteField({
 // field used to live.
 const styles = StyleSheet.create({
   label: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     fontWeight: '600',
     marginTop: 4,
   },
@@ -155,10 +156,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingVertical: 12,
     paddingHorizontal: 14,
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
   },
   hint: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
 });

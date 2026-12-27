@@ -1,5 +1,5 @@
 {
-  "about": "The files whose font sizes are all named by the type scale (src/theme-tokens.ts), batch by batch, and every place in them that sets a font size: the step of the scale it names, the size and weight it had before (the literals written there before the batch) and the size and weight it is drawn at now. A size that moved (now differs from before) names in 'row' the row of the look review's snapping table that moves it, and moved by at most 2 dp: a size that was no step's size to a nearest step, and a card title from 15 (the body step's size) to the headline step; every other size that equalled a step's size kept it. No weight changed: weight 'token' means the place takes its weight from the step (the step's weight is the one it had), 'kept' that it writes its own weight (it differs from the step's), 'none' that it sets no weight. 'others' are the style's other properties as source text (spaces taken out), as they were before the batch. Read by scripts/check-type-scale.mjs and scripts/check-ui-home.mjs.",
+  "about": "The files whose font sizes are all named by the type scale (src/theme-tokens.ts), batch by batch, and every place in them that sets a font size: the step of the scale it names, the size and weight it had before (the literals written there before the batch) and the size and weight it is drawn at now. A size that moved (now differs from before) names in 'row' the row of the look review's snapping table that moves it, and moved by at most 2 dp: a size that was no step's size to a nearest step, a card title from 15 (the body step's size) to the headline step, and a size given to a text input from 14 (the callout step's size) or 16 to the body step; every other size that equalled a step's size kept it. No weight changed: weight 'token' means the place takes its weight from the step (the step's weight is the one it had), 'kept' that it writes its own weight (it differs from the step's), 'none' that it sets no weight. 'others' are the style's other properties as source text (spaces taken out), as they were before the batch. Read by scripts/check-type-scale.mjs and scripts/check-ui-home.mjs.",
   "batches": [
     {
       "batch": 1,
@@ -44,6 +44,21 @@
         "src/screens/ColdSignScreen.tsx",
         "src/screens/ColdSignViews.tsx",
         "src/components/RecordFileActions.tsx"
+      ]
+    },
+    {
+      "batch": 3,
+      "screens": [
+        "the shared confirm components"
+      ],
+      "files": [
+        "src/components/SpendingPolicyViews.tsx",
+        "src/components/BalanceChangePreview.tsx",
+        "src/components/RiskWarnings.tsx",
+        "src/components/AaDepositNote.tsx",
+        "src/components/TransactionNoteField.tsx",
+        "src/components/PrePromptCheckNote.tsx",
+        "src/components/PendingTransactions.tsx"
       ]
     }
   ],
@@ -93,7 +108,7 @@
     {"file": "src/components/RecoveryViews.tsx", "place": "styles.hint", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"lineHeight": "19"}},
     {"file": "src/components/RecoveryViews.tsx", "place": "styles.cardTitle", "step": "headline", "before": {"fontSize": 16, "fontWeight": "700"}, "now": {"fontSize": 16, "fontWeight": "700"}, "weight": "token", "others": {}},
     {"file": "src/components/RecoveryViews.tsx", "place": "styles.guardianName", "step": "callout", "before": {"fontSize": 14, "fontWeight": "600"}, "now": {"fontSize": 14, "fontWeight": "600"}, "weight": "kept", "others": {}},
-    {"file": "src/components/RecoveryViews.tsx", "place": "styles.input", "step": "callout", "before": {"fontSize": 14}, "now": {"fontSize": 14}, "weight": "none", "others": {"borderWidth": "1", "borderRadius": "10", "paddingHorizontal": "12", "paddingVertical": "10", "minHeight": "90", "textAlignVertical": "'top'"}},
+    {"file": "src/components/RecoveryViews.tsx", "place": "styles.input", "step": "body", "before": {"fontSize": 14}, "now": {"fontSize": 15}, "weight": "none", "row": "input", "others": {"borderWidth": "1", "borderRadius": "10", "paddingHorizontal": "12", "paddingVertical": "10", "minHeight": "90", "textAlignVertical": "'top'"}},
     {"file": "src/screens/ColdSignScreen.tsx", "place": "styles.heading", "step": "title3", "before": {"fontSize": 18, "fontWeight": "700"}, "now": {"fontSize": 18, "fontWeight": "700"}, "weight": "token", "others": {}},
     {"file": "src/screens/ColdSignScreen.tsx", "place": "styles.body", "step": "body", "before": {"fontSize": 15}, "now": {"fontSize": 15}, "weight": "none", "others": {"lineHeight": "21"}},
     {"file": "src/screens/ColdSignScreen.tsx", "place": "styles.hint", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"lineHeight": "19"}},
@@ -104,6 +119,27 @@
     {"file": "src/screens/ColdSignViews.tsx", "place": "styles.body", "step": "body", "before": {"fontSize": 15}, "now": {"fontSize": 15}, "weight": "none", "others": {"lineHeight": "21"}},
     {"file": "src/screens/ColdSignViews.tsx", "place": "styles.label", "step": "footnote", "before": {"fontSize": 13, "fontWeight": "600"}, "now": {"fontSize": 13, "fontWeight": "600"}, "weight": "kept", "others": {}},
     {"file": "src/screens/ColdSignViews.tsx", "place": "styles.monoText", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"fontFamily": "mono"}},
-    {"file": "src/screens/ColdSignViews.tsx", "place": "styles.tag", "step": "tag", "before": {"fontSize": 11, "fontWeight": "700"}, "now": {"fontSize": 11, "fontWeight": "700"}, "weight": "token", "others": {"alignSelf": "'flex-start'", "borderWidth": "1", "borderRadius": "6", "paddingHorizontal": "8", "paddingVertical": "3"}}
+    {"file": "src/screens/ColdSignViews.tsx", "place": "styles.tag", "step": "tag", "before": {"fontSize": 11, "fontWeight": "700"}, "now": {"fontSize": 11, "fontWeight": "700"}, "weight": "token", "others": {"alignSelf": "'flex-start'", "borderWidth": "1", "borderRadius": "6", "paddingHorizontal": "8", "paddingVertical": "3"}},
+    {"file": "src/components/SpendingPolicyViews.tsx", "place": "styles.title", "step": "body", "before": {"fontSize": 15, "fontWeight": "600"}, "now": {"fontSize": 15, "fontWeight": "600"}, "weight": "kept", "others": {}},
+    {"file": "src/components/SpendingPolicyViews.tsx", "place": "styles.line", "step": "callout", "before": {"fontSize": 14}, "now": {"fontSize": 14}, "weight": "none", "others": {"lineHeight": "20"}},
+    {"file": "src/components/SpendingPolicyViews.tsx", "place": "styles.muted", "step": "caption", "before": {"fontSize": 12}, "now": {"fontSize": 12}, "weight": "none", "others": {"lineHeight": "17"}},
+    {"file": "src/components/SpendingPolicyViews.tsx", "place": "styles.warning", "step": "callout", "before": {"fontSize": 14, "fontWeight": "700"}, "now": {"fontSize": 14, "fontWeight": "700"}, "weight": "kept", "others": {"lineHeight": "20", "borderWidth": "1", "borderRadius": "8", "padding": "8"}},
+    {"file": "src/components/BalanceChangePreview.tsx", "place": "styles.title", "step": "body", "before": {"fontSize": 15, "fontWeight": "600"}, "now": {"fontSize": 15, "fontWeight": "600"}, "weight": "kept", "others": {}},
+    {"file": "src/components/BalanceChangePreview.tsx", "place": "styles.line", "step": "body", "before": {"fontSize": 15}, "now": {"fontSize": 15}, "weight": "none", "others": {"lineHeight": "21"}},
+    {"file": "src/components/BalanceChangePreview.tsx", "place": "styles.retry", "step": "callout", "before": {"fontSize": 14, "fontWeight": "600"}, "now": {"fontSize": 14, "fontWeight": "600"}, "weight": "kept", "others": {}},
+    {"file": "src/components/BalanceChangePreview.tsx", "place": "styles.muted", "step": "caption", "before": {"fontSize": 12}, "now": {"fontSize": 12}, "weight": "none", "others": {"lineHeight": "17"}},
+    {"file": "src/components/RiskWarnings.tsx", "place": "styles.title", "step": "body", "before": {"fontSize": 15, "fontWeight": "600"}, "now": {"fontSize": 15, "fontWeight": "600"}, "weight": "kept", "others": {}},
+    {"file": "src/components/RiskWarnings.tsx", "place": "styles.line", "step": "body", "before": {"fontSize": 15}, "now": {"fontSize": 15}, "weight": "none", "others": {"lineHeight": "21"}},
+    {"file": "src/components/RiskWarnings.tsx", "place": "styles.muted", "step": "caption", "before": {"fontSize": 12}, "now": {"fontSize": 12}, "weight": "none", "others": {"lineHeight": "17"}},
+    {"file": "src/components/AaDepositNote.tsx", "place": "styles.label", "step": "caption", "before": {"fontSize": 12}, "now": {"fontSize": 12}, "weight": "none", "others": {"textTransform": "'uppercase'", "letterSpacing": "0.5"}},
+    {"file": "src/components/AaDepositNote.tsx", "place": "styles.value", "step": "bodyStrong", "before": {"fontSize": 16, "fontWeight": "600"}, "now": {"fontSize": 16, "fontWeight": "600"}, "weight": "token", "others": {"fontVariant": "['tabular-nums']"}},
+    {"file": "src/components/AaDepositNote.tsx", "place": "styles.sub", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"lineHeight": "19"}},
+    {"file": "src/components/TransactionNoteField.tsx", "place": "styles.label", "step": "footnote", "before": {"fontSize": 13, "fontWeight": "600"}, "now": {"fontSize": 13, "fontWeight": "600"}, "weight": "kept", "others": {"marginTop": "4"}},
+    {"file": "src/components/TransactionNoteField.tsx", "place": "styles.input", "step": "body", "before": {"fontSize": 15}, "now": {"fontSize": 15}, "weight": "none", "others": {"borderRadius": "10", "borderWidth": "1", "paddingVertical": "12", "paddingHorizontal": "14"}},
+    {"file": "src/components/TransactionNoteField.tsx", "place": "styles.hint", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"lineHeight": "19"}},
+    {"file": "src/components/PrePromptCheckNote.tsx", "place": "styles.text", "step": "callout", "before": {"fontSize": 14}, "now": {"fontSize": 14}, "weight": "none", "others": {"flex": "1", "lineHeight": "20"}},
+    {"file": "src/components/PendingTransactions.tsx", "place": "styles.heading", "step": "headline", "before": {"fontSize": 16, "fontWeight": "700"}, "now": {"fontSize": 16, "fontWeight": "700"}, "weight": "token", "others": {}},
+    {"file": "src/components/PendingTransactions.tsx", "place": "styles.text", "step": "callout", "before": {"fontSize": 14}, "now": {"fontSize": 14}, "weight": "none", "others": {"lineHeight": "20"}},
+    {"file": "src/components/PendingTransactions.tsx", "place": "styles.muted", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"lineHeight": "18"}}
   ]
 }

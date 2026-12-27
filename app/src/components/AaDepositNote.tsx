@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../theme';
+import { typeScale } from '../theme-tokens';
 import { formatUnits } from '../wallet/balances';
 import { AA_DEPOSIT_NOTE, AA_DEPOSIT_ROW_LABEL, aaSelfPaidFeeSentence } from '../wallet/aa';
 import { useI18n } from '../i18n/useI18n';
@@ -53,17 +54,17 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   label: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   value: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: typeScale.bodyStrong.fontSize,
+    fontWeight: typeScale.bodyStrong.fontWeight,
     fontVariant: ['tabular-nums'],
   },
   sub: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
 });

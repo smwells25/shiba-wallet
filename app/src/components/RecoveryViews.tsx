@@ -371,7 +371,7 @@ const styles = StyleSheet.create({
   guardianRow: { gap: 2 },
   guardianName: { fontSize: typeScale.callout.fontSize, fontWeight: '600' },
   qrBox: { alignSelf: 'center', backgroundColor: '#ffffff', padding: 16, borderRadius: 12 },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: typeScale.callout.fontSize, minHeight: 90, textAlignVertical: 'top' },
+  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: typeScale.body.fontSize, minHeight: 90, textAlignVertical: 'top' },
   barTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },
   barFill: { height: 8 },
 });

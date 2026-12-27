@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { toHex } from '@shiba-wallet/chains-evm';
 import { useTheme, type Theme } from '../theme';
+import { typeScale } from '../theme-tokens';
 import { maskedSpokenProps } from '../a11y';
 import { localize, tx } from '../i18n/index';
 import { T } from '../i18n/T';
@@ -216,7 +217,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   title: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     fontWeight: '600',
   },
   loading: {
@@ -225,18 +226,18 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   line: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     lineHeight: 21,
   },
   bold: {
     fontWeight: '700',
   },
   retry: {
-    fontSize: 14,
+    fontSize: typeScale.callout.fontSize,
     fontWeight: '600',
   },
   muted: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
     lineHeight: 17,
   },
   warning: {

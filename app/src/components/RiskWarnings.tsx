@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { toHex, type AssetChange } from '@shiba-wallet/chains-evm';
 import { useTheme } from '../theme';
+import { typeScale } from '../theme-tokens';
 import { usePrefs } from '../wallet/PrefsContext';
 import { useWallet } from '../wallet/WalletContext';
 import { listTokens } from '../wallet/tokens';
@@ -257,7 +258,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   title: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     fontWeight: '600',
   },
   loading: {
@@ -266,7 +267,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   line: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     lineHeight: 21,
   },
   bold: {
@@ -280,7 +281,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   muted: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
     lineHeight: 17,
   },
   warning: {

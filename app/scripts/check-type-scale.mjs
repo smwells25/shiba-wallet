@@ -24,8 +24,13 @@
 //      (TABLE_ROWS below) that moves it, starts from a size of that row, ends
 //      on that row's step and moves by at most 2 dp; a size that was not a
 //      step's size moved to a nearest step; a size that was a step's size
-//      moved only by a row that may move one (the card titles); the moved
-//      places are exactly the ones named in SNAPPED below.
+//      moved only by a row that may move one (the card titles and the
+//      inputs); the moved places are exactly the ones named in SNAPPED below;
+//   5. the inputs are what the list says they are: a place that names the
+//      input row is given, wherever src/ uses it, only to the style of a
+//      TextInput (directly, or through a const of the same file), and every
+//      place of the finished files that is given to a TextInput is drawn at
+//      the body step.
 //
 // A size written outside the finished files and handed in (a spread of an
 // object defined in another file) is not a place this suite reads; none of the
@@ -54,15 +59,17 @@ const json = (v) => JSON.stringify(v);
  * The rows of the snapping table of the review of the look (its section 6.5)
  * that the batches follow, by the role they name: the sizes a
  * row moves, the step it moves them to, and whether it may move a size that
- * is already a step's size. Only the card titles may: the table moves them
- * from 15 (the body step's size) to the headline step, and the CTO decided on
- * 2026-12-27 that the table is followed there. Every other row moves only
- * sizes that are no step's size.
+ * is already a step's size. Two rows may, and the CTO decided on 2026-12-27
+ * that the table is followed in both: the card titles, from 15 (the body
+ * step's size) to the headline step, and the inputs (a style given to a
+ * TextInput, rule 5), from 14 (the callout step's size) or 16 to the body
+ * step. Every other row moves only sizes that are no step's size.
  */
 const TABLE_ROWS = {
   'section title': { from: [17], to: 'title3', movesStepSizes: false },
   'success title': { from: [22, 26], to: 'title1', movesStepSizes: false },
   'card title': { from: [15], to: 'headline', movesStepSizes: true },
+  input: { from: [14, 16], to: 'body', movesStepSizes: true },
 };
 
 /**
@@ -76,6 +83,7 @@ const SNAPPED = [
   'src/screens/StakingViews.tsx styles.cardTitle 15 -> 16 (headline)',
   'src/screens/BridgeViews.tsx styles.cardTitle 15 -> 16 (headline)',
   'src/screens/HandleViews.tsx handleStyles.cardTitle 15 -> 16 (headline)',
+  'src/components/RecoveryViews.tsx styles.input 14 -> 15 (body)',
 ];
 
 const FILES = LIST.batches.flatMap((b) => b.files);
@@ -304,6 +312,126 @@ function listProblems(list, scale) {
   return out;
 }
 
+/**
+ * What the styles of the finished files are given to, by "<file> <sheet>.<entry>":
+ * every read of `<sheet>.<entry>` anywhere in src/, where <sheet> is a
+ * StyleSheet.create of a finished file (its own const there, or an import of
+ * it elsewhere), followed up to the JSX attribute it sits in, also through a
+ * const of the same file whose value holds the read (`const inputStyle =
+ * [styles.input, …]` handed on as `style={inputStyle}`). Each use is
+ * { rel, line, tag, attribute }, with tag null when the read reaches no
+ * element (then attribute says where it ended).
+ */
+function styleUses(q) {
+  const finished = new Set(FILES);
+  const uses = new Map();
+  const add = (key, use) => {
+    if (!uses.has(key)) uses.set(key, []);
+    uses.get(key).push(use);
+  };
+  for (const rel of q.scanTree('src')) {
+    if (!rel.endsWith('.tsx') && !finished.has(rel)) continue;
+    const sf = q.parse(rel);
+    const sheets = new Map();
+    for (const i of q.imports(rel)) {
+      if (i.typeOnly || i.imported === 'default' || i.imported === '*') continue;
+      const target = q.resolveModule(rel, i.module);
+      if (target && finished.has(target)) sheets.set(i.local, { file: target, name: i.imported });
+    }
+    const consts = new Map();
+    const collect = (n) => {
+      if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) {
+        const init = strip(n.initializer);
+        if (finished.has(rel) && ts.isCallExpression(init) && init.expression.getText() === 'StyleSheet.create') sheets.set(n.name.text, { file: rel, name: n.name.text });
+        else consts.set(n.name.text, [...(consts.get(n.name.text) ?? []), n]);
+      }
+      ts.forEachChild(n, collect);
+    };
+    collect(sf);
+    const lineOf = (n) => sf.getLineAndCharacterOfPosition(n.getStart()).line + 1;
+    // The JSX attribute a node sits in (also inside a function written there,
+    // as in `style={({ pressed }) => [...]}`), as a use, or null.
+    const attributeOf = (node) => {
+      for (let p = node.parent; p; p = p.parent) {
+        if (ts.isJsxAttribute(p)) {
+          const opening = p.parent.parent;
+          return { rel, line: lineOf(opening), tag: opening.tagName.getText(sf), attribute: p.name.getText(sf) };
+        }
+        if (ts.isVariableDeclaration(p) || ts.isSourceFile(p)) return null;
+      }
+      return null;
+    };
+    const declarationOf = (node) => {
+      for (let p = node.parent; p; p = p.parent) {
+        if (ts.isVariableDeclaration(p)) return p;
+        if (ts.isJsxAttribute(p) || ts.isSourceFile(p)) return null;
+      }
+      return null;
+    };
+    // The function (or the file) a declaration is visible in.
+    const scopeOf = (node) => {
+      for (let p = node.parent; p; p = p.parent) if (ts.isFunctionLike(p) || ts.isSourceFile(p)) return p;
+      return sf;
+    };
+    const reads = [];
+    const findReads = (n) => {
+      if (ts.isPropertyAccessExpression(n) && ts.isIdentifier(n.expression) && sheets.has(n.expression.text)) reads.push(n);
+      ts.forEachChild(n, findReads);
+    };
+    findReads(sf);
+    for (const read of reads) {
+      const sheet = sheets.get(read.expression.text);
+      const key = `${sheet.file} ${sheet.name}.${read.name.text}`;
+      const direct = attributeOf(read);
+      if (direct) {
+        add(key, direct);
+        continue;
+      }
+      const decl = declarationOf(read);
+      if (!decl || !ts.isIdentifier(decl.name) || !(consts.get(decl.name.text) ?? []).includes(decl)) {
+        add(key, { rel, line: lineOf(read), tag: null, attribute: 'outside an element' });
+        continue;
+      }
+      const name = decl.name.text;
+      const handed = [];
+      // The reads of the const in its own scope: not a declaration of the
+      // name, not a property named the same (`x.card`, `{ card: … }`).
+      const findNames = (n) => {
+        if (ts.isIdentifier(n) && n.text === name
+          && !(ts.isVariableDeclaration(n.parent) && n.parent.name === n)
+          && !(ts.isPropertyAccessExpression(n.parent) && n.parent.name === n)
+          && !(ts.isPropertyAssignment(n.parent) && n.parent.name === n)) handed.push(n);
+        ts.forEachChild(n, findNames);
+      };
+      findNames(scopeOf(decl));
+      if (handed.length === 0) add(key, { rel, line: lineOf(read), tag: null, attribute: `the const ${name}, which nothing reads` });
+      for (const h of handed) add(key, attributeOf(h) ?? { rel, line: lineOf(h), tag: null, attribute: `the const ${name}, read outside an element` });
+    }
+  }
+  return uses;
+}
+
+/** Rule 5: the input row names only styles given to a TextInput, and every place given to a TextInput is at the body step. */
+function inputProblems(q, list, scale) {
+  const out = [];
+  const uses = styleUses(q);
+  const shown = (u) => `${u.tag === null ? u.attribute : `<${u.tag} ${u.attribute}>`} at ${u.rel}:${u.line}`;
+  const listed = list.places.filter((p) => FILES.includes(p.file));
+  for (const p of listed) {
+    const key = `${p.file} ${p.place}`;
+    const given = uses.get(key) ?? [];
+    const toInput = given.filter((u) => u.tag === 'TextInput' && u.attribute === 'style');
+    if (p.row === 'input') {
+      if (toInput.length === 0) out.push(`${key} names the row "input" but is given to no TextInput's style`);
+      for (const u of given) if (!(u.tag === 'TextInput' && u.attribute === 'style')) out.push(`${key} names the row "input" but is also given to ${shown(u)}`);
+    }
+    if (toInput.length > 0 && (p.step !== 'body' || p.now.fontSize !== scale.body?.fontSize)) {
+      out.push(`${key} is given to ${shown(toInput[0])} and is drawn at ${p.now.fontSize} (${p.step}), not at the body step`);
+    }
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // The real tree
 // ---------------------------------------------------------------------------
@@ -334,8 +462,11 @@ console.log('check-type-scale: the font sizes of the finished files are steps of
   check('each place is drawn, with the type scale as loaded, at the size and weight the list records',
     d.length === 0, d.join('; '));
   const s = guarded(() => listProblems(LIST, scale));
-  check(`the list: no weight changed; the moved sizes are exactly ${SNAPPED.length} (${SNAPPED.join('; ')}), each by a row of the table that moves it, to that row's step and by at most 2 dp; a size that was a step's moved only by the card-title row, any other to a nearest step`,
+  check(`the list: no weight changed; the moved sizes are exactly ${SNAPPED.length} (${SNAPPED.join('; ')}), each by a row of the table that moves it, to that row's step and by at most 2 dp; a size that was a step's moved only by the card-title or input row, any other to a nearest step`,
     s.length === 0, s.join('; '));
+  const i = guarded(() => inputProblems(appSource, LIST, scale));
+  check('the inputs: a place that names the input row is given, wherever src/ reads it, only to the style of a TextInput, and every place of the finished files given to a TextInput is drawn at the body step',
+    i.length === 0, i.join('; '));
 }
 
 // ---------------------------------------------------------------------------
@@ -414,6 +545,38 @@ treeMutant('a card title of batch 1 put back at the body step (Handle\'s card ti
   (q) => placeProblems(q, LIST), /handleStyles\.cardTitle names body; the list says headline/);
 treeMutant('a kept weight changed (confirmStyles.label 600 to 700)', CONFIRM,
   "  label: { fontSize: typeScale.footnote.fontSize, fontWeight: '600',", "  label: { fontSize: typeScale.footnote.fontSize, fontWeight: '700',", (q) => drawnProblems(q, scale, LIST), /confirmStyles\.label is drawn at weight 700; the list says 600/);
+// The shared confirm components.
+const RECOVERY = 'src/components/RecoveryViews.tsx';
+const NOTE = 'src/components/TransactionNoteField.tsx';
+const INPUT_STYLE = 'style={[styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }]}';
+treeMutant('a number written again in a shared confirm component (AaDepositNote\'s label 12)', 'src/components/AaDepositNote.tsx',
+  '  label: {\n    fontSize: typeScale.caption.fontSize,', '  label: {\n    fontSize: 12,', (q) => literalProblems(q, scale), /AaDepositNote\.tsx:\d+ \(styles\.label\): fontSize written as 12$/);
+treeMutant('a number written again in a shared confirm component, seen by the shared scan (SpendingPolicyViews\' warning 14)', 'src/components/SpendingPolicyViews.tsx',
+  '  warning: {\n    fontSize: typeScale.callout.fontSize,', '  warning: {\n    fontSize: 14,', scanProblems, /SpendingPolicyViews\.tsx:\d+ \(warning\): fontSize 14$/);
+treeMutant('a shared confirm component\'s place moved to another step (the pending list\'s heading from headline to title3)', 'src/components/PendingTransactions.tsx',
+  '  heading: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },', '  heading: { fontSize: typeScale.title3.fontSize, fontWeight: typeScale.title3.fontWeight },',
+  (q) => placeProblems(q, LIST), /PendingTransactions\.tsx:\d+ styles\.heading names title3; the list says headline/);
+treeMutant('a kept weight dropped in a shared confirm component (the risk title no longer semibold)', 'src/components/RiskWarnings.tsx',
+  "  title: {\n    fontSize: typeScale.body.fontSize,\n    fontWeight: '600',\n", '  title: {\n    fontSize: typeScale.body.fontSize,\n',
+  (q) => placeProblems(q, LIST), /RiskWarnings\.tsx:\d+ styles\.title: weight is none; the list says kept/);
+treeMutant('the recovery paste box put back at the callout step', RECOVERY,
+  'paddingVertical: 10, fontSize: typeScale.body.fontSize, minHeight: 90,', 'paddingVertical: 10, fontSize: typeScale.callout.fontSize, minHeight: 90,',
+  (q) => placeProblems(q, LIST), /RecoveryViews\.tsx:\d+ styles\.input names callout; the list says body/);
+treeMutant('the paste box\'s TextInput given another style than the one the input row names', RECOVERY, INPUT_STYLE, INPUT_STYLE.replace('styles.input', 'styles.hint'),
+  (q) => inputProblems(q, LIST, scale), /RecoveryViews\.tsx styles\.input names the row "input" but is given to no TextInput's style/);
+treeMutant('…the same change, seen as a footnote-sized style given to a TextInput', RECOVERY, INPUT_STYLE, INPUT_STYLE.replace('styles.input', 'styles.hint'),
+  (q) => inputProblems(q, LIST, scale), /RecoveryViews\.tsx styles\.hint is given to <TextInput style> at src\/components\/RecoveryViews\.tsx:\d+ and is drawn at 13 \(footnote\), not at the body step/);
+treeMutant('the input row\'s style also given to a Text (the paste box\'s label)', RECOVERY,
+  "<Text {...fieldLabel('paste', label).label} style={[styles.hint,", "<Text {...fieldLabel('paste', label).label} style={[styles.input, styles.hint,",
+  (q) => inputProblems(q, LIST, scale), /RecoveryViews\.tsx styles\.input names the row "input" but is also given to <Text style> at src\/components\/RecoveryViews\.tsx:\d+/);
+treeMutant('the input row\'s style read into a const that no element is given', RECOVERY,
+  'export const recoveryLayout', 'export const pasteFont = () => styles.input.fontSize;\nexport const recoveryLayout',
+  (q) => inputProblems(q, LIST, scale), /styles\.input names the row "input" but is also given to the const pasteFont, which nothing reads at src\/components\/RecoveryViews\.tsx:\d+/);
+treeMutant('the note field\'s TextInput given its hint style', NOTE, INPUT_STYLE, INPUT_STYLE.replace('styles.input', 'styles.hint'),
+  (q) => inputProblems(q, LIST, scale), /TransactionNoteField\.tsx styles\.hint is given to <TextInput style> at src\/components\/TransactionNoteField\.tsx:\d+ and is drawn at 13 \(footnote\), not at the body step/);
+treeMutant('a TextInput given a smaller style through a const (Staking\'s amount field given the hint style)', 'src/screens/StakingScreen.tsx',
+  'const inputStyle = [styles.input,', 'const inputStyle = [styles.hint,',
+  (q) => inputProblems(q, LIST, scale), /confirm-styles\.ts confirmStyles\.hint is given to <TextInput style> at src\/screens\/StakingScreen\.tsx:\d+ and is drawn at 13 \(footnote\), not at the body step/);
 
 // The scale itself changed: a copy of the tokens module.
 {
@@ -433,12 +596,15 @@ treeMutant('a kept weight changed (confirmStyles.label 600 to 700)', CONFIRM,
   await scaleMutant('the footnote step made larger (13 to 14)', /StakingViews\.tsx Row: inline style 1 is drawn at 14 \(typeScale\.footnote\); the list says 13/, '  footnote: { fontSize: 13 },', '  footnote: { fontSize: 14 },');
   await scaleMutant('the headline step made larger (16 to 17), which moves the card titles', /StakingViews\.tsx styles\.cardTitle is drawn at 17 \(typeScale\.headline\); the list says 16/, '  headline: { fontSize: 16, fontWeight: fontWeight.bold },', '  headline: { fontSize: 17, fontWeight: fontWeight.bold },');
   await scaleMutant('the tag step made smaller (11 to 10), which moves Cold sign\'s tag', /ColdSignViews\.tsx styles\.tag is drawn at 10 \(typeScale\.tag\); the list says 11/, '  tag: { fontSize: 11, fontWeight: fontWeight.bold },', '  tag: { fontSize: 10, fontWeight: fontWeight.bold },');
+  await scaleMutant('the body step made larger (15 to 16), which moves the inputs', /RecoveryViews\.tsx styles\.input is drawn at 16 \(typeScale\.body\); the list says 15/, '  body: { fontSize: 15 },', '  body: { fontSize: 16 },');
+  await scaleMutant('the callout step made smaller (14 to 13), which moves the spending warning', /SpendingPolicyViews\.tsx styles\.warning is drawn at 13 \(typeScale\.callout\); the list says 14/, '  callout: { fontSize: 14 },', '  callout: { fontSize: 13 },');
+  await scaleMutant('the caption step made smaller (12 to 11), which moves the deposit note\'s label', /AaDepositNote\.tsx styles\.label is drawn at 11 \(typeScale\.caption\); the list says 12/, '  caption: { fontSize: 12 },', '  caption: { fontSize: 11 },');
   await scaleMutant('the bodyStrong step drawn bold (600 to 700)', /styles\.summary is drawn at weight 700; the list says 600/, '  bodyStrong: { fontSize: 16, fontWeight: fontWeight.semibold },', '  bodyStrong: { fontSize: 16, fontWeight: fontWeight.bold },');
 }
 
 // The list changed: each must break rule 4.
 {
-  const listMutant = (label, expected, change) => {
+  const listMutant = (label, expected, change, rule = (copy) => listProblems(copy, scale)) => {
     const copy = JSON.parse(JSON.stringify(LIST));
     let ok = true;
     try {
@@ -451,7 +617,7 @@ treeMutant('a kept weight changed (confirmStyles.label 600 to 700)', CONFIRM,
       check(`…mutant caught: ${label}`, false, 'the mutant could not be built: its place is not in the list');
       return;
     }
-    const found = guarded(() => listProblems(copy, scale));
+    const found = guarded(() => rule(copy));
     check(`…mutant caught: ${label}`, found.some((m) => expected.test(m)), `expected ${expected}; found ${json(found)}`);
   };
   const at = (copy, file, place) => copy.places.find((p) => p.file === file && p.place === place);
@@ -517,6 +683,30 @@ treeMutant('a kept weight changed (confirmStyles.label 600 to 700)', CONFIRM,
     p.weight = 'kept';
     p.now.fontSize = 15;
   });
+  listMutant('the paste box\'s move with its row taken away', /RecoveryViews\.tsx styles\.input: moved from 14 to 15 without a row of the table/, (c) => {
+    const p = at(c, RECOVERY, 'styles.input');
+    if (!p) return false;
+    delete p.row;
+  });
+  listMutant('the input row on a size it does not move (the note field\'s hint 13 recorded as moved to body 15)', /TransactionNoteField\.tsx styles\.hint: the row "input" does not move 13/, (c) => {
+    const p = at(c, NOTE, 'styles.hint');
+    if (!p) return false;
+    p.row = 'input';
+    p.step = 'body';
+    p.now.fontSize = 15;
+  });
+  listMutant('the input row named on a style given to no TextInput (the paste box\'s label hint)', /RecoveryViews\.tsx styles\.hint names the row "input" but is given to no TextInput's style/, (c) => {
+    const p = at(c, RECOVERY, 'styles.hint');
+    if (!p) return false;
+    p.row = 'input';
+  }, (copy) => inputProblems(appSource, copy, scale));
+  listMutant('an input recorded at the callout step (the note field at 14)', /TransactionNoteField\.tsx styles\.input is given to <TextInput style> at .* and is drawn at 14 \(callout\), not at the body step/, (c) => {
+    const p = at(c, NOTE, 'styles.input');
+    if (!p) return false;
+    p.step = 'callout';
+    p.before.fontSize = 14;
+    p.now.fontSize = 14;
+  }, (copy) => inputProblems(appSource, copy, scale));
 }
 
 console.log('');
