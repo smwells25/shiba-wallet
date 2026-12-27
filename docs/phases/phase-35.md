@@ -3901,3 +3901,247 @@ removed constant and now names the entry.
 
 Whole offline runner on the commit's tree: ALL GREEN (engine 1,636; app
 16,357 across 89 suites; repository suites 3,656 across 21; 511 s).
+
+### The seventh push of phase 35 (2026-12-27)
+
+Under the Chairperson's answer of 2026-12-27 ("approved to push phase
+35"), the CTO pushed `8657107..83e824d` at 15:07 UTC (three commits:
+98180cc, de765d6, 83e824d). The checks before the push, all on 83e824d:
+the whole offline runner in the main checkout, ALL GREEN (engine 1,636;
+app 16,357 across 89 suites; repository suites 3,656 across 21; 119
+steps, 2 skipped; 393 s); the secret scan of each of the three commits'
+whole trees, clean; the CTO's own search of the 2,385 added lines and
+the 110 lines of the three messages for pairing links, session keys, API
+keys, uuid-shaped strings, runs of 64 hex characters, long URL paths,
+paths under the secrets folder, the user's name and address and the
+private matter of H-04: nothing but eight lines with 64 hex characters,
+each the hash of a site's children in the record of check-ui-containers
+(app/scripts/fixtures/ui-containers-before.json); no commit from before
+the rebuild of 2026-12-26 reachable from main. CI on the pushed commit
+completed with success (Linux) at 15:21 UTC.
+
+### p35-s10c (2026-12-27): the sentences of nine more modules live only in the string table (stage 3, slice 10, third part; commit 4d0b02b)
+
+One builder on Opus, under .local/p35/BRIEF-st10c.md, on de765d6. The
+modules were chosen so that no screen slice 15 touches is changed:
+inbox.ts, notifications.ts, price-alerts.ts, records-backup.ts,
+imported-keys.ts, custom-networks.ts, activity-sentences.ts, notes.ts
+and token-discovery.ts.
+
+**What moved.** 67 exported English constants that repeated an entry of
+the string table are removed (inbox.ts 12, notifications.ts 14,
+price-alerts.ts 10, records-backup.ts 9, imported-keys.ts 12,
+custom-networks.ts 3, activity-sentences.ts 3, notes.ts 1,
+token-discovery.ts 3); 55 places in eleven screens and components now
+show the entry. Four of the constants were used nowhere
+(`PRICE_ALERTS_TITLE`, `ACCOUNTS_PHRASE_ONLY_HINT`,
+`ACCOUNTS_WITH_IMPORTED_HINT`, `KEPT_ON_REMOVAL_SENTENCE`). The CTO had
+counted 68: `YOUR_SMART_ACCOUNT` of activity-sentences.ts equals an
+entry by coincidence only and goes into the engine's activity sentences,
+which are not translated, so it stays. No entry changed, none was added.
+
+**Sentences that leave the screen stay English, made from the table.** A
+notification handed to the phone, an inbox entry that is stored, an
+error's message and a status or note a module hands to a screen were
+English constants and are now `translateIn('en', id)`: the four
+notification contents, the inbox entries made from them,
+`inboxScheduledNote`, `notificationsLimitsNote`, the blocked status of
+`describeNotificationsStatus`, the clipboard sentence inside
+`importKeySavedMessage`, and the two refusals that became functions,
+`priceAlertsDamagedMessage()` and `customNetworksReadOnlyMessage()`. The
+one comparison on such a sentence in the app (records-backup.ts, which
+recognises the refusal of a damaged price-alert list while restoring)
+has both sides from the same function. The Inbox, Settings and Activity
+go on translating what they are handed (`localize`), which works because
+the English is the entry's own.
+
+**Three places stay English in Spanish, as before, and are listed with
+their reasons** in check-wallet-words (`ENGLISH_PLACES`): the alert
+title of the account switcher when a new phrase account equals an
+imported key, and in Activity the failed-incoming title (translated
+where it is shown) and the spoken loading label. The status line of a
+blocked permission on the Price alerts screen is also shown as handed
+on, in English; Settings translates the same line. These are remnants
+for the reviewers of the words (C-95); changing them changes what a user
+reads.
+
+**The number in a sentence.** The note on when an alert can fire again
+was a template of `PRICE_ALERT_REARM_PERCENT` and `PRICE_OLD_AFTER_MS`;
+its entry names "1%" and "10 minutes" in words. check-price-alerts now
+holds the entry, in English and in Spanish, to the two numbers of the
+code.
+
+**A suite widened, by the CTO's decision.** check-settings-split holds
+every part of Settings to the record taken before the split, and two of
+the moved places are in the custom-networks section. The builder added a
+list of exactly those two places (`STRING_TABLE_MOVES`) and a ninth
+rule: a listed place is written back as it was before the other rules
+read the tree, and only when its new text is found once, its old text is
+in the record, and the entry it asks for is the one check-wallet-words
+recorded for the constant, with the same English and the same Spanish.
+The alternative was to leave two constants. The CTO read the rule whole
+and took it.
+
+**Checks.** check-wallet-words grows from 45 to 81 checks and its record
+from 253 to 343 rows for 128 constants; the 253 earlier rows are
+unchanged (the CTO compared the two files). New in it: rows for what
+leaves the screen, each made with the app in English and in Spanish and
+required to be the same English; rows for how the Inbox and Settings
+show what they are handed; the list of English places; a rule that a
+sentence handed to `Alert.alert` inside a handler needs no re-render;
+and hooks that subscribe a component to the language (`useFieldLabels`,
+read from its file to call `useI18n()`). check-settings-split 52 to 64,
+check-price-alerts 99 to 102; eleven other suites converted to read the
+table by key with their counts unchanged. The builder planted 38
+mutations in the real files across the converted suites: all caught, one
+after it was redone.
+
+**The CTO's review.** The source diff read whole, and the diffs of the
+converted suites. Its own comparison, not using the builder's suite:
+every changed line of the screens paired with the constant it lost and
+the id it gained (55 pairs; three are English before and after, 52 were
+translated before and are asked of the table now), each rendered in a
+tree before and in the tree after, in English and in Spanish, together
+with everything the modules hand on (the two notes for both platforms,
+four statuses, four notification contents, three inbox entries with how
+the Inbox shows them, the message after an import, the backup hints, the
+removal confirmation, the two refusals): 164 lines, identical. No id
+shares its English with another id; no receiver that translates again
+changes a Spanish rendering. Every component with a new `t()` in its
+render calls `useI18n()` or `useFieldLabels()`. No file outside
+app/scripts names a removed constant but docs/AGENT_MANDATE_FEATURE.md,
+which named three and now names the entries. Its own mutations: 34,
+planted in the modules, the screens and the table; 33 caught by named
+failures. The one not caught swaps the order of the two notes of
+Settings → Notifications (what a reminder is, and what it does not
+reveal); the same swap planted in the tree before the slice is caught by
+nothing either (check-notifications, check-i18n, check-wallet-words,
+check-settings-split and check-ui-containers pass), so the gap is older
+than the slice (C-95).
+
+**The sites record.** Five differences, all of children (the screens of
+the imported key's reveal, Import key, Inbox, Price alerts and Tokens),
+written by `--update-record` without a flag.
+
+**Not verified.** Nothing was seen on a device. Owed there, in English
+and in Spanish (C-82): the Inbox, Settings → Notifications, Price
+alerts, Settings → Records backup, Import key, the dialogs of Settings →
+Accounts, the reveal of an imported key, Settings → Developer → Custom
+networks, a failed incoming row and a row without details in Activity,
+the note field's privacy line, Tokens → Find, and a reminder made with
+the app in Spanish (stored in English, shown in Spanish). That a
+notification the system shows carries the recorded words is shown only
+off-line. The label "the screen states the reminders status exactly as
+Settings does" of check-price-alerts is not true in Spanish and is left
+as it is (C-95). The Spanish is the drafts' Spanish as before.
+
+Whole offline runner on the commit's tree: ALL GREEN (engine 1,636; app
+16,408 across 89 suites; repository suites 3,656 across 21; 441 s).
+
+### p35-s15 (2026-12-27): one label-and-value row, one network badge and one consent switch row (stage 3, slice 15; commit 06c631c)
+
+One builder on Opus, under .local/p35/BRIEF-st15.md, on de765d6, handing
+over two stacked patches (the row and the badge; the consent switch).
+The CTO joined both onto the commit of slice 10's third part (4d0b02b)
+without a conflict and committed them as one.
+
+**The pieces (app/src/ui).** `DetailRow` draws a label, a value and an
+optional second line in a look the caller names, and spreads what the
+screen gives for a screen reader on the row, the label, the value and
+the second line. `NetworkBadge` draws the test-network or main-network
+badge of a look. `ConsentSwitchRow` draws a switch in the app's switch
+colours beside the sentence of a string-table entry;
+`SimulationOverride` is that row with the entry `send.anyway`. The
+shared looks are `detailRowLooks.strong` and `.plain`,
+`networkBadgeLooks.banner` and `.compact` and
+`consentSwitchLooks.standard`. The pieces only draw: no state, no rule.
+
+**What they replace.** Thirteen row components (a `Row` in ten files, an
+`InfoRow` in two, `Field` in the connected-app approval sheet), eight
+badge functions and three badges written inline on the sheet, and nine
+consent places (Send three, Swap two, Approvals one, off-line signing
+one, the sheet two). Each screen keeps its `Row` as a few lines that
+hand its sentences and its speech to `DetailRow`. Approvals, Prove
+ownership, the NFT detail, the two off-line signing files and the
+sheet's `Field` keep a look made of their own stylesheet's entries,
+because their values differ from the shared looks; nothing was evened
+out. Left: Portfolio's `Row` (an amount and a value side by side,
+another piece), the sheet's sign-in and typed-data rows (inline, and one
+colours a value), the coin badges of Receive and Home, and every switch
+that is not a consent to a risk or whose row is another row (the
+acknowledgements of Guardians, Inheritance and Owner rotation draw the
+sentence first).
+
+**The override guards a flow that moves funds, and nothing of it
+moved.** For each of the nine places the state variable, the condition
+under which the row is shown, the condition that holds the button back
+and the resets are lines the change does not touch; only the drawing of
+the switch and its sentence went into the piece. The builder's table of
+the nine places is kept (.local/p35/slices/p35-st15-tables.txt).
+
+**What differs, not on the screen.** One component level more per row.
+The shared badge and consent row ask to be drawn again on a change of
+language themselves; six of the eight badge functions (Swap, Approvals,
+Passkey, Upgrade, Sessions, Recovery) were drawn again only with the
+screen around them. `IDENTITY_RISK_SWITCH_LABEL` of walletconnect.ts is
+no longer used by a screen (the sheet asks the table for
+`wc.identity.approveAnyway`); it stays exported, held equal to the entry
+by check-wc and check-i18n, as one more of the constants slice 10 has
+left (C-95).
+
+**Checks.** The new suite check-ui-pieces (112 checks) with its helper
+ui-pieces-eval.mjs, which takes from a file only the code a component or
+an element needs, compiles it and draws what it renders, React Native
+replaced by stand-ins and the string table, the type scale, the speech
+helpers and the switch colours real. It holds every row component (drawn
+for every combination of sample props, in English and in Spanish), every
+row place (352: the component, the function it sits in, its attributes
+and a hash of its children), every badge place (46) and every consent
+place (9) to a record taken from the tree before the pieces existed
+(app/scripts/fixtures/ui-pieces-before.json). `--update-record` writes
+alone only when children of row places are all that differ; other kinds
+need `--accept-attribute-changes`, `--accept-element-changes`,
+`--accept-rendering-changes` or `--accept-places-added-or-gone`.
+check-sheet-a11y's rule that every switch has a spoken name follows the
+switch into the wrappers: a use of a component that names its switch
+from its own `accessibilityLabel` is held to the rule. Ten other suites
+read what they pinned in a screen from the piece or the look that holds
+it now. The record of style literals falls (borderRadius 96 to 88,
+fontSize 50 to 49, fontWeight 120 to 108, gap 227 to 219, lineHeight 128
+to 124, padding 79 to 75, paddingBottom 14 to 7, paddingHorizontal 58 to
+54, paddingVertical 60 to 56). The record of the content containers and
+cards was brought up to date by the builder with `--update-record` and
+no flag, twice (18 and 7 differences, all of children), and holds on the
+joined tree as it is.
+
+**The CTO's review.** Both source diffs and the diffs of the eleven
+changed suites read whole, and of the new suite its header and its
+record commands; no check was weakened. The stylesheet entries the
+screens lost were compared with the shared looks value by value. Its own
+evidence, not resting on the builder's record: the record re-made with
+`--record` from the tree of 4d0b02b, where no piece exists, with only
+the suite and its helper copied in, is the builder's record byte for
+byte (13 row components, 352 row places, 46 badge places, 9 consent
+places). Its own mutations: 46, planted in the pieces (16), the shared
+looks (6), the screens and the sheet (22) and the string table (2), run
+against fourteen suites; all caught by named failures, every one by
+check-ui-pieces and 23 by a second suite as well. Among them: a switch
+that shows the state and sets nothing, a switch that shows the opposite
+state, a test network drawn as a main network, the sheet naming a main
+network by its chain label, a value no longer hidden from the screen
+reader on the sheet, a masked amount no longer spoken as hidden.
+
+**Not verified.** Nothing was seen on a device; owed there, in English
+and in Spanish (C-82): Send's review with the override under a failed
+simulation, the connected-app sheet's override and its identity
+acknowledgement, a Staking review, the off-line signing prepare step, an
+Approvals revoke, and a row with a masked amount read by TalkBack. The
+suite draws through stand-ins: it shows props, styles and texts, not
+pixels, the native switch or what TalkBack says. check-sheet-a11y's rule
+for wrappers finds a wrapper by a prop it passes on under the same name;
+a wrapper that renames the prop or spreads its props is not seen (the
+builder's report). The builder ran `npx tsc` once and npm printed its
+update notice; whether a network request was made is not established.
+
+Whole offline runner on the commit's tree: ALL GREEN (engine 1,636; app
+16,551 across 90 suites; repository suites 3,656 across 21; 385 s).

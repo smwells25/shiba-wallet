@@ -272,7 +272,7 @@ sources, are in docs/OPEN_ITEMS.md, part 3. These must not be missed:
 
 - PUSHING: the verified commits of phases 32 to 35 may be pushed after
   the pre-push checks recorded with every push (phase 35: "approved to
-  push phase 35", 2026-12-27; pushed up to 8657107). No answer names a
+  push phase 35", 2026-12-27; pushed up to 83e824d). No answer names a
   later phase: a later phase's commits stay local until the
   Chairperson says they may be pushed.
 - The mandate feature is APPROVED FOR ETHEREUM SEPOLIA, a test
@@ -335,17 +335,17 @@ meant to leave behaviour as it is shows it by the runner before and
 after and by mutations; the key vault is not restructured; no dependency
 upgrade; nothing cited as evidence is removed. Done: stage 1, four
 defect repairs, the four reviews and THE ARCHITECT'S PLAN OF TWENTY
-SLICES (p35-0b), of which slices 1 to 9, 12, 14, 17, 18, 13 (but for
-files that wait for the look's reviewers, C-90) and two parts of 10 are
-done (last code commit de765d6). Slice 14: screens draw content and
-cards through Screen and Card, held to a record that `--update-record`
-brings up to date (C-96). Slice 10: a wallet module hands on a string
-id, no second English; 358 such constants remain, the plan assumed 159
-in all (C-95). Of the ten decisions, 1 and 2a are built; the others wait
-(Q-02). With builders: 15 and a third part of 10; then 16, 19, 20; 11
-waits. SEEN ON THE EMULATOR (p35-emu1 to p35-emu3): the slices up to 7,
-12, 17 and 13's first six batches; NOT SEEN: a send after slices 8 and
-9, 13's seventh batch, 10 and 14 (C-82). No agent uses `git stash`. For
-new code: docs/CONTRIBUTING.md. Counts: engine 1,636; app 16,357 across
-89 suites; repo suites 3,656 across 21. Open items: the rows of
+SLICES (p35-0b), of which slices 1 to 9, 12, 14, 15, 17, 18, 13 (but for
+files that wait for the look's reviewers, C-90) and three parts of 10
+are done (last code commit 06c631c). Slices 14 and 15: screens draw
+content, cards, rows, badges and consent switches through pieces of
+app/src/ui, held to records (C-96, C-98). Slice 10: a wallet module
+hands on a string id, no second English; 291 such constants remain
+(C-95). Of the ten decisions, 1 and 2a are built; the others wait
+(Q-02). Next: 16 (the text field alone), 19, 20; 11 waits (C-80). SEEN
+ON THE EMULATOR (p35-emu1 to p35-emu3): the slices up to 7, 12, 17 and
+13's first six batches; NOT SEEN: a send after slices 8 and 9, 13's
+seventh batch, 10, 14 and 15 (C-82). No agent uses `git stash`. For new
+code: docs/CONTRIBUTING.md. Counts: engine 1,636; app 16,551 across 90
+suites; repo suites 3,656 across 21. Open items: the rows of
 docs/OPEN_ITEMS.md whose "Since" is 35.

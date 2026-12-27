@@ -201,6 +201,44 @@ lines in the commit message or the review, since they are what the review
 reads. A site that cannot be read through `Screen` or `Card` is never written;
 fix the piece instead.
 
+### Rows, network badges and consent switches
+
+A label above a value is drawn with `DetailRow` (`app/src/ui/DetailRow.tsx`),
+the badge that says whether the network is a test network or a main network
+with `NetworkBadge` (`app/src/ui/NetworkBadge.tsx`), and a switch beside the
+sentence in which the user consents to go on against the wallet's advice with
+`ConsentSwitchRow` (`app/src/ui/ConsentSwitchRow.tsx`), or with
+`SimulationOverride` where the consent is "Send anyway" under a failed
+simulation. Do not write another local `Row`, badge or switch row into a
+screen.
+
+Each piece takes a `look`, an object of styles. Use a shared look where the
+screen's row is one of them (`detailRowLooks.strong` and `.plain`,
+`networkBadgeLooks.banner` and `.compact`, `consentSwitchLooks.standard`, each
+in a file beside its piece); a screen whose row differs keeps a look made of
+its own stylesheet's entries, as Approvals does. The pieces only draw. What a
+screen reader is told is the screen's to give (`rowSpoken`, `labelSpoken`,
+`valueSpoken`, `subSpoken`, the switch's `accessibilityLabel`, `textSpoken`),
+and the state of a consent, when its row is shown and what its switch holds
+back stay in the screen. A row whose look draws the label in capitals gives
+`labelSpoken` with the label in its own case (`check-devmode` holds that), and
+every use of a consent row names its switch (`check-sheet-a11y`).
+
+`check-ui-pieces` holds every row component, every place that uses one, every
+badge and every consent switch to a record of what those places drew before
+the pieces existed and as last reviewed
+(`app/scripts/fixtures/ui-pieces-before.json`), in English and in Spanish. To
+accept a change, run `node scripts/check-ui-pieces.mjs --update-record` in
+`app/`. It prints every difference and writes the record only when the
+children of row places are all that differ; any other kind needs the flag that
+names it: `--accept-attribute-changes` (an attribute or spread of a row
+place), `--accept-element-changes` (the component a row place uses, or the
+function a place sits in), `--accept-rendering-changes` (what a row component,
+a badge or a consent place draws) or `--accept-places-added-or-gone`. A place
+that cannot be drawn is never written. As with the record of the containers,
+give only the flags for the changes you meant and put the printed lines in the
+commit message or the review.
+
 ### Font sizes and the type scale
 
 The type scale is `typeScale` in `app/src/theme-tokens.ts` (eleven
