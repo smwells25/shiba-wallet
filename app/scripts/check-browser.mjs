@@ -1135,19 +1135,23 @@ console.log('check-browser: live-pass findings — the lock, the notice, the tit
   const unmounting = SCREEN_SRC.replace('      ) : (\n        <WebView', '      ) : locked ? null : (\n        <WebView');
   check('mutant caught: unmounting the web view under the lock (it would withdraw the waiting requests)', unmounting !== SCREEN_SRC && !hidesWhileLocked(unmounting));
 
-  // The notice: inline below the bar on the Apps page, floating elsewhere.
+  // The notice: inline below the bar on the Apps page, floating elsewhere. The provider keeps the claims and the
+  // notice; its host (src/components/WcSheetHost.tsx) draws the floating one, and the notice itself, with its
+  // stylesheet, is src/components/ConnectedAppsNotice.tsx.
   const ctxSrc = readFileSync(join(SRC, 'wallet', 'WalletConnectContext.tsx'), 'utf8');
-  const noticeInline = (screen, context) =>
+  const hostSrc = readFileSync(join(SRC, 'components', 'WcSheetHost.tsx'), 'utf8');
+  const noticeSrc = readFileSync(join(SRC, 'components', 'ConnectedAppsNotice.tsx'), 'utf8');
+  const noticeInline = (screen, host) =>
     /useFocusEffect\(useCallback\(\(\) => claimInlineNotices\(\), \[claimInlineNotices\]\)\);/.test(screen) &&
     /<ConnectedAppsNotice text=\{visibleNotice\.text\} onDismiss=\{dismissVisibleNotice\} placement="inline" \/>/.test(screen) &&
     screen.indexOf('placement="inline"') > screen.indexOf('title="Close"') && screen.indexOf('placement="inline"') < screen.indexOf('<WebView\n') &&
-    /\{visibleNotice && inlineNoticeClaims === 0 \? \(\s*<ConnectedAppsNotice text=\{visibleNotice\.text\} onDismiss=\{dismissVisibleNotice\} placement="floating" \/>/.test(context);
-  check('the notice is drawn below the bar on the focused Apps page and floats only when no screen claims it', noticeInline(SCREEN_SRC, ctxSrc));
+    /\{visibleNotice && inlineNoticeClaims === 0 \? \(\s*<ConnectedAppsNotice text=\{visibleNotice\.text\} onDismiss=\{dismissVisibleNotice\} placement="floating" \/>/.test(host);
+  check('the notice is drawn below the bar on the focused Apps page and floats only when no screen claims it', noticeInline(SCREEN_SRC, hostSrc));
   const unclaimed = SCREEN_SRC.replace('useFocusEffect(useCallback(() => claimInlineNotices(), [claimInlineNotices]));', '');
-  check('mutant caught: the Apps page no longer claims the notice (it would float over the bar again)', unclaimed !== SCREEN_SRC && !noticeInline(unclaimed, ctxSrc));
-  const alwaysFloating = ctxSrc.replace('visibleNotice && inlineNoticeClaims === 0 ?', 'visibleNotice ?');
-  check('mutant caught: the floating notice drawn even while claimed', alwaysFloating !== ctxSrc && !noticeInline(SCREEN_SRC, alwaysFloating));
-  check('the floating notice keeps its place on every other screen (absolute, top 56)', /notice: \{\s*position: 'absolute',\s*top: 56,/.test(ctxSrc));
+  check('mutant caught: the Apps page no longer claims the notice (it would float over the bar again)', unclaimed !== SCREEN_SRC && !noticeInline(unclaimed, hostSrc));
+  const alwaysFloating = hostSrc.replace('visibleNotice && inlineNoticeClaims === 0 ?', 'visibleNotice ?');
+  check('mutant caught: the floating notice drawn even while claimed', alwaysFloating !== hostSrc && !noticeInline(SCREEN_SRC, alwaysFloating));
+  check('the floating notice keeps its place on every other screen (absolute, top 56)', /notice: \{\s*position: 'absolute',\s*top: 56,/.test(noticeSrc));
   check('the claim is released on blur and unmount, at most once', /return \(\) => \{\s*if \(released\) return;\s*released = true;\s*setInlineNoticeClaims\(\(n\) => Math\.max\(0, n - 1\)\);/.test(ctxSrc));
 
   // Titles and copy.

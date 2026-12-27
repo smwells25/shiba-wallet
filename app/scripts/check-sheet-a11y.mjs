@@ -58,6 +58,9 @@ import { appSource, createSourceQuery } from './source-query.mjs';
 const read = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
 const sheet = read('components/WcApprovalSheet.tsx');
 const provider = read('wallet/WalletConnectContext.tsx');
+// The drawing of the provider: the screen behind, the notice, the sent view or the sheet.
+const host = read('components/WcSheetHost.tsx');
+const noticeSrc = read('components/ConnectedAppsNotice.tsx');
 // The Button and WarningBox live in src/ui (components.tsx exports them again).
 const components = read('components.tsx');
 const button = read('ui/Button.tsx');
@@ -226,24 +229,42 @@ check('rule of p32-1k untouched: no helper of this slice reads or returns a deci
 // The sources (the sheet is React Native and cannot run here)
 // ---------------------------------------------------------------------------
 
-// Findings 1, 2 and 6: the provider hides the screen behind while a sheet renders.
-const behindOk = predicate((src) => {
-  const body = src.slice(src.indexOf('<WalletConnectContext.Provider value={value}>'));
-  return src.includes("import { behindSheetA11yProps } from '../a11y';") &&
-    src.includes('  const sheetShown = Boolean(sentShown) || Boolean(head);\n') &&
-    body.includes('*/}\n        <View style={styles.fill} collapsable={false} {...behindSheetA11yProps(sheetShown)}>\n          {children}\n        </View>\n') &&
-    !body.includes('sheetShown ?') &&
+// Findings 1, 2 and 6: the screen behind is hidden while a sheet renders. The
+// provider (src/wallet/WalletConnectContext.tsx) decides whether a sheet shows
+// and which one; its host (src/components/WcSheetHost.tsx) draws the screen
+// behind in one always-rendered view with the props of behindSheetA11yProps,
+// and the sent view or the sheet after it. The rule is read across both.
+const behindOk = predicate((providerSrc, hostSrc) => {
+  const body = providerSrc.slice(providerSrc.indexOf('<WalletConnectContext.Provider value={value}>'));
+  const hostBody = hostSrc.slice(hostSrc.indexOf('export function WcSheetHost('));
+  return providerSrc.includes('  const sheetShown = Boolean(sentShown) || Boolean(head);\n') &&
+    // The provider draws the screens only inside its host, and hands it sheetShown.
+    /^<WalletConnectContext\.Provider value=\{value\}>\s*<WcSheetHost\s[^>]*\bsheetShown=\{sheetShown\}[^>]*>\s*\{children\}\s*<\/WcSheetHost>\s*<\/WalletConnectContext\.Provider>/.test(body) &&
     (body.match(/\{children\}/g) ?? []).length === 1 &&
-    /\{sentShown \? \(\s*<WcSentView[\s\S]*\) : head \? \(\s*<WcApprovalSheet/.test(body);
+    // The sent view first, then the approval sheet for the head of the queue, else nothing.
+    /const overlay: WcSheetHostOverlay \| null = sentShown\s*\?\s*\{ kind: 'sent', result: sentShown, onDone: onSentDone \}\s*:\s*head\s*\?\s*\{\s*kind: 'request',[\s\S]*?\n {6}: null;\n/.test(providerSrc) &&
+    hostSrc.includes("import { behindSheetA11yProps } from '../a11y';") &&
+    hostBody.includes('*/}\n      <View style={styles.fill} collapsable={false} {...behindSheetA11yProps(sheetShown)}>\n        {children}\n      </View>\n') &&
+    !hostBody.includes('sheetShown ?') &&
+    !hostBody.includes('sheetShown &&') &&
+    (hostBody.match(/\{children\}/g) ?? []).length === 1 &&
+    /\{overlay === null \? null : overlay\.kind === 'sent' \? \(\s*<WcSentView[\s\S]*\) : \(\s*<WcApprovalSheet/.test(hostBody);
 });
 check('findings 1, 2, 6: the screen behind (the navigator and the test-network banner) sits in one always-rendered view, hidden from screen readers exactly while the sent view or the approval sheet renders',
-  behindOk(provider));
-check('…(mutant) the props not spread is caught', !behindOk(mutate(provider, ' {...behindSheetA11yProps(sheetShown)}', '')));
-check('…(mutant) the screen behind never hidden is caught', !behindOk(mutate(provider, 'const sheetShown = Boolean(sentShown) || Boolean(head);', 'const sheetShown = false;')));
-check('…(mutant) hiding only for the approval sheet, not the sent view, is caught', !behindOk(mutate(provider, 'Boolean(sentShown) || Boolean(head)', 'Boolean(head)')));
+  behindOk(provider, host));
+check('…(mutant) the props not spread is caught', !behindOk(provider, mutate(host, ' {...behindSheetA11yProps(sheetShown)}', '')));
+check('…(mutant) the screen behind never hidden is caught', !behindOk(mutate(provider, 'const sheetShown = Boolean(sentShown) || Boolean(head);', 'const sheetShown = false;'), host));
+check('…(mutant) hiding only for the approval sheet, not the sent view, is caught', !behindOk(mutate(provider, 'Boolean(sentShown) || Boolean(head)', 'Boolean(head)'), host));
 check('…(mutant) a wrapper rendered only while a sheet shows (it would remount the screen behind) is caught',
-  !behindOk(mutate(provider, '        <View style={styles.fill} collapsable={false} {...behindSheetA11yProps(sheetShown)}>\n          {children}\n        </View>',
-    '        {sheetShown ? <View style={styles.fill} collapsable={false} {...behindSheetA11yProps(sheetShown)}>\n          {children}\n        </View> : children}')));
+  !behindOk(provider, mutate(host, '      <View style={styles.fill} collapsable={false} {...behindSheetA11yProps(sheetShown)}>\n        {children}\n      </View>',
+    '      {sheetShown ? <View style={styles.fill} collapsable={false} {...behindSheetA11yProps(sheetShown)}>\n        {children}\n      </View> : children}')));
+check('…(mutant) the provider handing its host a constant instead of sheetShown is caught',
+  !behindOk(mutate(provider, '        sheetShown={sheetShown}\n', '        sheetShown={false}\n'), host));
+check('…(mutant) the provider drawing the screens outside its host is caught',
+  !behindOk(mutate(provider, '      >\n        {children}\n      </WcSheetHost>', '      />\n      {children}'), host));
+check('…(mutant) the approval sheet put before the sent view is caught',
+  !behindOk(mutate(provider, 'const overlay: WcSheetHostOverlay | null = sentShown\n    ? { kind: \'sent\', result: sentShown, onDone: onSentDone }\n    : head',
+    'const overlay: WcSheetHostOverlay | null = !head && sentShown\n    ? { kind: \'sent\', result: sentShown, onDone: onSentDone }\n    : head'), host));
 
 // iOS: both sheets are modal views.
 const modalOk = predicate((src) => (src.match(/<View style=\{styles\.backdrop\} accessibilityViewIsModal>/g) ?? []).length === 2 && !src.includes('<View style={styles.backdrop}>'));
@@ -329,11 +350,13 @@ const noReaderBranch = predicate((srcs) => srcs.every((src) => !/isScreenReaderE
   srcs[0].includes('const approveLocked = identityLocked || !reach.allowed || earlierAnswerRunning;') &&
   srcs[0].includes('  const approveRequestTap = () => {\n    if (!endReachedNow() || earlierAnswerRunning) return;\n') &&
   srcs[0].includes('if (endReachedNow() && !earlierAnswerRunning) void onApprove(null, false, connectAs, undefined, identityAck);'));
-check('the rule of p32-1k holds for everybody: the sheet, its provider, the components and the helpers never ask whether a screen reader runs, and approveLocked and both tap guards are as before',
-  noReaderBranch([sheet, provider, components, button, warningBox, a11ySrc]));
+check('the rule of p32-1k holds for everybody: the sheet, its provider and the provider\'s host, the components and the helpers never ask whether a screen reader runs, and approveLocked and both tap guards are as before',
+  noReaderBranch([sheet, provider, host, noticeSrc, components, button, warningBox, a11ySrc]));
 check('…(mutant) the rule relaxed while a screen reader runs is caught',
   !noReaderBranch([mutate(sheet, 'const approveLocked = identityLocked || !reach.allowed || earlierAnswerRunning;',
-    'const screenReader = useScreenReader(AccessibilityInfo.isScreenReaderEnabled);\n  const approveLocked = identityLocked || (!reach.allowed && !screenReader) || earlierAnswerRunning;'), provider, components, button, warningBox, a11ySrc]));
+    'const screenReader = useScreenReader(AccessibilityInfo.isScreenReaderEnabled);\n  const approveLocked = identityLocked || (!reach.allowed && !screenReader) || earlierAnswerRunning;'), provider, host, noticeSrc, components, button, warningBox, a11ySrc]));
+check('…(mutant) the provider\'s host asking whether a screen reader runs is caught',
+  !noReaderBranch([sheet, provider, mutate(host, '  return (\n    <View style={styles.fill}>', '  void AccessibilityInfo.isScreenReaderEnabled();\n  return (\n    <View style={styles.fill}>'), noticeSrc, components, button, warningBox, a11ySrc]));
 
 // Finding 4: every warning box on the sheet is spoken as a warning.
 const warningOk = predicate((sheetSrc, compSrc) => {

@@ -9,15 +9,12 @@ import React, {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert } from 'react-native';
 import { AsyncStorage } from './store-keys';
 import { toHex } from '@shiba-wallet/chains-evm';
-import { useTheme } from '../theme';
 import { useAppLock } from '../components/LockGate';
-import { behindSheetA11yProps } from '../a11y';
+import { WcSheetHost, type WcSheetHostOverlay } from '../components/WcSheetHost';
 import {
-  WcApprovalSheet,
-  WcSentView,
   txApprovalAllowed,
   type AaBundleLoader,
   type ConnectAs,
@@ -1254,44 +1251,23 @@ export function WalletConnectProvider({ children }: { children: React.ReactNode 
     ],
   );
 
-  return (
-    <WalletConnectContext.Provider value={value}>
-      <View style={styles.fill}>
-        {/* The screen behind a sheet (pass p33-25a findings 1, 2 and 6): while
-            the sent view or the approval sheet is shown, nothing in here is
-            reported to a screen reader (a11y.ts behindSheetA11yProps), so its
-            focus cannot rest on, or be thrown back to, the screen behind, and
-            the test-network banner no longer sits between Sign and Reject.
-            This view is always rendered, so the screen behind is never
-            remounted by a request, and collapsable={false} keeps it a real
-            native view whether or not the props are set. It fills the same
-            box as before, so nothing is drawn differently. A hardware
-            keyboard can still move the input focus in here (p32-1l finding
-            1): no React Native prop blocks a subtree's keyboard focus. */}
-        <View style={styles.fill} collapsable={false} {...behindSheetA11yProps(sheetShown)}>
-          {children}
-        </View>
-        {/* Floating over the screen, except while a screen shows it inline
-            (the in-app browser, below its bar). */}
-        {visibleNotice && inlineNoticeClaims === 0 ? (
-          <ConnectedAppsNotice text={visibleNotice.text} onDismiss={dismissVisibleNotice} placement="floating" />
-        ) : null}
-        {/* The sent view comes first: the user finishes it (Done) before the
-            next request's sheet shows. The dApp has already been answered. */}
-        {sentShown ? (
-          <WcSentView key={sentShown.key} result={sentShown} onDone={onSentDone} />
-        ) : head ? (
-          <WcApprovalSheet
-            key={head.key}
-            item={head}
-            dappName={
-              head.type === 'request' ? controller.dappName(head.event.topic) : head.summary.name
-            }
-            busy={snapshot.busyKey === head.key}
-            earlierAnswerRunning={snapshot.answerOutstanding}
-            evmChain={evmChain}
-            address={head.type === 'request' ? head.address : ethAddress}
-            accountLabel={(() => {
+  // What is drawn over the screen (WcSheetHost draws it). The sent view comes
+  // first: the user finishes it (Done) before the next request's sheet shows.
+  // The dApp has already been answered. Otherwise the approval sheet for the
+  // head of the queue, with its props computed here, in this render.
+  const overlay: WcSheetHostOverlay | null = sentShown
+    ? { kind: 'sent', result: sentShown, onDone: onSentDone }
+    : head
+      ? {
+          kind: 'request',
+          sheet: {
+            item: head,
+            dappName: head.type === 'request' ? controller.dappName(head.event.topic) : head.summary.name,
+            busy: snapshot.busyKey === head.key,
+            earlierAnswerRunning: snapshot.answerOutstanding,
+            evmChain,
+            address: head.type === 'request' ? head.address : ethAddress,
+            accountLabel: (() => {
               // Smart-account requests are labeled with their OWNER account.
               const shown =
                 head.type === 'request' ? (head.smart ? head.smart.owner : head.address) : ethAddress;
@@ -1301,49 +1277,28 @@ export function WalletConnectProvider({ children }: { children: React.ReactNode 
                   ? delegationLabelSuffix(activeDelegation.status)
                   : '';
               return `${labelFor(shown) ?? shown}${suffix}`;
-            })()}
-            importedKey={activeAccount?.imported === true}
-            smartOption={smartOption}
-            loadAaBundle={loadAaBundle}
-            onApprove={(q, o, c, signer, ack, step) => onApprove(head, q, o, c, signer, ack, step)}
-            onReject={() => onReject(head)}
-          />
-        ) : null}
-      </View>
-    </WalletConnectContext.Provider>
-  );
-}
+            })(),
+            importedKey: activeAccount?.imported === true,
+            smartOption,
+            loadAaBundle,
+            onApprove: (q, o, c, signer, ack, step) => onApprove(head, q, o, c, signer, ack, step),
+            onReject: () => onReject(head),
+          },
+        }
+      : null;
 
-/**
- * The "Connected apps" notice (notices come from WalletConnect and from the
- * in-app browser). 'floating' is the app-wide overlay near the top of the
- * window; 'inline' sits in the hosting screen's own layout and covers
- * nothing (the in-app browser puts it below its bar).
- */
-export function ConnectedAppsNotice({
-  text,
-  onDismiss,
-  placement,
-}: {
-  text: string;
-  onDismiss: () => void;
-  placement: 'floating' | 'inline';
-}) {
-  const theme = useTheme();
   return (
-    <View
-      style={[
-        placement === 'floating' ? styles.notice : styles.noticeInline,
-        { backgroundColor: theme.card, borderColor: theme.border },
-      ]}
-      accessibilityLiveRegion="polite"
-    >
-      <Text accessibilityRole="header" style={[styles.noticeTitle, { color: theme.text }]}>Connected apps</Text>
-      <Text style={[styles.noticeText, { color: theme.text }]}>{text}</Text>
-      <Pressable accessibilityRole="button" onPress={onDismiss} hitSlop={8}>
-        <Text style={[styles.noticeDismiss, { color: theme.accent }]}>Dismiss</Text>
-      </Pressable>
-    </View>
+    <WalletConnectContext.Provider value={value}>
+      <WcSheetHost
+        sheetShown={sheetShown}
+        visibleNotice={visibleNotice}
+        inlineNoticeClaims={inlineNoticeClaims}
+        dismissVisibleNotice={dismissVisibleNotice}
+        overlay={overlay}
+      >
+        {children}
+      </WcSheetHost>
+    </WalletConnectContext.Provider>
   );
 }
 
@@ -1352,43 +1307,3 @@ export function useWalletConnect(): WalletConnectContextValue {
   if (!ctx) throw new Error('useWalletConnect must be used inside WalletConnectProvider');
   return ctx;
 }
-
-const styles = StyleSheet.create({
-  fill: {
-    flex: 1,
-  },
-  notice: {
-    position: 'absolute',
-    top: 56,
-    left: 16,
-    right: 16,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-    gap: 6,
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOpacity: 0.15,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-  },
-  noticeInline: {
-    borderBottomWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    gap: 4,
-  },
-  noticeTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  noticeText: {
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  noticeDismiss: {
-    fontSize: 14,
-    fontWeight: '600',
-    alignSelf: 'flex-end',
-  },
-});

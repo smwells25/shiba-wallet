@@ -1030,6 +1030,39 @@ async function runChecks(lib, record) {
     return !two[0][1] && two[1][1] && computed[0][1] && !computed[1][1] && !script[1][1];
   });
 
+  // importRuleRows
+  const iq = lib.createSourceQuery({ files: {
+    'src/wallet/prov.tsx': "import { Alert } from 'react-native';\nimport type { Thing } from '../components/Sheet';\nimport { Host, type HostProps } from '../components/Host';\nexport const a = [Alert, Host];\n",
+    'src/wallet/plain.ts': "import { a } from './prov';\nexport const y = a;\n",
+    'src/components/Sheet.tsx': 'export type Thing = 1;\nexport const Mutant = 1;\n',
+    'src/components/Host.tsx': 'export const Host = 1;\nexport type HostProps = 1;\n',
+    'src/theme.ts': 'export const useTheme = 1;\n',
+  } });
+  const RULE_ALLOWED = [
+    { file: 'src/wallet/prov.tsx', module: 'react-native', names: ['Alert'], why: 'fixture' },
+    { file: 'src/wallet/prov.tsx', module: '../components/Sheet', names: ['type Thing'], why: 'fixture' },
+    { file: 'src/wallet/prov.tsx', module: '../components/Host', names: ['Host', 'type HostProps'], why: 'fixture' },
+  ];
+  const ruleRows = (qq, allowed = RULE_ALLOWED) => lib.importRuleRows(qq, { label: 'R', dir: 'src/wallet',
+    from: { packages: ['react-native'], folders: ['src/components'], files: ['src/theme.ts'] }, allowed });
+  guard('importRuleRows: the names taken are the named exceptions, each is still taken, nothing is loaded by a computed name, and the seven mutants are caught', () => {
+    const rows = ruleRows(iq);
+    return rows.length === 10 && rows.every((r) => r[1]);
+  }, () => JSON.stringify(ruleRows(iq).filter((r) => !r[1])));
+  guard('importRuleRows: an unlisted name fails the first row; an exception no longer taken fails the second; a load by a computed name fails the third', () => {
+    const unlisted = ruleRows(iq.withOverlay({ 'src/wallet/plain.ts': "import { useTheme } from '../theme';\nexport const y = useTheme;\n" }));
+    const stale = ruleRows(iq, [...RULE_ALLOWED, { file: 'src/wallet/plain.ts', module: 'react-native', names: ['View'], why: 'fixture' }]);
+    const computed = ruleRows(iq.withOverlay({ 'src/wallet/plain.ts': 'export const f = (n: string) => import(n);\n' }));
+    return !unlisted[0][1] && unlisted[1][1] && unlisted[0][2].includes('src/wallet/plain.ts:1 useTheme from ../theme') &&
+      stale[0][1] && !stale[1][1] && stale[1][2] === 'src/wallet/plain.ts | react-native | View' && computed[0][1] && !computed[2][1];
+  });
+  guard('importRuleRows: a type-only name, a re-export, import(), require() and a bare import are each named by how they are taken', () => {
+    const rows = ruleRows(iq.withOverlay({ 'src/wallet/plain.ts': "import type { Thing } from '../components/Sheet';\nimport '../theme';\nexport { Host } from '../components/Host';\nexport const l = () => import('../components/Sheet');\nexport const r = () => require('react-native');\n" }));
+    const d = rows[0][2];
+    return !rows[0][1] && ['type Thing from ../components/Sheet', '(loaded) from ../theme', 'export Host from ../components/Host', 'import() from ../components/Sheet', 'require() from react-native']
+      .every((x) => d.includes(x));
+  }, () => JSON.stringify(ruleRows(iq.withOverlay({ 'src/wallet/plain.ts': "import type { Thing } from '../components/Sheet';\nimport '../theme';\nexport { Host } from '../components/Host';\nexport const l = () => import('../components/Sheet');\nexport const r = () => require('react-native');\n" }))[0]));
+
   // forbiddenFile, several mutant calls, stopAt in reachCheckRows, boundaryRow
   guard('reachAudit: forbiddenFile makes every function of that file a hit, with its path (onPay reaches flow.ts)', () => {
     const v = lib.reachAudit(q.reach(PAY_REL, 'onPay'), { forbidden: () => false, forbiddenFile: (f) => f === 'src/wallet/flow.ts' });
@@ -1599,6 +1632,17 @@ const MUTANTS = [
   ['packageLoadRows misses a path inside the package', 'packageLoadRows: a second loader', '(l) => l.module === pkg || l.module.startsWith(`${pkg}/`)', '(l) => l.module === pkg'],
   ['packageLoadRows does not look for loads by a computed name', 'packageLoadRows: a second loader', 'computed.length === 0 && scripts.length === 0', 'scripts.length === 0'],
   ['packageLoadRows\' mutants never change the tree', 'packageLoadRows: the files that load a package', 'loaders(q.withOverlay({ [NEW]: text }))', 'loaders(q)'],
+  // importRuleRows
+  ['importRuleRows leaves out names marked type', 'importRuleRows: a type-only name',
+    'if (nb && ts.isNamedImports(nb)) for (const el of nb.elements) names.push(', 'if (nb && ts.isNamedImports(nb)) for (const el of nb.elements.filter((x) => !x.isTypeOnly && !c.isTypeOnly)) names.push('],
+  ['importRuleRows misses re-exports', 'importRuleRows: a type-only name',
+    '} else if (ts.isExportDeclaration(st) && st.moduleSpecifier && ts.isStringLiteralLike(st.moduleSpecifier)) {\n      const all = st.isTypeOnly',
+    '} else if (false) {\n      const all = st.isTypeOnly'],
+  ['importRuleRows misses dynamic loads', 'importRuleRows: a type-only name', "for (const d of q.dynamicLoads(rel)) if (d.spec !== '?') add(d.spec, d.line, [d.how]);", ''],
+  ['importRuleRows misses a file under a folder', 'importRuleRows: the names taken', ' || from.folders.some((d) => target.startsWith(`${d}/`));', ';'],
+  ['importRuleRows keeps exceptions no longer taken', 'importRuleRows: an unlisted name', 'a name no longer taken is struck from the list)`, stale.length === 0,', 'a name no longer taken is struck from the list)`, true,'],
+  ['importRuleRows does not look for loads by a computed name', 'importRuleRows: an unlisted name', 'loads a module by a computed name`, computed.length === 0,', 'loads a module by a computed name`, true,'],
+  ['importRuleRows\' mutants never change the tree', 'importRuleRows: the names taken', 'caught = unlisted(found(q.withOverlay(overlay))).length > 0;', 'caught = unlisted(found(q)).length > 0;'],
   // forbiddenFile, several mutant calls, stopAt, boundaryRow
   ['reachAudit ignores forbiddenFile', 'reachAudit: forbiddenFile', 'if (!forbiddenFile(rel)) continue;', 'continue;'],
   ['reachCheckRows uses only the first of several mutant calls', 'reachCheckRows: a list of mutant calls', 'const specs = Array.isArray(mutant) ? mutant : [mutant];',

@@ -1284,7 +1284,7 @@ console.log('check-key-import: honesty and input hygiene in the screens (source 
   check('notice on the swap confirms (3)', notice('screens/SwapScreen.tsx', 3));
   check('notice on the approvals revoke confirm', notice('screens/ApprovalsScreen.tsx'));
   check('notice on the sessions, passkey and upgrade owner rows', notice('screens/SessionsScreen.tsx') && notice('screens/PasskeyScreen.tsx') && notice('screens/UpgradeAccountScreen.tsx'));
-  check('notice on the WalletConnect sheet, fed by the active account', notice('components/WcApprovalSheet.tsx') && /importedKey=\{activeAccount\?\.imported === true\}/.test(src('wallet/WalletConnectContext.tsx')));
+  check('notice on the WalletConnect sheet, fed by the active account', notice('components/WcApprovalSheet.tsx') && /importedKey: activeAccount\?\.imported === true,/.test(src('wallet/WalletConnectContext.tsx')));
   check('notice on the import screen and the private-key reveal', notice('screens/ImportKeyScreen.tsx') && notice('components/ImportedKeyReveal.tsx'));
   const acc = src('components/AccountsSection.tsx');
   // Finding 2 of the 2026-10-04 private-key run: Settings → Accounts opened

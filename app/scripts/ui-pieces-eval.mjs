@@ -51,9 +51,18 @@
 // It counts the calls of useI18n (`hookCalls`), so that a check can see
 // which code asks to be drawn again when the language changes.
 //
-// What it cannot show: pixels, the native side, or a React hook other than
-// useI18n and useTheme (a component that calls useState is refused by React
-// outside a render, and is not one this helper is for).
+// What `draw` cannot show: pixels, the native side, or a React hook other
+// than useI18n and useTheme (a component that calls useState is refused by
+// React outside a render).
+//
+// A component that keeps state and calls React's hooks (a provider) is drawn
+// with `createHookStandIns` instead (the last section of this file): React's
+// hooks are replaced by stand-ins that take each piece of state from a state
+// the caller gives, by the name it is declared under (`hookNamesTransformer`
+// writes that name into each hook call of the code taken), and that hand out
+// every function made with useCallback as a recorder; `drawKeyed` then draws
+// the element tree with its keys and its empty slots, and calls every
+// function given as a prop with stand-in arguments to record what it calls.
 
 import { createHash } from 'node:crypto';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -74,7 +83,7 @@ const React = appRequire('react');
 
 const STAND_INS = new Map();
 /** A stand-in element: a function React accepts as a component, known by its name. */
-function standIn(name) {
+export function standIn(name) {
   const fn = function StandIn() {
     return null;
   };
@@ -240,9 +249,22 @@ const GLOBALS = new Set([...BUILT_IN_GLOBALS, 'undefined', 'NaN', 'Infinity', 'c
 /**
  * An evaluator over one source query `q` (the tree being read, or a mutant
  * overlay of it). `dir` is the scratch folder for compiled modules.
+ *
+ * Options, for a caller that draws code beyond the shared pieces:
+ *   files         more providers of the app's files that are not taken apart,
+ *                 by path ({ 'src/wallet/send.ts': { EVM_CHAIN_ID: ... } });
+ *                 they are used in place of taking the file apart, and win
+ *                 over this helper's own (FIXED_FILES)
+ *   packages      more packages the drawn code may import, by name, also
+ *                 winning over this helper's own (React Native's stand-ins,
+ *                 React)
+ *   transformers  TypeScript transformers run on the code taken, before it is
+ *                 compiled (hookNamesTransformer below)
  */
-export function createEvaluator(q, dir) {
+export function createEvaluator(q, dir, { files = {}, packages = {}, transformers = [] } = {}) {
   mkdirSync(dir, { recursive: true });
+  const fixedFiles = { ...FIXED_FILES, ...files };
+  const packageProviders = { ...PACKAGES, ...packages };
   const exportsCache = new Map();
   let built = 0;
   const registry = (globalThis.__uiPiecesRegistry ??= new Map());
@@ -287,9 +309,9 @@ export function createEvaluator(q, dir) {
     if (exportsCache.has(key)) return exportsCache.get(key);
     if (seen.has(key)) throw new Error(`a cycle of re-exports at ${key}`);
     seen.add(key);
-    if (Object.hasOwn(FIXED_FILES, rel)) {
-      if (!(name in FIXED_FILES[rel])) throw new Error(`${rel} provides no ${name} here`);
-      return FIXED_FILES[rel][name];
+    if (Object.hasOwn(fixedFiles, rel)) {
+      if (!(name in fixedFiles[rel])) throw new Error(`${rel} provides no ${name} here`);
+      return fixedFiles[rel][name];
     }
     const sf = q.parse(rel);
     // A re-export: `export { a as name } from './x'` or `export * from './x'`.
@@ -333,7 +355,7 @@ export function createEvaluator(q, dir) {
   /** The value an import names. */
   async function importValue(rel, imp) {
     if (!imp.module.startsWith('.')) {
-      const pkg = PACKAGES[imp.module];
+      const pkg = packageProviders[imp.module];
       if (!pkg) throw new Error(`${rel} imports ${imp.imported} from the package ${imp.module}, which this helper does not provide`);
       if (imp.imported === '*' || imp.imported === 'default') return pkg;
       if (!(imp.imported in pkg)) throw new Error(`the stand-in for ${imp.module} has no ${imp.imported} (imported by ${rel})`);
@@ -367,6 +389,7 @@ export function createEvaluator(q, dir) {
       fileName: `${id}.tsx`,
       reportDiagnostics: true,
       compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+      ...(transformers.length > 0 ? { transformers: { before: transformers } } : {}),
     });
     const errors = (out.diagnostics ?? []).filter((d) => d.category === ts.DiagnosticCategory.Error);
     if (errors.length > 0) throw new Error(`the code taken from ${rel} does not compile: ${ts.flattenDiagnosticMessageText(errors[0].messageText, ' ')}`);
@@ -562,4 +585,290 @@ export function inLanguage(lang, fn) {
   } finally {
     I18N.setActiveLanguage('en');
   }
+}
+
+// ---------------------------------------------------------------------------
+// Drawing a component that calls React's hooks
+// ---------------------------------------------------------------------------
+
+/** The hooks of React whose calls hookNamesTransformer names. */
+const REACT_HOOKS = new Set(['useState', 'useReducer', 'useCallback', 'useMemo', 'useRef', 'useEffect', 'useLayoutEffect',
+  'useInsertionEffect', 'useSyncExternalStore', 'useContext']);
+/** The start of the extra argument that names a hook call. */
+export const HOOK_MARK = '‹hook›';
+
+/**
+ * A TypeScript transformer that gives each call of one of React's hooks one
+ * more argument, a string naming it: the name it is declared under
+ * (`const [sent, setSent] = useState(...)` is named "sent", `const value =
+ * useMemo(...)` "value", an object pattern "{ a, b }"), or, for a call that
+ * declares nothing (an effect), the hook and its number among the calls of
+ * that hook in the code taken ("useEffect 2"). React ignores an argument
+ * more; the stand-ins of createHookStandIns read it.
+ */
+export function hookNamesTransformer(context) {
+  const f = context.factory;
+  const counts = new Map();
+  const isHook = (n) => ts.isCallExpression(n) && ts.isIdentifier(n.expression) && REACT_HOOKS.has(n.expression.text);
+  const bindingName = (name) => {
+    if (ts.isIdentifier(name)) return name.text;
+    if (ts.isArrayBindingPattern(name)) {
+      const first = name.elements[0];
+      return first && !ts.isOmittedExpression(first) ? bindingName(first.name) : '(unnamed)';
+    }
+    if (ts.isObjectBindingPattern(name)) return `{ ${name.elements.map((e) => bindingName(e.name)).join(', ')} }`;
+    return '(unnamed)';
+  };
+  const marked = (call, name, visit) => f.updateCallExpression(call, call.expression, call.typeArguments,
+    [...call.arguments.map((a) => ts.visitNode(a, visit)), f.createStringLiteral(`${HOOK_MARK}${name}`)]);
+  const visit = (node) => {
+    if (ts.isVariableDeclaration(node) && node.initializer && isHook(node.initializer)) {
+      return f.updateVariableDeclaration(node, node.name, node.exclamationToken, node.type, marked(node.initializer, bindingName(node.name), visit));
+    }
+    if (isHook(node)) {
+      const hook = node.expression.text;
+      const n = (counts.get(hook) ?? 0) + 1;
+      counts.set(hook, n);
+      return marked(node, `${hook} ${n}`, visit);
+    }
+    return ts.visitEachChild(node, visit, context);
+  };
+  return (sf) => ts.visitNode(sf, visit);
+}
+
+/** The arguments a function given as a prop is called with when it is drawn: one stand-in text per place. */
+export const PROP_CALL_ARGUMENTS = Object.freeze(['‹arg1›', '‹arg2›', '‹arg3›', '‹arg4›', '‹arg5›', '‹arg6›']);
+
+/**
+ * Stand-ins for React's hooks, and the drawing of what a component that calls
+ * them renders. One instance holds:
+ *
+ *   react             a provider for the package 'react' (give it to
+ *                     createEvaluator as packages.react, with
+ *                     hookNamesTransformer among its transformers): React
+ *                     itself, with its hooks and createContext replaced
+ *   render(C, props, { state, runThrough, contexts })
+ *                     calls the component C once as React would render it and
+ *                     returns { element, calls, drawing }: the element it
+ *                     returned, every call recorded while it ran and while its
+ *                     tree was drawn, in order, and that tree drawn by
+ *                     drawKeyed (left out with { draw: false })
+ *   recorder(name, impl)
+ *                     a function that records each call (its name and its
+ *                     arguments, described) and then runs `impl`, if given,
+ *                     with the same arguments; it can be called with `new`
+ *   nameValue(v, name)
+ *                     names an object or a function: it is then described as
+ *                     ‹name›, wherever it appears
+ *   describe(v)       a value as plain data (see below)
+ *   withTrace(run)    runs `run` and returns { value, calls } with the calls
+ *                     recorded meanwhile
+ *
+ * The hooks during render: useState answers the state's value under the
+ * hook's name when the state has one, and its initial value otherwise
+ * (calling it when it is a function), with a recorder "setState(<name>)" as
+ * its setter; useCallback answers a recorder named by the hook's name, which
+ * runs the function given only for the names in `runThrough`; useMemo calls
+ * its function; useRef answers { current: initial }; the effects are recorded
+ * and never run; useSyncExternalStore answers getSnapshot(); useContext
+ * answers what `contexts` holds for the context, or the context's default.
+ * Each hook call is recorded with its name (and its dependencies, described).
+ * createContext answers a context whose Provider and Consumer are stand-in
+ * elements ("Context.Provider", "Context.Consumer"). A hook called outside
+ * render throws.
+ *
+ * `describe`: undefined is "(undefined)"; a named value is ‹name›; another
+ * function "fn:<the name drawn functions get>" (see FN_NAME); an element
+ * "<element Type key>"; arrays and objects member by member (keys sorted,
+ * undefined members left out), six levels deep.
+ *
+ * `drawKeyed(node)`: an element of a stand-in is { el, key (when it has one),
+ * props, children }; children are slots, one per child React sees in that
+ * place, an empty slot (null, false, undefined) drawn as null, so that a view
+ * that moves to another slot shows; an array child is { array: [...] }; a
+ * component of the app is called and its drawing put in its place (when the
+ * element has a key, as { component, key, renders }). A prop is drawn as
+ * `draw` draws it (styles flattened), except: a function given as a prop is
+ * { fn, calls, returned }, the calls recorded while it is called with
+ * PROP_CALL_ARGUMENTS (or { fn, threw }); an object is drawn member by member
+ * in the same way; a named value is ‹name›.
+ */
+export function createHookStandIns() {
+  const traces = [];
+  const names = new WeakMap();
+  let scope = null;
+
+  const nameValue = (v, name) => {
+    names.set(v, name);
+    return v;
+  };
+  const record = (entry) => {
+    if (traces.length > 0) traces[traces.length - 1].push(entry);
+  };
+  const isNamed = (v) => (typeof v === 'object' || typeof v === 'function') && v !== null && names.has(v);
+
+  function describe(v, depth = 0) {
+    if (v === undefined) return '(undefined)';
+    if (v === null || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') return v;
+    if (typeof v === 'bigint') return `${v}n`;
+    if (typeof v === 'symbol') return String(v);
+    if (isNamed(v)) return `‹${names.get(v)}›`;
+    if (typeof v === 'function') return `fn:${v[FN_NAME] ?? '(a function)'}`;
+    if (React.isValidElement(v)) return `<element ${typeof v.type === 'function' ? STAND_INS.get(v.type) ?? v.type.name : String(v.type)}${v.key === null ? '' : ` key=${v.key}`}>`;
+    if (depth >= 6) return '(deeper)';
+    if (Array.isArray(v)) return v.map((x) => describe(x, depth + 1));
+    return Object.fromEntries(Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => [k, describe(v[k], depth + 1)]));
+  }
+
+  function recorder(name, impl = null) {
+    const fn = function recorded(...args) {
+      record({ call: name, args: args.map((a) => describe(a)) });
+      return impl ? impl.apply(this, args) : undefined;
+    };
+    fn[FN_NAME] = name;
+    return fn;
+  }
+
+  function withTrace(run) {
+    const calls = [];
+    traces.push(calls);
+    try {
+      return { value: run(), calls };
+    } finally {
+      traces.pop();
+    }
+  }
+
+  /** [the hook's name, the arguments without it]. */
+  const split = (args) => {
+    const last = args[args.length - 1];
+    return typeof last === 'string' && last.startsWith(HOOK_MARK) ? [last.slice(HOOK_MARK.length), args.slice(0, -1)] : ['(unnamed)', args];
+  };
+  const during = (hook) => {
+    if (scope === null) throw new Error(`${hook} was called outside a render`);
+    return scope;
+  };
+  const effect = (hook) => (...a) => {
+    const [name, [, deps]] = split(a);
+    during(hook);
+    record({ hook, name, deps: deps === undefined ? '(after every render)' : describe(deps) });
+  };
+  const hooks = {
+    useState: (...a) => {
+      const [name, [initial]] = split(a);
+      const s = during('useState');
+      record({ hook: 'useState', name });
+      const value = Object.hasOwn(s.state, name) ? s.state[name] : typeof initial === 'function' ? initial() : initial;
+      return [value, recorder(`setState(${name})`)];
+    },
+    useReducer: (...a) => {
+      const [name, [, initial, init]] = split(a);
+      const s = during('useReducer');
+      record({ hook: 'useReducer', name });
+      const value = Object.hasOwn(s.state, name) ? s.state[name] : init ? init(initial) : initial;
+      return [value, recorder(`dispatch(${name})`)];
+    },
+    useCallback: (...a) => {
+      const [name, [fn, deps]] = split(a);
+      const s = during('useCallback');
+      record({ hook: 'useCallback', name, deps: describe(deps) });
+      return recorder(name, s.runThrough.has(name) ? fn : null);
+    },
+    useMemo: (...a) => {
+      const [name, [make, deps]] = split(a);
+      during('useMemo');
+      record({ hook: 'useMemo', name, deps: describe(deps) });
+      return make();
+    },
+    useRef: (...a) => {
+      const [name, [initial]] = split(a);
+      during('useRef');
+      record({ hook: 'useRef', name });
+      return { current: initial };
+    },
+    useEffect: effect('useEffect'),
+    useLayoutEffect: effect('useLayoutEffect'),
+    useInsertionEffect: effect('useInsertionEffect'),
+    useSyncExternalStore: (...a) => {
+      const [name, [subscribe, getSnapshot]] = split(a);
+      during('useSyncExternalStore');
+      record({ hook: 'useSyncExternalStore', name, subscribe: describe(subscribe), getSnapshot: describe(getSnapshot) });
+      return getSnapshot();
+    },
+    useContext: (...a) => {
+      const [name, [context]] = split(a);
+      const s = during('useContext');
+      record({ hook: 'useContext', name });
+      return s.contexts.has(context) ? s.contexts.get(context) : context.defaultValue;
+    },
+    createContext: (defaultValue) => ({ defaultValue, Provider: standIn('Context.Provider'), Consumer: standIn('Context.Consumer') }),
+  };
+  const react = { ...React, ...hooks };
+  react.default = react;
+
+  function propValue(v, depth = 0) {
+    if (isNamed(v)) return `‹${names.get(v)}›`;
+    if (typeof v === 'function') {
+      const fn = v[FN_NAME] ?? '(a function)';
+      try {
+        const { value, calls } = withTrace(() => v(...PROP_CALL_ARGUMENTS));
+        return { fn, calls, returned: describe(value) };
+      } catch (e) {
+        return { fn, threw: String(e && e.message) };
+      }
+    }
+    if (React.isValidElement(v)) return { element: drawKeyed(v) };
+    if (depth >= 6) return describe(v);
+    if (Array.isArray(v)) return v.map((x) => propValue(x, depth + 1));
+    if (v && typeof v === 'object') {
+      return Object.fromEntries(Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => [k, propValue(v[k], depth + 1)]));
+    }
+    return describe(v);
+  }
+
+  const slotsOf = (children) => (children === undefined ? [] : Array.isArray(children) ? children.map((c) => drawKeyed(c)) : [drawKeyed(children)]);
+
+  function drawKeyed(node) {
+    if (node === null || node === undefined || typeof node === 'boolean') return null;
+    if (typeof node === 'string' || typeof node === 'number') return String(node);
+    if (Array.isArray(node)) return { array: node.map((n) => drawKeyed(n)) };
+    if (!React.isValidElement(node)) return `(not an element: ${json(describe(node))})`;
+    const { type, props, key } = node;
+    const keyed = key === null || key === undefined ? {} : { key };
+    if (type === React.Fragment) return { fragment: true, ...keyed, children: slotsOf(props.children) };
+    if (type === T_STAND_IN) {
+      if (typeof props.children !== 'string') return `(a <T> whose child is not one string: ${json(describe(props.children))})`;
+      return I18N.localize(props.children);
+    }
+    if (STAND_INS.has(type)) {
+      const out = {};
+      for (const [k, v] of Object.entries(props)) {
+        if (k === 'children' || v === undefined) continue;
+        out[k] = STYLE_PROPS.test(k) ? flattenStyle(v) : propValue(v);
+      }
+      const sorted = Object.fromEntries(Object.entries(out).sort(([a], [b]) => (a < b ? -1 : 1)));
+      return { el: STAND_INS.get(type), ...keyed, props: sorted, children: slotsOf(props.children) };
+    }
+    if (typeof type === 'function') {
+      const rendered = drawKeyed(type(props));
+      return key === null || key === undefined ? rendered : { component: type.name || '(anonymous)', key, renders: rendered };
+    }
+    return `(an element of an unknown kind: ${String(type)})`;
+  }
+
+  function render(Component, props, { state = {}, runThrough = [], contexts = new Map(), draw: drawIt = true } = {}) {
+    scope = { state, runThrough: new Set(runThrough), contexts };
+    const calls = [];
+    traces.push(calls);
+    try {
+      const element = Component(props);
+      const drawing = drawIt ? drawKeyed(element) : null;
+      return { element, calls, drawing };
+    } finally {
+      traces.pop();
+      scope = null;
+    }
+  }
+
+  return { react, render, recorder, nameValue, describe, withTrace, drawKeyed };
 }

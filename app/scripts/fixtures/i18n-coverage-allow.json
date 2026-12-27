@@ -535,6 +535,16 @@
    "src/screens/StakingScreen.tsx",
    "Rocket Pool",
    "technical"
+  ],
+  [
+   "src/components/ConnectedAppsNotice.tsx",
+   "Connected apps",
+   "not migrated in p29-K"
+  ],
+  [
+   "src/components/ConnectedAppsNotice.tsx",
+   "Dismiss",
+   "not migrated in p29-K"
   ]
  ]
 }

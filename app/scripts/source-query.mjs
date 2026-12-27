@@ -46,6 +46,10 @@
 //                                   and which not-followed places are new or gone
 //                                   compared with the list the check expects
 //   imports(rel)                    the import declarations of a file
+//   importRuleRows(q, spec)         the rows of a check that a folder takes from given packages,
+//                                   folders and files only the names a list allows (imports,
+//                                   re-exports, bare and dynamic loads, types included), with
+//                                   the mutants the rule must catch
 //   jsxElements(rel, tag)           every JSX element of that tag, with its attributes
 //                                   (name to normalized expression text), its spreads,
 //                                   its line and the function it sits in
@@ -2460,6 +2464,141 @@ export const moved = renamedForMutant;
       why = `threw: ${e && e.message}`;
     }
     rows.push([`${label}: mutant caught, ${what}`, caught, caught ? '' : why]);
+  }
+  return rows;
+}
+
+/**
+ * What the file `rel` takes from the places `from` names, one entry per name:
+ * { file, module, name, line }. The name is the imported name of a named
+ * import ('type X' when it is marked type, also under `import type { … }`),
+ * 'default' or '*' for a default or namespace import, '(loaded)' for a bare
+ * `import 'x'`, 'export X' or 'export *' for a re-export, 'import =' for
+ * `import x = require('x')`, and 'import()' or 'require()' for a dynamic load
+ * whose specifier is a string. `from` is { packages, folders, files }: a
+ * package (or a path inside it, 'pkg/…'), a file under one of the folders, or
+ * one of the files (each a path relative to the root). A relative specifier
+ * that names no file is placed by its path.
+ */
+function takenFrom(q, rel, from) {
+  const stripped = (path) => path.replace(/\.(tsx?|jsx?|mjs|cjs)$/, '');
+  const placeOf = (spec) => {
+    if (!spec.startsWith('.')) return from.packages.some((p) => spec === p || spec.startsWith(`${p}/`));
+    const target = q.resolveModule(rel, spec) ?? posix.normalize(posix.join(posix.dirname(rel), spec));
+    return from.files.some((f) => stripped(target) === stripped(f)) || from.folders.some((d) => target.startsWith(`${d}/`));
+  };
+  const out = [];
+  const add = (spec, line, names) => {
+    if (placeOf(spec)) for (const name of names) out.push({ file: rel, module: spec, name, line });
+  };
+  for (const st of q.parse(rel).statements) {
+    if (ts.isImportDeclaration(st) && ts.isStringLiteralLike(st.moduleSpecifier)) {
+      const c = st.importClause;
+      if (!c) {
+        add(st.moduleSpecifier.text, q.lineOf(st), ['(loaded)']);
+        continue;
+      }
+      const all = c.isTypeOnly ? 'type ' : '';
+      const names = [];
+      if (c.name) names.push(`${all}default`);
+      const nb = c.namedBindings;
+      if (nb && ts.isNamespaceImport(nb)) names.push(`${all}*`);
+      if (nb && ts.isNamedImports(nb)) for (const el of nb.elements) names.push(`${all || (el.isTypeOnly ? 'type ' : '')}${(el.propertyName ?? el.name).text}`);
+      add(st.moduleSpecifier.text, q.lineOf(st), names);
+    } else if (ts.isExportDeclaration(st) && st.moduleSpecifier && ts.isStringLiteralLike(st.moduleSpecifier)) {
+      const all = st.isTypeOnly ? 'type ' : '';
+      const names = st.exportClause && ts.isNamedExports(st.exportClause)
+        ? st.exportClause.elements.map((e) => `export ${all || (e.isTypeOnly ? 'type ' : '')}${(e.propertyName ?? e.name).text}`)
+        : [`export ${all}*`];
+      add(st.moduleSpecifier.text, q.lineOf(st), names);
+    } else if (ts.isImportEqualsDeclaration(st) && ts.isExternalModuleReference(st.moduleReference) && ts.isStringLiteralLike(st.moduleReference.expression)) {
+      add(st.moduleReference.expression.text, q.lineOf(st), ['import =']);
+    }
+  }
+  for (const d of q.dynamicLoads(rel)) if (d.spec !== '?') add(d.spec, d.line, [d.how]);
+  return out;
+}
+
+/**
+ * The rows of a check that the files under the folder `dir` take from the
+ * places `from` names (see takenFrom) only what `allowed` lists, name by
+ * name, as [name, ok, detail]:
+ *
+ *   1. every name a file of `dir` takes from those places is an entry of
+ *      `allowed`;
+ *   2. every entry of `allowed` is still taken, so a name no longer taken is
+ *      struck from the list rather than left as a hole;
+ *   3. no file of `dir` loads a module by a computed name (that could be any
+ *      place);
+ *   4. the rule catches its mutants, each made in an overlay of the tree: a
+ *      new file of `dir` importing a name from each package, from a file of
+ *      each folder and from each file; one more name imported by the file of
+ *      the first entry of `allowed` from its module; and a new file that
+ *      re-exports, loads by import() and imports only for the effect from a
+ *      file of the first folder.
+ *
+ * `allowed` is [{ file, module, names, why }]: `module` as the file writes
+ * it, `names` as takenFrom names them, `why` the reason the name stays.
+ * `label` starts every row's name.
+ */
+export function importRuleRows(q, { label, dir, from, allowed }) {
+  const places = { packages: from.packages ?? [], folders: from.folders ?? [], files: from.files ?? [] };
+  const placesText = [...places.packages, ...places.folders, ...places.files].join(', ');
+  const key = (file, module, name) => `${file} | ${module} | ${name}`;
+  const allowedKeys = new Set(allowed.flatMap((a) => a.names.map((n) => key(a.file, a.module, n))));
+  const found = (qq) => qq.scanTree(dir).flatMap((f) => takenFrom(qq, f, places));
+  const unlisted = (list) => list.filter((e) => !allowedKeys.has(key(e.file, e.module, e.name)));
+  const rows = [];
+  try {
+    const now = found(q);
+    const extra = unlisted(now);
+    rows.push([`${label}: every name the files of ${dir} take from ${placesText} is a named exception (${allowedKeys.size} names)`,
+      extra.length === 0, extra.map((e) => `${e.file}:${e.line} ${e.name} from ${e.module}`).join('; ')]);
+    const nowKeys = new Set(now.map((e) => key(e.file, e.module, e.name)));
+    const stale = [...allowedKeys].filter((k) => !nowKeys.has(k));
+    rows.push([`${label}: every named exception is still taken (a name no longer taken is struck from the list)`, stale.length === 0, stale.join('; ')]);
+    const computed = q.scanTree(dir).flatMap((f) => q.dynamicLoads(f).filter((d) => d.spec === '?').map((d) => `${d.rel}:${d.line}`));
+    rows.push([`${label}: no file of ${dir} loads a module by a computed name`, computed.length === 0, computed.join('; ')]);
+  } catch (e) {
+    rows.push([`${label}: every name the files of ${dir} take from ${placesText} is a named exception`, false, `threw: ${e && e.message}`]);
+    return rows;
+  }
+  const NEW = `${dir}/import-rule-mutant.ts`;
+  const specTo = (target) => {
+    const r = posix.relative(dir, target).replace(/\.(tsx?|jsx?|mjs|cjs)$/, '');
+    return r.startsWith('.') ? r : `./${r}`;
+  };
+  const mutants = [];
+  for (const p of places.packages) mutants.push([`a new file imports a name from ${p}`, { [NEW]: `import { Mutant } from '${p}';\nexport const m = Mutant;\n` }]);
+  const folderFile = (d) => q.scanTree(d)[0] ?? null;
+  for (const d of places.folders) {
+    const f = folderFile(d);
+    mutants.push([`a new file imports a name from a file of ${d}`, f === null ? null : { [NEW]: `import { Mutant } from '${specTo(f)}';\nexport const m = Mutant;\n` }]);
+  }
+  for (const f of places.files) mutants.push([`a new file imports a name from ${f}`, { [NEW]: `import { Mutant } from '${specTo(f)}';\nexport const m = Mutant;\n` }]);
+  const first = allowed[0] ?? null;
+  mutants.push([`${first ? first.file : 'the first exception\'s file'} imports one more name from ${first ? first.module : 'its module'}`,
+    first === null || !q.exists(first.file) ? null : { [first.file]: `import { MutantExtra } from '${first.module}';\n${q.text(first.file)}` }]);
+  const firstFolderFile = places.folders.length > 0 ? folderFile(places.folders[0]) : null;
+  for (const [what, text] of [
+    ['re-exports a name', (spec) => `export { Mutant } from '${spec}';\n`],
+    ['loads it by import()', (spec) => `export const m = () => import('${spec}');\n`],
+    ['imports it only for its effect', (spec) => `import '${spec}';\n`],
+  ]) {
+    mutants.push([`a new file ${what} of a file of ${places.folders[0] ?? '(no folder)'}`, firstFolderFile === null ? null : { [NEW]: text(specTo(firstFolderFile)) }]);
+  }
+  for (const [what, overlay] of mutants) {
+    let caught = false;
+    let why = 'the mutant could not be built: no file to point it at';
+    if (overlay !== null) {
+      try {
+        caught = unlisted(found(q.withOverlay(overlay))).length > 0;
+        why = caught ? '' : 'the rule passed on it';
+      } catch (e) {
+        why = `threw: ${e && e.message}`;
+      }
+    }
+    rows.push([`${label}: mutant caught, ${what}`, caught, why]);
   }
   return rows;
 }

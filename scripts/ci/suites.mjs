@@ -277,7 +277,7 @@ export const APP_SCRIPTS = {
   'check-type-scale.mjs': { kind: 'offline', summary: 'counts' },
   // Loads a component or a JSX place of the app under Node, with React
   // Native and the app's hooks replaced by stand-ins, and draws it as a plain
-  // tree (used by check-ui-pieces.mjs and check-ui-fields.mjs).
+  // tree (used by check-ui-pieces.mjs, check-ui-fields.mjs and check-wc-host.mjs).
   'ui-pieces-eval.mjs': { kind: 'helper' },
   // The shared label-and-value row, network badge and consent switch row
   // (src/ui): every copy and every place that draws one held to the record
@@ -293,6 +293,16 @@ export const APP_SCRIPTS = {
   // the screens, the helper's additions and the update of the record
   // (no network).
   'check-ui-fields.mjs': { kind: 'offline', summary: 'counts' },
+  // The drawing of the WalletConnect provider (src/components/WcSheetHost.tsx
+  // and src/components/ConnectedAppsNotice.tsx): the provider drawn in each
+  // of its states, with its hooks and modules replaced by stand-ins, held to
+  // the record taken from the code before the host existed
+  // (scripts/fixtures/wc-host-before.json), what the sheet's handlers call
+  // included; the provider drawing only its host, and the wallet folder
+  // taking from the drawing folders only the names its list allows; with
+  // mutants of the host, the provider, the stand-ins and the record (no
+  // network).
+  'check-wc-host.mjs': { kind: 'offline', summary: 'counts' },
 
   // Offline: OP-stack L1 data fee in the EOA send quotes (fake GasPriceOracle);
   // --live adds a read-only getL1Fee quote on Base Sepolia.

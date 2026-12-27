@@ -1704,7 +1704,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
     check('p32-7i: the provider never claims with begin or asks canAct; it asks canApprove once and claims with beginApproval at both approval points',
       !providerText.includes('controller.begin(') && !providerText.includes('controller.canAct(') &&
         providerText.split('controller.canApprove(item.key)').length === 2 && providerText.split('controller.beginApproval(item.key)').length === 3);
-    check('p32-7i: the provider tells the sheet while an answer is outstanding', providerText.includes('earlierAnswerRunning={snapshot.answerOutstanding}'));
+    check('p32-7i: the provider tells the sheet while an answer is outstanding', providerText.includes('earlierAnswerRunning: snapshot.answerOutstanding,'));
     check('p32-7i: the re-checks after the claim cannot leave it held: if one throws, the claim is released before anything else',
       /let stale: \{ code: number; message: string \} \| null;\s*try \{\s*stale = controller\.staleChainError\(item\) \?\? controller\.staleAccountError\(item\);\s*\} catch \(e\) \{[^}]*?controller\.release\(item\.key\);/.test(providerText));
     check('p32-7i: in the controller only decline claims with begin, and nothing clears the busy mark of an item that leaves the queue without detaching it',
@@ -1865,7 +1865,7 @@ console.log('check-wc: WalletConnect Verify (verifyContext, threat-model N-06)')
   check('provider re-checks the switch before acting (defense in depth)', /if \(!identityApprovalAllowed\(item\.identity, identityAcknowledged\)\) return;/.test(provider));
   // The handler's promise is returned (not voided) so the sheet can re-quote
   // a smart-account request whose attempt left it on the sheet.
-  check('provider passes the switch state through', /onApprove=\{\(q, o, c, signer, ack, step\) => onApprove\(head, q, o, c, signer, ack, step\)\}/.test(provider));
+  check('provider passes the switch state through', /onApprove: \(q, o, c, signer, ack, step\) => onApprove\(head, q, o, c, signer, ack, step\),/.test(provider));
 }
 
 
@@ -2182,6 +2182,7 @@ console.log('check-wc: the sent view after a dApp transaction, batch or browser 
   // Wiring in the provider (React Native; source checks).
   const provider = readFileSync(new URL('../src/wallet/WalletConnectContext.tsx', import.meta.url), 'utf8');
   const sheetSrc = readFileSync(new URL('../src/components/WcApprovalSheet.tsx', import.meta.url), 'utf8');
+  const wcHostSrc = readFileSync(new URL('../src/components/WcSheetHost.tsx', import.meta.url), 'utf8');
   /** Every completion path: the dApp answer comes first and the view is shown from the helper's show step (or, for the not-included path, after the rejection was sent and the item completed). */
   const wiringOk = (src) => {
     const blocks = src.split('await answerDappThenShow({').slice(1).map((b) => b.slice(0, b.indexOf('\n        });') + 1 || 1200));
@@ -2201,10 +2202,12 @@ console.log('check-wc: the sent view after a dApp transaction, batch or browser 
   check('provider: the batch view learns the bundle hash later (receipt wait AFTER the answer, matched by the item key)',
     /await answerDappThenShow\(\{[\s\S]{0,900}kind: 'batch'[\s\S]{0,400}\}\);\s*\/\/[^\n]*\n[\s\S]{0,200}void waitForAaReceipt\(bundle, userOpHash, \{ timeoutMs: 120_000, pollMs: 3_000 \}\)\.then\(\s*\(\{ summary \}\) =>\s*setSent\(\(prev\) =>\s*withSentReceipt\(prev, item\.key,/.test(provider));
   check('provider: the view is rendered (before the next sheet) with Done clearing it',
-    provider.includes('<WcSentView key={sentShown.key} result={sentShown} onDone={onSentDone} />') &&
-      provider.indexOf('<WcSentView') < provider.indexOf('<WcApprovalSheet\n') &&
-      provider.includes('const onSentDone = useCallback(() => setSent(null), []);'));
-  check('provider: the browser shares the paths (one onApprove for WalletConnect and in-app browser items)', /onApprove=\{\(q, o, c, signer, ack, step\) => onApprove\(head, q, o, c, signer, ack, step\)\}/.test(provider));
+    // The provider chooses the sent view first and hands it to its host (src/components/WcSheetHost.tsx), which draws it.
+    provider.includes("const overlay: WcSheetHostOverlay | null = sentShown\n    ? { kind: 'sent', result: sentShown, onDone: onSentDone }\n    : head\n") &&
+      provider.indexOf("kind: 'sent'") < provider.indexOf("kind: 'request'") &&
+      provider.includes('const onSentDone = useCallback(() => setSent(null), []);') &&
+      wcHostSrc.includes("overlay.kind === 'sent' ? (\n        <WcSentView key={overlay.result.key} result={overlay.result} onDone={overlay.onDone} />\n      ) : (\n        <WcApprovalSheet key={overlay.sheet.item.key} {...overlay.sheet} />"));
+  check('provider: the browser shares the paths (one onApprove for WalletConnect and in-app browser items)', /onApprove: \(q, o, c, signer, ack, step\) => onApprove\(head, q, o, c, signer, ack, step\),/.test(provider));
   const alertsGone = (src) =>
     !/Alert\.alert\(\s*'Transaction sent/.test(src) &&
     !/Alert\.alert\(\s*'Batch sent/.test(src) &&

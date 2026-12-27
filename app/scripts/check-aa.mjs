@@ -2456,7 +2456,8 @@ await (async () => {
     check('WalletConnect sheet: an attempt that leaves the request on the sheet re-quotes a smart-account request',
       /await onApprove\(txQuote, overrideSimulation, undefined, messageSigner, identityAck, prePromptStep\);\s*\/\/[^\n]*\n\s*if \(smartQuote && currentItemKey\.current === key\) setAaQuoteGeneration\(\(g\) => g \+ 1\);/.test(sheet) &&
         sheet.includes('quotedInputs.generation !== aaQuoteGeneration') &&
-        read('../src/wallet/WalletConnectContext.tsx').includes('onApprove={(q, o, c, signer, ack, step) => onApprove(head, q, o, c, signer, ack, step)}'));
+        // The provider computes the sheet's props and hands them to its host (WcSheetHost), which spreads them.
+        read('../src/wallet/WalletConnectContext.tsx').includes('onApprove: (q, o, c, signer, ack, step) => onApprove(head, q, o, c, signer, ack, step),'));
   }
 
   // Stored endpoint URLs embed API keys; Settings must never render them.

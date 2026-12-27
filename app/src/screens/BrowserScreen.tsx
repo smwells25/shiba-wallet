@@ -18,7 +18,8 @@ import { readinessGate } from '../config/readiness';
 import { usePrefs } from '../wallet/PrefsContext';
 import { useWallet } from '../wallet/WalletContext';
 import { accountLabel } from '../wallet/accounts';
-import { ConnectedAppsNotice, useWalletConnect } from '../wallet/WalletConnectContext';
+import { ConnectedAppsNotice } from '../components/ConnectedAppsNotice';
+import { useWalletConnect } from '../wallet/WalletConnectContext';
 import { hexChainIdOf, describeChain } from '../wallet/walletconnect';
 import {
   BROWSER_SITES,
