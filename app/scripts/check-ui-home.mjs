@@ -21,7 +21,9 @@
 //      file as before;
 //   3. every stylesheet involved has its earlier value, key for key;
 //      where a font size or weight is now named by a step of the type scale
-//      (`typeScale.<step>.fontSize`), the step's value as loaded is compared,
+//      (`typeScale.<step>.fontSize`; this happens in the confirm stylesheet,
+//      in StakingViews' own styles and in the styles of components.tsx), the
+//      step's value as loaded is compared,
 //      and only the places that scripts/fixtures/type-scale.json records as
 //      moved may differ, each from its recorded size to its recorded size
 //      (check-type-scale.mjs holds that list);
@@ -151,7 +153,8 @@ function importProblems(q, h = realHelper) {
   for (const rel of new Set(Object.values(MOVED))) compare(rel, COMPONENTS, false);
   // The confirm stylesheet names the steps of the type scale for its font sizes.
   compare(CONFIRM_STYLES, STAKING_VIEWS, false, { typeScale: `${TOKENS_REL}#typeScale` });
-  compare(COMPONENTS, COMPONENTS, true);
+  // components.tsx names the steps of the type scale for its own font sizes.
+  compare(COMPONENTS, COMPONENTS, true, { typeScale: `${TOKENS_REL}#typeScale` });
   return out;
 }
 
@@ -171,8 +174,12 @@ function styleProblems(q, h = realHelper, scale = SCALE) {
   const now = stylesNow(q, h);
   const keys = now.components.flatMap((s) => Object.keys(s));
   if (new Set(keys).size !== keys.length) out.push(`a style name is defined in two of Button.tsx, WarningBox.tsx and components.tsx: ${keys.join(', ')}`);
-  const joined = Object.assign({}, ...now.components);
-  if (!same(joined, BEFORE.styles['src/components.tsx#styles'])) out.push(`the styles of Button, WarningBox and components.tsx differ from components.tsx's styles before: ${json(joined)}`);
+  // components.tsx's own styles name steps of the type scale; Button's and
+  // WarningBox's (under src/ui) are compared as written.
+  const [buttonStyles, warningStyles, componentsOwn] = now.components;
+  const joined = Object.assign({}, buttonStyles, warningStyles, resolvedSteps(componentsOwn, COMPONENTS, 'styles', scale, out));
+  const joinedWas = withListedMoves(BEFORE.styles['src/components.tsx#styles'], COMPONENTS, 'styles', out);
+  if (!same(joined, joinedWas)) out.push(`the styles of Button, WarningBox and components.tsx differ from components.tsx's styles before (with the type-scale list's moves): ${json(joined)}`);
   const confirmNow = resolvedSteps(now.confirm, CONFIRM_STYLES, 'confirmStyles', scale, out);
   const confirmWas = withListedMoves(BEFORE.styles['src/screens/StakingViews.tsx#stakingStyles'], CONFIRM_STYLES, 'confirmStyles', out);
   if (!same(confirmNow, confirmWas)) out.push(`confirmStyles differs from stakingStyles before (with the type-scale list's moves): ${json(confirmNow)}`);
@@ -309,7 +316,7 @@ console.log('check-ui-home: the shared pieces moved to src/ui and the shared con
   check('every name the moved files and components.tsx import is the same export of the same file as before the move',
     i.length === 0, i.join('; '));
   const s = styleProblems(q);
-  check(`the stylesheets have their values from before: Button's, WarningBox's and components.tsx's together are components.tsx's styles, confirmStyles is stakingStyles, StakingViews' own styles unchanged; type-scale steps read as loaded, and only the ${TYPE_SCALE_LIST.places.filter((p) => p.before.fontSize !== p.now.fontSize && [CONFIRM_STYLES, STAKING_VIEWS].includes(p.file)).length} moves of the type-scale list applied`,
+  check(`the stylesheets have their values from before: Button's, WarningBox's and components.tsx's together are components.tsx's styles, confirmStyles is stakingStyles, StakingViews' own styles unchanged; type-scale steps read as loaded, and only the ${TYPE_SCALE_LIST.places.filter((p) => p.before.fontSize !== p.now.fontSize && [CONFIRM_STYLES, STAKING_VIEWS, COMPONENTS].includes(p.file)).length} moves of the type-scale list applied`,
     s.length === 0, s.join('; '));
   const w = borrowerProblems(q);
   check(`the ${BORROWERS.length} screens that borrowed Staking's stylesheet take it from src/ui/confirm-styles.ts; no file imports stakingStyles`,
@@ -375,6 +382,16 @@ console.log('check-ui-home: the shared pieces moved to src/ui and the shared con
     STAKING_VIEWS, '  cardTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },', "  cardTitle: { fontSize: typeScale.body.fontSize, fontWeight: '700' },");
   caught('the confirm stylesheet taking typeScale from another module', importProblems,
     CONFIRM_STYLES, "import { typeScale } from '../theme-tokens';", "import { typeScale } from '../theme';");
+  caught('a size of components.tsx moved to another step (the readiness card\'s hint from footnote 13 to caption 12)', styleProblems,
+    COMPONENTS, '  readinessHint: {\n    fontSize: typeScale.footnote.fontSize,', '  readinessHint: {\n    fontSize: typeScale.caption.fontSize,');
+  caught('a size of components.tsx written as a number again but not the one before (the readiness card\'s title 16)', styleProblems,
+    COMPONENTS, '  readinessTitle: {\n    fontSize: typeScale.body.fontSize,', '  readinessTitle: {\n    fontSize: 16,');
+  caught('another value of components.tsx\'s styles changed (the readiness card\'s body line height 20 to 22)', styleProblems,
+    COMPONENTS, '    fontSize: typeScale.callout.fontSize,\n    lineHeight: 20,', '    fontSize: typeScale.callout.fontSize,\n    lineHeight: 22,');
+  caught('a kept weight of components.tsx changed (a phrase word 500 to 600)', styleProblems,
+    COMPONENTS, "    fontSize: typeScale.body.fontSize,\n    fontWeight: '500',", "    fontSize: typeScale.body.fontSize,\n    fontWeight: '600',");
+  caught('components.tsx taking typeScale from another module', importProblems,
+    COMPONENTS, "import { typeScale } from './theme-tokens';", "import { typeScale } from './theme';");
   let changedScale;
   try {
     changedScale = styleProblems(q, realHelper, { ...SCALE, footnote: { fontSize: 14 } });

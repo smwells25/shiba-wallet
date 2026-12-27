@@ -231,6 +231,7 @@ import {
   sendPasskeyCalls,
   type PasskeyBundle,
 } from '../wallet/passkeys';
+import { typeScale } from '../theme-tokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Send'>;
 
@@ -3134,7 +3135,7 @@ function Row({
         style={[
           styles.rowValue,
           { color: theme.text },
-          monoFont ? { fontFamily: mono, fontSize: 13 } : null,
+          monoFont ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null,
         ]}
       >
         {localize(value)}
@@ -3157,10 +3158,10 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   networkLine: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
   },
   label: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     fontWeight: '600',
     marginTop: 4,
   },
@@ -3169,7 +3170,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingVertical: 12,
     paddingHorizontal: 14,
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
   },
   amountRow: {
     flexDirection: 'row',
@@ -3183,11 +3184,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   fieldError: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 18,
   },
   hint: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
   mainnetBadge: {
@@ -3197,7 +3198,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   mainnetBadgeText: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     fontWeight: '700',
   },
   row: {
@@ -3206,21 +3207,21 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   rowLabel: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   rowValue: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: typeScale.bodyStrong.fontSize,
+    fontWeight: typeScale.bodyStrong.fontWeight,
     fontVariant: ['tabular-nums'],
   },
   rowSub: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     fontVariant: ['tabular-nums'],
   },
   simulationOk: {
-    fontSize: 14,
+    fontSize: typeScale.callout.fontSize,
     fontWeight: '600',
   },
   simulationBlock: {
@@ -3232,7 +3233,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   overrideLabel: {
-    fontSize: 14,
+    fontSize: typeScale.callout.fontSize,
     flex: 1,
   },
   aaToggleBox: {
@@ -3249,13 +3250,13 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   aaTagText: {
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: typeScale.tag.fontSize,
+    fontWeight: typeScale.tag.fontWeight,
     letterSpacing: 0.5,
   },
   successTitle: {
-    fontSize: 26,
-    fontWeight: '700',
+    fontSize: typeScale.title1.fontSize,
+    fontWeight: typeScale.title1.fontWeight,
     textAlign: 'center',
     marginTop: 8,
   },
@@ -3266,7 +3267,7 @@ const styles = StyleSheet.create({
   },
   monoText: {
     fontFamily: mono,
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
 });

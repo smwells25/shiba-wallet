@@ -87,6 +87,7 @@ import {
   tokenPriceAssetId,
   type FiatDisplay,
 } from '../wallet/prices';
+import { typeScale } from '../theme-tokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
 
@@ -1314,7 +1315,7 @@ const styles = StyleSheet.create({
   // The colour comes from textOnFill (theme-palette.ts), chosen per fill.
   badgeText: {
     fontWeight: '700',
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
   },
   cardBody: {
     flex: 1,
@@ -1325,11 +1326,11 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   chainName: {
-    fontSize: 17,
+    fontSize: typeScale.title3.fontSize,
     fontWeight: '600',
   },
   address: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     fontVariant: ['tabular-nums'],
   },
   linkRow: {
@@ -1346,7 +1347,7 @@ const styles = StyleSheet.create({
     rowGap: 10,
   },
   sendLink: {
-    fontSize: 14,
+    fontSize: typeScale.callout.fontSize,
     fontWeight: '600',
   },
   balanceCell: {
@@ -1355,19 +1356,19 @@ const styles = StyleSheet.create({
     maxWidth: 140,
   },
   balance: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: typeScale.bodyStrong.fontSize,
+    fontWeight: typeScale.bodyStrong.fontWeight,
     fontVariant: ['tabular-nums'],
   },
   balanceSymbol: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
   },
   fiat: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
     fontVariant: ['tabular-nums'],
   },
   fiatStale: {
-    fontSize: 10,
+    fontSize: typeScale.caption.fontSize,
     fontStyle: 'italic',
   },
   evmGroup: {
@@ -1396,18 +1397,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tokenBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: typeScale.tag.fontSize,
+    fontWeight: typeScale.tag.fontWeight,
   },
   tokenName: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     fontWeight: '600',
   },
   tokenKind: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
   },
   manageTokens: {
-    fontSize: 14,
+    fontSize: typeScale.callout.fontSize,
     fontWeight: '600',
     paddingVertical: 2,
   },
@@ -1415,7 +1416,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   delegationLine: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     fontWeight: '600',
     lineHeight: 18,
   },
@@ -1430,7 +1431,7 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
   },
   privacyToggle: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     fontWeight: '600',
   },
   recoverLink: {
@@ -1438,7 +1439,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   footer: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
     textAlign: 'center',
     marginTop: 12,

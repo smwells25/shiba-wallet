@@ -23,7 +23,8 @@
 //      every moved size names the row of the look review's snapping table
 //      (TABLE_ROWS below) that moves it, starts from a size of that row, ends
 //      on that row's step and moves by at most 2 dp; a size that was not a
-//      step's size moved to a nearest step; a size that was a step's size
+//      step's size moved to a nearest step (unless a row that names the place
+//      in its `only` list waives that); a size that was a step's size
 //      moved only by a row that may move one (the card titles and the
 //      inputs); the moved places are exactly the ones named in SNAPPED below;
 //   5. the inputs are what the list says they are: a place that names the
@@ -73,6 +74,16 @@ const json = (v) => JSON.stringify(v);
  * of 2 dp; the CTO decided on 2026-12-27 that Activity's modal title at 17
  * goes to title3 (18) instead. The row says so in `departs`, and `only` names
  * the one place it may move, so that it is not taken for the table's row.
+ *
+ * Two rows are the table's own and name one place each in `only`, so that
+ * they are not taken for a row of a role: Home's chain name, from 17 to
+ * title3 with its weight of 600 kept (the table puts it beside the section
+ * titles, but it is the name on each chain card of Home, not a section
+ * title); and Home's stale-price note, from 10 to caption (12). That move is
+ * 2 dp, within the table's limit, but the tag step (11) is nearer to 10, so
+ * the row departs from the rule that a size which is no step's goes to a
+ * nearest step: `nearest: false` waives that rule, and only for a place the
+ * row's `only` list names.
  */
 const TABLE_ROWS = {
   'section title': { from: [17], to: 'title3', movesStepSizes: false },
@@ -86,6 +97,21 @@ const TABLE_ROWS = {
     movesStepSizes: false,
     departs: 'not the table\'s row: the table moves a modal title of 17 to title2 (20), 3 dp, over its own limit of 2 dp; title3 (18) is 1 dp',
     only: ['src/screens/ActivityScreen.tsx styles.modalTitle'],
+  },
+  'Home chain name': {
+    from: [17],
+    to: 'title3',
+    movesStepSizes: false,
+    note: 'the table\'s row for the chain name on Home\'s cards, 17 to title3 with its weight of 600 kept; it is no section title',
+    only: ['src/screens/HomeScreen.tsx styles.chainName'],
+  },
+  'stale-price note': {
+    from: [10],
+    to: 'caption',
+    movesStepSizes: false,
+    nearest: false,
+    departs: 'the table moves Home\'s stale-price note from 10 to caption (12), 2 dp, although the tag step (11) is nearer',
+    only: ['src/screens/HomeScreen.tsx styles.fiatStale'],
   },
 };
 
@@ -122,6 +148,12 @@ const SNAPPED = [
   'src/screens/PriceAlertsScreen.tsx styles.input 16 -> 15 (body)',
   'src/screens/ProveOwnershipScreen.tsx styles.input 14 -> 15 (body)',
   'src/screens/SpendingLimitsScreen.tsx styles.sectionTitle 17 -> 18 (title3)',
+  'src/screens/HomeScreen.tsx styles.chainName 17 -> 18 (title3)',
+  'src/screens/HomeScreen.tsx styles.fiatStale 10 -> 12 (caption)',
+  'src/screens/HomeScreen.tsx styles.tokenBadgeText 10 -> 11 (tag)',
+  'src/screens/SendScreen.tsx styles.aaTagText 10 -> 11 (tag)',
+  'src/screens/SendScreen.tsx styles.successTitle 26 -> 24 (title1)',
+  'src/screens/settings/styles.ts styles.endpointInput 14 -> 15 (body)',
 ];
 
 const FILES = LIST.batches.flatMap((b) => b.files);
@@ -338,12 +370,14 @@ function listProblems(list, scale) {
     else {
       if (!row.from.includes(p.before.fontSize)) out.push(`${name}: the row "${p.row}" does not move ${p.before.fontSize}`);
       if (p.step !== row.to) out.push(`${name}: the row "${p.row}" moves to ${row.to}, not ${p.step}`);
-      if (row.only && !row.only.includes(name)) out.push(`${name}: the row "${p.row}" moves only ${row.only.join(', ')} (${row.departs})`);
+      if (row.only && !row.only.includes(name)) out.push(`${name}: the row "${p.row}" moves only ${row.only.join(', ')} (${row.departs ?? row.note})`);
     }
     const stepSize = sizes.includes(p.before.fontSize);
     if (stepSize && !(row && row.movesStepSizes)) out.push(`${name}: ${p.before.fontSize} is a step's size and was moved to ${p.now.fontSize}`);
     if (distance > 2) out.push(`${name}: moved by ${distance} dp, more than 2`);
-    if (!stepSize && sizes.some((s) => Math.abs(s - p.before.fontSize) < distance)) out.push(`${name}: a step nearer than ${p.now.fontSize} to ${p.before.fontSize} exists`);
+    // A row may waive the nearest step, and only for a place its `only` list names.
+    const nearestWaived = row !== null && row.nearest === false && Array.isArray(row.only) && row.only.includes(name);
+    if (!stepSize && !nearestWaived && sizes.some((s) => Math.abs(s - p.before.fontSize) < distance)) out.push(`${name}: a step nearer than ${p.now.fontSize} to ${p.before.fontSize} exists`);
   }
   const want = [...SNAPPED].sort();
   const got = moved.sort();
@@ -543,7 +577,7 @@ console.log('check-type-scale: the font sizes of the finished files are steps of
   check('each place is drawn, with the type scale as loaded, at the size and weight the list records',
     d.length === 0, d.join('; '));
   const s = guarded(() => listProblems(LIST, scale));
-  check(`the list: no weight changed; the moved sizes are exactly ${SNAPPED.length} (${SNAPPED.join('; ')}), each by a row of the table that moves it, to that row's step and by at most 2 dp; a size that was a step's moved only by the card-title or input row, any other to a nearest step`,
+  check(`the list: no weight changed; the moved sizes are exactly ${SNAPPED.length} (${SNAPPED.join('; ')}), each by a row of the table that moves it, to that row's step and by at most 2 dp; a size that was a step's moved only by the card-title or input row, any other to a nearest step unless a row waives it for the one place it names`,
     s.length === 0, s.join('; '));
   const i = guarded(() => inputProblems(appSource, LIST, scale));
   check('the inputs: a place that names the input row is given, wherever src/ reads it, only to the style of a TextInput, and every place of the finished files given to a TextInput is drawn at the body step, and none is handed to a component of the app whose own function draws a TextInput',
@@ -738,6 +772,94 @@ treeMutant('a text field given a smaller style (Price alerts\' price field given
 treeMutant('a number written again for a text field, seen by the shared scan (Contacts\' name field 14)', 'src/screens/ContactsScreen.tsx',
   '    paddingHorizontal: 12,\n    fontSize: typeScale.body.fontSize,', '    paddingHorizontal: 12,\n    fontSize: 14,', scanProblems, /ContactsScreen\.tsx:\d+ \(input\): fontSize 14$/);
 
+// Home, and the readiness card and word grid of components.tsx.
+const HOME = 'src/screens/HomeScreen.tsx';
+const COMPONENTS = 'src/components.tsx';
+treeMutant('a moved size written back as its number (Home\'s chain name 17)', HOME,
+  '  chainName: {\n    fontSize: typeScale.title3.fontSize,', '  chainName: {\n    fontSize: 17,', (q) => literalProblems(q, scale), /HomeScreen\.tsx:\d+ \(styles\.chainName\): fontSize written as 17$/);
+treeMutant('a number written again, seen by the shared scan (Home\'s token badge 10)', HOME,
+  '  tokenBadgeText: {\n    fontSize: typeScale.tag.fontSize,', '  tokenBadgeText: {\n    fontSize: 10,', scanProblems, /HomeScreen\.tsx:\d+ \(tokenBadgeText\): fontSize 10$/);
+treeMutant('a place at another step (Home\'s balance at headline, the same size drawn bold)', HOME,
+  '  balance: {\n    fontSize: typeScale.bodyStrong.fontSize,\n    fontWeight: typeScale.bodyStrong.fontWeight,', '  balance: {\n    fontSize: typeScale.headline.fontSize,\n    fontWeight: typeScale.headline.fontWeight,',
+  (q) => placeProblems(q, LIST), /HomeScreen\.tsx:\d+ styles\.balance names headline; the list says bodyStrong/);
+treeMutant('a kept weight taken from the step where it is written (Home\'s chain name 600 made title3\'s 700)', HOME,
+  "    fontSize: typeScale.title3.fontSize,\n    fontWeight: '600',", '    fontSize: typeScale.title3.fontSize,\n    fontWeight: typeScale.title3.fontWeight,',
+  (q) => placeProblems(q, LIST), /HomeScreen\.tsx:\d+ styles\.chainName: weight is token; the list says kept/);
+treeMutant('…the same, seen as drawn at another weight', HOME,
+  "    fontSize: typeScale.title3.fontSize,\n    fontWeight: '600',", '    fontSize: typeScale.title3.fontSize,\n    fontWeight: typeScale.title3.fontWeight,',
+  (q) => drawnProblems(q, scale, LIST), /HomeScreen\.tsx styles\.chainName is drawn at weight 700; the list says 600/);
+treeMutant('a new literal on an element (the stale-price note given fontSize 10 inline)', HOME,
+  '<Text style={[styles.fiatStale, { color: theme.textMuted }]} numberOfLines={1}>', '<Text style={[styles.fiatStale, { color: theme.textMuted, fontSize: 10 }]} numberOfLines={1}>',
+  (q) => literalProblems(q, scale), /HomeScreen\.tsx:\d+ \(BalanceCell: inline style 1\): fontSize written as 10\b/);
+treeMutant('…the same, seen by the shared scan', HOME,
+  '<Text style={[styles.fiatStale, { color: theme.textMuted }]} numberOfLines={1}>', '<Text style={[styles.fiatStale, { color: theme.textMuted, fontSize: 10 }]} numberOfLines={1}>',
+  scanProblems, /HomeScreen\.tsx:\d+ .*fontSize 10$/);
+treeMutant('the stale-price note put at the tag step, the nearest to its 10', HOME,
+  '  fiatStale: {\n    fontSize: typeScale.caption.fontSize,', '  fiatStale: {\n    fontSize: typeScale.tag.fontSize,',
+  (q) => placeProblems(q, LIST), /HomeScreen\.tsx:\d+ styles\.fiatStale names tag; the list says caption/);
+treeMutant('a number written again in components.tsx (the readiness card\'s hint 13)', COMPONENTS,
+  '  readinessHint: {\n    fontSize: typeScale.footnote.fontSize,', '  readinessHint: {\n    fontSize: 13,', (q) => literalProblems(q, scale), /components\.tsx:\d+ \(styles\.readinessHint\): fontSize written as 13$/);
+treeMutant('a kept weight dropped in components.tsx (a phrase word no longer 500)', COMPONENTS,
+  "  word: {\n    fontSize: typeScale.body.fontSize,\n    fontWeight: '500',\n", '  word: {\n    fontSize: typeScale.body.fontSize,\n',
+  (q) => placeProblems(q, LIST), /components\.tsx:\d+ styles\.word: weight is none; the list says kept/);
+treeMutant('a place of components.tsx at another step (the readiness card\'s title at headline)', COMPONENTS,
+  '  readinessTitle: {\n    fontSize: typeScale.body.fontSize,', '  readinessTitle: {\n    fontSize: typeScale.headline.fontSize,',
+  (q) => placeProblems(q, LIST), /components\.tsx:\d+ styles\.readinessTitle names headline; the list says body/);
+
+// Send.
+const SEND = 'src/screens/SendScreen.tsx';
+treeMutant('a moved size written back as its number (Send\'s success title 26)', SEND,
+  '  successTitle: {\n    fontSize: typeScale.title1.fontSize,', '  successTitle: {\n    fontSize: 26,', (q) => literalProblems(q, scale), /SendScreen\.tsx:\d+ \(styles\.successTitle\): fontSize written as 26$/);
+treeMutant('a number written again in a row\'s inline monospace style, seen by the shared scan (Send\'s Row 13)', SEND,
+  'monoFont ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null', 'monoFont ? { fontFamily: mono, fontSize: 13 } : null', scanProblems, /SendScreen\.tsx:\d+ .*fontSize 13$/);
+treeMutant('a place at another step (Send\'s smart-account tag at caption)', SEND,
+  '  aaTagText: {\n    fontSize: typeScale.tag.fontSize,', '  aaTagText: {\n    fontSize: typeScale.caption.fontSize,',
+  (q) => placeProblems(q, LIST), /SendScreen\.tsx:\d+ styles\.aaTagText names caption; the list says tag/);
+treeMutant('a weight taken from another step than the size (Send\'s row value: size bodyStrong, weight headline)', SEND,
+  '    fontSize: typeScale.bodyStrong.fontSize,\n    fontWeight: typeScale.bodyStrong.fontWeight,', '    fontSize: typeScale.bodyStrong.fontSize,\n    fontWeight: typeScale.headline.fontWeight,',
+  (q) => placeProblems(q, LIST), /SendScreen\.tsx:\d+ styles\.rowValue takes its weight from headline, its size from bodyStrong/);
+treeMutant('a kept weight taken from the step where it is written (Send\'s mainnet badge text 700 from body, which has none)', SEND,
+  "  mainnetBadgeText: {\n    fontSize: typeScale.body.fontSize,\n    fontWeight: '700',", '  mainnetBadgeText: {\n    fontSize: typeScale.body.fontSize,\n    fontWeight: typeScale.body.fontWeight,',
+  (q) => placeProblems(q, LIST), /SendScreen\.tsx:\d+ styles\.mainnetBadgeText: weight is token; the list says kept/);
+treeMutant('…the same, seen as drawn at another weight (none)', SEND,
+  "  mainnetBadgeText: {\n    fontSize: typeScale.body.fontSize,\n    fontWeight: '700',", '  mainnetBadgeText: {\n    fontSize: typeScale.body.fontSize,\n    fontWeight: typeScale.body.fontWeight,',
+  (q) => drawnProblems(q, scale, LIST), /SendScreen\.tsx styles\.mainnetBadgeText is drawn at weight undefined; the list says 700/);
+treeMutant('a text field at another step (Send\'s input at callout)', SEND,
+  '    paddingHorizontal: 14,\n    fontSize: typeScale.body.fontSize,\n  },', '    paddingHorizontal: 14,\n    fontSize: typeScale.callout.fontSize,\n  },',
+  (q) => placeProblems(q, LIST), /SendScreen\.tsx:\d+ styles\.input names callout; the list says body/);
+treeMutant('a text field given a smaller style through its const (Send\'s recipient and amount given the hint style)', SEND,
+  'const inputStyle = [\n    styles.input,', 'const inputStyle = [\n    styles.hint,',
+  (q) => inputProblems(q, LIST, scale), /SendScreen\.tsx styles\.hint is given to <TextInput style> at src\/screens\/SendScreen\.tsx:\d+ and is drawn at 13 \(footnote\), not at the body step/);
+treeMutant('a new literal on an element (Send\'s success title given fontSize 26 inline)', SEND,
+  '<Text accessibilityRole="header" style={[styles.successTitle, { color: theme.success }]}><T>Sent ✓</T></Text>',
+  '<Text accessibilityRole="header" style={[styles.successTitle, { color: theme.success, fontSize: 26 }]}><T>Sent ✓</T></Text>',
+  (q) => literalProblems(q, scale), /SendScreen\.tsx:\d+ \(SendScreen: inline style \d+\): fontSize written as 26\b/);
+
+// The stylesheet of Settings (its sections draw no size of their own).
+const SETTINGS = 'src/screens/settings/styles.ts';
+treeMutant('a number written again in the Settings stylesheet (its hint 13)', SETTINGS,
+  '  hint: {\n    fontSize: typeScale.footnote.fontSize,', '  hint: {\n    fontSize: 13,', (q) => literalProblems(q, scale), /settings\/styles\.ts:\d+ \(styles\.hint\): fontSize written as 13$/);
+treeMutant('a number written again, seen by the shared scan (Settings\' about line 12)', SETTINGS,
+  '  about: {\n    fontSize: typeScale.caption.fontSize,', '  about: {\n    fontSize: 12,', scanProblems, /settings\/styles\.ts:\d+ \(about\): fontSize 12$/);
+treeMutant('a place at another step (Settings\' section title at title2)', SETTINGS,
+  '  sectionTitle: {\n    fontSize: typeScale.title3.fontSize,', '  sectionTitle: {\n    fontSize: typeScale.title2.fontSize,',
+  (q) => placeProblems(q, LIST), /settings\/styles\.ts:\d+ styles\.sectionTitle names title2; the list says title3/);
+treeMutant('a kept weight taken from the step where it is written (Settings\' endpoint label 600 from body, which has none)', SETTINGS,
+  "  endpointLabel: {\n    fontSize: typeScale.body.fontSize,\n    fontWeight: '600',", '  endpointLabel: {\n    fontSize: typeScale.body.fontSize,\n    fontWeight: typeScale.body.fontWeight,',
+  (q) => placeProblems(q, LIST), /settings\/styles\.ts:\d+ styles\.endpointLabel: weight is token; the list says kept/);
+treeMutant('a text field at another step (Settings\' text fields back at callout)', SETTINGS,
+  '    paddingHorizontal: 12,\n    fontSize: typeScale.body.fontSize,', '    paddingHorizontal: 12,\n    fontSize: typeScale.callout.fontSize,',
+  (q) => placeProblems(q, LIST), /settings\/styles\.ts:\d+ styles\.endpointInput names callout; the list says body/);
+treeMutant('a text field given a smaller style (a custom network\'s field given the Settings hint style)', 'src/screens/settings/CustomNetworksSection.tsx',
+  'style={[styles.endpointInput, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.background }]}', 'style={[styles.hint, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.background }]}',
+  (q) => inputProblems(q, LIST, scale), /settings\/styles\.ts styles\.hint is given to <TextInput style> at src\/screens\/settings\/CustomNetworksSection\.tsx:\d+ and is drawn at 13 \(footnote\), not at the body step/);
+treeMutant('the text fields\' style also given to a Text (a custom network field\'s label)', 'src/screens/settings/CustomNetworksSection.tsx',
+  'style={[styles.aaFieldLabel, { color: theme.textMuted }]}>{localize(label)}</Text>', 'style={[styles.endpointInput, styles.aaFieldLabel, { color: theme.textMuted }]}>{localize(label)}</Text>',
+  (q) => inputProblems(q, LIST, scale), /settings\/styles\.ts styles\.endpointInput names the row "input" but is also given to <Text style> at src\/screens\/settings\/CustomNetworksSection\.tsx:\d+/);
+treeMutant('a new style of the Settings stylesheet that sets a size and is not in the list', SETTINGS,
+  '  section: {\n    gap: 12,\n  },', '  section: {\n    gap: 12,\n  },\n  extra: { fontSize: typeScale.body.fontSize },',
+  (q) => placeProblems(q, LIST), /settings\/styles\.ts:\d+ styles\.extra sets a font size and is not in the list/);
+
 // The scale itself changed: a copy of the tokens module.
 {
   const loader = mutantLoader({ root: APP_ROOT, tag: 'type-scale' });
@@ -766,6 +888,14 @@ treeMutant('a number written again for a text field, seen by the shared scan (Co
   await scaleMutant('the title2 step made larger (20 to 22), which moves the connected app approval sheet\'s title', /WcApprovalSheet\.tsx styles\.modalTitle is drawn at 22 \(typeScale\.title2\); the list says 20/, '  title2: { fontSize: 20, fontWeight: fontWeight.bold },', '  title2: { fontSize: 22, fontWeight: fontWeight.bold },');
   await scaleMutant('the body step made larger (15 to 16), which moves the recovery phrase box', /ImportScreen\.tsx styles\.input is drawn at 16 \(typeScale\.body\); the list says 15/, '  body: { fontSize: 15 },', '  body: { fontSize: 16 },');
   await scaleMutant('the title3 step made smaller (18 to 17), which moves Spending limits\' section titles', /SpendingLimitsScreen\.tsx styles\.sectionTitle is drawn at 17 \(typeScale\.title3\); the list says 18/, '  title3: { fontSize: 18, fontWeight: fontWeight.bold },', '  title3: { fontSize: 17, fontWeight: fontWeight.bold },');
+  await scaleMutant('the tag step made smaller (11 to 10), which moves Home\'s token badge', /HomeScreen\.tsx styles\.tokenBadgeText is drawn at 10 \(typeScale\.tag\); the list says 11/, '  tag: { fontSize: 11, fontWeight: fontWeight.bold },', '  tag: { fontSize: 10, fontWeight: fontWeight.bold },');
+  await scaleMutant('the caption step made smaller (12 to 11), which moves Home\'s stale-price note', /HomeScreen\.tsx styles\.fiatStale is drawn at 11 \(typeScale\.caption\); the list says 12/, '  caption: { fontSize: 12 },', '  caption: { fontSize: 11 },');
+  await scaleMutant('the bodyStrong step drawn bold (600 to 700), which moves Home\'s balances', /HomeScreen\.tsx styles\.balance is drawn at weight 700; the list says 600/, '  bodyStrong: { fontSize: 16, fontWeight: fontWeight.semibold },', '  bodyStrong: { fontSize: 16, fontWeight: fontWeight.bold },');
+  await scaleMutant('the tag step made smaller (11 to 10), which moves Send\'s smart-account tag', /SendScreen\.tsx styles\.aaTagText is drawn at 10 \(typeScale\.tag\); the list says 11/, '  tag: { fontSize: 11, fontWeight: fontWeight.bold },', '  tag: { fontSize: 10, fontWeight: fontWeight.bold },');
+  await scaleMutant('the title1 step made smaller (24 to 22), which moves Send\'s success title', /SendScreen\.tsx styles\.successTitle is drawn at 22 \(typeScale\.title1\); the list says 24/, '  title1: { fontSize: 24, fontWeight: fontWeight.bold },', '  title1: { fontSize: 22, fontWeight: fontWeight.bold },');
+  await scaleMutant('the body step made larger (15 to 16), which moves Send\'s recipient and amount fields', /SendScreen\.tsx styles\.input is drawn at 16 \(typeScale\.body\); the list says 15/, '  body: { fontSize: 15 },', '  body: { fontSize: 16 },');
+  await scaleMutant('the body step made larger (15 to 16), which moves Settings\' text fields', /settings\/styles\.ts styles\.endpointInput is drawn at 16 \(typeScale\.body\); the list says 15/, '  body: { fontSize: 15 },', '  body: { fontSize: 16 },');
+  await scaleMutant('the title3 step made larger (18 to 20), which moves Settings\' section titles', /settings\/styles\.ts styles\.sectionTitle is drawn at 20 \(typeScale\.title3\); the list says 18/, '  title3: { fontSize: 18, fontWeight: fontWeight.bold },', '  title3: { fontSize: 20, fontWeight: fontWeight.bold },');
   await scaleMutant('the bodyStrong step drawn bold (600 to 700)', /styles\.summary is drawn at weight 700; the list says 600/, '  bodyStrong: { fontSize: 16, fontWeight: fontWeight.semibold },', '  bodyStrong: { fontSize: 16, fontWeight: fontWeight.bold },');
 }
 
@@ -941,6 +1071,83 @@ treeMutant('a number written again for a text field, seen by the shared scan (Co
     p.step = 'headline';
     p.now.fontSize = 16;
     p.weight = 'token';
+  });
+  listMutant('Home\'s chain name with its row taken away', /HomeScreen\.tsx styles\.chainName: moved from 17 to 18 without a row of the table/, (c) => {
+    const p = at(c, HOME, 'styles.chainName');
+    if (!p) return false;
+    delete p.row;
+  });
+  listMutant('the chain-name row used outside its only list (NFTs\' group title)', /NftsScreen\.tsx styles\.groupTitle: the row "Home chain name" moves only src\/screens\/HomeScreen\.tsx styles\.chainName/, (c) => {
+    const p = at(c, 'src/screens/NftsScreen.tsx', 'styles.groupTitle');
+    if (!p) return false;
+    p.row = 'Home chain name';
+  });
+  listMutant('the stale-price note with its row taken away: no row, and a step nearer than 12 to 10', /HomeScreen\.tsx styles\.fiatStale: moved from 10 to 12 without a row of the table/, (c) => {
+    const p = at(c, HOME, 'styles.fiatStale');
+    if (!p) return false;
+    delete p.row;
+  });
+  listMutant('…the same, seen as the nearest step no longer waived', /HomeScreen\.tsx styles\.fiatStale: a step nearer than 12 to 10 exists/, (c) => {
+    const p = at(c, HOME, 'styles.fiatStale');
+    if (!p) return false;
+    delete p.row;
+  });
+  listMutant('the stale-price row used outside its only list (Activity\'s chip 10 recorded at caption 12)', /ActivityScreen\.tsx styles\.chipText: the row "stale-price note" moves only src\/screens\/HomeScreen\.tsx styles\.fiatStale/, (c) => {
+    const p = at(c, ACTIVITY, 'styles.chipText');
+    if (!p) return false;
+    p.row = 'stale-price note';
+    p.step = 'caption';
+    p.now.fontSize = 12;
+    p.weight = 'kept';
+  });
+  listMutant('…the same, the nearest step not waived for a place outside the only list', /ActivityScreen\.tsx styles\.chipText: a step nearer than 12 to 10 exists/, (c) => {
+    const p = at(c, ACTIVITY, 'styles.chipText');
+    if (!p) return false;
+    p.row = 'stale-price note';
+    p.step = 'caption';
+    p.now.fontSize = 12;
+    p.weight = 'kept';
+  });
+  listMutant('Send\'s smart-account tag with its row taken away', /SendScreen\.tsx styles\.aaTagText: moved from 10 to 11 without a row of the table/, (c) => {
+    const p = at(c, SEND, 'styles.aaTagText');
+    if (!p) return false;
+    delete p.row;
+  });
+  listMutant('Send\'s success title moved under the section-title row', /SendScreen\.tsx styles\.successTitle: the row "section title" does not move 26/, (c) => {
+    const p = at(c, SEND, 'styles.successTitle');
+    if (!p) return false;
+    p.row = 'section title';
+  });
+  listMutant('Send\'s smart-account tag recorded at caption 12 under the row allowed for Home\'s stale-price note only', /SendScreen\.tsx styles\.aaTagText: the row "stale-price note" moves only src\/screens\/HomeScreen\.tsx styles\.fiatStale/, (c) => {
+    const p = at(c, SEND, 'styles.aaTagText');
+    if (!p) return false;
+    p.row = 'stale-price note';
+    p.step = 'caption';
+    p.now.fontSize = 12;
+    p.weight = 'kept';
+  });
+  listMutant('Send\'s input recorded at the callout step (14)', /SendScreen\.tsx styles\.input is given to <TextInput style> at .* and is drawn at 14 \(callout\), not at the body step/, (c) => {
+    const p = at(c, SEND, 'styles.input');
+    if (!p) return false;
+    p.step = 'callout';
+    p.before.fontSize = 14;
+    p.now.fontSize = 14;
+  }, (copy) => inputProblems(appSource, copy, scale));
+  listMutant('Settings\' text fields with their row taken away', /settings\/styles\.ts styles\.endpointInput: moved from 14 to 15 without a row of the table/, (c) => {
+    const p = at(c, SETTINGS, 'styles.endpointInput');
+    if (!p) return false;
+    delete p.row;
+  });
+  listMutant('Settings\' section title recorded as moved from 17 (it was 18), a move not in SNAPPED', /the moved places are .*SNAPPED says/, (c) => {
+    const p = at(c, SETTINGS, 'styles.sectionTitle');
+    if (!p) return false;
+    p.before.fontSize = 17;
+    p.row = 'section title';
+  });
+  listMutant('Home\'s token badge with its row taken away', /HomeScreen\.tsx styles\.tokenBadgeText: moved from 10 to 11 without a row of the table/, (c) => {
+    const p = at(c, HOME, 'styles.tokenBadgeText');
+    if (!p) return false;
+    delete p.row;
   });
 }
 

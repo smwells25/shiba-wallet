@@ -1,4 +1,5 @@
 import { StyleSheet } from 'react-native';
+import { typeScale } from '../../theme-tokens';
 
 /** The one stylesheet of the Settings screen and its sections. */
 export const styles = StyleSheet.create({
@@ -10,22 +11,22 @@ export const styles = StyleSheet.create({
     gap: 12,
   },
   sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: typeScale.title3.fontSize,
+    fontWeight: typeScale.title3.fontWeight,
   },
   subTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: typeScale.headline.fontSize,
+    fontWeight: typeScale.headline.fontWeight,
   },
   revealBlock: {
     gap: 14,
   },
   hint: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
   about: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
     textAlign: 'center',
   },
   endpointRow: {
@@ -40,11 +41,11 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
   },
   endpointLabel: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     fontWeight: '600',
   },
   endpointTag: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
     flexShrink: 1,
     marginLeft: 8,
     textAlign: 'right',
@@ -53,11 +54,11 @@ export const styles = StyleSheet.create({
     gap: 10,
   },
   endpointUrl: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     fontVariant: ['tabular-nums'],
   },
   endpointNote: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
     lineHeight: 17,
   },
   endpointInput: {
@@ -65,7 +66,7 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     paddingVertical: 10,
     paddingHorizontal: 12,
-    fontSize: 14,
+    fontSize: typeScale.body.fontSize,
   },
   endpointButtons: {
     flexDirection: 'row',
@@ -104,15 +105,15 @@ export const styles = StyleSheet.create({
     gap: 8,
   },
   aaFieldLabel: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   aaStatus: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
   },
   aaVerified: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
     lineHeight: 17,
   },
   toggleRow: {
@@ -121,7 +122,7 @@ export const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   toggleLabel: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     fontWeight: '600',
   },
   readinessTitle: {
@@ -135,7 +136,7 @@ export const styles = StyleSheet.create({
     marginLeft: 8,
   },
   readinessChipText: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
     fontWeight: '700',
   },
 });

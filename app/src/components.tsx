@@ -5,6 +5,7 @@ import { IMPORTED_KEY_NOT_BACKED_UP, WATCH_ONLY_NOTICE } from './wallet/account-
 import { useI18n } from './i18n/useI18n.ts';
 import { readinessCardTitleText, readinessHintText, readinessReasonText } from './i18n/readiness-text.ts';
 import { WarningBox } from './ui/WarningBox';
+import { typeScale } from './theme-tokens';
 
 // The shared pieces of the user interface live in src/ui. They are exported
 // from here as well, so that every import of '../components' keeps working.
@@ -111,15 +112,15 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   readinessTitle: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     fontWeight: '700',
   },
   readinessBody: {
-    fontSize: 14,
+    fontSize: typeScale.callout.fontSize,
     lineHeight: 20,
   },
   readinessHint: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
   grid: {
@@ -138,12 +139,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   wordIndex: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
     width: 18,
     textAlign: 'right',
   },
   word: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     fontWeight: '500',
   },
 });

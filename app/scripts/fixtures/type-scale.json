@@ -1,5 +1,5 @@
 {
-  "about": "The files whose font sizes are all named by the type scale (src/theme-tokens.ts), batch by batch, and every place in them that sets a font size: the step of the scale it names, the size and weight it had before (the literals written there before the batch) and the size and weight it is drawn at now. A size that moved (now differs from before) names in 'row' the row of the look review's snapping table that moves it, and moved by at most 2 dp: a size that was no step's size to a nearest step, a card title from 15 (the body step's size) to the headline step, and a size given to a text input from 14 (the callout step's size) or 16 to the body step; Activity's modal title moved from 17 to the title3 step (18) under a row of its own, which departs from the table (it would move it to title2, 20, by 3 dp); every other size that equalled a step's size kept it. No weight changed: weight 'token' means the place takes its weight from the step (the step's weight is the one it had), 'kept' that it writes its own weight (it differs from the step's), 'none' that it sets no weight. 'others' are the style's other properties as source text (spaces taken out), as they were before the batch. Read by scripts/check-type-scale.mjs and scripts/check-ui-home.mjs.",
+  "about": "The files whose font sizes are all named by the type scale (src/theme-tokens.ts), batch by batch, and every place in them that sets a font size: the step of the scale it names, the size and weight it had before (the literals written there before the batch) and the size and weight it is drawn at now. A size that moved (now differs from before) names in 'row' the row of the look review's snapping table that moves it, and moved by at most 2 dp: a size that was no step's size to a nearest step, a card title from 15 (the body step's size) to the headline step, and a size given to a text input from 14 (the callout step's size) or 16 to the body step; Activity's modal title moved from 17 to the title3 step (18) under a row of its own, which departs from the table (it would move it to title2, 20, by 3 dp); Home's chain name moved from 17 to title3 and Home's stale-price note from 10 to the caption step (12), each under a row of the table that names that one place, and the second's row waives, for that place alone, the rule that a size goes to a nearest step (tag, 11, is nearer); every other size that equalled a step's size kept it. No weight changed: weight 'token' means the place takes its weight from the step (the step's weight is the one it had), 'kept' that it writes its own weight (it differs from the step's), 'none' that it sets no weight. 'others' are the style's other properties as source text (spaces taken out), as they were before the batch. Read by scripts/check-type-scale.mjs, scripts/check-ui-home.mjs and scripts/check-settings-split.mjs.",
   "batches": [
     {
       "batch": 1,
@@ -146,6 +146,21 @@
         "src/screens/ProveOwnershipScreen.tsx",
         "src/screens/RecordsBackupSection.tsx",
         "src/screens/SpendingLimitsScreen.tsx"
+      ]
+    },
+    {
+      "batch": 7,
+      "screens": [
+        "Home",
+        "The readiness card and the word grid of components.tsx",
+        "Send",
+        "The stylesheet of Settings"
+      ],
+      "files": [
+        "src/screens/HomeScreen.tsx",
+        "src/components.tsx",
+        "src/screens/SendScreen.tsx",
+        "src/screens/settings/styles.ts"
       ]
     }
   ],
@@ -496,6 +511,55 @@
     {"file": "src/screens/SpendingLimitsScreen.tsx", "place": "styles.label", "step": "footnote", "before": {"fontSize": 13, "fontWeight": "600"}, "now": {"fontSize": 13, "fontWeight": "600"}, "weight": "kept", "others": {"marginTop": "4"}},
     {"file": "src/screens/SpendingLimitsScreen.tsx", "place": "styles.input", "step": "body", "before": {"fontSize": 15}, "now": {"fontSize": 15}, "weight": "none", "others": {"borderRadius": "10", "borderWidth": "1", "paddingVertical": "12", "paddingHorizontal": "14"}},
     {"file": "src/screens/SpendingLimitsScreen.tsx", "place": "styles.switchLabel", "step": "callout", "before": {"fontSize": 14}, "now": {"fontSize": 14}, "weight": "none", "others": {"flex": "1", "lineHeight": "19"}},
-    {"file": "src/screens/SpendingLimitsScreen.tsx", "place": "styles.error", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"lineHeight": "18"}}
+    {"file": "src/screens/SpendingLimitsScreen.tsx", "place": "styles.error", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"lineHeight": "18"}},
+    {"file": "src/screens/HomeScreen.tsx", "place": "styles.badgeText", "step": "caption", "before": {"fontSize": 12, "fontWeight": "700"}, "now": {"fontSize": 12, "fontWeight": "700"}, "weight": "kept", "others": {}},
+    {"file": "src/screens/HomeScreen.tsx", "place": "styles.chainName", "step": "title3", "before": {"fontSize": 17, "fontWeight": "600"}, "now": {"fontSize": 18, "fontWeight": "600"}, "weight": "kept", "row": "Home chain name", "others": {}},
+    {"file": "src/screens/HomeScreen.tsx", "place": "styles.address", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"fontVariant": "['tabular-nums']"}},
+    {"file": "src/screens/HomeScreen.tsx", "place": "styles.sendLink", "step": "callout", "before": {"fontSize": 14, "fontWeight": "600"}, "now": {"fontSize": 14, "fontWeight": "600"}, "weight": "kept", "others": {}},
+    {"file": "src/screens/HomeScreen.tsx", "place": "styles.balance", "step": "bodyStrong", "before": {"fontSize": 16, "fontWeight": "600"}, "now": {"fontSize": 16, "fontWeight": "600"}, "weight": "token", "others": {"fontVariant": "['tabular-nums']"}},
+    {"file": "src/screens/HomeScreen.tsx", "place": "styles.balanceSymbol", "step": "caption", "before": {"fontSize": 12}, "now": {"fontSize": 12}, "weight": "none", "others": {}},
+    {"file": "src/screens/HomeScreen.tsx", "place": "styles.fiat", "step": "caption", "before": {"fontSize": 12}, "now": {"fontSize": 12}, "weight": "none", "others": {"fontVariant": "['tabular-nums']"}},
+    {"file": "src/screens/HomeScreen.tsx", "place": "styles.fiatStale", "step": "caption", "before": {"fontSize": 10}, "now": {"fontSize": 12}, "weight": "none", "row": "stale-price note", "others": {"fontStyle": "'italic'"}},
+    {"file": "src/screens/HomeScreen.tsx", "place": "styles.tokenBadgeText", "step": "tag", "before": {"fontSize": 10, "fontWeight": "700"}, "now": {"fontSize": 11, "fontWeight": "700"}, "weight": "token", "row": "tag", "others": {}},
+    {"file": "src/screens/HomeScreen.tsx", "place": "styles.tokenName", "step": "body", "before": {"fontSize": 15, "fontWeight": "600"}, "now": {"fontSize": 15, "fontWeight": "600"}, "weight": "kept", "others": {}},
+    {"file": "src/screens/HomeScreen.tsx", "place": "styles.tokenKind", "step": "caption", "before": {"fontSize": 12}, "now": {"fontSize": 12}, "weight": "none", "others": {}},
+    {"file": "src/screens/HomeScreen.tsx", "place": "styles.manageTokens", "step": "callout", "before": {"fontSize": 14, "fontWeight": "600"}, "now": {"fontSize": 14, "fontWeight": "600"}, "weight": "kept", "others": {"paddingVertical": "2"}},
+    {"file": "src/screens/HomeScreen.tsx", "place": "styles.delegationLine", "step": "footnote", "before": {"fontSize": 13, "fontWeight": "600"}, "now": {"fontSize": 13, "fontWeight": "600"}, "weight": "kept", "others": {"lineHeight": "18"}},
+    {"file": "src/screens/HomeScreen.tsx", "place": "styles.privacyToggle", "step": "footnote", "before": {"fontSize": 13, "fontWeight": "600"}, "now": {"fontSize": 13, "fontWeight": "600"}, "weight": "kept", "others": {}},
+    {"file": "src/screens/HomeScreen.tsx", "place": "styles.footer", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"lineHeight": "19", "textAlign": "'center'", "marginTop": "12", "paddingHorizontal": "16"}},
+    {"file": "src/components.tsx", "place": "styles.readinessTitle", "step": "body", "before": {"fontSize": 15, "fontWeight": "700"}, "now": {"fontSize": 15, "fontWeight": "700"}, "weight": "kept", "others": {}},
+    {"file": "src/components.tsx", "place": "styles.readinessBody", "step": "callout", "before": {"fontSize": 14}, "now": {"fontSize": 14}, "weight": "none", "others": {"lineHeight": "20"}},
+    {"file": "src/components.tsx", "place": "styles.readinessHint", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"lineHeight": "19"}},
+    {"file": "src/components.tsx", "place": "styles.wordIndex", "step": "caption", "before": {"fontSize": 12}, "now": {"fontSize": 12}, "weight": "none", "others": {"width": "18", "textAlign": "'right'"}},
+    {"file": "src/components.tsx", "place": "styles.word", "step": "body", "before": {"fontSize": 15, "fontWeight": "500"}, "now": {"fontSize": 15, "fontWeight": "500"}, "weight": "kept", "others": {}},
+    {"file": "src/screens/SendScreen.tsx", "place": "Row: inline style 1", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"fontFamily": "mono"}},
+    {"file": "src/screens/SendScreen.tsx", "place": "styles.networkLine", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {}},
+    {"file": "src/screens/SendScreen.tsx", "place": "styles.label", "step": "footnote", "before": {"fontSize": 13, "fontWeight": "600"}, "now": {"fontSize": 13, "fontWeight": "600"}, "weight": "kept", "others": {"marginTop": "4"}},
+    {"file": "src/screens/SendScreen.tsx", "place": "styles.input", "step": "body", "before": {"fontSize": 15}, "now": {"fontSize": 15}, "weight": "none", "others": {"borderRadius": "10", "borderWidth": "1", "paddingVertical": "12", "paddingHorizontal": "14"}},
+    {"file": "src/screens/SendScreen.tsx", "place": "styles.fieldError", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"lineHeight": "18"}},
+    {"file": "src/screens/SendScreen.tsx", "place": "styles.hint", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"lineHeight": "19"}},
+    {"file": "src/screens/SendScreen.tsx", "place": "styles.mainnetBadgeText", "step": "body", "before": {"fontSize": 15, "fontWeight": "700"}, "now": {"fontSize": 15, "fontWeight": "700"}, "weight": "kept", "others": {}},
+    {"file": "src/screens/SendScreen.tsx", "place": "styles.rowLabel", "step": "caption", "before": {"fontSize": 12}, "now": {"fontSize": 12}, "weight": "none", "others": {"textTransform": "'uppercase'", "letterSpacing": "0.5"}},
+    {"file": "src/screens/SendScreen.tsx", "place": "styles.rowValue", "step": "bodyStrong", "before": {"fontSize": 16, "fontWeight": "600"}, "now": {"fontSize": 16, "fontWeight": "600"}, "weight": "token", "others": {"fontVariant": "['tabular-nums']"}},
+    {"file": "src/screens/SendScreen.tsx", "place": "styles.rowSub", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"fontVariant": "['tabular-nums']"}},
+    {"file": "src/screens/SendScreen.tsx", "place": "styles.simulationOk", "step": "callout", "before": {"fontSize": 14, "fontWeight": "600"}, "now": {"fontSize": 14, "fontWeight": "600"}, "weight": "kept", "others": {}},
+    {"file": "src/screens/SendScreen.tsx", "place": "styles.overrideLabel", "step": "callout", "before": {"fontSize": 14}, "now": {"fontSize": 14}, "weight": "none", "others": {"flex": "1"}},
+    {"file": "src/screens/SendScreen.tsx", "place": "styles.aaTagText", "step": "tag", "before": {"fontSize": 10, "fontWeight": "700"}, "now": {"fontSize": 11, "fontWeight": "700"}, "weight": "token", "row": "tag", "others": {"letterSpacing": "0.5"}},
+    {"file": "src/screens/SendScreen.tsx", "place": "styles.successTitle", "step": "title1", "before": {"fontSize": 26, "fontWeight": "700"}, "now": {"fontSize": 24, "fontWeight": "700"}, "weight": "token", "row": "success title", "others": {"textAlign": "'center'", "marginTop": "8"}},
+    {"file": "src/screens/SendScreen.tsx", "place": "styles.monoText", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"fontFamily": "mono", "lineHeight": "19"}},
+    {"file": "src/screens/settings/styles.ts", "place": "styles.sectionTitle", "step": "title3", "before": {"fontSize": 18, "fontWeight": "700"}, "now": {"fontSize": 18, "fontWeight": "700"}, "weight": "token", "others": {}},
+    {"file": "src/screens/settings/styles.ts", "place": "styles.subTitle", "step": "headline", "before": {"fontSize": 16, "fontWeight": "700"}, "now": {"fontSize": 16, "fontWeight": "700"}, "weight": "token", "others": {}},
+    {"file": "src/screens/settings/styles.ts", "place": "styles.hint", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"lineHeight": "19"}},
+    {"file": "src/screens/settings/styles.ts", "place": "styles.about", "step": "caption", "before": {"fontSize": 12}, "now": {"fontSize": 12}, "weight": "none", "others": {"textAlign": "'center'"}},
+    {"file": "src/screens/settings/styles.ts", "place": "styles.endpointLabel", "step": "body", "before": {"fontSize": 15, "fontWeight": "600"}, "now": {"fontSize": 15, "fontWeight": "600"}, "weight": "kept", "others": {}},
+    {"file": "src/screens/settings/styles.ts", "place": "styles.endpointTag", "step": "caption", "before": {"fontSize": 12}, "now": {"fontSize": 12}, "weight": "none", "others": {"flexShrink": "1", "marginLeft": "8", "textAlign": "'right'"}},
+    {"file": "src/screens/settings/styles.ts", "place": "styles.endpointUrl", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"fontVariant": "['tabular-nums']"}},
+    {"file": "src/screens/settings/styles.ts", "place": "styles.endpointNote", "step": "caption", "before": {"fontSize": 12}, "now": {"fontSize": 12}, "weight": "none", "others": {"lineHeight": "17"}},
+    {"file": "src/screens/settings/styles.ts", "place": "styles.endpointInput", "step": "body", "before": {"fontSize": 14}, "now": {"fontSize": 15}, "weight": "none", "row": "input", "others": {"borderRadius": "10", "borderWidth": "1", "paddingVertical": "10", "paddingHorizontal": "12"}},
+    {"file": "src/screens/settings/styles.ts", "place": "styles.aaFieldLabel", "step": "caption", "before": {"fontSize": 12}, "now": {"fontSize": 12}, "weight": "none", "others": {"textTransform": "'uppercase'", "letterSpacing": "0.5"}},
+    {"file": "src/screens/settings/styles.ts", "place": "styles.aaStatus", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {}},
+    {"file": "src/screens/settings/styles.ts", "place": "styles.aaVerified", "step": "caption", "before": {"fontSize": 12}, "now": {"fontSize": 12}, "weight": "none", "others": {"lineHeight": "17"}},
+    {"file": "src/screens/settings/styles.ts", "place": "styles.toggleLabel", "step": "body", "before": {"fontSize": 15, "fontWeight": "600"}, "now": {"fontSize": 15, "fontWeight": "600"}, "weight": "kept", "others": {}},
+    {"file": "src/screens/settings/styles.ts", "place": "styles.readinessChipText", "step": "caption", "before": {"fontSize": 12, "fontWeight": "700"}, "now": {"fontSize": 12, "fontWeight": "700"}, "weight": "kept", "others": {}}
   ]
 }

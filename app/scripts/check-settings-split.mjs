@@ -17,6 +17,15 @@
 //      before, and the route component's statements before its return are
 //      the same: nothing was renamed, so no name differs;
 //   4. every style of the stylesheet exists once, with the same properties;
+//      a font size or weight named by a step of the type scale
+//      (`typeScale.<step>.fontSize` or `.fontWeight`, imported from
+//      src/theme-tokens.ts) is read as the number or weight that
+//      fixtures/type-scale.json records as `before` for that place, provided
+//      the list has the place, names that same step for it, and, where the
+//      step draws another size than before, records the move with a row of
+//      the look review's table and that size as `now` (check-type-scale.mjs
+//      holds the list and its rows to their rules); a weight named so must be
+//      the weight from before;
 //   5. every string written in the screen (each string id, sentence and
 //      value) is still written, as often as before; only import paths differ;
 //   6. the wallet's wipe is taken from useWallet() once, as before;
@@ -40,7 +49,10 @@
 //   - a section that was drawn under a condition in the scroll returns that
 //     same conditional expression (`{c ? <View>…</View> : null}`) and is drawn
 //     without one;
-//   - where code stands: in which file, and where in a file.
+//   - where code stands: in which file, and where in a file;
+//   - a font size or weight of the stylesheet named by a step of the type
+//     scale, under the conditions of rule 4 (it also counts, for rule 5, as
+//     the weight string it replaced).
 //
 // Each rule is shown to catch a planted mutant. A mutant that cannot be built
 // (its anchor is gone) is a FAIL line, never a silent pass.
@@ -63,6 +75,10 @@ import { functionIn, mutantCaught, removed, screenParts } from './screen-parts.m
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIXTURE_FILE = join(HERE, 'fixtures', 'settings-split-before.json');
+/** The places whose font size names a step of the type scale, with the size and weight each had before and has now. */
+const TYPE_SCALE_LIST = JSON.parse(readFileSync(join(HERE, 'fixtures', 'type-scale.json'), 'utf8'));
+const { typeScale: SCALE } = await import('../src/theme-tokens.ts');
+const TOKENS_REL = 'src/theme-tokens.ts';
 const SCREEN = 'Settings';
 const COMPONENT = 'SettingsScreen';
 const ROOT = 'ScrollView';
@@ -157,13 +173,82 @@ function functionNode(n) {
   return init;
 }
 
+/** `typeScale.<step>.<property>` as { step, property }, or null. */
+function stepReference(node) {
+  if (!ts.isPropertyAccessExpression(node)) return null;
+  const inner = node.expression;
+  if (!ts.isPropertyAccessExpression(inner) || !ts.isIdentifier(inner.expression) || inner.expression.text !== 'typeScale') return null;
+  if (node.name.text !== 'fontSize' && node.name.text !== 'fontWeight') return null;
+  return { step: inner.name.text, property: node.name.text };
+}
+
+/**
+ * The text of one style of a stylesheet (`<sheet>.<name>` in `rel`) with each
+ * step of the type scale it names written as the number or weight the
+ * type-scale list records as `before` for that place: { text, weights,
+ * problems }. `weights` are the weight strings so written back (rule 5 reads
+ * them as the strings they replaced). A step the list does not name for the
+ * place, a place the list does not hold, a size drawn other than before
+ * without a move the list records with a row, and a weight drawn other than
+ * before are problems; the step is then left as written, so that the style's
+ * text also differs from the record.
+ */
+function styleAsBefore(q, rel, sheet, name, node, list, scale) {
+  const refs = [];
+  walk(node, (n) => {
+    const ref = stepReference(n);
+    if (ref) refs.push({ node: n, ...ref });
+    return ref === null;
+  });
+  const problems = [];
+  const weights = [];
+  if (refs.length === 0) return { text: node.getText(), weights, problems };
+  const imported = q.imports(rel).find((i) => i.local === 'typeScale' && !i.typeOnly);
+  if (!imported || imported.imported !== 'typeScale' || q.resolveModule(rel, imported.module) !== TOKENS_REL) problems.push(`${rel} names typeScale, which it does not import from ${TOKENS_REL}`);
+  const where = `${rel} ${sheet}.${name}`;
+  const place = list.places.find((p) => p.file === rel && p.place === `${sheet}.${name}`);
+  const start = node.getStart();
+  let text = node.getText();
+  for (const ref of [...refs].reverse()) {
+    const written = `typeScale.${ref.step}.${ref.property}`;
+    if (!place) {
+      problems.push(`${where} names ${written}; the type-scale list has no such place`);
+      continue;
+    }
+    if (place.step !== ref.step) {
+      problems.push(`${where} names ${written}; the type-scale list says ${place.step}`);
+      continue;
+    }
+    let shown;
+    if (ref.property === 'fontSize') {
+      const drawn = scale[ref.step]?.fontSize;
+      if (drawn !== place.before.fontSize && (typeof place.row !== 'string' || place.row === '' || place.now.fontSize !== drawn)) {
+        problems.push(`${where} is drawn at ${drawn} by ${written}, not at ${place.before.fontSize} as before, and the type-scale list records no move of it to ${drawn} with a row of the table`);
+        continue;
+      }
+      shown = String(place.before.fontSize);
+    } else {
+      const drawn = scale[ref.step]?.fontWeight;
+      if (place.before.fontWeight === undefined || drawn !== place.before.fontWeight) {
+        problems.push(`${where} is drawn at weight ${drawn} by ${written}; before it was ${place.before.fontWeight}`);
+        continue;
+      }
+      shown = `'${place.before.fontWeight}'`;
+      weights.push(place.before.fontWeight);
+    }
+    text = text.slice(0, ref.node.getStart() - start) + shown + text.slice(ref.node.end - start);
+  }
+  return { text, weights, problems };
+}
+
 /**
  * The reading of the screen in tree `q`. `before` is the record of the screen
  * before the move (null when recording): a function of the parts whose name
  * the record does not hold, and which the scroll draws as a direct child, is a
- * NEW section component.
+ * NEW section component. `list` and `scale` are the type-scale list and the
+ * type scale its steps are read with (rule 4).
  */
-function readTree(q, before) {
+function readTree(q, before, list = TYPE_SCALE_LIST, scale = SCALE) {
   const parts = screenParts(q, SCREEN);
   const named = [];
   for (const rel of parts) {
@@ -230,6 +315,7 @@ function readTree(q, before) {
   const body = functionNode(component.node).body;
   const statements = body.statements.slice(0, -1).map((s) => norm(s.getText()));
   const styles = {};
+  const styleProblems = [];
   let sheets = 0;
   const strings = [];
   let wipeTakers = 0;
@@ -238,7 +324,13 @@ function readTree(q, before) {
       if ((ts.isImportDeclaration(n) || ts.isExportDeclaration(n))) return false;
       if (ts.isCallExpression(n) && n.expression.getText() === 'StyleSheet.create' && n.arguments[0] && ts.isObjectLiteralExpression(n.arguments[0])) {
         sheets += 1;
-        for (const p of n.arguments[0].properties) styles[p.name.getText()] = norm(p.initializer ? p.initializer.getText() : p.getText());
+        const sheet = ts.isVariableDeclaration(n.parent) && ts.isIdentifier(n.parent.name) ? n.parent.name.text : '(no name)';
+        for (const p of n.arguments[0].properties) {
+          const read = styleAsBefore(q, rel, sheet, p.name.getText(), p.initializer ?? p, list, scale);
+          styles[p.name.getText()] = norm(read.text);
+          strings.push(...read.weights);
+          styleProblems.push(...read.problems);
+        }
       }
       // A string that is a type (the screen's route name in a props type) is not written on screen.
       if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) && !ts.isLiteralTypeNode(n.parent)) strings.push(n.text);
@@ -251,7 +343,7 @@ function readTree(q, before) {
     });
   }
   strings.sort();
-  return { parts, scroll, scrollChildren, sections, sectionUses, jsx, functions, duplicates, statements, styles, sheets, strings, wipeTakers };
+  return { parts, scroll, scrollChildren, sections, sectionUses, jsx, functions, duplicates, statements, styles, styleProblems, sheets, strings, wipeTakers };
 }
 
 /** What the fixture holds: the reading of the screen before the move. */
@@ -274,10 +366,10 @@ function listDiff(name, a, b) {
 }
 
 /** Problems with each rule, by rule: { scroll, jsx, functions, statements, styles, strings, wipe, sections, couplings }. */
-function problemsOf(q, before) {
+function problemsOf(q, before, list = TYPE_SCALE_LIST, scale = SCALE) {
   let r;
   try {
-    r = readTree(q, before);
+    r = readTree(q, before, list, scale);
   } catch (e) {
     const all = `the tree could not be read: ${e && e.message}`;
     return Object.fromEntries(['scroll', 'jsx', 'functions', 'statements', 'styles', 'strings', 'wipe', 'sections', 'couplings'].map((k) => [k, [all]]));
@@ -303,6 +395,7 @@ function problemsOf(q, before) {
   if (!same(r.statements, before.statements)) p.statements.push(...listDiff('statement', before.statements, r.statements), ...(listDiff('s', before.statements, r.statements).length === 0 ? ['the statements are in another order'] : []));
   // 4. Styles.
   if (r.sheets !== 1) p.styles.push(`${r.sheets} StyleSheet.create calls in the parts (one expected)`);
+  p.styles.push(...r.styleProblems);
   for (const [name, text] of Object.entries(before.styles)) {
     if (!(name in r.styles)) p.styles.push(`style ${name} is gone`);
     else if (r.styles[name] !== text) p.styles.push(`style ${name} changed: ${r.styles[name]}`);
@@ -406,7 +499,7 @@ const RULES = {
   jsx: 'every other JSX element exists once, in the function of the same name, with the same attributes and children',
   functions: 'every function and handler from before exists once with its text from before; nothing new but the section components',
   statements: 'the route component\'s statements before its return are the ones from before, in the same order',
-  styles: 'one stylesheet; every style from before exists once with the same properties, and no style is new',
+  styles: 'one stylesheet; every style from before exists once with the same properties (a step of the type scale read as the size or weight the type-scale list records before it, a moved size only where the list records the move with a row), and no style is new',
   strings: 'every string written in the screen is still written, as often as before (import paths aside)',
   wipe: 'the wallet\'s wipe is taken from useWallet() once in the screen\'s parts, as before',
   sections: 'each section is drawn once, as a plain element of the scroll, handed each value it reads as x={x}, and does nothing before its return but read the theme and the string accessor',
@@ -494,6 +587,79 @@ const MUTANTS = [
   }]],
 ];
 for (const [name, rule, edits] of MUTANTS) check(`mutant caught (${rule}): ${name}`, ...mutantCaught(appSource, edits, caughtBy(rule)));
+
+// The steps of the type scale in the stylesheet: each mutant must make the
+// named rule report the problem the pattern describes.
+const STYLES_FILE = 'src/screens/settings/styles.ts';
+const caughtAs = (rule, pattern) => (t) => problemsOf(t, before)[rule].some((m) => pattern.test(m));
+const STEP_MUTANTS = [
+  ['a token at another step (the section title at title2)', 'styles', /settings\/styles\.ts styles\.sectionTitle names typeScale\.title2\.fontSize; the type-scale list says title3/,
+    [[STYLES_FILE, '  sectionTitle: {\n    fontSize: typeScale.title3.fontSize,', '  sectionTitle: {\n    fontSize: typeScale.title2.fontSize,']]],
+  ['a token at another step that draws the same size (the sub-title at bodyStrong, 16 like headline)', 'styles', /styles\.subTitle names typeScale\.bodyStrong\.fontSize; the type-scale list says headline/,
+    [[STYLES_FILE, '  subTitle: {\n    fontSize: typeScale.headline.fontSize,', '  subTitle: {\n    fontSize: typeScale.bodyStrong.fontSize,']]],
+  ['a weight token whose step draws another weight (the readiness chip\'s 700 named by caption, which has none)', 'styles', /styles\.readinessChipText is drawn at weight undefined by typeScale\.caption\.fontWeight; before it was 700/,
+    [[STYLES_FILE, "  readinessChipText: {\n    fontSize: typeScale.caption.fontSize,\n    fontWeight: '700',", '  readinessChipText: {\n    fontSize: typeScale.caption.fontSize,\n    fontWeight: typeScale.caption.fontWeight,']]],
+  ['a token in a style the type-scale list does not hold (the chip row\'s layout given a size)', 'styles', /styles\.choiceChips names typeScale\.body\.fontSize; the type-scale list has no such place/,
+    [[STYLES_FILE, '  choiceChips: {\n', '  choiceChips: {\n    fontSize: typeScale.body.fontSize,\n']]],
+  ['typeScale taken from another module', 'styles', /settings\/styles\.ts names typeScale, which it does not import from src\/theme-tokens\.ts/,
+    [[STYLES_FILE, "import { typeScale } from '../../theme-tokens';", "import { typeScale } from '../../theme';"]]],
+  ['a literal changed that the list does not cover (the text fields\' size written as 15)', 'styles', /style endpointInput changed: .*fontSize: 15/,
+    [[STYLES_FILE, '    paddingHorizontal: 12,\n    fontSize: typeScale.body.fontSize,', '    paddingHorizontal: 12,\n    fontSize: 15,']]],
+  ['a literal changed that the list does not cover (the hint\'s line height 19 to 20)', 'styles', /style hint changed: .*lineHeight: 20/,
+    [[STYLES_FILE, '    fontSize: typeScale.footnote.fontSize,\n    lineHeight: 19,', '    fontSize: typeScale.footnote.fontSize,\n    lineHeight: 20,']]],
+  ['a kept weight changed (the toggle label 600 to 700)', 'strings', /string (missing: 600|new: 700)/,
+    [[STYLES_FILE, "  toggleLabel: {\n    fontSize: typeScale.body.fontSize,\n    fontWeight: '600',", "  toggleLabel: {\n    fontSize: typeScale.body.fontSize,\n    fontWeight: '700',"]]],
+  ['…the same, seen by the styles rule', 'styles', /style toggleLabel changed: .*fontWeight: '700'/,
+    [[STYLES_FILE, "  toggleLabel: {\n    fontSize: typeScale.body.fontSize,\n    fontWeight: '600',", "  toggleLabel: {\n    fontSize: typeScale.body.fontSize,\n    fontWeight: '700',"]]],
+];
+for (const [name, rule, pattern, edits] of STEP_MUTANTS) check(`mutant caught (${rule}): ${name}`, ...mutantCaught(appSource, edits, caughtAs(rule, pattern)));
+// The list changed under the real tree: each must make rule 4 fail by name.
+const listMutant = (name, pattern, change) => {
+  const copy = JSON.parse(JSON.stringify(TYPE_SCALE_LIST));
+  let found;
+  try {
+    if (change(copy) === false) {
+      check(`mutant caught (styles): ${name}`, false, 'the mutant could not be built: its place is not in the type-scale list');
+      return;
+    }
+    found = problemsOf(appSource, before, copy).styles;
+  } catch (e) {
+    check(`mutant caught (styles): ${name}`, false, `the mutant could not be built or the rule threw: ${e && e.message}`);
+    return;
+  }
+  check(`mutant caught (styles): ${name}`, found.some((m) => pattern.test(m)), `expected ${pattern}; found ${JSON.stringify(found.slice(0, 4))}`);
+};
+const listed = (copy, place) => copy.places.find((p) => p.file === STYLES_FILE && p.place === place);
+listMutant('a listed move taken out of the list (the text fields\' row removed)', /styles\.endpointInput is drawn at 15 by typeScale\.body\.fontSize, not at 14 as before, and the type-scale list records no move/, (c) => {
+  const p = listed(c, 'styles.endpointInput');
+  if (!p) return false;
+  delete p.row;
+});
+listMutant('a listed move taken out of the list (the text fields\' place removed)', /styles\.endpointInput names typeScale\.body\.fontSize; the type-scale list has no such place/, (c) => {
+  const i = c.places.findIndex((p) => p.file === STYLES_FILE && p.place === 'styles.endpointInput');
+  if (i < 0) return false;
+  c.places.splice(i, 1);
+});
+listMutant('a move the list does not record: a size before rewritten in the list (the hint 13 recorded as 12, so the step draws another size)', /styles\.hint is drawn at 13 by typeScale\.footnote\.fontSize, not at 12 as before/, (c) => {
+  const p = listed(c, 'styles.hint');
+  if (!p) return false;
+  p.before.fontSize = 12;
+});
+listMutant('a place recorded at another step than the stylesheet names (the about line at footnote)', /styles\.about names typeScale\.caption\.fontSize; the type-scale list says footnote/, (c) => {
+  const p = listed(c, 'styles.about');
+  if (!p) return false;
+  p.step = 'footnote';
+});
+{
+  let found;
+  try {
+    found = problemsOf(appSource, before, TYPE_SCALE_LIST, { ...SCALE, body: { fontSize: 16 } }).styles;
+  } catch (e) {
+    found = [`the rule threw: ${e && e.message}`];
+  }
+  check('mutant caught (styles): a step of the scale changed under the stylesheet (body 15 to 16, which would draw the text fields at 16)',
+    found.some((m) => /styles\.endpointInput is drawn at 16 by typeScale\.body\.fontSize, not at 14 as before/.test(m)), JSON.stringify(found.slice(0, 4)));
+}
 // Each coupling cut: the prop dropped from the first section that reads it.
 for (const [state, readers] of COUPLINGS) {
   check(`mutant caught (couplings): ${state} no longer handed to ${readers[0]}`, ...mutantCaught(appSource, [{
