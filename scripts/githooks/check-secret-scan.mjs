@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Checks of the pre-commit secret scanner's recovery-phrase rule
- * (scripts/githooks/secret-scan.mjs, rule `mnemonic`).
+ * Checks of the pre-commit secret scanner (scripts/githooks/secret-scan.mjs):
+ * its recovery-phrase rule (`mnemonic`), and how it reads the files of a
+ * commit (`--tree`) or of the index (`--staged`).
  *
  * The scanner is run as it is run by the hook and by CI, as a program of its
  * own, here with `--files` over files written to a temporary folder outside
@@ -24,7 +25,16 @@
  *  - twelve DIFFERENT list words in program text are still reported;
  *  - the boundary of the distinct-words rule: 9 different words in 12 are
  *    reported, 8 are not;
- *  - a digit, an underscore or a word outside the list breaks a run.
+ *  - a digit, an underscore or a word outside the list breaks a run;
+ *  - `--tree` and `--staged` read every file through one `git cat-file
+ *    --batch` process (no `git show` per file), and `--staged` reads the
+ *    staged content, not the file on disk;
+ *  - the scan fails closed (exit code 2, a message, no "clean" line and no
+ *    findings) when that process fails, dies or is killed, answers
+ *    "missing", answers for another object or with another type, or returns
+ *    fewer or more bytes than its headers promise. A stand-in for git, first
+ *    on PATH, damages the answer in each of these ways; every other git
+ *    command goes to the real git.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -188,6 +198,149 @@ const ok = scan({ 'refused-1.js': `${REFUSED_1}\n`, 'refused-2.js': `${REFUSED_2
 check('a scan with nothing to find exits 0', ok.code === 0 && /secret-scan: clean — 3 file\(s\)/.test(ok.output), ok.output);
 check('under the offline guard the scanner saw no .dev-wallet folder', /no local \.dev-wallet/.test(ok.output), ok.output);
 
+// ---------------------------------------------------------------------------
+// Reading a commit or the index through one `git cat-file --batch` process
+// ---------------------------------------------------------------------------
+//
+// The scanner reads the files of `--tree <rev>` and `--staged` through one
+// `git cat-file --batch` process. These checks run it in a small repository
+// made here, with a stand-in for git first on PATH: the stand-in records each
+// git command the scanner starts and passes it to the real git, except that
+// it can damage the answer of `cat-file` in one named way. The scan must then
+// fail closed: exit code 2, a message, and neither a "clean" line nor a list
+// of findings.
+
+const REPO_TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'check-secret-scan-repo-'));
+const realGit = (() => {
+  for (const dir of (process.env.PATH ?? '').split(path.delimiter)) {
+    const candidate = path.join(dir, 'git');
+    try {
+      fs.accessSync(candidate, fs.constants.X_OK);
+      if (fs.statSync(candidate).isFile()) return candidate;
+    } catch {
+      // Not in this folder.
+    }
+  }
+  return null;
+})();
+check('setup: git is on PATH', realGit !== null);
+
+const gitIn = (dir, ...args) => spawnSync(realGit, ['-c', 'core.hooksPath=/dev/null', '-c', 'user.name=check', '-c', 'user.email=check@example.invalid', ...args], { cwd: dir, encoding: 'utf8' });
+const repoDir = path.join(REPO_TMP, 'repo');
+fs.mkdirSync(repoDir);
+gitIn(repoDir, 'init', '-q');
+// The scanner reads the wordlist from the repository's node_modules.
+const wordlistTarget = path.join(repoDir, 'node_modules', '@scure', 'bip39', 'wordlists');
+fs.mkdirSync(wordlistTarget, { recursive: true });
+fs.copyFileSync(path.join(REPO, 'node_modules', '@scure', 'bip39', 'wordlists', 'english.js'), path.join(wordlistTarget, 'english.js'));
+fs.writeFileSync(path.join(repoDir, '.git', 'info', 'exclude'), 'node_modules/\n');
+// A key-shaped value made at run time, after the word "key", so that the
+// private-key rule reports it.
+const plantedKey = () => `const key = '0x${Array.from({ length: 32 }, () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0')).join('')}';\n`;
+fs.writeFileSync(path.join(repoDir, 'a.txt'), 'nothing to find here\n');
+fs.writeFileSync(path.join(repoDir, 'b.js'), plantedKey());
+fs.writeFileSync(path.join(repoDir, 'c.txt'), 'still nothing to find\n');
+gitIn(repoDir, 'add', '-A');
+const committed = gitIn(repoDir, 'commit', '-q', '-m', 'files');
+check('setup: the small repository has a commit', committed.status === 0, committed.stderr);
+
+// The stand-in for git. It is CommonJS (a file without an extension), started
+// through its first line by the Node that runs this check.
+const fakeBin = path.join(REPO_TMP, 'bin');
+fs.mkdirSync(fakeBin);
+fs.writeFileSync(path.join(fakeBin, 'git'), `#!${process.execPath}
+const { spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+const real = process.env.FAKE_GIT_REAL;
+const mode = process.env.FAKE_GIT_MODE || 'pass';
+fs.appendFileSync(process.env.FAKE_GIT_LOG, args.join(' ') + '\\n');
+const finish = (data, code) => process.stdout.write(data, () => process.exit(code));
+if (args[0] !== 'cat-file' || mode === 'pass') {
+  const r = spawnSync(real, args, { stdio: 'inherit' });
+  process.exit(r.status === null ? 1 : r.status);
+}
+const input = fs.readFileSync(0);
+if (mode === 'die') {
+  process.stderr.write('fatal: the stand-in stopped\\n');
+  process.exit(128);
+}
+const ask = (text) => spawnSync(real, args, { input: text, maxBuffer: 1 << 30 }).stdout;
+const lines = input.toString().split('\\n').filter(Boolean);
+const out = ask(input);
+if (mode === 'missing') finish(lines.map((l) => l + ' missing\\n').join(''), 0);
+else if (mode === 'short') finish(out.subarray(0, out.length - 5), 0);
+else if (mode === 'killed') process.stdout.write(out.subarray(0, Math.floor(out.length / 2)), () => process.kill(process.pid, 'SIGKILL'));
+else if (mode === 'fail-after') finish(out, 1);
+else if (mode === 'extra') finish(Buffer.concat([out, Buffer.from('0000 blob 1\\nx\\n')]), 0);
+else if (mode === 'reordered') finish(ask(lines.slice().reverse().join('\\n') + '\\n'), 0);
+else if (mode === 'bad-separator') {
+  // The byte after the first content, which must be a newline, is changed.
+  const headerEnd = out.indexOf(10);
+  const size = Number(out.subarray(0, headerEnd).toString().split(' ')[2]);
+  const copy = Buffer.from(out);
+  copy[headerEnd + 1 + size] = 0x58;
+  finish(copy, 0);
+} else if (mode === 'not-blob') finish(Buffer.from(out.toString('latin1').replace(' blob ', ' tree '), 'latin1'), 0);
+else process.exit(3);
+`);
+fs.chmodSync(path.join(fakeBin, 'git'), 0o755);
+
+/** Runs the scanner in the small repository with the stand-in in `mode`; returns { code, output, commands }. */
+function scanRepo(mode, ...args) {
+  const log = path.join(REPO_TMP, `git-${mode}.log`);
+  fs.rmSync(log, { force: true });
+  const env = {
+    ...process.env,
+    NODE_OPTIONS: `--import=${GUARD}`,
+    PATH: `${fakeBin}${path.delimiter}${process.env.PATH ?? ''}`,
+    FAKE_GIT_REAL: realGit,
+    FAKE_GIT_MODE: mode,
+    FAKE_GIT_LOG: log,
+  };
+  const r = spawnSync(process.execPath, [SCANNER, ...args], { cwd: repoDir, env, encoding: 'utf8' });
+  const commands = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean) : [];
+  return { code: r.status, output: `${r.stdout}${r.stderr}`, commands };
+}
+const count = (commands, first) => commands.filter((c) => c.split(' ')[0] === first).length;
+
+const tree = scanRepo('pass', '--tree', 'HEAD');
+check('--tree: the planted key is reported, in its file and line', tree.code === 1 && /b\.js:1 {2}\[private-key\]/.test(tree.output) && !/a\.txt|c\.txt/.test(tree.output), tree.output);
+check('--tree: the files are read by one `git cat-file --batch` and no `git show`', count(tree.commands, 'cat-file') === 1 && tree.commands.includes('cat-file --batch') && count(tree.commands, 'show') === 0, tree.commands.join('\n'));
+
+// The index differs from the commit and from the file on disk: the staged
+// content is what must be read.
+fs.writeFileSync(path.join(repoDir, 'a.txt'), plantedKey());
+fs.writeFileSync(path.join(repoDir, 'd.txt'), 'a new file without a finding\n');
+gitIn(repoDir, 'add', 'a.txt', 'd.txt');
+fs.writeFileSync(path.join(repoDir, 'a.txt'), 'the version on disk is clean\n');
+const staged = scanRepo('pass', '--staged');
+check('--staged: the staged content of a changed file is read, not the file on disk', staged.code === 1 && /a\.txt:1 {2}\[private-key\]/.test(staged.output) && /1 possible secret/.test(staged.output) && !/b\.js/.test(staged.output), staged.output);
+check('--staged: the staged files are read by one `git cat-file --batch` and no `git show`', count(staged.commands, 'cat-file') === 1 && count(staged.commands, 'show') === 0, staged.commands.join('\n'));
+
+const failsClosed = (r, cause) =>
+  r.code === 2 && /secret-scan: could not read the files to scan: /.test(r.output) && cause.test(r.output) && !/secret-scan: clean/.test(r.output) && !/possible secret/.test(r.output);
+const damaged = [
+  ['die', 'the batch process exits with an error before answering', /exited with code 128/],
+  ['killed', 'the batch process is killed half-way through its answer', /exited with signal SIGKILL/],
+  ['fail-after', 'the batch process answers in full and then exits with an error', /exited with code 1\b/],
+  ['missing', 'every object is answered "missing"', /answered "[0-9a-f]+ missing" for object/],
+  ['short', 'the answer holds fewer bytes than its header promised', /fewer bytes than the \d+ it announced/],
+  ['extra', 'the answer holds more than was asked for', /more output than was asked for/],
+  ['bad-separator', 'the byte after a content is not the separating newline', /fewer bytes than the \d+ it announced/],
+  ['reordered', 'the answers come for other objects than were asked for', /answered "[0-9a-f]+ blob \d+" when object [0-9a-f]+ was asked for/],
+  ['not-blob', 'an answer names a type other than blob', /answered "[0-9a-f]+ tree \d+" for object/],
+];
+for (const [mode, what, cause] of damaged) {
+  const r = scanRepo(mode, '--tree', 'HEAD');
+  check(`--tree fails closed when ${what}`, failsClosed(r, cause), r.output);
+}
+const stagedMissing = scanRepo('missing', '--staged');
+check('--staged fails closed when every object is answered "missing"', failsClosed(stagedMissing, /missing" for object/), stagedMissing.output);
+const stagedShort = scanRepo('short', '--staged');
+check('--staged fails closed when the answer is short', failsClosed(stagedShort, /fewer bytes/), stagedShort.output);
+
+fs.rmSync(REPO_TMP, { recursive: true, force: true });
 fs.rmSync(TMP, { recursive: true, force: true });
 console.log(`${passed} passed, ${failed} failed`);
 process.exitCode = failed === 0 ? 0 : 1;

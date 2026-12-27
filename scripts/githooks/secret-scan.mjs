@@ -45,7 +45,7 @@
 // Written for old Node versions too (14 and later), because a git hook runs
 // with whatever `node` the committer's shell finds first.
 
-import { execFileSync } from 'child_process';
+import { execFileSync, spawnSync } from 'child_process';
 import { createHash } from 'crypto';
 import fs from 'fs';
 import path from 'path';
@@ -81,6 +81,11 @@ const ALLOWED_PRIVATE_KEYS = {
 function git(args, options) {
   return execFileSync('git', args, Object.assign({ maxBuffer: 256 * 1024 * 1024 }, options || {}));
 }
+
+// The largest answer accepted from the one `git cat-file --batch` process that
+// reads every file of a scan (readBlobs below). A whole tree of this
+// repository is about 30 MB; a larger answer stops the scan (it fails closed).
+const BATCH_MAX_BUFFER = 1024 * 1024 * 1024;
 
 const REPO_ROOT = git(['rev-parse', '--show-toplevel']).toString().trim();
 
@@ -383,14 +388,107 @@ function isBinary(buffer) {
   return false;
 }
 
+// Stops the scan when git could not give the content of a file. The scan must
+// fail closed: it never reports a tree as clean when a file was not read in
+// full, so this exits with code 2 before any summary is printed.
+function cannotRead(reason) {
+  console.error(`secret-scan: could not read the files to scan: ${reason}`);
+  console.error('Refusing to report anything as clean. Run the scan again; if it fails again, check the repository with `git fsck`.');
+  process.exit(2);
+}
+
+// Reads many blobs through ONE `git cat-file --batch` process instead of one
+// `git show` per file, which dominated the time of a whole-tree scan. Each
+// entry of `oids` is a full object id; the result holds the content of each,
+// in the same order. Every answer is checked against what was asked: the
+// same object id, the type blob, and exactly the number of bytes its header
+// promised, followed by the separating newline. Anything else (a process that
+// fails or dies, an object reported missing, a short or overlong answer)
+// stops the scan through cannotRead().
+function readBlobs(oids) {
+  if (oids.length === 0) return [];
+  const input = Buffer.from(oids.map((oid) => `${oid}\n`).join(''));
+  const result = spawnSync('git', ['cat-file', '--batch'], { cwd: REPO_ROOT, input, maxBuffer: BATCH_MAX_BUFFER });
+  if (result.error) cannotRead(`git cat-file --batch did not run to the end (${result.error.code || result.error.message})`);
+  if (result.status !== 0) cannotRead(`git cat-file --batch exited with ${result.status === null ? `signal ${result.signal}` : `code ${result.status}`}`);
+  const out = result.stdout;
+  const blobs = [];
+  let pos = 0;
+  for (const oid of oids) {
+    const headerEnd = out.indexOf(10, pos);
+    if (headerEnd < 0) cannotRead(`git cat-file --batch stopped before the answer for object ${oid}`);
+    const header = out.subarray(pos, headerEnd).toString('utf8').split(' ');
+    if (header[0] !== oid) cannotRead(`git cat-file --batch answered "${header.join(' ')}" when object ${oid} was asked for`);
+    if (header.length !== 3 || header[1] !== 'blob' || !/^[0-9]+$/.test(header[2])) cannotRead(`git cat-file --batch answered "${header.join(' ')}" for object ${oid}`);
+    const size = Number(header[2]);
+    const start = headerEnd + 1;
+    if (start + size + 1 > out.length || out[start + size] !== 10) cannotRead(`git cat-file --batch returned fewer bytes than the ${size} it announced for object ${oid}`);
+    blobs.push(out.subarray(start, start + size));
+    pos = start + size + 1;
+  }
+  if (pos !== out.length) cannotRead('git cat-file --batch returned more output than was asked for');
+  return blobs;
+}
+
+// Turns a list of { path, mode, oid } entries into the scanner's file list.
+// Regular files and symbolic links (whose content is the link's target, as
+// `git show` prints it) are blobs and are read together by readBlobs(). An
+// entry that is not a blob (a submodule's gitlink) or has no object id (a
+// staged path without a stage-0 index entry) is read with `git show <spec>`,
+// exactly as every file was read before, so its outcome does not change.
+// Paths inside .dev-wallet/ are never read at all: the main loop reports them
+// by name. The batch is started when the first blob is read, so a scan that
+// stops earlier starts no batch.
+function batchFiles(entries, specOf) {
+  const isBlob = (e) => e.oid !== '' && e.mode !== '160000' && !e.path.split('/').includes('.dev-wallet');
+  const wanted = entries.filter(isBlob);
+  let contents = null;
+  const contentOf = new Map();
+  return entries.map((e) => ({
+    path: e.path,
+    read: () => {
+      if (!isBlob(e)) return git(['show', specOf(e.path)], { cwd: REPO_ROOT });
+      if (contents === null) {
+        contents = readBlobs(wanted.map((w) => w.oid));
+        wanted.forEach((w, i) => contentOf.set(w, contents[i]));
+      }
+      return contentOf.get(e);
+    },
+  }));
+}
+
 function stagedFiles() {
   const out = git(['diff', '--cached', '--name-only', '-z', '--diff-filter=ACMR'], { cwd: REPO_ROOT }).toString();
-  return out.split('\0').filter(Boolean).map((p) => ({ path: p, read: () => git(['show', `:${p}`], { cwd: REPO_ROOT }) }));
+  const paths = out.split('\0').filter(Boolean);
+  if (paths.length === 0) return [];
+  // The object id of each path's stage-0 entry in the index, which is what
+  // `git show :<path>` reads. `git ls-files --stage -z` prints
+  // "<mode> <object> <stage>\t<path>" for every entry.
+  const index = new Map();
+  for (const record of git(['ls-files', '--stage', '-z'], { cwd: REPO_ROOT }).toString().split('\0')) {
+    const tab = record.indexOf('\t');
+    if (tab < 0) continue;
+    const [mode, oid, stage] = record.slice(0, tab).split(' ');
+    if (stage === '0') index.set(record.slice(tab + 1), { mode, oid });
+  }
+  // A path without a stage-0 entry gets no object id, which sends it to
+  // `git show :<path>`; that reports the problem as it always did.
+  return batchFiles(
+    paths.map((p) => Object.assign({ path: p }, index.get(p) || { mode: '', oid: '' })),
+    (p) => `:${p}`,
+  );
 }
 
 function treeFiles(rev) {
-  const out = git(['ls-tree', '-r', '-z', '--name-only', rev], { cwd: REPO_ROOT }).toString();
-  return out.split('\0').filter(Boolean).map((p) => ({ path: p, read: () => git(['show', `${rev}:${p}`], { cwd: REPO_ROOT }) }));
+  // `git ls-tree -r -z` prints "<mode> <type> <object>\t<path>" for every file
+  // in the same order as `--name-only` prints the paths.
+  const out = git(['ls-tree', '-r', '-z', rev], { cwd: REPO_ROOT }).toString();
+  const entries = out.split('\0').filter(Boolean).map((record) => {
+    const tab = record.indexOf('\t');
+    const [mode, , oid] = record.slice(0, tab).split(' ');
+    return { path: record.slice(tab + 1), mode, oid };
+  });
+  return batchFiles(entries, (p) => `${rev}:${p}`);
 }
 
 function diskFiles(paths) {

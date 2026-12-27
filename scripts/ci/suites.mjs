@@ -307,11 +307,15 @@ export const REPO_SCRIPTS = {
   // hold-back mode, read through the app's own lookup functions. No other
   // network and no key.
   'scripts/testnet/check-bundler-forwarder.mjs': { kind: 'offline', summary: 'counts' },
-  // The pre-commit secret scanner's recovery-phrase rule, run as the hook
-  // runs it, over files in a temporary folder outside the repository: a
-  // complete phrase is always reported, a phrase with a typo and a part of
-  // one are reported, and program text that repeats the same few list
-  // words is not. Every phrase is made at run time; the scanner is started
-  // under the offline guard, so it cannot read a secrets folder from here.
+  // The pre-commit secret scanner, run as the hook runs it. Its
+  // recovery-phrase rule, over files in a temporary folder outside the
+  // repository: a complete phrase is always reported, a phrase with a typo
+  // and a part of one are reported, and program text that repeats the same
+  // few list words is not. Its reading of a commit and of the index, in a
+  // small repository made in a temporary folder: one `git cat-file --batch`
+  // process, and a scan that fails closed when a stand-in for git damages
+  // that process's answer. Every phrase and key is made at run time; the
+  // scanner is started under the offline guard, so it cannot read a secrets
+  // folder from here.
   'scripts/githooks/check-secret-scan.mjs': { kind: 'offline', summary: 'counts' },
 };
