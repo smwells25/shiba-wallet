@@ -1014,7 +1014,7 @@ console.log('The focused field stays visible when the Android keyboard opens (sl
   const PRICE_SRC = readSrc('src/screens/PriceAlertsScreen.tsx');
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: mutant (Send back on React Native\'s ScrollView, multi-line import) is caught',
-    directScrollViews([['src/screens/SendScreen.tsx', SEND_SRC.replace("  Platform,\n", "  Platform,\n  ScrollView,\n").replace("import { ScrollView } from '../components/ScrollView';\n", '')]]).length === 2);
+    directScrollViews([['src/screens/SendScreen.tsx', SEND_SRC.replace("  Platform,\n", "  Platform,\n  ScrollView as Screen,\n").replace("import { Screen } from '../ui/Screen';\n", '')]]).length === 2);
   check('mutant (Price alerts importing it under another name) is caught',
     directScrollViews([['src/screens/PriceAlertsScreen.tsx', PRICE_SRC.replace("RefreshControl, StyleSheet", "RefreshControl, ScrollView as RNScroll, StyleSheet")]]).length === 1);
   check('mutant (a new screen with a scroll view and no import of the app\'s one) is caught',

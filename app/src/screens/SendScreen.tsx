@@ -10,7 +10,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { ScrollView } from '../components/ScrollView';
 import * as Clipboard from 'expo-clipboard';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { formatAssetId, nonFungibleTokenId, parseAssetId } from '@shiba-wallet/core';
@@ -231,7 +230,9 @@ import {
   sendPasskeyCalls,
   type PasskeyBundle,
 } from '../wallet/passkeys';
-import { typeScale } from '../theme-tokens';
+import { layout, typeScale } from '../theme-tokens';
+import { Screen } from '../ui/Screen';
+import type { ScreenLayout } from '../ui/screen-style';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Send'>;
 
@@ -1963,7 +1964,7 @@ export function SendScreen({ route, navigation }: Props) {
   // ------------------------------------------------ success (smart account)
   if (phase === 'success' && aaResult) {
     return (
-      <ScrollView key="send-aa-success" style={screenStyle(theme)} contentContainerStyle={styles.content} {...NOTE_VIEW_SCROLL_PROPS}>
+      <Screen key="send-aa-success" style={screenStyle(theme)} layout={CONTENT} {...NOTE_VIEW_SCROLL_PROPS}>
         <Text accessibilityRole="header" style={[styles.successTitle, { color: theme.success }]}><T>Sent to bundler ✓</T></Text>
         <Text style={[styles.label, { color: theme.textMuted }]}><T>UserOperation hash</T></Text>
         <View style={[styles.box, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -2046,14 +2047,14 @@ export function SendScreen({ route, navigation }: Props) {
         ) : null}
         {quote ? renderSuccessContact(quote.to) : null}
         <Button title="Done" onPress={() => dismissKeyboardThenClose(() => navigation.popToTop())} />
-      </ScrollView>
+      </Screen>
     );
   }
 
   // -------------------------------------------------------------- success
   if (phase === 'success' && result) {
     return (
-      <ScrollView key="send-success" style={screenStyle(theme)} contentContainerStyle={styles.content} {...NOTE_VIEW_SCROLL_PROPS}>
+      <Screen key="send-success" style={screenStyle(theme)} layout={CONTENT} {...NOTE_VIEW_SCROLL_PROPS}>
         <SolanaDevnetBanner chainId={route.params.chainId} />
         <BitcoinSignetBanner chainId={route.params.chainId} />
         <Text accessibilityRole="header" style={[styles.successTitle, { color: theme.success }]}><T>Sent ✓</T></Text>
@@ -2086,7 +2087,7 @@ export function SendScreen({ route, navigation }: Props) {
         ) : null}
         {quote ? renderSuccessContact(quote.to) : null}
         <Button title="Done" onPress={() => dismissKeyboardThenClose(() => navigation.popToTop())} />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -2102,7 +2103,7 @@ export function SendScreen({ route, navigation }: Props) {
         })
       : null;
     return (
-      <ScrollView key="send-aa-confirm" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="send-aa-confirm" style={screenStyle(theme)} layout={CONTENT}>
         <NetworkBadge label={network.label} testnet={testnet} theme={theme} />
 
         <View style={[styles.aaTag, { borderColor: theme.accent }]}>
@@ -2317,7 +2318,7 @@ export function SendScreen({ route, navigation }: Props) {
             <Button title="Back" variant="secondary" onPress={() => setPhase('form')} disabled={prePrompt.stage !== 'idle'} />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -2328,7 +2329,7 @@ export function SendScreen({ route, navigation }: Props) {
     // would be mined, charge the full fee, and move no tokens.
     const blocked = (simulationFailed || quote.returnedFalse) && !overrideSimulation;
     return (
-      <ScrollView key="send-erc20-confirm" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="send-erc20-confirm" style={screenStyle(theme)} layout={CONTENT}>
         <NetworkBadge label={network.label} testnet={testnet} theme={theme} />
 
         <Row label="From account" value={fromName} sub={quotedFrom} theme={theme} />
@@ -2429,7 +2430,7 @@ export function SendScreen({ route, navigation }: Props) {
             <Button title="Back" variant="secondary" onPress={() => setPhase('form')} />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -2438,7 +2439,7 @@ export function SendScreen({ route, navigation }: Props) {
     const simulationFailed = !quote.simulation.ok;
     const blocked = simulationFailed && !overrideSimulation;
     return (
-      <ScrollView key="send-nft-confirm" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="send-nft-confirm" style={screenStyle(theme)} layout={CONTENT}>
         <NetworkBadge label={network.label} testnet={testnet} theme={theme} />
 
         <Row label="From account" value={fromName} sub={quotedFrom} theme={theme} />
@@ -2533,7 +2534,7 @@ export function SendScreen({ route, navigation }: Props) {
             <Button title="Back" variant="secondary" onPress={() => setPhase('form')} />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -2549,7 +2550,7 @@ export function SendScreen({ route, navigation }: Props) {
     const simulationFailed = quote.kind === 'evm' && !quote.simulation.ok;
     const sendBlocked = simulationFailed && !overrideSimulation;
     return (
-      <ScrollView key="send-confirm" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="send-confirm" style={screenStyle(theme)} layout={CONTENT}>
         <SolanaDevnetBanner chainId={route.params.chainId} />
         <BitcoinSignetBanner chainId={route.params.chainId} />
         <NetworkBadge label={network.label} testnet={testnet} theme={theme} />
@@ -2668,7 +2669,7 @@ export function SendScreen({ route, navigation }: Props) {
             <Button title="Back" variant="secondary" onPress={() => setPhase('form')} />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -2677,9 +2678,9 @@ export function SendScreen({ route, navigation }: Props) {
   const formNetworkLine = network ? `${network.label} · ${testnet ? tx('TESTNET') : tx('Mainnet')}` : tx('Unknown network');
   const formFromLine = t('send.from', { account: activeAccount ? `${activeAccount.name} ` : '', address: account.address.slice(0, 10) });
   return (
-    <ScrollView key="send-form"
+    <Screen key="send-form"
       style={screenStyle(theme)}
-      contentContainerStyle={styles.content}
+      layout={CONTENT}
       keyboardShouldPersistTaps="handled"
     >
       <SolanaDevnetBanner chainId={route.params.chainId} />
@@ -3066,7 +3067,7 @@ export function SendScreen({ route, navigation }: Props) {
         anything is signed or sent.
         </T>
       </Text>
-    </ScrollView>
+    </Screen>
   );
 }
 
@@ -3146,11 +3147,9 @@ function Row({
   );
 }
 
+const CONTENT: ScreenLayout = { padding: layout.gutterForm, gap: 14 };
+
 const styles = StyleSheet.create({
-  content: {
-    padding: 24,
-    gap: 14,
-  },
   center: {
     alignItems: 'center',
     justifyContent: 'center',

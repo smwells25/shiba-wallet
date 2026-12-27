@@ -1026,22 +1026,21 @@ function stylesLeft(q) {
   return out.sort();
 }
 /**
- * The styles that stay, each with the reason: the sheet of WalletConnect's
- * approval sheet and the account switcher are not part of this change, and
- * Home, Send and Settings are converted on their own.
+ * The styles that stay, each with the reason: the approval sheet of
+ * WalletConnect (its card is the sheet's frame, not a card) and the account
+ * switcher's list are left as they are; the Settings stylesheet is held
+ * style for style to its record by check-settings-split, which a removed
+ * style would fail.
  */
 const STYLES_LEFT = [
   'src/components/AccountSwitcher.tsx#styles.list',
   'src/components/WcApprovalSheet.tsx#styles.card',
   'src/components/WcApprovalSheet.tsx#styles.content',
-  'src/screens/HomeScreen.tsx#styles.card',
-  'src/screens/HomeScreen.tsx#styles.list',
-  'src/screens/SendScreen.tsx#styles.content',
   'src/screens/settings/styles.ts#styles.content',
 ];
 {
   const left = guarded(() => stylesLeft(appSource));
-  check(`the only content, list and card styles left in a stylesheet are the ${STYLES_LEFT.length} of the approval sheet, the account switcher, Home, Send and Settings; every other screen draws them with Screen, Card, screenContentStyle or cardStyle`,
+  check(`the only content, list and card styles left in a stylesheet are the ${STYLES_LEFT.length} of the approval sheet, the account switcher and Settings; every other screen draws them with Screen, Card, screenContentStyle or cardStyle`,
     json(left) === json(STYLES_LEFT), json(left));
   const withCard = appSource.withOverlay({ 'src/screens/StakingViews.tsx': appSource.text('src/screens/StakingViews.tsx').replace('const styles = StyleSheet.create({\n', 'const styles = StyleSheet.create({\n  card: { borderRadius: 12, borderWidth: 1, padding: 14, gap: 8 },\n') });
   const found = guarded(() => stylesLeft(withCard));

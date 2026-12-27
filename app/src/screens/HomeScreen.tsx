@@ -87,7 +87,10 @@ import {
   tokenPriceAssetId,
   type FiatDisplay,
 } from '../wallet/prices';
-import { typeScale } from '../theme-tokens';
+import { layout, space, typeScale } from '../theme-tokens';
+import { Card } from '../ui/Card';
+import type { CardLayout } from '../ui/card-style';
+import { screenContentStyle } from '../ui/screen-style';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
 
@@ -310,11 +313,12 @@ function UnavailableChains({ accounts, sentence: englishSentence }: { accounts: 
   return (
     <View style={styles.unavailableList}>
       {CHAINS.filter((c) => !accounts.some((a) => a.chainId === c.provider.chainId)).map((c) => (
-        <View
+        <Card
           key={c.provider.chainId}
           accessible
           accessibilityLabel={`${c.provider.name}: ${sentence}`}
-          style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}
+          layout={CARD}
+          style={{ backgroundColor: theme.card, borderColor: theme.border }}
         >
           <View style={styles.cardTop}>
             <View style={[styles.badge, { backgroundColor: c.accent, opacity: 0.4 }]}>
@@ -325,7 +329,7 @@ function UnavailableChains({ accounts, sentence: englishSentence }: { accounts: 
               <Text style={[styles.address, { color: theme.textMuted }]}>{sentence}</Text>
             </View>
           </View>
-        </View>
+        </Card>
       ))}
     </View>
   );
@@ -349,7 +353,7 @@ function BitcoinSignetPendingCard({ onDerive }: { onDerive: () => Promise<number
   const [error, setError] = useState<string | null>(null);
   const accent = CHAINS.find((c) => c.symbol === 'BTC')?.accent ?? '#f7931a';
   return (
-    <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+    <Card layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
       <View style={styles.cardTop} accessible>
         <View style={[styles.badge, { backgroundColor: accent, opacity: 0.4 }]}>
           <Text style={[styles.badgeText, { color: textOnFill(accent) }]}>BTC</Text>
@@ -373,7 +377,7 @@ function BitcoinSignetPendingCard({ onDerive }: { onDerive: () => Promise<number
             .finally(() => setBusy(false));
         }}
       />
-    </View>
+    </Card>
   );
 }
 
@@ -805,7 +809,7 @@ export function HomeScreen({ navigation }: Props) {
         ].filter((link) => link !== null)
       : [];
     return (
-      <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+      <Card layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
         <View style={styles.cardTop}>
           {/* A watch-only address opens Receive too, which shows it in a
               plain read-only form (the address, its QR code and the
@@ -964,7 +968,7 @@ export function HomeScreen({ navigation }: Props) {
             {tools}
           </View>
         ) : null}
-      </View>
+      </Card>
     );
   };
 
@@ -1078,7 +1082,7 @@ export function HomeScreen({ navigation }: Props) {
         data={accounts}
         keyExtractor={(item) => item.chainId}
         renderItem={renderItem}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={LIST}
         ListHeaderComponent={
           <View style={styles.headerStack}>
             {/* Account switcher (phase 6 item 3): active account name and
@@ -1283,17 +1287,11 @@ export function HomeScreen({ navigation }: Props) {
   );
 }
 
+const LIST = screenContentStyle({ padding: layout.gutterList, gap: space.md });
+
+const CARD: CardLayout = { borderRadius: 14, padding: space.lg, gap: 10 };
+
 const styles = StyleSheet.create({
-  list: {
-    padding: 16,
-    gap: 12,
-  },
-  card: {
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 16,
-    gap: 10,
-  },
   cardTop: {
     flexDirection: 'row',
     alignItems: 'center',
