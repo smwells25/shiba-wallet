@@ -1993,3 +1993,394 @@ one after another. One row of the reviewer's table cannot be followed
 as written: "17 modal titles → 20" on Activity is 3 dp, against the
 table's own limit; that title goes to 18 (title3) unless the reviewers
 say otherwise.
+
+### The second push of phase 35 (2026-12-27)
+
+Under the Chairperson's answer of 2026-12-27 ("approved to push phase
+35"), the CTO pushed `76b1393..8ccb77f` (five commits: 905a9ca,
+f4df720, 6594166, 21aa9dc, 8ccb77f). The checks before it, all on
+8ccb77f: the whole offline runner in the main checkout, ALL GREEN
+(engine 1,636; app 15,657 across 83 suites; repository suites 3,656
+across 21; 113 steps, 2 skipped; 399 s); the secret scan of each of
+the five commits' whole trees, clean; the CTO's own search of the
+2,456 added lines and the 189 lines of the five messages for pairing
+links, session keys, API keys, uuid-shaped strings, runs of 64 hex
+characters, long URL paths, paths under the secrets folder, the user's
+name and address and the private matter of H-04: nothing; no commit
+from before the rebuild of 2026-12-26 reachable from main. CI on the
+pushed commit completed with success (Linux), which also ran slice 6's
+and slice 13's new suites there for the first time.
+
+### p35-s13b (2026-12-27): the recovery family's and Cold sign's font sizes named by the type scale; card titles at 16 (stage 3, slice 13, second batch; commit 0a30df5)
+
+The builder of the first batch, on Opus.
+
+**What changed.** The 29 font sizes written as numbers in
+app/src/components/RecoveryViews.tsx (18: the shared `recoveryLayout`
+stylesheet and the file's own styles), ColdSignScreen (6) and
+ColdSignViews (5) are steps of the type scale. Every one was already a
+step's size, so nothing on Guardians, Recover account, Owner rotation,
+Approve recovery, Inheritance, Multisig or Cold sign is drawn
+differently; a before-and-after pair of captures of those screens
+should match, and a difference is a finding. Six styles take their
+weight from the step where it was already theirs; six keep their own.
+The eight files that draw through the shared stylesheet
+(GuardiansScreen, RecoverAccountScreen, OwnerRotationScreen,
+ApproveRecoveryScreen, InheritanceScreen, MultisigScreen,
+MultisigViews, RecordFileActions) had no size of their own and are
+listed as finished files, so a size written as a number in one of them
+fails check-type-scale. Sessions takes only the QR piece from
+RecoveryViews and does not change. The baseline falls: fontSize 418 →
+389, fontWeight 192 → 183.
+
+**What looks different: the card titles of Staking, Bridge and
+Handle,** from 15 to 16 (headline), still bold, by the look reviewer's
+table and the CTO's decision of p35-s13a (C-90, point 1): Staking's
+risk-statement card header, "Your staking balances" and "Lido
+withdrawal requests"; Bridge's trust-statement and transfer-status
+cards; Handle's three card headings. Lend's card titles are drawn with
+the step-title style (18 since the first batch) and are not card
+titles by their style; Cold sign's heading (18) draws both section
+headings and its success titles, so no row of the table applies to it.
+
+**One more place where the table and the rule differ.** The paste box
+of the recovery family (RecoveryViews `styles.input`) is 14, and the
+table moves inputs at 14 to 15 (body). 14 is the callout step's size,
+so the builder left it and asked. The CTO's decision is the same as
+for the card titles: the table is followed, in the batch that reaches
+the inputs (C-90).
+
+**Checks.** check-type-scale 27 → 39. Its rule on moved sizes is
+rewritten around a constant of the table's rows kept in the suite's
+code: a moved place names its row (a section title from 17 to title3;
+a success title from 22 or 26 to title1; a card title from 15 to
+headline), starts from a size the row moves, lands on the row's step
+and moves by at most 2 dp; the card-title row is the only one allowed
+to move a size that was already a step's; a place that names a row but
+did not move fails. The list (app/scripts/fixtures/type-scale.json)
+holds 20 files and 57 places. Twelve new mutations of the tree, the
+tokens and the list; one mutation of the first batch (a card title
+recorded at 16) is now a rightful move and was replaced. check-ui-home
+59 → 60.
+
+**The CTO's review.** Read every changed source line (stylesheet
+values and three imports; no JSX line); ran check-type-scale,
+check-ui-home, check-ui-text and check-source-query on the batch over
+the pushed tip; planted eleven mutations, all caught by named checks:
+a title, a tag and a row at the wrong step; a kept weight changed; a
+weight taken from another step than the size; a card title put back
+at 15; a line height, a minimum height and a margin changed; a size
+written as a number in a finished file that had none; the headline
+step changed under the stylesheets.
+
+Whole offline runner on the batch, under a machine load of about 19:
+engine 1,636; repository suites 3,656 across 21; app 15,669 passed and
+one failed across 83 suites. The one failure is a check of check-lending
+that the batch does not touch and that depended on the machine's speed;
+the suite run alone three times afterwards passed each time, 149 of 149.
+The batch was committed with this stated in its message, and the check
+was repaired in the commit that followed (p35-lend).
+
+**Not verified.** Nothing was seen on a device: whether a 16 dp card
+title wraps where the 15 dp one did not (in Spanish too); that the
+recovery family and Cold sign are drawn exactly as before. Styles of
+these files that set no font size are pinned by no check (C-79).
+
+### p35-lend (2026-12-27): three checks of the lending wait no longer depend on the machine's speed (C-84; commit 0fe9f36)
+
+The whole run of slice 13's second batch had one failure in 15,670
+checks: check-lending's "waitForTransactionReceipt: polls until the
+receipt answers", which that batch does not touch. The shared wait
+(app/src/wallet/inclusion.ts `waitForInclusion`) counts the larger of
+the time it has paused and the real time gone by, and three checks of
+check-lending gave the lending screen's wait a few milliseconds of real
+time with stand-in pauses (10 ms for three reads; twice 9 ms for four
+reads 3 ms apart). Under a machine load of about 19 (several whole
+runs at once) the real time ran out first. The suite run alone three
+times afterwards passed each time, 149 of 149. The batch was committed
+with the failure stated in its message (0a30df5), and the repair
+followed in a commit of its own.
+
+The CTO's change is in app/scripts/check-lending.mjs alone: the first
+check gives the wait five seconds, and the other two count in seconds
+(9 s, 3 s apart) with the same stand-in pauses, so the reads are
+counted by the pauses and not by the clock. What each check asserts is
+unchanged: the receipt at the third read after two pauses; four reads
+to the end of the wait; a receipt that arrives meanwhile is returned.
+Nothing under app/src changes.
+
+Whole offline runner on the change: ALL GREEN (engine 1,636; app
+15,670 across 83 suites; repository suites 3,656 across 21; 322 s).
+
+**Left as they are.** Two checks of the same shape with a wider margin
+(a wait of 40 ms, 20 ms apart, in check-handle and in check-lending):
+their mutant uses the real pause, so counting in seconds would make
+them slow. They are named in C-84 with the two older timing-sensitive
+checks. The CTO now avoids several whole runs at once where it can.
+
+### p35-s12 (2026-12-27): the device check before the final "Wipe wallet", and a test-network banner that names its scope (stage 3, slice 12; decisions 1 and 2a; commits e9383a8, 3f72057)
+
+The two decisions of the ten that the Chairperson approved on
+2026-12-27 ("approved to add device prompt and corect test-network
+behavior"), built by one builder on Opus in two parts and two rounds.
+Decision 2b (one test mode for every chain) is not read as answered
+and is not built: the three choices in Settings stay as they are.
+
+**First part: the wipe (e9383a8).** Settings showed two confirmation
+dialogs and then wiped, so anyone holding the unlocked phone could
+wipe the wallet by tapping through them. After the last "Wipe wallet"
+the app now asks the owner's device check
+(app/src/screens/settings/wipe-flow.ts `wipeAfterDeviceCheck`, with the
+reason "Approve wiping the wallet from this device"). Passed: the wipe
+goes ahead as before, on the plain path and with an app PIN (both
+wallets of the duress design). Cancelled or failed: nothing is removed
+or written, and an alert "Not wiped" says so with the check's own
+message. The words of the two confirmation dialogs are unchanged. The
+check is asked with a target that opens no secret
+(`WIPE_CHECK_TARGET`, kind "none"): the key vault answers at once
+without reading or writing anything, so the wipe stays possible when
+the protected copy of the phrase can no longer be opened. The key
+vault itself is not changed.
+
+**Second part: the banner and the marks (3f72057).** The banner at the
+bottom of every screen follows the Ethereum choice alone and said
+"Amounts are test ETH, not real funds" of the whole screen, while the
+Bitcoin, Dogecoin and Solana cards on that screen could be on their
+main networks with real funds. It is shown under the same condition as
+before and now has two sentences: "TESTNET — {network} is a test
+network: amounts on it are test {symbol}, not real funds." and one
+that says where Bitcoin, Dogecoin and Solana stand, for example
+"Bitcoin, Dogecoin and Solana are on their main networks: real
+funds.", from the networks that serve their cards. Each Bitcoin,
+Dogecoin and Solana card on Home, the Receive header and the Send form
+carries a mark, "Main network · real funds" in the warning colour or
+"Test network" in the test-network colour, read from the card's own
+network (app/src/config/network-scope.ts; app/src/ui/FundsMark.tsx),
+whatever the Ethereum choice is. A network the app does not know as a
+test network is never called one. The mark is part of the card's
+spoken label and is not hidden with the amounts.
+
+**Strings.** Eleven are added in English and Spanish (three for the
+wipe, eight for the banner and the marks); no existing string is
+reworded. The Spanish is a draft no native speaker has read. The
+profiles' own banner sentences are kept, because checks read them, but
+the app no longer draws them.
+
+**Checks.** Two new suites: check-wipe-check (48) and
+check-network-scope (50), each with twenty-seven planted mutations.
+The first runs the flow with stand-ins over the real wipe lists on a
+memory store (passed, no check available, cancelled, failed, a check
+that throws: the last three leave the store exactly as it was), the
+real key vault with a recording backend (the target makes no
+secure-store call), the structure of Settings, and, across every
+source file of the app, that Settings is the only taker of the
+wallet's wipe. The second covers the scopes over the 32 combinations
+of the three choices, the banner's exact English for each built-in
+test network and for networks the user added, the Spanish, the mark's
+words and colours, and, on Home, Receive and Send, that the mark comes
+from the card's own network, is said in the card's label and is never
+under "Hide amounts".
+
+**The CTO's review, and why there were two rounds.** The CTO read
+every changed source line, verified at the key vault's code that the
+target of kind "none" reads nothing and that the device check never
+throws, and planted twenty mutations on the first round. Eighteen were
+caught by named checks. Two were not: the line that hides a revealed
+phrase before the wipe could be dropped, and the two colours of the
+mark could be swapped. One fact was pinned by no check: that Settings
+is the only way to the wipe in the whole app. The builder was sent
+back for a round that changed checks only (the source of the second
+round is byte for byte the source the CTO had read). The CTO then
+planted five further mutations, all caught: the two above; another
+screen taking the wallet's wipe through a local name; a second caller
+of the wipe step inside Settings; the wallet's context handing the
+wipe out under a second name.
+
+Whole offline runner: on the first part, ALL GREEN (engine 1,636; app
+15,718 across 84 suites; repository suites 3,656 across 21; 389 s); on
+the second part over the first, ALL GREEN (app 15,768 across 85
+suites; 269 s).
+
+**Limits, stated to the Chairperson.** (1) On a device with no
+biometrics enrolled there is no prompt to show, and the wipe goes
+ahead without one, as a send does today. (2) The app PIN is not asked
+before the wipe. Whether either should change is a question of policy
+that also applies to sends (C-91). (3) The mark of a Dogecoin card
+rests on the mapping of the slot to a network, since the app knows no
+Dogecoin test network. (4) The banner is longer than it was (two
+sentences), which the flow review's row on the banner's height had
+already named.
+
+**Not verified.** Nothing was seen on a device when the slice was
+committed: the prompt and its reason, the "Not wiped" alert, the
+longer banner's height and the room it leaves the keyboard on Send,
+the marks, their colours and how TalkBack reads them. A completed wipe
+is tried on a throwaway wallet only, never on the emulator's real
+wallet; the emulator pass p35-emu2 was started on 3f72057 for this.
+
+### The stash incident of 2026-12-27, and the rule that follows from it
+
+Two builders worked in two worktrees at the same time, and both used
+`git stash` to set their work aside for a moment. A worktree has its
+own index and its own HEAD, but the list of stashes (refs/stash) is
+one list shared by every worktree of the repository. The builder of
+slice 12 ran `git stash pop` and received the entry the builder of
+slice 7 had just made ("st7-wip"), not its own. It noticed within
+about a minute, took the changes out of its worktree again and put the
+entry back with `git stash store`.
+
+What the CTO checked afterwards: the stash list holds exactly one
+entry, the held one of 2026-10-29 (Q-13), and it is intact; slice 7's
+worktree is whole (its builder compared its files with the restored
+entry and found no difference); slice 12's patch contains nothing of
+slice 7. Nothing was lost and nothing reached a commit.
+
+The rule, added to the builders' brief at once and to
+docs/agent-rules/VERIFY_AND_COMMIT.md with this entry: no agent uses
+`git stash`, in any worktree. Work is set aside with a patch file
+(`git diff > <file>`) or a scratch commit in the agent's own worktree.
+
+### p35-s7 (2026-12-27): the submission funnel, the lane guard and the planning of parallel sends move out of aa.ts (stage 3, slice 7; commit 2bd16fe)
+
+The first split of app/src/wallet/aa.ts, by a builder on Opus. Nothing
+is meant to behave differently.
+
+**What moved.** Fifty-three top-level declarations, word for word and
+in their order, from aa.ts (7,126 lines, now 6,041) to the new
+app/src/wallet/aa-submit.ts (1,215 lines): the funnel every
+smart-account submission goes through (`submitWithPendingRecord`, its
+before-broadcast recorders, the channel that reports an accepted
+operation, the memory of pre-checked gas estimates), the guard that
+refuses an operation while an earlier one holds its lane
+(`checkAaLaneFree`, `assertAaLaneFree` and their reads of the pending
+records, the EntryPoint and the bundler), the planning of parallel
+sends (`planAaQuoteLanes` and the guards that hold a quote to its
+place) and `ethCall`. aa.ts imports what it calls and exports again
+the 40 moved names it exported before (24 values, 16 types), so no
+importer of aa.ts changes and no other file imports aa-submit.ts.
+
+**Why there is no cycle.** aa-submit.ts takes only two types from
+aa.ts, in a whole `import type` statement, which Node's type stripping
+and the bundle's transform both erase. aa.ts imports aa-submit.ts
+after every other import, so the other modules are evaluated in the
+order they were. The moved module state (the recorders, the listeners
+and the stand-in memory) exists once, in aa-submit.ts, and aa.ts
+reaches it only through aa-submit.ts's functions. The lanes registered
+beside a quote (`quoteLanes`) stay in aa.ts with the code that reads
+them; slice 8 has to know this.
+
+**Checks.** The new check-aa-split (30) compares both files with a
+record of aa.ts taken before the move
+(app/scripts/fixtures/aa-split-before.json): the same 250 exports of
+the same kinds; each of the 308 declarations once, in its file and its
+order, with the hash of its text from before; the same imports; each
+piece of module state once; the moved values aa.ts exports being
+aa-submit.ts's own objects, shown with a recorder and a listener
+registered through aa.ts; no cycle under Node and under
+babel-preset-expo; the order in which Node evaluates the app's modules
+as before, with aa-submit.ts added just before aa.ts. The checking
+helper gains `valueReexportSpecifiers` and `writeModuleCopies`: a
+mutant of a module is now written together with fresh copies of the
+modules it re-exports values from, so that it stays a separate
+instance of the whole module and a mutation of moved code is found
+(check-harness 83). Nine suites that build mutants of aa.ts or read
+its text were converted (check-aa, check-lanes, check-pending,
+check-i18n, check-home, check-token-gas, check-multisig, check-cold-aa,
+check-passkeys), and the lists of blind spots gain one entry in four
+lists.
+
+**The CTO's review.** Three comparisons of its own, none through the
+builder's suite: the lines of the old file against the lines of the
+two new files as multisets (three old lines missing, all members of
+import lists that became import statements of the new file; 104 new
+lines, all imports, lists of exports, comments and one export clause);
+the old file against the new aa.ts with `diff` (only removals, and 79
+added lines of imports, exports and one comment); and the statements
+of all three files through the TypeScript parser (308 statements
+before, 255 and 53 after, none lost, none new, none changed, the
+order kept in both files; eight statements of aa-submit.ts run at load
+time: five constants, two classes and the export clause). The fixture
+recorded again from the tree before the move is byte for byte the
+builder's. Sixteen suites pass on the slice over 3f72057. Twelve
+planted mutations, every one caught: eleven by named checks (a moved
+function changed in two ways and a moved constant changed; a name no
+longer exported by aa.ts; a registry of recorders of aa.ts's own; a
+copy of `ethCall` of aa.ts's own; a value imported from aa.ts into
+aa-submit.ts; a recorder registered when aa-submit.ts loads; and three
+of the helper: a mutant pair applied to the first module only, the
+copy left pointing at the real re-exported file, no re-exported module
+found), and a type no longer exported by aa.ts by the type checker.
+
+Whole offline runner on the slice: ALL GREEN (engine 1,636; app 15,829
+across 86 suites; repository suites 3,656 across 21; 302 s).
+
+**Found by the review, not repaired (C-79).** (1) Removing
+`readLaneSequence`'s refusal of a nonce that belongs to another key is
+caught by no check of behaviour, only by check-aa-split's record of
+the text, which the next slice that changes the function has to
+replace. (2) With the helper broken, check-lanes and check-aa ended
+with an uncaught error and not with a named line; when one of
+check-lanes' own mutants cannot be built it should fail by name, as
+the newer suites do.
+
+**Not verified.** The bundle's transform is shown with
+babel-preset-expo under Node, a stand-in for Metro's own run, and the
+runner's export step builds the real bundle without running it; the
+app has not been loaded on a device with the split module (the
+emulator pass p35-emu2 serves 3f72057, the commit before this one).
+The slice has not run on Linux until it is pushed.
+
+### p35-s13c (2026-12-27): the shared confirm components' font sizes named by the type scale; the recovery paste box at 15 (stage 3, slice 13, third batch; commit 7829c12)
+
+The builder of the first two batches, on Opus.
+
+**What changed.** The 21 font sizes written as numbers in the seven
+components the confirm screens share (SpendingPolicyViews,
+BalanceChangePreview, RiskWarnings, AaDepositNote,
+TransactionNoteField, PrePromptCheckNote, PendingTransactions) are
+steps of the type scale. Every one was already a step's size, so the
+spending-limit card and warning, the balance-change preview, the risk
+warnings, the deposit note, the note field, the pre-prompt note and
+the pending cards are drawn as before on every screen that shows them.
+Two styles take their weight from the step where it was already
+theirs (the deposit note's value, the pending list's heading); six
+keep their own. The baseline falls: fontSize 389 → 368, fontWeight
+183 → 181. The list holds 27 files and 78 places.
+
+**What looks different: the paste box of the recovery family,** from
+14 to 15 (body), by the look reviewer's table (inputs at 14 or 16
+become 15) and the CTO's decision of p35-s13b (C-90). It is the text
+field of `PasteOrScan` in RecoveryViews, shown on Recover account,
+Guardians, Approve recovery, Multisig and Inheritance: the typed or
+pasted text and the placeholder grow by 1 dp; its label stays at 13.
+Every other text field of the finished files was already at 15.
+
+**Checks.** check-type-scale 39 → 58. The table's rows gain the input
+row, the second row allowed to move a size that was already a step's.
+A new rule follows every read of a finished file's style to the
+element it is given to (140 styles, 926 uses, through a constant of
+the same scope and through a style function) and requires that a
+place naming the input row is given only to a text field, and that
+every style of a finished file given to a text field is drawn at the
+body step.
+
+**The CTO's review.** Read every changed source line (stylesheet
+values and seven imports; no JSX line); ran check-type-scale,
+check-ui-home, check-ui-text and check-source-query on the batch over
+3f72057; planted thirteen mutations, all caught by named checks: four
+places at the wrong step; a weight taken from another step than the
+size and a weight written as a number again; a line height and a
+minimum height changed; the paste box back at 14 as a number; the
+note field's input at 16; the body step moved in the tokens; a new
+size written as a number in a finished file, in the stylesheet and on
+an element; a text field drawn with a style that is not at the body
+step.
+
+Whole offline runner on the batch: ALL GREEN (engine 1,636; app 15,848
+across 86 suites; repository suites 3,656 across 21; 304 s).
+
+**Not verified.** Nothing was seen on a device: the paste box at 15,
+and that the seven components are drawn exactly as before. The input
+rule does not follow a style into a custom component (the builder
+established by reading that none of today's draws a text field) and
+does not resolve a constant that is shadowed in a nested scope (C-79).

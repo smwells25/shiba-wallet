@@ -272,7 +272,7 @@ sources, are in docs/OPEN_ITEMS.md, part 3. These must not be missed:
 
 - PUSHING: the verified commits of phases 32 to 35 may be pushed after
   the pre-push checks recorded with every push (phase 35: "approved to
-  push phase 35", 2026-12-27; pushed up to 76b1393). No answer names a
+  push phase 35", 2026-12-27; pushed up to 8ccb77f). No answer names a
   later phase: a later phase's commits stay local until the
   Chairperson says they may be pushed.
 - The mandate feature is APPROVED FOR ETHEREUM SEPOLIA, a test
@@ -332,20 +332,18 @@ sources, are in docs/OPEN_ITEMS.md, part 3. These must not be missed:
 PHASE 35 IS OPEN since 2026-12-26: the cleanup of the technical debt
 alone (docs/phases/phase-35.md). Its rules: no new feature; a change
 meant to leave behaviour as it is shows it by the runner before and
-after and by mutations; the key vault is not restructured; no
-dependency upgrade; nothing cited as evidence is removed. PUSHED up to
-76b1393 (CI green). Done: stage 1, four defect repairs, the four reviews
-and THE ARCHITECT'S PLAN OF TWENTY SLICES (p35-0b), of which slices 1
-to 6, 18 and the first batch of 13 are done (last code commit 21aa9dc).
-Being built: slice 7 (the first split of aa.ts) and slice 12, approved
-on 2026-12-27: a device check before the final "Wipe wallet" (tried on
-a throwaway wallet only) and the test-network banner corrected; the
-other eight decisions wait (Q-02). SEEN ON THE EMULATOR (p35-emu1): the
-slices up to slice 4; NOT SEEN: the screens of slices 5 and 6, the two
-sizes slice 13 moved, the account list's reset (C-82). The AVD's
-Android system restarted by itself on 2026-12-27 UTC; the wallet was
-intact (C-87). For new code (docs/CONTRIBUTING.md): the rules on style
-literals, the English snapshot and checks of Home and Send; a font size
-in a finished file is a step of the type scale. Counts: engine 1,636;
-app 15,657 across 83 suites; repo suites 3,656 across 21. Open items:
-the rows of docs/OPEN_ITEMS.md whose "Since" is 35.
+after and by mutations; the key vault is not restructured; no dependency
+upgrade; nothing cited as evidence is removed. Done: stage 1, four
+defect repairs, the four reviews and THE ARCHITECT'S PLAN OF TWENTY
+SLICES (p35-0b), of which slices 1 to 7, 12, 18 and three batches of 13
+are done (last code commit 7829c12). Slice 12, approved on 2026-12-27: a
+device check before the final "Wipe wallet" and a test-network banner
+that names its scope; the other eight decisions wait (Q-02). Next: slice
+8 and slice 13's further batches. SEEN ON THE EMULATOR (p35-emu1): the
+slices up to slice 4. Pass p35-emu2 was started on 3f72057 for slices 5,
+6, 12 and 13's first two batches; NOT IN IT: slice 7, the paste box at
+15, the account list's reset (C-82). No agent uses `git stash`. For new
+code (docs/CONTRIBUTING.md): the rules on style literals, the type
+scale, the English snapshot and checks of Home and Send. Counts: engine
+1,636; app 15,848 across 86 suites; repo suites 3,656 across 21. Open
+items: the rows of docs/OPEN_ITEMS.md whose "Since" is 35.

@@ -154,6 +154,32 @@ in `app/` and say why in the commit. A change that removes literals
 fails too until the baseline is lowered with the same command without
 `--allow-rise`, so that every fall is recorded.
 
+### Font sizes and the type scale
+
+The type scale is `typeScale` in `app/src/theme-tokens.ts` (eleven
+steps, from `display` to `tag`). The files whose font sizes have been
+named by it are listed, place by place, in
+`app/scripts/fixtures/type-scale.json`, and `check-type-scale` holds
+them to it:
+
+- In a listed ("finished") file a font size is written as
+  `typeScale.<step>.fontSize`, never as a number, in a stylesheet or on
+  an element. A weight is the step's own
+  (`typeScale.<step>.fontWeight`) or stays written, as the list says.
+- A new place in a finished file is added to the list by hand, with
+  its step, the size and weight before and now, and the style's other
+  properties; the suite names the place until the list has it.
+- A size may differ from what it was only by a row of the look
+  review's table, kept as `TABLE_ROWS` in the suite: the place names
+  its row, starts from a size the row moves, lands on the row's step
+  and moves by at most 2 dp. Two rows may move a size that was already
+  a step's: card titles (15 to 16) and text fields (14 or 16 to 15).
+- A style of a finished file that is given to a text field
+  (`TextInput`) is drawn at the `body` step.
+
+Naming a file's sizes lowers the count of style literals, so the
+baseline of the section above is lowered in the same change.
+
 ### The app's strings and their English snapshot
 
 Every sentence the app shows is an entry of `app/src/i18n/en.ts`, with its
@@ -243,6 +269,16 @@ The check above that line is the one that protects; the mutant only proves
 that it still can. Re-anchor the mutant on the new code (or derive it from
 a node the check locates), and run the suite again to see that the check
 still fails on it. Do not delete the mutant to make the suite pass.
+
+A module whose code was split into a second file that it exports again
+(`app/src/wallet/aa.ts` and `aa-submit.ts`) needs its mutants written
+with `writeModuleCopies` of `app/scripts/harness.mjs`: it copies the
+module together with the modules it re-exports values from, looks for
+each anchor in all of them, and so keeps a mutant a separate instance of
+the whole module. A copy of the first file alone would share the second
+file's state with the real module, and a mutation of the moved code
+would not be found. A check that reads the text of such a module reads
+its re-exported files too (`valueReexportSpecifiers`).
 
 ### Adding an app suite
 

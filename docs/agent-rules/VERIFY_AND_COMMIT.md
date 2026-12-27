@@ -13,6 +13,14 @@ other rule in the older text still applies.
 Collected on 2026-11-20 from the phase records, each with the date it
 was learned:
 
+- No agent uses `git stash`, in any worktree (2026-12-27). The list of
+  stashes is one list shared by every worktree of the repository, so a
+  `git stash pop` in one worktree can take what an agent in another
+  set aside (it happened: docs/phases/phase-35.md, "The stash incident
+  of 2026-12-27"). Set work aside with a patch file
+  (`git diff > <file>`) or a scratch commit in your own worktree. The
+  one entry the list holds is a held item (docs/OPEN_ITEMS.md, Q-13)
+  and is never dropped, popped or applied.
 - Worktrees are APFS clones made by `.local/helpers/mkwt.sh <name> [ref]`
   (set SHIBA_SCRATCHPAD to the session's scratchpad folder). The script
   clones both node_modules folders and builds the engine once; never
