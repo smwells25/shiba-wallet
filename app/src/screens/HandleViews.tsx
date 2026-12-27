@@ -89,7 +89,7 @@ export function Note({ text, theme, style, spoken }: { text: string; theme: Them
 
 export const handleStyles = StyleSheet.create({
   card: { borderRadius: 12, borderWidth: 1, padding: 14, gap: 10 },
-  cardTitle: { fontSize: typeScale.body.fontSize, fontWeight: '700' },
+  cardTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },
   /** One name in "Your names" (phase 26 item 1): its title, owner, expiry line and Renew button. */
   nameBlock: { gap: 8 },
 });

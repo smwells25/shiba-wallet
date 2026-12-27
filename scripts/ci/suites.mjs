@@ -227,7 +227,8 @@ export const APP_SCRIPTS = {
   // The screens whose font sizes are named by the type scale, batch by batch
   // (scripts/fixtures/type-scale.json): no font size written another way in
   // a finished file, every place with the step, size and weight the list
-  // records, the few sizes moved to a nearest step by at most 2 dp, and a
+  // records, each moved size moved by a row of the look review's snapping
+  // table to that row's step by at most 2 dp, and a
   // change of a step's value seen place by place; with mutants of the tree,
   // the tokens and the list (no network).
   'check-type-scale.mjs': { kind: 'offline', summary: 'counts' },

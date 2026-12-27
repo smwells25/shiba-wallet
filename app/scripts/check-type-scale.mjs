@@ -19,10 +19,13 @@
 //      is loaded, are the ones the list records: a later change of a step's
 //      size or weight that would move one of these screens fails here, place
 //      by place, until the list is updated on purpose;
-//   4. the list itself keeps the rules of the batches: no weight changed; a
-//      size that equalled a step's size kept it; a size that did not was moved
-//      to a nearest step, by at most 2 dp; the moved places are exactly the
-//      ones named in SNAPPED below.
+//   4. the list itself keeps the rules of the batches: no weight changed;
+//      every moved size names the row of the look review's snapping table
+//      (TABLE_ROWS below) that moves it, starts from a size of that row, ends
+//      on that row's step and moves by at most 2 dp; a size that was not a
+//      step's size moved to a nearest step; a size that was a step's size
+//      moved only by a row that may move one (the card titles); the moved
+//      places are exactly the ones named in SNAPPED below.
 //
 // A size written outside the finished files and handed in (a spread of an
 // object defined in another file) is not a place this suite reads; none of the
@@ -48,6 +51,21 @@ const TOKENS_REL = 'src/theme-tokens.ts';
 const json = (v) => JSON.stringify(v);
 
 /**
+ * The rows of the snapping table of the review of the look (its section 6.5)
+ * that the batches follow, by the role they name: the sizes a
+ * row moves, the step it moves them to, and whether it may move a size that
+ * is already a step's size. Only the card titles may: the table moves them
+ * from 15 (the body step's size) to the headline step, and the CTO decided on
+ * 2026-12-27 that the table is followed there. Every other row moves only
+ * sizes that are no step's size.
+ */
+const TABLE_ROWS = {
+  'section title': { from: [17], to: 'title3', movesStepSizes: false },
+  'success title': { from: [22, 26], to: 'title1', movesStepSizes: false },
+  'card title': { from: [15], to: 'headline', movesStepSizes: true },
+};
+
+/**
  * The places whose size moved, as "<file> <place> <before> -> <now> (<step>)".
  * Written here as well as in the list, so that a size moved by an edit of the
  * list alone fails rule 4.
@@ -55,6 +73,9 @@ const json = (v) => JSON.stringify(v);
 const SNAPPED = [
   'src/ui/confirm-styles.ts confirmStyles.stepTitle 17 -> 18 (title3)',
   'src/ui/confirm-styles.ts confirmStyles.successTitle 26 -> 24 (title1)',
+  'src/screens/StakingViews.tsx styles.cardTitle 15 -> 16 (headline)',
+  'src/screens/BridgeViews.tsx styles.cardTitle 15 -> 16 (headline)',
+  'src/screens/HandleViews.tsx handleStyles.cardTitle 15 -> 16 (headline)',
 ];
 
 const FILES = LIST.batches.flatMap((b) => b.files);
@@ -260,12 +281,22 @@ function listProblems(list, scale) {
     if (p.weight === 'none' && p.now.fontWeight !== undefined) out.push(`${name}: weight none, but ${p.now.fontWeight} is drawn`);
     if (!['token', 'kept', 'none'].includes(p.weight)) out.push(`${name}: weight is ${p.weight}`);
     if (p.now.fontSize !== step.fontSize) out.push(`${name}: now ${p.now.fontSize}, but ${p.step} is ${step.fontSize}`);
-    if (p.before.fontSize === p.now.fontSize) continue;
+    if (p.before.fontSize === p.now.fontSize) {
+      if (p.row !== undefined) out.push(`${name}: names the row "${p.row}" but did not move`);
+      continue;
+    }
     moved.push(`${name} ${p.before.fontSize} -> ${p.now.fontSize} (${p.step})`);
     const distance = Math.abs(p.now.fontSize - p.before.fontSize);
-    if (sizes.includes(p.before.fontSize)) out.push(`${name}: ${p.before.fontSize} is a step's size and was moved to ${p.now.fontSize}`);
+    const row = Object.hasOwn(TABLE_ROWS, p.row ?? '') ? TABLE_ROWS[p.row] : null;
+    if (row === null) out.push(`${name}: moved from ${p.before.fontSize} to ${p.now.fontSize} without a row of the table (it names ${json(p.row)})`);
+    else {
+      if (!row.from.includes(p.before.fontSize)) out.push(`${name}: the row "${p.row}" does not move ${p.before.fontSize}`);
+      if (p.step !== row.to) out.push(`${name}: the row "${p.row}" moves to ${row.to}, not ${p.step}`);
+    }
+    const stepSize = sizes.includes(p.before.fontSize);
+    if (stepSize && !(row && row.movesStepSizes)) out.push(`${name}: ${p.before.fontSize} is a step's size and was moved to ${p.now.fontSize}`);
     if (distance > 2) out.push(`${name}: moved by ${distance} dp, more than 2`);
-    if (sizes.some((s) => Math.abs(s - p.before.fontSize) < distance)) out.push(`${name}: a step nearer than ${p.now.fontSize} to ${p.before.fontSize} exists`);
+    if (!stepSize && sizes.some((s) => Math.abs(s - p.before.fontSize) < distance)) out.push(`${name}: a step nearer than ${p.now.fontSize} to ${p.before.fontSize} exists`);
   }
   const want = [...SNAPPED].sort();
   const got = moved.sort();
@@ -303,7 +334,7 @@ console.log('check-type-scale: the font sizes of the finished files are steps of
   check('each place is drawn, with the type scale as loaded, at the size and weight the list records',
     d.length === 0, d.join('; '));
   const s = guarded(() => listProblems(LIST, scale));
-  check(`the list: no weight changed; a size equal to a step's kept it; the moved sizes are exactly ${SNAPPED.length} (${SNAPPED.join('; ')}), each to a nearest step and by at most 2 dp`,
+  check(`the list: no weight changed; the moved sizes are exactly ${SNAPPED.length} (${SNAPPED.join('; ')}), each by a row of the table that moves it, to that row's step and by at most 2 dp; a size that was a step's moved only by the card-title row, any other to a nearest step`,
     s.length === 0, s.join('; '));
 }
 
@@ -371,6 +402,16 @@ treeMutant('another property of a style that sets a size changed (Bridge\'s stat
 treeMutant('the monospace font dropped from a balance row\'s inline style', 'src/screens/StakingViews.tsx',
   'monoFont ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null]', 'monoFont ? { fontSize: typeScale.footnote.fontSize } : null]', (q) => placeProblems(q, LIST),
   /Row: inline style 1: its other properties are \{\}/);
+treeMutant('a number written again in the recovery family\'s shared stylesheet (recoveryLayout.title 18)', 'src/components/RecoveryViews.tsx',
+  '  title: { fontSize: typeScale.title3.fontSize,', '  title: { fontSize: 18,', (q) => literalProblems(q, scale), /RecoveryViews\.tsx:\d+ \(recoveryLayout\.title\): fontSize written as 18$/);
+treeMutant('an inline size added on a borrowing screen (Guardians\' title given fontSize 20)', 'src/screens/GuardiansScreen.tsx',
+  'style={[styles.title,', 'style={[{ fontSize: 20 }, styles.title,', scanProblems, /GuardiansScreen\.tsx:\d+ .*fontSize 20$/);
+treeMutant('Cold sign\'s heading moved to another step (title3 to title2)', 'src/screens/ColdSignScreen.tsx',
+  '    fontSize: typeScale.title3.fontSize,\n    fontWeight: typeScale.title3.fontWeight,', '    fontSize: typeScale.title2.fontSize,\n    fontWeight: typeScale.title2.fontWeight,',
+  (q) => placeProblems(q, LIST), /ColdSignScreen\.tsx:\d+ styles\.heading names title2; the list says title3/);
+treeMutant('a card title of batch 1 put back at the body step (Handle\'s card title 15)', 'src/screens/HandleViews.tsx',
+  '  cardTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },', "  cardTitle: { fontSize: typeScale.body.fontSize, fontWeight: '700' },",
+  (q) => placeProblems(q, LIST), /handleStyles\.cardTitle names body; the list says headline/);
 treeMutant('a kept weight changed (confirmStyles.label 600 to 700)', CONFIRM,
   "  label: { fontSize: typeScale.footnote.fontSize, fontWeight: '600',", "  label: { fontSize: typeScale.footnote.fontSize, fontWeight: '700',", (q) => drawnProblems(q, scale, LIST), /confirmStyles\.label is drawn at weight 700; the list says 600/);
 
@@ -390,6 +431,8 @@ treeMutant('a kept weight changed (confirmStyles.label 600 to 700)', CONFIRM,
   };
   await scaleMutant('the success title\'s step made smaller (title1 24 to 22)', /confirmStyles\.successTitle is drawn at 22 \(typeScale\.title1\); the list says 24/, '  title1: { fontSize: 24, fontWeight: fontWeight.bold },', '  title1: { fontSize: 22, fontWeight: fontWeight.bold },');
   await scaleMutant('the footnote step made larger (13 to 14)', /StakingViews\.tsx Row: inline style 1 is drawn at 14 \(typeScale\.footnote\); the list says 13/, '  footnote: { fontSize: 13 },', '  footnote: { fontSize: 14 },');
+  await scaleMutant('the headline step made larger (16 to 17), which moves the card titles', /StakingViews\.tsx styles\.cardTitle is drawn at 17 \(typeScale\.headline\); the list says 16/, '  headline: { fontSize: 16, fontWeight: fontWeight.bold },', '  headline: { fontSize: 17, fontWeight: fontWeight.bold },');
+  await scaleMutant('the tag step made smaller (11 to 10), which moves Cold sign\'s tag', /ColdSignViews\.tsx styles\.tag is drawn at 10 \(typeScale\.tag\); the list says 11/, '  tag: { fontSize: 11, fontWeight: fontWeight.bold },', '  tag: { fontSize: 10, fontWeight: fontWeight.bold },');
   await scaleMutant('the bodyStrong step drawn bold (600 to 700)', /styles\.summary is drawn at weight 700; the list says 600/, '  bodyStrong: { fontSize: 16, fontWeight: fontWeight.semibold },', '  bodyStrong: { fontSize: 16, fontWeight: fontWeight.bold },');
 }
 
@@ -417,11 +460,45 @@ treeMutant('a kept weight changed (confirmStyles.label 600 to 700)', CONFIRM,
     if (!p) return false;
     p.before.fontSize = 27;
   });
-  listMutant('a size that was a step\'s moved to another (cardTitle 15 recorded as now 16, headline)', /15 is a step's size and was moved to 16/, (c) => {
-    const p = at(c, 'src/screens/StakingViews.tsx', 'styles.cardTitle');
+  listMutant('a size that was a step\'s moved without a row of the table (Bridge\'s status 15 recorded as now 16, headline)', /styles\.status: 15 is a step's size and was moved to 16/, (c) => {
+    const p = at(c, 'src/screens/BridgeViews.tsx', 'styles.status');
     if (!p) return false;
     p.step = 'headline';
     p.now.fontSize = 16;
+  });
+  listMutant('…the same move, named as moved without a row', /styles\.status: moved from 15 to 16 without a row of the table/, (c) => {
+    const p = at(c, 'src/screens/BridgeViews.tsx', 'styles.status');
+    if (!p) return false;
+    p.step = 'headline';
+    p.now.fontSize = 16;
+  });
+  listMutant('a card title\'s move with its row taken away', /StakingViews\.tsx styles\.cardTitle: moved from 15 to 16 without a row of the table/, (c) => {
+    const p = at(c, 'src/screens/StakingViews.tsx', 'styles.cardTitle');
+    if (!p) return false;
+    delete p.row;
+  });
+  listMutant('a move under a row that does not move that size (the success title under the card-title row)', /successTitle: the row "card title" does not move 26/, (c) => {
+    const p = at(c, CONFIRM, 'confirmStyles.successTitle');
+    if (!p) return false;
+    p.row = 'card title';
+  });
+  listMutant('a move to another step than its row\'s (a section title moved to headline)', /stepTitle: the row "section title" moves to title3, not headline/, (c) => {
+    const p = at(c, CONFIRM, 'confirmStyles.stepTitle');
+    if (!p) return false;
+    p.step = 'headline';
+    p.now.fontSize = 16;
+  });
+  listMutant('a step\'s size moved by a row that may not move one (confirmStyles.hint 13 recorded as a section title, title3 18)', /confirmStyles\.hint: 13 is a step's size and was moved/, (c) => {
+    const p = at(c, CONFIRM, 'confirmStyles.hint');
+    if (!p) return false;
+    p.row = 'section title';
+    p.step = 'title3';
+    p.now.fontSize = 18;
+  });
+  listMutant('a row named on a place that did not move (RecoveryViews\' card title)', /recoveryLayout\.cardTitle: names the row "card title" but did not move/, (c) => {
+    const p = at(c, 'src/components/RecoveryViews.tsx', 'recoveryLayout.cardTitle');
+    if (!p) return false;
+    p.row = 'card title';
   });
   listMutant('a weight changed in the list (rowLabel drawn semibold)', /weight undefined became 600/, (c) => {
     const p = at(c, 'src/screens/StakingViews.tsx', 'styles.rowLabel');

@@ -10,6 +10,7 @@ import { BalanceChangePreview } from '../components/BalanceChangePreview';
 import { RiskWarnings } from '../components/RiskWarnings';
 import { SpendingPolicyNotice } from '../components/SpendingPolicyViews';
 import { useTheme, type Theme } from '../theme';
+import { typeScale } from '../theme-tokens';
 import { formatUnits } from '../wallet/balances';
 import {
   AA_DEPOSIT_ROW_LABEL,
@@ -296,15 +297,15 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   hint: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
   body: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     lineHeight: 21,
   },
   label: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     fontWeight: '600',
   },
   rowBlock: {
@@ -312,7 +313,7 @@ const styles = StyleSheet.create({
   },
   monoText: {
     fontFamily: mono,
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
   },
   tag: {
     alignSelf: 'flex-start',
@@ -320,7 +321,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: typeScale.tag.fontSize,
+    fontWeight: typeScale.tag.fontWeight,
   },
 });

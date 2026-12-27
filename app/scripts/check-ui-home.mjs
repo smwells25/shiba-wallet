@@ -371,6 +371,8 @@ console.log('check-ui-home: the shared pieces moved to src/ui and the shared con
     STAKING_VIEWS, '  quote: { fontSize: typeScale.callout.fontSize, lineHeight: 20,', '  quote: { fontSize: typeScale.callout.fontSize, lineHeight: 22,');
   caught('a size of StakingViews\' own styles moved to another step (rowSub from footnote 13 to caption 12)', styleProblems,
     STAKING_VIEWS, '  rowSub: { fontSize: typeScale.footnote.fontSize,', '  rowSub: { fontSize: typeScale.caption.fontSize,');
+  caught('StakingViews\' card title put back at 15 bold (the type-scale list moves it to 16)', styleProblems,
+    STAKING_VIEWS, '  cardTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },', "  cardTitle: { fontSize: typeScale.body.fontSize, fontWeight: '700' },");
   caught('the confirm stylesheet taking typeScale from another module', importProblems,
     CONFIRM_STYLES, "import { typeScale } from '../theme-tokens';", "import { typeScale } from '../theme';");
   let changedScale;

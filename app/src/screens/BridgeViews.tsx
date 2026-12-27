@@ -288,7 +288,7 @@ export function BridgeWarning({ text, announce = false }: { text: string; announ
 
 const styles = StyleSheet.create({
   card: { borderRadius: 12, borderWidth: 1, padding: 14, gap: 8 },
-  cardTitle: { fontSize: typeScale.body.fontSize, fontWeight: '700' },
+  cardTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },
   providerLabel: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight, flexShrink: 1 },
   radioHead: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
   radioBody: { gap: 8 },

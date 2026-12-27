@@ -11,6 +11,7 @@ import type { KernelGuardianSet } from '@shiba-wallet/chains-evm';
 import { Button, WarningBox, useFieldLabels } from '../components';
 import { payloadQrSpokenLabel } from '../a11y';
 import { useTheme } from '../theme';
+import { typeScale } from '../theme-tokens';
 import { localize as localizeText, t } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
@@ -342,35 +343,35 @@ export function WeightProgress({ weight, threshold }: { weight: number; threshol
 export const recoveryLayout = StyleSheet.create({
   content: { padding: 24, gap: 14 },
   center: { alignItems: 'center', justifyContent: 'center', gap: 10, padding: 12 },
-  title: { fontSize: 18, fontWeight: '700' },
-  sectionTitle: { fontSize: 16, fontWeight: '700', marginTop: 8 },
-  hint: { fontSize: 13, lineHeight: 19 },
-  ok: { fontSize: 15, fontWeight: '600' },
-  error: { fontSize: 14, lineHeight: 20 },
-  mono: { fontFamily: mono, fontSize: 13 },
+  title: { fontSize: typeScale.title3.fontSize, fontWeight: typeScale.title3.fontWeight },
+  sectionTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight, marginTop: 8 },
+  hint: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },
+  ok: { fontSize: typeScale.body.fontSize, fontWeight: '600' },
+  error: { fontSize: typeScale.callout.fontSize, lineHeight: 20 },
+  mono: { fontFamily: mono, fontSize: typeScale.footnote.fontSize },
   card: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },
-  cardTitle: { fontSize: 16, fontWeight: '700' },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
+  cardTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },
+  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: typeScale.body.fontSize },
   toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  toggleLabel: { flex: 1, fontSize: 14, lineHeight: 20 },
+  toggleLabel: { flex: 1, fontSize: typeScale.callout.fontSize, lineHeight: 20 },
 });
 
 const styles = StyleSheet.create({
   stack: { gap: 8 },
   badge: { borderWidth: 1, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12 },
-  badgeText: { fontSize: 13, fontWeight: '700', textAlign: 'center' },
+  badgeText: { fontSize: typeScale.footnote.fontSize, fontWeight: '700', textAlign: 'center' },
   row: { borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: 8, gap: 2 },
-  rowLabel: { fontSize: 12, fontWeight: '600' },
-  rowValue: { fontSize: 15 },
-  rowSub: { fontSize: 12, lineHeight: 17 },
-  mono: { fontFamily: mono, fontSize: 13 },
-  hint: { fontSize: 13, lineHeight: 19 },
+  rowLabel: { fontSize: typeScale.caption.fontSize, fontWeight: '600' },
+  rowValue: { fontSize: typeScale.body.fontSize },
+  rowSub: { fontSize: typeScale.caption.fontSize, lineHeight: 17 },
+  mono: { fontFamily: mono, fontSize: typeScale.footnote.fontSize },
+  hint: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },
   card: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },
-  cardTitle: { fontSize: 16, fontWeight: '700' },
+  cardTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },
   guardianRow: { gap: 2 },
-  guardianName: { fontSize: 14, fontWeight: '600' },
+  guardianName: { fontSize: typeScale.callout.fontSize, fontWeight: '600' },
   qrBox: { alignSelf: 'center', backgroundColor: '#ffffff', padding: 16, borderRadius: 12 },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, minHeight: 90, textAlignVertical: 'top' },
+  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: typeScale.callout.fontSize, minHeight: 90, textAlignVertical: 'top' },
   barTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },
   barFill: { height: 8 },
 });

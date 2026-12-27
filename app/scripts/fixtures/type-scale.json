@@ -1,5 +1,5 @@
 {
-  "about": "The files whose font sizes are all named by the type scale (src/theme-tokens.ts), batch by batch, and every place in them that sets a font size: the step of the scale it names, the size and weight it had before (the literals written there before the batch) and the size and weight it is drawn at now. A size that equals a step's size kept it; a size that did not was moved to the nearest step, by at most 2 dp (now differs from before). No weight changed: weight 'token' means the place takes its weight from the step (the step's weight is the one it had), 'kept' that it writes its own weight (it differs from the step's), 'none' that it sets no weight. 'others' are the style's other properties as source text (spaces taken out), as they were before the batch. Read by scripts/check-type-scale.mjs and scripts/check-ui-home.mjs.",
+  "about": "The files whose font sizes are all named by the type scale (src/theme-tokens.ts), batch by batch, and every place in them that sets a font size: the step of the scale it names, the size and weight it had before (the literals written there before the batch) and the size and weight it is drawn at now. A size that moved (now differs from before) names in 'row' the row of the look review's snapping table that moves it, and moved by at most 2 dp: a size that was no step's size to a nearest step, and a card title from 15 (the body step's size) to the headline step; every other size that equalled a step's size kept it. No weight changed: weight 'token' means the place takes its weight from the step (the step's weight is the one it had), 'kept' that it writes its own weight (it differs from the step's), 'none' that it sets no weight. 'others' are the style's other properties as source text (spaces taken out), as they were before the batch. Read by scripts/check-type-scale.mjs and scripts/check-ui-home.mjs.",
   "batches": [
     {
       "batch": 1,
@@ -20,6 +20,31 @@
         "src/screens/HandleScreen.tsx",
         "src/screens/HandleViews.tsx"
       ]
+    },
+    {
+      "batch": 2,
+      "screens": [
+        "Guardians",
+        "Recover account",
+        "Owner rotation",
+        "Approve recovery",
+        "Inheritance",
+        "Multisig",
+        "Cold sign"
+      ],
+      "files": [
+        "src/components/RecoveryViews.tsx",
+        "src/screens/GuardiansScreen.tsx",
+        "src/screens/RecoverAccountScreen.tsx",
+        "src/screens/OwnerRotationScreen.tsx",
+        "src/screens/ApproveRecoveryScreen.tsx",
+        "src/screens/InheritanceScreen.tsx",
+        "src/screens/MultisigScreen.tsx",
+        "src/screens/MultisigViews.tsx",
+        "src/screens/ColdSignScreen.tsx",
+        "src/screens/ColdSignViews.tsx",
+        "src/components/RecordFileActions.tsx"
+      ]
     }
   ],
   "places": [
@@ -28,9 +53,9 @@
     {"file": "src/ui/confirm-styles.ts", "place": "confirmStyles.fieldError", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"lineHeight": "18"}},
     {"file": "src/ui/confirm-styles.ts", "place": "confirmStyles.notice", "step": "footnote", "before": {"fontSize": 13, "fontWeight": "600"}, "now": {"fontSize": 13, "fontWeight": "600"}, "weight": "kept", "others": {"lineHeight": "19"}},
     {"file": "src/ui/confirm-styles.ts", "place": "confirmStyles.hint", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"lineHeight": "19"}},
-    {"file": "src/ui/confirm-styles.ts", "place": "confirmStyles.stepTitle", "step": "title3", "before": {"fontSize": 17, "fontWeight": "700"}, "now": {"fontSize": 18, "fontWeight": "700"}, "weight": "token", "others": {}},
+    {"file": "src/ui/confirm-styles.ts", "place": "confirmStyles.stepTitle", "step": "title3", "before": {"fontSize": 17, "fontWeight": "700"}, "now": {"fontSize": 18, "fontWeight": "700"}, "weight": "token", "row": "section title", "others": {}},
     {"file": "src/ui/confirm-styles.ts", "place": "confirmStyles.simulationOk", "step": "callout", "before": {"fontSize": 14, "fontWeight": "600"}, "now": {"fontSize": 14, "fontWeight": "600"}, "weight": "kept", "others": {}},
-    {"file": "src/ui/confirm-styles.ts", "place": "confirmStyles.successTitle", "step": "title1", "before": {"fontSize": 26, "fontWeight": "700"}, "now": {"fontSize": 24, "fontWeight": "700"}, "weight": "token", "others": {"textAlign": "'center'", "marginTop": "8"}},
+    {"file": "src/ui/confirm-styles.ts", "place": "confirmStyles.successTitle", "step": "title1", "before": {"fontSize": 26, "fontWeight": "700"}, "now": {"fontSize": 24, "fontWeight": "700"}, "weight": "token", "row": "success title", "others": {"textAlign": "'center'", "marginTop": "8"}},
     {"file": "src/ui/confirm-styles.ts", "place": "confirmStyles.monoText", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"fontFamily": "mono", "lineHeight": "19"}},
     {"file": "src/ui/confirm-styles.ts", "place": "confirmStyles.toggleLabel", "step": "callout", "before": {"fontSize": 14}, "now": {"fontSize": 14}, "weight": "none", "others": {"flex": "1"}},
     {"file": "src/screens/StakingViews.tsx", "place": "Row: inline style 1", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"fontFamily": "mono"}},
@@ -38,18 +63,47 @@
     {"file": "src/screens/StakingViews.tsx", "place": "styles.rowLabel", "step": "caption", "before": {"fontSize": 12}, "now": {"fontSize": 12}, "weight": "none", "others": {"textTransform": "'uppercase'", "letterSpacing": "0.5"}},
     {"file": "src/screens/StakingViews.tsx", "place": "styles.rowValue", "step": "bodyStrong", "before": {"fontSize": 16, "fontWeight": "600"}, "now": {"fontSize": 16, "fontWeight": "600"}, "weight": "token", "others": {"fontVariant": "['tabular-nums']"}},
     {"file": "src/screens/StakingViews.tsx", "place": "styles.rowSub", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"fontVariant": "['tabular-nums']"}},
-    {"file": "src/screens/StakingViews.tsx", "place": "styles.cardTitle", "step": "body", "before": {"fontSize": 15, "fontWeight": "700"}, "now": {"fontSize": 15, "fontWeight": "700"}, "weight": "kept", "others": {}},
+    {"file": "src/screens/StakingViews.tsx", "place": "styles.cardTitle", "step": "headline", "before": {"fontSize": 15, "fontWeight": "700"}, "now": {"fontSize": 16, "fontWeight": "700"}, "weight": "token", "row": "card title", "others": {}},
     {"file": "src/screens/StakingViews.tsx", "place": "styles.quote", "step": "callout", "before": {"fontSize": 14}, "now": {"fontSize": 14}, "weight": "none", "others": {"lineHeight": "20", "fontStyle": "'italic'", "borderLeftWidth": "3", "paddingLeft": "10"}},
     {"file": "src/screens/StakingViews.tsx", "place": "styles.hint", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"lineHeight": "19"}},
     {"file": "src/screens/StakingViews.tsx", "place": "styles.summary", "step": "bodyStrong", "before": {"fontSize": 16, "fontWeight": "600"}, "now": {"fontSize": 16, "fontWeight": "600"}, "weight": "token", "others": {"fontVariant": "['tabular-nums']"}},
-    {"file": "src/screens/BridgeViews.tsx", "place": "styles.cardTitle", "step": "body", "before": {"fontSize": 15, "fontWeight": "700"}, "now": {"fontSize": 15, "fontWeight": "700"}, "weight": "kept", "others": {}},
+    {"file": "src/screens/BridgeViews.tsx", "place": "styles.cardTitle", "step": "headline", "before": {"fontSize": 15, "fontWeight": "700"}, "now": {"fontSize": 16, "fontWeight": "700"}, "weight": "token", "row": "card title", "others": {}},
     {"file": "src/screens/BridgeViews.tsx", "place": "styles.providerLabel", "step": "headline", "before": {"fontSize": 16, "fontWeight": "700"}, "now": {"fontSize": 16, "fontWeight": "700"}, "weight": "token", "others": {"flexShrink": "1"}},
     {"file": "src/screens/BridgeViews.tsx", "place": "styles.body", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"lineHeight": "19"}},
     {"file": "src/screens/BridgeViews.tsx", "place": "styles.status", "step": "body", "before": {"fontSize": 15, "fontWeight": "700"}, "now": {"fontSize": 15, "fontWeight": "700"}, "weight": "kept", "others": {"flexShrink": "1"}},
     {"file": "src/screens/BridgeViews.tsx", "place": "styles.label", "step": "footnote", "before": {"fontSize": 13, "fontWeight": "600"}, "now": {"fontSize": 13, "fontWeight": "600"}, "weight": "kept", "others": {"marginTop": "4"}},
     {"file": "src/screens/BridgeViews.tsx", "place": "styles.monoText", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"fontFamily": "mono", "lineHeight": "19"}},
-    {"file": "src/screens/HandleViews.tsx", "place": "handleStyles.cardTitle", "step": "body", "before": {"fontSize": 15, "fontWeight": "700"}, "now": {"fontSize": 15, "fontWeight": "700"}, "weight": "kept", "others": {}},
+    {"file": "src/screens/HandleViews.tsx", "place": "handleStyles.cardTitle", "step": "headline", "before": {"fontSize": 15, "fontWeight": "700"}, "now": {"fontSize": 16, "fontWeight": "700"}, "weight": "token", "row": "card title", "others": {}},
     {"file": "src/screens/HandleViews.tsx", "place": "styles.line", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"lineHeight": "19"}},
-    {"file": "src/screens/HandleViews.tsx", "place": "styles.note", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"lineHeight": "19"}}
+    {"file": "src/screens/HandleViews.tsx", "place": "styles.note", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"lineHeight": "19"}},
+    {"file": "src/components/RecoveryViews.tsx", "place": "recoveryLayout.title", "step": "title3", "before": {"fontSize": 18, "fontWeight": "700"}, "now": {"fontSize": 18, "fontWeight": "700"}, "weight": "token", "others": {}},
+    {"file": "src/components/RecoveryViews.tsx", "place": "recoveryLayout.sectionTitle", "step": "headline", "before": {"fontSize": 16, "fontWeight": "700"}, "now": {"fontSize": 16, "fontWeight": "700"}, "weight": "token", "others": {"marginTop": "8"}},
+    {"file": "src/components/RecoveryViews.tsx", "place": "recoveryLayout.hint", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"lineHeight": "19"}},
+    {"file": "src/components/RecoveryViews.tsx", "place": "recoveryLayout.ok", "step": "body", "before": {"fontSize": 15, "fontWeight": "600"}, "now": {"fontSize": 15, "fontWeight": "600"}, "weight": "kept", "others": {}},
+    {"file": "src/components/RecoveryViews.tsx", "place": "recoveryLayout.error", "step": "callout", "before": {"fontSize": 14}, "now": {"fontSize": 14}, "weight": "none", "others": {"lineHeight": "20"}},
+    {"file": "src/components/RecoveryViews.tsx", "place": "recoveryLayout.mono", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"fontFamily": "mono"}},
+    {"file": "src/components/RecoveryViews.tsx", "place": "recoveryLayout.cardTitle", "step": "headline", "before": {"fontSize": 16, "fontWeight": "700"}, "now": {"fontSize": 16, "fontWeight": "700"}, "weight": "token", "others": {}},
+    {"file": "src/components/RecoveryViews.tsx", "place": "recoveryLayout.input", "step": "body", "before": {"fontSize": 15}, "now": {"fontSize": 15}, "weight": "none", "others": {"borderWidth": "1", "borderRadius": "10", "paddingHorizontal": "12", "paddingVertical": "10"}},
+    {"file": "src/components/RecoveryViews.tsx", "place": "recoveryLayout.toggleLabel", "step": "callout", "before": {"fontSize": 14}, "now": {"fontSize": 14}, "weight": "none", "others": {"flex": "1", "lineHeight": "20"}},
+    {"file": "src/components/RecoveryViews.tsx", "place": "styles.badgeText", "step": "footnote", "before": {"fontSize": 13, "fontWeight": "700"}, "now": {"fontSize": 13, "fontWeight": "700"}, "weight": "kept", "others": {"textAlign": "'center'"}},
+    {"file": "src/components/RecoveryViews.tsx", "place": "styles.rowLabel", "step": "caption", "before": {"fontSize": 12, "fontWeight": "600"}, "now": {"fontSize": 12, "fontWeight": "600"}, "weight": "kept", "others": {}},
+    {"file": "src/components/RecoveryViews.tsx", "place": "styles.rowValue", "step": "body", "before": {"fontSize": 15}, "now": {"fontSize": 15}, "weight": "none", "others": {}},
+    {"file": "src/components/RecoveryViews.tsx", "place": "styles.rowSub", "step": "caption", "before": {"fontSize": 12}, "now": {"fontSize": 12}, "weight": "none", "others": {"lineHeight": "17"}},
+    {"file": "src/components/RecoveryViews.tsx", "place": "styles.mono", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"fontFamily": "mono"}},
+    {"file": "src/components/RecoveryViews.tsx", "place": "styles.hint", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"lineHeight": "19"}},
+    {"file": "src/components/RecoveryViews.tsx", "place": "styles.cardTitle", "step": "headline", "before": {"fontSize": 16, "fontWeight": "700"}, "now": {"fontSize": 16, "fontWeight": "700"}, "weight": "token", "others": {}},
+    {"file": "src/components/RecoveryViews.tsx", "place": "styles.guardianName", "step": "callout", "before": {"fontSize": 14, "fontWeight": "600"}, "now": {"fontSize": 14, "fontWeight": "600"}, "weight": "kept", "others": {}},
+    {"file": "src/components/RecoveryViews.tsx", "place": "styles.input", "step": "callout", "before": {"fontSize": 14}, "now": {"fontSize": 14}, "weight": "none", "others": {"borderWidth": "1", "borderRadius": "10", "paddingHorizontal": "12", "paddingVertical": "10", "minHeight": "90", "textAlignVertical": "'top'"}},
+    {"file": "src/screens/ColdSignScreen.tsx", "place": "styles.heading", "step": "title3", "before": {"fontSize": 18, "fontWeight": "700"}, "now": {"fontSize": 18, "fontWeight": "700"}, "weight": "token", "others": {}},
+    {"file": "src/screens/ColdSignScreen.tsx", "place": "styles.body", "step": "body", "before": {"fontSize": 15}, "now": {"fontSize": 15}, "weight": "none", "others": {"lineHeight": "21"}},
+    {"file": "src/screens/ColdSignScreen.tsx", "place": "styles.hint", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"lineHeight": "19"}},
+    {"file": "src/screens/ColdSignScreen.tsx", "place": "styles.label", "step": "footnote", "before": {"fontSize": 13, "fontWeight": "600"}, "now": {"fontSize": 13, "fontWeight": "600"}, "weight": "kept", "others": {}},
+    {"file": "src/screens/ColdSignScreen.tsx", "place": "styles.monoText", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"fontFamily": "mono"}},
+    {"file": "src/screens/ColdSignScreen.tsx", "place": "styles.input", "step": "body", "before": {"fontSize": 15}, "now": {"fontSize": 15}, "weight": "none", "others": {"borderWidth": "1", "borderRadius": "8", "paddingHorizontal": "12", "paddingVertical": "10"}},
+    {"file": "src/screens/ColdSignViews.tsx", "place": "styles.hint", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"lineHeight": "19"}},
+    {"file": "src/screens/ColdSignViews.tsx", "place": "styles.body", "step": "body", "before": {"fontSize": 15}, "now": {"fontSize": 15}, "weight": "none", "others": {"lineHeight": "21"}},
+    {"file": "src/screens/ColdSignViews.tsx", "place": "styles.label", "step": "footnote", "before": {"fontSize": 13, "fontWeight": "600"}, "now": {"fontSize": 13, "fontWeight": "600"}, "weight": "kept", "others": {}},
+    {"file": "src/screens/ColdSignViews.tsx", "place": "styles.monoText", "step": "footnote", "before": {"fontSize": 13}, "now": {"fontSize": 13}, "weight": "none", "others": {"fontFamily": "mono"}},
+    {"file": "src/screens/ColdSignViews.tsx", "place": "styles.tag", "step": "tag", "before": {"fontSize": 11, "fontWeight": "700"}, "now": {"fontSize": 11, "fontWeight": "700"}, "weight": "token", "others": {"alignSelf": "'flex-start'", "borderWidth": "1", "borderRadius": "6", "paddingHorizontal": "8", "paddingVertical": "3"}}
   ]
 }

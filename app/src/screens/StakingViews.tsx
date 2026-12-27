@@ -270,7 +270,7 @@ const styles = StyleSheet.create({
   rowValue: { fontSize: typeScale.bodyStrong.fontSize, fontWeight: typeScale.bodyStrong.fontWeight, fontVariant: ['tabular-nums'] },
   rowSub: { fontSize: typeScale.footnote.fontSize, fontVariant: ['tabular-nums'] },
   card: { borderRadius: 12, borderWidth: 1, padding: 14, gap: 8 },
-  cardTitle: { fontSize: typeScale.body.fontSize, fontWeight: '700' },
+  cardTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },
   quote: { fontSize: typeScale.callout.fontSize, lineHeight: 20, fontStyle: 'italic', borderLeftWidth: 3, paddingLeft: 10 },
   hint: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },
   summary: { fontSize: typeScale.bodyStrong.fontSize, fontWeight: typeScale.bodyStrong.fontWeight, fontVariant: ['tabular-nums'] },
