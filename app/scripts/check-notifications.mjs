@@ -72,6 +72,8 @@ import {
 import { INHERITANCE_STORE_KEY, listFoundTakeoverApprovals } from '../src/wallet/inheritance.ts';
 import { lightTheme } from '../src/theme-palette.ts';
 import { NOTIFICATION_ICON_PATH, NOTIFICATION_ICON_SIZE, decodePng, renderNotificationIcon } from './make-notification-icon.mjs';
+import { appSource } from './source-query.mjs';
+import { readScreen } from './screen-parts.mjs';
 
 let passed = 0;
 let failed = 0;
@@ -1083,11 +1085,12 @@ console.log('check-notifications: wiring and the import rule (source)');
   check('App.tsx mounts the scheduler once, inside the navigation container, after the navigator',
     app.split('<NotificationScheduler />').length === 2 && at > navStart && at < navEnd && at > app.indexOf('</Stack.Navigator>') &&
       app.includes("import { NotificationScheduler } from './src/components/NotificationScheduler';"));
-  const settings = read('src/screens/SettingsScreen.tsx');
+  const settings = readScreen(appSource, 'Settings', 'ScrollView');
   const privacy = settings.indexOf('{SCREEN_PROTECTION_TITLE}');
   const section = settings.indexOf('<NotificationSettingsSection />');
   const prices = settings.indexOf('>Prices<');
-  check('Settings shows the Notifications subsection inside the Privacy section (before Prices)', privacy > 0 && section > privacy && section < prices);
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Settings shows the Notifications subsection inside the Privacy section (before Prices)', privacy > 0 && section > privacy && section < prices);
   const component = read('src/components/NotificationScheduler.tsx');
   check('the scheduler reads only (no payment, signing, key or bundler path)',
     !/payRecurringPayment|sendSessionCalls|signWith|requireLocalAuth|planRecurringPayment|createAaClient|vault/.test(component));

@@ -462,10 +462,10 @@ console.log('\nSeparation: a token never appears on another network (with contro
       }),
       to: 'evmChain.caip2', what: "the chainCaip2 of Send's prepareErc20Send",
     }], (t) => !tokenChainOk(t)));
-  // Home's and Send's texts are read over all of each screen's parts, so a split-out part is searched too.
+  // Home's, Send's and Settings' texts are read over all of each screen's parts, so a split-out part is searched too.
   check('no "tracked tokens are mainnet assets" copy is left in the app sources',
-    [...['../src/screens/TokensScreen.tsx', '../src/screens/SwapScreen.tsx', '../src/screens/SettingsScreen.tsx', '../src/wallet/approvals.ts', '../src/config/evm-chain.ts'].map(src),
-      partsText(appSource, screenParts(appSource, 'Home')), partsText(appSource, screenParts(appSource, 'Send'))].every((text) => !/mainnet assets|mainnet-only|mainnet feature/i.test(text)));
+    [...['../src/screens/TokensScreen.tsx', '../src/screens/SwapScreen.tsx', '../src/wallet/approvals.ts', '../src/config/evm-chain.ts'].map(src),
+      partsText(appSource, screenParts(appSource, 'Home')), partsText(appSource, screenParts(appSource, 'Send')), partsText(appSource, screenParts(appSource, 'Settings'))].every((text) => !/mainnet assets|mainnet-only|mainnet feature/i.test(text)));
 }
 
 console.log('\nAnti-spoofing text rule (cleanTokenText == the preview\'s sanitizeSymbol):');

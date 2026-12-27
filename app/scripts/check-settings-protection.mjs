@@ -31,6 +31,9 @@ import {
   describeUpgradeOutcome,
   protectionDate,
 } from '../src/wallet/phrase-protection-copy.ts';
+import { appSource } from './source-query.mjs';
+import ts from 'typescript';
+import { callSites, functionIn, mutantCaught, readScreen, removed, screenParts } from './screen-parts.mjs';
 
 let passed = 0;
 let failed = 0;
@@ -218,11 +221,62 @@ console.log('check-settings-protection: against the real vault');
 
 console.log('check-settings-protection: source rules');
 {
-  const src = readFileSync(new URL('../src/screens/SettingsScreen.tsx', import.meta.url), 'utf8');
+  const src = readScreen(appSource, 'Settings', 'ScrollView');
   check('Settings no longer says "No recovery phrase found"', !/No recovery phrase found/.test(src));
   check('Settings calls upgradePhraseProtection only from the confirm dialog',
     // Phase 23 item 8: the dialog's title and message are shown through the string table (localize).
     (src.match(/upgradePhraseProtection\(/g) ?? []).length === 1 && /Alert\.alert\(localize\(PROTECT_CONFIRM_TITLE\), localize\(protectConfirmMessage\(protection\)\)/.test(src));
+  // The same rule asked by structure over every part of the Settings screen (screen-parts.mjs), so it holds
+  // wherever the section is written: the one call of upgradePhraseProtection is inside the onPress of the "Protect"
+  // button of Alert.alert(localize(PROTECT_CONFIRM_TITLE), …).
+  {
+    const upgradeProblems = (t) => {
+      const problems = [];
+      const calls = callSites(t, screenParts(t, 'Settings'), 'upgradePhraseProtection');
+      if (calls.length !== 1) problems.push(`upgradePhraseProtection is called ${calls.length} times in Settings (once expected)`);
+      for (const c of calls) {
+        let fn = c.node.parent;
+        while (fn && !ts.isFunctionLike(fn)) fn = fn.parent;
+        const prop = fn && fn.parent;
+        const button = prop && prop.parent;
+        const list = button && button.parent;
+        const dialog = list && list.parent;
+        const ok = prop && ts.isPropertyAssignment(prop) && prop.name.getText() === 'onPress' &&
+          ts.isObjectLiteralExpression(button) &&
+          button.properties.some((p) => ts.isPropertyAssignment(p) && p.name.getText() === 'text' && t.normalized(p.initializer) === "tx('Protect')") &&
+          ts.isArrayLiteralExpression(list) && ts.isCallExpression(dialog) && t.normalized(dialog.expression) === 'Alert.alert' &&
+          dialog.arguments[2] === list && t.normalized(dialog.arguments[0]) === 'localize(PROTECT_CONFIRM_TITLE)';
+        if (!ok) problems.push(`${c.rel}:${c.line} upgradePhraseProtection is not called from the "Protect" button of the confirm dialog`);
+      }
+      return problems;
+    };
+    const problems = upgradeProblems(appSource);
+    check('Settings starts the phrase protection upgrade only from the "Protect" button of its confirm dialog (by structure, every part of the screen)',
+      problems.length === 0, problems.join('; '));
+    const upgradeCall = (t) => callSites(t, screenParts(t, 'Settings'), 'upgradePhraseProtection').map((c) => c.node);
+    for (const [name, edits] of [
+      ['the upgrade started without the dialog', [{ node: (t) => functionIn(t, screenParts(t, 'Settings'), 'onProtect').node.body.statements[0], to: (old) => `void upgradePhraseProtection();\n    ${old}`, what: 'the first statement of onProtect' }]],
+      ['the upgrade started from the dialog\'s Cancel button', [{
+        node: (t) => upgradeCall(t).map((n) => {
+          let p = n.parent;
+          while (p && !ts.isObjectLiteralExpression(p)) p = p.parent;
+          return p ? p.properties.find((x) => x.name && x.name.getText() === 'text').initializer : null;
+        }),
+        to: "tx('Cancel')", what: 'the text of the button that starts the upgrade',
+      }]],
+      ['the upgrade started from another dialog', [{
+        node: (t) => upgradeCall(t).map((n) => {
+          let p = n.parent;
+          while (p && !(ts.isCallExpression(p) && p.expression.getText() === 'Alert.alert')) p = p.parent;
+          return p ? p.arguments[0] : null;
+        }),
+        to: "tx('Something else')", what: 'the title of the dialog that starts the upgrade',
+      }]],
+      ['the call removed (nothing to protect with)', [{ node: (t) => upgradeCall(t).map((n) => n.parent.parent.parent), to: removed, what: 'the statement that awaits the upgrade' }]],
+    ]) {
+      check(`…mutant caught: ${name}`, ...mutantCaught(appSource, edits, (t) => upgradeProblems(t).length > 0));
+    }
+  }
   // Feature 12: the dialog text is PROTECT_CONFIRM_MESSAGE itself unless
   // imported keys would move too (check-key-import.mjs pins the extension).
   check('the confirm message is PROTECT_CONFIRM_MESSAGE when no imported key is in standard storage',

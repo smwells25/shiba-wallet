@@ -59,6 +59,8 @@ import {
   paymentLineMatches,
 } from '../src/demo/agent-purchase/payment-line.ts';
 import { check, failed, passed } from './harness.mjs';
+import { appSource } from './source-query.mjs';
+import { readScreen } from './screen-parts.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const APP = join(HERE, '..');
@@ -846,7 +848,7 @@ check(`no write to the app\'s key-value store during the whole suite (${storageW
   const code = sources.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   check('the module\'s code holds no switch: no state that turns it on or off, no subscription, no React',
     !/switchedOn|setAgentPurchase|subscribe|useSyncExternalStore|from 'react|Switch|onAgentPurchaseDemoOff/.test(code));
-  const settings = readFileSync(join(APP, 'src/screens/SettingsScreen.tsx'), 'utf8');
+  const settings = readScreen(appSource, 'Settings', 'ScrollView');
   check('Settings no longer renders or imports anything of the module', !settings.includes('demo:agent-purchase') && !settings.includes('demo/agent-purchase') && !/AgentPurchase/.test(settings));
   const app = readFileSync(join(APP, 'App.tsx'), 'utf8');
   check('the one registration point: App.tsx imports register between the markers',

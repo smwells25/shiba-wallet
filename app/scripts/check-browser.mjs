@@ -120,6 +120,8 @@ import { WATCH_ONLY_ALLOWED_ROUTES, watchOnlyRouteRefusal } from '../src/wallet/
 import { memoryStore } from './fakes-kernel.mjs';
 import { delegationFor, governance, sessionFor } from './fixtures-account-grants.mjs';
 import { mutantLoader } from './harness.mjs';
+import { appSource } from './source-query.mjs';
+import { readScreen } from './screen-parts.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, '..', 'src');
@@ -1157,11 +1159,13 @@ console.log('check-browser: live-pass findings — the lock, the notice, the tit
   check('its sections keep their own headings: "In-app browser connections" and the WalletConnect ones',
     conn.includes('>In-app browser connections</Text>') && conn.includes('><T>Connect a dApp with WalletConnect</T></Text>') &&
       conn.includes('><T>WalletConnect connections</T></Text>') && conn.includes('>WalletConnect is off</Text>') && !conn.includes('>Active connections</Text>'));
-  const settings = flat(readFileSync(join(SRC, 'screens', 'SettingsScreen.tsx'), 'utf8'));
-  check('the Settings Apps blurb names the real buttons and the screen',
+  const settings = flat(readScreen(appSource, 'Settings', 'ScrollView'));
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: the Settings Apps blurb names the real buttons and the screen',
     settings.includes('Their connections are listed on the Connected apps screen (open it with the &quot;Connected apps&quot; button in the WalletConnect section above, or with &quot;Manage connections&quot; in Apps), and a site that is open can be disconnected from the Connection button on its browser bar.') &&
       !settings.includes('listed and disconnected under Open connections'));
-  check('…and those buttons exist: Settings "Connected apps" (the screen\'s own title) → Connections, Apps "Manage connections" → Connections, the bar\'s "Connection"',
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …and those buttons exist: Settings "Connected apps" (the screen\'s own title) → Connections, Apps "Manage connections" → Connections, the bar\'s "Connection"',
     /title="Connected apps" variant="secondary" onPress=\{\(\) => navigation\.navigate\('Connections'\)\}/.test(settings) &&
       !settings.includes('Open connections') &&
       SCREEN_SRC.includes(`<Button title="Manage connections" variant="secondary" onPress={() => navigation.navigate('Connections')} />`) &&

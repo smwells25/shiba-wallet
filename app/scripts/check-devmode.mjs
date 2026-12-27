@@ -82,6 +82,8 @@ import {
   setEndpointOverride,
 } from '../src/config/networks.ts';
 import { check, failed, passed } from './harness.mjs';
+import { appSource } from './source-query.mjs';
+import { isScreenPart, readScreen } from './screen-parts.mjs';
 
 async function checkRejects(name, promiseFn, messagePattern) {
   try {
@@ -440,7 +442,7 @@ const at = (type, status, now) => ({ type, status, now });
     check('mutant caught: deciding in an effect (one committed frame of the screens first)', inEffect !== gateSrc && !renderPin(inEffect));
     const directPrompt = gateSrc.replace('const outcome = await attemptUnlock(requireLocalAuth);', "const outcome = await attemptUnlock((p) => requireLocalAuth(p, { kind: 'phrase' }));");
     check('mutant caught: the lock screen overriding the approval target', directPrompt !== gateSrc && !renderPin(directPrompt));
-    const settingsSrc = readLockFs(new globalThis.URL('../src/screens/SettingsScreen.tsx', import.meta.url), 'utf8');
+    const settingsSrc = readScreen(appSource, 'Settings', 'ScrollView');
     check('Settings: the auto-lock hint says the wallet also starts locked while auto-lock is on',
       /While auto-lock is on,\s+the wallet also starts locked every time\s+it is opened afresh\s+\(after it was closed, swiped away or stopped\s+by the system\)\./.test(settingsSrc));
     // Pass p20b finding 1: the hint promised "your device passcode as the
@@ -474,9 +476,11 @@ const at = (type, status, now) => ({ type, status, now });
     const autoLockTitleOk = (src) =>
       /<Text style=\{\[styles\.toggleLabel, \{ color: theme\.text \}\]\}>\s*(?:<T>)?Auto-lock(?:<\/T>)?\s*<\/Text>\s*<View style=\{styles\.endpointButtons\}>\s*\{AUTO_LOCK_CHOICES\.map/.test(src) &&
       !src.includes('Auto-lock after returning from background');
-    check('Settings: the auto-lock control is titled "Auto-lock" (not "…after returning from background")', autoLockTitleOk(settingsSrc));
+    // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+    check('wiring: Settings: the auto-lock control is titled "Auto-lock" (not "…after returning from background")', autoLockTitleOk(settingsSrc));
     const oldTitle = settingsSrc.replace(/(<Text style=\{\[styles\.toggleLabel, \{ color: theme\.text \}\]\}>\s*(?:<T>)?)Auto-lock((?:<\/T>)?\s*<\/Text>\s*<View style=\{styles\.endpointButtons\}>)/, '$1Auto-lock after returning from background$2');
-    check('mutant caught: the old background-only title', oldTitle !== settingsSrc && !autoLockTitleOk(oldTitle));
+    // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+    check('wiring: mutant caught: the old background-only title', oldTitle !== settingsSrc && !autoLockTitleOk(oldTitle));
     // Pass p21f finding 5: with the app PIN on, the lock is the PIN pad, not
     // the device prompt, so the hint must not say "the same biometric prompt
     // as sending" then; without a PIN the sentence above stays word for word.
@@ -500,7 +504,8 @@ const at = (type, status, now) => ({ type, status, now });
     const hintVariants = (src) =>
       new RegExp(String.raw`\{appPinOn \? \(\s*<Text style=\{\[styles\.hint, \{ color: theme\.textMuted \}\]\}>(?:<T>)?` + LOCK_HINT_EXPR + String.raw`(?:<\/T>)?<\/Text>\s*\) : \(\s*<Text style=\{\[styles\.hint, \{ color: theme\.textMuted \}\]\}>\s*(?:<T>\s*)?When the app has been in the background at least this long`).test(src) &&
       src.includes("const settingsLockKind = React.useSyncExternalStore(appLockKind.subscribe, appLockKind.get);") &&
-      src.includes("import { AUTO_LOCK_HINT_WITH_PASSPHRASE, AUTO_LOCK_HINT_WITH_PIN } from '../wallet/lock';");
+      // The import is read in whichever part of the Settings screen draws the hint, so its relative depth may vary.
+      /import \{ AUTO_LOCK_HINT_WITH_PASSPHRASE, AUTO_LOCK_HINT_WITH_PIN \} from '(?:\.\.\/)+wallet\/lock';/.test(src);
     check('Settings: the PIN or passphrase variant (by the lock\'s kind) while the app lock is on, the unchanged biometric sentence otherwise (all captured)',
       hintVariants(settingsSrc) && lockHintTrue(settingsSrc));
     const noPinVariant = settingsSrc.replace(new RegExp(String.raw`\{appPinOn \? \(\s*<Text style=\{\[styles\.hint, \{ color: theme\.textMuted \}\]\}>(?:<T>)?` + LOCK_HINT_EXPR + String.raw`(?:<\/T>)?<\/Text>\s*\) : \(`), '{(');
@@ -1451,8 +1456,9 @@ console.log('\n== Arbitrum Sepolia profile (third test network) ==');
   // No source in the owned files assumes how many test networks exist.
   const { readFileSync: readFs } = await import('node:fs');
   const read = (rel) => readFs(new globalThis.URL(rel, import.meta.url), 'utf8');
-  const settings = read('../src/screens/SettingsScreen.tsx');
-  check('Settings → Developer text is built from the profiles (no hand-written network list)',
+  const settings = readScreen(appSource, 'Settings', 'ScrollView');
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Settings → Developer text is built from the profiles (no hand-written network list)',
     // Phase 23 item 8 (fourth pass): the builder moved to custom-networks.ts
     // (developerTestNetworkHint, through the string table); Settings renders it.
     settings.includes('{developerTestNetworkHint()}') && !settings.includes('Sepolia (chain id 11155111) or Base Sepolia') && !settings.includes('between\n          the two test networks') &&
@@ -1619,8 +1625,9 @@ console.log('\n== Hoodi and OP Sepolia profiles (phase 18) ==');
   // walletconnect.ts testNetworkLabelsOr stays English for the dApp. In English the two are the same text.
   const { testNetworkLabelsShown } = await import('../src/wallet/custom-networks.ts');
   const { EVM_MAINNET: MAIN } = await import('../src/config/evm-chain.ts');
-  const settingsSrc = read('../src/screens/SettingsScreen.tsx');
-  check('Settings WalletConnect blurb names every profile (built from the table)',
+  const settingsSrc = readScreen(appSource, 'Settings', 'ScrollView');
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Settings WalletConnect blurb names every profile (built from the table)',
     // Phase 23 item 8: the sentence comes from the string table, its English unchanged.
     settingsSrc.includes("t('settings.wc.intro', { mainnet: EVM_MAINNET.label, testNetworks: testNetworkLabelsShown() })") &&
       EN_TABLE['settings.wc.intro'] === 'Lets external dApps connect to this wallet on the active EVM chain ({mainnet} mainnet, or {testNetworks} while test mode is on).' &&
@@ -1639,10 +1646,12 @@ console.log('\n== Hoodi and OP Sepolia profiles (phase 18) ==');
   const connSrc = read('../src/screens/ConnectionsScreen.tsx');
   const connectedTitle = /export const CONNECTIONS_SCREEN_TITLE = '([^']+)';/.exec(connSrc)?.[1];
   const buttonToConnections = /<Button\s+title="([^"]+)"\s+variant="secondary"\s+onPress=\{\(\) => navigation\.navigate\('Connections'\)\}\s*\/>/.exec(settingsSrc)?.[1];
-  check('Settings: the button that opens the Connections screen carries the screen\'s title ("Connected apps")',
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Settings: the button that opens the Connections screen carries the screen\'s title ("Connected apps")',
     connectedTitle === 'Connected apps' && buttonToConnections === connectedTitle && !settingsSrc.includes('Open connections'),
     `${buttonToConnections} vs ${connectedTitle}`);
-  check('Settings Apps blurb names that button by its new label',
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Settings Apps blurb names that button by its new label',
     settingsSrc.replace(/\s+/g, ' ').includes('(open it with the &quot;Connected apps&quot; button in the WalletConnect section above, or with &quot;Manage connections&quot; in Apps)'));
   const sendSrc = read('../src/screens/SendScreen.tsx');
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
@@ -1685,9 +1694,10 @@ console.log('\n== Hoodi and OP Sepolia profiles (phase 18) ==');
 console.log('\n# Developer hint: the smart-account clause follows kernelV33Verified');
 {
   const { readFileSync: readFs } = await import('node:fs');
-  const settingsSrc = readFs(new globalThis.URL('../src/screens/SettingsScreen.tsx', import.meta.url), 'utf8');
+  const settingsSrc = readScreen(appSource, 'Settings', 'ScrollView');
   const { developerTestNetworkHint } = await import('../src/wallet/custom-networks.ts');
-  check('the hint builder is custom-networks.ts developerTestNetworkHint, and SettingsScreen.tsx renders it and keeps no copy of the builder',
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: the hint builder is custom-networks.ts developerTestNetworkHint, and SettingsScreen.tsx renders it and keeps no copy of the builder',
     typeof developerTestNetworkHint === 'function' && settingsSrc.includes('{developerTestNetworkHint()}') &&
       !settingsSrc.includes('const DEVELOPER_TEST_NETWORK_HINT') && !/function listJoin\(/.test(settingsSrc));
   const hintFor = (profiles) => developerTestNetworkHint(profiles);
@@ -1720,7 +1730,16 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
     return statSync(full).isDirectory() ? walk(full) : /\.tsx$/.test(f) ? [full] : [];
   });
   const stripComments = (src) => src.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' ')).replace(/(^|[^:'"`])\/\/[^\n]*/g, '$1');
-  const files = walk(root.replace(/\/$/, '')).map((f) => ({ f: f.slice(root.length), src: stripComments(readFs(f, 'utf8')) }));
+  // The Settings screen's parts are read as ONE entry under the route file's
+  // name, in the order the screen draws them (readScreen), so the per-file
+  // scans below (a stylesheet's uppercase styles, the field() callers) see
+  // the screen whole wherever its sections and styles are written.
+  const files = [
+    ...walk(root.replace(/\/$/, ''))
+      .map((f) => ({ f: f.slice(root.length), src: stripComments(readFs(f, 'utf8')) }))
+      .filter(({ f }) => !isScreenPart('Settings', `src/${f}`)),
+    { f: 'screens/SettingsScreen.tsx', src: stripComments(readScreen(appSource, 'Settings', 'ScrollView')) },
+  ];
   // The opening tag of every <Name …> element (brace depth aware).
   const tags = (src, name) => {
     const out = [];
@@ -2209,7 +2228,8 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
   check('p20d finding 4: every switch row whose visible text repeats the switch label hides that text from screen readers (allow-list empty)',
     switchRowProblems(files).length === 0 && switchLabelCount >= 12, `${switchLabelCount} rows; problems: ${switchRowProblems(files).join(', ')}`);
   const settingsHidden = '<Text importantForAccessibility="no" accessibilityElementsHidden style={[styles.toggleLabel, { color: theme.text, flexShrink: 1, marginRight: 12 }]}>';
-  check('…the Privacy switch row (the one the pass heard twice) is one of them (source)', files.find((x) => x.f === 'screens/SettingsScreen.tsx').src.includes(settingsHidden));
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …the Privacy switch row (the one the pass heard twice) is one of them (source)', files.find((x) => x.f === 'screens/SettingsScreen.tsx').src.includes(settingsHidden));
   check('…mutant caught: the Privacy switch label spoken again',
     switchRowProblems(files.map((x) => (x.f === 'screens/SettingsScreen.tsx' ? { ...x, src: x.src.replace(settingsHidden, '<Text style={[styles.toggleLabel, { color: theme.text, flexShrink: 1, marginRight: 12 }]}>') } : x))).length === 1);
 
@@ -2229,7 +2249,8 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
   }, 0);
   check('p20d finding 5: every Text drawn in capitals by textTransform carries an accessibilityLabel in its own case (allow-list empty)',
     upperProblems(files).length === 0 && upperCount >= 25, `${upperCount} texts; problems: ${upperProblems(files).join(', ')}`);
-  check('…the 0x API key label (and every Account Abstraction field label) is spoken "0x API key", not "0X API KEY" (source)',
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …the 0x API key label (and every Account Abstraction field label) is spoken "0x API key", not "0X API KEY" (source)',
     files.find((x) => x.f === 'screens/SettingsScreen.tsx').src.includes("<Text accessibilityLabel={localize(label)} {...fieldLabel('aa', label).label} style={[styles.aaFieldLabel, { color: theme.textMuted }]}>{localize(label)}</Text>"));
   check('…mutant caught: the AA field label without its spoken label',
     upperProblems(files.map((x) => (x.f === 'screens/SettingsScreen.tsx' ? { ...x, src: x.src.replace("<Text accessibilityLabel={localize(label)} {...fieldLabel('aa', label).label}", "<Text {...fieldLabel('aa', label).label}") } : x))).length === 1);
@@ -2269,8 +2290,10 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
     src.includes('<Text accessibilityRole="header" style={[styles.toggleLabel, { color: theme.text }]}><T>Networks you added</T></Text>') &&
     src.includes('<Text accessibilityRole="header" style={[styles.toggleLabel, { color: theme.text }]}><T>Test network</T></Text>');
   const settingsSrcForHeadings = files.find((x) => x.f === 'screens/SettingsScreen.tsx').src;
-  check('p22a finding 4: Settings → Developer\'s "Test network" and "Networks you added" are headings (source)', devSubHeadings(settingsSrcForHeadings));
-  check('…mutant caught: "Networks you added" without the heading role',
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: p22a finding 4: Settings → Developer\'s "Test network" and "Networks you added" are headings (source)', devSubHeadings(settingsSrcForHeadings));
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …mutant caught: "Networks you added" without the heading role',
     !devSubHeadings(settingsSrcForHeadings.replace('<Text accessibilityRole="header" style={[styles.toggleLabel, { color: theme.text }]}><T>Networks you added', '<Text style={[styles.toggleLabel, { color: theme.text }]}><T>Networks you added')));
 
   // (14) Every Switch takes its colours from switchColors(theme): the off
@@ -2330,13 +2353,15 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
   // (20) The Developer chips: one minimum height, the label centred both ways.
   const settings = files.find((x) => x.f === 'screens/SettingsScreen.tsx').src;
   const chip = settings.slice(settings.indexOf('  choiceChip: {'), settings.indexOf('  },', settings.indexOf('  choiceChip: {')));
-  check('finding 20: Developer chips keep flexBasis 40% / minWidth 140 and gain minHeight 56 with the label centred vertically (source)',
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: finding 20: Developer chips keep flexBasis 40% / minWidth 140 and gain minHeight 56 with the label centred vertically (source)',
     chip.includes("flexBasis: '40%',") && chip.includes('minWidth: 140,') && chip.includes('minHeight: 56,') && chip.includes("justifyContent: 'center',"));
   check('…and a wrapped button label is centred horizontally (ui/Button.tsx buttonLabel textAlign center)',
     /buttonLabel: \{[^}]*textAlign: 'center',/.test(buttonSrc));
 
   // (11) Settings' Edit buttons name what they edit.
-  check('finding 11: the AA-field Edit button is spoken "Edit the <field>", so the 0x key reads "Edit the 0x API key" (source)',
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: finding 11: the AA-field Edit button is spoken "Edit the <field>", so the 0x key reads "Edit the 0x API key" (source)',
     // Phase 23 item 8: the three labels come from the string table; their
     // English is the earlier text (scripts/check-i18n.mjs pins the entries).
     settings.includes("accessibilityLabel={t('settings.field.editLabel', { what: localize(label) })}") && settings.includes('label="0x API key"') &&
@@ -2463,13 +2488,15 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
   check('mutant caught (p23-build): the component no longer passes __DEV__ (a missing module would be silent again)',
     !mounted(app.replace('theme.dark, undefined, { dev: __DEV__ });', 'theme.dark);')));
   // Settings → Developer shows the line from the recorded outcome (pass p23-build finding 3).
-  const settingsSrc = readApp('src/screens/SettingsScreen.tsx');
+  const settingsSrc = readScreen(appSource, 'Settings', 'ScrollView');
   const shown = (src) =>
     src.includes('const navigationBarOutcome = React.useSyncExternalStore(subscribeNavigationBarStyleOutcome, navigationBarStyleOutcome);') &&
     src.includes('const navigationBarLine = navigationBarOutcomeLine(navigationBarOutcome);') &&
     /\{pinCostMeasurementOffered\(evmChain\.caip2\) \? <PinCostMeasurement \/> : null\}\n(?:\s+\{\/\*[\s\S]*?\*\/\}\n)?\s+\{navigationBarLine !== null \? \(\n\s+<Text style=\{\[styles\.hint, \{ color: theme\.text \}\]\}>\{navigationBarLine\}<\/Text>\n\s+\) : null\}/.test(src);
-  check('navigation bar: Settings → Developer shows the last attempt\'s line under the PIN hashing measurement, re-rendered after every attempt', shown(settingsSrc));
-  check('mutant caught (p23-build): the Developer line not rendered', !shown(settingsSrc.replace('{navigationBarLine !== null ? (', '{false ? (')));
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: navigation bar: Settings → Developer shows the last attempt\'s line under the PIN hashing measurement, re-rendered after every attempt', shown(settingsSrc));
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: mutant caught (p23-build): the Developer line not rendered', !shown(settingsSrc.replace('{navigationBarLine !== null ? (', '{false ? (')));
 
   // Pass p23-navbar: the wallet's own local module (app/modules/shiba-navigation-bar)
   // sets the bar's appearance through the platform API, which Android honours
@@ -2571,7 +2598,7 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
 // by its visible text once (the switch's own label), with its off and on notes from the string table.
 {
   const { readFileSync } = await import('node:fs');
-  const settingsSrc = readFileSync(new globalThis.URL('../src/screens/SettingsScreen.tsx', import.meta.url), 'utf8');
+  const settingsSrc = readScreen(appSource, 'Settings', 'ScrollView');
   const ok = (src) =>
     src.includes('accessibilityLabel={bitcoinSignetText.switchLabel()}') && src.includes('accessibilityState={{ checked: bitcoinSignet }}') &&
     src.includes('onValueChange={(v) => void setBitcoinSignet(v)}') && src.indexOf('setBitcoinSignet(v)') > src.indexOf('setSolanaDevnet(v)') &&

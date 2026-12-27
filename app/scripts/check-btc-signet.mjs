@@ -44,7 +44,7 @@ import { en } from '../src/i18n/en.ts';
 import { es } from '../src/i18n/es.ts';
 import { check, failed, memoryStore, passed } from './harness.mjs';
 import { appSource } from './source-query.mjs';
-import { callSites, callsUnder, declarationsIn, elementsIn, mutantCaught, screenParts } from './screen-parts.mjs';
+import { callSites, callsUnder, declarationsIn, elementsIn, mutantCaught, readScreen, screenParts } from './screen-parts.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 // The preferences' store key (wallet/store-keys.ts STORE_KEYS.prefs; config/prefs.ts keeps it private).
@@ -328,7 +328,7 @@ console.log('check-btc-signet: the risk overview and the strings');
 // ---------------------------------------------------------------------------
 console.log('check-btc-signet: the screens\' wiring (source)');
 // ---------------------------------------------------------------------------
-const settings = read('src/screens/SettingsScreen.tsx');
+const settings = readScreen(appSource, 'Settings', 'ScrollView');
 const home = read('src/screens/HomeScreen.tsx');
 const receive = read('src/screens/ReceiveScreen.tsx');
 const sendScreen = read('src/screens/SendScreen.tsx');

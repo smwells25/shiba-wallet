@@ -40,7 +40,7 @@ import { protectionDate } from '../src/wallet/phrase-protection-copy.ts';
 import { valueReexportSpecifiers } from './harness.mjs';
 import { appSource } from './source-query.mjs';
 import ts from 'typescript';
-import { callSites, declarationsIn, elementsIn, guardsOf, mutantCaught, mutantTree, removed, screenParts } from './screen-parts.mjs';
+import { callSites, declarationsIn, elementsIn, guardsOf, mutantCaught, mutantTree, readScreen, removed, screenParts } from './screen-parts.mjs';
 
 let passed = 0;
 let failed = 0;
@@ -442,9 +442,10 @@ console.log('displayed dates are the local day (finding 6):');
   check('missing value → "unknown date"', localDateLabel(null) === 'unknown date' && localDateLabel(undefined) === 'unknown date' && localDateLabel('') === 'unknown date');
   check('unparseable value → "unknown date"', localDateLabel('not a date') === 'unknown date' && protectionDate(Number.NaN) === 'unknown date');
   check('the format stays YYYY-MM-DD', /^\d{4}-\d{2}-\d{2}$/.test(localDateLabel('2026-01-05T12:00:00.000Z')));
-  const settings = source('../src/screens/SettingsScreen.tsx');
+  const settings = readScreen(appSource, 'Settings', 'ScrollView');
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check(
-    'Settings shows no UTC day slices any more',
+    'wiring: Settings shows no UTC day slices any more',
     !settings.includes('.slice(0, 10)') && (settings.match(/localDateLabel\(/g) ?? []).length >= 6,
   );
   check('Guardians backup date uses the local day', source('../src/screens/GuardiansScreen.tsx').includes('Backed up off-device ${localDateLabel(entry.exportedAt)}.'));

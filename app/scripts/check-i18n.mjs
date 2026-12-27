@@ -161,6 +161,8 @@ import * as P29Q_AR from '../src/i18n/article.ts';
 import * as P29Q_INS from '../src/wallet/insights.ts';
 import * as P29Q_NFT from '../src/wallet/nfts.ts';
 import { memoryStore, valueReexportSpecifiers } from './harness.mjs';
+import { appSource } from './source-query.mjs';
+import { readScreen } from './screen-parts.mjs';
 
 // Some calls below format dates through config/dates.ts localDateLabel, which
 // labels a timestamp in the LOCAL calendar by design, so their text depends on
@@ -2439,13 +2441,14 @@ const isEntryOrDecorated = (text) => I.idOfEnglish(text) !== null || I.localizeI
     accountsSection: src('src/components/AccountsSection.tsx').includes('<T>Accounts</T>'),
     switcher: src('src/components/AccountSwitcher.tsx').includes('<T>Accounts</T>'),
     recordsBackup: src('src/screens/RecordsBackupSection.tsx').includes('<T>{RECORDS_BACKUP_SECTION_TITLE}</T>'),
-    appPin: src('src/screens/SettingsScreen.tsx').includes('{localizeText(copy.sectionTitle)}') && (src('src/screens/SettingsScreen.tsx').match(/localizeText\(APP_LOCK_SWITCH_LABEL\)/g) ?? []).length === 2,
-    customNetwork: src('src/screens/SettingsScreen.tsx').includes('<Button title="Add a custom network"'),
+    appPin: readScreen(appSource, 'Settings', 'ScrollView').includes('{localizeText(copy.sectionTitle)}') && (readScreen(appSource, 'Settings', 'ScrollView').match(/localizeText\(APP_LOCK_SWITCH_LABEL\)/g) ?? []).length === 2,
+    customNetwork: readScreen(appSource, 'Settings', 'ScrollView').includes('<Button title="Add a custom network"'),
     sendPlaceholder: src('src/screens/SendScreen.tsx').includes('placeholder={localize(sendRecipientPlaceholder({'),
     sendHint: src('src/screens/SendScreen.tsx').includes('<T>{SEND_RECIPIENT_NAMES_HINT}</T>'),
     receive: src('src/components/PaymentRequestViews.tsx').includes('<T>Request an amount</T>') && src('src/components/PaymentRequestViews.tsx').includes('title="Request an amount"'),
   };
-  check('…and every call site goes through the accessor (<T>, localize, or the Button sink)', Object.values(sites).every(Boolean), JSON.stringify(sites));
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …and every call site goes through the accessor (<T>, localize, or the Button sink)', Object.values(sites).every(Boolean), JSON.stringify(sites));
   check('…mutant caught (p22b): a Spanish line missing for one of them', !(() => { const e2 = { ...es }; delete e2['accounts.title']; return Object.keys(P22B).every((id) => e2[id] !== undefined); })());
 }
 // No unused ids: every entry is reached from the app's source.
@@ -2569,10 +2572,11 @@ console.log('check-i18n: the second localisation pass (phase 23 item 8)');
   check('the smart-account receipt line goes through the table in Send, Staking and Swap alike', [sendSrc, stakingSrc, read('src/screens/SwapScreen.tsx')].every((s) => s.includes(receipt)));
   const rowSinks = ['src/screens/SessionsScreen.tsx', 'src/screens/SwapScreen.tsx', 'src/screens/StakingViews.tsx'].filter((f) => !/\{localized?\(label\)\}/.test(read(f)));
   check('…the Sessions, Swap and Staking rows localize their label (an English entry is shown in the chosen language)', rowSinks.length === 0, rowSinks.join(', '));
-  check('…texts for someone else stay English: biometric prompt titles keep their literal (Staking approve, the Settings reveal), share texts are not migrated',
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …texts for someone else stay English: biometric prompt titles keep their literal (Staking approve, the Settings reveal), share texts are not migrated',
     stakingSrc.includes('requireLocalAuth(`Approve exactly ${exact18(approval.amount)} ${approval.symbol} for ${plan.contractLabel}`)') &&
-      read('src/screens/SettingsScreen.tsx').includes("requireLocalAuth('Reveal recovery phrase', { kind: 'phrase' })") &&
-      read('src/screens/SettingsScreen.tsx').includes("Share.share({ message: text, title: 'Recovery records' })"));
+      readScreen(appSource, 'Settings', 'ScrollView').includes("requireLocalAuth('Reveal recovery phrase', { kind: 'phrase' })") &&
+      readScreen(appSource, 'Settings', 'ScrollView').includes("Share.share({ message: text, title: 'Recovery records' })"));
   // Mutants (each must be caught by the checks above).
   const esMissing8 = { ...es };
   delete esMissing8['sessions.feeBudget.lowered'];
@@ -2872,10 +2876,11 @@ const templatePattern = (text) => new RegExp(`^${text.split(/\{[A-Za-z][A-Za-z0-
     return body !== '' && !/'default'|behind the chain|None of the|The primary default|fallback default/.test(body) && /\bt\('settings\.endpoint\./.test(body);
   });
   check('endpoint-probe.ts: describeDefaultChoice and describeDefaultFallbackNote build their text only through t() (no English left in their bodies)', fnPlain(probeSrc));
-  const settingsSrc5 = read('src/screens/SettingsScreen.tsx');
+  const settingsSrc5 = readScreen(appSource, 'Settings', 'ScrollView');
   const TAG_LINE = "const tag = isOverride ? t('settings.endpoint.tag.custom') : defaultChoice ? describeDefaultChoice(defaultChoice) : t('settings.endpoint.tag.default');";
   const tagThroughTable = (src) => src.includes(TAG_LINE) && !/isOverride \? 'custom'/.test(src);
-  check('SettingsScreen: the endpoint tag goes through the table (custom, the chosen default, plain default), the old English-only line gone', tagThroughTable(settingsSrc5));
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: SettingsScreen: the endpoint tag goes through the table (custom, the chosen default, plain default), the old English-only line gone', tagThroughTable(settingsSrc5));
   // In Spanish they answer in Spanish, hosts and numbers unchanged, no placeholder left.
   const spanish5 = (() => {
     I.setActiveLanguage('es');
@@ -2902,7 +2907,8 @@ const templatePattern = (text) => new RegExp(`^${text.split(/\{[A-Za-z][A-Za-z0-
   const drifted5 = GOLDEN5.cases.find((c) => c.fn === 'describeDefaultFallbackNote' && typeof c.out === 'string');
   caught5('fifth pass: a function whose English differs from i18n-fifth-pass-golden.json (a golden case one character off)',
     (await goldenProblems([{ ...drifted5, out: `${drifted5.out}x` }], FIFTH_MODULES)).length === 1);
-  caught5('fifth pass: the old English-only tag line restored in Settings',
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  caught5('wiring: fifth pass: the old English-only tag line restored in Settings',
     !tagThroughTable(settingsSrc5.replace(TAG_LINE, "const tag = isOverride ? 'custom' : defaultChoice ? describeDefaultChoice(defaultChoice) : 'default';")));
   caught5('fifth pass: the old stale-tag literal restored in describeDefaultChoice',
     !fnPlain(probeSrc.replace("return t('settings.endpoint.tag.default');", "return 'default';")));
@@ -3061,7 +3067,7 @@ const SIXTH_MODULES = { 'wallet/spending-policy.ts': SPP, 'wallet/simulation.ts'
   const spSrc = read('src/wallet/spending-policy.ts');
   const limitsSrc = read('src/screens/SpendingLimitsScreen.tsx');
   const viewsSrc = read('src/components/SpendingPolicyViews.tsx');
-  const settingsSrc6 = read('src/screens/SettingsScreen.tsx');
+  const settingsSrc6 = readScreen(appSource, 'Settings', 'ScrollView');
   const windowThroughPeriod = (src) => { const b = fnBodyOf(src, 'windowLabel'); return b.includes('spendingWindowText(') && !/'hour'|'day'|' hours'|' days'/.test(b); };
   check('spending-policy.ts: windowLabel builds its words with period-text.ts (no English left in its body)', windowThroughPeriod(spSrc));
   check('SpendingLimitsScreen: the custom-window caption and the window chips go through the table',
@@ -3268,14 +3274,16 @@ console.log('check-i18n: the stored language choice (device-wide, through the st
 }
 {
   const app = read('App.tsx');
-  const settings = read('src/screens/SettingsScreen.tsx');
+  const settings = readScreen(appSource, 'Settings', 'ScrollView');
   check('the app starts the controller during its first render (React.useState initializer)', app.includes('React.useState(() => appLanguage().start());'));
-  check('Settings offers System / English / Español from LANGUAGE_CHOICES through the controller, and says when a save failed',
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Settings offers System / English / Español from LANGUAGE_CHOICES through the controller, and says when a save failed',
     settings.includes('<LanguageSection />') && settings.includes('LANGUAGE_CHOICES.map((c) => {') && settings.includes("controller.choose(next).catch((e: unknown) => setFailed(e instanceof Error ? e.message || e.name : String(e)));") &&
       settings.includes("t('settings.language.saveFailed')"));
   // Pass p22b: the device showed the failure sentence with no way to read its
   // cause; the store's error is now shown under it as a technical line.
-  check('…and under the failure sentence, the store\'s own error as a technical line',
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …and under the failure sentence, the store\'s own error as a technical line',
     /\{t\('settings\.language\.saveFailed'\)\}<\/Text>\s*<TechnicalDetail text=\{failed\} \/>/.test(settings) && settings.includes('const [failed, setFailed] = useState<string | null>(null);'));
   // Phase 22 polish (the guardian share-text residual): texts prepared for
   // someone else stay in English and name the English screens; the Language
@@ -3285,7 +3293,8 @@ console.log('check-i18n: the stored language choice (device-wide, through the st
   const multisigSrc = read('src/wallet/multisig.ts');
   const sharedNoteShown = (src) =>
     /<Text style=\{\[styles\.hint, \{ color: theme\.textMuted \}\]\}>\{t\('settings\.language\.amounts'\)\}<\/Text>\s*<Text style=\{\[styles\.hint, \{ color: theme\.textMuted \}\]\}>\{t\('settings\.language\.shared'\)\}<\/Text>/.test(src);
-  check('Settings → Language says texts for someone else stay in English and name English screens (exact), after the amounts note',
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Settings → Language says texts for someone else stay in English and name English screens (exact), after the amounts note',
     en['settings.language.shared'] === 'Texts the wallet prepares for someone else to read, such as a recovery request for your guardians or a multisig signing request, stay in English in every language, and the screens they point to are named in English (for example Settings → Guardians (social recovery)).' &&
       typeof es['settings.language.shared'] === 'string' && es['settings.language.shared'].includes('Settings → Guardians (social recovery)') && sharedNoteShown(settings));
   // Phase 23 item 8 (the third pass): multisig.ts now builds the Multisig
@@ -3297,7 +3306,8 @@ console.log('check-i18n: the stored language choice (device-wide, through the st
   check('…and that is true: the guardian and multisig share texts are built without the accessor, and the guardian one names the English path',
     !/from '\.\.\/i18n|from '\.\.\/i18n\/index/.test(recoverySrc) && sharedTextsPlainFor(multisigSrc) &&
       recoverySrc.includes("'Shiba Wallet: Settings → Guardians (social recovery) → Approve a recovery (as a guardian), then paste '"));
-  check('…mutant caught (polish): the shared-texts sentence dropped from the Language section',
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …mutant caught (polish): the shared-texts sentence dropped from the Language section',
     !sharedNoteShown(settings.replace("{t('settings.language.shared')}", '')));
 }
 
@@ -3454,10 +3464,10 @@ function caught(name, wasCaught) {
       RT.readinessRowNoteText(spl) === en['readiness.solanaDevnet'] && R.FEATURE_READINESS.filter((f) => RT.readinessRowNoteText(f) !== null).length === 1 &&
       // Phase 28 item 5: the switch's label is in the table now, so the Spanish line quotes its Spanish label.
       es['readiness.solanaDevnet'].includes(`“${es['settings.solanaDevnet.label']}”`) && es['settings.solanaDevnet.label'] === 'Usar Solana devnet' &&
-      read('src/screens/SettingsScreen.tsx').includes('{readinessHintText()} {readinessSolanaDevnetText()}') &&
-      read('src/screens/SettingsScreen.tsx').includes('{readinessRowNoteText(feature) !== null ? ('));
+      readScreen(appSource, 'Settings', 'ScrollView').includes('{readinessHintText()} {readinessSolanaDevnetText()}') &&
+      readScreen(appSource, 'Settings', 'ScrollView').includes('{readinessRowNoteText(feature) !== null ? ('));
   const homeSrc = read('src/screens/HomeScreen.tsx');
-  const settingsSrc = read('src/screens/SettingsScreen.tsx');
+  const settingsSrc = readScreen(appSource, 'Settings', 'ScrollView');
   const inboxNotesOk = (e) =>
     e['inbox.pinNote'] === inbox.INBOX_PIN_NOTE && e['inbox.passphraseNote'] === inbox.INBOX_PASSPHRASE_NOTE &&
       inbox.INBOX_PIN_NOTE.endsWith('such as the recurring-payment banner, price alerts, requests from connected apps that the wallet sent, and speed-ups and cancellations.') &&
@@ -4060,7 +4070,7 @@ const sameInSpanishN = (c) => (c.fn === 'refusedNote' || c.fn === 'lidoHonestyLi
   // The screens that render the moved texts.
   const screens = {
     app: read('App.tsx'), sw: read('src/components/AccountSwitcher.tsx'), note: read('src/components/TransactionNoteField.tsx'), mv: read('src/screens/MultisigViews.tsx'),
-    inh: read('src/screens/InheritanceScreen.tsx'), set: read('src/screens/SettingsScreen.tsx'), up: read('src/screens/UpgradeAccountScreen.tsx'),
+    inh: read('src/screens/InheritanceScreen.tsx'), set: readScreen(appSource, 'Settings', 'ScrollView'), up: read('src/screens/UpgradeAccountScreen.tsx'),
     conn: read('src/screens/ConnectionsScreen.tsx'), cold: read('src/screens/ColdSignScreen.tsx'), br: read('src/screens/BrowserScreen.tsx'), sim: read('src/wallet/simulation.ts'),
   };
   // Slice p29-Q added a 27th, the Contacts title (checked in its own section and by check-i18n-coverage), so the count of
@@ -4074,7 +4084,8 @@ const sameInSpanishN = (c) => (c.fn === 'refusedNote' || c.fn === 'lidoHonestyLi
     s.cold.includes('setOptions({ title: localize(COLD_SIGN_SCREEN_TITLE) })') &&
     s.br.includes("t('browser.title.appsOnNetwork', { network: describeChain(evmChain.caip2) })") && s.br.includes("t('browser.site.openSite', { name: s.name })") &&
     s.sim.includes('const extra = note ? { note: localize(note) } : {};');
-  check('slice p29-N: the screens render the moved texts through the accessor (26 App.tsx titles, three screen titles, the switcher\'s two hints, the note field, the multisig refusal, the Inheritance bullets, the Dogecoin note, the Upgrade explanation, the Apps header and site buttons, the rebasing note)',
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: slice p29-N: the screens render the moved texts through the accessor (26 App.tsx titles, three screen titles, the switcher\'s two hints, the note field, the multisig refusal, the Inheritance bullets, the Dogecoin note, the Upgrade explanation, the Apps header and site buttons, the rebasing note)',
     screensOk(screens));
 
   // Mutants.
@@ -4093,7 +4104,8 @@ const sameInSpanishN = (c) => (c.fn === 'refusedNote' || c.fn === 'lidoHonestyLi
     !reasonsPlain(recSrcN.replace("return { kind: 'not-ready', reason: 'The set-up was refused or reverted.' };", "return { kind: 'not-ready', reason: t('recurring.notReady.setupRefused') };")));
   caughtN('the card\'s "Status unknown" line built from its own English again (it would repeat the shown status in Spanish)',
     !unknownShared(dcaSrcN.replace("const line = t('sessions.status.unknownReason', { reason: due.reason });", 'const line = `Status unknown: ${due.reason}`;')));
-  caughtN('an App.tsx title restored as a bare literal', !screensOk({ ...screens, app: screens.app.replace("options={{ title: tx('Price alerts') }}", "options={{ title: 'Price alerts' }}") }));
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  caughtN('wiring: an App.tsx title restored as a bare literal', !screensOk({ ...screens, app: screens.app.replace("options={{ title: tx('Price alerts') }}", "options={{ title: 'Price alerts' }}") }));
   caughtN('an exported constant changed while its entry stayed', !constantsOk({ ...en, [P29N_CONSTANT_SOURCES[0][0]]: `${en[P29N_CONSTANT_SOURCES[0][0]]} ` }));
   const driftedGolden = GOLDEN_N.cases.find((c) => c.fn === 'activityExportNote');
   caughtN('a module whose English differs from i18n-p29n-golden.json (a golden case one character off)', (await goldenProblems([{ ...driftedGolden, out: `${driftedGolden.out}x` }], P29N_MODULES)).length === 1);
@@ -4251,7 +4263,7 @@ const sameInSpanishP = (c) => P29P_STAYS_ENGLISH.includes(c.fn) || (c.fn === 'po
   // The screens that render the moved texts.
   const screensP = {
     pf: read('src/screens/PortfolioScreen.tsx'), nft: read('src/components/NftImage.tsx'), pa: read('src/screens/PriceAlertsScreen.tsx'), sv: read('src/screens/StakingViews.tsx'),
-    stk: read('src/screens/StakingScreen.tsx'), bv: read('src/screens/BridgeViews.tsx'), br: read('src/screens/BrowserScreen.tsx'), set: read('src/screens/SettingsScreen.tsx'),
+    stk: read('src/screens/StakingScreen.tsx'), bv: read('src/screens/BridgeViews.tsx'), br: read('src/screens/BrowserScreen.tsx'), set: readScreen(appSource, 'Settings', 'ScrollView'),
     sw: read('src/components/AccountSwitcher.tsx'), dv: read('src/screens/DcaViews.tsx'), ses: read('src/screens/SessionsScreen.tsx'),
   };
   const screensOkP = (s) =>
@@ -4273,7 +4285,8 @@ const sameInSpanishP = (c) => P29P_STAYS_ENGLISH.includes(c.fn) || (c.fn === 'po
     s.dv.includes("t('dca.customPeriod.oneSwapEvery', { period: periodText(custom.seconds) })") && s.dv.includes("t('sessions.customPeriod.fromMinToMax'") &&
     s.ses.includes("t('subscriptions.customPeriod.onePaymentEvery', { period: periodText(customPeriod.seconds) })") && s.ses.includes("t('sessions.customPeriod.fromMinToMax'") &&
     [s.dv, s.ses].every((x) => !/\bdescribePeriod\(/.test(x) && !/import \{[^}]*\bdescribePeriod\b[^}]*\} from/.test(x));
-  check('slice p29-P: the screens render the moved texts through the accessor (the Portfolio totals, rows, groups and reads note, the NFT placeholder, the alert field, the Staking intro, notes and buttons, the six Bridge trust lines, the Apps site texts, the Settings network list, the switcher\'s watch-only label, the custom-period sentences)',
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: slice p29-P: the screens render the moved texts through the accessor (the Portfolio totals, rows, groups and reads note, the NFT placeholder, the alert field, the Staking intro, notes and buttons, the six Bridge trust lines, the Apps site texts, the Settings network list, the switcher\'s watch-only label, the custom-period sentences)',
     screensOkP(screensP));
   // periodText is the engine's describePeriod in English, so the custom-period sentences are the ones built before.
   const { describePeriod: enginePeriod } = await import('@shiba-wallet/chains-evm');
@@ -4297,11 +4310,14 @@ const sameInSpanishP = (c) => P29P_STAYS_ENGLISH.includes(c.fn) || (c.fn === 'po
   })());
   caughtP29P('staleNoteFor built through the accessor (the gains report would put Spanish into its CSV)',
     !staysPlain({ pf: pfSrc, prices: pricesSrc.replace("return age === undefined ? 'price may be outdated'", "return age === undefined ? tx('price may be outdated')"), wc: wcSrc }));
-  caughtP29P('a Bridge trust line rendered bare again (it would stay English in Spanish)',
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  caughtP29P('wiring: a Bridge trust line rendered bare again (it would stay English in Spanish)',
     !screensOkP({ ...screensP, bv: screensP.bv.replace('{localize(row.trust.control)}', '{row.trust.control}') }));
-  caughtP29P('a quoted Lido sentence put through the accessor (the protocol\'s own words must stay verbatim)',
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  caughtP29P('wiring: a quoted Lido sentence put through the accessor (the protocol\'s own words must stay verbatim)',
     !screensOkP({ ...screensP, sv: screensP.sv.replace('“{s}”', '“{localize(s)}”') }));
-  caughtP29P('the Settings list switched back to the dApp-facing testNetworkLabelsOr',
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  caughtP29P('wiring: the Settings list switched back to the dApp-facing testNetworkLabelsOr',
     !screensOkP({ ...screensP, set: screensP.set.replace('testNetworks: testNetworkLabelsShown()', 'testNetworks: testNetworkLabelsOr()') }));
   caughtP29P('an engine trust statement changed while its entry stayed', !P29P_CONSTANT_SOURCES.every(([id, v]) => (id === 'bridge.trust.layerzeroControl' ? `${v} ` : v) === en[id]));
 }

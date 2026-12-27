@@ -135,7 +135,7 @@ import { USEROP_HASH, decodeKernelExecute, fakeBundler, fakeKernelNode, fromRpcO
 import { check, failed, passed } from './harness.mjs';
 import { appSource, blindSpotList, boundaryRow, packageLoadRows, reachCheckRows } from './source-query.mjs';
 import ts from 'typescript';
-import { callSites, elementsIn, guardsOf, mutantCaught, partsText, removed, screenParts } from './screen-parts.mjs';
+import { callSites, elementsIn, functionIn, gateBefore, guardsOf, mutantCaught, partsText, readScreen, removed, screenParts } from './screen-parts.mjs';
 
 async function rejects(fn) {
   try {
@@ -420,8 +420,10 @@ console.log('check-key-import: a recovery phrase typed with the iOS double-space
   check('importExisting: the shared rule, then the engine\'s check; the error does not echo the phrase', importExistingBody.length > 0 && ctxWired(importExistingBody));
   check('mutant caught: importExisting back on its own whitespace split',
     !ctxWired(importExistingBody.replace('normaliseRecoveryPhrase(raw)', "raw.trim().toLowerCase().split(/\\s+/).join(' ')")));
-  const ruleFiles = ['screens/ImportScreen.tsx', 'screens/ImportKeyScreen.tsx', 'wallet/WalletContext.tsx', 'wallet/imported-keys.ts', 'wallet/duress.ts', 'wallet/pin.ts', 'screens/SettingsScreen.tsx'];
-  check('the rule is not copied: no other entry point holds the "[\\s.]" separator class', ruleSrc.includes('/[\\s.]+/g') && ruleFiles.every((f) => !src(f).includes('[\\s.]')));
+  const ruleFiles = ['screens/ImportScreen.tsx', 'screens/ImportKeyScreen.tsx', 'wallet/WalletContext.tsx', 'wallet/imported-keys.ts', 'wallet/duress.ts', 'wallet/pin.ts'];
+  // Settings is read over all of its parts (screen-parts.mjs), so a section written in a file of its own is searched too.
+  check('the rule is not copied: no other entry point holds the "[\\s.]" separator class',
+    ruleSrc.includes('/[\\s.]+/g') && ruleFiles.every((f) => !src(f).includes('[\\s.]')) && !partsText(appSource, screenParts(appSource, 'Settings')).includes('[\\s.]'));
   check('phrase-input.ts is pure: no import, no logging, no storage', !/^import /m.test(ruleSrc) && !/console\.\w+\(/.test(ruleSrc) && !/AsyncStorage|SecureStore|savePublic|setItem/.test(ruleSrc));
   check('the Import screen\'s messages never interpolate the typed text', !/\$\{(input|mnemonic|normalized(?!\.length))/.test(importScreen) && !/console\.\w+\(/.test(importScreen));
   // The two pins above read one file's text, so a call moved into a helper file passes them. The same rules, following
@@ -1298,7 +1300,7 @@ console.log('check-key-import: honesty and input hygiene in the screens (source 
     acc.includes('{localize(accountsBackupHint(importedCount > 0, { watchOnly: watchOnlyAccounts.length > 0, multisig: multisigAccounts.length > 0 }))}') &&
       /\{accountsBackupHint\(anyImported, \{ watchOnly: anyWatched, multisig: anyMultisig \}\)\}/.test(src('components/AccountSwitcher.tsx')) &&
       !/Every account comes from your one recovery phrase, so the phrase backs/.test(acc) && !/Imported accounts are the exception/.test(acc));
-  const settings = src('screens/SettingsScreen.tsx');
+  const settings = readScreen(appSource, 'Settings', 'ScrollView');
   // Phase 23 item 8: these sentences now come from the string table; the
   // screen calls them by id with the names, and the English is unchanged.
   check('Backup section names the imported accounts the phrase does NOT back up',
@@ -1306,6 +1308,56 @@ console.log('check-key-import: honesty and input hygiene in the screens (source 
   check('the phrase reveal says it does not restore imported accounts, and its gate opens the PHRASE',
     settings.includes("t('settings.reveal.warningImported', { names: importedNames })") && /They do not restore your imported accounts \(\{names\}\)\.$/.test(EN_TABLE['settings.reveal.warningImported']) &&
       /requireLocalAuth\('Reveal recovery phrase', \{ kind: 'phrase' \}\)/.test(settings));
+  // The recovery phrase is opened in Settings only behind the device check on the phrase itself, asked over every
+  // part of the screen (screen-parts.mjs) so the rule holds wherever a section is written: each call of revealMnemonic
+  // comes after `const auth = await requireLocalAuth(…, { kind: 'phrase' })` and `if (!auth.ok) { …; return; }`
+  // on its own path, and revealMnemonic is never handed on as a value.
+  {
+    const settingsParts = (t) => screenParts(t, 'Settings');
+    const phraseRevealProblems = (t) => {
+      const problems = [];
+      const calls = callSites(t, settingsParts(t), 'revealMnemonic');
+      if (calls.length < 2) problems.push(`revealMnemonic is called ${calls.length} times in Settings (the phrase reveal and the app lock's phrase check expected)`);
+      for (const c of calls) {
+        const g = gateBefore(t, c, 'requireLocalAuth');
+        if (g.problems.length > 0) problems.push(`${c.rel}:${c.line} ${g.problems.join(', ')}`);
+        else if (g.args[1] !== "{ kind: 'phrase' }") problems.push(`${c.rel}:${c.line} the device check is asked for ${g.args[1] ?? 'the default target'}, not the phrase`);
+        else if (g.holder !== g.gate.parent.parent.parent.parent) problems.push(`${c.rel}:${c.line} the device check sits under a condition`);
+      }
+      for (const rel of settingsParts(t)) {
+        const sf = t.parse(rel);
+        const visit = (n) => {
+          if (ts.isIdentifier(n) && n.text === 'revealMnemonic') {
+            const p = n.parent;
+            const ok = (ts.isCallExpression(p) && p.expression === n) || ts.isBindingElement(p) || ts.isImportSpecifier(p);
+            if (!ok) problems.push(`${rel}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1} revealMnemonic used as a value`);
+          }
+          ts.forEachChild(n, visit);
+        };
+        visit(sf);
+      }
+      return problems;
+    };
+    const revealProblems = phraseRevealProblems(appSource);
+    check('Settings opens the recovery phrase only after the device check on the phrase passed (every revealMnemonic call, in every part of the screen)',
+      revealProblems.length === 0, revealProblems.join('; '));
+    const caught = (t) => phraseRevealProblems(t).length > 0;
+    const revealIn = (t, fnName) => {
+      const fn = functionIn(t, settingsParts(t), fnName).node;
+      return callSites(t, settingsParts(t), 'revealMnemonic').filter((c) => c.node.getStart() >= fn.getStart() && c.node.end <= fn.end);
+    };
+    const gateOf = (t, fnName) => revealIn(t, fnName).map((c) => gateBefore(t, c, 'requireLocalAuth'));
+    for (const [name, edits] of [
+      ['the reveal goes on after a refused check (Show recovery phrase)', [{ node: (t) => gateOf(t, 'onReveal').map((g) => g.refusal), to: removed, what: "onReveal's if (!auth.ok)" }]],
+      ['the reveal goes on after a refused check (the app lock\'s phrase check)', [{ node: (t) => gateOf(t, 'openPhrase').map((g) => g.refusal), to: removed, what: "openPhrase's if (!auth.ok)" }]],
+      ['the device check asked for the active account instead of the phrase', [{ node: (t) => gateOf(t, 'onReveal').map((g) => g.gate.arguments[1]), to: 'undefined', what: "onReveal's device check target" }]],
+      ['the device check of the app lock\'s phrase check removed', [{ node: (t) => gateOf(t, 'openPhrase').map((g) => [g.holder, g.refusal]).flat(), to: removed, what: "openPhrase's device check" }]],
+      ['a section opens the phrase without the check', [{ node: (t) => functionIn(t, settingsParts(t), 'LanguageSection').node.body.statements[0], to: (old) => `void revealMnemonic();\n  ${old}`, what: 'the first statement of LanguageSection' }]],
+      ['revealMnemonic handed on as a value', [{ node: (t) => functionIn(t, settingsParts(t), 'LanguageSection').node.body.statements[0], to: (old) => `const open = revealMnemonic;\n  void open;\n  ${old}`, what: 'the first statement of LanguageSection' }]],
+    ]) {
+      check(`…mutant caught: ${name}`, ...mutantCaught(appSource, edits, caught));
+    }
+  }
   check('wipe confirmation names the imported keys it deletes',
     settings.includes("t('settings.wipe.imported', { names: importedNames })") && /^This also deletes the private keys of your imported accounts \(\{names\}\)/.test(EN_TABLE['settings.wipe.imported']));
   check('the onboarding backup screen says imported keys are not covered', /They do not back up private keys you import later/.test(src('screens/BackupScreen.tsx')));

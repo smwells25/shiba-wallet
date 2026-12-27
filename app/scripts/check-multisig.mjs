@@ -236,6 +236,8 @@ import { USEROP_HASH, decodeKernelExecute, fakeBundler, fakeKernelNode, fromRpcO
 // entry (scripts/check-i18n.mjs proves each entry is the English shown before).
 import { en as EN_TABLE } from '../src/i18n/en.ts';
 import { check, failed, passed, writeModuleCopies } from './harness.mjs';
+import { appSource } from './source-query.mjs';
+import { readScreen } from './screen-parts.mjs';
 
 async function caught(fn) {
   try {
@@ -1711,7 +1713,7 @@ console.log('check-multisig: Settings → Accounts lists multisigs read-only (ph
   // Accounts intro passed no keyless kinds to accountsBackupHint.
   {
     const accSrc = read('src/components/AccountsSection.tsx');
-    const settingsSrc = read('src/screens/SettingsScreen.tsx');
+    const settingsSrc = readScreen(appSource, 'Settings', 'ScrollView');
     const backupOk = (acc, settings) =>
       acc.includes('{localize(accountsBackupHint(importedCount > 0, { watchOnly: watchOnlyAccounts.length > 0, multisig: multisigAccounts.length > 0 }))}') &&
       settings.includes('const keylessListed = watchOnlyAccounts.length > 0 || multisigAccounts.length > 0;') &&

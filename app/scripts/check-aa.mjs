@@ -126,7 +126,7 @@ import {
 import { EVM_BASE_SEPOLIA, EVM_SEPOLIA } from '../src/config/evm-chain.ts';
 import { check, failed, passed, valueReexportSpecifiers, writeModuleCopies } from './harness.mjs';
 import { appSource } from './source-query.mjs';
-import { branchesIn, callSites, callsUnder, catchAround, elementsIn, functionIn, inOrder, mutantCaught, removed, screenParts } from './screen-parts.mjs';
+import { branchesIn, callSites, callsUnder, catchAround, elementsIn, functionIn, inOrder, mutantCaught, readScreen, removed, screenParts } from './screen-parts.mjs';
 
 // Pins on the Send screen come in two kinds. A SAFETY pin (the device check and
 // its title, the order of the gates before it, what the confirm shows as signed)
@@ -2830,7 +2830,7 @@ await (async () => {
   );
   check('a malformed stored chain id is ignored (decimal digits only)', (await getAaConfig(AA_CHAIN, legacy)).bundlerChainIdVerified === null);
 
-  const settingsSource = readFileSync(new URL('../src/screens/SettingsScreen.tsx', import.meta.url), 'utf8');
+  const settingsSource = readScreen(appSource, 'Settings', 'ScrollView');
   check(
     'Settings renders the bundler line through bundlerVerifiedLine with the local date',
     settingsSource.includes('bundlerVerifiedLine(config, network.label, shortDate(config.bundlerVerifiedAt))') &&

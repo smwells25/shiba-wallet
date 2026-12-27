@@ -41,6 +41,8 @@ import { personalMessageDigest } from '../src/wallet/walletconnect.ts';
 import { en } from '../src/i18n/en.ts';
 import { KERNEL_ACCOUNT_0, OWNER_0, TEST_MNEMONIC, fakeBundler, fakeKernelNode } from './fakes-kernel.mjs';
 import { check, failed, passed } from './harness.mjs';
+import { appSource } from './source-query.mjs';
+import { readScreen } from './screen-parts.mjs';
 
 const seed = mnemonicToSeed(TEST_MNEMONIC);
 const owner = evmKeyProvider.deriveAccount(seed, 0, 0);
@@ -316,7 +318,8 @@ console.log('check-proof: screen wiring (source checks; the screen is React Nati
   check('route registered (navigation.ts + App.tsx)', /ProveOwnership: undefined;/.test(src('../src/navigation.ts')) && /<Stack\.Screen name="ProveOwnership" component=\{ProveOwnershipScreen\}/.test(src('../App.tsx')));
   // Phase 14 integration: not offered for a watch-only account (no key).
   // noKey = watchOnly || multisig (phase 18 item 3: never for a multisig account either).
-  check('linked from Receive (EVM only, never for a watch-only account) and Settings', /account\.chainId === EVM_CHAIN_ID && !noKey \? \(\s*<Button\s*title="Prove you own this address"/.test(src('../src/screens/ReceiveScreen.tsx')) && /navigate\('ProveOwnership'\)/.test(src('../src/screens/SettingsScreen.tsx')));
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: linked from Receive (EVM only, never for a watch-only account) and Settings', /account\.chainId === EVM_CHAIN_ID && !noKey \? \(\s*<Button\s*title="Prove you own this address"/.test(src('../src/screens/ReceiveScreen.tsx')) && /navigate\('ProveOwnership'\)/.test(readScreen(appSource, 'Settings', 'ScrollView')));
 }
 
 seed.fill(0);

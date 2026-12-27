@@ -33,6 +33,8 @@ import { STORE_KEYS } from '../src/wallet/store-keys.ts';
 import { peekEndpointHealth, getEndpoint } from '../src/config/networks.ts';
 import { DEFAULT_NETWORKS } from '../src/config/defaults.ts';
 import { MULTISIG_ALLOWED_ROUTES, WATCH_ONLY_ALLOWED_ROUTES, multisigRouteRefusal, watchOnlyRouteRefusal } from '../src/wallet/watch-only.ts';
+import { appSource } from './source-query.mjs';
+import { readScreen } from './screen-parts.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const APP = join(HERE, '..');
@@ -458,7 +460,7 @@ console.log('check-insights: strings (English and the Spanish draft)');
   const ph = (s) => (s.match(/\{\w+\}/g) ?? []).sort().join();
   check(`${ids.length} insights ids, each with a Spanish draft that differs from the English and keeps its placeholders`,
     ids.length >= 70 && ids.every((id) => typeof es[id] === 'string' && es[id] !== en[id] || id === 'insights.endpoint.fallback') && ids.every((id) => ph(en[id]) === ph(es[id])));
-  const src = read('src/wallet/insights.ts') + read('src/screens/InsightsScreen.tsx') + read('src/screens/PortfolioScreen.tsx') + read('src/screens/SettingsScreen.tsx');
+  const src = read('src/wallet/insights.ts') + read('src/screens/InsightsScreen.tsx') + read('src/screens/PortfolioScreen.tsx') + readScreen(appSource, 'Settings', 'ScrollView');
   check('every insights id is used by its id in the source', ids.every((id) => src.includes(`'${id}'`)));
   check('no sentence gives advice beyond naming a screen to open (no "should", "must", "we recommend")', ids.every((id) => !/\b(should|must|recommend)\b/i.test(en[id])));
 }
@@ -470,7 +472,7 @@ console.log('check-insights: source pins (the route, the entries, no request of 
   const app = read('App.tsx');
   const nav = read('src/navigation.ts');
   const portfolio = read('src/screens/PortfolioScreen.tsx');
-  const settings = read('src/screens/SettingsScreen.tsx');
+  const settings = readScreen(appSource, 'Settings', 'ScrollView');
   const approvals = read('src/screens/ApprovalsScreen.tsx');
   const home = read('src/screens/HomeScreen.tsx');
   const screen = read('src/screens/InsightsScreen.tsx');
@@ -483,7 +485,8 @@ console.log('check-insights: source pins (the route, the entries, no request of 
   check('Portfolio: a "Risk overview" button opens Insights', portfolio.includes(`<Button title={t('insights.open')} variant="secondary" accessibilityHint={t('insights.open.hint')} onPress={() => navigation.navigate('Insights')} />`));
   check('Portfolio hands over only a COMPLETE reading (every read answered), keyed by profile and accounts',
     /if \(!plan \|\| !summary \|\| loading \|\| pending > 0\) return;\s+recordPortfolioSnapshot\(\{\s+profile: activeStoreProfile\(\)\.id,\s+key: portfolioSnapshotKey\(/.test(portfolio));
-  check('Settings → Privacy: the row after "Open the inbox"', /navigation\.navigate\('Inbox'\)\} \/>\n\s+<Button title=\{t\('insights\.open'\)\} variant="secondary" accessibilityHint=\{t\('insights\.open\.hint'\)\} onPress=\{\(\) => navigation\.navigate\('Insights'\)\} \/>/.test(settings));
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Settings → Privacy: the row after "Open the inbox"', /navigation\.navigate\('Inbox'\)\} \/>\n\s+<Button title=\{t\('insights\.open'\)\} variant="secondary" accessibilityHint=\{t\('insights\.open\.hint'\)\} onPress=\{\(\) => navigation\.navigate\('Insights'\)\} \/>/.test(settings));
   check('Approvals hands over every shown list, keyed by profile, network and owner', /if \(state\.status !== 'ok' \|\| !owner\) return;\s+recordApprovalsSnapshot\(\{\s+profile: activeStoreProfile\(\)\.id,\s+chainCaip2: state\.scan\.chainCaip2,\s+owner,/.test(approvals));
   // The phase 25 polish added the Home link this slice left out; its pins
   // are in check-home.mjs. Here: exactly one way into Insights from Home.
@@ -660,7 +663,7 @@ console.log('check-insights: DEMO step 51 names the exact labels (phase 26 item 
 {
   const demo = readFileSync(join(APP, '..', 'docs', 'DEMO.md'), 'utf8');
   const step = (d) => d.slice(d.indexOf('### Step 51.'), d.indexOf('### Step 52.'));
-  const settings = read('src/screens/SettingsScreen.tsx');
+  const settings = readScreen(appSource, 'Settings', 'ScrollView');
   const portfolio = read('src/screens/PortfolioScreen.tsx');
   const ok = (d, set) =>
     en['insights.open'] === 'Risk overview' &&
@@ -673,10 +676,13 @@ console.log('check-insights: DEMO step 51 names the exact labels (phase 26 item 
     portfolio.includes("<Button title={t('insights.open')} variant=\"secondary\"") &&
     step(d).includes(`Portfolio → **${en['insights.open']}**`) &&
     step(d).includes(`Settings → **Privacy** → **${en['insights.open']}**, the button directly after **Open the inbox**`);
-  check('DEMO step 51: Portfolio → Risk overview, and Settings → Privacy → Risk overview right after "Open the inbox" — the labels the source draws', ok(demo, settings));
-  check('…mutant caught: the old vague wording ("the row after") back in the step',
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: DEMO step 51: Portfolio → Risk overview, and Settings → Privacy → Risk overview right after "Open the inbox" — the labels the source draws', ok(demo, settings));
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …mutant caught: the old vague wording ("the row after") back in the step',
     !ok(demo.replace('Settings → **Privacy** → **Risk overview**, the button directly after **Open the inbox**', 'Settings → Privacy, the row after "Open the inbox"'), settings));
-  check('…mutant caught: the Settings button moved away from "Open the inbox"',
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …mutant caught: the Settings button moved away from "Open the inbox"',
     !ok(demo, settings.replace("<Button title={t('insights.open')} variant=\"secondary\"", '{/* moved */}')));
 }
 

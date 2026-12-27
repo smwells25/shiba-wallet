@@ -35,6 +35,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as notes from '../src/wallet/notes.ts';
 import { directionLabel } from '../src/wallet/history.ts';
 import { check, failed, passed } from './harness.mjs';
+import { appSource } from './source-query.mjs';
+import { readScreen } from './screen-parts.mjs';
 
 const {
   ACTIVITY_CSV_HEADER,
@@ -613,7 +615,7 @@ console.log('One tap on Done saves the note and closes (emulator pass of 2026-10
   const swallowing = uiSources.flatMap(([rel, src]) => swallowingScrollViews(src, rel));
   check('every ScrollView that holds a text field passes taps through, so one tap reaches a button while the keyboard is open (the sweep reads at least 20 such files)',
     withInput.length >= 20 && swallowing.length === 0, { files: withInput.length, swallowing });
-  const SETTINGS = readSrc('src/screens/SettingsScreen.tsx');
+  const SETTINGS = readScreen(appSource, 'Settings', 'ScrollView');
   const settingsScroll = (src) => persistsTaps(openingTag(src, src.indexOf('<ScrollView\n      ref={scrollRef}')));
   check('Settings: the screen\'s scroll view passes taps through (its fields are inside child components)', settingsScroll(SETTINGS));
   const FORM_TAGS = [
@@ -732,7 +734,7 @@ check('NOTE_PRIVACY_LINE, exactly: not sent anywhere, deleted with the wallet, i
   // …and what it says is true: the records backup is the Settings section of
   // that name, and it carries the transaction-notes key.
   const rb = readFileSync(join(HERE, '..', 'src', 'wallet', 'records-backup.ts'), 'utf8');
-  const settingsSrc = readFileSync(join(HERE, '..', 'src', 'screens', 'SettingsScreen.tsx'), 'utf8');
+  const settingsSrc = readScreen(appSource, 'Settings', 'ScrollView');
   check('…the records backup is a Settings section titled "Records backup" and includes the transaction notes',
     rb.includes("export const RECORDS_BACKUP_SECTION_TITLE = 'Records backup';") && rb.includes('notes: STORE_KEYS.txNotes.name,') &&
       rb.includes("notes: 'Transaction notes',") && settingsSrc.includes('<RecordsBackupSection />'));

@@ -26,6 +26,8 @@ import {
   describeNativeError,
   describeScreenProtectionStatus,
 } from '../src/wallet/screen-protection.ts';
+import { appSource } from './source-query.mjs';
+import { readScreen } from './screen-parts.mjs';
 
 let passed = 0;
 let failed = 0;
@@ -465,13 +467,14 @@ console.log('wiring:');
   check('PrefsContext exposes the preference and its setter',
     /screenProtection: prefs\.screenProtection/.test(prefsCtx) && /setScreenProtection: \(on\) => patch\(\{ screenProtection: on \}\)/.test(prefsCtx));
 
-  const settings = read('src/screens/SettingsScreen.tsx');
+  const settings = readScreen(appSource, 'Settings', 'ScrollView');
   const privacyAt = settings.indexOf('{SCREEN_PROTECTION_TITLE}');
   // Phase 22 item 6: section titles carry the string-table marker <T>…</T>.
   const titleAt = (title) => Math.max(settings.indexOf(`>${title}</Text>`), settings.indexOf(`><T>${title}</T></Text>`));
   const securityAt = titleAt('Privacy & security');
   const pricesAt = titleAt('Prices');
-  check('Settings → Privacy sits between "Privacy & security" and "Prices"', securityAt > 0 && privacyAt > securityAt && pricesAt > privacyAt);
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Settings → Privacy sits between "Privacy & security" and "Prices"', securityAt > 0 && privacyAt > securityAt && pricesAt > privacyAt);
   const block = settings.slice(privacyAt, pricesAt);
   check('the switch is bound to the preference and its setter',
     /value=\{screenProtection\}/.test(block) && /onValueChange=\{\(v\) => void setScreenProtection\(v\)\}/.test(block) &&

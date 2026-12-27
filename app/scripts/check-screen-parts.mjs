@@ -10,8 +10,10 @@
 // only starts like the screen's, a second screen whose name only starts like
 // it, a file elsewhere that a part must never be taken from, a function
 // defined in two parts, a handler wrapped in useCallback, calls written with
-// different spacing, member and dotted calls, destructured declarations, and
-// every form of condition guardsOf reads.
+// different spacing, member and dotted calls, destructured declarations,
+// every form of condition guardsOf reads, and a second screen ("Shop") drawn
+// from section components, with gates written four ways, for composedText,
+// partHolding and gateBefore.
 //
 // Then the helper itself is mutated: each mutant is a copy of screen-parts.mjs
 // with one rule broken, imported from a scratch folder that is removed on
@@ -114,6 +116,71 @@ export function twice() {
   'src/components/Elsewhere.tsx': `export function onPay() {
   return signWith(3, 4);
 }
+`,
+  // A screen ("Shop") drawn from section components, one of them in its own folder: composedText, partHolding and
+  // gateBefore are asked about it.
+  'src/screens/ShopScreen.tsx': `import { ShopHeader } from './shop/ShopHeader';
+
+export function ShopScreen() {
+  const onBuy = async () => {
+    const auth = await requireLocalAuth('Buy');
+    if (!auth.ok) {
+      show(auth.message);
+      return;
+    }
+    await buy();
+  };
+  const onLoose = async () => {
+    const auth = await requireLocalAuth('Loose');
+    if (!auth.ok) show(auth.message);
+    await buy();
+  };
+  const onLate = async () => {
+    await buy();
+    const auth = await requireLocalAuth('Late');
+    if (!auth.ok) return;
+  };
+  const onMaybe = async () => {
+    if (risky) {
+      const auth = await requireLocalAuth('Maybe');
+      if (!auth.ok) {
+        return;
+      }
+    }
+    await buy();
+  };
+  const onInner = async () => {
+    void (async () => {
+      const auth = await requireLocalAuth('Inner');
+      if (!auth.ok) return;
+    })();
+    await buy();
+  };
+  return (
+    <ScrollView>
+      <ShopHeader title="Shop" />
+      <Text>between</Text>
+      <ShopList />
+      <External />
+    </ScrollView>
+  );
+}
+
+function ShopList() {
+  return busy ? null : <Text>list</Text>;
+}
+`,
+  'src/screens/shop/ShopHeader.tsx': `export function ShopHeader({ title }: { title: string }) {
+  const headerOnly = 1;
+  const writtenTwice = 1;
+  return (
+    <View>
+      <Text>{title}</Text>
+    </View>
+  );
+}
+`,
+  'src/screens/shop/util.ts': `export const writtenTwice = 2;
 `,
   // A screen with nothing split out.
   'src/screens/PlainScreen.tsx': `export function PlainScreen() {
@@ -362,6 +429,52 @@ async function runChecks(lib, report) {
     const [ok, detail] = lib.mutantCaught(q, flip, () => { throw new Error('boom'); });
     return ok === false && /the check threw on the mutant: boom/.test(detail);
   });
+  // isScreenPart, partHolding
+  guard('isScreenPart: the route file, the views file and every .ts / .tsx file under the folder, nested ones too', () =>
+    ['src/screens/ShopScreen.tsx', 'src/screens/ShopViews.tsx', 'src/screens/shop/a.ts', 'src/screens/shop/deep/b.tsx'].every((rel) => lib.isScreenPart('Shop', rel)));
+  guard('isScreenPart: never a folder or a screen that only starts like it, a type declaration or another kind of file', () =>
+    !['src/screens/shopExtra/a.ts', 'src/screens/ShoppingScreen.tsx', 'src/screens/shop/a.d.ts', 'src/screens/shop/a.json', 'src/components/shop/a.ts'].some((rel) => lib.isScreenPart('Shop', rel)));
+  const shopParts = () => lib.screenParts(q, 'Shop');
+  guard('partHolding: the one part that holds the text', () => lib.partHolding(q, shopParts(), 'const headerOnly = 1;') === 'src/screens/shop/ShopHeader.tsx');
+  guard('partHolding: the route file when no part, or more than one, holds it', () =>
+    lib.partHolding(q, shopParts(), 'not written anywhere') === 'src/screens/ShopScreen.tsx' && lib.partHolding(q, shopParts(), 'writtenTwice') === 'src/screens/ShopScreen.tsx');
+
+  // composedText, readScreen
+  const composed = () => lib.readScreen(q, 'Shop', 'ScrollView');
+  guard('composedText: each section\'s JSX follows its element, in the order the root draws them', () => {
+    const text = composed();
+    const at = ['<ShopHeader title="Shop" />', '<View>\n      <Text>{title}</Text>', '<Text>between</Text>', '<ShopList />', '{busy ? null : <Text>list</Text>}', '<External />']
+      .map((x) => text.indexOf(x));
+    return at.every((i) => i >= 0) && at.every((i, k) => k === 0 || at[k - 1] < i);
+  });
+  guard('composedText: each section\'s JSX is in the reading once, taken out where it is written', () => {
+    const text = composed();
+    return text.split('<Text>{title}</Text>').length === 2 && text.split('<Text>list</Text>').length === 2 &&
+      text.split(lib.DRAWN_IN_SCREEN).length === 3 && text.includes('const headerOnly = 1;');
+  });
+  guard('composedText: a component from elsewhere is left as written', () => composed().includes('<External />\n    </ScrollView>'));
+  guard('composedText: a missing root element throws', () => throwsWith(() => lib.readScreen(q, 'Shop', 'FlatList'), /no <FlatList> element in ShopScreen/));
+
+  // gateBefore
+  const buyIn = (fnName) => {
+    const fn = lib.functionIn(q, shopParts(), fnName).node;
+    return lib.callsUnder(q, fn, 'buy')[0].node;
+  };
+  guard('gateBefore: a gate kept, read and refused with a return before the call passes, with its arguments and statement', () => {
+    const g = lib.gateBefore(q, buyIn('onBuy'), 'requireLocalAuth');
+    return g.problems.length === 0 && JSON.stringify(g.args) === JSON.stringify(["'Buy'"]) && ts.isVariableStatement(g.holder) && ts.isIfStatement(g.refusal);
+  });
+  guard('gateBefore: a refusal that does not leave the function is a problem', () =>
+    lib.gateBefore(q, buyIn('onLoose'), 'requireLocalAuth').problems.some((p) => /does not leave the function/.test(p)));
+  guard('gateBefore: a gate after the call is a problem', () =>
+    lib.gateBefore(q, buyIn('onLate'), 'requireLocalAuth').problems.some((p) => /no call of requireLocalAuth before/.test(p)));
+  guard('gateBefore: a gate under a condition is accepted, and its holder is the if around it', () => {
+    const g = lib.gateBefore(q, buyIn('onMaybe'), 'requireLocalAuth');
+    return g.problems.length === 0 && ts.isIfStatement(g.holder) && g.holder.expression.getText() === 'risky';
+  });
+  guard('gateBefore: a gate in a function written inside the call\'s function is no gate', () =>
+    lib.gateBefore(q, buyIn('onInner'), 'requireLocalAuth').problems.some((p) => /no call of requireLocalAuth before the call in the function around it \(1 in a function inside it/.test(p)));
+
   guard('mutantCaught: only true counts as caught', () => lib.mutantCaught(q, flip, () => 'yes')[0] === false && lib.mutantCaught(q, flip, () => 1)[0] === false);
 }
 
@@ -426,6 +539,13 @@ const MUTANTS = [
   ['a statement removed as null', 'removed: nothing for a statement', '  if (ts.isStatement(node) || (p &&', '  if ((p &&'],
   ['a lost anchor counted as caught', 'mutantCaught: a lost anchor', '  if (built.reason) return [false, built.reason];', "  if (built.reason) return [true, ''];"],
   ['a throw in the check let through', 'mutantCaught: a check that throws', '    return [false, `the check threw on the mutant: ${e && e.message}`];', '    throw e;'],
+  ['a folder that only starts like the screen\'s counted', 'isScreenPart: never a folder', '  const folder = `${SCREENS_DIR}/${partsFolderName(name)}/`;', '  const folder = `${SCREENS_DIR}/${partsFolderName(name)}`;'],
+  ['the first of several holders taken', 'partHolding: the route file when', '  return holders.length === 1 ? holders[0] : parts[0];', '  return holders[0] ?? parts[0];'],
+  ['a section\'s JSX left where it is written as well', 'composedText: each section\'s JSX is in the reading once', '      edit(def.rel, body.node.getStart(defSf), body.node.end, DRAWN_IN_SCREEN);\n', ''],
+  ['a section\'s JSX put before its element', 'composedText: each section\'s JSX follows its element', '      edit(fn.rel, child.end, child.end, body.text);', '      edit(fn.rel, child.getStart(sf), child.getStart(sf), body.text);'],
+  ['a refusal that goes on accepted', 'gateBefore: a refusal that does not leave', '  if (!exit || !(ts.isReturnStatement(exit) || ts.isThrowStatement(exit))) out.problems.push', '  if (false) out.problems.push'],
+  ['a gate after the call accepted', 'gateBefore: a gate after the call', '  const before = callsUnder(q, fn, gate).filter((c) => c.node.end <= node.getStart());', '  const before = callsUnder(q, fn, gate);'],
+  ['a gate in an inner function accepted', 'gateBefore: a gate in a function written inside', '  const own = before.filter((c) => functionAround(c.node) === fn);', '  const own = before;'],
   ['any truthy answer counted as caught', 'mutantCaught: only true counts', '    const caught = isCaught(built.tree) === true;', '    const caught = Boolean(isCaught(built.tree));'],
 ];
 

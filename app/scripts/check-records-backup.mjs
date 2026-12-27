@@ -63,6 +63,7 @@ import { importedAccountId, multisigAccountId, watchOnlyAccountId } from '../src
 import { NOTES_READ_ONLY_MESSAGE } from '../src/wallet/notes.ts';
 import { check, failed, mutantLoader, passed } from './harness.mjs';
 import { appSource, packageLoadRows } from './source-query.mjs';
+import { readScreen } from './screen-parts.mjs';
 
 async function caught(fn) {
   try {
@@ -768,13 +769,14 @@ console.log('Exact strings');
 console.log('Source pins: the screen wiring');
 // ---------------------------------------------------------------------------
 {
-  const settings = read('src/screens/SettingsScreen.tsx');
+  const settings = readScreen(appSource, 'Settings', 'ScrollView');
   const section = read('src/screens/RecordsBackupSection.tsx');
   const ctx = read('src/wallet/WalletContext.tsx');
   const backupAt = settings.indexOf('<Button title="Show recovery phrase"');
   const sectionAt = settings.indexOf('<RecordsBackupSection />');
   const protectionAt = settings.indexOf('Recovery phrase protection');
-  check('Settings renders the section once, after Backup and before Recovery phrase protection',
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Settings renders the section once, after Backup and before Recovery phrase protection',
     settings.split('<RecordsBackupSection />').length === 2 && backupAt > 0 && sectionAt > backupAt && protectionAt > sectionAt);
   check('the section shares the file through shareTextFile in its own directory with text/plain (the 60-second delete-after-share rule)',
     /shareTextFile\(\{\s*directory: RECORDS_BACKUP_DIRECTORY,[\s\S]*?mimeType: RECORDS_BACKUP_MIME_TYPE,\s*UTI: RECORDS_BACKUP_UTI,/.test(section));

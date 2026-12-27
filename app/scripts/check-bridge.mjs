@@ -200,6 +200,8 @@ import { spokenShortAddress, withShortAddresses } from '../src/a11y.ts';
 // proves each entry is the English the screen showed before).
 import { en as EN_TABLE } from '../src/i18n/en.ts';
 import { check, failed, memoryStore, passed } from './harness.mjs';
+import { appSource } from './source-query.mjs';
+import { readScreen } from './screen-parts.mjs';
 
 async function rejection(fn) {
   try {
@@ -2280,7 +2282,7 @@ console.log('check-bridge: the emulator pass p23-cctp findings (the Home link, t
   const screen = source('src/screens/BridgeScreen.tsx');
   const views = source('src/screens/BridgeViews.tsx');
   const appSrc = source('App.tsx');
-  const settings = source('src/screens/SettingsScreen.tsx');
+  const settings = readScreen(appSource, 'Settings', 'ScrollView');
 
   // (1) The Home link: any asset with a destination, not test ETH alone.
   fetchLog = [];
@@ -2317,7 +2319,8 @@ console.log('check-bridge: the emulator pass p23-cctp findings (the Home link, t
   check('the switch sentence and the button title (exact)',
     bridgeSwitchSentence('Base Sepolia') === 'To send it from this wallet, make Base Sepolia the active network with the button below (the same choice as Settings → Developer → Test network); this screen stays open and this transfer stays listed here.' &&
       bridgeSwitchButtonTitle('Base Sepolia') === 'Switch to Base Sepolia');
-  check('the screen switches through the same preference Settings → Developer writes (PrefsContext setTestNetwork)',
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: the screen switches through the same preference Settings → Developer writes (PrefsContext setTestNetwork)',
     screen.includes('const { evmChain, setTestNetwork } = usePrefs();') && screen.includes('setTestNetwork(target).catch(') &&
       settings.includes('onPress={() => void setTestNetwork(choice.value)}'));
   check('the button sits beside both the mint and the delivery sentence, only when a switch target exists',

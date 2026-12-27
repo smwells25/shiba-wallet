@@ -129,6 +129,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check, failed, passed } from './harness.mjs';
 import { appSource, packageLoadRows } from './source-query.mjs';
+import { readScreen } from './screen-parts.mjs';
 
 async function checkRejects(name, fn, messagePart) {
   try {
@@ -282,7 +283,7 @@ console.log('check-wc: project id status (saved vs built-in)');
 
   // Source pins: Settings renders the helper and the clear wording, and
   // never hard-codes the "Saved" line.
-  const settingsSrc = readFileSync(new URL('../src/screens/SettingsScreen.tsx', import.meta.url), 'utf8');
+  const settingsSrc = readScreen(appSource, 'Settings', 'ScrollView');
   const settingsWiringOk = (src) =>
     src.includes('statusLine={wcProjectIdStatusLine(wcProject)}') &&
     !src.includes('Saved — used to reach the WalletConnect relay.') &&
@@ -290,12 +291,15 @@ console.log('check-wc: project id status (saved vs built-in)');
     src.includes('label: WC_PROJECT_ID_CLEAR_LABEL,') &&
     src.includes('confirmMessage: WC_PROJECT_ID_CLEAR_CONFIRM_MESSAGE,') &&
     src.includes('getWcProjectIdSetting().then(setWcProject, () => setWcProject(null));');
-  check('Settings renders wcProjectIdStatusLine and the built-in clear wording', settingsWiringOk(settingsSrc));
-  check('mutant caught: Settings hard-coding "Saved" for any id',
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Settings renders wcProjectIdStatusLine and the built-in clear wording', settingsWiringOk(settingsSrc));
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: mutant caught: Settings hard-coding "Saved" for any id',
     !settingsWiringOk(settingsSrc.replace(
       'statusLine={wcProjectIdStatusLine(wcProject)}',
       "statusLine={wcProject ? 'Saved — used to reach the WalletConnect relay.' : null}")));
-  check('mutant caught: the remove control offered with the built-in id in use',
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: mutant caught: the remove control offered with the built-in id in use',
     !settingsWiringOk(settingsSrc.replace("clearable={wcProject?.source === 'saved'}", 'clearable={Boolean(wcProject)}')));
 }
 

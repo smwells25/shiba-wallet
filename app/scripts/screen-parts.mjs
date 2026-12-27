@@ -20,6 +20,18 @@
 //
 //   screenParts(q, name)              the parts of one screen, route file first
 //   partsText(q, parts)               the parts' texts, joined (for a plain search)
+//   isScreenPart(name, rel)           whether a path is one of the screen's parts by
+//                                     the rule above (for a check with its own file list)
+//   partHolding(q, parts, text)       the one part whose text holds `text` (the route
+//                                     file when none or several do), for a literal
+//                                     mutant edit that follows code between parts
+//   composedText(q, parts, { component, root })
+//                                     the parts' texts with the route component's root
+//                                     element written out in the order it draws: each
+//                                     child that is a section component of the parts
+//                                     is followed by the JSX that section returns
+//   readScreen(q, name, root)         composedText of one screen: its parts, the route
+//                                     component <name>Screen and its root element
 //   callSites(q, parts, callee)       every call of `callee` in the parts, with its
 //                                     normalized text, its arguments, the file, the
 //                                     line and the nearest named function around it
@@ -35,6 +47,10 @@
 //                                     whose normalized condition is `condition`
 //   guardsOf(q, node)                 the conditions a node sits under, innermost
 //                                     first: if statements, ?: and && / || in JSX
+//   gateBefore(q, call, gate)         whether a call runs only after a gate passed:
+//                                     `const v = await gate(…); if (!v.ok) { …; return; }`
+//                                     before it, on its path, in the function around it
+//                                     itself (never in a function written inside it)
 //   catchAround(node)                 the catch block of the nearest try statement
 //                                     whose try block holds the node, or null
 //   firstCallIndex(q, fn, callee)     where the first call of `callee` stands among
@@ -91,6 +107,109 @@ export function screenParts(q, name) {
 /** The texts of the parts, joined by a blank line, for a check that searches the whole screen as text. */
 export function partsText(q, parts) {
   return parts.map((rel) => q.text(rel)).join('\n\n');
+}
+
+/**
+ * The one part whose text holds `text`, for a literal mutant edit that must
+ * follow the code it changes into whichever part it is written in. When no
+ * part, or more than one, holds it, the route file (the first part) is
+ * returned, so mutantTree reports the lost or uncertain anchor there.
+ */
+export function partHolding(q, parts, text) {
+  const holders = parts.filter((rel) => q.exists(rel) && q.text(rel).includes(text));
+  return holders.length === 1 ? holders[0] : parts[0];
+}
+
+/** Whether `rel` (a path from the app folder) is one of the screen `name`'s parts by the rule above, whether or not the file exists. */
+export function isScreenPart(name, rel) {
+  const folder = `${SCREENS_DIR}/${partsFolderName(name)}/`;
+  return rel === `${SCREENS_DIR}/${name}Screen.tsx` || rel === `${SCREENS_DIR}/${name}Views.tsx` ||
+    (rel.startsWith(folder) && /\.(ts|tsx)$/.test(rel) && !/\.d\.ts$/.test(rel));
+}
+
+/** What a function returns at the end of its body: { node, text } with the text as JSX (the element as written, or `{expression}` for anything else); null when it has no such return. */
+function returnedJsx(fn) {
+  const sf = fn.getSourceFile();
+  let e = null;
+  if (fn.body && ts.isBlock(fn.body)) {
+    const last = [...fn.body.statements].reverse().find((s) => ts.isReturnStatement(s));
+    e = last && last.expression ? last.expression : null;
+  } else if (fn.body) {
+    e = fn.body;
+  }
+  while (e && ts.isParenthesizedExpression(e)) e = e.expression;
+  if (!e) return null;
+  const text = e.getText(sf);
+  return { node: e, text: ts.isJsxElement(e) || ts.isJsxSelfClosingElement(e) || ts.isJsxFragment(e) ? text : `{${text}}` };
+}
+
+/** What stands, in a composed reading, where a section's returned JSX was written: it is read where the screen draws it. */
+export const DRAWN_IN_SCREEN = '/* drawn where the screen draws it */ null';
+
+/**
+ * The parts' text as one reading of the screen in the order it draws: the
+ * route file, with the first `<root>` element of the function `component`
+ * written out so that each of its direct child elements whose tag names a
+ * function of the parts (a section component) is followed by the JSX that
+ * function returns, then every other part. The returned JSX is taken out of
+ * the function where it is written (DRAWN_IN_SCREEN stands there instead), so
+ * each piece of the screen is in the reading once, and a section's JSX stands
+ * where the screen draws it whichever file it is written in; the section's
+ * element stays in the text too. A child drawn by a component from elsewhere,
+ * or under a condition (`{c ? <X /> : null}`), is left as written. Throws
+ * when the function or the root element is not found.
+ */
+export function composedText(q, parts, { component, root }) {
+  const fn = functionIn(q, parts, component);
+  let found = null;
+  walk(fn.node, (n) => {
+    if (found) return false;
+    const opening = ts.isJsxElement(n) ? n.openingElement : ts.isJsxSelfClosingElement(n) ? n : null;
+    if (opening && opening.tagName.getText(n.getSourceFile()) === root) {
+      found = n;
+      return false;
+    }
+    return true;
+  });
+  if (!found) throw new Error(`screen-parts: no <${root}> element in ${component}`);
+  const sf = found.getSourceFile();
+  const edits = new Map();
+  const edit = (rel, start, end, text) => {
+    if (!edits.has(rel)) edits.set(rel, []);
+    edits.get(rel).push({ start, end, text });
+  };
+  if (ts.isJsxElement(found)) {
+    for (const child of found.children) {
+      const opening = ts.isJsxSelfClosingElement(child) ? child : ts.isJsxElement(child) ? child.openingElement : null;
+      if (!opening) continue;
+      const tag = opening.tagName.getText(sf);
+      if (!/^[A-Z][A-Za-z0-9]*$/.test(tag)) continue;
+      let def;
+      try {
+        def = functionIn(q, parts, tag);
+      } catch (e) {
+        if (/ not found in /.test(String(e && e.message))) continue;
+        throw e;
+      }
+      const body = returnedJsx(def.node);
+      if (body === null) continue;
+      const defSf = body.node.getSourceFile();
+      edit(def.rel, body.node.getStart(defSf), body.node.end, DRAWN_IN_SCREEN);
+      edit(fn.rel, child.end, child.end, body.text);
+    }
+  }
+  const textOf = (rel) => {
+    let text = q.text(rel);
+    const list = [...(edits.get(rel) ?? [])].sort((a, b) => b.start - a.start || b.end - a.end);
+    for (const e of list) text = text.slice(0, e.start) + e.text + text.slice(e.end);
+    return text;
+  };
+  return [textOf(fn.rel), ...parts.filter((rel) => rel !== fn.rel).map(textOf)].join('\n\n');
+}
+
+/** composedText of the screen `name`: its parts, the route component `<name>Screen` and its root element `root` ('ScrollView'). */
+export function readScreen(q, name, root) {
+  return composedText(q, screenParts(q, name), { component: `${name}Screen`, root });
 }
 
 /** The name of the nearest NAMED function around `node`: a declaration, a const (also through useCallback), a method or a property. */
@@ -217,6 +336,93 @@ export function guardsOf(q, node) {
       else if (op === ts.SyntaxKind.BarBarToken) out.push({ condition: q.normalized(p.left), branch: 'else' });
     }
   }
+  return out;
+}
+
+/** The nearest function around a node (a declaration, an expression, an arrow, a method), or undefined. */
+function functionAround(node) {
+  let fn = node.parent;
+  while (fn && !ts.isFunctionLike(fn)) fn = fn.parent;
+  return fn;
+}
+
+/**
+ * Whether the call `call` (a node, or an entry of callSites) runs only after a
+ * gate such as the device check passed. The gate is the last call of `gate`
+ * (matched as in callSites) before `call` in the nearest function around it
+ * (a call of `gate` in a function written inside that function does not
+ * count: its refusal would leave only the inner function), and it must be
+ * written as `const v = await gate(…);` followed directly, in
+ * the same block, by `if (!v.ok) …` whose branch ends by leaving the function
+ * (its last statement a return or a throw). The statement that holds the gate
+ * on the call's path (the gate's own statement, or an if or other statement
+ * around it, in a block that also holds the call) must stand before the
+ * statement that holds the call. Returns { problems (empty when every rule
+ * holds), gate (the gate's call node, or null), args (its arguments,
+ * normalized), refusal (the `if (!v.ok)` statement, or null), holder (the
+ * statement on the call's path that holds the gate, or null) }.
+ */
+export function gateBefore(q, call, gate) {
+  const node = nodeOf(call);
+  const out = { problems: [], gate: null, args: [], refusal: null, holder: null };
+  const fn = functionAround(node);
+  if (!fn) {
+    out.problems.push('the call is not inside a function');
+    return out;
+  }
+  const before = callsUnder(q, fn, gate).filter((c) => c.node.end <= node.getStart());
+  // A gate written in a function inside the call's function gates nothing here: its refusal leaves only that inner
+  // function, and nobody need wait for it.
+  const own = before.filter((c) => functionAround(c.node) === fn);
+  const last = own.at(-1);
+  if (!last) {
+    out.problems.push(before.length > 0
+      ? `no call of ${gate} before the call in the function around it (${before.length} in a function inside it, which gates nothing here)`
+      : `no call of ${gate} before the call in the function around it`);
+    return out;
+  }
+  out.gate = last.node;
+  out.args = last.args;
+  let up = last.node.parent;
+  if (!up || !ts.isAwaitExpression(up)) {
+    out.problems.push(`the ${gate} call is not awaited`);
+    return out;
+  }
+  const decl = up.parent;
+  if (!decl || !ts.isVariableDeclaration(decl) || decl.initializer !== up || !ts.isIdentifier(decl.name)) {
+    out.problems.push(`the ${gate} result is not kept in a variable`);
+    return out;
+  }
+  const v = decl.name.text;
+  const statement = decl.parent && decl.parent.parent;
+  const block = statement && statement.parent;
+  if (!statement || !ts.isVariableStatement(statement) || !block || !ts.isBlock(block)) {
+    out.problems.push(`the ${gate} result is not declared by a statement of a block`);
+    return out;
+  }
+  const next = block.statements[block.statements.indexOf(statement) + 1];
+  if (!next || !ts.isIfStatement(next) || q.normalized(next.expression) !== `!${v}.ok`) {
+    out.problems.push(`the statement after the ${gate} call is not if (!${v}.ok)`);
+    return out;
+  }
+  out.refusal = next;
+  const branch = next.thenStatement;
+  const exit = ts.isBlock(branch) ? branch.statements.at(-1) : branch;
+  if (!exit || !(ts.isReturnStatement(exit) || ts.isThrowStatement(exit))) out.problems.push(`if (!${v}.ok) does not leave the function`);
+  if (node.getStart() >= next.getStart() && node.end <= next.end) out.problems.push(`the call is inside if (!${v}.ok)`);
+  // The block on both paths: walk up from the gate's statement until a block that also holds the call.
+  let holder = statement;
+  while (holder.parent && !(ts.isBlock(holder.parent) && holder.parent.getStart() <= node.getStart() && node.end <= holder.parent.end)) {
+    holder = holder.parent;
+    if (holder === fn) break;
+  }
+  if (holder === fn || !holder.parent || !ts.isBlock(holder.parent)) {
+    out.problems.push('the gate and the call share no block');
+    return out;
+  }
+  out.holder = holder;
+  if (holder.getStart() <= node.getStart() && node.end <= holder.end) out.problems.push(`the call is inside the statement that holds the ${gate} call`);
+  else if (holder.end > node.getStart()) out.problems.push(`the ${gate} call does not stand before the call`);
   return out;
 }
 

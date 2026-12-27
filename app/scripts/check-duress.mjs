@@ -57,6 +57,8 @@ import * as lockMod from '../src/wallet/lock.ts';
 import * as storage from '../src/wallet/storage.ts';
 import * as core from '@shiba-wallet/core';
 import { check, failed, passed } from './harness.mjs';
+import { appSource } from './source-query.mjs';
+import { readScreen } from './screen-parts.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, '..', 'src');
@@ -563,8 +565,9 @@ function fakeCostRun(pc, costs, { cancelAt = null } = {}) {
       pinCost.pinCostPlatform('ios', { HermesInternal: null }, true).hermes === false && pinCost.pinCostPlatform('ios', {}, true).dev === true);
   check('test networks only (readiness isTestNetwork): offered on Ethereum Sepolia and Hoodi, never on Ethereum mainnet',
     pinCost.pinCostMeasurementOffered('eip155:11155111') && pinCost.pinCostMeasurementOffered('eip155:560048') && !pinCost.pinCostMeasurementOffered('eip155:1'));
-  const settings = read('screens/SettingsScreen.tsx');
-  check('Settings → Developer renders it only where offered, after the minimum-fee rehearsal',
+  const settings = readScreen(appSource, 'Settings', 'ScrollView');
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Settings → Developer renders it only where offered, after the minimum-fee rehearsal',
     settings.includes('{pinCostMeasurementOffered(evmChain.caip2) ? <PinCostMeasurement /> : null}') &&
       settings.indexOf('{MINIMUM_FEE_REHEARSAL_HINT}') < settings.indexOf('<PinCostMeasurement />') &&
       settings.indexOf('<PinCostMeasurement />') < settings.indexOf('<CustomNetworksSection'));
@@ -1008,7 +1011,7 @@ function prefsRule(dm) {
   check('PrefsContext: notifications are the forced value, and turning them on is refused with that sentence (in the lock\'s own word) while a PIN or passphrase exists',
     prefsCtx.includes('notifications: forced.notifications,') &&
       prefsCtx.includes('setNotifications: (on) => (appPinOn && on ? Promise.reject(new Error(notificationsOffWithLock(appLockKind.get()))) : patch({ notifications: on })),'));
-  const settings = read('screens/SettingsScreen.tsx');
+  const settings = readScreen(appSource, 'Settings', 'ScrollView');
   check('Settings: with an app lock the Notifications section shows only that sentence, PIN or passphrase by the lock\'s kind (no switch); without one, the usual section',
     /\{appPinOn \? \(\s*<View style=\{styles\.section\}>\s*<Text accessibilityRole="header"[^>]*>(?:<T>)?\{NOTIFICATIONS_SECTION_TITLE\}(?:<\/T>)?<\/Text>\s*<Text[^>]*>(?:<T>)?\{settingsLockKind === 'phr' \? NOTIFICATIONS_OFF_WITH_PASSPHRASE : NOTIFICATIONS_OFF_WITH_PIN\}(?:<\/T>)?<\/Text>\s*<\/View>\s*\) : \(\s*<NotificationSettingsSection \/>/.test(settings));
   // Phase 22 polish: the notes that name the app lock say "passphrase" while
@@ -1104,7 +1107,7 @@ console.log('check-duress: the honest claim on the duress screens (section 4.3)'
   check('…and never "undetectable", "hidden" or "invisible" in any duress or PIN sentence',
     Object.entries(duressMod).filter(([, v]) => typeof v === 'string').every(([, v]) => !/undetectable|hidden|invisible/i.test(v)));
   check('the readiness reason (row duress-pin) is the same claim in at most three sentences', three(duressMod.DURESS_READINESS_REASON), duressMod.DURESS_READINESS_REASON);
-  const settings = read('screens/SettingsScreen.tsx');
+  const settings = readScreen(appSource, 'Settings', 'ScrollView');
   check('Settings renders the claim in the duress section, with the funding and the backup notes',
     // The claim and the backup note of the lock's kind (duress.ts LOCK_COPY; the PIN's are the constants).
     // Phase 23 item 8: the notes through the string table (localizeText), English unchanged.
@@ -1544,7 +1547,7 @@ function passphraseSources(gate, settings, ctx) {
   check('the forced settings take no kind: effectivePrefs is keyed only on "a lock is set", so a passphrase forces auto-lock, protection and notifications exactly as a PIN',
     duressMod.effectivePrefs.length === 2 && /export function effectivePrefs\(\s*prefs: \{[^}]*\},\s*appPinOn: boolean,\s*\)/.test(read('wallet/duress.ts')));
 
-  const src = passphraseSources(read('components/LockGate.tsx'), read('screens/SettingsScreen.tsx'), read('wallet/WalletContext.tsx'));
+  const src = passphraseSources(read('components/LockGate.tsx'), readScreen(appSource, 'Settings', 'ScrollView'), read('wallet/WalletContext.tsx'));
   check('PassphraseField: secure entry, autocorrect / spell-check / autocomplete / autofill off, the content type oneTimeCode (out of iOS Password AutoFill), no capitalisation, no context menu, a typing guard (source scan)',
     src.props, JSON.stringify(src));
   check('…capture blocked with the pad\'s key, the text cleared BEFORE the check, no Show toggle, named by its visible prompt',
@@ -1828,7 +1831,7 @@ try {
   }
   {
     const gate = read('components/LockGate.tsx');
-    const settings = read('screens/SettingsScreen.tsx');
+    const settings = readScreen(appSource, 'Settings', 'ScrollView');
     const ctx = read('wallet/WalletContext.tsx');
     const props = ['        contextMenuHidden\n', '        importantForAutofill="no"\n', '        autoComplete="off"\n', '        secureTextEntry\n', '        spellCheck={false}\n'];
     check(`mutant caught: each of ${props.length} input-hygiene props removed from the passphrase field (source scan)`,
@@ -1864,15 +1867,17 @@ try {
     };
     const want = JSON.stringify([['scroll', 1840], ['focus']]);
     check('the backup fields: once armed, their first layout scrolls to the section offset plus theirs and focuses the first field, once', run(d) === want, run(d));
-    const settings = read('screens/SettingsScreen.tsx');
+    const settings = readScreen(appSource, 'Settings', 'ScrollView');
     const wired = (src) =>
       src.includes('<AppPinSection scrollTo={scrollToSection} />') &&
       src.includes("<View style={styles.section} onLayout={(e) => backupReveal.onSectionLayout(e.nativeEvent.layout.y)}>") &&
       src.includes('backupReveal.onFieldsLayout(e.nativeEvent.layout.y, {\n              scrollTo: (y) => scrollTo?.(y),') &&
       src.includes('    backupReveal.arm();\n    setStep({ kind: \'backup\', flow,') &&
       src.includes('ref={i === 0 ? firstBackupWord : undefined}') && src.includes('focusFirst: () => firstBackupWord.current?.focus(),');
-    check('Settings wires it: the section and the fields report their layout, the check arms it, the first field takes focus', wired(settings));
-    check('mutant caught: the backup check no longer arms the reveal (the fields stay off screen)', !wired(settings.replace('    backupReveal.arm();\n', '')));
+    // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+    check('wiring: Settings wires it: the section and the fields report their layout, the check arms it, the first field takes focus', wired(settings));
+    // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+    check('wiring: mutant caught: the backup check no longer arms the reveal (the fields stay off screen)', !wired(settings.replace('    backupReveal.arm();\n', '')));
     const m = await mutant('duress.ts', '      act.scrollTo(sectionY + y);\n', '      act.scrollTo(y);\n');
     check('mutant caught: the scroll ignores the section\'s own offset (lands near the top of the screen)', run(m) !== want);
     const fieldBlock = settings.slice(settings.indexOf("const f = fieldLabel(`backup-word-${i}`"), settings.indexOf('<Button title="Check" onPress={submitBackupWords}'));

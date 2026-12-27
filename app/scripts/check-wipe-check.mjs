@@ -48,8 +48,8 @@
 
 import ts from 'typescript';
 import { check, failed, mutantLoader, memoryStore, passed } from './harness.mjs';
-import { APP_ROOT, appSource, reachAudit } from './source-query.mjs';
-import { functionIn, mutantCaught, screenParts } from './screen-parts.mjs';
+import { APP_ROOT, appSource, blindSpotKey, reachAudit } from './source-query.mjs';
+import { functionIn, isScreenPart, mutantCaught, partHolding, screenParts } from './screen-parts.mjs';
 import { runWipeList, wipeCallOrder, wipeMemStore } from './wipe-harness.mjs';
 import * as flow from '../src/screens/settings/wipe-flow.ts';
 import { createKeyVault } from '../src/wallet/storage.ts';
@@ -413,12 +413,47 @@ const FLOW_BLIND = [
   'steps.wipe (member of an unknown object: parameter)',
 ];
 
+// The handler's `t` is the one useI18n() hands out. Where the file also imports the i18n module's `t`, reach follows
+// that name into the module (the three i18n places above); where it does not, the binding is a not-followed place
+// of its own. Either way the module's `t` is also audited by itself, and useI18n is checked to hand out exactly
+// that `t`, so the handler's real `t` is covered whichever way reach resolves the name.
+const T_FROM_HOOK = 't (unknown binding: variable from useI18n .t)';
+const I18N = 'src/i18n/index.ts';
+const I18N_HOOK = 'src/i18n/useI18n.ts';
+const I18N_T_BLIND = REFUSED_BLIND.slice(1);
+
+/** Problems with "useI18n() hands out the i18n module's own t" (empty when it does). */
+function hookTProblems(q) {
+  const problems = [];
+  const imported = q.imports(I18N_HOOK).find((i) => i.local === 't' && !i.typeOnly);
+  if (!imported || imported.imported !== 't' || !/^\.\/index(\.ts)?$/.test(imported.module)) problems.push(`useI18n.ts does not import t from ./index (${JSON.stringify(imported ?? null)})`);
+  const fn = functionIn(q, [I18N_HOOK], 'useI18n').node;
+  const returns = [];
+  const visit = (n) => {
+    if (ts.isReturnStatement(n)) returns.push(n);
+    if (!ts.isFunctionLike(n) || n === fn) ts.forEachChild(n, visit);
+  };
+  visit(fn);
+  const props = returns.length === 1 && returns[0].expression && ts.isObjectLiteralExpression(returns[0].expression) ? returns[0].expression.properties : null;
+  const tProps = props ? props.filter((p) => p.name && p.name.getText() === 't') : [];
+  if (returns.length !== 1 || !props) problems.push('useI18n does not end in one object literal return');
+  else if (tProps.length !== 1 || !ts.isShorthandPropertyAssignment(tProps[0])) problems.push(`useI18n's returned t is ${tProps.map((p) => p.getText()).join(', ') || 'missing'}, not the shorthand t`);
+  if (props && props.some((p) => ts.isSpreadAssignment(p))) problems.push('useI18n spreads into its returned object');
+  return problems;
+}
+
 function refusedAudit(q) {
   const def = functionIn(q, screenParts(q, 'Settings'), 'onWipeRefused');
   const result = q.reach(def.rel, 'onWipeRefused');
-  const audit = reachAudit(result, { forbidden: writes, expected: REFUSED_BLIND });
+  const viaHook = result.notFollowed.some((e) => blindSpotKey(e) === T_FROM_HOOK);
+  const audit = reachAudit(result, { forbidden: writes, expected: viaHook ? [REFUSED_BLIND[0], T_FROM_HOOK] : REFUSED_BLIND });
+  const tAudit = reachAudit(q.reach(I18N, 't'), { forbidden: writes, expected: I18N_T_BLIND });
+  const hook = hookTProblems(q);
+  audit.ok = audit.ok && tAudit.ok && hook.length === 0;
+  audit.hitText = [audit.hitText, tAudit.hitText && `(the i18n module's t) ${tAudit.hitText}`].filter(Boolean).join('; ');
+  audit.blindText = [audit.blindText, tAudit.blindText && `(the i18n module's t) ${tAudit.blindText}`, ...hook].filter(Boolean).join('; ');
   const shows = ['settings.wipe.notWiped.title', 'settings.wipe.notWiped.body'].every((id) => def.node.getText().includes(`'${id}'`));
-  return { audit, shows };
+  return { audit, shows, viaHook };
 }
 function flowAudit(q) {
   // The flow's own steps are parameters; `steps.wipe` is the one wipe it may call, after the check.
@@ -455,16 +490,19 @@ console.log('check-wipe-check: Settings reaches the wipe only through the device
     fa.ok, `${fa.hitText} ${fa.blindText}`);
 
   const settingsCaught = (t) => settingsWipeProblems(t).length > 0;
+  // A literal edit placed in whichever part of the Settings screen holds its anchor, so the mutants follow
+  // the wipe's code if it is moved between the screen's files (a lost anchor is still a failed check).
+  const S = (from, to) => [partHolding(q, screenParts(q, 'Settings'), from), from, to];
   const lastButton = "                    void wipeAfterDeviceCheck(t('settings.wipe.checkReason'), {\n                      requireAuth: wipeDeviceCheck,\n                      wipe: wipeNow,\n                      refused: onWipeRefused,\n                    }),";
   const screenMutants = [
-    ['MS1 a second path: the wipe called directly when there are no records to export', [[SETTINGS, "        if (!text) {\n          confirmWipe();", "        if (!text) {\n          void wipe();"]]],
-    ['MS2 a second path: the wipe step called directly after a failed records read', [[SETTINGS, '      () => confirmWipe(),\n    );\n  };', '      () => void wipeNow(),\n    );\n  };']]],
-    ['MS3 the last button wipes without the flow', [[SETTINGS, lastButton, '                    void wipeNow(),']]],
-    ['MS4 the wallet\'s wipe handed on as a value (the last button\'s wipe step)', [[SETTINGS, '                      wipe: wipeNow,\n', '                      wipe: wipe,\n']]],
-    ['MS5 the device check faked', [[SETTINGS, '                      requireAuth: wipeDeviceCheck,\n', '                      requireAuth: async () => ({ ok: true, gated: false }),\n']]],
-    ['MS6 the reason sentence swapped', [[SETTINGS, "void wipeAfterDeviceCheck(t('settings.wipe.checkReason'), {", "void wipeAfterDeviceCheck(t('settings.wipe.title'), {"]]],
-    ['MS7 the device check without the flow\'s target', [[SETTINGS, 'requireLocalAuth(reason, WIPE_CHECK_TARGET)', 'requireLocalAuth(reason)']]],
-    ['MS8 the device check asked with another sentence', [[SETTINGS, 'requireLocalAuth(reason, WIPE_CHECK_TARGET)', "requireLocalAuth('Reveal recovery phrase', WIPE_CHECK_TARGET)"]]],
+    ['MS1 a second path: the wipe called directly when there are no records to export', [S("        if (!text) {\n          confirmWipe();", "        if (!text) {\n          void wipe();")]],
+    ['MS2 a second path: the wipe step called directly after a failed records read', [S('      () => confirmWipe(),\n    );\n  };', '      () => void wipeNow(),\n    );\n  };')]],
+    ['MS3 the last button wipes without the flow', [S(lastButton, '                    void wipeNow(),')]],
+    ['MS4 the wallet\'s wipe handed on as a value (the last button\'s wipe step)', [S('                      wipe: wipeNow,\n', '                      wipe: wipe,\n')]],
+    ['MS5 the device check faked', [S('                      requireAuth: wipeDeviceCheck,\n', '                      requireAuth: async () => ({ ok: true, gated: false }),\n')]],
+    ['MS6 the reason sentence swapped', [S("void wipeAfterDeviceCheck(t('settings.wipe.checkReason'), {", "void wipeAfterDeviceCheck(t('settings.wipe.title'), {")]],
+    ['MS7 the device check without the flow\'s target', [S('requireLocalAuth(reason, WIPE_CHECK_TARGET)', 'requireLocalAuth(reason)')]],
+    ['MS8 the device check asked with another sentence', [S('requireLocalAuth(reason, WIPE_CHECK_TARGET)', "requireLocalAuth('Reveal recovery phrase', WIPE_CHECK_TARGET)")]],
   ];
   for (const [name, edits] of screenMutants) {
     check(`${name}: caught`, ...mutantCaught(q, edits, settingsCaught));
@@ -472,11 +510,20 @@ console.log('check-wipe-check: Settings reaches the wipe only through the device
   // The cancelled case removing one stored item, in the screen: the refusal handler deletes a record.
   for (const [name, edits] of [
     ['MS9 the refusal handler removes one stored item (a reset function of the wallet)',
-      [[SETTINGS, "import { WIPE_CHECK_TARGET, wipeAfterDeviceCheck } from './settings/wipe-flow';", "import { WIPE_CHECK_TARGET, wipeAfterDeviceCheck } from './settings/wipe-flow';\nimport { resetContacts } from '../wallet/contacts';"],
-        [SETTINGS, "  const onWipeRefused = (message: string) => {\n", "  const onWipeRefused = (message: string) => {\n    void resetContacts();\n"]]],
+      [S("import { WIPE_CHECK_TARGET, wipeAfterDeviceCheck } from './settings/wipe-flow';", "import { WIPE_CHECK_TARGET, wipeAfterDeviceCheck } from './settings/wipe-flow';\nimport { resetContacts } from '../wallet/contacts';"),
+        S("  const onWipeRefused = (message: string) => {\n", "  const onWipeRefused = (message: string) => {\n    void resetContacts();\n")]],
     ['MS10 the refusal handler removes one stored item (the storage module directly)',
-      [[SETTINGS, "import { WIPE_CHECK_TARGET, wipeAfterDeviceCheck } from './settings/wipe-flow';", "import { WIPE_CHECK_TARGET, wipeAfterDeviceCheck } from './settings/wipe-flow';\nimport AsyncStorage from '@react-native-async-storage/async-storage';"],
-        [SETTINGS, "  const onWipeRefused = (message: string) => {\n", "  const onWipeRefused = (message: string) => {\n    void AsyncStorage.removeItem('shiba-wallet.contacts.v1');\n"]]],
+      [S("import { WIPE_CHECK_TARGET, wipeAfterDeviceCheck } from './settings/wipe-flow';", "import { WIPE_CHECK_TARGET, wipeAfterDeviceCheck } from './settings/wipe-flow';\nimport AsyncStorage from '@react-native-async-storage/async-storage';"),
+        S("  const onWipeRefused = (message: string) => {\n", "  const onWipeRefused = (message: string) => {\n    void AsyncStorage.removeItem('shiba-wallet.contacts.v1');\n")]],
+  ]) {
+    check(`${name}: caught`, ...mutantCaught(q, edits, (t) => !refusedAudit(t).audit.ok));
+  }
+  // The handler's `t` (useI18n's) changed: handed out as another function, or the i18n module's t removing a record.
+  for (const [name, edits] of [
+    ['MS12 useI18n hands out another function as t', [[I18N_HOOK, '  return { language, t, tx, localize };', '  return { language, t: tx as typeof t, tx, localize };']]],
+    ['MS13 the i18n module\'s t removes one stored item', [
+      [I18N, 'export function t(id: StringId, params?: Params): string {\n', "export function t(id: StringId, params?: Params): string {\n  void AsyncStorage.removeItem('shiba-wallet.contacts.v1');\n"],
+    ]],
   ]) {
     check(`${name}: caught`, ...mutantCaught(q, edits, (t) => !refusedAudit(t).audit.ok));
   }
@@ -538,6 +585,7 @@ console.log('check-wipe-check: the wipe step hides the revealed recovery phrase,
   check('the step handed to the flow as `wipe` (wipeNow) is exactly: setRevealed(null), then await wipe(); setRevealed is the setter of the revealed phrase\'s state',
     problems.length === 0, problems.join('; '));
   const stepCaught = (t) => wipeStepProblems(t).length > 0;
+  const S = (from, to) => [partHolding(q, screenParts(q, 'Settings'), from), from, to];
   const STEP = '  const wipeNow = async () => {\n    setRevealed(null);\n    await wipe();\n  };';
   for (const [name, to] of [
     ['MW1 the revealed phrase no longer hidden before the wipe (the line dropped)', '  const wipeNow = async () => {\n    await wipe();\n  };'],
@@ -545,7 +593,7 @@ console.log('check-wipe-check: the wipe step hides the revealed recovery phrase,
     ['MW3 the wipe step does something else as well (a stored record removed first)', '  const wipeNow = async () => {\n    setRevealed(null);\n    await AsyncStorage.removeItem(\'shiba-wallet.contacts.v1\');\n    await wipe();\n  };'],
     ['MW4 the wipe step does not wait for the wipe', '  const wipeNow = async () => {\n    setRevealed(null);\n    void wipe();\n  };'],
   ]) {
-    check(`${name}: caught`, ...mutantCaught(q, [[SETTINGS, STEP, to]], stepCaught));
+    check(`${name}: caught`, ...mutantCaught(q, [S(STEP, to)], stepCaught));
   }
 }
 
@@ -635,8 +683,9 @@ function appWipeRouteProblems(q) {
     };
     visit(sf);
   }
-  const okBinding = (b) => b.rel === SETTINGS && b.text === 'wipe' && b.from === 'useWallet()';
-  if (bindings.length !== 1 || !okBinding(bindings[0])) problems.push(`the wallet's wipe is taken at ${JSON.stringify(bindings.map((b) => `${b.where} ${b.text} = ${b.from}`))} (expected once, in ${SETTINGS}, as { wipe } = useWallet())`);
+  // Once app-wide, in one of the Settings screen's parts (screen-parts.mjs), as { wipe } = useWallet().
+  const okBinding = (b) => isScreenPart('Settings', b.rel) && b.text === 'wipe' && b.from === 'useWallet()';
+  if (bindings.length !== 1 || !okBinding(bindings[0])) problems.push(`the wallet's wipe is taken at ${JSON.stringify(bindings.map((b) => `${b.where} ${b.text} = ${b.from}`))} (expected once, in a part of the Settings screen such as ${SETTINGS}, as { wipe } = useWallet())`);
   const okMembers = members.filter((m) => !(m.where.startsWith(`${FLOW}:`) && m.text === 'steps.wipe'));
   if (okMembers.length > 0) problems.push(`a wipe member is read at ${JSON.stringify(okMembers.map((m) => `${m.where} ${m.text}`))}`);
   if (members.length - okMembers.length !== 1) problems.push(`the flow's own steps.wipe is read ${members.length - okMembers.length} times (expected once)`);
@@ -671,6 +720,13 @@ console.log('check-wipe-check: across the app, Settings is the only file that ta
     ['MR5 another screen removes the recovery phrase itself', [[OTHER, HOOK, `${HOOK}  void deleteMnemonic();\n`]]],
     ['MR6 another function of the wallet context runs the both-wallets wipe', [['src/wallet/WalletContext.tsx', '  const removeDecoyWallet = useCallback(async () => {\n', '  const removeDecoyWallet = useCallback(async () => {\n    await wipeBothWallets(undefined as never);\n']]],
     ['MR7 the duress removal also removes the real wallet\'s phrase', [['src/wallet/WalletContext.tsx', '    await vault.removePhrase();\n    await vault.deletePublicAccounts(ALL_CACHE_INDICES);\n', '    await vault.removePhrase();\n    await deleteMnemonic();\n    await vault.deletePublicAccounts(ALL_CACHE_INDICES);\n']]],
+    // A second taker inside the Settings screen itself (one of its section components, wherever that is
+    // written): the rule wants exactly one taker app-wide, not one per file.
+    ['MR8 a section of Settings takes `wipe` from useWallet() as well', [{
+      node: (t) => functionIn(t, screenParts(t, 'Settings'), 'LanguageSection').node.body.statements[0],
+      to: (old) => `const { wipe: alsoWipe } = useWallet();\n  void alsoWipe;\n  ${old}`,
+      what: 'the first statement of LanguageSection',
+    }]],
   ]) {
     check(`${name}: caught`, ...mutantCaught(q, edits, routeCaught));
   }

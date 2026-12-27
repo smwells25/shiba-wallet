@@ -124,7 +124,7 @@ import {
 import { check, failed, passed, writeModuleCopies } from './harness.mjs';
 import ts from 'typescript';
 import { appSource } from './source-query.mjs';
-import { callSites, declarationsIn, elementsIn, mutantCaught, mutantTree, partsText, removed, screenParts } from './screen-parts.mjs';
+import { callSites, declarationsIn, elementsIn, mutantCaught, mutantTree, partsText, readScreen, removed, screenParts } from './screen-parts.mjs';
 
 /** True when the node sits inside JSX (an element, a fragment or an attribute). */
 function inJsx(node) {
@@ -1125,7 +1125,7 @@ console.log('check-token-gas: footnote, fee copy and funding titles');
     settingsTokensFeeSentence() === 'The network fee for a token send is normally paid in ETH (test ETH on test networks), not in the token; on Ethereum Sepolia, Base Sepolia and Arbitrum Sepolia, a smart-account send can pay it in USDC instead when the Send screen offers that choice.',
     settingsTokensFeeSentence());
   const tokensSrc = readFileSync(new URL('../src/screens/TokensScreen.tsx', import.meta.url), 'utf8');
-  const settingsSrc = readFileSync(new URL('../src/screens/SettingsScreen.tsx', import.meta.url), 'utf8');
+  const settingsSrc = readScreen(appSource, 'Settings', 'ScrollView');
   check('the screens use the helpers and the old absolute wording is gone',
     /\{tokenSendFeeSentence\(evmChain\.caip2, \{\s*keyless: activeAccount\?\.watchOnly === true \|\| activeAccount\?\.multisig === true,\s*\}\)\}/.test(tokensSrc) &&
       !tokensSrc.includes('the network fee for a token send is paid in') &&

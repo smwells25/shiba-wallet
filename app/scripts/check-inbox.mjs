@@ -44,6 +44,7 @@ import { STORE_KEYS, profileBoundStore, storeKeyScope } from '../src/wallet/stor
 import { bindSecureStore } from '../src/wallet/storage.ts';
 import { MULTISIG_ALLOWED_ROUTES, WATCH_ONLY_ALLOWED_ROUTES, multisigRouteRefusal, watchOnlyRouteRefusal } from '../src/wallet/watch-only.ts';
 import { appSource, blindSpotList, reachCheckRows } from './source-query.mjs';
+import { readScreen } from './screen-parts.mjs';
 
 // Checks that FOLLOW CALLS across files (scripts/source-query.mjs, reachCheckRows):
 // from an entry (a function, or a whole file) no forbidden name is reachable
@@ -686,8 +687,9 @@ console.log('check-inbox: routes, links and allow lists');
   // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: Home: one Inbox link with the unread count', (home.match(/navigation\.navigate\('Inbox'\)/g) ?? []).length === 1 && home.includes('inboxLinkText(inboxUnread)') &&
     I.inboxLinkText(0) === 'Inbox' && I.inboxLinkText(3) === 'Inbox (3 unread)');
-  const settings = read('src/screens/SettingsScreen.tsx');
-  check('Settings: one Inbox link line, in the Privacy section after the notifications (not the PIN section)',
+  const settings = readScreen(appSource, 'Settings', 'ScrollView');
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Settings: one Inbox link line, in the Privacy section after the notifications (not the PIN section)',
     (settings.match(/navigation\.navigate\('Inbox'\)/g) ?? []).length === 1 &&
       settings.indexOf("navigation.navigate('Inbox')") > settings.indexOf('<NotificationSettingsSection />') && settings.indexOf("navigation.navigate('Inbox')") < settings.indexOf('<AppPinSection scrollTo={scrollToSection} />'));
   const screen = read('src/screens/InboxScreen.tsx');

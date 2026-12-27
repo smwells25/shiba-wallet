@@ -44,6 +44,9 @@ import { NATIVE_TOKEN, listSpendingScopes, saveSpendingPolicy } from '../src/wal
 import { BROWSER_CONNECTIONS_KEY } from '../src/wallet/browser-sites.ts';
 import { nativePriceAssetId } from '../src/wallet/prices.ts';
 import { ensRegistryFor } from '../src/wallet/ens-names.ts';
+import { appSource } from './source-query.mjs';
+import { callSites, functionIn, gateBefore, mutantCaught, readScreen, removed, screenParts } from './screen-parts.mjs';
+import ts from 'typescript';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -168,7 +171,7 @@ console.log('Validation and refusal sentences (no network)');
   check('collision with Ethereum mainnet refused: "already built in", naming the chip as shown ("Off (mainnet)")',
     v({ chainId: '1' }) === 'Chain id 1 is already built in as Ethereum mainnet; choose Off (mainnet) in the network list above instead. Nothing was saved.', v({ chainId: '1' }));
   {
-    const settingsSrc = readFileSync(join(HERE, '../src/screens/SettingsScreen.tsx'), 'utf8');
+    const settingsSrc = readScreen(appSource, 'Settings', 'ScrollView');
     // Phase 23 item 8: the chip's label goes through the string table; its English is unchanged.
     check('…and that chip really reads "Off (mainnet)" in Settings → Developer', settingsSrc.includes("{ label: tx('Off (mainnet)'), value: null },") && EN_TABLE['settings.dev.offMainnet'] === 'Off (mainnet)');
   }
@@ -379,7 +382,7 @@ const store = memoryStore();
       !evm.customNetworkNote(polygon).includes('paste a factory') && evm.customNetworkNote(polygon).includes('they are switched off there, as on Ethereum mainnet.'));
     check('a custom TEST network keeps the pre-fill note (a factory can be pasted and verified there)',
       testNote.includes('No smart-account deployment is pre-filled (paste a factory under Account Abstraction and the wallet checks it on-chain before saving)') && !testNote.includes(refusal));
-    const settingsSrc = readFileSync(join(HERE, '../src/screens/SettingsScreen.tsx'), 'utf8');
+    const settingsSrc = readScreen(appSource, 'Settings', 'ScrollView');
     // Phase 23 item 8 (fourth pass): Settings shows the note through
     // customNetworkNoteText (custom-networks.ts, the string table), which in
     // English is evm-chain.ts's customNetworkNote byte for byte.
@@ -581,14 +584,56 @@ async function othersSnapshot(s) {
 console.log('Settings source checks');
 // ---------------------------------------------------------------------------
 {
-  const settings = readFileSync(join(HERE, '../src/screens/SettingsScreen.tsx'), 'utf8');
+  const settings = readScreen(appSource, 'Settings', 'ScrollView');
   check('the Kernel pre-fill follows the profile (none on a custom network)', settings.includes('prefill={aaKernelPrefillFor(network.chainId)}') && !settings.includes('prefill={KERNEL_PREFILL.factory}'));
   // Phase 23 item 8: the sentence comes from the string table (its English "Test mode is ON (…" unchanged).
   check('"Test mode is ON" is shown from evmChain.testnet, never the sepolia flag',
     settings.includes("{evmChain.testnet ? (\n          <Text style={[styles.hint, { color: theme.testnetFill }]}>\n            {t('settings.dev.testModeOn', { network: evmChain.label, symbol: evmChain.displaySymbol })}") &&
       EN_TABLE['settings.dev.testModeOn'].startsWith('Test mode is ON ({network}).') && !/\{sepolia \? \(/.test(settings));
-  check('Developer shows the custom networks section with chips', settings.includes('<CustomNetworksSection customNetworks={customNetworks} choice={testNetwork} onChoose={setTestNetwork} />') && settings.includes('style={styles.choiceChip}'));
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Developer shows the custom networks section with chips', settings.includes('<CustomNetworksSection customNetworks={customNetworks} choice={testNetwork} onChoose={setTestNetwork} />') && settings.includes('style={styles.choiceChip}'));
   check('removal asks for the device check when spending limits would be deleted', settings.includes("requireLocalAuth('Remove the network and its spending limits')"));
+  // The same rule asked over every part of the Settings screen (screen-parts.mjs), so it holds wherever the custom
+  // networks section is written: each removeCustomNetwork call comes after the spending scopes were listed and, when
+  // the scopes are damaged or one is on this network, after `const auth = await requireLocalAuth('Remove the network
+  // and its spending limits')` and `if (!auth.ok) { …; return; }`; nothing else in Settings removes a network.
+  {
+    const SCOPE_CONDITION = 'scopes.damaged || scopes.scopes.some((x) => x.scope.chain === caip2)';
+    const removalProblems = (t) => {
+      const problems = [];
+      const parts = screenParts(t, 'Settings');
+      const calls = callSites(t, parts, 'removeCustomNetwork');
+      if (calls.length !== 1) problems.push(`removeCustomNetwork is called ${calls.length} times in Settings (once expected)`);
+      for (const c of calls) {
+        const g = gateBefore(t, c, 'requireLocalAuth');
+        if (g.problems.length > 0) {
+          problems.push(`${c.rel}:${c.line} ${g.problems.join(', ')}`);
+          continue;
+        }
+        if (g.args[0] !== "'Remove the network and its spending limits'") problems.push(`${c.rel}:${c.line} the device check is asked with ${g.args[0]}`);
+        const holder = g.holder;
+        if (!ts.isIfStatement(holder) || t.normalized(holder.expression) !== SCOPE_CONDITION) {
+          problems.push(`${c.rel}:${c.line} the device check is not under if (${SCOPE_CONDITION})`);
+        }
+        const listed = callSites(t, parts, 'listSpendingScopes').filter((x) => x.node.end <= holder.getStart() && x.within === c.within);
+        if (listed.length === 0) problems.push(`${c.rel}:${c.line} the spending scopes are not listed before the check`);
+      }
+      return problems;
+    };
+    const problems = removalProblems(appSource);
+    check('Settings removes a custom network only after the device check passed whenever spending limits would be deleted (every part of the screen)',
+      problems.length === 0, problems.join('; '));
+    const gateOf = (t) => callSites(t, screenParts(t, 'Settings'), 'removeCustomNetwork').map((c) => gateBefore(t, c, 'requireLocalAuth'));
+    for (const [name, edits] of [
+      ['the removal goes on after a refused check', [{ node: (t) => gateOf(t).map((g) => g.refusal), to: removed, what: 'the removal\'s if (!auth.ok)' }]],
+      ['the device check never asked (its condition false)', [{ node: (t) => gateOf(t).map((g) => g.holder.expression), to: 'false', what: 'the condition of the removal\'s device check' }]],
+      ['the device check asked only when the scopes are damaged', [{ node: (t) => gateOf(t).map((g) => g.holder.expression), to: 'scopes.damaged', what: 'the condition of the removal\'s device check' }]],
+      ['the device check removed', [{ node: (t) => gateOf(t).map((g) => g.holder), to: removed, what: 'the removal\'s device check' }]],
+      ['a second removal without the check, in another section', [{ node: (t) => functionIn(t, screenParts(t, 'Settings'), 'LanguageSection').node.body.statements[0], to: (old) => `void removeCustomNetwork('eip155:1');\n  ${old}`, what: 'the first statement of LanguageSection' }]],
+    ]) {
+      check(`…mutant caught: ${name}`, ...mutantCaught(appSource, edits, (t) => removalProblems(t).length > 0));
+    }
+  }
   // Phase 23 item 8 (fourth pass): the intro is built by custom-networks.ts
   // developerTestNetworkHint through the string table; Settings renders it.
   const devHint = cn.developerTestNetworkHint();
@@ -775,8 +820,9 @@ console.log('the form’s example placeholders are not refusals (phase 18 emulat
       !evm.isBuiltInEvmChain(`eip155:${ex.chainId}`) && !evm.EVM_PROFILES.some((p) => p.label === ex.name));
   const typed = syncRejects(() => cn.validateCustomNetworkInput({ ...POLYGON_INPUT, name: ex.name, chainId: ex.chainId, testnet: true }, []));
   check('typing the example (name and chain id, ticked as a test network) passes the form’s checks', typed === null, String(typed));
-  const settingsSrc = readFileSync(join(HERE, '../src/screens/SettingsScreen.tsx'), 'utf8');
-  check('Settings uses the constants and no longer shows the built-in Hoodi / 560048 as the example',
+  const settingsSrc = readScreen(appSource, 'Settings', 'ScrollView');
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Settings uses the constants and no longer shows the built-in Hoodi / 560048 as the example',
     settingsSrc.includes("{field('name', 'Network name', CUSTOM_NETWORK_NAME_PLACEHOLDER)}") &&
       settingsSrc.includes("{field('chainId', 'Chain id (decimal)', CUSTOM_NETWORK_CHAIN_ID_PLACEHOLDER, 'number-pad')}") &&
       !settingsSrc.includes('For example Hoodi') && !settingsSrc.includes('For example 560048'));

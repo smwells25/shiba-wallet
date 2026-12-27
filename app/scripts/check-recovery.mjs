@@ -192,6 +192,7 @@ import { KERNEL_ACCOUNT_0, OWNER_0, TEST_MNEMONIC, decodeKernelExecute, fakeBund
 import { check, errOf, failed, passed, mutantLoader } from './harness.mjs';
 import { inclusionMutants, underFakeClock } from './inclusion-mutant.mjs';
 import { appSource, createSourceQuery } from './source-query.mjs';
+import { readScreen } from './screen-parts.mjs';
 
 async function caught(fn) {
   try {
@@ -730,7 +731,7 @@ console.log('check-recovery: recovery on a new wallet (no delay)');
   // Phase 10 copy check: the share text names the path that exists in the
   // app (SettingsScreen's "Guardians (social recovery)" section and its
   // "Approve a recovery (as a guardian)" button).
-  const settingsSrc = readFileSync(new URL('../src/screens/SettingsScreen.tsx', import.meta.url), 'utf8');
+  const settingsSrc = readScreen(appSource, 'Settings', 'ScrollView');
   const shareText = recoveryRequestShareText(start.request);
   check('share text points to Settings → Guardians (social recovery) → Approve a recovery (as a guardian), which exists',
     shareText.includes('Settings → Guardians (social recovery) → Approve a recovery (as a guardian)') &&

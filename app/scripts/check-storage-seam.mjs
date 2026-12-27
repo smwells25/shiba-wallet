@@ -38,6 +38,7 @@ import ts from 'typescript';
 import * as seam from '../src/wallet/store-keys.ts';
 import { check, failed, passed } from './harness.mjs';
 import { appSource, packageLoadRows } from './source-query.mjs';
+import { partsText, screenParts } from './screen-parts.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const APP = join(HERE, '..');
@@ -978,7 +979,8 @@ console.log('check-storage-seam: both wipe lists REMOVE the wallet-scoped keys t
       "Your contacts, tracked tokens (each network's list returns to its defaults), transaction notes, account names, watched addresses, multi-signature account records, spending limits, price alerts, in-app browser connections, the pending-transaction and bridge-transfer lists, the inbox, any unfinished name registration and the record of which accounts were upgraded with EIP-7702 are deleted from this device too (an upgrade stays on-chain, and after a restore the Upgrade screen offers to use it again). A records backup made first (Settings → Records backup) can bring back the contacts, tracked tokens, notes, smart-account recovery records, multi-signature account records, spending limits, price alerts and bridge transfers. Settings that belong to this phone are kept: preferences, the language, network endpoints and indexers, the smart-account bundler, factory and paymaster settings, networks you added and API keys. WalletConnect connections are kept too — disconnect them first (Settings → WalletConnect → Connected apps) if you no longer want them." &&
       typeof es['settings.wipe.records'] === 'string' && es['settings.wipe.records'].length > 100);
   check('…shown in the dialog after the body and before the app-lock note',
-    tree['src/screens/SettingsScreen.tsx'].includes("t('settings.wipe.body') +\n        // Pass p23-build finding 1: name the other records the wipe deletes\n        // (contacts were kept before the fix) and what it keeps.\n        ` ${t('settings.wipe.records')}` +\n        (appPinOn ? ` ${localize(wipeWithLockNote(settingsLockKind))}` : ''),"));
+    // Read over every part of the Settings screen (screen-parts.mjs), wherever the wipe dialog is written.
+    partsText(appSource, screenParts(appSource, 'Settings')).includes("t('settings.wipe.body') +\n        // Pass p23-build finding 1: name the other records the wipe deletes\n        // (contacts were kept before the fix) and what it keeps.\n        ` ${t('settings.wipe.records')}` +\n        (appPinOn ? ` ${localize(wipeWithLockNote(settingsLockKind))}` : ''),"));
 }
 
 // AsyncStorage is loaded at run time by the storage seam, store-keys.ts, and by no other file: every other file reaches

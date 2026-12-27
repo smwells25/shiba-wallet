@@ -37,6 +37,8 @@ import {
   saveSpendingPolicy,
 } from '../src/wallet/spending-policy.ts';
 import { check, failed, memoryStore, mutantLoader, passed, valueReexportSpecifiers, writeModuleCopies } from './harness.mjs';
+import { appSource } from './source-query.mjs';
+import { readScreen } from './screen-parts.mjs';
 
 const {
   CANCEL_EXPLAINER,
@@ -1724,13 +1726,15 @@ console.log('check-pending: the minimum-fee rehearsal (Settings → Developer, p
         guardsOf(q, e.node).some((g) => g.branch === 'then' && g.condition === "quote.kind === 'evm' && minimumFeeRehearsalOf(quote)")).map((e) => e.element),
       to: removed, what: "the native confirm's rehearsal WarningBox in Send",
     }], (t) => !rehearsalWarningOk(t)));
-  const settingsSrc = readFileSync(join(HERE_M, '../src/screens/SettingsScreen.tsx'), 'utf8');
+  const settingsSrc = readScreen(appSource, 'Settings', 'ScrollView');
   // Phase 23 item 8: the label and the hint are shown through the string table (localize).
   const gateOk = (src) => /\{minimumFeeRehearsalOffered\(evmChain\.caip2\) \? \(\s*<>\s*<View style=\{styles\.toggleRow\}>[\s\S]*?\{localize\(MINIMUM_FEE_REHEARSAL_SWITCH_LABEL\)\}[\s\S]*?onValueChange=\{\(v\) => void setMinimumFeeRehearsal\(evmChain\.caip2, v\)\}[\s\S]*?\{localize\(MINIMUM_FEE_REHEARSAL_HINT\)\}<\/Text>\s*<\/>\s*\) : null\}/.test(src) &&
     (src.match(/MINIMUM_FEE_REHEARSAL_SWITCH_LABEL/g) ?? []).length === 3;
-  check('Settings → Developer renders the switch and its note only where minimumFeeRehearsalOffered (test networks)', gateOk(settingsSrc));
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Settings → Developer renders the switch and its note only where minimumFeeRehearsalOffered (test networks)', gateOk(settingsSrc));
   const ungated = settingsSrc.replace('{minimumFeeRehearsalOffered(evmChain.caip2) ? (', '{true ? (');
-  check('…mutant caught: the switch rendered on every network', ungated !== settingsSrc && !gateOk(ungated));
+  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …mutant caught: the switch rendered on every network', ungated !== settingsSrc && !gateOk(ungated));
   // aa.ts is read with the files it re-exports values from (aa-submit.ts), which are part of the module it offers.
   const aaSrc = readFileSync(join(HERE_M, '../src/wallet/aa.ts'), 'utf8');
   const aaPartSpecs = valueReexportSpecifiers(aaSrc);
