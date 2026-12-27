@@ -609,7 +609,8 @@ console.log('One tap on Done saves the note and closes (emulator pass of 2026-10
     return problems;
   };
   const uiFiles = ['src/screens', 'src/components'].flatMap((dir) =>
-    readdirSync(join(HERE, '..', dir)).filter((name) => name.endsWith('.tsx')).map((name) => `${dir}/${name}`));
+    // Folders too: a screen split into parts keeps them in src/screens/<name>/.
+    readdirSync(join(HERE, '..', dir), { recursive: true }).filter((name) => name.endsWith('.tsx')).sort().map((name) => `${dir}/${name}`));
   const uiSources = uiFiles.map((rel) => [rel, readSrc(rel)]);
   const withInput = uiSources.filter(([, src]) => src.includes('<ScrollView') && src.includes('<TextInput'));
   const swallowing = uiSources.flatMap(([rel, src]) => swallowingScrollViews(src, rel));
@@ -972,8 +973,10 @@ console.log('The focused field stays visible when the Android keyboard opens (sl
   check('mutant (the result ignored: never scrolls) is caught', !componentOk(COMPONENT.replace('if (y !== null) view.scrollTo({ y, animated: true });', 'void y;')));
 
   // The sweep: nothing in the app takes ScrollView from react-native directly.
-  const appSources = ['App.tsx', ...['src/screens', 'src/components', 'src'].flatMap((dir) =>
-    readdirSync(join(HERE, '..', dir)).filter((name) => /\.tsx?$/.test(name)).map((name) => `${dir}/${name}`))];
+  // The screens' and components' folders too (a screen split into parts keeps them in src/screens/<name>/); src itself
+  // only at its top level, as before.
+  const appSources = ['App.tsx', ...[['src/screens', true], ['src/components', true], ['src', false]].flatMap(([dir, recursive]) =>
+    readdirSync(join(HERE, '..', dir), { recursive }).filter((name) => /\.tsx?$/.test(name)).sort().map((name) => `${dir}/${name}`))];
   const RN_IMPORT = /import\s+(type\s+)?\{([^}]*)\}\s+from\s+'react-native';/g;
   /** Files that take ScrollView from react-native, or render <ScrollView without the app's import. */
   const directScrollViews = (sources) => sources.flatMap(([rel, src]) => {

@@ -32,6 +32,11 @@ export const APP_SCRIPTS = {
   // text, the module state and the load order against a record of aa.ts before
   // the move (fixtures/aa-split-before.json).
   'check-aa-split.mjs': { kind: 'offline', summary: 'counts' },
+  // The Settings screen split into section components drawn in its one scroll:
+  // the scroll, every element, function, style and string, the wipe's taker and
+  // the state the sections share, against a record of the screen before the
+  // split (fixtures/settings-split-before.json).
+  'check-settings-split.mjs': { kind: 'offline', summary: 'counts' },
   // Phase 16 item 2: the in-app browser's allowlisted-sites slice (origin
   // rules, frame rule, method table, read proxy, the bridge through the real
   // WcController with the real provider script in a fake page; fakes only).

@@ -304,12 +304,20 @@ export function scanSource(file, src, isEntry, { absFile, constCache = new Map()
   return findings;
 }
 
-/** The files the standing check scans: every .ts / .tsx file under src/screens and src/components. */
+/**
+ * The files the standing check scans: every .ts / .tsx file under src/screens
+ * and src/components, in their folders too (a screen split into parts keeps
+ * them in src/screens/<name>/). A folder's own files come first, sorted, then
+ * each of its folders, sorted.
+ */
 export function coverageFiles(app) {
   const out = [];
-  for (const d of ['src/screens', 'src/components']) {
-    for (const name of readdirSync(join(app, d)).sort()) if (/\.(ts|tsx)$/.test(name) && !name.endsWith('.d.ts')) out.push(join(d, name));
-  }
+  const visit = (d) => {
+    const names = readdirSync(join(app, d)).sort();
+    for (const name of names) if (/\.(ts|tsx)$/.test(name) && !name.endsWith('.d.ts') && statSync(join(app, d, name)).isFile()) out.push(join(d, name));
+    for (const name of names) if (statSync(join(app, d, name)).isDirectory()) visit(join(d, name));
+  };
+  for (const d of ['src/screens', 'src/components']) visit(d);
   return out;
 }
 

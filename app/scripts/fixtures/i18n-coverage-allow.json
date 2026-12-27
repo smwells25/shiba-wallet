@@ -287,7 +287,7 @@
    "prompt title"
   ],
   [
-   "src/screens/SettingsScreen.tsx",
+   "src/screens/settings/CustomNetworksSection.tsx",
    "Remove the network and its spending limits",
    "prompt title"
   ],
@@ -497,22 +497,32 @@
    "technical"
   ],
   [
-   "src/screens/SettingsScreen.tsx",
+   "src/screens/settings/AccountAbstractionSection.tsx",
    "https://…",
    "technical"
   ],
   [
-   "src/screens/SettingsScreen.tsx",
+   "src/screens/settings/HistoryIndexerSection.tsx",
+   "https://…",
+   "technical"
+  ],
+  [
+   "src/screens/settings/NetworkEndpointsSection.tsx",
+   "https://…",
+   "technical"
+  ],
+  [
+   "src/screens/settings/NetworkEndpointsSection.tsx",
    "blockbook",
    "technical"
   ],
   [
-   "src/screens/SettingsScreen.tsx",
+   "src/screens/settings/AccountAbstractionSection.tsx",
    "{\"policyId\":\"…\"}",
    "technical"
   ],
   [
-   "src/screens/SettingsScreen.tsx",
+   "src/screens/settings/NftIndexerSection.tsx",
    "https://…/nft/v3/…",
    "technical"
   ],

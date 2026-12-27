@@ -1925,7 +1925,8 @@ console.log('pinned lending contract on the risk card (phase 26 item 2: Aave v3â
   const SEND_PARTS = screenParts(appSource, 'Send').map((rel) => rel.replace(/^src\//, ''));
   const readSrc = (file) => (file === SEND_CALLER ? partsText(appSource, screenParts(appSource, 'Send')) : readFileSync(join(SRC, file), 'utf8'));
   const listed = Object.keys(EXPECTED_CALLERS);
-  const allFiles = (dir) => readdirSync(join(SRC, dir)).filter((f) => f.endsWith('.tsx')).map((f) => `${dir}/${f}`);
+  // Folders too: a screen split into parts keeps them in src/screens/<name>/.
+  const allFiles = (dir) => readdirSync(join(SRC, dir), { recursive: true }).filter((f) => f.endsWith('.tsx')).sort().map((f) => `${dir}/${f}`);
   const rendering = [...allFiles('screens'), ...allFiles('components')].filter((f) => f !== 'components/RiskWarnings.tsx' && (f === SEND_CALLER || !SEND_PARTS.includes(f)) && elementsOf(readSrc(f)).length > 0);
   check('every file that renders RiskWarnings is listed, 26 elements in all',
     JSON.stringify([...rendering].sort()) === JSON.stringify([...listed].sort()) && listed.reduce((n, f) => n + elementsOf(readSrc(f)).length, 0) === 26,

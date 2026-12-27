@@ -957,7 +957,8 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
     {
       // Completeness: each screen under the guard (except the off-line signing screen, which has no device prompt)
       // carries as many afterDeviceApproval calls as the table lists for it, so a new guarded prompt is noticed.
-      const screens = readdirSync(join(APP_ROOT, 'src/screens')).filter((n) => n.endsWith('.tsx')).map((n) => `src/screens/${n}`);
+      // Folders too: a screen split into parts keeps them in src/screens/<name>/.
+      const screens = readdirSync(join(APP_ROOT, 'src/screens'), { recursive: true }).filter((n) => n.endsWith('.tsx')).sort().map((n) => `src/screens/${n}`);
       const guarded = screens.filter((f) => read(f).includes('usePrePromptGuard()') && !f.endsWith('ColdSignScreen.tsx'));
       const files = [...guarded, 'src/wallet/WalletConnectContext.tsx'];
       const mismatched = files.filter((f) => (read(f).match(/await afterDeviceApproval\(/g) ?? []).length !== GUARDED_PROMPTS.filter(([file]) => file === f).length);
