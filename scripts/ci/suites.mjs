@@ -176,6 +176,11 @@ export const APP_SCRIPTS = {
   // account store, signWith's refusal with zero secure-store reads, the
   // route allow list and the audit list (fakes only).
   'check-watch-only.mjs': { kind: 'offline', summary: 'counts' },
+  // The owner's device check before "Wipe wallet from this device" in
+  // Settings: the flow by behaviour with stand-ins (and the real wipe lists on
+  // an in-memory store), the check's target on the real key vault, and the
+  // screen's one path to the wipe by structure, each rule with its mutants.
+  'check-wipe-check.mjs': { kind: 'offline', summary: 'counts' },
   // The shared pieces of the app's check scripts (harness.mjs): the check
   // function's exact output and counting, the live counters as a script uses
   // them, the rejection helpers, the in-memory store, the mutant loader, and

@@ -4130,4 +4130,9 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   'accounts.reset.notNeeded': 'La lista de cuentas guardada ya se puede leer, así que no se restableció.',
   'accounts.error.reset': 'No se pudo restablecer la lista de cuentas',
   // ---- END the way out of an account list that this version of the app cannot read ----
+  // ---- BEGIN the device check before the wipe (screens/SettingsScreen.tsx, screens/settings/wipe-flow.ts). Spanish drafts, pending a native reviewer.
+  'settings.wipe.checkReason': 'Aprueba borrar la billetera de este dispositivo',
+  'settings.wipe.notWiped.title': 'No se borró',
+  'settings.wipe.notWiped.body': '{reason} No se eliminó nada: la billetera y sus registros siguen en este dispositivo.',
+  // ---- END the device check before the wipe ----
 };

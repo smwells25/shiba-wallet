@@ -89,6 +89,7 @@ import {
   describeScreenProtectionStatus,
 } from '../wallet/screen-protection';
 import { localAuthAvailable, requireLocalAuth } from '../wallet/biometric';
+import { WIPE_CHECK_TARGET, wipeAfterDeviceCheck } from './settings/wipe-flow';
 import { storageProtection, upgradePhraseProtection, type StorageProtection } from '../wallet/storage';
 import {
   PROTECT_BUTTON_TITLE,
@@ -2220,6 +2221,19 @@ export function SettingsScreen({ navigation, route }: Props) {
     );
   };
 
+  // The three effects of the wipe's last step (./settings/wipe-flow.ts
+  // wipeAfterDeviceCheck). The device check opens no secret
+  // (WIPE_CHECK_TARGET); the revealed phrase is hidden only when the wipe
+  // really goes ahead; a refused check says that nothing was removed.
+  const wipeDeviceCheck = (reason: string) => requireLocalAuth(reason, WIPE_CHECK_TARGET);
+  const wipeNow = async () => {
+    setRevealed(null);
+    await wipe();
+  };
+  const onWipeRefused = (message: string) => {
+    Alert.alert(t('settings.wipe.notWiped.title'), t('settings.wipe.notWiped.body', { reason: message }));
+  };
+
   const confirmWipe = () => {
     // Double confirmation: wiping is irreversible without the paper backup.
     Alert.alert(
@@ -2244,10 +2258,15 @@ export function SettingsScreen({ navigation, route }: Props) {
                 {
                   text: tx('Wipe wallet'),
                   style: 'destructive',
-                  onPress: async () => {
-                    setRevealed(null);
-                    await wipe();
-                  },
+                  // The owner's device check stands between this last
+                  // confirmation and the wipe (./settings/wipe-flow.ts): a
+                  // cancelled or failed check removes nothing.
+                  onPress: () =>
+                    void wipeAfterDeviceCheck(t('settings.wipe.checkReason'), {
+                      requireAuth: wipeDeviceCheck,
+                      wipe: wipeNow,
+                      refused: onWipeRefused,
+                    }),
                 },
               ],
             );

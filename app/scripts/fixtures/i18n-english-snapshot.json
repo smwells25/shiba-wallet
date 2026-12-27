@@ -13660,6 +13660,10 @@
     "en": "This deletes the recovery phrase from this device. The app returns to onboarding. Session keys and the session list are deleted too, but sessions granted on-chain stay active until they expire — revoke them first (Settings → Session keys) if you still can. Recovery records and recovered-account links are deleted from this device; guardians stay installed on-chain. Passkey details are deleted from this device too, but an installed passkey stays installed in your smart account — remove it first (Settings → Passkey) if you no longer want it."
   },
   {
+    "id": "settings.wipe.checkReason",
+    "en": "Approve wiping the wallet from this device"
+  },
+  {
     "id": "settings.wipe.confirm",
     "en": "Wipe wallet"
   },
@@ -13682,6 +13686,14 @@
   {
     "id": "settings.wipe.keep",
     "en": "Keep my wallet"
+  },
+  {
+    "id": "settings.wipe.notWiped.body",
+    "en": "{reason} Nothing was removed: the wallet and its records are still on this device."
+  },
+  {
+    "id": "settings.wipe.notWiped.title",
+    "en": "Not wiped"
   },
   {
     "id": "settings.wipe.records",

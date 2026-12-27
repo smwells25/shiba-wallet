@@ -1,0 +1,701 @@
+// Entirely OFFLINE: the owner's device check before "Wipe wallet from this
+// device" in Settings.
+//
+// The last confirmation of the wipe hands three effects to
+// src/screens/settings/wipe-flow.ts wipeAfterDeviceCheck: the device check
+// (requireLocalAuth with the wipe's own reason sentence and a target that
+// opens no secret), the wipe itself, and what a refused check says. This
+// suite shows:
+//
+//   1. by behaviour, with stand-ins for the device check: the check is asked
+//      first, with the reason it is given; the wipe runs only after it passed
+//      (also when the device has no check to show: { ok: true, gated:
+//      false }); a cancelled check and a failed check each call only
+//      `refused`, and with the wallet's real wipe lists (./wipe-harness.mjs)
+//      as the wipe on an in-memory store, nothing in the store is written or
+//      removed; a check that throws wipes nothing;
+//   2. by behaviour of the real key vault (src/wallet/storage.ts): the
+//      target the flow hands to the device check opens nothing, reads and
+//      writes no secure-store item and shows no prompt, whatever approval
+//      target is set, while the default target would open the phrase;
+//   3. by the structure of the Settings screen's parts (./screen-parts.mjs):
+//      the wallet's `wipe` is called in one place only, inside the wipe step
+//      handed to wipeAfterDeviceCheck, and never handed on as a value; that
+//      step is handed to nothing else; every call of the flow passes the
+//      device check, the refusal handler and the wipe's own reason
+//      sentence; the device check calls requireLocalAuth with the reason it
+//      is given and the flow's target; and neither the refusal handler nor
+//      the flow can reach a function that writes or removes stored data;
+//      the wipe step hides the revealed recovery phrase, then calls the
+//      wallet's wipe, and does nothing else;
+//   3c. across the whole app (every file under src, App.tsx and index.ts):
+//      Settings is the only file that takes `wipe` from useWallet(), under
+//      any name; no file reads a wipe member of the context or the context
+//      itself, and every useWallet() is destructured so the scan sees each
+//      member taken; wipeBothWallets and deleteMnemonic are called only in
+//      the wallet context's wipe, and removePhrase and the imported keys'
+//      removeAll only in their listed places;
+//   4. the reason sentence and the refusal's sentences, in English and in
+//      the Spanish draft.
+//
+// Each rule is shown to fail on a mutant: the wipe before the prompt, the
+// prompt's result not read, a second path to the wipe without the prompt,
+// the cancelled case removing a stored item, the device check faked, the
+// reason sentence swapped, and the target that opens the phrase.
+//
+//   export PATH="$HOME/.nvm/versions/node/v24.21.0/bin:$PATH"
+//   node scripts/check-wipe-check.mjs
+
+import ts from 'typescript';
+import { check, failed, mutantLoader, memoryStore, passed } from './harness.mjs';
+import { APP_ROOT, appSource, reachAudit } from './source-query.mjs';
+import { functionIn, mutantCaught, screenParts } from './screen-parts.mjs';
+import { runWipeList, wipeCallOrder, wipeMemStore } from './wipe-harness.mjs';
+import * as flow from '../src/screens/settings/wipe-flow.ts';
+import { createKeyVault } from '../src/wallet/storage.ts';
+import { addAccount } from '../src/wallet/accounts.ts';
+import { addContact } from '../src/wallet/contacts.ts';
+
+const FLOW = 'src/screens/settings/wipe-flow.ts';
+const SETTINGS = 'src/screens/SettingsScreen.tsx';
+const REASON_ID = 'settings.wipe.checkReason';
+const loader = mutantLoader({ root: APP_ROOT, tag: 'wipe-check' });
+
+/** A flow module, or the reason it could not be loaded (a lost anchor is a failed check, never an uncaught error). */
+async function flowMutant(pairs) {
+  try {
+    return { mod: await loader.mutate(FLOW, pairs) };
+  } catch (e) {
+    return { reason: `mutant could not be built: ${e && e.message}` };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 1. The flow, by behaviour
+// ---------------------------------------------------------------------------
+
+/** Runs `run` (a module's wipeAfterDeviceCheck) with a device check that answers `answer`; records every effect in order. */
+async function runFlow(run, answer, { wipe = async () => undefined } = {}) {
+  const log = [];
+  let result;
+  let error = null;
+  try {
+    result = await run('the reason', {
+      requireAuth: async (reason) => {
+        log.push(`check:${reason}`);
+        if (answer instanceof Error) throw answer;
+        return answer;
+      },
+      wipe: async () => {
+        log.push('wipe');
+        await wipe();
+      },
+      refused: (message) => log.push(`refused:${message}`),
+    });
+  } catch (e) {
+    error = e;
+  }
+  return { log, result, error };
+}
+
+const PASSED = { ok: true, gated: true };
+const NO_CHECK_ON_DEVICE = { ok: true, gated: false };
+const CANCELLED = { ok: false, message: 'Authentication cancelled.' };
+const FAILED = { ok: false, message: 'Authentication failed (lockout).' };
+
+/** The flow's behaviour as a list of problems (empty when every case holds); used for the real module and its mutants. */
+async function flowProblems(run) {
+  const problems = [];
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const ok = await runFlow(run, PASSED);
+  if (!same(ok.log, ['check:the reason', 'wipe']) || ok.result !== 'wiped') problems.push(`passed check: ${JSON.stringify(ok.log)} ${ok.result}`);
+  const none = await runFlow(run, NO_CHECK_ON_DEVICE);
+  if (!same(none.log, ['check:the reason', 'wipe']) || none.result !== 'wiped') problems.push(`no check on the device: ${JSON.stringify(none.log)} ${none.result}`);
+  for (const [name, answer] of [['cancelled', CANCELLED], ['failed', FAILED]]) {
+    const r = await runFlow(run, answer);
+    if (!same(r.log, ['check:the reason', `refused:${answer.message}`]) || r.result !== 'refused') problems.push(`${name} check: ${JSON.stringify(r.log)} ${r.result}`);
+  }
+  const thrown = await runFlow(run, new Error('the prompt broke'));
+  if (thrown.log.includes('wipe') || thrown.error === null) problems.push(`a check that throws: ${JSON.stringify(thrown.log)}`);
+  return problems;
+}
+
+console.log('check-wipe-check: the last step of the wipe, by behaviour (src/screens/settings/wipe-flow.ts)');
+{
+  const problems = await flowProblems(flow.wipeAfterDeviceCheck);
+  check('the device check is asked first, with the reason given; the wipe runs only after it passed (also where the device shows no check: gated false); a cancelled or failed check calls only `refused` with its message; a check that throws wipes nothing',
+    problems.length === 0, problems.join('; '));
+
+  // The same with the wallet's real wipe lists (read from WalletContext.tsx by ./wipe-harness.mjs) on an in-memory store.
+  const order = wipeCallOrder(appSource.text('src/wallet/WalletContext.tsx'));
+  const seeded = async () => {
+    const seed = memoryStore();
+    await addAccount('Second', seed);
+    await addContact('eip155:1', 'Alice', `0x${'a1'.repeat(20)}`, { store: seed });
+    return wipeMemStore([...seed.map]);
+  };
+  const snapshot = (store) => JSON.stringify([...store.map].sort());
+  const storeCase = async (run, answer) => {
+    const store = await seeded();
+    const before = snapshot(store);
+    const r = await runFlow(run, answer, { wipe: () => runWipeList(order.plain, store) });
+    return { store, before, after: snapshot(store), r };
+  };
+  check('…the wipe lists were read from WalletContext.tsx', order !== null && order.plain.length > 0, String(order && order.plain.length));
+  const passedCase = order ? await storeCase(flow.wipeAfterDeviceCheck, PASSED) : null;
+  check('a passed check: the real wipe lists run and remove the seeded records',
+    passedCase !== null && passedCase.r.result === 'wiped' && passedCase.store.removals.length > 0 && passedCase.store.map.size < JSON.parse(passedCase.before).length,
+    passedCase ? `${passedCase.r.result} removals ${passedCase.store.removals.length}` : 'no wipe lists');
+  for (const [name, answer] of [['cancelled', CANCELLED], ['failed', FAILED]]) {
+    const c = order ? await storeCase(flow.wipeAfterDeviceCheck, answer) : null;
+    check(`a ${name} check: nothing in the store is written or removed, and the records are exactly as before`,
+      c !== null && c.r.result === 'refused' && c.store.writes.length === 0 && c.store.removals.length === 0 && c.after === c.before,
+      c ? `writes ${c.store.writes.length}, removals ${c.store.removals.length}` : 'no wipe lists');
+  }
+
+  // Mutants of the flow: each must make the behaviour check above fail.
+  const flowMutants = [
+    ['MA1 the wipe before the prompt',
+      [['  const auth = await steps.requireAuth(reason);\n', '  await steps.wipe();\n  const auth = await steps.requireAuth(reason);\n'],
+        ['    return \'refused\';\n  }\n  await steps.wipe();\n', '    return \'refused\';\n  }\n']]],
+    ['MA2 the prompt\'s result not read', [['  if (!auth.ok) {', '  if (auth === null) {']]],
+    ['MA3 the refused case still wipes', [["    steps.refused(auth.message);\n", "    steps.refused(auth.message);\n    await steps.wipe();\n"]]],
+  ];
+  for (const [name, pairs] of flowMutants) {
+    const m = await flowMutant(pairs);
+    check(`${name}: built`, Boolean(m.mod), m.reason ?? '');
+    const caught = m.mod ? (await flowProblems(m.mod.wipeAfterDeviceCheck)).length > 0 : false;
+    check(`${name}: caught`, caught);
+  }
+  // The cancelled case removing ONE stored item, by behaviour: the refusal branch removes one record through the wipe
+  // lists' first reset only, so the store check (not only the order check) has to see it.
+  {
+    const m = await flowMutant([["    steps.refused(auth.message);\n", "    steps.refused(auth.message);\n    await (globalThis.__removeOne ?? (async () => undefined))();\n"]]);
+    check('MA4 the cancelled case removes one stored item: built', Boolean(m.mod), m.reason ?? '');
+    let caught = false;
+    if (m.mod && order) {
+      const store = await seeded();
+      const before = snapshot(store);
+      const key = [...store.map.keys()][0];
+      globalThis.__removeOne = async () => store.removeItem(key);
+      try {
+        await runFlow(m.mod.wipeAfterDeviceCheck, CANCELLED, { wipe: () => runWipeList(order.plain, store) });
+      } finally {
+        delete globalThis.__removeOne;
+      }
+      caught = !(store.writes.length === 0 && store.removals.length === 0 && snapshot(store) === before);
+    }
+    check('MA4 the cancelled case removes one stored item: caught by the store check', caught);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 2. The target handed to the device check opens nothing (the real key vault)
+// ---------------------------------------------------------------------------
+
+/** An expo-secure-store stand-in that logs every read, write, removal and system prompt. */
+function recordingBackend() {
+  const items = new Map();
+  const log = [];
+  const id = (key, opts) => `${opts?.keychainService ?? 'default'}|${key}`;
+  return {
+    items,
+    log,
+    whenUnlockedThisDeviceOnly: 5,
+    canUseBiometricAuthentication: () => true,
+    async getItemAsync(key, opts) {
+      log.push(`get ${key}`);
+      const rec = items.get(id(key, opts));
+      if (!rec) return null;
+      if (rec.auth) log.push(`prompt ${opts?.authenticationPrompt}`);
+      return rec.value;
+    },
+    async setItemAsync(key, value, opts) {
+      log.push(`set ${key}`);
+      if (opts?.requireAuthentication) log.push(`prompt ${opts.authenticationPrompt}`);
+      items.set(id(key, opts), { value, auth: Boolean(opts?.requireAuthentication) });
+    },
+    async deleteItemAsync(key, opts) {
+      log.push(`delete ${key}`);
+      items.delete(id(key, opts));
+    },
+  };
+}
+
+// The public BIP-39 test phrase (eleven "abandon" and "about"), built at run time.
+const PHRASE = `${Array(11).fill('abandon').join(' ')} about`;
+
+/** What opening the vault with `target` does: the gate's answer and every secure-store call, on a vault in each state. */
+async function targetProblems(target) {
+  const problems = [];
+  const cases = [
+    ['a standard phrase, automatic protection on', { policy: 'automatic' }, false, { kind: 'phrase' }],
+    ['a protected phrase', {}, true, { kind: 'phrase' }],
+    ['a protected phrase, an imported account active', {}, true, { kind: 'imported', slot: 0 }],
+  ];
+  for (const [name, options, protect, active] of cases) {
+    const backend = recordingBackend();
+    const vault = createKeyVault(backend, options);
+    await vault.saveNewPhrase(PHRASE);
+    if (protect) await vault.upgrade();
+    vault.setApprovalTarget(active);
+    backend.log.length = 0;
+    const before = JSON.stringify([...backend.items]);
+    const gate = await vault.openPhraseForApproval('Approve wiping the wallet from this device', target);
+    if (gate.kind !== 'fallback' || backend.log.length > 0 || JSON.stringify([...backend.items]) !== before) {
+      problems.push(`${name}: ${gate.kind}, ${JSON.stringify(backend.log)}`);
+    }
+  }
+  return problems;
+}
+
+console.log('check-wipe-check: the target of the device check opens no secret (src/wallet/storage.ts, the real vault)');
+{
+  check('the flow\'s target is { kind: \'none\' }, frozen', JSON.stringify(flow.WIPE_CHECK_TARGET) === '{"kind":"none"}' && Object.isFrozen(flow.WIPE_CHECK_TARGET));
+  const problems = await targetProblems(flow.WIPE_CHECK_TARGET);
+  check('with it the vault answers "fallback" (the device\'s own prompt) and reads, writes and removes no secure-store item and shows no system prompt: a standard phrase under automatic protection, a protected phrase, an imported account active',
+    problems.length === 0, problems.join('; '));
+  // Why the target matters: the default one opens the phrase (a read and a system prompt), or moves it first (writes).
+  const defaultProblems = await targetProblems(undefined);
+  check('…while the default target would read the vault, prompt, or move the phrase into protected storage first (3 of 3 cases)', defaultProblems.length === 3, defaultProblems.join('; '));
+  const m = await flowMutant([["Object.freeze({ kind: 'none' })", "Object.freeze({ kind: 'phrase' })"]]);
+  check('MA5 the target that opens the phrase: built', Boolean(m.mod), m.reason ?? '');
+  check('MA5 the target that opens the phrase: caught', m.mod ? (await targetProblems(m.mod.WIPE_CHECK_TARGET)).length > 0 : false);
+}
+
+// ---------------------------------------------------------------------------
+// 3. The Settings screen: one path to the wipe, through the device check
+// ---------------------------------------------------------------------------
+
+/** Every identifier `name` in `sf` that is a use (not a declaration, a property name, a member name or an import). */
+function usesIn(sf, name) {
+  const out = [];
+  const visit = (n) => {
+    if (ts.isTypeNode(n) || ts.isImportDeclaration(n) || ts.isInterfaceDeclaration(n) || ts.isTypeAliasDeclaration(n)) return;
+    if (ts.isIdentifier(n) && n.text === name) {
+      const p = n.parent;
+      const declaration = (ts.isVariableDeclaration(p) || ts.isBindingElement(p) || ts.isParameter(p) || ts.isFunctionDeclaration(p)) && p.name === n;
+      const propertyName = (ts.isPropertyAssignment(p) && p.name === n) || (ts.isPropertyAccessExpression(p) && p.name === n) || (ts.isBindingElement(p) && p.propertyName === n);
+      if (!declaration && !propertyName) out.push(n);
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return out;
+}
+
+/** The nearest named function around a node ('const x = (...) => ...' or a declaration), or null. */
+function enclosingFunctionName(node) {
+  for (let p = node.parent; p; p = p.parent) {
+    if (ts.isFunctionDeclaration(p) && p.name) return p.name.text;
+    if ((ts.isArrowFunction(p) || ts.isFunctionExpression(p)) && ts.isVariableDeclaration(p.parent) && ts.isIdentifier(p.parent.name)) return p.parent.name.text;
+  }
+  return null;
+}
+
+/** For an identifier used as a property value: { property, call } when the object is an argument of a call of `callee`. */
+function propertyOfCallArgument(node, callee) {
+  const prop = node.parent;
+  if (!ts.isPropertyAssignment(prop) || prop.initializer !== node) return null;
+  const obj = prop.parent;
+  const call = obj.parent;
+  if (!ts.isObjectLiteralExpression(obj) || !call || !ts.isCallExpression(call) || !ts.isIdentifier(call.expression) || call.expression.text !== callee) return null;
+  return { property: prop.name.getText(prop.getSourceFile()), call };
+}
+
+/** The calls of `callee` (a plain name) in a file. */
+function plainCalls(sf, callee) {
+  const out = [];
+  const visit = (n) => {
+    if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === callee) out.push(n);
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return out;
+}
+
+/** The import of `name` in a file: the module it comes from, or null. */
+function importedFrom(q, rel, name) {
+  return q.imports(rel).find((i) => i.local === name && !i.typeOnly)?.module ?? null;
+}
+
+/** Problems with the wipe's path in Settings (empty when every rule holds). */
+function settingsWipeProblems(q) {
+  const problems = [];
+  const parts = screenParts(q, 'Settings');
+  const files = parts.map((rel) => ({ rel, sf: q.parse(rel) }));
+  // (a) The context's wipe: destructured from useWallet(), then only ever called, and only inside wipeNow.
+  let fromContext = 0;
+  for (const { sf } of files) {
+    const visit = (n) => {
+      if (ts.isBindingElement(n) && ts.isIdentifier(n.name) && n.name.text === 'wipe' && !n.propertyName) {
+        const decl = n.parent.parent;
+        if (ts.isVariableDeclaration(decl) && decl.initializer && ts.isCallExpression(decl.initializer) && decl.initializer.expression.getText(sf) === 'useWallet') fromContext += 1;
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(sf);
+  }
+  if (fromContext !== 1) problems.push(`the wallet's wipe is taken from useWallet() ${fromContext} times (expected once)`);
+  for (const { rel, sf } of files) {
+    for (const use of usesIn(sf, 'wipe')) {
+      const line = sf.getLineAndCharacterOfPosition(use.getStart(sf)).line + 1;
+      const called = ts.isCallExpression(use.parent) && use.parent.expression === use;
+      if (!called) problems.push(`${rel}:${line} the wallet's wipe is handed on as a value`);
+      else if (enclosingFunctionName(use) !== 'wipeNow') problems.push(`${rel}:${line} the wallet's wipe is called outside wipeNow (in ${enclosingFunctionName(use)})`);
+    }
+  }
+  // (b) wipeNow is handed only to wipeAfterDeviceCheck, as its wipe step, and is never called directly.
+  let wipeNowHanded = 0;
+  for (const { rel, sf } of files) {
+    for (const use of usesIn(sf, 'wipeNow')) {
+      const line = sf.getLineAndCharacterOfPosition(use.getStart(sf)).line + 1;
+      const at = propertyOfCallArgument(use, 'wipeAfterDeviceCheck');
+      if (at && at.property === 'wipe') wipeNowHanded += 1;
+      else problems.push(`${rel}:${line} wipeNow is used other than as the wipe step of wipeAfterDeviceCheck`);
+    }
+  }
+  if (wipeNowHanded === 0) problems.push('wipeNow is not handed to wipeAfterDeviceCheck');
+  // (c) Every call of the flow: the real flow module, the wipe's reason sentence, the device check and the refusal handler.
+  let flowCalls = 0;
+  for (const { rel, sf } of files) {
+    for (const call of plainCalls(sf, 'wipeAfterDeviceCheck')) {
+      flowCalls += 1;
+      const line = sf.getLineAndCharacterOfPosition(call.getStart(sf)).line + 1;
+      const from = importedFrom(q, rel, 'wipeAfterDeviceCheck');
+      if (!/^\.\/settings\/wipe-flow(\.ts)?$/.test(from ?? '')) problems.push(`${rel}:${line} wipeAfterDeviceCheck does not come from screens/settings/wipe-flow (${from})`);
+      const reason = call.arguments[0]?.getText(sf).replace(/\s+/g, ' ');
+      if (reason !== `t('${REASON_ID}')`) problems.push(`${rel}:${line} the reason sentence is ${reason}, not t('${REASON_ID}')`);
+      const obj = call.arguments[1];
+      const props = {};
+      if (obj && ts.isObjectLiteralExpression(obj)) {
+        for (const p of obj.properties) if (ts.isPropertyAssignment(p)) props[p.name.getText(sf)] = p.initializer.getText(sf);
+      }
+      if (props.requireAuth !== 'wipeDeviceCheck') problems.push(`${rel}:${line} requireAuth is ${props.requireAuth}, not wipeDeviceCheck`);
+      if (props.refused !== 'onWipeRefused') problems.push(`${rel}:${line} refused is ${props.refused}, not onWipeRefused`);
+      if (props.wipe !== 'wipeNow') problems.push(`${rel}:${line} the wipe step is ${props.wipe}, not wipeNow`);
+    }
+  }
+  if (flowCalls === 0) problems.push('wipeAfterDeviceCheck is never called in Settings');
+  // (d) The device check: requireLocalAuth from wallet/biometric with the reason it was given and the flow's target.
+  try {
+    const def = functionIn(q, parts, 'wipeDeviceCheck');
+    const sf = def.node.getSourceFile();
+    const param = def.node.parameters?.[0]?.name.getText(sf);
+    const calls = plainCalls(def.node, 'requireLocalAuth');
+    const args = calls.map((c) => c.arguments.map((a) => a.getText(sf)));
+    if (calls.length !== 1 || args[0][0] !== param || args[0][1] !== 'WIPE_CHECK_TARGET') problems.push(`wipeDeviceCheck calls requireLocalAuth as ${JSON.stringify(args)} (expected one call with (${param}, WIPE_CHECK_TARGET))`);
+    const rel = def.rel;
+    if (importedFrom(q, rel, 'requireLocalAuth') !== '../wallet/biometric') problems.push(`requireLocalAuth comes from ${importedFrom(q, rel, 'requireLocalAuth')}`);
+    if (!/settings\/wipe-flow$/.test(importedFrom(q, rel, 'WIPE_CHECK_TARGET') ?? '')) problems.push(`WIPE_CHECK_TARGET comes from ${importedFrom(q, rel, 'WIPE_CHECK_TARGET')}`);
+  } catch (e) {
+    problems.push(`the device check wipeDeviceCheck: ${e && e.message}`);
+  }
+  return problems;
+}
+
+/** Names that write or remove stored data (by their last part): what a refused check must never reach. */
+const WRITES = /^(removeItem|setItem|multiRemove|multiSet|mergeItem|clear|deleteItemAsync|setItemAsync|removeStoreItem|writeStoreItem|deleteSecureItem|writeSecureItem|wipe|wipeNow|deleteMnemonic|removePhrase|removeAll|(reset|wipe|forget|delete|remove|save|write)[A-Z]\w*)$/;
+const writes = (name) => WRITES.test(String(name).split('.').pop());
+
+// The not-followed places of each audit, each read: Alert.alert is react-native's dialog; the three i18n places are
+// the template's own string methods and String(); the flow's three are its parameter's members, the effects Settings
+// passes in (checked by rule (c) above).
+const REFUSED_BLIND = [
+  'Alert.alert (package import react-native)',
+  'Object.prototype.hasOwnProperty.call (member of an unknown object: global)',
+  'String (unknown binding: global)',
+  'template.replace (member of an unknown object: parameter)',
+];
+const FLOW_BLIND = [
+  'steps.refused (member of an unknown object: parameter)',
+  'steps.requireAuth (member of an unknown object: parameter)',
+  'steps.wipe (member of an unknown object: parameter)',
+];
+
+function refusedAudit(q) {
+  const def = functionIn(q, screenParts(q, 'Settings'), 'onWipeRefused');
+  const result = q.reach(def.rel, 'onWipeRefused');
+  const audit = reachAudit(result, { forbidden: writes, expected: REFUSED_BLIND });
+  const shows = ['settings.wipe.notWiped.title', 'settings.wipe.notWiped.body'].every((id) => def.node.getText().includes(`'${id}'`));
+  return { audit, shows };
+}
+function flowAudit(q) {
+  // The flow's own steps are parameters; `steps.wipe` is the one wipe it may call, after the check.
+  const result = q.reach(FLOW, 'wipeAfterDeviceCheck');
+  return reachAudit(result, { forbidden: (n) => n !== 'steps.wipe' && writes(n), expected: FLOW_BLIND });
+}
+
+console.log('check-wipe-check: Settings reaches the wipe only through the device check (screen parts of Settings)');
+{
+  const q = appSource;
+  let problems;
+  try {
+    problems = settingsWipeProblems(q);
+  } catch (e) {
+    problems = [`the rule threw: ${e && e.message}`];
+  }
+  check('the wallet\'s wipe is called once, inside the wipe step handed to wipeAfterDeviceCheck, never handed on; every call of the flow passes the wipe\'s reason, wipeDeviceCheck and onWipeRefused; wipeDeviceCheck calls requireLocalAuth(reason, WIPE_CHECK_TARGET)',
+    problems.length === 0, problems.join('; '));
+  let refused;
+  try {
+    refused = refusedAudit(q);
+  } catch (e) {
+    refused = { audit: { ok: false, hitText: '', blindText: `the audit threw: ${e && e.message}` }, shows: false };
+  }
+  check('the refusal handler (onWipeRefused) reaches nothing that writes or removes stored data, and shows the refusal\'s title and sentence',
+    refused.audit.ok && refused.shows, `${refused.audit.hitText} ${refused.audit.blindText}`);
+  let fa;
+  try {
+    fa = flowAudit(q);
+  } catch (e) {
+    fa = { ok: false, hitText: '', blindText: `the audit threw: ${e && e.message}` };
+  }
+  check('the flow itself (wipeAfterDeviceCheck) reaches nothing that writes or removes stored data except the wipe step it is given',
+    fa.ok, `${fa.hitText} ${fa.blindText}`);
+
+  const settingsCaught = (t) => settingsWipeProblems(t).length > 0;
+  const lastButton = "                    void wipeAfterDeviceCheck(t('settings.wipe.checkReason'), {\n                      requireAuth: wipeDeviceCheck,\n                      wipe: wipeNow,\n                      refused: onWipeRefused,\n                    }),";
+  const screenMutants = [
+    ['MS1 a second path: the wipe called directly when there are no records to export', [[SETTINGS, "        if (!text) {\n          confirmWipe();", "        if (!text) {\n          void wipe();"]]],
+    ['MS2 a second path: the wipe step called directly after a failed records read', [[SETTINGS, '      () => confirmWipe(),\n    );\n  };', '      () => void wipeNow(),\n    );\n  };']]],
+    ['MS3 the last button wipes without the flow', [[SETTINGS, lastButton, '                    void wipeNow(),']]],
+    ['MS4 the wallet\'s wipe handed on as a value (the last button\'s wipe step)', [[SETTINGS, '                      wipe: wipeNow,\n', '                      wipe: wipe,\n']]],
+    ['MS5 the device check faked', [[SETTINGS, '                      requireAuth: wipeDeviceCheck,\n', '                      requireAuth: async () => ({ ok: true, gated: false }),\n']]],
+    ['MS6 the reason sentence swapped', [[SETTINGS, "void wipeAfterDeviceCheck(t('settings.wipe.checkReason'), {", "void wipeAfterDeviceCheck(t('settings.wipe.title'), {"]]],
+    ['MS7 the device check without the flow\'s target', [[SETTINGS, 'requireLocalAuth(reason, WIPE_CHECK_TARGET)', 'requireLocalAuth(reason)']]],
+    ['MS8 the device check asked with another sentence', [[SETTINGS, 'requireLocalAuth(reason, WIPE_CHECK_TARGET)', "requireLocalAuth('Reveal recovery phrase', WIPE_CHECK_TARGET)"]]],
+  ];
+  for (const [name, edits] of screenMutants) {
+    check(`${name}: caught`, ...mutantCaught(q, edits, settingsCaught));
+  }
+  // The cancelled case removing one stored item, in the screen: the refusal handler deletes a record.
+  for (const [name, edits] of [
+    ['MS9 the refusal handler removes one stored item (a reset function of the wallet)',
+      [[SETTINGS, "import { WIPE_CHECK_TARGET, wipeAfterDeviceCheck } from './settings/wipe-flow';", "import { WIPE_CHECK_TARGET, wipeAfterDeviceCheck } from './settings/wipe-flow';\nimport { resetContacts } from '../wallet/contacts';"],
+        [SETTINGS, "  const onWipeRefused = (message: string) => {\n", "  const onWipeRefused = (message: string) => {\n    void resetContacts();\n"]]],
+    ['MS10 the refusal handler removes one stored item (the storage module directly)',
+      [[SETTINGS, "import { WIPE_CHECK_TARGET, wipeAfterDeviceCheck } from './settings/wipe-flow';", "import { WIPE_CHECK_TARGET, wipeAfterDeviceCheck } from './settings/wipe-flow';\nimport AsyncStorage from '@react-native-async-storage/async-storage';"],
+        [SETTINGS, "  const onWipeRefused = (message: string) => {\n", "  const onWipeRefused = (message: string) => {\n    void AsyncStorage.removeItem('shiba-wallet.contacts.v1');\n"]]],
+  ]) {
+    check(`${name}: caught`, ...mutantCaught(q, edits, (t) => !refusedAudit(t).audit.ok));
+  }
+  // The flow removing one stored item on refusal through a module of the wallet: the audit of the flow sees it.
+  check('MS11 the flow removes one stored item when the check is refused (an imported reset): caught', ...mutantCaught(q, [
+    [FLOW, "import type { ApprovalTarget } from '../../wallet/storage.ts';", "import type { ApprovalTarget } from '../../wallet/storage.ts';\nimport { resetContacts } from '../../wallet/contacts.ts';"],
+    [FLOW, '    steps.refused(auth.message);\n', '    steps.refused(auth.message);\n    await resetContacts();\n'],
+  ], (t) => !flowAudit(t).ok));
+}
+
+// ---------------------------------------------------------------------------
+// 3b. The wipe step: the revealed phrase is hidden first, then the wallet's wipe
+// ---------------------------------------------------------------------------
+
+/** Problems with Settings' wipe step (empty when it hides the revealed phrase, then calls the wallet's wipe, and does nothing else). */
+function wipeStepProblems(q) {
+  const problems = [];
+  const parts = screenParts(q, 'Settings');
+  // The phrase on screen is the `revealed` state; setRevealed is its one setter.
+  let pairs = 0;
+  for (const rel of parts) {
+    const sf = q.parse(rel);
+    const visit = (n) => {
+      if (ts.isVariableDeclaration(n) && ts.isArrayBindingPattern(n.name) && n.initializer && ts.isCallExpression(n.initializer)) {
+        const names = n.name.elements.map((e) => (ts.isBindingElement(e) ? e.name.getText(sf) : ''));
+        if (names.includes('setRevealed')) {
+          if (names[0] === 'revealed' && names[1] === 'setRevealed' && /^useState\b/.test(n.initializer.expression.getText(sf))) pairs += 1;
+          else problems.push(`setRevealed is declared as ${n.getText(sf).slice(0, 80)}`);
+        }
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(sf);
+  }
+  if (pairs !== 1) problems.push(`the revealed phrase's state ([revealed, setRevealed] = useState) is declared ${pairs} times (expected once)`);
+  const def = functionIn(q, parts, 'wipeNow');
+  const fn = def.node;
+  const sf = fn.getSourceFile();
+  if (!fn.body || !ts.isBlock(fn.body)) {
+    problems.push('wipeNow has no block body');
+    return problems;
+  }
+  const statements = fn.body.statements.map((s) => s.getText(sf).replace(/\s+/g, ' '));
+  const want = ['setRevealed(null);', 'await wipe();'];
+  if (JSON.stringify(statements) !== JSON.stringify(want)) problems.push(`wipeNow's statements are ${JSON.stringify(statements)}, not ${JSON.stringify(want)} (the revealed phrase hidden first, then the wallet's wipe, nothing else)`);
+  if ((fn.parameters ?? []).length !== 0) problems.push('wipeNow takes parameters');
+  return problems;
+}
+
+console.log('check-wipe-check: the wipe step hides the revealed recovery phrase, then calls the wallet\'s wipe, and does nothing else');
+{
+  const q = appSource;
+  let problems;
+  try {
+    problems = wipeStepProblems(q);
+  } catch (e) {
+    problems = [`the rule threw: ${e && e.message}`];
+  }
+  check('the step handed to the flow as `wipe` (wipeNow) is exactly: setRevealed(null), then await wipe(); setRevealed is the setter of the revealed phrase\'s state',
+    problems.length === 0, problems.join('; '));
+  const stepCaught = (t) => wipeStepProblems(t).length > 0;
+  const STEP = '  const wipeNow = async () => {\n    setRevealed(null);\n    await wipe();\n  };';
+  for (const [name, to] of [
+    ['MW1 the revealed phrase no longer hidden before the wipe (the line dropped)', '  const wipeNow = async () => {\n    await wipe();\n  };'],
+    ['MW2 the revealed phrase hidden only after the wipe (the line moved)', '  const wipeNow = async () => {\n    await wipe();\n    setRevealed(null);\n  };'],
+    ['MW3 the wipe step does something else as well (a stored record removed first)', '  const wipeNow = async () => {\n    setRevealed(null);\n    await AsyncStorage.removeItem(\'shiba-wallet.contacts.v1\');\n    await wipe();\n  };'],
+    ['MW4 the wipe step does not wait for the wipe', '  const wipeNow = async () => {\n    setRevealed(null);\n    void wipe();\n  };'],
+  ]) {
+    check(`${name}: caught`, ...mutantCaught(q, [[SETTINGS, STEP, to]], stepCaught));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 3c. The whole app: Settings is the only way to the wallet's wipe
+// ---------------------------------------------------------------------------
+
+/** The app's code files, as source-query's own scans read them: everything under src, App.tsx and index.ts. */
+const appFiles = (q) => [...q.scanTree('src'), ...['App.tsx', 'index.ts'].filter((f) => q.exists(f))];
+
+/** The nearest named function around a node: a declaration, `const x = () => …`, or `const x = useCallback(() => …)`. */
+function namedFunctionAround(node) {
+  for (let p = node.parent; p; p = p.parent) {
+    if (ts.isFunctionDeclaration(p) && p.name) return p.name.text;
+    if (ts.isArrowFunction(p) || ts.isFunctionExpression(p) || ts.isMethodDeclaration(p)) {
+      if (ts.isMethodDeclaration(p) && p.name) return p.name.getText(p.getSourceFile());
+      let up = p.parent;
+      if (up && ts.isCallExpression(up)) up = up.parent;
+      if (up && ts.isVariableDeclaration(up) && ts.isIdentifier(up.name)) return up.name.text;
+      if (up && ts.isPropertyAssignment(up)) return up.name.getText(up.getSourceFile());
+    }
+  }
+  return null;
+}
+
+// The calls that remove the recovery phrase or run a whole wipe list, and every place each may be called today (file,
+// the named function around the call). A call anywhere else is a second way to the wipe that the device check does not
+// see, and fails. removePhrase and the imported keys' removeAll have two more callers that are not the wipe:
+// storage.ts's own wrappers (deleteMnemonic and the imported-key vault's removeAll), and WalletContext's
+// removeDecoyWallet, which removes the second wallet of the duress design behind the current app PIN.
+const REMOVERS = {
+  wipeBothWallets: ['src/wallet/WalletContext.tsx wipe'],
+  deleteMnemonic: ['src/wallet/WalletContext.tsx wipe'],
+  removePhrase: ['src/wallet/WalletContext.tsx removeDecoyWallet', 'src/wallet/duress.ts wipeBothWallets', 'src/wallet/storage.ts deleteMnemonic'],
+  removeAll: ['src/wallet/WalletContext.tsx removeDecoyWallet', 'src/wallet/WalletContext.tsx wipe', 'src/wallet/duress.ts wipeBothWallets', 'src/wallet/storage.ts removeAll'],
+};
+
+/** Problems with the routes to the wallet's wipe across the app (empty when Settings' one binding is the only one). */
+function appWipeRouteProblems(q) {
+  const problems = [];
+  const bindings = [];
+  const members = [];
+  const removerCalls = Object.fromEntries(Object.keys(REMOVERS).map((k) => [k, []]));
+  for (const rel of appFiles(q)) {
+    const sf = q.parse(rel);
+    const at = (n) => `${rel}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1}`;
+    const visit = (n) => {
+      // (a) `wipe` taken by destructuring, under its own name or another (`{ wipe: w }`).
+      if (ts.isBindingElement(n) && ts.isObjectBindingPattern(n.parent)) {
+        const key = n.propertyName ? n.propertyName.getText(sf) : n.name.getText(sf);
+        if (key === 'wipe' || key === "'wipe'" || key === '"wipe"') {
+          const decl = n.parent.parent;
+          const from = ts.isVariableDeclaration(decl) && decl.initializer ? decl.initializer.getText(sf) : '(not a variable)';
+          bindings.push({ where: at(n), rel, text: n.getText(sf), from });
+        }
+      }
+      // (b) `x.wipe` or `x['wipe']`, read or called.
+      if (ts.isPropertyAccessExpression(n) && n.name.text === 'wipe') members.push({ where: at(n), text: n.getText(sf) });
+      if (ts.isElementAccessExpression(n) && ts.isStringLiteralLike(n.argumentExpression) && n.argumentExpression.text === 'wipe') members.push({ where: at(n), text: n.getText(sf) });
+      // (c) Every useWallet() result is destructured, so (a) sees each member a file takes; a whole value could be
+      // handed on, and its wipe read where this scan does not look.
+      if (ts.isCallExpression(n) && n.expression.getText(sf) === 'useWallet') {
+        const p = n.parent;
+        if (!(ts.isVariableDeclaration(p) && ts.isObjectBindingPattern(p.name) && p.initializer === n)) problems.push(`${at(n)} a whole useWallet() value (${p.getText(sf).replace(/\s+/g, ' ').slice(0, 60)}): the scan cannot follow it`);
+      }
+      // (d) The context object itself: only its own module may read it (useWallet).
+      if (ts.isIdentifier(n) && n.text === 'WalletContext' && rel !== 'src/wallet/WalletContext.tsx' && !ts.isImportSpecifier(n.parent) && !ts.isImportClause(n.parent)) {
+        problems.push(`${at(n)} reads WalletContext directly`);
+      }
+      if (ts.isCallExpression(n) && n.expression.getText(sf) === 'useContext' && n.arguments[0]?.getText(sf) === 'WalletContext' && namedFunctionAround(n) !== 'useWallet') {
+        problems.push(`${at(n)} useContext(WalletContext) outside useWallet`);
+      }
+      // (e) The removers: their calls, by file and the named function around them.
+      if (ts.isCallExpression(n)) {
+        const callee = n.expression;
+        const last = ts.isIdentifier(callee) ? callee.text : ts.isPropertyAccessExpression(callee) ? callee.name.text : null;
+        if (last && Object.hasOwn(REMOVERS, last)) removerCalls[last].push(`${rel} ${namedFunctionAround(n)}`);
+      }
+      // A remover handed on as a value (not called) could be called anywhere.
+      if (ts.isIdentifier(n) && Object.hasOwn(REMOVERS, n.text) && ['wipeBothWallets', 'deleteMnemonic'].includes(n.text)) {
+        const p = n.parent;
+        const called = ts.isCallExpression(p) && p.expression === n;
+        const named = ((ts.isFunctionDeclaration(p) || ts.isVariableDeclaration(p)) && p.name === n) || ts.isImportSpecifier(p) || ts.isExportSpecifier(p) || ts.isPropertyAccessExpression(p);
+        if (!called && !named) problems.push(`${at(n)} ${n.text} is handed on as a value`);
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(sf);
+  }
+  const okBinding = (b) => b.rel === SETTINGS && b.text === 'wipe' && b.from === 'useWallet()';
+  if (bindings.length !== 1 || !okBinding(bindings[0])) problems.push(`the wallet's wipe is taken at ${JSON.stringify(bindings.map((b) => `${b.where} ${b.text} = ${b.from}`))} (expected once, in ${SETTINGS}, as { wipe } = useWallet())`);
+  const okMembers = members.filter((m) => !(m.where.startsWith(`${FLOW}:`) && m.text === 'steps.wipe'));
+  if (okMembers.length > 0) problems.push(`a wipe member is read at ${JSON.stringify(okMembers.map((m) => `${m.where} ${m.text}`))}`);
+  if (members.length - okMembers.length !== 1) problems.push(`the flow's own steps.wipe is read ${members.length - okMembers.length} times (expected once)`);
+  for (const [name, want] of Object.entries(REMOVERS)) {
+    const got = [...new Set(removerCalls[name])].sort();
+    if (JSON.stringify(got) !== JSON.stringify([...want].sort())) problems.push(`${name} is called in ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
+  }
+  return problems;
+}
+
+console.log('check-wipe-check: across the app, Settings is the only file that takes the wallet\'s wipe, and the wipe is the only caller of what removes the phrase');
+{
+  const q = appSource;
+  let problems;
+  try {
+    problems = appWipeRouteProblems(q);
+  } catch (e) {
+    problems = [`the rule threw: ${e && e.message}`];
+  }
+  check('no file under src or App.tsx but Settings takes `wipe` from useWallet() (by any name) or reads a wipe member, every useWallet() is destructured, nothing else reads WalletContext; wipeBothWallets and deleteMnemonic are called only in WalletContext\'s wipe, and removePhrase and the imported keys\' removeAll only in their listed places',
+    problems.length === 0, problems.join('; '));
+  check('…the scan reads no JavaScript file it cannot see under src (scriptsNotScanned is empty)', q.scriptsNotScanned('src').length === 0, q.scriptsNotScanned('src').join(', '));
+  const routeCaught = (t) => appWipeRouteProblems(t).length > 0;
+  // The other screen of the mutants: the welcome screen, which takes one member of the context today.
+  const OTHER = 'src/screens/WelcomeScreen.tsx';
+  const HOOK = '  const { beginCreate } = useWallet();\n';
+  for (const [name, edits] of [
+    ['MR1 another screen takes `wipe` from useWallet() and calls it', [[OTHER, HOOK, '  const { beginCreate, wipe } = useWallet();\n  void wipe();\n']]],
+    ['MR2 another screen takes it under another name', [[OTHER, HOOK, '  const { beginCreate, wipe: removeEverything } = useWallet();\n  void removeEverything();\n']]],
+    ['MR3 another screen keeps the whole context value and calls its wipe', [[OTHER, HOOK, `${HOOK}  const wallet = useWallet();\n  void wallet.wipe();\n`]]],
+    ['MR4 another screen reads the context itself', [[OTHER, HOOK, `${HOOK}  void useContext(WalletContext)?.wipe();\n`]]],
+    ['MR5 another screen removes the recovery phrase itself', [[OTHER, HOOK, `${HOOK}  void deleteMnemonic();\n`]]],
+    ['MR6 another function of the wallet context runs the both-wallets wipe', [['src/wallet/WalletContext.tsx', '  const removeDecoyWallet = useCallback(async () => {\n', '  const removeDecoyWallet = useCallback(async () => {\n    await wipeBothWallets(undefined as never);\n']]],
+    ['MR7 the duress removal also removes the real wallet\'s phrase', [['src/wallet/WalletContext.tsx', '    await vault.removePhrase();\n    await vault.deletePublicAccounts(ALL_CACHE_INDICES);\n', '    await vault.removePhrase();\n    await deleteMnemonic();\n    await vault.deletePublicAccounts(ALL_CACHE_INDICES);\n']]],
+  ]) {
+    check(`${name}: caught`, ...mutantCaught(q, edits, routeCaught));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 4. The sentences, in English and in the Spanish draft
+// ---------------------------------------------------------------------------
+
+console.log('check-wipe-check: the reason sentence and the refusal, in both languages');
+{
+  const WANT = {
+    'settings.wipe.checkReason': ['Approve wiping the wallet from this device', 'Aprueba borrar la billetera de este dispositivo'],
+    'settings.wipe.notWiped.title': ['Not wiped', 'No se borró'],
+    'settings.wipe.notWiped.body': ['{reason} Nothing was removed: the wallet and its records are still on this device.',
+      '{reason} No se eliminó nada: la billetera y sus registros siguen en este dispositivo.'],
+  };
+  // catalogEntry, not catalogText: a missing Spanish entry must not pass by falling back to English.
+  const wrong = Object.entries(WANT).filter(([id, [en, es]]) => {
+    const entry = appSource.catalogEntry(id);
+    return entry.en !== en || entry.es !== es;
+  });
+  check('the wipe\'s reason sentence and the refusal\'s title and sentence (English exact; Spanish draft exact)', wrong.length === 0, wrong.map(([id]) => id).join(', '));
+  check('…the reason given to the device check is the wipe\'s own, not the reveal\'s or a send\'s', appSource.catalogText(REASON_ID, 'en') !== 'Reveal recovery phrase');
+}
+
+console.log(`\ncheck-wipe-check: ${passed} passed, ${failed} failed`);
+process.exit(failed === 0 ? 0 : 1);

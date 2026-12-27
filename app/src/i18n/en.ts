@@ -4137,4 +4137,9 @@ export const en = {
   'accounts.reset.notNeeded': 'The saved account list can be read now, so it was not reset.',
   'accounts.error.reset': 'Could not reset account list',
   // ---- END the way out of an account list that this version of the app cannot read ----
+  // ---- BEGIN the device check before the wipe (screens/SettingsScreen.tsx, screens/settings/wipe-flow.ts)
+  'settings.wipe.checkReason': 'Approve wiping the wallet from this device',
+  'settings.wipe.notWiped.title': 'Not wiped',
+  'settings.wipe.notWiped.body': '{reason} Nothing was removed: the wallet and its records are still on this device.',
+  // ---- END the device check before the wipe ----
 } as const;
