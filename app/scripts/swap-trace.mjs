@@ -623,7 +623,7 @@ function elementsOf(tree) {
 }
 
 /** The text an element shows: its string children (a <T>'s English), joined. */
-function textOf(n) {
+export function textOf(n) {
   if (n === null || n === undefined || typeof n === 'boolean') return '';
   if (typeof n === 'string' || typeof n === 'number') return String(n);
   if (Array.isArray(n)) return n.map(textOf).join('');
@@ -634,8 +634,10 @@ function textOf(n) {
  * Runs one scenario: mounts the screen in a fresh world and does its steps.
  * Returns the trace. A step that cannot be done ends the scenario with an
  * ['error', message] event (a missing button is a difference, never a pass).
+ * `onView`, when given, is called with every element of the rendered tree
+ * each time a view is recorded (it adds nothing to the trace).
  */
-export async function runScenario(scenario, { overlay = null } = {}) {
+export async function runScenario(scenario, { overlay = null, onView = null } = {}) {
   const world = createWorld(scenario.world);
   const unhandled = (e) => world.trace.push(['unhandled rejection', e instanceof Error ? e.message : String(e)]);
   process.on('unhandledRejection', unhandled);
@@ -693,6 +695,7 @@ export async function runScenario(scenario, { overlay = null } = {}) {
         buttons: els.filter((e) => e.type === 'Button').map((e) => (e.props.disabled ? `${e.props.title} (disabled)` : e.props.title)),
         renders: env.renders() - rendersBefore,
       }]);
+      if (onView) onView(els);
     };
     let before = env.renders();
     env.renderRoot();

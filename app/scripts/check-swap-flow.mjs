@@ -46,7 +46,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { check, failed, mutantLoader, passed } from './harness.mjs';
 import { APP_ROOT, appSource, blindSpotList, reachCheckRows } from './source-query.mjs';
-import { runScenario, scenarios, screenFilesLoaded } from './swap-trace.mjs';
+import { runScenario, scenarios, screenFilesLoaded, textOf } from './swap-trace.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIXTURE_FILE = join(HERE, 'fixtures', 'swap-trace-before.json');
@@ -689,6 +689,69 @@ console.log('\ncheck-swap-flow: 4. swap-flow.ts loads and reaches nothing of Rea
     listName: '"swap: swap-flow.ts"',
   });
   for (const [name, ok, detail] of rows) check(name, ok, detail);
+}
+
+// ---------------------------------------------------------------------------
+// 5. The notice of a refreshed quote is announced
+// ---------------------------------------------------------------------------
+
+// A quote older than 60 seconds is refreshed and nothing is sent; the notice
+// that says so is drawn in a WarningBox with `announce` (src/ui/WarningBox.tsx:
+// one accessible element, a polite live region, and the screen reader's focus
+// moved onto it once it has been laid out), on the view the person lands on.
+// The same slot of the swap confirm carries the notice of the quote refreshed
+// after an approval. Read from the views the scenarios render (the record of
+// section 1 holds the flow, which this does not change).
+console.log('\ncheck-swap-flow: 5. the notice of a refreshed quote is announced');
+const NOTICE_VIEWS = [
+  ['review: Continue with a stale quote refreshes it', 'the review'],
+  ['swap: the quote is too old, refreshed and not sent', 'the swap confirm'],
+  ['smart: the quote is too old, refreshed and not sent', 'the smart-account confirm'],
+  ['approve: success, a failed poll reported', 'the swap confirm after the approval'],
+];
+/** What is wrong with the notice on the last view of scenario `name`: '' when the notice last set is drawn once, in an announcing WarningBox, and in no plain Text. */
+async function noticeProblem(name, overlay = null) {
+  let last = [];
+  const trace = await runScenario(scenarios()[name], { overlay, onView: (els) => { last = els; } });
+  const loadError = trace.find((e) => e[0] === 'error');
+  if (loadError) return `the scenario did not run: ${json(loadError)}`;
+  const notice = trace.filter((e) => e[0] === 'set' && e[1] === 'notice').at(-1)?.[2];
+  if (typeof notice !== 'string' || notice === '') return 'no notice was set';
+  const boxes = last.filter((e) => e.type === 'WarningBox' && textOf(e) === notice);
+  if (boxes.length !== 1) return `${boxes.length} WarningBox elements show the notice`;
+  if (boxes[0].props.announce !== true) return 'the WarningBox that shows the notice is not announced';
+  const plain = last.filter((e) => e.type === 'Text' && textOf(e) === notice);
+  return plain.length > 0 ? `the notice is also drawn in ${plain.length} plain Text element(s)` : '';
+}
+for (const [name, where] of NOTICE_VIEWS) {
+  const problem = await noticeProblem(name);
+  check(`${where}: the notice is drawn in one WarningBox with announce, and in no plain Text (${name})`, problem === '', problem);
+}
+/** The screen with the `n`th (1-based) occurrence of `from` replaced; null when there are fewer. */
+function nthReplaced(text, from, to, n) {
+  let at = -1;
+  for (let i = 0; i < n; i += 1) {
+    at = text.indexOf(from, at + 1);
+    if (at < 0) return null;
+  }
+  return `${text.slice(0, at)}${to}${text.slice(at + from.length)}`;
+}
+const NOTICE_SITE = '{notice ? <WarningBox announce>{notice}</WarningBox> : null}';
+const screenNow = readApp(SCREEN_FILE);
+// The three sites in source order: the smart-account confirm, the swap confirm, the review.
+for (const [n, what, to, name] of [
+  [1, "the smart-account confirm's notice not announced", '{notice ? <WarningBox>{notice}</WarningBox> : null}', 'smart: the quote is too old, refreshed and not sent'],
+  [2, "the swap confirm's notice not announced", '{notice ? <WarningBox>{notice}</WarningBox> : null}', 'swap: the quote is too old, refreshed and not sent'],
+  [2, "the notice after the approval not announced", '{notice ? <WarningBox>{notice}</WarningBox> : null}', 'approve: success, a failed poll reported'],
+  [3, "the review's notice back in a plain Text", '{notice ? <Text style={[styles.notice, { color: theme.accent }]}>{notice}</Text> : null}', 'review: Continue with a stale quote refreshes it'],
+]) {
+  const mutant = nthReplaced(screenNow, NOTICE_SITE, to, n);
+  if (mutant === null) {
+    check(`MUTANT (${what}) is caught`, false, `mutant not built: fewer than ${n} notice sites in ${SCREEN_FILE}`);
+    continue;
+  }
+  const problem = await noticeProblem(name, { [SCREEN_FILE]: mutant });
+  check(`MUTANT (${what}) is caught`, problem !== '' && !problem.startsWith('the scenario did not run'), problem || 'no problem found');
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

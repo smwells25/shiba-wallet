@@ -517,7 +517,10 @@ export function SwapScreen({ navigation }: Props) {
         <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}>
           {t('swap.aa.title', { type: localize(aaAccountTypeLabel(aaQuote.accountType)) })}
         </Text>
-        {notice ? <Text style={[styles.notice, { color: theme.accent }]}>{notice}</Text> : null}
+        {/* A quote refreshed by the 60-second rule (or after the approval)
+            changed the numbers below: the box is announced and takes the
+            screen reader's focus, so the change is heard before Confirm. */}
+        {notice ? <WarningBox announce>{notice}</WarningBox> : null}
         <Row
           label="Owner account (signs)"
           value={activeAccount?.name ?? '—'}
@@ -798,9 +801,10 @@ export function SwapScreen({ navigation }: Props) {
           theme={theme}
         />
         <ImportedKeyNotice show={activeAccount?.imported === true} />
-        {notice ? (
-          <Text style={[styles.notice, { color: theme.accent }]}>{notice}</Text>
-        ) : null}
+        {/* A quote refreshed by the 60-second rule (or after the approval)
+            changed the numbers below: the box is announced and takes the
+            screen reader's focus, so the change is heard before Confirm. */}
+        {notice ? <WarningBox announce>{notice}</WarningBox> : null}
         <Row
           label="You sell"
           value={`${exact(quote.sellAmount, sellDecimals)} ${sellSymbol}`}
@@ -901,9 +905,10 @@ export function SwapScreen({ navigation }: Props) {
     return (
       <Screen style={screenStyle(theme)} layout={CONTENT}>
         <NetworkBadge look={networkBadgeLooks.banner} label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
-        {notice ? (
-          <Text style={[styles.notice, { color: theme.accent }]}>{notice}</Text>
-        ) : null}
+        {/* A quote refreshed by the 60-second rule (or after the approval)
+            changed the numbers below: the box is announced and takes the
+            screen reader's focus, so the change is heard before Confirm. */}
+        {notice ? <WarningBox announce>{notice}</WarningBox> : null}
         {formError ? (
           <Text accessibilityLiveRegion="polite" style={[styles.fieldError, { color: theme.danger }]}>
             {formError}
@@ -1277,6 +1282,8 @@ const styles = StyleSheet.create({
     fontSize: typeScale.footnote.fontSize,
     lineHeight: 18,
   },
+  // No longer read: the notice is drawn by WarningBox. It stays while the
+  // record of the type scale (scripts/fixtures/type-scale.json) lists it.
   notice: {
     fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
