@@ -1,5 +1,6 @@
 import React from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
+import { typeScale } from '../theme-tokens';
 import { WarningBox } from '../components';
 import { useTheme } from '../theme';
 import { SET_CODE_WARNING, UPGRADE_RECEIVE_NOTE } from '../wallet/delegation';
@@ -58,15 +59,15 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   label: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     fontWeight: '600',
   },
   mono: {
     fontFamily: mono,
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
   },
   hint: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
 });

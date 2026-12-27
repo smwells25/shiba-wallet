@@ -11,6 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { typeScale } from '../theme-tokens';
 import { ScrollView } from '../components/ScrollView';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { formatAssetId } from '@shiba-wallet/core';
@@ -1820,7 +1821,7 @@ function Row({
         style={[
           styles.rowValue,
           { color: theme.text },
-          monoFont ? { fontFamily: mono, fontSize: 13 } : null,
+          monoFont ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null,
         ]}
       >
         {localized(value)}
@@ -1843,10 +1844,10 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   networkLine: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
   },
   label: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     fontWeight: '600',
     marginTop: 4,
   },
@@ -1855,7 +1856,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingVertical: 12,
     paddingHorizontal: 14,
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
   },
   choiceRow: {
     flexDirection: 'row',
@@ -1866,16 +1867,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   fieldError: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 18,
   },
   notice: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
     fontWeight: '600',
   },
   hint: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
   badge: {
@@ -1885,12 +1886,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   badgeText: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     fontWeight: '700',
   },
   stepTitle: {
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: typeScale.title3.fontSize,
+    fontWeight: typeScale.title3.fontWeight,
   },
   row: {
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -1898,21 +1899,21 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   rowLabel: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   rowValue: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: typeScale.bodyStrong.fontSize,
+    fontWeight: typeScale.bodyStrong.fontWeight,
     fontVariant: ['tabular-nums'],
   },
   rowSub: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     fontVariant: ['tabular-nums'],
   },
   simulationOk: {
-    fontSize: 14,
+    fontSize: typeScale.callout.fontSize,
     fontWeight: '600',
   },
   simulationBlock: {
@@ -1924,12 +1925,12 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   overrideLabel: {
-    fontSize: 14,
+    fontSize: typeScale.callout.fontSize,
     flex: 1,
   },
   successTitle: {
-    fontSize: 26,
-    fontWeight: '700',
+    fontSize: typeScale.title1.fontSize,
+    fontWeight: typeScale.title1.fontWeight,
     textAlign: 'center',
     marginTop: 8,
   },
@@ -1940,7 +1941,7 @@ const styles = StyleSheet.create({
   },
   monoText: {
     fontFamily: mono,
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
 });

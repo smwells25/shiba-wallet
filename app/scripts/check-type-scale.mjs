@@ -30,7 +30,10 @@
 //      input row is given, wherever src/ uses it, only to the style of a
 //      TextInput (directly, or through a const of the same file), and every
 //      place of the finished files that is given to a TextInput is drawn at
-//      the body step.
+//      the body step. A place handed to a component of the app (any prop) is
+//      followed one level: when that component's own function draws a
+//      TextInput, the place is reported, since this rule does not follow the
+//      style further inside it.
 //
 // A size written outside the finished files and handed in (a spread of an
 // object defined in another file) is not a place this suite reads; none of the
@@ -84,6 +87,11 @@ const SNAPPED = [
   'src/screens/BridgeViews.tsx styles.cardTitle 15 -> 16 (headline)',
   'src/screens/HandleViews.tsx handleStyles.cardTitle 15 -> 16 (headline)',
   'src/components/RecoveryViews.tsx styles.input 14 -> 15 (body)',
+  'src/screens/SwapScreen.tsx styles.stepTitle 17 -> 18 (title3)',
+  'src/screens/SwapScreen.tsx styles.successTitle 26 -> 24 (title1)',
+  'src/screens/ApprovalsScreen.tsx styles.sectionTitle 17 -> 18 (title3)',
+  'src/screens/ApprovalsScreen.tsx styles.successTitle 22 -> 24 (title1)',
+  'src/screens/UpgradeAccountScreen.tsx styles.successTitle 22 -> 24 (title1)',
 ];
 
 const FILES = LIST.batches.flatMap((b) => b.files);
@@ -411,10 +419,46 @@ function styleUses(q) {
   return uses;
 }
 
-/** Rule 5: the input row names only styles given to a TextInput, and every place given to a TextInput is at the body step. */
+/**
+ * Whether the component `tag`, as `rel` names it, draws a TextInput in its own
+ * function: { draws, at } for a function of the app found (in `rel` itself or
+ * through its imports and re-exports), { host: true } for a component of a
+ * package (react-native and the rest), or { problem } when it cannot be found.
+ */
+function componentDraws(q, rel, tag, cache) {
+  const key = `${rel} ${tag}`;
+  if (cache.has(key)) return cache.get(key);
+  let result;
+  try {
+    const imp = q.imports(rel).find((i) => i.local === tag && !i.typeOnly);
+    let def = null;
+    if (imp && !imp.module.startsWith('.')) result = { host: true };
+    else if (imp) {
+      const target = q.resolveModule(rel, imp.module);
+      if (target === null) result = { problem: `<${tag}> comes from ${imp.module}, which names no file` };
+      else def = q.findExported(target, imp.imported);
+    } else def = q.findFunction(rel, tag);
+    if (def) {
+      let at = null;
+      const look = (n) => {
+        if (at === null && (ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n)) && n.tagName.getText() === 'TextInput') at = `${def.rel}:${n.getSourceFile().getLineAndCharacterOfPosition(n.getStart()).line + 1}`;
+        ts.forEachChild(n, look);
+      };
+      look(def.node);
+      result = { draws: at !== null, at };
+    }
+  } catch (e) {
+    result = { problem: `<${tag}> could not be followed: ${e && e.message}` };
+  }
+  cache.set(key, result);
+  return result;
+}
+
+/** Rule 5: the input row names only styles given to a TextInput, every place given to a TextInput is at the body step, and no place is handed into a component that draws one. */
 function inputProblems(q, list, scale) {
   const out = [];
   const uses = styleUses(q);
+  const cache = new Map();
   const shown = (u) => `${u.tag === null ? u.attribute : `<${u.tag} ${u.attribute}>`} at ${u.rel}:${u.line}`;
   const listed = list.places.filter((p) => FILES.includes(p.file));
   for (const p of listed) {
@@ -427,6 +471,12 @@ function inputProblems(q, list, scale) {
     }
     if (toInput.length > 0 && (p.step !== 'body' || p.now.fontSize !== scale.body?.fontSize)) {
       out.push(`${key} is given to ${shown(toInput[0])} and is drawn at ${p.now.fontSize} (${p.step}), not at the body step`);
+    }
+    for (const u of given) {
+      if (u.tag === null || u.tag === 'TextInput' || !/^[A-Z]/.test(u.tag)) continue;
+      const c = componentDraws(q, u.rel, u.tag, cache);
+      if (c.problem) out.push(`${key} is handed to ${shown(u)}: ${c.problem}`);
+      else if (c.draws) out.push(`${key} is handed to ${shown(u)}, whose function draws a TextInput at ${c.at}; this rule does not follow a style inside it`);
     }
   }
   return out;
@@ -465,7 +515,7 @@ console.log('check-type-scale: the font sizes of the finished files are steps of
   check(`the list: no weight changed; the moved sizes are exactly ${SNAPPED.length} (${SNAPPED.join('; ')}), each by a row of the table that moves it, to that row's step and by at most 2 dp; a size that was a step's moved only by the card-title or input row, any other to a nearest step`,
     s.length === 0, s.join('; '));
   const i = guarded(() => inputProblems(appSource, LIST, scale));
-  check('the inputs: a place that names the input row is given, wherever src/ reads it, only to the style of a TextInput, and every place of the finished files given to a TextInput is drawn at the body step',
+  check('the inputs: a place that names the input row is given, wherever src/ reads it, only to the style of a TextInput, and every place of the finished files given to a TextInput is drawn at the body step, and none is handed to a component of the app whose own function draws a TextInput',
     i.length === 0, i.join('; '));
 }
 
@@ -578,6 +628,32 @@ treeMutant('a TextInput given a smaller style through a const (Staking\'s amount
   'const inputStyle = [styles.input,', 'const inputStyle = [styles.hint,',
   (q) => inputProblems(q, LIST, scale), /confirm-styles\.ts confirmStyles\.hint is given to <TextInput style> at src\/screens\/StakingScreen\.tsx:\d+ and is drawn at 13 \(footnote\), not at the body step/);
 
+// The confirm screens with their own stylesheets.
+const SWAP = 'src/screens/SwapScreen.tsx';
+const APPROVALS = 'src/screens/ApprovalsScreen.tsx';
+treeMutant('a number written again for a moved size (Swap\'s success title 26)', SWAP,
+  '  successTitle: {\n    fontSize: typeScale.title1.fontSize,', '  successTitle: {\n    fontSize: 26,', (q) => literalProblems(q, scale), /SwapScreen\.tsx:\d+ \(styles\.successTitle\): fontSize written as 26$/);
+treeMutant('a number written again in a row\'s inline monospace style, seen by the shared scan (Approvals\' Row 13)', APPROVALS,
+  'monoFont ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null', 'monoFont ? { fontFamily: mono, fontSize: 13 } : null', scanProblems, /ApprovalsScreen\.tsx:\d+ .*fontSize 13$/);
+treeMutant('a section title put back below title3 (Approvals\' section title at headline)', APPROVALS,
+  '    fontSize: typeScale.title3.fontSize,\n    fontWeight: typeScale.title3.fontWeight,', '    fontSize: typeScale.headline.fontSize,\n    fontWeight: typeScale.headline.fontWeight,',
+  (q) => placeProblems(q, LIST), /ApprovalsScreen\.tsx:\d+ styles\.sectionTitle names headline; the list says title3/);
+treeMutant('a kept weight of 400 dropped (Approvals\' kind)', APPROVALS,
+  "    fontSize: typeScale.footnote.fontSize,\n    fontWeight: '400',\n", '    fontSize: typeScale.footnote.fontSize,\n',
+  (q) => placeProblems(q, LIST), /ApprovalsScreen\.tsx:\d+ styles\.kind: weight is none; the list says kept/);
+treeMutant('Sessions\' inputs put at the callout step', 'src/screens/SessionsScreen.tsx',
+  'paddingVertical: 10, fontSize: typeScale.body.fontSize },', 'paddingVertical: 10, fontSize: typeScale.callout.fontSize },',
+  (q) => placeProblems(q, LIST), /SessionsScreen\.tsx:\d+ styles\.input names callout; the list says body/);
+treeMutant('the DCA form\'s TextInputs given the hint style through their const', 'src/screens/DcaViews.tsx',
+  'const input = [styles.input,', 'const input = [styles.hint,',
+  (q) => inputProblems(q, LIST, scale), /DcaViews\.tsx styles\.hint is given to <TextInput style> at src\/screens\/DcaViews\.tsx:\d+ and is drawn at 13 \(footnote\), not at the body step/);
+treeMutant('a place handed into a component whose function draws a TextInput (Swap\'s hint given to the note field)', SWAP,
+  '<TransactionNoteField network={sentNetwork} txid={aaResult.txHash}', '<TransactionNoteField labelStyle={styles.hint} network={sentNetwork} txid={aaResult.txHash}',
+  (q) => inputProblems(q, LIST, scale), /SwapScreen\.tsx styles\.hint is handed to <TransactionNoteField labelStyle> at src\/screens\/SwapScreen\.tsx:\d+, whose function draws a TextInput at src\/components\/TransactionNoteField\.tsx:\d+/);
+treeMutant('a place handed into a component this rule cannot follow (Swap\'s hint given to the app\'s ScrollView)', SWAP,
+  'contentContainerStyle={styles.content}>', 'contentContainerStyle={[styles.content, styles.hint]}>',
+  (q) => inputProblems(q, LIST, scale), /SwapScreen\.tsx styles\.hint is handed to <ScrollView contentContainerStyle> at .*: <ScrollView> could not be followed/);
+
 // The scale itself changed: a copy of the tokens module.
 {
   const loader = mutantLoader({ root: APP_ROOT, tag: 'type-scale' });
@@ -599,6 +675,8 @@ treeMutant('a TextInput given a smaller style through a const (Staking\'s amount
   await scaleMutant('the body step made larger (15 to 16), which moves the inputs', /RecoveryViews\.tsx styles\.input is drawn at 16 \(typeScale\.body\); the list says 15/, '  body: { fontSize: 15 },', '  body: { fontSize: 16 },');
   await scaleMutant('the callout step made smaller (14 to 13), which moves the spending warning', /SpendingPolicyViews\.tsx styles\.warning is drawn at 13 \(typeScale\.callout\); the list says 14/, '  callout: { fontSize: 14 },', '  callout: { fontSize: 13 },');
   await scaleMutant('the caption step made smaller (12 to 11), which moves the deposit note\'s label', /AaDepositNote\.tsx styles\.label is drawn at 11 \(typeScale\.caption\); the list says 12/, '  caption: { fontSize: 12 },', '  caption: { fontSize: 11 },');
+  await scaleMutant('the title1 step made smaller (24 to 22), which moves Approvals\' success title', /ApprovalsScreen\.tsx styles\.successTitle is drawn at 22 \(typeScale\.title1\); the list says 24/, '  title1: { fontSize: 24, fontWeight: fontWeight.bold },', '  title1: { fontSize: 22, fontWeight: fontWeight.bold },');
+  await scaleMutant('the title3 step made smaller (18 to 17), which moves the Sessions title', /SessionsScreen\.tsx styles\.title is drawn at 17 \(typeScale\.title3\); the list says 18/, '  title3: { fontSize: 18, fontWeight: fontWeight.bold },', '  title3: { fontSize: 17, fontWeight: fontWeight.bold },');
   await scaleMutant('the bodyStrong step drawn bold (600 to 700)', /styles\.summary is drawn at weight 700; the list says 600/, '  bodyStrong: { fontSize: 16, fontWeight: fontWeight.semibold },', '  bodyStrong: { fontSize: 16, fontWeight: fontWeight.bold },');
 }
 
@@ -707,6 +785,22 @@ treeMutant('a TextInput given a smaller style through a const (Staking\'s amount
     p.before.fontSize = 14;
     p.now.fontSize = 14;
   }, (copy) => inputProblems(appSource, copy, scale));
+  listMutant('Approvals\' success title\'s move with its row taken away', /ApprovalsScreen\.tsx styles\.successTitle: moved from 22 to 24 without a row of the table/, (c) => {
+    const p = at(c, APPROVALS, 'styles.successTitle');
+    if (!p) return false;
+    delete p.row;
+  });
+  listMutant('Upgrade\'s success title moved under the section-title row', /UpgradeAccountScreen\.tsx styles\.successTitle: the row "section title" does not move 22/, (c) => {
+    const p = at(c, 'src/screens/UpgradeAccountScreen.tsx', 'styles.successTitle');
+    if (!p) return false;
+    p.row = 'section title';
+  });
+  listMutant('Swap\'s step title recorded as moved from 17 to title2 20 (3 dp)', /SwapScreen\.tsx styles\.stepTitle: moved by 3 dp, more than 2/, (c) => {
+    const p = at(c, SWAP, 'styles.stepTitle');
+    if (!p) return false;
+    p.step = 'title2';
+    p.now.fontSize = 20;
+  });
 }
 
 console.log('');

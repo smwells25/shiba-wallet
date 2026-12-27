@@ -1,5 +1,6 @@
 import React from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
+import { typeScale } from '../theme-tokens';
 import type { SessionKeyGrant } from '@shiba-wallet/chains-evm';
 import { WarningBox } from '../components';
 import { useTheme } from '../theme';
@@ -85,10 +86,10 @@ export function GrantReview({
 
 const styles = StyleSheet.create({
   block: { gap: 8 },
-  label: { fontSize: 13, fontWeight: '600' },
+  label: { fontSize: typeScale.footnote.fontSize, fontWeight: '600' },
   call: { borderWidth: 1, borderRadius: 10, padding: 10, gap: 4 },
-  callTitle: { fontSize: 15, fontWeight: '600' },
-  detail: { fontSize: 13, lineHeight: 18 },
-  limit: { fontSize: 14, lineHeight: 20 },
-  mono: { fontFamily: mono, fontSize: 13 },
+  callTitle: { fontSize: typeScale.body.fontSize, fontWeight: '600' },
+  detail: { fontSize: typeScale.footnote.fontSize, lineHeight: 18 },
+  limit: { fontSize: typeScale.callout.fontSize, lineHeight: 20 },
+  mono: { fontFamily: mono, fontSize: typeScale.footnote.fontSize },
 });

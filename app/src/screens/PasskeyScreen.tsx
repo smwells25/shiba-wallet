@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AsyncStorage } from '../wallet/store-keys';
 import { ActivityIndicator, Alert, Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import { typeScale } from '../theme-tokens';
 import { ScrollView } from '../components/ScrollView';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { KERNEL_WEBAUTHN_VALIDATOR } from '@shiba-wallet/chains-evm';
@@ -825,7 +826,7 @@ function Row({
   return (
     <View style={[styles.row, { borderColor: theme.border }]}>
       <Text style={[styles.rowLabel, { color: theme.textMuted }]}>{label}</Text>
-      <Text selectable style={[styles.rowValue, { color: theme.text }, monoFont ? { fontFamily: mono, fontSize: 13 } : null]}>
+      <Text selectable style={[styles.rowValue, { color: theme.text }, monoFont ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null]}>
         {value}
       </Text>
       {sub ? (
@@ -840,20 +841,20 @@ function Row({
 const styles = StyleSheet.create({
   content: { padding: 24, gap: 14 },
   center: { alignItems: 'center', justifyContent: 'center', gap: 10, padding: 12 },
-  title: { fontSize: 18, fontWeight: '700' },
-  sectionTitle: { fontSize: 16, fontWeight: '700', marginTop: 8 },
-  networkLine: { fontSize: 13 },
-  label: { fontSize: 13, fontWeight: '600', marginTop: 4 },
-  hint: { fontSize: 13, lineHeight: 19 },
-  ok: { fontSize: 15, fontWeight: '600' },
-  status: { fontSize: 15, fontWeight: '600' },
-  error: { fontSize: 14, lineHeight: 20 },
-  monoText: { fontFamily: mono, fontSize: 13 },
+  title: { fontSize: typeScale.title3.fontSize, fontWeight: typeScale.title3.fontWeight },
+  sectionTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight, marginTop: 8 },
+  networkLine: { fontSize: typeScale.footnote.fontSize },
+  label: { fontSize: typeScale.footnote.fontSize, fontWeight: '600', marginTop: 4 },
+  hint: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },
+  ok: { fontSize: typeScale.body.fontSize, fontWeight: '600' },
+  status: { fontSize: typeScale.body.fontSize, fontWeight: '600' },
+  error: { fontSize: typeScale.callout.fontSize, lineHeight: 20 },
+  monoText: { fontFamily: mono, fontSize: typeScale.footnote.fontSize },
   card: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },
   badge: { borderWidth: 1, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12 },
-  badgeText: { fontSize: 13, fontWeight: '700', textAlign: 'center' },
+  badgeText: { fontSize: typeScale.footnote.fontSize, fontWeight: '700', textAlign: 'center' },
   row: { borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: 8, gap: 2 },
-  rowLabel: { fontSize: 12, fontWeight: '600' },
-  rowValue: { fontSize: 15 },
-  rowSub: { fontSize: 12, lineHeight: 17 },
+  rowLabel: { fontSize: typeScale.caption.fontSize, fontWeight: '600' },
+  rowValue: { fontSize: typeScale.body.fontSize },
+  rowSub: { fontSize: typeScale.caption.fontSize, lineHeight: 17 },
 });

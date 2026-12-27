@@ -10,6 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { typeScale } from '../theme-tokens';
 import { ScrollView } from '../components/ScrollView';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation';
@@ -834,7 +835,7 @@ function Row({
         // "—" is a visual placeholder; screen readers hear "not available".
         // A masked allowance ("•••• USDC") is spoken "(amount hidden) USDC".
         {...(value === '—' ? { accessibilityLabel: 'not available' } : maskedSpokenProps(value))}
-        style={[styles.rowValue, { color: theme.text }, monoFont ? { fontFamily: mono, fontSize: 13 } : null]}
+        style={[styles.rowValue, { color: theme.text }, monoFont ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null]}
       >
         {value}
       </Text>
@@ -895,20 +896,20 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   networkLine: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     fontWeight: '600',
   },
   body: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     lineHeight: 21,
   },
   hint: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 18,
   },
   sectionTitle: {
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: typeScale.title3.fontSize,
+    fontWeight: typeScale.title3.fontWeight,
     marginTop: 8,
   },
   card: {
@@ -918,34 +919,34 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   cardTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: typeScale.headline.fontSize,
+    fontWeight: typeScale.headline.fontWeight,
   },
   kind: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     fontWeight: '400',
   },
   amount: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     fontWeight: '600',
   },
   spender: {
     gap: 2,
   },
   contactName: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     fontWeight: '600',
   },
   monoText: {
     fontFamily: mono,
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
   },
   monoSmall: {
     fontFamily: mono,
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
   },
   label: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
   },
   box: {
     borderWidth: 1,
@@ -953,8 +954,8 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   successTitle: {
-    fontSize: 22,
-    fontWeight: '700',
+    fontSize: typeScale.title1.fontSize,
+    fontWeight: typeScale.title1.fontWeight,
   },
   badge: {
     borderWidth: 1,
@@ -964,7 +965,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   badgeText: {
-    fontSize: 14,
+    fontSize: typeScale.callout.fontSize,
     fontWeight: '700',
   },
   row: {
@@ -973,16 +974,16 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   rowLabel: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
   },
   rowValue: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
   },
   rowSub: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
   },
   simulationOk: {
-    fontSize: 14,
+    fontSize: typeScale.callout.fontSize,
     fontWeight: '600',
   },
   simulationBlock: {
@@ -995,7 +996,7 @@ const styles = StyleSheet.create({
   },
   overrideLabel: {
     flex: 1,
-    fontSize: 14,
+    fontSize: typeScale.callout.fontSize,
   },
   revokedToggle: {
     flexDirection: 'row',

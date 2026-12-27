@@ -1,5 +1,6 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
+import { typeScale } from '../theme-tokens';
 import { type DcaTerms, type SessionKeyGrant } from '@shiba-wallet/chains-evm';
 import { Button, WarningBox, useFieldLabels } from '../components';
 import { GrantReview } from '../components/SessionGrantViews';
@@ -568,14 +569,14 @@ export function DcaCard(props: {
 
 const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center', gap: 10, padding: 12 },
-  title: { fontSize: 18, fontWeight: '700' },
-  sectionTitle: { fontSize: 16, fontWeight: '700', marginTop: 8 },
-  label: { fontSize: 13, fontWeight: '600', marginTop: 4 },
-  hint: { fontSize: 13, lineHeight: 19 },
-  ok: { fontSize: 15, fontWeight: '600' },
-  status: { fontSize: 15, fontWeight: '600' },
+  title: { fontSize: typeScale.title3.fontSize, fontWeight: typeScale.title3.fontWeight },
+  sectionTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight, marginTop: 8 },
+  label: { fontSize: typeScale.footnote.fontSize, fontWeight: '600', marginTop: 4 },
+  hint: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },
+  ok: { fontSize: typeScale.body.fontSize, fontWeight: '600' },
+  status: { fontSize: typeScale.body.fontSize, fontWeight: '600' },
   card: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },
-  cardTitle: { fontSize: 16, fontWeight: '700' },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
+  cardTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },
+  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: typeScale.body.fontSize },
   rowButtons: { gap: 8 },
 });

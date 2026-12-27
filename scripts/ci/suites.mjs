@@ -245,7 +245,8 @@ export const APP_SCRIPTS = {
   // a finished file, every place with the step, size and weight the list
   // records, each moved size moved by a row of the look review's snapping
   // table to that row's step by at most 2 dp, the input row naming only
-  // styles given to a TextInput and every such style at the body step, and a
+  // styles given to a TextInput, every such style at the body step and none
+  // handed into a component of the app that draws a TextInput, and a
   // change of a step's value seen place by place; with mutants of the tree,
   // the tokens and the list (no network).
   'check-type-scale.mjs': { kind: 'offline', summary: 'counts' },
