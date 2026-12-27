@@ -335,17 +335,17 @@ meant to leave behaviour as it is shows it by the runner before and
 after and by mutations; the key vault is not restructured; no dependency
 upgrade; nothing cited as evidence is removed. Done: stage 1, four
 defect repairs, the four reviews and THE ARCHITECT'S PLAN OF TWENTY
-SLICES (p35-0b), of which slices 1 to 8, 12, 17, 18 and six batches of
-13 are done (last code commit 83dccb3). Slice 8 makes the guardian
-recovery refuse while an earlier submission holds its lane (C-92). Slice
-17 splits Settings into section components (app/src/screens/settings/).
-Of the ten decisions, 1 and 2a are built; the others wait (Q-02). Being
-built: slice 9. Next: 13's Home, Send and Settings. SEEN ON THE
-EMULATOR: the slices up to 6, slice 12 (the wipe's device check, on a
-throwaway wallet) and 13's first two batches (p35-emu1, p35-emu2); NOT
-SEEN: slices 7, 8, 17 and 13's later batches (C-82). No agent uses `git
+SLICES (p35-0b), of which slices 1 to 9, 12, 17, 18 and 13 (but for
+files that wait for the look's reviewers, C-90) are done (last code
+commit 8097687). Slice 9 splits the smart-account module into seven
+files that aa.ts exports again (app/src/wallet/aa-*.ts; C-94). Of the
+ten decisions, 1 and 2a are built; the others wait (Q-02). Next: slices
+10 and 14, then 15, 16, 19, 20; 11 waits. SEEN ON THE EMULATOR: the
+slices up to 6, slice 12 (the wipe's device check, on a throwaway
+wallet) and 13's first two batches (p35-emu1, p35-emu2); NOT SEEN:
+slices 7 to 9, 17 and 13's later batches (C-82). No agent uses `git
 stash`. For new code (docs/CONTRIBUTING.md): the rules on style
-literals, the type scale, the English snapshot and checks of Home, Send
-and Settings. Counts: engine 1,636; app 16,032 across 87 suites; repo
-suites 3,656 across 21. Open items: the rows of docs/OPEN_ITEMS.md whose
-"Since" is 35.
+literals, the type scale, the English snapshot, checks of Home, Send and
+Settings, and the smart-account family. Counts: engine 1,636; app 16,152
+across 87 suites; repo suites 3,656 across 21. Open items: the rows of
+docs/OPEN_ITEMS.md whose "Since" is 35.

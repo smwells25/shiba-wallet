@@ -2994,3 +2994,286 @@ connection. The test network was set to Arbitrum Sepolia for Lend and
 back; the language to Español and back; the system's dark mode on and
 back. The development build shows its first-run screen. Nothing
 listens on port 8082.
+
+### p35-s13g (2026-12-27): the font sizes of Home, Send and the Settings stylesheet named by the type scale (stage 3, slice 13, seventh batch; commit 273e4df)
+
+A new builder on Opus, from the suite's header, the contributing guide
+and the sixth batch as a model. It handed back three stacked patches
+(Home with components.tsx, Send, the Settings stylesheet), so that each
+could be taken alone; all three were taken, as one commit.
+
+**What was built.** The 49 font sizes written as numbers in four files
+are steps of the type scale: HomeScreen.tsx (15 places), components.tsx
+(5: the readiness card and the grid of phrase words), SendScreen.tsx
+(15: 14 in its stylesheet and the monospace style of a confirm row)
+and app/src/screens/settings/styles.ts (14). Seven weights come from
+their step (Home's balance and token badge; Send's row value,
+smart-account tag and success title; Settings' section title and
+sub-title); every other weight stays written. No section file of
+Settings and not SettingsScreen.tsx is touched. In Send, which moves
+funds, nothing changes but the naming of font sizes and of three
+weights. The list holds 72 files and 396 places; the baseline fell
+from 99 to 50 (fontSize) and from 127 to 120 (fontWeight).
+
+**The six sizes that change on screen, each by a row of the look
+review's table.**
+
+| File | What | Before | Now | May wrap or be cut |
+|---|---|---|---|---|
+| HomeScreen | the chain name on each chain card, on the Bitcoin signet card and on the cards of chains with no account; weight 600 kept | 17 | 18 | it wraps (no line limit) |
+| HomeScreen | the stale-price note under a balance ("price may be outdated", "price from 12 min ago"), italic | 10 | 12 | one line in a cell at most 140 wide: it can end in an ellipsis sooner |
+| HomeScreen | the token symbol in a token row's badge | 10 | 11 | one line in a pill 36 to 72 wide: a long symbol ends in an ellipsis sooner |
+| SendScreen | the success titles "Sent ✓" and "Sent to bundler ✓" | 26 | 24 | it wraps (a centred header) |
+| SendScreen | the smart-account tag ("EXPERIMENTAL · ERC-4337 smart account · …" on the confirm view; "EXPERIMENTAL" beside the switch on the form); weight and letter spacing kept | 10 | 11 | no line limit: the long tag may wrap, the short one may squeeze its row |
+| settings/styles.ts | the typed text of every text field of Settings | 14 | 15 | single-line fields; a long address scrolls |
+
+The text fields of Settings that move are the three of the network
+endpoints section, the shared field of the sections (AaField in
+settings/fields.tsx: the five smart-account fields and the fields of
+the history indexer, the NFT indexer, prices, swaps and WalletConnect
+sections), the fields of a network the user adds, and the two fields
+of the app lock section in which words of the recovery phrase are
+typed. The last are in a flow that handles keys; only the size of the
+typed text changes,
+by the rule that every text field of a finished file is drawn at the
+body step. Send's own fields were at 15 already.
+
+**Two new rows of the table, each for one place.** "Home chain name"
+(17 to title3, the weight of 600 kept) and "stale-price note" (10 to
+caption). Both are the look review's own rows
+(.local/p35/uxd/review-look.md, section 6.5: "fontSize 17 on section
+titles and chain name | 18 (`title3`) | … Home chain name" and
+"fontSize 10, 11 | 11 (`tag`) | Home token badge, fiatStale
+(stale-price note moves to `caption` 12), Activity chip, Send AA
+tag"). Each names its one place in `only`, and the suite refuses the
+row for any other.
+
+**A rule of the suite gained an exception.** Rule 4 of
+check-type-scale says that a size which is no step's goes to a nearest
+step. The stale-price note goes from 10 to 12 although the tag step
+(11) is nearer, because the reviewers' table says so. The row carries
+`nearest: false`, and the rule is waived only for a place that the
+row's `only` list names: a mutant that uses the row for Activity's
+chip is refused twice (by `only`, and by the nearest-step rule, which
+is not waived there). The CTO accepted the exception instead of
+putting the note at 11, since the reviewers decide the look
+(the Chairperson, 2026-12-26) and their table names this place and
+this size.
+
+**The checks.** check-type-scale went from 101 to 150 (49 new checks,
+each a mutant of the tree, of the scale or of the list). check-ui-home,
+which pinned the stylesheet of components.tsx, went from 60 to 65: the
+styles of components.tsx are compared with their steps read as loaded
+and with the list's moves (none there), Button's and WarningBox's as
+written. check-settings-split went from 38 to 52: rule 4 reads a step of
+the type scale in the stylesheet as the number or weight the list
+records as `before` for that place, and reports a place the list does
+not hold, a step the list does not name for it, a type scale not taken
+from theme-tokens.ts, a size drawn other than before unless the list
+records the move with a row, and a weight drawn other than before; its
+record of the screen before the split (settings-split-before.json) is
+unchanged, so the list is held to an independent record. Four weakened
+copies of that rule each make the suite fail.
+
+**The CTO's review.** The three patches applied unchanged on 980123f
+(`git patch-id --stable` f7e9ed885296, 21291027dd98, 534d20ff74be),
+and the tree was the builder's. The CTO's classifier of hunks: 53
+hunks of source, 4 imports, 43 identical in value, 6 moved (the six
+above), none of any other kind. The two rows were compared with the
+look review's lines. Sixteen mutations of the CTO's, none of them the
+builder's, all caught by named checks: the chain name at another
+step; the stale-price note at another step; a kept weight changed; a
+weight written where the list says it is the step's; two places at
+the next step, one of them the monospace style written on an element;
+a new literal on an element of Send and one on a text field of
+Settings; the letter spacing of Send's tag changed (caught by the
+list's record of a place's other properties); a weight taken from
+another step; the app lock section's word field given another style;
+a place of components.tsx at another step; and three changes of the
+list (the stale-price note under the tag row; the token badge moved
+under the stale-price row; a move rewritten as no move). The CTO
+changed one thing: two parentheses in a row in the header comment of
+check-ui-home were made one sentence (the commit's patch id is
+eec5217e36e0).
+
+**Left of slice 13.** The files that wait for the reviewers of the
+look, which stay out of the list: the account switcher (10 places),
+the lock gate (7), Receive (7), NftDetail (7), Portfolio (6), Welcome
+(3) and NftImage (2). Numbers also remain in WalletConnectContext.tsx
+(3), connectivity.ts (2) and App.tsx (3); those 50 are the whole
+baseline. The Text piece of point 3 of C-90 is still not used.
+
+**Not verified.** Nothing of this batch was seen on a device (pass
+p35-emu3 ran on the commit before it): the chain names at 18, in
+English and Spanish; whether the stale-price note at 12 is cut in its
+cell, which matters because the note is a caution; the token badges
+at 11 with a long symbol; Send's tag at 11 on the confirm view and
+beside the switch; the success titles at 24; the fields of Settings
+at 15.
+
+Whole offline runner on the batch: ALL GREEN (engine 1,636; app 16,100
+across 87 suites; repository suites 3,656 across 21; 448 s).
+
+### p35-s9 (2026-12-27): the smart-account module split into a family of seven files (stage 3, slice 9; commits ddeb5d8, 0db615a and 8097687)
+
+A builder on Opus, with the architect's plan, slice 7's record and the
+three lessons given to every builder. It handed back three stacked
+patches, each with the whole runner green on its own commit; the CTO
+took the three as three commits.
+
+**What was built.** The code of app/src/wallet/aa.ts (6,046 lines
+after slice 7) lies in six files besides aa.ts, and aa.ts exports
+every name again, so that no importer changed:
+
+| File | Lines | Declarations | What it holds |
+|---|---|---|---|
+| aa-config.ts | 1,914 | 101 | the configuration of each chain, how it is stored, the readiness gate, the verification before anything is saved, the bundler's fee floor and the gas margins, the setters |
+| aa-client.ts | 1,164 | 30 | the client construction, the shape of a quote, the clients of the two USDC-fee routes |
+| aa-wording.ts | 562 | 34 | the wording of a smart-account send |
+| aa-display.ts | 329 | 17 | the smart-account address for display, the receipt inspection |
+| aa-cold.ts | 145 | 9 | the cold-owner client and its refusals |
+| aa-submit.ts | 1,287 | 56 | as since slices 7 and 8: the funnel, the lane guard, the planning of parallel sends |
+| aa.ts | 2,376 | 64 | the send path itself (the calls, the quote bookkeeping, sendAa, the signature as the smart account, the preview notes, the description of errors) and the names of the others |
+
+The first commit moves the configuration, the second the client and
+the cold-owner client, the third the wording and the display. Nothing
+but import statements, export clauses and comments differs from the
+code before.
+
+**Where the plan was not followed, and why.** The architect's plan
+made aa.ts a file of exports only and put the send path into
+aa-client.ts. That would make a cycle at run time: the display module
+builds a client (aa-client.ts), and the send path forgets a displayed
+address (aa-display.ts). So the send path stays in aa.ts. A file of
+its own for it (aa-send.ts) would avoid the cycle and is not in the
+plan; it is left as a possible later slice. The plan's line ranges
+also left out the types and storage of the configuration (they went
+to aa-config.ts, with the paymaster setters, which use its private
+read and write functions), and its counts were off (it gave 249
+exports and 34 suites that name aa.ts; the record holds 250 exports,
+and 36 suites name the file, 16 of which read its text, find a
+function in it or mutate it).
+
+**The module order.** No file of the family loads aa.ts. Each loads at
+run time only files that come before it in the order aa-submit,
+aa-config, aa-client, aa-wording, aa-display, aa-cold, and takes types
+from a later one only in a whole `import type` statement, which both
+Node's type stripping and the bundle's transform erase. aa.ts imports
+the family after all its other imports and keeps four imports only so
+that the app's other modules are evaluated in the order they were
+(store-keys.ts, account-ids.ts, endpoint-url.ts and
+zerodev-provider-route.ts).
+
+**The checks.** check-aa-split (38 before, 80 now) holds the family to
+the record taken before slice 7 (fixtures/aa-split-before.json,
+unchanged: 250 exports, 308 declarations, 11 pieces of module state,
+33 files in the evaluation order): the same exports of the same
+kinds, each declaration once with its text from before and in its
+earlier order, each piece of state once, no cycle, the same order of
+evaluation with the family's files added just before aa.ts. Two of
+its rules were rewritten for more than two files, none loosened: a
+file may take from aa.ts only a type that aa.ts still declares, and
+every edge of the family that points at a later file must be
+type-only. `writeModuleCopies` of harness.mjs now points every copy's
+relative imports, the bare ones included, at the copies of the other
+copied modules, so that a mutant of the family is one instance of the
+whole family (check-harness 83 to 88). check-source-query gained a
+check that `findExported` gives, for every function aa.ts exports
+again, the node `findFunction` gives in its home. The sixteen suites
+that read the text of aa.ts read the family: check-home's "one write
+path" now requires exactly one file that writes the configuration and
+is shown with a second write planted in each file; check-token-gas,
+check-pending, check-aa, check-readiness, check-storage-seam and
+check-aa-kernel find their code through the re-exports. In check-aa,
+check-cold-aa, check-multisig and check-passkeys a mutant that cannot
+be built is now a FAIL line and the suite reaches its summary;
+check-cold-aa used to end in an uncaught error there. The record of
+what the source query cannot follow (blind-spots.json) changed in five
+lines (one added, four changed): AaFundingError and AaFeeRoseError,
+which aa.ts now exports again from another file, are listed as an
+imported value where they were a variable; they were not followed
+before either.
+
+**The CTO's review.** The three patches applied unchanged on the
+seventh batch of slice 13 (`git patch-id --stable` 9f9afaf64307,
+788075937ba2, 13f1e9fe8dea). The CTO's own comparisons, none of them
+using the builder's suite:
+
+- Every top-level statement of aa.ts and aa-submit.ts before (311) is
+  in the family once, with its text, its `export` keyword and its
+  place in the order unchanged; none is new and none is twice.
+- Lines: the 30 lines that are gone are import specifiers aa.ts no
+  longer needs and comments that were rewritten; every line gained is
+  an import, an export clause or a comment.
+- Every name a file of the family imports from outside (163) is the
+  same export of the same module that aa.ts or aa-submit.ts imported
+  under that name before; every name it takes from the family (110)
+  is declared in the file it is taken from, under its own name; every
+  use of a family name outside its home (111) is imported from its
+  home. One name looked like an exception and is none: `gwei` in
+  aa-wording.ts is a parameter of aaWorstCaseSentence.
+- The run-time edges of the family, read from the import and export
+  statements, have no cycle.
+- The 32 modules of the app that aa.ts reaches are evaluated in the
+  same order as before (a depth-first walk of the static imports).
+
+**The CTO's mutations.** Twelve, none of them the builder's, all
+caught: a name that aa.ts no longer exports again (check-aa-split,
+and the suites that import it stop); a second address cache made in
+another file (the state rule); aa-config.ts loading aa-client.ts at
+run time (the import rule); the cold-owner refusal for an account that
+is not Kernel removed (the text record, and check-cold-aa by
+behaviour); a bare import of aa.ts removed (the evaluation order);
+the forgetting of one displayed address made to forget nothing (the
+text record, and check-aa-split's check that the cache aa.ts empties
+is the one aa-display.ts reads); isAaConfigured no
+longer asking the readiness gate (the text record, check-aa and
+check-readiness); a sentence of the wording changed (the text record,
+check-aa and check-token-gas); the types of aa-submit.ts taken with
+inline type specifiers, which makes Node load aa-client.ts (the
+import rule); the cold-owner names exported as types only (the export
+kinds); another function exported under the name setAaPaymaster (the
+export origin, check-aa and check-readiness by behaviour); and a
+quote claimed for submission no longer remembered, in the send path
+that stays in aa.ts (the text record, and check-aa, check-cold-aa and
+check-token-gas by behaviour).
+
+**One difference found by the CTO, judged harmless.** aa.ts no longer
+imports a value from the package @shiba-wallet/core, so that package
+is no longer loaded directly before @shiba-wallet/chains-evm; it is
+now first loaded by chains-evm's own imports, or by a module loaded
+earlier when aa.ts is not the first module of the app to load. The
+builder's report called it "already loaded earlier", which the walk
+of aa.ts alone does not show. The two are library packages of this
+repository; the CTO knows of no code in them that runs at load time
+and depends on the other's order, and has not searched for one
+exhaustively. The suite's order check covers the app's modules, not
+packages.
+
+**What stays loose.** check-readiness reads text, and aa-submit.ts
+names 'cold-aa' as an origin of an operation, so removing the cold
+gate's feature check is not caught there; check-cold-aa catches it by
+behaviour (the CTO's mutation of the cold refusal, above, is of the
+same kind). This looseness is as old as the file's first split.
+Documents that cite aa.ts by line or name a private function of it
+were brought up to date with the records of this slice where the CTO
+found them: the audit scope (docs/AUDIT_SCOPE.md, which now names the
+family and the file of each function it lists),
+docs/AGENT_MANDATE_FEATURE.md, docs/LENDING_VAULTS.md and one comment
+of scripts/testnet/cold-userop-smoke.mjs. The records of phases keep
+their citations as written.
+
+**Not verified.** Nothing was seen on a device: the bundle was built
+by the runner's bundle step and its transform was read under Node,
+not in Metro on the emulator. A smart-account send on the emulator
+after this slice is owed (C-82).
+
+Whole offline runner: ALL GREEN on each of the three commits (engine
+1,636 and repository suites 3,656 across 21 each time; app 16,130,
+16,140 and 16,152 across 87 suites; 360 s, 393 s and 369 s). The first
+run on the first commit's tree had one failure: an engine test of
+packages/chains-evm ("buildUnsignedOperation signs, byte for byte, …")
+ran into its limit of 5 seconds, at 5,259 ms, while the CTO's mutations
+ran beside the runner. Nothing of the slice is under packages/, and the
+same tree, run again alone, was green; that run is the one counted
+(C-94).

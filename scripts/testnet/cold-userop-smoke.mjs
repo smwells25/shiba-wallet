@@ -215,7 +215,7 @@ function decodeFailedOp(data) {
   return ` — ${sel === failedOp ? 'FailedOp' : 'FailedOpWithRevert'}("${text}")`;
 }
 
-/** The bundler's tiers (pimlico_getUserOperationGasPrice), as app/src/wallet/aa.ts pimlicoFeeFloor reads them. */
+/** The bundler's tiers (pimlico_getUserOperationGasPrice), as app/src/wallet/aa-config.ts pimlicoFeeFloor reads them. */
 async function bundlerTiers(bundler) {
   const r = await bundler('pimlico_getUserOperationGasPrice', []);
   const tier = (t) => ({ maxFeePerGas: BigInt(t.maxFeePerGas), maxPriorityFeePerGas: BigInt(t.maxPriorityFeePerGas) });

@@ -210,7 +210,8 @@ deployment per mandate (767,082 gas on Ethereum Sepolia, p34-16b row
 The main account of phrase account N is the Kernel v3.3 account with
 owner = account N's address and CREATE2 salt N (`docs/ARCHITECTURE.md`,
 decisions D4 and D8; `app/src/wallet/account-ids.ts` lines 132 to 144,
-`smartAccountSaltFor`; `app/src/wallet/aa.ts` lines 2234 to 2237). The
+`smartAccountSaltFor`; `createAaClient` in
+`app/src/wallet/aa-client.ts`, where the salt is taken). The
 engine computes the address from the owner and a 256-bit index
 (`packages/chains-evm/src/kernel-account.ts` lines 323 to 337,
 `predictKernelAddress`, which hashes the init data with

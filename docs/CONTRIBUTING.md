@@ -176,9 +176,14 @@ them to it:
   a step's: card titles (15 to 16) and text fields (14 or 16 to 15).
   The rows today: section titles (17 to `title3`), success titles (22
   or 26 to `title1`), card titles, text fields, tags (10 or 11 to
-  `tag`), and one row that departs from the table and is allowed for
-  the one place it names (`only`), which the suite refuses for any
-  other.
+  `tag`), and three rows that each name the one place they may move
+  (`only`), which the suite refuses for any other: Home's chain name
+  (17 to `title3`), Home's stale-price note (10 to `caption`) and
+  Activity's modal title (17 to `title3`, a departure from the table).
+- A size that was no step's goes to a nearest step. A row may waive
+  that with `nearest: false`, and only for a place its `only` list
+  names; today that is the stale-price note, which the look review's
+  table puts at 12 although 11 is nearer.
 - A style of a finished file that is given to a text field
   (`TextInput`) is drawn at the `body` step. A style handed to a
   component of the app is followed one level: when that component
@@ -186,6 +191,11 @@ them to it:
 - A size that is no step's and that no row covers stays a number, and
   its file stays out of the list, until the reviewers of the look
   decide it.
+- The stylesheet of Settings (`app/src/screens/settings/styles.ts`) is
+  also held to the record of the screen before it was split:
+  `check-settings-split` reads a step there as the number or weight
+  the list records as `before` for the place. A style added to that
+  stylesheet with a font size goes into the list in the same change.
 
 Naming a file's sizes lowers the count of style literals, so the
 baseline of the section above is lowered in the same change.
@@ -288,15 +298,32 @@ that it still can. Re-anchor the mutant on the new code (or derive it from
 a node the check locates), and run the suite again to see that the check
 still fails on it. Do not delete the mutant to make the suite pass.
 
-A module whose code was split into a second file that it exports again
-(`app/src/wallet/aa.ts` and `aa-submit.ts`) needs its mutants written
-with `writeModuleCopies` of `app/scripts/harness.mjs`: it copies the
-module together with the modules it re-exports values from, looks for
-each anchor in all of them, and so keeps a mutant a separate instance of
-the whole module. A copy of the first file alone would share the second
-file's state with the real module, and a mutation of the moved code
+A module whose code was split into other files that it exports again
+needs its mutants written with `writeModuleCopies` of
+`app/scripts/harness.mjs`. The smart-account module is one:
+`app/src/wallet/aa.ts` with `aa-submit.ts`, `aa-config.ts`,
+`aa-client.ts`, `aa-wording.ts`, `aa-display.ts` and `aa-cold.ts`.
+`writeModuleCopies` copies the module together with the modules it
+re-exports values from, looks for each anchor in all of them, and points
+every copy's import of another copied module (a bare `import './x.ts'`
+included) at that module's copy, so a mutant is a separate instance of
+the whole family. A copy of the first file alone would share the other
+files' state with the real module, and a mutation of the moved code
 would not be found. A check that reads the text of such a module reads
-its re-exported files too (`valueReexportSpecifiers`).
+its re-exported files too (`valueReexportSpecifiers`), and a check that
+needs one function reads it where it is defined
+(`findExported` of `app/scripts/source-query.mjs`). A mutant that
+cannot be built is reported as a failed check, and the suite goes on to
+its summary.
+
+Within the smart-account family no file imports `aa.ts`. Each file
+loads at run time only the files that come before it in the order
+`check-aa-split` states (`aa-submit`, `aa-config`, `aa-client`,
+`aa-wording`, `aa-display`, `aa-cold`, then `aa.ts`), and takes a type
+from a later one in a whole `import type` statement. New smart-account
+code goes into the file of its subject, `aa.ts` exports its name, and
+the rest of the app goes on importing from `aa.ts` alone;
+`check-aa-split` names what it finds otherwise.
 
 ### Adding an app suite
 
