@@ -1365,8 +1365,10 @@ realCheck('reach { exported } (app): from recovery.ts\'s re-export, formatDurati
       let defined = null;
       try {
         defined = app.findFunction(home, n);
-      } catch {
-        continue; // not a function (a constant, a class): findExported is not asked for it
+      } catch (e) {
+        // Not a function (a constant, a class): findExported is not asked for it. Any other answer is a difference.
+        if (!/not found in/.test(String(e && e.message))) differRe.push(`${n}: ${e && e.message}`);
+        continue;
       }
       reexported.push(n);
       let same = false;

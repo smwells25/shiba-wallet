@@ -6,6 +6,9 @@
 //                   of parallel sends
 //   aa-config.ts    the configuration of each chain, its verification and its
 //                   setters
+//   aa-client.ts    the client construction, the shape of a quote and the
+//                   clients of the USDC-fee routes
+//   aa-cold.ts      the cold-owner client and its refusals
 //   aa.ts           the rest of the code, and the names of the others
 //
 // The moves are meant to change nothing at all, so this suite shows, against
@@ -136,6 +139,20 @@ const MOVED_TO = {
     'clearAllRecoveredAccounts', 'clearAllEip7702Owners', 'verifyAaPaymaster', 'paymasterProbeTransport',
     'setAaPaymaster', 'AA_DEPOSIT_TOPUP_VERIFICATION_GAS', 'clearAaPaymaster',
   ],
+  [CLIENT]: [
+    'AaClientBundle', 'EIP7702_STUB_R', 'EIP7702_STUB_S', 'stubEip7702Authorization', 'EIP7702_UNANNOUNCED_REFUSAL',
+    'AaKernelAddresses', 'createAaClient', 'createKernel7702Bundle', 'createAaClientFromConfig',
+    'MULTISIG_CONFIG_BUNDLE_REFUSAL', 'createMultisigAaClient', 'addressOnlyOwner', 'resolveAaSender',
+    'fetchTokenBalanceVia', 'AaTokenSpend', 'AaTokenTransfer', 'AaSendQuote', 'AaTokenGas', 'AaErc7677TokenGas',
+    'TOKEN_GAS_ESTIMATION_CEILING', 'TOKEN_GAS_PADDING_PCT', 'TOKEN_GAS_ACCOUNT_REFUSAL', 'AaCallsQuote',
+    'assertTokenGasPermit', 'tokenGasClient', 'assertErc7677ApprovalCall', 'erc7677QuoteEstimateBundler',
+    'erc7677EstimateTransport', 'erc7677QuoteFeeFloor', 'erc7677TokenGasClient',
+  ],
+  [COLD]: [
+    'COLD_AA_ACCOUNT_INDEX', 'COLD_AA_SETTINGS_INCOMPLETE', 'COLD_AA_NOT_KERNEL_REFUSAL', 'COLD_AA_7702_REFUSAL',
+    'COLD_AA_RECOVERED_REFUSAL', 'COLD_AA_UNPINNED_KERNEL_REFUSAL', 'sameAddress', 'coldOwnerAaRefusal',
+    'createColdOwnerAaClient',
+  ],
 };
 
 /**
@@ -154,6 +171,7 @@ const NEW_FILES = FAMILY.filter((f) => f !== AA);
 const FOR_FAMILY = {
   [SUB]: ['ethCall', 'planAaQuoteLanes'],
   [CONFIG]: ['aaGasGrewMessage', 'chainNameForMessage'],
+  [CLIENT]: ['tokenGasClient'],
 };
 
 /**

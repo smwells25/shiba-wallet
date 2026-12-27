@@ -72,8 +72,8 @@ import {
   type RootLaneClass,
 } from './lanes.ts';
 import type { PendingUserOpRecord } from './pending-transactions.ts';
-// Types only, so that loading this module never loads ./aa.ts.
-import type { AaClientBundle, AaSendQuote } from './aa.ts';
+// Types only, so that loading this module never loads ./aa-client.ts.
+import type { AaClientBundle, AaSendQuote } from './aa-client.ts';
 
 // ---------------------------------------------------------------------------
 // eth_call, shared with the factory verification in ./aa-config.ts
