@@ -220,7 +220,7 @@ console.log('Validation and refusal sentences (no network)');
   const ten = Array.from({ length: 10 }, (_, i) => ({ ...existing[0], chainId: String(1000 + i), name: `Net ${i}` }));
   check('the eleventh network refused (exact)', v({}, ten) === 'This phone already keeps 10 custom networks, the most the wallet stores. Remove one first. Nothing was saved.');
   check('the native-symbol note says the symbol is the user’s word',
-    cn.NATIVE_SYMBOL_NOTE === 'The coin’s symbol is your word: EVM networks do not publish their coin’s symbol on-chain, so the wallet cannot check it and shows it exactly as you type it.');
+    EN_TABLE['settings.custom.symbolNote'] === 'The coin’s symbol is your word: EVM networks do not publish their coin’s symbol on-chain, so the wallet cannot check it and shows it exactly as you type it.');
 }
 
 // ---------------------------------------------------------------------------
@@ -432,17 +432,17 @@ console.log('Store discipline (strict parse, read-only, Reset)');
     const s = memoryStore({ [cn.CUSTOM_NETWORKS_KEY]: raw });
     const book = await cn.loadCustomNetworks(s);
     const e = await rejects(() => cn.addCustomNetwork(POLYGON_INPUT, opts(fakeRpc({ chainId: '137' }), s)));
-    check(`${what}: read-only, writes refused`, book.readOnly === true && e === cn.CUSTOM_NETWORKS_READ_ONLY_MESSAGE && s.writes === 0, { book, e });
+    check(`${what}: read-only, writes refused`, book.readOnly === true && e === cn.customNetworksReadOnlyMessage() && s.writes === 0, { book, e });
   }
   const mixed = memoryStore({ [cn.CUSTOM_NETWORKS_KEY]: variants['an extra field'] });
   await loadPrefs(mixed);
   check('a damaged store still exposes its readable networks', evm.customEvmProfiles().map((p) => p.caip2).join() === LINEA && cn.customNetworksReadOnly());
-  check('removal refused on a read-only store', (await rejects(() => cn.removeCustomNetwork(LINEA, { store: mixed }))) === cn.CUSTOM_NETWORKS_READ_ONLY_MESSAGE);
+  check('removal refused on a read-only store', (await rejects(() => cn.removeCustomNetwork(LINEA, { store: mixed }))) === cn.customNetworksReadOnlyMessage());
   await savePrefs({ testNetwork: LINEA }, mixed);
   await cn.resetCustomNetworks(mixed);
   check('Reset: an empty, writable list', JSON.parse(mixed.map.get(cn.CUSTOM_NETWORKS_KEY)).networks.length === 0 && !(await cn.loadCustomNetworks(mixed)).readOnly && evm.customEvmProfiles().length === 0);
   check('Reset: an active custom network falls back to Ethereum mainnet', (await loadPrefs(mixed)).testNetwork === null);
-  check('Reset sentence', cn.CUSTOM_NETWORKS_READ_ONLY_MESSAGE === 'The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Developer to start a fresh list.');
+  check('Reset sentence', cn.customNetworksReadOnlyMessage() === 'The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Developer to start a fresh list.');
 
   const flaky = memoryStore({ [cn.CUSTOM_NETWORKS_KEY]: store.map.get(cn.CUSTOM_NETWORKS_KEY) }, { failReads: true });
   await cn.ensureCustomNetworksLoaded(flaky);
@@ -561,7 +561,7 @@ async function othersSnapshot(s) {
     cn.removalConfirmationText('Linea Sepolia', '59141', true) ===
       'Remove “Linea Sepolia” (chain id 59141) from this wallet? This also deletes, for this chain only: tracked tokens, endpoint override, ' +
         'smart-account settings, history indexer, NFT indexer, contacts, transaction notes, spending limits, in-app browser connections ' +
-        'and WalletConnect smart-account records. The wallet switches back to Ethereum mainnet first. ' + cn.KEPT_ON_REMOVAL_SENTENCE);
+        'and WalletConnect smart-account records. The wallet switches back to Ethereum mainnet first. ' + EN_TABLE['settings.custom.remove.kept']);
   check('the AA settings of Sepolia are intact', (await getAaConfig(SEPOLIA, s)).bundlerUrl === 'https://b.example/s');
 
   // A remover that fails: the network stays listed, the failure is named.

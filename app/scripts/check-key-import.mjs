@@ -98,7 +98,6 @@ import {
   KEY_NOT_HEX_ERROR,
   KEY_OUT_OF_RANGE_ERROR,
   KEY_ZERO_ERROR,
-  PHRASE_ACCOUNT_WAS_IMPORTED_TITLE,
   accountsBackupHint,
   duplicateImportError,
   importedKeyBytes,
@@ -1143,7 +1142,7 @@ console.log('check-key-import: findings 2–8 of the 2026-10-04 private-key run'
   const acc = src('components/AccountsSection.tsx');
   const removeBody = acc.slice(acc.indexOf('const onRemoveImported'), acc.indexOf('const onRevealImported'));
   const removeOrder = (body) => {
-    const confirm = body.indexOf('REMOVE_IMPORTED_CONFIRM_TITLE');
+    const confirm = body.indexOf("t('accounts.removeImported.confirmTitle')");
     const gate = body.indexOf('requireLocalAuth(PROMPTS.importedKeyRemove, {');
     // Phase 23 item 8: the refusal's words through the string table (tx), English unchanged.
     const refusal = body.indexOf("if (!auth.ok) {\n                    Alert.alert(tx('Not removed'), `${auth.message} ${tx('Nothing was deleted.')}`);\n                    return;\n                  }");
@@ -1210,8 +1209,8 @@ console.log('check-key-import: findings 2–8 of the 2026-10-04 private-key run'
       phraseAccountSameAsImportedNote({ name: 'X', imported: true, evmAddress: ADDR_A }, listed) === null &&
       phraseAccountSameAsImportedNote({ name: 'Account 3', imported: false, evmAddress: PHRASE_ACCOUNT_0.address }, listed) === null);
   check('both add paths show it (Settings → Accounts and the switcher)',
-    /phraseAccountSameAsImportedNote\(out\.created, accountList\)/.test(acc) && /PHRASE_ACCOUNT_WAS_IMPORTED_TITLE/.test(acc) &&
-      /phraseAccountSameAsImportedNote\(created, accountList\)/.test(src('components/AccountSwitcher.tsx')) && PHRASE_ACCOUNT_WAS_IMPORTED_TITLE === 'This key was already imported');
+    /phraseAccountSameAsImportedNote\(out\.created, accountList\)/.test(acc) && /t\('accounts\.importedWas'\)/.test(acc) &&
+      /phraseAccountSameAsImportedNote\(created, accountList\)/.test(src('components/AccountSwitcher.tsx')) && EN_TABLE['accounts.importedWas'] === 'This key was already imported');
   const ikSource = src('wallet/imported-keys.ts');
   const mutant = await importAppMutant('src/wallet/imported-keys.ts', ikSource.replace('accounts.find((a) => a.imported && a.evmAddress?.toLowerCase() === lower)', 'accounts.find((a) => a.evmAddress?.toLowerCase() === lower)'));
   check('M8 caught: without the imported-only match a phrase account is "flagged" against itself',
@@ -1364,10 +1363,10 @@ console.log('check-key-import: honesty and input hygiene in the screens (source 
   // Show private key: same confirmation, gate and screenshot block as the phrase.
   const revealIdx = acc.indexOf('const onRevealImported');
   const revealBody = acc.slice(revealIdx, acc.indexOf('const renderRow'));
-  check('Show private key: confirmation, then requireLocalAuth for THAT key, then the read', /REVEAL_IMPORTED_TITLE/.test(revealBody) && revealBody.indexOf("requireLocalAuth(PROMPTS.importedKeyReveal, {") < revealBody.indexOf('revealImportedKey(account.index)') && /kind: 'imported'/.test(revealBody));
+  check('Show private key: confirmation, then requireLocalAuth for THAT key, then the read', /t\('accounts\.revealImported\.title'\)/.test(revealBody) && revealBody.indexOf("requireLocalAuth(PROMPTS.importedKeyReveal, {") < revealBody.indexOf('revealImportedKey(account.index)') && /kind: 'imported'/.test(revealBody));
   check('the reveal view blocks screenshots while open and empties a pending clipboard copy when closed', /preventScreenCaptureAsync\(CAPTURE_KEY\)/.test(src('components/ImportedKeyReveal.tsx')) && /keyClipboard\.clearNow\(\)/.test(src('components/ImportedKeyReveal.tsx')));
   const removeBody = acc.slice(acc.indexOf('const onRemoveImported'), acc.indexOf('const onRevealImported'));
-  check('Remove: two confirmations that state the consequence come before the deletion', /removeImportedMessage\(/.test(removeBody) && /REMOVE_IMPORTED_CONFIRM_TITLE/.test(removeBody) && removeBody.indexOf('REMOVE_IMPORTED_CONFIRM_TITLE') < removeBody.indexOf('removeImportedAccount(account.index)'));
+  check('Remove: two confirmations that state the consequence come before the deletion', /removeImportedMessage\(/.test(removeBody) && /t\('accounts\.removeImported\.confirmTitle'\)/.test(removeBody) && removeBody.indexOf("t('accounts.removeImported.confirmTitle')") < removeBody.indexOf('removeImportedAccount(account.index)'));
   // Phase 26 item 4: the first dialog also says the key's pending-list entries are forgotten, and WalletContext forgets them
   // (the address read from the imported-key record BEFORE the key is deleted; after the account is gone; kept when another
   // account has the same address). A pending-list step that did not complete is named; the removal stands.
@@ -1471,7 +1470,7 @@ console.log('check-key-import: honesty and input hygiene in the screens (source 
     !phraseFieldQuiet(phraseScreen.replace('          spellCheck={false}\n', '')));
   check('mutant caught: the phrase field with autocorrect on', !phraseFieldQuiet(phraseScreen.replace('autoCorrect={false}', 'autoCorrect')));
   check('screenshots are blocked while the field holds text', /if \(!hasText\) return undefined;\s*preventScreenCaptureAsync\(CAPTURE_KEY\)/.test(imp));
-  check('the key is cleared from state right after saving, and the clipboard warning is shown', /await importPrivateKey\(input, [^\n]*\);\s*\/\/[^\n]*\n\s*setInput\(''\);/.test(imp) && /IMPORT_KEY_CLIPBOARD_WARNING/.test(imp) && /Clipboard\.setStringAsync\(''\)/.test(imp));
+  check('the key is cleared from state right after saving, and the clipboard warning is shown', /await importPrivateKey\(input, [^\n]*\);\s*\/\/[^\n]*\n\s*setInput\(''\);/.test(imp) && /t\('importKey\.clipboardNote'\)/.test(imp) && /Clipboard\.setStringAsync\(''\)/.test(imp));
   check('a scanned QR goes through the same validation (it only fills the field)', /onScanned=\{\(data\) => \{\s*setScanning\(false\);\s*setInput\(data\.trim\(\)\);/.test(imp) && /parsePrivateKeyInput\(input\)/.test(imp));
   check('the full address is shown before saving', /This key controls the Ethereum address/.test(imp) && /\{parsed\.address\}/.test(imp));
   for (const f of ['wallet/imported-keys.ts', 'wallet/account-ids.ts', 'screens/ImportKeyScreen.tsx', 'components/ImportedKeyReveal.tsx']) {

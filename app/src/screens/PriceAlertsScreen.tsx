@@ -13,15 +13,6 @@ import { staleNoteFor } from '../wallet/prices';
 import { appNotifications, describeNotificationsStatus, type NotificationsStatus } from '../wallet/notifications';
 import {
   EMPTY_BOOK,
-  PRICE_ALERTS_CHECK_NOTE,
-  PRICE_ALERTS_DAMAGED_MESSAGE,
-  PRICE_ALERTS_EXPO_GO_NOTE,
-  PRICE_ALERTS_FIAT_OFF_NOTE,
-  PRICE_ALERTS_HYSTERESIS_NOTE,
-  PRICE_ALERTS_INTRO,
-  PRICE_ALERTS_NOTIFY_OFF_NOTE,
-  PRICE_ALERTS_NOTIFY_ON_NOTE,
-  PRICE_ALERTS_STORAGE_NOTE,
   WATCHABLE_ASSETS,
   addAlert,
   addToWatchlist,
@@ -156,11 +147,11 @@ export function PriceAlertsScreen(_props: Props) {
         />
       }
     >
-      <Text style={[styles.body, { color: theme.text }]}><T>{PRICE_ALERTS_INTRO}</T></Text>
-      {!showFiat ? <WarningBox>{PRICE_ALERTS_FIAT_OFF_NOTE}</WarningBox> : null}
+      <Text style={[styles.body, { color: theme.text }]}>{t('priceAlerts.intro')}</Text>
+      {!showFiat ? <WarningBox>{t('priceAlerts.fiatOff')}</WarningBox> : null}
       {book.damaged ? (
         <View style={styles.section}>
-          <WarningBox>{PRICE_ALERTS_DAMAGED_MESSAGE}</WarningBox>
+          <WarningBox>{t('priceAlerts.damaged')}</WarningBox>
           <Button title="Reset the watchlist" variant="destructive" onPress={confirmReset} />
         </View>
       ) : null}
@@ -252,12 +243,12 @@ export function PriceAlertsScreen(_props: Props) {
         <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>
           <T>How alerts work</T>
         </Text>
-        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{PRICE_ALERTS_CHECK_NOTE}</T></Text>
-        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{PRICE_ALERTS_HYSTERESIS_NOTE}</T></Text>
-        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{notifications ? PRICE_ALERTS_NOTIFY_ON_NOTE : PRICE_ALERTS_NOTIFY_OFF_NOTE}</T></Text>
-        {Platform.OS === 'android' ? <Text style={[styles.hint, { color: theme.textMuted }]}><T>{PRICE_ALERTS_EXPO_GO_NOTE}</T></Text> : null}
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{t('priceAlerts.how.check')}</Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{t('priceAlerts.how.rearm')}</Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{notifications ? t('priceAlerts.how.notifyOn') : t('priceAlerts.how.notifyOff')}</Text>
+        {Platform.OS === 'android' ? <Text style={[styles.hint, { color: theme.textMuted }]}>{t('priceAlerts.how.expoGo')}</Text> : null}
         {badStatus ? <Text style={[styles.hint, { color: theme.danger }]}>{describeNotificationsStatus(badStatus)}</Text> : null}
-        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{PRICE_ALERTS_STORAGE_NOTE}</T></Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{t('priceAlerts.how.storage')}</Text>
       </View>
     </Screen>
   );

@@ -48,6 +48,7 @@ import { evmKeyProvider, mnemonicToSeed } from '@shiba-wallet/core';
 import { TEST_MNEMONIC, OWNER_0, KERNEL_ACCOUNT_0 } from './fakes-kernel.mjs';
 
 import * as rb from '../src/wallet/records-backup.ts';
+import { translateIn } from '../src/i18n/index.ts';
 import * as storage from '../src/wallet/storage.ts';
 import * as seam from '../src/wallet/store-keys.ts';
 import { addContact, listContacts } from '../src/wallet/contacts.ts';
@@ -725,27 +726,31 @@ console.log('Profile isolation: the decoy wallet (w2) backs up only its own reco
 console.log('Exact strings');
 // ---------------------------------------------------------------------------
 {
-  const exact = {
-    RECORDS_BACKUP_SECTION_TITLE: 'Records backup',
-    RECORDS_BACKUP_WHAT_NOTE:
+  // The section's own sentences live in the string table (English shown here).
+  const exactByKey = {
+    'settings.section.recordsBackup': 'Records backup',
+    'recordsBackup.what':
       'A records backup is one file with the records this wallet keeps on this phone: contacts, transaction notes, networks you added, tracked tokens, smart-account recovery records, multi-signature account records, bridge transfers, price alerts and spending limits. It contains no private key, no recovery phrase and no PIN.',
-    RECORDS_BACKUP_KEY_NOTE:
+    'recordsBackup.key':
       'The file is encrypted with a key made from this wallet’s recovery phrase, so only this recovery phrase can open it — on this phone, or on another phone after you restore the phrase there. If you lose the recovery phrase, this backup is lost with it.',
-    RECORDS_BACKUP_NOT_INCLUDED_NOTE:
+    'recordsBackup.notIncluded':
       'Not in the backup and not restored by it: session keys (they never leave this phone; a payment, subscription or recurring swap must be revoked and set up again), imported private keys (only the copy of the key you kept yourself can restore such an account) and passkeys (the phone’s passkey provider holds them, not this wallet). Account names, watched addresses, connected apps, pending transactions and spending history are not included either.',
-    RECORDS_BACKUP_MERGE_NOTE:
+    'recordsBackup.merge':
       'Restoring adds only the records that are not on this phone yet. A record that is already here — the same contact address, note, network, token, account, transfer, alert or limit — is kept exactly as it is and never overwritten. Each record is checked as when it was first saved, and a network you added is checked again through its RPC address. A multi-signature account comes back without its operation history.',
-    RECORDS_BACKUP_FILE_NOTE:
+    'recordsBackup.file':
       'The file is shared through the share sheet (for example to your cloud drive). The temporary copy on this phone is deleted a minute after the share sheet closes.',
-    RECORDS_BACKUP_EXPORT_BUTTON: 'Export records backup',
-    RECORDS_BACKUP_IMPORT_BUTTON: 'Restore from a records backup',
+    'recordsBackup.export': 'Export records backup',
+    'recordsBackup.import': 'Restore from a records backup',
+    'recordsBackup.confirmTitle': 'Restore records from this backup?',
+  };
+  for (const [key, text] of Object.entries(exactByKey)) check(`${key} exactly (in English)`, translateIn('en', key) === text, translateIn('en', key));
+  const exact = {
     RECORDS_BACKUP_DIALOG_TITLE: 'Save the records backup',
     RECORDS_BACKUP_SHARE_UNAVAILABLE: 'Sharing files is not available on this device, so the records backup could not be saved.',
     RECORDS_BACKUP_NOTHING_TO_EXPORT: 'There are no records on this phone to back up yet, so no file was made.',
     RECORDS_BACKUP_NOT_A_BACKUP: 'This file is not a Shiba Wallet records backup, or it is incomplete. Nothing was restored.',
     RECORDS_BACKUP_WRONG_PHRASE: 'This backup was made by a different recovery phrase, or the file is damaged.',
     RECORDS_BACKUP_BAD_CONTENTS: 'The backup opened, but its contents are not in the form this version of the wallet expects, so nothing was restored.',
-    RECORDS_BACKUP_CONFIRM_TITLE: 'Restore records from this backup?',
     RECORD_REFUSED_REASON: 'it did not pass this wallet’s checks for that kind of record',
     TOKEN_NETWORK_MISSING_REASON: 'the network it belongs to is not on this phone',
     BRIDGE_CAP_REASON: 'the list keeps only the newest 64 transfers',
@@ -781,13 +786,13 @@ console.log('Source pins: the screen wiring');
   check('the section shares the file through shareTextFile in its own directory with text/plain (the 60-second delete-after-share rule)',
     /shareTextFile\(\{\s*directory: RECORDS_BACKUP_DIRECTORY,[\s\S]*?mimeType: RECORDS_BACKUP_MIME_TYPE,\s*UTI: RECORDS_BACKUP_UTI,/.test(section));
   check('the section renders every honesty note and both buttons',
-    ['RECORDS_BACKUP_WHAT_NOTE', 'RECORDS_BACKUP_KEY_NOTE', 'RECORDS_BACKUP_NOT_INCLUDED_NOTE', 'RECORDS_BACKUP_MERGE_NOTE', 'RECORDS_BACKUP_FILE_NOTE',
-      // Phase 23 item 8: the notes are shown through the string table (localize).
-      'RECORDS_BACKUP_EXPORT_BUTTON', 'RECORDS_BACKUP_IMPORT_BUTTON'].every((n) => section.includes(`{localize(${n})}`) || section.includes(`: ${n}`)));
+    ['recordsBackup.what', 'recordsBackup.key', 'recordsBackup.notIncluded', 'recordsBackup.merge', 'recordsBackup.file',
+      // The notes and the buttons' titles are shown through the string table (t).
+      'recordsBackup.export', 'recordsBackup.import'].every((k) => section.includes(`{t('${k}')}`) || section.includes(`: t('${k}')}`)));
   check('the section refuses a non-phrase active account before doing anything',
     /if \(!phraseAccountActive\) \{\s*setStatus\(\{ lines: \[RECORDS_BACKUP_PHRASE_ACCOUNT_ONLY\]/.test(section) && section.split('if (!phraseAccountActive)').length === 3);
   check('the section checks the file\'s shape before the confirm dialog and before any prompt',
-    section.indexOf('parseRecordsBackupFile(text)') > 0 && section.indexOf('parseRecordsBackupFile(text)') < section.indexOf('Alert.alert(localize(RECORDS_BACKUP_CONFIRM_TITLE)'));
+    section.indexOf('parseRecordsBackupFile(text)') > 0 && section.indexOf('parseRecordsBackupFile(text)') < section.indexOf("Alert.alert(t('recordsBackup.confirmTitle')"));
   check('the section reads a picked file with the pickRecordFile rules (no cache copy on Android) and wraps read failures',
     section.includes("const copyToCacheDirectory = Platform.OS !== 'android';") && section.includes('throw new RecordFileReadError(e);'));
   check('WalletContext derives the key through the vault function, the device check and the ACTIVE account id',

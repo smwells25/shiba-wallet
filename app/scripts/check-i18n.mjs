@@ -82,8 +82,6 @@ import { REBASING_TOKEN_NOTE } from '../src/wallet/tokens.ts';
 import { COLD_SIGN_HOME_LINK } from '../src/wallet/cold-signing.ts';
 import * as as from '../src/wallet/activity-sentences.ts';
 import { LOAD_MORE_RETRY_FOOTER } from '../src/wallet/history-controller.ts';
-import { NOTE_PRIVACY_LINE } from '../src/wallet/notes.ts';
-import { RECORDS_BACKUP_SECTION_TITLE } from '../src/wallet/records-backup.ts';
 import * as rbk from '../src/wallet/records-backup.ts';
 import * as sessionsMod from '../src/wallet/sessions.ts';
 import * as subsMod from '../src/wallet/subscriptions.ts';
@@ -682,7 +680,7 @@ console.log('check-i18n: the accessor');
       I.translateFrom({ en, es: {} }, 'es', 'home.token.send', { symbol: 'X' }) === 'Send X');
   check('…and Spanish is used where it exists', I.translateIn('es', 'inbox.empty') === es['inbox.empty'] && I.translateIn('es', 'home.token.send', { symbol: 'X' }) === 'Enviar X');
   check('localize: English is returned unchanged in English', I.localizeIn('en', 'Cancel') === 'Cancel');
-  check('localize: an English entry becomes Spanish in Spanish', I.localizeIn('es', 'Cancel') === 'Cancelar' && I.localizeIn('es', inbox.INBOX_EMPTY) === es['inbox.empty']);
+  check('localize: an English entry becomes Spanish in Spanish', I.localizeIn('es', 'Cancel') === 'Cancelar' && I.localizeIn('es', en['inbox.empty']) === es['inbox.empty']);
   check('localize: anything else is returned unchanged (an amount, an address, a name the user typed, an unmigrated sentence)',
     ['0.0002 test ETH', '0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F', 'Account 1', 'Savings', 'This is not a table entry.'].every((x) => I.localizeIn('es', x) === x));
   check('localize keeps a link or chip decoration and translates the rest ("Send ↗", "✓ Off", "Upgraded ✓")',
@@ -929,18 +927,16 @@ const NETWORK_SCOPE_NEW = ['banner.scope.evm', 'banner.scope.othersMain', 'banne
 // suite pins. scripts/check-i18n-coverage.mjs proves that every text such an expression can render is an English entry.
 const P29K_T_EXPRS = new Set([
   'MULTISIG_SWITCHER_LINE', 'SWITCHER_IMPORTED_LINE', 'WATCH_ONLY_SWITCHER_LINE',
-  "sendNote ? '.' : ', and Send starts a token transfer.'", 'found.knownStaking ? KNOWN_STAKING_TOKEN_TAG : UNTRACKED_TOKEN_TAG',
-  'IMPORT_KEY_INTRO', 'IMPORT_KEY_CLIPBOARD_WARNING', 'REVEAL_IMPORTED_COPY_NOTE', 'QR_NO_CAMERA_MESSAGE',
+  "sendNote ? '.' : ', and Send starts a token transfer.'", 'QR_NO_CAMERA_MESSAGE',
   'PORTFOLIO_WATCHED_NOTE', 'PORTFOLIO_NOT_COUNTED_NOTE', 'PORTFOLIO_ROUNDING_NOTE',
-  'PRICE_ALERTS_INTRO', 'PRICE_ALERTS_CHECK_NOTE', 'PRICE_ALERTS_HYSTERESIS_NOTE', 'PRICE_ALERTS_EXPO_GO_NOTE', 'PRICE_ALERTS_STORAGE_NOTE',
-  'notifications ? PRICE_ALERTS_NOTIFY_ON_NOTE : PRICE_ALERTS_NOTIFY_OFF_NOTE', 'SUBSCRIPTION_KEY_CLIPBOARD_WARNING',
+  'SUBSCRIPTION_KEY_CLIPBOARD_WARNING',
 ]);
 // Phase 29 item 5, slice p29-L (the Spanish sweep, second part): the <T>{…}</T> expressions that slice added, on the
 // same terms as the p29-K ones above (an exported constant rendered as <T>{CONSTANT}</T>, so the constant that older
 // suites read stays as it is; scripts/check-i18n-coverage.mjs proves that each one renders an English entry).
 // Slice p29-N: the <T>{…}</T> expressions that slice added, on the same terms (the note field's privacy line and the
 // switcher's scroll hint, exported constants older suites read).
-const P29N_T_EXPRS = new Set(['NOTE_PRIVACY_LINE', 'SWITCHER_SCROLL_HINT']);
+const P29N_T_EXPRS = new Set(['SWITCHER_SCROLL_HINT']);
 // Slice p29-P: the Portfolio screen's note on its bounded reads, an exported constant check-portfolio reads.
 const P29P_T_EXPRS = new Set(['PORTFOLIO_READS_NOTE']);
 const P29L_T_EXPRS = new Set([
@@ -1809,23 +1805,10 @@ function oldDeveloperHint(EVM_TEST_PROFILES) {
 // Slice p29-K: the entries whose English a screen shows from an exported constant of a wallet module that is built
 // by string concatenation (so its English stands at no single call site): [id, module under src, export name].
 const P29K_CONSTANT_SOURCES = [
-  ['tokens.find.warning', 'wallet/token-discovery.ts', 'FIND_TOKENS_WARNING'],
-  ['importKey.intro', 'wallet/imported-keys.ts', 'IMPORT_KEY_INTRO'],
-  ['importKey.warning', 'wallet/imported-keys.ts', 'IMPORT_KEY_TRUST_WARNING'],
-  ['importKey.clipboardNote', 'wallet/imported-keys.ts', 'IMPORT_KEY_CLIPBOARD_WARNING'],
-  ['importedKey.reveal.clipboardNote', 'wallet/imported-keys.ts', 'REVEAL_IMPORTED_COPY_NOTE'],
   ['send.minimumFeeRehearsal.warning', 'wallet/send.ts', 'MINIMUM_FEE_REHEARSAL_WARNING'],
   ['portfolio.fiatOff', 'wallet/portfolio.ts', 'PORTFOLIO_FIAT_OFF_NOTE'],
   ['portfolio.watched.note', 'wallet/portfolio.ts', 'PORTFOLIO_WATCHED_NOTE'],
   ['portfolio.notCounted', 'wallet/portfolio.ts', 'PORTFOLIO_NOT_COUNTED_NOTE'],
-  ['priceAlerts.intro', 'wallet/price-alerts.ts', 'PRICE_ALERTS_INTRO'],
-  ['priceAlerts.damaged', 'wallet/price-alerts.ts', 'PRICE_ALERTS_DAMAGED_MESSAGE'],
-  ['priceAlerts.how.check', 'wallet/price-alerts.ts', 'PRICE_ALERTS_CHECK_NOTE'],
-  ['priceAlerts.how.rearm', 'wallet/price-alerts.ts', 'PRICE_ALERTS_HYSTERESIS_NOTE'],
-  ['priceAlerts.how.notifyOn', 'wallet/price-alerts.ts', 'PRICE_ALERTS_NOTIFY_ON_NOTE'],
-  ['priceAlerts.how.notifyOff', 'wallet/price-alerts.ts', 'PRICE_ALERTS_NOTIFY_OFF_NOTE'],
-  ['priceAlerts.how.expoGo', 'wallet/price-alerts.ts', 'PRICE_ALERTS_EXPO_GO_NOTE'],
-  ['inbox.unreadable', 'wallet/inbox.ts', 'INBOX_LOAD_FAILED_MESSAGE'],
   ['preview.aaBatch.note', 'wallet/aa.ts', 'PREVIEW_AA_BATCH_NOTE'],
   ['subscriptions.handover.clipboard', 'wallet/subscriptions.ts', 'SUBSCRIPTION_KEY_CLIPBOARD_WARNING'],
 ];
@@ -1984,13 +1967,14 @@ const BCAST_HANDED_ON = {
   sentenceOf: (described) => described?.detail.split('\n\nTechnical detail: ')[0],
 };
 const CONSTANTS = {
-  'inbox.title': inbox.INBOX_TITLE, 'inbox.intro': inbox.INBOX_INTRO, 'inbox.pinNote': inbox.INBOX_PIN_NOTE,
-  'inbox.scheduledNote': inbox.INBOX_SCHEDULED_NOTE, 'inbox.scheduledNoteIos': inbox.INBOX_SCHEDULED_NOTE_IOS, 'inbox.empty': inbox.INBOX_EMPTY, 'inbox.readOnly': inbox.INBOX_READ_ONLY_MESSAGE,
-  'inbox.reset.title': inbox.INBOX_RESET_TITLE, 'inbox.reset.body': inbox.INBOX_RESET_BODY, 'inbox.markAllRead': inbox.INBOX_MARK_ALL_READ,
-  'inbox.recurringDue.title': notif.RECURRING_DUE_TITLE, 'inbox.recurringDue.body': notif.RECURRING_DUE_BODY,
-  'inbox.swapDue.title': notif.RECURRING_SWAP_DUE_TITLE, 'inbox.swapDue.body': notif.RECURRING_SWAP_DUE_BODY,
-  'inbox.takeover.title': notif.TAKEOVER_TITLE, 'inbox.takeover.body': notif.TAKEOVER_BODY,
-  'inbox.kind.priceAlert': notif.PRICE_ALERT_TITLE, 'inbox.priceAlert.body': notif.PRICE_ALERT_BODY,
+  'inbox.title': inbox.INBOX_TITLE,
+  // wallet/inbox.ts and wallet/notifications.ts keep no English constants for these: the entries are what the modules
+  // hand on (the reminder notes a screen translates, the notifications posted and recorded), made in English.
+  'inbox.scheduledNote': inbox.inboxScheduledNote('android'), 'inbox.scheduledNoteIos': inbox.inboxScheduledNote('ios'),
+  'inbox.recurringDue.title': notif.recurringDueContent().title, 'inbox.recurringDue.body': notif.recurringDueContent().body,
+  'inbox.swapDue.title': notif.recurringSwapDueContent().title, 'inbox.swapDue.body': notif.recurringSwapDueContent().body,
+  'inbox.takeover.title': notif.takeoverContent().title, 'inbox.takeover.body': notif.takeoverContent().body,
+  'inbox.kind.priceAlert': notif.priceAlertContent().title, 'inbox.priceAlert.body': notif.priceAlertContent().body,
   'settings.notifications': notif.NOTIFICATIONS_SECTION_TITLE,
   'settings.notifications.offWithPin': duress.NOTIFICATIONS_OFF_WITH_PIN,
   'settings.screenProtection.withPin': duress.SCREEN_PROTECTION_WITH_PIN_NOTE,
@@ -2000,7 +1984,6 @@ const CONSTANTS = {
   'settings.screenProtection.withPassphrase': duress.SCREEN_PROTECTION_WITH_PASSPHRASE_NOTE,
   'settings.autoLock.withPassphraseNote': duress.AUTO_LOCK_WITH_PASSPHRASE_NOTE,
   'settings.autoLock.hintWithPassphrase': lock.AUTO_LOCK_HINT_WITH_PASSPHRASE,
-  'inbox.passphraseNote': inbox.INBOX_PASSPHRASE_NOTE,
   'lock.hint.startedLocked': lock.lockScreenHint(true), 'lock.hint.background': lock.lockScreenHint(false),
   'lock.pin.prompt': duress.PIN_PAD_TITLE, 'lock.phr.prompt': duress.lockCopy('phr').lockScreenPrompt,
   'lock.pin.checking': duress.lockCopy('pin').checking, 'lock.phr.checking': duress.lockCopy('phr').checking,
@@ -2024,15 +2007,12 @@ const CONSTANTS = {
   'receive.smart.label': aa.smartAccountAddressLabel({ accountType: 'kernel-7702' }),
   'home.rebasing': REBASING_TOKEN_NOTE,
   'home.link.coldSign': COLD_SIGN_HOME_LINK.replace(/\s+↗$/, ''),
-  'activity.row.unavailable': as.ROW_DETAILS_UNAVAILABLE_LINE, 'activity.row.loading': as.ROW_DETAILS_LOADING_LABEL,
-  'activity.failedIncoming': as.FAILED_INCOMING_TITLE, 'activity.loadMoreRetry': LOAD_MORE_RETRY_FOOTER,
-  'activity.note.privacy': NOTE_PRIVACY_LINE,
+  'activity.loadMoreRetry': LOAD_MORE_RETRY_FOOTER,
   'activity.direction.in': directionLabel('in'), 'inbox.kind.sent': directionLabel('out'), 'activity.direction.self': directionLabel('self'),
   'readiness.blockers': R.PLAIN_BLOCKERS, 'readiness.blockers.protected': R.PLAIN_BLOCKERS_PROTECTED, 'readiness.blockers.unprotected': R.PLAIN_BLOCKERS_UNPROTECTED,
   'readiness.status.mainnetOk': R.READINESS_STATUS_LABEL['mainnet-ok'], 'readiness.status.testnetOnly': R.READINESS_STATUS_LABEL['testnet-only'],
   'readiness.status.blocked': R.READINESS_STATUS_LABEL.blocked,
   // Pass p22b: the cheap migrations whose English a wallet module exports.
-  'settings.section.recordsBackup': RECORDS_BACKUP_SECTION_TITLE,
   'settings.section.appPin': duress.APP_PIN_SECTION_TITLE, 'settings.appLock.switch': duress.APP_LOCK_SWITCH_LABEL,
   'send.recipient.namesHint': SEND_RECIPIENT_NAMES_HINT,
   'send.recipient.placeholder.names': sendRecipientPlaceholder({ namesOffered: true, ethereum: true, symbol: 'ETH' }),
@@ -2045,7 +2025,8 @@ const CONSTANTS = {
   'aa.sender.recovered': aa.aaSenderLabel({ recovered: true }), 'aa.sender.smart': aa.aaSenderLabel({}),
   'aa.accountType.kernel7702': aa.aaAccountTypeLabel('kernel-7702'), 'aa.accountType.multisig': aa.aaAccountTypeLabel('kernel-multisig'),
   'aa.accountType.kernel': aa.aaAccountTypeLabel('kernel-v3.3'), 'aa.accountType.simple': aa.aaAccountTypeLabel('simple'),
-  'settings.custom.symbolNote': cnets.NATIVE_SYMBOL_NOTE, 'settings.custom.readOnly': cnets.CUSTOM_NETWORKS_READ_ONLY_MESSAGE,
+  // wallet/custom-networks.ts hands this refusal on in English (an error's message).
+  'settings.custom.readOnly': cnets.customNetworksReadOnlyMessage(),
   'settings.insecureEndpoint': INSECURE_ENDPOINT_MESSAGE,
   'settings.passkey.explanation': passkeys.PASSKEY_EXPLANATION, 'settings.passkey.risk': passkeys.PASSKEY_SELF_CALL_RISK, 'settings.passkey.audit': passkeys.PASSKEY_AUDIT_NOTE,
   'settings.multisig.listHint': wo.MULTISIG_LIST_HINT, 'settings.multisig.blurb': MULTISIG_SETTINGS_BLURB,
@@ -2105,20 +2086,13 @@ const CONSTANTS = {
   'settings.appLock.phr.control': pinm.PASSPHRASE_CONTROL_MESSAGE, 'settings.appLock.phr.invalidText': pinm.PASSPHRASE_INVALID_TEXT_MESSAGE,
   'settings.appLock.phr.notUsable': pinm.PASSPHRASE_NOT_USABLE_MESSAGE, 'settings.appLock.phr.phraseWords': pinm.PASSPHRASE_PHRASE_WORDS_MESSAGE,
   'settings.appLock.phr.mismatch': pinm.PASSPHRASE_MISMATCH_MESSAGE,
-  'settings.notifications.switch': notif.NOTIFICATIONS_SWITCH_LABEL, 'settings.notifications.what': notif.NOTIFICATIONS_WHAT_NOTE,
-  'settings.notifications.privacy': notif.NOTIFICATIONS_PRIVACY_NOTE, 'settings.notifications.limits': notif.NOTIFICATIONS_LIMITS_NOTE, 'settings.notifications.limitsIos': notif.NOTIFICATIONS_LIMITS_NOTE_IOS,
+  'settings.notifications.limits': notif.notificationsLimitsNote('android'), 'settings.notifications.limitsIos': notif.notificationsLimitsNote('ios'),
   'settings.notifications.statusOff': notif.describeNotificationsStatus({ state: 'off' }), 'settings.notifications.statusOn': notif.describeNotificationsStatus({ state: 'on' }),
-  'settings.notifications.denied': notif.NOTIFICATIONS_DENIED_TEXT,
+  'settings.notifications.denied': notif.describeNotificationsStatus({ state: 'blocked' }),
   'accounts.watch.intro': wo.WATCH_ADDRESS_INTRO, 'accounts.watch.privacy': wo.WATCH_ADDRESS_PRIVACY_NOTE, 'accounts.watchOnly.listHint': wo.WATCH_ONLY_LIST_HINT,
   'accounts.watch.buttonHint': wo.WATCH_ADDRESS_BUTTON_HINT, 'accounts.watchOnly.rowNote': wo.WATCH_ONLY_ACCOUNTS_ROW_NOTE,
   'accounts.watchedWas': wo.PHRASE_ACCOUNT_WAS_WATCHED_TITLE, 'accounts.stopWatching.title': wo.REMOVE_WATCH_ONLY_TITLE,
-  'accounts.revealImported.message': ikeys.REVEAL_IMPORTED_MESSAGE, 'accounts.revealImported.title': ikeys.REVEAL_IMPORTED_TITLE,
-  'accounts.removeImported.title': ikeys.REMOVE_IMPORTED_TITLE, 'accounts.removeImported.confirmTitle': ikeys.REMOVE_IMPORTED_CONFIRM_TITLE,
-  'accounts.removeImported.confirmMessage': ikeys.REMOVE_IMPORTED_CONFIRM_MESSAGE, 'accounts.importedWas': ikeys.PHRASE_ACCOUNT_WAS_IMPORTED_TITLE,
   'accounts.multisig.listHint': MULTISIG_ACCOUNTS_LIST_HINT,
-  'recordsBackup.what': rbk.RECORDS_BACKUP_WHAT_NOTE, 'recordsBackup.key': rbk.RECORDS_BACKUP_KEY_NOTE, 'recordsBackup.notIncluded': rbk.RECORDS_BACKUP_NOT_INCLUDED_NOTE,
-  'recordsBackup.merge': rbk.RECORDS_BACKUP_MERGE_NOTE, 'recordsBackup.file': rbk.RECORDS_BACKUP_FILE_NOTE, 'recordsBackup.export': rbk.RECORDS_BACKUP_EXPORT_BUTTON,
-  'recordsBackup.import': rbk.RECORDS_BACKUP_IMPORT_BUTTON, 'recordsBackup.confirmTitle': rbk.RECORDS_BACKUP_CONFIRM_TITLE,
   'sessions.audit': sessionsMod.SESSIONS_AUDIT_NOTE, 'sessions.wipeWarning': sessionsMod.SESSIONS_WIPE_WARNING, 'sessions.installMode': sessionsMod.SESSIONS_INSTALL_MODE_NOTE,
   'sessions.subscription.keyWarning': subsMod.SUBSCRIPTION_KEY_WARNING, 'sessions.installedPermissionId': subsMod.INSTALLED_PERMISSION_ID_LABEL,
   'sessions.subscription.expiredUnhanded': subsMod.SUBSCRIPTION_EXPIRED_UNHANDED_TEXT,
@@ -2174,9 +2148,10 @@ const CONSTANTS = {
   // Phase 23 item 8 (the fourth pass): the module constants the migrated functions now read through the table.
   'tokenGas.circle.spreadNote': TGM.TOKEN_GAS_SPREAD_NOTE, 'tokenGas.oracle.baseSepolia': TGM.TOKEN_GAS_FIXED_ORACLE_NOTE,
   'tokenGas.circle.estimateAfterApproval': TGM.TOKEN_GAS_ESTIMATE_AFTER_APPROVAL, 'tokenGas.erc7677.markupLabel': TGM.ERC7677_MARKUP_LABEL,
-  'tokenGas.erc7677.markupValue': TGM.ERC7677_MARKUP_VALUE, 'settings.custom.remove.kept': cnets.KEPT_ON_REMOVAL_SENTENCE,
-  'settings.protect.unreadable': PHRASE_UNREADABLE_MESSAGE, 'accounts.backupHint.phraseOnly': ikeys.ACCOUNTS_PHRASE_ONLY_HINT,
-  'accounts.backupHint.imported': ikeys.ACCOUNTS_WITH_IMPORTED_HINT, 'sessions.holder.merchant': subsMod.SUBSCRIPTION_KEY_HOLDER_TEXT,
+  'tokenGas.erc7677.markupValue': TGM.ERC7677_MARKUP_VALUE,
+  // wallet/imported-keys.ts keeps no English constants for these: the entries are what accountsBackupHint hands on.
+  'settings.protect.unreadable': PHRASE_UNREADABLE_MESSAGE, 'accounts.backupHint.phraseOnly': ikeys.accountsBackupHint(false),
+  'accounts.backupHint.imported': ikeys.accountsBackupHint(true), 'sessions.holder.merchant': subsMod.SUBSCRIPTION_KEY_HOLDER_TEXT,
   'sessions.holder.phoneOnly': recMod.RECURRING_KEY_HOLDER_TEXT, 'settings.pinCost.button': PCOST.PIN_COST_BUTTON,
   'settings.pinCost.stop': PCOST.PIN_COST_STOP_BUTTON, 'settings.pinCost.nativeStop': PCOST.PIN_COST_NATIVE_STOP_NOTE,
   // Phase 28 item 5: the spending-limit, preview and Solana constants the modules export (the screens localize them).
@@ -2382,17 +2357,15 @@ const isEntryOrDecorated = (text) => I.idOfEnglish(text) !== null || I.localizeI
   const tExpr = app.flatMap((s) => s.tExpr.map((v) => [s.f, v]));
   const allowedCalls = /^lockScreenHint\(reconciled\.startedLocked\)$/;
   const exportedNames = new Map(Object.entries({
-    INBOX_INTRO: 'inbox.intro', INBOX_PIN_NOTE: 'inbox.pinNote', INBOX_PASSPHRASE_NOTE: 'inbox.passphraseNote',
     NOTIFICATIONS_OFF_WITH_PASSPHRASE: 'settings.notifications.offWithPassphrase', AUTO_LOCK_HINT_WITH_PASSPHRASE: 'settings.autoLock.hintWithPassphrase',
-    AUTO_LOCK_WITH_PASSPHRASE_NOTE: 'settings.autoLock.withPassphraseNote', SCREEN_PROTECTION_WITH_PASSPHRASE_NOTE: 'settings.screenProtection.withPassphrase', INBOX_EMPTY: 'inbox.empty', INBOX_SCHEDULED_NOTE: 'inbox.scheduledNote',
+    AUTO_LOCK_WITH_PASSPHRASE_NOTE: 'settings.autoLock.withPassphraseNote', SCREEN_PROTECTION_WITH_PASSPHRASE_NOTE: 'settings.screenProtection.withPassphrase',
     NOTIFICATIONS_SECTION_TITLE: 'settings.notifications', NOTIFICATIONS_OFF_WITH_PIN: 'settings.notifications.offWithPin',
     AUTO_LOCK_HINT_WITH_PIN: 'settings.autoLock.hintWithPin', AUTO_LOCK_WITH_PIN_NOTE: 'settings.autoLock.withPinNote',
     SCREEN_PROTECTION_TITLE: 'settings.section.privacy', SCREEN_PROTECTION_SWITCH_LABEL: 'settings.screenProtection.switch',
     SCREEN_PROTECTION_WITH_PIN_NOTE: 'settings.screenProtection.withPin', SCREEN_PROTECTION_PLATFORM_NOTE: 'settings.screenProtection.platform',
     SCREEN_PROTECTION_ALWAYS_NOTE: 'settings.screenProtection.always', SPENDING_SECTION_TITLE: 'settings.section.spending',
     WATCHED_ADDRESS_RECEIVE_NOTE: 'receive.watched.note', MULTISIG_RECEIVE_NOTE: 'receive.multisig.note', RECOVERED_NOT_DERIVABLE_NOTE: 'receive.recovered.note',
-    ROW_DETAILS_UNAVAILABLE_LINE: 'activity.row.unavailable', LOAD_MORE_RETRY_FOOTER: 'activity.loadMoreRetry',
-    RECORDS_BACKUP_SECTION_TITLE: 'settings.section.recordsBackup', SEND_RECIPIENT_NAMES_HINT: 'send.recipient.namesHint',
+    LOAD_MORE_RETRY_FOOTER: 'activity.loadMoreRetry', SEND_RECIPIENT_NAMES_HINT: 'send.recipient.namesHint',
   }));
   // `text` is Home's cardLink (its callers pass English literals, scanned as literals below).
   // Phase 22 polish: an app-lock note picked by the lock's kind,
@@ -2404,9 +2377,11 @@ const isEntryOrDecorated = (text) => I.idOfEnglish(text) !== null || I.localizeI
   const tExprBad = tExpr.filter(([, v]) => !(v === 'text' || allowedCalls.test(v) || exportedNames.has(v) || lockKindPick(v) || P29K_T_EXPRS.has(v) || P29L_T_EXPRS.has(v) || P29N_T_EXPRS.has(v) || P29P_T_EXPRS.has(v)));
   check(`every <T>{…}</T> is a known constant, a PIN / passphrase pair picked by the lock's kind, lockScreenHint(…), Home's link text or one of the slice p29-K, p29-L, p29-N and p29-P expressions (${tExpr.length} uses)`, tExprBad.length === 0, tExprBad.map((x) => x.join(': ')).join('; '));
   const picks = tExpr.filter(([, v]) => lockKindPick(v));
-  check(`…the kind-picked app-lock notes: Settings' auto-lock hint and note, screen protection and notifications, and the inbox note (${picks.length})`,
-    picks.length === 5 && ['AUTO_LOCK_HINT_WITH_PASSPHRASE', 'AUTO_LOCK_WITH_PASSPHRASE_NOTE', 'SCREEN_PROTECTION_WITH_PASSPHRASE_NOTE', 'NOTIFICATIONS_OFF_WITH_PASSPHRASE', 'INBOX_PASSPHRASE_NOTE']
-      .every((n) => picks.some(([, v]) => v.includes(`? ${n} :`))));
+  // The inbox note's two forms live only in the string table: the Inbox picks the entry by the lock's kind through t().
+  const inboxPick = read('src/screens/InboxScreen.tsx').includes("{inboxLockKind === 'phr' ? t('inbox.passphraseNote') : t('inbox.pinNote')}");
+  check(`…the kind-picked app-lock notes: Settings' auto-lock hint and note, screen protection and notifications (${picks.length} through <T>), and the inbox note (through t())`,
+    picks.length === 4 && ['AUTO_LOCK_HINT_WITH_PASSPHRASE', 'AUTO_LOCK_WITH_PASSPHRASE_NOTE', 'SCREEN_PROTECTION_WITH_PASSPHRASE_NOTE', 'NOTIFICATIONS_OFF_WITH_PASSPHRASE']
+      .every((n) => picks.some(([, v]) => v.includes(`? ${n} :`))) && inboxPick);
   check('…mutant caught (polish): a pair whose passphrase branch is a PIN constant', !lockKindPick("settingsLockKind === 'phr' ? AUTO_LOCK_HINT_WITH_PIN : AUTO_LOCK_HINT_WITH_PIN"));
   const { SPENDING_SECTION_TITLE } = await import('../src/wallet/spending-policy.ts');
   check('…and each of those constants is an entry with the same English (the spending title too)',
@@ -2439,7 +2414,7 @@ const isEntryOrDecorated = (text) => I.idOfEnglish(text) !== null || I.localizeI
   const sites = {
     accountsSection: src('src/components/AccountsSection.tsx').includes('<T>Accounts</T>'),
     switcher: src('src/components/AccountSwitcher.tsx').includes('<T>Accounts</T>'),
-    recordsBackup: src('src/screens/RecordsBackupSection.tsx').includes('<T>{RECORDS_BACKUP_SECTION_TITLE}</T>'),
+    recordsBackup: src('src/screens/RecordsBackupSection.tsx').includes("{t('settings.section.recordsBackup')}"),
     appPin: readScreen(appSource, 'Settings', 'ScrollView').includes('{localizeText(copy.sectionTitle)}') && (readScreen(appSource, 'Settings', 'ScrollView').match(/localizeText\(APP_LOCK_SWITCH_LABEL\)/g) ?? []).length === 2,
     customNetwork: readScreen(appSource, 'Settings', 'ScrollView').includes('<Button title="Add a custom network"'),
     sendPlaceholder: src('src/screens/SendScreen.tsx').includes('placeholder={localize(sendRecipientPlaceholder({'),
@@ -2447,7 +2422,7 @@ const isEntryOrDecorated = (text) => I.idOfEnglish(text) !== null || I.localizeI
     receive: src('src/components/PaymentRequestViews.tsx').includes('<T>Request an amount</T>') && src('src/components/PaymentRequestViews.tsx').includes('title="Request an amount"'),
   };
   // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
-  check('wiring: …and every call site goes through the accessor (<T>, localize, or the Button sink)', Object.values(sites).every(Boolean), JSON.stringify(sites));
+  check('wiring: …and every call site goes through the accessor (<T>, localize, t, or the Button sink)', Object.values(sites).every(Boolean), JSON.stringify(sites));
   check('…mutant caught (p22b): a Spanish line missing for one of them', !(() => { const e2 = { ...es }; delete e2['accounts.title']; return Object.keys(P22B).every((id) => e2[id] !== undefined); })());
 }
 // No unused ids: every entry is reached from the app's source.
@@ -3422,10 +3397,10 @@ function caught(name, wasCaught) {
       !/Android|force stop/.test(en['inbox.scheduledNoteIos'] + en['settings.notifications.limitsIos']) &&
       read('src/screens/InboxScreen.tsx').includes('{localize(inboxScheduledNote(Platform.OS))}') &&
       read('src/components/NotificationScheduler.tsx').includes('{localize(notificationsLimitsNote(Platform.OS))}') &&
-      I.localizeIn('es', inbox.INBOX_SCHEDULED_NOTE_IOS) === es['inbox.scheduledNoteIos'] && I.localizeIn('es', notif.NOTIFICATIONS_LIMITS_NOTE_IOS) === es['settings.notifications.limitsIos']);
+      I.localizeIn('es', inbox.inboxScheduledNote('ios')) === es['inbox.scheduledNoteIos'] && I.localizeIn('es', notif.notificationsLimitsNote('ios')) === es['settings.notifications.limitsIos']);
   check('the inbox intro and empty line name what is listed and send the rest to Activity (exact)',
-    en['inbox.intro'] === inbox.INBOX_INTRO && inbox.INBOX_INTRO.includes("A transaction sent from the wallet's own screens, such as Send, is not listed here; Activity lists it.") &&
-      !/reminders, alerts and sent transactions/.test(inbox.INBOX_INTRO + inbox.INBOX_EMPTY));
+    en['inbox.intro'].includes("A transaction sent from the wallet's own screens, such as Send, is not listed here; Activity lists it.") &&
+      !/reminders, alerts and sent transactions/.test(en['inbox.intro'] + en['inbox.empty']));
   const m1 = await mutant('device-locale.ts', "  if (sources.platform === 'ios' && Array.isArray(sources.appleLanguages) && nonEmpty(sources.appleLanguages[0])) {", "  if (false && Array.isArray(sources.appleLanguages)) {");
   caught('iOS "System" back on Intl alone (the Simulator in Spanish reads English)', m1.pickDeviceLocaleTag({ platform: 'ios', appleLanguages: ['es-ES'], intlLocale: 'en_US' }) !== 'es-ES');
   const m2 = await mutant('article.ts', "  return /^[aeio]/i.test(word.trim()) ? 'an' : 'a';", "  return 'a';");
@@ -3468,9 +3443,8 @@ function caught(name, wasCaught) {
   const homeSrc = read('src/screens/HomeScreen.tsx');
   const settingsSrc = readScreen(appSource, 'Settings', 'ScrollView');
   const inboxNotesOk = (e) =>
-    e['inbox.pinNote'] === inbox.INBOX_PIN_NOTE && e['inbox.passphraseNote'] === inbox.INBOX_PASSPHRASE_NOTE &&
-      inbox.INBOX_PIN_NOTE.endsWith('such as the recurring-payment banner, price alerts, requests from connected apps that the wallet sent, and speed-ups and cancellations.') &&
-      inbox.INBOX_PASSPHRASE_NOTE === inbox.INBOX_PIN_NOTE.replace('The app PIN is on', 'The app passphrase is on') &&
+    e['inbox.pinNote'].endsWith('such as the recurring-payment banner, price alerts, requests from connected apps that the wallet sent, and speed-ups and cancellations.') &&
+      e['inbox.passphraseNote'] === e['inbox.pinNote'].replace('The app PIN is on', 'The app passphrase is on') &&
       e['settings.openInbox.hint'] === 'Lists what the wallet has told you: reminders, alerts, requests from connected apps that it sent, and speed-ups and cancellations' &&
       e['home.link.inbox.hint'] === 'Reminders, alerts, requests from connected apps that the wallet sent, speed-ups and cancellations' &&
       settingsSrc.includes(`accessibilityHint="${e['settings.openInbox.hint']}"`) && homeSrc.includes(`'${e['home.link.inbox.hint']}')`) &&
@@ -4076,7 +4050,7 @@ const sameInSpanishN = (c) => (c.fn === 'refusedNote' || c.fn === 'lidoHonestyLi
   // the 26 titles this slice moved is taken without it.
   const screensOk = (s) => (s.app.replace(" options={{ title: tx('Contacts') }}", '').match(/options=\{\{ title: tx\('/g) ?? []).length === 26 &&
     s.sw.includes("{anyMultisig ? ` ${localize(MULTISIG_LIST_HINT)}` : ''}") && s.sw.includes('<T>{SWITCHER_SCROLL_HINT}</T>') &&
-    s.note.includes('<T>Note (private, this phone only)</T>') && s.note.includes('<T>{NOTE_PRIVACY_LINE}</T>') &&
+    s.note.includes('<T>Note (private, this phone only)</T>') && s.note.includes("{t('activity.note.privacy')}") &&
     s.mv.includes('{localize(MULTISIG_ERC1271_REFUSAL)}') && (s.inh.match(/• \{localize\(line\)\}/g) ?? []).length === 3 && s.inh.includes('setOptions({ title: localize(INHERITANCE_TITLE) })') &&
     (s.set.match(/\{localize\(network\.note\)\}/g) ?? []).length === 2 && s.up.includes('{upgradeExplanationText()}') &&
     s.conn.includes('setOptions({ title: localize(CONNECTIONS_SCREEN_TITLE) })') && s.conn.includes('<T>Connect a dApp with WalletConnect</T>') && s.conn.includes('<T>WalletConnect connections</T>') &&

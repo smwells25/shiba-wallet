@@ -13,27 +13,17 @@ import { useWallet } from '../wallet/WalletContext';
 import { RECORDS_BACKUP_PHRASE_ACCOUNT_ONLY } from '../wallet/storage';
 import type { OwnAccount } from '../wallet/multisig';
 import {
-  RECORDS_BACKUP_CONFIRM_TITLE,
   RECORDS_BACKUP_DIALOG_TITLE,
   RECORDS_BACKUP_DIRECTORY,
-  RECORDS_BACKUP_EXPORT_BUTTON,
-  RECORDS_BACKUP_FILE_NOTE,
-  RECORDS_BACKUP_IMPORT_BUTTON,
-  RECORDS_BACKUP_KEY_NOTE,
-  RECORDS_BACKUP_MERGE_NOTE,
   RECORDS_BACKUP_MIME_TYPE,
-  RECORDS_BACKUP_NOT_INCLUDED_NOTE,
-  RECORDS_BACKUP_SECTION_TITLE,
   RECORDS_BACKUP_SHARE_UNAVAILABLE,
   RECORDS_BACKUP_UTI,
-  RECORDS_BACKUP_WHAT_NOTE,
   describeRecordsExport,
   describeRecordsImport,
   exportRecordsBackup,
   importRecordsBackup,
   parseRecordsBackupFile,
 } from '../wallet/records-backup';
-import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
 import { typeScale } from '../theme-tokens';
 
@@ -75,7 +65,7 @@ export function RecordsBackupSection() {
   const theme = useTheme();
   // The section's notes through the string table (phase 23 item 8); the
   // status lines (counts per kind of record) stay as written.
-  const { localize, tx } = useI18n();
+  const { t, tx } = useI18n();
   const { activeAccount, accountList, deriveRecordsBackupKey } = useWallet();
   const [busy, setBusy] = useState<'export' | 'import' | null>(null);
   const [status, setStatus] = useState<{ lines: string[]; warning: boolean } | null>(null);
@@ -156,7 +146,7 @@ export function RecordsBackupSection() {
       return;
     }
     const chosen = text;
-    Alert.alert(localize(RECORDS_BACKUP_CONFIRM_TITLE), localize(RECORDS_BACKUP_MERGE_NOTE), [
+    Alert.alert(t('recordsBackup.confirmTitle'), t('recordsBackup.merge'), [
       { text: tx('Cancel'), style: 'cancel' },
       { text: tx('Restore'), onPress: () => void restore(chosen) },
     ]);
@@ -164,20 +154,20 @@ export function RecordsBackupSection() {
 
   return (
     <View style={styles.section}>
-      <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>{RECORDS_BACKUP_SECTION_TITLE}</T></Text>
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(RECORDS_BACKUP_WHAT_NOTE)}</Text>
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(RECORDS_BACKUP_KEY_NOTE)}</Text>
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(RECORDS_BACKUP_NOT_INCLUDED_NOTE)}</Text>
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(RECORDS_BACKUP_MERGE_NOTE)}</Text>
+      <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>{t('settings.section.recordsBackup')}</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{t('recordsBackup.what')}</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{t('recordsBackup.key')}</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{t('recordsBackup.notIncluded')}</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{t('recordsBackup.merge')}</Text>
       <Button
-        title={busy === 'export' ? 'Preparing the backup…' : RECORDS_BACKUP_EXPORT_BUTTON}
+        title={busy === 'export' ? 'Preparing the backup…' : t('recordsBackup.export')}
         variant="secondary"
         disabled={busy !== null}
         onPress={() => void onExport()}
       />
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(RECORDS_BACKUP_FILE_NOTE)}</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{t('recordsBackup.file')}</Text>
       <Button
-        title={busy === 'import' ? 'Restoring…' : RECORDS_BACKUP_IMPORT_BUTTON}
+        title={busy === 'import' ? 'Restoring…' : t('recordsBackup.import')}
         variant="secondary"
         disabled={busy !== null}
         onPress={() => void onImport()}

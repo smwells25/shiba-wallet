@@ -21,10 +21,18 @@
 //      (an error's message, a describer's title and detail, the English
 //      sentence wc-sent.ts puts in a WalletConnect view and the inbox, the
 //      pending list's refusals, the off-line signing describer's titles and
-//      the smart-account request's caption) for every choice it makes, each
-//      rendered with the app's language set to English and to Spanish,
-//      equals the record; a title that a screen keeps in its state and shows
-//      as it is also has rows made in one language and shown in the other;
+//      the smart-account request's caption, the notifications handed to the
+//      phone and the inbox entries recorded, the refusals of a damaged
+//      price-alert list and of unreadable custom networks and the records
+//      restore's failure for each, the message after a key is imported, and
+//      the status and notes the notification and inbox modules hand to a
+//      screen) for every choice it makes, each rendered with the app's
+//      language set to English and to Spanish, equals the record; a title
+//      that a screen keeps in its state and shows as it is, and an inbox
+//      entry that is recorded and shown later, also have rows made in one
+//      language and shown in the other; what leaves the screen or is handed
+//      on in English is the same English whatever the language it was made
+//      in;
 //   3. the screens: every place in a .tsx file that shows a moved sentence
 //      (t('key'), or before the move localize(CONSTANT), tx(CONSTANT),
 //      <T>{CONSTANT}</T> or the bare constant), grouped by the component that
@@ -32,14 +40,18 @@
 //      Button's title, a cardLink's hint, a longer text, ...; a receiver that
 //      translates an English entry again is rendered so), renders in English
 //      and in Spanish what the record says, and no such place is added or
-//      lost;
+//      lost; a place hands on English (translateIn('en', key)) only where
+//      ENGLISH_PLACES lists it, with the reason;
 //   4. the language can change while the app runs: the component that shows
 //      a moved sentence through t() (the nearest function whose name starts
 //      with a capital letter; a render helper inside it runs in its render)
-//      calls useI18n() itself, so a change of language re-renders it as the
+//      calls useI18n() itself, or a hook listed in SUBSCRIBING_HOOKS that
+//      calls it (useFieldLabels), so a change of language re-renders it as the
 //      <T> element or the translating receiver it replaced re-rendered
-//      itself; and an error's message stays English whatever the language
-//      was when the error was made, as the constant was.
+//      itself (a sentence handed to Alert.alert inside a handler is read
+//      when the dialog opens, so it needs no re-render); and an error's
+//      message stays English whatever the language was when the error was
+//      made, as the constant was.
 //
 // The record is rewritten only by `node scripts/check-wallet-words.mjs
 // --record`, run on the code BEFORE a move (it reads the constants that a
@@ -57,7 +69,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
-import { BROADCAST_TIMEOUT_MS, BroadcastTimeoutError, BroadcastUnansweredError } from '@shiba-wallet/chains-evm';
+import { BROADCAST_TIMEOUT_MS, BroadcastTimeoutError, BroadcastUnansweredError, serializeSessionKeyGrant } from '@shiba-wallet/chains-evm';
 import { check, failed, memoryStore, passed, writeModuleCopies } from './harness.mjs';
 import { appSource, createSourceQuery } from './source-query.mjs';
 
@@ -73,6 +85,18 @@ const pending = await import('../src/wallet/pending-transactions.ts');
 const coldSign = await import('../src/wallet/cold-signing.ts');
 const coldAa = await import('../src/wallet/cold-aa.ts');
 const delegation = await import('../src/wallet/delegation.ts');
+const inboxModule = await import('../src/wallet/inbox.ts');
+const notifications = await import('../src/wallet/notifications.ts');
+const priceAlerts = await import('../src/wallet/price-alerts.ts');
+const recordsBackup = await import('../src/wallet/records-backup.ts');
+const importedKeys = await import('../src/wallet/imported-keys.ts');
+const customNetworks = await import('../src/wallet/custom-networks.ts');
+const activitySentences = await import('../src/wallet/activity-sentences.ts');
+const notesModule = await import('../src/wallet/notes.ts');
+const tokenDiscovery = await import('../src/wallet/token-discovery.ts');
+const { buildSubscription, subscriptionTokenChoices } = await import('../src/wallet/subscriptions.ts');
+const { recurringDueState, recurringGrantFor, recurringMeta } = await import('../src/wallet/recurring.ts');
+const { DCA_SOURCE } = await import('../src/wallet/sessions.ts');
 
 const WAIT = Math.round(BROADCAST_TIMEOUT_MS / 1000);
 const POLL = Math.round(pending.PENDING_POLL_MS / 1000);
@@ -81,6 +105,15 @@ const PT = 'src/wallet/pending-transactions.ts';
 const CS = 'src/wallet/cold-signing.ts';
 const CA = 'src/wallet/cold-aa.ts';
 const DL = 'src/wallet/delegation.ts';
+const IB = 'src/wallet/inbox.ts';
+const NT = 'src/wallet/notifications.ts';
+const PA = 'src/wallet/price-alerts.ts';
+const RB = 'src/wallet/records-backup.ts';
+const IK = 'src/wallet/imported-keys.ts';
+const CN = 'src/wallet/custom-networks.ts';
+const AS = 'src/wallet/activity-sentences.ts';
+const NO = 'src/wallet/notes.ts';
+const TD = 'src/wallet/token-discovery.ts';
 // The delegate's short address as the upgrade explanation names it.
 const DELEGATE_SHORT = delegation.shortDelegate(delegation.WALLET_7702_DELEGATE);
 
@@ -149,6 +182,73 @@ const MOVED = [
   [DL, 'REVOKE_NO_SIMULATION_NOTE', 'upgrade.noSimulation.revoke'],
   [DL, 'REVOKE_NOTE', 'upgrade.revokeNote'],
   [DL, 'FOREIGN_DELEGATE_WARNING', 'home.delegation.foreign'],
+  [IB, 'INBOX_INTRO', 'inbox.intro'],
+  [IB, 'INBOX_PIN_NOTE', 'inbox.pinNote'],
+  [IB, 'INBOX_PASSPHRASE_NOTE', 'inbox.passphraseNote'],
+  [IB, 'INBOX_SCHEDULED_NOTE', 'inbox.scheduledNote'],
+  [IB, 'INBOX_SCHEDULED_NOTE_IOS', 'inbox.scheduledNoteIos'],
+  [IB, 'INBOX_EMPTY', 'inbox.empty'],
+  [IB, 'INBOX_READ_ONLY_MESSAGE', 'inbox.readOnly'],
+  [IB, 'INBOX_LOAD_FAILED_MESSAGE', 'inbox.unreadable'],
+  [IB, 'INBOX_RECORD_FAILED_MESSAGE', 'inbox.recordFailed'],
+  [IB, 'INBOX_RESET_TITLE', 'inbox.reset.title'],
+  [IB, 'INBOX_RESET_BODY', 'inbox.reset.body'],
+  [IB, 'INBOX_MARK_ALL_READ', 'inbox.markAllRead'],
+  [NT, 'NOTIFICATIONS_SWITCH_LABEL', 'settings.notifications.switch'],
+  [NT, 'NOTIFICATIONS_WHAT_NOTE', 'settings.notifications.what'],
+  [NT, 'NOTIFICATIONS_PRIVACY_NOTE', 'settings.notifications.privacy'],
+  [NT, 'NOTIFICATIONS_LIMITS_NOTE', 'settings.notifications.limits'],
+  [NT, 'NOTIFICATIONS_LIMITS_NOTE_IOS', 'settings.notifications.limitsIos'],
+  [NT, 'RECURRING_DUE_TITLE', 'inbox.recurringDue.title'],
+  [NT, 'RECURRING_DUE_BODY', 'inbox.recurringDue.body'],
+  [NT, 'RECURRING_SWAP_DUE_TITLE', 'inbox.swapDue.title'],
+  [NT, 'RECURRING_SWAP_DUE_BODY', 'inbox.swapDue.body'],
+  [NT, 'TAKEOVER_TITLE', 'inbox.takeover.title'],
+  [NT, 'TAKEOVER_BODY', 'inbox.takeover.body'],
+  [NT, 'PRICE_ALERT_TITLE', 'inbox.kind.priceAlert'],
+  [NT, 'PRICE_ALERT_BODY', 'inbox.priceAlert.body'],
+  [NT, 'NOTIFICATIONS_DENIED_TEXT', 'settings.notifications.denied'],
+  [PA, 'PRICE_ALERTS_DAMAGED_MESSAGE', 'priceAlerts.damaged'],
+  [PA, 'PRICE_ALERTS_TITLE', 'home.link.priceAlerts'],
+  [PA, 'PRICE_ALERTS_INTRO', 'priceAlerts.intro'],
+  [PA, 'PRICE_ALERTS_CHECK_NOTE', 'priceAlerts.how.check'],
+  [PA, 'PRICE_ALERTS_HYSTERESIS_NOTE', 'priceAlerts.how.rearm'],
+  [PA, 'PRICE_ALERTS_STORAGE_NOTE', 'priceAlerts.how.storage'],
+  [PA, 'PRICE_ALERTS_FIAT_OFF_NOTE', 'priceAlerts.fiatOff'],
+  [PA, 'PRICE_ALERTS_NOTIFY_ON_NOTE', 'priceAlerts.how.notifyOn'],
+  [PA, 'PRICE_ALERTS_NOTIFY_OFF_NOTE', 'priceAlerts.how.notifyOff'],
+  [PA, 'PRICE_ALERTS_EXPO_GO_NOTE', 'priceAlerts.how.expoGo'],
+  [RB, 'RECORDS_BACKUP_SECTION_TITLE', 'settings.section.recordsBackup'],
+  [RB, 'RECORDS_BACKUP_WHAT_NOTE', 'recordsBackup.what'],
+  [RB, 'RECORDS_BACKUP_KEY_NOTE', 'recordsBackup.key'],
+  [RB, 'RECORDS_BACKUP_NOT_INCLUDED_NOTE', 'recordsBackup.notIncluded'],
+  [RB, 'RECORDS_BACKUP_MERGE_NOTE', 'recordsBackup.merge'],
+  [RB, 'RECORDS_BACKUP_FILE_NOTE', 'recordsBackup.file'],
+  [RB, 'RECORDS_BACKUP_EXPORT_BUTTON', 'recordsBackup.export'],
+  [RB, 'RECORDS_BACKUP_IMPORT_BUTTON', 'recordsBackup.import'],
+  [RB, 'RECORDS_BACKUP_CONFIRM_TITLE', 'recordsBackup.confirmTitle'],
+  [IK, 'PHRASE_ACCOUNT_WAS_IMPORTED_TITLE', 'accounts.importedWas'],
+  [IK, 'ACCOUNTS_PHRASE_ONLY_HINT', 'accounts.backupHint.phraseOnly'],
+  [IK, 'ACCOUNTS_WITH_IMPORTED_HINT', 'accounts.backupHint.imported'],
+  [IK, 'IMPORT_KEY_INTRO', 'importKey.intro'],
+  [IK, 'IMPORT_KEY_TRUST_WARNING', 'importKey.warning'],
+  [IK, 'IMPORT_KEY_CLIPBOARD_WARNING', 'importKey.clipboardNote'],
+  [IK, 'REMOVE_IMPORTED_TITLE', 'accounts.removeImported.title'],
+  [IK, 'REMOVE_IMPORTED_CONFIRM_TITLE', 'accounts.removeImported.confirmTitle'],
+  [IK, 'REMOVE_IMPORTED_CONFIRM_MESSAGE', 'accounts.removeImported.confirmMessage'],
+  [IK, 'REVEAL_IMPORTED_TITLE', 'accounts.revealImported.title'],
+  [IK, 'REVEAL_IMPORTED_MESSAGE', 'accounts.revealImported.message'],
+  [IK, 'REVEAL_IMPORTED_COPY_NOTE', 'importedKey.reveal.clipboardNote'],
+  [CN, 'CUSTOM_NETWORKS_READ_ONLY_MESSAGE', 'settings.custom.readOnly'],
+  [CN, 'NATIVE_SYMBOL_NOTE', 'settings.custom.symbolNote'],
+  [CN, 'KEPT_ON_REMOVAL_SENTENCE', 'settings.custom.remove.kept'],
+  [AS, 'ROW_DETAILS_UNAVAILABLE_LINE', 'activity.row.unavailable'],
+  [AS, 'FAILED_INCOMING_TITLE', 'activity.failedIncoming'],
+  [AS, 'ROW_DETAILS_LOADING_LABEL', 'activity.row.loading'],
+  [NO, 'NOTE_PRIVACY_LINE', 'activity.note.privacy'],
+  [TD, 'FIND_TOKENS_WARNING', 'tokens.find.warning'],
+  [TD, 'KNOWN_STAKING_TOKEN_TAG', 'tokens.found.tagStaking'],
+  [TD, 'UNTRACKED_TOKEN_TAG', 'tokens.found.tagUntracked'],
 ].map(([module, name, key, params]) => ({ module, name, key, params }));
 const MOVED_BY_NAME = new Map(MOVED.map((m) => [m.name, m]));
 const MOVED_KEYS = new Set(MOVED.map((m) => m.key));
@@ -159,6 +259,20 @@ const MOVED_KEYS = new Set(MOVED.map((m) => m.key));
 // screen shows the key through t().
 const KEPT = new Map([
   ['COLD_SIGN_QR_TOO_LARGE', 'scripts/testnet/cold-signer.mjs reads cs.COLD_SIGN_QR_TOO_LARGE as the message of the error it throws, and no change is made to a script under scripts/testnet that cannot be run to check it'],
+]);
+
+// The places in a .tsx file that hand on a moved sentence in English
+// (translateIn('en', key)) whatever the app's language, each with the
+// reason: "file › component › key". Each showed the constant's English before
+// the move, and the screen rows pin what it shows in either language. Any
+// other place shows a moved sentence through t().
+const ENGLISH_PLACES = new Map([
+  ['src/components/AccountSwitcher.tsx › add › accounts.importedWas',
+    'the alert title was the constant, handed to Alert.alert untranslated, so it stays English with the app in Spanish (Settings → Accounts shows the same title through t())'],
+  ['src/screens/ActivityScreen.tsx › EntryRow › activity.failedIncoming',
+    'the row\'s title is made in English, like the direction label it stands in for, and shown only through localize(title)'],
+  ['src/screens/ActivityScreen.tsx › EntryRow › activity.row.loading',
+    'activityRowSpokenLead speaks its loadingLabel as given, so the label stays English with the app in Spanish'],
 ]);
 
 // ---------------------------------------------------------------------------
@@ -264,6 +378,7 @@ function behaviourRows(env) {
   })());
   coldRows(env, add);
   add('upgrade', 'upgradeExplanationText (the Upgrade screen\'s explanation)', () => env.dl.upgradeExplanationText());
+  leavingRows(env, add);
   return rows.map(([section, id, fn]) => [section, id, (lang) => inLanguage(i18n, lang, fn)]);
 }
 
@@ -302,6 +417,132 @@ function coldRows(env, add) {
     add('cold', `coldAaQrPartCaption(${index}, ${total}) as PayloadQr shows it (it translates an English entry)`, () => i18n.localizeIn(i18n.activeLanguage(), ca.coldAaQrPartCaption(index, total)));
   }
   add('cold', 'COLD_SIGN_QR_TOO_LARGE, kept for scripts/testnet/cold-signer.mjs', () => cs.COLD_SIGN_QR_TOO_LARGE);
+}
+
+// A recurring payment's record as the session list keeps it (the same terms as
+// check-inbox's), for the banner's inbox entry; `source` DCA_SOURCE makes it a
+// recurring swap.
+const DUE_AT = 1_800_000_000;
+const DUE_CHAIN = 'eip155:11155111';
+const DUE_ACCOUNT = '0xB67b8b7cCA718EAC64d2b59ba568585A9FC69a42';
+function dueRecord(source) {
+  const choice = subscriptionTokenChoices(DUE_CHAIN, 'test ETH')[0];
+  const sub = buildSubscription(
+    { merchant: '0x69F0EC265702D0891b0AEF8e79ddDC3277ef7E8a', choice, amount: '0.0001', periodSeconds: 86_400, payments: '3', feeBudget: '0.01', label: 'Terms' },
+    { now: DUE_AT, account: DUE_ACCOUNT, testnet: true },
+  );
+  const grant = recurringGrantFor(sub, '0x484B87B8D4D73d88ccF7D39C006cC1b078384640', { account: DUE_ACCOUNT, now: DUE_AT });
+  return {
+    chain: DUE_CHAIN, account: DUE_ACCOUNT, owner: '0x9858EfFD232B4033E47d90003D41EC34EcaEda94', accountIndex: 0, accountKind: 'kernel-v3.3',
+    permissionId: '0x0123456789abcdef', policyCount: 4, grant: serializeSessionKeyGrant(grant), label: 'Recurring payment', source, dappUrl: null,
+    createdAt: DUE_AT * 1000, installMode: 'explicit', keyHeld: true, installUserOpHash: null, revokeUserOpHash: null, localStatus: 'installed',
+    subscription: recurringMeta(sub, choice),
+  };
+}
+const DUE_STATUS = {
+  kind: 'ok',
+  state: { rateLimitStatus: 'live', remainingPulls: 3, nextSlotAt: DUE_AT, intervalSeconds: 86_400, feeBudgetLeftWei: 10n ** 16n, validUntil: DUE_AT + 5 * 86_400 },
+  next: { kind: 'now' },
+};
+
+/** Runs `fn` with the app's language set to `lang`, and back to the language it had before. */
+async function madeWith(i18n, lang, fn) {
+  const was = i18n.activeLanguage();
+  i18n.setActiveLanguage(lang);
+  try {
+    return await fn();
+  } finally {
+    i18n.setActiveLanguage(was);
+  }
+}
+
+/** A records backup holding one document, sealed with a fixed key, as importRecordsBackup reads it. */
+function sealedBackup(rb, documents) {
+  const key = new Uint8Array(32).fill(7);
+  const plaintext = new TextEncoder().encode(rb.recordsBackupPayload(documents, new Date(DUE_AT * 1000)));
+  const sealed = rb.sealRecordsBackup(plaintext, key, new Uint8Array(32).fill(1), new Uint8Array(12).fill(2));
+  return { text: Buffer.from(sealed).toString('base64'), deriveKey: async () => key.slice() };
+}
+
+/** The failure of the step a restore stopped at, when the phone's own list of that kind cannot be read. */
+async function restoreFailure(rb, documents, store) {
+  const { text, deriveKey } = sealedBackup(rb, documents);
+  const report = await rb.importRecordsBackup({ text, deriveKey, context: { store, ownAccounts: [] } });
+  return `stopped at ${report.stoppedAt}: ${report.kinds.at(-1)?.failure ?? '(no failure)'}`;
+}
+
+/**
+ * The rows of the sentences that leave the screen or are handed on in
+ * English, and of how a screen shows them:
+ *  - 'leaving': the notifications handed to the phone, the inbox entries
+ *    recorded (both kept and shown later, in English), the refusals of a
+ *    damaged price-alert list and of an unreadable list of custom networks
+ *    (errors' messages) and the records restore's failure for each, the
+ *    message after a key is imported, and the sentences the notification and
+ *    inbox modules hand to a screen, which translates them; each is made
+ *    with the app in the row's language and must be English in both;
+ *  - 'shown': the Inbox showing each recorded entry, made with the app in
+ *    Spanish and in English (it translates an English entry, localize), and
+ *    Settings and the Inbox showing the handed-on sentences (localize).
+ */
+function leavingRows(env, add) {
+  const { i18n, nt, ib, pa, rb, ik, cn } = env;
+  const shownNow = (text) => i18n.localizeIn(i18n.activeLanguage(), text);
+  const contents = [
+    ['recurringDueContent (a due recurring payment)', () => nt.recurringDueContent()],
+    ['recurringSwapDueContent (a due recurring swap)', () => nt.recurringSwapDueContent()],
+    ['takeoverContent (a recovery was started)', () => nt.takeoverContent()],
+    ['priceAlertContent (a price alert was reached)', () => nt.priceAlertContent()],
+  ];
+  for (const [label, make] of contents) {
+    add('leaving', `the notification handed to the phone: ${label}`, () => {
+      const c = make();
+      return `${c.title}\n${c.body}`;
+    });
+  }
+  const events = [
+    ['scheduledReminderInboxEvent of a recurring payment', () => nt.scheduledReminderInboxEvent('reminder-1', DUE_AT, false)],
+    ['scheduledReminderInboxEvent of a recurring swap', () => nt.scheduledReminderInboxEvent('reminder-2', DUE_AT, true)],
+    ['takeoverInboxEvent', () => nt.takeoverInboxEvent('takeover-1', DUE_AT * 1000)],
+    ['recurringBannerInboxEvent of a recurring payment', () => nt.recurringBannerInboxEvent(dueRecord('recurring'), recurringDueState(dueRecord('recurring'), DUE_STATUS, DUE_AT + 120), (DUE_AT + 120) * 1000)],
+    ['recurringBannerInboxEvent of a recurring swap', () => nt.recurringBannerInboxEvent(dueRecord(DCA_SOURCE), recurringDueState(dueRecord(DCA_SOURCE), DUE_STATUS, DUE_AT + 120), (DUE_AT + 120) * 1000)],
+  ];
+  for (const [label, make] of events) {
+    add('leaving', `the inbox entry recorded: ${label}`, () => {
+      const e = make();
+      return e === null ? 'null' : `${e.kind}\n${e.title}\n${e.text}`;
+    });
+    for (const madeIn of ['es', 'en']) {
+      add('shown', `the Inbox showing the entry of ${label}, recorded with the app in ${madeIn === 'es' ? 'Spanish' : 'English'}`, async () => {
+        const e = await madeWith(i18n, madeIn, make);
+        return e === null ? 'null' : `${shownNow(e.title)}\n${shownNow(e.text)}`;
+      });
+    }
+  }
+  const refusal = (run) => run().then(() => '(no refusal)', (e) => (e instanceof Error ? e.message : String(e)));
+  add('leaving', 'updatePriceAlerts on a damaged price-alert list: the refusal\'s message', () =>
+    refusal(() => pa.updatePriceAlerts((book) => ({ book, result: null }), memoryStore({ [pa.PRICE_ALERTS_KEY]: 'not json' }))));
+  add('leaving', 'addCustomNetwork on an unreadable list of custom networks: the refusal\'s message', () =>
+    refusal(() => cn.addCustomNetwork({ name: 'Polygon Amoy', chainId: '80002', rpcUrl: 'https://rpc.example.org', nativeSymbol: 'POL' }, { store: memoryStore({ [cn.CUSTOM_NETWORKS_KEY]: '{nope' }) })));
+  add('leaving', 'removeCustomNetwork on an unreadable list of custom networks: the refusal\'s message', () =>
+    refusal(() => cn.removeCustomNetwork('eip155:59141', { store: memoryStore({ [cn.CUSTOM_NETWORKS_KEY]: '{nope' }) })));
+  add('leaving', 'importRecordsBackup into a damaged price-alert list: the failure of its step', () =>
+    restoreFailure(rb, { [pa.PRICE_ALERTS_KEY]: pa.serializePriceAlertBook(pa.EMPTY_BOOK) }, memoryStore({ [pa.PRICE_ALERTS_KEY]: 'not json' })));
+  add('leaving', 'importRecordsBackup into an unreadable list of custom networks: the failure of its step', () =>
+    restoreFailure(rb, { [cn.CUSTOM_NETWORKS_KEY]: JSON.stringify({ version: 1, networks: [] }) }, memoryStore({ [cn.CUSTOM_NETWORKS_KEY]: '{nope' })));
+  add('leaving', 'importKeySavedMessage (the message after a key is imported, with its clipboard warning), without and with a protection detail', () =>
+    `${ik.importKeySavedMessage('Imported 1', DUE_ACCOUNT, null)}\n${ik.importKeySavedMessage('Imported 1', DUE_ACCOUNT, 'no strong biometrics')}`);
+  const handedOn = [
+    ['describeNotificationsStatus of a blocked permission (PriceAlertsScreen shows it as it is)', () => nt.describeNotificationsStatus({ state: 'blocked' })],
+    ['notificationsLimitsNote(\'ios\')', () => nt.notificationsLimitsNote('ios')],
+    ['notificationsLimitsNote(\'android\')', () => nt.notificationsLimitsNote('android')],
+    ['inboxScheduledNote(\'ios\')', () => ib.inboxScheduledNote('ios')],
+    ['inboxScheduledNote(\'android\')', () => ib.inboxScheduledNote('android')],
+  ];
+  for (const [label, make] of handedOn) {
+    add('leaving', `as handed on: ${label}`, make);
+    add('shown', `through localize, as Settings (the status, the limits note) and the Inbox (the scheduled note) show it: ${label}`, () => shownNow(make()));
+  }
 }
 
 /** The nearest NAMED function around `node` (a declaration, a const, a property), or '(module)'. */
@@ -363,14 +604,40 @@ function componentOf(node) {
   return null;
 }
 
-/** Whether the body of `fn` itself (not a function nested in it) calls useI18n(). */
-function callsUseI18n(fn) {
+/**
+ * Hooks that subscribe the component calling them to the language: each calls
+ * useI18n() itself, which `subscribingHooks` reads from its file in the tree
+ * being checked (a listed hook that no longer calls it does not count). A
+ * component calling one re-renders on a change of language as if it called
+ * useI18n() (Settings → Custom networks reads its field labels through
+ * useFieldLabels).
+ */
+const SUBSCRIBING_HOOKS = [['useFieldLabels', 'src/ui/field-labels.tsx']];
+
+/** The names of the listed hooks that, in tree `q`, call useI18n() in their own body. */
+function subscribingHooks(q) {
+  const names = new Set();
+  for (const [name, rel] of SUBSCRIBING_HOOKS) {
+    let fn = null;
+    const visit = (n) => {
+      if (fn) return;
+      if (ts.isFunctionDeclaration(n) && n.name && n.name.text === name) fn = n;
+      ts.forEachChild(n, visit);
+    };
+    visit(q.parse(rel));
+    if (fn && callsUseI18n(fn)) names.add(name);
+  }
+  return names;
+}
+
+/** Whether the body of `fn` itself (not a function nested in it) calls useI18n(), or one of the hooks in `hooks`. */
+function callsUseI18n(fn, hooks = new Set()) {
   if (!fn) return false;
   let found = false;
   const visit = (n) => {
     if (found) return;
     if (n !== fn && (ts.isFunctionLike(n) || ts.isClassLike(n))) return;
-    if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'useI18n') found = true;
+    if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && (n.expression.text === 'useI18n' || hooks.has(n.expression.text))) found = true;
     ts.forEachChild(n, visit);
   };
   visit(fn);
@@ -413,7 +680,11 @@ function literalParams(node) {
  *    coldAaQrPartCaption, which the 'cold' rows render);
  *  - Home's cardLink translates its text (<T>) and its hint (localize);
  *  - a piece of a longer text (a template or a `+`) and a screen title set
- *    through navigation.setOptions are shown as they are.
+ *    through navigation.setOptions are shown as they are;
+ *  - Alert.alert's title and message are shown by React Native as given;
+ *  - activityRowSpokenLead speaks its loadingLabel as given (src/a11y.ts);
+ *  - a const of a component whose every use is localize(const) is shown
+ *    translated (the Activity row's title).
  */
 function receiverOf(sf, node) {
   const translated = (i18n, lang, text) => i18n.localizeIn(lang, text);
@@ -470,13 +741,44 @@ function receiverOf(sf, node) {
     if (at === 1) return { label: ' › cardLink text', show: translated };
     if (at === 3) return { label: ' › cardLink hint', show: translated };
   }
+  if (ts.isCallExpression(p) && p.expression.getText(sf) === 'Alert.alert') {
+    const at = p.arguments.indexOf(child);
+    if (at === 0) return { label: ' › Alert.alert title', show: asIs };
+    if (at === 1) return { label: ' › Alert.alert message', show: asIs };
+  }
+  if (ts.isPropertyAssignment(p) && p.name.getText(sf) === 'loadingLabel' && ts.isObjectLiteralExpression(p.parent) &&
+    ts.isCallExpression(p.parent.parent) && p.parent.parent.expression.getText(sf) === 'activityRowSpokenLead') {
+    return { label: " › activityRowSpokenLead's loadingLabel (spoken as given)", show: asIs };
+  }
+  if (ts.isVariableDeclaration(p) && ts.isIdentifier(p.name) && child === p.initializer) {
+    const name = p.name.text;
+    const uses = usesInFunction(p, name);
+    if (uses.length > 0 && uses.every((u) => ts.isCallExpression(u.parent) && ts.isIdentifier(u.parent.expression) && u.parent.expression.text === 'localize' && u.parent.arguments.length === 1)) {
+      return { label: ` › the const ${name}, shown only through localize(${name})`, show: translated };
+    }
+    return unknown(`the const ${name}`);
+  }
   return unknown(ts.SyntaxKind[p.kind]);
+}
+
+/** Every use of the identifier `name` in the function around `declaration` (the declaration's own name aside). */
+function usesInFunction(declaration, name) {
+  let fn = declaration.parent;
+  while (fn && !ts.isFunctionLike(fn) && !ts.isSourceFile(fn)) fn = fn.parent;
+  const out = [];
+  const visit = (n) => {
+    if (ts.isIdentifier(n) && n.text === name && n !== declaration.name) out.push(n);
+    ts.forEachChild(n, visit);
+  };
+  if (fn) visit(fn);
+  return out;
 }
 
 /**
  * Every place in a .tsx file under src that shows a moved sentence: { rel,
  * within, key, form, line, node, receiver, name?, params? }. `form` is 't'
- * (t('key'), the form after the move), 'localized' (localize(NAME) or
+ * (t('key'), the form after the move), 'english' (translateIn('en', 'key'),
+ * allowed only at ENGLISH_PLACES), 'localized' (localize(NAME) or
  * tx(NAME)) or 'bare' (NAME handed on as it is); `receiver` is what receives
  * the text (receiverOf). A place whose receiver is unknown fails the check.
  */
@@ -487,6 +789,9 @@ function displaySites(q) {
     const visit = (n) => {
       if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 't' && n.arguments.length > 0 && ts.isStringLiteralLike(n.arguments[0]) && MOVED_KEYS.has(n.arguments[0].text)) {
         out.push({ rel, within: enclosingName(n), key: n.arguments[0].text, form: 't', line: sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1, node: n, receiver: receiverOf(sf, n), params: literalParams(n.arguments[1]) });
+      } else if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'translateIn' && n.arguments.length > 1 &&
+        ts.isStringLiteralLike(n.arguments[0]) && n.arguments[0].text === 'en' && ts.isStringLiteralLike(n.arguments[1]) && MOVED_KEYS.has(n.arguments[1].text)) {
+        out.push({ rel, within: enclosingName(n), key: n.arguments[1].text, form: 'english', line: sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1, node: n, receiver: receiverOf(sf, n), params: literalParams(n.arguments[2]) });
       } else if (ts.isIdentifier(n) && MOVED_BY_NAME.has(n.text)) {
         const p = n.parent;
         const line = sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
@@ -504,6 +809,41 @@ function displaySites(q) {
   return out;
 }
 
+/**
+ * Whether a place hands its sentence to Alert.alert from inside a function
+ * nested in its component (a press handler): the dialog reads the text when
+ * it opens, so no re-render is needed when the language changes.
+ */
+function atPressTime(site) {
+  if (!site.receiver.label.startsWith(' › Alert.alert')) return false;
+  const component = componentOf(site.node);
+  let fn = site.node.parent;
+  while (fn && !ts.isFunctionLike(fn)) fn = fn.parent;
+  return fn !== null && fn !== undefined && fn !== component;
+}
+
+/**
+ * The places of tree `q` that show a moved sentence through t() in a render
+ * whose component calls neither useI18n() nor a subscribing hook itself.
+ */
+function unsubscribedSites(sites, q) {
+  const hooks = subscribingHooks(q);
+  return sites.filter((s) => s.form === 't' && !atPressTime(s)).filter((s) => {
+    const fn = componentOf(s.node);
+    return fn === null || !callsUseI18n(fn, hooks);
+  });
+}
+
+/** "file › component › key" of a place, as ENGLISH_PLACES names it. */
+function englishPlace(site) {
+  return `${site.rel} › ${site.within} › ${site.key}`;
+}
+
+/** The places that show a moved sentence in a form other than t(), English at a listed place aside. */
+function otherFormSites(sites) {
+  return sites.filter((s) => s.form !== 't' && !(s.form === 'english' && ENGLISH_PLACES.has(englishPlace(s))));
+}
+
 /** The screen rows: one per display site, numbered within its file, component, receiver and key. */
 function screenRows(q, env, constants) {
   const sites = displaySites(q);
@@ -515,9 +855,9 @@ function screenRows(q, env, constants) {
     seen.set(group, n);
     const id = `${group} #${n}`;
     const handed = (lang) => {
-      if (s.form === 't') {
+      if (s.form === 't' || s.form === 'english') {
         if (s.params === null) return `(t() with parameters that are not literals, line ${s.line})`;
-        return env.i18n.translateIn(lang, s.key, s.params);
+        return env.i18n.translateIn(s.form === 'english' ? 'en' : lang, s.key, s.params);
       }
       const value = constants[s.name];
       if (typeof value !== 'string') return `(the constant ${s.name} is not loaded, line ${s.line})`;
@@ -538,7 +878,11 @@ async function renderRows(rows) {
   return out;
 }
 
-const MODULES = { [BO]: bcast, [PT]: pending, [CS]: coldSign, [CA]: coldAa, [DL]: delegation };
+const MODULES = {
+  [BO]: bcast, [PT]: pending, [CS]: coldSign, [CA]: coldAa, [DL]: delegation,
+  [IB]: inboxModule, [NT]: notifications, [PA]: priceAlerts, [RB]: recordsBackup, [IK]: importedKeys, [CN]: customNetworks,
+  [AS]: activitySentences, [NO]: notesModule, [TD]: tokenDiscovery,
+};
 
 /** The values of the moved constants that the modules in `modules` export (after the move: only those KEPT). */
 function exportedConstants(modules = MODULES) {
@@ -556,7 +900,10 @@ function exportedOutsideKept(modules = MODULES) {
   return MOVED.filter((m) => Object.hasOwn(constants, m.name) && !KEPT.has(m.name)).map((m) => `${m.module} ${m.name}`);
 }
 
-const REAL = { i18n: I, bo: bcast, wc: wcSent, pt: pending, cs: coldSign, ca: coldAa, dl: delegation };
+const REAL = {
+  i18n: I, bo: bcast, wc: wcSent, pt: pending, cs: coldSign, ca: coldAa, dl: delegation,
+  ib: inboxModule, nt: notifications, pa: priceAlerts, rb: recordsBackup, ik: importedKeys, cn: customNetworks,
+};
 
 // ---------------------------------------------------------------------------
 // --record: taken from the code before the move
@@ -623,7 +970,7 @@ if (recording) {
 
 const before = JSON.parse(readFileSync(RECORD, 'utf8'));
 const recordedRows = new Map(before.rows.map((r) => [r.id, r]));
-const SECTIONS = ['error', 'describe', 'english', 'wc-sent', 'pending', 'cold', 'upgrade', 'screen'];
+const SECTIONS = ['error', 'describe', 'english', 'wc-sent', 'pending', 'cold', 'upgrade', 'leaving', 'shown', 'screen'];
 
 /** For each section: the rows that differ from the record, and the ids missing or added. */
 function compare(rows) {
@@ -648,6 +995,8 @@ const SECTION_NAMES = {
   pending: "the pending list's refusal on a damaged list: the error's message, the outcome and the notice after a removal",
   cold: "the off-line signing modules: describeColdAaError for every kind of error and stage, ColdSignScreen's kept error title made in one language and shown in the other, the smart-account request's caption, the constant kept for a script",
   upgrade: "the Upgrade screen's explanation (upgradeExplanationText)",
+  leaving: 'what leaves the screen or is handed on in English: the notifications handed to the phone, the inbox entries recorded, the refusals of a damaged price-alert list and of unreadable custom networks, the records restore\'s failure for each, the message after a key is imported, and the status and notes a screen translates',
+  shown: 'how the Inbox shows a recorded entry made in either language, and how Settings and the Inbox show the sentences handed on to them',
   screen: 'every place a screen or component shows a moved sentence, grouped by component and receiver',
 };
 
@@ -679,6 +1028,12 @@ async function keptLoadedInSpanish(pairs = {}) {
     out[name] = (await import(url))[name];
   }
   return out;
+}
+
+/** The 'leaving' rows: how many, and the ids of those whose English and Spanish renderings differ. */
+function englishWhateverTheLanguage(rows) {
+  const leaving = rows.filter((r) => r.section === 'leaving');
+  return { count: leaving.length, differing: leaving.filter((r) => r.en !== r.es).map((r) => r.id) };
 }
 
 const MUTANTS = join(HERE, `.mutants-wallet-words-${process.pid}`);
@@ -719,21 +1074,28 @@ const renderedNow = await renderRows([...behaviourRows(REAL), ...screenRows(appS
   }
   const errorRows = renderedNow.filter((r) => r.section === 'error');
   check("an error's message is English whatever the language was when the error was made (as the constant was)", errorRows.length > 0 && errorRows.every((r) => r.en === r.es), errorRows.filter((r) => r.en !== r.es).map((r) => r.id).slice(0, 3).join(', '));
+  const leaving = englishWhateverTheLanguage(renderedNow);
+  check('what leaves the screen or is handed on in English (a notification, an inbox entry, a refusal, a restore failure, a status or note) is the same English whatever the language it was made in',
+    leaving.count > 0 && leaving.differing.length === 0, leaving.differing.slice(0, 3).join(', '));
 }
 
 console.log('check-wallet-words: a change of language re-renders every place that shows a moved sentence');
 {
   const sites = displaySites(appSource);
   const tSites = sites.filter((s) => s.form === 't');
-  const unsubscribed = tSites.filter((s) => {
-    const fn = componentOf(s.node);
-    return fn === null || !callsUseI18n(fn);
-  });
-  check(`each of the ${tSites.length} places that show a moved sentence through t() is in a component that calls useI18n() itself`,
+  const unsubscribed = unsubscribedSites(sites, appSource);
+  const inDialogs = tSites.filter(atPressTime);
+  check(`each of the ${tSites.length - inDialogs.length} places that show a moved sentence through t() in a render is in a component that calls useI18n() itself, or a hook that calls it (SUBSCRIBING_HOOKS)`,
     tSites.length > 0 && unsubscribed.length === 0, unsubscribed.map((s) => `${s.rel}:${s.line} ${s.within}`).join(', '));
-  const otherForms = sites.filter((s) => s.form !== 't');
-  check('no place shows a moved sentence in another way (from a constant, or a t() whose parameters are not literals)',
-    otherForms.length === 0 && tSites.every((s) => s.params !== null), otherForms.map((s) => `${s.rel}:${s.line} ${s.name}`).join(', '));
+  check(`…and the other ${inDialogs.length} hand it to Alert.alert inside a handler (read when the dialog opens, in the language of that moment)`,
+    inDialogs.length > 0 && inDialogs.every((s) => s.receiver.label.startsWith(' › Alert.alert')));
+  const otherForms = otherFormSites(sites);
+  check('no place shows a moved sentence in another way (from a constant, a t() whose parameters are not literals, or English at a place not listed)',
+    otherForms.length === 0 && tSites.every((s) => s.params !== null), otherForms.map((s) => `${s.rel}:${s.line} ${s.name ?? s.key}`).join(', '));
+  const english = sites.filter((s) => s.form === 'english');
+  const listedOnce = [...ENGLISH_PLACES.keys()].filter((place) => english.filter((s) => englishPlace(s) === place).length !== 1);
+  check(`each of the ${ENGLISH_PLACES.size} places listed as handing on English is there exactly once, with its reason`,
+    listedOnce.length === 0 && [...ENGLISH_PLACES.values()].every((why) => why.length >= 20), listedOnce.join(', '));
   const unknownReceivers = sites.filter((s) => s.receiver.show === null);
   check('every place hands its sentence to a receiver these rules know (a Text, a <T>, a WarningBox, a Button, ...)',
     unknownReceivers.length === 0, unknownReceivers.map((s) => `${s.rel}:${s.line}${s.receiver.label}`).join(', '));
@@ -765,6 +1127,14 @@ async function mutantEnv(files) {
   const csUrl = files[CS] || i18nUrl ? write(CS, i18nLink) : null;
   const caUrl = files[CA] || i18nUrl ? write(CA, { ...i18nLink, './broadcast-outcome.ts': boUrl, ...(csUrl ? { './cold-signing.ts': csUrl } : {}) }) : null;
   const dlUrl = files[DL] || i18nUrl ? write(DL, i18nLink) : null;
+  const ibUrl = files[IB] || i18nUrl ? write(IB, i18nLink) : null;
+  const ntUrl = files[NT] || ibUrl ? write(NT, { ...i18nLink, ...(ibUrl ? { './inbox.ts': ibUrl } : {}) }) : null;
+  const paUrl = files[PA] || i18nUrl ? write(PA, i18nLink) : null;
+  const cnUrl = files[CN] || i18nUrl ? write(CN, i18nLink) : null;
+  const rbUrl = files[RB] || paUrl || cnUrl
+    ? write(RB, { ...i18nLink, ...(paUrl ? { './price-alerts.ts': paUrl } : {}), ...(cnUrl ? { './custom-networks.ts': cnUrl } : {}) })
+    : null;
+  const ikUrl = files[IK] || i18nUrl ? write(IK, i18nLink) : null;
   return {
     i18n: i18nUrl ? await import(i18nUrl) : I,
     bo: await import(boUrl),
@@ -773,6 +1143,12 @@ async function mutantEnv(files) {
     cs: csUrl ? await import(csUrl) : coldSign,
     ca: caUrl ? await import(caUrl) : coldAa,
     dl: dlUrl ? await import(dlUrl) : delegation,
+    ib: ibUrl ? await import(ibUrl) : inboxModule,
+    nt: ntUrl ? await import(ntUrl) : notifications,
+    pa: paUrl ? await import(paUrl) : priceAlerts,
+    cn: cnUrl ? await import(cnUrl) : customNetworks,
+    rb: rbUrl ? await import(rbUrl) : recordsBackup,
+    ik: ikUrl ? await import(ikUrl) : importedKeys,
   };
 }
 
@@ -847,7 +1223,7 @@ await mutant("the pending list's refusal in the active language (t) instead of E
   try {
     if (!text.includes(hook)) throw new Error(`mutation anchor not found in ${PTX}: the useI18n() call of ReplacementConfirm`);
     const q = createSourceQuery({ overlay: { [PTX]: text.replace(hook, '  const theme = useTheme();\n  const { evmChain } = usePrefs();') } });
-    const unsubscribed = displaySites(q).filter((s) => s.form === 't' && !callsUseI18n(componentOf(s.node)));
+    const unsubscribed = unsubscribedSites(displaySites(q), q);
     check('mutant caught: a component that shows a moved sentence through t() without calling useI18n() (ReplacementConfirm)', unsubscribed.length > 0);
   } catch (e) {
     check('mutant could be built: ReplacementConfirm without useI18n()', false, e instanceof Error ? e.message : String(e));
@@ -921,19 +1297,128 @@ try {
     if (!text.includes(pick)) throw new Error(`mutation anchor not found in ${UAS}: ${pick}`);
     return renderEnv(REAL, createSourceQuery({ overlay: { [UAS]: text.replace(pick, "{upgrade ? t('upgrade.noSimulation.upgrade') : t('upgrade.noSimulation.upgrade')}") } }));
   });
+  // Each: [the file mutated, the mutant's name, the text replaced, its replacement, the file whose places must then be found unsubscribed].
+  const CNS = 'src/screens/settings/CustomNetworksSection.tsx';
   const subscriptionMutants = [
-    [UAS, 'UpgradeAccountScreen', 'export function UpgradeAccountScreen({ navigation }: Props) {\n  useI18n();\n', 'export function UpgradeAccountScreen({ navigation }: Props) {\n'],
-    ['src/screens/HomeScreen.tsx', "HomeScreen (whose render helpers cardLink and renderChainCard show Home's hint)", '  // Localisation (phase 22 item 6): Home re-renders when the language changes.\n  useI18n();\n', ''],
+    [UAS, 'UpgradeAccountScreen without its useI18n() call', 'export function UpgradeAccountScreen({ navigation }: Props) {\n  useI18n();\n', 'export function UpgradeAccountScreen({ navigation }: Props) {\n', UAS],
+    ['src/screens/HomeScreen.tsx', "HomeScreen (whose render helpers cardLink and renderChainCard show Home's hint) without its useI18n() call", '  // Localisation (phase 22 item 6): Home re-renders when the language changes.\n  useI18n();\n', '', 'src/screens/HomeScreen.tsx'],
+    [CNS, 'CustomNetworksSection without its useFieldLabels() call, the hook through which it re-renders', '  const theme = useTheme();\n  const fieldLabel = useFieldLabels();', '  const theme = useTheme();\n  const fieldLabel = fieldLabelsOf();', CNS],
+    ['src/ui/field-labels.tsx', 'useFieldLabels no longer calling useI18n() (so CustomNetworksSection, which calls it, is not re-rendered)', '  const { language } = useI18n();\n', "  const language = 'en';\n", CNS],
+    ['src/screens/PriceAlertsScreen.tsx', 'PriceAlertsScreen without its useI18n() call', 'export function PriceAlertsScreen(_props: Props) {\n  useI18n();\n', 'export function PriceAlertsScreen(_props: Props) {\n', 'src/screens/PriceAlertsScreen.tsx'],
   ];
-  for (const [rel, what, from, to] of subscriptionMutants) {
+  for (const [rel, what, from, to, shownIn] of subscriptionMutants) {
     try {
       const src = appSource.text(rel);
-      if (!src.includes(from)) throw new Error(`mutation anchor not found in ${rel}: the useI18n() call of ${what}`);
+      if (!src.includes(from)) throw new Error(`mutation anchor not found in ${rel}: ${from.trim()}`);
       const q = createSourceQuery({ overlay: { [rel]: src.replace(from, to) } });
-      const unsubscribed = displaySites(q).filter((s) => s.form === 't' && s.rel === rel && !callsUseI18n(componentOf(s.node)));
-      check(`mutant caught: ${what} without its useI18n() call`, unsubscribed.length > 0);
+      const unsubscribed = unsubscribedSites(displaySites(q), q).filter((s) => s.rel === shownIn);
+      check(`mutant caught: ${what}`, unsubscribed.length > 0);
     } catch (e) {
-      check(`mutant could be built: ${what} without useI18n()`, false, e instanceof Error ? e.message : String(e));
+      check(`mutant could be built: ${what}`, false, e instanceof Error ? e.message : String(e));
+    }
+  }
+}
+
+// What leaves the screen, or is handed on, in English.
+{
+  const withT = (rel, from, to) => [
+    [from, to],
+    ...(rel === NT ? [["import { translateIn } from '../i18n/index.ts';", "import { t, translateIn } from '../i18n/index.ts';"]] : []),
+  ];
+  const leavingMutants = [
+    ['the reminder of a due recurring payment in the active language (t) instead of English', ['leaving', 'shown'],
+      { [NT]: withT(NT, "    title: translateIn('en', 'inbox.recurringDue.title'),\n    body: translateIn('en', 'inbox.recurringDue.body'),", "    title: t('inbox.recurringDue.title'),\n    body: t('inbox.recurringDue.body'),") }],
+    ['the alert of a takeover attempt in the active language (t) instead of English (the notification and its inbox entry)', ['leaving', 'shown'],
+      { [NT]: withT(NT, "    title: translateIn('en', 'inbox.takeover.title'),", "    title: t('inbox.takeover.title'),") }],
+    ['the notification of a price alert in the active language (t) instead of English', ['leaving'],
+      { [NT]: withT(NT, "    body: translateIn('en', 'inbox.priceAlert.body'),", "    body: t('inbox.priceAlert.body'),") }],
+    ["the banner's inbox entry titled in the active language (t) instead of English", ['leaving', 'shown'],
+      { [NT]: withT(NT, "    title: translateIn('en', swap ? 'inbox.swapDue.title' : 'inbox.recurringDue.title'),", "    title: t(swap ? 'inbox.swapDue.title' : 'inbox.recurringDue.title'),") }],
+    ['the status of a blocked permission in the active language (t) instead of English', ['leaving'],
+      { [NT]: withT(NT, "      return translateIn('en', 'settings.notifications.denied');", "      return t('settings.notifications.denied');") }],
+    ["notificationsLimitsNote gives iOS the Android note and Android the iOS note", ['leaving', 'shown'],
+      { [NT]: [["platform === 'ios' ? 'settings.notifications.limitsIos' : 'settings.notifications.limits'", "platform === 'ios' ? 'settings.notifications.limits' : 'settings.notifications.limitsIos'"]] }],
+    ["inboxScheduledNote gives iOS the Android note and Android the iOS note", ['leaving', 'shown'],
+      { [IB]: [["platform === 'ios' ? 'inbox.scheduledNoteIos' : 'inbox.scheduledNote'", "platform === 'ios' ? 'inbox.scheduledNote' : 'inbox.scheduledNoteIos'"]] }],
+    ['the refusal of a damaged price-alert list in the active language (t) instead of English (the error and the restore failure)', ['leaving'],
+      { [PA]: [["  return translateIn('en', 'priceAlerts.damaged');", "  return t('priceAlerts.damaged');"]] }],
+    ['the refusal of an unreadable list of custom networks in the active language (t) instead of English', ['leaving'],
+      { [CN]: [["  return translateIn('en', 'settings.custom.readOnly');", "  return t('settings.custom.readOnly');"]] }],
+    ["the message after a key is imported with its clipboard warning in the active language (t) instead of English", ['leaving'],
+      { [IK]: [["${translateIn('en', 'importKey.clipboardNote')}", "${t('importKey.clipboardNote')}"]] }],
+  ];
+  for (const [label, sections, files] of leavingMutants) {
+    let caughtByRule = null;
+    await mutant(label, sections, async () => {
+      const rows = await renderEnv(await mutantEnv(files));
+      caughtByRule = englishWhateverTheLanguage(rows).differing.length > 0;
+      return rows;
+    });
+    if (label.includes('(t) instead of English')) check(`…and caught by the rule that what leaves is the same English in both languages: ${label}`, caughtByRule === true);
+  }
+  await mutant('one word of a stored sentence changed in English (inbox.takeover.body)', ['leaving', 'shown'], async () => {
+    const [from, to] = oneWord('en', 'inbox.takeover.body');
+    return renderEnv(await mutantEnv({ 'src/i18n/en.ts': [[from, to]] }));
+  });
+  await mutant('one word of a moved sentence changed in Spanish (inbox.intro)', ['screen'], async () => {
+    const [from, to] = oneWord('es', 'inbox.intro');
+    return renderEnv(await mutantEnv({ 'src/i18n/es.ts': [[from, to]] }));
+  });
+  await mutant('one word of a moved sentence changed in English (importKey.warning, a WarningBox on the import screen)', ['screen'], async () => {
+    const [from, to] = oneWord('en', 'importKey.warning');
+    return renderEnv(await mutantEnv({ 'src/i18n/en.ts': [[from, to]] }));
+  });
+}
+
+// The screens of this move.
+{
+  /** Tree with `rel` changed by each [from, to] pair in turn (an anchor not found is an error). */
+  const overlaid = (rel, ...pairs) => {
+    let src = appSource.text(rel);
+    for (let i = 0; i < pairs.length; i += 2) {
+      if (!src.includes(pairs[i])) throw new Error(`mutation anchor not found in ${rel}: ${pairs[i]}`);
+      src = src.replace(pairs[i], pairs[i + 1]);
+    }
+    return createSourceQuery({ overlay: { [rel]: src } });
+  };
+  // Settings → Accounts re-renders on a change of language only through its
+  // useFieldLabels() call; the two mutants below take that call out as well,
+  // so that the section subscribes to nothing.
+  const ACS_HOOK = ['  const fieldLabel = useFieldLabels();\n', '  const fieldLabel = fieldLabelsOf();\n'];
+  const IBX = 'src/screens/InboxScreen.tsx';
+  const ASW = 'src/components/AccountSwitcher.tsx';
+  const ACS = 'src/components/AccountsSection.tsx';
+  await mutant('the Inbox shows the PIN note when the lock is a passphrase', ['screen'], async () =>
+    renderEnv(REAL, overlaid(IBX, "{inboxLockKind === 'phr' ? t('inbox.passphraseNote') : t('inbox.pinNote')}", "{inboxLockKind === 'phr' ? t('inbox.pinNote') : t('inbox.passphraseNote')}")));
+  await mutant("the account switcher's alert title through t() (Spanish with the app in Spanish, where it was English)", ['screen'], async () =>
+    renderEnv(REAL, overlaid(ASW, "Alert.alert(translateIn('en', 'accounts.importedWas'), sameKey)", "Alert.alert(t('accounts.importedWas'), sameKey)")));
+  await mutant("the Activity row's loading label through t() (spoken in Spanish with the app in Spanish, where it was English)", ['screen'], async () =>
+    renderEnv(REAL, overlaid('src/screens/ActivityScreen.tsx', "loadingLabel: translateIn('en', 'activity.row.loading')", "loadingLabel: t('activity.row.loading')")));
+  const rules = [
+    ['English at a place not listed (the Inbox shows its empty note with translateIn(\'en\'))', () => {
+      const q = overlaid(IBX, "{t('inbox.empty')}", "{translateIn('en', 'inbox.empty')}");
+      return otherFormSites(displaySites(q)).some((s) => s.rel === IBX && s.key === 'inbox.empty');
+    }],
+    ['a listed English place gone (the account switcher shows its alert title through t())', () => {
+      const q = overlaid(ASW, "Alert.alert(translateIn('en', 'accounts.importedWas'), sameKey)", "Alert.alert(t('accounts.importedWas'), sameKey)");
+      return displaySites(q).filter((s) => s.form === 'english' && englishPlace(s) === `${ASW} › add › accounts.importedWas`).length !== 1;
+    }],
+    ['Settings → Accounts, made to call neither useI18n() nor useFieldLabels(), shows a moved sentence through t() in its render', () => {
+      const q = overlaid(ACS, ...ACS_HOOK, `<Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>Accounts</T></Text>`,
+        `<Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>{t('accounts.removeImported.title')}</Text>`);
+      return unsubscribedSites(displaySites(q), q).some((s) => s.rel === ACS);
+    }],
+    ['Settings → Accounts, made to call neither useI18n() nor useFieldLabels(), opens an alert with a moved sentence from its render, not from a handler', () => {
+      const anchor = 'export function AccountsSection({ onImportKey }: { onImportKey: () => void }) {\n';
+      const q = overlaid(ACS, ...ACS_HOOK, anchor, `${anchor}  if (onImportKey === null) Alert.alert(t('accounts.importedWas'), '');\n`);
+      return unsubscribedSites(displaySites(q), q).some((s) => s.rel === ACS && s.key === 'accounts.importedWas');
+    }],
+  ];
+  for (const [label, caught] of rules) {
+    try {
+      check(`mutant caught: ${label}`, caught() === true);
+    } catch (e) {
+      check(`mutant could be built: ${label}`, false, e instanceof Error ? e.message : String(e));
     }
   }
 }

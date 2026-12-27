@@ -37,6 +37,7 @@ import { directionLabel } from '../src/wallet/history.ts';
 import { check, failed, passed } from './harness.mjs';
 import { appSource } from './source-query.mjs';
 import { readScreen } from './screen-parts.mjs';
+import { translateIn } from '../src/i18n/index.ts';
 
 const {
   ACTIVITY_CSV_HEADER,
@@ -483,12 +484,12 @@ function rendersBeforeDone(view, render, done = '<Button title="Done"') {
 function fieldOk(src) {
   return (
     src.includes('export function TransactionNoteField({') &&
-    src.includes("import { closeNoteView, linkUserOperation, NOTE_PRIVACY_LINE, sanitizeNote, saveNote } from '../wallet/notes';") &&
+    src.includes("import { closeNoteView, linkUserOperation, sanitizeNote, saveNote } from '../wallet/notes';") &&
     src.includes('saveNote(net, { txid: tx, userOpHash: op }, value)') &&
     src.includes('linkUserOperation(network, userOpHash, txid)') &&
     src.includes('useEffect(() => () => save(), [save]);') &&
     src.includes('><T>Note (private, this phone only)</T></Text>') &&
-    src.includes('<T>{NOTE_PRIVACY_LINE}</T></Text>')
+    src.includes("{t('activity.note.privacy')}</Text>")
   );
 }
 function sendOk(src) {
@@ -738,15 +739,17 @@ const NOTE_PRIVACY_EXPECTED =
   'A records backup (Settings → Records backup) includes them, and your recovery phrase restores them from it. ' +
   'Hide amounts does not hide them.';
 const privacyLineOk = (line) => line === NOTE_PRIVACY_EXPECTED && !/not backed up/.test(line);
-check('NOTE_PRIVACY_LINE, exactly: not sent anywhere, deleted with the wallet, included in the records backup the phrase restores',
-  privacyLineOk(notes.NOTE_PRIVACY_LINE));
+check("the privacy line ('activity.note.privacy'), exactly: not sent anywhere, deleted with the wallet, included in the records backup the phrase restores",
+  privacyLineOk(translateIn('en', 'activity.note.privacy')));
 {
   // …and what it says is true: the records backup is the Settings section of
   // that name, and it carries the transaction-notes key.
   const rb = readFileSync(join(HERE, '..', 'src', 'wallet', 'records-backup.ts'), 'utf8');
+  const rbSection = readFileSync(join(HERE, '..', 'src', 'screens', 'RecordsBackupSection.tsx'), 'utf8');
   const settingsSrc = readScreen(appSource, 'Settings', 'ScrollView');
   check('…the records backup is a Settings section titled "Records backup" and includes the transaction notes',
-    rb.includes("export const RECORDS_BACKUP_SECTION_TITLE = 'Records backup';") && rb.includes('notes: STORE_KEYS.txNotes.name,') &&
+    translateIn('en', 'settings.section.recordsBackup') === 'Records backup' && rbSection.includes("{t('settings.section.recordsBackup')}</Text>") &&
+      rb.includes('notes: STORE_KEYS.txNotes.name,') &&
       rb.includes("notes: 'Transaction notes',") && settingsSrc.includes('<RecordsBackupSection />'));
 }
 
@@ -794,8 +797,7 @@ console.log('Mutation checks');
 const MUTANT_DIR = join(HERE, `.mutants-notes-${process.pid}`);
 let mutantCount = 0;
 process.on('exit', () => rmSync(MUTANT_DIR, { recursive: true, force: true }));
-async function importMutant(from, to) {
-  const relPath = 'src/wallet/notes.ts';
+async function importMutant(from, to, relPath = 'src/wallet/notes.ts') {
   const original = readFileSync(join(HERE, '..', relPath), 'utf8');
   if (!original.includes(from)) throw new Error(`mutation anchor not found: ${from}`);
   const source = original.replace(from, to);
@@ -803,7 +805,7 @@ async function importMutant(from, to) {
   const rewritten = source.replace(/(from\s+)'(\.{1,2}\/[^']+)'/g, (_m, kw, spec) => `${kw}'${pathToFileURL(resolvePath(originalDir, spec)).href}'`);
   mkdirSync(MUTANT_DIR, { recursive: true });
   mutantCount += 1;
-  const file = join(MUTANT_DIR, `m${mutantCount}-notes.ts`);
+  const file = join(MUTANT_DIR, `m${mutantCount}-${relPath.split('/').pop()}`);
   writeFileSync(file, rewritten);
   return import(pathToFileURL(file).href);
 }
@@ -846,12 +848,14 @@ async function importMutant(from, to) {
   await m5.linkUserOperation(SEPOLIA, OP_1, TX_B, s5);
   check('mutant (link that does not move) is caught', m5.findNote(m5.indexNotes((await m5.loadNotes(s5)).notes), SEPOLIA, TX_B) === null);
 
-  // 6. The old privacy line ("not backed up by your recovery phrase") back.
+  // 6. The old privacy line ("not backed up by your recovery phrase") back, in
+  // the string table's English entry, where the line lives.
   const m6 = await importMutant(
-    "  'Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. ' +\n  'A records backup (Settings → Records backup) includes them, and your recovery phrase restores them from it. ' +\n  'Hide amounts does not hide them.';",
-    "  'Notes are kept only on this phone. They are not sent anywhere, not backed up by your ' +\n  'recovery phrase and are deleted when the wallet is wiped. Hide amounts does not hide them.';",
+    "  'activity.note.privacy': 'Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. A records backup (Settings → Records backup) includes them, and your recovery phrase restores them from it. Hide amounts does not hide them.',",
+    "  'activity.note.privacy': 'Notes are kept only on this phone. They are not sent anywhere, not backed up by your recovery phrase and are deleted when the wallet is wiped. Hide amounts does not hide them.',",
+    'src/i18n/en.ts',
   );
-  check('mutant (the old line saying notes are not backed up by the phrase) is caught', !privacyLineOk(m6.NOTE_PRIVACY_LINE));
+  check('mutant (the old line saying notes are not backed up by the phrase) is caught', !privacyLineOk(m6.en['activity.note.privacy']));
 
   // 7. An entry without a contract (old-shaped) exported differently.
   const m7 = await importMutant('  if (contract === undefined) return symbol;\n', '');

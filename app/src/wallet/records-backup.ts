@@ -93,8 +93,8 @@ import { RECORDS_BACKUP_SALT_BYTES } from './storage.ts';
 import { addContact, exactMatchKey, loadContacts } from './contacts.ts';
 import { NOTES_READ_ONLY_MESSAGE, loadNotes, saveNote } from './notes.ts';
 import {
-  CUSTOM_NETWORKS_READ_ONLY_MESSAGE,
   addCustomNetwork,
+  customNetworksReadOnlyMessage,
   ensureCustomNetworksLoaded,
   loadCustomNetworks,
   type CustomNetworkRecord,
@@ -125,10 +125,10 @@ import {
   type BridgeTransferRecord,
 } from './bridge.ts';
 import {
-  PRICE_ALERTS_DAMAGED_MESSAGE,
   addAlert,
   addToWatchlist,
   parsePriceAlertBook,
+  priceAlertsDamagedMessage,
   serializePriceAlertBook,
   updatePriceAlerts,
   type PriceAlertBook,
@@ -173,37 +173,11 @@ export function recordsBackupFileName(now: Date = new Date()): string {
 // Sentences (exact strings, pinned by scripts/check-records-backup.mjs)
 // ---------------------------------------------------------------------------
 
-export const RECORDS_BACKUP_SECTION_TITLE = 'Records backup';
+// The section's own sentences live only in the string table: its title
+// 'settings.section.recordsBackup', the notes 'recordsBackup.what', '.key',
+// '.notIncluded', '.merge' and '.file', the buttons 'recordsBackup.export'
+// and '.import', and the confirmation's title 'recordsBackup.confirmTitle'.
 
-export const RECORDS_BACKUP_WHAT_NOTE =
-  'A records backup is one file with the records this wallet keeps on this phone: contacts, transaction notes, ' +
-  'networks you added, tracked tokens, smart-account recovery records, multi-signature account records, bridge ' +
-  'transfers, price alerts and spending limits. It contains no private key, no recovery phrase and no PIN.';
-
-export const RECORDS_BACKUP_KEY_NOTE =
-  'The file is encrypted with a key made from this wallet’s recovery phrase, so only this recovery phrase can open ' +
-  'it — on this phone, or on another phone after you restore the phrase there. If you lose the recovery phrase, ' +
-  'this backup is lost with it.';
-
-export const RECORDS_BACKUP_NOT_INCLUDED_NOTE =
-  'Not in the backup and not restored by it: session keys (they never leave this phone; a payment, subscription ' +
-  'or recurring swap must be revoked and set up again), imported private keys (only the copy of the key you kept ' +
-  'yourself can restore such an account) and passkeys (the phone’s passkey provider holds them, not this wallet). ' +
-  'Account names, watched addresses, connected apps, pending transactions and spending history are not included ' +
-  'either.';
-
-export const RECORDS_BACKUP_MERGE_NOTE =
-  'Restoring adds only the records that are not on this phone yet. A record that is already here — the same ' +
-  'contact address, note, network, token, account, transfer, alert or limit — is kept exactly as it is and never ' +
-  'overwritten. Each record is checked as when it was first saved, and a network you added is checked again ' +
-  'through its RPC address. A multi-signature account comes back without its operation history.';
-
-export const RECORDS_BACKUP_FILE_NOTE =
-  'The file is shared through the share sheet (for example to your cloud drive). The temporary copy on this phone ' +
-  'is deleted a minute after the share sheet closes.';
-
-export const RECORDS_BACKUP_EXPORT_BUTTON = 'Export records backup';
-export const RECORDS_BACKUP_IMPORT_BUTTON = 'Restore from a records backup';
 export const RECORDS_BACKUP_DIALOG_TITLE = 'Save the records backup';
 export const RECORDS_BACKUP_SHARE_UNAVAILABLE =
   'Sharing files is not available on this device, so the records backup could not be saved.';
@@ -227,8 +201,6 @@ export function recordsBackupNewerFormatMessage(version: number): string {
 export const RECORDS_BACKUP_BAD_CONTENTS =
   'The backup opened, but its contents are not in the form this version of the wallet expects, so nothing was ' +
   'restored.';
-
-export const RECORDS_BACKUP_CONFIRM_TITLE = 'Restore records from this backup?';
 
 /** Why one record was not restored, when its own store gave no sentence. */
 export const RECORD_REFUSED_REASON = 'it did not pass this wallet’s checks for that kind of record';
@@ -921,7 +893,7 @@ async function restoreCustomNetworks(
   report.inBackup = seen.records.length + seen.dropped;
   refuse(report, RECORD_REFUSED_REASON, seen.dropped);
   await ensureCustomNetworksLoaded(store);
-  if ((await loadCustomNetworks(store)).readOnly) throw new StepFailure(CUSTOM_NETWORKS_READ_ONLY_MESSAGE);
+  if ((await loadCustomNetworks(store)).readOnly) throw new StepFailure(customNetworksReadOnlyMessage());
   for (const r of seen.records) {
     const live = (await loadCustomNetworks(store)).networks;
     if (live.some((l) => l.chainId === r.chainId)) {
@@ -1124,7 +1096,8 @@ async function restorePriceAlerts(text: string, store: KeyValueStore, report: Re
       return { book: next, result: out };
     }, store);
   } catch (e) {
-    throw new StepFailure(e instanceof Error && e.message === PRICE_ALERTS_DAMAGED_MESSAGE ? PRICE_ALERTS_DAMAGED_MESSAGE : messageOf(e));
+    const damaged = priceAlertsDamagedMessage();
+    throw new StepFailure(e instanceof Error && e.message === damaged ? damaged : messageOf(e));
   }
   report.added += tally.added;
   report.alreadyHere += tally.alreadyHere;

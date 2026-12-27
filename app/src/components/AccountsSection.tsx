@@ -8,13 +8,7 @@ import { importedSlotOf } from '../wallet/account-ids';
 import { requireLocalAuth } from '../wallet/biometric';
 import {
   accountsBackupHint,
-  PHRASE_ACCOUNT_WAS_IMPORTED_TITLE,
   phraseAccountSameAsImportedNote,
-  REMOVE_IMPORTED_CONFIRM_MESSAGE,
-  REMOVE_IMPORTED_CONFIRM_TITLE,
-  REMOVE_IMPORTED_TITLE,
-  REVEAL_IMPORTED_MESSAGE,
-  REVEAL_IMPORTED_TITLE,
   importedRemovalStrandedSentence,
   removeImportedMessage,
 } from '../wallet/imported-keys';
@@ -126,7 +120,7 @@ export function AccountsSection({ onImportKey }: { onImportKey: () => void }) {
     });
     if (ok) setNewName('');
     const sameKey = out.created ? phraseAccountSameAsImportedNote(out.created, accountList) : null;
-    if (sameKey) Alert.alert(localize(PHRASE_ACCOUNT_WAS_IMPORTED_TITLE), sameKey);
+    if (sameKey) Alert.alert(t('accounts.importedWas'), sameKey);
     const watched = out.created ? phraseAccountSameAsWatchedNote(out.created, watchOnlyAccounts) : null;
     if (watched) Alert.alert(localize(PHRASE_ACCOUNT_WAS_WATCHED_TITLE), watched);
   };
@@ -205,7 +199,7 @@ export function AccountsSection({ onImportKey }: { onImportKey: () => void }) {
       setBusy(false);
     }
     Alert.alert(
-      localize(REMOVE_IMPORTED_TITLE),
+      t('accounts.removeImported.title'),
       `${removeImportedMessage(account.name, account.evmAddress ?? tx('unknown address'), stranded)} ${removalPendingSentence()}`,
       [
         { text: tx('Keep it'), style: 'cancel' },
@@ -213,7 +207,7 @@ export function AccountsSection({ onImportKey }: { onImportKey: () => void }) {
           text: tx('Continue'),
           style: 'destructive',
           onPress: () =>
-            Alert.alert(localize(REMOVE_IMPORTED_CONFIRM_TITLE), localize(REMOVE_IMPORTED_CONFIRM_MESSAGE), [
+            Alert.alert(t('accounts.removeImported.confirmTitle'), t('accounts.removeImported.confirmMessage'), [
               { text: tx('Keep it'), style: 'cancel' },
               {
                 text: tx('Delete the key'),
@@ -248,7 +242,7 @@ export function AccountsSection({ onImportKey }: { onImportKey: () => void }) {
   };
 
   const onRevealImported = (account: AccountView) => {
-    Alert.alert(localize(REVEAL_IMPORTED_TITLE), localize(REVEAL_IMPORTED_MESSAGE), [
+    Alert.alert(t('accounts.revealImported.title'), t('accounts.revealImported.message'), [
       { text: tx('Cancel'), style: 'cancel' },
       {
         text: tx('Show it'),

@@ -16,7 +16,7 @@ import {
 import { INSECURE_ENDPOINT_MESSAGE, assertSecureEndpointUrl } from '../config/endpoint-url.ts';
 import { FRESHNESS_BOUND_SECONDS, assessHeadFreshness, type FetchLike } from '../config/endpoint-probe.ts';
 import { sanitizeDisplayName } from './names.ts';
-import { localize, t } from '../i18n/index.ts';
+import { localize, t, translateIn } from '../i18n/index.ts';
 
 /**
  * Custom EVM networks (feature 33, phase 17 item 3; requirement 4, no
@@ -61,7 +61,7 @@ import { localize, t } from '../i18n/index.ts';
  * configuration, no secrets — like the endpoint overrides). Strict parse:
  * any record this module would not have written makes the whole store
  * READ-ONLY (the readable networks stay usable; every write is refused with
- * CUSTOM_NETWORKS_READ_ONLY_MESSAGE until the explicit Reset). At most
+ * customNetworksReadOnlyMessage() until the explicit Reset). At most
  * MAX_CUSTOM_NETWORKS. Every function takes an injectable store so
  * scripts/check-custom-networks.mjs runs the exact logic under Node.
  *
@@ -187,9 +187,14 @@ export interface SupersededCustomNetwork {
 // Sentences (exported so the check script pins them)
 // ---------------------------------------------------------------------------
 
-export const CUSTOM_NETWORKS_READ_ONLY_MESSAGE =
-  'The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in ' +
-  'Settings → Developer to start a fresh list.';
+/**
+ * The refusal of every write to an unreadable store, in English like every
+ * error message of this module ('settings.custom.readOnly'; the settings
+ * section shows the same sentence translated, through t()).
+ */
+export function customNetworksReadOnlyMessage(): string {
+  return translateIn('en', 'settings.custom.readOnly');
+}
 
 export const CHAIN_ID_FORMAT_MESSAGE =
   `Enter the chain id as a whole number from 1 to ${MAX_CUSTOM_CHAIN_ID.toString()} (digits only, no leading zeros).`;
@@ -206,10 +211,8 @@ export const MAX_CUSTOM_NETWORKS_MESSAGE =
   `This phone already keeps ${MAX_CUSTOM_NETWORKS} custom networks, the most the wallet stores. Remove one first. ` +
   'Nothing was saved.';
 
-/** Shown under the symbol field: there is no on-chain source for it. */
-export const NATIVE_SYMBOL_NOTE =
-  'The coin’s symbol is your word: EVM networks do not publish their coin’s symbol on-chain, so the wallet cannot ' +
-  'check it and shows it exactly as you type it.';
+// Shown under the symbol field, because there is no on-chain source for the
+// symbol: the string table's 'settings.custom.symbolNote'.
 
 /** Shown under the test-network switch. */
 export const TEST_NETWORK_TICK_NOTE =
@@ -1033,12 +1036,12 @@ export async function addCustomNetwork(
   const store = options.store ?? AsyncStorage;
   await ensureCustomNetworksLoaded(store);
   const before = await loadCustomNetworks(store);
-  if (before.readOnly) throw new Error(CUSTOM_NETWORKS_READ_ONLY_MESSAGE);
+  if (before.readOnly) throw new Error(customNetworksReadOnlyMessage());
   const draft = validateCustomNetworkInput(input, before.networks);
   const verification = await verifyCustomNetworkEndpoint(draft.rpcUrl, draft.chainId, options);
   return serialized(store, async () => {
     const current = await loadCustomNetworks(store);
-    if (current.readOnly) throw new Error(CUSTOM_NETWORKS_READ_ONLY_MESSAGE);
+    if (current.readOnly) throw new Error(customNetworksReadOnlyMessage());
     const checked = validateCustomNetworkInput(input, current.networks);
     const record: CustomNetworkRecord = {
       ...checked,
@@ -1182,21 +1185,15 @@ export const CHAIN_DATA_REMOVERS: readonly ChainDataRemover[] = [
 ];
 
 /**
- * What a removal deliberately KEEPS (shown in the confirmation): records of
- * things that exist on the chain itself — session keys and subscriptions
- * (their key material is in the secure store and only the Sessions screen
- * deletes it), guardian and inheritance records, passkey details and
- * multi-signature accounts. Deleting them would not undo anything on-chain
- * and would take away the only local record needed to revoke or recover;
- * they reappear if the same chain id is added again.
+ * The confirmation text for removing a custom network. Its last sentence
+ * ('settings.custom.remove.kept') says what a removal deliberately KEEPS:
+ * records of things that exist on the chain itself — session keys and
+ * subscriptions (their key material is in the secure store and only the
+ * Sessions screen deletes it), guardian and inheritance records, passkey
+ * details and multi-signature accounts. Deleting them would not undo
+ * anything on-chain and would take away the only local record needed to
+ * revoke or recover; they reappear if the same chain id is added again.
  */
-export const KEPT_ON_REMOVAL_SENTENCE =
-  'Kept on this phone: session keys, subscriptions, guardian and inheritance records, passkey details and ' +
-  'multi-signature accounts for this chain. They describe things that exist on the network itself, so deleting ' +
-  'them would undo nothing there and would remove what you need to revoke or recover them; they come back if you ' +
-  'add the same chain id again. Nothing on the network changes.';
-
-/** The confirmation text for removing a custom network. */
 export function removalConfirmationText(name: string, chainId: string, active: boolean): string {
   // Through the string table (phase 23 item 8, fourth pass): each store's
   // label is an entry (localize), the list joined with common.and; in
@@ -1239,7 +1236,7 @@ export async function removeCustomNetwork(
   await ensureCustomNetworksLoaded(store);
   return serialized(store, async () => {
     const book = await loadCustomNetworks(store);
-    if (book.readOnly) throw new Error(CUSTOM_NETWORKS_READ_ONLY_MESSAGE);
+    if (book.readOnly) throw new Error(customNetworksReadOnlyMessage());
     const target = book.networks.find((n) => `eip155:${n.chainId}` === caip2);
     if (!target) throw new Error('That network is not in your list of custom networks.');
 
@@ -1268,7 +1265,7 @@ export async function removeCustomNetwork(
     }
     if (report.failed.length === 0) {
       const latest = await loadCustomNetworks(store);
-      if (latest.readOnly) throw new Error(CUSTOM_NETWORKS_READ_ONLY_MESSAGE);
+      if (latest.readOnly) throw new Error(customNetworksReadOnlyMessage());
       await writeStore(
         store,
         latest.networks.filter((n) => `eip155:${n.chainId}` !== caip2),

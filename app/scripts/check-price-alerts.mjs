@@ -19,14 +19,30 @@ import * as A from '../src/wallet/price-alerts.ts';
 import { translateIn } from '../src/i18n/index.ts';
 import {
   CHANNEL_PRICE_ALERTS,
-  PRICE_ALERT_BODY,
   PRICE_ALERT_ID_PREFIX,
-  PRICE_ALERT_TITLE,
   createNotificationCenter,
   priceAlertContent,
   screenFromNotificationData,
 } from '../src/wallet/notifications.ts';
+import { PRICE_OLD_AFTER_MS } from '../src/wallet/prices.ts';
 import { check, failed, passed } from './harness.mjs';
+
+// The screen's sentences and the notification's words live in the string table.
+const en = (key) => translateIn('en', key);
+
+/**
+ * Whether the rearm note ('priceAlerts.how.rearm', which names the numbers in
+ * words) states `percent` (PRICE_ALERT_REARM_PERCENT) and the age of a fresh
+ * price, `oldAfterMs` (PRICE_OLD_AFTER_MS), in English and in Spanish.
+ */
+function rearmNoteNames(percent, oldAfterMs) {
+  const p = percent.toString();
+  const minutes = oldAfterMs / 60_000;
+  const english = translateIn('en', 'priceAlerts.how.rearm');
+  const spanish = translateIn('es', 'priceAlerts.how.rearm');
+  return english.includes(`at least ${p}% to the other side`) && english.includes(`(no older than ${minutes} minutes)`) &&
+    spanish.includes(`al menos un ${p} % al otro lado`) && spanish.includes(`(de no más de ${minutes} minutos)`);
+}
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 function memoryStore(initial = {}) {
@@ -221,7 +237,7 @@ console.log('check-price-alerts: strict storage');
   const book = await A.loadPriceAlerts(store);
   check('a damaged store loads as damaged and empty', book.damaged === true && book.alerts.length === 0);
   const err = await A.updatePriceAlerts((b) => ({ book: A.addToWatchlist(b, ETH), result: null }), store).then(() => null, (e) => e.message);
-  check('a damaged store refuses every write and is not overwritten', err === A.PRICE_ALERTS_DAMAGED_MESSAGE && store.writes === 0 && store.mem.get(A.PRICE_ALERTS_KEY) === 'not json');
+  check('a damaged store refuses every write and is not overwritten', err === en('priceAlerts.damaged') && err === A.priceAlertsDamagedMessage() && store.writes === 0 && store.mem.get(A.PRICE_ALERTS_KEY) === 'not json');
   await A.resetPriceAlerts(store);
   check('reset deletes the stored list', !store.mem.has(A.PRICE_ALERTS_KEY));
 }
@@ -231,7 +247,7 @@ console.log('check-price-alerts: the notification');
 // ===========================================================================
 {
   const content = priceAlertContent();
-  check('the title is "Price alert"; the body names no coin, no price, no amount', content.title === PRICE_ALERT_TITLE && PRICE_ALERT_TITLE === 'Price alert' && !/\d|\$|ETH|BTC|USDC/.test(PRICE_ALERT_BODY));
+  check('the title is "Price alert"; the body names no coin, no price, no amount', content.title === 'Price alert' && !/\d|\$|ETH|BTC|USDC/.test(content.body));
   check('a tap opens the price alerts (allow-listed)', screenFromNotificationData(content.data) === 'PriceAlerts' && screenFromNotificationData({ screen: 'Send' }) === null);
   check('its own channel, default importance', CHANNEL_PRICE_ALERTS.id === 'price-alerts' && CHANNEL_PRICE_ALERTS.importance === 'default');
   const store = memoryStore();
@@ -269,9 +285,12 @@ console.log('check-price-alerts: the monitor and the screen (source pins)');
   const app = readFileSync(join(HERE, '..', 'App.tsx'), 'utf8');
   check('the monitor is mounted once in App.tsx', (app.match(/<PriceAlertMonitor \/>/g) ?? []).length === 1);
   const screen = readFileSync(join(HERE, '..', 'src', 'screens', 'PriceAlertsScreen.tsx'), 'utf8');
-  check('the screen states the reminders status exactly as Settings does, and the Expo Go limit', screen.includes('describeNotificationsStatus(badStatus)') && screen.includes('PRICE_ALERTS_EXPO_GO_NOTE'));
-  check('the Expo Go sentence says notifications need the development build', A.PRICE_ALERTS_EXPO_GO_NOTE.includes('Expo Go cannot create the notification channels') && A.PRICE_ALERTS_EXPO_GO_NOTE.includes('development build'));
-  check('alerts are called advisory', A.PRICE_ALERTS_INTRO.includes('Alerts are advisory') && A.PRICE_ALERTS_CHECK_NOTE.includes('Nothing checks prices while the wallet is closed'));
+  check('the screen states the reminders status exactly as Settings does, and the Expo Go limit', screen.includes('describeNotificationsStatus(badStatus)') && screen.includes("t('priceAlerts.how.expoGo')"));
+  check('the Expo Go sentence says notifications need the development build', en('priceAlerts.how.expoGo').includes('Expo Go cannot create the notification channels') && en('priceAlerts.how.expoGo').includes('development build'));
+  check('alerts are called advisory', en('priceAlerts.intro').includes('Alerts are advisory') && en('priceAlerts.how.check').includes('Nothing checks prices while the wallet is closed'));
+  check('the rearm note names the rearm percentage and the age of a fresh price that the code uses, in English and in Spanish',
+    rearmNoteNames(A.PRICE_ALERT_REARM_PERCENT, PRICE_OLD_AFTER_MS) && screen.includes("{t('priceAlerts.how.rearm')}"));
+  check('…a note naming another age is refused (15 minutes)', !rearmNoteNames(A.PRICE_ALERT_REARM_PERCENT, 15 * 60_000));
 }
 
 // ===========================================================================
@@ -418,6 +437,8 @@ async function importMutant(from, to) {
   let m8removed = 0;
   m8.confirmRemoveAlert(() => undefined, 'ETH above $1', () => (m8removed += 1));
   check('mutant (Remove deletes before the dialog is answered) is caught', m8removed === 1);
+  const m9 = await importMutant('export const PRICE_ALERT_REARM_PERCENT = 1n;', 'export const PRICE_ALERT_REARM_PERCENT = 2n;');
+  check('mutant (the rearm percentage changed to 2 while the note still says 1%) is caught', !rearmNoteNames(m9.PRICE_ALERT_REARM_PERCENT, PRICE_OLD_AFTER_MS));
 }
 
 // Pass p20c (TalkBack and dark mode, 2026-10-14) findings 1 and 18 on this screen.

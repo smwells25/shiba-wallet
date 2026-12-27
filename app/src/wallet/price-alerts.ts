@@ -6,11 +6,11 @@ import type { KeyValueStore } from './tokens.ts';
 import { DEFAULT_NETWORKS } from '../config/defaults.ts';
 import { USDC_MAINNET } from './erc20.ts';
 import { formatAssetId } from '@shiba-wallet/core';
-import { PRICE_OLD_AFTER_MS, describeAge, nativePriceAssetId, staleNoteFor } from './prices.ts';
+import { describeAge, nativePriceAssetId, staleNoteFor } from './prices.ts';
 import { groupThousands } from './balances.ts';
 // The string accessor (phase 29 item 5, slice p29-M): the rule and status lines shown on the Price alerts screen.
 // The fired-alert text, which the inbox stores, does not go through it (firedAlertText).
-import { t } from '../i18n/index.ts';
+import { t, translateIn } from '../i18n/index.ts';
 
 /**
  * Watchlist and price alerts (phase 20 item 1, feature 98).
@@ -115,9 +115,14 @@ export interface PriceAlertBook {
 
 export const EMPTY_BOOK: PriceAlertBook = { watchlist: [], alerts: [], nextId: 1, damaged: false };
 
-export const PRICE_ALERTS_DAMAGED_MESSAGE =
-  'The stored watchlist could not be read, so it is shown as empty and cannot be changed. Nothing was deleted. ' +
-  'Reset the watchlist to start again (this deletes the stored list and its alerts).';
+/**
+ * The refusal of a change to a damaged store, in English like every error
+ * message of this module ('priceAlerts.damaged'; the screen shows the same
+ * sentence translated, through t()).
+ */
+export function priceAlertsDamagedMessage(): string {
+  return translateIn('en', 'priceAlerts.damaged');
+}
 
 // ---------------------------------------------------------------------------
 // Thresholds and decimals
@@ -390,7 +395,7 @@ let queue: Promise<unknown> = Promise.resolve();
 /**
  * Applies `change` to the stored book, one write at a time (so the monitor's
  * evaluation can never overwrite an edit made on the screen in between). A
- * damaged store refuses every change with PRICE_ALERTS_DAMAGED_MESSAGE.
+ * damaged store refuses every change with priceAlertsDamagedMessage().
  */
 export function updatePriceAlerts<T>(
   change: (book: PriceAlertBook) => { book: PriceAlertBook; result: T },
@@ -398,7 +403,7 @@ export function updatePriceAlerts<T>(
 ): Promise<T> {
   const run = queue.then(async () => {
     const book = await loadPriceAlerts(store);
-    if (book.damaged) throw new Error(PRICE_ALERTS_DAMAGED_MESSAGE);
+    if (book.damaged) throw new Error(priceAlertsDamagedMessage());
     const { book: next, result } = change(book);
     if (next !== book) {
       await writeStoreItem(store, PRICE_ALERTS_KEY, serializePriceAlertBook(next));
@@ -625,43 +630,14 @@ export const REMOVE_ALERT_TITLE = 'Remove this alert?';
 // Copy
 // ---------------------------------------------------------------------------
 
-export const PRICE_ALERTS_TITLE = 'Price alerts';
-
-export const PRICE_ALERTS_INTRO =
-  'Follow the price of a coin and, if you like, set an alert for when it goes above or below a price you choose. ' +
-  'Prices come from CoinGecko in US dollars, the same source as the rest of the wallet; nothing else leaves this ' +
-  'phone. Alerts are advisory: the wallet never buys, sells or sends anything because of one.';
-
-export const PRICE_ALERTS_CHECK_NOTE =
-  'Alerts are checked only while the wallet is open: when it starts, when you return to it, and every 5 minutes ' +
-  'while it stays open. Nothing checks prices while the wallet is closed, so a price can cross your alert and come ' +
-  'back without the wallet noticing. With no alert set, no price is checked.';
-
-export const PRICE_ALERTS_HYSTERESIS_NOTE =
-  `Each alert fires once when the price crosses it. It can fire again only after the price has moved back at least ` +
-  `${PRICE_ALERT_REARM_PERCENT.toString()}% to the other side of your price, so a price that hovers around it does not fire again and again. ` +
-  `Only a fresh price is used (no older than ${PRICE_OLD_AFTER_MS / 60_000} minutes); an old or failed price never fires an alert.`;
-
-export const PRICE_ALERTS_STORAGE_NOTE =
-  'The watchlist and the alerts are kept only on this phone. They are not backed up by your recovery phrase.';
-
-export const PRICE_ALERTS_FIAT_OFF_NOTE =
-  'Show fiat values is off (Settings → Prices), so no prices are requested and no alert is checked.';
-
-/** With reminders on: what the notification says and why it says so little. */
-export const PRICE_ALERTS_NOTIFY_ON_NOTE =
-  'With reminders on, an alert that fires is also put in this phone’s notification list, so it is still there after ' +
-  'you leave the wallet. The notification says only that a price alert was reached, never which coin or price, ' +
-  'because notifications can appear on the lock screen.';
-
-export const PRICE_ALERTS_NOTIFY_OFF_NOTE =
-  'Reminders (Settings → Privacy → Notifications) are off, so an alert that fires shows only inside the wallet, ' +
-  'as a banner.';
-
-/** The same limitation the reminders settings state, worded for alerts. */
-export const PRICE_ALERTS_EXPO_GO_NOTE =
-  'Inside Expo Go on Android, notifications are not available at all: Expo Go cannot create the notification ' +
-  'channels Android needs. They need the wallet’s own development build; the in-wallet banner works everywhere.';
+/*
+ * The screen's sentences live only in the string table: 'priceAlerts.intro',
+ * 'priceAlerts.fiatOff', 'priceAlerts.damaged' and the 'priceAlerts.how.*'
+ * notes (check, rearm, storage, notifyOn, notifyOff, expoGo). The rearm
+ * note names PRICE_ALERT_REARM_PERCENT and PRICE_OLD_AFTER_MS in words
+ * ("1%", "10 minutes"); a check pins that the entry still names this
+ * module's numbers.
+ */
 
 /**
  * "ETH above $3,000", always in English: the text the inbox stores for a fired alert (firedAlertText) is built with

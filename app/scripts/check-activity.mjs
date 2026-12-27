@@ -61,6 +61,10 @@ import { EVM_MAINNET } from '../src/config/evm-chain.ts';
 import ts from 'typescript';
 import { appSource } from './source-query.mjs';
 import { callSites, mutantCaught, screenParts } from './screen-parts.mjs';
+import { translateIn } from '../src/i18n/index.ts';
+
+// The Activity row's fixed sentences live in the string table.
+const en = (key) => translateIn('en', key);
 
 // Phase 19 item 4 constants, read from the namespace so this script still
 // runs (and fails the checks that need them) against an older module.
@@ -1381,11 +1385,11 @@ console.log("The smart account's history next to the account's own, merged in ti
   check('a row with no sentence yet says it is loading while a decode may bring one, and not after',
     JSON.stringify(as.activityRowText({ entryPoint: null, sentence: null, mayDecode: true })) === JSON.stringify({ sentence: null, loading: true, unavailable: false }) &&
       JSON.stringify(as.activityRowText({ entryPoint: null, sentence: null, mayDecode: false })) === JSON.stringify({ sentence: null, loading: false, unavailable: false }) &&
-      as.ROW_DETAILS_LOADING_LABEL === 'Transaction, details loading');
+      en('activity.row.loading') === 'Transaction, details loading');
   // Phase 19 item 4: a row the decoder left unavailable says so instead.
-  check('a row left unavailable: no sentence, not loading, unavailable (it shows ROW_DETAILS_UNAVAILABLE_LINE)',
+  check("a row left unavailable: no sentence, not loading, unavailable (it shows 'activity.row.unavailable')",
     JSON.stringify(as.activityRowText({ entryPoint: null, sentence: null, mayDecode: false, unavailable: true })) === JSON.stringify({ sentence: null, loading: false, unavailable: true }) &&
-      as.ROW_DETAILS_UNAVAILABLE_LINE === 'Details could not be loaded from the network endpoints; pull down to try again.');
+      en('activity.row.unavailable') === 'Details could not be loaded from the network endpoints; pull down to try again.');
   check('…a row with its own sentence (a decode, or an EntryPoint row) never shows the line',
     as.activityRowText({ entryPoint: null, sentence: 'Sent 1 test ETH', mayDecode: false, unavailable: true }).unavailable === false &&
       as.activityRowText({ entryPoint: 'EntryPoint deposit: …', sentence: null, mayDecode: false, unavailable: true }).unavailable === false);
@@ -1401,9 +1405,9 @@ console.log("The smart account's history next to the account's own, merged in ti
   const unavailableWired = (src) => {
     const flat = src.replace(/\s+/g, ' ');
     return (
-      // Phase 22 item 6: the line goes through the string table (localize / <T>), English unchanged.
-      flat.includes("(unavailable ? `. ${localize(ROW_DETAILS_UNAVAILABLE_LINE)}` : '')") &&
-      flat.includes(') : unavailable ? ( <Text style={[styles.rowSentence, { color: theme.textMuted }]}><T>{ROW_DETAILS_UNAVAILABLE_LINE}</T></Text> ) : null}') &&
+      // The line comes from the string table (t), in the label and under the row.
+      flat.includes("(unavailable ? `. ${t('activity.row.unavailable')}` : '')") &&
+      flat.includes(") : unavailable ? ( <Text style={[styles.rowSentence, { color: theme.textMuted }]}>{t('activity.row.unavailable')}</Text> ) : null}") &&
       flat.includes('unavailable: sentences.isUnavailable(entry.id),') &&
       flat.includes('unavailable={rowText.unavailable}') &&
       flat.includes('const withoutDetailsFooter = rowsWithoutDetailsFooter(rowsWithoutDetails);') &&
@@ -1417,8 +1421,8 @@ console.log("The smart account's history next to the account's own, merged in ti
   };
   check('the screen draws the muted line under such a row, ends its label with it, counts the rows in the footer with the reasons, and re-renders when a row goes unavailable (source)',
     unavailableWired(screenSrc));
-  check('…mutant caught: the line left out of the label', !unavailableWired(screenSrc.replace("(unavailable ? `. ${localize(ROW_DETAILS_UNAVAILABLE_LINE)}` : '')", "''")));
-  check('…mutant caught: the row without the line', !unavailableWired(screenSrc.replace('<T>{ROW_DETAILS_UNAVAILABLE_LINE}</T></Text>', '{null}</Text>')));
+  check('…mutant caught: the line left out of the label', !unavailableWired(screenSrc.replace("(unavailable ? `. ${t('activity.row.unavailable')}` : '')", "''")));
+  check('…mutant caught: the row without the line', !unavailableWired(screenSrc.replace("{t('activity.row.unavailable')}</Text>", '{null}</Text>')));
   check('…mutant caught: the old re-render rule (only when something new was cached)',
     !unavailableWired(screenSrc.replace('if (decoded.size > 0 || decoder.revision() !== before) setVersion((v) => v + 1);', 'if (decoded.size > 0) setVersion((v) => v + 1);')));
 }
@@ -1669,11 +1673,11 @@ console.log('ActivityScreen source:');
   const { activityRowSpokenLead } = await import('../src/a11y.ts');
   const lead = (sentence, loading, sameAsAbove = false) => activityRowSpokenLead({ sentence, loading, sameAsAbove, loadingLabel: 'Transaction, details loading' });
   const loadingLabel = (src) =>
-    src.includes('activityRowSpokenLead({ sentence, loading, sameAsAbove, loadingLabel: ROW_DETAILS_LOADING_LABEL, sentenceAbove }) +') &&
+    src.includes("activityRowSpokenLead({ sentence, loading, sameAsAbove, loadingLabel: translateIn('en', 'activity.row.loading'), sentenceAbove }) +") &&
     lead('Sent 1 USDC to Account 2', true) === 'Sent 1 USDC to Account 2. ' &&
     lead(null, true) === 'Transaction, details loading. ' && lead(null, false) === '';
   check('screen readers hear the sentence first, or "Transaction, details loading" while it may still come (finding F5)', loadingLabel(screen));
-  check('…a row label without the lead is caught', !loadingLabel(screen.replace('activityRowSpokenLead({ sentence, loading, sameAsAbove, loadingLabel: ROW_DETAILS_LOADING_LABEL, sentenceAbove }) +', "(sentence ? `${sentence}. ` : '') +")));
+  check('…a row label without the lead is caught', !loadingLabel(screen.replace("activityRowSpokenLead({ sentence, loading, sameAsAbove, loadingLabel: translateIn('en', 'activity.row.loading'), sentenceAbove }) +", "(sentence ? `${sentence}. ` : '') +")));
   check('pass p20c finding 12: the second row of one transaction says "Same transaction as the row above." instead of the sentence again (exact)',
     lead('Sent 1 USDC to Account 2', false, true) === 'Same transaction as the row above. ' && lead(null, true, true) === 'Same transaction as the row above. ');
   check('…and the list marks a row whose previous row has the same transaction id (source)',
@@ -2115,7 +2119,6 @@ reset();
   const {
     entryWithReceiptStatus,
     isFailedIncoming,
-    FAILED_INCOMING_TITLE,
     entryPointRowSentence,
   } = await import('../src/wallet/activity-sentences.ts');
   const decoder = createActivityDecoder({ chainCaip2: SEPOLIA, evmChainId: SEPOLIA_ID, wallet: wallet1, trackedTokens: [], run: fixedRun });
@@ -2132,7 +2135,7 @@ reset();
   const row = { id: REVERTED, uid: `${REVERTED}:external`, timestamp: 0x6abedc9c, confirmed: true, blockHeight: 11824758, direction: 'in', amount: 3_000_000_000_000_000n, counterparty: '0x16da2caeada26516f919c6872f6c38ab378cac5c', smartAccount: true };
   const shown = entryWithReceiptStatus(row, decoded);
   check('the decoded status 0 marks the row failed', shown.failed === true && shown !== row && row.failed === undefined);
-  check('…a failed incoming row: "Failed — nothing was received", no amount', isFailedIncoming(shown) && FAILED_INCOMING_TITLE === 'Failed — nothing was received');
+  check('…a failed incoming row: "Failed — nothing was received", no amount', isFailedIncoming(shown) && en('activity.failedIncoming') === 'Failed — nothing was received');
   const okRow = { ...row, id: H.approve };
   const okDecoded = (await decoder.decodeEntries([H.approve])).get(H.approve);
   check('…an undecoded row and a successful one are returned unchanged',
@@ -2165,7 +2168,7 @@ reset();
     screen.includes('const shownEntry = (listed: HistoryEntry): HistoryEntry =>\n    isEvmSlot\n      ? entryWithReceiptStatus(listed, sentences.lookup(listed.id))\n      : isSolanaSlot') &&
       screen.includes('const item = shownEntry(listed);') &&
       screen.includes('entries: isEvmSlot\n        ? loadedEntries.map((e) => entryWithReceiptStatus(e, sentences.lookup(e.id)))\n        : isSolanaSlot') &&
-      screen.includes('const title = failedIncoming ? FAILED_INCOMING_TITLE : directionLabel(entry.direction);') &&
+      screen.includes("const title = failedIncoming ? translateIn('en', 'activity.failedIncoming') : directionLabel(entry.direction);") &&
       screen.includes('const showAmount = !noAmount && !failedIncoming;') &&
       screen.includes('{!showAmount ? null : ('));
 }
@@ -2671,7 +2674,7 @@ console.log('pass p24-solhist finding 1: a masked amount inside a row is spoken 
   const screen = readFileSync(join(here, '..', 'src', 'screens', 'ActivityScreen.tsx'), 'utf8');
   const wrapOk = (src) =>
     /const rowLabel = spokenMaskedText\(\n    activityRowSpokenLead\(/.test(src) &&
-    src.includes("(unavailable ? `. ${localize(ROW_DETAILS_UNAVAILABLE_LINE)}` : ''),\n  );");
+    src.includes("(unavailable ? `. ${t('activity.row.unavailable')}` : ''),\n  );");
   check('the whole row label goes through spokenMaskedText (the replacement line too), on Solana and EVM rows alike (source)', wrapOk(screen));
   check('…mutant caught: the row label without the wrapper',
     !wrapOk(screen.replace('const rowLabel = spokenMaskedText(\n', 'const rowLabel = (\n')));

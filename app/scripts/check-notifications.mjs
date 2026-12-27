@@ -22,26 +22,17 @@ import { DEFAULT_PREFS, loadPrefs, savePrefs } from '../src/config/prefs.ts';
 import {
   CHANNEL_PAYMENTS,
   CHANNEL_SECURITY,
-  NOTIFICATIONS_DENIED_TEXT,
   NOTIFICATIONS_EXPO_GO_TEXT,
-  NOTIFICATIONS_LIMITS_NOTE,
   NOTIFICATIONS_LOAD_FAILED_TEXT,
   NOTIFICATIONS_REFUSED_TEXT,
   NOTIFICATIONS_UNAVAILABLE_TEXT,
   NOTIFICATION_ERROR_MAX_LENGTH,
   NotificationModuleMissingError,
-  NOTIFICATIONS_PRIVACY_NOTE,
   NOTIFICATIONS_SECTION_TITLE,
   NOTIFICATIONS_STORE_KEY,
-  NOTIFICATIONS_SWITCH_LABEL,
-  NOTIFICATIONS_WHAT_NOTE,
   NOTIFICATION_ID_PREFIX,
-  RECURRING_DUE_BODY,
-  RECURRING_DUE_TITLE,
   RECURRING_ID_PREFIX,
-  TAKEOVER_BODY,
   TAKEOVER_ID_PREFIX,
-  TAKEOVER_TITLE,
   createNotificationCenter,
   describeNotificationError,
   describeNotificationsStatus,
@@ -73,6 +64,11 @@ import { INHERITANCE_STORE_KEY, listFoundTakeoverApprovals } from '../src/wallet
 import { lightTheme } from '../src/theme-palette.ts';
 import { NOTIFICATION_ICON_PATH, NOTIFICATION_ICON_SIZE, decodePng, renderNotificationIcon } from './make-notification-icon.mjs';
 import { appSource } from './source-query.mjs';
+import { translateIn } from '../src/i18n/index.ts';
+
+// The settings section's sentences and the notifications' words live in the
+// string table; what the wallet posts and hands on is English.
+const en = (key) => translateIn('en', key);
 import { readScreen } from './screen-parts.mjs';
 
 let passed = 0;
@@ -293,15 +289,15 @@ console.log('check-notifications: the preference (default OFF)');
 console.log('check-notifications: copy and the lock-screen content rule');
 // ---------------------------------------------------------------------------
 {
-  check('section title and switch label', NOTIFICATIONS_SECTION_TITLE === 'Notifications' && NOTIFICATIONS_SWITCH_LABEL === 'Remind me when something is due');
+  check('section title and switch label', NOTIFICATIONS_SECTION_TITLE === 'Notifications' && en('settings.notifications.switch') === 'Remind me when something is due');
   check('the note says what is scheduled (recurring payments, takeover alerts) and that nothing is sent',
-    NOTIFICATIONS_WHAT_NOTE.includes('recurring payments falls due') && NOTIFICATIONS_WHAT_NOTE.includes('recovery of one of your accounts') &&
-      NOTIFICATIONS_WHAT_NOTE.includes('A reminder never sends anything'));
+    en('settings.notifications.what').includes('recurring payments falls due') && en('settings.notifications.what').includes('recovery of one of your accounts') &&
+      en('settings.notifications.what').includes('A reminder never sends anything'));
   check('the privacy note: on this phone, no service, nothing leaves the device, kind of event only',
-    NOTIFICATIONS_PRIVACY_NOTE.includes('No notification service is used') && NOTIFICATIONS_PRIVACY_NOTE.includes('nothing about them leaves the device') &&
-      NOTIFICATIONS_PRIVACY_NOTE.includes('never an amount, an address or a name'));
+    en('settings.notifications.privacy').includes('No notification service is used') && en('settings.notifications.privacy').includes('nothing about them leaves the device') &&
+      en('settings.notifications.privacy').includes('never an amount, an address or a name'));
   check('the limits note names force stop, merchant subscriptions and auto-lock as not included',
-    NOTIFICATIONS_LIMITS_NOTE.includes('force stop') && NOTIFICATIONS_LIMITS_NOTE.includes('merchant subscriptions') && NOTIFICATIONS_LIMITS_NOTE.includes('auto-lock reminders'));
+    en('settings.notifications.limits').includes('force stop') && en('settings.notifications.limits').includes('merchant subscriptions') && en('settings.notifications.limits').includes('auto-lock reminders'));
   const r = recurringDueContent();
   const t = takeoverContent();
   check('recurring reminder content (exact)',
@@ -312,10 +308,10 @@ console.log('check-notifications: copy and the lock-screen content rule');
       t.body === 'Someone started a recovery of one of your accounts. Open the wallet to review it, and veto it if you did not expect it.' &&
       JSON.stringify(t.data) === JSON.stringify({ screen: 'Inheritance', kind: 'takeover' }));
   const clean = (text) => !/[0-9]/.test(text) && !/0x/i.test(text);
-  check('no digit and no "0x" in any title or body', [RECURRING_DUE_TITLE, RECURRING_DUE_BODY, TAKEOVER_TITLE, TAKEOVER_BODY].every(clean));
+  check('no digit and no "0x" in any title or body', [r.title, r.body, t.title, t.body].every(clean));
   check('the content functions take no record (nothing from a record can reach them)', recurringDueContent.length === 0 && takeoverContent.length === 0);
   check('status sentences', describeNotificationsStatus({ state: 'off' }) === 'Reminders are off. Nothing is scheduled.' &&
-    describeNotificationsStatus({ state: 'on' }) === 'Reminders are on.' && describeNotificationsStatus({ state: 'blocked' }) === NOTIFICATIONS_DENIED_TEXT &&
+    describeNotificationsStatus({ state: 'on' }) === 'Reminders are on.' && describeNotificationsStatus({ state: 'blocked' }) === en('settings.notifications.denied') &&
     describeNotificationsStatus({ state: 'unavailable', cause: 'missing', detail: 'X' }) === `${NOTIFICATIONS_UNAVAILABLE_TEXT} Technical detail: X`);
   check('tap routing: only Sessions and Inheritance are opened',
     screenFromNotificationData({ screen: 'Sessions' }) === 'Sessions' && screenFromNotificationData({ screen: 'Inheritance' }) === 'Inheritance' &&
@@ -598,7 +594,7 @@ console.log('check-notifications: takeover alerts (once per proposal)');
   await center.observeTakeovers({ enabled: true, found: [old, P('1')], looking: false });
   check('a new attempt found while the user is not looking: one immediate alert',
     native.shown.length === 1 && native.shown[0].at === null && native.shown[0].identifier === takeoverNotificationId(P('1')) && native.shown[0].channelId === 'security-alerts' &&
-      native.shown[0].content.title === TAKEOVER_TITLE && native.shown[0].content.data.screen === 'Inheritance');
+      native.shown[0].content.title === en('inbox.takeover.title') && native.shown[0].content.data.screen === 'Inheritance');
   await center.observeTakeovers({ enabled: true, found: [old, P('1')], looking: false });
   await center.observeTakeovers({ enabled: true, found: [old, P('1')], looking: false });
   check('the same proposal never alerts twice', native.shown.length === 1);

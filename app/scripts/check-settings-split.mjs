@@ -34,7 +34,10 @@
 //      the same name (`x={x}`), and does nothing before its return but read
 //      the theme and the string accessor;
 //   8. the state that several places share stays the screen's own and is
-//      handed to each section that reads it (the COUPLINGS list below).
+//      handed to each section that reads it (the COUPLINGS list below);
+//   9. each place listed in STRING_TABLE_MOVES is found exactly once, the
+//      text before it names is in the record, and the entry it asks for shows
+//      what the removed constant showed, in English and in Spanish.
 //
 // The differences the suite allows, and nothing else:
 //
@@ -52,7 +55,16 @@
 //   - where code stands: in which file, and where in a file;
 //   - a font size or weight of the stylesheet named by a step of the type
 //     scale, under the conditions of rule 4 (it also counts, for rule 5, as
-//     the weight string it replaced).
+//     the weight string it replaced);
+//   - a sentence that a wallet module exported as an English constant, which
+//     the screen showed translated and which now lives only in the string
+//     table, asked of the table instead: each such place is listed in
+//     STRING_TABLE_MOVES with its text now and its text before, and rule 9
+//     holds it to the record of check-wallet-words.mjs
+//     (fixtures/wallet-words-before.json): the entry it asks for is the one
+//     the constant was recorded as, its English is the constant's value, and
+//     its Spanish is what the translating sink made of that value. Each listed
+//     place is written back as it was before the other rules read the tree.
 //
 // Each rule is shown to catch a planted mutant. A mutant that cannot be built
 // (its anchor is gone) is a FAIL line, never a silent pass.
@@ -79,6 +91,10 @@ const FIXTURE_FILE = join(HERE, 'fixtures', 'settings-split-before.json');
 const TYPE_SCALE_LIST = JSON.parse(readFileSync(join(HERE, 'fixtures', 'type-scale.json'), 'utf8'));
 const { typeScale: SCALE } = await import('../src/theme-tokens.ts');
 const TOKENS_REL = 'src/theme-tokens.ts';
+/** The record of the wallet layer's English constants, each with its string id and its English (check-wallet-words.mjs). */
+const WALLET_WORDS_RECORD = JSON.parse(readFileSync(join(HERE, 'fixtures', 'wallet-words-before.json'), 'utf8'));
+/** The string table's accessors that rule 9 reads entries with (a mutant hands in others). */
+const LANGUAGE = await import('../src/i18n/index.ts');
 const SCREEN = 'Settings';
 const COMPONENT = 'SettingsScreen';
 const ROOT = 'ScrollView';
@@ -87,6 +103,47 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /** What a section may do before its return: read the theme and the string accessor. */
 const SECTION_PREAMBLE = /^(const theme = useTheme\(\);|const \{ (?:t|tx|localize)(?:, (?:t|tx|localize))* \} = useI18n\(\);)$/;
+
+/**
+ * The places where a sentence that a wallet module exported as an English
+ * constant is now asked of the string table: [file, the text now, the text
+ * before, the constant]. The text before shows the constant through a sink
+ * that translates it (WarningBox, localize), so the screen showed the table's
+ * entry for it in either language; the text now asks for that entry by id.
+ */
+const STRING_TABLE_MOVES = [
+  ['src/screens/settings/CustomNetworksSection.tsx', "<WarningBox>{t('settings.custom.readOnly')}</WarningBox>", '<WarningBox>{CUSTOM_NETWORKS_READ_ONLY_MESSAGE}</WarningBox>', 'CUSTOM_NETWORKS_READ_ONLY_MESSAGE'],
+  ['src/screens/settings/CustomNetworksSection.tsx', "{t('settings.custom.symbolNote')}", '{localize(NATIVE_SYMBOL_NOTE)}', 'NATIVE_SYMBOL_NOTE'],
+];
+
+/**
+ * Tree `q` with each place of `moves` written back as it was: { q, problems }.
+ * A place is written back only when its text now is found exactly once in its
+ * file, its text before is in the record's elements, and the id it asks for
+ * is the one `record` gives the constant, with the constant's English as its
+ * English entry and, in Spanish, what localize made of that English. A place
+ * that fails any of these is a problem and is left as it is, so the other
+ * rules see it as well.
+ */
+function movesWrittenBack(q, before, moves, record, { translateIn, localizeIn } = LANGUAGE) {
+  const problems = [];
+  const texts = new Map();
+  for (const [rel, now, was, constant] of moves) {
+    const where = `${rel}: ${now}`;
+    const text = texts.get(rel) ?? q.text(rel);
+    const found = text.split(now).length - 1;
+    if (found !== 1) { problems.push(`${where} is found ${found} times, not once`); continue; }
+    if (!before.jsx.some((e) => e.includes(norm(was)))) { problems.push(`${where}: the record holds no element with ${was}`); continue; }
+    const id = /\bt\('([^']+)'\)/.exec(now)?.[1];
+    const recorded = record.constants[constant];
+    if (!id || !recorded) { problems.push(`${where}: ${id ? `the record of the wallet's words has no constant ${constant}` : 'it asks for no string id'}`); continue; }
+    if (recorded.key !== id) { problems.push(`${where} asks for ${id}; ${constant} was recorded as ${recorded.key}`); continue; }
+    if (translateIn('en', id) !== recorded.en) { problems.push(`${where}: the English entry of ${id} is not the value recorded for ${constant}`); continue; }
+    if (translateIn('es', id) !== localizeIn('es', recorded.en)) { problems.push(`${where}: the Spanish entry of ${id} is not what localize made of ${constant}`); continue; }
+    texts.set(rel, text.replace(now, was));
+  }
+  return { q: texts.size === 0 ? q : q.withOverlay(Object.fromEntries(texts)), problems };
+}
 
 /**
  * The state several places share: the name the screen declares, and the
@@ -365,16 +422,18 @@ function listDiff(name, a, b) {
   return out;
 }
 
-/** Problems with each rule, by rule: { scroll, jsx, functions, statements, styles, strings, wipe, sections, couplings }. */
-function problemsOf(q, before, list = TYPE_SCALE_LIST, scale = SCALE) {
+/** Problems with each rule, by rule: { scroll, jsx, functions, statements, styles, strings, wipe, sections, couplings, moves }. */
+function problemsOf(q, before, list = TYPE_SCALE_LIST, scale = SCALE, moves = STRING_TABLE_MOVES, record = WALLET_WORDS_RECORD, language = LANGUAGE) {
   let r;
+  let moved;
   try {
-    r = readTree(q, before, list, scale);
+    moved = movesWrittenBack(q, before, moves, record, language);
+    r = readTree(moved.q, before, list, scale);
   } catch (e) {
     const all = `the tree could not be read: ${e && e.message}`;
-    return Object.fromEntries(['scroll', 'jsx', 'functions', 'statements', 'styles', 'strings', 'wipe', 'sections', 'couplings'].map((k) => [k, [all]]));
+    return Object.fromEntries(['scroll', 'jsx', 'functions', 'statements', 'styles', 'strings', 'wipe', 'sections', 'couplings', 'moves'].map((k) => [k, [all]]));
   }
-  const p = { scroll: [], jsx: [], functions: [], statements: [], styles: [], strings: [], wipe: [], sections: [], couplings: [] };
+  const p = { scroll: [], jsx: [], functions: [], statements: [], styles: [], strings: [], wipe: [], sections: [], couplings: [], moves: moved.problems };
   // 1. The scroll.
   if (r.scrollChildren.length !== before.scroll.length) p.scroll.push(`the scroll draws ${r.scrollChildren.length} children, not ${before.scroll.length}`);
   for (let i = 0; i < Math.max(r.scrollChildren.length, before.scroll.length); i++) {
@@ -504,6 +563,7 @@ const RULES = {
   wipe: 'the wallet\'s wipe is taken from useWallet() once in the screen\'s parts, as before',
   sections: 'each section is drawn once, as a plain element of the scroll, handed each value it reads as x={x}, and does nothing before its return but read the theme and the string accessor',
   couplings: 'the shared state stays the screen\'s and is handed to every section that reads it (COUPLINGS)',
+  moves: 'each place listed in STRING_TABLE_MOVES is found once, its text before is in the record, and the entry it asks for shows what the removed constant showed in English and in Spanish',
 };
 
 console.log('check-settings-split: the screen after the split against the record from before');
@@ -660,6 +720,70 @@ listMutant('a place recorded at another step than the stylesheet names (the abou
   check('mutant caught (styles): a step of the scale changed under the stylesheet (body 15 to 16, which would draw the text fields at 16)',
     found.some((m) => /styles\.endpointInput is drawn at 16 by typeScale\.body\.fontSize, not at 14 as before/.test(m)), JSON.stringify(found.slice(0, 4)));
 }
+// Rule 9, the places asked of the string table: each mutant of the tree must
+// make the named rule report it, and each mutant of the list, the record or
+// the table must make rule 9 report the problem the pattern describes.
+const CUSTOM = 'src/screens/settings/CustomNetworksSection.tsx';
+const READ_ONLY_NOW = "<WarningBox>{t('settings.custom.readOnly')}</WarningBox>";
+const SYMBOL_NOW = "{t('settings.custom.symbolNote')}";
+const MOVE_MUTANTS = [
+  ['a listed place showing another entry (the symbol note asks for the read-only sentence)', 'moves', /settings\.custom\.symbolNote'\)\} is found 0 times, not once/,
+    [[CUSTOM, SYMBOL_NOW, "{t('settings.custom.readOnly')}"]]],
+  ['…the same, seen by the elements rule', 'jsx', /element (missing|new): CustomNetworksSection/,
+    [[CUSTOM, SYMBOL_NOW, "{t('settings.custom.readOnly')}"]]],
+  ['a listed place drawn twice (the read-only warning)', 'moves', /readOnly'\)\}<\/WarningBox> is found 2 times, not once/,
+    [[CUSTOM, READ_ONLY_NOW, `${READ_ONLY_NOW}\n          ${READ_ONLY_NOW}`]]],
+  ['a place the list does not hold asked of the table (the Reset button\'s title)', 'jsx', /element (missing|new): CustomNetworksSection/,
+    [[CUSTOM, 'title="Reset custom networks"', "title={t('settings.custom.reset')}"]]],
+  ['…the same, seen by the strings rule', 'strings', /string missing: Reset custom networks/,
+    [[CUSTOM, 'title="Reset custom networks"', "title={t('settings.custom.reset')}"]]],
+  ['a statement added to the section that holds the listed places (a useI18n() call)', 'functions', /CustomNetworksSection changed/,
+    [[CUSTOM, '  const theme = useTheme();\n  const fieldLabel = useFieldLabels();', '  const theme = useTheme();\n  useI18n();\n  const fieldLabel = useFieldLabels();']]],
+];
+for (const [name, rule, pattern, edits] of MOVE_MUTANTS) check(`mutant caught (${rule}): ${name}`, ...mutantCaught(appSource, edits, caughtAs(rule, pattern)));
+const movesMutant = (name, pattern, change) => {
+  const moves = JSON.parse(JSON.stringify(STRING_TABLE_MOVES));
+  const record = JSON.parse(JSON.stringify(WALLET_WORDS_RECORD));
+  let language = LANGUAGE;
+  let found;
+  try {
+    const built = change({ moves, record });
+    if (built === false) {
+      check(`mutant caught (moves): ${name}`, false, 'the mutant could not be built: its place or constant is not listed');
+      return;
+    }
+    if (built) language = built;
+    found = problemsOf(appSource, before, TYPE_SCALE_LIST, SCALE, moves, record, language).moves;
+  } catch (e) {
+    check(`mutant caught (moves): ${name}`, false, `the mutant could not be built or the rule threw: ${e && e.message}`);
+    return;
+  }
+  check(`mutant caught (moves): ${name}`, found.some((m) => pattern.test(m)), `expected ${pattern}; found ${JSON.stringify(found.slice(0, 4))}`);
+};
+const symbolMove = (moves) => moves.find((m) => m[3] === 'NATIVE_SYMBOL_NOTE');
+movesMutant('the constant recorded with other English than the entry the place asks for', /the English entry of settings\.custom\.symbolNote is not the value recorded for NATIVE_SYMBOL_NOTE/, ({ record }) => {
+  if (!record.constants.NATIVE_SYMBOL_NOTE) return false;
+  record.constants.NATIVE_SYMBOL_NOTE.en += ' Check it twice.';
+});
+movesMutant('a place whose text before is not in the record (another constant named)', /the record holds no element with \{localize\(NATIVE_SYMBOL_HINT\)\}/, ({ moves }) => {
+  const m = symbolMove(moves);
+  if (!m) return false;
+  m[2] = '{localize(NATIVE_SYMBOL_HINT)}';
+});
+movesMutant('a place listed against a constant recorded as another entry', /asks for settings\.custom\.symbolNote; CUSTOM_NETWORKS_READ_ONLY_MESSAGE was recorded as settings\.custom\.readOnly/, ({ moves }) => {
+  const m = symbolMove(moves);
+  if (!m) return false;
+  m[3] = 'CUSTOM_NETWORKS_READ_ONLY_MESSAGE';
+});
+movesMutant('a constant the record of the wallet\'s words does not hold', /the record of the wallet's words has no constant NATIVE_SYMBOL_NOTE/, ({ record }) => {
+  if (!record.constants.NATIVE_SYMBOL_NOTE) return false;
+  delete record.constants.NATIVE_SYMBOL_NOTE;
+});
+movesMutant('the Spanish entry no longer what localize made of the constant', /the Spanish entry of settings\.custom\.symbolNote is not what localize made of NATIVE_SYMBOL_NOTE/, () => ({
+  translateIn: (lang, id, params) => (lang === 'es' && id === 'settings.custom.symbolNote' ? 'Otra frase.' : LANGUAGE.translateIn(lang, id, params)),
+  localizeIn: LANGUAGE.localizeIn,
+}));
+
 // Each coupling cut: the prop dropped from the first section that reads it.
 for (const [state, readers] of COUPLINGS) {
   check(`mutant caught (couplings): ${state} no longer handed to ${readers[0]}`, ...mutantCaught(appSource, [{

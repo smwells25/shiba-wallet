@@ -37,7 +37,7 @@ import { typeScale } from '../theme-tokens';
  * When an alert fires it shows a banner here (the alert, the price and its
  * age, "advisory") and, when reminders are on, puts a notification in the
  * phone's list through the reminders' controller (a generic text; see
- * notifications.ts PRICE_ALERT_BODY). It never buys, sells or sends: nothing
+ * notifications.ts priceAlertContent). It never buys, sells or sends: nothing
  * here can reach a transaction. Shown for every kind of account (alerts are
  * about prices, not about an account), and covered by the lock overlay like
  * every screen.

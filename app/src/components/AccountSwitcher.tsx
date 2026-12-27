@@ -23,7 +23,6 @@ import { useTheme } from '../theme';
 import { accountSwitcherLabel, shortAccountAddress } from '../wallet/accounts';
 import { useI18n } from '../i18n/useI18n';
 import {
-  PHRASE_ACCOUNT_WAS_IMPORTED_TITLE,
   accountsBackupHint,
   phraseAccountSameAsImportedNote,
 } from '../wallet/imported-keys';
@@ -41,7 +40,7 @@ import {
   switcherListOverflows,
 } from '../wallet/watch-only';
 import { T } from '../i18n/T';
-import { localize, t, tx } from '../i18n/index';
+import { localize, t, translateIn, tx } from '../i18n/index';
 
 /**
  * Home-screen account switcher (phase 6 item 3): a header row showing the
@@ -146,7 +145,7 @@ export function AccountSwitcher({ onManage, onImportKey }: { onManage: () => voi
       setOpen(false);
       await switchAccount(created.index);
       const sameKey = phraseAccountSameAsImportedNote(created, accountList);
-      if (sameKey) Alert.alert(PHRASE_ACCOUNT_WAS_IMPORTED_TITLE, sameKey);
+      if (sameKey) Alert.alert(translateIn('en', 'accounts.importedWas'), sameKey);
       const watched = phraseAccountSameAsWatchedNote(created, watchOnlyAccounts);
       if (watched) Alert.alert(PHRASE_ACCOUNT_WAS_WATCHED_TITLE, watched);
     } catch (e) {

@@ -3,10 +3,10 @@ import { Keyboard, StyleSheet, Text, TextInput } from 'react-native';
 import { useFieldLabels } from '../components';
 import { useTheme } from '../theme';
 import { typeScale } from '../theme-tokens';
-import { closeNoteView, linkUserOperation, NOTE_PRIVACY_LINE, sanitizeNote, saveNote } from '../wallet/notes';
+import { closeNoteView, linkUserOperation, sanitizeNote, saveNote } from '../wallet/notes';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
-import { tx } from '../i18n/index';
+import { t, tx } from '../i18n/index';
 
 /**
  * Props for the ScrollView of every view that shows a TransactionNoteField
@@ -138,7 +138,7 @@ export function TransactionNoteField({
           {status.message}
         </Text>
       ) : null}
-      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{NOTE_PRIVACY_LINE}</T></Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{t('activity.note.privacy')}</Text>
     </>
   );
 }

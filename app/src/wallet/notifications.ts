@@ -132,6 +132,7 @@ import { termsOf } from './subscriptions.ts';
 import { NOTIFICATION_ID_NAMES, STORE_KEYS, lazyAppStore, notificationIdNames, readStoreItem, writeStoreItem } from './store-keys.ts';
 import type { KeyValueStore } from './tokens.ts';
 import { appInbox, dueEventGroup, dueEventKey, type Inbox, type InboxEvent } from './inbox.ts';
+import { translateIn } from '../i18n/index.ts';
 // Type-only (erased under Node): the trigger shape of the installed package.
 import type { NotificationTriggerInput } from 'expo-notifications/build/Notifications.types';
 
@@ -140,51 +141,38 @@ import type { NotificationTriggerInput } from 'expo-notifications/build/Notifica
 // ---------------------------------------------------------------------------
 
 export const NOTIFICATIONS_SECTION_TITLE = 'Notifications';
-export const NOTIFICATIONS_SWITCH_LABEL = 'Remind me when something is due';
-export const NOTIFICATIONS_WHAT_NOTE =
-  'When this is on, this phone shows a reminder when one of your recurring payments falls due or one of your ' +
-  'recurring swaps does, a notice when a price alert on your watchlist is reached, and an alert when the takeover ' +
-  'check on the Inheritance screen finds that a recovery of one of your accounts was started. A reminder never ' +
-  'sends anything: each payment or swap is still sent only after you confirm it in the wallet, and a price alert ' +
-  'never buys, sells or sends.';
-export const NOTIFICATIONS_PRIVACY_NOTE =
-  'The reminders are scheduled on this phone by the wallet itself. No notification service is used and ' +
-  'nothing about them leaves the device. They say only what kind of event happened, never an amount, an ' +
-  'address or a name, because notifications can appear on the lock screen.';
-export const NOTIFICATIONS_LIMITS_NOTE =
-  'Reminders are worked out from what the wallet read the last time it was open, so a change made elsewhere ' +
-  'is picked up the next time you open it. After a force stop, Android drops the scheduled reminders until ' +
-  'you open the wallet again. Not included: merchant subscriptions (the merchant collects those payments, ' +
-  'not this wallet) and auto-lock reminders.';
-/**
- * The iOS form of the note above (phase 24 item 4, finding 4: "After a force
- * stop, Android drops…" was shown on iOS). Same sources as inbox.ts
- * INBOX_SCHEDULED_NOTE_IOS: Apple's "Scheduling a notification locally from
+/*
+ * The settings section's sentences live only in the string table:
+ * 'settings.notifications.switch', '.what', '.privacy', '.limits' and
+ * '.limitsIos'. The screen shows them through t(); the limits note is handed
+ * on in English by notificationsLimitsNote, and the screen translates it
+ * (localize), as before.
+ *
+ * The iOS form of the limits note was added because "After a force stop,
+ * Android drops…" was shown on iOS. Same sources as inbox.ts's
+ * 'inbox.scheduledNoteIos': Apple's "Scheduling a notification locally from
  * your app" (a scheduled request "remains active until its trigger condition
  * is met, or you explicitly cancel it"; when the app "isn't running", "the
  * system interacts with the user for you") and expo-notifications 57.0.22
  * TriggerRecords.swift 96–107 (a DATE trigger is a UNTimeIntervalNotificationTrigger).
  */
-export const NOTIFICATIONS_LIMITS_NOTE_IOS =
-  'Reminders are worked out from what the wallet read the last time it was open, so a change made elsewhere ' +
-  'is picked up the next time you open it. iOS keeps a scheduled reminder and shows it at its time even when ' +
-  'the wallet is not running. Not included: merchant subscriptions (the merchant collects those payments, ' +
-  'not this wallet) and auto-lock reminders.';
-/** The limits note for this platform (Platform.OS). */
+/** The limits note for this platform (Platform.OS), in English: the screen translates it. */
 export function notificationsLimitsNote(platform: string): string {
-  return platform === 'ios' ? NOTIFICATIONS_LIMITS_NOTE_IOS : NOTIFICATIONS_LIMITS_NOTE;
+  return translateIn('en', platform === 'ios' ? 'settings.notifications.limitsIos' : 'settings.notifications.limits');
 }
 
-export const RECURRING_DUE_TITLE = 'Recurring payment due';
-export const RECURRING_DUE_BODY =
-  'A recurring payment is due. Open the wallet to review it; nothing is sent until you confirm it.';
-/** The reminder of a due recurring swap (phase 19 item 2, ./dca.ts): same rules, swap words. */
-export const RECURRING_SWAP_DUE_TITLE = 'Recurring swap due';
-export const RECURRING_SWAP_DUE_BODY =
-  'A recurring swap is due. Open the wallet to review it; nothing is swapped until you confirm it.';
-export const TAKEOVER_TITLE = 'Account recovery started';
-export const TAKEOVER_BODY =
-  'Someone started a recovery of one of your accounts. Open the wallet to review it, and veto it if you did not expect it.';
+/*
+ * The words of every notification the wallet posts, and of the inbox entries
+ * made from them, are English and live only in the string table: a
+ * notification is handed to the phone's notification service and an inbox
+ * entry is stored, and both stay in English whatever the app's language
+ * (the inbox translates an entry when it shows it). The keys:
+ * 'inbox.recurringDue.title' and '.body' for a due recurring payment,
+ * 'inbox.swapDue.title' and '.body' for a due recurring swap (./dca.ts: same
+ * rules, swap words), 'inbox.takeover.title' and '.body' for a takeover
+ * attempt, 'inbox.kind.priceAlert' and 'inbox.priceAlert.body' for a price
+ * alert that was reached.
+ */
 
 /**
  * Android notification channels (names are shown in the system's notification
@@ -324,32 +312,45 @@ export function takeoverNotificationId(found: { chain: string; account: string; 
 
 /** The reminder for a due recurring payment. Takes no record: nothing from one can reach the lock screen. */
 export function recurringDueContent(): NotificationContent {
-  return { title: RECURRING_DUE_TITLE, body: RECURRING_DUE_BODY, data: { screen: 'Sessions', kind: 'recurring-due' } };
+  return {
+    title: translateIn('en', 'inbox.recurringDue.title'),
+    body: translateIn('en', 'inbox.recurringDue.body'),
+    data: { screen: 'Sessions', kind: 'recurring-due' },
+  };
 }
 
 /** The reminder for a due recurring swap. Takes no record, for the same reason. */
 export function recurringSwapDueContent(): NotificationContent {
-  return { title: RECURRING_SWAP_DUE_TITLE, body: RECURRING_SWAP_DUE_BODY, data: { screen: 'Sessions', kind: 'recurring-due' } };
+  return {
+    title: translateIn('en', 'inbox.swapDue.title'),
+    body: translateIn('en', 'inbox.swapDue.body'),
+    data: { screen: 'Sessions', kind: 'recurring-due' },
+  };
 }
 
 /** The alert for a takeover attempt. Takes no record, for the same reason. */
 export function takeoverContent(): NotificationContent {
-  return { title: TAKEOVER_TITLE, body: TAKEOVER_BODY, data: { screen: 'Inheritance', kind: 'takeover' } };
+  return {
+    title: translateIn('en', 'inbox.takeover.title'),
+    body: translateIn('en', 'inbox.takeover.body'),
+    data: { screen: 'Inheritance', kind: 'takeover' },
+  };
 }
 
-export const PRICE_ALERT_TITLE = 'Price alert';
 /**
- * Says only that an alert was reached — never the coin, the price or the
- * threshold — so the promise of NOTIFICATIONS_PRIVACY_NOTE ("never an amount,
- * an address or a name") holds for price alerts too: a notification can
- * appear on the lock screen. The wallet's own banner names the alert.
+ * The notification for a price alert that fired. Takes no alert: nothing from
+ * one reaches the lock screen. Its body says only that an alert was reached —
+ * never the coin, the price or the threshold — so the promise of the privacy
+ * note ('settings.notifications.privacy': "never an amount, an address or a
+ * name") holds for price alerts too: a notification can appear on the lock
+ * screen. The wallet's own banner names the alert.
  */
-export const PRICE_ALERT_BODY =
-  'One of your price alerts was reached. Open the wallet to see which one. Alerts are advisory: nothing is bought, sold or sent.';
-
-/** The notification for a price alert that fired. Takes no alert: nothing from one reaches the lock screen. */
 export function priceAlertContent(): NotificationContent {
-  return { title: PRICE_ALERT_TITLE, body: PRICE_ALERT_BODY, data: { screen: 'PriceAlerts', kind: 'price-alert' } };
+  return {
+    title: translateIn('en', 'inbox.kind.priceAlert'),
+    body: translateIn('en', 'inbox.priceAlert.body'),
+    data: { screen: 'PriceAlerts', kind: 'price-alert' },
+  };
 }
 
 /** One identifier per alert, so a later firing of the same alert replaces the earlier notification. */
@@ -447,7 +448,7 @@ export function recurringBannerInboxEvent(
     kind: swap ? 'swap-due' : 'recurring-due',
     via: 'in-app',
     at: nowMs,
-    title: swap ? RECURRING_SWAP_DUE_TITLE : RECURRING_DUE_TITLE,
+    title: translateIn('en', swap ? 'inbox.swapDue.title' : 'inbox.recurringDue.title'),
     text,
   };
 }
@@ -468,7 +469,8 @@ export function scheduledReminderInboxEvent(identifier: string, at: number, swap
 
 /** The inbox entry for a takeover alert that was posted. */
 export function takeoverInboxEvent(key: string, nowMs: number): InboxEvent {
-  return { key: `takeover|${key}`, kind: 'takeover', via: 'notification', at: nowMs, title: TAKEOVER_TITLE, text: TAKEOVER_BODY };
+  const content = takeoverContent();
+  return { key: `takeover|${key}`, kind: 'takeover', via: 'notification', at: nowMs, title: content.title, text: content.body };
 }
 
 /**
@@ -732,9 +734,6 @@ function isModuleMissingError(error: unknown): boolean {
   return error instanceof NotificationModuleMissingError || (error instanceof Error && error.name === 'NotificationModuleMissingError');
 }
 
-export const NOTIFICATIONS_DENIED_TEXT =
-  'Notifications are turned off for Shiba Wallet in this phone’s settings, so no reminder can be shown. ' +
-  'Allow notifications for Shiba Wallet in the system settings, then turn this on again.';
 /** Cause 'missing': the build has no notification module (requireOptionalNativeModule returned null). */
 export const NOTIFICATIONS_UNAVAILABLE_TEXT =
   'Reminders are not available in this build of the app (its notification module is missing), so nothing ' +
@@ -807,7 +806,9 @@ export function describeNotificationsStatus(status: NotificationsStatus): string
     case 'on':
       return 'Reminders are on.';
     case 'blocked':
-      return NOTIFICATIONS_DENIED_TEXT;
+      // English, like the other status sentences: the settings section translates the status
+      // (localize), and the price alerts screen shows it as it is.
+      return translateIn('en', 'settings.notifications.denied');
     case 'unavailable':
       return `${notificationsUnavailableText(status.cause)} Technical detail: ${status.detail}`;
     case 'failed':

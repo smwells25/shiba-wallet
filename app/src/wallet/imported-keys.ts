@@ -12,7 +12,7 @@ import { evmAccountFromPrivateKey, isValidEvmPrivateKey, publicKeyToEvmAddress }
 import { ACCOUNT_CHANGED_MESSAGE } from './accounts.ts';
 import { IMPORTED_KEY_EVM_ONLY, IMPORTED_KEY_PATH } from './account-ids.ts';
 import { recoveryPhraseWords } from './phrase-input.ts';
-import { t } from '../i18n/index.ts';
+import { t, translateIn } from '../i18n/index.ts';
 
 export type ParsedPrivateKey =
   | {
@@ -119,9 +119,6 @@ export function duplicateImportError(address: string, accounts: readonly Existin
   );
 }
 
-/** Title of the note shown when a newly added phrase account turns out to be an imported key. */
-export const PHRASE_ACCOUNT_WAS_IMPORTED_TITLE = 'This key was already imported';
-
 /**
  * The known gap of duplicateImportError, closed from the other side: a key
  * equal to a phrase account that was not listed yet cannot be recognised at
@@ -129,7 +126,8 @@ export const PHRASE_ACCOUNT_WAS_IMPORTED_TITLE = 'This key was already imported'
  * added later its address is known. Returns the note to show then (the
  * account is added either way: an index is never reused, so refusing would
  * not give the user a different account), or null when the new account's
- * address is not one of the imported ones.
+ * address is not one of the imported ones. The note's title is the string
+ * table's 'accounts.importedWas'.
  */
 export function phraseAccountSameAsImportedNote(
   added: { name: string; imported: boolean; evmAddress: string | null },
@@ -179,14 +177,14 @@ export function importedKeyBytes(hex: string): Uint8Array {
 // Screen copy (pinned by scripts/check-key-import.mjs)
 // ---------------------------------------------------------------------------
 
-/** The account lists' backup sentence when every account comes from the phrase. */
-export const ACCOUNTS_PHRASE_ONLY_HINT =
-  'Every account comes from your one recovery phrase — backing up the phrase backs up all of them.';
-
-/** The same sentence when imported accounts exist: true as one statement. */
-export const ACCOUNTS_WITH_IMPORTED_HINT =
-  'Every account except the imported ones comes from your one recovery phrase. Imported accounts are ' +
-  'NOT backed up by the phrase: keep their private keys yourself.';
+/*
+ * The screens' sentences about imported keys live only in the string table:
+ * the import screen's 'importKey.intro', 'importKey.warning' and
+ * 'importKey.clipboardNote'; the account dialogs' 'accounts.importedWas',
+ * 'accounts.removeImported.title', '.confirmTitle' and '.confirmMessage',
+ * 'accounts.revealImported.title' and '.message'; the reveal view's
+ * 'importedKey.reveal.clipboardNote'.
+ */
 
 /**
  * The backup sentence shared by the account switcher and Settings →
@@ -208,8 +206,8 @@ export function accountsBackupHint(
 ): string {
   // Through the string table (phase 23 item 8, fourth pass): the kinds and
   // the list's "and" are entries too; in English exactly the sentences this
-  // function built before (ACCOUNTS_WITH_IMPORTED_HINT and
-  // ACCOUNTS_PHRASE_ONLY_HINT included).
+  // function built before ('accounts.backupHint.imported' and
+  // 'accounts.backupHint.phraseOnly' included).
   const others = [keyless.watchOnly ? t('accounts.kind.watchOnly') : null, keyless.multisig ? t('accounts.kind.multisig') : null].filter(
     (k): k is string => k !== null,
   );
@@ -221,33 +219,18 @@ export function accountsBackupHint(
     : t('accounts.backupHint.except', { kinds: listed });
 }
 
-export const IMPORT_KEY_INTRO =
-  'Add an Ethereum account from a single private key, for example one exported from another ' +
-  'wallet. Only Ethereum-network private keys (64 hexadecimal characters) can be imported; Bitcoin, ' +
-  'Dogecoin and Solana keys are not supported, and an imported account has no address on those ' +
-  'networks.';
-
-export const IMPORT_KEY_TRUST_WARNING =
-  'Only import a key on a phone you trust. Anyone who has this key controls the account, and it is ' +
-  'stored only in this phone’s secure storage.';
-
-export const IMPORT_KEY_CLIPBOARD_WARNING =
-  'If you copied the key, it may still be on the clipboard, where other apps can read it. Use Clear ' +
-  'clipboard below, and check that a keyboard clipboard history did not keep a copy.';
-
 export const IMPORT_KEY_SAVED_TITLE = 'Private key imported';
 
+/** The message after an import: English, its clipboard sentence included ('importKey.clipboardNote'). */
 export function importKeySavedMessage(name: string, address: string, protectionDetail: string | null): string {
   const storage = protectionDetail
     ? ` It is in standard secure storage because biometric protection was not possible (${protectionDetail}); Settings → Recovery phrase protection can try again.`
     : '';
   return (
     `${name} (${address}) was added. Your recovery phrase does NOT back up this account: keep the ` +
-    `private key somewhere safe yourself.${storage} ${IMPORT_KEY_CLIPBOARD_WARNING}`
+    `private key somewhere safe yourself.${storage} ${translateIn('en', 'importKey.clipboardNote')}`
   );
 }
-
-export const REMOVE_IMPORTED_TITLE = 'Remove this imported account?';
 
 /**
  * The first removal dialog. `stranded` is importedRemovalStrandedSentence's
@@ -304,17 +287,3 @@ export function importedRemovalStrandedSentence(
       );
   }
 }
-
-export const REMOVE_IMPORTED_CONFIRM_TITLE = 'Delete the private key?';
-export const REMOVE_IMPORTED_CONFIRM_MESSAGE =
-  'Only continue if you have the private key written down or stored elsewhere, or the account is empty.';
-
-export const REVEAL_IMPORTED_TITLE = 'Show this private key?';
-export const REVEAL_IMPORTED_MESSAGE =
-  'Make sure no one can see your screen. Anyone who sees this key controls the account. Keeping a ' +
-  'copy of it is the only backup this account has.';
-
-export const REVEAL_IMPORTED_COPY_NOTE =
-  'Copy places the key on the clipboard, which other apps can read; the wallet empties the clipboard ' +
-  '60 seconds after you copy (or when you return to the wallet after that) and when you close this ' +
-  'view. Keyboards that keep a clipboard history of their own may still hold a copy.';

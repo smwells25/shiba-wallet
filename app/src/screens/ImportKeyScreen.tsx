@@ -18,10 +18,7 @@ import { useTheme } from '../theme';
 import { useWallet } from '../wallet/WalletContext';
 import { MAX_ACCOUNT_NAME_LENGTH } from '../wallet/accounts';
 import {
-  IMPORT_KEY_CLIPBOARD_WARNING,
-  IMPORT_KEY_INTRO,
   IMPORT_KEY_SAVED_TITLE,
-  IMPORT_KEY_TRUST_WARNING,
   importKeySavedMessage,
   parsePrivateKeyInput,
 } from '../wallet/imported-keys';
@@ -150,9 +147,9 @@ export function ImportKeyScreen({ navigation }: Props) {
           behavior there, so Android is unchanged. */}
       <Screen layout={CONTENT} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}><T>Import a private key</T></Text>
-        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{IMPORT_KEY_INTRO}</T></Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{t('importKey.intro')}</Text>
         <ImportedKeyNotice />
-        <WarningBox>{IMPORT_KEY_TRUST_WARNING}</WarningBox>
+        <WarningBox>{t('importKey.warning')}</WarningBox>
 
         <Text {...fieldLabel('name', 'Account name (optional)').label} style={[styles.label, { color: theme.text }]}><T>Account name (optional)</T></Text>
         {/* Keeping this form out of iOS Password AutoFill. Pass p24-ioskey
@@ -255,7 +252,7 @@ export function ImportKeyScreen({ navigation }: Props) {
         {error ? <Text style={[styles.error, { color: theme.danger }]}>{error}</Text> : null}
 
         <Button title={busy ? 'Importing…' : 'Import key'} disabled={busy || !parsed?.ok} onPress={onImport} />
-        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{IMPORT_KEY_CLIPBOARD_WARNING}</T></Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{t('importKey.clipboardNote')}</Text>
         <Button title="Clear clipboard" variant="secondary" onPress={clearClipboard} />
       </Screen>
       <QrScanner

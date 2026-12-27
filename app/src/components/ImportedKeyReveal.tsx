@@ -5,9 +5,7 @@ import { allowScreenCaptureAsync, preventScreenCaptureAsync } from 'expo-screen-
 import { Button, ImportedKeyNotice, WarningBox } from '../components';
 import { useTheme } from '../theme';
 import { createClipboardAutoClear } from '../wallet/subscriptions';
-import { REVEAL_IMPORTED_COPY_NOTE } from '../wallet/imported-keys';
-import { tx } from '../i18n/index';
-import { T } from '../i18n/T';
+import { t, tx } from '../i18n/index';
 import { useI18n } from '../i18n/useI18n';
 import { layout, typeScale } from '../theme-tokens';
 import { Screen } from '../ui/Screen';
@@ -90,7 +88,7 @@ export function ImportedKeyReveal({
           }}
         />
         {copyError ? <Text style={[styles.note, { color: theme.danger }]}>{copyError}</Text> : null}
-        <Text style={[styles.note, { color: theme.textMuted }]}><T>{REVEAL_IMPORTED_COPY_NOTE}</T></Text>
+        <Text style={[styles.note, { color: theme.textMuted }]}>{t('importedKey.reveal.clipboardNote')}</Text>
         <Button title="Hide private key" onPress={close} />
       </Screen>
     </Modal>

@@ -383,6 +383,408 @@
    "params": null,
    "en": "This is not the wallet's Kernel delegate. If you did not do this, revoke it now.",
    "es": "Este no es el delegado Kernel de la billetera. Si no lo hiciste tú, revócalo ahora."
+  },
+  "INBOX_INTRO": {
+   "key": "inbox.intro",
+   "params": null,
+   "en": "What the wallet has told you, newest first: reminders of recurring payments and swaps that fell due, price alerts, alerts that a recovery of one of your accounts was started, requests from connected apps that the wallet sent, speed-ups and cancellations it sent, and which transaction a block included when two shared a nonce. A transaction sent from the wallet's own screens, such as Send, is not listed here; Activity lists it. The list is kept on this phone only and never leaves it; it holds the sentence that was shown at the time, never a key.",
+   "es": "Lo que la billetera te ha comunicado, de lo más reciente a lo más antiguo: recordatorios de pagos e intercambios recurrentes que vencieron, alertas de precio, alertas de que se inició la recuperación de una de tus cuentas, solicitudes de apps conectadas que la billetera envió, aceleraciones y cancelaciones que envió, y qué transacción incluyó un bloque cuando dos compartían un nonce. Una transacción enviada desde las propias pantallas de la billetera, como Enviar, no aparece aquí; aparece en Actividad. La lista se guarda solo en este teléfono y nunca sale de él; contiene la frase que se mostró en su momento, nunca una clave."
+  },
+  "INBOX_PIN_NOTE": {
+   "key": "inbox.pinNote",
+   "params": null,
+   "en": "The app PIN is on, so the wallet posts no phone notifications. The inbox still lists what the wallet showed you on its own screens, such as the recurring-payment banner, price alerts, requests from connected apps that the wallet sent, and speed-ups and cancellations.",
+   "es": "El PIN de la app está activado, así que la billetera no publica notificaciones en el teléfono. La bandeja de entrada sigue mostrando lo que la billetera te enseñó en sus propias pantallas, como el aviso de pagos recurrentes, las alertas de precio, las solicitudes de apps conectadas que la billetera envió y las aceleraciones y cancelaciones."
+  },
+  "INBOX_PASSPHRASE_NOTE": {
+   "key": "inbox.passphraseNote",
+   "params": null,
+   "en": "The app passphrase is on, so the wallet posts no phone notifications. The inbox still lists what the wallet showed you on its own screens, such as the recurring-payment banner, price alerts, requests from connected apps that the wallet sent, and speed-ups and cancellations.",
+   "es": "La contraseña de la app está activada, así que la billetera no publica notificaciones en el teléfono. La bandeja de entrada sigue mostrando lo que la billetera te enseñó en sus propias pantallas, como el aviso de pagos recurrentes, las alertas de precio, las solicitudes de apps conectadas que la billetera envió y las aceleraciones y cancelaciones."
+  },
+  "INBOX_SCHEDULED_NOTE": {
+   "key": "inbox.scheduledNote",
+   "params": null,
+   "en": "A phone reminder is listed at the time it was set to appear. Android may show one a little late, and after a force stop it does not show it at all until the wallet is opened again.",
+   "es": "Un recordatorio del teléfono aparece en la lista a la hora en que estaba programado. Android puede mostrarlo con un poco de retraso y, tras forzar la detención de la app, no lo muestra en absoluto hasta que vuelvas a abrir la billetera."
+  },
+  "INBOX_SCHEDULED_NOTE_IOS": {
+   "key": "inbox.scheduledNoteIos",
+   "params": null,
+   "en": "A phone reminder is listed at the time it was set to appear. iOS keeps a scheduled reminder and shows it at that time even when the wallet is not running.",
+   "es": "Un recordatorio del teléfono aparece en la lista a la hora en que estaba programado. iOS conserva un recordatorio programado y lo muestra a esa hora aunque la billetera no se esté ejecutando."
+  },
+  "INBOX_EMPTY": {
+   "key": "inbox.empty",
+   "params": null,
+   "en": "Nothing yet. Reminders, alerts, requests from connected apps that the wallet sent, and speed-ups and cancellations will be listed here.",
+   "es": "Todavía no hay nada. Aquí aparecerán los recordatorios, las alertas, las solicitudes de apps conectadas que la billetera envió y las aceleraciones y cancelaciones."
+  },
+  "INBOX_READ_ONLY_MESSAGE": {
+   "key": "inbox.readOnly",
+   "params": null,
+   "en": "The inbox stored on this phone could not be read in full, so nothing new is added to it. The entries that could be read are shown. Reset the inbox to start a new, empty list.",
+   "es": "La bandeja de entrada guardada en este teléfono no se pudo leer por completo, así que no se le añade nada nuevo. Se muestran las entradas que sí se pudieron leer. Restablece la bandeja de entrada para empezar una lista nueva y vacía."
+  },
+  "INBOX_LOAD_FAILED_MESSAGE": {
+   "key": "inbox.unreadable",
+   "params": null,
+   "en": "The inbox stored on this phone could not be read just now, so its entries are not shown. Nothing was deleted. Pull down to try again.",
+   "es": "No se pudo leer en este momento la bandeja guardada en este teléfono, así que no se muestran sus entradas. No se eliminó nada. Desliza hacia abajo para volver a intentarlo."
+  },
+  "INBOX_RECORD_FAILED_MESSAGE": {
+   "key": "inbox.recordFailed",
+   "params": null,
+   "en": "A message could not be added to the inbox on this phone, so this list may be missing it.",
+   "es": "No se pudo añadir un mensaje a la bandeja de este teléfono, así que puede que falte en esta lista."
+  },
+  "INBOX_RESET_TITLE": {
+   "key": "inbox.reset.title",
+   "params": null,
+   "en": "Reset the inbox?",
+   "es": "¿Restablecer la bandeja de entrada?"
+  },
+  "INBOX_RESET_BODY": {
+   "key": "inbox.reset.body",
+   "params": null,
+   "en": "Every entry in the inbox is deleted from this phone. Nothing else changes.",
+   "es": "Se eliminan de este teléfono todas las entradas de la bandeja de entrada. No cambia nada más."
+  },
+  "INBOX_MARK_ALL_READ": {
+   "key": "inbox.markAllRead",
+   "params": null,
+   "en": "Mark all read",
+   "es": "Marcar todo como leído"
+  },
+  "NOTIFICATIONS_SWITCH_LABEL": {
+   "key": "settings.notifications.switch",
+   "params": null,
+   "en": "Remind me when something is due",
+   "es": "Avisarme cuando algo venza"
+  },
+  "NOTIFICATIONS_WHAT_NOTE": {
+   "key": "settings.notifications.what",
+   "params": null,
+   "en": "When this is on, this phone shows a reminder when one of your recurring payments falls due or one of your recurring swaps does, a notice when a price alert on your watchlist is reached, and an alert when the takeover check on the Inheritance screen finds that a recovery of one of your accounts was started. A reminder never sends anything: each payment or swap is still sent only after you confirm it in the wallet, and a price alert never buys, sells or sends.",
+   "es": "Con esto activado, este teléfono muestra un recordatorio cuando vence uno de tus pagos recurrentes o uno de tus intercambios recurrentes, un aviso cuando se alcanza una alerta de precio de tu lista de seguimiento y una alerta cuando la comprobación de toma de control de la pantalla Herencia detecta que se inició la recuperación de una de tus cuentas. Un recordatorio nunca envía nada: cada pago o intercambio se sigue enviando solo después de que lo confirmes en la billetera, y una alerta de precio nunca compra, vende ni envía."
+  },
+  "NOTIFICATIONS_PRIVACY_NOTE": {
+   "key": "settings.notifications.privacy",
+   "params": null,
+   "en": "The reminders are scheduled on this phone by the wallet itself. No notification service is used and nothing about them leaves the device. They say only what kind of event happened, never an amount, an address or a name, because notifications can appear on the lock screen.",
+   "es": "La propia billetera programa los recordatorios en este teléfono. No se usa ningún servicio de notificaciones y nada sobre ellos sale del dispositivo. Solo dicen qué tipo de evento ocurrió, nunca un importe, una dirección ni un nombre, porque las notificaciones pueden aparecer en la pantalla de bloqueo."
+  },
+  "NOTIFICATIONS_LIMITS_NOTE": {
+   "key": "settings.notifications.limits",
+   "params": null,
+   "en": "Reminders are worked out from what the wallet read the last time it was open, so a change made elsewhere is picked up the next time you open it. After a force stop, Android drops the scheduled reminders until you open the wallet again. Not included: merchant subscriptions (the merchant collects those payments, not this wallet) and auto-lock reminders.",
+   "es": "Los recordatorios se calculan a partir de lo que la billetera leyó la última vez que estuvo abierta, así que un cambio hecho en otro sitio se recoge la próxima vez que la abras. Tras una detención forzada, Android descarta los recordatorios programados hasta que vuelvas a abrir la billetera. No se incluyen: las suscripciones de comercios (el comercio cobra esos pagos, no esta billetera) ni los recordatorios del bloqueo automático."
+  },
+  "NOTIFICATIONS_LIMITS_NOTE_IOS": {
+   "key": "settings.notifications.limitsIos",
+   "params": null,
+   "en": "Reminders are worked out from what the wallet read the last time it was open, so a change made elsewhere is picked up the next time you open it. iOS keeps a scheduled reminder and shows it at its time even when the wallet is not running. Not included: merchant subscriptions (the merchant collects those payments, not this wallet) and auto-lock reminders.",
+   "es": "Los recordatorios se calculan a partir de lo que la billetera leyó la última vez que estuvo abierta, así que un cambio hecho en otro sitio se recoge la próxima vez que la abras. iOS conserva un recordatorio programado y lo muestra a su hora aunque la billetera no se esté ejecutando. No se incluyen: las suscripciones de comercios (el comercio cobra esos pagos, no esta billetera) ni los recordatorios del bloqueo automático."
+  },
+  "RECURRING_DUE_TITLE": {
+   "key": "inbox.recurringDue.title",
+   "params": null,
+   "en": "Recurring payment due",
+   "es": "Pago recurrente pendiente"
+  },
+  "RECURRING_DUE_BODY": {
+   "key": "inbox.recurringDue.body",
+   "params": null,
+   "en": "A recurring payment is due. Open the wallet to review it; nothing is sent until you confirm it.",
+   "es": "Hay un pago recurrente pendiente. Abre la billetera para revisarlo; no se envía nada hasta que lo confirmes."
+  },
+  "RECURRING_SWAP_DUE_TITLE": {
+   "key": "inbox.swapDue.title",
+   "params": null,
+   "en": "Recurring swap due",
+   "es": "Intercambio recurrente pendiente"
+  },
+  "RECURRING_SWAP_DUE_BODY": {
+   "key": "inbox.swapDue.body",
+   "params": null,
+   "en": "A recurring swap is due. Open the wallet to review it; nothing is swapped until you confirm it.",
+   "es": "Hay un intercambio recurrente pendiente. Abre la billetera para revisarlo; no se intercambia nada hasta que lo confirmes."
+  },
+  "TAKEOVER_TITLE": {
+   "key": "inbox.takeover.title",
+   "params": null,
+   "en": "Account recovery started",
+   "es": "Se inició una recuperación de cuenta"
+  },
+  "TAKEOVER_BODY": {
+   "key": "inbox.takeover.body",
+   "params": null,
+   "en": "Someone started a recovery of one of your accounts. Open the wallet to review it, and veto it if you did not expect it.",
+   "es": "Alguien inició la recuperación de una de tus cuentas. Abre la billetera para revisarla y vétala si no la esperabas."
+  },
+  "PRICE_ALERT_TITLE": {
+   "key": "inbox.kind.priceAlert",
+   "params": null,
+   "en": "Price alert",
+   "es": "Alerta de precio"
+  },
+  "PRICE_ALERT_BODY": {
+   "key": "inbox.priceAlert.body",
+   "params": null,
+   "en": "One of your price alerts was reached. Open the wallet to see which one. Alerts are advisory: nothing is bought, sold or sent.",
+   "es": "Se alcanzó una de tus alertas de precio. Abre la billetera para ver cuál. Las alertas son solo informativas: no se compra, vende ni envía nada."
+  },
+  "NOTIFICATIONS_DENIED_TEXT": {
+   "key": "settings.notifications.denied",
+   "params": null,
+   "en": "Notifications are turned off for Shiba Wallet in this phone’s settings, so no reminder can be shown. Allow notifications for Shiba Wallet in the system settings, then turn this on again.",
+   "es": "Las notificaciones de Shiba Wallet están desactivadas en los ajustes de este teléfono, así que no se puede mostrar ningún recordatorio. Permite las notificaciones de Shiba Wallet en los ajustes del sistema y luego vuelve a activar esto."
+  },
+  "PRICE_ALERTS_DAMAGED_MESSAGE": {
+   "key": "priceAlerts.damaged",
+   "params": null,
+   "en": "The stored watchlist could not be read, so it is shown as empty and cannot be changed. Nothing was deleted. Reset the watchlist to start again (this deletes the stored list and its alerts).",
+   "es": "No se pudo leer la lista de seguimiento guardada, así que se muestra vacía y no se puede cambiar. No se eliminó nada. Restablece la lista de seguimiento para empezar de nuevo (esto elimina la lista guardada y sus alertas)."
+  },
+  "PRICE_ALERTS_TITLE": {
+   "key": "home.link.priceAlerts",
+   "params": null,
+   "en": "Price alerts",
+   "es": "Alertas de precio"
+  },
+  "PRICE_ALERTS_INTRO": {
+   "key": "priceAlerts.intro",
+   "params": null,
+   "en": "Follow the price of a coin and, if you like, set an alert for when it goes above or below a price you choose. Prices come from CoinGecko in US dollars, the same source as the rest of the wallet; nothing else leaves this phone. Alerts are advisory: the wallet never buys, sells or sends anything because of one.",
+   "es": "Sigue el precio de una moneda y, si quieres, crea una alerta para cuando suba o baje de un precio que elijas. Los precios vienen de CoinGecko en dólares estadounidenses, la misma fuente que el resto de la billetera; nada más sale de este teléfono. Las alertas son solo informativas: la billetera nunca compra, vende ni envía nada por una alerta."
+  },
+  "PRICE_ALERTS_CHECK_NOTE": {
+   "key": "priceAlerts.how.check",
+   "params": null,
+   "en": "Alerts are checked only while the wallet is open: when it starts, when you return to it, and every 5 minutes while it stays open. Nothing checks prices while the wallet is closed, so a price can cross your alert and come back without the wallet noticing. With no alert set, no price is checked.",
+   "es": "Las alertas solo se comprueban mientras la billetera está abierta: al iniciarse, al volver a ella y cada 5 minutos mientras sigue abierta. Nada comprueba los precios con la billetera cerrada, así que un precio puede cruzar tu alerta y volver sin que la billetera lo note. Sin ninguna alerta creada, no se comprueba ningún precio."
+  },
+  "PRICE_ALERTS_HYSTERESIS_NOTE": {
+   "key": "priceAlerts.how.rearm",
+   "params": null,
+   "en": "Each alert fires once when the price crosses it. It can fire again only after the price has moved back at least 1% to the other side of your price, so a price that hovers around it does not fire again and again. Only a fresh price is used (no older than 10 minutes); an old or failed price never fires an alert.",
+   "es": "Cada alerta salta una vez cuando el precio la cruza. Solo puede volver a saltar después de que el precio haya vuelto al menos un 1 % al otro lado de tu precio, así que un precio que oscila a su alrededor no la hace saltar una y otra vez. Solo se usa un precio reciente (de no más de 10 minutos); un precio antiguo o fallido nunca hace saltar una alerta."
+  },
+  "PRICE_ALERTS_STORAGE_NOTE": {
+   "key": "priceAlerts.how.storage",
+   "params": null,
+   "en": "The watchlist and the alerts are kept only on this phone. They are not backed up by your recovery phrase.",
+   "es": "La lista de seguimiento y las alertas se guardan solo en este teléfono. Tu frase de recuperación no las respalda."
+  },
+  "PRICE_ALERTS_FIAT_OFF_NOTE": {
+   "key": "priceAlerts.fiatOff",
+   "params": null,
+   "en": "Show fiat values is off (Settings → Prices), so no prices are requested and no alert is checked.",
+   "es": "Mostrar valores en moneda fiduciaria está desactivado (Ajustes → Precios), así que no se piden precios y no se comprueba ninguna alerta."
+  },
+  "PRICE_ALERTS_NOTIFY_ON_NOTE": {
+   "key": "priceAlerts.how.notifyOn",
+   "params": null,
+   "en": "With reminders on, an alert that fires is also put in this phone’s notification list, so it is still there after you leave the wallet. The notification says only that a price alert was reached, never which coin or price, because notifications can appear on the lock screen.",
+   "es": "Con los recordatorios activados, una alerta que salta también se pone en la lista de notificaciones de este teléfono, así que sigue ahí después de salir de la billetera. La notificación solo dice que se alcanzó una alerta de precio, nunca qué moneda ni qué precio, porque las notificaciones pueden aparecer en la pantalla de bloqueo."
+  },
+  "PRICE_ALERTS_NOTIFY_OFF_NOTE": {
+   "key": "priceAlerts.how.notifyOff",
+   "params": null,
+   "en": "Reminders (Settings → Privacy → Notifications) are off, so an alert that fires shows only inside the wallet, as a banner.",
+   "es": "Los recordatorios (Ajustes → Privacidad → Notificaciones) están desactivados, así que una alerta que salta solo se muestra dentro de la billetera, como un aviso."
+  },
+  "PRICE_ALERTS_EXPO_GO_NOTE": {
+   "key": "priceAlerts.how.expoGo",
+   "params": null,
+   "en": "Inside Expo Go on Android, notifications are not available at all: Expo Go cannot create the notification channels Android needs. They need the wallet’s own development build; the in-wallet banner works everywhere.",
+   "es": "Dentro de Expo Go en Android, las notificaciones no están disponibles en absoluto: Expo Go no puede crear los canales de notificación que Android necesita. Necesitan la compilación de desarrollo propia de la billetera; el aviso dentro de la billetera funciona en todas partes."
+  },
+  "RECORDS_BACKUP_SECTION_TITLE": {
+   "key": "settings.section.recordsBackup",
+   "params": null,
+   "en": "Records backup",
+   "es": "Copia de seguridad de los registros"
+  },
+  "RECORDS_BACKUP_WHAT_NOTE": {
+   "key": "recordsBackup.what",
+   "params": null,
+   "en": "A records backup is one file with the records this wallet keeps on this phone: contacts, transaction notes, networks you added, tracked tokens, smart-account recovery records, multi-signature account records, bridge transfers, price alerts and spending limits. It contains no private key, no recovery phrase and no PIN.",
+   "es": "Una copia de seguridad de los registros es un archivo con los registros que esta billetera guarda en este teléfono: contactos, notas de transacciones, redes que añadiste, tokens seguidos, registros de recuperación de cuentas inteligentes, registros de cuentas de firma múltiple, transferencias de puente, alertas de precio y límites de gasto. No contiene ninguna clave privada, ninguna frase de recuperación ni ningún PIN."
+  },
+  "RECORDS_BACKUP_KEY_NOTE": {
+   "key": "recordsBackup.key",
+   "params": null,
+   "en": "The file is encrypted with a key made from this wallet’s recovery phrase, so only this recovery phrase can open it — on this phone, or on another phone after you restore the phrase there. If you lose the recovery phrase, this backup is lost with it.",
+   "es": "El archivo se cifra con una clave creada a partir de la frase de recuperación de esta billetera, así que solo esta frase de recuperación puede abrirlo, en este teléfono o en otro teléfono después de restaurar allí la frase. Si pierdes la frase de recuperación, esta copia de seguridad se pierde con ella."
+  },
+  "RECORDS_BACKUP_NOT_INCLUDED_NOTE": {
+   "key": "recordsBackup.notIncluded",
+   "params": null,
+   "en": "Not in the backup and not restored by it: session keys (they never leave this phone; a payment, subscription or recurring swap must be revoked and set up again), imported private keys (only the copy of the key you kept yourself can restore such an account) and passkeys (the phone’s passkey provider holds them, not this wallet). Account names, watched addresses, connected apps, pending transactions and spending history are not included either.",
+   "es": "No están en la copia de seguridad ni se restauran con ella: las claves de sesión (nunca salen de este teléfono; un pago, una suscripción o un intercambio recurrente se debe revocar y volver a configurar), las claves privadas importadas (solo la copia de la clave que guardaste tú puede restaurar una cuenta así) y las llaves de acceso (las guarda el proveedor de llaves de acceso del teléfono, no esta billetera). Tampoco se incluyen los nombres de las cuentas, las direcciones vigiladas, las apps conectadas, las transacciones pendientes ni el historial de gastos."
+  },
+  "RECORDS_BACKUP_MERGE_NOTE": {
+   "key": "recordsBackup.merge",
+   "params": null,
+   "en": "Restoring adds only the records that are not on this phone yet. A record that is already here — the same contact address, note, network, token, account, transfer, alert or limit — is kept exactly as it is and never overwritten. Each record is checked as when it was first saved, and a network you added is checked again through its RPC address. A multi-signature account comes back without its operation history.",
+   "es": "Restaurar solo añade los registros que todavía no están en este teléfono. Un registro que ya está aquí (la misma dirección de contacto, nota, red, token, cuenta, transferencia, alerta o límite) se conserva exactamente como está y nunca se sobrescribe. Cada registro se comprueba como cuando se guardó por primera vez, y una red que añadiste se vuelve a comprobar a través de su dirección RPC. Una cuenta de firma múltiple vuelve sin su historial de operaciones."
+  },
+  "RECORDS_BACKUP_FILE_NOTE": {
+   "key": "recordsBackup.file",
+   "params": null,
+   "en": "The file is shared through the share sheet (for example to your cloud drive). The temporary copy on this phone is deleted a minute after the share sheet closes.",
+   "es": "El archivo se comparte con la hoja para compartir (por ejemplo, en tu almacenamiento en la nube). La copia temporal de este teléfono se borra un minuto después de cerrarse la hoja para compartir."
+  },
+  "RECORDS_BACKUP_EXPORT_BUTTON": {
+   "key": "recordsBackup.export",
+   "params": null,
+   "en": "Export records backup",
+   "es": "Exportar la copia de seguridad de los registros"
+  },
+  "RECORDS_BACKUP_IMPORT_BUTTON": {
+   "key": "recordsBackup.import",
+   "params": null,
+   "en": "Restore from a records backup",
+   "es": "Restaurar desde una copia de seguridad de los registros"
+  },
+  "RECORDS_BACKUP_CONFIRM_TITLE": {
+   "key": "recordsBackup.confirmTitle",
+   "params": null,
+   "en": "Restore records from this backup?",
+   "es": "¿Restaurar los registros de esta copia de seguridad?"
+  },
+  "PHRASE_ACCOUNT_WAS_IMPORTED_TITLE": {
+   "key": "accounts.importedWas",
+   "params": null,
+   "en": "This key was already imported",
+   "es": "Esta clave ya estaba importada"
+  },
+  "ACCOUNTS_PHRASE_ONLY_HINT": {
+   "key": "accounts.backupHint.phraseOnly",
+   "params": null,
+   "en": "Every account comes from your one recovery phrase — backing up the phrase backs up all of them.",
+   "es": "Todas las cuentas provienen de tu única frase de recuperación: hacer una copia de seguridad de la frase hace la de todas ellas."
+  },
+  "ACCOUNTS_WITH_IMPORTED_HINT": {
+   "key": "accounts.backupHint.imported",
+   "params": null,
+   "en": "Every account except the imported ones comes from your one recovery phrase. Imported accounts are NOT backed up by the phrase: keep their private keys yourself.",
+   "es": "Todas las cuentas excepto las importadas provienen de tu única frase de recuperación. La frase NO hace copia de seguridad de las cuentas importadas: guarda tú mismo sus claves privadas."
+  },
+  "IMPORT_KEY_INTRO": {
+   "key": "importKey.intro",
+   "params": null,
+   "en": "Add an Ethereum account from a single private key, for example one exported from another wallet. Only Ethereum-network private keys (64 hexadecimal characters) can be imported; Bitcoin, Dogecoin and Solana keys are not supported, and an imported account has no address on those networks.",
+   "es": "Añade una cuenta de Ethereum a partir de una sola clave privada, por ejemplo una exportada desde otra billetera. Solo se pueden importar claves privadas de redes de Ethereum (64 caracteres hexadecimales); las claves de Bitcoin, Dogecoin y Solana no son compatibles, y una cuenta importada no tiene dirección en esas redes."
+  },
+  "IMPORT_KEY_TRUST_WARNING": {
+   "key": "importKey.warning",
+   "params": null,
+   "en": "Only import a key on a phone you trust. Anyone who has this key controls the account, and it is stored only in this phone’s secure storage.",
+   "es": "Importa una clave solo en un teléfono de confianza. Cualquiera que tenga esta clave controla la cuenta, y se guarda solo en el almacenamiento seguro de este teléfono."
+  },
+  "IMPORT_KEY_CLIPBOARD_WARNING": {
+   "key": "importKey.clipboardNote",
+   "params": null,
+   "en": "If you copied the key, it may still be on the clipboard, where other apps can read it. Use Clear clipboard below, and check that a keyboard clipboard history did not keep a copy.",
+   "es": "Si copiaste la clave, puede que siga en el portapapeles, donde otras apps pueden leerla. Usa Vaciar el portapapeles, abajo, y comprueba que el historial del portapapeles del teclado no haya guardado una copia."
+  },
+  "REMOVE_IMPORTED_TITLE": {
+   "key": "accounts.removeImported.title",
+   "params": null,
+   "en": "Remove this imported account?",
+   "es": "¿Quitar esta cuenta importada?"
+  },
+  "REMOVE_IMPORTED_CONFIRM_TITLE": {
+   "key": "accounts.removeImported.confirmTitle",
+   "params": null,
+   "en": "Delete the private key?",
+   "es": "¿Borrar la clave privada?"
+  },
+  "REMOVE_IMPORTED_CONFIRM_MESSAGE": {
+   "key": "accounts.removeImported.confirmMessage",
+   "params": null,
+   "en": "Only continue if you have the private key written down or stored elsewhere, or the account is empty.",
+   "es": "Continúa solo si tienes la clave privada escrita o guardada en otro sitio, o si la cuenta está vacía."
+  },
+  "REVEAL_IMPORTED_TITLE": {
+   "key": "accounts.revealImported.title",
+   "params": null,
+   "en": "Show this private key?",
+   "es": "¿Mostrar esta clave privada?"
+  },
+  "REVEAL_IMPORTED_MESSAGE": {
+   "key": "accounts.revealImported.message",
+   "params": null,
+   "en": "Make sure no one can see your screen. Anyone who sees this key controls the account. Keeping a copy of it is the only backup this account has.",
+   "es": "Asegúrate de que nadie pueda ver tu pantalla. Quien vea esta clave controla la cuenta. Guardar una copia de ella es la única copia de seguridad que tiene esta cuenta."
+  },
+  "REVEAL_IMPORTED_COPY_NOTE": {
+   "key": "importedKey.reveal.clipboardNote",
+   "params": null,
+   "en": "Copy places the key on the clipboard, which other apps can read; the wallet empties the clipboard 60 seconds after you copy (or when you return to the wallet after that) and when you close this view. Keyboards that keep a clipboard history of their own may still hold a copy.",
+   "es": "Copiar pone la clave en el portapapeles, que otras apps pueden leer; la billetera vacía el portapapeles 60 segundos después de copiarla (o cuando vuelvas a la billetera después de ese momento) y cuando cierres esta vista. Los teclados que guardan su propio historial del portapapeles pueden conservar una copia."
+  },
+  "CUSTOM_NETWORKS_READ_ONLY_MESSAGE": {
+   "key": "settings.custom.readOnly",
+   "params": null,
+   "en": "The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Developer to start a fresh list.",
+   "es": "No se pudieron leer las redes personalizadas guardadas, así que no se cambió nada. Usa «Restablecer las redes personalizadas» en Ajustes → Desarrollador para empezar una lista nueva."
+  },
+  "NATIVE_SYMBOL_NOTE": {
+   "key": "settings.custom.symbolNote",
+   "params": null,
+   "en": "The coin’s symbol is your word: EVM networks do not publish their coin’s symbol on-chain, so the wallet cannot check it and shows it exactly as you type it.",
+   "es": "El símbolo de la moneda es el que tú indicas: las redes EVM no publican en la cadena el símbolo de su moneda, así que la billetera no puede comprobarlo y lo muestra exactamente como lo escribes."
+  },
+  "KEPT_ON_REMOVAL_SENTENCE": {
+   "key": "settings.custom.remove.kept",
+   "params": null,
+   "en": "Kept on this phone: session keys, subscriptions, guardian and inheritance records, passkey details and multi-signature accounts for this chain. They describe things that exist on the network itself, so deleting them would undo nothing there and would remove what you need to revoke or recover them; they come back if you add the same chain id again. Nothing on the network changes.",
+   "es": "Se conservan en este teléfono: las claves de sesión, las suscripciones, los registros de guardianes y de herencia, los datos de las llaves de acceso y las cuentas de firma múltiple de esta cadena. Describen cosas que existen en la propia red, así que borrarlas no desharía nada allí y quitaría lo que necesitas para revocarlas o recuperarlas; vuelven si añades de nuevo el mismo ID de cadena. Nada cambia en la red."
+  },
+  "ROW_DETAILS_UNAVAILABLE_LINE": {
+   "key": "activity.row.unavailable",
+   "params": null,
+   "en": "Details could not be loaded from the network endpoints; pull down to try again.",
+   "es": "No se pudieron cargar los detalles desde los puntos de conexión de la red; desliza hacia abajo para volver a intentarlo."
+  },
+  "FAILED_INCOMING_TITLE": {
+   "key": "activity.failedIncoming",
+   "params": null,
+   "en": "Failed — nothing was received",
+   "es": "Fallida: no se recibió nada"
+  },
+  "ROW_DETAILS_LOADING_LABEL": {
+   "key": "activity.row.loading",
+   "params": null,
+   "en": "Transaction, details loading",
+   "es": "Transacción, cargando detalles"
+  },
+  "NOTE_PRIVACY_LINE": {
+   "key": "activity.note.privacy",
+   "params": null,
+   "en": "Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. A records backup (Settings → Records backup) includes them, and your recovery phrase restores them from it. Hide amounts does not hide them.",
+   "es": "Las notas se guardan en este teléfono y no se envían a ningún sitio. Se eliminan cuando se borra la billetera. Una copia de los registros (Ajustes → Copia de seguridad de los registros) las incluye, y tu frase de recuperación las restaura desde ella. Ocultar importes no las oculta."
+  },
+  "FIND_TOKENS_WARNING": {
+   "key": "tokens.find.warning",
+   "params": null,
+   "en": "Anyone can send any token to your address, including fakes that copy the name of a real token. A token in this list is not a sign that it is genuine or has any value. Nothing is added until you pick it — check the contract address against a source you trust first.",
+   "es": "Cualquiera puede enviar cualquier token a tu dirección, incluidas falsificaciones que copian el nombre de un token real. Que un token aparezca en esta lista no indica que sea auténtico ni que tenga valor. No se añade nada hasta que lo elijas: antes, comprueba la dirección del contrato con una fuente de confianza."
+  },
+  "KNOWN_STAKING_TOKEN_TAG": {
+   "key": "tokens.found.tagStaking",
+   "params": null,
+   "en": "KNOWN STAKING TOKEN",
+   "es": "TOKEN DE STAKING CONOCIDO"
+  },
+  "UNTRACKED_TOKEN_TAG": {
+   "key": "tokens.found.tagUntracked",
+   "params": null,
+   "en": "UNTRACKED TOKEN",
+   "es": "TOKEN NO SEGUIDO"
   }
  },
  "rows": [
@@ -1587,6 +1989,258 @@
    "es": "Tu dirección sigue siendo la misma. Tu cuenta ejecutará el código de ZeroDev Kernel v3.3 (contrato 0xd6CE…5b28), que permite agrupar llamadas, el gas patrocinado y, más adelante, las claves de sesión. Tu frase de recuperación lo sigue controlando todo. Puedes deshacerlo en cualquier momento."
   },
   {
+   "section": "leaving",
+   "id": "the notification handed to the phone: recurringDueContent (a due recurring payment)",
+   "en": "Recurring payment due\nA recurring payment is due. Open the wallet to review it; nothing is sent until you confirm it.",
+   "es": "Recurring payment due\nA recurring payment is due. Open the wallet to review it; nothing is sent until you confirm it."
+  },
+  {
+   "section": "leaving",
+   "id": "the notification handed to the phone: recurringSwapDueContent (a due recurring swap)",
+   "en": "Recurring swap due\nA recurring swap is due. Open the wallet to review it; nothing is swapped until you confirm it.",
+   "es": "Recurring swap due\nA recurring swap is due. Open the wallet to review it; nothing is swapped until you confirm it."
+  },
+  {
+   "section": "leaving",
+   "id": "the notification handed to the phone: takeoverContent (a recovery was started)",
+   "en": "Account recovery started\nSomeone started a recovery of one of your accounts. Open the wallet to review it, and veto it if you did not expect it.",
+   "es": "Account recovery started\nSomeone started a recovery of one of your accounts. Open the wallet to review it, and veto it if you did not expect it."
+  },
+  {
+   "section": "leaving",
+   "id": "the notification handed to the phone: priceAlertContent (a price alert was reached)",
+   "en": "Price alert\nOne of your price alerts was reached. Open the wallet to see which one. Alerts are advisory: nothing is bought, sold or sent.",
+   "es": "Price alert\nOne of your price alerts was reached. Open the wallet to see which one. Alerts are advisory: nothing is bought, sold or sent."
+  },
+  {
+   "section": "leaving",
+   "id": "the inbox entry recorded: scheduledReminderInboxEvent of a recurring payment",
+   "en": "recurring-due\nRecurring payment due\nA recurring payment is due. Open the wallet to review it; nothing is sent until you confirm it.",
+   "es": "recurring-due\nRecurring payment due\nA recurring payment is due. Open the wallet to review it; nothing is sent until you confirm it."
+  },
+  {
+   "section": "shown",
+   "id": "the Inbox showing the entry of scheduledReminderInboxEvent of a recurring payment, recorded with the app in Spanish",
+   "en": "Recurring payment due\nA recurring payment is due. Open the wallet to review it; nothing is sent until you confirm it.",
+   "es": "Pago recurrente pendiente\nHay un pago recurrente pendiente. Abre la billetera para revisarlo; no se envía nada hasta que lo confirmes."
+  },
+  {
+   "section": "shown",
+   "id": "the Inbox showing the entry of scheduledReminderInboxEvent of a recurring payment, recorded with the app in English",
+   "en": "Recurring payment due\nA recurring payment is due. Open the wallet to review it; nothing is sent until you confirm it.",
+   "es": "Pago recurrente pendiente\nHay un pago recurrente pendiente. Abre la billetera para revisarlo; no se envía nada hasta que lo confirmes."
+  },
+  {
+   "section": "leaving",
+   "id": "the inbox entry recorded: scheduledReminderInboxEvent of a recurring swap",
+   "en": "swap-due\nRecurring swap due\nA recurring swap is due. Open the wallet to review it; nothing is swapped until you confirm it.",
+   "es": "swap-due\nRecurring swap due\nA recurring swap is due. Open the wallet to review it; nothing is swapped until you confirm it."
+  },
+  {
+   "section": "shown",
+   "id": "the Inbox showing the entry of scheduledReminderInboxEvent of a recurring swap, recorded with the app in Spanish",
+   "en": "Recurring swap due\nA recurring swap is due. Open the wallet to review it; nothing is swapped until you confirm it.",
+   "es": "Intercambio recurrente pendiente\nHay un intercambio recurrente pendiente. Abre la billetera para revisarlo; no se intercambia nada hasta que lo confirmes."
+  },
+  {
+   "section": "shown",
+   "id": "the Inbox showing the entry of scheduledReminderInboxEvent of a recurring swap, recorded with the app in English",
+   "en": "Recurring swap due\nA recurring swap is due. Open the wallet to review it; nothing is swapped until you confirm it.",
+   "es": "Intercambio recurrente pendiente\nHay un intercambio recurrente pendiente. Abre la billetera para revisarlo; no se intercambia nada hasta que lo confirmes."
+  },
+  {
+   "section": "leaving",
+   "id": "the inbox entry recorded: takeoverInboxEvent",
+   "en": "takeover\nAccount recovery started\nSomeone started a recovery of one of your accounts. Open the wallet to review it, and veto it if you did not expect it.",
+   "es": "takeover\nAccount recovery started\nSomeone started a recovery of one of your accounts. Open the wallet to review it, and veto it if you did not expect it."
+  },
+  {
+   "section": "shown",
+   "id": "the Inbox showing the entry of takeoverInboxEvent, recorded with the app in Spanish",
+   "en": "Account recovery started\nSomeone started a recovery of one of your accounts. Open the wallet to review it, and veto it if you did not expect it.",
+   "es": "Se inició una recuperación de cuenta\nAlguien inició la recuperación de una de tus cuentas. Abre la billetera para revisarla y vétala si no la esperabas."
+  },
+  {
+   "section": "shown",
+   "id": "the Inbox showing the entry of takeoverInboxEvent, recorded with the app in English",
+   "en": "Account recovery started\nSomeone started a recovery of one of your accounts. Open the wallet to review it, and veto it if you did not expect it.",
+   "es": "Se inició una recuperación de cuenta\nAlguien inició la recuperación de una de tus cuentas. Abre la billetera para revisarla y vétala si no la esperabas."
+  },
+  {
+   "section": "leaving",
+   "id": "the inbox entry recorded: recurringBannerInboxEvent of a recurring payment",
+   "en": "recurring-due\nRecurring payment due\n1 recurring payment is due. Each is sent only after you confirm it on the Sessions screen.",
+   "es": "recurring-due\nRecurring payment due\n1 recurring payment is due. Each is sent only after you confirm it on the Sessions screen."
+  },
+  {
+   "section": "shown",
+   "id": "the Inbox showing the entry of recurringBannerInboxEvent of a recurring payment, recorded with the app in Spanish",
+   "en": "Recurring payment due\n1 recurring payment is due. Each is sent only after you confirm it on the Sessions screen.",
+   "es": "Pago recurrente pendiente\n1 recurring payment is due. Each is sent only after you confirm it on the Sessions screen."
+  },
+  {
+   "section": "shown",
+   "id": "the Inbox showing the entry of recurringBannerInboxEvent of a recurring payment, recorded with the app in English",
+   "en": "Recurring payment due\n1 recurring payment is due. Each is sent only after you confirm it on the Sessions screen.",
+   "es": "Pago recurrente pendiente\n1 recurring payment is due. Each is sent only after you confirm it on the Sessions screen."
+  },
+  {
+   "section": "leaving",
+   "id": "the inbox entry recorded: recurringBannerInboxEvent of a recurring swap",
+   "en": "swap-due\nRecurring swap due\n1 recurring swap is due. Each is sent only after you confirm it on the Sessions screen.",
+   "es": "swap-due\nRecurring swap due\n1 recurring swap is due. Each is sent only after you confirm it on the Sessions screen."
+  },
+  {
+   "section": "shown",
+   "id": "the Inbox showing the entry of recurringBannerInboxEvent of a recurring swap, recorded with the app in Spanish",
+   "en": "Recurring swap due\n1 recurring swap is due. Each is sent only after you confirm it on the Sessions screen.",
+   "es": "Intercambio recurrente pendiente\n1 recurring swap is due. Each is sent only after you confirm it on the Sessions screen."
+  },
+  {
+   "section": "shown",
+   "id": "the Inbox showing the entry of recurringBannerInboxEvent of a recurring swap, recorded with the app in English",
+   "en": "Recurring swap due\n1 recurring swap is due. Each is sent only after you confirm it on the Sessions screen.",
+   "es": "Intercambio recurrente pendiente\n1 recurring swap is due. Each is sent only after you confirm it on the Sessions screen."
+  },
+  {
+   "section": "leaving",
+   "id": "updatePriceAlerts on a damaged price-alert list: the refusal's message",
+   "en": "The stored watchlist could not be read, so it is shown as empty and cannot be changed. Nothing was deleted. Reset the watchlist to start again (this deletes the stored list and its alerts).",
+   "es": "The stored watchlist could not be read, so it is shown as empty and cannot be changed. Nothing was deleted. Reset the watchlist to start again (this deletes the stored list and its alerts)."
+  },
+  {
+   "section": "leaving",
+   "id": "addCustomNetwork on an unreadable list of custom networks: the refusal's message",
+   "en": "The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Developer to start a fresh list.",
+   "es": "The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Developer to start a fresh list."
+  },
+  {
+   "section": "leaving",
+   "id": "removeCustomNetwork on an unreadable list of custom networks: the refusal's message",
+   "en": "The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Developer to start a fresh list.",
+   "es": "The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Developer to start a fresh list."
+  },
+  {
+   "section": "leaving",
+   "id": "importRecordsBackup into a damaged price-alert list: the failure of its step",
+   "en": "stopped at price-alerts: The stored watchlist could not be read, so it is shown as empty and cannot be changed. Nothing was deleted. Reset the watchlist to start again (this deletes the stored list and its alerts).",
+   "es": "stopped at price-alerts: The stored watchlist could not be read, so it is shown as empty and cannot be changed. Nothing was deleted. Reset the watchlist to start again (this deletes the stored list and its alerts)."
+  },
+  {
+   "section": "leaving",
+   "id": "importRecordsBackup into an unreadable list of custom networks: the failure of its step",
+   "en": "stopped at custom-networks: The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Developer to start a fresh list.",
+   "es": "stopped at custom-networks: The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Developer to start a fresh list."
+  },
+  {
+   "section": "leaving",
+   "id": "importKeySavedMessage (the message after a key is imported, with its clipboard warning), without and with a protection detail",
+   "en": "Imported 1 (0xB67b8b7cCA718EAC64d2b59ba568585A9FC69a42) was added. Your recovery phrase does NOT back up this account: keep the private key somewhere safe yourself. If you copied the key, it may still be on the clipboard, where other apps can read it. Use Clear clipboard below, and check that a keyboard clipboard history did not keep a copy.\nImported 1 (0xB67b8b7cCA718EAC64d2b59ba568585A9FC69a42) was added. Your recovery phrase does NOT back up this account: keep the private key somewhere safe yourself. It is in standard secure storage because biometric protection was not possible (no strong biometrics); Settings → Recovery phrase protection can try again. If you copied the key, it may still be on the clipboard, where other apps can read it. Use Clear clipboard below, and check that a keyboard clipboard history did not keep a copy.",
+   "es": "Imported 1 (0xB67b8b7cCA718EAC64d2b59ba568585A9FC69a42) was added. Your recovery phrase does NOT back up this account: keep the private key somewhere safe yourself. If you copied the key, it may still be on the clipboard, where other apps can read it. Use Clear clipboard below, and check that a keyboard clipboard history did not keep a copy.\nImported 1 (0xB67b8b7cCA718EAC64d2b59ba568585A9FC69a42) was added. Your recovery phrase does NOT back up this account: keep the private key somewhere safe yourself. It is in standard secure storage because biometric protection was not possible (no strong biometrics); Settings → Recovery phrase protection can try again. If you copied the key, it may still be on the clipboard, where other apps can read it. Use Clear clipboard below, and check that a keyboard clipboard history did not keep a copy."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: describeNotificationsStatus of a blocked permission (PriceAlertsScreen shows it as it is)",
+   "en": "Notifications are turned off for Shiba Wallet in this phone’s settings, so no reminder can be shown. Allow notifications for Shiba Wallet in the system settings, then turn this on again.",
+   "es": "Notifications are turned off for Shiba Wallet in this phone’s settings, so no reminder can be shown. Allow notifications for Shiba Wallet in the system settings, then turn this on again."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as Settings (the status, the limits note) and the Inbox (the scheduled note) show it: describeNotificationsStatus of a blocked permission (PriceAlertsScreen shows it as it is)",
+   "en": "Notifications are turned off for Shiba Wallet in this phone’s settings, so no reminder can be shown. Allow notifications for Shiba Wallet in the system settings, then turn this on again.",
+   "es": "Las notificaciones de Shiba Wallet están desactivadas en los ajustes de este teléfono, así que no se puede mostrar ningún recordatorio. Permite las notificaciones de Shiba Wallet en los ajustes del sistema y luego vuelve a activar esto."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: notificationsLimitsNote('ios')",
+   "en": "Reminders are worked out from what the wallet read the last time it was open, so a change made elsewhere is picked up the next time you open it. iOS keeps a scheduled reminder and shows it at its time even when the wallet is not running. Not included: merchant subscriptions (the merchant collects those payments, not this wallet) and auto-lock reminders.",
+   "es": "Reminders are worked out from what the wallet read the last time it was open, so a change made elsewhere is picked up the next time you open it. iOS keeps a scheduled reminder and shows it at its time even when the wallet is not running. Not included: merchant subscriptions (the merchant collects those payments, not this wallet) and auto-lock reminders."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as Settings (the status, the limits note) and the Inbox (the scheduled note) show it: notificationsLimitsNote('ios')",
+   "en": "Reminders are worked out from what the wallet read the last time it was open, so a change made elsewhere is picked up the next time you open it. iOS keeps a scheduled reminder and shows it at its time even when the wallet is not running. Not included: merchant subscriptions (the merchant collects those payments, not this wallet) and auto-lock reminders.",
+   "es": "Los recordatorios se calculan a partir de lo que la billetera leyó la última vez que estuvo abierta, así que un cambio hecho en otro sitio se recoge la próxima vez que la abras. iOS conserva un recordatorio programado y lo muestra a su hora aunque la billetera no se esté ejecutando. No se incluyen: las suscripciones de comercios (el comercio cobra esos pagos, no esta billetera) ni los recordatorios del bloqueo automático."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: notificationsLimitsNote('android')",
+   "en": "Reminders are worked out from what the wallet read the last time it was open, so a change made elsewhere is picked up the next time you open it. After a force stop, Android drops the scheduled reminders until you open the wallet again. Not included: merchant subscriptions (the merchant collects those payments, not this wallet) and auto-lock reminders.",
+   "es": "Reminders are worked out from what the wallet read the last time it was open, so a change made elsewhere is picked up the next time you open it. After a force stop, Android drops the scheduled reminders until you open the wallet again. Not included: merchant subscriptions (the merchant collects those payments, not this wallet) and auto-lock reminders."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as Settings (the status, the limits note) and the Inbox (the scheduled note) show it: notificationsLimitsNote('android')",
+   "en": "Reminders are worked out from what the wallet read the last time it was open, so a change made elsewhere is picked up the next time you open it. After a force stop, Android drops the scheduled reminders until you open the wallet again. Not included: merchant subscriptions (the merchant collects those payments, not this wallet) and auto-lock reminders.",
+   "es": "Los recordatorios se calculan a partir de lo que la billetera leyó la última vez que estuvo abierta, así que un cambio hecho en otro sitio se recoge la próxima vez que la abras. Tras una detención forzada, Android descarta los recordatorios programados hasta que vuelvas a abrir la billetera. No se incluyen: las suscripciones de comercios (el comercio cobra esos pagos, no esta billetera) ni los recordatorios del bloqueo automático."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: inboxScheduledNote('ios')",
+   "en": "A phone reminder is listed at the time it was set to appear. iOS keeps a scheduled reminder and shows it at that time even when the wallet is not running.",
+   "es": "A phone reminder is listed at the time it was set to appear. iOS keeps a scheduled reminder and shows it at that time even when the wallet is not running."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as Settings (the status, the limits note) and the Inbox (the scheduled note) show it: inboxScheduledNote('ios')",
+   "en": "A phone reminder is listed at the time it was set to appear. iOS keeps a scheduled reminder and shows it at that time even when the wallet is not running.",
+   "es": "Un recordatorio del teléfono aparece en la lista a la hora en que estaba programado. iOS conserva un recordatorio programado y lo muestra a esa hora aunque la billetera no se esté ejecutando."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: inboxScheduledNote('android')",
+   "en": "A phone reminder is listed at the time it was set to appear. Android may show one a little late, and after a force stop it does not show it at all until the wallet is opened again.",
+   "es": "A phone reminder is listed at the time it was set to appear. Android may show one a little late, and after a force stop it does not show it at all until the wallet is opened again."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as Settings (the status, the limits note) and the Inbox (the scheduled note) show it: inboxScheduledNote('android')",
+   "en": "A phone reminder is listed at the time it was set to appear. Android may show one a little late, and after a force stop it does not show it at all until the wallet is opened again.",
+   "es": "Un recordatorio del teléfono aparece en la lista a la hora en que estaba programado. Android puede mostrarlo con un poco de retraso y, tras forzar la detención de la app, no lo muestra en absoluto hasta que vuelvas a abrir la billetera."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AccountSwitcher.tsx › add › when sameKey › Alert.alert title › accounts.importedWas #1",
+   "en": "This key was already imported",
+   "es": "This key was already imported"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AccountsSection.tsx › onAdd › when sameKey › Alert.alert title › accounts.importedWas #1",
+   "en": "This key was already imported",
+   "es": "Esta clave ya estaba importada"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AccountsSection.tsx › onRemoveImported › Alert.alert title › accounts.removeImported.title #1",
+   "en": "Remove this imported account?",
+   "es": "¿Quitar esta cuenta importada?"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AccountsSection.tsx › onPress › Alert.alert title › accounts.removeImported.confirmTitle #1",
+   "en": "Delete the private key?",
+   "es": "¿Borrar la clave privada?"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AccountsSection.tsx › onPress › Alert.alert message › accounts.removeImported.confirmMessage #1",
+   "en": "Only continue if you have the private key written down or stored elsewhere, or the account is empty.",
+   "es": "Continúa solo si tienes la clave privada escrita o guardada en otro sitio, o si la cuenta está vacía."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AccountsSection.tsx › onRevealImported › Alert.alert title › accounts.revealImported.title #1",
+   "en": "Show this private key?",
+   "es": "¿Mostrar esta clave privada?"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AccountsSection.tsx › onRevealImported › Alert.alert message › accounts.revealImported.message #1",
+   "en": "Make sure no one can see your screen. Anyone who sees this key controls the account. Keeping a copy of it is the only backup this account has.",
+   "es": "Asegúrate de que nadie pueda ver tu pantalla. Quien vea esta clave controla la cuenta. Guardar una copia de ella es la única copia de seguridad que tiene esta cuenta."
+  },
+  {
    "section": "screen",
    "id": "src/components/DelegationViews.tsx › Eip7702QuoteNotice › in a longer text › delegation.setCodeWarning #1",
    "en": "This changes what code runs at your address. Until you undo it, every call to your address runs Kernel v3.3.",
@@ -1597,6 +2251,36 @@
    "id": "src/components/DelegationViews.tsx › Eip7702QuoteNotice › delegation.receiveNote #1",
    "en": "After the upgrade, a plain ETH transfer to your address runs the account code. Senders that use a fixed 21,000-gas limit (some exchanges do) may fail to send to it until you undo the upgrade; wallets that estimate gas are not affected.",
    "es": "Después de la mejora, una transferencia simple de ETH a tu dirección ejecuta el código de la cuenta. Los remitentes que usan un límite fijo de 21.000 de gas (algunos exchanges lo hacen) pueden no lograr enviarle fondos hasta que deshagas la mejora; las billeteras que estiman el gas no se ven afectadas."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/ImportedKeyReveal.tsx › ImportedKeyReveal › importedKey.reveal.clipboardNote #1",
+   "en": "Copy places the key on the clipboard, which other apps can read; the wallet empties the clipboard 60 seconds after you copy (or when you return to the wallet after that) and when you close this view. Keyboards that keep a clipboard history of their own may still hold a copy.",
+   "es": "Copiar pone la clave en el portapapeles, que otras apps pueden leer; la billetera vacía el portapapeles 60 segundos después de copiarla (o cuando vuelvas a la billetera después de ese momento) y cuando cierres esta vista. Los teclados que guardan su propio historial del portapapeles pueden conservar una copia."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/NotificationScheduler.tsx › NotificationSettingsSection › settings.notifications.switch #1",
+   "en": "Remind me when something is due",
+   "es": "Avisarme cuando algo venza"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/NotificationScheduler.tsx › NotificationSettingsSection › <Switch accessibilityLabel> › settings.notifications.switch #1",
+   "en": "Remind me when something is due",
+   "es": "Avisarme cuando algo venza"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/NotificationScheduler.tsx › NotificationSettingsSection › settings.notifications.what #1",
+   "en": "When this is on, this phone shows a reminder when one of your recurring payments falls due or one of your recurring swaps does, a notice when a price alert on your watchlist is reached, and an alert when the takeover check on the Inheritance screen finds that a recovery of one of your accounts was started. A reminder never sends anything: each payment or swap is still sent only after you confirm it in the wallet, and a price alert never buys, sells or sends.",
+   "es": "Con esto activado, este teléfono muestra un recordatorio cuando vence uno de tus pagos recurrentes o uno de tus intercambios recurrentes, un aviso cuando se alcanza una alerta de precio de tu lista de seguimiento y una alerta cuando la comprobación de toma de control de la pantalla Herencia detecta que se inició la recuperación de una de tus cuentas. Un recordatorio nunca envía nada: cada pago o intercambio se sigue enviando solo después de que lo confirmes en la billetera, y una alerta de precio nunca compra, vende ni envía."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/NotificationScheduler.tsx › NotificationSettingsSection › settings.notifications.privacy #1",
+   "en": "The reminders are scheduled on this phone by the wallet itself. No notification service is used and nothing about them leaves the device. They say only what kind of event happened, never an amount, an address or a name, because notifications can appear on the lock screen.",
+   "es": "La propia billetera programa los recordatorios en este teléfono. No se usa ningún servicio de notificaciones y nada sobre ellos sale del dispositivo. Solo dicen qué tipo de evento ocurrió, nunca un importe, una dirección ni un nombre, porque las notificaciones pueden aparecer en la pantalla de bloqueo."
   },
   {
    "section": "screen",
@@ -1633,6 +2317,42 @@
    "id": "src/components/PendingTransactions.tsx › ReplacementConfirm › pending.replace.spendingNote #1",
    "en": "Spending limits: the amount is not counted again (it was counted when the original was sent); this replacement's network fee is counted like any send.",
    "es": "Límites de gasto: el importe no se vuelve a contar (se contó cuando se envió la original); la comisión de red de esta sustitución se cuenta como la de cualquier envío."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/TransactionNoteField.tsx › TransactionNoteField › activity.note.privacy #1",
+   "en": "Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. A records backup (Settings → Records backup) includes them, and your recovery phrase restores them from it. Hide amounts does not hide them.",
+   "es": "Las notas se guardan en este teléfono y no se envían a ningún sitio. Se eliminan cuando se borra la billetera. Una copia de los registros (Ajustes → Copia de seguridad de los registros) las incluye, y tu frase de recuperación las restaura desde ella. Ocultar importes no las oculta."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ActivityScreen.tsx › EntryRow › when failedIncoming › the const title, shown only through localize(title) › activity.failedIncoming #1",
+   "en": "Failed — nothing was received",
+   "es": "Fallida: no se recibió nada"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ActivityScreen.tsx › EntryRow › activityRowSpokenLead's loadingLabel (spoken as given) › activity.row.loading #1",
+   "en": "Transaction, details loading",
+   "es": "Transaction, details loading"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ActivityScreen.tsx › EntryRow › when unavailable › in a longer text › activity.row.unavailable #1",
+   "en": "Details could not be loaded from the network endpoints; pull down to try again.",
+   "es": "No se pudieron cargar los detalles desde los puntos de conexión de la red; desliza hacia abajo para volver a intentarlo."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ActivityScreen.tsx › EntryRow › when not sentence and unavailable › activity.row.unavailable #1",
+   "en": "Details could not be loaded from the network endpoints; pull down to try again.",
+   "es": "No se pudieron cargar los detalles desde los puntos de conexión de la red; desliza hacia abajo para volver a intentarlo."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ActivityScreen.tsx › NoteEditor › activity.note.privacy #1",
+   "en": "Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. A records backup (Settings → Records backup) includes them, and your recovery phrase restores them from it. Hide amounts does not hide them.",
+   "es": "Las notas se guardan en este teléfono y no se envían a ningún sitio. Se eliminan cuando se borra la billetera. Una copia de los registros (Ajustes → Copia de seguridad de los registros) las incluye, y tu frase de recuperación las restaura desde ella. Ocultar importes no las oculta."
   },
   {
    "section": "screen",
@@ -1852,6 +2572,216 @@
   },
   {
    "section": "screen",
+   "id": "src/screens/ImportKeyScreen.tsx › ImportKeyScreen › importKey.intro #1",
+   "en": "Add an Ethereum account from a single private key, for example one exported from another wallet. Only Ethereum-network private keys (64 hexadecimal characters) can be imported; Bitcoin, Dogecoin and Solana keys are not supported, and an imported account has no address on those networks.",
+   "es": "Añade una cuenta de Ethereum a partir de una sola clave privada, por ejemplo una exportada desde otra billetera. Solo se pueden importar claves privadas de redes de Ethereum (64 caracteres hexadecimales); las claves de Bitcoin, Dogecoin y Solana no son compatibles, y una cuenta importada no tiene dirección en esas redes."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ImportKeyScreen.tsx › ImportKeyScreen › <WarningBox> › importKey.warning #1",
+   "en": "Only import a key on a phone you trust. Anyone who has this key controls the account, and it is stored only in this phone’s secure storage.",
+   "es": "Importa una clave solo en un teléfono de confianza. Cualquiera que tenga esta clave controla la cuenta, y se guarda solo en el almacenamiento seguro de este teléfono."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ImportKeyScreen.tsx › ImportKeyScreen › importKey.clipboardNote #1",
+   "en": "If you copied the key, it may still be on the clipboard, where other apps can read it. Use Clear clipboard below, and check that a keyboard clipboard history did not keep a copy.",
+   "es": "Si copiaste la clave, puede que siga en el portapapeles, donde otras apps pueden leerla. Usa Vaciar el portapapeles, abajo, y comprueba que el historial del portapapeles del teclado no haya guardado una copia."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/InboxScreen.tsx › confirmReset › Alert.alert title › inbox.reset.title #1",
+   "en": "Reset the inbox?",
+   "es": "¿Restablecer la bandeja de entrada?"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/InboxScreen.tsx › confirmReset › Alert.alert message › inbox.reset.body #1",
+   "en": "Every entry in the inbox is deleted from this phone. Nothing else changes.",
+   "es": "Se eliminan de este teléfono todas las entradas de la bandeja de entrada. No cambia nada más."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/InboxScreen.tsx › InboxScreen › inbox.intro #1",
+   "en": "What the wallet has told you, newest first: reminders of recurring payments and swaps that fell due, price alerts, alerts that a recovery of one of your accounts was started, requests from connected apps that the wallet sent, speed-ups and cancellations it sent, and which transaction a block included when two shared a nonce. A transaction sent from the wallet's own screens, such as Send, is not listed here; Activity lists it. The list is kept on this phone only and never leaves it; it holds the sentence that was shown at the time, never a key.",
+   "es": "Lo que la billetera te ha comunicado, de lo más reciente a lo más antiguo: recordatorios de pagos e intercambios recurrentes que vencieron, alertas de precio, alertas de que se inició la recuperación de una de tus cuentas, solicitudes de apps conectadas que la billetera envió, aceleraciones y cancelaciones que envió, y qué transacción incluyó un bloque cuando dos compartían un nonce. Una transacción enviada desde las propias pantallas de la billetera, como Enviar, no aparece aquí; aparece en Actividad. La lista se guarda solo en este teléfono y nunca sale de él; contiene la frase que se mostró en su momento, nunca una clave."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/InboxScreen.tsx › InboxScreen › when appPinOn and inboxLockKind === 'phr' › inbox.passphraseNote #1",
+   "en": "The app passphrase is on, so the wallet posts no phone notifications. The inbox still lists what the wallet showed you on its own screens, such as the recurring-payment banner, price alerts, requests from connected apps that the wallet sent, and speed-ups and cancellations.",
+   "es": "La contraseña de la app está activada, así que la billetera no publica notificaciones en el teléfono. La bandeja de entrada sigue mostrando lo que la billetera te enseñó en sus propias pantallas, como el aviso de pagos recurrentes, las alertas de precio, las solicitudes de apps conectadas que la billetera envió y las aceleraciones y cancelaciones."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/InboxScreen.tsx › InboxScreen › when appPinOn and not inboxLockKind === 'phr' › inbox.pinNote #1",
+   "en": "The app PIN is on, so the wallet posts no phone notifications. The inbox still lists what the wallet showed you on its own screens, such as the recurring-payment banner, price alerts, requests from connected apps that the wallet sent, and speed-ups and cancellations.",
+   "es": "El PIN de la app está activado, así que la billetera no publica notificaciones en el teléfono. La bandeja de entrada sigue mostrando lo que la billetera te enseñó en sus propias pantallas, como el aviso de pagos recurrentes, las alertas de precio, las solicitudes de apps conectadas que la billetera envió y las aceleraciones y cancelaciones."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/InboxScreen.tsx › InboxScreen › when loadFailure !== null › <WarningBox> › inbox.unreadable #1",
+   "en": "The inbox stored on this phone could not be read just now, so its entries are not shown. Nothing was deleted. Pull down to try again.",
+   "es": "No se pudo leer en este momento la bandeja guardada en este teléfono, así que no se muestran sus entradas. No se eliminó nada. Desliza hacia abajo para volver a intentarlo."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/InboxScreen.tsx › InboxScreen › when recordFailure !== null && loadFailure === null › <WarningBox> › inbox.recordFailed #1",
+   "en": "A message could not be added to the inbox on this phone, so this list may be missing it.",
+   "es": "No se pudo añadir un mensaje a la bandeja de este teléfono, así que puede que falte en esta lista."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/InboxScreen.tsx › InboxScreen › when state.readOnly › <WarningBox> › inbox.readOnly #1",
+   "en": "The inbox stored on this phone could not be read in full, so nothing new is added to it. The entries that could be read are shown. Reset the inbox to start a new, empty list.",
+   "es": "La bandeja de entrada guardada en este teléfono no se pudo leer por completo, así que no se le añade nada nuevo. Se muestran las entradas que sí se pudieron leer. Restablece la bandeja de entrada para empezar una lista nueva y vacía."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/InboxScreen.tsx › InboxScreen › when unread > 0 && !state.readOnly › <Button title> › inbox.markAllRead #1",
+   "en": "Mark all read",
+   "es": "Marcar todo como leído"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/InboxScreen.tsx › InboxScreen › when loaded && loadFailure === null && entries.length === 0 › inbox.empty #1",
+   "en": "Nothing yet. Reminders, alerts, requests from connected apps that the wallet sent, and speed-ups and cancellations will be listed here.",
+   "es": "Todavía no hay nada. Aquí aparecerán los recordatorios, las alertas, las solicitudes de apps conectadas que la billetera envió y las aceleraciones y cancelaciones."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/PriceAlertsScreen.tsx › PriceAlertsScreen › priceAlerts.intro #1",
+   "en": "Follow the price of a coin and, if you like, set an alert for when it goes above or below a price you choose. Prices come from CoinGecko in US dollars, the same source as the rest of the wallet; nothing else leaves this phone. Alerts are advisory: the wallet never buys, sells or sends anything because of one.",
+   "es": "Sigue el precio de una moneda y, si quieres, crea una alerta para cuando suba o baje de un precio que elijas. Los precios vienen de CoinGecko en dólares estadounidenses, la misma fuente que el resto de la billetera; nada más sale de este teléfono. Las alertas son solo informativas: la billetera nunca compra, vende ni envía nada por una alerta."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/PriceAlertsScreen.tsx › PriceAlertsScreen › when !showFiat › <WarningBox> › priceAlerts.fiatOff #1",
+   "en": "Show fiat values is off (Settings → Prices), so no prices are requested and no alert is checked.",
+   "es": "Mostrar valores en moneda fiduciaria está desactivado (Ajustes → Precios), así que no se piden precios y no se comprueba ninguna alerta."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/PriceAlertsScreen.tsx › PriceAlertsScreen › when book.damaged › <WarningBox> › priceAlerts.damaged #1",
+   "en": "The stored watchlist could not be read, so it is shown as empty and cannot be changed. Nothing was deleted. Reset the watchlist to start again (this deletes the stored list and its alerts).",
+   "es": "No se pudo leer la lista de seguimiento guardada, así que se muestra vacía y no se puede cambiar. No se eliminó nada. Restablece la lista de seguimiento para empezar de nuevo (esto elimina la lista guardada y sus alertas)."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/PriceAlertsScreen.tsx › PriceAlertsScreen › priceAlerts.how.check #1",
+   "en": "Alerts are checked only while the wallet is open: when it starts, when you return to it, and every 5 minutes while it stays open. Nothing checks prices while the wallet is closed, so a price can cross your alert and come back without the wallet noticing. With no alert set, no price is checked.",
+   "es": "Las alertas solo se comprueban mientras la billetera está abierta: al iniciarse, al volver a ella y cada 5 minutos mientras sigue abierta. Nada comprueba los precios con la billetera cerrada, así que un precio puede cruzar tu alerta y volver sin que la billetera lo note. Sin ninguna alerta creada, no se comprueba ningún precio."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/PriceAlertsScreen.tsx › PriceAlertsScreen › priceAlerts.how.rearm #1",
+   "en": "Each alert fires once when the price crosses it. It can fire again only after the price has moved back at least 1% to the other side of your price, so a price that hovers around it does not fire again and again. Only a fresh price is used (no older than 10 minutes); an old or failed price never fires an alert.",
+   "es": "Cada alerta salta una vez cuando el precio la cruza. Solo puede volver a saltar después de que el precio haya vuelto al menos un 1 % al otro lado de tu precio, así que un precio que oscila a su alrededor no la hace saltar una y otra vez. Solo se usa un precio reciente (de no más de 10 minutos); un precio antiguo o fallido nunca hace saltar una alerta."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/PriceAlertsScreen.tsx › PriceAlertsScreen › when notifications › priceAlerts.how.notifyOn #1",
+   "en": "With reminders on, an alert that fires is also put in this phone’s notification list, so it is still there after you leave the wallet. The notification says only that a price alert was reached, never which coin or price, because notifications can appear on the lock screen.",
+   "es": "Con los recordatorios activados, una alerta que salta también se pone en la lista de notificaciones de este teléfono, así que sigue ahí después de salir de la billetera. La notificación solo dice que se alcanzó una alerta de precio, nunca qué moneda ni qué precio, porque las notificaciones pueden aparecer en la pantalla de bloqueo."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/PriceAlertsScreen.tsx › PriceAlertsScreen › when not notifications › priceAlerts.how.notifyOff #1",
+   "en": "Reminders (Settings → Privacy → Notifications) are off, so an alert that fires shows only inside the wallet, as a banner.",
+   "es": "Los recordatorios (Ajustes → Privacidad → Notificaciones) están desactivados, así que una alerta que salta solo se muestra dentro de la billetera, como un aviso."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/PriceAlertsScreen.tsx › PriceAlertsScreen › when Platform.OS === 'android' › priceAlerts.how.expoGo #1",
+   "en": "Inside Expo Go on Android, notifications are not available at all: Expo Go cannot create the notification channels Android needs. They need the wallet’s own development build; the in-wallet banner works everywhere.",
+   "es": "Dentro de Expo Go en Android, las notificaciones no están disponibles en absoluto: Expo Go no puede crear los canales de notificación que Android necesita. Necesitan la compilación de desarrollo propia de la billetera; el aviso dentro de la billetera funciona en todas partes."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/PriceAlertsScreen.tsx › PriceAlertsScreen › priceAlerts.how.storage #1",
+   "en": "The watchlist and the alerts are kept only on this phone. They are not backed up by your recovery phrase.",
+   "es": "La lista de seguimiento y las alertas se guardan solo en este teléfono. Tu frase de recuperación no las respalda."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/RecordsBackupSection.tsx › onImport › Alert.alert title › recordsBackup.confirmTitle #1",
+   "en": "Restore records from this backup?",
+   "es": "¿Restaurar los registros de esta copia de seguridad?"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/RecordsBackupSection.tsx › onImport › Alert.alert message › recordsBackup.merge #1",
+   "en": "Restoring adds only the records that are not on this phone yet. A record that is already here — the same contact address, note, network, token, account, transfer, alert or limit — is kept exactly as it is and never overwritten. Each record is checked as when it was first saved, and a network you added is checked again through its RPC address. A multi-signature account comes back without its operation history.",
+   "es": "Restaurar solo añade los registros que todavía no están en este teléfono. Un registro que ya está aquí (la misma dirección de contacto, nota, red, token, cuenta, transferencia, alerta o límite) se conserva exactamente como está y nunca se sobrescribe. Cada registro se comprueba como cuando se guardó por primera vez, y una red que añadiste se vuelve a comprobar a través de su dirección RPC. Una cuenta de firma múltiple vuelve sin su historial de operaciones."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/RecordsBackupSection.tsx › RecordsBackupSection › settings.section.recordsBackup #1",
+   "en": "Records backup",
+   "es": "Copia de seguridad de los registros"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/RecordsBackupSection.tsx › RecordsBackupSection › recordsBackup.what #1",
+   "en": "A records backup is one file with the records this wallet keeps on this phone: contacts, transaction notes, networks you added, tracked tokens, smart-account recovery records, multi-signature account records, bridge transfers, price alerts and spending limits. It contains no private key, no recovery phrase and no PIN.",
+   "es": "Una copia de seguridad de los registros es un archivo con los registros que esta billetera guarda en este teléfono: contactos, notas de transacciones, redes que añadiste, tokens seguidos, registros de recuperación de cuentas inteligentes, registros de cuentas de firma múltiple, transferencias de puente, alertas de precio y límites de gasto. No contiene ninguna clave privada, ninguna frase de recuperación ni ningún PIN."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/RecordsBackupSection.tsx › RecordsBackupSection › recordsBackup.key #1",
+   "en": "The file is encrypted with a key made from this wallet’s recovery phrase, so only this recovery phrase can open it — on this phone, or on another phone after you restore the phrase there. If you lose the recovery phrase, this backup is lost with it.",
+   "es": "El archivo se cifra con una clave creada a partir de la frase de recuperación de esta billetera, así que solo esta frase de recuperación puede abrirlo, en este teléfono o en otro teléfono después de restaurar allí la frase. Si pierdes la frase de recuperación, esta copia de seguridad se pierde con ella."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/RecordsBackupSection.tsx › RecordsBackupSection › recordsBackup.notIncluded #1",
+   "en": "Not in the backup and not restored by it: session keys (they never leave this phone; a payment, subscription or recurring swap must be revoked and set up again), imported private keys (only the copy of the key you kept yourself can restore such an account) and passkeys (the phone’s passkey provider holds them, not this wallet). Account names, watched addresses, connected apps, pending transactions and spending history are not included either.",
+   "es": "No están en la copia de seguridad ni se restauran con ella: las claves de sesión (nunca salen de este teléfono; un pago, una suscripción o un intercambio recurrente se debe revocar y volver a configurar), las claves privadas importadas (solo la copia de la clave que guardaste tú puede restaurar una cuenta así) y las llaves de acceso (las guarda el proveedor de llaves de acceso del teléfono, no esta billetera). Tampoco se incluyen los nombres de las cuentas, las direcciones vigiladas, las apps conectadas, las transacciones pendientes ni el historial de gastos."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/RecordsBackupSection.tsx › RecordsBackupSection › recordsBackup.merge #1",
+   "en": "Restoring adds only the records that are not on this phone yet. A record that is already here — the same contact address, note, network, token, account, transfer, alert or limit — is kept exactly as it is and never overwritten. Each record is checked as when it was first saved, and a network you added is checked again through its RPC address. A multi-signature account comes back without its operation history.",
+   "es": "Restaurar solo añade los registros que todavía no están en este teléfono. Un registro que ya está aquí (la misma dirección de contacto, nota, red, token, cuenta, transferencia, alerta o límite) se conserva exactamente como está y nunca se sobrescribe. Cada registro se comprueba como cuando se guardó por primera vez, y una red que añadiste se vuelve a comprobar a través de su dirección RPC. Una cuenta de firma múltiple vuelve sin su historial de operaciones."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/RecordsBackupSection.tsx › RecordsBackupSection › when not busy === 'export' › <Button title> › recordsBackup.export #1",
+   "en": "Export records backup",
+   "es": "Exportar la copia de seguridad de los registros"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/RecordsBackupSection.tsx › RecordsBackupSection › recordsBackup.file #1",
+   "en": "The file is shared through the share sheet (for example to your cloud drive). The temporary copy on this phone is deleted a minute after the share sheet closes.",
+   "es": "El archivo se comparte con la hoja para compartir (por ejemplo, en tu almacenamiento en la nube). La copia temporal de este teléfono se borra un minuto después de cerrarse la hoja para compartir."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/RecordsBackupSection.tsx › RecordsBackupSection › when not busy === 'import' › <Button title> › recordsBackup.import #1",
+   "en": "Restore from a records backup",
+   "es": "Restaurar desde una copia de seguridad de los registros"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/TokensScreen.tsx › TokensScreen › <WarningBox> › tokens.find.warning #1",
+   "en": "Anyone can send any token to your address, including fakes that copy the name of a real token. A token in this list is not a sign that it is genuine or has any value. Nothing is added until you pick it — check the contract address against a source you trust first.",
+   "es": "Cualquiera puede enviar cualquier token a tu dirección, incluidas falsificaciones que copian el nombre de un token real. Que un token aparezca en esta lista no indica que sea auténtico ni que tenga valor. No se añade nada hasta que lo elijas: antes, comprueba la dirección del contrato con una fuente de confianza."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/TokensScreen.tsx › TokensScreen › when found.knownStaking › tokens.found.tagStaking #1",
+   "en": "KNOWN STAKING TOKEN",
+   "es": "TOKEN DE STAKING CONOCIDO"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/TokensScreen.tsx › TokensScreen › when not found.knownStaking › tokens.found.tagUntracked #1",
+   "en": "UNTRACKED TOKEN",
+   "es": "TOKEN NO SEGUIDO"
+  },
+  {
+   "section": "screen",
    "id": "src/screens/UpgradeAccountScreen.tsx › UpgradeAccountScreen › when (phase === 'confirm' || phase === 'sending') && quote and upgrade › <WarningBox> › delegation.setCodeWarning #1",
    "en": "This changes what code runs at your address. Until you undo it, every call to your address runs Kernel v3.3.",
    "es": "Esto cambia el código que se ejecuta en tu dirección. Hasta que lo deshagas, cada llamada a tu dirección ejecuta Kernel v3.3."
@@ -1903,6 +2833,18 @@
    "id": "src/screens/UpgradeAccountScreen.tsx › UpgradeAccountScreen › when status?.kind === 'kernel-v3.3' || status?.kind === 'other' › upgrade.revokeNote #1",
    "en": "Undoing the upgrade is a transaction from this account that sets its code back to none (an EIP-7702 authorization for the zero address). It costs a normal network fee in ETH (about 37,000 gas on Sepolia) and cannot be sponsored, because the account itself must send it.",
    "es": "Deshacer la mejora es una transacción desde esta cuenta que vuelve a dejar su código en ninguno (una autorización EIP-7702 para la dirección cero). Cuesta una comisión de red normal en ETH (unos 37.000 de gas en Sepolia) y no se puede patrocinar, porque la debe enviar la propia cuenta."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/CustomNetworksSection.tsx › CustomNetworksSection › when readOnly › <WarningBox> › settings.custom.readOnly #1",
+   "en": "The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Developer to start a fresh list.",
+   "es": "No se pudieron leer las redes personalizadas guardadas, así que no se cambió nada. Usa «Restablecer las redes personalizadas» en Ajustes → Desarrollador para empezar una lista nueva."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/CustomNetworksSection.tsx › CustomNetworksSection › when adding › settings.custom.symbolNote #1",
+   "en": "The coin’s symbol is your word: EVM networks do not publish their coin’s symbol on-chain, so the wallet cannot check it and shows it exactly as you type it.",
+   "es": "El símbolo de la moneda es el que tú indicas: las redes EVM no publican en la cadena el símbolo de su moneda, así que la billetera no puede comprobarlo y lo muestra exactamente como lo escribes."
   }
  ]
 }

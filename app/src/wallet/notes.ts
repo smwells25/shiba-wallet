@@ -89,11 +89,8 @@ export const NOTES_READ_ONLY_MESSAGE =
   'Your transaction notes could not be read completely, so nothing was changed. ' +
   'Use "Reset notes" on the Activity screen to start again with no notes.';
 
-/** Shown next to the note field on the success screens and the editor. */
-export const NOTE_PRIVACY_LINE =
-  'Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. ' +
-  'A records backup (Settings → Records backup) includes them, and your recovery phrase restores them from it. ' +
-  'Hide amounts does not hide them.';
+// The line shown next to the note field on the success screens and the
+// editor is the string table's 'activity.note.privacy'.
 
 // ---------------------------------------------------------------------------
 // Ids

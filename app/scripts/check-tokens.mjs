@@ -57,7 +57,6 @@ import {
 } from '../src/wallet/tokens.ts';
 import {
   DISCOVERY_UNSUPPORTED_NOTE,
-  FIND_TOKENS_WARNING,
   MAX_DISCOVERY_METADATA,
   cleanTokenText,
   discoverUntrackedTokens,
@@ -73,6 +72,7 @@ import { formatBalanceDisplay, signedDisplay, spokenAmount } from '../src/wallet
 import { readFileSync } from 'node:fs';
 import { getAddress } from 'ethers';
 import { check, failed, passed } from './harness.mjs';
+import { translateIn } from '../src/i18n/index.ts';
 import { appSource } from './source-query.mjs';
 import ts from 'typescript';
 import { callSites, mutantCaught, partsText, screenParts } from './screen-parts.mjs';
@@ -581,7 +581,7 @@ console.log('\nFind my tokens (fake indexer + fake chain reads):');
   let reads = 0;
   const capped = await discoverUntrackedTokens({ chainCaip2: SEPOLIA, owner: OWNER, rpc: { url: RPC, chainId: SEPOLIA }, store: cfgStore(), transportFor: indexerWith('0xaa36a7', many), fetchMetadata: async () => { reads += 1; return { decimals: 18, symbol: 'SPAM', name: 'Spam', note: null }; } });
   check(`metadata is read for at most ${MAX_DISCOVERY_METADATA} contracts; the rest are counted`, reads === MAX_DISCOVERY_METADATA && capped.status === 'ok' && capped.notChecked === 7);
-  check('the warning says nothing is added until the user picks', /Nothing is added until you pick it/.test(FIND_TOKENS_WARNING));
+  check('the warning says nothing is added until the user picks', /Nothing is added until you pick it/.test(translateIn('en', 'tokens.find.warning')));
   // Emulator-run finding 2 (phase 13): a metadata read that FAILED (no
   // answer from the contract) is counted as "could not be read right now",
   // never as "does not answer like an ERC-20 token".
@@ -725,18 +725,18 @@ console.log('\nFind my tokens: pinned liquid-staking tokens are labelled (nothin
       td.knownStakingTokenAt('eip155:560048', SEP_STETH) === null && td.knownStakingTokenAt(SEPOLIA, SEP_STETH.toLowerCase())?.symbol === 'stETH');
   check('a look-alike of the pinned address (last digit changed) is nothing', td.knownStakingTokenAt(SEPOLIA, SEP_STETH.slice(0, -1) + '0') === null);
   check('the tag and the sentence (exact)',
-    td.KNOWN_STAKING_TOKEN_TAG === 'KNOWN STAKING TOKEN' && td.UNTRACKED_TOKEN_TAG === 'UNTRACKED TOKEN' &&
+    translateIn('en', 'tokens.found.tagStaking') === 'KNOWN STAKING TOKEN' && translateIn('en', 'tokens.found.tagUntracked') === 'UNTRACKED TOKEN' &&
       td.knownStakingTokenSentence({ protocol: 'Lido', symbol: 'stETH' }) ===
         "This is the stETH contract this wallet pins from Lido's published list of deployed contracts. It is tracked only if you choose Track stETH.");
   const screen = readFileSync(new URL('../src/screens/TokensScreen.tsx', import.meta.url), 'utf8');
   const tagProblems = (src) => [
-    src.includes('{found.knownStaking ? KNOWN_STAKING_TOKEN_TAG : UNTRACKED_TOKEN_TAG}') || 'the tag',
+    src.includes("{found.knownStaking ? t('tokens.found.tagStaking') : t('tokens.found.tagUntracked')}") || 'the tag',
     src.includes('{found.knownStaking ? (\n                  <Text style={[styles.hint, { color: theme.text }]}>{knownStakingTokenSentence(found.knownStaking)}</Text>') || 'the sentence',
     !src.includes('>UNTRACKED TOKEN<') || 'the old fixed tag',
   ].filter((x) => x !== true);
   check('the Tokens screen shows the tag and the sentence for a pinned token (source)', tagProblems(screen).length === 0, tagProblems(screen).join('; '));
   check('…the old fixed "UNTRACKED TOKEN" tag fails the check',
-    tagProblems(screen.replace('{found.knownStaking ? KNOWN_STAKING_TOKEN_TAG : UNTRACKED_TOKEN_TAG}', 'UNTRACKED TOKEN')).length > 0);
+    tagProblems(screen.replace("{found.knownStaking ? t('tokens.found.tagStaking') : t('tokens.found.tagUntracked')}", 'UNTRACKED TOKEN')).length > 0);
 }
 
 // Phase 18 item 3 emulator finding 2: the Tokens screen offered Send per

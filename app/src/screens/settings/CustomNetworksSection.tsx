@@ -9,8 +9,6 @@ import {
   CUSTOM_NATIVE_DECIMALS,
   CUSTOM_NETWORK_CHAIN_ID_PLACEHOLDER,
   CUSTOM_NETWORK_NAME_PLACEHOLDER,
-  CUSTOM_NETWORKS_READ_ONLY_MESSAGE,
-  NATIVE_SYMBOL_NOTE,
   addCustomNetwork,
   blockTimeLine,
   describeRemoval,
@@ -218,7 +216,7 @@ export function CustomNetworksSection({
       ))}
       {readOnly ? (
         <>
-          <WarningBox>{CUSTOM_NETWORKS_READ_ONLY_MESSAGE}</WarningBox>
+          <WarningBox>{t('settings.custom.readOnly')}</WarningBox>
           <Button title="Reset custom networks" variant="destructive" onPress={reset} />
         </>
       ) : null}
@@ -260,7 +258,7 @@ export function CustomNetworksSection({
           {field('chainId', 'Chain id (decimal)', CUSTOM_NETWORK_CHAIN_ID_PLACEHOLDER, 'number-pad')}
           {field('rpcUrl', 'RPC endpoint (https)', 'https://…', 'url')}
           {field('nativeSymbol', 'Coin symbol', 'For example ETH')}
-          <Text style={[styles.endpointNote, { color: theme.textMuted }]}>{localize(NATIVE_SYMBOL_NOTE)}</Text>
+          <Text style={[styles.endpointNote, { color: theme.textMuted }]}>{t('settings.custom.symbolNote')}</Text>
           {field('nativeDecimals', 'Coin decimals', '18', 'number-pad')}
           {field('explorerUrl', 'Block explorer (https, optional)', 'https://…', 'url')}
           <View style={styles.toggleRow}>

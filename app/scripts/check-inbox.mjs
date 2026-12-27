@@ -27,9 +27,6 @@ import { serializeSessionKeyGrant } from '@shiba-wallet/chains-evm';
 import * as I from '../src/wallet/inbox.ts';
 import * as D from '../src/wallet/deep-links.ts';
 import {
-  RECURRING_DUE_BODY,
-  RECURRING_DUE_TITLE,
-  TAKEOVER_BODY,
   createNotificationCenter,
   recurringBannerInboxEvent,
   recurringNotificationId,
@@ -43,8 +40,16 @@ import { EVM_PROFILES } from '../src/config/evm-chain.ts';
 import { STORE_KEYS, profileBoundStore, storeKeyScope } from '../src/wallet/store-keys.ts';
 import { bindSecureStore } from '../src/wallet/storage.ts';
 import { MULTISIG_ALLOWED_ROUTES, WATCH_ONLY_ALLOWED_ROUTES, multisigRouteRefusal, watchOnlyRouteRefusal } from '../src/wallet/watch-only.ts';
+import { translateIn } from '../src/i18n/index.ts';
 import { appSource, blindSpotList, reachCheckRows } from './source-query.mjs';
 import { readScreen } from './screen-parts.mjs';
+
+// The inbox's sentences live in the string table; the entries the wallet
+// records are English (notifications.ts makes them with translateIn('en', ...)).
+const en = (key) => translateIn('en', key);
+const RECURRING_DUE_BODY = en('inbox.recurringDue.body');
+const RECURRING_DUE_TITLE = en('inbox.recurringDue.title');
+const TAKEOVER_BODY = en('inbox.takeover.body');
 
 // Checks that FOLLOW CALLS across files (scripts/source-query.mjs, reachCheckRows):
 // from an entry (a function, or a whole file) no forbidden name is reachable
@@ -292,12 +297,12 @@ console.log('check-inbox: the store (src/wallet/inbox.ts)');
     const scr = read('src/screens/InboxScreen.tsx');
     check('the screen loads through loadInboxView and shows the read failure (with the technical line and Try again) instead of the empty sentence',
       scr.includes('void loadInboxView(appInbox()).then((view) => {') && !/\.load\(\)\s*\.then\(/.test(scr) &&
-        /<WarningBox>\{INBOX_LOAD_FAILED_MESSAGE\}<\/WarningBox>\s*<TechnicalDetail text=\{loadFailure\} \/>/.test(scr) &&
+        /<WarningBox>\{t\('inbox\.unreadable'\)\}<\/WarningBox>\s*<TechnicalDetail text=\{loadFailure\} \/>/.test(scr) &&
         scr.includes('{loaded && loadFailure === null && entries.length === 0 ?') &&
-        /<WarningBox>\{INBOX_RECORD_FAILED_MESSAGE\}<\/WarningBox>\s*<TechnicalDetail text=\{recordFailure\} \/>/.test(scr));
+        /<WarningBox>\{t\('inbox\.recordFailed'\)\}<\/WarningBox>\s*<TechnicalDetail text=\{recordFailure\} \/>/.test(scr));
     check('…the two messages (exact)',
-      I.INBOX_LOAD_FAILED_MESSAGE === 'The inbox stored on this phone could not be read just now, so its entries are not shown. Nothing was deleted. Pull down to try again.' &&
-        I.INBOX_RECORD_FAILED_MESSAGE === 'A message could not be added to the inbox on this phone, so this list may be missing it.');
+      en('inbox.unreadable') === 'The inbox stored on this phone could not be read just now, so its entries are not shown. Nothing was deleted. Pull down to try again.' &&
+        en('inbox.recordFailed') === 'A message could not be added to the inbox on this phone, so this list may be missing it.');
   }
 
   // Profiles and the wipe.
@@ -695,36 +700,37 @@ console.log('check-inbox: routes, links and allow lists');
   const screen = read('src/screens/InboxScreen.tsx');
   // Phase 22 polish: the app-lock note names the PIN or the passphrase by the lock's kind.
   const lockNotePicked = (src) =>
-    src.includes("{appPinOn ? <Text style={[styles.hint, { color: theme.textMuted }]}><T>{inboxLockKind === 'phr' ? INBOX_PASSPHRASE_NOTE : INBOX_PIN_NOTE}</T></Text> : null}") &&
+    src.includes("{appPinOn ? <Text style={[styles.hint, { color: theme.textMuted }]}>{inboxLockKind === 'phr' ? t('inbox.passphraseNote') : t('inbox.pinNote')}</Text> : null}") &&
     src.includes('const inboxLockKind = React.useSyncExternalStore(appLockKind.subscribe, appLockKind.get);');
   // Phase 24, the Solana-pass fix slice: both forms name what the inbox lists
   // (as the intro reworded in dfb5eba does), never "sent transactions".
   check('the inbox\'s app-lock note: the passphrase form and the PIN form exactly, picked by the lock\'s kind',
-    I.INBOX_PASSPHRASE_NOTE === 'The app passphrase is on, so the wallet posts no phone notifications. The inbox still lists what the wallet showed you on its own screens, such as the recurring-payment banner, price alerts, requests from connected apps that the wallet sent, and speed-ups and cancellations.' &&
-      I.INBOX_PIN_NOTE === 'The app PIN is on, so the wallet posts no phone notifications. The inbox still lists what the wallet showed you on its own screens, such as the recurring-payment banner, price alerts, requests from connected apps that the wallet sent, and speed-ups and cancellations.' &&
+    en('inbox.passphraseNote') === 'The app passphrase is on, so the wallet posts no phone notifications. The inbox still lists what the wallet showed you on its own screens, such as the recurring-payment banner, price alerts, requests from connected apps that the wallet sent, and speed-ups and cancellations.' &&
+      en('inbox.pinNote') === 'The app PIN is on, so the wallet posts no phone notifications. The inbox still lists what the wallet showed you on its own screens, such as the recurring-payment banner, price alerts, requests from connected apps that the wallet sent, and speed-ups and cancellations.' &&
       lockNotePicked(screen));
-  check('mutant caught (polish): the PIN note shown whatever the lock\'s kind', !lockNotePicked(screen.replace("inboxLockKind === 'phr' ? INBOX_PASSPHRASE_NOTE : INBOX_PIN_NOTE", 'INBOX_PIN_NOTE')));
+  check('mutant caught (polish): the PIN note shown whatever the lock\'s kind', !lockNotePicked(screen.replace("inboxLockKind === 'phr' ? t('inbox.passphraseNote') : t('inbox.pinNote')", "t('inbox.pinNote')")));
   check('the screen: intro, the app-lock note, the read-only box with reset, Mark all read, the reminder note',
-    screen.includes('{appPinOn ? <Text') && screen.includes('INBOX_PIN_NOTE}') && screen.includes('<WarningBox>{INBOX_READ_ONLY_MESSAGE}</WarningBox>') &&
-      screen.includes('title="Reset the inbox"') && screen.includes('title={INBOX_MARK_ALL_READ}') && screen.includes('{localize(inboxScheduledNote(Platform.OS))}'));
-  check('exact strings', I.INBOX_PIN_NOTE.startsWith('The app PIN is on, so the wallet posts no phone notifications. The inbox still lists') &&
-    I.INBOX_EMPTY === 'Nothing yet. Reminders, alerts, requests from connected apps that the wallet sent, and speed-ups and cancellations will be listed here.' && I.inboxUnreadText(1) === '1 unread entry.' && I.inboxTimeText(Date.UTC(2026, 9, 19, 3, 30)) === '2026-10-19 03:30 UTC');
+    screen.includes('{appPinOn ? <Text') && screen.includes("t('inbox.pinNote')}") && screen.includes("<WarningBox>{t('inbox.readOnly')}</WarningBox>") &&
+      screen.includes('title="Reset the inbox"') && screen.includes("title={t('inbox.markAllRead')}") && screen.includes('{localize(inboxScheduledNote(Platform.OS))}'));
+  check('exact strings', en('inbox.pinNote').startsWith('The app PIN is on, so the wallet posts no phone notifications. The inbox still lists') &&
+    en('inbox.empty') === 'Nothing yet. Reminders, alerts, requests from connected apps that the wallet sent, and speed-ups and cancellations will be listed here.' && I.inboxUnreadText(1) === '1 unread entry.' && I.inboxTimeText(Date.UTC(2026, 9, 19, 3, 30)) === '2026-10-19 03:30 UTC');
   // Phase 24 item 4 (the iOS second pass, finding 8): two sends from the Send
   // screen left the inbox "Nothing yet." although the intro said sent
   // transactions are listed. Only the kinds recorded here are named; a send
   // from the wallet's own screens is sent to Activity.
   const INTRO_NOW = 'What the wallet has told you, newest first: reminders of recurring payments and swaps that fell due, price alerts, alerts that a recovery of one of your accounts was started, requests from connected apps that the wallet sent, speed-ups and cancellations it sent, and which transaction a block included when two shared a nonce. A transaction sent from the wallet\'s own screens, such as Send, is not listed here; Activity lists it. The list is kept on this phone only and never leaves it; it holds the sentence that was shown at the time, never a key.';
-  check('the intro names exactly what is listed and says a send from the wallet\'s own screens is in Activity (exact)', I.INBOX_INTRO === INTRO_NOW);
+  check('the intro names exactly what is listed and says a send from the wallet\'s own screens is in Activity (exact)', en('inbox.intro') === INTRO_NOW);
   // Every kind the inbox stores has its words in the intro (a new kind must be named there).
   const introNames = { 'recurring-due': 'recurring payments', 'swap-due': 'swaps that fell due', takeover: 'a recovery of one of your accounts', 'price-alert': 'price alerts', sent: 'requests from connected apps that the wallet sent', replacement: 'speed-ups and cancellations' };
   const kinds = Object.keys(I.INBOX_TARGET_BY_KIND);
-  check('…every stored kind is named in the intro, and no other', kinds.length === 6 && kinds.every((k) => introNames[k] && I.INBOX_INTRO.includes(introNames[k])));
+  check('…every stored kind is named in the intro, and no other', kinds.length === 6 && kinds.every((k) => introNames[k] && en('inbox.intro').includes(introNames[k])));
   check('the screen\'s reminder note follows the platform: on iOS no Android sentence (finding 4)',
-    I.inboxScheduledNote('ios') === I.INBOX_SCHEDULED_NOTE_IOS && I.inboxScheduledNote('android') === I.INBOX_SCHEDULED_NOTE &&
-      !/Android|force stop/.test(I.INBOX_SCHEDULED_NOTE_IOS) && I.INBOX_SCHEDULED_NOTE_IOS.startsWith('A phone reminder is listed at the time it was set to appear.'));
+    I.inboxScheduledNote('ios') === en('inbox.scheduledNoteIos') && I.inboxScheduledNote('android') === en('inbox.scheduledNote') &&
+      !/Android|force stop/.test(en('inbox.scheduledNoteIos')) && en('inbox.scheduledNoteIos').startsWith('A phone reminder is listed at the time it was set to appear.'));
   {
-    const m18 = await importMutant('src/wallet/inbox.ts', '  "nonce. A transaction sent from the wallet\'s own screens, such as Send, is not listed here; Activity lists it. " +\n', '  "nonce. " +\n');
-    mutantCaught('M18 the intro no longer saying a Send-screen send is not listed (the old promise of every sent transaction)', m18.INBOX_INTRO !== INTRO_NOW);
+    // The intro lives in the string table: the mutant rewrites its English entry.
+    const m18 = await importMutant('src/i18n/en.ts', "nonce. A transaction sent from the wallet\\'s own screens, such as Send, is not listed here; Activity lists it. ", 'nonce. ');
+    mutantCaught('M18 the intro no longer saying a Send-screen send is not listed (the old promise of every sent transaction)', m18.en['inbox.intro'] !== INTRO_NOW);
   }
 }
 

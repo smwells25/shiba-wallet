@@ -26,6 +26,7 @@ import { BitcoinSignetBanner } from '../components/BitcoinSignetBanner';
 import { bitcoinSignetNetworkFor } from '../wallet/bitcoin-signet';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { translateIn } from '../i18n/index';
 import { localTimestampLabel } from '../i18n/format';
 import { activityRowSpokenFee, activityRowSpokenLead, spokenMaskedText, spokenShortAddress } from '../a11y';
 import { Theme, useTheme } from '../theme';
@@ -59,9 +60,6 @@ import { useWallet } from '../wallet/WalletContext';
 import { OfflineNotice, TechnicalDetail } from '../wallet/connectivity';
 import { sanitizeEndpointMessage } from '../config/endpoint-probe';
 import {
-  FAILED_INCOMING_TITLE,
-  ROW_DETAILS_LOADING_LABEL,
-  ROW_DETAILS_UNAVAILABLE_LINE,
   activityAddressSets,
   activityRowText,
   createActivityDecoder,
@@ -89,7 +87,6 @@ import {
   ACTIVITY_CSV_UTI,
   ACTIVITY_EXPORT_DIRECTORY,
   MAX_NOTE_LENGTH,
-  NOTE_PRIVACY_LINE,
   activityCsv,
   activityExportFileName,
   activityExportNote,
@@ -207,7 +204,7 @@ function EntryRow({
   /**
    * True when no endpoint returned the row's transaction or receipt, even
    * after the asks elsewhere (activityRowText): the row then shows
-   * ROW_DETAILS_UNAVAILABLE_LINE as a muted line and ends its label with it
+   * 'activity.row.unavailable' as a muted line and ends its label with it
    * (phase 19 item 4).
    */
   unavailable?: boolean;
@@ -247,7 +244,7 @@ function EntryRow({
   // finding 2).
   const failedIncoming = isFailedIncoming(entry);
   const showAmount = !noAmount && !failedIncoming;
-  const title = failedIncoming ? FAILED_INCOMING_TITLE : directionLabel(entry.direction);
+  const title = failedIncoming ? translateIn('en', 'activity.failedIncoming') : directionLabel(entry.direction);
 
   // Token entries carry the asset symbol; when the provider also knows
   // the exact token amount and decimals (log data, indexer raw values),
@@ -301,9 +298,9 @@ function EntryRow({
     .filter((word): word is string => word !== null)
     .map((word) => localize(word))
     .join(', ');
-  // The row's title in the active language (the direction label and the
-  // failed-incoming title stay English in history.ts / activity-sentences.ts,
-  // which also feed the CSV export).
+  // The row's title in the active language: the direction label (English in
+  // history.ts, which also feeds the CSV export) and the failed-incoming
+  // title are made in English above and translated here.
   const shownTitle = localize(title);
   // The fee line is visible, so it is spoken too (pass p24-solfix2 finding A).
   const spokenFee = activityRowSpokenFee({
@@ -314,12 +311,12 @@ function EntryRow({
   // Every masked amount in the label is spoken in words, never as "4 Bullet"
   // (pass p24-solhist finding 1; a11y.ts spokenMaskedText).
   const rowLabel = spokenMaskedText(
-    activityRowSpokenLead({ sentence, loading, sameAsAbove, loadingLabel: ROW_DETAILS_LOADING_LABEL, sentenceAbove }) +
+    activityRowSpokenLead({ sentence, loading, sameAsAbove, loadingLabel: translateIn('en', 'activity.row.loading'), sentenceAbove }) +
     (replacementLine ? `${replacementLine} ` : '') +
     (failedIncoming ? `${shownTitle}, ` : `${directionTransactionText(entry.direction, t)}, `) +
     `${spokenAmount}${spokenFee ? `, ${spokenFee}` : ''}, ${localTimestampLabel(entry)}` +
     (spokenStatus ? `, ${spokenStatus}` : '') +
-    (unavailable ? `. ${localize(ROW_DETAILS_UNAVAILABLE_LINE)}` : ''),
+    (unavailable ? `. ${t('activity.row.unavailable')}` : ''),
   );
   const rowContent = (
     <>
@@ -331,7 +328,7 @@ function EntryRow({
         {sentence ? (
           <Text style={[styles.rowSentence, { color: theme.text }]}>{sentence}</Text>
         ) : unavailable ? (
-          <Text style={[styles.rowSentence, { color: theme.textMuted }]}><T>{ROW_DETAILS_UNAVAILABLE_LINE}</T></Text>
+          <Text style={[styles.rowSentence, { color: theme.textMuted }]}>{t('activity.row.unavailable')}</Text>
         ) : null}
         {replacementLine ? (
           <Text style={[styles.rowSentence, { color: theme.textMuted }]}>{replacementLine}</Text>
@@ -433,7 +430,7 @@ function NoteEditor({
   onSaved: () => void;
 }) {
   const theme = useTheme();
-  const { tx, localize } = useI18n();
+  const { t, tx } = useI18n();
   const fieldLabel = useFieldLabels();
   // The parent mounts a fresh editor per transaction (key), so the field
   // starts from that transaction's note.
@@ -488,7 +485,7 @@ function NoteEditor({
           <Text style={[styles.modalHint, { color: cleaned.ok ? theme.textMuted : theme.danger }]}>
             {cleaned.ok ? `${length} / ${MAX_NOTE_LENGTH}` : cleaned.error}
           </Text>
-          <Text style={[styles.modalHint, { color: theme.textMuted }]}>{localize(NOTE_PRIVACY_LINE)}</Text>
+          <Text style={[styles.modalHint, { color: theme.textMuted }]}>{t('activity.note.privacy')}</Text>
           {error ? (
             <Text accessibilityLiveRegion="polite" style={[styles.modalHint, { color: theme.danger }]}>
               {error}

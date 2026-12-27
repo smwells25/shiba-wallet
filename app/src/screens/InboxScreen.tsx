@@ -11,16 +11,6 @@ import { usePrefs } from '../wallet/PrefsContext';
 import { appLockKind } from '../wallet/duress';
 import { TechnicalDetail } from '../wallet/connectivity';
 import {
-  INBOX_EMPTY,
-  INBOX_INTRO,
-  INBOX_LOAD_FAILED_MESSAGE,
-  INBOX_MARK_ALL_READ,
-  INBOX_PASSPHRASE_NOTE,
-  INBOX_PIN_NOTE,
-  INBOX_READ_ONLY_MESSAGE,
-  INBOX_RECORD_FAILED_MESSAGE,
-  INBOX_RESET_BODY,
-  INBOX_RESET_TITLE,
   INBOX_TARGET_BY_KIND,
   appInbox,
   inboxKindLabel,
@@ -121,7 +111,7 @@ export function InboxScreen({ navigation }: Props) {
   };
 
   const confirmReset = () =>
-    Alert.alert(localize(INBOX_RESET_TITLE), localize(INBOX_RESET_BODY), [
+    Alert.alert(t('inbox.reset.title'), t('inbox.reset.body'), [
       { text: tx('Cancel'), style: 'cancel' },
       { text: tx('Reset'), style: 'destructive', onPress: () => void appInbox().reset().then(reload, reload) },
     ]);
@@ -132,24 +122,24 @@ export function InboxScreen({ navigation }: Props) {
       layout={CONTENT}
       refreshControl={<RefreshControl refreshing={false} onRefresh={reload} tintColor={theme.textMuted} colors={[theme.accent]} />}
     >
-      <Text style={[styles.body, { color: theme.text }]}><T>{INBOX_INTRO}</T></Text>
-      {appPinOn ? <Text style={[styles.hint, { color: theme.textMuted }]}><T>{inboxLockKind === 'phr' ? INBOX_PASSPHRASE_NOTE : INBOX_PIN_NOTE}</T></Text> : null}
+      <Text style={[styles.body, { color: theme.text }]}>{t('inbox.intro')}</Text>
+      {appPinOn ? <Text style={[styles.hint, { color: theme.textMuted }]}>{inboxLockKind === 'phr' ? t('inbox.passphraseNote') : t('inbox.pinNote')}</Text> : null}
       {loadFailure !== null ? (
         <View style={styles.section}>
-          <WarningBox>{INBOX_LOAD_FAILED_MESSAGE}</WarningBox>
+          <WarningBox>{t('inbox.unreadable')}</WarningBox>
           <TechnicalDetail text={loadFailure} />
           <Button title="Try again" variant="secondary" onPress={reload} />
         </View>
       ) : null}
       {recordFailure !== null && loadFailure === null ? (
         <View style={styles.section}>
-          <WarningBox>{INBOX_RECORD_FAILED_MESSAGE}</WarningBox>
+          <WarningBox>{t('inbox.recordFailed')}</WarningBox>
           <TechnicalDetail text={recordFailure} />
         </View>
       ) : null}
       {state.readOnly ? (
         <View style={styles.section}>
-          <WarningBox>{INBOX_READ_ONLY_MESSAGE}</WarningBox>
+          <WarningBox>{t('inbox.readOnly')}</WarningBox>
           <Button title="Reset the inbox" variant="destructive" onPress={confirmReset} />
         </View>
       ) : null}
@@ -161,9 +151,9 @@ export function InboxScreen({ navigation }: Props) {
           {inboxUnreadText(unread)}
         </Text>
         {unread > 0 && !state.readOnly ? (
-          <Button title={INBOX_MARK_ALL_READ} variant="secondary" onPress={() => void appInbox().markAllRead()} />
+          <Button title={t('inbox.markAllRead')} variant="secondary" onPress={() => void appInbox().markAllRead()} />
         ) : null}
-        {loaded && loadFailure === null && entries.length === 0 ? <Text style={[styles.hint, { color: theme.textMuted }]}><T>{INBOX_EMPTY}</T></Text> : null}
+        {loaded && loadFailure === null && entries.length === 0 ? <Text style={[styles.hint, { color: theme.textMuted }]}>{t('inbox.empty')}</Text> : null}
         {entries.map((entry) => {
           // An entry keeps the English sentence shown at the time; it is shown
           // translated when it is exactly a table entry (localize).

@@ -100,7 +100,7 @@
       }
      }
     ],
-    "children": "1063 chars, sha256 61769ce75bc73a354ae3640431918ac12ecf59de3d8c70608503eda5bb96b6ff"
+    "children": "1068 chars, sha256 4ebe5ff31e3b88a6c6991653e0d08cb999c040355c4a27d3aca1f35f56f7cb29"
    }
   ],
   "src/components/PendingTransactions.tsx": [
@@ -2059,7 +2059,7 @@
       }
      }
     ],
-    "children": "5114 chars, sha256 343f7585d616a32a96ec9c40f24a442c351aceba410fdab36d9ae1b61b85d6c9"
+    "children": "5102 chars, sha256 7a89266c2900911e9c9266ed6380a5145895e4acaafbda5cad796ab09102a825"
    },
    {
     "kind": "card",
@@ -2127,7 +2127,7 @@
       }
      }
     ],
-    "children": "2328 chars, sha256 8c469f8f2a485f4a10161da40f9c041a5a1552164b45871106f312de446e29b4"
+    "children": "2316 chars, sha256 64a945674234575d9da6be74409f9733e8c0b61c91378d5a1f8a84e84f2d3ac1"
    },
    {
     "kind": "card",
@@ -3119,7 +3119,7 @@
       }
      }
     ],
-    "children": "3779 chars, sha256 ef1f7309e8b586a7507d8ad4f60c937b5cb7549c90b36620e92e6e327f25cdc2"
+    "children": "3745 chars, sha256 2977e436f993b4c9c0f3879ddcc093ceaba5b1033335c57714e4574cb7735bfb"
    },
    {
     "kind": "card",
@@ -4584,7 +4584,7 @@
       }
      }
     ],
-    "children": "8443 chars, sha256 0c164a6fe9329cbe37eedbe497c807fdfcfd5fae28311c74e0dea84426919d59"
+    "children": "8457 chars, sha256 71ffd7826add86bea94efe73122f76bbdbc79b5bfc1f34d5a694b87b831127d0"
    }
   ],
   "src/screens/UpgradeAccountScreen.tsx": [

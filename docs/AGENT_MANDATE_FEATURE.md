@@ -468,7 +468,7 @@ The hand-over screen:
 |---|---|---|
 | "The budget is ready. Give this to the agent; with it, only the agent's address can pay, within the limits." | Constant | — |
 | The signed delegation, as text to copy, a file to share and a QR code; its hash, shortened | The record | The record is unreadable: "The budget's record could not be read on this phone. End the budget." with the End button |
-| "Your records backups made before now do not include this budget. Without a new one, a wallet restored from your recovery phrase can still end this budget but cannot show it." Button "Export records backup" | Constant; the existing export (`records-backup.ts` line 205, `RECORDS_BACKUP_EXPORT_BUTTON`) | — |
+| "Your records backups made before now do not include this budget. Without a new one, a wallet restored from your recovery phrase can still end this budget but cannot show it." Button "Export records backup" | Constant; the existing export (the string table's entry `recordsBackup.export`, app/src/i18n/en.ts) | — |
 
 If the user stops after step 2 or 3, the screen offers "Abandon": the
 uninstall of section 7 if the executor was installed, then nothing else;
@@ -908,9 +908,9 @@ an install (rule 1).
 **In the records backup** it is the tenth record kind, restored through
 the backup's merge rule (a record already on the phone is never
 overwritten, `records-backup.ts` lines 61 to 70). The backup's sentences
-change: `RECORDS_BACKUP_WHAT_NOTE` (line 178) names budgets for an agent,
-and `RECORDS_BACKUP_NOT_INCLUDED_NOTE` (line 188) is unchanged except that
-it no longer applies to them. `check-records-backup.mjs` pins these
+change: the string table's entry `recordsBackup.what` names budgets for
+an agent, and `recordsBackup.notIncluded` is unchanged except that it no
+longer applies to them. `check-records-backup.mjs` pins these
 sentences and would be extended.
 
 ## 13. What it adds to the audit scope

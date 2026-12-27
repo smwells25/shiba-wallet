@@ -85,10 +85,8 @@ export function cleanTokenText(raw: string | null | undefined, max: number): str
   return cleaned === '' ? null : cleaned;
 }
 
-export const FIND_TOKENS_WARNING =
-  'Anyone can send any token to your address, including fakes that copy the name of a real ' +
-  'token. A token in this list is not a sign that it is genuine or has any value. Nothing is ' +
-  'added until you pick it — check the contract address against a source you trust first.';
+// The warning above the list of found tokens is the string table's
+// 'tokens.find.warning'.
 
 /** The note when this chain has no history indexer configured. */
 export function discoveryUnavailableNote(networkLabel: string): string {
@@ -140,11 +138,9 @@ export interface DiscoveredToken {
   knownStaking: { protocol: 'Lido' | 'Rocket Pool'; symbol: string } | null;
 }
 
-/** The tag a pinned liquid-staking token gets in "Find my tokens" (instead of "UNTRACKED TOKEN"). */
-export const KNOWN_STAKING_TOKEN_TAG = 'KNOWN STAKING TOKEN';
-
-/** The tag every other discovered token gets. */
-export const UNTRACKED_TOKEN_TAG = 'UNTRACKED TOKEN';
+// The tag a pinned liquid-staking token gets in "Find my tokens" is the
+// string table's 'tokens.found.tagStaking' ("KNOWN STAKING TOKEN"); every
+// other discovered token gets 'tokens.found.tagUntracked' ("UNTRACKED TOKEN").
 
 /**
  * "This is the wstETH contract this wallet pins from Lido's published list

@@ -33,8 +33,6 @@ import { T } from '../i18n/T';
 import { t, tx } from '../i18n/index';
 import { useI18n } from '../i18n/useI18n';
 import {
-  FIND_TOKENS_WARNING,
-  KNOWN_STAKING_TOKEN_TAG,
   TOKEN_NAME_MAX,
   TOKEN_SYMBOL_MAX,
   cleanTokenText,
@@ -42,7 +40,6 @@ import {
   discoverySummary,
   knownStakingTokenSentence,
   trackDiscoveredPrompt,
-  UNTRACKED_TOKEN_TAG,
   type DiscoveredToken,
   type DiscoveryOutcome,
 } from '../wallet/token-discovery';
@@ -365,7 +362,7 @@ export function TokensScreen({ navigation }: Props) {
         <Text style={[styles.hint, { color: theme.textMuted }]}>
           {t('tokens.find.intro', { network: evmChain.label })}
         </Text>
-        <WarningBox>{FIND_TOKENS_WARNING}</WarningBox>
+        <WarningBox>{t('tokens.find.warning')}</WarningBox>
         {discovering ? (
           <ActivityIndicator size="small" color={theme.textMuted} />
         ) : (
@@ -401,7 +398,7 @@ export function TokensScreen({ navigation }: Props) {
                 style={[styles.previewCard, { backgroundColor: theme.card, borderColor: theme.border }]}
               >
                 <Text style={[styles.untrackedTag, { color: theme.textMuted }]}>
-                  <T>{found.knownStaking ? KNOWN_STAKING_TOKEN_TAG : UNTRACKED_TOKEN_TAG}</T>
+                  {found.knownStaking ? t('tokens.found.tagStaking') : t('tokens.found.tagUntracked')}
                 </Text>
                 <Text accessibilityRole="header" style={[styles.previewTitle, { color: theme.text }]}>
                   {found.symbol ?? tx('Symbol unavailable')}

@@ -74,7 +74,7 @@ import type { PinnedStakingContract } from './risk.ts';
  *    retry) and a malformed answer is a failure (no retry). A row still
  *    without an answer is remembered as "unavailable", with the reason
  *    (diagnostics()), until the next pull-to-refresh, not for the rest of
- *    the session; the row says so (ROW_DETAILS_UNAVAILABLE_LINE) and the
+ *    the session; the row says so ('activity.row.unavailable') and the
  *    list's footer counts such rows (rowsWithoutDetailsFooter).
  *  - Failure policy: any failure leaves the row exactly as it was — no
  *    sentence, no error text. The sentence is an addition to the row, never
@@ -819,14 +819,11 @@ export function activityRowText(input: {
   return { sentence: null, loading: !unavailable && input.mayDecode, unavailable };
 }
 
-/**
- * The muted line under a row whose transaction or receipt no endpoint
- * returned, even after the asks elsewhere (phase 19 item 4: in the history
- * pass of 2026-10-11 five rows stayed without a sentence and nothing on
- * screen said why). Also the end of the row's accessibility label.
- */
-export const ROW_DETAILS_UNAVAILABLE_LINE =
-  'Details could not be loaded from the network endpoints; pull down to try again.';
+// The muted line under a row whose transaction or receipt no endpoint
+// returned, even after the asks elsewhere (phase 19 item 4: in the history
+// pass of 2026-10-11 five rows stayed without a sentence and nothing on
+// screen said why), and the end of the row's accessibility label: the string
+// table's 'activity.row.unavailable'.
 
 /** The Activity footer's count of such rows, or null when there are none. */
 export function rowsWithoutDetailsFooter(count: number): string | null {
@@ -863,20 +860,18 @@ export function entryWithReceiptStatus(entry: HistoryEntry, decoded: DecodedActi
   return { ...entry, failed: true };
 }
 
-/** The title of a failed incoming row: nothing arrived, so no amount is shown. */
-export const FAILED_INCOMING_TITLE = 'Failed — nothing was received';
-
 /**
  * True for a row that would say something was received but whose
- * transaction failed: it shows FAILED_INCOMING_TITLE and no amount, and the
+ * transaction failed: nothing arrived, so it shows the title
+ * 'activity.failedIncoming' and no amount, and the
  * export leaves its amount empty ("Received (failed)").
  */
 export function isFailedIncoming(entry: Pick<HistoryEntry, 'failed' | 'direction'>): boolean {
   return entry.failed === true && entry.direction === 'in';
 }
 
-/** The accessibility label of a row whose details are still loading (prefix). */
-export const ROW_DETAILS_LOADING_LABEL = 'Transaction, details loading';
+// The accessibility label of a row whose details are still loading (its
+// prefix) is the string table's 'activity.row.loading'.
 
 /**
  * The one smart-account address whose history the Activity screen lists

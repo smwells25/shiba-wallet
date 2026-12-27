@@ -151,8 +151,6 @@ import {
   runDcaSwap,
 } from '../src/wallet/dca.ts';
 import {
-  RECURRING_SWAP_DUE_BODY,
-  RECURRING_SWAP_DUE_TITLE,
   planRecurringSync,
   recurringNotificationId,
   recurringReminderAt,
@@ -698,8 +696,8 @@ console.log('check-dca: due detection, banner, reminders');
     mutant: { name: 'sessionKeyVault', from: '../wallet/storage', call: (n) => `${n}.load('x')` } });
   check('reminders: a recurring swap is eligible; its reminder is for the next slot (grant interval) and uses swap words',
     recurringReminderEligible(record) && recurringReminderAt(record, due, NOW + 1) === NOW + PERIOD &&
-      recurringSwapDueContent().title === RECURRING_SWAP_DUE_TITLE && RECURRING_SWAP_DUE_TITLE === 'Recurring swap due' &&
-      RECURRING_SWAP_DUE_BODY === 'A recurring swap is due. Open the wallet to review it; nothing is swapped until you confirm it.' &&
+      recurringSwapDueContent().title === 'Recurring swap due' &&
+      recurringSwapDueContent().body === 'A recurring swap is due. Open the wallet to review it; nothing is swapped until you confirm it.' &&
       recurringSwapDueContent().data.screen === 'Sessions' && recurringSwapDueContent.length === 0);
   const plan = planRecurringSync({ scheduled: [], records: [record], states: [{ record, due }], now: NOW + 1 });
   check('the sync plan schedules it, marked as a swap', plan.schedule.length === 1 && plan.schedule[0].identifier === recurringNotificationId(record) && plan.schedule[0].swap === true && plan.schedule[0].at === NOW + PERIOD);
