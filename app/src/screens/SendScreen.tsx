@@ -38,11 +38,17 @@ import {
   type NetworkEndpoint,
   type UsableEndpoint,
 } from '../config/networks';
-import { useTheme, type Theme } from '../theme';
+import { useTheme } from '../theme';
 import { FundsMark } from '../ui/FundsMark';
 import { fundsMarkText } from '../i18n/banner';
 import { nonEvmScopeOf } from '../config/network-scope';
 import { maskedSpokenProps } from '../a11y';
+import { DetailRow } from '../ui/DetailRow';
+import { detailRowLooks } from '../ui/detail-row-looks';
+import { NetworkBadge } from '../ui/NetworkBadge';
+import { networkBadgeLooks } from '../ui/network-badge-looks';
+import { SimulationOverride } from '../ui/SimulationOverride';
+import { consentSwitchLooks } from '../ui/consent-switch-looks';
 import { useWallet } from '../wallet/WalletContext';
 import { usePrefs } from '../wallet/PrefsContext';
 import { requireLocalAuth } from '../wallet/biometric';
@@ -247,36 +253,6 @@ const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
  */
 function exact(amount: bigint, decimals: number): string {
   return exactAmountText(amount, decimals);
-}
-
-/**
- * The confirm-screen network badge. Mainnet keeps the red "real funds"
- * warning; in Sepolia test mode (EVM only) an orange TESTNET badge
- * replaces it, per phase 4 item 6.
- */
-function NetworkBadge({ label, testnet, theme }: { label: string; testnet: boolean; theme: Theme }) {
-  useI18n();
-  if (testnet) {
-    return (
-      <View style={[styles.mainnetBadge, { backgroundColor: theme.testnetFill, borderColor: theme.testnetFill }]}>
-        <Text style={[styles.mainnetBadgeText, { color: theme.onTestnetFill }]}>
-          {t('send.badge.testnet', { label })}
-        </Text>
-      </View>
-    );
-  }
-  return (
-    <View
-      style={[
-        styles.mainnetBadge,
-        { backgroundColor: theme.dangerSurface, borderColor: theme.danger },
-      ]}
-    >
-      <Text style={[styles.mainnetBadgeText, { color: theme.danger }]}>
-        {t('send.badge.mainnet', { label })}
-      </Text>
-    </View>
-  );
 }
 
 /**
@@ -2104,7 +2080,7 @@ export function SendScreen({ route, navigation }: Props) {
       : null;
     return (
       <Screen key="send-aa-confirm" style={screenStyle(theme)} layout={CONTENT}>
-        <NetworkBadge label={network.label} testnet={testnet} theme={theme} />
+        <NetworkBadge look={networkBadgeLooks.banner} label={network.label} testnet={testnet} theme={theme} />
 
         <View style={[styles.aaTag, { borderColor: theme.accent }]}>
           <Text style={[styles.aaTagText, { color: theme.accent }]}>
@@ -2330,7 +2306,7 @@ export function SendScreen({ route, navigation }: Props) {
     const blocked = (simulationFailed || quote.returnedFalse) && !overrideSimulation;
     return (
       <Screen key="send-erc20-confirm" style={screenStyle(theme)} layout={CONTENT}>
-        <NetworkBadge label={network.label} testnet={testnet} theme={theme} />
+        <NetworkBadge look={networkBadgeLooks.banner} label={network.label} testnet={testnet} theme={theme} />
 
         <Row label="From account" value={fromName} sub={quotedFrom} theme={theme} />
         <ImportedKeyNotice show={activeAccount?.imported === true} />
@@ -2402,16 +2378,13 @@ export function SendScreen({ route, navigation }: Props) {
                 ? t('send.simulation.failed', { reason: quote.simulation.ok ? '' : quote.simulation.reason })
                 : tx('The token contract reports the transfer would not go through: it returned false instead of reverting (some tokens do this when paused, blocklisted, or short of balance). Sending anyway would cost the full fee and move no tokens.')}
             </WarningBox>
-            <View style={styles.overrideRow}>
-              <Switch {...switchColors(theme)}
-                accessibilityLabel={tx('Send anyway, although the pre-flight simulation failed')}
-                value={overrideSimulation}
-                onValueChange={setOverrideSimulation}
-              />
-              <Text style={[styles.overrideLabel, { color: theme.text }]}>
-                <T>Send anyway (I understand it will probably fail)</T>
-              </Text>
-            </View>
+            <SimulationOverride
+              look={consentSwitchLooks.standard}
+              theme={theme}
+              value={overrideSimulation}
+              onValueChange={setOverrideSimulation}
+              accessibilityLabel={tx('Send anyway, although the pre-flight simulation failed')}
+            />
           </View>
         )}
 
@@ -2440,7 +2413,7 @@ export function SendScreen({ route, navigation }: Props) {
     const blocked = simulationFailed && !overrideSimulation;
     return (
       <Screen key="send-nft-confirm" style={screenStyle(theme)} layout={CONTENT}>
-        <NetworkBadge label={network.label} testnet={testnet} theme={theme} />
+        <NetworkBadge look={networkBadgeLooks.banner} label={network.label} testnet={testnet} theme={theme} />
 
         <Row label="From account" value={fromName} sub={quotedFrom} theme={theme} />
         <ImportedKeyNotice show={activeAccount?.imported === true} />
@@ -2510,16 +2483,13 @@ export function SendScreen({ route, navigation }: Props) {
             <WarningBox>
               {t('send.simulation.failed', { reason: quote.simulation.ok ? '' : quote.simulation.reason })}
             </WarningBox>
-            <View style={styles.overrideRow}>
-              <Switch {...switchColors(theme)}
-                accessibilityLabel={tx('Send anyway, although the pre-flight simulation failed')}
-                value={overrideSimulation}
-                onValueChange={setOverrideSimulation}
-              />
-              <Text style={[styles.overrideLabel, { color: theme.text }]}>
-                <T>Send anyway (I understand it will probably fail)</T>
-              </Text>
-            </View>
+            <SimulationOverride
+              look={consentSwitchLooks.standard}
+              theme={theme}
+              value={overrideSimulation}
+              onValueChange={setOverrideSimulation}
+              accessibilityLabel={tx('Send anyway, although the pre-flight simulation failed')}
+            />
           </View>
         )}
 
@@ -2553,7 +2523,7 @@ export function SendScreen({ route, navigation }: Props) {
       <Screen key="send-confirm" style={screenStyle(theme)} layout={CONTENT}>
         <SolanaDevnetBanner chainId={route.params.chainId} />
         <BitcoinSignetBanner chainId={route.params.chainId} />
-        <NetworkBadge label={network.label} testnet={testnet} theme={theme} />
+        <NetworkBadge look={networkBadgeLooks.banner} label={network.label} testnet={testnet} theme={theme} />
 
         <Row label="From account" value={fromName} sub={quotedFrom} theme={theme} />
         <ImportedKeyNotice show={activeAccount?.imported === true} />
@@ -2640,16 +2610,13 @@ export function SendScreen({ route, navigation }: Props) {
               <WarningBox>
                 {t('send.simulation.failed', { reason: quote.simulation.reason })}
               </WarningBox>
-              <View style={styles.overrideRow}>
-                <Switch {...switchColors(theme)}
-                accessibilityLabel={tx('Send anyway, although the pre-flight simulation failed')}
+              <SimulationOverride
+                look={consentSwitchLooks.standard}
+                theme={theme}
                 value={overrideSimulation}
                 onValueChange={setOverrideSimulation}
+                accessibilityLabel={tx('Send anyway, although the pre-flight simulation failed')}
               />
-                <Text style={[styles.overrideLabel, { color: theme.text }]}>
-                  <T>Send anyway (I understand it will probably fail)</T>
-                </Text>
-              </View>
             </View>
           )
         ) : null}
@@ -3126,24 +3093,20 @@ function Row({
   const { localize } = useI18n();
   const shownLabel = localize(label);
   return (
-    <View style={[styles.row, { borderColor: theme.border }]}>
-      <Text accessibilityLabel={shownLabel} style={[styles.rowLabel, { color: theme.textMuted }]}>{shownLabel}</Text>
-      <Text
-        selectable
-        // "—" is a visual placeholder; screen readers hear "not available".
-        // A masked figure ("2 of •••• held") is spoken "(amount hidden)".
-        {...(value === '—' ? { accessibilityLabel: localize('not available') } : maskedSpokenProps(localize(value)))}
-        style={[
-          styles.rowValue,
-          { color: theme.text },
-          monoFont ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null,
-        ]}
-      >
-        {localize(value)}
-      </Text>
-      {/* The fiat line is "≈ ••••" under Hide amounts: spoken "≈ (amount hidden)". */}
-      {sub ? <Text {...maskedSpokenProps(localize(sub))} style={[styles.rowSub, { color: theme.textMuted }]}>{localize(sub)}</Text> : null}
-    </View>
+    <DetailRow
+      look={detailRowLooks.strong}
+      theme={theme}
+      label={shownLabel}
+      labelSpoken={{ accessibilityLabel: shownLabel }}
+      value={localize(value)}
+      // "—" is a visual placeholder; screen readers hear "not available".
+      // A masked figure ("2 of •••• held") is spoken "(amount hidden)".
+      valueSpoken={value === '—' ? { accessibilityLabel: localize('not available') } : maskedSpokenProps(localize(value))}
+      mono={monoFont}
+      sub={sub ? localize(sub) : null}
+      // The fiat line is "≈ ••••" under Hide amounts: spoken "≈ (amount hidden)".
+      subSpoken={sub ? maskedSpokenProps(localize(sub)) : undefined}
+    />
   );
 }
 
@@ -3189,35 +3152,6 @@ const styles = StyleSheet.create({
   hint: {
     fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
-  },
-  mainnetBadge: {
-    borderRadius: 12,
-    borderWidth: 1.5,
-    padding: 12,
-    alignItems: 'center',
-  },
-  mainnetBadgeText: {
-    fontSize: typeScale.body.fontSize,
-    fontWeight: '700',
-  },
-  row: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingBottom: 10,
-    gap: 4,
-  },
-  rowLabel: {
-    fontSize: typeScale.caption.fontSize,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  rowValue: {
-    fontSize: typeScale.bodyStrong.fontSize,
-    fontWeight: typeScale.bodyStrong.fontWeight,
-    fontVariant: ['tabular-nums'],
-  },
-  rowSub: {
-    fontSize: typeScale.footnote.fontSize,
-    fontVariant: ['tabular-nums'],
   },
   simulationOk: {
     fontSize: typeScale.callout.fontSize,

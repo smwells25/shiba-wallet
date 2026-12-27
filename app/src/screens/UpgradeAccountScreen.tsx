@@ -45,6 +45,10 @@ import { readinessGate } from '../config/readiness';
 import { localize, t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { DetailRow } from '../ui/DetailRow';
+import { detailRowLooks } from '../ui/detail-row-looks';
+import { NetworkBadge } from '../ui/NetworkBadge';
+import { networkBadgeLooks } from '../ui/network-badge-looks';
 import { Screen } from '../ui/Screen';
 import type { ScreenLayout } from '../ui/screen-style';
 
@@ -333,7 +337,7 @@ export function UpgradeAccountScreen({ navigation }: Props) {
     const upgrade = quote.action === 'upgrade';
     return (
       <Screen style={screenStyle(theme)} layout={CONTENT}>
-        <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
+        <NetworkBadge look={networkBadgeLooks.compact} label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
           {upgrade ? tx('Upgrade now with a transaction') : tx('Revoke upgrade')}
         </Text>
@@ -531,21 +535,6 @@ export function UpgradeAccountScreen({ navigation }: Props) {
   );
 }
 
-function NetworkBadge({ label, testnet, theme }: { label: string; testnet: boolean; theme: Theme }) {
-  if (testnet) {
-    return (
-      <View style={[styles.badge, { backgroundColor: theme.testnetFill, borderColor: theme.testnetFill }]}>
-        <Text style={[styles.badgeText, { color: theme.onTestnetFill }]}>{t('send.badge.testnet', { label })}</Text>
-      </View>
-    );
-  }
-  return (
-    <View style={[styles.badge, { backgroundColor: theme.dangerSurface, borderColor: theme.danger }]}>
-      <Text style={[styles.badgeText, { color: theme.danger }]}>{t('send.badge.mainnet', { label })}</Text>
-    </View>
-  );
-}
-
 function Row({
   label,
   value,
@@ -560,20 +549,15 @@ function Row({
   theme: Theme;
 }) {
   return (
-    <View style={[styles.row, { borderColor: theme.border }]}>
-      <Text style={[styles.rowLabel, { color: theme.textMuted }]}>{localize(label)}</Text>
-      <Text
-        selectable
-        style={[styles.rowValue, { color: theme.text }, monoFont ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null]}
-      >
-        {value}
-      </Text>
-      {sub ? (
-        <Text selectable style={[styles.rowSub, { color: theme.textMuted }]}>
-          {sub}
-        </Text>
-      ) : null}
-    </View>
+    <DetailRow
+      look={detailRowLooks.plain}
+      theme={theme}
+      label={localize(label)}
+      value={value}
+      mono={monoFont}
+      sub={sub ? sub : null}
+      subSelectable
+    />
   );
 }
 
@@ -593,10 +577,4 @@ const styles = StyleSheet.create({
   successTitle: { fontSize: typeScale.title1.fontSize, fontWeight: typeScale.title1.fontWeight },
   box: { borderWidth: 1, borderRadius: 10, padding: 12 },
   monoText: { fontFamily: mono, fontSize: typeScale.footnote.fontSize },
-  badge: { borderWidth: 1, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12 },
-  badgeText: { fontSize: typeScale.footnote.fontSize, fontWeight: '700', textAlign: 'center' },
-  row: { borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: 8, gap: 2 },
-  rowLabel: { fontSize: typeScale.caption.fontSize, fontWeight: '600' },
-  rowValue: { fontSize: typeScale.body.fontSize },
-  rowSub: { fontSize: typeScale.caption.fontSize, lineHeight: 17 },
 });

@@ -1154,16 +1154,24 @@ console.log('\ncheck-staking: pass p20c finding 6 (what TalkBack says on the Sta
   // row WITHOUT a spoken label (a Lido withdrawal request, "•••• stETH"
   // under Hide amounts) speaks its masked value "(amount hidden) stETH"
   // through a11y.ts maskedSpokenProps — the else branch of the same spread.
-  const VALUE_SPREAD = "{...(spoken !== undefined ? { importantForAccessibility: 'no' as const, accessibilityElementsHidden: true } : maskedSpokenProps(localize(value)))}";
-  const rowValueOk = (src) =>
-    /<Text\s+selectable\s+(?:\/\/[^\n]*\n\s+)*\{\.\.\.\(spoken !== undefined \? \{ importantForAccessibility: 'no' as const, accessibilityElementsHidden: true \} : maskedSpokenProps\(localize\(value\)\)\)\}\s+style=\{\[styles\.rowValue,/.test(src) &&
-    src.includes("{...(spoken !== undefined ? { accessible: true, accessibilityLabel: spoken } : {})}");
+  // The Row hands the row's and the value's speech to the shared row
+  // (src/ui/DetailRow.tsx) as rowSpoken and valueSpoken, which the piece
+  // spreads on the row's View and on the value Text (check-ui-pieces.mjs
+  // draws it).
+  const VALUE_SPREAD = "valueSpoken={spoken !== undefined ? { importantForAccessibility: 'no', accessibilityElementsHidden: true } : maskedSpokenProps(localize(value))}";
+  const ROW_SPREAD = 'rowSpoken={spoken !== undefined ? { accessible: true, accessibilityLabel: spoken } : undefined}';
+  const PIECE_SPREADS = ['<View {...rowSpoken} style=', '<Text selectable {...valueSpoken} style='];
+  const rowPiece = readFileSync(new URL('../src/ui/DetailRow.tsx', import.meta.url), 'utf8');
+  const rowValueOk = (src, piece = rowPiece) => src.includes(VALUE_SPREAD) && src.includes(ROW_SPREAD) && PIECE_SPREADS.every((x) => piece.includes(x));
   check('p20d finding 3: a balance row is ONE element — its selectable amount is hidden from screen readers when the row has a spoken label (source)', rowValueOk(views));
   check('…mutant caught: the amount exposed again as a second item', !rowValueOk(views.replace(VALUE_SPREAD, '')));
+  check('…mutant caught: the row no longer one element with its spoken label', !rowValueOk(views.replace(ROW_SPREAD, '')));
+  check('…mutant caught: the shared row not giving rowSpoken to its View', !rowValueOk(views, rowPiece.replace('<View {...rowSpoken} style=', '<View style=')));
+  check('…mutant caught: the shared row not giving valueSpoken to its value', !rowValueOk(views, rowPiece.replace('<Text selectable {...valueSpoken} style=', '<Text selectable style=')));
   check('phase 24: a row without a spoken label speaks a masked value through maskedSpokenProps (source)',
     views.includes(VALUE_SPREAD) && views.includes("import { maskedSpokenProps, spokenSiteName, spokenTokenName, withShortAddresses } from '../a11y';"));
   check('…mutant caught: the else branch back to {} (the request row spoken "4 Bullet stETH")',
-    !rowValueOk(views.replace(VALUE_SPREAD, "{...(spoken !== undefined ? { importantForAccessibility: 'no' as const, accessibilityElementsHidden: true } : {})}")));
+    !rowValueOk(views.replace(VALUE_SPREAD, "valueSpoken={spoken !== undefined ? { importantForAccessibility: 'no', accessibilityElementsHidden: true } : {}}")));
   const a11yMod = await import('../src/a11y.ts');
   check('…the request row under Hide amounts: "•••• stETH" is spoken "(amount hidden) stETH"; an exact amount gets no label',
     a11yMod.maskedSpokenProps('•••• stETH').accessibilityLabel === '(amount hidden) stETH' &&

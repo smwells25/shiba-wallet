@@ -30,6 +30,10 @@ import type { RootStackParamList } from '../navigation';
 import { Button, ImportedKeyNotice, screenStyle, TestNetworksOnlyCard, WarningBox, useFieldLabels } from '../components';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { DetailRow } from '../ui/DetailRow';
+import { detailRowLooks } from '../ui/detail-row-looks';
+import { NetworkBadge } from '../ui/NetworkBadge';
+import { networkBadgeLooks } from '../ui/network-badge-looks';
 import { localize, t, tx } from '../i18n/index';
 import { periodText } from '../wallet/period-text';
 import { ContactPicker, RecipientContactNotice } from '../components/Contacts';
@@ -2363,7 +2367,7 @@ export function SessionsScreen({ navigation }: Props) {
     const q = pendingView.quote;
     return (
       <Screen key="confirm" style={screenStyle(theme)} layout={CONTENT}>
-        <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
+        <NetworkBadge look={networkBadgeLooks.compact} label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Grant this session?</T></Text>
         {header}
         <GrantReview
@@ -2445,7 +2449,7 @@ export function SessionsScreen({ navigation }: Props) {
     return (
       <Screen key="dca-confirm" style={screenStyle(theme)} layout={CONTENT}>
         <DcaReviewView
-          badge={<NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />}
+          badge={<NetworkBadge look={networkBadgeLooks.compact} label={evmChain.label} testnet={evmChain.testnet} theme={theme} />}
           header={header}
           terms={dcaPendingView.terms}
           grant={dcaPendingView.grant}
@@ -2508,7 +2512,7 @@ export function SessionsScreen({ navigation }: Props) {
     const lowered = subPendingView.feeBudgetLowered;
     return (
       <Screen key="sub-confirm" style={screenStyle(theme)} layout={CONTENT}>
-        <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
+        <NetworkBadge look={networkBadgeLooks.compact} label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
           {recurring ? tx('Start this recurring payment?') : tx('Start this subscription?')}
         </Text>
@@ -2888,7 +2892,7 @@ export function SessionsScreen({ navigation }: Props) {
     const earlier = directRevokeEarlierNotice(d.facts);
     return (
       <Screen key="direct-revoke-confirm" style={screenStyle(theme)} layout={CONTENT}>
-        <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
+        <NetworkBadge look={networkBadgeLooks.compact} label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{directCopy.heading}</Text>
         <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>{t('sessions.direct.offer')}</Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>{directRevokeTriggerSentence(d.trigger, d.record)}</Text>
@@ -2970,7 +2974,7 @@ export function SessionsScreen({ navigation }: Props) {
     const droppedNotice = revokeDroppedNotice(q);
     return (
       <Screen key="revoke-confirm" style={screenStyle(theme)} layout={CONTENT}>
-        <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
+        <NetworkBadge look={networkBadgeLooks.compact} label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{revokeCopy.heading}</Text>
         {header}
         <Row label="Permission id" value={revokeTarget.record.permissionId} mono theme={theme} />
@@ -3544,21 +3548,6 @@ async function loadSessionContext(
   };
 }
 
-function NetworkBadge({ label, testnet, theme }: { label: string; testnet: boolean; theme: Theme }) {
-  if (testnet) {
-    return (
-      <View style={[styles.badge, { backgroundColor: theme.testnetFill, borderColor: theme.testnetFill }]}>
-        <Text style={[styles.badgeText, { color: theme.onTestnetFill }]}>{t('send.badge.testnet', { label })}</Text>
-      </View>
-    );
-  }
-  return (
-    <View style={[styles.badge, { backgroundColor: theme.dangerSurface, borderColor: theme.danger }]}>
-      <Text style={[styles.badgeText, { color: theme.danger }]}>{t('send.badge.mainnet', { label })}</Text>
-    </View>
-  );
-}
-
 function Row({
   label,
   value,
@@ -3576,17 +3565,15 @@ function Row({
   // chosen language (phase 23 item 8); addresses and amounts pass unchanged.
   const { localize: localized } = useI18n();
   return (
-    <View style={[styles.row, { borderColor: theme.border }]}>
-      <Text style={[styles.rowLabel, { color: theme.textMuted }]}>{localized(label)}</Text>
-      <Text selectable style={[styles.rowValue, { color: theme.text }, monoFont ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null]}>
-        {localized(value)}
-      </Text>
-      {sub ? (
-        <Text selectable style={[styles.rowSub, { color: theme.textMuted }]}>
-          {localized(sub)}
-        </Text>
-      ) : null}
-    </View>
+    <DetailRow
+      look={detailRowLooks.plain}
+      theme={theme}
+      label={localized(label)}
+      value={localized(value)}
+      mono={monoFont}
+      sub={sub ? localized(sub) : null}
+      subSelectable
+    />
   );
 }
 
@@ -3607,10 +3594,4 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: typeScale.body.fontSize },
   rowButtons: { gap: 8 },
-  badge: { borderWidth: 1, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12 },
-  badgeText: { fontSize: typeScale.footnote.fontSize, fontWeight: '700', textAlign: 'center' },
-  row: { borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: 8, gap: 2 },
-  rowLabel: { fontSize: typeScale.caption.fontSize, fontWeight: '600' },
-  rowValue: { fontSize: typeScale.body.fontSize },
-  rowSub: { fontSize: typeScale.caption.fontSize, lineHeight: 17 },
 });

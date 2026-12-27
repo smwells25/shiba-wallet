@@ -6,7 +6,6 @@ import {
   Keyboard,
   Platform,
   StyleSheet,
-  Switch,
   Text,
   View,
 } from 'react-native';
@@ -18,7 +17,7 @@ import {
   type RecipientClass,
   type SessionKeyGrant,
 } from '@shiba-wallet/chains-evm';
-import { Button, ImportedKeyNotice, WarningBox, WarningSpeechContext, switchColors } from '../components';
+import { Button, ImportedKeyNotice, WarningBox, WarningSpeechContext } from '../components';
 import { BalanceChangePreview } from './BalanceChangePreview';
 import { AaDepositNote } from './AaDepositNote';
 import { NOTE_VIEW_SCROLL_PROPS, TransactionNoteField, dismissKeyboardThenClose } from './TransactionNoteField';
@@ -90,7 +89,6 @@ import {
   prepareSessionInstall,
 } from '../wallet/sessions';
 import {
-  IDENTITY_RISK_SWITCH_LABEL,
   WC_REQUOTED_NOTE,
   WC_SUPPORTED_METHODS,
   decideProposal,
@@ -126,6 +124,13 @@ import { localize, t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
 import { typeScale } from '../theme-tokens';
+import { DetailRow, type DetailRowLook } from '../ui/DetailRow';
+import { monoValueStyle } from '../ui/detail-row-looks';
+import { NetworkBadge } from '../ui/NetworkBadge';
+import { networkBadgeLooks } from '../ui/network-badge-looks';
+import { ConsentSwitchRow } from '../ui/ConsentSwitchRow';
+import { SimulationOverride } from '../ui/SimulationOverride';
+import { consentSwitchLooks } from '../ui/consent-switch-looks';
 
 const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
 
@@ -1339,24 +1344,7 @@ function RequestBody({
     : null;
   return (
     <ApprovalFrame frame={frame} title={tx('Transaction request')}>
-      {evmChain.testnet ? (
-        <View style={[styles.mainnetBadge, { backgroundColor: theme.testnetFill, borderColor: theme.testnetFill }]}>
-          <Text style={[styles.mainnetBadgeText, { color: theme.onTestnetFill }]}>
-            {t('send.badge.testnet', { label: evmChain.label })}
-          </Text>
-        </View>
-      ) : (
-        <View
-          style={[
-            styles.mainnetBadge,
-            { backgroundColor: theme.dangerSurface, borderColor: theme.danger },
-          ]}
-        >
-          <Text style={[styles.mainnetBadgeText, { color: theme.danger }]}>
-            {t('send.badge.mainnet', { label: 'Ethereum' })}
-          </Text>
-        </View>
-      )}
+      <NetworkBadge look={networkBadgeLooks.banner} label={evmChain.testnet ? evmChain.label : 'Ethereum'} testnet={evmChain.testnet} theme={theme} />
       <Field label="From dApp" value={dappName} theme={theme} />
       {accountLabel ? <Field label="Sending account" value={accountLabel} theme={theme} /> : null}
       {parsed.kind === 'transaction' ? (
@@ -1422,12 +1410,13 @@ function RequestBody({
               <WarningBox>
                 {t('wc.tx.simFailed', { reason: txQuote.quote.simulation.ok === false ? txQuote.quote.simulation.reason : '' })}
               </WarningBox>
-              <View style={styles.overrideRow}>
-                <Switch {...switchColors(theme)} value={overrideSimulation} onValueChange={setOverrideSimulation} accessibilityLabel={t('send.anyway')} />
-                <Text style={[styles.overrideLabel, { color: theme.text }]}>
-                  <T>Send anyway (I understand it will probably fail)</T>
-                </Text>
-              </View>
+              <SimulationOverride
+                look={consentSwitchLooks.standard}
+                theme={theme}
+                value={overrideSimulation}
+                onValueChange={setOverrideSimulation}
+                accessibilityLabel={t('send.anyway')}
+              />
             </>
           )}
         </>
@@ -1865,24 +1854,7 @@ function SmartAccountTxBody({
   const ready = txQuote?.status === 'ready-aa' ? txQuote : null;
   return (
     <ApprovalFrame frame={frame} title={batch ? t(txs.length === 1 ? 'wc.batch.titleOne' : 'wc.batch.titleMany', { count: txs.length }) : tx('Transaction request')}>
-      {evmChain.testnet ? (
-        <View style={[styles.mainnetBadge, { backgroundColor: theme.testnetFill, borderColor: theme.testnetFill }]}>
-          <Text style={[styles.mainnetBadgeText, { color: theme.onTestnetFill }]}>
-            {t('send.badge.testnet', { label: evmChain.label })}
-          </Text>
-        </View>
-      ) : (
-        <View
-          style={[
-            styles.mainnetBadge,
-            { backgroundColor: theme.dangerSurface, borderColor: theme.danger },
-          ]}
-        >
-          <Text style={[styles.mainnetBadgeText, { color: theme.danger }]}>
-            {t('send.badge.mainnet', { label: 'Ethereum' })}
-          </Text>
-        </View>
-      )}
+      <NetworkBadge look={networkBadgeLooks.banner} label={evmChain.testnet ? evmChain.label : 'Ethereum'} testnet={evmChain.testnet} theme={theme} />
       <Field label="From dApp" value={dappName} theme={theme} />
       {smart ? (
         <>
@@ -2073,17 +2045,7 @@ function PermissionRequestBody({
   };
   return (
     <ApprovalFrame frame={frame} title={tx('Session permission request')}>
-      {evmChain.testnet ? (
-        <View style={[styles.mainnetBadge, { backgroundColor: theme.testnetFill, borderColor: theme.testnetFill }]}>
-          <Text style={[styles.mainnetBadgeText, { color: theme.onTestnetFill }]}>
-            {t('send.badge.testnet', { label: evmChain.label })}
-          </Text>
-        </View>
-      ) : (
-        <View style={[styles.mainnetBadge, { backgroundColor: theme.dangerSurface, borderColor: theme.danger }]}>
-          <Text style={[styles.mainnetBadgeText, { color: theme.danger }]}>{t('send.badge.mainnet', { label: 'Ethereum' })}</Text>
-        </View>
-      )}
+      <NetworkBadge look={networkBadgeLooks.banner} label={evmChain.testnet ? evmChain.label : 'Ethereum'} testnet={evmChain.testnet} theme={theme} />
       <Field label="From dApp" value={dappName} theme={theme} />
       <Text style={[styles.hint, { color: theme.textMuted }]}>
         {t('wc.perm.asks', { dapp: dappName, key: grant.sessionKey })}
@@ -2259,10 +2221,14 @@ function IdentityBanner({
       </View>
       {identity.siweGate ? <WarningBox>{identity.siweGate}</WarningBox> : null}
       {identity.requiresAcknowledgement ? (
-        <View style={styles.overrideRow}>
-          <Switch {...switchColors(theme)} value={acknowledged} onValueChange={setAcknowledged} accessibilityLabel={t('wc.identity.approveAnyway')} />
-          <Text style={[styles.overrideLabel, { color: theme.text }]}><T>{IDENTITY_RISK_SWITCH_LABEL}</T></Text>
-        </View>
+        <ConsentSwitchRow
+          look={consentSwitchLooks.standard}
+          theme={theme}
+          value={acknowledged}
+          onValueChange={setAcknowledged}
+          accessibilityLabel={t('wc.identity.approveAnyway')}
+          textKey="wc.identity.approveAnyway"
+        />
       ) : null}
     </>
   );
@@ -2433,21 +2399,16 @@ function Field({
   // stop (a selectable Text is clickable, so it would be its own stop), and
   // stays drawn and selectable by touch.
   return (
-    <View accessible accessibilityLabel={spokenRowLabel(shownLabel, value)} style={[styles.fieldRow, { borderColor: theme.border }]}>
-      <Text accessibilityLabel={shownLabel} style={[styles.fieldLabel, { color: theme.textMuted }]}>{shownLabel}</Text>
-      <Text
-        selectable
-        importantForAccessibility="no"
-        accessibilityElementsHidden
-        style={[
-          styles.fieldValue,
-          { color: theme.text },
-          monoValue ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null,
-        ]}
-      >
-        {value}
-      </Text>
-    </View>
+    <DetailRow
+      look={FIELD_LOOK}
+      theme={theme}
+      rowSpoken={{ accessible: true, accessibilityLabel: spokenRowLabel(shownLabel, value) }}
+      label={shownLabel}
+      labelSpoken={{ accessibilityLabel: shownLabel }}
+      value={value}
+      valueSpoken={{ importantForAccessibility: 'no', accessibilityElementsHidden: true }}
+      mono={monoValue}
+    />
   );
 }
 
@@ -2523,27 +2484,22 @@ const styles = StyleSheet.create({
     fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
-  mainnetBadge: {
-    borderRadius: 12,
-    borderWidth: 1.5,
-    padding: 12,
-    alignItems: 'center',
-  },
-  mainnetBadgeText: {
-    fontSize: typeScale.body.fontSize,
-    fontWeight: '700',
-  },
   simulationOk: {
     fontSize: typeScale.callout.fontSize,
     fontWeight: '600',
   },
-  overrideRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  overrideLabel: {
-    fontSize: typeScale.callout.fontSize,
-    flex: 1,
-  },
 });
+
+/**
+ * The look of Field, the sheet's label-and-value row: an upper-case label and a
+ * value at weight 600, 3 points between them. The sheet's other rows use the
+ * same entries, so the look is made of them. Field shows no second line under its value.
+ */
+const FIELD_LOOK: DetailRowLook = {
+  row: styles.fieldRow,
+  divided: true,
+  label: styles.fieldLabel,
+  value: styles.fieldValue,
+  monoValue: [styles.fieldValue, monoValueStyle],
+  sub: null,
+};

@@ -19,6 +19,10 @@ import { endpointHost, findAlternateDefaultUrl, otherDefaultCandidates } from '.
 import { OfflineNotice, TechnicalDetail, describeNetworkError } from '../wallet/connectivity';
 import { useTheme, type Theme } from '../theme';
 import { maskedSpokenProps } from '../a11y';
+import { DetailRow, type DetailRowLook } from '../ui/DetailRow';
+import { NetworkBadge, type NetworkBadgeLook } from '../ui/NetworkBadge';
+import type { ConsentSwitchRowLook } from '../ui/ConsentSwitchRow';
+import { SimulationOverride } from '../ui/SimulationOverride';
 import { useWallet } from '../wallet/WalletContext';
 import { usePrefs } from '../wallet/PrefsContext';
 import { activeStoreProfile } from '../wallet/store-keys';
@@ -512,7 +516,7 @@ export function ApprovalsScreen({ navigation }: Props) {
     const zeroFirst = zeroFirstNoteFor(item);
     return (
       <Screen style={screenStyle(theme)} layout={CONTENT}>
-        <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
+        <NetworkBadge look={BADGE_LOOK} label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Row label="From account" value={activeAccount?.name ?? '—'} sub={quotedFrom} theme={theme} />
         <ImportedKeyNotice show={activeAccount?.imported === true} />
         <Row
@@ -568,16 +572,13 @@ export function ApprovalsScreen({ navigation }: Props) {
                 ? t('wc.tx.simFailed', { reason: quote.simulation.ok ? '' : quote.simulation.reason })
                 : tx('The token contract reports the revoke would not go through: approve() returned false instead of reverting. Sending anyway would cost the fee and leave the allowance unchanged.')}
             </WarningBox>
-            <View style={styles.overrideRow}>
-              <Switch {...switchColors(theme)}
-                accessibilityLabel={tx('Send anyway, although the pre-flight simulation failed')}
-                value={overrideSimulation}
-                onValueChange={setOverrideSimulation}
-              />
-              <Text style={[styles.overrideLabel, { color: theme.text }]}>
-                <T>Send anyway (I understand it will probably fail)</T>
-              </Text>
-            </View>
+            <SimulationOverride
+              look={CONSENT_LOOK}
+              theme={theme}
+              value={overrideSimulation}
+              onValueChange={setOverrideSimulation}
+              accessibilityLabel={tx('Send anyway, although the pre-flight simulation failed')}
+            />
           </View>
         )}
 
@@ -805,18 +806,6 @@ export function ApprovalsScreen({ navigation }: Props) {
   );
 }
 
-function NetworkBadge({ label, testnet, theme }: { label: string; testnet: boolean; theme: Theme }) {
-  return testnet ? (
-    <View style={[styles.badge, { backgroundColor: theme.testnetFill, borderColor: theme.testnetFill }]}>
-      <Text style={[styles.badgeText, { color: theme.onTestnetFill }]}>{t('send.badge.testnet', { label })}</Text>
-    </View>
-  ) : (
-    <View style={[styles.badge, { backgroundColor: theme.dangerSurface, borderColor: theme.danger }]}>
-      <Text style={[styles.badgeText, { color: theme.danger }]}>{t('send.badge.mainnet', { label })}</Text>
-    </View>
-  );
-}
-
 function Row({
   label,
   value,
@@ -831,19 +820,17 @@ function Row({
   theme: Theme;
 }) {
   return (
-    <View style={[styles.row, { borderColor: theme.border }]}>
-      <Text style={[styles.rowLabel, { color: theme.textMuted }]}>{localize(label)}</Text>
-      <Text
-        selectable
-        // "—" is a visual placeholder; screen readers hear "not available".
-        // A masked allowance ("•••• USDC") is spoken "(amount hidden) USDC".
-        {...(value === '—' ? { accessibilityLabel: 'not available' } : maskedSpokenProps(value))}
-        style={[styles.rowValue, { color: theme.text }, monoFont ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null]}
-      >
-        {value}
-      </Text>
-      {sub ? <Text style={[styles.rowSub, { color: theme.textMuted }]}>{sub}</Text> : null}
-    </View>
+    <DetailRow
+      look={ROW_LOOK}
+      theme={theme}
+      label={localize(label)}
+      value={value}
+      // "—" is a visual placeholder; screen readers hear "not available".
+      // A masked allowance ("•••• USDC") is spoken "(amount hidden) USDC".
+      valueSpoken={value === '—' ? { accessibilityLabel: 'not available' } : maskedSpokenProps(value)}
+      mono={monoFont}
+      sub={sub}
+    />
   );
 }
 
@@ -1000,3 +987,21 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
 });
+
+/**
+ * This screen's own looks for the shared row and badge: a smaller label in
+ * plain case and no tabular figures in the rows, a centred badge with
+ * callout-size text. They differ from the shared looks, so they are made of
+ * this stylesheet's entries (rowLabel is also SpenderRow's label).
+ */
+const ROW_LOOK: DetailRowLook = {
+  row: styles.row,
+  divided: true,
+  label: styles.rowLabel,
+  value: styles.rowValue,
+  monoValue: [styles.rowValue, styles.monoText],
+  sub: styles.rowSub,
+};
+const BADGE_LOOK: NetworkBadgeLook = { badge: styles.badge, text: styles.badgeText };
+/** This screen's own look for the consent row under a failed simulation: 8 points between the switch and the sentence. */
+const CONSENT_LOOK: ConsentSwitchRowLook = { row: styles.overrideRow, text: styles.overrideLabel };

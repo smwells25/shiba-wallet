@@ -18,6 +18,8 @@ import { NOTE_VIEW_SCROLL_PROPS, TransactionNoteField, dismissKeyboardThenClose 
 import { ColdSignCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
 import { getEndpoint, withEndpoint } from '../config/networks';
 import { useTheme, type Theme } from '../theme';
+import { DetailRow, type DetailRowLook } from '../ui/DetailRow';
+import { ConsentSwitchRow, type ConsentSwitchRowLook } from '../ui/ConsentSwitchRow';
 import { layout, space, typeScale } from '../theme-tokens';
 import { useWallet } from '../wallet/WalletContext';
 import { usePrefs } from '../wallet/PrefsContext';
@@ -159,12 +161,7 @@ function describeColdError(
 }
 
 function Row({ label, value, monoValue = false, theme }: { label: string; value: string; monoValue?: boolean; theme: Theme }) {
-  return (
-    <View style={styles.rowBlock}>
-      <Text style={[styles.label, { color: theme.textMuted }]}>{label}</Text>
-      <Text selectable style={[monoValue ? styles.monoText : styles.body, { color: theme.text }]}>{value}</Text>
-    </View>
-  );
+  return <DetailRow look={ROW_LOOK} theme={theme} label={label} value={value} mono={monoValue} />;
 }
 
 function isReplacement(q: ColdQuote | null): q is EvmReplacementQuote {
@@ -1197,16 +1194,15 @@ export function ColdSignScreen({ route, navigation }: Props) {
                 ? 'The token contract reports the transfer would not go through: it returned false instead of reverting.'
                 : t('wc.tx.simFailed', { reason: quote.simulation.reason })}
             </WarningBox>
-            <View style={styles.overrideRow}>
-              <Switch {...switchColors(theme)}
-                accessibilityLabel={tx('Prepare it anyway, although the pre-flight simulation failed')}
-                value={overrideSimulation}
-                onValueChange={setOverrideSimulation}
-              />
-              <Text importantForAccessibility="no" style={[styles.body, { color: theme.text, flex: 1 }]}>
-                <T>Prepare it anyway (I understand it will probably fail)</T>
-              </Text>
-            </View>
+            <ConsentSwitchRow
+              look={CONSENT_LOOK}
+              theme={theme}
+              value={overrideSimulation}
+              onValueChange={setOverrideSimulation}
+              accessibilityLabel={tx('Prepare it anyway, although the pre-flight simulation failed')}
+              textKey="coldSign.anyway"
+              textSpoken={{ importantForAccessibility: 'no' }}
+            />
           </View>
         )}
         {error ? (
@@ -1427,3 +1423,25 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
 });
+
+/**
+ * The look of Row: a block with no divider, the label at the footnote
+ * step and weight 600, the value in this stylesheet's body or monospaced
+ * text. Those entries are the screen's own text styles, so the look is
+ * made of them.
+ */
+const ROW_LOOK: DetailRowLook = {
+  row: styles.rowBlock,
+  divided: false,
+  label: styles.label,
+  value: styles.body,
+  monoValue: styles.monoText,
+  sub: null,
+};
+
+/**
+ * The look of the consent row under a failed simulation: the switch and the
+ * sentence 10 points apart, the sentence in this stylesheet's body text,
+ * taking the rest of the row.
+ */
+const CONSENT_LOOK: ConsentSwitchRowLook = { row: styles.overrideRow, text: [styles.body, { flex: 1 }] };

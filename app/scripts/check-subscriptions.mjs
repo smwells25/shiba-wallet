@@ -465,8 +465,15 @@ console.log('check-subscriptions: Sessions screen source checks');
 // ---------------------------------------------------------------------------
 {
   const screen = readFileSync(new URL('../src/screens/SessionsScreen.tsx', import.meta.url), 'utf8');
-  check('TESTNET badge uses theme.testnetFill / theme.onTestnetFill (no hard-coded #e07800 or white)',
-    screen.includes('backgroundColor: theme.testnetFill') && screen.includes('color: theme.onTestnetFill') && !/#e07800/i.test(screen) && !/'#ffffff'/i.test(screen));
+  // The screen draws the shared badge (src/ui/NetworkBadge.tsx), which holds the colours.
+  const badge = readFileSync(new URL('../src/ui/NetworkBadge.tsx', import.meta.url), 'utf8');
+  const badgeOk = (screenSrc, badgeSrc) =>
+    screenSrc.includes("import { NetworkBadge } from '../ui/NetworkBadge';") && /<NetworkBadge look=\{/.test(screenSrc) && !/function NetworkBadge\(/.test(screenSrc) &&
+    badgeSrc.includes('backgroundColor: theme.testnetFill') && badgeSrc.includes('color: theme.onTestnetFill') &&
+    ![screenSrc, badgeSrc].some((x) => /#e07800/i.test(x) || /'#ffffff'/i.test(x));
+  check('TESTNET badge uses theme.testnetFill / theme.onTestnetFill (no hard-coded #e07800 or white): the screen draws the shared NetworkBadge', badgeOk(screen, badge));
+  check('…mutant caught: the shared badge with a hard-coded white text', !badgeOk(screen, badge.replace('color: theme.onTestnetFill', "color: '#ffffff'")));
+  check('…mutant caught: the screen without the shared badge', !badgeOk(screen.replace("import { NetworkBadge } from '../ui/NetworkBadge';", ''), badge));
   check('subscriptions install through installSession with source "subscription" (the same explicit path)', /source: 'subscription'/.test(screen) && /installSession\(/.test(screen));
   check('the key screen blocks screenshots (expo-screen-capture) while it is open', /preventScreenCaptureAsync\('subscription-key'\)/.test(screen) && /allowScreenCaptureAsync\('subscription-key'\)/.test(screen));
   check('showing the key and approving the subscription both pass the biometric gate', /requireLocalAuth\('Show the subscription key/.test(screen) && /requireLocalAuth\('Approve this subscription'\)/.test(screen));

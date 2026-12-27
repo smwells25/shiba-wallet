@@ -10,6 +10,7 @@ import { BalanceChangePreview } from '../components/BalanceChangePreview';
 import { RiskWarnings } from '../components/RiskWarnings';
 import { SpendingPolicyNotice } from '../components/SpendingPolicyViews';
 import { useTheme, type Theme } from '../theme';
+import { DetailRow, type DetailRowLook } from '../ui/DetailRow';
 import { typeScale } from '../theme-tokens';
 import { formatUnits } from '../wallet/balances';
 import {
@@ -159,13 +160,7 @@ export function ColdSignScanButton({
 const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
 
 function InfoRow({ label, value, sub, monoValue = false, theme }: { label: string; value: string; sub?: string | null; monoValue?: boolean; theme: Theme }) {
-  return (
-    <View style={styles.rowBlock}>
-      <Text style={[styles.label, { color: theme.textMuted }]}>{label}</Text>
-      <Text selectable style={[monoValue ? styles.monoText : styles.body, { color: theme.text }]}>{value}</Text>
-      {sub ? <Text style={[styles.hint, { color: theme.textMuted }]}>{sub}</Text> : null}
-    </View>
-  );
+  return <DetailRow look={ROW_LOOK} theme={theme} label={label} value={value} mono={monoValue} sub={sub} />;
 }
 
 /**
@@ -319,3 +314,18 @@ const styles = StyleSheet.create({
     fontWeight: typeScale.tag.fontWeight,
   },
 });
+
+/**
+ * The look of InfoRow: a block with no divider, the label at the footnote
+ * step and weight 600, the value in this stylesheet's body or monospaced
+ * text and the line under it in its hint text. Those entries are the
+ * screen's own text styles, so the look is made of them.
+ */
+const ROW_LOOK: DetailRowLook = {
+  row: styles.rowBlock,
+  divided: false,
+  label: styles.label,
+  value: styles.body,
+  monoValue: styles.monoText,
+  sub: styles.hint,
+};

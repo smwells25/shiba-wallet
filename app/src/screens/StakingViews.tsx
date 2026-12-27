@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text } from 'react-native';
 import { httpTransport as evmHttpTransport, type StakeOutcomePreview } from '@shiba-wallet/chains-evm';
 import type { Theme } from '../theme';
 import { layout, radius, typeScale } from '../theme-tokens';
@@ -21,6 +21,10 @@ import {
 } from '../wallet/staking';
 import { Card } from '../ui/Card';
 import type { CardLayout } from '../ui/card-style';
+import { DetailRow } from '../ui/DetailRow';
+import { detailRowLooks } from '../ui/detail-row-looks';
+import { NetworkBadge as SharedNetworkBadge } from '../ui/NetworkBadge';
+import { networkBadgeLooks } from '../ui/network-badge-looks';
 
 /**
  * Presentational pieces of the Staking screen (phase 18 item 2): the
@@ -30,8 +34,6 @@ import type { CardLayout } from '../ui/card-style';
  * plan, checked against the asset-diff simulation of the same calls).
  */
 
-const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
-
 /** Full-precision display of an 18-decimal amount (never truncates). */
 export function exact18(amount: bigint): string {
   return formatUnits(amount, 18, 18);
@@ -39,19 +41,7 @@ export function exact18(amount: bigint): string {
 
 /** The confirm-screen badge of the send and swap flows (TESTNET / mainnet). */
 export function NetworkBadge({ label, testnet, theme }: { label: string; testnet: boolean; theme: Theme }) {
-  useI18n();
-  if (testnet) {
-    return (
-      <View style={[styles.badge, { backgroundColor: theme.testnetFill, borderColor: theme.testnetFill }]}>
-        <Text style={[styles.badgeText, { color: theme.onTestnetFill }]}>{t('send.badge.testnet', { label })}</Text>
-      </View>
-    );
-  }
-  return (
-    <View style={[styles.badge, { backgroundColor: theme.dangerSurface, borderColor: theme.danger }]}>
-      <Text style={[styles.badgeText, { color: theme.danger }]}>{t('send.badge.mainnet', { label })}</Text>
-    </View>
-  );
+  return <SharedNetworkBadge look={networkBadgeLooks.banner} label={label} testnet={testnet} theme={theme} />;
 }
 
 export function Row({
@@ -74,28 +64,24 @@ export function Row({
   // chosen language (phase 23 item 8); amounts and addresses pass unchanged.
   const { localize } = useI18n();
   return (
-    <View
-      style={[styles.row, { borderColor: theme.border }]}
-      {...(spoken !== undefined ? { accessible: true, accessibilityLabel: spoken } : {})}
-    >
-      <Text accessibilityLabel={localize(label)} style={[styles.rowLabel, { color: theme.textMuted }]}>{localize(label)}</Text>
-      {/* With a spoken label the row is ONE element. The amount stays
-          selectable for sight, but a selectable Text is its own focusable,
-          long-clickable node on Android, so TalkBack stopped on it a second
-          time ("0.001315… stETH. Actions available", pass p20d finding 3);
-          it is hidden from screen readers here, which hear the exact amount
-          in the row's label. */}
-      <Text
-        selectable
-        // Without a spoken label (a withdrawal request's "•••• stETH" under
-        // Hide amounts) the masked amount is spoken "(amount hidden) stETH".
-        {...(spoken !== undefined ? { importantForAccessibility: 'no' as const, accessibilityElementsHidden: true } : maskedSpokenProps(localize(value)))}
-        style={[styles.rowValue, { color: theme.text }, monoFont ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null]}
-      >
-        {localize(value)}
-      </Text>
-      {sub ? <Text style={[styles.rowSub, { color: theme.textMuted }]}>{localize(sub)}</Text> : null}
-    </View>
+    <DetailRow
+      look={detailRowLooks.strong}
+      theme={theme}
+      rowSpoken={spoken !== undefined ? { accessible: true, accessibilityLabel: spoken } : undefined}
+      label={localize(label)}
+      labelSpoken={{ accessibilityLabel: localize(label) }}
+      value={localize(value)}
+      // With a spoken label the row is ONE element. The amount stays
+      // selectable for sight, but a selectable Text is its own focusable,
+      // long-clickable node on Android, so TalkBack stopped on it a second
+      // time ("0.001315… stETH. Actions available", pass p20d finding 3);
+      // it is hidden from screen readers here, which hear the exact amount
+      // in the row's label. Without a spoken label (a withdrawal request's "•••• stETH"
+      // under Hide amounts) the masked amount is spoken "(amount hidden) stETH".
+      valueSpoken={spoken !== undefined ? { importantForAccessibility: 'no', accessibilityElementsHidden: true } : maskedSpokenProps(localize(value))}
+      mono={monoFont}
+      sub={sub ? localize(sub) : null}
+    />
   );
 }
 
@@ -267,12 +253,6 @@ export { confirmStyles as stakingStyles } from '../ui/confirm-styles';
 const CARD: CardLayout = { borderRadius: radius.lg, padding: 14, gap: layout.cardGap };
 
 const styles = StyleSheet.create({
-  badge: { borderRadius: 12, borderWidth: 1.5, padding: 12, alignItems: 'center' },
-  badgeText: { fontSize: typeScale.body.fontSize, fontWeight: '700' },
-  row: { borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: 10, gap: 4 },
-  rowLabel: { fontSize: typeScale.caption.fontSize, textTransform: 'uppercase', letterSpacing: 0.5 },
-  rowValue: { fontSize: typeScale.bodyStrong.fontSize, fontWeight: typeScale.bodyStrong.fontWeight, fontVariant: ['tabular-nums'] },
-  rowSub: { fontSize: typeScale.footnote.fontSize, fontVariant: ['tabular-nums'] },
   cardTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },
   quote: { fontSize: typeScale.callout.fontSize, lineHeight: 20, fontStyle: 'italic', borderLeftWidth: 3, paddingLeft: 10 },
   hint: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },

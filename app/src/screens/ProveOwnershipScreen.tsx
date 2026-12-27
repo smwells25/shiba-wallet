@@ -13,6 +13,8 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation';
 import { Button, WarningBox, screenStyle, useFieldLabels } from '../components';
 import { useTheme, type Theme } from '../theme';
+import { DetailRow, type DetailRowLook } from '../ui/DetailRow';
+import { monoValueStyle } from '../ui/detail-row-looks';
 import { useWallet } from '../wallet/WalletContext';
 import { usePrefs } from '../wallet/PrefsContext';
 import { requireLocalAuth } from '../wallet/biometric';
@@ -352,12 +354,14 @@ function Row({
   // The label is translated when it is exactly an English table entry; the value is data and is shown as it is.
   const shownLabel = localize(label);
   return (
-    <View style={[styles.row, { borderColor: theme.border }]}>
-      <Text accessibilityLabel={shownLabel} style={[styles.label, { color: theme.textMuted }]}>{shownLabel}</Text>
-      <Text selectable style={[styles.value, { color: theme.text }, monoValue ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null]}>
-        {value}
-      </Text>
-    </View>
+    <DetailRow
+      look={ROW_LOOK}
+      theme={theme}
+      label={shownLabel}
+      labelSpoken={{ accessibilityLabel: shownLabel }}
+      value={value}
+      mono={monoValue}
+    />
   );
 }
 
@@ -409,3 +413,18 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
 });
+
+/**
+ * The look of this screen's rows: an upper-case label and a value at weight
+ * 600, 3 points between them (the dApp approval sheet's Field draws the same).
+ * The label entry is also the screen's form labels', so the look is made of
+ * this stylesheet's entries. These rows show no second line under the value.
+ */
+const ROW_LOOK: DetailRowLook = {
+  row: styles.row,
+  divided: true,
+  label: styles.label,
+  value: styles.value,
+  monoValue: [styles.value, monoValueStyle],
+  sub: null,
+};

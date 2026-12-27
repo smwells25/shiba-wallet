@@ -1,0 +1,456 @@
+// A helper for check-ui-pieces.mjs (not a suite): evaluating a component, or
+// one JSX element, of the app's source under Node, and drawing what it
+// renders as plain data.
+//
+// Node cannot render a React Native screen, and a screen file cannot be
+// loaded under Node as a whole (it imports React Native, Expo and the key
+// vault). What a label-and-value row, a network badge or a consent switch
+// draws depends only on a few things: the component's own code, the
+// stylesheet entries it names, the type scale, the string table and the
+// speech helpers of src/a11y.ts. So this helper takes, from a file of the
+// tree, only the code a component (or one element) needs:
+//
+//   - the top-level declarations of the same file that it names, and the ones
+//     those name in turn (a local `Row`, `styles = StyleSheet.create(...)`,
+//     `mono = Platform.select(...)`);
+//   - for each name it imports, a provider: the real string table
+//     (src/i18n/index.ts), the real type scale (src/theme-tokens.ts), the real
+//     speech helpers (src/a11y.ts) and switch colours (src/ui/switch-colors.ts);
+//     stand-ins for React Native's elements (named View, Text, Switch, ...),
+//     for StyleSheet (create returns its argument; the hairline width is the
+//     text 'StyleSheet.hairlineWidth'), for Platform (select returns a text
+//     naming its argument), for the <T> element (drawn as the text it renders:
+//     its one string child in the active language), for useI18n (the string
+//     table's own functions) and for useTheme (a theme whose every colour is
+//     the text 'theme.<name>'); and, for a name imported from another file of
+//     the app, the same taking of code from that file (also through its
+//     re-exports). An import this helper has no provider for is an error,
+//     never a guess;
+//   - names that are neither declared at the top of the file nor imported
+//     (the state of the screen around an element: `overrideSimulation`,
+//     `evmChain`, `theme`) come from an environment the caller gives.
+//
+// That code is compiled with the app's TypeScript into a module of its own
+// in a scratch folder and loaded. Drawing an element (`draw`) calls every
+// component of the app it meets, as React would, until only stand-ins are
+// left, and gives a plain tree: { el, props, children }, with each style
+// flattened as React Native flattens it (arrays in order, later keys winning,
+// false, null and undefined left out) and its keys sorted, a function given
+// as a prop named by the name the environment gave it, and a prop whose value
+// is undefined left out (React Native treats it as absent).
+//
+// It counts the calls of useI18n (`hookCalls`), so that a check can see
+// which code asks to be drawn again when the language changes.
+//
+// What it cannot show: pixels, the native side, or a React hook other than
+// useI18n and useTheme (a component that calls useState is refused by React
+// outside a render, and is not one this helper is for).
+
+import { createHash } from 'node:crypto';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import ts from 'typescript';
+import { APP_ROOT, BUILT_IN_GLOBALS } from './source-query.mjs';
+
+const json = (v) => JSON.stringify(v);
+const appRequire = createRequire(join(APP_ROOT, 'package.json'));
+const JSX_RUNTIME = pathToFileURL(appRequire.resolve('react/jsx-runtime')).href;
+const React = appRequire('react');
+
+// ---------------------------------------------------------------------------
+// Stand-ins and providers
+// ---------------------------------------------------------------------------
+
+const STAND_INS = new Map();
+/** A stand-in element: a function React accepts as a component, known by its name. */
+function standIn(name) {
+  const fn = function StandIn() {
+    return null;
+  };
+  Object.defineProperty(fn, 'name', { value: name });
+  STAND_INS.set(fn, name);
+  return fn;
+}
+
+/** React Native, as far as the drawn pieces use it. */
+export const RN = Object.freeze({
+  View: standIn('View'),
+  Text: standIn('Text'),
+  Switch: standIn('Switch'),
+  Pressable: standIn('Pressable'),
+  ScrollView: standIn('ScrollView'),
+  ActivityIndicator: standIn('ActivityIndicator'),
+  TextInput: standIn('TextInput'),
+  StyleSheet: Object.freeze({ create: (sheet) => sheet, hairlineWidth: 'StyleSheet.hairlineWidth' }),
+  Platform: Object.freeze({ OS: 'android', select: (choices) => `Platform.select(${json(choices)})` }),
+});
+const T_STAND_IN = standIn('T');
+/** The theme every piece is drawn with: each colour is its own name. */
+export const THEME = new Proxy({}, { get: (_t, key) => (typeof key === 'string' ? `theme.${key}` : undefined) });
+
+/** The real modules the drawn code may use, loaded once. */
+// Loaded by their place in the app (not relative to this file), so that a
+// copy of this file loaded from another folder loads the same modules.
+const appModule = (rel) => import(pathToFileURL(join(APP_ROOT, rel)).href);
+const I18N = await appModule('src/i18n/index.ts');
+const A11Y = await appModule('src/a11y.ts');
+const TOKENS = await appModule('src/theme-tokens.ts');
+const SWITCH_COLORS = await appModule('src/ui/switch-colors.ts');
+export { I18N };
+
+/**
+ * How many times drawn code has called useI18n since the count was last set
+ * to 0. React has a component that calls it drawn again when the language
+ * changes; the count lets a check see that a piece asks for that.
+ */
+export const hookCalls = { useI18n: 0 };
+const useI18n = () => {
+  hookCalls.useI18n += 1;
+  return { language: I18N.activeLanguage(), t: I18N.t, tx: I18N.tx, localize: I18N.localize };
+};
+
+/** The providers of the app's files that are not taken apart, by path. */
+const FIXED_FILES = {
+  'src/i18n/index.ts': I18N,
+  'src/i18n/useI18n.ts': { useI18n },
+  'src/i18n/T.tsx': { T: T_STAND_IN },
+  'src/theme-tokens.ts': TOKENS,
+  'src/a11y.ts': A11Y,
+  'src/theme.ts': { useTheme: () => THEME },
+  'src/ui/switch-colors.ts': SWITCH_COLORS,
+};
+/** The packages the drawn code may import. */
+const PACKAGES = { 'react-native': RN, react: React };
+
+// ---------------------------------------------------------------------------
+// Taking the code a node needs from its file
+// ---------------------------------------------------------------------------
+
+const isConst = (st) => ts.isVariableStatement(st);
+
+/** The top-level declarations of a file by name ({ statement }), and its value imports by local name. */
+function topLevel(q, rel) {
+  const decls = new Map();
+  for (const st of q.parse(rel).statements) {
+    if ((ts.isFunctionDeclaration(st) || ts.isClassDeclaration(st)) && st.name) decls.set(st.name.text, st);
+    else if (isConst(st)) {
+      for (const d of st.declarationList.declarations) {
+        const names = [];
+        const collect = (n) => {
+          if (ts.isIdentifier(n)) names.push(n.text);
+          else if (ts.isObjectBindingPattern(n) || ts.isArrayBindingPattern(n)) for (const e of n.elements) if (!ts.isOmittedExpression(e)) collect(e.name);
+        };
+        collect(d.name);
+        for (const name of names) decls.set(name, st);
+      }
+    }
+  }
+  const imports = new Map();
+  for (const i of q.imports(rel)) if (!i.typeOnly) imports.set(i.local, i);
+  return { decls, imports };
+}
+
+/** True for a node of a type (an annotation, an interface, a type alias): its names are not values. */
+const isTypeOnly = (n) => ts.isTypeNode(n) || ts.isInterfaceDeclaration(n) || ts.isTypeAliasDeclaration(n) || ts.isTypeParameterDeclaration(n);
+
+/** The names a node declares inside itself (parameters, variables, functions, catch clauses). */
+function declaredIn(node) {
+  const out = new Set();
+  const bind = (n) => {
+    if (!n) return;
+    if (ts.isIdentifier(n)) out.add(n.text);
+    else if (ts.isObjectBindingPattern(n) || ts.isArrayBindingPattern(n)) for (const e of n.elements) if (!ts.isOmittedExpression(e)) bind(e.name);
+  };
+  const visit = (n) => {
+    if (isTypeOnly(n)) return;
+    if (ts.isParameter(n) || ts.isVariableDeclaration(n) || ts.isBindingElement(n)) bind(n.name);
+    if ((ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n) || ts.isClassDeclaration(n)) && n.name) out.add(n.name.text);
+    if (ts.isCatchClause(n) && n.variableDeclaration) bind(n.variableDeclaration.name);
+    ts.forEachChild(n, visit);
+  };
+  visit(node);
+  return out;
+}
+
+/** The value names a node refers to (types, property names and attribute names left out). */
+function referencedIn(node) {
+  const out = new Set();
+  const visit = (n) => {
+    if (isTypeOnly(n)) return;
+    if (ts.isIdentifier(n)) {
+      const p = n.parent;
+      const isName = (ts.isPropertyAccessExpression(p) && p.name === n) || (ts.isPropertyAssignment(p) && p.name === n) ||
+        (ts.isJsxAttribute(p) && p.name === n) || (ts.isBindingElement(p) && p.propertyName === n) ||
+        (ts.isMethodDeclaration(p) && p.name === n) || (ts.isPropertyDeclaration(p) && p.name === n) ||
+        ts.isJsxClosingElement(p) || (ts.isLabeledStatement(p) && p.label === n);
+      if (!isName) out.add(n.text);
+      return;
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(node);
+  return out;
+}
+
+const GLOBALS = new Set([...BUILT_IN_GLOBALS, 'undefined', 'NaN', 'Infinity', 'console', 'globalThis']);
+
+/**
+ * An evaluator over one source query `q` (the tree being read, or a mutant
+ * overlay of it). `dir` is the scratch folder for compiled modules.
+ */
+export function createEvaluator(q, dir) {
+  mkdirSync(dir, { recursive: true });
+  const exportsCache = new Map();
+  let built = 0;
+  const registry = (globalThis.__uiPiecesRegistry ??= new Map());
+
+  /**
+   * The closure of `roots` (nodes of file `rel`): the top-level statements of
+   * the file they need, in source order; the imported names they need; and
+   * the free names that are neither (for the caller's environment).
+   */
+  function closureOf(rel, roots) {
+    const { decls, imports } = topLevel(q, rel);
+    const statements = new Set();
+    const imported = new Set();
+    const free = new Set();
+    const pending = [...roots];
+    while (pending.length > 0) {
+      const node = pending.pop();
+      const own = declaredIn(node);
+      for (const name of referencedIn(node)) {
+        if (own.has(name) && !(decls.has(name) && decls.get(name) === node)) continue;
+        if (decls.has(name)) {
+          const st = decls.get(name);
+          if (!statements.has(st)) {
+            statements.add(st);
+            pending.push(st);
+          }
+        } else if (imports.has(name)) imported.add(name);
+        else if (!GLOBALS.has(name)) free.add(name);
+      }
+    }
+    const order = q.parse(rel).statements.filter((st) => statements.has(st));
+    return { statements: order, imported: [...imported], free: [...free], imports };
+  }
+
+  /** The value a file of the app exports under `name` (following re-exports), taking its code apart. */
+  async function exportOf(rel, name, seen = new Set()) {
+    const key = `${rel}#${name}`;
+    if (exportsCache.has(key)) return exportsCache.get(key);
+    if (seen.has(key)) throw new Error(`a cycle of re-exports at ${key}`);
+    seen.add(key);
+    if (Object.hasOwn(FIXED_FILES, rel)) {
+      if (!(name in FIXED_FILES[rel])) throw new Error(`${rel} provides no ${name} here`);
+      return FIXED_FILES[rel][name];
+    }
+    const sf = q.parse(rel);
+    // A re-export: `export { a as name } from './x'` or `export * from './x'`.
+    for (const st of sf.statements) {
+      if (!ts.isExportDeclaration(st) || st.isTypeOnly || !st.moduleSpecifier || !ts.isStringLiteralLike(st.moduleSpecifier)) continue;
+      const target = q.resolveModule(rel, st.moduleSpecifier.text);
+      if (st.exportClause && ts.isNamedExports(st.exportClause)) {
+        const el = st.exportClause.elements.find((e) => e.name.text === name);
+        if (el) {
+          if (target === null) throw new Error(`${rel} re-exports ${name} from a package (${st.moduleSpecifier.text})`);
+          const v = await exportOf(target, (el.propertyName ?? el.name).text, seen);
+          exportsCache.set(key, v);
+          return v;
+        }
+      }
+    }
+    const { decls, imports } = topLevel(q, rel);
+    let value;
+    if (decls.has(name)) value = (await moduleOf(rel, [decls.get(name)], [name]))[name];
+    else if (imports.has(name)) value = await importValue(rel, imports.get(name));
+    else {
+      const star = sf.statements.filter((st) => ts.isExportDeclaration(st) && !st.exportClause && st.moduleSpecifier);
+      let found = false;
+      for (const st of star) {
+        const target = q.resolveModule(rel, st.moduleSpecifier.text);
+        if (target === null) continue;
+        try {
+          value = await exportOf(target, name, seen);
+          found = true;
+          break;
+        } catch {
+          // Not in this one.
+        }
+      }
+      if (!found) throw new Error(`${rel} has no ${name} to take`);
+    }
+    exportsCache.set(key, value);
+    return value;
+  }
+
+  /** The value an import names. */
+  async function importValue(rel, imp) {
+    if (!imp.module.startsWith('.')) {
+      const pkg = PACKAGES[imp.module];
+      if (!pkg) throw new Error(`${rel} imports ${imp.imported} from the package ${imp.module}, which this helper does not provide`);
+      if (imp.imported === '*' || imp.imported === 'default') return pkg;
+      if (!(imp.imported in pkg)) throw new Error(`the stand-in for ${imp.module} has no ${imp.imported} (imported by ${rel})`);
+      return pkg[imp.imported];
+    }
+    const target = q.resolveModule(rel, imp.module);
+    if (target === null) throw new Error(`${rel} imports ${imp.module}, which does not resolve`);
+    if (imp.imported === '*' || imp.imported === 'default') throw new Error(`${rel} imports ${imp.module} as ${imp.imported}, which this helper does not take apart`);
+    return exportOf(target, imp.imported);
+  }
+
+  /**
+   * Compiles the statements of `rel` that `roots` need, with `body` (more
+   * code, written after them), and loads it: returns the values of `names`
+   * (top-level names of the file, or names `body` defines).
+   */
+  async function moduleOf(rel, roots, names, body = '', extraRoots = []) {
+    const { statements, imported, imports } = closureOf(rel, [...roots, ...extraRoots]);
+    const id = `m${(built += 1)}`;
+    const provided = {};
+    for (const name of imported) provided[name] = await importValue(rel, imports.get(name));
+    registry.set(id, provided);
+    const text = [
+      `const __provided = globalThis.__uiPiecesRegistry.get(${json(id)});`,
+      ...imported.map((n) => `const ${n} = __provided[${json(n)}];`),
+      ...statements.map((st) => st.getText(q.parse(rel))),
+      body,
+      `export const __names = { ${names.join(', ')} };`,
+    ].join('\n');
+    const out = ts.transpileModule(text, {
+      fileName: `${id}.tsx`,
+      reportDiagnostics: true,
+      compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    });
+    const errors = (out.diagnostics ?? []).filter((d) => d.category === ts.DiagnosticCategory.Error);
+    if (errors.length > 0) throw new Error(`the code taken from ${rel} does not compile: ${ts.flattenDiagnosticMessageText(errors[0].messageText, ' ')}`);
+    const code = out.outputText.replace(/(["'])react\/jsx-runtime\1/g, `'${JSX_RUNTIME}'`);
+    const file = join(dir, `${id}.mjs`);
+    writeFileSync(file, code);
+    const mod = await import(pathToFileURL(file).href);
+    return mod.__names;
+  }
+
+  return {
+    q,
+    /** A top-level function (or const) of `rel`, with what it needs. */
+    async component(rel, name) {
+      return exportOf(rel, name);
+    },
+    /**
+     * One expression of `rel` (a JSX element, or a ?: of two) as a function of
+     * its free names: { fn(env), free }. The free names are the ones the
+     * expression names that the file neither declares at its top nor imports.
+     */
+    async expression(rel, node) {
+      const { free } = closureOf(rel, [node]);
+      const text = `function __expression(__env) {\n  const { ${free.join(', ')} } = __env;\n  return (${node.getText(q.parse(rel))});\n}`;
+      const { __expression } = await moduleOf(rel, [], ['__expression'], text, [node]);
+      return { fn: __expression, free };
+    },
+    /** The names `node` of `rel` would take from the environment. */
+    freeNames(rel, node) {
+      return closureOf(rel, [node]).free;
+    },
+  };
+}
+
+export function removeScratch(dir) {
+  rmSync(dir, { recursive: true, force: true });
+}
+
+// ---------------------------------------------------------------------------
+// Drawing
+// ---------------------------------------------------------------------------
+
+/** A style as React Native flattens it, keys sorted; undefined, null and false left out. */
+export function flattenStyle(style) {
+  const out = {};
+  const add = (s) => {
+    if (s === null || s === undefined || s === false || s === '') return;
+    if (Array.isArray(s)) {
+      for (const x of s) add(x);
+      return;
+    }
+    if (typeof s !== 'object') {
+      out[`(not a style: ${json(s)})`] = true;
+      return;
+    }
+    for (const [k, v] of Object.entries(s)) {
+      if (v === undefined) delete out[k];
+      else out[k] = v;
+    }
+  };
+  add(style);
+  return Object.fromEntries(Object.entries(out).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+}
+
+/** A function's name for the drawing: the name an environment gave it, or "(a function)". */
+export const FN_NAME = Symbol('fn name');
+export function named(name) {
+  const fn = () => undefined;
+  fn[FN_NAME] = name;
+  return fn;
+}
+
+function plainValue(v) {
+  if (typeof v === 'function') return `fn:${v[FN_NAME] ?? '(a function)'}`;
+  if (Array.isArray(v)) return v.map(plainValue);
+  if (v && typeof v === 'object') {
+    if (React.isValidElement(v)) return { element: draw(v) };
+    return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, plainValue(x)]));
+  }
+  return v;
+}
+
+const STYLE_PROPS = /^(style|[A-Za-z]+Style)$/;
+
+/**
+ * What an element renders, as plain data: a list of nodes, each a string or
+ * { el, props, children }. Components of the app are called (as React would,
+ * with their props); stand-ins are drawn; <T> is drawn as the text it renders.
+ */
+export function draw(node) {
+  if (node === null || node === undefined || typeof node === 'boolean') return [];
+  if (typeof node === 'string' || typeof node === 'number') return [String(node)];
+  if (Array.isArray(node)) return node.flatMap((n) => draw(n));
+  if (!React.isValidElement(node)) return [`(not an element: ${json(node)})`];
+  const { type, props } = node;
+  if (type === React.Fragment) return draw(props.children);
+  if (type === T_STAND_IN) {
+    if (typeof props.children !== 'string') return [`(a <T> whose child is not one string: ${json(draw(props.children))})`];
+    return [I18N.localize(props.children)];
+  }
+  if (STAND_INS.has(type)) {
+    const out = {};
+    for (const [k, v] of Object.entries(props)) {
+      if (k === 'children' || v === undefined) continue;
+      out[k] = STYLE_PROPS.test(k) ? flattenStyle(v) : plainValue(v);
+    }
+    const sorted = Object.fromEntries(Object.entries(out).sort(([a], [b]) => (a < b ? -1 : 1)));
+    return [{ el: STAND_INS.get(type), props: sorted, children: draw(props.children) }];
+  }
+  if (typeof type === 'function') return draw(type(props));
+  return [`(an element of an unknown kind: ${String(type)})`];
+}
+
+/** A short hash of a drawing. */
+export const hashOf = (drawing) => createHash('sha256').update(json(drawing)).digest('hex').slice(0, 16);
+
+/** Every combination of the values of `choices` ({ name: [values] }), in a fixed order. */
+export function combinations(choices) {
+  let out = [{}];
+  for (const [name, values] of Object.entries(choices)) out = out.flatMap((c) => values.map((v) => ({ ...c, [name]: v })));
+  return out;
+}
+
+/** Runs `fn` with the app's language set to `lang`, restoring English after. */
+export function inLanguage(lang, fn) {
+  I18N.setActiveLanguage(lang);
+  try {
+    return fn();
+  } finally {
+    I18N.setActiveLanguage('en');
+  }
+}

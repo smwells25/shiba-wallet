@@ -83,6 +83,24 @@ const MOVED = {
 };
 const UI_FILES = [...new Set(Object.values(MOVED)), CONFIRM_STYLES];
 
+/**
+ * The styles of StakingViews' label-and-value row and network badge, which
+ * left its stylesheet when those were shared (src/ui/DetailRow.tsx and
+ * NetworkBadge.tsx): each is now the named style of a shared look, whose
+ * value, with the type scale as loaded, must be the style's value before.
+ * The row's monospaced font is the look file's `mono`.
+ */
+const ROW_LOOKS = 'src/ui/detail-row-looks.ts';
+const BADGE_LOOKS = 'src/ui/network-badge-looks.ts';
+const LEFT_FOR_SHARED_LOOKS = [
+  { style: 'badge', to: BADGE_LOOKS, as: 'bannerBadge' },
+  { style: 'badgeText', to: BADGE_LOOKS, as: 'bannerText' },
+  { style: 'row', to: ROW_LOOKS, as: 'strongRow' },
+  { style: 'rowLabel', to: ROW_LOOKS, as: 'strongLabel' },
+  { style: 'rowValue', to: ROW_LOOKS, as: 'strongValue' },
+  { style: 'rowSub', to: ROW_LOOKS, as: 'strongSub' },
+];
+
 /** The screens that use the shared confirm stylesheet, each under the local name `styles`. */
 const BORROWERS = [
   'src/screens/BridgeScreen.tsx',
@@ -211,7 +229,7 @@ function textProblems(q, h = realHelper) {
   const oldStyles = beforeText.replace(CONTENT_BEFORE, '').replace('export const stakingStyles =', 'export const confirmStyles =');
   const nowStyles = withTokensAsBefore(h.declarationText(q, CONFIRM_STYLES, 'confirmStyles'), CONFIRM_STYLES, 'confirmStyles');
   if (nowStyles !== oldStyles) out.push(`confirmStyles differs from stakingStyles before the move (its type-scale steps read as the literals they replaced, its content style left for confirmContent): ${nowStyles}`);
-  for (const rel of [STAKING_VIEWS, CONFIRM_STYLES]) {
+  for (const rel of [ROW_LOOKS, CONFIRM_STYLES]) {
     if (h.declarationText(q, rel, 'mono') !== BEFORE.declarations[STAKING_VIEWS].mono) out.push(`mono in ${rel} differs from mono before the move`);
   }
   return out;
@@ -271,9 +289,14 @@ function styleProblems(q, h = realHelper, scale = SCALE, tokens = TOKENS_MODULE)
   out.push(...layoutProblems(q, confirmNow, CONFIRM_STYLES, 'confirmStyles', confirmWas, tokens));
   if (!same(confirmNow, withoutLayouts(confirmWas, CONFIRM_STYLES, 'confirmStyles'))) out.push(`confirmStyles differs from stakingStyles before (with the type-scale list's moves, without the content style that left for confirmContent): ${json(confirmNow)}`);
   const ownNow = resolvedSteps(now.stakingOwn, STAKING_VIEWS, 'styles', scale, out);
-  const ownWas = withListedMoves(BEFORE.styles['src/screens/StakingViews.tsx#styles'], STAKING_VIEWS, 'styles', out);
+  const ownWasAll = withListedMoves(BEFORE.styles['src/screens/StakingViews.tsx#styles'], STAKING_VIEWS, 'styles', out);
+  const ownWas = Object.fromEntries(Object.entries(ownWasAll).filter(([name]) => !LEFT_FOR_SHARED_LOOKS.some((m) => m.style === name)));
+  for (const m of LEFT_FOR_SHARED_LOOKS) {
+    const there = resolvedSteps(h.styleSheetLiteral(q, m.to, 'styles'), m.to, 'styles', scale, out)[m.as];
+    if (!same(there, ownWasAll[m.style])) out.push(`StakingViews.tsx's ${m.style} before (${json(ownWasAll[m.style])}) is not ${m.to} styles.${m.as} (${json(there)})`);
+  }
   out.push(...layoutProblems(q, ownNow, STAKING_VIEWS, 'styles', ownWas, tokens));
-  if (!same(ownNow, withoutLayouts(ownWas, STAKING_VIEWS, 'styles'))) out.push(`StakingViews.tsx's own styles changed (with the type-scale list's moves, without the card style that left for CARD): ${json(ownNow)}`);
+  if (!same(ownNow, withoutLayouts(ownWas, STAKING_VIEWS, 'styles'))) out.push(`StakingViews.tsx's own styles changed (with the type-scale list's moves, without the card style that left for CARD and the row and badge styles that left for the shared looks): ${json(ownNow)}`);
   return out;
 }
 
@@ -475,8 +498,12 @@ console.log('check-ui-home: the shared pieces moved to src/ui and the shared con
     CONFIRM_STYLES, 'successTitle: { fontSize: typeScale.title1.fontSize,', 'successTitle: { fontSize: 22,');
   caught('a value of StakingViews\' own styles changed (the quote\'s line height 20 to 22)', styleProblems,
     STAKING_VIEWS, '  quote: { fontSize: typeScale.callout.fontSize, lineHeight: 20,', '  quote: { fontSize: typeScale.callout.fontSize, lineHeight: 22,');
-  caught('a size of StakingViews\' own styles moved to another step (rowSub from footnote 13 to caption 12)', styleProblems,
-    STAKING_VIEWS, '  rowSub: { fontSize: typeScale.footnote.fontSize,', '  rowSub: { fontSize: typeScale.caption.fontSize,');
+  caught('a size of StakingViews\' row moved to another step in the shared look that holds it now (rowSub, strongSub, from footnote 13 to caption 12)', styleProblems,
+    ROW_LOOKS, '  strongSub: { fontSize: typeScale.footnote.fontSize,', '  strongSub: { fontSize: typeScale.caption.fontSize,');
+  caught('a value of StakingViews\' badge changed in the shared look that holds it now (the banner badge\'s padding 12 to 10)', styleProblems,
+    BADGE_LOOKS, '  bannerBadge: { borderRadius: 12, borderWidth: 1.5, padding: 12,', '  bannerBadge: { borderRadius: 12, borderWidth: 1.5, padding: 10,');
+  caught('the monospaced font of StakingViews\' rows changed in the shared look that holds it now', textProblems,
+    ROW_LOOKS, "const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });", "const mono = Platform.select({ ios: 'Courier', default: 'monospace' });");
   caught('StakingViews\' card title put back at 15 bold (the type-scale list moves it to 16)', styleProblems,
     STAKING_VIEWS, '  cardTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },', "  cardTitle: { fontSize: typeScale.body.fontSize, fontWeight: '700' },");
   // The two styles that left their stylesheet for a layout of Screen or Card.

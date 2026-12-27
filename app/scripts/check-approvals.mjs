@@ -497,12 +497,14 @@ node.allowanceRevert.clear();
       Object.keys(a11y.maskedSpokenProps(describeApprovalAmount(unconf, false))).length === 0);
   const HERE0 = dirname(fileURLToPath(import.meta.url));
   const screen = readFileSync(join(HERE0, '..', 'src', 'screens', 'ApprovalsScreen.tsx'), 'utf8');
-  const ROW = "{...(value === '—' ? { accessibilityLabel: 'not available' } : maskedSpokenProps(value))}";
+  // The Row hands the value's speech to the shared row (src/ui/DetailRow.tsx),
+  // which spreads valueSpoken on the value; check-ui-pieces.mjs draws it.
+  const ROW = "valueSpoken={value === '—' ? { accessibilityLabel: 'not available' } : maskedSpokenProps(value)}";
   const CARD = '{...maskedSpokenProps(describeApprovalAmount(item, hideAmounts))}';
   const pin = (src) => src.includes("import { maskedSpokenProps } from '../a11y';") && src.includes(ROW) && src.includes(CARD);
   check('ApprovalsScreen speaks the masked allowance through maskedSpokenProps on the Row value and the card amount (source)', pin(screen));
   check('…mutant caught: the Row value without the helper',
-    !pin(screen.replace(ROW, "{...(value === '—' ? { accessibilityLabel: 'not available' } : {})}")));
+    !pin(screen.replace(ROW, "valueSpoken={value === '—' ? { accessibilityLabel: 'not available' } : {}}")));
   check('…mutant caught: the card amount without the helper', !pin(screen.replace(CARD, '')));
 }
 

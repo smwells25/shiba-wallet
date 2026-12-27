@@ -25,24 +25,17 @@ import {
 import { Card } from '../ui/Card';
 import type { ScreenLayout } from '../ui/screen-style';
 import type { CardLayout } from '../ui/card-style';
+import { DetailRow } from '../ui/DetailRow';
+import { detailRowLooks } from '../ui/detail-row-looks';
+import { NetworkBadge } from '../ui/NetworkBadge';
+import { networkBadgeLooks } from '../ui/network-badge-looks';
 
 const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
 
 /** The network badge used on every recovery confirm screen. */
 export function RecoveryNetworkBadge({ label, testnet }: { label: string; testnet: boolean }) {
   const theme = useTheme();
-  if (testnet) {
-    return (
-      <View style={[styles.badge, { backgroundColor: theme.testnetFill, borderColor: theme.testnetFill }]}>
-        <Text style={[styles.badgeText, { color: theme.onTestnetFill }]}>{t('send.badge.testnet', { label })}</Text>
-      </View>
-    );
-  }
-  return (
-    <View style={[styles.badge, { backgroundColor: theme.dangerSurface, borderColor: theme.danger }]}>
-      <Text style={[styles.badgeText, { color: theme.danger }]}>{t('send.badge.mainnet', { label })}</Text>
-    </View>
-  );
+  return <NetworkBadge look={networkBadgeLooks.compact} label={label} testnet={testnet} theme={theme} />;
 }
 
 /**
@@ -70,21 +63,16 @@ export function InfoRow({
   // The label is translated when it is exactly an English table entry; the value and the sub line are shown as given.
   const shownLabel = localizeText(label);
   return (
-    <View style={[styles.row, { borderColor: theme.border }]}>
-      <Text style={[styles.rowLabel, { color: theme.textMuted }]}>{shownLabel}</Text>
-      <Text
-        selectable
-        {...(spokenValue !== undefined ? { accessibilityLabel: spokenValue } : {})}
-        style={[styles.rowValue, { color: theme.text }, monoValue ? styles.mono : null]}
-      >
-        {value}
-      </Text>
-      {sub ? (
-        <Text selectable style={[styles.rowSub, { color: theme.textMuted }]}>
-          {sub}
-        </Text>
-      ) : null}
-    </View>
+    <DetailRow
+      look={detailRowLooks.plain}
+      theme={theme}
+      label={shownLabel}
+      value={value}
+      valueSpoken={spokenValue !== undefined ? { accessibilityLabel: spokenValue } : undefined}
+      mono={monoValue}
+      sub={sub}
+      subSelectable
+    />
   );
 }
 
@@ -362,12 +350,6 @@ export const recoveryLayout = StyleSheet.create({
 
 const styles = StyleSheet.create({
   stack: { gap: 8 },
-  badge: { borderWidth: 1, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12 },
-  badgeText: { fontSize: typeScale.footnote.fontSize, fontWeight: '700', textAlign: 'center' },
-  row: { borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: 8, gap: 2 },
-  rowLabel: { fontSize: typeScale.caption.fontSize, fontWeight: '600' },
-  rowValue: { fontSize: typeScale.body.fontSize },
-  rowSub: { fontSize: typeScale.caption.fontSize, lineHeight: 17 },
   mono: { fontFamily: mono, fontSize: typeScale.footnote.fontSize },
   hint: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },
   cardTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },

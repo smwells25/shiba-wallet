@@ -628,16 +628,21 @@ treeMutant('a size added inline in a screen (Bridge\'s step title given fontSize
   (q) => literalProblems(q, scale), /BridgeScreen\.tsx:\d+ \(.*: inline style 1\): fontSize written as 17\b/);
 treeMutant('a size through a local constant (HandleViews\' note)', 'src/screens/HandleViews.tsx',
   '  note: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },', '  note: { fontSize: NOTE_SIZE, lineHeight: 19 },', (q) => literalProblems(q, scale), /\(styles\.note\): fontSize written as NOTE_SIZE$/);
-treeMutant('a step that is not in the scale (typeScale.small)', 'src/screens/StakingViews.tsx',
-  '  rowLabel: { fontSize: typeScale.caption.fontSize,', '  rowLabel: { fontSize: typeScale.small.fontSize,', (q) => literalProblems(q, scale), /typeScale\.small is not a step of the scale/);
+// The label-and-value rows and network badges of Staking, Send, Swap and the
+// other screens of batches 1, 2, 4, 6 and 7 are drawn by the shared pieces;
+// their looks (batch 8) hold the styles these rows' mutants are anchored in.
+const ROW_LOOKS = 'src/ui/detail-row-looks.ts';
+const BADGE_LOOKS = 'src/ui/network-badge-looks.ts';
+treeMutant('a step that is not in the scale (typeScale.small)', ROW_LOOKS,
+  '  strongLabel: { fontSize: typeScale.caption.fontSize,', '  strongLabel: { fontSize: typeScale.small.fontSize,', (q) => literalProblems(q, scale), /typeScale\.small is not a step of the scale/);
 treeMutant('typeScale taken from another module', 'src/screens/BridgeViews.tsx',
   "import { layout, radius, typeScale } from '../theme-tokens';", "import { layout, radius, typeScale } from '../theme';", (q) => literalProblems(q, scale), /typeScale is not imported from src\/theme-tokens\.ts/);
 treeMutant('a place moved to another step (the success title from title1 to title2)', CONFIRM,
   'successTitle: { fontSize: typeScale.title1.fontSize, fontWeight: typeScale.title1.fontWeight,',
   'successTitle: { fontSize: typeScale.title2.fontSize, fontWeight: typeScale.title2.fontWeight,', (q) => placeProblems(q, LIST), /confirmStyles\.successTitle names title2; the list says title1/);
-treeMutant('a weight taken from another step than the size (rowValue: size bodyStrong, weight headline)', 'src/screens/StakingViews.tsx',
-  'rowValue: { fontSize: typeScale.bodyStrong.fontSize, fontWeight: typeScale.bodyStrong.fontWeight,',
-  'rowValue: { fontSize: typeScale.bodyStrong.fontSize, fontWeight: typeScale.headline.fontWeight,', (q) => placeProblems(q, LIST), /styles\.rowValue takes its weight from headline, its size from bodyStrong/);
+treeMutant('a weight taken from another step than the size (the shared strong row\'s value: size bodyStrong, weight headline)', ROW_LOOKS,
+  'strongValue: { fontSize: typeScale.bodyStrong.fontSize, fontWeight: typeScale.bodyStrong.fontWeight,',
+  'strongValue: { fontSize: typeScale.bodyStrong.fontSize, fontWeight: typeScale.headline.fontWeight,', (q) => placeProblems(q, LIST), /styles\.strongValue takes its weight from headline, its size from bodyStrong/);
 treeMutant('a new style that sets a size and is not in the list', 'src/screens/HandleViews.tsx',
   '  lines: { gap: 8 },', '  lines: { gap: 8 },\n  extra: { fontSize: typeScale.body.fontSize },', (q) => placeProblems(q, LIST), /styles\.extra sets a font size and is not in the list/);
 treeMutant('a kept weight dropped (Bridge\'s status no longer bold)', 'src/screens/BridgeViews.tsx',
@@ -645,9 +650,9 @@ treeMutant('a kept weight dropped (Bridge\'s status no longer bold)', 'src/scree
 treeMutant('another property of a style that sets a size changed (Bridge\'s status may no longer shrink)', 'src/screens/BridgeViews.tsx',
   "  status: { fontSize: typeScale.body.fontSize, fontWeight: '700', flexShrink: 1 },", "  status: { fontSize: typeScale.body.fontSize, fontWeight: '700', flexShrink: 0 },", (q) => placeProblems(q, LIST),
   /styles\.status: its other properties are \{"flexShrink":"0"\}/);
-treeMutant('the monospace font dropped from a balance row\'s inline style', 'src/screens/StakingViews.tsx',
-  'monoFont ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null]', 'monoFont ? { fontSize: typeScale.footnote.fontSize } : null]', (q) => placeProblems(q, LIST),
-  /Row: inline style 1: its other properties are \{\}/);
+treeMutant('the monospace font dropped from the shared row\'s monospaced value (a balance row\'s address)', ROW_LOOKS,
+  '  monoValue: { fontFamily: mono, fontSize: typeScale.footnote.fontSize },', '  monoValue: { fontSize: typeScale.footnote.fontSize },', (q) => placeProblems(q, LIST),
+  /styles\.monoValue: its other properties are \{\}/);
 treeMutant('a number written again in the recovery family\'s shared stylesheet (recoveryLayout.title 18)', 'src/components/RecoveryViews.tsx',
   '  title: { fontSize: typeScale.title3.fontSize,', '  title: { fontSize: 18,', (q) => literalProblems(q, scale), /RecoveryViews\.tsx:\d+ \(recoveryLayout\.title\): fontSize written as 18$/);
 treeMutant('an inline size added on a borrowing screen (Guardians\' title given fontSize 20)', 'src/screens/GuardiansScreen.tsx',
@@ -698,8 +703,8 @@ const SWAP = 'src/screens/SwapScreen.tsx';
 const APPROVALS = 'src/screens/ApprovalsScreen.tsx';
 treeMutant('a number written again for a moved size (Swap\'s success title 26)', SWAP,
   '  successTitle: {\n    fontSize: typeScale.title1.fontSize,', '  successTitle: {\n    fontSize: 26,', (q) => literalProblems(q, scale), /SwapScreen\.tsx:\d+ \(styles\.successTitle\): fontSize written as 26$/);
-treeMutant('a number written again in a row\'s inline monospace style, seen by the shared scan (Approvals\' Row 13)', APPROVALS,
-  'monoFont ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null', 'monoFont ? { fontFamily: mono, fontSize: 13 } : null', scanProblems, /ApprovalsScreen\.tsx:\d+ .*fontSize 13$/);
+treeMutant('a number written again in the monospace style of Approvals\' rows, seen by the shared scan (monoText 13)', APPROVALS,
+  '  monoText: {\n    fontFamily: mono,\n    fontSize: typeScale.footnote.fontSize,', '  monoText: {\n    fontFamily: mono,\n    fontSize: 13,', scanProblems, /ApprovalsScreen\.tsx:\d+ .*fontSize 13$/);
 treeMutant('a section title put back below title3 (Approvals\' section title at headline)', APPROVALS,
   '    fontSize: typeScale.title3.fontSize,\n    fontWeight: typeScale.title3.fontWeight,', '    fontSize: typeScale.headline.fontSize,\n    fontWeight: typeScale.headline.fontWeight,',
   (q) => placeProblems(q, LIST), /ApprovalsScreen\.tsx:\d+ styles\.sectionTitle names headline; the list says title3/);
@@ -742,8 +747,8 @@ const BROWSER = 'src/screens/BrowserScreen.tsx';
 const IMPORT = 'src/screens/ImportScreen.tsx';
 treeMutant('a number written again in the connected app approval sheet (its hint 13)', WC_SHEET,
   '  hint: {\n    fontSize: typeScale.footnote.fontSize,', '  hint: {\n    fontSize: 13,', (q) => literalProblems(q, scale), /WcApprovalSheet\.tsx:\d+ \(styles\.hint\): fontSize written as 13$/);
-treeMutant('a number written again in a field\'s inline monospace style of the approval sheet, seen by the shared scan (13)', WC_SHEET,
-  'monoValue ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null', 'monoValue ? { fontFamily: mono, fontSize: 13 } : null', scanProblems, /WcApprovalSheet\.tsx:\d+ .*fontSize 13$/);
+treeMutant('a number written again in a row\'s inline monospace style of the approval sheet, seen by the shared scan (13)', WC_SHEET,
+  'row.mono ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null', 'row.mono ? { fontFamily: mono, fontSize: 13 } : null', scanProblems, /WcApprovalSheet\.tsx:\d+ .*fontSize 13$/);
 treeMutant('a size added inline on an element (the approval sheet\'s title given fontSize 22)', WC_SHEET,
   '<Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>{title}</Text>',
   '<Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text, fontSize: 22 }]}>{title}</Text>',
@@ -813,20 +818,20 @@ treeMutant('a place of components.tsx at another step (the readiness card\'s tit
 const SEND = 'src/screens/SendScreen.tsx';
 treeMutant('a moved size written back as its number (Send\'s success title 26)', SEND,
   '  successTitle: {\n    fontSize: typeScale.title1.fontSize,', '  successTitle: {\n    fontSize: 26,', (q) => literalProblems(q, scale), /SendScreen\.tsx:\d+ \(styles\.successTitle\): fontSize written as 26$/);
-treeMutant('a number written again in a row\'s inline monospace style, seen by the shared scan (Send\'s Row 13)', SEND,
-  'monoFont ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null', 'monoFont ? { fontFamily: mono, fontSize: 13 } : null', scanProblems, /SendScreen\.tsx:\d+ .*fontSize 13$/);
+treeMutant('a number written again in the shared row\'s monospaced value, seen by the shared scan (Send\'s rows, 13)', ROW_LOOKS,
+  '  monoValue: { fontFamily: mono, fontSize: typeScale.footnote.fontSize },', '  monoValue: { fontFamily: mono, fontSize: 13 },', scanProblems, /detail-row-looks\.ts:\d+ .*fontSize 13$/);
 treeMutant('a place at another step (Send\'s smart-account tag at caption)', SEND,
   '  aaTagText: {\n    fontSize: typeScale.tag.fontSize,', '  aaTagText: {\n    fontSize: typeScale.caption.fontSize,',
   (q) => placeProblems(q, LIST), /SendScreen\.tsx:\d+ styles\.aaTagText names caption; the list says tag/);
-treeMutant('a weight taken from another step than the size (Send\'s row value: size bodyStrong, weight headline)', SEND,
-  '    fontSize: typeScale.bodyStrong.fontSize,\n    fontWeight: typeScale.bodyStrong.fontWeight,', '    fontSize: typeScale.bodyStrong.fontSize,\n    fontWeight: typeScale.headline.fontWeight,',
-  (q) => placeProblems(q, LIST), /SendScreen\.tsx:\d+ styles\.rowValue takes its weight from headline, its size from bodyStrong/);
-treeMutant('a kept weight taken from the step where it is written (Send\'s mainnet badge text 700 from body, which has none)', SEND,
-  "  mainnetBadgeText: {\n    fontSize: typeScale.body.fontSize,\n    fontWeight: '700',", '  mainnetBadgeText: {\n    fontSize: typeScale.body.fontSize,\n    fontWeight: typeScale.body.fontWeight,',
-  (q) => placeProblems(q, LIST), /SendScreen\.tsx:\d+ styles\.mainnetBadgeText: weight is token; the list says kept/);
-treeMutant('…the same, seen as drawn at another weight (none)', SEND,
-  "  mainnetBadgeText: {\n    fontSize: typeScale.body.fontSize,\n    fontWeight: '700',", '  mainnetBadgeText: {\n    fontSize: typeScale.body.fontSize,\n    fontWeight: typeScale.body.fontWeight,',
-  (q) => drawnProblems(q, scale, LIST), /SendScreen\.tsx styles\.mainnetBadgeText is drawn at weight undefined; the list says 700/);
+treeMutant('…the same, seen as drawn at another weight (Send\'s row value, through the shared strong look, at 700)', ROW_LOOKS,
+  'strongValue: { fontSize: typeScale.bodyStrong.fontSize, fontWeight: typeScale.bodyStrong.fontWeight,',
+  'strongValue: { fontSize: typeScale.bodyStrong.fontSize, fontWeight: typeScale.headline.fontWeight,', (q) => drawnProblems(q, scale, LIST), /detail-row-looks\.ts styles\.strongValue is drawn at weight 700; the list says 600/);
+treeMutant('a kept weight taken from the step where it is written (Send\'s mainnet badge text, the shared banner badge\'s, 700 from body, which has none)', BADGE_LOOKS,
+  "  bannerText: { fontSize: typeScale.body.fontSize, fontWeight: '700' },", '  bannerText: { fontSize: typeScale.body.fontSize, fontWeight: typeScale.body.fontWeight },',
+  (q) => placeProblems(q, LIST), /network-badge-looks\.ts:\d+ styles\.bannerText: weight is token; the list says kept/);
+treeMutant('…the same, seen as drawn at another weight (none)', BADGE_LOOKS,
+  "  bannerText: { fontSize: typeScale.body.fontSize, fontWeight: '700' },", '  bannerText: { fontSize: typeScale.body.fontSize, fontWeight: typeScale.body.fontWeight },',
+  (q) => drawnProblems(q, scale, LIST), /network-badge-looks\.ts styles\.bannerText is drawn at weight undefined; the list says 700/);
 treeMutant('a text field at another step (Send\'s input at callout)', SEND,
   '    paddingHorizontal: 14,\n    fontSize: typeScale.body.fontSize,\n  },', '    paddingHorizontal: 14,\n    fontSize: typeScale.callout.fontSize,\n  },',
   (q) => placeProblems(q, LIST), /SendScreen\.tsx:\d+ styles\.input names callout; the list says body/);
@@ -878,7 +883,7 @@ treeMutant('a new style of the Settings stylesheet that sets a size and is not i
     check(`…mutant caught: ${label}`, d.some((m) => expected.test(m)), `expected ${expected}; found ${json(d)}`);
   };
   await scaleMutant('the success title\'s step made smaller (title1 24 to 22)', /confirmStyles\.successTitle is drawn at 22 \(typeScale\.title1\); the list says 24/, '  title1: { fontSize: 24, fontWeight: fontWeight.bold },', '  title1: { fontSize: 22, fontWeight: fontWeight.bold },');
-  await scaleMutant('the footnote step made larger (13 to 14)', /StakingViews\.tsx Row: inline style 1 is drawn at 14 \(typeScale\.footnote\); the list says 13/, '  footnote: { fontSize: 13 },', '  footnote: { fontSize: 14 },');
+  await scaleMutant('the footnote step made larger (13 to 14)', /detail-row-looks\.ts styles\.monoValue is drawn at 14 \(typeScale\.footnote\); the list says 13/, '  footnote: { fontSize: 13 },', '  footnote: { fontSize: 14 },');
   await scaleMutant('the headline step made larger (16 to 17), which moves the card titles', /StakingViews\.tsx styles\.cardTitle is drawn at 17 \(typeScale\.headline\); the list says 16/, '  headline: { fontSize: 16, fontWeight: fontWeight.bold },', '  headline: { fontSize: 17, fontWeight: fontWeight.bold },');
   await scaleMutant('the tag step made smaller (11 to 10), which moves Cold sign\'s tag', /ColdSignViews\.tsx styles\.tag is drawn at 10 \(typeScale\.tag\); the list says 11/, '  tag: { fontSize: 11, fontWeight: fontWeight.bold },', '  tag: { fontSize: 10, fontWeight: fontWeight.bold },');
   await scaleMutant('the body step made larger (15 to 16), which moves the inputs', /RecoveryViews\.tsx styles\.input is drawn at 16 \(typeScale\.body\); the list says 15/, '  body: { fontSize: 15 },', '  body: { fontSize: 16 },');
@@ -966,8 +971,8 @@ treeMutant('a new style of the Settings stylesheet that sets a size and is not i
     if (!p) return false;
     p.row = 'card title';
   });
-  listMutant('a weight changed in the list (rowLabel drawn semibold)', /weight undefined became 600/, (c) => {
-    const p = at(c, 'src/screens/StakingViews.tsx', 'styles.rowLabel');
+  listMutant('a weight changed in the list (the shared strong row\'s label drawn semibold)', /weight undefined became 600/, (c) => {
+    const p = at(c, ROW_LOOKS, 'styles.strongLabel');
     if (!p) return false;
     p.now.fontWeight = '600';
   });
@@ -1067,8 +1072,8 @@ treeMutant('a new style of the Settings stylesheet that sets a size and is not i
     if (!p) return false;
     p.weight = 'token';
   });
-  listMutant('the approval sheet\'s badge text 15 recorded as moved to headline by the card-title row (it is no card title, and the move is not in SNAPPED)', /the moved places are .*SNAPPED says/, (c) => {
-    const p = at(c, WC_SHEET, 'styles.mainnetBadgeText');
+  listMutant('the approval sheet\'s badge text 15 (the shared banner badge\'s) recorded as moved to headline by the card-title row (it is no card title, and the move is not in SNAPPED)', /the moved places are .*SNAPPED says/, (c) => {
+    const p = at(c, BADGE_LOOKS, 'styles.bannerText');
     if (!p) return false;
     p.row = 'card title';
     p.step = 'headline';

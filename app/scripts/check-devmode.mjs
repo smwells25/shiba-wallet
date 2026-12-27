@@ -1381,11 +1381,23 @@ console.log('theme tokens in screens (phase 12 item 4):');
     check('App.tsx TESTNET banner: background theme.testnetFill, text theme.onTestnetFill',
       /backgroundColor: theme\.testnetFill/.test(banner) && /color: theme\.onTestnetFill/.test(banner) && /const theme = useTheme\(\);/.test(banner));
   }
+  // The three screens draw the shared badge (src/ui/NetworkBadge.tsx), which
+  // holds the colours, so the colours are read there and each screen is held
+  // to drawing that badge.
+  const badgeColours = (src) => /backgroundColor: theme\.testnetFill, borderColor: theme\.testnetFill/.test(src) && /color: theme\.onTestnetFill/.test(src);
+  const sharedBadge = readFileSync(new globalThis.URL('../src/ui/NetworkBadge.tsx', import.meta.url), 'utf8');
+  check('src/ui/NetworkBadge.tsx (the shared badge): TESTNET badge uses testnetFill / onTestnetFill', badgeColours(sharedBadge));
+  check('…mutant caught: the shared badge with the old hard-coded orange',
+    !badgeColours(sharedBadge.replace('backgroundColor: theme.testnetFill, borderColor: theme.testnetFill', "backgroundColor: '#e07800', borderColor: '#e07800'")));
+  const drawsSharedBadge = (src) => /^import \{ NetworkBadge \} from '\.\.\/ui\/NetworkBadge';$/m.test(src) && /<NetworkBadge look=\{/.test(src) && !/function NetworkBadge\(/.test(src);
   for (const f of ['../src/screens/PasskeyScreen.tsx', '../src/screens/UpgradeAccountScreen.tsx', '../src/components/RecoveryViews.tsx']) {
     const src = readFileSync(new globalThis.URL(f, import.meta.url), 'utf8');
-    check(`${f.split('/').pop()}: TESTNET badge uses testnetFill / onTestnetFill`,
-      /backgroundColor: theme\.testnetFill, borderColor: theme\.testnetFill/.test(src) && /color: theme\.onTestnetFill/.test(src));
+    check(`${f.split('/').pop()}: TESTNET badge is the shared NetworkBadge (its colours above)`, drawsSharedBadge(src));
   }
+  check('…mutant caught: a screen with a badge of its own again instead of the shared one',
+    !drawsSharedBadge(readFileSync(new globalThis.URL('../src/screens/PasskeyScreen.tsx', import.meta.url), 'utf8')
+      .replace("import { NetworkBadge } from '../ui/NetworkBadge';\n", '')
+      .replace('function Row(', 'function NetworkBadge({ label }: { label: string }) {\n  return <Text>{label}</Text>;\n}\n\nfunction Row(')));
 }
 
 
@@ -2247,8 +2259,44 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
     const names = [...sheet.matchAll(/\n {2}(\w+): \{([^}]*)\}/g)].filter((m) => m[2].includes("textTransform: 'uppercase'")).map((m) => m[1]);
     return n + tags(src, 'Text').filter((t) => names.some((nm) => new RegExp(`styles\\.${nm}\\b`).test(t))).length;
   }, 0);
-  check('p20d finding 5: every Text drawn in capitals by textTransform carries an accessibilityLabel in its own case (allow-list empty)',
-    upperProblems(files).length === 0 && upperCount >= 25, `${upperCount} texts; problems: ${upperProblems(files).join(', ')}`);
+  // The shared label-and-value row (src/ui/DetailRow.tsx) draws its label
+  // with its look's label style and gives that Text the screen's
+  // `labelSpoken`. A DetailRow whose look draws the label in capitals (a
+  // shared look of src/ui/detail-row-looks.ts, or a screen's own look whose
+  // label is an uppercase entry of its stylesheet) passes labelSpoken with an
+  // accessibilityLabel, and the piece spreads labelSpoken on its label.
+  const upperEntries = (sheet) => [...sheet.matchAll(/\n {2}(\w+): \{([^}]*)\}/g)].filter((m) => m[2].includes("textTransform: 'uppercase'")).map((m) => m[1]);
+  const labelIsOneOf = (body, names) => names.some((n) => new RegExp(`label: styles\\.${n}\\b`).test(body));
+  const sharedUpperLooks = (looksSrc) => {
+    const at = looksSrc.indexOf('export const detailRowLooks');
+    const upper = upperEntries(looksSrc.slice(looksSrc.indexOf('StyleSheet.create('), at));
+    return [...looksSrc.slice(at).matchAll(/\n {2}(\w+): \{([^}]*)\}/g)].filter((m) => labelIsOneOf(m[2], upper)).map((m) => `detailRowLooks.${m[1]}`);
+  };
+  const LOOKS_SRC = stripComments(readFs(`${root}ui/detail-row-looks.ts`, 'utf8'));
+  const upperRowTags = ({ src }, looksSrc) => {
+    const upper = upperEntries(src.slice(src.indexOf('StyleSheet.create(')));
+    const ownLooks = [...src.matchAll(/const (\w+): DetailRowLook = \{([^}]*)\}/g)].filter((m) => labelIsOneOf(m[2], upper)).map((m) => m[1]);
+    const looks = [...sharedUpperLooks(looksSrc), ...ownLooks];
+    return tags(src, 'DetailRow').filter((t) => looks.some((l) => t.includes(`look={${l}}`)));
+  };
+  const upperRowProblems = (all, looksSrc = LOOKS_SRC) => [
+    ...all.flatMap((x) => upperRowTags(x, looksSrc).filter((t) => !/labelSpoken=\{\{ accessibilityLabel: /.test(t)).map(() => x.f)),
+    ...(/<Text \{\.\.\.labelSpoken\} style=\{\[look\.label, /.test(all.find((x) => x.f === 'ui/DetailRow.tsx')?.src ?? '') ? [] : ['ui/DetailRow.tsx does not give labelSpoken to its label']),
+  ];
+  const upperRowCount = files.reduce((n, x) => n + upperRowTags(x, LOOKS_SRC).length, 0);
+  check('p20d finding 5: every Text drawn in capitals by textTransform carries an accessibilityLabel in its own case (allow-list empty), and so does every shared row drawn with a capitals label',
+    upperProblems(files).length === 0 && upperRowProblems(files).length === 0 && upperCount + upperRowCount >= 29,
+    `${upperCount} texts and ${upperRowCount} shared rows; problems: ${[...upperProblems(files), ...upperRowProblems(files)].join(', ')}`);
+  const withSrc = (f, from, to) => files.map((x) => (x.f === f ? { ...x, src: x.src.replace(from, to) } : x));
+  check('…mutant caught: a shared row with a shared capitals look (the Swap confirm) without its spoken label',
+    upperRowProblems(withSrc('screens/SwapScreen.tsx', 'labelSpoken={{ accessibilityLabel: localized(label) }}', '')).length === 1);
+  check('…mutant caught: a shared row with a screen\'s own capitals look (Prove ownership) without its spoken label',
+    upperRowProblems(withSrc('screens/ProveOwnershipScreen.tsx', 'labelSpoken={{ accessibilityLabel: shownLabel }}', '')).length === 1);
+  check('…mutant caught: the shared row not giving labelSpoken to its label',
+    upperRowProblems(withSrc('ui/DetailRow.tsx', '<Text {...labelSpoken} style={[look.label, ', '<Text style={[look.label, ')).length === 1);
+  check('…mutant caught: the shared strong look\'s label without capitals is no longer a capitals look (the rule reads the look file)',
+    upperRowTags(files.find((x) => x.f === 'screens/SwapScreen.tsx'), LOOKS_SRC).length === 1 &&
+      upperRowTags(files.find((x) => x.f === 'screens/SwapScreen.tsx'), LOOKS_SRC.replace("strongLabel: { fontSize: typeScale.caption.fontSize, textTransform: 'uppercase', letterSpacing: 0.5 }", 'strongLabel: { fontSize: typeScale.caption.fontSize }')).length === 0);
   // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: …the 0x API key label (and every Account Abstraction field label) is spoken "0x API key", not "0X API KEY" (source)',
     files.find((x) => x.f === 'screens/SettingsScreen.tsx').src.includes("<Text accessibilityLabel={localize(label)} {...fieldLabel('aa', label).label} style={[styles.aaFieldLabel, { color: theme.textMuted }]}>{localize(label)}</Text>"));

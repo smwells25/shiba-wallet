@@ -68,6 +68,10 @@ import {
 import { localize, t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { DetailRow } from '../ui/DetailRow';
+import { detailRowLooks } from '../ui/detail-row-looks';
+import { NetworkBadge } from '../ui/NetworkBadge';
+import { networkBadgeLooks } from '../ui/network-badge-looks';
 import { Screen } from '../ui/Screen';
 import { Card } from '../ui/Card';
 import type { ScreenLayout } from '../ui/screen-style';
@@ -585,7 +589,7 @@ export function PasskeyScreen({ navigation }: Props) {
     const { registration, plan } = pendingInstall;
     return (
       <Screen style={screenStyle(theme)} layout={CONTENT}>
-        <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
+        <NetworkBadge look={networkBadgeLooks.compact} label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Add this passkey to your smart account?</T></Text>
         {header}
         <Text style={[styles.hint, { color: theme.text }]}><T>{PASSKEY_EXPLANATION}</T></Text>
@@ -645,7 +649,7 @@ export function PasskeyScreen({ navigation }: Props) {
     const q = pendingTest.quote;
     return (
       <Screen style={screenStyle(theme)} layout={CONTENT}>
-        <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
+        <NetworkBadge look={networkBadgeLooks.compact} label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Test the passkey</T></Text>
         {header}
         <Row
@@ -680,7 +684,7 @@ export function PasskeyScreen({ navigation }: Props) {
   if ((phase === 'confirm-remove' || (phase === 'sending' && pendingRemove)) && pendingRemove) {
     return (
       <Screen style={screenStyle(theme)} layout={CONTENT}>
-        <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
+        <NetworkBadge look={networkBadgeLooks.compact} label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Remove the passkey</T></Text>
         {header}
         <Row
@@ -798,21 +802,6 @@ async function loadPasskeyContext(
   return { bundle, resolution: await resolvePasskeyAccount(bundle, owner) };
 }
 
-function NetworkBadge({ label, testnet, theme }: { label: string; testnet: boolean; theme: Theme }) {
-  if (testnet) {
-    return (
-      <View style={[styles.badge, { backgroundColor: theme.testnetFill, borderColor: theme.testnetFill }]}>
-        <Text style={[styles.badgeText, { color: theme.onTestnetFill }]}>{t('send.badge.testnet', { label })}</Text>
-      </View>
-    );
-  }
-  return (
-    <View style={[styles.badge, { backgroundColor: theme.dangerSurface, borderColor: theme.danger }]}>
-      <Text style={[styles.badgeText, { color: theme.danger }]}>{t('send.badge.mainnet', { label })}</Text>
-    </View>
-  );
-}
-
 function Row({
   label,
   value,
@@ -827,17 +816,15 @@ function Row({
   theme: Theme;
 }) {
   return (
-    <View style={[styles.row, { borderColor: theme.border }]}>
-      <Text style={[styles.rowLabel, { color: theme.textMuted }]}>{label}</Text>
-      <Text selectable style={[styles.rowValue, { color: theme.text }, monoFont ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null]}>
-        {value}
-      </Text>
-      {sub ? (
-        <Text selectable style={[styles.rowSub, { color: theme.textMuted }]}>
-          {sub}
-        </Text>
-      ) : null}
-    </View>
+    <DetailRow
+      look={detailRowLooks.plain}
+      theme={theme}
+      label={label}
+      value={value}
+      mono={monoFont}
+      sub={sub ? sub : null}
+      subSelectable
+    />
   );
 }
 
@@ -855,10 +842,4 @@ const styles = StyleSheet.create({
   status: { fontSize: typeScale.body.fontSize, fontWeight: '600' },
   error: { fontSize: typeScale.callout.fontSize, lineHeight: 20 },
   monoText: { fontFamily: mono, fontSize: typeScale.footnote.fontSize },
-  badge: { borderWidth: 1, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12 },
-  badgeText: { fontSize: typeScale.footnote.fontSize, fontWeight: '700', textAlign: 'center' },
-  row: { borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: 8, gap: 2 },
-  rowLabel: { fontSize: typeScale.caption.fontSize, fontWeight: '600' },
-  rowValue: { fontSize: typeScale.body.fontSize },
-  rowSub: { fontSize: typeScale.caption.fontSize, lineHeight: 17 },
 });

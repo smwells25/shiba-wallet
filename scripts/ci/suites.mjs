@@ -275,6 +275,17 @@ export const APP_SCRIPTS = {
   // change of a step's value seen place by place; with mutants of the tree,
   // the tokens and the list (no network).
   'check-type-scale.mjs': { kind: 'offline', summary: 'counts' },
+  // Loads a component or a JSX place of the app under Node, with React
+  // Native and the app's hooks replaced by stand-ins, and draws it as a plain
+  // tree (used by check-ui-pieces.mjs).
+  'ui-pieces-eval.mjs': { kind: 'helper' },
+  // The shared label-and-value row, network badge and consent switch row
+  // (src/ui): every copy and every place that draws one held to the record
+  // taken before the pieces existed (scripts/fixtures/ui-pieces-before.json),
+  // drawn in English and in Spanish for samples of its props; with mutants of
+  // the pieces, the looks, the screens and the update of the record
+  // (no network).
+  'check-ui-pieces.mjs': { kind: 'offline', summary: 'counts' },
 
   // Offline: OP-stack L1 data fee in the EOA send quotes (fake GasPriceOracle);
   // --live adds a read-only getL1Fee quote on Base Sepolia.

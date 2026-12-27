@@ -1846,7 +1846,12 @@ console.log('check-wc: WalletConnect Verify (verifyContext, threat-model N-06)')
   check("…browser: topics are 'browser', everything else 'walletconnect'",
     /function aaSentMetaFor\(topic: string\): AaSendMeta \{\s*return \{ kind: isBrowserTopic\(topic\) \? 'browser' : 'walletconnect' \};\s*\}/.test(provider));
   check('sheet renders the identity banner for every item', /<IdentityBanner identity=\{item\.identity\}/.test(sheet));
-  check('sheet: the risk switch is the same Switch pattern as the simulation override', /requiresAcknowledgement \? \(\s*<View style=\{styles\.overrideRow\}>\s*<Switch \{\.\.\.switchColors\(theme\)\} value=\{acknowledged\}/.test(sheet));
+  // Both are the shared consent row (src/ui/ConsentSwitchRow.tsx; the simulation override is SimulationOverride, which
+  // draws it) in the same shared look; check-ui-pieces.mjs draws them against what the sheet drew before.
+  const samePattern = (src) => /requiresAcknowledgement \? \(\s*<ConsentSwitchRow\s+look=\{consentSwitchLooks\.standard\}\s+theme=\{theme\}\s+value=\{acknowledged\}\s+onValueChange=\{setAcknowledged\}/.test(src) &&
+    /<SimulationOverride\s+look=\{consentSwitchLooks\.standard\}\s+theme=\{theme\}\s+value=\{overrideSimulation\}\s+onValueChange=\{setOverrideSimulation\}/.test(src);
+  check('sheet: the risk switch is the same Switch pattern as the simulation override', samePattern(sheet));
+  check('…mutant caught: the risk switch in a look of its own', !samePattern(sheet.replace('look={consentSwitchLooks.standard}\n          theme={theme}\n          value={acknowledged}', 'look={IDENTITY_LOOK}\n          theme={theme}\n          value={acknowledged}')));
   const approveButtons = [
     /disabled=\{smart === undefined \|\| approveLocked\}/,
     // Slice p33-25b: the approving buttons are ApproveButton, which hands `disabled` to Button untouched.

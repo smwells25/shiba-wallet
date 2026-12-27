@@ -2198,8 +2198,17 @@ console.log('check-multisig: pass p20c (TalkBack and dark mode) findings 5, 9 an
   check('p20d finding 7: the multisig list address, the receive address and each signer line are spoken in the short form (source)', spokenOk(ms));
   check('…mutant caught: a signer line spoken in full again', !spokenOk(ms.replace('spokenValue={spokenShortAddress(s.address)}', '')));
   check('…mutant caught (p22a): the create form\'s "This wallet\'s signer" row spoken in full again', !spokenOk(ms.replace('spokenValue={spokenShortAddress(phraseSigner)}', '')));
-  check('…InfoRow speaks spokenValue for the value when given and the value itself otherwise (source)',
-    /<Text\s+selectable\s+\{\.\.\.\(spokenValue !== undefined \? \{ accessibilityLabel: spokenValue \} : \{\}\)\}\s+style=\{\[styles\.rowValue,/.test(rv));
+  // InfoRow hands the value's speech to the shared row (src/ui/DetailRow.tsx),
+  // which spreads valueSpoken on the value Text; check-ui-pieces.mjs draws it.
+  const rowPiece = readFileSync(new URL('../src/ui/DetailRow.tsx', import.meta.url), 'utf8');
+  const infoRowSpeaks = (src, piece) =>
+    src.includes('valueSpoken={spokenValue !== undefined ? { accessibilityLabel: spokenValue } : undefined}') &&
+    /<Text selectable \{\.\.\.valueSpoken\} style=\{\[mono \? look\.monoValue : look\.value, /.test(piece);
+  check('…InfoRow speaks spokenValue for the value when given and the value itself otherwise (source)', infoRowSpeaks(rv, rowPiece));
+  check('…mutant caught: InfoRow no longer handing spokenValue to the row',
+    !infoRowSpeaks(rv.replace('valueSpoken={spokenValue !== undefined ? { accessibilityLabel: spokenValue } : undefined}', ''), rowPiece));
+  check('…mutant caught: the shared row not giving valueSpoken to its value',
+    !infoRowSpeaks(rv, rowPiece.replace('<Text selectable {...valueSpoken} style=', '<Text selectable style=')));
   // Pass p20d finding 8: "More accounts below" was never spoken; it is now
   // announced when it appears, by an always-mounted polite live region.
   const liveOk = (src) =>

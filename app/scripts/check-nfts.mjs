@@ -652,35 +652,56 @@ check('route asset id round-trips through core', nonFungibleTokenId(formatAssetI
     Object.keys(a11y.maskedSpokenProps(t('send.row.copies', { count: '2', held: '5' }))).length === 0);
   const detail = readFileSync(new URL('../src/screens/NftDetailScreen.tsx', import.meta.url), 'utf8');
   // With Hide amounts on no amount may be spoken. The Send half is asked of the screen's parts as structure
-  // (screen-parts.mjs): every Text that shows a row's value, a row's second line or the copies caption carries a
-  // spread that calls maskedSpokenProps with exactly what it shows, and each of the three is drawn somewhere.
-  const SHOWN = ['localize(value)', 'localize(sub)', 'amountField.text'];
-  const sendMaskedTexts = (q) => elementsIn(q, screenParts(q, 'Send'), 'Text').filter((e) => SHOWN.some((x) => e.childText === `{${x}}`));
-  // The maskedSpokenProps calls in a Text's spreads that speak what the Text shows.
-  const maskCalls = (e) => {
-    const shown = e.childText.slice(1, -1);
+  // (screen-parts.mjs). Send's Row hands its value and the line under it to the shared row (src/ui/DetailRow.tsx)
+  // as `value` and `sub`, with their speech as `valueSpoken` and `subSpoken`, which the piece spreads on the Texts
+  // that show them (check-ui-pieces.mjs draws it): every DetailRow of Send's parts shows localize(value) and
+  // localize(sub) and speaks each through exactly one maskedSpokenProps call of exactly that, and the copies
+  // caption, a Text of Send's own, carries a spread that calls maskedSpokenProps with exactly what it shows.
+  const sendMaskedTexts = (q) => elementsIn(q, screenParts(q, 'Send'), 'Text').filter((e) => e.childText === '{amountField.text}');
+  const sendRows = (q) => elementsIn(q, screenParts(q, 'Send'), 'DetailRow');
+  // The maskedSpokenProps calls under `nodes` whose one argument is exactly `shown`.
+  const maskCallsIn = (nodes, shown) => {
     const out = [];
     const look = (n) => {
       if (ts.isCallExpression(n) && n.expression.getText() === 'maskedSpokenProps' && n.arguments.length === 1 && n.arguments[0].getText().replace(/\s+/g, ' ') === shown) out.push(n);
       ts.forEachChild(n, look);
     };
-    for (const a of e.node.attributes.properties) if (ts.isJsxSpreadAttribute(a)) look(a.expression);
+    for (const n of nodes) if (n) look(n);
     return out;
   };
+  // The maskedSpokenProps calls in a Text's spreads that speak what the Text shows.
+  const maskCalls = (e) => maskCallsIn(e.node.attributes.properties.filter((a) => ts.isJsxSpreadAttribute(a)).map((a) => a.expression), e.childText.slice(1, -1));
+  const attributeOf = (e, name) => e.node.attributes.properties.find((a) => ts.isJsxAttribute(a) && a.name.getText() === name)?.initializer ?? null;
+  const rowMaskCalls = (e, part) => maskCallsIn([attributeOf(e, `${part}Spoken`)], `localize(${part})`);
+  const PIECE_SPREADS = ['<Text selectable {...valueSpoken} style=', '{...subSpoken} style={[look.sub, '];
   const sendMaskOk = (q) => {
     const texts = sendMaskedTexts(q);
-    return SHOWN.every((x) => texts.some((e) => e.childText === `{${x}}`)) && texts.every((e) => maskCalls(e).length === 1);
+    const rows = sendRows(q);
+    const piece = q.parse('src/ui/DetailRow.tsx').text;
+    return texts.length > 0 && texts.every((e) => maskCalls(e).length === 1) &&
+      rows.length > 0 && rows.every((e) => e.text('value') === 'localize(value)' && rowMaskCalls(e, 'value').length === 1 &&
+        (e.text('sub') ?? '').includes('localize(sub)') && rowMaskCalls(e, 'sub').length === 1) &&
+      PIECE_SPREADS.every((x) => piece.includes(x));
   };
-  const DETAIL_VALUE = /<Text\s+selectable\s+(?:\/\/[^\n]*\n\s+)*\{\.\.\.maskedSpokenProps\(value\)\}\s+style=\{\[styles\.rowValue,/;
-  const pin = (q, s2) => sendMaskOk(q) && DETAIL_VALUE.test(s2);
-  check('Send\'s row value, row second line and copies caption (structure over Send\'s parts), and the NFT detail row value spread maskedSpokenProps (source)', pin(appSource, detail));
+  const DETAIL_VALUE = 'valueSpoken={maskedSpokenProps(value)}';
+  const pin = (q, s2) => sendMaskOk(q) && s2.includes(DETAIL_VALUE);
+  check('Send\'s row value, row second line and copies caption (structure over Send\'s parts and the shared row), and the NFT detail row value spread maskedSpokenProps (source)', pin(appSource, detail));
   check('…mutant caught: Send\'s row value without the helper',
-    ...mutantCaught(appSource, [{ node: (q) => sendMaskedTexts(q).filter((e) => e.childText === '{localize(value)}').flatMap(maskCalls), to: '{}', what: "the maskedSpokenProps call of Send's row value" }],
+    ...mutantCaught(appSource, [{ node: (q) => sendRows(q).flatMap((e) => rowMaskCalls(e, 'value')), to: '{}', what: "the maskedSpokenProps call of Send's row value" }],
+      (t) => !pin(t, detail)));
+  check('…mutant caught: Send\'s row second line without the helper',
+    ...mutantCaught(appSource, [{ node: (q) => sendRows(q).flatMap((e) => rowMaskCalls(e, 'sub')), to: '{}', what: "the maskedSpokenProps call of Send's row second line" }],
       (t) => !pin(t, detail)));
   check('…mutant caught: Send\'s copies caption without the helper',
-    ...mutantCaught(appSource, [{ node: (q) => sendMaskedTexts(q).filter((e) => e.childText === '{amountField.text}').flatMap((e) => maskCalls(e).map((c) => c.parent).filter((a) => ts.isJsxSpreadAttribute(a))), to: '', what: "the maskedSpokenProps spread of Send's copies caption" }],
+    ...mutantCaught(appSource, [{ node: (q) => sendMaskedTexts(q).flatMap((e) => maskCalls(e).map((c) => c.parent).filter((a) => ts.isJsxSpreadAttribute(a))), to: '', what: "the maskedSpokenProps spread of Send's copies caption" }],
       (t) => !pin(t, detail)));
-  check('…mutant caught: the NFT detail row without the helper', !pin(appSource, detail.replace('{...maskedSpokenProps(value)}', '')));
+  for (const spread of PIECE_SPREADS) {
+    const pieceText = appSource.parse('src/ui/DetailRow.tsx').text;
+    const mutated = pieceText.replace(spread.includes('valueSpoken') ? '{...valueSpoken} ' : '{...subSpoken} ', '');
+    check(`…mutant caught: the shared row without its ${spread.includes('valueSpoken') ? 'valueSpoken' : 'subSpoken'} spread`,
+      mutated !== pieceText && !pin(appSource.withOverlay({ 'src/ui/DetailRow.tsx': mutated }), detail), mutated === pieceText ? 'mutant could not be built: the spread is not in the piece' : '');
+  }
+  check('…mutant caught: the NFT detail row without the helper', !pin(appSource, detail.replace(DETAIL_VALUE, '')));
 }
 
 // Phase 25 (pass p25-emu1): a token of ENS's pinned ENSv2 .eth registry IS a .eth name. The gallery titles its

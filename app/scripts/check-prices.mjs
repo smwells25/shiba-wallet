@@ -400,15 +400,20 @@ const WEI = 10n ** 18n;
     Object.keys(a11y.maskedSpokenProps(fiatLine(formatFiat(q('2674.34'), WEI, 18, { hidden: false, nowMs: T0 })))).length === 0);
   const send = readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
   const swap = readFileSync(new URL('../src/screens/SwapScreen.tsx', import.meta.url), 'utf8');
-  const SEND_SUB = '{sub ? <Text {...maskedSpokenProps(localize(sub))} style={[styles.rowSub, { color: theme.textMuted }]}>{localize(sub)}</Text> : null}';
-  const SWAP_SUB = '{sub ? <Text {...maskedSpokenProps(localized(sub))} style={[styles.rowSub, { color: theme.textMuted }]}>{localized(sub)}</Text> : null}';
+  // Each confirm Row hands the sub line's speech to the shared row
+  // (src/ui/DetailRow.tsx), which spreads subSpoken on the line under the
+  // value; check-ui-pieces.mjs draws it.
+  const piece = readFileSync(new URL('../src/ui/DetailRow.tsx', import.meta.url), 'utf8');
+  const SEND_SUB = 'subSpoken={sub ? maskedSpokenProps(localize(sub)) : undefined}';
+  const SWAP_SUB = 'subSpoken={sub ? maskedSpokenProps(localized(sub)) : undefined}';
+  const PIECE_SUB = '{...subSpoken} style={[look.sub, { color: theme.textMuted }]}';
+  const subSpoken = (sendSrc, swapSrc, pieceSrc) => sendSrc.includes(SEND_SUB) && swapSrc.includes(SWAP_SUB) && pieceSrc.includes(PIECE_SUB);
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
-  check('the Send and Swap confirm rows speak the fiat line through maskedSpokenProps (source)', send.includes(SEND_SUB) && swap.includes(SWAP_SUB));
+  check('the Send and Swap confirm rows speak the fiat line through maskedSpokenProps (source)', subSpoken(send, swap, piece));
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
-  check('wiring: …mutant caught: Send\'s sub line without the helper',
-    !send.replace(SEND_SUB, '{sub ? <Text style={[styles.rowSub, { color: theme.textMuted }]}>{localize(sub)}</Text> : null}').includes(SEND_SUB));
-  check('…mutant caught: Swap\'s sub line without the helper',
-    !swap.replace(SWAP_SUB, '{sub ? <Text style={[styles.rowSub, { color: theme.textMuted }]}>{localized(sub)}</Text> : null}').includes(SWAP_SUB));
+  check('wiring: …mutant caught: Send\'s sub line without the helper', !subSpoken(send.replace(SEND_SUB, ''), swap, piece));
+  check('…mutant caught: Swap\'s sub line without the helper', !subSpoken(send, swap.replace(SWAP_SUB, ''), piece));
+  check('…mutant caught: the shared row not giving subSpoken to the line under the value', !subSpoken(send, swap, piece.replace(PIECE_SUB, 'style={[look.sub, { color: theme.textMuted }]}')));
 }
 
 // ---------------------------------------------------------------------------

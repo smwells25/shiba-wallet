@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { parseAssetId } from '@shiba-wallet/core';
 import type { RootStackParamList } from '../navigation';
 import { Button, WarningBox, screenStyle } from '../components';
 import { useTheme } from '../theme';
 import { maskedSpokenProps } from '../a11y';
+import { DetailRow, type DetailRowLook } from '../ui/DetailRow';
+import { monoValueStyle } from '../ui/detail-row-looks';
 import { useWallet } from '../wallet/WalletContext';
 import { usePrefs } from '../wallet/PrefsContext';
 import { EVM_CHAIN_ID } from '../wallet/send';
@@ -32,7 +34,6 @@ import { layout } from '../theme-tokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NftDetail'>;
 
-const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
 
 /**
  * One NFT: image, name, collection, full token id, contract, standard,
@@ -207,17 +208,16 @@ function Row({
   theme: ReturnType<typeof useTheme>;
 }) {
   return (
-    <View style={[styles.row, { borderColor: theme.border }]}>
-      <Text accessibilityLabel={label} style={[styles.rowLabel, { color: theme.textMuted }]}>{label}</Text>
-      <Text
-        selectable
-        // "You hold" under Hide amounts is "••••": spoken "(amount hidden)".
-        {...maskedSpokenProps(value)}
-        style={[styles.rowValue, { color: theme.text }, monoFont ? { fontFamily: mono, fontSize: 13 } : null]}
-      >
-        {value}
-      </Text>
-    </View>
+    <DetailRow
+      look={ROW_LOOK}
+      theme={theme}
+      label={label}
+      labelSpoken={{ accessibilityLabel: label }}
+      value={value}
+      // "You hold" under Hide amounts is "••••": spoken "(amount hidden)".
+      valueSpoken={maskedSpokenProps(value)}
+      mono={monoFont}
+    />
   );
 }
 
@@ -234,3 +234,17 @@ const styles = StyleSheet.create({
   rowValue: { fontSize: 16, fontWeight: '600' },
   description: { fontSize: 14, lineHeight: 20 },
 });
+
+/**
+ * The look of this screen's rows (the row entry is also the attributes
+ * block's): an upper-case label and a value at weight 600. These rows draw
+ * no second line under the value.
+ */
+const ROW_LOOK: DetailRowLook = {
+  row: styles.row,
+  divided: true,
+  label: styles.rowLabel,
+  value: styles.rowValue,
+  monoValue: [styles.rowValue, monoValueStyle],
+  sub: null,
+};
