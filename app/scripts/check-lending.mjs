@@ -521,7 +521,8 @@ console.log('check-lending: the screen, the route and the Home link (source pins
       ['lend.intro', 'lend.honesty.market', 'lend.honesty.frozen', 'lend.honesty.liquidity', 'lend.honesty.interest', 'lend.honesty.noBorrow', 'lend.honesty.ownAccount', 'lend.honesty.audit'].every((id) => views.includes(`t('${id}'`)));
   check('the route Lend: navigation.ts, App.tsx', read('src/navigation.ts').includes('  Lend: undefined;') &&
     read('App.tsx').includes(`<Stack.Screen name="Lend" component={LendScreen} options={{ title: 'Lend (test networks)' }} />`));
-  check('the Home link "Lend (Aave)" beside Staking, shown by lendingLinkShown', home.includes("lendingLinkShown(evmChain.caip2, activeAccount ?? null)") &&
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: the Home link "Lend (Aave)" beside Staking, shown by lendingLinkShown', home.includes("lendingLinkShown(evmChain.caip2, activeAccount ?? null)") &&
     home.includes("cardLink('lend', 'Lend (Aave)', () => navigation.navigate('Lend'), 'Supplies test USDC to Aave on Arbitrum Sepolia, and withdraws it')") &&
     home.indexOf("cardLink('lend'") > home.indexOf("cardLink('staking'"));
   check('a watch-only account is refused the route by name', watchOnlyRouteRefusal('Lend')?.startsWith('Lending (Aave) is not available for a watch-only account'));
@@ -781,6 +782,7 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
       ['src/screens/SwapScreen.tsx', 'const onAaSwap = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('aa-sending');"],
       ['src/screens/StakingScreen.tsx', 'const onAaSend = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('aa-sending');"],
       ['src/screens/HandleScreen.tsx', 'const aaApproveGuarded = async (step: PrePromptStep) => {', 'if (!(await authorizeJob(job, aaQuote, url))) return;', "setPhase('aa-sending');"],
+      // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
       ['src/screens/SendScreen.tsx', 'const onSend = async (step: PrePromptStep = () => {}) => {', 'const auth = await requireLocalAuth(', "setPhase('sending');"],
       ['src/screens/GuardiansScreen.tsx', 'const onConfirm = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('sending');"],
       ['src/screens/InheritanceScreen.tsx', 'const onConfirm = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('sending');"],
@@ -829,6 +831,7 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
       // already set its sending phase, so the screen cannot observe that prompt returning and shows no stage for it.
       const passkey = read('src/screens/PasskeyScreen.tsx');
       const test = passkey.slice(passkey.indexOf('const onTest = async (step: PrePromptStep) => {'), passkey.indexOf('const onRemove'));
+      // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
       const send = read('src/screens/SendScreen.tsx');
       const branch = send.slice(send.indexOf("if (quote.kind === 'aa' && quote.passkey) {"), send.indexOf('const auth = await requireLocalAuth(', send.indexOf("if (quote.kind === 'aa' && quote.passkey) {")));
       check('phase 29 item 1 (b): the passkey-signed paths (Passkey test, Send with a passkey) claim no "approved" stage',
@@ -839,6 +842,7 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
     // removed from one site, moved after the phase change at another, and removed from the WalletConnect provider.
     const lendSrc = read('src/screens/LendScreen.tsx');
     check(`MUTANT (${'the "approved" stage removed from the Lend confirm'}) is caught (source)`, sitesOk((f) => f === 'src/screens/LendScreen.tsx' ? lendSrc.replace("    await afterDeviceApproval(step);\n    setPhase('aa-sending');", "    setPhase('aa-sending');") : read(f)).length === 1);
+    // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
     const sendSrc = read('src/screens/SendScreen.tsx');
     check(`MUTANT (${'the Send confirm\'s phase set before the "approved" line is drawn'}) is caught (source)`, sitesOk((f) => f === 'src/screens/SendScreen.tsx' ? sendSrc.replace("    if (quote.kind === 'aa') await afterDeviceApproval(step);\n    setPhase('sending');", "    setPhase('sending');\n    if (quote.kind === 'aa') await afterDeviceApproval(step);") : read(f)).length === 1);
     const wcSrc = read('src/wallet/WalletConnectContext.tsx');

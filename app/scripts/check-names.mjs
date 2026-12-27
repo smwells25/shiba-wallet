@@ -36,6 +36,9 @@ import {
 } from '../src/wallet/ens-names.ts';
 import { simulationTransport } from '../src/wallet/simulation.ts';
 import { EVM_BASE_SEPOLIA, EVM_MAINNET, EVM_SEPOLIA } from '../src/config/evm-chain.ts';
+import ts from 'typescript';
+import { appSource } from './source-query.mjs';
+import { branchesIn, callSites, callsUnder, catchAround, declarationsIn, elementsIn, functionIn, mutantCaught, removed, screenParts } from './screen-parts.mjs';
 
 const LIVE = process.argv.includes('--live');
 const json = (v) => JSON.stringify(v, (_k, x) => (typeof x === 'bigint' ? `${x}n` : x));
@@ -222,25 +225,100 @@ console.log('\n# Review-time re-check');
 
 console.log('\n# Send screen (source checks)');
 const send = src('screens/SendScreen.tsx');
-check('names are looked up only on the EVM slot and through the endpoint failover rule',
+// wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+check('wiring: names are looked up only on the EVM slot and through the endpoint failover rule',
   send.includes('route.params.chainId === EVM_CHAIN_ID && looksLikeName(recipient)') &&
   send.includes('withEndpoint(EVM_CHAIN_ID, (ep) => lookUpRecipientName(simulationTransport(ep.url), input, evmChain))'));
-check('validation sees the RESOLVED address, never the name',
-  /if \(nameKey\) \{\s*return nameResolvedAddress \? validateRecipient\(route\.params\.chainId, nameResolvedAddress\) : null;\s*\}/.test(send));
-check('the name is never written into the recipient field as an address', !/setRecipient\([^)]*(resolution|nameResolvedAddress|nameView)/.test(send));
-check('Review requires a shown, resolved address and re-checks it before quoting',
-  send.includes("if (!nameView || nameView.status !== 'resolved' || !nameRegistry.ok) {") &&
-  send.includes('recheckRecipientName(') && send.indexOf('recheckRecipientName(') < send.indexOf('const recipientAddress = validation.normalized;'));
-check('every confirm variant shows the name line next to the recipient (4)', (send.match(/\{renderNameNote\(quote\.to\)\}/g) ?? []).length === 4);
-check('the privacy sentence is shown with lookups, and not for a name refused before any request',
-  send.includes('privacyNote={nameRegistry.ok && nameLocalRefusal === null ? ensPrivacyNote(nameState?.url ?? url) : null}'));
-check('a locally refused name never starts a lookup', send.includes('if (!nameKey || nameLocalRefusal !== null) return;'));
-check('Review with a refused name shows the pointer, not the refusal again',
+// The safety rules below are asked of the Send screen's parts as structure
+// (screen-parts.mjs), so they hold when the screen is split up.
+const SEND_ROUTE = 'src/screens/SendScreen.tsx';
+const endsInReturn = (block) => {
+  const list = block && block.statements ? block.statements : [];
+  return list.length > 0 && ts.isReturnStatement(list[list.length - 1]);
+};
+// validation: under `if (nameKey)` it returns the RESOLVED address's validation, or null.
+const nameValidationBranch = (q) => {
+  const decls = declarationsIn(q, screenParts(q, 'Send'), 'validation');
+  return decls.length === 1 ? branchesIn(q, decls[0].node, 'nameKey')[0] ?? null : null;
+};
+const nameValidationOk = (q) => {
+  const branch = nameValidationBranch(q);
+  return Boolean(branch) && q.normalized(branch.then) === '{ return nameResolvedAddress ? validateRecipient(route.params.chainId, nameResolvedAddress) : null; }';
+};
+// No setRecipient call is given anything from the name's answer.
+const NAME_VALUES = /\b(resolution|nameResolvedAddress|nameView|nameState|shown|recheck|reviewedName|quotedName)\b/;
+const nameNeverFilledOk = (q) => {
+  const calls = callSites(q, screenParts(q, 'Send'), 'setRecipient');
+  return calls.length > 0 && calls.every((c) => !NAME_VALUES.test(c.args.join(', ')));
+};
+// onReview: under `if (nameKey)`, a name not shown as resolved stops the
+// Review; the name is resolved again, and a different answer or a failure
+// stops it too; all of that comes before any quote is asked for.
+// The branches the rule reads, located once for the rule and for its mutants.
+const reviewNameParts = (q) => {
+  const fn = functionIn(q, screenParts(q, 'Send'), 'onReview');
+  const named = branchesIn(q, fn, 'nameKey');
+  const body = named.length === 1 ? named[0].then : null;
+  return {
+    fn, named, body,
+    unresolved: body ? branchesIn(q, body, "!nameView || nameView.status !== 'resolved' || !nameRegistry.ok") : [],
+    differs: body ? branchesIn(q, body, "recheck.kind !== 'same'") : [],
+  };
+};
+const reviewNameOk = (q) => {
+  const { fn, named, body, unresolved, differs } = reviewNameParts(q);
+  if (named.length !== 1) return false;
+  const recheck = callsUnder(q, body, 'recheckRecipientName');
+  const all = q.calls(fn);
+  const firstRecheck = all.findIndex((c) => c.callee === 'recheckRecipientName');
+  const firstQuote = all.findIndex((c) => /^(prepare|quote|maxAa|estimate)/.test(c.callee));
+  return unresolved.length === 1 && endsInReturn(unresolved[0].then) &&
+    recheck.length === 1 && endsInReturn(catchAround(recheck[0].node)) &&
+    differs.length === 1 && endsInReturn(differs[0].then) &&
+    firstRecheck >= 0 && firstQuote > firstRecheck;
+};
+const nameNoteCount = (q) => callSites(q, screenParts(q, 'Send'), 'renderNameNote').filter((c) => c.args.join() === 'quote.to').length;
+const privacyNoteOk = (q) => elementsIn(q, screenParts(q, 'Send'), 'EnsNameStatus')
+  .some((e) => e.text('privacyNote') === 'nameRegistry.ok && nameLocalRefusal === null ? ensPrivacyNote(nameState?.url ?? url) : null');
+check('validation sees the RESOLVED address, never the name', nameValidationOk(appSource));
+check('…mutant caught: validation of the typed name instead of its resolved address',
+  ...mutantCaught(appSource, [{
+    node: (q) => { const b = nameValidationBranch(q); return b ? callsUnder(q, b.then, 'validateRecipient').filter((c) => c.args[1] === 'nameResolvedAddress').map((c) => c.node.arguments[1]) : null; },
+    to: 'recipient', what: "the validateRecipient call under `if (nameKey)` in Send's validation",
+  }], (t) => !nameValidationOk(t)));
+check('the name is never written into the recipient field as an address', nameNeverFilledOk(appSource));
+check('…mutant caught: the resolved address written into the recipient field',
+  ...mutantCaught(appSource, [[SEND_ROUTE, '      const shown = nameView;\n', '      setRecipient(nameView.address);\n      const shown = nameView;\n']], (t) => !nameNeverFilledOk(t)));
+check('Review requires a shown, resolved address and re-checks it before quoting', reviewNameOk(appSource));
+check('…mutant caught: Review going on with a name whose registry is not supported',
+  ...mutantCaught(appSource, [{ node: (q) => reviewNameParts(q).unresolved.map((b) => b.node.expression), to: (text) => text.replace(/\s*\|\|\s*!nameRegistry\.ok$/, ''), what: "onReview's unresolved-name condition in Send" }],
+    (t) => !reviewNameOk(t)));
+check('…mutant caught: Review going on after the name now points elsewhere',
+  ...mutantCaught(appSource, [{ node: (q) => reviewNameParts(q).differs.map((b) => b.then.statements?.at(-1)), to: removed, what: "the last statement of onReview's changed-name branch in Send" }],
+    (t) => !reviewNameOk(t)));
+check('every confirm variant shows the name line next to the recipient (4)', nameNoteCount(appSource) === 4);
+check('…mutant caught: one confirm variant without the name line',
+  ...mutantCaught(appSource, [{
+    node: (q) => callSites(q, screenParts(q, 'Send'), 'renderNameNote').filter((c) => c.args.join() === 'quote.to' && ts.isJsxExpression(c.node.parent)).slice(0, 1).map((c) => c.node.parent),
+    to: '', what: "Send's first {renderNameNote(quote.to)}",
+  }], (t) => nameNoteCount(t) !== 4));
+check('the privacy sentence is shown with lookups, and not for a name refused before any request', privacyNoteOk(appSource));
+check('…mutant caught: the privacy sentence never shown',
+  ...mutantCaught(appSource, [{
+    node: (q) => elementsIn(q, screenParts(q, 'Send'), 'EnsNameStatus').map((e) => e.node.attributes.properties.find((a) => ts.isJsxAttribute(a) && a.name.getText(e.node.getSourceFile()) === 'privacyNote')?.initializer),
+    to: '{null}', what: "the privacyNote of Send's EnsNameStatus",
+  }], (t) => !privacyNoteOk(t)));
+// wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+check('wiring: a locally refused name never starts a lookup', send.includes('if (!nameKey || nameLocalRefusal !== null) return;'));
+// wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+check('wiring: Review with a refused name shows the pointer, not the refusal again',
   /nameView\?\.status === 'refused'\s*\?\s*NAME_NOT_USABLE_SENTENCE/.test(send) && !/\? nameView\.message\s*:\s*'Wait until/.test(send));
-check('the form error line goes through formErrorBesideName',
+// wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+check('wiring: the form error line goes through formErrorBesideName',
   send.includes("const shownFormError = formErrorBesideName(formError, nameView?.status === 'refused' ? nameView.message : null);") &&
     send.includes('{shownFormError}') && !/\{formError\}\s*<\/Text>/.test(send));
-check('typing an address never waits for a lookup (debounced effect keyed on names only)', send.includes('}, 450);') && send.includes('const nameKey ='));
+// wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+check('wiring: typing an address never waits for a lookup (debounced effect keyed on names only)', send.includes('}, 450);') && send.includes('const nameKey ='));
 
 console.log('\n# mutation checks');
 {

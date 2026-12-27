@@ -134,6 +134,8 @@ import { featureReadiness } from '../src/config/readiness.ts';
 import { USEROP_HASH, decodeKernelExecute, fakeBundler, fakeKernelNode, fromRpcOp, memoryStore } from './fakes-kernel.mjs';
 import { check, failed, passed } from './harness.mjs';
 import { appSource, blindSpotList, boundaryRow, packageLoadRows, reachCheckRows } from './source-query.mjs';
+import ts from 'typescript';
+import { callSites, elementsIn, guardsOf, mutantCaught, partsText, removed, screenParts } from './screen-parts.mjs';
 
 async function rejects(fn) {
   try {
@@ -1170,10 +1172,21 @@ console.log('check-key-import: findings 2–8 of the 2026-10-04 private-key run'
 
   // Finding 6: Home — the token fee sentence and the recover link.
   const home = src('screens/HomeScreen.tsx');
-  check('Home footer: the corrected token-fee sentence, not "pay their network fee in ETH"',
-    // Phase 22 item 6: the sentence before it is the string-table entry home.footer.balances.
-    /(?:tokens have their own Send link\.|\{t\('home\.footer\.balances'\)\}) \{tokenSendFeeSentence\(evmChain\.caip2\)\}/.test(home) && !/network fee in ETH/.test(home));
-  check('Home: "Lost a recovery phrase? Recover an account with guardians" is not offered from an imported account',
+  // Asked over all of Home's parts: the footer reads the fee sentence for the
+  // network in use, and no part says tokens pay their fee in ETH.
+  const homeFeeOk = (q) => {
+    const parts = screenParts(q, 'Home');
+    return callSites(q, parts, 'tokenSendFeeSentence').some((c) => c.args.join(', ') === 'evmChain.caip2') &&
+      !/network fee in ETH/.test(partsText(q, parts));
+  };
+  check('Home footer: the corrected token-fee sentence, not "pay their network fee in ETH"', homeFeeOk(appSource));
+  check('…mutant caught: the footer\'s old sentence back',
+    ...mutantCaught(appSource, [{
+      node: (q) => callSites(q, screenParts(q, 'Home'), 'tokenSendFeeSentence').filter((c) => c.args.join(', ') === 'evmChain.caip2' && ts.isJsxExpression(c.node.parent)).map((c) => c.node.parent),
+      to: 'Tokens pay their network fee in ETH.', what: "Home's footer {tokenSendFeeSentence(evmChain.caip2)}",
+    }], (t) => !homeFeeOk(t)));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Home: "Lost a recovery phrase? Recover an account with guardians" is not offered from an imported account',
     /\{activeAccount\?\.imported \? null : \(\s*<Pressable[\s\S]{0,600}Lost a recovery phrase\? Recover an account with guardians/.test(home));
 
   // Finding 8: wording that reads naturally for one key.
@@ -1213,7 +1226,8 @@ console.log('check-key-import: findings 2–8 of the 2026-10-04 private-key run'
   const guardianMutant = guardians.replace('{owner && activeAccount?.imported ? (', '{false ? (');
   check('M11 caught: a Guardians screen that offers Change owner to an imported account fails the check', !guardiansOk(guardianMutant));
   const homeMutant = home.replace('{activeAccount?.imported ? null : (', '{(');
-  check('M12 caught: a Home screen that always shows the recover link fails the check',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: M12 caught: a Home screen that always shows the recover link fails the check',
     !/\{activeAccount\?\.imported \? null : \(\s*<Pressable[\s\S]{0,600}Lost a recovery phrase\? Recover an account with guardians/.test(homeMutant));
   // Phase 23 item 8: the sentence is shown through the string table (localize).
   const accCall = '{localize(accountsBackupHint(importedCount > 0, { watchOnly: watchOnlyAccounts.length > 0, multisig: multisigAccounts.length > 0 }))}';
@@ -1232,10 +1246,40 @@ console.log('check-key-import: honesty and input hygiene in the screens (source 
   check('every imported account\'s shown name ends in "(imported key)"', IMPORTED_NAME_SUFFIX === ' (imported key)' && /name: a\.imported \? `\$\{a\.name\}\$\{IMPORTED_NAME_SUFFIX\}` : a\.name/.test(ctx));
   check('ImportedKeyNotice renders IMPORTED_KEY_NOT_BACKED_UP', /<WarningBox>\{IMPORTED_KEY_NOT_BACKED_UP\}<\/WarningBox>/.test(src('components.tsx')));
   const notice = (f, min = 1) => (src(f).match(/<ImportedKeyNotice\b/g) ?? []).length >= min;
-  check('notice on Home (under the switcher)', notice('screens/HomeScreen.tsx') && /<ImportedKeyNotice show=\{activeAccount\?\.imported === true\} \/>/.test(src('screens/HomeScreen.tsx')));
-  check('Home shows Bitcoin, Dogecoin and Solana as not available for an imported key', /IMPORTED_KEY_NO_CHAIN/.test(src('screens/HomeScreen.tsx')) && /activeAccount\?\.imported \?/.test(src('screens/HomeScreen.tsx')));
+  // Home and Send are asked as structure over all of each screen's parts, so
+  // these hold when a screen is split up: the notice shown for the active
+  // imported account, and the not-available sentence given to the chain list
+  // only under the imported branch.
+  const importedNoticeCount = (q, screen) => elementsIn(q, screenParts(q, screen), 'ImportedKeyNotice')
+    .filter((e) => e.text('show') === 'activeAccount?.imported === true').length;
+  // A named attribute's initializer ({…}) on a located element, for the mutants below.
+  const attrOf = (e, name) => e.node.attributes.properties.find((a) => ts.isJsxAttribute(a) && a.name.getText(e.node.getSourceFile()) === name)?.initializer;
+  const importedChainLists = (q) => elementsIn(q, screenParts(q, 'Home'), 'UnavailableChains').filter((e) => e.text('sentence') === 'IMPORTED_KEY_NO_CHAIN');
+  const homeUnavailableOk = (q) => elementsIn(q, screenParts(q, 'Home'), 'UnavailableChains')
+    .some((e) => e.text('sentence') === 'IMPORTED_KEY_NO_CHAIN' &&
+      guardsOf(q, e.node).some((g) => g.condition === 'activeAccount?.imported' && g.branch === 'then'));
+  check('notice on Home (under the switcher)', importedNoticeCount(appSource, 'Home') >= 1);
+  check('…mutant caught: Home\'s notice never shown',
+    ...mutantCaught(appSource, [{
+      node: (q) => elementsIn(q, screenParts(q, 'Home'), 'ImportedKeyNotice').filter((e) => e.text('show') === 'activeAccount?.imported === true').map((e) => attrOf(e, 'show')),
+      to: '{false}', what: "Home's ImportedKeyNotice",
+    }], (t) => importedNoticeCount(t, 'Home') === 0));
+  check('Home shows Bitcoin, Dogecoin and Solana as not available for an imported key', homeUnavailableOk(appSource));
+  check('…mutant caught: Home\'s chain list without the imported branch',
+    ...mutantCaught(appSource, [{ node: (q) => importedChainLists(q).map((e) => attrOf(e, 'sentence')), to: '{WATCH_ONLY_NO_CHAIN}', what: "Home's UnavailableChains with the imported-key sentence" }],
+      (t) => !homeUnavailableOk(t)));
+  check('…mutant caught: Home with no imported-key sentence at all (the line and its import gone)',
+    ...mutantCaught(appSource, [
+      { node: (q) => importedChainLists(q).map((e) => attrOf(e, 'sentence')), to: '{MULTISIG_NO_CHAIN}', what: "Home's UnavailableChains with the imported-key sentence" },
+      ['src/screens/HomeScreen.tsx', 'import { IMPORTED_KEY_NO_CHAIN, MULTISIG_NO_CHAIN,', 'import { MULTISIG_NO_CHAIN,'],
+    ], (t) => !homeUnavailableOk(t)));
   check('notice on Receive, with the no-derivation-path label', notice('screens/ReceiveScreen.tsx') && /Imported private key — no derivation path, not part of your recovery phrase/.test(src('screens/ReceiveScreen.tsx')));
-  check('notice under every Send "From account" / owner row (4)', notice('screens/SendScreen.tsx', 4));
+  check('notice under every Send "From account" / owner row (4)', importedNoticeCount(appSource, 'Send') >= 4);
+  check('…mutant caught: one of Send\'s notices removed',
+    ...mutantCaught(appSource, [{
+      node: (q) => elementsIn(q, screenParts(q, 'Send'), 'ImportedKeyNotice').filter((e) => e.text('show') === 'activeAccount?.imported === true').slice(-1).map((e) => e.element),
+      to: removed, what: "Send's ImportedKeyNotice elements",
+    }], (t) => importedNoticeCount(t, 'Send') < 4));
   check('notice on the swap confirms (3)', notice('screens/SwapScreen.tsx', 3));
   check('notice on the approvals revoke confirm', notice('screens/ApprovalsScreen.tsx'));
   check('notice on the sessions, passkey and upgrade owner rows', notice('screens/SessionsScreen.tsx') && notice('screens/PasskeyScreen.tsx') && notice('screens/UpgradeAccountScreen.tsx'));

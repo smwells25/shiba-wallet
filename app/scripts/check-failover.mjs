@@ -958,7 +958,8 @@ console.log('endpoint error text (F4, F9):');
     .filter((f) => /\.suggestFees\(\)/.test(readFileSync(new URL(f, walletDir), 'utf8')));
   check('no app module calls NodeClient.suggestFees() directly (all through suggestFeesRetryingOnce)', direct.length === 0, direct.join(', '));
   const sendScreen = readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
-  check('Send: quote failures (Review and Max) go through showQuoteFailure, which keeps the technical line',
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Send: quote failures (Review and Max) go through showQuoteFailure, which keeps the technical line',
     (sendScreen.match(/showQuoteFailure\(\n\s*retitleQuoteFailure\(/g) ?? []).length === 2 &&
       sendScreen.includes('{formError && formTechnical?.forError === formError ? <TechnicalDetail text={formTechnical.text} /> : null}'));
 

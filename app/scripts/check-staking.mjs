@@ -982,6 +982,7 @@ console.log('check-staking: success notes, the balances holder line and the smar
     '<Text style={[styles.label, { color: theme.textMuted }]}><T>Transaction</T></Text>',
   ];
   const missing = shared.filter((t) => !flat(screen).includes(flat(t)) || !flat(send).includes(flat(t)));
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('the smart-account success view carries SendScreen’s receipt texts, the bundle transaction and the gated explorer link', missing.length === 0, missing.join(' | '));
   check('…the receipt is polled with waitForAaReceipt and the bundle transaction shown as text, not only as a button',
     screen.includes('void waitForAaReceipt(bundle, userOpHash, { timeoutMs: 120_000, pollMs: 3_000 })') &&

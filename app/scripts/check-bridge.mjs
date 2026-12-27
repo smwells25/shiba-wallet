@@ -1367,7 +1367,8 @@ console.log('check-bridge: the screen, the route gates, Home and the navigator (
   check('the OP-stack fee rows come from bridgeSourceFeeLines', screen.includes('bridgeSourceFeeLines(eoaQuote, symbol)'));
   check('App.tsx registers Bridge with the title "Bridge (test networks)"; navigation.ts lists it',
     app.includes("<Stack.Screen name=\"Bridge\" component={BridgeScreen} options={{ title: 'Bridge (test networks)' }} />") && /\n  Bridge: undefined;/.test(nav));
-  check('Home: the Bridge link only where readiness allows and a provider serves the network',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Home: the Bridge link only where readiness allows and a provider serves the network',
     home.includes("bridgeLinkShown(evmChain.caip2)\n            ? cardLink('bridge', 'Bridge', () => navigation.navigate('Bridge'), 'Opens bridging between test networks')") &&
       home.includes("import { bridgeLinkShown } from '../wallet/bridge';") && !home.includes('bridgeOfferFor('));
 }

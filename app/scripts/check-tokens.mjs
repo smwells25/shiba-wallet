@@ -73,6 +73,9 @@ import { formatBalanceDisplay, signedDisplay, spokenAmount } from '../src/wallet
 import { readFileSync } from 'node:fs';
 import { getAddress } from 'ethers';
 import { check, failed, passed } from './harness.mjs';
+import { appSource } from './source-query.mjs';
+import ts from 'typescript';
+import { callSites, mutantCaught, partsText, screenParts } from './screen-parts.mjs';
 
 function checkThrows(name, fn, messagePart) {
   try {
@@ -412,6 +415,7 @@ console.log('\nSeparation: a token never appears on another network (with contro
   const src = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
   const consumers = [
     ['TokensScreen', '../src/screens/TokensScreen.tsx', 'listTokens(evmChain.caip2)'],
+    // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
     ['SendScreen', '../src/screens/SendScreen.tsx', 'listTokens(evmChain.caip2)'],
     ['SwapScreen', '../src/screens/SwapScreen.tsx', 'listTokens(evmChain.caip2)'],
     ['ApprovalsScreen', '../src/screens/ApprovalsScreen.tsx', 'listTokens(evmChain.caip2)'],
@@ -424,9 +428,44 @@ console.log('\nSeparation: a token never appears on another network (with contro
   ];
   for (const [name, rel, needle] of consumers) check(`${name} reads one chain's list (${needle})`, src(rel).includes(needle));
   check('useTokenBalances reads each balance only on the token\'s own chain', src('../src/wallet/useTokenBalances.ts').includes('expectedChain: token.assetId.chainId,'));
-  check('SendScreen token mode quotes on the token\'s chain (EOA quote and Max)', (src('../src/screens/SendScreen.tsx').match(/token\.assetId\.chainId,?\n/g) ?? []).length >= 2 && src('../src/screens/SendScreen.tsx').includes('chainCaip2: token.assetId.chainId,'));
+  // Asked of the Send screen's parts as structure (screen-parts.mjs), so it holds when the screen is split up: every
+  // token quote and Max call names the token's own chain.
+  const TOKEN_CALLS = ['maxErc20Send', 'prepareErc20Send', 'maxAaErc20Send', 'prepareAaErc20Send', 'maxAaTokenGasErc20Send', 'prepareAaTokenGasErc20Send'];
+  const tokenChainOk = (q) => {
+    const parts = screenParts(q, 'Send');
+    const calls = Object.fromEntries(TOKEN_CALLS.map((f) => [f, callSites(q, parts, f)]));
+    return TOKEN_CALLS.every((f) => calls[f].length >= 1 && calls[f].every((c) => /\btoken\.assetId\.chainId\b/.test(c.args.join(', ')))) &&
+      calls.maxErc20Send.every((c) => c.args[c.args.length - 1] === 'token.assetId.chainId') &&
+      calls.prepareErc20Send.every((c) => /(^|[{,] )chainCaip2: token\.assetId\.chainId(,| })/.test(c.args[c.args.length - 1] ?? ''));
+  };
+  // Every token.assetId.chainId inside the arguments of the token calls (for the mutant that moves them all).
+  const tokenChainNodes = (q) => {
+    const out = [];
+    const look = (n) => {
+      if (ts.isPropertyAccessExpression(n) && q.normalized(n) === 'token.assetId.chainId') out.push(n);
+      else ts.forEachChild(n, look);
+    };
+    for (const f of TOKEN_CALLS) for (const c of callSites(q, screenParts(q, 'Send'), f)) for (const a of c.node.arguments) look(a);
+    return out;
+  };
+  check('SendScreen token mode quotes on the token\'s chain (EOA quote and Max)', tokenChainOk(appSource));
+  check('…mutant caught: every token call on the active chain instead',
+    ...mutantCaught(appSource, [{ node: tokenChainNodes, to: 'evmChain.caip2', what: "token.assetId.chainId in Send's token calls" }], (t) => !tokenChainOk(t)));
+  check('…mutant caught: the EOA Max on the active chain',
+    ...mutantCaught(appSource, [{ node: (q) => callSites(q, screenParts(q, 'Send'), 'maxErc20Send').map((c) => c.node.arguments.at(-1)), to: 'evmChain.caip2', what: "the chain of Send's maxErc20Send" }],
+      (t) => !tokenChainOk(t)));
+  check('…mutant caught: the EOA quote on the active chain',
+    ...mutantCaught(appSource, [{
+      node: (q) => callSites(q, screenParts(q, 'Send'), 'prepareErc20Send').flatMap((c) => {
+        const opts = c.node.arguments.at(-1);
+        return opts && ts.isObjectLiteralExpression(opts) ? opts.properties.filter((p) => ts.isPropertyAssignment(p) && p.name.getText() === 'chainCaip2').map((p) => p.initializer) : [];
+      }),
+      to: 'evmChain.caip2', what: "the chainCaip2 of Send's prepareErc20Send",
+    }], (t) => !tokenChainOk(t)));
+  // Home's and Send's texts are read over all of each screen's parts, so a split-out part is searched too.
   check('no "tracked tokens are mainnet assets" copy is left in the app sources',
-    ['../src/screens/TokensScreen.tsx', '../src/screens/HomeScreen.tsx', '../src/screens/SwapScreen.tsx', '../src/screens/SettingsScreen.tsx', '../src/wallet/approvals.ts', '../src/config/evm-chain.ts', '../src/screens/SendScreen.tsx'].every((rel) => !/mainnet assets|mainnet-only|mainnet feature/i.test(src(rel))));
+    [...['../src/screens/TokensScreen.tsx', '../src/screens/SwapScreen.tsx', '../src/screens/SettingsScreen.tsx', '../src/wallet/approvals.ts', '../src/config/evm-chain.ts'].map(src),
+      partsText(appSource, screenParts(appSource, 'Home')), partsText(appSource, screenParts(appSource, 'Send'))].every((text) => !/mainnet assets|mainnet-only|mainnet feature/i.test(text)));
 }
 
 console.log('\nAnti-spoofing text rule (cleanTokenText == the preview\'s sanitizeSymbol):');

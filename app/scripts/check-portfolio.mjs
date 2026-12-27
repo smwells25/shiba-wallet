@@ -246,7 +246,8 @@ console.log('check-portfolio: the screen reuses Home’s loaders and price hook 
   check('prices through usePrices (the shared cache)', screen.includes('usePrices(plan ? portfolioPriceIds(plan) : [])'));
   check('no transport of its own and nothing that signs', !/httpTransport|signWith|requireLocalAuth|sendAa|prepareEvmSend/.test(screen));
   const home = readFileSync(join(HERE, '..', 'src', 'screens', 'HomeScreen.tsx'), 'utf8');
-  check('Home links to Portfolio and Price alerts', home.includes("navigation.navigate('Portfolio')") && home.includes("navigation.navigate('PriceAlerts')"));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Home links to Portfolio and Price alerts', home.includes("navigation.navigate('Portfolio')") && home.includes("navigation.navigate('PriceAlerts')"));
 }
 
 // ===========================================================================

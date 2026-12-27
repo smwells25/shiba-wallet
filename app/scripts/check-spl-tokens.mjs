@@ -39,6 +39,9 @@ import {
   tokenProgramId,
 } from '@shiba-wallet/chains-solana';
 import { check, failed, passed } from './harness.mjs';
+import { appSource } from './source-query.mjs';
+import ts from 'typescript';
+import { callSites, declarationsIn, elementsIn, guardsOf, mutantCaught, removed, screenParts } from './screen-parts.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SPL_PATH = resolve(HERE, '../src/wallet/spl-tokens.ts');
@@ -260,6 +263,7 @@ check('the devnet entry: Solana JSON-RPC, 9 decimals, "test SOL", the two docume
       activity.includes('chainId={explorerChainId}') && activity.includes('explorerTxUrl(explorerChainId, id, evmChain.explorerTxBase)'));
   const sendSrc = readFileSync(resolve(HERE, '../src/wallet/send.ts'), 'utf8');
   const sendScreen = readFileSync(resolve(HERE, '../src/screens/SendScreen.tsx'), 'utf8');
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('the SOL send’s success link: solscan only when the network that sent is Solana mainnet',
     sendSrc.includes('explorerUrl: networkChainId === SOLANA_CHAIN_ID ? `https://solscan.io/tx/${signature}` : null,') &&
       sendScreen.includes("if (quote.kind === 'sol') return sendSol(sendUrl, signer, quote, endpoint?.network.chainId);"));
@@ -401,6 +405,47 @@ console.log('check-spl-tokens: Circle’s EURC, known on devnet and on mainnet')
 // ---------------------------------------------------------------------------
 console.log('check-spl-tokens: Home rows');
 // ---------------------------------------------------------------------------
+// With Hide amounts on, no amount may be drawn, and a Solana token is never shown with a value in dollars. Asked of
+// Home's parts as structure (screen-parts.mjs): the outside and withheld lines take their amount through
+// maskAmount(…, flag); every element of the component that builds them passes hideAmounts as that flag; and every
+// balance cell in that component gets the same flag and no fiat.
+function homeSplMasking(q) {
+  const parts = screenParts(q, 'Home');
+  const lines = ['splOutsideLine', 'splWithheldLine'].flatMap((f) => callSites(q, parts, f));
+  const problems = [];
+  if (lines.length < 2) problems.push('the outside and withheld lines are not both built');
+  const within = lines[0]?.within ?? null;
+  if (!within || lines.some((c) => c.within !== within)) problems.push('the lines are built in more than one component');
+  const masks = [];
+  const flags = new Set();
+  for (const c of lines) {
+    const a = c.node.arguments[0];
+    if (a && ts.isCallExpression(a) && q.normalized(a.expression) === 'maskAmount' && a.arguments.length === 2 && ts.isIdentifier(a.arguments[1])) {
+      masks.push(a);
+      flags.add(a.arguments[1].text);
+    } else {
+      problems.push(`a line whose amount is not masked: ${c.text}`);
+    }
+  }
+  if (flags.size > 1) problems.push('the lines are masked by different flags');
+  const [flag] = flags;
+  const rows = within ? elementsIn(q, parts, within) : [];
+  if (rows.length === 0) problems.push(`no ${within} drawn on Home`);
+  const rowFlags = [];
+  for (const e of rows) {
+    if (e.text(flag) !== 'hideAmounts') problems.push(`a ${within} whose ${flag} is ${e.text(flag)}, not hideAmounts`);
+    rowFlags.push(e.node.attributes.properties.find((a) => ts.isJsxAttribute(a) && a.name.getText(e.node.getSourceFile()) === flag));
+  }
+  const cells = elementsIn(q, parts, 'BalanceCell').filter((e) => e.within === within);
+  if (cells.length === 0) problems.push(`no balance cell in ${within}`);
+  const fiats = [];
+  for (const e of cells) {
+    if (e.text('hidden') !== flag) problems.push(`a balance cell whose hidden is ${e.text('hidden')}`);
+    if (e.text('fiat') !== 'null') problems.push(`a balance cell with fiat ${e.text('fiat')}`);
+    fiats.push(e.node.attributes.properties.find((a) => ts.isJsxAttribute(a) && a.name.getText(e.node.getSourceFile()) === 'fiat'));
+  }
+  return { problems, masks, rowFlags, fiats };
+}
 {
   // An extra, non-associated USDC account of Alice's (a keypair account).
   const extra = CAROL.address;
@@ -426,10 +471,19 @@ console.log('check-spl-tokens: Home rows');
     o.status === 'ok' && o.decimalsChanged && o.decimals === 6 &&
       SPL.splDecimalsChangedLine(9, 6) === 'The mint now reports 6 decimals, not the 9 recorded when this token was tracked. The balance uses the mint’s figure; a send is refused until you remove the token and track it again.');
   const homeSrc = readFileSync(resolve(HERE, '../src/screens/HomeScreen.tsx'), 'utf8');
-  check('Home: the outside amount is masked by Hide amounts, rows carry no fiat, Send only where the gate allows',
-    homeSrc.includes('splOutsideLine(maskAmount(formatBalanceDisplay(state.outside, state.decimals), hidden)') &&
-      homeSrc.includes('<BalanceCell state={balanceState} onRetry={onRetry} hidden={hidden} fiat={null} />') &&
-      homeSrc.includes("{...(refusal === null ? { onSend: () => navigation.navigate('SolanaTokenSend', { assetId: id }) } : {})}"));
+  const masking = homeSplMasking(appSource).problems;
+  check('Home: the Solana token rows\' outside and withheld amounts are masked by Hide amounts, and the rows carry no fiat (structure over Home\'s parts)',
+    masking.length === 0, masking.join('; '));
+  const maskingCaught = (t) => homeSplMasking(t).problems.length > 0;
+  check('…mutant caught: the outside amount drawn without the mask',
+    ...mutantCaught(appSource, [{ node: (q) => homeSplMasking(q).masks.slice(0, 1), to: (text, node) => node.arguments[0].getText(), what: 'the mask of the outside line on Home' }], maskingCaught));
+  check('…mutant caught: the Solana token rows not told about Hide amounts',
+    ...mutantCaught(appSource, [{ node: (q) => homeSplMasking(q).rowFlags.map((a) => a?.initializer), to: '{false}', what: "the Solana token rows' hidden flag on Home" }], maskingCaught));
+  check('…mutant caught: a Solana token row\'s balance given a value in dollars',
+    ...mutantCaught(appSource, [{ node: (q) => homeSplMasking(q).fiats.map((a) => a?.initializer), to: "{{ text: '≈ $1.00', staleNote: null }}", what: "the fiat of the Solana token rows' balance cells on Home" }], maskingCaught));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Home: Send on a Solana token row only where the gate allows',
+    homeSrc.includes("{...(refusal === null ? { onSend: () => navigation.navigate('SolanaTokenSend', { assetId: id }) } : {})}"));
 }
 
 // ---------------------------------------------------------------------------
@@ -623,7 +677,8 @@ console.log('check-spl-tokens: the fixes of pass p24-solana (transfer fee, Send 
   check('…a balance held only outside the associated account does not show it (a send never uses those)',
     !SPL.splSendLinkShown(ok(0n, { outside: 250_000n, outsideAccounts: 1 }), true));
   const homeSrc = readFileSync(resolve(HERE, '../src/screens/HomeScreen.tsx'), 'utf8');
-  check('Home: the row asks splSendLinkShown; "Manage Solana tokens" has a hint like its neighbours',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Home: the row asks splSendLinkShown; "Manage Solana tokens" has a hint like its neighbours',
     homeSrc.includes('const sendable = splSendLinkShown(state, onSend !== undefined);') &&
       homeSrc.includes("accessibilityHint={tx('Opens the list of tracked Solana tokens')}"));
 
@@ -636,20 +691,32 @@ console.log('check-spl-tokens: the fixes of pass p24-solana (transfer fee, Send 
     banner.includes('if (!solanaDevnetBannerShown(chainId, solanaDevnet)) return null;') && banner.includes('{solanaDevnetBannerText()}') &&
       banner.includes('backgroundColor: theme.testnetFill') && banner.includes('color: theme.onTestnetFill') && !/#[0-9a-f]{3,6}\b|'white'/i.test(banner));
   const count = (rel, needle) => (readFileSync(resolve(HERE, rel), 'utf8').split(needle).length - 1);
+  // The Send screen is asked as structure over all of its parts (screen-parts.mjs), so these hold when it is split up.
+  const sendDevnetBanners = (q) => elementsIn(q, screenParts(q, 'Send'), 'SolanaDevnetBanner').filter((e) => e.text('chainId') === 'route.params.chainId').length;
   check('…drawn on Manage Solana tokens (1), every view of the Solana token send (4), Solana Activity (its header), Receive (1) and the SOL send (form, confirm, success)',
     count('../src/screens/SolanaTokensScreen.tsx', '<SolanaDevnetBanner chainId={SOLANA_SLOT_CHAIN_ID} />') === 1 &&
       count('../src/screens/SolanaTokenSendScreen.tsx', '<SolanaDevnetBanner chainId={SOLANA_CHAIN_ID} />') === 4 &&
       count('../src/screens/ActivityScreen.tsx', '<SolanaDevnetBanner chainId={chainId} />') === 1 &&
       count('../src/screens/ReceiveScreen.tsx', '<SolanaDevnetBanner chainId={route.params.chainId} />') === 1 &&
-      count('../src/screens/SendScreen.tsx', '<SolanaDevnetBanner chainId={route.params.chainId} />') === 3);
+      sendDevnetBanners(appSource) === 3);
+  check('…mutant caught: the SOL send\'s form without the banner',
+    ...mutantCaught(appSource, [{
+      node: (q) => elementsIn(q, screenParts(q, 'Send'), 'SolanaDevnetBanner').filter((e) => guardsOf(q, e.node).length === 0).map((e) => e.element),
+      to: removed, what: "the Send form's SolanaDevnetBanner (the one under no condition)",
+    }], (t) => sendDevnetBanners(t) !== 3));
   const activity = readFileSync(resolve(HERE, '../src/screens/ActivityScreen.tsx'), 'utf8');
   check('Solana Activity on devnet: the devnet network entry (its label "Solana devnet", its "test SOL") and the TESTNET line, not "Mainnet"',
     activity.includes('const network = networkDefaultFor(solanaDevnetSlot ? SOLANA_DEVNET_CAIP2 : btcSignetSlot ? BITCOIN_SIGNET_CAIP2 : chainId);') &&
       activity.includes('const testnet = (isEvmSlot && evmChain.testnet) || solanaDevnetSlot || btcSignetSlot;') &&
       DEFAULTS.networkDefaultFor(DEFAULTS.SOLANA_DEVNET_CAIP2).label === 'Solana devnet' && DEFAULTS.networkDefaultFor(DEFAULTS.SOLANA_DEVNET_CAIP2).symbol === 'test SOL');
-  const send = readFileSync(resolve(HERE, '../src/screens/SendScreen.tsx'), 'utf8');
-  check('the SOL send on devnet reads TESTNET too (its network line said "Solana devnet · Mainnet")',
-    send.includes('const testnet = (isEvmKind && evmChain.testnet) || network?.chainId === SOLANA_DEVNET_CAIP2 || network?.chainId === BITCOIN_SIGNET_CAIP2;'));
+  const sendTestnetOk = (q) => {
+    const decls = declarationsIn(q, screenParts(q, 'Send'), 'testnet');
+    return decls.length === 1 && decls[0].init === '(isEvmKind && evmChain.testnet) || network?.chainId === SOLANA_DEVNET_CAIP2 || network?.chainId === BITCOIN_SIGNET_CAIP2';
+  };
+  check('the SOL send on devnet reads TESTNET too (its network line said "Solana devnet · Mainnet")', sendTestnetOk(appSource));
+  check('…mutant caught: the SOL send on devnet labelled mainnet again',
+    ...mutantCaught(appSource, [{ node: (q) => declarationsIn(q, screenParts(q, 'Send'), 'testnet').map((d) => d.node.initializer), to: (text) => text.replace(' || network?.chainId === SOLANA_DEVNET_CAIP2', ''), what: "Send's testnet flag" }],
+      (t) => !sendTestnetOk(t)));
 }
 
 // ---------------------------------------------------------------------------
@@ -691,23 +758,37 @@ console.log('check-spl-tokens: the fixes of pass p24-recheck (Send at 0 on Manag
     !receiveLines.every((l) => receive.replace('solanaDevnetSlot ? SOLANA_DEVNET_NETWORK.label : account.name', 'account.name').includes(l)));
 
   // Finding 5: the SOL send form said "Amount (SOL)" on devnet.
-  const send = read('../src/screens/SendScreen.tsx');
-  const sendLines = [
-    'const solanaDevnetSend = endpoint?.network.chainId === SOLANA_DEVNET_CAIP2;',
-    'const symbol = token ? token.symbol : isEvmKind ? evmChain.displaySymbol : solanaDevnetSend ? SOLANA_DEVNET_NETWORK.symbol : account.symbol;',
-    "? t('home.token.send', { symbol: solanaDevnetSend ? SOLANA_DEVNET_NETWORK.symbol : account.symbol })",
-    ": t('send.field.amount', { symbol }),",
-  ];
+  // Asked of the Send screen's parts as structure (screen-parts.mjs), so it holds when the screen is split up: the
+  // devnet flag from the endpoint's network, the symbol through it, the title and the amount label through it, the
+  // four confirm rows and the device prompt with that symbol.
+  const sendDevnetSymbolOk = (q) => {
+    const parts = screenParts(q, 'Send');
+    const decl = (name) => declarationsIn(q, parts, name).map((d) => d.init);
+    const tArgs = callSites(q, parts, 't').map((c) => c.args.join(', '));
+    const rows = elementsIn(q, parts, 'Row').filter((e) => /^`\$\{exact\(quote\.(amount|fee|total|balance), decimals\)\} \$\{symbol\}`$/.test(e.text('value') ?? ''));
+    return decl('solanaDevnetSend').join() === 'endpoint?.network.chainId === SOLANA_DEVNET_CAIP2' &&
+      decl('symbol').includes('token ? token.symbol : isEvmKind ? evmChain.displaySymbol : solanaDevnetSend ? SOLANA_DEVNET_NETWORK.symbol : account.symbol') &&
+      tArgs.includes("'home.token.send', { symbol: solanaDevnetSend ? SOLANA_DEVNET_NETWORK.symbol : account.symbol }") &&
+      tArgs.includes("'send.field.amount', { symbol }") &&
+      rows.length >= 4 &&
+      callSites(q, parts, 'sendApprovalPromptTitle').some((c) => c.args.join(', ') === 'quote, symbol, decimals');
+  };
   check('the SOL send on devnet: the amount label, every confirm row, the prompt and the title use "test SOL" (the devnet network entry), read from the network the endpoint serves',
-    sendLines.every((l) => send.includes(l)) &&
-      (send.match(/value=\{`\$\{exact\(quote\.(amount|fee|total|balance), decimals\)\} \$\{symbol\}`\}/g) ?? []).length >= 4 &&
-      send.includes('sendApprovalPromptTitle(quote, symbol, decimals)'));
+    sendDevnetSymbolOk(appSource));
   check('…mutant caught: the provider’s "SOL" restored in the amount symbol',
-    !sendLines.every((l) => send.replace('solanaDevnetSend ? SOLANA_DEVNET_NETWORK.symbol : account.symbol;', 'account.symbol;').includes(l)));
+    ...mutantCaught(appSource, [{ node: (q) => declarationsIn(q, screenParts(q, 'Send'), 'symbol').map((d) => d.node.initializer), to: (text) => text.replace('solanaDevnetSend ? SOLANA_DEVNET_NETWORK.symbol : account.symbol', 'account.symbol'), what: "Send's symbol" }],
+      (t) => !sendDevnetSymbolOk(t)));
+  check('…mutant caught: a confirm row with the provider\'s symbol',
+    ...mutantCaught(appSource, [{
+      node: (q) => elementsIn(q, screenParts(q, 'Send'), 'Row').filter((e) => e.text('value') === '`${exact(quote.fee, decimals)} ${symbol}`')
+        .map((e) => e.node.attributes.properties.find((a) => ts.isJsxAttribute(a) && a.name.getText(e.node.getSourceFile()) === 'value')?.initializer),
+      to: '{`${exact(quote.fee, decimals)} ${account.symbol}`}', what: "Send's confirm fee row",
+    }], (t) => !sendDevnetSymbolOk(t)));
 
   // Finding 6: the fee line said "(test SOL on devnet)" under mainnet rows; two forms now (exact texts in check-i18n).
   const home = read('../src/screens/HomeScreen.tsx');
-  check('Home: the Solana token-fee line takes the devnet form only for a devnet list',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Home: the Solana token-fee line takes the devnet form only for a devnet list',
     home.includes("{t(network === SOLANA_DEVNET_ROW_CAIP2 ? 'home.solanaTokens.feeDevnet' : 'home.solanaTokens.fee')}"));
 }
 
@@ -777,7 +858,8 @@ const DEVNET_NATIVE = { nativeSymbol: 'test SOL', nativeDecimals: 9 };
   check('…the send screen passes send.ts notifySendAccepted (the listener Home subscribes to)',
     screen.includes("import { SOLANA_CHAIN_ID, notifySendAccepted } from '../wallet/send';") && screen.includes('notifyAccepted: notifySendAccepted,'));
   const home = readFileSync(resolve(HERE, '../src/screens/HomeScreen.tsx'), 'utf8');
-  check('…and Home marks its rows stale on that signal (addSendAcceptedListener), reloading every native row on focus',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …and Home marks its rows stale on that signal (addSendAcceptedListener), reloading every native row on focus',
     home.includes('createSendRefreshTracker([addSendAcceptedListener, addAaSentListener])') &&
       home.includes('for (const account of accounts) void refreshOne(account.chainId);'));
 }
@@ -1892,12 +1974,32 @@ console.log('check-spl-tokens: the issuer\'s transfer fee — withheld in the re
     homeLine(r2, true) === '•••• SFEE is withheld in this token account as the issuer’s transfer fee; it is not yours to send.' &&
       A11Y.spokenMaskedText(homeLine(r2, true)).startsWith('(amount hidden) SFEE is withheld'));
   check('…and no line where nothing is withheld', homeLine(rows1[id], false) === null);
-  const home = readFileSync(resolve(HERE, '../src/screens/HomeScreen.tsx'), 'utf8');
-  const homePin = (src) =>
-    src.includes('if (state.withheld > 0n) lines.push(splWithheldLine(maskAmount(formatBalanceDisplay(state.withheld, state.decimals), hidden), token.symbol));') &&
-    src.includes('<Text key={line} accessibilityLabel={spokenMaskedText(line)}');
-  check('HomeScreen draws the withheld line among the Solana token row\'s lines, spoken through spokenMaskedText (source)', homePin(home));
-  check('…mutant caught: Home no longer draws the line', !homePin(home.replace('if (state.withheld > 0n) lines.push(splWithheldLine(', 'if (false) lines.push(splWithheldLine(')));
+  // Asked of Home's parts as structure (screen-parts.mjs): the withheld line is built when something is withheld
+  // (the if around it), pushed into the same array as the outside line, masked like it (homeSplMasking above), and
+  // the component draws its lines with spokenMaskedText of each line as the spoken label.
+  const withheldIf = (q) => callSites(q, screenParts(q, 'Home'), 'splWithheldLine').map((c) => {
+    let n = c.node.parent;
+    while (n && !ts.isIfStatement(n) && !ts.isFunctionLike(n)) n = n.parent;
+    return n && ts.isIfStatement(n) ? n : null;
+  });
+  const receiverOf = (c) => {
+    const p = c.node.parent;
+    return p && ts.isCallExpression(p) && ts.isPropertyAccessExpression(p.expression) && p.expression.name.text === 'push' ? p.expression.expression.getText() : null;
+  };
+  const homePin = (q) => {
+    const parts = screenParts(q, 'Home');
+    const withheld = callSites(q, parts, 'splWithheldLine');
+    const outside = callSites(q, parts, 'splOutsideLine');
+    const ifs = withheldIf(q);
+    const arr = withheld.length === 1 && outside.length === 1 ? receiverOf(withheld[0]) : null;
+    const spoken = arr ? elementsIn(q, parts, 'Text').filter((e) => e.within === withheld[0].within && /^\{\w+\}$/.test(e.childText) &&
+      e.text('accessibilityLabel') === `spokenMaskedText(${e.childText.slice(1, -1)})`) : [];
+    return arr !== null && arr === receiverOf(outside[0]) && ifs.length === 1 && ifs[0] !== null && q.normalized(ifs[0].expression) === 'state.withheld > 0n' &&
+      homeSplMasking(q).problems.length === 0 && spoken.length >= 1;
+  };
+  check('HomeScreen draws the withheld line among the Solana token row\'s lines, spoken through spokenMaskedText (structure over Home\'s parts)', homePin(appSource));
+  check('…mutant caught: Home no longer draws the line',
+    ...mutantCaught(appSource, [{ node: (q) => withheldIf(q).map((n) => n?.expression), to: 'false', what: 'the condition that builds the withheld line on Home' }], (t) => !homePin(t)));
   check('splWithheldAmount: 0 with no TransferFeeAmount extension, the decoded amount with one', SPL.splWithheldAmount([]) === 0n &&
     SPL.splWithheldAmount([{ type: 2, name: 'TransferFeeAmount', data: Uint8Array.of(0x10, 0x27, 0, 0, 0, 0, 0, 0) }]) === 10_000n);
   // Finding 4: the Review's fee note named the cap in base units.

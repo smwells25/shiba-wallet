@@ -487,7 +487,8 @@ console.log('check-insights: source pins (the route, the entries, no request of 
   check('Approvals hands over every shown list, keyed by profile, network and owner', /if \(state\.status !== 'ok' \|\| !owner\) return;\s+recordApprovalsSnapshot\(\{\s+profile: activeStoreProfile\(\)\.id,\s+chainCaip2: state\.scan\.chainCaip2,\s+owner,/.test(approvals));
   // The phase 25 polish added the Home link this slice left out; its pins
   // are in check-home.mjs. Here: exactly one way into Insights from Home.
-  check('HomeScreen: exactly one Insights link (the polish slice\'s; pinned in check-home)', (home.match(/navigation\.navigate\('Insights'\)/g) ?? []).length === 1);
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: HomeScreen: exactly one Insights link (the polish slice\'s; pinned in check-home)', (home.match(/navigation\.navigate\('Insights'\)/g) ?? []).length === 1);
   check('the module makes no request and writes nothing (no fetch, transport, endpoint lookup, probe, store write or signer)',
     !/\bfetch\(|Transport|getEndpoint|getAllEndpoints|probeEndpoint|resolve\(|writeStoreItem|setItem|signWith|requireLocalAuth|eth_/.test(mod));
   check('the screen makes no request: no balance, price, approvals scan or endpoint resolution, nothing that signs',

@@ -840,13 +840,17 @@ console.log('fee coin passed by every caller (source):');
   const keysOf = (src) => [...src.matchAll(/<ScrollView key="(send-[a-z0-9-]+)"/g)].map((m) => m[1]).sort();
   const keys = keysOf(screen);
   const total = (screen.match(/<ScrollView\b/g) ?? []).length;
-  check('the form, the four confirms (regular, smart account, ERC-20, NFT) and both success views each have their own ScrollView key, so a new view never inherits the previous view’s scroll position',
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: the form, the four confirms (regular, smart account, ERC-20, NFT) and both success views each have their own ScrollView key, so a new view never inherits the previous view’s scroll position',
     JSON.stringify(keys) === JSON.stringify(EXPECTED), keys.join());
-  check('…the keys are distinct and every ScrollView in the screen is keyed', new Set(keys).size === keys.length && keys.length === total, `${keys.length}/${total}`);
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …the keys are distinct and every ScrollView in the screen is keyed', new Set(keys).size === keys.length && keys.length === total, `${keys.length}/${total}`);
   const keyless = screen.replace('<ScrollView key="send-confirm" ', '<ScrollView ');
-  check('MUTANT (the regular confirm without its key) is caught', JSON.stringify(keysOf(keyless)) !== JSON.stringify(EXPECTED));
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: MUTANT (the regular confirm without its key) is caught', JSON.stringify(keysOf(keyless)) !== JSON.stringify(EXPECTED));
   const duplicate = screen.replace('<ScrollView key="send-aa-confirm" ', '<ScrollView key="send-confirm" ');
-  check('MUTANT (two views sharing one key) is caught', new Set(keysOf(duplicate)).size !== keysOf(duplicate).length);
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: MUTANT (two views sharing one key) is caught', new Set(keysOf(duplicate)).size !== keysOf(duplicate).length);
 }
 
 // Pass p24-recheck finding 2: a token-send quote against an endpoint that

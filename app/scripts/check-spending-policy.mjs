@@ -68,6 +68,8 @@ import {
 } from '../src/wallet/spending-policy.ts';
 import { sendEvm } from '../src/wallet/send.ts';
 import { USDC_MAINNET } from '../src/wallet/erc20.ts';
+import { appSource } from './source-query.mjs';
+import { elementsIn, guardsOf, mutantCaught, removed, screenParts } from './screen-parts.mjs';
 
 let passed = 0;
 let failed = 0;
@@ -703,10 +705,17 @@ console.log('the confirm screen warns before Send (finding 12):');
   const limitsPin = (src) => count(src, LIM_TITLE) === 2 && count(src, LIM_BODY) === 2;
   check('Spending limits screen: the EVM and the Solana card titles and readouts spread maskedSpokenProps (source)', limitsPin(limits));
   check('…mutant caught: the readout without the helper', !limitsPin(limits.replace(LIM_BODY, '')));
-  const send = readFileSync(new globalThis.URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
   const swap = readFileSync(new globalThis.URL('../src/screens/SwapScreen.tsx', import.meta.url), 'utf8');
   const wc = readFileSync(new globalThis.URL('../src/components/WcApprovalSheet.tsx', import.meta.url), 'utf8');
-  check('every Send confirm passes its quote to the notice (4 sites)', (send.match(/<SpendingPolicyNotice owner=\{quotedFrom\} quote=\{quote\} from=\{quotedFrom\} \/>/g) ?? []).length === 4);
+  // Asked of the Send screen's parts as structure (screen-parts.mjs), so it holds when the screen is split up.
+  const sendNotices = (q) => elementsIn(q, screenParts(q, 'Send'), 'SpendingPolicyNotice')
+    .filter((e) => e.text('owner') === 'quotedFrom' && e.text('quote') === 'quote' && e.text('from') === 'quotedFrom').length;
+  check('every Send confirm passes its quote to the notice (4 sites)', sendNotices(appSource) === 4);
+  check('…mutant caught: the native confirm without the notice',
+    ...mutantCaught(appSource, [{
+      node: (q) => elementsIn(q, screenParts(q, 'Send'), 'SpendingPolicyNotice').filter((e) => guardsOf(q, e.node)[0]?.condition === "quote.kind === 'evm'").map((e) => e.element),
+      to: removed, what: "the native confirm's SpendingPolicyNotice in Send",
+    }], (t) => sendNotices(t) !== 4));
   check('Swap (2) and the WalletConnect sheet (2) pass their quotes too',
     (swap.match(/<SpendingPolicyNotice\s+owner=\{account\.address\}\s+quote=\{(aaQuote|sendQuote)\}/g) ?? []).length === 2 &&
       /<SpendingPolicyNotice owner=\{txQuote\.from\} quote=\{txQuote\.quote\} from=\{txQuote\.from\} \/>/.test(wc) &&

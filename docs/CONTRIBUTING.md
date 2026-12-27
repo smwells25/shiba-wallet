@@ -194,6 +194,56 @@ not in the general snapshot. They live in the module's own snapshot file,
 inside one of its places; the file is named in the module's registration,
 between its markers in `check-i18n.mjs`. The same update command writes it.
 
+### Checks of Home and Send, and rebuilding a screen
+
+The checks that read the Home and Send screens ask their questions through
+`app/scripts/screen-parts.mjs`, so that they keep holding when a screen is
+split into several files. The helper treats these files as one screen's
+parts:
+
+- the route file, `app/src/screens/<Name>Screen.tsx`, which must exist;
+- its views file, `app/src/screens/<Name>Views.tsx`, when there is one;
+- every `.ts` and `.tsx` file under `app/src/screens/<name>/`, the screen's
+  name with its first letter in lower case (`send/`, `home/`).
+
+Code placed anywhere else is not seen. A rebuild that moves a screen's code
+somewhere else has to extend this rule in `screenParts`, the one place that
+defines it. Until it does, the checks that need the moved code fail; a part
+the helper cannot find never makes a check pass. The checks ask about
+structure, not text: which calls are made and with what arguments, which
+elements are drawn with which attributes, and which conditions they sit
+under (`callSites`, `elementsIn`, `guardsOf` and the rest, listed at the
+top of the file). A check written this way protects something the user
+relies on, such as a warning that must be shown, a device check that must
+come before every signature, or an amount that Hide amounts must mask.
+
+A check whose name starts with `wiring:`, with the comment
+`// wiring pin (<Screen>.tsx): a rebuild of the screen may drop or move this on purpose.`
+above it, is different. It pins how the screen happens to be written today:
+a line of text, a link, the order of two calls that nothing depends on. It
+protects nothing that another layer does not already protect (for example,
+the route gate refuses every signing route for a watch-only account, so a
+link that Home hides is wiring). Someone rebuilding the screen may change or
+remove such a check together with the code it pins, and should say so in the
+commit. A check without the mark is a safety check: rewrite it over the new
+parts, so that it still fails for the mutation it was written against, and
+do not remove it.
+
+Each safety check comes with one or more mutants: a copy of the app's
+sources with the protected thing removed or changed, which the check must
+fail on. Mutants are built with `mutantCaught(q, edits, isCaught)` (and
+`mutantTree`). Most edits are derived from the node the check itself
+located (`{ node, to, what }`), so they follow the screen through a
+rewrite. Some are literal edits (`[file, from, to]`) that insert code or
+change a place the check does not locate. When a literal anchor is no
+longer in the file, or a derived node can no longer be found, the suite
+does not stop: it reports one failed check whose detail begins
+`mutant could not be built:` and names the file or what was looked for.
+The check above that line is the one that protects; the mutant only proves
+that it still can. Re-anchor the mutant on the new code (or derive it from
+a node the check locates), and run the suite again to see that the check
+still fails on it. Do not delete the mutant to make the suite pass.
+
 ### Adding an app suite
 
 Every `.mjs` file in `app/scripts/` must be listed in `scripts/ci/suites.mjs`

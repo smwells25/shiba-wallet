@@ -62,6 +62,9 @@ import {
   validateRecipient,
 } from '../src/wallet/send.ts';
 import { EVM_BASE_SEPOLIA, EVM_MAINNET, EVM_SEPOLIA } from '../src/config/evm-chain.ts';
+import ts from 'typescript';
+import { appSource } from './source-query.mjs';
+import { branchesIn, callSites, callsUnder, declarationsIn, functionIn, mutantCaught, partsText, removed, screenParts } from './screen-parts.mjs';
 
 let passed = 0;
 let failed = 0;
@@ -503,22 +506,86 @@ console.log('\n# screens');
 const send = src('screens/SendScreen.tsx');
 const receive = src('screens/ReceiveScreen.tsx');
 const views = src('components/PaymentRequestViews.tsx');
-check('Send: scans try the payment-request parser first, then the old extractScannedAddress path',
+// wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+check('wiring: Send: scans try the payment-request parser first, then the old extractScannedAddress path',
   /void handlePaymentPayload\(data, true\)\.then\(\(handled\) => \{\s*if \(handled\) return;[\s\S]{0,700}extractScannedAddress\(route\.params\.chainId, data\)/.test(send));
-check('Send: a pasted payment URI goes through the same parser (never into the field as text)',
+// wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+check('wiring: Send: a pasted payment URI goes through the same parser (never into the field as text)',
   /if \(isPaymentUriFor\(route\.params\.chainId, t\)\) \{\s*void handlePaymentPayload\(t, false\);\s*return;\s*\}/.test(send));
-check('Send: a pasted foreign-family request shows one sentence and fills nothing in',
-  /const foreign = foreignPaymentFamily\(route\.params\.chainId, t\);\s*if \(foreign\) \{\s*setRequestLines\(null\);\s*setRequestError\(foreignPaymentRequestSentence\(foreign\)\);\s*return;\s*\}\s*setRequestError\(null\);\s*setRecipient\(t\);/.test(send));
-check('Send: a scanned foreign-family request shows the same sentence and fills nothing in',
-  /if \(handled\) return;\s*const foreign = foreignPaymentFamily\(route\.params\.chainId, data\);\s*if \(foreign\) \{\s*setRequestLines\(null\);\s*setRequestError\(foreignPaymentRequestSentence\(foreign\)\);\s*return;\s*\}/.test(send));
-check('Send: a refused request fills nothing in', /if \(parsed\.kind === 'refused'\) \{\s*setRequestLines\(null\);\s*setRequestError\(parsed\.message\);\s*return true;\s*\}/.test(send));
-check('Send: the parser gets the ACTIVE profile and the ACTIVE network\'s tracked tokens',
-  send.includes('const tracked = isEvm ? await listTokens(evmChain.caip2).catch(() => []) : [];') && send.includes('evmProfile: evmChain,'));
-check('Send: never switches the network or adds a token', !/setTestNetwork|setSepolia|addToken\(/.test(send));
-check('Send: a token request replaces the screen in token mode, carrying the editable values',
+// The refusals are asked of the Send screen's parts as structure
+// (screen-parts.mjs), so they hold when the screen is split up: the branch
+// that refuses shows the sentence and returns, and every setRecipient of the
+// same handler comes after it.
+const SEND_ROUTE = 'src/screens/SendScreen.tsx';
+const FOREIGN_THEN = '{ setRequestLines(null); setRequestError(foreignPaymentRequestSentence(foreign)); return; }';
+const fnAround = (node) => {
+  for (let p = node.parent; p; p = p.parent) if (ts.isArrowFunction(p) || ts.isFunctionExpression(p) || ts.isFunctionDeclaration(p)) return p;
+  return null;
+};
+const refusesBefore = (q, parts, branch, recipientArg) => {
+  const later = callSites(q, parts, 'setRecipient').filter((c) => c.args.join() === recipientArg && fnAround(c.node) === fnAround(branch.node));
+  return later.length === 1 && later[0].node.getStart() > branch.node.end;
+};
+const foreignDecls = (q, input) => declarationsIn(q, screenParts(q, 'Send'), 'foreign').filter((d) => d.init === `foreignPaymentFamily(route.params.chainId, ${input})`);
+const foreignBranches = (q, input) => {
+  const decls = foreignDecls(q, input);
+  return decls.length === 1 ? branchesIn(q, fnAround(decls[0].node), 'foreign') : [];
+};
+const refusedBranches = (q) => branchesIn(q, functionIn(q, screenParts(q, 'Send'), 'handlePaymentPayload'), "parsed.kind === 'refused'");
+const foreignOk = (q, input, recipientArg) => {
+  const parts = screenParts(q, 'Send');
+  if (foreignDecls(q, input).length !== 1) return false;
+  const branches = foreignBranches(q, input);
+  return branches.length === 1 && q.normalized(branches[0].then) === FOREIGN_THEN && refusesBefore(q, parts, branches[0], recipientArg);
+};
+const refusedOk = (q) => {
+  const parts = screenParts(q, 'Send');
+  const fn = functionIn(q, parts, 'handlePaymentPayload');
+  const branches = branchesIn(q, fn, "parsed.kind === 'refused'");
+  return branches.length === 1 && q.normalized(branches[0].then) === '{ setRequestLines(null); setRequestError(parsed.message); return true; }' &&
+    refusesBefore(q, parts, branches[0], 'parsed.recipient');
+};
+const activeOk = (q) => {
+  const parts = screenParts(q, 'Send');
+  const fn = functionIn(q, parts, 'handlePaymentPayload');
+  const tracked = declarationsIn(q, parts, 'tracked').filter((d) => fnAround(d.node) === fn.node);
+  const parse = callsUnder(q, fn, 'parsePaymentRequest');
+  return tracked.length === 1 && tracked[0].init === 'isEvm ? await listTokens(evmChain.caip2).catch(() => []) : []' &&
+    parse.length === 1 && /(^|[{,] )evmProfile: evmChain(,| })/.test(parse[0].args[1] ?? '') && /(^|[{,] )trackedTokens: tracked(,| })/.test(parse[0].args[1] ?? '');
+};
+const neverSwitchesOk = (q) => !/setTestNetwork|setSepolia|addToken\(/.test(partsText(q, screenParts(q, 'Send')));
+check('Send: a pasted foreign-family request shows one sentence and fills nothing in', foreignOk(appSource, 't', 't'));
+check('…mutant caught: a pasted foreign request that goes on into the field',
+  ...mutantCaught(appSource, [{ node: (q) => foreignBranches(q, 't').map((b) => b.then.statements?.at(-1)), to: removed, what: 'the last statement of the pasted foreign-request branch in Send' }],
+    (t) => !foreignOk(t, 't', 't')));
+check('Send: a scanned foreign-family request shows the same sentence and fills nothing in', foreignOk(appSource, 'data', 'scanned'));
+check('…mutant caught: a scan that no longer recognises another family\'s request',
+  ...mutantCaught(appSource, [{ node: (q) => foreignDecls(q, 'data').map((d) => d.node.initializer), to: 'null', what: "the scanned request's foreign declaration in Send" }],
+    (t) => !foreignOk(t, 'data', 'scanned')));
+check('Send: a refused request fills nothing in', refusedOk(appSource));
+check('…mutant caught: a refused request that goes on to fill the form',
+  ...mutantCaught(appSource, [{ node: (q) => refusedBranches(q).map((b) => b.then.statements?.at(-1)), to: removed, what: "the last statement of handlePaymentPayload's refused branch in Send" }],
+    (t) => !refusedOk(t)));
+check('Send: the parser gets the ACTIVE profile and the ACTIVE network\'s tracked tokens', activeOk(appSource));
+check('…mutant caught: the parser given a fixed profile',
+  ...mutantCaught(appSource, [{
+    node: (q) => callsUnder(q, functionIn(q, screenParts(q, 'Send'), 'handlePaymentPayload'), 'parsePaymentRequest').flatMap((c) => {
+      const opts = c.node.arguments[1];
+      return opts && ts.isObjectLiteralExpression(opts) ? opts.properties.filter((p) => ts.isPropertyAssignment(p) && p.name.getText() === 'evmProfile').map((p) => p.initializer) : [];
+    }),
+    to: 'EVM_MAINNET', what: "the evmProfile handed to parsePaymentRequest in Send",
+  }], (t) => !activeOk(t)));
+check('Send: never switches the network or adds a token', neverSwitchesOk(appSource));
+check('…mutant caught: a request that adds the token it asks for',
+  ...mutantCaught(appSource, [[SEND_ROUTE, '    const wantedToken = parsed.token?.assetId ?? null;\n', '    const wantedToken = parsed.token?.assetId ?? null;\n    if (parsed.token) await addToken(parsed.token);\n']],
+    (t) => !neverSwitchesOk(t)));
+// wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+check('wiring: Send: a token request replaces the screen in token mode, carrying the editable values',
   /navigation\.replace\('Send', \{\s*chainId: route\.params\.chainId,\s*\.\.\.\(wantedToken \? \{ tokenId: wantedToken \} : \{\}\),\s*request: \{ recipient: parsed\.recipient, amountText: parsed\.amountText, lines \},/.test(send));
-check('Send: pre-filled values seed the editable fields', send.includes("useState(route.params.request?.recipient ?? '')") && send.includes("useState(route.params.request?.amountText ?? '')"));
-check('Send: the "Payment request" box renders above the recipient field', /\{requestLines \? <PaymentRequestNotice lines=\{requestLines\} \/> : null\}\s*<Text \{\.\.\.recipientField\.label\} style=\{\[styles\.label, \{ color: theme\.textMuted \}\]\}>\{recipientField\.text\}<\/Text>/.test(send) && /const recipientField = field\(\s*'recipient',\s*'Recipient',/.test(send));
+// wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+check('wiring: Send: pre-filled values seed the editable fields', send.includes("useState(route.params.request?.recipient ?? '')") && send.includes("useState(route.params.request?.amountText ?? '')"));
+// wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+check('wiring: Send: the "Payment request" box renders above the recipient field', /\{requestLines \? <PaymentRequestNotice lines=\{requestLines\} \/> : null\}\s*<Text \{\.\.\.recipientField\.label\} style=\{\[styles\.label, \{ color: theme\.textMuted \}\]\}>\{recipientField\.text\}<\/Text>/.test(send) && /const recipientField = field\(\s*'recipient',\s*'Recipient',/.test(send));
 check('Receive: the plain-address QR is still rendered from account.address', receive.includes('<QRCode value={account.address} size={qrSize}'));
 check('Receive: the request card is keyed by account and ACTIVE network', receive.includes('key={`${account.chainId}|${account.address}|${evmChain.caip2}`}') && receive.includes('chainIdDecimal: evmChain.chainIdDecimal, evmCaip2: evmChain.caip2'));
 check('Request card: offers only the ACTIVE network\'s ERC-20 tokens', views.includes("t.assetId.chainId === evmCaip2 && t.assetId.namespace === 'erc20'"));

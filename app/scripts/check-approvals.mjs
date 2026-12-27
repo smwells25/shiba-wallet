@@ -112,6 +112,8 @@ import { en } from '../src/i18n/en.ts';
 import { es } from '../src/i18n/es.ts';
 import { setActiveLanguage } from '../src/i18n/index.ts';
 import { check, failed, passed } from './harness.mjs';
+import { appSource } from './source-query.mjs';
+import { partsText, screenParts } from './screen-parts.mjs';
 
 async function checkRejects(name, promiseFn, pattern) {
   try {
@@ -1064,8 +1066,10 @@ console.log('own accounts on the risk card:');
   check('RiskWarnings passes ownAccounts built from every account and the chainâ€™s AA configuration', /ownWalletAddresses\(accountList, aa\)/.test(riskSrc) && /ownAccounts,/.test(riskSrc) && /getAaConfig\(evmChain\.caip2\)/.test(riskSrc));
   const sendSrc = (await import('node:fs')).readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
   const succ = sendSrc.slice(sendSrc.indexOf('const renderSuccessContact'), sendSrc.indexOf('<SaveContactInline', sendSrc.indexOf('const renderSuccessContact')));
-  check('success screen: an own address is named and returns BEFORE "Save as contact" is offered', /findOwnAddress\(address, ownAddresses\)/.test(succ) && /if \(own\) \{/.test(succ) && /one of your own accounts in this wallet/.test(succ));
-  check('scan offer on the form skips own addresses too', /!\(route\.params\.chainId === EVM_CHAIN_ID && findOwnAddress\(validation\.normalized, ownAddresses\)\)/.test(sendSrc));
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: success screen: an own address is named and returns BEFORE "Save as contact" is offered', /findOwnAddress\(address, ownAddresses\)/.test(succ) && /if \(own\) \{/.test(succ) && /one of your own accounts in this wallet/.test(succ));
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: scan offer on the form skips own addresses too', /!\(route\.params\.chainId === EVM_CHAIN_ID && findOwnAddress\(validation\.normalized, ownAddresses\)\)/.test(sendSrc));
 
   // Finding 8 of the 2026-10-10 multisig emulator pass: a send to the
   // wallet's own (counterfactual) multisig read as "a regular account with no
@@ -1881,8 +1885,9 @@ console.log('pinned lending contract on the risk card (phase 26 item 2: Aave v3â
 
   // Every caller of RiskWarnings states the option, by how its screen sends (source check).
   const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
+  const SEND_CALLER = 'screens/SendScreen.tsx';
   const EXPECTED_CALLERS = {
-    'screens/SendScreen.tsx': ['true', 'false', 'false', 'false'],
+    [SEND_CALLER]: ['true', 'false', 'false', 'false'],
     'screens/SwapScreen.tsx': ['true', 'false', 'false'],
     'screens/StakingScreen.tsx': ['false', 'false', 'true'],
     'screens/BridgeScreen.tsx': ['false', 'false', 'true', 'false'],
@@ -1900,20 +1905,28 @@ console.log('pinned lending contract on the risk card (phase 26 item 2: Aave v3â
     for (const [file, want] of Object.entries(EXPECTED_CALLERS)) {
       const els = elementsOf(read(file));
       const got = els.map((e) => e.match(/transfersSubmittedByOthers=\{([^}]*)\}/)?.[1] ?? '(none)');
-      if (JSON.stringify(got) !== JSON.stringify(want)) p.push(`${file}: ${got.join(', ')} (expected ${want.join(', ')})`);
+      // The Send screen is read over all its parts (scripts/screen-parts.mjs), whose order a split of the screen may
+      // change, so its cards are compared as a set of values, each judged by its own value; every other file in order.
+      const asSet = file === SEND_CALLER;
+      const same = asSet ? JSON.stringify([...got].sort()) === JSON.stringify([...want].sort()) : JSON.stringify(got) === JSON.stringify(want);
+      if (!same) p.push(`${file}: ${got.join(', ')} (expected ${want.join(', ')})`);
       // A true caller hands a bundler a quote's sender; a false one sends its own transaction.
       els.forEach((e, i) => {
         const wallet = e.match(/wallet=\{([^}]*)\}/)?.[1] ?? '';
-        if (want[i] === 'true' && !/\bsender$/.test(wallet)) p.push(`${file} #${i + 1}: true for wallet ${wallet}`);
-        if (want[i] === 'false' && /\bsender$/.test(wallet)) p.push(`${file} #${i + 1}: false for wallet ${wallet}`);
+        const value = asSet ? got[i] : want[i];
+        if (value === 'true' && !/\bsender$/.test(wallet)) p.push(`${file} #${i + 1}: true for wallet ${wallet}`);
+        if (value === 'false' && /\bsender$/.test(wallet)) p.push(`${file} #${i + 1}: false for wallet ${wallet}`);
       });
     }
     return p;
   };
-  const readSrc = (file) => readFileSync(join(SRC, file), 'utf8');
+  // The Send screen's row reads every part of the screen (the route file, a views file, a folder of its own), so the
+  // risk cards stay checked when the screen is split; its parts are not counted again as files of their own.
+  const SEND_PARTS = screenParts(appSource, 'Send').map((rel) => rel.replace(/^src\//, ''));
+  const readSrc = (file) => (file === SEND_CALLER ? partsText(appSource, screenParts(appSource, 'Send')) : readFileSync(join(SRC, file), 'utf8'));
   const listed = Object.keys(EXPECTED_CALLERS);
   const allFiles = (dir) => readdirSync(join(SRC, dir)).filter((f) => f.endsWith('.tsx')).map((f) => `${dir}/${f}`);
-  const rendering = [...allFiles('screens'), ...allFiles('components')].filter((f) => f !== 'components/RiskWarnings.tsx' && elementsOf(readSrc(f)).length > 0);
+  const rendering = [...allFiles('screens'), ...allFiles('components')].filter((f) => f !== 'components/RiskWarnings.tsx' && (f === SEND_CALLER || !SEND_PARTS.includes(f)) && elementsOf(readSrc(f)).length > 0);
   check('every file that renders RiskWarnings is listed, 26 elements in all',
     JSON.stringify([...rendering].sort()) === JSON.stringify([...listed].sort()) && listed.reduce((n, f) => n + elementsOf(readSrc(f)).length, 0) === 26,
     rendering.filter((f) => !listed.includes(f)).join(', '));

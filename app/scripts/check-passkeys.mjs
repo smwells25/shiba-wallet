@@ -1232,7 +1232,8 @@ console.log('check-passkeys: the passkey Max probes with a non-zero value');
   // SendScreen wiring (source): the passkey Max goes through
   // maxPasskeySendDetails; the zero-value passkey probe is gone.
   const sendSrc = readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
-  check('SendScreen: the passkey Max calls maxPasskeySendDetails(pbundle, validation.normalized) and no zero-value preparePasskeyCalls probe remains',
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: SendScreen: the passkey Max calls maxPasskeySendDetails(pbundle, validation.normalized) and no zero-value preparePasskeyCalls probe remains',
     sendSrc.includes('max = (await maxPasskeySendDetails(pbundle, validation.normalized)).amount;') &&
       !/preparePasskeyCalls\(pbundle, \[\s*\{ to: validation\.normalized, value: 0n/.test(sendSrc));
 }

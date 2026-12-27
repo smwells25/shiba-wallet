@@ -78,6 +78,8 @@ import {
   memoryStore,
 } from './fakes-kernel.mjs';
 import { check, failed, passed } from './harness.mjs';
+import { appSource } from './source-query.mjs';
+import { elementsIn, mutantCaught, screenParts } from './screen-parts.mjs';
 
 async function checkRejects(name, fn, messagePart) {
   try {
@@ -352,9 +354,21 @@ const RECIPIENT = '0x1111111111111111111111111111111111111111';
     same(risk.to, USDC) && toHex(risk.data) === toHex(quote.calls[0].data) && same(risk.counterparty, RECIPIENT));
   const nativeRisk = aaRiskWarningTarget({ calls: [{ to: RECIPIENT, value: 1n, data: new Uint8Array(0) }] });
   check('control: a native smart-account send has no separate counterparty (to is the recipient)', same(nativeRisk.to, RECIPIENT) && nativeRisk.counterparty === undefined);
-  const sendSrc = readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
-  check('the Send confirm passes the helper\'s target to RiskWarnings (source)',
-    sendSrc.includes('<RiskWarnings url={confirmUrl} wallet={quote.sender} {...aaRiskWarningTarget(quote)} transfersSubmittedByOthers={true} />') && !sendSrc.includes('to={quote.calls[0]!.to}'));
+  // By structure over the Send screen's parts (scripts/screen-parts.mjs), so it holds when the screen is rebuilt: a
+  // risk card for the smart account's sender takes the helper's target (spread), and no risk card names the first
+  // call's `to` itself (which for a token send is the token contract, not the recipient).
+  const sendRiskTargetOk = (q) => {
+    const cards = elementsIn(q, screenParts(q, 'Send'), 'RiskWarnings');
+    return cards.some((e) => e.text('wallet') === 'quote.sender' && e.spreads.includes('aaRiskWarningTarget(quote)')) &&
+      !cards.some((e) => /^quote\.calls\[0\]!?\.to$/.test(e.text('to') ?? ''));
+  };
+  check('the Send confirm passes the helper\'s target to RiskWarnings (source)', sendRiskTargetOk(appSource));
+  check('…mutant caught: the smart-account risk card given the first call\'s address again',
+    ...mutantCaught(appSource, [{
+      node: (q) => elementsIn(q, screenParts(q, 'Send'), 'RiskWarnings').filter((e) => e.text('wallet') === 'quote.sender')
+        .flatMap((e) => e.node.attributes.properties.filter((a) => a.expression && q.normalized(a.expression) === 'aaRiskWarningTarget(quote)')),
+      to: 'to={quote.calls[0]!.to}', what: "the smart-account risk card's spread of aaRiskWarningTarget(quote) in Send",
+    }], (t) => !sendRiskTargetOk(t)));
   await sendAa(bundle, owner, quote);
   const exec = decodeKernelExecute(bundler.lastOp.callData);
   const erc20 = new ethers.Interface(['function transfer(address to, uint256 amount)', 'function approve(address spender, uint256 amount)']);
@@ -706,7 +720,8 @@ console.log('check-aa-kernel: deployment note depends on the bundler host (bug B
   const body = source.slice(source.indexOf('export function isAlchemyBundlerUrl'), source.indexOf('export function kernelDeploymentNote'));
   check('the host check parses maskUrlForDisplay(...) output, never the raw URL', body.includes('maskUrlForDisplay(bundlerUrl)') && !/new URL\(/.test(body));
   const sendSource = readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
-  check('SendScreen confirm uses kernelDeploymentNote(configured bundler), not the constant', sendSource.includes('kernelDeploymentNote(aaConfig?.bundlerUrl ?? null)') && !sendSource.includes('KERNEL_BUNDLER_NOTE'));
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: SendScreen confirm uses kernelDeploymentNote(configured bundler), not the constant', sendSource.includes('kernelDeploymentNote(aaConfig?.bundlerUrl ?? null)') && !sendSource.includes('KERNEL_BUNDLER_NOTE'));
   const rejection = new Error('RPC error -32502: account uses banned opcode: CREATE2 (eth_sendUserOperation)');
   const zd = describeAaError(rejection, { accountType: 'kernel-v3.3', deployed: false, bundlerUrl: ZERODEV });
   check('deployment refusal through a non-Alchemy bundler: no Alchemy note, message verbatim', zd?.title.includes('refused to deploy') && zd.detail.startsWith(rejection.message) && !zd.detail.includes('Alchemy'));

@@ -520,7 +520,8 @@ console.log('check-multisig: honesty lines (exact text)');
     const sendSrc = readFileSync(join(HERE, '..', 'src', 'screens', 'SendScreen.tsx'), 'utf8');
     const aaFee = sendSrc.indexOf("label={quote.sponsored ? 'Network fee' : 'Max network fee (bundler estimate)'}");
     const aaPreview = sendSrc.indexOf('note={aaPreviewNote(quote)}');
-    check('…the Send confirm’s order it follows: the smart-account fee row above its preview (source)', aaFee > 0 && aaPreview > aaFee);
+    // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+    check('wiring: …the Send confirm’s order it follows: the smart-account fee row above its preview (source)', aaFee > 0 && aaPreview > aaFee);
   }
   {
     // Mutant: the old order (preview and risk card first, fee rows after).

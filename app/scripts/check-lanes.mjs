@@ -64,6 +64,9 @@ import * as aa from '../src/wallet/aa.ts';
 import * as pending from '../src/wallet/pending-transactions.ts';
 import * as sessions from '../src/wallet/sessions.ts';
 import { en } from '../src/i18n/en.ts';
+import ts from 'typescript';
+import { appSource } from './source-query.mjs';
+import { callSites, elementsIn, guardsOf, mutantCaught, screenParts } from './screen-parts.mjs';
 import { es } from '../src/i18n/es.ts';
 
 let passed = 0;
@@ -500,7 +503,12 @@ console.log('\ncheck-lanes: 4. where the guard runs (source)');
   check('cold signing\'s Submit: the guard, signed form, before anything is handed to the bundler',
     /await assertAaLaneFree\(\s*\{[^}]*key: ROOT_LANE_KEY[^}]*\},\s*\{ signed: true \},?\s*\)/.test(cold));
   check('the USDC-fee quotes register the root lane (token-gas.ts)', src('src/wallet/token-gas.ts').includes('registerAaQuoteLane(quote, {'));
-  check('the Send screen shows the Review notice', src('src/screens/SendScreen.tsx').includes('aaQuoteLaneNotice('));
+  // Asked over all of Send's parts: the confirm's early notice is read for the quote.
+  const laneNoticeOk = (q) => callSites(q, screenParts(q, 'Send'), 'aaQuoteLaneNotice').some((c) => c.args.join() === 'quote');
+  check('the Send screen shows the Review notice', laneNoticeOk(appSource));
+  check('…mutant caught: the Send screen no longer reads the notice',
+    ...mutantCaught(appSource, [{ node: (q) => callSites(q, screenParts(q, 'Send'), 'aaQuoteLaneNotice').filter((c) => c.args.join() === 'quote').map((c) => c.node),
+      to: 'Promise.resolve(null as string | null)', what: "Send's aaQuoteLaneNotice(quote)" }], (t) => !laneNoticeOk(t)));
 }
 
 // ---------------------------------------------------------------------------
@@ -1165,30 +1173,86 @@ console.log('\ncheck-lanes: 6c. slice p29-H: where it is wired (source)');
 {
   const src = (rel) => readFileSync(join(APP_ROOT, rel), 'utf8');
   const send = src('src/screens/SendScreen.tsx');
-  check('the Send screen passes its lane option to exactly the owner smart-account quote and Max (four calls)',
-    (send.match(/lanes: sendScreenLanes\(\)/g) ?? []).length === 4 &&
-      /maxAaErc20Send\(\s*bundle,[\s\S]{0,400}\{ lanes: sendScreenLanes\(\) \}/.test(send) && send.includes('maxAaSendDetails(bundle, account.address, validation.normalized, { lanes: sendScreenLanes() })') &&
-      /prepareAaErc20Send\(\s*bundle,[\s\S]{0,400}\{ lanes: sendScreenLanes\(\) \}/.test(send) && /prepareAaSend\(bundle, account\.address, validation\.normalized, amount, \{[\s\S]{0,120}lanes: sendScreenLanes\(\),/.test(send));
+  // Asked of the Send screen's parts as structure, so these hold when the
+  // screen is split up. The lane option carries the "Send again" pin for the
+  // owner's quotes, and resendOption() carries it for the USDC-fee and passkey
+  // quotes: a quote without it would not take the dropped operation's place,
+  // so both it and the new one could go through.
+  const lastArg = (c) => c.args[c.args.length - 1] ?? '';
+  const sendLanesOk = (q) => {
+    const parts = screenParts(q, 'Send');
+    // The owner's calls are the ones on the owner's bundle (`bundle`); the
+    // passkey's Max (on `pbundle`) is quoted without the option.
+    const owner = ['prepareAaSend', 'prepareAaErc20Send', 'maxAaErc20Send', 'maxAaSendDetails']
+      .map((f) => callSites(q, parts, f).filter((c) => c.args[0] === 'bundle'));
+    return owner.every((c) => c.length === 1) && owner.flat().every((c) => /(^|[{,] )lanes: sendScreenLanes\(\)(,| })/.test(lastArg(c))) &&
+      callSites(q, parts, 'sendScreenLanes').length === 4;
+  };
+  const sendResendOk = (q) => {
+    const parts = screenParts(q, 'Send');
+    const quotes = ['prepareAaTokenGasErc20Send', 'prepareAaTokenGasSend', 'preparePasskeyCalls'].map((f) => callSites(q, parts, f));
+    const same = callSites(q, parts, 'aaResendNeedsSameWay').map((c) => c.args.join(', '));
+    return quotes[0].length === 1 && quotes[1].length === 1 && quotes[2].length === 2 &&
+      quotes.flat().every((c) => lastArg(c) === 'resendOption()' || /(^|[{,] )\.\.\.resendOption\(\)(,| })/.test(lastArg(c))) &&
+      callSites(q, parts, 'resendOption').length === 4 &&
+      same.length === 4 && same.filter((a) => a === 'aaResendPin(), 0n').length === 2 &&
+      same.filter((a) => a === 'aaResendPin(), passkeyLaneKey(pbundle)').length === 2;
+  };
+  check('the Send screen passes its lane option to exactly the owner smart-account quote and Max (four calls)', sendLanesOk(appSource));
+  check('…mutant caught: the owner\'s Max quoted without the lane option (and so without the pin)',
+    ...mutantCaught(appSource, [{ node: (q) => callSites(q, screenParts(q, 'Send'), 'maxAaSendDetails').filter((c) => c.args[0] === 'bundle').map((c) => c.node.arguments.at(-1)),
+      to: '{}', what: "the owner's maxAaSendDetails call in Send" }], (t) => !sendLanesOk(t)));
   // Slice p33-15b: with the route's own key, and the pin passed to the USDC-fee and passkey quotes too.
-  check('the passkey and USDC-fee paths refuse a "Send again" from another key before quoting (and before Max), and pass the pin to their quotes',
-    (send.match(/aaResendNeedsSameWay\(aaResendPin\(\), 0n\)/g) ?? []).length === 2 &&
-      (send.match(/aaResendNeedsSameWay\(aaResendPin\(\), passkeyLaneKey\(pbundle\)\)/g) ?? []).length === 2 &&
-      (send.match(/aaResendNeedsSameWay\(/g) ?? []).length === 4 &&
-      (send.match(/\.\.\.resendOption\(\)/g) ?? []).length === 3 && send.includes('                resendOption(),\n              );') &&
-      /prepareAaTokenGasErc20Send\([\s\S]{0,400}\{ fromMax: tgFromMax, acceptsErc7677: true, \.\.\.resendOption\(\) \}/.test(send) &&
-      /prepareAaTokenGasSend\(tbundle, account\.address, validation\.normalized, amount, \{[\s\S]{0,120}\.\.\.resendOption\(\),/.test(send) &&
-      /preparePasskeyCalls\(\s*pbundle,\s*aaErc20TransferCalls[\s\S]{0,600}\.\.\.resendOption\(\),/.test(send));
+  check('the passkey and USDC-fee paths refuse a "Send again" from another key before quoting (and before Max), and pass the pin to their quotes', sendResendOk(appSource));
+  check('…mutant caught: the USDC-fee quote without the pin',
+    ...mutantCaught(appSource, [{
+      node: (q) => callSites(q, screenParts(q, 'Send'), 'prepareAaTokenGasSend').flatMap((c) => {
+        const opts = c.node.arguments.at(-1);
+        return opts && ts.isObjectLiteralExpression(opts) ? opts.properties.filter((p) => ts.isSpreadAssignment(p) && q.normalized(p.expression) === 'resendOption()') : [];
+      }),
+      to: '...{}', what: "the resendOption() spread of Send's USDC-fee quote (prepareAaTokenGasSend)",
+    }], (t) => !sendResendOk(t)));
   // The two lines the mutation run found unpinned (the engine refuses either way; these keep the screen's order and
   // keep a second passkey send from the same screen from being refused for the first one's pin).
-  check('the passkey Review throws its "Send again" refusal before quoting, and a passkey send that went out uses the pin up (as the owner path does)',
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: the passkey Review throws its "Send again" refusal before quoting, and a passkey send that went out uses the pin up (as the owner path does)',
     /const passkeySameWay = aaResendNeedsSameWay\(aaResendPin\(\), passkeyLaneKey\(pbundle\)\);\n\s*if \(passkeySameWay\) throw passkeySameWay;/.test(send) &&
       /await sendPasskeyCalls\([\s\S]{0,900}?\);\n(?:\s*\/\/[^\n]*\n)*\s*setResendPinParam\(null\);/.test(send));
   check('no other file passes the Send screen\'s option', ['src/wallet/passkeys.ts', 'src/wallet/token-gas.ts', 'src/wallet/cold-aa.ts', 'src/screens/SwapScreen.tsx', 'src/wallet/sessions.ts']
     .every((rel) => !src(rel).includes('sendScreen: true')));
-  check('the Review shows the line for a parallel send', send.includes('aaQuoteAlongsideNotice(quote)'));
-  check('slice p29-J: the Review shows the dropped operation\'s line in a warning box, and "Send again" carries the operation\'s hash to the pin',
-    send.includes("{quote.kind === 'aa' && aaQuoteDroppedNotice(quote) ? <WarningBox>{aaQuoteDroppedNotice(quote)}</WarningBox> : null}") &&
-      send.includes("...(typeof resendPinParam.userOpHash === 'string' ? { userOpHash: resendPinParam.userOpHash } : {}),") &&
+  // The line about a parallel send, and the dropped operation's line in a
+  // warning box, read off the confirm's elements over all of Send's parts.
+  const alongsideOk = (q) => callSites(q, screenParts(q, 'Send'), 'aaQuoteAlongsideNotice')
+    .some((c) => c.args.join() === 'quote' && c.node.parent && ts.isJsxExpression(c.node.parent));
+  const droppedOk = (q) => elementsIn(q, screenParts(q, 'Send'), 'WarningBox')
+    .some((e) => e.childText === '{aaQuoteDroppedNotice(quote)}' && !e.attributes.has('announce') &&
+      guardsOf(q, e.node).some((g) => g.branch === 'then' && /(^|&& )aaQuoteDroppedNotice\(quote\)$/.test(g.condition)));
+  // For the mutants: the rendered calls of the line, and the outermost {…} child of JSX around a node.
+  const alongsideCalls = (q) => callSites(q, screenParts(q, 'Send'), 'aaQuoteAlongsideNotice').filter((c) => c.args.join() === 'quote' && c.node.parent && ts.isJsxExpression(c.node.parent)).map((c) => c.node);
+  const jsxChildAround = (node) => {
+    let found = null;
+    for (let n = node.parent; n; n = n.parent) {
+      if (ts.isJsxExpression(n) && n.parent && (ts.isJsxElement(n.parent) || ts.isJsxFragment(n.parent)) && n !== node.parent) {
+        found = n;
+        break;
+      }
+    }
+    return found;
+  };
+  check('the Review shows the line for a parallel send', alongsideOk(appSource));
+  check('…mutant caught: the parallel-send line no longer rendered',
+    ...mutantCaught(appSource, [{ node: alongsideCalls, to: 'null', what: "Send's rendered aaQuoteAlongsideNotice(quote)" }], (t) => !alongsideOk(t)));
+  check('…mutant caught: the parallel-send line removed',
+    ...mutantCaught(appSource, [{ node: (q) => alongsideCalls(q).map(jsxChildAround), to: '', what: "the {…} around Send's parallel-send line" }], (t) => !alongsideOk(t)));
+  check('slice p29-J: the Review shows the dropped operation\'s line in a warning box', droppedOk(appSource));
+  check('…mutant caught: the dropped operation\'s line as plain text',
+    ...mutantCaught(appSource, [{
+      node: (q) => elementsIn(q, screenParts(q, 'Send'), 'WarningBox').filter((e) => e.childText === '{aaQuoteDroppedNotice(quote)}').map((e) => e.element),
+      to: (text) => text.replaceAll('WarningBox', 'Text'), what: "Send's WarningBox with the dropped operation's line",
+    }], (t) => !droppedOk(t)));
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: slice p29-J: "Send again" carries the operation\'s hash to the pin',
+    send.includes("...(typeof resendPinParam.userOpHash === 'string' ? { userOpHash: resendPinParam.userOpHash } : {}),") &&
       src('src/components/PendingTransactions.tsx').includes('nonceKey: record.nonceKey, nonce: record.nonce, userOpHash: record.userOpHash }'));
   const pt = src('src/components/PendingTransactions.tsx');
   check('"Send again" carries the dropped operation\'s place, and keeps a lane 1 to 3 record listed (so its place is offered first)',
@@ -1726,7 +1790,8 @@ console.log('\ncheck-lanes: 8c. slice p31-3: where it is wired (source)');
     sess.includes('const quote = await prepareAaCalls(bundle, ownerAddress, install.installCalls, { displayTo: account });'));
   const wcApproval = src('src/components/WcApprovalSheet.tsx');
   check('…and the ERC-7715 installation of the WalletConnect sheet goes through prepareSessionInstall', wcApproval.includes('await prepareSessionInstall(loaded.bundle, smart.owner, smart.address, grant)'));
-  const files = ['src/wallet/passkeys.ts', 'src/wallet/token-gas.ts', 'src/wallet/cold-aa.ts', 'src/screens/SwapScreen.tsx', 'src/screens/SendScreen.tsx', 'src/wallet/subscriptions.ts', 'src/wallet/recurring.ts', 'src/wallet/dca.ts', 'src/screens/SessionsScreen.tsx'];
+  // Every part of the Send screen, so a split-out part of it is searched too.
+  const files = ['src/wallet/passkeys.ts', 'src/wallet/token-gas.ts', 'src/wallet/cold-aa.ts', 'src/screens/SwapScreen.tsx', ...screenParts(appSource, 'Send'), 'src/wallet/subscriptions.ts', 'src/wallet/recurring.ts', 'src/wallet/dca.ts', 'src/screens/SessionsScreen.tsx'];
   check('no other file passes the revocation option', files.every((rel) => !src(rel).includes('revocation: true')));
   const screen = src('src/screens/SessionsScreen.tsx');
   check('subscriptions, recurring payments and recurring swaps are revoked through the same quote (every Revoke button calls onRevokeQuote, which calls prepareSessionRevoke)',

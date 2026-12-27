@@ -174,6 +174,27 @@ export const APP_SCRIPTS = {
   // mutants of the helper (no app file is read except one sanity check).
   'source-query.mjs': { kind: 'helper' },
   'check-source-query.mjs': { kind: 'offline', summary: 'counts' },
+  // One screen asked over all of its files (the route file, its views file
+  // and the files under its own folder), so that a check of Home or Send
+  // keeps holding when the screen is split up; its self-test on in-memory
+  // sources with mutants of the helper (no network). Planted mutants: the
+  // views file or the parts folder left out, the folder named with its
+  // capital, a missing route or a bad name accepted, the texts, calls and
+  // elements of the route file alone, arguments, initializers and conditions
+  // compared as written, a dotted name matched by its last part, useCallback
+  // not followed, a function in two parts or in none accepted, lookup errors
+  // swallowed, an if's else read as then, || not read, a condition read as
+  // guarding itself, a catch block found from inside itself, inOrder without
+  // the order; and, for the mutants the checks build (mutantTree,
+  // mutantCaught, removed): a lost anchor not reported, an anchor found twice
+  // accepted, "all" changing the first occurrence only, a node's span taken
+  // with its leading trivia, `to` or a locator never called, a node not
+  // located accepted, overlapping, unchanged or unparsable edits accepted, a
+  // node from another text accepted, a statement removed as null, a lost
+  // anchor counted as caught, a throw in the check let through, and any
+  // truthy answer counted as caught.
+  'screen-parts.mjs': { kind: 'helper' },
+  'check-screen-parts.mjs': { kind: 'offline', summary: 'counts' },
   // The home of the shared user-interface pieces (src/ui) and the shared
   // sizes (src/theme-tokens.ts): the moved code is the same binding, text,
   // imports and stylesheet values as before the move (a recorded fixture),

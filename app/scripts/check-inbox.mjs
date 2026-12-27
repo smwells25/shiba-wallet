@@ -683,7 +683,8 @@ console.log('check-inbox: routes, links and allow lists');
   check('…while Send and Sessions stay refused for them (an entry opens a screen whose own gate still applies)',
     watchOnlyRouteRefusal('Sessions') !== null && multisigRouteRefusal('Sessions') !== null && watchOnlyRouteRefusal('Send') !== null);
   const home = read('src/screens/HomeScreen.tsx');
-  check('Home: one Inbox link with the unread count', (home.match(/navigation\.navigate\('Inbox'\)/g) ?? []).length === 1 && home.includes('inboxLinkText(inboxUnread)') &&
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Home: one Inbox link with the unread count', (home.match(/navigation\.navigate\('Inbox'\)/g) ?? []).length === 1 && home.includes('inboxLinkText(inboxUnread)') &&
     I.inboxLinkText(0) === 'Inbox' && I.inboxLinkText(3) === 'Inbox (3 unread)');
   const settings = read('src/screens/SettingsScreen.tsx');
   check('Settings: one Inbox link line, in the Privacy section after the notifications (not the PIN section)',

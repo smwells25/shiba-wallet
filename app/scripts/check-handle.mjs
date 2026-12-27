@@ -617,7 +617,8 @@ console.log('check-handle: source pins (screen, Home, Receive, route)');
   check('reads keep revert data (simulationTransport), never the bare httpTransport', screen.includes('simulationTransport(url)') && !/httpTransport/.test(screen));
   check('the screen stores through the seam’s AsyncStorage re-export only (no direct storage import)', !/@react-native-async-storage|expo-secure-store/.test(screen + source('src/wallet/handle.ts')));
   const home = source('src/screens/HomeScreen.tsx');
-  check('Home: the link "Wallet handle (ENS)" behind handleLinkShown, and the name line under the EVM address',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Home: the link "Wallet handle (ENS)" behind handleLinkShown, and the name line under the EVM address',
     home.includes("handleLinkShown(evmChain.caip2, activeAccount ?? null)") && home.includes("cardLink('handle', 'Wallet handle (ENS)', () => navigation.navigate('Handle')") &&
       home.includes('usePrimaryNameLine(evmAccount?.address ?? null, evmChain.caip2)') && home.includes('{isEvm && evmNameLine ? ('));
   check('Receive: the name line under the address', source('src/screens/ReceiveScreen.tsx').includes('{evmNameLine ? <Text style={[styles.path, { color: theme.textMuted }]}>{evmNameLine}</Text> : null}'));

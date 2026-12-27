@@ -58,6 +58,9 @@ import {
 } from '../src/wallet/activity-sentences.ts';
 import * as sentencesModule from '../src/wallet/activity-sentences.ts';
 import { EVM_MAINNET } from '../src/config/evm-chain.ts';
+import ts from 'typescript';
+import { appSource } from './source-query.mjs';
+import { callSites, mutantCaught, screenParts } from './screen-parts.mjs';
 
 // Phase 19 item 4 constants, read from the namespace so this script still
 // runs (and fails the checks that need them) against an older module.
@@ -2672,9 +2675,60 @@ console.log('pass p24-solhist finding 1: a masked amount inside a row is spoken 
   check('the whole row label goes through spokenMaskedText (the replacement line too), on Solana and EVM rows alike (source)', wrapOk(screen));
   check('…mutant caught: the row label without the wrapper',
     !wrapOk(screen.replace('const rowLabel = spokenMaskedText(\n', 'const rowLabel = (\n')));
-  const home = readFileSync(join(here, '..', 'src', 'screens', 'HomeScreen.tsx'), 'utf8');
-  check('Home\'s Solana token lines ("Also •••• USDC held outside…") are spoken through spokenMaskedText too (source)',
-    home.includes('<Text key={line} accessibilityLabel={spokenMaskedText(line)} style={[styles.manageTokens, { color: theme.textMuted }]}>'));
+  // Home's Solana token lines ("Also •••• USDC held outside…") can hold a masked amount, so with Hide amounts on no
+  // amount may be spoken either. Asked of Home's parts as structure (screen-parts.mjs): the array the outside and
+  // withheld lines are pushed into is used only by push and map, and in every map each element that shows the line
+  // carries spokenMaskedText(line) as its spoken label.
+  const homeSplLineLabels = (q) => {
+    const parts = screenParts(q, 'Home');
+    const pushes = ['splOutsideLine', 'splWithheldLine'].flatMap((f) => callSites(q, parts, f));
+    const receiver = (c) => {
+      const p = c.node.parent;
+      return p && ts.isCallExpression(p) && ts.isPropertyAccessExpression(p.expression) && p.expression.name.text === 'push' ? q.normalized(p.expression.expression) : null;
+    };
+    const arrays = pushes.map(receiver);
+    if (pushes.length < 2 || arrays.includes(null) || new Set(arrays).size !== 1) return { ok: false, labels: [], why: 'the outside and withheld lines are not pushed into one array' };
+    const arr = arrays[0];
+    let fn = pushes[0].node.parent;
+    while (fn && !ts.isFunctionLike(fn)) fn = fn.parent;
+    if (!fn || pushes.some((c) => { let f = c.node.parent; while (f && !ts.isFunctionLike(f)) f = f.parent; return f !== fn; })) return { ok: false, labels: [], why: 'the lines are pushed in more than one function' };
+    const labels = [];
+    const bad = [];
+    let shown = 0;
+    const visit = (n) => {
+      if (ts.isIdentifier(n) && n.text === arr && !(ts.isVariableDeclaration(n.parent) && n.parent.name === n)) {
+        const use = ts.isPropertyAccessExpression(n.parent) && n.parent.expression === n ? n.parent.name.text : null;
+        if (use === 'map' && ts.isCallExpression(n.parent.parent)) {
+          const cb = n.parent.parent.arguments[0];
+          const param = cb && ts.isFunctionLike(cb) && cb.parameters[0] && ts.isIdentifier(cb.parameters[0].name) ? cb.parameters[0].name.text : null;
+          if (!param) bad.push('a map whose callback names no line');
+          const look = (m) => {
+            const opening = ts.isJsxElement(m) ? m.openingElement : null;
+            if (opening && m.children.some((ch) => ts.isJsxExpression(ch) && ch.expression && q.normalized(ch.expression) === param)) {
+              shown += 1;
+              const attr = opening.attributes.properties.find((a) => ts.isJsxAttribute(a) && a.name.getText(m.getSourceFile()) === 'accessibilityLabel');
+              const label = attr && attr.initializer && ts.isJsxExpression(attr.initializer) ? attr.initializer.expression : null;
+              if (label && q.normalized(label) === `spokenMaskedText(${param})`) labels.push(label);
+              else bad.push(`the line shown with the spoken label ${label ? q.normalized(label) : '(none)'}`);
+            }
+            ts.forEachChild(m, look);
+          };
+          if (param) look(cb.body);
+        } else if (use !== 'push') {
+          bad.push(`the lines used another way: ${q.normalized(n.parent)}`);
+        }
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(fn.body ?? fn);
+    if (shown === 0) bad.push('no element shows the lines');
+    return { ok: bad.length === 0, labels, why: bad.join('; ') };
+  };
+  const spl = homeSplLineLabels(appSource);
+  check('Home\'s Solana token lines ("Also •••• USDC held outside…") are spoken through spokenMaskedText too, wherever they are drawn (structure over Home\'s parts)',
+    spl.ok, spl.why);
+  check('…mutant caught: Home speaking the plain line (its bullets read out)',
+    ...mutantCaught(appSource, [{ node: (q) => homeSplLineLabels(q).labels, to: 'line', what: "the spoken labels of Home's Solana token lines" }], (t) => !homeSplLineLabels(t).ok));
 }
 
 console.log('pass p24-solhist finding 3: an inert row carries nothing that makes it clickable');

@@ -105,6 +105,8 @@ import { ensureFactoryKernelRecord } from '../src/wallet/recovery.ts';
 import { memoryStore } from './fakes-kernel.mjs';
 import { check, failed, passed } from './harness.mjs';
 import { appSource, blindSpotList, reachCheckRows } from './source-query.mjs';
+import ts from 'typescript';
+import { callSites, declarationsIn, elementsIn, guardsOf, mutantCaught, screenParts } from './screen-parts.mjs';
 
 // Checks that FOLLOW CALLS across files (scripts/source-query.mjs, reachCheckRows):
 // from an entry (a function, or a whole file) no forbidden name is reachable
@@ -691,13 +693,36 @@ console.log('check-watch-only: honesty and the screens (source checks)');
     WATCH_ADDRESS_PRIVACY_NOTE === 'Watching an address reveals your interest in it to the network endpoints and indexers this wallet uses (Settings → Network endpoints and the history and NFT indexers), because the wallet asks them about this address.');
   check('WatchOnlyNotice renders WATCH_ONLY_NOTICE', /<WarningBox>\{WATCH_ONLY_NOTICE\}<\/WarningBox>/.test(src('components.tsx')));
   const home = src('screens/HomeScreen.tsx');
-  check('Home: the notice under the switcher', /<WatchOnlyNotice show=\{watchOnly\} \/>/.test(home) && /const watchOnly = activeAccount\?\.watchOnly === true;/.test(home));
+  // What Home tells a watch-only account (the notice, the chains it has no
+  // address on, the footer) is asked of Home's parts as structure
+  // (screen-parts.mjs), so it holds when the screen is split up. The links are
+  // wiring: the route gate (WatchOnlyGate.tsx) refuses every signing route for
+  // a watch-only account whatever Home links to.
+  // A named attribute's initializer ({…}) on a located element, for the mutants below.
+  const attrOf = (e, name) => e.node.attributes.properties.find((a) => ts.isJsxAttribute(a) && a.name.getText(e.node.getSourceFile()) === name)?.initializer;
+  const homeNoticeOk = (q) => {
+    const parts = screenParts(q, 'Home');
+    return declarationsIn(q, parts, 'watchOnly').map((d) => d.init).join() === 'activeAccount?.watchOnly === true' &&
+      elementsIn(q, parts, 'WatchOnlyNotice').some((e) => e.text('show') === 'watchOnly');
+  };
+  const homeUnavailableOk = (q) => elementsIn(q, screenParts(q, 'Home'), 'UnavailableChains').some((e) => {
+    const g = guardsOf(q, e.node)[0];
+    return e.text('sentence') === 'WATCH_ONLY_NO_CHAIN' && Boolean(g) && g.condition === 'watchOnly' && g.branch === 'then';
+  });
+  const homeFooterOk = (q) => callSites(q, screenParts(q, 'Home'), 'watchOnlyFooterText').some((c) => c.args.join() === 'activeAccount.name');
+  check('Home: the notice under the switcher', homeNoticeOk(appSource));
+  check('…mutant caught: Home\'s notice never shown',
+    ...mutantCaught(appSource, [{ node: (q) => elementsIn(q, screenParts(q, 'Home'), 'WatchOnlyNotice').filter((e) => e.text('show') === 'watchOnly').map((e) => attrOf(e, 'show')), to: '{false}', what: "Home's WatchOnlyNotice" }],
+      (t) => !homeNoticeOk(t)));
   // noKey = watchOnly || multisig (phase 18 item 3: a multisig account gets
   // the same read-only Home).
-  check('Home: noKey covers a watch-only account', /const noKey = watchOnly \|\| multisig;/.test(home));
-  check('Home: no Send link on chain cards or token rows for a watch-only account',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Home: noKey covers a watch-only account', /const noKey = watchOnly \|\| multisig;/.test(home));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Home: no Send link on chain cards or token rows for a watch-only account',
     /\{noKey\s*\?\s*null\s*:\s*cardLink\('send'/.test(home) && /\.\.\.\(noKey\s*\?\s*\{\}\s*:\s*\{ onSend:/.test(home));
-  check('Home: no Swap or Upgrade link for a watch-only account',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Home: no Swap or Upgrade link for a watch-only account',
     /isEvm && evmChain\.swapsOffered && !noKey/.test(home) && /\{isEvm && !noKey\s*\?\s*cardLink\(\s*'upgrade'/.test(home));
   // Approvals is read-only for a watch-only account: the list renders, and
   // neither the Revoke button nor its handler is reachable.
@@ -708,10 +733,13 @@ console.log('check-watch-only: honesty and the screens (source checks)');
     check('Approvals: the revoke handler refuses a watch-only (or multisig) account first',
       /const onRevokePress = async \(item: ApprovalItem\) => \{\s*(\/\/[^\n]*\n\s*)*if \(activeAccount\?\.watchOnly \|\| activeAccount\?\.multisig\) return;/.test(approvals));
   }
-  check('Home: Activity and NFTs stay linked', /cardLink\('activity'/.test(home) && /cardLink\('nfts'/.test(home));
-  check('Home: Sessions, Guardians and Passkey are never offered (the checks get no owner or index)',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Home: Activity and NFTs stay linked', /cardLink\('activity'/.test(home) && /cardLink\('nfts'/.test(home));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Home: Sessions, Guardians and Passkey are never offered (the checks get no owner or index)',
     /const tools = isEvm && !noKey/.test(home) && /const toolsOwner = noKey \? null : evmAccount\?\.address;/.test(home));
-  check('Home: the address opens Receive for a watch-only account too (its read-only form)',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Home: the address opens Receive for a watch-only account too (its read-only form)',
     !/disabled=\{watchOnly\}/.test(home) && /accessibilityHint=\{\s*watchOnly \? (?:tx\()?'Opens the watched address and its QR code'/.test(home) &&
       /onPress=\{\(\) => navigation\.navigate\('Receive', \{ chainId: item\.chainId \}\)\}/.test(home));
   // Receive (phase 14 integration): address, QR and the notice only.
@@ -734,9 +762,16 @@ console.log('check-watch-only: honesty and the screens (source checks)');
       WATCHED_ADDRESS_RECEIVE_NOTE === 'This is the address being watched. Anyone can send to it, but this wallet holds no key for it, so it cannot move anything that arrives there.' &&
         WATCHED_ADDRESS_TITLE === 'Watched address');
   }
-  check('Home: Bitcoin, Dogecoin and Solana shown as not available', /<UnavailableChains accounts=\{accounts\} sentence=\{WATCH_ONLY_NO_CHAIN\} \/>/.test(home));
-  check('Home: no guardian-recovery link for a watch-only account', /\{noKey \? null : \(\s*<>\s*\{activeAccount\?\.imported \? null : \(/.test(home));
-  check('Home: the delegation lines (which link to Upgrade) are not read for a watch-only account', /useAccountDelegation\(noKey \? undefined : evmAccount\?\.address\)/.test(home));
+  check('Home: Bitcoin, Dogecoin and Solana shown as not available', homeUnavailableOk(appSource));
+  check('…mutant caught: the other chains given the imported-key sentence',
+    ...mutantCaught(appSource, [{
+      node: (q) => elementsIn(q, screenParts(q, 'Home'), 'UnavailableChains').filter((e) => e.text('sentence') === 'WATCH_ONLY_NO_CHAIN').map((e) => attrOf(e, 'sentence')),
+      to: '{IMPORTED_KEY_NO_CHAIN}', what: "Home's UnavailableChains with the watch-only sentence",
+    }], (t) => !homeUnavailableOk(t)));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Home: no guardian-recovery link for a watch-only account', /\{noKey \? null : \(\s*<>\s*\{activeAccount\?\.imported \? null : \(/.test(home));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Home: the delegation lines (which link to Upgrade) are not read for a watch-only account', /useAccountDelegation\(noKey \? undefined : evmAccount\?\.address\)/.test(home));
   // Phase 22 polish (the cold-signing follow-up): the footer no longer says
   // the wallet cannot send for the watched address; it cannot SIGN, and a
   // send can be prepared for an off-line signer from the Home link.
@@ -747,7 +782,11 @@ console.log('check-watch-only: honesty and the screens (source checks)');
         '"Send with an off-line signer". Balances come from the RPC endpoints in Settings; pull down to refresh. Activity and ' +
         'NFTs read this address from the indexers in Settings.' && !/cannot send/.test(fn('X'));
   check('Home footer for a watch-only account (exact): cannot sign or swap; a send can be prepared for an off-line signer from "Send with an off-line signer"',
-    footerOk(watchOnlyFooterText) && /watchOnlyFooterText\(activeAccount\.name\)/.test(home));
+    footerOk(watchOnlyFooterText) && homeFooterOk(appSource));
+  check('…mutant caught: Home no longer shows the watch-only footer',
+    ...mutantCaught(appSource, [{ node: (q) => callSites(q, screenParts(q, 'Home'), 'watchOnlyFooterText').filter((c) => c.args.join() === 'activeAccount.name').map((c) => c.node), to: 'activeAccount.name', what: "Home's watchOnlyFooterText(activeAccount.name)" }],
+      (t) => !homeFooterOk(t)));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('…the footer names the Home link by its own words, shown for a watch-only account on an Ethereum network',
     COLD_SIGN_HOME_LINK === 'Send with an off-line signer ↗' && watchOnlyFooterText('X').includes(`"${COLD_SIGN_HOME_LINK.replace(/\s+↗$/, '')}"`) &&
       /\{watchOnly && isEvm\s*\?\s*cardLink\('cold-sign', COLD_SIGN_HOME_LINK, \(\) => navigation\.navigate\('ColdSign'\), COLD_SIGN_LINK_HINT\)/.test(home));

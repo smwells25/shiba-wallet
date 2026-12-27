@@ -37,6 +37,9 @@ import * as evmChainModule from '../src/config/evm-chain.ts';
 import { EVM_BASE_SEPOLIA, EVM_MAINNET, EVM_SEPOLIA } from '../src/config/evm-chain.ts';
 import { localDateLabel } from '../src/config/dates.ts';
 import { protectionDate } from '../src/wallet/phrase-protection-copy.ts';
+import { appSource } from './source-query.mjs';
+import ts from 'typescript';
+import { callSites, declarationsIn, elementsIn, guardsOf, mutantCaught, mutantTree, removed, screenParts } from './screen-parts.mjs';
 
 let passed = 0;
 let failed = 0;
@@ -200,16 +203,19 @@ console.log('balances reload after a send (finding 7):');
 
 {
   const home = source('../src/screens/HomeScreen.tsx');
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check(
-    'Home tracks accepted EOA sends and smart-account operations',
+    'wiring: Home tracks accepted EOA sends and smart-account operations',
     home.includes('createSendRefreshTracker([addSendAcceptedListener, addAaSentListener])'),
   );
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check(
-    'Home reloads only on focus when a send was accepted, then once more later',
+    'wiring: Home reloads only on focus when a send was accepted, then once more later',
     home.includes('if (!sendTracker.current.takeStale()) return undefined;') && home.includes('return reloadNowAndLater('),
   );
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check(
-    'the reload goes through the per-row fetch (each row keeps its own retry state)',
+    'wiring: the reload goes through the per-row fetch (each row keeps its own retry state)',
     home.includes('for (const account of accounts) void refreshOne(account.chainId);'),
   );
 }
@@ -242,8 +248,9 @@ for (const [file, name] of [
   const revision = source('../src/wallet/useAaStateRevision.ts');
   check('useAaStateRevision subscribes through subscribeAaStateChanges', revision.includes('subscribeAaStateChanges(() => setRevision('));
   const home = source('../src/screens/HomeScreen.tsx');
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check(
-    'Home passes its refresh counter to all three hooks',
+    'wiring: Home passes its refresh counter to all three hooks',
     // Feature 10: the owner and index are null for a watch-only account (no
     // smart-account checks for an address the wallet cannot sign for), and
     // otherwise exactly the active account's address and index as before.
@@ -254,8 +261,9 @@ for (const [file, name] of [
       home.includes('useRecoveryInfo(toolsOwner, toolsIndex, toolsRefresh)') &&
       home.includes('usePasskeyInfo(toolsOwner, toolsIndex, toolsRefresh)'),
   );
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check(
-    'the counter grows on focus (after the first) and on pull-to-refresh',
+    'wiring: the counter grows on focus (after the first) and on pull-to-refresh',
     home.includes('if (focusedBefore.current) setToolsRefresh((value) => value + 1);') &&
       /onRefresh=\{\(\) => \{[^}]*setToolsRefresh\(\(value\) => value \+ 1\);/s.test(home),
   );
@@ -292,7 +300,79 @@ console.log('dust balances (finding 3):');
       source('../src/wallet/useTokenBalances.ts').includes('display: formatBalanceDisplay(load.amount, token.decimals),'),
   );
   // Phase 22 item 6: the sentence is the string-table template 'Balance {amount} {symbol}{fiat}{stale}'.
-  check('Home speaks the balance through spokenAmount', source('../src/screens/HomeScreen.tsx').includes("t('home.balance.spoken', { amount: spokenAmount(state.display), symbol: state.symbol,"));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Home speaks the balance through spokenAmount', source('../src/screens/HomeScreen.tsx').includes("t('home.balance.spoken', { amount: spokenAmount(state.display), symbol: state.symbol,"));
+}
+
+// A test token must never be shown with a value in dollars. tokenPriceAssetId
+// returns null for every test-network token, so the rule, asked of Home's parts
+// as structure (screen-parts.mjs), is that every token price id Home uses comes
+// from it: the tokens' entries of the list handed to usePrices, and the price
+// id given to fiatFor on every TokenRow.
+function homeTokenPriceSources(q) {
+  const parts = screenParts(q, 'Home');
+  const unwrap = (n) => {
+    while (n && ts.isParenthesizedExpression(n)) n = n.expression;
+    return n;
+  };
+  // The declaration of a name in Home's parts, when there is exactly one.
+  const declared = (name) => {
+    const d = declarationsIn(q, parts, name);
+    return d.length === 1 ? d[0].node.initializer ?? null : null;
+  };
+  // An expression that can only be null or a tokenPriceAssetId result: the
+  // calls of tokenPriceAssetId in it, or null when something else can come out.
+  const helperCalls = (node, depth = 0) => {
+    const n = unwrap(node);
+    if (!n || depth > 8) return null;
+    if (n.kind === ts.SyntaxKind.NullKeyword) return [];
+    if (ts.isCallExpression(n)) return q.normalized(n.expression) === 'tokenPriceAssetId' ? [n] : null;
+    if (ts.isConditionalExpression(n)) {
+      const a = helperCalls(n.whenTrue, depth + 1);
+      const b = helperCalls(n.whenFalse, depth + 1);
+      return a && b ? [...a, ...b] : null;
+    }
+    if (ts.isIdentifier(n)) return helperCalls(declared(n.text), depth + 1);
+    return null;
+  };
+  const problems = [];
+  const listed = [];
+  const rows = [];
+  const lists = callSites(q, parts, 'usePrices');
+  if (lists.length === 0) problems.push('no usePrices call');
+  for (const c of lists) {
+    let list = unwrap(c.node.arguments[0]);
+    if (list && ts.isIdentifier(list)) list = unwrap(declared(list.text));
+    if (!list || !ts.isArrayLiteralExpression(list)) {
+      problems.push(`the price list of ${c.text} is not an array written in Home`);
+      continue;
+    }
+    for (const el of list.elements) {
+      const inner = ts.isSpreadElement(el) ? unwrap(el.expression) : null;
+      const callee = inner && ts.isCallExpression(inner) ? q.normalized(inner.expression) : '';
+      if (callee === 'nativePriceIds') continue;
+      const fn = /\.map$/.test(callee) ? unwrap(inner.arguments[0]) : null;
+      const body = fn && ts.isArrowFunction(fn) && !ts.isBlock(fn.body) ? fn.body : null;
+      const calls = body ? helperCalls(body) : null;
+      if (!calls || calls.length === 0) problems.push(`a price-list entry not from tokenPriceAssetId: ${q.normalized(el)}`);
+      else listed.push(...calls);
+    }
+  }
+  const tokenRows = elementsIn(q, parts, 'TokenRow');
+  if (tokenRows.length === 0) problems.push('no TokenRow');
+  for (const e of tokenRows) {
+    const attr = e.node.attributes.properties.find((a) => ts.isJsxAttribute(a) && a.name.getText(e.node.getSourceFile()) === 'fiat');
+    const value = attr && attr.initializer && ts.isJsxExpression(attr.initializer) ? unwrap(attr.initializer.expression) : null;
+    if (value && value.kind === ts.SyntaxKind.NullKeyword) continue;
+    const priceId = value && ts.isCallExpression(value) && q.normalized(value.expression) === 'fiatFor' ? value.arguments[1] : null;
+    const calls = priceId ? helperCalls(priceId) : null;
+    if (!calls || calls.length === 0) problems.push(`a token row's fiat not priced through tokenPriceAssetId: ${value ? q.normalized(value) : '(none)'}`);
+    else rows.push(...calls);
+  }
+  return { problems, listed, rows };
+}
+function homeTokenPricingProblems(q) {
+  return homeTokenPriceSources(q).problems;
 }
 
 // ---------------------------------------------------------------------------
@@ -307,14 +387,24 @@ check('swaps offered on Ethereum Sepolia (unchanged since phase 5)', EVM_SEPOLIA
 check('swaps NOT offered on Base Sepolia (0x lists no Base Sepolia)', EVM_BASE_SEPOLIA.swapsOffered === false);
 {
   const home = source('../src/screens/HomeScreen.tsx');
-  check('Home gates the Swap link on the active profile', home.includes('isEvm && evmChain.swapsOffered'));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Home gates the Swap link on the active profile', home.includes('isEvm && evmChain.swapsOffered'));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check(
-    'Home lists the ACTIVE chain\'s tokens on every profile (no testnet gate)',
+    'wiring: Home lists the ACTIVE chain\'s tokens on every profile (no testnet gate)',
     home.includes('useTokenBalances(\n    evmAccount?.address,\n    evmChain.caip2,\n  )') &&
       !home.includes('showTokens') &&
       !home.includes('tracked tokens are mainnet assets'),
   );
-  check('Home prices tokens only through tokenPriceAssetId (test tokens stay unpriced)', home.includes('...tokens.map((t) => tokenPriceAssetId(t, evmChain.caip2)),'));
+  const pricing = homeTokenPricingProblems(appSource);
+  check('Home prices tokens only through tokenPriceAssetId (test tokens stay unpriced): every token price id in the price list and on every token row (structure over Home\'s parts)',
+    pricing.length === 0, pricing.join('; '));
+  check('…mutant caught: the price list prices tokens by their asset id',
+    ...mutantCaught(appSource, [{ node: (q) => homeTokenPriceSources(q).listed, to: 'formatAssetId(t.assetId)', what: "the tokens' entries of Home's price list" }],
+      (t) => homeTokenPricingProblems(t).length > 0));
+  check('…mutant caught: a token row priced by its asset id',
+    ...mutantCaught(appSource, [{ node: (q) => homeTokenPriceSources(q).rows, to: 'formatAssetId(token.assetId)', what: "the price id of Home's token rows" }],
+      (t) => homeTokenPricingProblems(t).length > 0));
 }
 
 // ---------------------------------------------------------------------------
@@ -353,7 +443,8 @@ console.log('check-home: the Multisig link only where the multisig contracts are
 // ---------------------------------------------------------------------------
 {
   const home = source('../src/screens/HomeScreen.tsx');
-  check('Home: the Multisig link needs a test network AND multisigNetworkVerified(evmChain)',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Home: the Multisig link needs a test network AND multisigNetworkVerified(evmChain)',
     home.includes("evmChain.testnet && multisigNetworkVerified(evmChain)\n            ? cardLink('multisig', 'Multisig', () => navigation.navigate('Multisig'), 'Opens the multi-signature accounts')") &&
       /import \{[^}]*\bmultisigNetworkVerified\b[^}]*\} from '\.\.\/config\/evm-chain';/.test(home));
   const { multisigNetworkVerified, recordMultisigNetworkCheck, setCustomEvmProfiles, MULTISIG_UNVERIFIED_NETWORK_NOTE } = evmChainModule;
@@ -386,6 +477,33 @@ console.log('check-home: a multi-signature account as the active account (phase 
 // Activity, Receive (the address), Multisig (its operations), Tokens, NFTs
 // and Approvals (read-only); its EVM card shows the balance and the
 // EntryPoint deposit; the other networks say why they are not available.
+//
+// The notices that tell the truth about a multisig (it needs co-signers, its
+// operations live on another network, the other chains are not available) are
+// asked of Home's parts as structure (screen-parts.mjs), so they hold when the
+// screen is split up. The links are wiring: the route gate (WatchOnlyGate.tsx)
+// refuses every signing route for a multisig whatever Home links to.
+function homeMultisigSafetyProblems(q) {
+  const problems = [];
+  const need = (what, ok) => {
+    if (!ok) problems.push(what);
+  };
+  const parts = screenParts(q, 'Home');
+  const decl = (name) => declarationsIn(q, parts, name).map((d) => d.init);
+  const under = (e, condition) => {
+    const g = guardsOf(q, e.node)[0];
+    return Boolean(g) && g.condition === condition && g.branch === 'then';
+  };
+  const boxes = elementsIn(q, parts, 'WarningBox');
+  need('multisig from the active account', decl('multisig').join() === 'activeAccount?.multisig === true');
+  need('the notice under the switcher', boxes.some((e) => e.childText === '{MULTISIG_ACCOUNT_NOTICE}' && under(e, 'multisig')));
+  need('the other-network note', boxes.some((e) => e.childText === '{multisigNetworkNote}' && under(e, 'multisigNetworkNote')) &&
+    decl('multisigNetworkNote').some((init) => /^multisigInfo && multisigInfo\.chain !== evmChain\.caip2 \? multisigOtherNetworkNote\(/.test(init ?? '')));
+  need('Bitcoin, Dogecoin and Solana not available', elementsIn(q, parts, 'UnavailableChains')
+    .some((e) => e.text('sentence') === 'MULTISIG_NO_CHAIN' && under(e, 'multisig')));
+  return problems;
+}
+// wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
 function homeMultisigProblems(home) {
   const problems = [];
   const need = (what, ok) => {
@@ -405,25 +523,40 @@ function homeMultisigProblems(home) {
   need('Activity, NFTs and Approvals stay linked', /cardLink\('activity'/.test(home) && /isEvm \? cardLink\('nfts'/.test(home) && /cardLink\('approvals', 'Approvals'/.test(home));
   need('the EntryPoint deposit read with the Multisig screen\'s reader', home.includes('readMultisigFunds(httpTransport(endpoint.url), multisigAddress)'));
   need('the deposit row', home.includes("{localize(MULTISIG_DEPOSIT_ROW_LABEL)}:{' '}") && home.includes('maskAmount(formatBalanceDisplay(shownDeposit.deposit, 18), hideAmounts)'));
-  need('the notice under the switcher', home.includes('{multisig ? <WarningBox>{MULTISIG_ACCOUNT_NOTICE}</WarningBox> : null}'));
-  need('the other-network note', home.includes('{multisigNetworkNote ? <WarningBox>{multisigNetworkNote}</WarningBox> : null}') && home.includes('multisigInfo.chain !== evmChain.caip2'));
-  need('Bitcoin, Dogecoin and Solana not available', home.includes('<UnavailableChains accounts={accounts} sentence={MULTISIG_NO_CHAIN} />'));
   need('no guardian-recovery link', /\{noKey \? null : \(\s*<>\s*\{activeAccount\?\.imported \? null : \(/.test(home));
   need('the multisig footer', home.includes('{multisigFooterText(activeAccount.name)}'));
   return problems;
 }
 {
   const home = source('../src/screens/HomeScreen.tsx');
+  const safety = homeMultisigSafetyProblems(appSource);
+  check('Home for a multisig: the notice, the other-network note and the chains that are not available', safety.length === 0, safety.join('; '));
   const problems = homeMultisigProblems(home);
-  check('Home for a multisig: read-only links + Multisig, balance and deposit, notices, no signing links', problems.length === 0, problems.join('; '));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Home for a multisig: read-only links + Multisig, balance and deposit, no signing links', problems.length === 0, problems.join('; '));
   for (const [name, from, to] of [
     ['M-h1 Send offered from a multisig (noKey without multisig)', 'const noKey = watchOnly || multisig;', 'const noKey = watchOnly;'],
     ['M-h2 the Multisig operations link dropped', "cardLink('multisig-operations',", "cardLink('multisig-gone',"],
     ['M-h3 the deposit row dropped', "{localize(MULTISIG_DEPOSIT_ROW_LABEL)}:{' '}", ''],
-    ['M-h4 the notice dropped', '{multisig ? <WarningBox>{MULTISIG_ACCOUNT_NOTICE}</WarningBox> : null}', ''],
   ]) {
-    check(`mutation anchor present (${name})`, home.includes(from));
-    check(`${name}: caught`, homeMultisigProblems(home.replace(from, to)).length > 0);
+    // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+    check(`wiring: mutation anchor present (${name})`, home.includes(from));
+    // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+    check(`wiring: ${name}: caught`, homeMultisigProblems(home.replace(from, to)).length > 0);
+  }
+  // Each mutant is derived from the element the safety rule locates, so it follows the screen through a rewrite.
+  const homeBox = (text) => (q) => elementsIn(q, screenParts(q, 'Home'), 'WarningBox').filter((e) => e.childText === text);
+  const sentenceOf = (e) => e.node.attributes.properties.find((a) => ts.isJsxAttribute(a) && a.name.getText(e.node.getSourceFile()) === 'sentence')?.initializer?.expression;
+  for (const [name, edit] of [
+    ['M-h4 the notice dropped', { node: (q) => homeBox('{MULTISIG_ACCOUNT_NOTICE}')(q).map((e) => e.element), to: removed, what: "Home's multisig notice" }],
+    ['M-h5 the other-network note shown as plain text',
+      { node: (q) => homeBox('{multisigNetworkNote}')(q).map((e) => e.element), to: (text) => text.replaceAll('WarningBox', 'Text'), what: "Home's other-network note" }],
+    ['M-h6 the other chains given the watch-only sentence',
+      { node: (q) => elementsIn(q, screenParts(q, 'Home'), 'UnavailableChains').filter((e) => e.text('sentence') === 'MULTISIG_NO_CHAIN').map(sentenceOf), to: 'WATCH_ONLY_NO_CHAIN', what: "Home's UnavailableChains for a multisig" }],
+  ]) {
+    const built = mutantTree(appSource, [edit]);
+    check(`mutation anchor present (${name})`, Boolean(built.tree), built.reason ?? '');
+    check(`${name}: caught`, ...mutantCaught(appSource, [edit], (t) => homeMultisigSafetyProblems(t).length > 0));
   }
   const {
     MULTISIG_ACCOUNT_NOTICE,
@@ -463,10 +596,13 @@ console.log('check-home: the guardian-recovery footer only where Kernel v3.3 is 
     return at > 0 && gate > 0 &&
       /^\{!evmChain\.kernelV33Verified \? null : \(\s*<>\s*\{noKey \? null : \(\s*<>\s*\{activeAccount\?\.imported \? null : \(\s*<Pressable/.test(src.slice(gate, at));
   };
-  check('the footer link sits inside the kernelV33Verified gate, around the noKey and imported-key gates', footerGated(home));
-  check('mutation: the footer without the kernelV33Verified gate is caught',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: the footer link sits inside the kernelV33Verified gate, around the noKey and imported-key gates', footerGated(home));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: mutation: the footer without the kernelV33Verified gate is caught',
     !footerGated(home.replace(GATE, '{false ? null : (')));
-  check('the link text appears once (no second, ungated copy)',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: the link text appears once (no second, ungated copy)',
     home.split('Lost a recovery phrase? Recover an account with guardians').length === 2);
   const { EVM_PROFILES } = evmChainModule;
   const shown = EVM_PROFILES.filter((p) => p.kernelV33Verified).map((p) => p.label).join(', ');
@@ -496,11 +632,15 @@ console.log('Home token rows: symbol as the title, the name below, the whole sym
     !src.includes('token.symbol.slice(0, 4)') || 'no four-character cut',
     !/\{token\.name\}/.test(src) || 'the name is not the title',
   ].filter((x) => x !== true);
-  check('TokenRow: symbol title, name subtitle, the whole symbol in the badge (source)', rowProblems(row).length === 0, rowProblems(row).join('; '));
-  check('…mutant: the old four-character badge is caught', rowProblems(row.replace(/\{token\.symbol\}(\s*<\/Text>\s*<\/View>\s*<View style=\{styles\.cardBody\})/, '{token.symbol.slice(0, 4)}$1')).length > 0);
-  check('…mutant: the old one-line subtitle is caught',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: TokenRow: symbol title, name subtitle, the whole symbol in the badge (source)', rowProblems(row).length === 0, rowProblems(row).join('; '));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …mutant: the old four-character badge is caught', rowProblems(row.replace(/\{token\.symbol\}(\s*<\/Text>\s*<\/View>\s*<View style=\{styles\.cardBody\})/, '{token.symbol.slice(0, 4)}$1')).length > 0);
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …mutant: the old one-line subtitle is caught',
     rowProblems(row.replace(/(styles\.tokenKind, \{ color: theme\.textMuted \}\]\} )numberOfLines=\{2\}/, '$1numberOfLines={1}')).length > 0);
-  check('…mutant: the old name title is caught', rowProblems(row.replace(/(styles\.tokenName[^>]*>\s*)\{token\.symbol\}/, '$1{token.name}')).length > 0);
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …mutant: the old name title is caught', rowProblems(row.replace(/(styles\.tokenName[^>]*>\s*)\{token\.symbol\}/, '$1{token.name}')).length > 0);
   const badge = home.slice(home.indexOf('  tokenBadge: {'), home.indexOf('  tokenBadgeText: {'));
   check('the badge is a pill from 36 to 72 px wide with side padding, 36 px high (fits "wstETH")',
     /minWidth: 36,/.test(badge) && /maxWidth: 72,/.test(badge) && /height: 36,/.test(badge) && /paddingHorizontal: 5,/.test(badge) && !/\bwidth: 36,/.test(badge.replace('minWidth', 'min')));
@@ -526,10 +666,13 @@ console.log('Home: one spoken element per token row, the Hide amounts switch, li
     /<View \{\.\.\.hideChildren\}>\s*<BalanceCell /.test(src) &&
     src.includes("accessibilityActions: [{ name: 'activate', label: retry ? tx('Retry') : t('home.token.send', { symbol: token.symbol }) }],") &&
     src.includes("if (e.nativeEvent.actionName === 'activate') action();");
-  check('…the row is ONE accessible element: badge, text and balance hidden from screen readers, Send (or Retry) its action (source)', rowOk(row));
-  check('…mutant caught: the badge spoken again as its own item',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …the row is ONE accessible element: badge, text and balance hidden from screen readers, Send (or Retry) its action (source)', rowOk(row));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …mutant caught: the badge spoken again as its own item',
     !rowOk(row.replace('<View style={[styles.tokenBadge, { borderColor: theme.border }]} {...hideChildren}>', '<View style={[styles.tokenBadge, { borderColor: theme.border }]}>')));
-  check('…BalanceCell and the row share one balance sentence (balanceSpokenText), the ok case unchanged ("Balance 0.5 ETH, about $1,234.56")',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …BalanceCell and the row share one balance sentence (balanceSpokenText), the ok case unchanged ("Balance 0.5 ETH, about $1,234.56")',
     home.includes('accessibilityLabel={balanceSpokenText(state, hidden, fiat)}') &&
       home.includes("return t('home.balance.spoken', { amount: spokenAmount(state.display), symbol: state.symbol, fiat: spokenFiat, stale: spokenStale });") &&
       home.includes("if (hidden) return tx('Balance hidden');"));
@@ -537,8 +680,10 @@ console.log('Home: one spoken element per token row, the Hide amounts switch, li
   const toggleOk = (src) =>
     /accessibilityRole="switch"\s+accessibilityLabel=(?:"Hide amounts"|\{tx\('Hide amounts'\)\})\s+accessibilityState=\{\{ checked: hideAmounts \}\}/.test(src) &&
     !src.includes("accessibilityLabel={hideAmounts ? 'Show amounts' : 'Hide amounts'}");
-  check('finding 4: the Hide amounts toggle is a switch named "Hide amounts" with checked = hideAmounts (source)', toggleOk(home));
-  check('…mutant caught: the old plain button', !toggleOk(home.replace(/accessibilityRole="switch"\s+accessibilityLabel=(?:"Hide amounts"|\{tx\('Hide amounts'\)\})\s+accessibilityState=\{\{ checked: hideAmounts \}\}/, "accessibilityRole=\"button\"\n                accessibilityLabel={hideAmounts ? 'Show amounts' : 'Hide amounts'}")));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: finding 4: the Hide amounts toggle is a switch named "Hide amounts" with checked = hideAmounts (source)', toggleOk(home));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …mutant caught: the old plain button', !toggleOk(home.replace(/accessibilityRole="switch"\s+accessibilityLabel=(?:"Hide amounts"|\{tx\('Hide amounts'\)\})\s+accessibilityState=\{\{ checked: hideAmounts \}\}/, "accessibilityRole=\"button\"\n                accessibilityLabel={hideAmounts ? 'Show amounts' : 'Hide amounts'}")));
   // (13) Links: the spoken name is the visible text.
   check('finding 13: spokenLinkText drops only the decorative arrow and check mark (exact)',
     spokenLinkText('Send ↗') === 'Send' && spokenLinkText('Passkey ✓') === 'Passkey' && spokenLinkText('Upgraded ✓') === 'Upgraded' &&
@@ -548,9 +693,11 @@ console.log('Home: one spoken element per token row, the Hide amounts switch, li
     src.includes('const cardLink = (key: string, text: string, onPress: () => void, hint?: string) => (') &&
     src.includes('accessibilityLabel={spokenLinkText(text)}') &&
     src.includes("cardLink('inheritance', 'Inheritance (demonstration)', () => navigation.navigate('Inheritance'))");
-  check('…every Home link is spoken as its visible text: cardLink takes the text once and speaks spokenLinkText(text); Inheritance reads "Inheritance (demonstration)" (source)',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …every Home link is spoken as its visible text: cardLink takes the text once and speaks spokenLinkText(text); Inheritance reads "Inheritance (demonstration)" (source)',
     linksOk(home) && calls.length >= 14, `${calls.length} calls`);
-  check('…mutant caught: the old Inheritance link spoken "Inheritance"',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …mutant caught: the old Inheritance link spoken "Inheritance"',
     !linksOk(home.replace("cardLink('inheritance', 'Inheritance (demonstration)',", "cardLink('inheritance', 'Inheritance', 'Inheritance (demonstration)',")));
   // Pass p20d finding 6: the chain card's Send hint said "Sends ETH" on a
   // test network; it names the coin as the network does ("test ETH").
@@ -563,8 +710,10 @@ console.log('Home: one spoken element per token row, the Hide amounts switch, li
   const hintOk = (src) =>
     src.includes('sendLinkHint(isEvm ? evmChain.displaySymbol : solanaDevnetLine ? SOLANA_DEVNET_NETWORK.symbol : item.symbol),') &&
     src.includes(": sendLinkHint(token.symbol),") && !/`Sends \$\{/.test(src);
-  check('…Home: the chain card\'s Send link takes the profile\'s displaySymbol on the EVM card; token rows their own symbol; no hint is built from a hard-coded "Sends ${…}" (source)', hintOk(home));
-  check('…mutant caught: the old hint from the chain row\'s symbol',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …Home: the chain card\'s Send link takes the profile\'s displaySymbol on the EVM card; token rows their own symbol; no hint is built from a hard-coded "Sends ${…}" (source)', hintOk(home));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …mutant caught: the old hint from the chain row\'s symbol',
     !hintOk(home.replace('sendLinkHint(isEvm ? evmChain.displaySymbol : solanaDevnetLine ? SOLANA_DEVNET_NETWORK.symbol : item.symbol),', '`Sends ${item.symbol}`,')));
   // Pass p24-solfix2 finding D: the devnet Solana card's Send hint said "Sends SOL" while the card reads "test SOL".
   const { SOLANA_DEVNET_NETWORK } = await import('../src/config/defaults.ts');
@@ -572,8 +721,10 @@ console.log('Home: one spoken element per token row, the Hide amounts switch, li
     src.includes('sendLinkHint(isEvm ? evmChain.displaySymbol : solanaDevnetLine ? SOLANA_DEVNET_NETWORK.symbol : item.symbol),') &&
     src.includes("const solanaDevnetLine = item.chainId === SOLANA_CHAIN_ID && solanaDevnet ? localize(SOLANA_DEVNET_CARD_LINE) : null;") &&
     SOLANA_DEVNET_NETWORK.symbol === 'test SOL' && sendLinkHint(SOLANA_DEVNET_NETWORK.symbol) === 'Sends test SOL';
-  check('p24-solfix2 finding D: the Solana card\'s Send hint is "Sends test SOL" while Solana devnet is on (the devnet network\'s own symbol), "Sends SOL" otherwise (source and exact)', devnetHintOk(home));
-  check('…mutant caught: the card hint back to the slot\'s symbol ("Sends SOL" on devnet)',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: p24-solfix2 finding D: the Solana card\'s Send hint is "Sends test SOL" while Solana devnet is on (the devnet network\'s own symbol), "Sends SOL" otherwise (source and exact)', devnetHintOk(home));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …mutant caught: the card hint back to the slot\'s symbol ("Sends SOL" on devnet)',
     !devnetHintOk(home.replace('sendLinkHint(isEvm ? evmChain.displaySymbol : solanaDevnetLine ? SOLANA_DEVNET_NETWORK.symbol : item.symbol),', 'sendLinkHint(isEvm ? evmChain.displaySymbol : item.symbol),')));
   // Pass p24-unblock finding 5: the Ethereum token row and the Solana token row both read "Send USDC" (label and
   // hint "Sends USDC"), so neither a screen reader nor the pass's driver could tell the networks apart. The Solana
@@ -586,12 +737,15 @@ console.log('Home: one spoken element per token row, the Hide amounts switch, li
     "          <Text style={[styles.manageTokens, { color: theme.accent }]}>{solanaTokenSendLinkText(token.symbol, networkLabel)} ↗</Text>";
   const evmLink = "accessibilityLabel={t('home.token.send', { symbol: token.symbol })}";
   const linkOk = (src) => src.includes(solanaLink) && !src.includes('accessibilityLabel={`Send ${token.symbol}`}') && src.includes(evmLink) && src.includes(': sendLinkHint(token.symbol),');
-  check('p24-unblock finding 5: the Solana token row\'s Send link names its network in its text, label and hint ("Send USDC on Solana devnet ↗", "Sends USDC on Solana devnet"); the Ethereum token row keeps its pinned "Send USDC" (source and exact)',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: p24-unblock finding 5: the Solana token row\'s Send link names its network in its text, label and hint ("Send USDC on Solana devnet ↗", "Sends USDC on Solana devnet"); the Ethereum token row keeps its pinned "Send USDC" (source and exact)',
     linkOk(home) && solanaTokenSendLinkText('USDC', 'Solana devnet') === 'Send USDC on Solana devnet' &&
       solanaTokenSendLinkHint('USDC', 'Solana devnet') === 'Sends USDC on Solana devnet' && solanaTokenSendLinkText('USDC', 'Solana') === 'Send USDC on Solana');
-  check('…mutant caught: the old Solana label "Send ${token.symbol}" restored',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …mutant caught: the old Solana label "Send ${token.symbol}" restored',
     !linkOk(home.replace('accessibilityLabel={solanaTokenSendLinkText(token.symbol, networkLabel)}', 'accessibilityLabel={`Send ${token.symbol}`}')));
-  check('…mutant caught: the Solana hint back to sendLinkHint (no network)',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …mutant caught: the Solana hint back to sendLinkHint (no network)',
     !linkOk(home.replace('accessibilityHint={solanaTokenSendLinkHint(token.symbol, networkLabel)}', 'accessibilityHint={sendLinkHint(token.symbol)}')));
 }
 
@@ -611,8 +765,10 @@ console.log('check-home: phase 23 item 8 — the third localisation pass (the re
     src.includes("localize(FOREIGN_DELEGATE_WARNING)") &&
     src.includes("? `${localize(MULTISIG_DEPOSIT_ROW_LABEL)}: ${tx('hidden')}`") && src.includes("? tx('loading')") && src.includes("? tx('loading…')") &&
     (src.match(/tx\('could not be read'\)/g) ?? []).length === 2;
-  check('the account-upgrade, recovered-account and multisig-deposit lines go through the string table (source)', wiredOk(home));
-  check('…mutant caught: the warning line built in English again', !wiredOk(home.replace("`${tx('Warning:')} ${t('home.delegation.line',", "`Warning: ${t('home.delegation.line',")));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: the account-upgrade, recovered-account and multisig-deposit lines go through the string table (source)', wiredOk(home));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …mutant caught: the warning line built in English again', !wiredOk(home.replace("`${tx('Warning:')} ${t('home.delegation.line',", "`Warning: ${t('home.delegation.line',")));
   check('the English is the line Home showed before: "Account 1 · upgraded (Kernel v3.3) on Ethereum Sepolia"',
     I.t('home.delegation.line', { name: 'Account 1', suffix: delegationLabelSuffix({ kind: 'kernel-v3.3' }), network: 'Ethereum Sepolia' }) === 'Account 1 · upgraded (Kernel v3.3) on Ethereum Sepolia' &&
       delegationLabelSuffix({ kind: 'contract' }) === ' · holds contract code' && delegationLabelSuffix({ kind: 'plain' }) === '' &&
@@ -645,10 +801,13 @@ console.log('check-home: phase 25 item 0c — the Solana card hides Send at a re
   // Pass p25-emu2 finding 9 joined the Dogecoin rule to the same condition (its own section below); the Solana rule is unchanged.
   const SOL_RULE = "{(item.chainId === SOLANA_CHAIN_ID && !solSendLinkShown(balances[item.chainId])) ||\n          !dogecoinSendLinkShown(item.chainId, balances[item.chainId]) ? null : (\n            <React.Fragment key=\"send\">\n              {noKey\n                ? null\n                : cardLink('send', 'Send ↗', () =>";
   const wired = (src) => src.includes(SOL_RULE) && /import \{[^}]*\bsolSendLinkShown,[^}]*\} from '\.\.\/wallet\/spl-tokens';/.test(src);
-  check('Home applies it to the Solana card only, around the unchanged noKey rule (source)', wired(home) && /\{noKey\s*\?\s*null\s*:\s*cardLink\('send'/.test(home));
-  check('…the Ethereum card is not given the rule (only the Solana chain id is compared)',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Home applies it to the Solana card only, around the unchanged noKey rule (source)', wired(home) && /\{noKey\s*\?\s*null\s*:\s*cardLink\('send'/.test(home));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …the Ethereum card is not given the rule (only the Solana chain id is compared)',
     (home.match(/solSendLinkShown\(/g) ?? []).length === 1 && !/item\.chainId === EVM_CHAIN_ID && !solSendLinkShown/.test(home));
-  check('…mutant caught: the rule dropped (Send offered at 0 SOL again)',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …mutant caught: the rule dropped (Send offered at 0 SOL again)',
     !wired(home.replace('{(item.chainId === SOLANA_CHAIN_ID && !solSendLinkShown(balances[item.chainId])) ||', '{(false) ||')));
 }
 
@@ -679,10 +838,14 @@ console.log('check-home: pass p25-emu2 finding 9 — the Dogecoin card offers no
     src.includes('!dogecoinSendLinkShown(item.chainId, balances[item.chainId]) ? null : (\n            <React.Fragment key="send">') &&
     src.includes('{!noKey && !dogecoinSendLinkShown(item.chainId, balances[item.chainId]) ? (\n          <Text style={[styles.address, { color: theme.textMuted }]}>{dogecoinNoEndpointLine()}</Text>') &&
     /import \{[^}]*\bdogecoinNoEndpointLine, dogecoinSendLinkShown\b[^}]*\} from '\.\.\/wallet\/send';/.test(src);
-  check('Home hides the Dogecoin Send link and shows the line instead (only where a key exists to send with; source)', dogeWired(home));
-  check('…the balance cell\'s "no endpoint" wording is unchanged', home.includes("<Text style={[styles.balanceSymbol, { color: theme.textMuted }]}><T>no endpoint</T></Text>"));
-  check('…mutant caught: the Send link no longer hidden', !dogeWired(home.replace('          !dogecoinSendLinkShown(item.chainId, balances[item.chainId]) ? null : (', '          false ? null : (')));
-  check('…mutant caught: the line not drawn', !dogeWired(home.replace('{dogecoinNoEndpointLine()}', '{null}')));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Home hides the Dogecoin Send link and shows the line instead (only where a key exists to send with; source)', dogeWired(home));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …the balance cell\'s "no endpoint" wording is unchanged', home.includes("<Text style={[styles.balanceSymbol, { color: theme.textMuted }]}><T>no endpoint</T></Text>"));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …mutant caught: the Send link no longer hidden', !dogeWired(home.replace('          !dogecoinSendLinkShown(item.chainId, balances[item.chainId]) ? null : (', '          false ? null : (')));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …mutant caught: the line not drawn', !dogeWired(home.replace('{dogecoinNoEndpointLine()}', '{null}')));
 }
 
 // Phase 25 polish (the risk-overview follow-up): a "Risk overview" link in
@@ -705,11 +868,15 @@ console.log('check-home: the Risk overview link');
       !/(watchOnly|multisig|noKey|imported)\s*\?[^}]*Risk overview/.test(src.slice(rowStart, rowEnd)) &&
       (src.match(/navigation\.navigate\('Insights'\)/g) ?? []).length === 1;
   };
-  check('Home: the Risk overview link is in the Portfolio / Price alerts / Inbox row, after Inbox, unconditional, the only way into Insights (source)', inRow(home));
-  check('…mutant caught: the link removed', !inRow(home.replace(LINK, '')));
-  check('…mutant caught: the link put behind a watch-only condition',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Home: the Risk overview link is in the Portfolio / Price alerts / Inbox row, after Inbox, unconditional, the only way into Insights (source)', inRow(home));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …mutant caught: the link removed', !inRow(home.replace(LINK, '')));
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …mutant caught: the link put behind a watch-only condition',
     !inRow(home.replace(LINK, `{watchOnly ? null : ${LINK.slice(1, -1)}}`)));
-  check('…mutant caught: the link opening Portfolio instead',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …mutant caught: the link opening Portfolio instead',
     !inRow(home.replace(LINK, LINK.replace("navigate('Insights')", "navigate('Portfolio')"))));
   check('the link text and hint are the i18n entries Portfolio and Settings use (insights.open, insights.open.hint)',
     t('insights.open') === 'Risk overview' &&
@@ -734,9 +901,11 @@ console.log('check-home: the Risk overview link');
   const SIG = await import('../src/wallet/bitcoin-signet.ts');
   const PRICES = await import('../src/wallet/prices.ts');
   const homeSrc = readFileSync(new URL('../src/screens/HomeScreen.tsx', import.meta.url), 'utf8');
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('phase 28: Home\'s Send hint line is unchanged (the signet row carries "test BTC" itself), the badge strips only "test "',
     homeSrc.includes('sendLinkHint(isEvm ? evmChain.displaySymbol : solanaDevnetLine ? SOLANA_DEVNET_NETWORK.symbol : item.symbol),') &&
       SIG.badgeSymbol('test BTC') === 'BTC' && SIG.badgeSymbol('BTC') === 'BTC' && SIG.badgeSymbol('ETH') === 'ETH');
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('phase 28: the Bitcoin card names signet on its own line only with the switch on, and the reload key follows the switch',
     homeSrc.includes("const btcSignetLine = bitcoinSignetNetworkFor(item.chainId, bitcoinSignet) ? bitcoinSignetText.cardLine() : null;") &&
       homeSrc.includes("${bitcoinSignet ? '|bitcoin-signet' : ''}") &&

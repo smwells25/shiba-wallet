@@ -1645,7 +1645,8 @@ console.log('\n== Hoodi and OP Sepolia profiles (phase 18) ==');
   check('Settings Apps blurb names that button by its new label',
     settingsSrc.replace(/\s+/g, ' ').includes('(open it with the &quot;Connected apps&quot; button in the WalletConnect section above, or with &quot;Manage connections&quot; in Apps)'));
   const sendSrc = read('../src/screens/SendScreen.tsx');
-  check('Send: the recipient placeholder offers ENS names only where the profile looks them up',
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Send: the recipient placeholder offers ENS names only where the profile looks them up',
     sendSrc.includes('const namesOffered = route.params.chainId === EVM_CHAIN_ID && nameRegistry.ok;') &&
       sendSrc.includes('placeholder={localize(sendRecipientPlaceholder({ namesOffered, ethereum: Boolean(token || nftMode), symbol: account.symbol }))}') &&
       !/'Ethereum address or ENS name'|address or ENS name`/.test(sendSrc));
@@ -1659,6 +1660,7 @@ console.log('\n== Hoodi and OP Sepolia profiles (phase 18) ==');
       sendRecipientPlaceholder({ namesOffered: false, ethereum: true, symbol: 'ETH' }) === 'Ethereum address' &&
       sendRecipientPlaceholder({ namesOffered: false, ethereum: false, symbol: 'ETH' }) === 'ETH address' &&
       ['0x… or ENS name', 'Ethereum address', 'ETH address'].every((t) => t.length <= 19));
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('Send: the long text is the hint line under the recipient row, shown only where names are offered (exact)',
     SEND_RECIPIENT_NAMES_HINT === 'Enter an Ethereum address (0x…) or an ENS name such as nick.eth.' &&
       /\{namesOffered \? \(\s*<Text style=\{\[styles\.hint, \{ color: theme\.textMuted \}\]\}><T>\{SEND_RECIPIENT_NAMES_HINT\}<\/T><\/Text>\s*\) : null\}/.test(sendSrc) &&
@@ -1667,7 +1669,8 @@ console.log('\n== Hoodi and OP Sepolia profiles (phase 18) ==');
     EVM_PROFILES.map((p) => `${p.caip2}=${ensRegistryFor(p).ok}`).join(',') ===
       'eip155:1=true,eip155:11155111=true,eip155:84532=false,eip155:421614=false,eip155:560048=false,eip155:11155420=false');
   const homeSrc = read('../src/screens/HomeScreen.tsx');
-  check('Home: the EVM row is titled with the active profile’s label; other rows keep their own names',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Home: the EVM row is titled with the active profile’s label; other rows keep their own names',
     homeSrc.includes('const title = isEvm ? evmChain.label : item.name;') &&
       homeSrc.includes('<Text style={[styles.chainName, { color: theme.text }]}>{title}</Text>') &&
       !homeSrc.includes('{item.name}</Text>'));
@@ -2318,7 +2321,8 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
     contrastRatio('#ffffff', btc).toFixed(2) === '2.30' && contrastRatio('#ffffff', doge).toFixed(2) === '2.39' &&
       textOnFill(btc) === TEXT_ON_LIGHT_FILL && textOnFill(doge) === TEXT_ON_LIGHT_FILL);
   const homeSrc = files.find((x) => x.f === 'screens/HomeScreen.tsx').src;
-  check('…Home draws both badge kinds with textOnFill and the badge style no longer forces white (source)',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …Home draws both badge kinds with textOnFill and the badge style no longer forces white (source)',
     homeSrc.includes('<Text style={[styles.badgeText, { color: textOnFill(item.accent) }]}>{badgeSymbol(item.symbol)}</Text>') &&
       homeSrc.includes('<Text style={[styles.badgeText, { color: textOnFill(c.accent) }]}>{c.symbol}</Text>') &&
       !/badgeText: \{\s*color: '#ffffff'/.test(homeSrc));

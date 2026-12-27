@@ -620,7 +620,8 @@ const HOODI_ID = 560048n;
   const home = readFileSync(new URL('../src/screens/HomeScreen.tsx', import.meta.url), 'utf8');
   // noKey = watchOnly || multisig (phase 18 item 3: a multisig account is
   // never offered the upgrade either).
-  check('Home: the Upgrade link follows upgradeLinkShown for the active chain',
+  // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Home: the Upgrade link follows upgradeLinkShown for the active chain',
     home.includes('{upgradeLinkShown({ delegateDeployed: walletDelegateDeployed(evmChain.chainIdDecimal), status: delegation.status }) ? (\n            <>\n              {isEvm && !noKey\n                ? cardLink(\n                    \'upgrade\','));
 }
 

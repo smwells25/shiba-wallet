@@ -402,8 +402,10 @@ const WEI = 10n ** 18n;
   const swap = readFileSync(new URL('../src/screens/SwapScreen.tsx', import.meta.url), 'utf8');
   const SEND_SUB = '{sub ? <Text {...maskedSpokenProps(localize(sub))} style={[styles.rowSub, { color: theme.textMuted }]}>{localize(sub)}</Text> : null}';
   const SWAP_SUB = '{sub ? <Text {...maskedSpokenProps(localized(sub))} style={[styles.rowSub, { color: theme.textMuted }]}>{localized(sub)}</Text> : null}';
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('the Send and Swap confirm rows speak the fiat line through maskedSpokenProps (source)', send.includes(SEND_SUB) && swap.includes(SWAP_SUB));
-  check('…mutant caught: Send\'s sub line without the helper',
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …mutant caught: Send\'s sub line without the helper',
     !send.replace(SEND_SUB, '{sub ? <Text style={[styles.rowSub, { color: theme.textMuted }]}>{localize(sub)}</Text> : null}').includes(SEND_SUB));
   check('…mutant caught: Swap\'s sub line without the helper',
     !swap.replace(SWAP_SUB, '{sub ? <Text style={[styles.rowSub, { color: theme.textMuted }]}>{localized(sub)}</Text> : null}').includes(SWAP_SUB));

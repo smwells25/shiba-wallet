@@ -668,7 +668,8 @@ console.log('One tap on Done saves the note and closes (emulator pass of 2026-10
 }
 
 check('the moved field: saves through notes.ts, links a UserOperation note, saves on unmount, shows the privacy line', fieldOk(FIELD));
-check('Send: imports the moved field and renders it on both success views (no local copy left)', sendOk(SEND));
+// wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+check('wiring: Send: imports the moved field and renders it on both success views (no local copy left)', sendOk(SEND));
 check('Swap: the field above "Done" on both success views, with the network captured at sending', swapOk(SWAP));
 check('Sessions: the field above "Done" on the progress view (install, revoke, test, payment), every progress record carrying its record\'s chain', sessionsOk(SESSIONS));
 check('WalletConnect: the sent view renders the field above "Done"', wcOk(WC));
@@ -682,7 +683,8 @@ check('mutant: a Sessions progress record without its network is caught',
   !sessionsOk(SESSIONS.replace("setProgress({ kind: 'test', network: record.chain,", "setProgress({ kind: 'test',")));
 check('mutant: the Sessions render removed is caught', !sessionsOk(SESSIONS.replace(/<TransactionNoteField[\s\S]*?\/>/, '')));
 check('mutant: the WalletConnect render removed is caught', !wcOk(WC.replace(/<TransactionNoteField[\s\S]*?\/>/, '')));
-check('mutant: SendScreen keeping its own copy is caught', !sendOk(SEND + '\nfunction SuccessNoteField() {}\n'));
+// wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+check('wiring: mutant: SendScreen keeping its own copy is caught', !sendOk(SEND + '\nfunction SuccessNoteField() {}\n'));
 
 // The key rule on those paths: the field saves with the hashes it has at
 // that moment. A smart-account note is first saved under the UserOperation
@@ -989,7 +991,8 @@ console.log('The focused field stays visible when the Android keyboard opens (sl
     users.length >= 40 && direct.length === 0, JSON.stringify({ files: users.length, direct }));
   const SEND_SRC = readSrc('src/screens/SendScreen.tsx');
   const PRICE_SRC = readSrc('src/screens/PriceAlertsScreen.tsx');
-  check('mutant (Send back on React Native\'s ScrollView, multi-line import) is caught',
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: mutant (Send back on React Native\'s ScrollView, multi-line import) is caught',
     directScrollViews([['src/screens/SendScreen.tsx', SEND_SRC.replace("  Platform,\n", "  Platform,\n  ScrollView,\n").replace("import { ScrollView } from '../components/ScrollView';\n", '')]]).length === 2);
   check('mutant (Price alerts importing it under another name) is caught',
     directScrollViews([['src/screens/PriceAlertsScreen.tsx', PRICE_SRC.replace("RefreshControl, StyleSheet", "RefreshControl, ScrollView as RNScroll, StyleSheet")]]).length === 1);

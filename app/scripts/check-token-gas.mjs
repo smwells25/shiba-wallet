@@ -122,6 +122,44 @@ import {
   memoryStore,
 } from './fakes-kernel.mjs';
 import { check, failed, passed } from './harness.mjs';
+import ts from 'typescript';
+import { appSource } from './source-query.mjs';
+import { callSites, declarationsIn, elementsIn, mutantCaught, mutantTree, partsText, removed, screenParts } from './screen-parts.mjs';
+
+/** True when the node sits inside JSX (an element, a fragment or an attribute). */
+function inJsx(node) {
+  for (let p = node.parent; p; p = p.parent) {
+    if (ts.isJsxElement(p) || ts.isJsxSelfClosingElement(p) || ts.isJsxFragment(p) || ts.isJsxAttribute(p) || ts.isJsxExpression(p)) return true;
+    if (ts.isFunctionLike(p) && !ts.isArrowFunction(p)) return false;
+  }
+  return false;
+}
+/** The fields of the USDC-fee confirm lines (`tgLines.<field>`) that the Send screen's parts read inside JSX. */
+function tgLinesRendered(q) {
+  return new Set(tgLineNodes(q).map((n) => n.name.text));
+}
+/** The tgLines.<field> reads inside JSX in the Send screen's parts (every field, or the one named). */
+function tgLineNodes(q, field = null) {
+  const out = [];
+  for (const rel of screenParts(q, 'Send')) {
+    const visit = (n) => {
+      if (ts.isPropertyAccessExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'tgLines' && inJsx(n) && (field === null || n.name.text === field)) out.push(n);
+      ts.forEachChild(n, visit);
+    };
+    visit(q.parse(rel));
+  }
+  return out;
+}
+/** The initializer of a named property in a call's object-literal argument, for the mutants. */
+function propertyIn(objectNode, name) {
+  return objectNode && ts.isObjectLiteralExpression(objectNode)
+    ? objectNode.properties.filter((p) => ts.isPropertyAssignment(p) && p.name.getText() === name).map((p) => p.initializer)
+    : [];
+}
+/** True when one <Row> of the Send screen's parts has every given attribute with exactly the given expression. */
+function sendRowWith(q, attributes) {
+  return elementsIn(q, screenParts(q, 'Send'), 'Row').some((e) => Object.entries(attributes).every(([k, v]) => e.text(k) === v));
+}
 
 const TG_APP_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TG_MUTANT_DIR = join(dirname(fileURLToPath(import.meta.url)), `.mutants-tg-${process.pid}`);
@@ -598,9 +636,19 @@ console.log('check-token-gas: confirm-screen sentences');
   // sources); the Circle strings it yields are pinned byte for byte against
   // these functions in the "SendScreen wiring" section at the end.
   check('SendScreen shows the fee, grant, rate, oracle note, spread, paymaster and estimate sentences on the USDC-fee confirm',
-    ['{tgLines.feeSentence}', '{tgLines.grantSentence}', 'value={tgLines.rateValue} sub={tgLines.rateNote}', 'sub={tgLines.spreadNote}', 'label={tgLines.paymasterLabel}', '{tgLines.estimateSentence}', '{tgLines.worstCaseHint}'].every((s) => send.includes(s)));
-  check('…and keeps "Bundler gas estimate passed" for every other smart-account quote', send.includes('Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).'));
-  check('the choice is a switch that defaults to ETH (feeInUsdc starts false)', send.includes('useState(false);\n  // The Max record for the USDC-fee path') || /const \[feeInUsdc, setFeeInUsdc\] = useState\(false\)/.test(send));
+    ['feeSentence', 'grantSentence', 'rateValue', 'rateNote', 'spreadNote', 'paymasterLabel', 'estimateSentence', 'worstCaseHint'].every((f) => tgLinesRendered(appSource).has(f)) &&
+      sendRowWith(appSource, { value: 'tgLines.rateValue', sub: 'tgLines.rateNote' }) && sendRowWith(appSource, { sub: 'tgLines.spreadNote' }) &&
+      sendRowWith(appSource, { label: 'tgLines.paymasterLabel' }));
+  check('…mutant caught: the confirm without the worst-case hint',
+    ...mutantCaught(appSource, [{ node: (q) => tgLineNodes(q, 'worstCaseHint'), to: 'null', what: "the rendered tgLines.worstCaseHint in Send" }],
+      (t) => !tgLinesRendered(t).has('worstCaseHint')));
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …and keeps "Bundler gas estimate passed" for every other smart-account quote', send.includes('Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).'));
+  const feeDefaultOk = (q) => declarationsIn(q, screenParts(q, 'Send'), '[feeInUsdc, setFeeInUsdc]').map((d) => d.init).join() === 'useState(false)';
+  check('the choice is a switch that defaults to ETH (feeInUsdc starts false)', feeDefaultOk(appSource));
+  check('…mutant caught: the USDC fee chosen by default',
+    ...mutantCaught(appSource, [{ node: (q) => declarationsIn(q, screenParts(q, 'Send'), '[feeInUsdc, setFeeInUsdc]').map((d) => d.node.initializer), to: 'useState(true)', what: "Send's feeInUsdc state" }],
+      (t) => !feeDefaultOk(t)));
 }
 
 // ---------------------------------------------------------------------------
@@ -1052,7 +1100,8 @@ console.log('check-token-gas: footnote, fee copy and funding titles');
   const { tokenGas: _omit, ...plain } = nativeQuote;
   check('control: an ETH-fee quote keeps the plain notes', aaPreviewNote(plain) === PREVIEW_AA_NOTE && aaPreviewNote({ ...plain, calls: [plain.calls[0], plain.calls[0]] }) === PREVIEW_AA_BATCH_NOTE);
   const sendSrc = readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
-  check('SendScreen picks the footnote with aaPreviewNote(quote)', sendSrc.includes('note={aaPreviewNote(quote)}') && !sendSrc.includes('PREVIEW_AA_BATCH_NOTE : PREVIEW_AA_NOTE'));
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: SendScreen picks the footnote with aaPreviewNote(quote)', sendSrc.includes('note={aaPreviewNote(quote)}') && !sendSrc.includes('PREVIEW_AA_BATCH_NOTE : PREVIEW_AA_NOTE'));
 
   check('Tokens screen fee sentence on Base Sepolia names the USDC option without promising it',
     tokenSendFeeSentence(BASE) === 'The network fee for a token send is normally paid in test ETH, not in the token. On Base Sepolia, a smart-account send can pay it in USDC instead when the Send screen offers that choice.',
@@ -1131,10 +1180,19 @@ console.log('check-token-gas: the ETH path and the follow-ups');
   check('(a) a token from another chain is refused by prepareAaErc20Send before any request', e1?.message.includes('belongs to eip155:11155111') && counting.calls.length === 0, e1?.message);
   const e2 = await rejection(() => maxAaErc20Send(kernelBundle({ node: counting }).bundle, OWNER_0, { contract: USDC, recipient: RECIPIENT, symbol: 'USDC', decimals: 6, chainCaip2: MAINNET }));
   check('(a) …and by maxAaErc20Send', e2?.message.includes('belongs to eip155:1') && counting.calls.length === 0, e2?.message);
-  const send = readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
-  const aaTokenCalls = send.match(/(?:prepareAaErc20Send|maxAaErc20Send|maxAaTokenGasErc20Send|prepareAaTokenGasErc20Send)\([^)]*?\{[\s\S]*?\}/g) ?? [];
-  check('(a) every smart-account token quote and Max in SendScreen passes the token’s chain',
-    aaTokenCalls.length === 5 && aaTokenCalls.every((c) => c.includes('chainCaip2: token.assetId.chainId')), `${aaTokenCalls.length}`);
+  // Asked of the Send screen's parts as structure: the five calls, each with the token's own chain.
+  const aaTokenCalls = (q) => ['prepareAaErc20Send', 'maxAaErc20Send', 'maxAaTokenGasErc20Send', 'prepareAaTokenGasErc20Send']
+    .flatMap((f) => callSites(q, screenParts(q, 'Send'), f));
+  const aaTokenChainOk = (q) => {
+    const calls = aaTokenCalls(q);
+    return calls.length === 5 && calls.every((c) => c.args.some((a) => /(^|[{,] )chainCaip2: token\.assetId\.chainId(,| })/.test(a)));
+  };
+  check('(a) every smart-account token quote and Max in SendScreen passes the token’s chain', aaTokenChainOk(appSource), `${aaTokenCalls(appSource).length}`);
+  check('(a) …mutant caught: the owner\'s token quote on the active chain',
+    ...mutantCaught(appSource, [{
+      node: (q) => callSites(q, screenParts(q, 'Send'), 'prepareAaErc20Send').filter((c) => c.args[0] === 'bundle').flatMap((c) => c.node.arguments.flatMap((a) => propertyIn(a, 'chainCaip2'))),
+      to: 'evmChain.caip2', what: "the chainCaip2 of the owner's prepareAaErc20Send in Send",
+    }], (t) => !aaTokenChainOk(t)));
 
   // (b) subscription token choices.
   const store = memoryStore();
@@ -2593,21 +2651,40 @@ console.log('check-token-gas: the ERC-7677 source (Pimlico’s ERC-20 paymaster 
   const ex = (v, d) => fmtUnits(v, d, d);
   const sendPath = new URL('../src/screens/SendScreen.tsx', import.meta.url);
   const sendNow = readFileSync(sendPath, 'utf8');
-  function sendScreenWiringProblems(src) {
+  // What the USDC-fee confirm and success views show (the fee, the worst
+  // case, the grant in a warning box, the notes, the charge, the risk card and
+  // the spending notice) is asked of the Send screen's parts as structure
+  // (screen-parts.mjs), so it holds when the screen is split up. The rest of
+  // the wiring (how the offer and its check are keyed) stays a text pin.
+  function sendScreenSafetyProblems(q) {
     const problems = [];
     const need = (what, ok) => { if (!ok) problems.push(what); };
+    const parts = screenParts(q, 'Send');
     need('confirm lines built once from the quote and the active profile',
-      src.includes('tokenGasConfirmLines(quote.tokenGas, {\n          chainCaip2: evmChain.caip2,\n          nativeSymbol: evmChain.displaySymbol,\n          maxFeePerGas: quote.maxFeePerGas,\n        })'));
+      callSites(q, parts, 'tokenGasConfirmLines').map((c) => c.args.join(', ')).join(' | ') ===
+        'quote.tokenGas, { chainCaip2: evmChain.caip2, nativeSymbol: evmChain.displaySymbol, maxFeePerGas: quote.maxFeePerGas, }');
+    const rendered = tgLinesRendered(q);
     for (const field of ['feeLabel', 'feeValue', 'feeSentence', 'worstCaseHint', 'rateValue', 'rateNote', 'spreadLabel', 'spreadValue', 'spreadNote', 'paymasterLabel', 'paymasterValue', 'balanceLabel', 'balanceValue', 'grantSentence', 'estimateSentence', 'throughPhrase']) {
-      need(`renders tgLines.${field}`, src.includes(`tgLines.${field}`));
+      need(`renders tgLines.${field}`, rendered.has(field));
     }
-    need('grant sentence in the warning box', src.includes('<WarningBox>{tgLines.grantSentence}</WarningBox>'));
-    need('every extra note rendered', src.includes('{tgLines.notes.map((n) => ('));
+    need('grant sentence in the warning box', elementsIn(q, parts, 'WarningBox').some((e) => e.childText === '{tgLines.grantSentence}'));
+    need('every extra note rendered', callSites(q, parts, 'tgLines.notes.map').length === 1);
+    const text = partsText(q, parts);
     need('no Circle-only sentence left on the confirm or success screens',
       !['tokenGasFeeSentence(', 'tokenGasGrantSentence(', 'tokenGasRateSentence(', 'tokenGasSpreadText(', 'tokenGasOracleNote(', 'tokenGasWorstCaseHint(',
         'label="Paymaster (Circle)"', 'TOKEN_GAS_ESTIMATE_AFTER_APPROVAL', 'TOKEN_GAS_NO_CHARGE_EVENT', 'tokenGasChargedSentence(', 'TOKEN_GAS_SPREAD_NOTE',
-        "'Circle\\u2019s paymaster (see below).'"].some((x) => src.includes(x)));
-    need('success line from the source', src.includes('{tokenGasChargedLine(quote.tokenGas, aaResult.tokenGasCharge)}'));
+        "'Circle\\u2019s paymaster (see below).'"].some((x) => text.includes(x)));
+    need('success line from the source', callSites(q, parts, 'tokenGasChargedLine').some((c) => c.args.join(', ') === 'quote.tokenGas, aaResult.tokenGasCharge' && inJsx(c.node)));
+    need('risk card and spending-policy hook unchanged',
+      elementsIn(q, parts, 'RiskWarnings').some((e) => e.text('url') === 'confirmUrl' && e.text('wallet') === 'quote.sender' &&
+        e.spreads.includes('aaRiskWarningTarget(quote)') && e.text('transfersSubmittedByOthers') === 'true') &&
+        elementsIn(q, parts, 'SpendingPolicyNotice').some((e) => e.text('owner') === 'quotedFrom' && e.text('quote') === 'quote' && e.text('from') === 'quotedFrom'));
+    return problems;
+  }
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  function sendScreenWiringProblems(src) {
+    const problems = [];
+    const need = (what, ok) => { if (!ok) problems.push(what); };
     need('the ERC-7677 estimate line is the source’s pass sentence in the success style',
       src.includes("{tgLines && quote.tokenGas?.source === 'erc7677' ? (") && src.includes('<Text style={[styles.simulationOk, { color: theme.success }]}>{tgLines.estimateSentence}</Text>'));
     need('every other smart-account quote keeps “Bundler gas estimate passed”', src.includes('Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).'));
@@ -2622,25 +2699,46 @@ console.log('check-token-gas: the ERC-7677 source (Pimlico’s ERC-20 paymaster 
       src.includes("tokenGasOfferNow.source.kind === 'erc7677'\n                ? erc7677CheckingSentence(tokenGasOfferNow.source.vendor)\n                : 'Checking Circle\\u2019s token paymaster on-chain before offering to pay the network fee in USDC\\u2026'") &&
         src.includes("? erc7677ChoiceHint(tokenGasOfferNow.source.vendor)\n                  : TOKEN_GAS_CHOICE_HINT}"));
     need('the circle-only lookup is gone', !src.includes('tokenGasPaymasterFor('));
-    need('risk card, spending-policy hook and preview unchanged',
-      src.includes('<RiskWarnings url={confirmUrl} wallet={quote.sender} {...aaRiskWarningTarget(quote)} transfersSubmittedByOthers={true} />') &&
-        src.includes('<SpendingPolicyNotice owner={quotedFrom} quote={quote} from={quotedFrom} />') && src.includes('note={aaPreviewNote(quote)}'));
+    need('the preview footnote unchanged', src.includes('note={aaPreviewNote(quote)}'));
     return problems;
   }
+  const safety = sendScreenSafetyProblems(appSource);
+  check('SendScreen shows the USDC fee, its worst case, the grant, the notes, the charge, the risk card and the spending notice (structure)', safety.length === 0, safety.join('; '));
   const wiring = sendScreenWiringProblems(sendNow);
-  check('SendScreen wires both USDC-fee sources (source-level pins)', wiring.length === 0, wiring.join('; '));
-  const mutants = [
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: SendScreen wires both USDC-fee sources (source-level pins)', wiring.length === 0, wiring.join('; '));
+  const wiringMutants = [
     ['M-w1 the offer without acceptsErc7677', 'passkeySigner: passkeyActive,\n        acceptsErc7677: true,\n      })', 'passkeySigner: passkeyActive,\n      })'],
-    ['M-w2 the grant row emptied', '<WarningBox>{tgLines.grantSentence}</WarningBox>', '<WarningBox>{tgLines.feeSentence}</WarningBox>'],
-    ['M-w3 the success line back to Circle’s constant', '{tokenGasChargedLine(quote.tokenGas, aaResult.tokenGasCharge)}', '{TOKEN_GAS_NO_CHARGE_EVENT}'],
     ['M-w4 the check key without the bundler', "|${aaNodeUrl}|${aaBundlerUrl ?? ''}`", '|${aaNodeUrl}`'],
-    ['M-w5 the notes dropped', '{tgLines.notes.map((n) => (', '{[].map((n) => ('],
     ['M-w6 the check without the saved bundler', ', { acceptsErc7677: true, bundlerUrl: aaBundlerUrl })', ')'],
-    ['M-w7 the risk card removed', '<RiskWarnings url={confirmUrl} wallet={quote.sender} {...aaRiskWarningTarget(quote)} transfersSubmittedByOthers={true} />', ''],
   ];
-  for (const [name, from, to] of mutants) {
-    check(`mutation anchor present (${name})`, sendNow.includes(from));
-    check(`${name}: caught`, sendScreenWiringProblems(sendNow.replace(from, to)).length > 0);
+  for (const [name, from, to] of wiringMutants) {
+    // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+    check(`wiring: mutation anchor present (${name})`, sendNow.includes(from));
+    // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+    check(`wiring: ${name}: caught`, sendScreenWiringProblems(sendNow.replace(from, to)).length > 0);
+  }
+  // Each mutant is derived from what the safety rule locates, so it follows the screen through a rewrite.
+  const sendParts = (q) => screenParts(q, 'Send');
+  const safetyMutants = [
+    ['M-w2 the grant row emptied', {
+      node: (q) => elementsIn(q, sendParts(q), 'WarningBox').filter((e) => e.childText === '{tgLines.grantSentence}').map((e) => e.element),
+      to: (text) => text.replace('tgLines.grantSentence', 'tgLines.feeSentence'), what: 'the WarningBox with the grant sentence',
+    }],
+    ['M-w3 the success line back to Circle’s constant', {
+      node: (q) => callSites(q, sendParts(q), 'tokenGasChargedLine').filter((c) => c.args.join(', ') === 'quote.tokenGas, aaResult.tokenGasCharge').map((c) => c.node),
+      to: 'TOKEN_GAS_NO_CHARGE_EVENT', what: 'the success line tokenGasChargedLine(quote.tokenGas, aaResult.tokenGasCharge)',
+    }],
+    ['M-w5 the notes dropped', { node: (q) => callSites(q, sendParts(q), 'tgLines.notes.map').map((c) => c.node.expression.expression), to: '[]', what: 'tgLines.notes.map' }],
+    ['M-w7 the risk card removed', {
+      node: (q) => elementsIn(q, sendParts(q), 'RiskWarnings').filter((e) => e.text('wallet') === 'quote.sender' && e.text('url') === 'confirmUrl').map((e) => e.element),
+      to: removed, what: "the smart-account confirm's RiskWarnings",
+    }],
+  ];
+  for (const [name, edit] of safetyMutants) {
+    const built = mutantTree(appSource, [edit]);
+    check(`mutation anchor present (${name})`, Boolean(built.tree), built.reason ?? '');
+    check(`${name}: caught`, ...mutantCaught(appSource, [edit], (t) => sendScreenSafetyProblems(t).length > 0));
   }
 
   // Circle: every string the confirm, the switch box and the success screen

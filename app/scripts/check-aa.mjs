@@ -115,6 +115,16 @@ import {
 } from '../src/wallet/spending-policy.ts';
 import { EVM_BASE_SEPOLIA, EVM_SEPOLIA } from '../src/config/evm-chain.ts';
 import { check, failed, passed } from './harness.mjs';
+import { appSource } from './source-query.mjs';
+import { branchesIn, callSites, callsUnder, catchAround, elementsIn, functionIn, inOrder, mutantCaught, removed, screenParts } from './screen-parts.mjs';
+
+// Pins on the Send screen come in two kinds. A SAFETY pin (the device check and
+// its title, the order of the gates before it, what the confirm shows as signed)
+// is asked by structure over the screen's parts (scripts/screen-parts.mjs), so it
+// holds when the screen is rebuilt or split. A WIRING pin only says where a piece
+// of text sits today: its name starts with "wiring: " and a comment above it
+// says so; a rebuild of the screen may drop or move it on purpose.
+const SEND_ROUTE = 'src/screens/SendScreen.tsx';
 
 // Smart accounts and paymasters are 'testnet-only' in the mainnet readiness
 // table (src/config/readiness.ts, phase 9 item 6), so the configuration
@@ -2175,11 +2185,31 @@ await (async () => {
       return i >= 0 && j > i ? src.slice(i, j) : '';
     };
     const send = read('../src/screens/SendScreen.tsx');
-    // Phase 27 item 2: onSend takes the pre-prompt guard's step (form changed in place).
+    // Send, by structure over the screen's parts: in the function that approves a send (onSend), the floor check comes
+    // before the spending-limit gate, the passkey path and the device prompt; and when the check refuses, its catch
+    // block sends the form back and quotes again at once (setPhase('form'), then onReview()), and returns, so nothing
+    // after it (the gate, the prompt, the signature) runs on the refused quote.
+    const floorCatch = (q) => {
+      const floor = callsUnder(q, functionIn(q, screenParts(q, 'Send'), 'onSend'), 'checkAaQuoteBeforeApproval');
+      return floor.length === 1 ? catchAround(floor[0].node) : null;
+    };
+    const sendFloorOrderOk = (q) => {
+      const fn = functionIn(q, screenParts(q, 'Send'), 'onSend');
+      const block = floorCatch(q);
+      if (!block) return false;
+      const inCatch = q.calls(block);
+      const formAt = inCatch.findIndex((c) => c.callee === 'setPhase' && c.node.arguments.length === 1 && q.normalized(c.node.arguments[0]) === "'form'");
+      const reviewAt = inCatch.findIndex((c) => c.callee === 'onReview');
+      const last = block.statements[block.statements.length - 1];
+      return inOrder(q, fn, ['checkAaQuoteBeforeApproval', 'spendingGateForQuote']) && inOrder(q, fn, ['checkAaQuoteBeforeApproval', 'sendPasskeyCalls']) &&
+        inOrder(q, fn, ['checkAaQuoteBeforeApproval', 'requireLocalAuth']) && formAt >= 0 && reviewAt > formAt && last !== undefined && q.normalized(last) === 'return;';
+    };
+    check('Send: before the spending-limit gate, the passkey path and the biometric prompt; a refusal re-quotes at once', sendFloorOrderOk(appSource));
+    check('…mutant caught: the refusal that no longer returns (the stale quote would go on to the prompt)',
+      ...mutantCaught(appSource, [{ node: (q) => floorCatch(q)?.statements.at(-1), to: removed, what: "the last statement of the floor check's catch block in Send's onSend" }],
+        (t) => !sendFloorOrderOk(t)));
+    // The handler as text, for the M6 mutant below (which moves the check in the real file).
     const onSend = handler(send, 'const onSend = async (step: PrePromptStep = () => {}) => {', '// ------------------------------------------------- ');
-    check('Send: before the spending-limit gate, the passkey path and the biometric prompt; a refusal re-quotes at once',
-      before(onSend, 'spendingGateForQuote(') && before(onSend, 'sendPasskeyCalls(') && before(onSend, 'requireLocalAuth(') &&
-        /checkAaQuoteBeforeApproval\(preBundle\.bundler, quote\);[\s\S]{0,700}setPhase\('form'\);\s*void onReview\(\);\s*return;/.test(onSend));
     const swap = read('../src/screens/SwapScreen.tsx');
     check('Swap (smart account): before the spending-limit gate and the biometric prompt',
       before(handler(swap, 'const bundleUrl = aaBundleUrl.current;', 'setPhase(\'aa-sending\');'), 'requireLocalAuth(') &&
@@ -2212,14 +2242,49 @@ await (async () => {
       .replace('await checkAaQuoteBeforeApproval(preBundle.bundler, quote);', '')
       .replace(gateEnd, `${gateEnd}\n    await checkAaQuoteBeforeApproval(preBundle.bundler, quote);`);
     check('M6 anchor present (the mutation really moved the check)', onSend.includes(gateEnd) && moved !== onSend);
-    check('M6 caught: a Send handler that checks the floor after the biometric prompt fails the order check', !before(moved, 'requireLocalAuth('));
+    // The same move made in the screen's file, asked through the structural rule above.
+    // The floor check's own statement is located (derived); the place after the prompt is a literal anchor.
+    const floorStatement = (q) => callsUnder(q, functionIn(q, screenParts(q, 'Send'), 'onSend'), 'checkAaQuoteBeforeApproval').map((c) => c.node.parent.parent);
+    const [movedCaught, movedDetail] = mutantCaught(appSource, [
+      { node: floorStatement, to: removed, what: "the floor check's statement in Send's onSend" },
+      [SEND_ROUTE, gateEnd, `${gateEnd}\n    await checkAaQuoteBeforeApproval(preBundle.bundler, quote);`],
+    ], (t) => !sendFloorOrderOk(t));
+    check('M6 caught: a Send handler that checks the floor after the biometric prompt fails the order check', !before(moved, 'requireLocalAuth(') && movedCaught, movedDetail);
+    // A device check before every signature on the Send screen: each call of signWith in the screen's parts comes
+    // after a call of requireLocalAuth in the same function (the passkey path signs through sendPasskeyCalls, whose
+    // platform prompt is the user's check, and calls no signWith).
+    const signAfterPromptOk = (q) => {
+      const signs = callSites(q, screenParts(q, 'Send'), 'signWith');
+      return signs.length >= 1 && signs.every((s) => {
+        const fn = functionIn(q, screenParts(q, 'Send'), s.within);
+        return callsUnder(q, fn, 'requireLocalAuth').some((a) => a.node.getStart() < s.node.getStart());
+      });
+    };
+    check('Send: every signature (signWith) in the screen comes after the device check (requireLocalAuth) in the same function', signAfterPromptOk(appSource));
+    // The device check's calls are located (derived); the place after the signatures is a literal anchor.
+    const deviceChecks = (q) => callSites(q, screenParts(q, 'Send'), 'requireLocalAuth').map((c) => c.node);
+    const stub = 'Promise.resolve({ ok: true as const, message: "" })';
+    check('…mutant caught: the device check replaced by a stub that always says yes',
+      ...mutantCaught(appSource, [{ node: deviceChecks, to: stub, what: 'the requireLocalAuth calls in Send' }], (t) => !signAfterPromptOk(t)));
+    check('…mutant caught: the device check moved after the signatures',
+      ...mutantCaught(appSource, [
+        { node: deviceChecks, to: stub, what: 'the requireLocalAuth calls in Send' },
+        [SEND_ROUTE, "      setPhase('success');\n    } catch (e) {\n      // USDC fee", "      setPhase('success');\n      await requireLocalAuth('late');\n    } catch (e) {\n      // USDC fee"],
+      ], (t) => !signAfterPromptOk(t)));
     // The deposit row on every self-paid smart-account confirm (finding 7).
+    // On the Send screen the element is looked for in every part of the screen, by structure.
+    const sendDepositNoteOk = (q) => elementsIn(q, screenParts(q, 'Send'), 'AaDepositNote').length > 0;
     for (const f of ['../src/screens/SendScreen.tsx', '../src/screens/SwapScreen.tsx', '../src/screens/GuardiansScreen.tsx', '../src/screens/OwnerRotationScreen.tsx', '../src/screens/PasskeyScreen.tsx', '../src/screens/SessionsScreen.tsx', '../src/components/WcApprovalSheet.tsx']) {
-      check(`${f.split('/').pop()}: the confirm shows the EntryPoint deposit (AaDepositNote)`, /<AaDepositNote\b/.test(read(f)));
+      check(`${f.split('/').pop()}: the confirm shows the EntryPoint deposit (AaDepositNote)`,
+        f.endsWith('/SendScreen.tsx') ? sendDepositNoteOk(appSource) : /<AaDepositNote\b/.test(read(f)));
     }
+    check('…mutant caught: the Send confirm without its deposit note',
+      ...mutantCaught(appSource, [{ node: (q) => elementsIn(q, screenParts(q, 'Send'), 'AaDepositNote').map((e) => e.element), to: removed, what: 'the AaDepositNote elements in Send' }],
+        (t) => !sendDepositNoteOk(t)));
+    // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
     // Phase 23 item 8: the sentence is shown through the string table
     // (localize), its English unchanged (scripts/check-i18n.mjs).
-    check('Send confirm: the plain "own balance" sentence only when there is no deposit',
+    check('wiring: Send confirm: the plain "own balance" sentence only when there is no deposit',
       /quote\.deposit !== undefined && quote\.deposit > 0n \? '' : ` \$\{localize\(AA_SELF_PAID_FEE_SENTENCE\)\}`/.test(send) && !/The smart account pays ' \+\s*'its own gas from its own balance\.'/.test(send));
   }
 
@@ -2230,10 +2295,47 @@ await (async () => {
   console.log('\nretry re-quotes on every smart-account screen (source)');
   {
     const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
-    const send = read('../src/screens/SendScreen.tsx');
-    check('Send (owner and passkey paths): quote dropped, back to the form',
-      (send.match(/setQuote\(null\);\s*setQuotedUrl\(null\);\s*setPhase\('form'\);/g) ?? []).length >= 3 &&
-        /if \(quote\.kind === 'aa' \|\| isBroadcastOutcomeUnknown\(e\)\) \{[\s\S]{0,800}setQuote\(null\);\s*setQuotedUrl\(null\);\s*setPhase\('form'\);\s*return;\s*\}\s*setPhase\('confirm'\);/.test(send));
+    // Send, by structure over the screen's parts: in onSend, the catch block around the passkey submission, and the
+    // branch of the catch block around the owner's signature that a smart-account quote (or an unknown broadcast
+    // outcome) takes, each drop the quote and go back to the form (setQuote(null), setQuotedUrl(null),
+    // setPhase('form')); that branch returns before the plain retry (setPhase('confirm')).
+    const dropsQuote = (q, block) => {
+      const c = q.calls(block);
+      const at = (callee, arg) => c.findIndex((x) => x.callee === callee && x.node.arguments.length === 1 && q.normalized(x.node.arguments[0]) === arg);
+      return at('setQuote', 'null') >= 0 && at('setQuotedUrl', 'null') >= 0 && at('setPhase', "'form'") >= 0;
+    };
+    // The catch blocks the rule reads, located once for the rule and for its mutants.
+    const retryParts = (q) => {
+      const fn = functionIn(q, screenParts(q, 'Send'), 'onSend');
+      const passkey = callsUnder(q, fn, 'sendPasskeyCalls');
+      const passkeyCatch = passkey.length === 1 ? catchAround(passkey[0].node) : null;
+      const ownerCatch = callsUnder(q, fn, 'signWith').map((s) => catchAround(s.node))[0] ?? null;
+      const used = ownerCatch ? branchesIn(q, ownerCatch, "quote.kind === 'aa' || isBroadcastOutcomeUnknown(e)") : [];
+      return { passkeyCatch, used: used.length === 1 ? used[0] : null };
+    };
+    const sendRetryOk = (q) => {
+      const fn = functionIn(q, screenParts(q, 'Send'), 'onSend');
+      const passkey = callsUnder(q, fn, 'sendPasskeyCalls');
+      const owner = callsUnder(q, fn, 'signWith');
+      if (passkey.length !== 1 || owner.length === 0) return false;
+      const passkeyCatch = catchAround(passkey[0].node);
+      const ownerCatches = owner.map((s) => catchAround(s.node));
+      if (!passkeyCatch || ownerCatches.some((b) => b === null || b !== ownerCatches[0])) return false;
+      const used = branchesIn(q, ownerCatches[0], "quote.kind === 'aa' || isBroadcastOutcomeUnknown(e)");
+      if (used.length !== 1) return false;
+      const thenBlock = used[0].then;
+      const last = thenBlock.statements ? thenBlock.statements[thenBlock.statements.length - 1] : null;
+      const retry = callsUnder(q, ownerCatches[0], 'setPhase').filter((s) => s.args[0] === "'confirm'");
+      return dropsQuote(q, passkeyCatch) && dropsQuote(q, thenBlock) && last !== null && q.normalized(last) === 'return;' &&
+        retry.length === 1 && retry[0].node.getStart() > used[0].node.getEnd();
+    };
+    check('Send (owner and passkey paths): quote dropped, back to the form', sendRetryOk(appSource));
+    check('…mutant caught: a smart-account failure that goes back to the confirm with the used-up quote',
+      ...mutantCaught(appSource, [{ node: (q) => retryParts(q).used?.node.expression, to: 'isBroadcastOutcomeUnknown(e)', what: "the smart-account branch of the owner signature's catch block in Send" }],
+        (t) => !sendRetryOk(t)));
+    check('…mutant caught: the passkey failure that keeps its quote',
+      ...mutantCaught(appSource, [{ node: (q) => (retryParts(q).passkeyCatch ? callsUnder(q, retryParts(q).passkeyCatch, 'setQuote').filter((c) => c.args[0] === 'null').map((c) => c.node) : null), to: 'void 0', what: "setQuote(null) in the passkey submission's catch block in Send" }],
+        (t) => !sendRetryOk(t)));
     check('Swap (smart account): quote dropped, back to the review',
       /describeSendError\(e, sellSymbol, evmChain\.displaySymbol\);\s*Alert\.alert\(title, detail\);[\s\S]{0,300}setAaQuote\(null\);\s*setPhase\('review'\);/.test(read('../src/screens/SwapScreen.tsx')));
     check('Guardians: operation dropped, back to where it was prepared',
@@ -2419,7 +2521,8 @@ await (async () => {
   const specific = describeSendError(new Error('Amount is below the dust limit'), 'test ETH');
   check('specific titles are kept on the quote step', retitleQuoteFailure(specific).title === specific.title);
   const sendSource = readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
-  check('SendScreen re-titles quote failures (review and Max) through retitleQuoteFailure', (sendSource.match(/retitleQuoteFailure\(/g) ?? []).length >= 2);
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: SendScreen re-titles quote failures (review and Max) through retitleQuoteFailure', (sendSource.match(/retitleQuoteFailure\(/g) ?? []).length >= 2);
 
   // C: the smart-account biometric prompt names the amount and asset.
   check('prompt: "Approve sending 0.0001 test ETH from your smart account"', aaSendApprovalPrompt({}, '0.0001 test ETH') === 'Approve sending 0.0001 test ETH from your smart account');
@@ -2499,15 +2602,39 @@ await (async () => {
     check(`exactAmountText(${a}, ${d}) equals the confirm's formatUnits(amount, decimals, decimals)`, exactAmountText(a, d) === formatUnits(a, d, d));
   }
 
-  // SendScreen: the title comes from the quote, never from the form text.
+  // SendScreen: the title comes from the quote, never from the form text. Asked by structure over the screen's
+  // parts: the one device check of the screen, its title argument (normalized), and the confirm's exact().
   const sendSource = readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
-  const authStart = sendSource.indexOf('const auth = await requireLocalAuth(');
-  const authCall = authStart >= 0 ? sendSource.slice(authStart, sendSource.indexOf('\n    );', authStart)) : '';
-  check('SendScreen: one send-approval requireLocalAuth call found', authStart >= 0 && sendSource.indexOf('const auth = await requireLocalAuth(', authStart + 1) < 0);
-  check('SendScreen: the approval title never reads the amount field (amountText)', authCall !== '' && !authCall.includes('amountText'), authCall);
-  check('SendScreen: the smart-account title is sendApprovalPromptTitle with the native symbol and decimals of the confirm', authCall.includes('sendApprovalPromptTitle(quote, evmChain.displaySymbol, nativeDecimals)'));
-  check('SendScreen: the other coin and token titles are sendApprovalPromptTitle', authCall.includes('sendApprovalPromptTitle(quote, symbol, decimals)'));
-  check('SendScreen: the confirm\'s exact() is exactAmountText (same text as the prompt)', /function exact\(amount: bigint, decimals: number\): string \{\n  return exactAmountText\(amount, decimals\);\n\}/.test(sendSource));
+  const promptOf = (q) => {
+    const sites = callSites(q, screenParts(q, 'Send'), 'requireLocalAuth');
+    return { count: sites.length, title: sites.length === 1 ? (sites[0].args[0] ?? '') : '' };
+  };
+  const promptRules = {
+    one: (p) => p.count === 1,
+    noAmountText: (p) => p.title !== '' && !/\bamountText\b/.test(p.title),
+    aaTitle: (p) => p.title.includes('sendApprovalPromptTitle(quote, evmChain.displaySymbol, nativeDecimals)'),
+    otherTitle: (p) => p.title.includes('sendApprovalPromptTitle(quote, symbol, decimals)'),
+  };
+  const exactOk = (q) => {
+    const fn = functionIn(q, screenParts(q, 'Send'), 'exact');
+    const body = fn.node.body;
+    return Boolean(body && body.statements && body.statements.length === 1 && q.normalized(body.statements[0]) === 'return exactAmountText(amount, decimals);');
+  };
+  const prompt = promptOf(appSource);
+  check('SendScreen: one send-approval requireLocalAuth call found', promptRules.one(prompt), String(prompt.count));
+  check('SendScreen: the approval title never reads the amount field (amountText)', promptRules.noAmountText(prompt), prompt.title);
+  check('SendScreen: the smart-account title is sendApprovalPromptTitle with the native symbol and decimals of the confirm', promptRules.aaTitle(prompt));
+  check('SendScreen: the other coin and token titles are sendApprovalPromptTitle', promptRules.otherTitle(prompt));
+  check('SendScreen: the confirm\'s exact() is exactAmountText (same text as the prompt)', exactOk(appSource));
+  check('…mutant caught: a second device check in the screen (in Max)',
+    ...mutantCaught(appSource, [[SEND_ROUTE, '  const onMax = async () => {\n', "  const onMax = async () => {\n    const auth = await requireLocalAuth('x');\n"]], (t) => !promptRules.one(promptOf(t))));
+  check('…mutant caught: a title built from the amount field',
+    ...mutantCaught(appSource, [[SEND_ROUTE, '          : sendApprovalPromptTitle(quote, symbol, decimals),', '          : `Approve sending ${amountText} ${symbol}`,']], (t) => !promptRules.noAmountText(promptOf(t))));
+  check('…mutant caught: the smart-account title with the token\'s symbol and decimals',
+    ...mutantCaught(appSource, [[SEND_ROUTE, 'sendApprovalPromptTitle(quote, evmChain.displaySymbol, nativeDecimals)', 'sendApprovalPromptTitle(quote, symbol, decimals)']], (t) => !promptRules.aaTitle(promptOf(t))));
+  check('…mutant caught: exact() that rounds the amount',
+    ...mutantCaught(appSource, [{ node: (q) => functionIn(q, screenParts(q, 'Send'), 'exact').node.body?.statements?.[0], to: 'return formatUnits(amount, decimals, 6);', what: "the body of Send's exact()" }],
+      (t) => !exactOk(t)));
 
   // Mutant: a title that names what the form held (the requested amount)
   // instead of the quote's amount must fail the checks above.
@@ -2544,9 +2671,11 @@ await (async () => {
       EN['tokenGas.circle.through'] === 'Circle\u2019s paymaster' && EN['tokenGas.erc7677.through'] === '{vendor}\u2019s paymaster' &&
       tgLinesFor(tgFixture('circle'), tgCtx).throughPhrase === tokenGasThroughPhrase({ kind: 'circle' }) &&
       tgLinesFor(tgFixture('erc7677', 'Pimlico'), tgCtx).throughPhrase === tokenGasThroughPhrase({ kind: 'erc7677', vendor: 'Pimlico' }));
-  check('SendScreen: the token box takes the USDC wording only when the USDC fee is active',
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: SendScreen: the token box takes the USDC wording only when the USDC fee is active',
     sendSource.includes("tokenGasActive && tokenGasOfferNow?.kind === 'available'\n                  ? { symbol: TOKEN_GAS_SYMBOL, throughPhrase: tokenGasThroughPhrase(tokenGasOfferNow.source) }\n                  : null,"));
-  check('SendScreen: the fixed ETH sentence is gone from the token box', !sendSource.includes('fee is paid in {evmChain.displaySymbol}, not in {token.symbol}.'));
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: SendScreen: the fixed ETH sentence is gone from the token box', !sendSource.includes('fee is paid in {evmChain.displaySymbol}, not in {token.symbol}.'));
 })();
 
 // ---------------------------------------------------------------------------
@@ -2909,16 +3038,21 @@ await (async () => {
   // smart-account path, fromMax passed only on the plain native AA quote,
   // the sentence on the confirm.
   const send = readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
-  check('SendScreen keeps a separate lastAaMax record (with the smart-account reservation), cleared on every Max tap',
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: SendScreen keeps a separate lastAaMax record (with the smart-account reservation), cleared on every Max tap',
     /const lastAaMax = useRef<LastAaMaxResult \| null>\(null\);/.test(send) && /lastEvmMax\.current = null;\s*\n\s*lastAaMax\.current = null;/.test(send));
-  check('…set only after the smart-account native Max (not the passkey or token path), with what Max reserved',
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …set only after the smart-account native Max (not the passkey or token path), with what Max reserved',
     /const details = await maxAaSendDetails\(bundle, account\.address, validation\.normalized, \{ lanes: sendScreenLanes\(\) \}\);\s*max = details\.amount;[\s\S]{0,500}lastAaMax\.current = \{[\s\S]{0,200}reserved: details\.reserved,/.test(send));
-  check('…and the reservation passed to prepareAaSend only while the form holds that Max figure',
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …and the reservation passed to prepareAaSend only while the form holds that Max figure',
     /prepareAaSend\(bundle, account\.address, validation\.normalized, amount, \{[\s\S]{0,600}amountIsLastMax\(lastAaMax\.current, \{[\s\S]{0,200}\}\) && lastAaMax\.current\?\.reserved\s*\? \{ maxReserved: lastAaMax\.current\.reserved \}/.test(send));
-  check('…and passed as fromMax only to prepareAaSend',
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: …and passed as fromMax only to prepareAaSend',
     // Slice p29-H: the Send screen's lane option comes first (with its comment).
     /prepareAaSend\(bundle, account\.address, validation\.normalized, amount, \{\s*\/\/ Slice p29-H[^\n]*\n\s*lanes: sendScreenLanes\(\),\s*fromMax: amountIsLastMax\(lastAaMax\.current,/.test(send));
-  check('the confirm shows aaMaxAdjustmentSentence for a lowered smart-account Max', /quote\.kind === 'aa' && quote\.maxAdjustment[\s\S]{0,200}aaMaxAdjustmentSentence\(quote,/.test(send));
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: the confirm shows aaMaxAdjustmentSentence for a lowered smart-account Max', /quote\.kind === 'aa' && quote\.maxAdjustment[\s\S]{0,200}aaMaxAdjustmentSentence\(quote,/.test(send));
 })();
 
 console.log('\ncheck-aa: impossible (zero) gas estimates are refused before any confirm or signature');
@@ -3432,11 +3566,20 @@ await (async () => {
     check('…the percentage comes from the quote (from the constant), never a literal: another percentage is stated as given',
       /plus a 7% margin \(70 gas\)/.test(aaWorstCaseSentence({ ...sq, gasMargin: { estimateGasTotal: 1_000n, margin: 70n, percent: 7n } }, '3')) &&
         /× 1070 gas/.test(aaWorstCaseSentence({ ...sq, gasMargin: { estimateGasTotal: 1_000n, margin: 70n, percent: 7n } }, '3')));
-    const sendSrc = readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
     const coldSrc = readFileSync(new URL('../src/screens/ColdSignViews.tsx', import.meta.url), 'utf8');
+    // The Send half by structure over the screen's parts: the worst case is stated through aaWorstCaseSentence with
+    // the quote and its max fee in gwei, exactly; no part builds it from the old string-table entry.
+    const sendWorstCaseOk = (q) => {
+      const parts = screenParts(q, 'Send');
+      return callSites(q, parts, 'aaWorstCaseSentence').some((c) => c.args.join(', ') === 'quote, exact(quote.maxFeePerGas, 9)') &&
+        !callSites(q, parts, 't').some((c) => c.args[0] === "'send.aa.worstCase'");
+    };
     check('the Send confirm and the off-line signing confirm state the figure through aaWorstCaseSentence (no hand-built product left)',
-      sendSrc.includes('aaWorstCaseSentence(quote, exact(quote.maxFeePerGas, 9))') && coldSrc.includes('aaWorstCaseSentence(quote, formatUnits(quote.maxFeePerGas, 9, 9))') &&
-        !coldSrc.includes('(bundler eth_estimateUserOperationGas)') && !sendSrc.includes("t('send.aa.worstCase'"));
+      sendWorstCaseOk(appSource) && coldSrc.includes('aaWorstCaseSentence(quote, formatUnits(quote.maxFeePerGas, 9, 9))') &&
+        !coldSrc.includes('(bundler eth_estimateUserOperationGas)'));
+    check('…mutant caught: the Send confirm stating the worst case at a rounded fee',
+      ...mutantCaught(appSource, [{ node: (q) => callSites(q, screenParts(q, 'Send'), 'aaWorstCaseSentence').filter((c) => c.args.join(', ') === 'quote, exact(quote.maxFeePerGas, 9)').map((c) => c.node.arguments[1]),
+        to: 'formatUnits(quote.maxFeePerGas, 9, 2)', what: "Send's aaWorstCaseSentence call with the exact max fee" }], (t) => !sendWorstCaseOk(t)));
   }
   {
     // The account's nonce changed after the check: another operation, no stand-in, the old refusal.
@@ -3633,12 +3776,14 @@ await (async () => {
       'wallet/recovery.ts': ['const { userOpHash, gasEstimateSource } = await submitWithPendingRecord(', '...aaGasEstimateField(gasEstimateSource),', 'return { userOpHash, client, gasEstimateSource };'],
       'wallet/passkeys.ts': ['const { userOpHash, userOp, gasEstimateSource } = listAs ? await submitWithPendingRecord(listAs, submit, spend ?? null) : await submit();', 'return { userOpHash, signature: userOp.signature, gasEstimateSource };'],
       'screens/PasskeyScreen.tsx': ['const { userOpHash, gasEstimateSource } = await sendPasskeyCalls(t.pbundle, t.quote, {', '...aaGasEstimateField(gasEstimateSource),'],
+      // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this row on purpose.
       'screens/SendScreen.tsx': ['const { userOpHash, gasEstimateSource } = await sendPasskeyCalls(', 'rememberUserOperation(quote, userOpHash, gasEstimateSource);', '...aaGasEstimateField(gasEstimateSource),'],
     };
     const callersOk = Object.entries(callers).every(([f, needles]) => needles.every((n) => src(f).includes(n)));
     check('pass p28-emu2: every app caller of sendCalls (sendAa, sendSessionCalls, submitGuardianRecovery, sendPasskeyCalls and its two callers) takes gasEstimateSource and passes it on (source)',
       callersOk, Object.entries(callers).filter(([f, needles]) => !needles.every((n) => src(f).includes(n))).map(([f]) => f).join(', '));
     const notes = {
+      // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this row on purpose.
       'screens/SendScreen.tsx': 'aaResult.userOpHash', 'screens/SwapScreen.tsx': 'aaResult.userOpHash', 'screens/StakingScreen.tsx': 'aaResult?.userOpHash',
       'screens/LendScreen.tsx': 'aaResult?.userOpHash', 'screens/HandleScreen.tsx': 'result.userOpHash', 'screens/SessionsScreen.tsx': 'progress.userOpHash',
       'screens/PasskeyScreen.tsx': 'progress.userOpHash', 'screens/GuardiansScreen.tsx': 'progress.userOpHash', 'screens/InheritanceScreen.tsx': 'progress.userOpHash',
@@ -4033,11 +4178,31 @@ await (async () => {
     return h > 0 && c > h && f > c && g > f;
   };
   const guardScreen0 = readGuardSrc(new URL("../src/screens/SendScreen.tsx", import.meta.url), 'utf8');
-  check("phase 27 item 2: Send (smart account) \u2014 onSend runs under the guard: the bundler check, then \"final\", then the device prompt",
-    guardScreen0.includes('const prePrompt = usePrePromptGuard();') && guardScreen0.includes("const onAaSendTap = () => void prePrompt.guard.run((step) => onSend(step));") &&
-      guardOrder(guardScreen0, "const onSend = async (step: PrePromptStep = () => {}) => {", "await checkAaQuoteBeforeApproval(preBundle.bundler, quote);", "spendingGateForQuote("));
-  check("phase 27 item 2: Send (smart account) \u2014 the line names the gas estimate only when the check runs one (passkey and USDC-fee quotes: \"final\")", guardScreen0.includes("step(preBundle && aaQuoteHasPrePromptEstimate(quote) ? 'bundler' : 'final');"));
-  check("phase 27 item 2: Send (smart account) \u2014 Approve and Back disabled while the guard runs, the busy line between them", guardScreen0.includes("              onPress={onAaSendTap}\n              disabled={prePrompt.stage !== 'idle'}\n            />\n            <PrePromptCheckNote stage={prePrompt.stage} />\n            <Button title=\"Back\" variant=\"secondary\" onPress={() => setPhase('form')} disabled={prePrompt.stage !== 'idle'} />"));
+  // Send, by structure over the screen's parts: one usePrePromptGuard, the approval tapped through guard.run with
+  // onSend, and in onSend the floor check, then step('final'), then the spending-limit gate and the device prompt.
+  const sendGuardOk = (q) => {
+    const parts = screenParts(q, 'Send');
+    const fn = functionIn(q, parts, 'onSend');
+    const c = q.calls(fn);
+    const floorAt = c.findIndex((x) => x.callee === 'checkAaQuoteBeforeApproval');
+    const finalAt = c.findIndex((x, i) => i > floorAt && x.callee === 'step' && x.node.arguments.length === 1 && q.normalized(x.node.arguments[0]) === "'final'");
+    const gateAt = c.findIndex((x, i) => i > finalAt && x.callee === 'spendingGateForQuote');
+    const promptAt = c.findIndex((x, i) => i > finalAt && x.callee === 'requireLocalAuth');
+    return callSites(q, parts, 'usePrePromptGuard').length === 1 &&
+      callSites(q, parts, 'run').some((r) => /\.guard\.run$/.test(r.name ?? '') && callsUnder(q, r.node, 'onSend').length === 1) &&
+      floorAt >= 0 && finalAt > floorAt && gateAt > finalAt && promptAt > finalAt;
+  };
+  check("phase 27 item 2: Send (smart account) \u2014 onSend runs under the guard: the bundler check, then \"final\", then the device prompt", sendGuardOk(appSource));
+  check('…mutant caught: Send\'s "final" step set before the bundler check',
+    ...mutantCaught(appSource, [
+      // The step('final') statement in onSend is located (derived); the earlier place is a literal anchor.
+      { node: (q) => callsUnder(q, functionIn(q, screenParts(q, 'Send'), 'onSend'), 'step').filter((c) => c.args[0] === "'final'").map((c) => c.node.parent), to: removed, what: "step('final') in Send's onSend" },
+      [SEND_ROUTE, '      const preBundle = aaBundle.current;\n', "      const preBundle = aaBundle.current;\n      step('final');\n"],
+    ], (t) => !sendGuardOk(t)));
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check("wiring: phase 27 item 2: Send (smart account) \u2014 the line names the gas estimate only when the check runs one (passkey and USDC-fee quotes: \"final\")", guardScreen0.includes("step(preBundle && aaQuoteHasPrePromptEstimate(quote) ? 'bundler' : 'final');"));
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check("wiring: phase 27 item 2: Send (smart account) \u2014 Approve and Back disabled while the guard runs, the busy line between them", guardScreen0.includes("              onPress={onAaSendTap}\n              disabled={prePrompt.stage !== 'idle'}\n            />\n            <PrePromptCheckNote stage={prePrompt.stage} />\n            <Button title=\"Back\" variant=\"secondary\" onPress={() => setPhase('form')} disabled={prePrompt.stage !== 'idle'} />"));
   const guardScreen1 = readGuardSrc(new URL("../src/screens/OwnerRotationScreen.tsx", import.meta.url), 'utf8');
   check("phase 27 item 2: Change owner \u2014 onConfirm runs under the guard: the bundler check, then \"final\", then the device prompt",
     guardScreen1.includes('const prePrompt = usePrePromptGuard();') && guardScreen1.includes("const onConfirmTap = () => void prePrompt.guard.run((step) => onConfirm(step));") &&

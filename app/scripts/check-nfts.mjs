@@ -59,6 +59,9 @@ import {
 } from '../src/wallet/send-nft.ts';
 import { describeAssetChanges, runBalancePreview } from '../src/wallet/simulation.ts';
 import { INSECURE_ENDPOINT_MESSAGE } from '../src/config/endpoint-url.ts';
+import { appSource } from './source-query.mjs';
+import ts from 'typescript';
+import { elementsIn, mutantCaught, partsText, removed, screenParts } from './screen-parts.mjs';
 
 let passed = 0;
 let failed = 0;
@@ -584,7 +587,8 @@ console.log('quotes + sign/broadcast:');
   check('Sepolia: the NFT shortfall detail names "test ETH"', /^Not enough test ETH to pay the network fee: .* but the test ETH balance is 1 wei\. NFT sends pay gas in test ETH\.$/.test(sepShort?.message ?? ''), sepShort?.message);
   check('Sepolia: describeNftSendError(…, "test ETH") titles it "Not enough test ETH to pay the network fee."', describeNftSendError(sepShort, 'test ETH').title === 'Not enough test ETH to pay the network fee.', describeNftSendError(sepShort, 'test ETH').title);
   check('describeNftSendError passes the coin as the fee coin, not a hard-coded "ETH" (source)', /return describeSendError\(error, feeSymbol, feeSymbol\);/.test(readFileSync(new URL('../src/wallet/send-nft.ts', import.meta.url), 'utf8')) && !/describeSendError\(error, 'ETH'\)/.test(readFileSync(new URL('../src/wallet/send-nft.ts', import.meta.url), 'utf8')));
-  check('the Send screen passes the profile’s coin to the NFT error (source)', readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8').includes('describeNftSendError(e, evmChain.displaySymbol)'));
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: the Send screen passes the profile’s coin to the NFT error (source)', readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8').includes('describeNftSendError(e, evmChain.displaySymbol)'));
   node = { ...defaultNode(), estimateGasError: 'execution reverted', transferError: 'execution reverted: ERC721: transfer to non ERC721Receiver implementer' };
   const fb = await prepareNftSend(base);
   check('estimation revert -> documented fallback gas', fb.gasIsFallback && fb.gasLimit === NFT_TRANSFER_GAS_FALLBACK);
@@ -646,16 +650,37 @@ check('route asset id round-trips through core', nonFungibleTokenId(formatAssetI
       a11y.maskedSpokenProps('••••').accessibilityLabel === '(amount hidden)', [copies, field]);
   check('…and an unmasked figure gets no label of its own',
     Object.keys(a11y.maskedSpokenProps(t('send.row.copies', { count: '2', held: '5' }))).length === 0);
-  const send = readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
   const detail = readFileSync(new URL('../src/screens/NftDetailScreen.tsx', import.meta.url), 'utf8');
-  const SEND_VALUE = "{...(value === '—' ? { accessibilityLabel: localize('not available') } : maskedSpokenProps(localize(value)))}";
-  const SEND_CAPTION = '<Text {...amountField.label} {...maskedSpokenProps(amountField.text)} style={[styles.label, { color: theme.textMuted }]}>';
+  // With Hide amounts on no amount may be spoken. The Send half is asked of the screen's parts as structure
+  // (screen-parts.mjs): every Text that shows a row's value, a row's second line or the copies caption carries a
+  // spread that calls maskedSpokenProps with exactly what it shows, and each of the three is drawn somewhere.
+  const SHOWN = ['localize(value)', 'localize(sub)', 'amountField.text'];
+  const sendMaskedTexts = (q) => elementsIn(q, screenParts(q, 'Send'), 'Text').filter((e) => SHOWN.some((x) => e.childText === `{${x}}`));
+  // The maskedSpokenProps calls in a Text's spreads that speak what the Text shows.
+  const maskCalls = (e) => {
+    const shown = e.childText.slice(1, -1);
+    const out = [];
+    const look = (n) => {
+      if (ts.isCallExpression(n) && n.expression.getText() === 'maskedSpokenProps' && n.arguments.length === 1 && n.arguments[0].getText().replace(/\s+/g, ' ') === shown) out.push(n);
+      ts.forEachChild(n, look);
+    };
+    for (const a of e.node.attributes.properties) if (ts.isJsxSpreadAttribute(a)) look(a.expression);
+    return out;
+  };
+  const sendMaskOk = (q) => {
+    const texts = sendMaskedTexts(q);
+    return SHOWN.every((x) => texts.some((e) => e.childText === `{${x}}`)) && texts.every((e) => maskCalls(e).length === 1);
+  };
   const DETAIL_VALUE = /<Text\s+selectable\s+(?:\/\/[^\n]*\n\s+)*\{\.\.\.maskedSpokenProps\(value\)\}\s+style=\{\[styles\.rowValue,/;
-  const pin = (s1, s2) => s1.includes(SEND_VALUE) && s1.includes(SEND_CAPTION) && DETAIL_VALUE.test(s2);
-  check('Send\'s row value and copies caption, and the NFT detail row value spread maskedSpokenProps (source)', pin(send, detail));
+  const pin = (q, s2) => sendMaskOk(q) && DETAIL_VALUE.test(s2);
+  check('Send\'s row value, row second line and copies caption (structure over Send\'s parts), and the NFT detail row value spread maskedSpokenProps (source)', pin(appSource, detail));
   check('…mutant caught: Send\'s row value without the helper',
-    !pin(send.replace(SEND_VALUE, "{...(value === '—' ? { accessibilityLabel: localize('not available') } : {})}"), detail));
-  check('…mutant caught: the NFT detail row without the helper', !pin(send, detail.replace('{...maskedSpokenProps(value)}', '')));
+    ...mutantCaught(appSource, [{ node: (q) => sendMaskedTexts(q).filter((e) => e.childText === '{localize(value)}').flatMap(maskCalls), to: '{}', what: "the maskedSpokenProps call of Send's row value" }],
+      (t) => !pin(t, detail)));
+  check('…mutant caught: Send\'s copies caption without the helper',
+    ...mutantCaught(appSource, [{ node: (q) => sendMaskedTexts(q).filter((e) => e.childText === '{amountField.text}').flatMap((e) => maskCalls(e).map((c) => c.parent).filter((a) => ts.isJsxSpreadAttribute(a))), to: '', what: "the maskedSpokenProps spread of Send's copies caption" }],
+      (t) => !pin(t, detail)));
+  check('…mutant caught: the NFT detail row without the helper', !pin(appSource, detail.replace('{...maskedSpokenProps(value)}', '')));
 }
 
 // Phase 25 (pass p25-emu1): a token of ENS's pinned ENSv2 .eth registry IS a .eth name. The gallery titles its
@@ -744,20 +769,36 @@ console.log('ENS name tokens (pass p25-emu1):');
   const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
   const detail = read('../src/screens/NftDetailScreen.tsx');
   const gallery = read('../src/screens/NftsScreen.tsx');
-  const send = read('../src/screens/SendScreen.tsx');
   const notice = read('../src/components/EnsNameTokenNotice.tsx');
   const DETAIL_NOTICE = '<EnsNameTokenNotice chainCaip2={evmChain.caip2} contract={nft.contract} tokenId={nft.tokenId} indexerName={nft.name} />';
-  const FORM_NOTICE = '<EnsNameTokenNotice chainCaip2={nft.chainId} contract={nft.contract} tokenId={nft.tokenId} indexerName={nftParams.name} url={url} />';
-  const CONFIRM_NOTICE = /<EnsNameTokenNotice\s+chainCaip2=\{nft\?\.chainId \?\? evmChain\.caip2\}\s+contract=\{quote\.contract\}\s+tokenId=\{quote\.tokenId\}\s+indexerName=\{nftParams\?\.name\}\s+url=\{confirmUrl\}\s+\/>/;
-  const wired = (d, g, s) => d.includes(DETAIL_NOTICE) && d.includes('nftCollectionTitle(nft, evmChain.caip2)') && s.includes(FORM_NOTICE) && CONFIRM_NOTICE.test(s) &&
+  // The Send screen is asked as structure over all of its parts (screen-parts.mjs), so the rule holds when it is split
+  // up: one notice on the form for the NFT being sent, one on the confirm for the quoted token.
+  const FORM_PROPS = 'nft.chainId | nft.contract | nft.tokenId | nftParams.name | url';
+  const noticeProps = (e) => ['chainCaip2', 'contract', 'tokenId', 'indexerName', 'url'].map((k) => e.text(k)).join(' | ');
+  const sendNoticeOk = (q) => {
+    const props = elementsIn(q, screenParts(q, 'Send'), 'EnsNameTokenNotice').map(noticeProps);
+    return props.length === 2 && props.includes(FORM_PROPS) &&
+      props.includes('nft?.chainId ?? evmChain.caip2 | quote.contract | quote.tokenId | nftParams?.name | confirmUrl');
+  };
+  const wired = (d, g, q) => d.includes(DETAIL_NOTICE) && d.includes('nftCollectionTitle(nft, evmChain.caip2)') && sendNoticeOk(q) &&
     g.includes('groupNftsByCollection(state.nfts, evmChain.caip2)');
   check('the notice is on the NFT detail screen, the Send NFT form and the NFT send confirm; the detail and the gallery pass the network for the title (source)',
-    wired(detail, gallery, send));
-  check('…mutant caught: the detail screen without the notice', !wired(detail.replace(DETAIL_NOTICE, ''), gallery, send));
-  check('…mutant caught: the gallery grouping without the network', !wired(detail, gallery.replace('groupNftsByCollection(state.nfts, evmChain.caip2)', 'groupNftsByCollection(state.nfts)'), send));
+    wired(detail, gallery, appSource));
+  check('…mutant caught: the detail screen without the notice', !wired(detail.replace(DETAIL_NOTICE, ''), gallery, appSource));
+  check('…mutant caught: the gallery grouping without the network', !wired(detail, gallery.replace('groupNftsByCollection(state.nfts, evmChain.caip2)', 'groupNftsByCollection(state.nfts)'), appSource));
+  const sendNotices = (q) => elementsIn(q, screenParts(q, 'Send'), 'EnsNameTokenNotice');
+  check('…mutant caught: the Send NFT form without the notice',
+    ...mutantCaught(appSource, [{ node: (q) => sendNotices(q).filter((e) => noticeProps(e) === FORM_PROPS).map((e) => e.element), to: removed, what: "the Send NFT form's EnsNameTokenNotice" }],
+      (t) => !wired(detail, gallery, t)));
+  check('…mutant caught: the NFT send confirm\'s notice for the form\'s token instead of the quoted one',
+    ...mutantCaught(appSource, [{
+      node: (q) => sendNotices(q).filter((e) => e.text('tokenId') === 'quote.tokenId')
+        .map((e) => e.node.attributes.properties.find((a) => ts.isJsxAttribute(a) && a.name.getText(e.node.getSourceFile()) === 'tokenId')?.initializer),
+      to: '{nft?.tokenId}', what: "the tokenId of the NFT send confirm's EnsNameTokenNotice",
+    }], (t) => !wired(detail, gallery, t)));
   check('the component renders ensNameTokenWarning in a WarningBox and reads the expiry with readEnsNameTokenState (source)',
     notice.includes('ensNameTokenWarning(') && notice.includes('readEnsNameTokenState(') && notice.includes('<WarningBox>{text}</WarningBox>'));
-  const hardCoded = [detail, gallery, send, notice, read('../src/wallet/nfts.ts'), read('../src/wallet/send-nft.ts')].some((src) => /d4ebcbbdf463c9c4/i.test(src));
+  const hardCoded = [detail, gallery, partsText(appSource, screenParts(appSource, 'Send')), notice, read('../src/wallet/nfts.ts'), read('../src/wallet/send-nft.ts')].some((src) => /d4ebcbbdf463c9c4/i.test(src));
   check('no screen, component or wallet module hard-codes the registry’s address (they read the engine’s ENS_V2_SEPOLIA)', !hardCoded);
   // Module mutants: a rewritten copy of the real file, its relative imports pointed at the originals.
   const { mkdirSync, writeFileSync, rmSync } = await import('node:fs');

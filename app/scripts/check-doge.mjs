@@ -53,6 +53,9 @@ import { DEFAULT_NETWORKS } from '../src/config/defaults.ts';
 import { getEndpoint } from '../src/config/networks.ts';
 import { INSECURE_ENDPOINT_MESSAGE } from '../src/config/endpoint-url.ts';
 import { check, failed, passed } from './harness.mjs';
+import { appSource } from './source-query.mjs';
+import { callSites, elementsIn, guardsOf, mutantCaught, removed, screenParts } from './screen-parts.mjs';
+import ts from 'typescript';
 
 async function checkRejects(name, promiseFn, messagePattern) {
   try {
@@ -858,8 +861,6 @@ console.log('check-doge: the Ordinals / Runes warning, Bitcoin mainnet only (pha
 {
   const S = await import('../src/wallet/send.ts');
   const { setActiveLanguage } = await import('../src/i18n/index.ts');
-  const { dirname, join } = await import('node:path');
-  const { fileURLToPath } = await import('node:url');
   const BTC = S.BITCOIN_CHAIN_ID;
   const TESTNET4 = 'bip122:' + 'ab'.repeat(16); // a made-up bip122 id standing in for a future Bitcoin test-network slot (any id other than mainnet's)
   check('Bitcoin mainnet: shown on the route and endpoint of Bitcoin mainnet (bip122:000000000019d6689c085ae165831e93)',
@@ -875,26 +876,43 @@ console.log('check-doge: the Ordinals / Runes warning, Bitcoin mainnet only (pha
   const esText = S.bitcoinAssetsWarningText();
   setActiveLanguage('en');
   check('…and in Spanish from the table', esText.startsWith('Esta billetera no sigue las inscripciones de Ordinals ni las Runes.'));
-  const screen = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'screens', 'SendScreen.tsx'), 'utf8');
-  const FORM_LINE = '{bitcoinAssetsWarningShown(route.params.chainId, network?.chainId) ? <WarningBox>{bitcoinAssetsWarningText()}</WarningBox> : null}';
-  const CONFIRM_LINE = "{quote.kind === 'utxo' && bitcoinAssetsWarningShown(route.params.chainId, network.chainId) ? (\n          <WarningBox>{bitcoinAssetsWarningText()}</WarningBox>";
-  const formStart = screen.indexOf('<ScrollView key="send-form"');
-  const confirmStart = screen.indexOf('<ScrollView key="send-confirm"');
-  const pin = (src) => {
-    const f = src.indexOf('<ScrollView key="send-form"');
-    const c = src.indexOf('<ScrollView key="send-confirm"');
-    const fAt = src.indexOf(FORM_LINE);
-    const cAt = src.indexOf(CONFIRM_LINE);
-    return fAt > f && f > 0 && cAt > c && c > 0 && cAt < src.indexOf('</ScrollView>', c) &&
-      src.split('bitcoinAssetsWarningText()').length - 1 === 2 &&
+  // Asked of the Send screen's parts as structure, so the check holds when the
+  // screen is split up: two plain WarningBoxes holding the sentence, each under
+  // bitcoinAssetsWarningShown(route, endpoint); the confirm one also under a
+  // UTXO quote, the form one under no quote at all; the sentence read nowhere else.
+  const KEYED = /(^|&& )bitcoinAssetsWarningShown\(route\.params\.chainId, network\??\.chainId\)$/;
+  // The warning boxes of the screen, and which of them stand on the confirm and on the form (by the conditions above them).
+  const warningBoxes = (q) => {
+    const boxes = elementsIn(q, screenParts(q, 'Send'), 'WarningBox').filter((e) => e.childText === '{bitcoinAssetsWarningText()}');
+    const guards = (e) => guardsOf(q, e.node).filter((g) => g.branch === 'then').map((g) => g.condition);
+    return {
+      boxes, guards,
+      onConfirm: boxes.filter((e) => guards(e).some((c) => c.startsWith("quote.kind === 'utxo' && "))),
+      onForm: boxes.filter((e) => !guards(e).some((c) => /\bquote\b/.test(c))),
+    };
+  };
+  const pin = (q) => {
+    const parts = screenParts(q, 'Send');
+    const { boxes, guards, onConfirm, onForm } = warningBoxes(q);
+    return boxes.length === 2 && boxes.every((e) => guards(e).some((c) => KEYED.test(c))) &&
+      onConfirm.length === 1 && onForm.length === 1 &&
       // A plain WarningBox (one TalkBack stop, read once), not the announcing kind.
-      !src.includes('<WarningBox announce>{bitcoinAssetsWarningText()}');
+      boxes.every((e) => !e.attributes.has('announce')) &&
+      callSites(q, parts, 'bitcoinAssetsWarningText').length === 2;
   };
   check('the screen (source): one plain WarningBox on the form and one on the native confirm, both keyed by bitcoinAssetsWarningShown, nowhere else',
-    formStart > 0 && confirmStart > 0 && pin(screen));
-  check('…mutant caught: the form without the warning', !pin(screen.replace(FORM_LINE, '')));
+    pin(appSource));
+  // The innermost c ? … : … whose first branch holds the node: its condition.
+  const conditionAbove = (node) => {
+    for (let child = node, p = node.parent; p; child = p, p = p.parent) if (ts.isConditionalExpression(p) && child === p.whenTrue) return p.condition;
+    return null;
+  };
+  check('…mutant caught: the form without the warning',
+    ...mutantCaught(appSource, [{ node: (q) => warningBoxes(q).onForm.map((e) => e.element), to: removed, what: "the form's bitcoin-assets WarningBox in Send" }], (t) => !pin(t)));
   check('…mutant caught: the warning on every network (the keying removed)',
-    !pin(screen.replace('{bitcoinAssetsWarningShown(route.params.chainId, network?.chainId) ? <WarningBox>', '{true ? <WarningBox>')));
+    ...mutantCaught(appSource, [{ node: (q) => warningBoxes(q).onForm.map((e) => conditionAbove(e.element)), to: 'true', what: "the condition over the form's bitcoin-assets WarningBox in Send" }], (t) => !pin(t)));
+  check('…mutant caught: the confirm\'s warning made the announcing kind',
+    ...mutantCaught(appSource, [{ node: (q) => warningBoxes(q).onConfirm.map((e) => e.node.tagName), to: 'WarningBox announce', what: "the confirm's bitcoin-assets WarningBox in Send" }], (t) => !pin(t)));
 }
 
 // Phase 28 item 2 (Bitcoin signet): Dogecoin is untouched by the switch — its network entry, its UTXO parameters and

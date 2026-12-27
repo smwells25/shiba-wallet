@@ -1692,20 +1692,38 @@ console.log('check-pending: the minimum-fee rehearsal (Settings → Developer, p
   const aaBranch = aaAt > 0 && tokenAt > aaAt ? sendScreen.slice(aaAt, tokenAt) : '';
   const tokenBranch = nativeAt > tokenAt ? sendScreen.slice(tokenAt, nativeAt) : '';
   const nativeBranch = solanaAt > nativeAt ? sendScreen.slice(nativeAt, solanaAt) : '';
-  check('Send: the native EOA quote passes minimumFee from the armed state for the active network',
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Send: the native EOA quote passes minimumFee from the armed state for the active network',
     nativeBranch.includes('const minimumFee = minimumFeeRehearsalArmed(evmChain.caip2);') && nativeBranch.includes('...(minimumFee ? { minimumFee } : {}),'));
-  check('Send: the token EOA quote is re-priced only when armed',
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Send: the token EOA quote is re-priced only when armed',
     tokenBranch.includes('const rehearse = minimumFeeRehearsalArmed(evmChain.caip2);') && tokenBranch.includes('repriceTokenQuoteAtMinimumFee(ep.url, tokenQuote, { to: tokenQuote.contract, value: 0n, data: tokenQuote.data })'));
-  check('Send: the smart-account branch and the NFT branch never read the option',
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Send: the smart-account branch and the NFT branch never read the option',
     aaBranch.length > 0 && !/minimumFee|MinimumFee/.test(aaBranch) && (sendScreen.match(/minimumFeeRehearsalArmed\(/g) ?? []).length === 2 && (sendScreen.match(/repriceTokenQuoteAtMinimumFee\(/g) ?? []).length === 1);
   const successAt = sendScreen.indexOf('      setResult(sent);');
   const consumeAt = sendScreen.indexOf('      consumeMinimumFeeRehearsal(quote);');
-  check('Send: the option is consumed exactly once, right after a regular-account send succeeded (never on the error path)',
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Send: the option is consumed exactly once, right after a regular-account send succeeded (never on the error path)',
     (sendScreen.match(/consumeMinimumFeeRehearsal\(/g) ?? []).length === 1 && successAt > 0 && consumeAt > successAt && consumeAt < sendScreen.indexOf('    } catch (e) {', successAt));
-  check('Send: both regular-account confirms show the warning and the exact-fee line on a rehearsal quote',
-    (sendScreen.match(/<WarningBox>\{MINIMUM_FEE_REHEARSAL_WARNING\}<\/WarningBox>/g) ?? []).length === 2 &&
-      (sendScreen.match(/\{minimumFeeRehearsalFeeLine\(quote\)\}/g) ?? []).length === 2 &&
-      sendScreen.includes("{quote.kind === 'evm' && minimumFeeRehearsalOf(quote) ? (") && sendScreen.includes('{minimumFeeRehearsalOf(quote) ? ('));
+  // The warning is asked of the Send screen's parts as structure (screen-parts.mjs), so it holds when the screen is
+  // split up: two WarningBoxes with the warning, each under a rehearsal-quote condition, and the exact-fee line twice.
+  const { appSource } = await import('./source-query.mjs');
+  const { callSites, elementsIn, guardsOf, mutantCaught, removed, screenParts } = await import('./screen-parts.mjs');
+  const rehearsalWarningOk = (q) => {
+    const parts = screenParts(q, 'Send');
+    const boxes = elementsIn(q, parts, 'WarningBox').filter((e) => e.childText === '{MINIMUM_FEE_REHEARSAL_WARNING}');
+    return boxes.length === 2 &&
+      boxes.every((e) => guardsOf(q, e.node).some((g) => g.branch === 'then' && /(^|&& )minimumFeeRehearsalOf\(quote\)$/.test(g.condition))) &&
+      callSites(q, parts, 'minimumFeeRehearsalFeeLine').filter((c) => c.args.join() === 'quote').length === 2;
+  };
+  check('Send: both regular-account confirms show the warning and the exact-fee line on a rehearsal quote', rehearsalWarningOk(appSource));
+  check('…mutant caught: the native confirm without the warning',
+    ...mutantCaught(appSource, [{
+      node: (q) => elementsIn(q, screenParts(q, 'Send'), 'WarningBox').filter((e) => e.childText === '{MINIMUM_FEE_REHEARSAL_WARNING}' &&
+        guardsOf(q, e.node).some((g) => g.branch === 'then' && g.condition === "quote.kind === 'evm' && minimumFeeRehearsalOf(quote)")).map((e) => e.element),
+      to: removed, what: "the native confirm's rehearsal WarningBox in Send",
+    }], (t) => !rehearsalWarningOk(t)));
   const settingsSrc = readFileSync(join(HERE_M, '../src/screens/SettingsScreen.tsx'), 'utf8');
   // Phase 23 item 8: the label and the hint are shown through the string table (localize).
   const gateOk = (src) => /\{minimumFeeRehearsalOffered\(evmChain\.caip2\) \? \(\s*<>\s*<View style=\{styles\.toggleRow\}>[\s\S]*?\{localize\(MINIMUM_FEE_REHEARSAL_SWITCH_LABEL\)\}[\s\S]*?onValueChange=\{\(v\) => void setMinimumFeeRehearsal\(evmChain\.caip2, v\)\}[\s\S]*?\{localize\(MINIMUM_FEE_REHEARSAL_HINT\)\}<\/Text>\s*<\/>\s*\) : null\}/.test(src) &&
@@ -1959,10 +1977,13 @@ console.log('check-pending: the screens wire the gates in order (source)');
   const oldView = view.replace(/\{userOpShowsNoReplacementSentence\(status\) \? \(\s*(<Text[^>]*>\{SMART_ACCOUNT_NO_REPLACEMENT_SENTENCE\}<\/Text>)\s*\) : null\}/, '$1');
   check('mutant caught: the paragraph shown unconditionally (the old card)', oldView !== view && !gatedOk(oldView));
   const sendScreen = readFileSync(join(HERE, '../src/screens/SendScreen.tsx'), 'utf8');
-  check('Send success view offers it for the transaction just sent', sendScreen.includes('<PendingTransactionsSection from={quotedFrom} onlyHash={result.txid} />'));
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Send success view offers it for the transaction just sent', sendScreen.includes('<PendingTransactionsSection from={quotedFrom} onlyHash={result.txid} />'));
   // Pass p28-emu2: the call also hands over which estimate the gas limits came from (the pin changed in place).
-  check('the passkey submit path remembers the operation itself (origin send)', (sendScreen.match(/rememberUserOperation\(quote, userOpHash, gasEstimateSource\)/g) ?? []).length === 1 && sendScreen.includes("origin: 'send',"));
-  check('the sendAa submit path hands its pre-fill to the shared listener', sendScreen.includes("sendAa(bundle, signer, quote, { kind: 'send', resend: resendFor(quote) })"));
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: the passkey submit path remembers the operation itself (origin send)', (sendScreen.match(/rememberUserOperation\(quote, userOpHash, gasEstimateSource\)/g) ?? []).length === 1 && sendScreen.includes("origin: 'send',"));
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: the sendAa submit path hands its pre-fill to the shared listener', sendScreen.includes("sendAa(bundle, signer, quote, { kind: 'send', resend: resendFor(quote) })"));
   check('Activity cards: the path title, the per-path status line, Send again only where a re-quote exists',
     view.includes('{userOpCardTitle(record)}') && view.includes('userOpStatusSentence(status, record)') && view.includes('userOpCanBeSentAgain(record) && onSendAgain'));
   // Pass p20d finding 7: a card title can carry a full 42-character
@@ -2047,7 +2068,8 @@ console.log('check-pending: a broadcast refused for its fee is said plainly (pas
   }
   check('unchanged: an insufficient-funds refusal keeps its fee title', send.describeSendError(new Error('insufficient funds for gas * price + value'), 'test ETH', 'test ETH').title === 'Not enough test ETH to pay the network fee.');
   const sendSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/screens/SendScreen.tsx'), 'utf8');
-  check('the Send screen passes the rehearsal flag at the broadcast catch (source)',
+  // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: the Send screen passes the rehearsal flag at the broadcast catch (source)',
     sendSrc.includes('?? describeError(e, minimumFeeRehearsalOf(quote) !== null);') &&
       sendSrc.includes('describeSendError(e, symbol, evmChain.displaySymbol, { minimumFeeRehearsal })'));
   const sendTs = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/wallet/send.ts'), 'utf8');

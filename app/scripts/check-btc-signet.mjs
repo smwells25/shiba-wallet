@@ -43,6 +43,8 @@ import * as CONTACTS from '../src/wallet/contacts.ts';
 import { en } from '../src/i18n/en.ts';
 import { es } from '../src/i18n/es.ts';
 import { check, failed, memoryStore, passed } from './harness.mjs';
+import { appSource } from './source-query.mjs';
+import { callSites, callsUnder, declarationsIn, elementsIn, mutantCaught, screenParts } from './screen-parts.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 // The preferences' store key (wallet/store-keys.ts STORE_KEYS.prefs; config/prefs.ts keeps it private).
@@ -334,30 +336,42 @@ const activity = read('src/screens/ActivityScreen.tsx');
 const wallet = read('src/wallet/WalletContext.tsx');
 const portfolioScreen = read('src/screens/PortfolioScreen.tsx');
 const views = read('src/screens/PortfolioViews.tsx');
-const wiredSend = (src) =>
-  src.includes('const recipientChainId = bitcoinSignetNetworkFor(route.params.chainId, bitcoinSignet)?.chainId ?? route.params.chainId;') &&
-  // A typed address is validated for the slot's network; an ENS name resolves
-  // only on the EVM slot (check-names pins that branch), so its address keeps
-  // the route's id, which is never the Bitcoin slot there.
-  src.includes('validateRecipient(recipientChainId, recipient)') &&
-  src.includes('validateRecipient(route.params.chainId, nameResolvedAddress)') &&
-  !src.includes('validateRecipient(route.params.chainId, recipient)') &&
-  src.includes("const signChainId = quote.kind === 'utxo' ? utxoSignChainFor(route.params.chainId, endpoint?.network.chainId) : route.params.chainId;") &&
-  src.includes('const sent = await signWith(signChainId, quotedFrom, async (signer) => {') &&
-  src.includes('return sendUtxo(sendUrl, signChainId, signer, quote, utxoOptions);') &&
-  src.includes('prepareUtxoSend(ep.url, utxoNetworkFor(ep), account.address, recipientAddress, amount, utxoOptionsFor(ep)),') &&
-  src.includes('maxUtxoSend(ep.url, utxoNetworkFor(ep), account.address, normalized, utxoOptionsFor(ep)),') &&
-  src.includes('|| network?.chainId === BITCOIN_SIGNET_CAIP2;') &&
-  (src.match(/<BitcoinSignetBanner chainId=\{route\.params\.chainId\} \/>/g) ?? []).length === 3 &&
-  src.includes('{bitcoinMainnetSendNoteShown(route.params.chainId, network?.chainId, sepolia) ? (') &&
-  src.includes('const contactsNetworkId = endpoint && endpoint.network.chainId !== BITCOIN_SIGNET_CAIP2 ? endpoint.network.chainId : null;') &&
-  // Contacts are not stored for signet (validateContactAddress refuses its id), so none are offered there.
-  !CONTACTS.CONTACT_NETWORK_IDS.includes(SIGNET);
-check('Send: the recipient validated for the slot\'s network, the UTXO network from the endpoint, the signet key only for a signet quote, the banner on the form, confirm and success, the mainnet note, no contacts offered on signet', wiredSend(sendScreen));
+// The Send screen's safety rules, by structure over its parts (scripts/screen-parts.mjs), so they hold when the
+// screen is rebuilt: a typed address is validated for the slot's network (signet when the switch is on), an ENS
+// name's address for the route's (check-names pins that branch), never a typed address for the route's mainnet id;
+// a UTXO quote is signed and sent with the chain of the network its endpoint serves (the signet key only for a
+// signet quote); the UTXO quote and Max are built for the endpoint's network; the network line says "test" on
+// signet; the signet banner stands on the form, the confirm and the success view; the mainnet note is drawn where
+// bitcoinMainnetSendNoteShown says. Contacts are not stored for signet (validateContactAddress refuses its id).
+const sendSafetyOk = (q) => {
+  const parts = screenParts(q, 'Send');
+  const inits = (name) => declarationsIn(q, parts, name).map((d) => d.init);
+  const args = (callee) => callSites(q, parts, callee).map((c) => c.args.join(', '));
+  const validated = args('validateRecipient');
+  return inits('recipientChainId').includes('bitcoinSignetNetworkFor(route.params.chainId, bitcoinSignet)?.chainId ?? route.params.chainId') &&
+    validated.includes('recipientChainId, recipient') && validated.includes('route.params.chainId, nameResolvedAddress') &&
+    !validated.includes('route.params.chainId, recipient') &&
+    inits('signChainId').includes("quote.kind === 'utxo' ? utxoSignChainFor(route.params.chainId, endpoint?.network.chainId) : route.params.chainId") &&
+    callSites(q, parts, 'signWith').some((c) => c.args[0] === 'signChainId' && c.args[1] === 'quotedFrom' &&
+      callsUnder(q, c.node, 'sendUtxo').some((u) => u.args.join(', ') === 'sendUrl, signChainId, signer, quote, utxoOptions')) &&
+    args('prepareUtxoSend').includes('ep.url, utxoNetworkFor(ep), account.address, recipientAddress, amount, utxoOptionsFor(ep)') &&
+    args('maxUtxoSend').includes('ep.url, utxoNetworkFor(ep), account.address, normalized, utxoOptionsFor(ep)') &&
+    inits('testnet').some((i) => i !== null && i.endsWith('|| network?.chainId === BITCOIN_SIGNET_CAIP2')) &&
+    elementsIn(q, parts, 'BitcoinSignetBanner').filter((e) => e.text('chainId') === 'route.params.chainId').length === 3 &&
+    args('bitcoinMainnetSendNoteShown').includes('route.params.chainId, network?.chainId, sepolia') &&
+    !CONTACTS.CONTACT_NETWORK_IDS.includes(SIGNET);
+};
+const wiredSendContacts = (src) =>
+  src.includes('const contactsNetworkId = endpoint && endpoint.network.chainId !== BITCOIN_SIGNET_CAIP2 ? endpoint.network.chainId : null;');
+check('Send: the recipient validated for the slot\'s network, the UTXO network from the endpoint, the signet key only for a signet quote, the banner on the form, confirm and success, the mainnet note, no contacts offered on signet', sendSafetyOk(appSource));
+// wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+check('wiring: Send: the contacts list is keyed by the endpoint\'s network, none on signet', wiredSendContacts(sendScreen));
 check('…mutant caught: Send validating against the route\'s mainnet id again',
-  !wiredSend(sendScreen.replace('validateRecipient(recipientChainId, recipient)', 'validateRecipient(route.params.chainId, recipient)')));
+  ...mutantCaught(appSource, [{ node: (q) => callSites(q, screenParts(q, 'Send'), 'validateRecipient').filter((c) => c.args.join(', ') === 'recipientChainId, recipient').map((c) => c.node.arguments[0]),
+    to: 'route.params.chainId', what: "Send's validateRecipient(recipientChainId, recipient)" }], (t) => !sendSafetyOk(t)));
 check('…mutant caught: Send signing a UTXO quote with the route\'s id again',
-  !wiredSend(sendScreen.replace('const sent = await signWith(signChainId, quotedFrom,', 'const sent = await signWith(route.params.chainId, quotedFrom,')));
+  ...mutantCaught(appSource, [{ node: (q) => callSites(q, screenParts(q, 'Send'), 'signWith').filter((c) => c.args[0] === 'signChainId').map((c) => c.node.arguments[0]),
+    to: 'route.params.chainId', what: "Send's signWith(signChainId, …)" }], (t) => !sendSafetyOk(t)));
 const wiredWallet = (src) =>
   src.includes('withBitcoinSignetRow(derived[activeIndex] ?? [], bitcoinSignet, signet[activeIndex])') &&
   src.includes('const accounts = signetView.rows;') &&
@@ -406,7 +420,8 @@ check('…mutant caught: launch\'s missing-account derivation without the signet
 check('Settings: the switch with its notes, after the Solana devnet switch',
   settings.includes('onValueChange={(v) => void setBitcoinSignet(v)}') && settings.includes('{bitcoinSignet ? bitcoinSignetText.onNote() : bitcoinSignetText.offNote()}') &&
     settings.indexOf('setBitcoinSignet(v)') > settings.indexOf('setSolanaDevnet(v)'));
-check('Home: the reload key, the price ids and the card line follow the switch; the pending card offers the one action; the badge keeps three letters',
+// wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+check('wiring: Home: the reload key, the price ids and the card line follow the switch; the pending card offers the one action; the badge keeps three letters',
   home.includes("`${evmChain.caip2}${solanaDevnet ? '|solana-devnet' : ''}${bitcoinSignet ? '|bitcoin-signet' : ''}`") &&
     home.includes('...nativePriceIds(sepolia, solanaDevnet, bitcoinSignet),') &&
     home.includes('<BitcoinSignetPendingCard onDerive={deriveBitcoinSignetAddresses} />') &&
