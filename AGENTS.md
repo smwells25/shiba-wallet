@@ -336,16 +336,16 @@ after and by mutations; the key vault is not restructured; no
 dependency upgrade; nothing cited as evidence is removed. PUSHED up to
 76b1393 (CI green). Done: stage 1, four defect repairs, the four reviews
 and THE ARCHITECT'S PLAN OF TWENTY SLICES (p35-0b), of which slices 1
-to 5, 18 and the first part of 6 are done (last code commit 905a9ca).
-Being built: the rest of 6 as the CTO decided it (p35-s6a) and the
-first batch of 13. APPROVED on 2026-12-27 and next: slice 12, a device
-check before the final "Wipe wallet" (tried on a throwaway wallet
-only) and the test-network banner corrected; the other eight
-decisions wait (Q-02). SEEN ON THE EMULATOR (p35-emu1): the slices up
-to slice 4; NOT SEEN: slice 5's screens and the account list's reset
-(C-82). The AVD's Android system restarted by itself on 2026-12-27
-UTC; the wallet was intact (C-87). For new code: the three rules of
-docs/CONTRIBUTING.md on style literals, the English snapshot and
-checks of Home and Send. Counts: engine 1,636; app 15,547 across 80
-suites; repo suites 3,656 across 21. Open items: the rows of
-docs/OPEN_ITEMS.md whose "Since" is 35.
+to 6, 18 and the first batch of 13 are done (last code commit 21aa9dc).
+Being built: slice 7 (the first split of aa.ts) and slice 12, approved
+on 2026-12-27: a device check before the final "Wipe wallet" (tried on
+a throwaway wallet only) and the test-network banner corrected; the
+other eight decisions wait (Q-02). SEEN ON THE EMULATOR (p35-emu1): the
+slices up to slice 4; NOT SEEN: the screens of slices 5 and 6, the two
+sizes slice 13 moved, the account list's reset (C-82). The AVD's
+Android system restarted by itself on 2026-12-27 UTC; the wallet was
+intact (C-87). For new code (docs/CONTRIBUTING.md): the rules on style
+literals, the English snapshot and checks of Home and Send; a font size
+in a finished file is a step of the type scale. Counts: engine 1,636;
+app 15,657 across 83 suites; repo suites 3,656 across 21. Open items:
+the rows of docs/OPEN_ITEMS.md whose "Since" is 35.

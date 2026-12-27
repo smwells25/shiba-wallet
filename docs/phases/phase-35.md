@@ -1795,3 +1795,201 @@ afterwards.
 list): three of its line references point at a neighbouring line; its
 reader leaves out the bundler's lookup with a block; and it does not
 name the twelve direct waits.
+
+### p35-s6b (2026-12-27): one reader for "was this smart-account operation included?", used by Activity's pending card (stage 3, slice 6, second part; commit 6594166)
+
+The same builder on Opus, building what the CTO decided in p35-s6a
+(points 1 and 2).
+
+**The rule** is in a module of its own,
+app/src/wallet/operation-inclusion.ts (`readOperationInclusion`), next
+to the rule for a regular transaction (inclusion.ts, p35-s5). In the
+order the reads are made: the receipt (an object means included, with
+its success flag and the bundle transaction's hash; a failed read
+throws); only without a receipt, the lookup by hash (an object whose
+blockNumber is a hex quantity means included with its outcome not
+known; any other object means the bundler holds it; null means not
+found; what a failed lookup means is the caller's choice); only when
+nothing was found, and only for a record that stores its nonce, the
+caller's lane read.
+
+**The one caller** is `checkUserOperation`
+(app/src/wallet/pending-transactions.ts), which the pending card's
+"Check status", its "Send again" and the list's own re-read use. It
+keeps its choices: a failed lookup counts as not found, and its lane
+read is passed on.
+
+**What reads differently.** One case: no receipt, and a lookup that
+names a block. Before, the card said "The bundler still holds it and
+has not included it yet." for as long as the bundler answered that
+way. Now it says "Included in transaction ..." (or "Included." when
+the lookup's hash is not a 32-byte hash), the record leaves the
+pending list as it does for a receipt, and "Send again" is never
+offered. The sentences are existing ones. Nothing else changes: the
+lane guard, Sessions, the waits for a receipt, a dApp's
+`wallet_getCallsStatus` and the bridge's reader read as before (C-89).
+
+**What the repair does not tell.** A lookup does not carry the
+operation's outcome, so an operation in that state that reverted reads
+"Included ..." like one that succeeded, and its record is forgotten
+like the other's. Before the repair the same operation read "still
+holds it" for ever, which was wrong in another way. Telling the two
+apart on the card needs the bundle transaction's logs from a node
+(the operation's UserOperationEvent carries its success;
+packages/chains-evm/src/activity-decode.ts decodes that event for
+Activity's list), which is a new read for the card, not built (C-89).
+Whether Activity's list of included transactions then shows such an
+operation as failed was not checked.
+
+**The builder's two notes.** (1) The records already hold a reading of
+Alto's source at 214b76b7 (lanes.ts; phase-29.md): its lookup finds
+only operations already in a block. If that reading is right, then on
+a bundler built on Alto every object the lookup returns names a block,
+the old sentence was wrong there whenever it was shown, and the
+repaired case is every operation whose receipt the bundler no longer
+returns, not a rare one. This is a reading of source, not an
+observation of a bundler; the comments say "not observed". (2) Two
+comments (aa.ts on `settleAaOperationIncluded`, lanes.ts on what the
+app reads of the lookup) described the old reads and are corrected.
+
+**Checks.** The new check-operation-inclusion (28: fourteen cases of
+the rule against a stand-in bundler, and fourteen planted mutations of
+the rule, each caught by a named case). check-pending 473 → 490: seven
+checks of the caller's behaviour and ten mutations (of the caller, and
+of the rule under an unchanged caller).
+
+**The CTO's review.** Read the source diff and the new module whole;
+ran check-operation-inclusion, check-pending, check-aa, check-lanes,
+check-sessions and check-activity on the tree (all pass); planted
+seventeen mutations, sixteen of them real and one that changes nothing
+as a control:
+
+- in the rule: a lookup with a block read as waiting; a lookup without
+  a block read as included; any non-null blockNumber counted; a failed
+  receipt read swallowed; the lookup's hash not validated; a failed
+  lane read counted as moved past; the lane asked for a record without
+  a nonce; the lane read before the lookup; a receipt's "0x0" no
+  longer read as failed;
+- in the caller: an inclusion by lookup offered "Send again"; a failed
+  lookup thrown; the lane read not passed on; waiting mapped to
+  unknown; place-used mapped to unknown; an unknown outcome made a
+  success; "Send again" offered at once for an unknown operation.
+
+All sixteen are caught, and the control is not. One was caught only by
+an uncaught error: an older line of check-pending awaited the caller
+without a guard, so a caller that throws on a failed lookup ended the
+suite before its summary. The CTO guarded that line (three lines of
+the check script; the failure is now a named line, and the builder's
+own check and mutant for the same case also fail by name). That is the
+only difference between the builder's patch (id 86d4b6daa9f9) and the
+committed one (id c19332ee9f4d).
+
+Whole offline runner on the tree: ALL GREEN (engine 1,636; app 15,592
+across 81 suites; repository suites 3,656 across 21; 315 s).
+
+**Not verified.** What any bundler in use answers to the lookup. The
+repaired case on a device: it is shown on stand-ins only. On the
+emulator, one small smart-account send from Account 1 on Ethereum
+Sepolia watched to "Included in transaction ..." would show that the
+ordinary path still reads as before (C-82).
+
+**Reported to the Chairperson afterwards** (a change that touches the
+offer of "Send again", made without asking first because it only
+withholds the offer; p35-s6a, point 2).
+
+### p35-s13a (2026-12-27): a Text piece, and the font sizes of Staking, Bridge, Lend and Handle named by the type scale (stage 3, slice 13, first batch; commit 21aa9dc)
+
+One builder on Opus.
+
+**What changed.** The 28 font sizes written as numbers in the shared
+confirm stylesheet (app/src/ui/confirm-styles.ts, 10), StakingViews
+(9), BridgeViews (6) and HandleViews (3) are now steps of the type
+scale (`typeScale.<step>.fontSize`, app/src/theme-tokens.ts); the five
+other files of these four screens had none. Five styles also take
+their weight from the step, because the step's weight is the one they
+had (stepTitle, successTitle, rowValue, summary, providerLabel); nine
+keep their own weight written, because the step sets none or another.
+The baseline of style literals falls: fontSize 436 → 418 (the ten in
+src/ui were never counted), fontWeight 195 → 192. A new piece,
+app/src/ui/Text.tsx (`<Text variant>`: React Native's Text drawn at one
+step, every prop passed on, the caller's style after the step's), is
+built, checked and exported from components.tsx. NOTHING USES IT YET:
+the 28 sizes sat in stylesheet entries shared by about 213 elements,
+so replacing the number in the stylesheet was the smaller change, as
+the brief allowed.
+
+**What looks different: two sizes, by the look reviewer's table**
+(.local/p35/uxd/review-look.md, section 6.5; at most 2 dp each):
+
+| Style | Where it shows | From | To |
+|---|---|---|---|
+| `confirmStyles.stepTitle` | the bold section and step headers of the four screens | 17 | 18 (title3) |
+| `confirmStyles.successTitle` | the centred "Sent ✓" titles and Handle's result title | 26 | 24 (title1) |
+
+The other 26 sizes were already a step's size and are drawn as before.
+Weights are unchanged everywhere.
+
+**One point where the table and the CTO's brief differed.** The table
+also moves card titles from 15 to 16 (headline). The brief allowed a
+move only for a size that was not already a step's, and 15 is the body
+step, so the builder left the three card titles at 15 and asked. The
+CTO's decision: the table is followed (the Chairperson defers to the
+reviewers on the look), in the next batch, for these three and the
+card titles that batch reaches.
+
+**Checks.** The new check-ui-text (31): the piece compiled with the
+app's TypeScript and called against a stand-in for React Native; each
+of the eleven variants draws exactly its step and nothing else; the
+caller's style wins and is passed on as the same value; the eleven
+props screens give Text today (read from the source) and twenty
+accessibility props reach the native Text unchanged and nothing is
+added; thirteen planted mutations. The new check-type-scale (27), on
+the list app/scripts/fixtures/type-scale.json (the batch's nine files
+and 28 places, each with its step, its size before and now, where its
+weight comes from, and its style's other properties): every font size
+in a listed file is a step of the scale; the places are exactly the
+list's; each is drawn, with the scale as loaded, at the listed size
+and weight; no weight changed, only sizes that were not a step's
+moved, by at most 2 dp, to a nearest step, and the moved places equal
+a constant in the suite's code, so the list alone cannot move a size;
+with mutations of the tree, the tokens and the list. check-ui-home 52
+→ 59: its comparison of the confirm stylesheet with the text recorded
+before slice 3 reads a step as the number it replaced, and allows only
+the list's moves.
+
+**The CTO's review.** Read the source diff whole (no JSX line changes;
+only stylesheet values, three imports, the new piece and two export
+lines); planted fourteen mutations and ran the four suites on each
+(check-type-scale, check-ui-text, check-ui-home, check-source-query).
+Thirteen are caught by named checks: a title at the wrong step; a row
+label, an input and the monospace row at another step; a weight taken
+from another step; a kept weight changed; a line height and a margin
+changed; the scale's body step changed under the stylesheets; a card
+title moved to 16 without the list; and in the piece: the caller's
+style placed first, font scaling switched off, a default role added.
+One is not caught, as the builder had said: a style in BridgeViews
+that sets no font size (a radio's width) is pinned by no check (C-79).
+
+Whole offline runner on the batch over slice 6: ALL GREEN
+(engine 1,636; app 15,657 across 83 suites; repository suites 3,656
+across 21; 270 s).
+
+**Not verified.** Nothing was seen on a device: whether the 18 dp
+headers wrap differently (in Spanish too), how the 24 dp success
+titles look, iOS. The piece was exercised only under Node against a
+stand-in, and no screen uses it. Not run on Linux until it is pushed.
+
+**The batches that follow** (the builder's proposal; Home, Settings
+and Send are left to their own slices): 2, the recovery family's
+shared stylesheet (RecoveryViews, borrowed by Guardians, Recover,
+OwnerRotation, ApproveRecovery, Inheritance, Multisig, ColdSign,
+RecordFileActions and Sessions); 3, the shared confirm components
+(SpendingPolicyViews, BalanceChangePreview, RiskWarnings and others,
+which also draw on Send, Swap and the WalletConnect sheet); 4, the
+confirm screens with their own stylesheets (Swap, Approvals, Sessions,
+Upgrade, Passkey); 5, the lists (Activity, Nfts, Tokens, Portfolio);
+then the rest. Every batch edits the same two fixtures, so batches run
+one after another. One row of the reviewer's table cannot be followed
+as written: "17 modal titles → 20" on Activity is 3 dp, against the
+table's own limit; that title goes to 18 (title3) unless the reviewers
+say otherwise.
