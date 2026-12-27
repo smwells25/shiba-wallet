@@ -102,6 +102,15 @@ example `npm test -- --skip-bundle --verbose`. Options:
 - `--mode offline|live` (default offline)
 - `--only engine,app,repo,lint,typecheck,bundle` (the engine build always
   runs first)
+- `--suite <name>` to run a single suite: `npm test -- --suite check-wc`
+  builds the engine and runs just that suite, under the same offline
+  guard as a whole run. It can be repeated, and `check-` and `.mjs` may
+  be left out. In the main checkout this is the way to run one suite.
+- `--jobs <n>` to run up to n steps side by side (default 1). The
+  printed result, the totals and the exit code are the same as with one
+  job; the steps listed in `RUN_ALONE` in `scripts/ci/suites.mjs` run
+  afterwards by themselves. Four jobs were measured on one developer
+  machine only (about five minutes against about eight).
 - `--skip-bundle`, or `SHIBA_CI_SKIP_BUNDLE=1`, to leave out the export
 - `--verbose` to stream every step's output
 - `--logs-dir <dir>` to keep each step's full output somewhere specific
@@ -120,12 +129,30 @@ timeout (its whole process group is then killed, so the runner never hangs;
 In offline mode the engine tests and app suites run with
 `scripts/ci/offline-guard.mjs` preloaded. It refuses every network
 connection except loopback, and it makes the `.dev-wallet/` directory look
-absent. A suite that only reads `.dev-wallet/env` to decide whether to run
+absent to every function of `node:fs` that takes a path: reading,
+listing, stat, streams, links, watching, copying, and also writing and
+removing, in worker threads too. It does not cover a program other than
+Node that a suite starts, or a Node child started with `NODE_OPTIONS`
+removed; the header of the guard lists what is left. A suite that only reads `.dev-wallet/env` to decide whether to run
 its live section (check-doge, check-indexer) therefore behaves on a
 developer machine exactly as it does in CI. The runner reports how many
 network attempts and `.dev-wallet` reads it blocked for each step, and a
 step that attempted any network connection fails, even if the suite itself
 tolerated the refusal.
+
+### The count of style literals
+
+`check-source-query` pins, per property, how many size literals (font
+size, line height, weight, padding, margin, gap, radius) the app's styles
+write outside `app/src/ui` and `app/src/theme-tokens.ts`, and how many
+colour literals outside `app/src/theme-palette.ts`
+(`app/scripts/fixtures/style-literals-baseline.json`). A change that adds
+one fails the suite: use a token, or, where a literal is right, raise the
+baseline in the same change with
+`node scripts/check-source-query.mjs --lower-style-baseline --allow-rise`
+in `app/` and say why in the commit. A change that removes literals
+fails too until the baseline is lowered with the same command without
+`--allow-rise`, so that every fall is recorded.
 
 ### Adding an app suite
 

@@ -889,7 +889,7 @@ renderer as a development dependency counts as a dependency upgrade.
 The split of aa.ts was placed at its section headers without each
 function being checked.
 
-### p35-def (2026-12-26): three early defect repairs (commits 15f5cbe, f75c7fa, eba6d83); the fourth is being finished
+### p35-def (2026-12-26): three early defect repairs (commits 15f5cbe, f75c7fa, eba6d83); the fourth is in p35-def-b
 
 One builder on Opus, four stacked patches, each defect confirmed in
 the code first. The whole offline runner on the three committed here
@@ -1031,3 +1031,263 @@ that are parameters, instances and run-time choices were judged by
 reading, not followed (C-79). The helper has no type checker. The
 other contexts were judged to fit by reading; only the wallet context
 is exercised by a rule on the real tree. Nothing ran on a device.
+
+### p35-def-b (2026-12-26): the account list's repair, with its way out (C-71; commit 32ebe4f)
+
+This completes p35-def, part b. One builder on Opus (the same as for
+parts a to d), then the CTO's review and two changes of the CTO's own.
+The whole offline runner on the tree: ALL GREEN (engine 1,570; app
+15,029 across 77 suites; repository suites 3,466 across 19).
+
+**What is committed.** A stored account list that this version cannot
+read (an unknown version, text that is not JSON, no array of accounts,
+or a storage read that failed) loads as the first account, marked
+unreadable, and nothing saves over the record: the nine changes a user
+can ask for are refused with a sentence, and the two functions that
+reconcile the list at launch return without saving. While the mark is
+set, Settings → Accounts shows a warning (what is shown, what a reset
+loses and keeps, and that updating the app is the other way out when a
+newer version wrote the record) and a destructive "Reset account list"
+button with one confirmation, as the contacts, sessions and
+guardian-record stores already have. The reset reads the record again,
+leaves a readable one alone, and then loads the list as launch loads
+it, so imported keys and multisigs are listed again. No key is touched
+and no device prompt is added. Importing or removing a key while the
+list is unreadable is left as it was and pinned by checks, since a
+change there would be a change to a flow that handles keys.
+
+**The CTO's two changes.**
+- As built, the reset also went ahead when the storage READ itself
+  failed, because the reader counts a failed read as unreadable. A
+  failed read says nothing about the record, which may be intact, so
+  the reset now refuses in that case with a sentence of its own ("…
+  could not be read from the storage of this phone just now, so it was
+  not reset …"), and nothing is removed or written. The loaded list is
+  still marked unreadable after a failed read, so nothing is saved
+  over the record either.
+- Two statements of the wallet's state provider were not held by any
+  check, which two of the CTO's ten mutations showed: that a refresh
+  after a change to the multisig store starts from the list in memory
+  while both lists carry the mark (otherwise imported keys drop out of
+  the list until the next launch), and that the reset replaces the rows
+  of imported, watch-only and multisig accounts. Both are now pinned as
+  written, each with two mutants. The other eight mutations were caught
+  as built (the button outside its condition, either reconcile function
+  saving, the mark not reaching the screen, the reset not committing
+  the reloaded list, a change not refused, an unreadable record read as
+  the default list, the confirmation skipped).
+
+**Counts.** check-accounts 121 → 217; check-i18n 475 → 482. Eleven new
+string-table entries, each with a Spanish draft that no native speaker
+has read (the hold on a native reviewer stands).
+
+**A change to the user experience, made without asking first** (the
+rule of 2026-12-26): a warning and a reset button that appear only in
+a state no wallet is known to be in. The CTO judged it not very
+significant: it moves no funds, handles no key, and removes nothing a
+user relies on; without it the repair would have left such a user
+unable to change the list at all. It is reported to the Chairperson
+with this entry.
+
+**Not verified.** Nothing was seen on a device. The provider's reset
+action, the launch loader that moved to module level and the refresh
+are pinned by call order and by text, not executed by any check; the
+launch path has to be seen once on the emulator (the account list
+loads as before). The unreadable state itself cannot be reached on the
+emulator's real wallet without damaging its stored list, which is not
+done; it can be seen only on a throwaway wallet. The warning is about
+110 words long and has not been read on a small screen.
+
+### p35-tool (2026-12-26): the secret scan reads in one process, the offline guard hides the secrets folder from every call, the runner runs one suite by name (stage 1, items 3 and 4; commits cba2bae, a74a7ae, 21d1c39)
+
+One builder on Opus, three stacked patches, then the CTO's review:
+both safety tools read in full, the old and new scanner compared, and
+sixteen mutations of the CTO's own. The whole offline runner on the
+three together with slice 2 of stage 3: ALL GREEN (engine 1,636; app
+15,029 across 77 suites; repository suites 3,656 across 21).
+
+**a, the secret scan (cba2bae; C-75).** A scan of a tree or of the
+staged change started one `git show` per file. It now lists the files
+with their object ids and reads them through one `git cat-file
+--batch`. No rule changed. The read fails closed: each answer is
+checked against what was asked, and anything else stops the scan with
+exit code 2 before any summary. The CTO compared the old and the new
+scanner on two whole trees in the main checkout: the same output and
+exit code, about 35 seconds before and under 3 seconds after.
+check-secret-scan 26 → 43, with a stand-in git that damages the batch
+in ten ways. The CTO's five mutations (contents given to the wrong
+file, the answering object not compared, extra output accepted, a
+failed batch read as empty files, staged mode reading the disk) were
+all caught.
+
+**b, the offline guard (a74a7ae).** The guard hid the secrets folder
+from readFile and from module loading only. Against the old guard the
+new suite finds 93 ways through, among them listing, stat, streams, a
+symbolic link, watching, copying, and a worker thread, which read the
+content of a stand-in file. A path is now hidden when it passes through
+a directory of that name, judged by its text and by its real place on
+disk; every path-taking function of node:fs refuses it as it refuses a
+missing path; listings, watch events and copies leave it out; worker
+threads load the guard. New suite check-offline-guard, 137 checks on a
+stand-in folder. The CTO's six mutations: five caught; removing the
+copy filter alone is not caught because the listing filter already
+keeps the folder out of a copy on this Node version, and removing both
+is caught.
+
+What the guard still does not cover is written in its header and is
+register row C-81: programs other than Node that a suite starts, a
+Node child started with NODE_OPTIONS removed, Node's internal
+bindings, functions a module kept before the guard loaded, and a
+recursive removal of a PARENT directory, which would delete the
+folder. The builder's proposal for the first two (running guarded
+steps under the operating system's sandbox) is not built and not
+tested.
+
+**c, the runner (21d1c39).** `npm test -- --suite <name>` builds the
+engine and runs one named suite under the same guard, which gives the
+main checkout a guarded way to run a single suite. `--jobs <n>` runs
+several steps at a time with the same printed result; the default
+stays 1. A new table RUN_ALONE in scripts/ci/suites.mjs names the
+steps that run by themselves afterwards: the engine's tests (one of
+them does seconds of CPU work against a five-second limit and failed
+twice in five runs with four jobs) and three suites that read
+untracked files or take free ports. New suite check-run, 36 checks.
+The CTO's five mutations found one gap: a repository suite named by
+--suite could run WITHOUT the guard and no check noticed, because only
+an app suite was tried; the CTO added the missing check, and both
+mutations (app and repository) are now caught. The builder measured a
+whole run at about five minutes with four jobs against about eight
+with one, on this machine, with other runners beside it.
+
+**Not verified.** None of the three has run on Linux, which is what CI
+uses (ubuntu, Node 24): the guard's suite uses symbolic links, watching
+and worker threads, and the runner's suite depends on timing. The
+first CI run of these commits will be the first test of that (C-81).
+The whole runner was then run once in the MAIN checkout, where a real
+secrets folder exists, on fe18288 (after slices 3 and 4): ALL GREEN
+with the same counts as in a worktree (engine 1,636; app 15,193 across
+78 suites; repository suites 3,656 across 21); the guard reported
+hiding the folder in five steps (check-doge, check-indexer,
+check-agent-measure, check-bundler-forwarder and check-secret-scan).
+
+### p35-s2 (2026-12-26): the EVM transport keeps the node's error; typed reads (stage 3, slice 2; commit c99896a)
+
+One builder on Opus; the CTO read the change and planted eight
+mutations, all caught. Engine 1,570 → 1,636 (66 new tests); the app's
+and the repository's counts unchanged.
+
+httpTransport now throws a JsonRpcRequestError carrying the method,
+the HTTP status and the node's error object (code, message, data); the
+message is byte for byte what it was, and `name` stays 'Error'.
+NodeClient gains blockNumber, getCode, call and getTransactionReceipt,
+strict about the shape of an answer. Nothing reads the new fields or
+calls the new reads yet.
+
+**A departure from the architect's wording, accepted by the CTO.** The
+plan said the error carries `code` and `data`. The builder found that
+own properties of those names would change behaviour: the simulation's
+revert reader, the ENS revert reader, the lending error describer and
+the ERC-1271 classifier look for `code` or `data` on any error, and
+the Send screen's simulation warning would change its text. The fields
+are therefore non-enumerable and the node's error sits under
+`jsonRpcError`. The census (ENG-2) and the architect's first report
+said that keeping the two "makes the classifiers exact without a
+change to the classifiers"; that would have been a change of
+behaviour. A later slice that moves a classifier onto the fields makes
+that change in its own diff. The builder listed the readers of the
+message text that those slices have to move (the failover rule in
+endpoint-probe.ts, the broadcast-outcome rule in send.ts, and about a
+dozen describers); the list is in its report, kept with the slice's
+patch.
+
+**Not verified.** The class under Hermes (the type guard also accepts
+a registered-symbol brand for that reason); the strict receipt reader
+against a real node (a node that omits `gasUsed` or sends malformed
+logs would make it throw; no caller yet).
+
+### p35-s3 (2026-12-26): a home for the shared user-interface pieces and the tokens (stage 3, slice 3; commit d2a1aa2)
+
+One builder on Opus. A move, not a change: Button, WarningBox, the
+field-label helpers, switchColors and screenStyle go from
+app/src/components.tsx to app/src/ui/, each word for word, and
+components.tsx exports them again so that every import keeps working.
+The stylesheet that the Bridge, Handle, Lend and Staking screens
+borrowed from StakingViews.tsx becomes app/src/ui/confirm-styles.ts;
+the five borrowers (the architect counted StakingViews itself; the
+fifth is StakingScreen) import it from there. New
+app/src/theme-tokens.ts holds a type scale, weights, spacing, radii
+and opacities, each value chosen by counting what the app uses today;
+no screen uses it yet.
+
+New suite check-ui-home (52 checks) holds the move against a fixture
+recorded from the files before it: the same exported names resolving
+to the same declarations, every declaration's text unchanged, the same
+imports, the same style values. Five suites that read components.tsx
+by path are pointed at the new files, and the builder showed for each
+that the mutation its pin caught before is still caught.
+
+The CTO's review: a comparison of its own, line by line, of what the
+patch removes from the two old files with what it adds under src/ui
+(363 lines removed; all but the import lines and the one renamed
+declaration reappear unchanged), and four mutations, all caught (a
+padding changed on the way, a re-export dropped, the Button's disabled
+state no longer exposed, a borrower with a stylesheet of its own).
+
+**For later slices to decide.** The pressed opacity token is 0.8 by
+count; the architect and the look review said 0.7, and Button, the
+most used pressable, uses 0.75. Roles the count does not support were
+left out (card padding, stack gap, a 48 dp touch minimum).
+
+**Not verified.** Nothing was seen on a device. A wrong re-export
+would show as a red screen at load, and a style difference only on a
+screenshot: Staking, Bridge, Lend and Handle (form and review), a
+button, a choice chip, a warning box, a labelled field with TalkBack
+and the Settings switches in dark mode have to be looked at on the
+emulator (C-82).
+
+### p35-s4 (2026-12-26): what the checking helper still lacked, first part (stage 3, slice 4; commit fe18288)
+
+One builder on Opus; scripts only. app/scripts/source-query.mjs gains
+`findExported` (the function a file exports under a name, followed
+through re-exports, star exports and renamed exports, strict where
+`reach`'s own resolver is lenient), an `exported` option on the reach
+checks so that a rule survives the split of a large file,
+`catalogText` and its inverses (the sentence a string-table key shows,
+read by structure, agreeing with the app's own lookup for every key
+in both languages), and scans for size and colour literals in
+styles. check-source-query 211 → 323.
+
+**A new ratchet.** The suite now pins, per property, how many size
+literals stand outside src/ui and src/theme-tokens.ts (1,442 after
+slice 3; 1,485 before it) and how many colour literals stand outside
+src/theme-palette.ts (24). A count that rises fails ("a literal was
+added"); a count that falls fails too until the baseline is lowered
+with `node scripts/check-source-query.mjs --lower-style-baseline` in
+app/, so that every fall is recorded on purpose. The CTO lowered it
+once, for slice 3's move (ten properties). A change that has to add a
+literal raises the baseline with `--allow-rise`, as a reviewed change.
+
+The CTO's review: three mutations. A new size and colour literal in a
+screen fails both baseline rows. One of the mutations of slice p35-3b
+planted again (a device check hidden in a new file, called when a
+watch-only account is removed) is still caught, which shows that the
+reach checks kept their teeth through the helper's change. A size
+written through a helper call (`Number('13')`) is not counted: the
+scans read literals only, a limit the builder named (C-79).
+
+**Left for later slices.** `useI18n` is not followed by the reach
+checks (seven listed blind spots); an element wrapped by a local
+component is not resolved; rendering a screen in Node would need a
+test renderer as a development dependency, which is a decision for
+the CTO and, as a new dependency, outside this phase's rules.
+
+**One failure in the first whole run of slices 3 and 4, not repeated.**
+The first whole run on the tree with both slices failed one check of
+check-rpc-fallback ("identity + freshness together stay within one
+timeout": 176 ms measured, where the probe cannot answer before its
+250 ms deadline), while two other whole runners used the machine. The
+check measures with the wall clock. Neither slice touches the probe or
+that suite. The suite then passed in 33 runs, 30 of them six at a
+time, and the second whole run was ALL GREEN (engine 1,636; app 15,193
+across 78 suites; repository suites 3,656 across 21); both logs are
+kept. The cause was not found; it is register row C-84.

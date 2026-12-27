@@ -162,8 +162,9 @@ These apply to every task:
   except in the ways docs/agent-rules/SECRETS_AND_LIVE_SCRIPTS.md allows.
   Read that file before running a scripts/testnet script or the live
   suites. In the main checkout run app check suites only through the
-  offline runner (`npm test` or `npm run test:app`), which hides
-  .dev-wallet/: run directly there,
+  offline runner (`npm test`, `npm run test:app`, or for one suite
+  `npm test -- --suite <name>`), which hides .dev-wallet/: run directly
+  there,
   check-doge.mjs and check-indexer.mjs read .dev-wallet/env themselves
   and make keyed live requests. In a worktree any suite can be run
   directly.
@@ -325,21 +326,21 @@ sources, are in docs/OPEN_ITEMS.md, part 3. These must not be missed:
 ## Current phase
 
 PHASE 35 IS OPEN since 2026-12-26: the cleanup of the technical debt
-alone, with a review of the user experience by a team and an architect
-(docs/phases/phase-35.md). Its rules: no new feature; a change meant to
-leave behaviour as it is shows it by the runner before and after and by
-mutations; the key vault is not restructured; no dependency upgrade;
-nothing cited as evidence is removed. ITS COMMITS ARE LOCAL. Done:
-stage 1's check tooling (p35-1 5207f80, p35-2 2f25d9e, p35-3 5452b9d,
-p35-3b 770c876), the documents and records (p35-D3 84b1a2c, p35-docs
-5a214e6, p35-rec 32080cf), three defect repairs (p35-def: 15f5cbe,
-f75c7fa, eba6d83; the account list's repair is being finished), the
-four reviews and THE ARCHITECT'S PLAN OF TWENTY SLICES for stages 3 and
-4 (p35-0b; its ten decisions wait for the Chairperson, Q-02; its slices
-that need no decision are built in its order). Counts: engine 1,570;
-app 14,926 across 77 suites; repo suites 3,466 across 19; the last code
-commit is 770c876. Its open items are the rows of docs/OPEN_ITEMS.md
-whose "Since" is 35.
+alone (docs/phases/phase-35.md). Its rules: no new feature; a change
+meant to leave behaviour as it is shows it by the runner before and
+after and by mutations; the key vault is not restructured; no
+dependency upgrade; nothing cited as evidence is removed. ITS COMMITS
+ARE LOCAL. Done: stage 1 (check tooling, the scan, the offline guard,
+the runner's `--suite` and `--jobs`, documents and records), four
+defect repairs, the four reviews and THE ARCHITECT'S PLAN OF TWENTY
+SLICES (p35-0b; its ten decisions wait for the Chairperson, Q-02), of
+which slices 2, 3 and 4 are done (last code commit fe18288) and slice 1
+is being built. NOT SEEN ON A DEVICE: the slices of 2026-12-26 (C-82).
+NOT RUN ON LINUX, which CI uses: the new scan, guard and runner (C-81).
+A new size or colour literal in a style fails check-source-query
+(docs/CONTRIBUTING.md). Counts: engine 1,636; app 15,193 across 78
+suites; repo suites 3,656 across 21. Open items: the rows of
+docs/OPEN_ITEMS.md whose "Since" is 35.
 
 PHASE 34 IS STILL OPEN (docs/phases/phase-34.md) for its item 8, the
 design of a mandate feature as a document (C-60); items 10 and 11 are
