@@ -1,7 +1,7 @@
 {
   "name": "@shiba-wallet/core",
   "version": "0.1.0",
-  "description": "Wallet engine core: HD keyring (BIP-32/39/44), chain adapter interfaces, asset registry",
+  "description": "Wallet engine core: HD keyring (BIP-32/39/44), one key provider per chain family, asset registry",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

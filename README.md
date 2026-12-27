@@ -2,7 +2,7 @@
 
 A non-custodial mobile cryptocurrency wallet whose defining feature is
 **Account Abstraction** (ERC-4337, with EIP-7702 as the EOA on-ramp), with
-first-class support for Bitcoin, Solana, Dogecoin, and an adapter system
+first-class support for Bitcoin, Solana, Dogecoin, and chain support
 designed to scale to thousands of chains and any fungible or non-fungible
 asset.
 
@@ -16,10 +16,12 @@ asset.
    Every asset — including counterfactual ERC-4337 smart accounts, whose
    addresses derive deterministically from the seed-derived owner key — is
    recoverable from a single mnemonic.
-3. **No lock-in, ever.** Chains are plugins behind a `ChainAdapter`
-   interface keyed by CAIP-2 identifiers; assets are CAIP-19 identifiers;
-   bundlers, paymasters, indexers, and swap aggregators are injected
-   transports and providers (vendors are configuration, not code).
+3. **No lock-in, ever.** Each chain family has a key provider in core and
+   its own engine package, keyed by CAIP-2 identifiers; assets are CAIP-19
+   identifiers; EVM networks are data entries; bundlers, paymasters and
+   indexers are injected transports configured by URL, and price, swap and
+   NFT services sit behind provider interfaces. A common chain adapter
+   layer is planned (docs/ARCHITECTURE.md section 4.4).
 
 ## Proven on live networks
 
@@ -44,7 +46,7 @@ code and accepted by real public networks:
 | Path | Contents |
 |---|---|
 | `docs/FEATURE_UNIVERSE.md` | The complete feature landscape (100 features) with an investment-tiered prioritization |
-| `docs/ARCHITECTURE.md` | System architecture: layers, key management, Account Abstraction design, chain adapters, threat model, ADRs |
+| `docs/ARCHITECTURE.md` | System architecture: layers, key management, Account Abstraction design, chain support, threat model, ADRs |
 | `docs/AA_STACK.md` | EntryPoint/account/bundler selection and the on-chain factory verification procedure |
 | `packages/core` | Wallet engine: BIP-39 mnemonics, BIP-32/SLIP-0010 derivation, chain key providers, chain registry, CAIP-19 asset registry, history model |
 | `packages/chains-evm` | ERC-4337 (EntryPoint v0.7 UserOperations, counterfactual accounts, bundler + ERC-7677 paymaster clients, smart-account orchestration), EIP-1559 signing, EIP-712 typed data, ERC-20 helpers and transfer logs, transfers-indexer history, eth_call simulation with revert decoding, swap-quote interface with a 0x v2 adapter |

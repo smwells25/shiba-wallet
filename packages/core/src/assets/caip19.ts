@@ -10,8 +10,8 @@
  *
  * Using CAIP-19 as the universal asset key means the wallet can represent
  * every current and future token standard without core changes: a new
- * standard is just a new asset namespace string that some chain adapter
- * knows how to handle.
+ * standard is just a new asset namespace string that the code for its
+ * chain family knows how to handle.
  */
 
 export interface AssetId {

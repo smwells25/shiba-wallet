@@ -67,7 +67,7 @@ All are in `docs/` unless stated. They are written in plain English for readers 
 |---|---|
 | `docs/THREAT_MODEL.md` | The threat model: assets, trust boundaries, every threat (T-rows) and finding (F- and N-rows) with its evidence, the mainnet-readiness checklist (C1–C3, W1–W20), and reproduction guidance (section 7). The primary reference for this engagement. |
 | `docs/MAINNET_READINESS.md` | The decision memo on what stands between the prototype and real funds; which contract addresses are pinned for mainnet and which are test-network only. |
-| `docs/ARCHITECTURE.md` | The system design; section 7 holds the architecture decision records D1 to D9 (one phrase roots everything, the pure-TypeScript engine, chain adapters, counterfactual accounts, vendor-neutral bundlers, ERC-7579 modules, cryptography and key storage, account indices, imported keys). |
+| `docs/ARCHITECTURE.md` | The system design; section 7 holds the architecture decision records D1 to D9 (one phrase roots everything, the pure-TypeScript engine, chain support, counterfactual accounts, vendor-neutral bundlers, ERC-7579 modules, cryptography and key storage, account indices, imported keys). |
 | `docs/AA_STACK.md` | The EntryPoint and Kernel v3.3 addresses, the release commit pinned, and the on-chain verification procedure. |
 | `docs/AA_FRAMEWORKS.md` | Why Kernel was chosen, the audit and bounty landscape for smart-account frameworks, conditions C1–C3 (section 17.2). |
 | `docs/private/DISCLOSURE_FINDINGS.md` | A private evidence record of seven findings about third-party contracts (items A to G) and related observations, each with how it was established and what would refute it. It is git-ignored and is not in the repository; sharing it is the Chairperson's decision. |
@@ -139,8 +139,8 @@ The engine is pure TypeScript with no React or native dependencies (decision D2)
 - `src/keyring/mnemonic.ts`, `src/keyring/keyring.ts`: BIP-39 phrase creation and validation, seed computation, BIP-32 / BIP-44 hardened derivation. Why it matters: every key on every chain comes from here (D1).
 - `src/keyring/slip10.ts`: SLIP-0010 derivation for ed25519 (Solana).
 - `src/bip85.ts`: BIP-85 child-phrase derivation, used for the duress (decoy) wallet; validated against the official BIP-85 vectors.
-- `src/chains/evm.ts`, `src/chains/utxo.ts`, `src/chains/solana.ts`, `src/chains/types.ts`: per-family key providers and the signer interface (adapters receive a signing callback, never a raw key). Also imported-key validation (`isValidEvmPrivateKey`, decision D9).
-- `src/registry/registry.ts`, `src/assets/caip19.ts`, `src/assets/assets.ts`: the chain-adapter registry keyed by CAIP-2 and SLIP-44 (D3) and CAIP-19 asset identifiers.
+- `src/chains/evm.ts`, `src/chains/utxo.ts`, `src/chains/solana.ts`, `src/chains/types.ts`: per-family key providers and the signer interface (the chain family packages receive a signing callback, never a raw key). Also imported-key validation (`isValidEvmPrivateKey`, decision D9).
+- `src/registry/registry.ts`, `src/assets/caip19.ts`, `src/assets/assets.ts`: the key-provider registry keyed by CAIP-2 chain id (D3) and CAIP-19 asset identifiers.
 
 **`packages/chains-evm`**: everything EVM. The largest and most security-relevant package.
 

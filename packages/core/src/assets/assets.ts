@@ -2,8 +2,8 @@ import { formatAssetId, parseAssetId, type AssetId } from './caip19.js';
 
 /**
  * Asset metadata model. Core stores only descriptions of assets; balances,
- * transfers, and metadata fetching are chain-adapter concerns (they need
- * network access, which core never has).
+ * transfers, and metadata fetching belong to the chain family packages and
+ * the app (they need network access, which core never has).
  */
 
 export interface FungibleAsset {

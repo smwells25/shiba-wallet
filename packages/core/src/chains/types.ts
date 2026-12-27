@@ -1,11 +1,12 @@
 /**
- * Chain abstraction layer. The core package deliberately contains only the
- * offline, deterministic half of chain support (key derivation, addresses,
- * signing primitives) so it stays pure and auditable. Network behavior
- * (balance queries, fee estimation, broadcasting, ERC-4337 bundler traffic)
- * lives in per-chain adapter packages that implement ChainAdapter and
- * register themselves at runtime — this is how the wallet scales to
- * thousands of chains without modifying core.
+ * The key half of chain support. The core package contains only the offline,
+ * deterministic part of a chain integration (key derivation, addresses and a
+ * signing callback) so it stays pure and auditable. Network behaviour
+ * (balances, fees, building and broadcasting transactions, ERC-4337 bundler
+ * traffic) lives in one package per chain family (@shiba-wallet/chains-evm,
+ * @shiba-wallet/chains-utxo, @shiba-wallet/chains-solana), each with its own
+ * API. A common adapter interface for that network half is planned and not
+ * built (docs/ARCHITECTURE.md section 4.4).
  */
 
 export type Curve = 'secp256k1' | 'ed25519';
@@ -42,18 +43,4 @@ export interface ChainKeyProvider {
   derivationPath(account: number, addressIndex: number): string;
   /** Derives one account from the 64-byte BIP-39 seed. */
   deriveAccount(seed: Uint8Array, account: number, addressIndex: number): DerivedAccount;
-}
-
-/**
- * The full chain integration contract implemented by adapter packages
- * (e.g. @shiba-wallet/chains-evm). Extends the pure key provider with
- * network operations. All methods take explicit endpoint configuration so
- * the wallet is never locked to one RPC vendor.
- */
-export interface ChainAdapter extends ChainKeyProvider {
-  getBalance(address: string): Promise<bigint>;
-  estimateFee(tx: unknown): Promise<bigint>;
-  buildTransaction(params: unknown): Promise<unknown>;
-  signTransaction(account: DerivedAccount, tx: unknown): Promise<Uint8Array>;
-  broadcast(signedTx: Uint8Array): Promise<string>;
 }

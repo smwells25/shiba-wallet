@@ -7,7 +7,7 @@
 **Audience:** Engineers building and maintaining the wallet. No prior context is assumed.
 **Related documents:** section 7 of this document (the Architecture Decision Records D1–D9; a separate `docs/DECISIONS.md` was planned and never created), `docs/FEATURE_UNIVERSE.md` (feature landscape for leadership), `docs/THREAT_MODEL.md`, `AGENTS.md` (project state) and `docs/HISTORY.md` (phases 1–12).
 
-This document describes the architecture of a non-custodial mobile cryptocurrency wallet whose defining feature is Account Abstraction (ERC-4337 and EIP-7702) on EVM chains, with first-class support for Bitcoin, Solana, and Dogecoin, and an adapter system designed to scale to thousands of assets.
+This document describes the architecture of a non-custodial mobile cryptocurrency wallet whose defining feature is Account Abstraction (ERC-4337 and EIP-7702) on EVM chains, with first-class support for Bitcoin, Solana, and Dogecoin, and chain support (a key provider per chain family in core, one engine package per family, CAIP identifiers) designed to scale to thousands of assets.
 
 Two invariants govern every design choice in this document:
 
@@ -30,7 +30,7 @@ The system is organized in four layers. Each layer depends only on the layer dir
 │  Platform bridges: iOS Keychain / Secure Enclave,                   │
 │                    Android Keystore / StrongBox                     │
 ├─────────────────────────────────────────────────────────────────────┤
-│  Wallet engine (@shiba-wallet/core — pure TypeScript, UI-agnostic)  │
+│  Wallet engine (pure TypeScript, UI-agnostic; see the notes below)  │
 │  ┌──────────┐ ┌───────────────┐ ┌───────────────┐ ┌──────────────┐  │
 │  │ Keyring  │ │ Asset registry│ │ Tx pipeline   │ │ AA engine    │  │
 │  │ BIP-39/  │ │ CAIP-2/19 ids │ │ build → sign  │ │ UserOps,     │  │
@@ -38,13 +38,13 @@ The system is organized in four layers. Each layer depends only on the layer dir
 │  │ SLIP-0010│ │               │ │               │ │ session keys │  │
 │  └──────────┘ └───────────────┘ └───────────────┘ └──────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────┐ │
-│  │ ChainAdapter registry (keyed by CAIP-2 chain id / SLIP-44)     │ │
+│  │ Chain key-provider registry (CAIP-2 chain id / SLIP-44)        │ │
 │  └────────────────────────────────────────────────────────────────┘ │
 ├─────────────────────────────────────────────────────────────────────┤
-│  Chain adapters (one package per chain family)                      │
+│  Chain family packages (one package per chain family)               │
 │  ┌───────────────────┐ ┌───────────────────┐ ┌───────────────────┐  │
 │  │ chains-evm        │ │ chains-utxo       │ │ chains-solana     │  │
-│  │ EVM txs +         │ │ UTXO base class:  │ │ ed25519,          │  │
+│  │ EVM txs +         │ │ shared UTXO code: │ │ ed25519,          │  │
 │  │ ERC-4337 smart    │ │ Bitcoin, Dogecoin │ │ SPL tokens        │  │
 │  │ accounts, 7702    │ │ (and future forks)│ │                   │  │
 │  └───────────────────┘ └───────────────────┘ └───────────────────┘  │
@@ -58,11 +58,11 @@ The system is organized in four layers. Each layer depends only on the layer dir
 Layer responsibilities:
 
 - **Mobile app shell (React Native).** Presentation and platform integration only. It renders state provided by the wallet engine, collects user intent, and owns the two things that genuinely require native code: secure storage (Keychain/Keystore) and biometric gating. It contains no cryptography and no chain logic. Because the engine is pure TypeScript (decision D2), the same engine can later back a browser extension or a CLI without modification.
-- **Wallet engine (`@shiba-wallet/core`).** The brain. It owns the keyring (mnemonic handling and HD derivation), the asset registry, the transaction pipeline, the Account Abstraction engine, and the `ChainAdapter` registry. It has no React, no React Native, and no Node-specific dependencies; its only external code is the audited `@scure`/`@noble` cryptography suite.
-- **Chain adapters.** One package per chain family, each implementing the `ChainAdapter` interface (section 4). Bitcoin and Dogecoin share a UTXO base class. The EVM adapter additionally implements the smart-account extension used by the AA engine.
+- **Wallet engine (`@shiba-wallet/core` and the family packages).** `@shiba-wallet/core` owns the keyring (mnemonic handling and HD derivation), one key provider per chain family, the key-provider registry, the CAIP-19 asset registry and the shared history model. It has no React, no React Native and no Node-specific dependencies; its only external code is the audited `@scure`/`@noble` cryptography suite. The transaction and Account Abstraction machinery lives in the family packages (section 4), the smart-account engine in `@shiba-wallet/chains-evm`.
+- **Chain family packages.** One package per chain family (`chains-evm`, `chains-utxo`, `chains-solana`), each with its own API for transports, transactions and history; they share the narrow interfaces listed in section 4.1, not one common adapter interface. Bitcoin and Dogecoin share the UTXO package's functions, parameterized by network. A common adapter interface is planned, not built (section 4.4).
 - **Networks.** Everything past the device boundary. All of it is treated as untrusted: RPC nodes, bundlers, paymasters, and indexers can lie, censor, or go offline, and the design must degrade safely when they do (section 5).
 
-The trust boundary sits between the adapter layer and the network layer. Everything above the boundary runs on-device and may handle secrets under the keyring's rules; everything below it sees only public data and signed artifacts.
+The trust boundary sits between the chain family packages and the network layer. Everything above the boundary runs on-device and may handle secrets under the keyring's rules; everything below it sees only public data and signed artifacts.
 
 ---
 
@@ -111,7 +111,7 @@ Notes on the table:
 - Bitcoin defaults to BIP-84 native SegWit for lower fees; the BIP-44 legacy path is retained so imported wallets created elsewhere are discoverable. Account discovery on import follows the BIP-44 gap-limit convention (scan addresses, stop after 20 consecutive unused).
 - EVM chains deliberately share the coin type 60 key namespace. Deriving per-chain keys for EVM networks would break the ecosystem-wide expectation that one address works across all EVM chains, and would break counterfactual smart-account address portability (section 3.1).
 - Solana uses ed25519, which BIP-32 does not support. Derivation follows SLIP-0010, under which ed25519 supports **only hardened** derivation — hence every path segment carries `'`. Additional Solana accounts increment the third segment, the BIP-44 account field (`m/44'/501'/0'/0'`, `m/44'/501'/1'/0'`, …), matching Phantom's documented convention (`m/44'/501'/{index}'/0'`) so imports round-trip cleanly.
-- Each `ChainAdapter` declares its own default path template and curve (section 4), so the keyring stays generic: it derives what an adapter asks for and applies no chain-specific logic itself.
+- Each chain family's key provider (`ChainKeyProvider`, section 4.1) declares its own derivation path (its `derivationPath` function) and curve, so the keyring stays generic: it derives what a key provider asks for and applies no chain-specific logic itself.
 - Multiple user-facing accounts ("Account 1", "Account 2", …) map onto these templates as recorded in ADR D8 (section 7): EVM increments the address index, Solana, Bitcoin and Dogecoin increment the hardened account level.
 
 ### 2.3 Hardened vs. non-hardened derivation, and why it matters
@@ -179,7 +179,7 @@ ERC-4337 moves the transaction lifecycle off the protocol's native transaction p
 ```
 User intent (e.g. "send 50 USDC", or a batch)
    │
-   ▼ 1. BUILD  (wallet engine / EVM adapter)
+   ▼ 1. BUILD  (wallet engine / chains-evm)
 UserOperation draft:
   sender            = smart account address (counterfactual or deployed)
   nonce             = read from EntryPoint (2D nonce: key ‖ sequence)
@@ -213,7 +213,7 @@ Design rules the engine enforces:
 
 - **Simulation before signature.** Every UserOperation is simulated (gas estimation plus a dry-run of the call) and the decoded effects are shown to the user before the signing prompt. Signing is the last step, never the first.
 - **The signature binds everything.** The `userOpHash` covers all fields including paymaster data, the chain id, and the EntryPoint address, so a bundler or paymaster cannot mutate a signed operation.
-- **EntryPoint is pinned.** The wallet targets a specific audited EntryPoint version per chain (v0.7-era interface as the baseline; the field layout above follows it). EntryPoint upgrades are a deliberate, reviewed migration — new versions change the UserOperation encoding and must never be adopted implicitly. Version differences are absorbed inside the EVM adapter so the engine-level model stays stable.
+- **EntryPoint is pinned.** The wallet targets a specific audited EntryPoint version per chain (v0.7-era interface as the baseline; the field layout above follows it). EntryPoint upgrades are a deliberate, reviewed migration — new versions change the UserOperation encoding and must never be adopted implicitly. Version differences are absorbed inside `@shiba-wallet/chains-evm` so the engine-level model stays stable.
 
 ### 3.3 Paymasters: sponsored and ERC-20 gas
 
@@ -261,7 +261,7 @@ Revocation is one owner-signed operation that uninstalls the permission (`permis
 Rather than a monolithic account contract, the wallet targets **ERC-7579** (minimal modular smart accounts), which standardizes how accounts install and execute **modules** of four kinds: validators (signature/policy checks — the owner-key validator, session-key validators, passkey/WebAuthn validators), executors (contracts that may initiate actions from the account, e.g. automated strategies), hooks (pre/post-execution checks like spending limits), and fallback handlers. The payoffs:
 
 - Session keys, social recovery, spending limits, and passkey signing are *modules we install*, not features we fork the account contract to obtain.
-- Modules are portable across ERC-7579-compliant account implementations, so we are not locked into one account vendor (flexibility invariant). The engine treats "account implementation" as a pluggable choice behind a `SmartAccountProvider` interface in the EVM adapter.
+- Modules are portable across ERC-7579-compliant account implementations, so we are not locked into one account vendor (flexibility invariant). The engine treats "account implementation" as a pluggable choice behind the `SmartAccountSpec` interface in `@shiba-wallet/chains-evm`, implemented today for Kernel v3.3 (`createKernelAccountSpec`), Kernel v3.3 behind an EIP-7702 delegation (`createKernel7702AccountSpec`) and SimpleAccount (`createSimpleAccountSpec`).
 - Account upgrades become module installs/uninstalls (each requiring an owner-signed, user-confirmed operation) instead of proxy-implementation swaps in the common case.
 
 Module trust policy: only modules from an allowlist shipped with the wallet (audited implementations) can be installed through our UI; installing an arbitrary module address is a developer-mode action with explicit warnings, because a malicious validator module is equivalent to key theft for that account.
@@ -271,9 +271,9 @@ Module trust policy: only modules from an allowlist shipped with the wallet (aud
 EIP-7702 (live on Ethereum mainnet since the Pectra upgrade) lets an **EOA** attach a signed authorization to have code — a delegate contract — execute at its address. This is the AA path for users and chains where a separate smart-account address is undesirable:
 
 - The user's existing seed-derived EOA (`m/44'/60'/0'/0/x`) *becomes* smart: same address, same history, now with batching, sponsorship, and session keys, by delegating to an audited ERC-7579-compatible delegate contract.
-- ERC-4337 EntryPoint versions with 7702 support treat such delegated EOAs as valid senders, so one UserOperation pipeline (section 3.2) serves both real smart accounts and 7702-delegated EOAs; the difference is confined to the sender-preparation step in the EVM adapter.
+- ERC-4337 EntryPoint versions with 7702 support treat such delegated EOAs as valid senders, so one UserOperation pipeline (section 3.2) serves both real smart accounts and 7702-delegated EOAs; the difference is confined to the account specification in `@shiba-wallet/chains-evm` (`createKernel7702AccountSpec` beside `createKernelAccountSpec`), which `SmartAccountClient` uses for both.
 
-The engine therefore models "account" as one of three EVM account kinds behind a common interface: plain EOA (legacy signing only), 7702-delegated EOA, and ERC-4337 smart account. Which kinds are available per chain is a chain-capability flag in the adapter, because 7702 and 4337 infrastructure roll out unevenly across EVM chains. The 7702 authorization signature is a distinct, clearly explained user action: it is powerful (it points the account's code at a contract) and the wallet only ever signs authorizations for its own allowlisted delegate contracts.
+The engine therefore models "account" as one of three EVM account kinds behind a common interface: plain EOA (legacy signing only), 7702-delegated EOA, and ERC-4337 smart account. Which kinds are offered on a network is decided in the app from that network's `EvmChainProfile` (section 4.1; for example `kernelV33Verified`, which `upgradeActionsOffered` in `app/src/wallet/delegation.ts` reads together with whether the delegate contract is deployed there), because 7702 and 4337 infrastructure roll out unevenly across EVM chains. The 7702 authorization signature is a distinct, clearly explained user action: it is powerful (it points the account's code at a contract) and the wallet only ever signs authorizations for its own allowlisted delegate contracts.
 
 ### 3.7 External infrastructure: what AA requires off-device, and how it stays pluggable (decision D5)
 
@@ -288,7 +288,7 @@ Be explicit about dependencies, because AA — unlike plain transactions — doe
 
 Vendor neutrality is enforced structurally, not aspirationally:
 
-- The engine defines `BundlerClient` and `PaymasterClient` interfaces whose surface is exactly the standardized ERC-4337 RPC methods plus a minimal quote/sponsor call. Vendor SDKs are never imported into core or adapters; a vendor is a *configuration entry* (URL + optional API key), not a code dependency.
+- The engine defines `BundlerClient` and `PaymasterClient` interfaces whose surface is exactly the standardized ERC-4337 RPC methods plus a minimal quote/sponsor call. Vendor SDKs are never imported into core or the chain family packages; a vendor is a *configuration entry* (URL + optional API key), not a code dependency.
 - Multiple providers per chain are configured with ordered failover, and the user (or a future enterprise deployment) can override endpoints entirely, including self-hosted bundlers.
 - Nothing any provider returns is trusted blindly: gas quotes are sanity-checked against chain data, paymaster data is covered by the user's signature, and receipts are verified against the chain once the bundle lands (see section 5.3 on compromised RPC).
 
@@ -296,59 +296,47 @@ The same neutrality applies on-chain: factory, account implementation, and modul
 
 ---
 
-## 4. Chain adapter interface (decision D3)
+## 4. How chains are supported (decision D3)
 
-Every chain is a module implementing one interface. Core knows the interface; it never knows a chain.
+> **Corrected in phase 35 (2026-12-26).** Until then this section described a single `ChainAdapter` interface that every chain implements, with capability flags, an injected `ChainContext`, a `Signer` type and a common UTXO base class. That interface was never implemented: the core package declared a five-method stub that nothing used, and the stub has been removed. This section now describes the code as it is. A common adapter layer remains the intended direction; section 4.4 records it as planned new work, by the Chairperson's decision of 2026-12-26.
 
-### 4.1 The `ChainAdapter` contract
+### 4.1 What exists
 
-The shape (illustrative TypeScript; the source of truth is `packages/core`):
+**The key half, in core.** Every chain family has a `ChainKeyProvider` (`packages/core/src/chains/types.ts`): its CAIP-2 chain id, SLIP-44 coin type, curve, name, a `derivationPath` function and `deriveAccount`, which returns a `DerivedAccount` with the path, the address, the public key and a `sign` callback that holds the private key in a closure. Key providers are pure: no I/O, deterministic from the seed. Core ships `evmKeyProvider`, `solanaKeyProvider`, and `bitcoinKeyProvider`, `bitcoinSignetKeyProvider` and `dogecoinKeyProvider`, the last three made by `createUtxoKeyProvider`. `ChainRegistry` maps CAIP-2 ids to key providers, and `HdKeyring` derives through it; the scripts, the examples and the engine's tests use them. The app does not: it keeps its own list (`CHAINS` and `chainByCaip2` in `app/src/wallet/chains.ts`).
 
-```ts
-interface ChainAdapter {
-  /** Identity */
-  readonly caip2: string;            // e.g. "eip155:1", "bip122:000000000019d6689c085ae165831e93",
-                                     //      "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"
-  readonly slip44: number;           // 0 (BTC), 3 (DOGE), 60 (ETH), 501 (SOL)
-  readonly curve: 'secp256k1' | 'ed25519';
-  readonly defaultDerivationPath: (accountIndex: number) => string;
+**The network half, one package per family.** Each family package has its own API; there is no interface that all three implement.
 
-  /** Keys & addresses (pure; no I/O) */
-  deriveAddress(publicKey: Uint8Array, opts?: AddressOptions): string;
-  validateAddress(address: string): boolean;
+- `@shiba-wallet/chains-evm`: a JSON-RPC transport (`httpTransport`) and `NodeClient`; EIP-1559 transactions (`signEip1559`); ERC-4337 smart accounts through `SmartAccountSpec` (implemented for Kernel v3.3, for Kernel v3.3 behind an EIP-7702 delegation, and for SimpleAccount) and `SmartAccountClient`, with `BundlerClient` and `PaymasterClient`; EIP-7702; tokens, NFTs and the feature modules (session keys, recovery, spending limits, bridges, swaps, staking, lending, names).
+- `@shiba-wallet/chains-utxo`: `UtxoTransport` (implemented by `esploraTransport` and `blockbookTransport`), `buildTransfer` and `signAndBroadcast`, parameterized by a `UtxoNetwork` value (Bitcoin, Bitcoin signet and Dogecoin among them). These are functions, not a base class.
+- `@shiba-wallet/chains-solana`: its own JSON-RPC transport (`httpTransport`) and `SolanaRpcClient`, message compilation (`compileMessage`), `signTransaction` with `TransactionSigner`, and SPL tokens.
 
-  /** Transactions */
-  buildTransaction(intent: TransferIntent | ContractIntent, ctx: ChainContext): Promise<UnsignedTx>;
-  estimateFee(tx: UnsignedTx, ctx: ChainContext): Promise<FeeEstimate>;   // fee tiers + total in native units
-  signTransaction(tx: UnsignedTx, signer: Signer): Promise<SignedTx>;     // signer callback; adapter never sees raw keys
-  broadcast(tx: SignedTx, ctx: ChainContext): Promise<TxId>;
+**Narrow shared interfaces that are implemented and used.** `HistoryProvider` (core; implemented by `indexerHistoryProvider` in chains-evm, `esploraHistoryProvider` and `blockbookHistoryProvider` in chains-utxo, and `solanaHistoryProvider` in chains-solana), `PriceProvider` (`@shiba-wallet/prices`; implemented by `coinGeckoPriceProvider`), and in chains-evm `BridgeProvider` (two implementations, LayerZero OFT and Circle CCTP V2, held in a `BridgeRegistry`), `SwapQuoteProvider` (`zeroExSwapProvider`), `NftOwnershipProvider` (`alchemyNftOwnershipProvider`) and `TokenBalanceDiscoveryProvider` (`indexerTokenBalanceProvider`). These are the pluggable seams that exist today. The app creates the implementation it uses where it uses it (for example, `fetchSwapQuote` in `app/src/wallet/swap.ts` creates `zeroExSwapProvider`, and `app/src/wallet/bridge.ts` builds the `BridgeRegistry`); a further provider of one of these kinds is a further implementation of the same interface and a change at that place in the app, with no change to the engine code that consumes the interface.
 
-  /** State */
-  getBalance(address: string, asset: Caip19AssetId, ctx: ChainContext): Promise<Balance>;
-  getHistory(address: string, ctx: ChainContext, cursor?: Cursor): Promise<Page<TxSummary>>;
-  getTransactionStatus(txId: TxId, ctx: ChainContext): Promise<TxStatus>;
+**Signing.** Each family receives a signing callback, never a raw key: `DerivedAccount.sign` (EVM digests through `signEip1559` and the smart-account client, Solana messages), chains-utxo's `InputSigner` and chains-solana's `TransactionSigner`. The key stays inside the closure the key provider built. There is no shared `Signer` type. (The one family-package function that takes a private key, `createSessionKeyAccount` in chains-evm, builds such a callback for a session key, which is not derived from the recovery phrase.)
 
-  /** Capabilities — what this chain supports, so UI/engine adapt without chain-specific code */
-  readonly capabilities: ChainCapabilities;  // { smartAccounts?, eip7702?, tokens?, staking?, memo?, feeBumping?, … }
-}
-```
+**Where the family is chosen.** In the app's non-visual layer, by the endpoint's kind (`NetworkKind` in `app/src/config/defaults.ts`: `evm-jsonrpc`, `esplora`, `blockbook`, `solana-jsonrpc`): balances in `fetchNativeBalance` (`app/src/wallet/balances.ts`), history in `historySourceFor` (`app/src/wallet/history.ts`), and one prepare and one send function per family in `app/src/wallet/send.ts` (`prepareEvmSend`, `prepareUtxoSend`, `prepareSolSend`, `sendEvm`, `sendUtxo`, `sendSol`). Several screens also branch by family; the Send screen, for example, picks the prepare function by the endpoint's kind.
 
-Design rules baked into the interface:
-
-- **Signing is inverted.** Adapters receive a `Signer` — an opaque callback the keyring controls — and hand it a digest or signing payload. Private keys are never passed into adapter code. This keeps the secret-handling surface confined to the keyring (section 5.5) and means a future MPC or hardware signer slots in without adapter changes (section 6).
-- **Network access is injected.** `ChainContext` carries the RPC transport(s) for that chain. Adapters own protocol logic (how to encode a Bitcoin transaction), never endpoint configuration (which node to call). This is what makes RPC failover, user-supplied nodes, and test mocking uniform across all chains.
-- **Capabilities, not instanceof.** The engine and UI branch on declared capability flags. `chains-evm` declares `smartAccounts` and `eip7702` and additionally implements the `SmartAccountProvider` extension interface consumed by the AA engine; UTXO chains simply do not, and no core code special-cases "if EVM".
-- **Shared bases are an implementation detail.** Bitcoin and Dogecoin extend a common UTXO base class (coin selection, PSBT-style building, fee-rate estimation) differing only in network parameters (address version bytes, coin type 3 vs 0, fee norms). The registry, and core, see two independent adapters.
+**EVM networks are data.** Each EVM network is an `EvmChainProfile` entry in `app/src/config/evm-chain.ts` (chain id, default endpoints, and per-network fields such as `kernelV33Verified`, `aaPrefill` and `swapsOffered`, which decide what the app offers there), and a user can add a custom EVM network, which the app turns into a profile of the same kind (`app/src/wallet/custom-networks.ts`). Adding an EVM network therefore needs no change to the engine.
 
 ### 4.2 The registry and CAIP identifiers
 
-The registry maps identifiers to adapter instances:
+`ChainRegistry` maps CAIP-2 chain ids to key providers (section 4.1). The identifiers themselves are used throughout the engine and the app:
 
-- **CAIP-2** identifies a *chain*: `eip155:1` (Ethereum mainnet), `eip155:8453` (Base), `bip122:…` (Bitcoin genesis-hash namespace), `solana:…`. This is the registry's primary key, and it is what WalletConnect and dApp sessions speak natively.
-- **CAIP-19** identifies an *asset* on a chain: `eip155:1/erc20:0xA0b8…` (USDC on Ethereum), `eip155:1/slip44:60` (native ETH). The asset registry keys balances, token metadata, and price lookups by CAIP-19, which is what lets "thousands of assets" remain unambiguous across chains — the same ERC-20 symbol on two chains is two distinct CAIP-19 ids, and asset support on an EVM chain is *data* (a registry entry), not code.
-- **SLIP-44** coin types drive derivation only. Note the deliberate asymmetry: hundreds of EVM chains share SLIP-44 coin type 60 (one key namespace) while having distinct CAIP-2 ids (many networks).
+- **CAIP-2** identifies a *chain*: `eip155:1` (Ethereum mainnet), `eip155:8453` (Base), `bip122:…` (Bitcoin genesis-hash namespace), `solana:…`. It is what WalletConnect and dApp sessions speak natively.
+- **CAIP-19** identifies an *asset* on a chain: `eip155:1/erc20:0xA0b8…` (USDC on Ethereum), `eip155:1/slip44:60` (native ETH). Core's `AssetRegistry` keys the assets it tracks by CAIP-19, and the app's price lookups name assets the same way (`app/src/wallet/prices.ts`), so the same symbol on two chains is two distinct assets, and a token on an EVM chain is data, not code.
+- **SLIP-44** coin types drive derivation only. Hundreds of EVM chains share coin type 60 (one key namespace) while having distinct CAIP-2 ids.
 
-Adding chain number 3,001 without touching core: implement `ChainAdapter` in a new package (or reuse the EVM or UTXO base with new parameters — for most chains this is configuration plus a test suite), register it under its CAIP-2 id at startup, add its assets as CAIP-19 registry data. Core, the keyring, the transaction pipeline, and the app shell are untouched; the UI picks up the new chain from the registry and its capability flags. For the long tail of EVM networks specifically, "adding a chain" collapses to a pure data entry: chain id, RPC endpoints, native-currency metadata, and capability flags on the existing `chains-evm` adapter.
+### 4.3 What adding a chain takes today
+
+- **Another EVM network:** an `EvmChainProfile` entry, or a custom network added by the user. No engine change.
+- **Another network of an existing non-EVM family** (Bitcoin signet was added this way): a key-provider configuration in core (`bitcoinSignetKeyProvider`), the matching `UtxoNetwork` in chains-utxo (`BITCOIN_SIGNET`; the two tables must agree), endpoint defaults in the app, and the app's own lists (`BITCOIN_SIGNET_CHAIN` in `app/src/wallet/chains.ts`).
+- **A new chain family:** a new package with transport, transactions and history, a key provider in core, and changes in the app wherever it chooses by family (balances, history, send, and the screens that branch by family). This is not possible today without touching the app; section 4.4 is the plan that would make it so.
+
+### 4.4 Planned new work: a common chain adapter layer
+
+The Chairperson decided on 2026-12-26 that the layer described in earlier versions of this section is built later, as new work, and not during the phase 35 cleanup. The intent is unchanged: one interface per chain family for identity, addresses, building, fees, signing through a callback, broadcasting, balance, history and transaction status, with declared capabilities so that the app does not branch on the family, and a registry from which the app takes its chains.
+
+Three repairs recommended for the phase 35 cleanup would prepare for it without building it: the JSON-RPC and HTTP transports of all three families throwing one typed error; the app's reader for "was this transaction included?" returning a result that does not depend on the family; and the app's per-family choice for sending gathered in one module. When the layer is built, its interface is a stability contract, and changing it is an ADR-level event (decision D3).
 
 ---
 
@@ -404,7 +392,7 @@ Position: the attacker controls network infrastructure the wallet talks to. This
 **Memory hygiene.** Secrets in a garbage-collected runtime need explicit discipline, applied honestly:
 
 - Secrets live only in `Uint8Array` buffers, never in JavaScript strings (strings are immutable, get interned/copied, and cannot be zeroed). The mnemonic is converted to bytes at the earliest moment and the UI layer treats the displayed words as a one-time render.
-- Every secret buffer is zeroed (`fill(0)`) in a `finally` block the moment its use ends. The keyring's public API is structured so raw key bytes never escape it: adapters get a `Signer` callback (section 4.1), and derivation happens inside the keyring per-operation rather than keeping unlocked keys resident.
+- Every secret buffer is zeroed (`fill(0)`) in a `finally` block the moment its use ends. The keyring's public API is structured so raw key bytes never escape it: the chain family packages get a signing callback, never a raw key (section 4.1), and derivation happens inside the keyring per-operation rather than keeping unlocked keys resident.
 - Decrypted seed lifetime is one operation: unlock (biometric) → derive → sign → zero. There is no "unlocked wallet" state in which the seed sits decrypted in memory between operations.
 - Stated limitation, not glossed over: JavaScript engines may copy buffers during GC compaction, and `fill(0)` cannot reach those copies; this is a known residual risk of the platform. It is mitigated by the short lifetimes above and by hardware gating (the persistent form of the seed is always ciphertext), and it is one motivation for keeping the option open to move the keyring's hot path into native code or an MPC scheme later (section 6) without touching the architecture around it.
 - Logging/telemetry policy: no secret, address-cluster, or seed-adjacent value is ever loggable; log calls in key paths are lint-blocked.
@@ -415,15 +403,15 @@ Position: the attacker controls network infrastructure the wallet talks to. This
 
 Requirement 4 is "no architectural lock-in." The concrete mechanisms, most of which have appeared above, collected in one place:
 
-**Interface seams (the plugin boundaries).** Each seam is an interface in core with implementations registered at startup; swapping or adding an implementation touches no consumer:
+**Interface seams (the plugin boundaries).** Each seam is an interface, in core or in a family package; the right-hand column says what can change behind it today:
 
 | Seam | Interface | What can change behind it |
 |---|---|---|
-| Chains | `ChainAdapter` + registry | Any new chain, L2, or fork; thousands of EVM networks as pure data entries |
-| Signing | `Signer` (keyring-controlled callback) | Seed-derived keys today; MPC/TSS shares, hardware wallets, passkey-backed signers later — adapters and engine unchanged |
-| Smart accounts | `SmartAccountProvider` (EVM adapter extension) | Account implementation/factory vendors; ERC-7579 keeps modules portable across them |
+| Chains | `ChainKeyProvider` + registry (keys); one package per family for the network half (section 4.1); a common adapter interface is planned (section 4.4) | Any new EVM network as a data entry; new providers of history, prices, bridges, swaps, NFT ownership and token discovery as further implementations of their interfaces. A new chain family needs app changes today. |
+| Signing | Per-family signing callbacks (`DerivedAccount.sign`, `InputSigner`, `TransactionSigner`); no shared `Signer` type yet | Seed-derived keys and imported keys through `DerivedAccount.sign`; passkeys for the smart account through its `SmartAccountSpec` (`KernelPasskeySpec`); other signers (hardware wallets, MPC/TSS shares) have no common seam yet (section 4.4) |
+| Smart accounts | `SmartAccountSpec` and `SmartAccountClient` (chains-evm) | Account implementation and factory vendors; ERC-7579 keeps modules portable across them |
 | AA infrastructure | `BundlerClient`, `PaymasterClient` | Any vendor or self-hosted instance; standardized 4337 RPC surface, config-only switching |
-| Network transport | `ChainContext` RPC injection | Provider failover, user-supplied nodes, proxies, mocks in tests |
+| Network transport | Per-family transports (`httpTransport` in chains-evm and chains-solana, `UtxoTransport` in chains-utxo), injected by the caller | Provider failover, user-supplied nodes, proxies, mocks in tests |
 | Account features | ERC-7579 modules (on-chain) | Session keys, recovery, spending limits, future policy types — installed, not forked |
 | App features | Engine-level service modules | Swaps, staking, fiat on-ramp as packages depending on core, never the reverse |
 
@@ -431,11 +419,11 @@ Requirement 4 is "no architectural lock-in." The concrete mechanisms, most of wh
 
 **Worked examples.**
 
-- *Staking later:* a `@shiba-wallet/staking` package consumes `ChainAdapter` capabilities (`staking` flag) and the transaction pipeline; per-chain staking specifics live in the respective adapters. Where staking intersects AA (e.g. batched delegate+stake, sponsored staking as an acquisition funnel, an executor module auto-compounding under an on-chain policy), those are a module install and a service package — zero core changes.
+- *Staking:* a staking package would consume the capability flags of the planned adapter layer (section 4.4) and the transaction pipeline, with per-chain staking specifics in the respective family packages; today staking is a chains-evm module (`packages/chains-evm/src/staking.ts`) that the app uses directly. Where staking intersects AA (e.g. batched delegate+stake, sponsored staking as an acquisition funnel, an executor module auto-compounding under an on-chain policy), those are a module install and a service package — zero core changes.
 - *Swaps later:* a swap service package turns quotes from pluggable aggregator clients into ordinary `ContractIntent`s; on smart accounts, approve+swap is one batched UserOperation. The engine already models multi-call transactions, so nothing new is needed in core.
-- *MPC later:* implement `Signer` backed by a threshold-signature scheme (device share + remote or second-device share). The keyring gains a second key-provenance type alongside seed-derived keys; adapters, AA engine, and UI are untouched because none of them ever saw raw keys (section 4.1). Note the product decision this would entail: pure-MPC keys are not BIP-39-recoverable, so MPC would ship as an *additional* account type, never a silent replacement for the seed-rooted model — D1 remains the default.
+- *MPC later:* a signer backed by a threshold-signature scheme (device share + remote or second-device share) would be a second kind of signing callback beside the seed-derived `DerivedAccount.sign`. The family packages and the smart-account engine take signing callbacks, never raw keys (section 4.1), so they would not change; the app's key handling, which derives keys from the phrase today (`app/src/wallet/WalletContext.tsx`), would gain a second key-provenance type. Note the product decision this would entail: pure-MPC keys are not BIP-39-recoverable, so MPC would ship as an *additional* account type, never a silent replacement for the seed-rooted model — D1 remains the default.
 
-**The dependency rule that makes it hold:** dependencies point inward only. Feature packages depend on core; core depends on nothing but audited crypto. Adapters depend on core interfaces; core never imports an adapter. The app shell depends on the engine; the engine has no idea the app exists. Any proposed change that would reverse one of these arrows is, by definition, an architecture change requiring an ADR — that review gate is itself the lock-in defense.
+**The dependency rule that makes it hold:** dependencies point inward only. Feature packages depend on core; core depends on nothing but audited crypto. The chain family packages depend on core; core never imports one of them. The app shell depends on the engine; the engine has no idea the app exists. Any proposed change that would reverse one of these arrows is, by definition, an architecture change requiring an ADR — that review gate is itself the lock-in defense.
 
 ---
 
@@ -455,11 +443,13 @@ This section is the canonical home of the ADRs (the separate `docs/DECISIONS.md`
 - **Decision:** `@shiba-wallet/core` contains no React, React Native, or platform-native dependencies. Platform concerns (secure storage, biometrics) are injected behind interfaces implemented by the app shell.
 - **Consequences:** The engine runs and is fully testable in Node/CI; the same core can back any future client. Cost: platform capabilities must always be modeled as injected interfaces, and the app shell carries the native bridge code. GC-runtime memory-hygiene limits (section 5.5) are accepted, with a keyring-native-code escape hatch preserved.
 
-### D3 — Chain support via `ChainAdapter` interface + registry keyed by SLIP-44 / CAIP-2
+### D3 — Chain support: key providers in core, one package per chain family, CAIP identifiers; a common adapter layer planned (revised, phase 35)
 
 - **Context:** Requirement to support four launch chains and extend to thousands of assets without core rewrites.
-- **Decision:** Every chain implements the `ChainAdapter` interface (derivation parameters, address handling, tx build/sign/broadcast, balance/history, fee estimation, capability flags) and registers under its CAIP-2 chain id; SLIP-44 coin types drive key derivation; assets are identified by CAIP-19.
-- **Consequences:** New chains are packages (or, for EVM networks, data entries) registered at startup; core never changes. Chain-family code sharing (UTXO base, EVM base) is an adapter-internal concern. The interface is a stability contract: changing it is an ADR-level event.
+- **Decision (as built):** Every chain family has a `ChainKeyProvider` in core (derivation parameters, curve, address) registered under its CAIP-2 chain id; SLIP-44 coin types drive key derivation; assets are identified by CAIP-19. The network half of each family is its own package with its own API, joined by narrow shared interfaces (history, prices, bridges, swaps, NFT ownership, token discovery). EVM networks are data entries.
+- **Decision (planned):** A common `ChainAdapter` interface with capabilities and a registry the app reads its chains from, so that a new chain family needs no app change (section 4.4). The Chairperson decided on 2026-12-26 to build it later, as new work.
+- **Consequences:** Adding an EVM network is a data entry, and adding a provider of history, prices, bridges, swaps, NFT ownership or token discovery is a further implementation of its interface; adding a chain family touches the app until the planned layer exists. Once built, the adapter interface is a stability contract: changing it is an ADR-level event.
+- *Revised in phase 35 (2026-12-26).* The earlier text said every chain implements `ChainAdapter`; that interface was never implemented (section 4, the status note).
 
 ### D4 — Smart accounts are counterfactual CREATE2 contracts with deterministic, index-based salts (new)
 
@@ -494,11 +484,12 @@ This section is the canonical home of the ADRs (the separate `docs/DECISIONS.md`
     - The checks are in `packages/chains-evm/test/kernel-permissions.test.ts`, `app/scripts/check-wc.mjs`, `check-wc-5792.mjs`, `check-browser.mjs`, `check-sessions.mjs` and `check-proof.mjs`.
   - *Closed on 2026-12-26 (phase 34, slice p34-14, approved by the Chairperson the same day; `docs/AGENT_MANDATE.md`, section 8).* Typed data that two deployed contract families accept as a grant of power over an account is refused on every dApp connection (WalletConnect and the in-app browser, smart account and regular account), before the approval sheet: a `Delegation` of MetaMask's delegation framework (`DELEGATION_TYPED_DATA_WC_REFUSAL`) and the `MultiChainSession` digest by which Rhinestone's Smart Sessions enables a session (`SMART_SESSION_TYPED_DATA_WC_REFUSAL`). Before the slice the wallet signed both for any dApp, as the account on a smart-account connection; such a signature did nothing while neither module was installed, but in simulation (phase 33, item 5) it became a power over the account once the module was installed. The test is the type hash of every struct in the request (`accountGrantInTypedData`), not a name, a domain or an address, so a renamed type cannot pass, a copy of either contract elsewhere and a nested struct are covered, and the token-voting message that is also called `Delegation` is still signed. The checks are in `app/scripts/check-wc.mjs` and `check-browser.mjs`; the source citations are in the comment on `DELEGATION_FRAMEWORK_TYPE`.
   - *EIP-7702 authorisations: unchanged, and the code agrees.* The wallet signs EIP-7702 authorisations only in its own "Upgrade this account" flow. Over WalletConnect it refuses, with `EIP7702_WC_REFUSAL`, any method whose name mentions an authorisation, 7702 or a delegation, a transaction with an authorisation list or of type 4, a `wallet_sendCalls` capability whose name or field names mention one, and a call object carrying an authorisation list (`walletconnect.ts`, the comment headed "ADR D6: no EIP-7702 authorizations for dApps"); the in-app browser refuses the same methods and authorisation lists with the same sentence (`browser-bridge.ts`).
+- *Note added on 2026-12-26.* "The EVM adapter" above means the `@shiba-wallet/chains-evm` package together with the app's EVM code; there is no common adapter interface and no capability flags of one (section 4, decision D3). The account kinds offered on a network are chosen in the app from that network's `EvmChainProfile` (section 3.6).
 
 ### D7 — All cryptography from audited noble/scure libraries; secrets with per-operation lifetimes; the phrase in biometric-protected platform storage where available (revised, phase 9)
 
 - **Context:** Requirement 1 makes key handling the highest-consequence code in the system; the JavaScript ecosystem's supply-chain and memory characteristics are known risks.
-- **Decision:** All primitives come from `@scure/bip32`, `@scure/bip39`, `@noble/curves`, `@noble/hashes` (audited, zero-dependency); hand-rolled primitives are prohibited; near-zero dependency budget in core. Keys are re-derived for each operation (unlock, derive, sign, discard); raw keys never cross the keyring boundary (adapters receive a `Signer` callback); the 64-byte seed is zeroed in a `finally` block after every use. The persistent form of the phrase is `expo-secure-store`: the biometric-protected class (`requireAuthentication`; Android Keystore key usable only through the biometric prompt, iOS Keychain item with `biometryCurrentSet`) whenever the phone has a strong enrolled biometric and the platform accepts it, otherwise the standard class (`WhenUnlockedThisDeviceOnly`, no prompt), with the state shown to the user (section 2.4).
+- **Decision:** All primitives come from `@scure/bip32`, `@scure/bip39`, `@noble/curves`, `@noble/hashes` (audited, zero-dependency); hand-rolled primitives are prohibited; near-zero dependency budget in core. Keys are re-derived for each operation (unlock, derive, sign, discard); raw keys never cross the keyring boundary (the chain family packages receive a signing callback); the 64-byte seed is zeroed in a `finally` block after every use. The persistent form of the phrase is `expo-secure-store`: the biometric-protected class (`requireAuthentication`; Android Keystore key usable only through the biometric prompt, iOS Keychain item with `biometryCurrentSet`) whenever the phone has a strong enrolled biometric and the platform accepts it, otherwise the standard class (`WhenUnlockedThisDeviceOnly`, no prompt), with the state shown to the user (section 2.4).
 - **Consequences:** Small, auditable secret-handling surface; MPC/hardware signers can replace the signing backend without architectural change. Accepted costs, stated honestly: the phrase is a JavaScript string and derived private keys live in signing closures, so neither can be zeroed (threat-model N-03); package versions use caret ranges with committed lockfiles rather than exact pins (N-11); a protected phrase is permanently lost to this phone when its biometrics change, so the user must keep the written backup; phones without strong biometrics keep the phrase in the standard class, readable by code inside the app while unlocked. A native keyring remains the escape hatch for the memory limits.
 
 ### D8 — Multiple accounts: one index per account, mapped per chain family (new, phase 6)

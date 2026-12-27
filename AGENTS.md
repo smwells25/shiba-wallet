@@ -125,9 +125,10 @@ examples/demo.mjs          Offline end-to-end engine demo
   owner EOA key derives from the seed, so one seed phrase recovers everything.
 - D2: Core library is pure TypeScript, no React/native deps, so the same code
   serves mobile, extension, or CLI later (flexibility requirement).
-- D3: Chain support via a `ChainAdapter` interface + registry keyed by
-  SLIP-44 coin type / CAIP-2 chain id, so thousands of chains can register
-  without touching core.
+- D3: Chain support through a key provider per chain family in core,
+  registered by CAIP-2 chain id, and one engine package per family; a
+  common `ChainAdapter` layer is planned new work, not built
+  (docs/ARCHITECTURE.md section 4.4; the Chairperson, 2026-12-26).
 
 - Requirement 1 and session keys (the Chairperson, 2026-12-19, accepting
   the CTO's reading): requirement 1 concerns the user's own keys, that

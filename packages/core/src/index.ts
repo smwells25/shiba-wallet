@@ -9,7 +9,6 @@ export type { Slip10Node } from './keyring/slip10.js';
 export { HdKeyring } from './keyring/keyring.js';
 export { ChainRegistry } from './registry/registry.js';
 export type {
-  ChainAdapter,
   ChainKeyProvider,
   Curve,
   DerivedAccount,
