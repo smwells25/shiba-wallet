@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Switch, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { httpTransport as evmHttpTransport, readLendingPosition, type JsonRpcTransport, type LendingPosition, type ReserveState } from '@shiba-wallet/chains-evm';
 import type { RootStackParamList } from '../navigation';
@@ -68,6 +68,8 @@ import { LendIntro, LendPositionCard, LendReserveCard } from './LendViews';
 import { NetworkBadge, Row } from './StakingViews';
 import { confirmStyles as styles, confirmContent } from '../ui/confirm-styles';
 import { Screen } from '../ui/Screen';
+import { TextField } from '../ui/TextField';
+import { confirmFieldLook } from '../ui/text-field-looks';
 
 /**
  * The route is registered in navigation.ts (`Lend: undefined`) and App.tsx;
@@ -552,7 +554,6 @@ export function LendScreen({ navigation }: Props) {
     }
   };
 
-  const inputStyle = [styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }];
   const sendingView = (text: string) => (
     <View style={styles.center}>
       <ActivityIndicator size="large" color={theme.accent} />
@@ -850,16 +851,18 @@ export function LendScreen({ navigation }: Props) {
         <Text style={[styles.hint, { color: theme.textMuted }]}>{t('lend.withdrawAll.note')}</Text>
       ) : (
         <>
-          <Text {...fieldLabel('amount', amountLabel).label} style={[styles.label, { color: theme.textMuted }]}>{amountLabel}</Text>
-          <TextInput
-            {...fieldLabel('amount', amountLabel).input}
-            style={inputStyle}
+          <TextField
+            look={confirmFieldLook}
+            theme={theme}
+            field={fieldLabel('amount', amountLabel)}
             value={amountText}
             onChangeText={setAmountText}
             keyboardType="decimal-pad"
             placeholder="0.1"
             placeholderTextColor={theme.textMuted}
-          />
+          >
+            {amountLabel}
+          </TextField>
           {choice === 'supply' ? (
             <Button title="Max" variant="secondary" disabled={position === null} accessibilityHint={t('lend.max.hint')} onPress={onMax} />
           ) : null}

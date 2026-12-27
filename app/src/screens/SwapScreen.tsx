@@ -8,7 +8,6 @@ import {
   StyleSheet,
   Switch,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { layout, typeScale } from '../theme-tokens';
@@ -111,6 +110,7 @@ import { usePrices } from '../wallet/usePrices';
 import { fiatLine, formatFiat, nativePriceAssetId, tokenPriceAssetId } from '../wallet/prices';
 import { Screen } from '../ui/Screen';
 import type { ScreenLayout } from '../ui/screen-style';
+import { TextField, type TextFieldLook } from '../ui/TextField';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Swap'>;
 
@@ -995,11 +995,6 @@ export function SwapScreen({ navigation }: Props) {
     }
   };
 
-  const inputStyle = [
-    styles.input,
-    { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card },
-  ];
-
   // ------------------------------------------- success (smart account)
   if (phase === 'success' && aaResult) {
     return (
@@ -1684,9 +1679,10 @@ export function SwapScreen({ navigation }: Props) {
         ))}
       </View>
 
-      <Text {...fieldLabel('amount', t('send.field.amount', { symbol: sellSymbol })).label} style={[styles.label, { color: theme.textMuted }]}>{t('send.field.amount', { symbol: sellSymbol })}</Text>
-      <TextInput
-        {...fieldLabel('amount', t('send.field.amount', { symbol: sellSymbol })).input}
+      <TextField
+        look={FIELD_LOOK}
+        theme={theme}
+        field={fieldLabel('amount', t('send.field.amount', { symbol: sellSymbol }))}
         value={amountText}
         onChangeText={(t) => {
           setAmountText(t);
@@ -1695,8 +1691,9 @@ export function SwapScreen({ navigation }: Props) {
         placeholder="0.0"
         placeholderTextColor={theme.textMuted}
         keyboardType="decimal-pad"
-        style={inputStyle}
-      />
+      >
+        {t('send.field.amount', { symbol: sellSymbol })}
+      </TextField>
 
       <Text style={[styles.label, { color: theme.textMuted }]}><T>Max slippage</T></Text>
       <View style={styles.choiceRow}>
@@ -1731,9 +1728,10 @@ export function SwapScreen({ navigation }: Props) {
       </View>
       {slippageMode === 'custom' ? (
         <>
-          <Text {...fieldLabel('custom-slippage', 'Custom maximum slippage in basis points').label} style={[styles.label, { color: theme.textMuted }]}>{fieldLabel('custom-slippage', 'Custom maximum slippage in basis points').text}</Text>
-          <TextInput
-            {...fieldLabel('custom-slippage', 'Custom maximum slippage in basis points').input}
+          <TextField
+            look={FIELD_LOOK}
+            theme={theme}
+            field={fieldLabel('custom-slippage', 'Custom maximum slippage in basis points')}
             value={customBpsText}
             onChangeText={(t) => {
               setCustomBpsText(t);
@@ -1742,8 +1740,9 @@ export function SwapScreen({ navigation }: Props) {
             placeholder={tx('basis points, e.g. 75 (= 0.75%)')}
             placeholderTextColor={theme.textMuted}
             keyboardType="number-pad"
-            style={inputStyle}
-          />
+          >
+            {fieldLabel('custom-slippage', 'Custom maximum slippage in basis points').text}
+          </TextField>
           <Text style={[styles.hint, { color: theme.textMuted }]}>
             <T>100 bps = 1%. Allowed range: 1–1000 bps (0.01%–10%).</T>
           </Text>
@@ -1893,3 +1892,9 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
 });
+
+/**
+ * The look of this file's text fields (src/ui/TextField.tsx): the label and
+ * input styles of the stylesheet above, the input filled with the card colour.
+ */
+const FIELD_LOOK: TextFieldLook = { label: styles.label, input: styles.input, fill: 'card' };

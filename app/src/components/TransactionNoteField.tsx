@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Keyboard, StyleSheet, Text, TextInput } from 'react-native';
+import { Keyboard, StyleSheet, Text } from 'react-native';
 import { useFieldLabels } from '../components';
 import { useTheme } from '../theme';
 import { typeScale } from '../theme-tokens';
@@ -7,6 +7,7 @@ import { closeNoteView, linkUserOperation, sanitizeNote, saveNote } from '../wal
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
 import { t, tx } from '../i18n/index';
+import { TextField, type TextFieldLook } from '../ui/TextField';
 
 /**
  * Props for the ScrollView of every view that shows a TransactionNoteField
@@ -112,9 +113,10 @@ export function TransactionNoteField({
 
   return (
     <>
-      <Text {...fieldLabel('note', 'Note (private, this phone only)').label} style={[styles.label, { color: theme.textMuted }]}><T>Note (private, this phone only)</T></Text>
-      <TextInput
-        {...fieldLabel('note', 'Note (private, this phone only)').input}
+      <TextField
+        look={FIELD_LOOK}
+        theme={theme}
+        field={fieldLabel('note', 'Note (private, this phone only)')}
         value={text}
         onChangeText={(value) => {
           setText(value);
@@ -126,8 +128,9 @@ export function TransactionNoteField({
         submitBehavior="blurAndSubmit"
         placeholder={tx('For example: rent for October')}
         placeholderTextColor={theme.textMuted}
-        style={[styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }]}
-      />
+      >
+        <T>Note (private, this phone only)</T>
+      </TextField>
       {status.kind === 'saved' ? (
         <Text accessibilityLiveRegion="polite" style={[styles.hint, { color: theme.success }]}>
           <T>Note saved.</T>
@@ -163,3 +166,9 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
 });
+
+/**
+ * The look of this file's text fields (src/ui/TextField.tsx): the label and
+ * input styles of the stylesheet above, the input filled with the card colour.
+ */
+const FIELD_LOOK: TextFieldLook = { label: styles.label, input: styles.input, fill: 'card' };

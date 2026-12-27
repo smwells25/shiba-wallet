@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import { layout, typeScale } from '../theme-tokens';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useFocusEffect } from '@react-navigation/native';
@@ -38,6 +38,7 @@ import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
 import { Screen } from '../ui/Screen';
 import type { ScreenLayout } from '../ui/screen-style';
+import { TextField, type TextFieldLook } from '../ui/TextField';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SolanaTokens'>;
 
@@ -292,11 +293,10 @@ export function SolanaTokensScreen({ navigation }: Props) {
           {t('splTokens.add.intro', { network: label })}
         </Text>
         <OfflineNotice />
-        <Text {...fieldLabel('spl-mint', 'Mint address').label} style={[styles.hint, { color: theme.textMuted }]}>
-          {fieldLabel('spl-mint', 'Mint address').text}
-        </Text>
-        <TextInput
-          {...fieldLabel('spl-mint', 'Mint address').input}
+        <TextField
+          look={ON_CARD_FIELD_LOOK}
+          theme={theme}
+          field={fieldLabel('spl-mint', 'Mint address')}
           value={mintText}
           onChangeText={(text) => {
             setMintText(text);
@@ -307,8 +307,9 @@ export function SolanaTokensScreen({ navigation }: Props) {
           placeholderTextColor={theme.textMuted}
           autoCapitalize="none"
           autoCorrect={false}
-          style={[styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }]}
-        />
+        >
+          {fieldLabel('spl-mint', 'Mint address').text}
+        </TextField>
         {error ? (
           <Text accessibilityLiveRegion="polite" style={[styles.hint, { color: theme.danger }]}>
             {error.message}
@@ -354,11 +355,10 @@ export function SolanaTokensScreen({ navigation }: Props) {
             ))}
             {preview.symbol === null ? (
               <View style={styles.manualBlock}>
-                <Text {...fieldLabel('spl-symbol', 'Token symbol').label} style={[styles.hint, { color: theme.textMuted }]}>
-                  {fieldLabel('spl-symbol', 'Token symbol').text}
-                </Text>
-                <TextInput
-                  {...fieldLabel('spl-symbol', 'Token symbol').input}
+                <TextField
+                  look={ON_BACKGROUND_FIELD_LOOK}
+                  theme={theme}
+                  field={fieldLabel('spl-symbol', 'Token symbol')}
                   value={manualSymbol}
                   onChangeText={setManualSymbol}
                   placeholder={tx('For example ABC')}
@@ -366,21 +366,22 @@ export function SolanaTokensScreen({ navigation }: Props) {
                   autoCapitalize="characters"
                   autoCorrect={false}
                   maxLength={TOKEN_SYMBOL_MAX}
-                  style={[styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.background }]}
-                />
-                <Text {...fieldLabel('spl-name', 'Token name (optional)').label} style={[styles.hint, { color: theme.textMuted }]}>
-                  {fieldLabel('spl-name', 'Token name (optional)').text}
-                </Text>
-                <TextInput
-                  {...fieldLabel('spl-name', 'Token name (optional)').input}
+                >
+                  {fieldLabel('spl-symbol', 'Token symbol').text}
+                </TextField>
+                <TextField
+                  look={ON_BACKGROUND_FIELD_LOOK}
+                  theme={theme}
+                  field={fieldLabel('spl-name', 'Token name (optional)')}
                   value={manualName}
                   onChangeText={setManualName}
                   placeholder={tx('For example Example Coin')}
                   placeholderTextColor={theme.textMuted}
                   autoCorrect={false}
                   maxLength={TOKEN_NAME_MAX}
-                  style={[styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.background }]}
-                />
+                >
+                  {fieldLabel('spl-name', 'Token name (optional)').text}
+                </TextField>
               </View>
             ) : null}
             <View style={styles.previewButtons}>
@@ -414,3 +415,11 @@ const styles = StyleSheet.create({
   previewButtons: { flexDirection: 'row', gap: 10 },
   previewButton: { flex: 1 },
 });
+
+/**
+ * The looks of this file's text fields (src/ui/TextField.tsx): the label and
+ * input styles of the stylesheet above and the colour the input is filled
+ * with, which differs between its forms.
+ */
+const ON_CARD_FIELD_LOOK: TextFieldLook = { label: styles.hint, input: styles.input, fill: 'card' };
+const ON_BACKGROUND_FIELD_LOOK: TextFieldLook = { label: styles.hint, input: styles.input, fill: 'background' };

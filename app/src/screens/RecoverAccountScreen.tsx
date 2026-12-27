@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { httpTransport, type JsonRpcTransport, type KernelGuardianSet, type KernelRecoveryMetadata } from '@shiba-wallet/chains-evm';
 import type { RootStackParamList } from '../navigation';
@@ -15,6 +15,7 @@ import {
   recoveryLayout as styles,
   recoveryContent,
   recoveryCard,
+  recoveryFieldLook,
 } from '../components/RecoveryViews';
 import { RecordFileExportButton, pickRecordFile } from '../components/RecordFileActions';
 import { useTheme } from '../theme';
@@ -68,6 +69,7 @@ import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
 import { Screen } from '../ui/Screen';
 import { cardStyle } from '../ui/card-style';
+import { TextField } from '../ui/TextField';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RecoverAccount'>;
 
@@ -573,16 +575,18 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
               recovery transaction in recent blocks; if it is older, paste the transaction or UserOperation hash the
               guardian showed you (optional).</T>
             </Text>
-            <Text {...fieldLabel('op-hash', 'UserOperation or transaction hash, optional').label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel('op-hash', 'UserOperation or transaction hash, optional').text}</Text>
-            <TextInput
-              {...fieldLabel('op-hash', 'UserOperation or transaction hash, optional').input}
+            <TextField
+              look={recoveryFieldLook}
+              theme={theme}
+              field={fieldLabel('op-hash', 'UserOperation or transaction hash, optional')}
               value={hashInput}
               onChangeText={setHashInput}
               placeholder="0x…"
               placeholderTextColor={theme.textMuted}
               autoCapitalize="none"
-              style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
-            />
+            >
+              {fieldLabel('op-hash', 'UserOperation or transaction hash, optional').text}
+            </TextField>
             <Button title="Use this recovered account" onPress={() => void onAttach()} disabled={readiness !== null} />
           </>
         ) : null}
@@ -763,17 +767,19 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
         />
       )}
       <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>The lost account</T></Text>
-      <Text {...fieldLabel('lost-account', 'Lost account address').label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel('lost-account', 'Lost account address').text}</Text>
-      <TextInput
-        {...fieldLabel('lost-account', 'Lost account address').input}
+      <TextField
+        look={recoveryFieldLook}
+        theme={theme}
+        field={fieldLabel('lost-account', 'Lost account address')}
         value={accountInput}
         onChangeText={setAccountInput}
         placeholder={tx('Account address (0x…)')}
         placeholderTextColor={theme.textMuted}
         autoCapitalize="none"
         autoCorrect={false}
-        style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
-      />
+      >
+        {fieldLabel('lost-account', 'Lost account address').text}
+      </TextField>
       <Text style={[styles.hint, { color: theme.textMuted }]}><T>Or its recovery record (recommended — it keeps the history):</T></Text>
       <PasteOrScan
         value={recordInput}
@@ -791,17 +797,19 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
       <Text style={[styles.hint, { color: theme.textMuted }]}>
         <T>No record? Optional: the account’s ORIGINAL owner address, so the wallet can rebuild its record.</T>
       </Text>
-      <Text {...fieldLabel('original-owner', 'Original owner address, optional').label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel('original-owner', 'Original owner address, optional').text}</Text>
-      <TextInput
-        {...fieldLabel('original-owner', 'Original owner address, optional').input}
+      <TextField
+        look={recoveryFieldLook}
+        theme={theme}
+        field={fieldLabel('original-owner', 'Original owner address, optional')}
         value={originalOwnerInput}
         onChangeText={setOriginalOwnerInput}
         placeholder="0x…"
         placeholderTextColor={theme.textMuted}
         autoCapitalize="none"
         autoCorrect={false}
-        style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
-      />
+      >
+        {fieldLabel('original-owner', 'Original owner address, optional').text}
+      </TextField>
       {error ? <WarningBox>{error}</WarningBox> : null}
       {phase === 'checking' ? (
         <View style={styles.center}>

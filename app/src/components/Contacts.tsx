@@ -6,7 +6,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Button, WarningBox, useFieldLabels } from '../components';
@@ -26,6 +25,7 @@ import { T } from '../i18n/T';
 import { typeScale } from '../theme-tokens';
 import { Screen } from '../ui/Screen';
 import type { ScreenLayout } from '../ui/screen-style';
+import { TextField, type TextFieldLook } from '../ui/TextField';
 
 /**
  * Shared contact UI for the send flow (phase 6 item 4). The anti-poisoning
@@ -191,9 +191,10 @@ export function SaveContactInline({
       <Text selectable style={[styles.address, { color: theme.text }]}>
         {address}
       </Text>
-      <Text {...fieldLabel('contact-name', 'Contact name').label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel('contact-name', 'Contact name').text}</Text>
-      <TextInput
-        {...fieldLabel('contact-name', 'Contact name').input}
+      <TextField
+        look={FIELD_LOOK}
+        theme={theme}
+        field={fieldLabel('contact-name', 'Contact name')}
         value={name}
         onChangeText={(t) => {
           setName(t);
@@ -203,11 +204,9 @@ export function SaveContactInline({
         placeholderTextColor={theme.textMuted}
         autoCorrect={false}
         maxLength={MAX_CONTACT_NAME_LENGTH * 2}
-        style={[
-          styles.input,
-          { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.background },
-        ]}
-      />
+      >
+        {fieldLabel('contact-name', 'Contact name').text}
+      </TextField>
       {error ? <Text style={[styles.hint, { color: theme.danger }]}>{error}</Text> : null}
       <View style={styles.buttonRow}>
         <Button
@@ -291,3 +290,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 });
+
+/**
+ * The look of this file's text fields (src/ui/TextField.tsx): the label and
+ * input styles of the stylesheet above, the input filled with the background colour.
+ */
+const FIELD_LOOK: TextFieldLook = { label: styles.hint, input: styles.input, fill: 'background' };

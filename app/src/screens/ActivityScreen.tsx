@@ -11,7 +11,6 @@ import {
   RefreshControl,
   StyleSheet,
   Text,
-  TextInput,
   View,
   type ViewToken,
 } from 'react-native';
@@ -104,6 +103,7 @@ import { shareTextFile } from '../components/RecordFileActions';
 import { PendingTransactionsSection, SolanaPendingTransactionsSection, resendPrefill } from '../components/PendingTransactions';
 import { loadPendingRegistry, replacementRowLine, type PendingRecord } from '../wallet/pending-transactions';
 import { screenContentStyle } from '../ui/screen-style';
+import { TextField, type TextFieldLook } from '../ui/TextField';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Activity'>;
 
@@ -456,7 +456,6 @@ function NoteEditor({
     );
   };
   const titleStyle = [styles.modalTitle, { color: theme.text }];
-  const labelStyle = [styles.modalLabel, { color: theme.textMuted }];
   return (
     <Modal visible={target !== null} animationType="slide" transparent onRequestClose={onClose}>
       <KeyboardAvoidingView
@@ -467,9 +466,10 @@ function NoteEditor({
           <Text accessibilityRole="header" style={titleStyle}>
             {target?.current ? tx('Edit note') : tx('Add note')}
           </Text>
-          <Text {...fieldLabel('note', 'Note (private, this phone only)').label} style={labelStyle}>{fieldLabel('note', 'Note (private, this phone only)').text}</Text>
-          <TextInput
-            {...fieldLabel('note', 'Note (private, this phone only)').input}
+          <TextField
+            look={FIELD_LOOK}
+            theme={theme}
+            field={fieldLabel('note', 'Note (private, this phone only)')}
             value={text}
             onChangeText={setText}
             editable={!busy}
@@ -477,11 +477,9 @@ function NoteEditor({
             autoFocus
             placeholder={tx('For example: rent for October')}
             placeholderTextColor={theme.textMuted}
-            style={[
-              styles.noteInput,
-              { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card },
-            ]}
-          />
+          >
+            {fieldLabel('note', 'Note (private, this phone only)').text}
+          </TextField>
           <Text style={[styles.modalHint, { color: cleaned.ok ? theme.textMuted : theme.danger }]}>
             {cleaned.ok ? `${length} / ${MAX_NOTE_LENGTH}` : cleaned.error}
           </Text>
@@ -1535,3 +1533,9 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
 });
+
+/**
+ * The look of this file's text fields (src/ui/TextField.tsx): the label and
+ * input styles of the stylesheet above, the input filled with the card colour.
+ */
+const FIELD_LOOK: TextFieldLook = { label: styles.modalLabel, input: styles.noteInput, fill: 'card' };

@@ -1,0 +1,6599 @@
+{
+ "about": "What the text fields of the app drew, as check-ui-fields.mjs reads them: every TextInput (with the label drawn right before it when that label spreads the .label of the field whose .input the TextInput spreads) and every TextField, file by file in source order, with the function it sits in, what it uses, the props that reach the native input and the props of its label as source text, a hash of the label's children, the names it takes from around it, and a hash of its drawing in English and in Spanish. One sample drawing is kept for each, for reading. First taken from the tree before the shared piece existed (`--record`); brought up to date with `--update-record`, which prints every difference it accepts.",
+ "places": {
+  "src/components/AccountsSection.tsx": [
+   {
+    "within": "AccountsSection/renderRow",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoFocus": "true",
+      "maxLength": "{MAX_ACCOUNT_NAME_LENGTH * 2}",
+      "onChangeText": "{setDraft}",
+      "placeholder": "{tx('For example Savings')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{draft}"
+     },
+     "spreads": [
+      "fieldLabel(`account-name-${account.index}`, 'Account name').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel(`account-name-${account.index}`, 'Account name').label"
+     ],
+     "children": "66 chars, sha256 445924dd9079978147e6c65442ccf3c0d490a2c0e73d835858a8ab0d677e35c5"
+    },
+    "free": [
+     "account",
+     "draft",
+     "fieldLabel",
+     "setDraft",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "e825fcde446c8a87",
+     "lang=es": "eb49872bbfdc5c84"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-account-name-‹account.index›",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Account name"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Account name",
+       "accessibilityLabelledBy": "field-:id:-account-name-‹account.index›",
+       "autoFocus": true,
+       "maxLength": 64,
+       "onChangeText": "fn:‹setDraft›",
+       "placeholder": "For example Savings",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.background",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹draft›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "AccountsSection",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "maxLength": "{MAX_ACCOUNT_NAME_LENGTH * 2}",
+      "onChangeText": "{setNewName}",
+      "placeholder": "{tx('For example Savings')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{newName}"
+     },
+     "spreads": [
+      "fieldLabel('new-account-name', 'New account name (optional)').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('new-account-name', 'New account name (optional)').label"
+     ],
+     "children": "68 chars, sha256 352f5c6b955a8ad5c2a4904efb6423301f0a5bc14ac19fb7f7be3e032fc336e2"
+    },
+    "free": [
+     "fieldLabel",
+     "newName",
+     "setNewName",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "7b6208a2f5bb85a6",
+     "lang=es": "8ff5c750ab43c55b"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-new-account-name",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "New account name (optional)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "New account name (optional)",
+       "accessibilityLabelledBy": "field-:id:-new-account-name",
+       "maxLength": 64,
+       "onChangeText": "fn:‹setNewName›",
+       "placeholder": "For example Savings",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹newName›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "AccountsSection",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "onChangeText": "{setWatchAddress}",
+      "placeholder": "{tx('Ethereum address (0x…)')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "spellCheck": "{false}",
+      "value": "{watchAddress}"
+     },
+     "spreads": [
+      "fieldLabel('watch-address', 'Ethereum address to watch').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('watch-address', 'Ethereum address to watch').label"
+     ],
+     "children": "63 chars, sha256 34eaf754d73472899427dd988c4d95fc04b64e8011ac125c17286b86bed393e9"
+    },
+    "free": [
+     "fieldLabel",
+     "setWatchAddress",
+     "theme",
+     "watchAddress"
+    ],
+    "cases": {
+     "lang=en": "04ed5f443b53b2c1",
+     "lang=es": "7ec604458b631946"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-watch-address",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Ethereum address to watch"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Ethereum address to watch",
+       "accessibilityLabelledBy": "field-:id:-watch-address",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "onChangeText": "fn:‹setWatchAddress›",
+       "placeholder": "Ethereum address (0x…)",
+       "placeholderTextColor": "theme.textMuted",
+       "spellCheck": false,
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹watchAddress›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "AccountsSection",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "maxLength": "{MAX_ACCOUNT_NAME_LENGTH * 2}",
+      "onChangeText": "{setWatchName}",
+      "placeholder": "{tx('Name (optional)')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{watchName}"
+     },
+     "spreads": [
+      "fieldLabel('watch-name', 'Name for the watched address').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('watch-name', 'Name for the watched address').label"
+     ],
+     "children": "63 chars, sha256 46a04482b5d8fc6edea3c50a6e5b82a4b1754d000aa60469979214a825cfd9dc"
+    },
+    "free": [
+     "fieldLabel",
+     "setWatchName",
+     "theme",
+     "watchName"
+    ],
+    "cases": {
+     "lang=en": "b8228bcae1a4c238",
+     "lang=es": "fd6ee41274d00ea7"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-watch-name",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Name for the watched address"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Name for the watched address",
+       "accessibilityLabelledBy": "field-:id:-watch-name",
+       "maxLength": 64,
+       "onChangeText": "fn:‹setWatchName›",
+       "placeholder": "Name (optional)",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹watchName›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/components/Contacts.tsx": [
+   {
+    "within": "SaveContactInline",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCorrect": "{false}",
+      "maxLength": "{MAX_CONTACT_NAME_LENGTH * 2}",
+      "onChangeText": "{(t) => { setName(t); setError(null); }}",
+      "placeholder": "{tx('For example Alice')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{name}"
+     },
+     "spreads": [
+      "fieldLabel('contact-name', 'Contact name').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('contact-name', 'Contact name').label"
+     ],
+     "children": "49 chars, sha256 167971061dff993168fb80f24f9d8c9d42029097d6c667062ca69e8e21a2234f"
+    },
+    "free": [
+     "fieldLabel",
+     "name",
+     "setError",
+     "setName",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "c28122e1435af05f",
+     "lang=es": "eab425db7953c6ac"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-contact-name",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Contact name"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Contact name",
+       "accessibilityLabelledBy": "field-:id:-contact-name",
+       "autoCorrect": false,
+       "maxLength": 80,
+       "onChangeText": "fn:(a function)",
+       "placeholder": "For example Alice",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.background",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹name›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/components/LockGate.tsx": [
+   {
+    "within": "PassphraseField",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoComplete": "\"off\"",
+      "autoCorrect": "{false}",
+      "contextMenuHidden": "true",
+      "editable": "{!busy}",
+      "importantForAutofill": "\"no\"",
+      "maxLength": "{256}",
+      "onChangeText": "{setText}",
+      "onSubmitEditing": "{submit}",
+      "returnKeyType": "\"done\"",
+      "secureTextEntry": "true",
+      "spellCheck": "{false}",
+      "textContentType": "\"oneTimeCode\"",
+      "value": "{text}"
+     },
+     "spreads": [
+      "field.input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "field.label"
+     ],
+     "children": "12 chars, sha256 e195897d3a95f14f3a940eb22870dc314aefdb1f99d527ac91c5c56c9708a674"
+    },
+    "free": [
+     "busy",
+     "fieldLabel",
+     "mounted",
+     "onComplete",
+     "prompt",
+     "setBusy",
+     "setClock",
+     "setCountdown",
+     "setCountdownFrom",
+     "setMessage",
+     "setText",
+     "text",
+     "theme",
+     "tx"
+    ],
+    "cases": {
+     "lang=en": "907698d967eb81c4",
+     "lang=es": "907698d967eb81c4"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-lock-passphrase",
+       "style": {
+        "color": "theme.text",
+        "fontSize": 16,
+        "fontWeight": "600",
+        "textAlign": "center"
+       }
+      },
+      "children": [
+       "(not an element: \"‹prompt›\")"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "fn:‹prompt›",
+       "accessibilityLabelledBy": "field-:id:-lock-passphrase",
+       "autoCapitalize": "none",
+       "autoComplete": "off",
+       "autoCorrect": false,
+       "contextMenuHidden": true,
+       "editable": false,
+       "importantForAutofill": "no",
+       "maxLength": 256,
+       "onChangeText": "fn:‹setText›",
+       "onSubmitEditing": "fn:(a function)",
+       "returnKeyType": "done",
+       "secureTextEntry": true,
+       "spellCheck": false,
+       "style": {
+        "alignSelf": "stretch",
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 16,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "textContentType": "oneTimeCode",
+       "value": "fn:‹text›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/components/PaymentRequestViews.tsx": [
+   {
+    "within": "RequestAmountCard",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"decimal-pad\"",
+      "onChangeText": "{setAmountText}",
+      "placeholder": "\"0.0\"",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{amountText}"
+     },
+     "spreads": [
+      "fieldLabel('amount', t('paymentRequest.amountField', { symbol: asset.symbol })).input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('amount', t('paymentRequest.amountField', { symbol: asset.symbol })).label"
+     ],
+     "children": "59 chars, sha256 39e75505868387416c7b9390ec8875cbc9d1a73708198b7c7080cca3895df147"
+    },
+    "free": [
+     "amountText",
+     "assetKey",
+     "assets",
+     "evmCaip2",
+     "fieldLabel",
+     "setAmountText",
+     "theme",
+     "tokenState"
+    ],
+    "cases": {
+     "lang=en": "38f7ab687b0b1ef2",
+     "lang=es": "5c17e4255f80ef58"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-amount",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "Amount (‹assets.find(…).symbol›)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Amount (‹assets.find(…).symbol›)",
+       "accessibilityLabelledBy": "field-:id:-amount",
+       "keyboardType": "decimal-pad",
+       "onChangeText": "fn:‹setAmountText›",
+       "placeholder": "0.0",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 14,
+        "paddingVertical": 12
+       },
+       "value": "fn:‹amountText›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "RequestAmountCard",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "maxLength": "{MAX_REQUEST_TEXT_LENGTH}",
+      "onChangeText": "{setLabel}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{label}"
+     },
+     "spreads": [
+      "fieldLabel('label', 'Label (optional, for example your name)').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('label', 'Label (optional, for example your name)').label"
+     ],
+     "children": "39 chars, sha256 c4b0a2a90077814c654d2f97ef1218540625d37a2137966995f1ad3e99e27b73"
+    },
+    "free": [
+     "fieldLabel",
+     "label",
+     "setLabel",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "2189600904cd0af8",
+     "lang=es": "ee73e6cb30d0a6dd"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-label",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "Label (optional, for example your name)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Label (optional, for example your name)",
+       "accessibilityLabelledBy": "field-:id:-label",
+       "maxLength": 100,
+       "onChangeText": "fn:‹setLabel›",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 14,
+        "paddingVertical": 12
+       },
+       "value": "fn:‹label›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "RequestAmountCard",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "maxLength": "{MAX_REQUEST_TEXT_LENGTH}",
+      "onChangeText": "{setNote}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{note}"
+     },
+     "spreads": [
+      "fieldLabel('note', 'Note (optional)').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('note', 'Note (optional)').label"
+     ],
+     "children": "22 chars, sha256 158c83df5bb7147f880f22b0053260611ef7b37b26f36bd8552e8cf38d478c3c"
+    },
+    "free": [
+     "fieldLabel",
+     "note",
+     "setNote",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "89ad42e38b7c3e69",
+     "lang=es": "75b80dfb3e65b9af"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-note",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "Note (optional)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Note (optional)",
+       "accessibilityLabelledBy": "field-:id:-note",
+       "maxLength": 100,
+       "onChangeText": "fn:‹setNote›",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 14,
+        "paddingVertical": 12
+       },
+       "value": "fn:‹note›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/components/RecoveryViews.tsx": [
+   {
+    "within": "PasteOrScan",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "multiline": "true",
+      "onChangeText": "{onChange}",
+      "placeholder": "{placeholder}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{value}"
+     },
+     "spreads": [
+      "fieldLabel('paste', label).input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('paste', label).label"
+     ],
+     "children": "33 chars, sha256 de8cb60a5c0091ba988432ec8e8d910f89e9e727e958df23e6ee1bd7e726f9d3"
+    },
+    "free": [
+     "englishLabel",
+     "englishPlaceholder",
+     "fieldLabel",
+     "localize",
+     "onChange",
+     "theme",
+     "value"
+    ],
+    "cases": {
+     "lang=en": "b46bbc64b1f4184b",
+     "lang=es": "b46bbc64b1f4184b"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-paste",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "(not an element: \"‹localize(…)›\")"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "fn:‹localize(…)›",
+       "accessibilityLabelledBy": "field-:id:-paste",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "multiline": true,
+       "onChangeText": "fn:‹onChange›",
+       "placeholder": "fn:‹localize(…)›",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "minHeight": 90,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10,
+        "textAlignVertical": "top"
+       },
+       "value": "fn:‹value›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/components/TransactionNoteField.tsx": [
+   {
+    "within": "TransactionNoteField",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "onBlur": "{saveWithStatus}",
+      "onChangeText": "{(value) => { setText(value); if (status.kind !== 'idle') setStatus({ kind: 'idle' }); }}",
+      "onSubmitEditing": "{saveWithStatus}",
+      "placeholder": "{tx('For example: rent for October')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "returnKeyType": "\"done\"",
+      "submitBehavior": "\"blurAndSubmit\"",
+      "value": "{text}"
+     },
+     "spreads": [
+      "fieldLabel('note', 'Note (private, this phone only)').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('note', 'Note (private, this phone only)').label"
+     ],
+     "children": "38 chars, sha256 fa23a2fea3eb8ea04c11e92ec5cbdfa1ae5f7cafdc8edd30efe8802ed4d22b64"
+    },
+    "free": [
+     "fieldLabel",
+     "save",
+     "setSavedCount",
+     "setStatus",
+     "setText",
+     "status",
+     "text",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "a67468d25e87ae79",
+     "lang=es": "4579deeeeb12833d"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-note",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "Note (private, this phone only)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Note (private, this phone only)",
+       "accessibilityLabelledBy": "field-:id:-note",
+       "onBlur": "fn:(a function)",
+       "onChangeText": "fn:(a function)",
+       "onSubmitEditing": "fn:(a function)",
+       "placeholder": "For example: rent for October",
+       "placeholderTextColor": "theme.textMuted",
+       "returnKeyType": "done",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 14,
+        "paddingVertical": 12
+       },
+       "submitBehavior": "blurAndSubmit",
+       "value": "fn:‹text›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/ActivityScreen.tsx": [
+   {
+    "within": "NoteEditor",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoFocus": "true",
+      "editable": "{!busy}",
+      "multiline": "true",
+      "onChangeText": "{setText}",
+      "placeholder": "{tx('For example: rent for October')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{text}"
+     },
+     "spreads": [
+      "fieldLabel('note', 'Note (private, this phone only)').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('note', 'Note (private, this phone only)').label"
+     ],
+     "children": "60 chars, sha256 c60afe0e237046cb57ae5b28f07989825a7184235d3ea101dd0ae1f1923e504c"
+    },
+    "free": [
+     "busy",
+     "fieldLabel",
+     "setText",
+     "text",
+     "theme",
+     "tx"
+    ],
+    "cases": {
+     "lang=en": "65b9357d6e959425",
+     "lang=es": "aac41b4801e692fb"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-note",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600"
+       }
+      },
+      "children": [
+       "Note (private, this phone only)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Note (private, this phone only)",
+       "accessibilityLabelledBy": "field-:id:-note",
+       "autoFocus": true,
+       "editable": false,
+       "multiline": true,
+       "onChangeText": "fn:‹setText›",
+       "placeholder": "fn:‹tx(…)›",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "minHeight": 80,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10,
+        "textAlignVertical": "top"
+       },
+       "value": "fn:‹text›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/BridgeScreen.tsx": [
+   {
+    "within": "BridgeScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"decimal-pad\"",
+      "onChangeText": "{(t) => { setAmountText(t); setFormError(null); }}",
+      "placeholder": "{localize(bridgeAmountPlaceholder(asset))}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{amountText}"
+     },
+     "spreads": [
+      "amountField.input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "amountField.label"
+     ],
+     "children": "18 chars, sha256 0bc1795d2410dc982638a17997afc09f94d0e20ff9b6d3abdb43ffdd4a3d733b"
+    },
+    "free": [
+     "activeAccount",
+     "amountText",
+     "asset",
+     "evmChain",
+     "fieldLabel",
+     "setAmountText",
+     "setFormError",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "1eab7dc8b9877f4d",
+     "lang=es": "32076a27eb6d75dc"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-amount",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "Amount (USDC)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Amount (USDC)",
+       "accessibilityLabelledBy": "field-:id:-amount",
+       "keyboardType": "decimal-pad",
+       "onChangeText": "fn:(a function)",
+       "placeholder": "Amount, for example 0.0002",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 14,
+        "paddingVertical": 12
+       },
+       "value": "fn:‹amountText›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/ColdSignScreen.tsx": [
+   {
+    "within": "ColdSignScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "multiline": "true",
+      "onChangeText": "{(t) => { setSignatureText(t); setSignatureError(null); }}",
+      "placeholder": "{tx('Paste the signature JSON')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{signatureText}"
+     },
+     "spreads": [
+      "signatureField.input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "signatureField.label"
+     ],
+     "children": "21 chars, sha256 8aca3f0bc0d0fce163e95c6b432b7e7df8c70fd6d7e2f643cf4a90ac43d0334d"
+    },
+    "free": [
+     "field",
+     "setSignatureError",
+     "setSignatureText",
+     "signatureText",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "fafebae7223d5212",
+     "lang=es": "150fb2928b4ba058"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-cold-signature",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600"
+       }
+      },
+      "children": [
+       "Signature text from the signer"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Signature text from the signer",
+       "accessibilityLabelledBy": "field-:id:-cold-signature",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "multiline": true,
+       "onChangeText": "fn:(a function)",
+       "placeholder": "Paste the signature JSON",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 8,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "minHeight": 96,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10,
+        "textAlignVertical": "top"
+       },
+       "value": "fn:‹signatureText›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "ColdSignScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "multiline": "true",
+      "onChangeText": "{(t) => { setSignatureText(t); setSignatureError(null); }}",
+      "placeholder": "{tx('Paste the signature JSON')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{signatureText}"
+     },
+     "spreads": [
+      "signatureField.input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "signatureField.label"
+     ],
+     "children": "21 chars, sha256 8aca3f0bc0d0fce163e95c6b432b7e7df8c70fd6d7e2f643cf4a90ac43d0334d"
+    },
+    "free": [
+     "field",
+     "setSignatureError",
+     "setSignatureText",
+     "signatureText",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "fafebae7223d5212",
+     "lang=es": "150fb2928b4ba058"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-cold-signature",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600"
+       }
+      },
+      "children": [
+       "Signature text from the signer"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Signature text from the signer",
+       "accessibilityLabelledBy": "field-:id:-cold-signature",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "multiline": true,
+       "onChangeText": "fn:(a function)",
+       "placeholder": "Paste the signature JSON",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 8,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "minHeight": 96,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10,
+        "textAlignVertical": "top"
+       },
+       "value": "fn:‹signatureText›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "ColdSignScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "onChangeText": "{(t) => { setRecipient(t); setError(null); }}",
+      "placeholder": "\"0x…\"",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{recipient}"
+     },
+     "spreads": [
+      "recipientField.input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "recipientField.label"
+     ],
+     "children": "21 chars, sha256 6a7cf486d09ff3a367c727507af6dc947c67e04a0ba17b6ad2b590ec8136b94f"
+    },
+    "free": [
+     "field",
+     "recipient",
+     "setError",
+     "setRecipient",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "03c64ea5d55f3d6e",
+     "lang=es": "81002b3832703fd1"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-cold-recipient",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600"
+       }
+      },
+      "children": [
+       "Recipient address"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Recipient address",
+       "accessibilityLabelledBy": "field-:id:-cold-recipient",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "onChangeText": "fn:(a function)",
+       "placeholder": "0x…",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 8,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹recipient›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "ColdSignScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"decimal-pad\"",
+      "onChangeText": "{(t) => { setAmountText(t); setError(null); }}",
+      "placeholder": "\"0.0\"",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{amountText}"
+     },
+     "spreads": [
+      "amountField.input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "amountField.label"
+     ],
+     "children": "18 chars, sha256 0bc1795d2410dc982638a17997afc09f94d0e20ff9b6d3abdb43ffdd4a3d733b"
+    },
+    "free": [
+     "amountText",
+     "evmChain",
+     "field",
+     "setAmountText",
+     "setError",
+     "theme",
+     "token"
+    ],
+    "cases": {
+     "lang=en": "2170d2f9b78cb133",
+     "lang=es": "4ef19a53e65431fd"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-cold-amount",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600"
+       }
+      },
+      "children": [
+       "Amount (‹token.symbol›)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Amount (‹token.symbol›)",
+       "accessibilityLabelledBy": "field-:id:-cold-amount",
+       "keyboardType": "decimal-pad",
+       "onChangeText": "fn:(a function)",
+       "placeholder": "0.0",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 8,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹amountText›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/ConnectionsScreen.tsx": [
+   {
+    "within": "ConnectionsScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "onChangeText": "{setUri}",
+      "placeholder": "\"wc:…\"",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{uri}"
+     },
+     "spreads": [
+      "fieldLabel('pairing-link', 'WalletConnect pairing link').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('pairing-link', 'WalletConnect pairing link').label"
+     ],
+     "children": "63 chars, sha256 5c8d9102226b292d154518d7b25197a5fd80ec8c4ea833e4434ea40600fc8b29"
+    },
+    "free": [
+     "fieldLabel",
+     "setUri",
+     "theme",
+     "uri"
+    ],
+    "cases": {
+     "lang=en": "a492457d7ed6a4a7",
+     "lang=es": "c3a0197dc8e64d0a"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-pairing-link",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "WalletConnect pairing link"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "WalletConnect pairing link",
+       "accessibilityLabelledBy": "field-:id:-pairing-link",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "onChangeText": "fn:‹setUri›",
+       "placeholder": "wc:…",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 14,
+        "paddingVertical": 12
+       },
+       "value": "fn:‹uri›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/ContactsScreen.tsx": [
+   {
+    "within": "ContactsScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCorrect": "{false}",
+      "maxLength": "{MAX_CONTACT_NAME_LENGTH * 2}",
+      "onChangeText": "{(t) => { setRenameText(t); setRenameError(null); }}",
+      "value": "{renameText}"
+     },
+     "spreads": [
+      "fieldLabel(`rename-${contact.address}`, `New name for ${contact.name}`).input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel(`rename-${contact.address}`, `New name for ${contact.name}`).label"
+     ],
+     "children": "78 chars, sha256 f3fcdffd7521e3e5773a0274a0fb3b9adc6c8ecee81297711ad2dc6adab45283"
+    },
+    "free": [
+     "contact",
+     "fieldLabel",
+     "renameText",
+     "setRenameError",
+     "setRenameText",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "ee59c7da03c27d59",
+     "lang=es": "ee59c7da03c27d59"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-rename-‹contact.address›",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "New name for ‹contact.name›"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "New name for ‹contact.name›",
+       "accessibilityLabelledBy": "field-:id:-rename-‹contact.address›",
+       "autoCorrect": false,
+       "maxLength": 80,
+       "onChangeText": "fn:(a function)",
+       "style": {
+        "backgroundColor": "theme.background",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹renameText›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "ContactsScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCorrect": "{false}",
+      "maxLength": "{MAX_CONTACT_NAME_LENGTH * 2}",
+      "onChangeText": "{(t) => { setName(t); setAddError(null); }}",
+      "placeholder": "{tx('For example Alice')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{name}"
+     },
+     "spreads": [
+      "fieldLabel('contact-name', 'Contact name').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('contact-name', 'Contact name').label"
+     ],
+     "children": "49 chars, sha256 167971061dff993168fb80f24f9d8c9d42029097d6c667062ca69e8e21a2234f"
+    },
+    "free": [
+     "fieldLabel",
+     "name",
+     "setAddError",
+     "setName",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "28e7155f21d1021d",
+     "lang=es": "cf88594afaa428b9"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-contact-name",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Contact name"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Contact name",
+       "accessibilityLabelledBy": "field-:id:-contact-name",
+       "autoCorrect": false,
+       "maxLength": 80,
+       "onChangeText": "fn:(a function)",
+       "placeholder": "For example Alice",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹name›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "ContactsScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "onChangeText": "{(t) => { setAddress(t); setAddError(null); }}",
+      "placeholder": "{tx('Paste or type the address')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{address}"
+     },
+     "spreads": [
+      "fieldLabel('contact-address', t('send.aa.addressLabel', { label: addNetwork?.network.label ?? '' })).input"
+     ]
+    },
+    "label": null,
+    "free": [
+     "addSlot",
+     "address",
+     "fieldLabel",
+     "networks",
+     "setAddError",
+     "setAddress",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "a208f43ace47baf7",
+     "lang=es": "361cf27a770429cb"
+    },
+    "sample": [
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "‹networks.find(…).network.label› address",
+       "accessibilityLabelledBy": "field-:id:-contact-address",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "onChangeText": "fn:(a function)",
+       "placeholder": "Paste or type the address",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "flex": 1,
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹address›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/DcaViews.tsx": [
+   {
+    "within": "DcaFormView",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"decimal-pad\"",
+      "onChangeText": "{(t) => setForm((prev) => ({ ...prev, amount: t }))}",
+      "placeholder": "{t('multisig.field.amountIn', { symbol: props.symbol })}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{form.amount}"
+     },
+     "spreads": [
+      "amountField.input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "amountField.label"
+     ],
+     "children": "18 chars, sha256 0bc1795d2410dc982638a17997afc09f94d0e20ff9b6d3abdb43ffdd4a3d733b"
+    },
+    "free": [
+     "field",
+     "form",
+     "props",
+     "setForm",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "e8281abc7d6700f0",
+     "lang=es": "4d902fa811edbdbc"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-amount",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "‹props.symbol› to swap each period"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "‹props.symbol› to swap each period",
+       "accessibilityLabelledBy": "field-:id:-amount",
+       "keyboardType": "decimal-pad",
+       "onChangeText": "fn:(a function)",
+       "placeholder": "Amount in ‹props.symbol›",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹form.amount›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "DcaFormView",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"decimal-pad\"",
+      "onChangeText": "{(t) => setForm((prev) => ({ ...prev, floorPercent: t }))}",
+      "value": "{form.floorPercent}"
+     },
+     "spreads": [
+      "floorField.input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "floorField.label"
+     ],
+     "children": "17 chars, sha256 ebe4ad1efba1fe64765b6010d0f7c5c698a4b18511f393438892284f16955e50"
+    },
+    "free": [
+     "field",
+     "form",
+     "setForm",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "427df87d8e6f8a8b",
+     "lang=es": "f39264d4aad262fa"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-floor",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "Minimum to receive per swap (% of the quote at review)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Minimum to receive per swap (% of the quote at review)",
+       "accessibilityLabelledBy": "field-:id:-floor",
+       "keyboardType": "decimal-pad",
+       "onChangeText": "fn:(a function)",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹form.floorPercent›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "DcaFormView",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"number-pad\"",
+      "onChangeText": "{(t) => setForm((prev) => ({ ...prev, customCount: t }))}",
+      "placeholder": "{tx('How many')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{form.customCount}"
+     },
+     "spreads": [
+      "field('custom-period', 'Custom period length').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "field('custom-period', 'Custom period length').label"
+     ],
+     "children": "53 chars, sha256 35653834d738a642600e66132fef05c0e7feb78c68d158d83a6428f7c5af8646"
+    },
+    "free": [
+     "field",
+     "form",
+     "setForm",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "9657b35da341677b",
+     "lang=es": "69bf1767ba5ac675"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-custom-period",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "Custom period length"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Custom period length",
+       "accessibilityLabelledBy": "field-:id:-custom-period",
+       "keyboardType": "number-pad",
+       "onChangeText": "fn:(a function)",
+       "placeholder": "How many",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹form.customCount›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "DcaFormView",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"number-pad\"",
+      "onChangeText": "{(t) => setForm((prev) => ({ ...prev, count: t }))}",
+      "value": "{form.count}"
+     },
+     "spreads": [
+      "countField.input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "countField.label"
+     ],
+     "children": "17 chars, sha256 966bc996499ad2fa8a31313de803a1ada83b7219cd01cf22b1510aa4da18897d"
+    },
+    "free": [
+     "field",
+     "form",
+     "setForm",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "3086078be1520516",
+     "lang=es": "1be8eee2e4b566f3"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-count",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "Number of swaps (1–120; sets the end date)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Number of swaps (1–120; sets the end date)",
+       "accessibilityLabelledBy": "field-:id:-count",
+       "keyboardType": "number-pad",
+       "onChangeText": "fn:(a function)",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹form.count›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "DcaFormView",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"decimal-pad\"",
+      "onChangeText": "{(t) => setForm((prev) => ({ ...prev, feeBudget: t, feeEdited: t.trim() !== '' }))}",
+      "placeholder": "{feeBudgetPlaceholder(props.symbol)}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{props.feeBudgetText}"
+     },
+     "spreads": [
+      "feeField.input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "feeField.label"
+     ],
+     "children": "15 chars, sha256 a9339ab44db621c551f5a7aac050c822a16962f1d0da6307e0eb50378de53b83"
+    },
+    "free": [
+     "field",
+     "props",
+     "setForm",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "2100bc66150fec1d",
+     "lang=es": "80ed9ed9b4f2edc2"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-fee-budget",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "Fee budget (‹props.symbol›, all swaps together)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Fee budget (‹props.symbol›, all swaps together)",
+       "accessibilityLabelledBy": "field-:id:-fee-budget",
+       "keyboardType": "decimal-pad",
+       "onChangeText": "fn:(a function)",
+       "placeholder": "Total in ‹props.symbol›",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹props.feeBudgetText›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "DcaFormView",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "maxLength": "{64}",
+      "onChangeText": "{(t) => setForm((prev) => ({ ...prev, label: t }))}",
+      "placeholder": "{tx('e.g. weekly USDC')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{form.label}"
+     },
+     "spreads": [
+      "nameField.input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "nameField.label"
+     ],
+     "children": "16 chars, sha256 9d74fa024b650fd0a1ab2effb965439e757c26f974905c24b7555eb167acfa1a"
+    },
+    "free": [
+     "field",
+     "form",
+     "setForm",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "adbb5e3dd231157f",
+     "lang=es": "b5edbe3dba0b22ba"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-name",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "Name (optional)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Name (optional)",
+       "accessibilityLabelledBy": "field-:id:-name",
+       "maxLength": 64,
+       "onChangeText": "fn:(a function)",
+       "placeholder": "e.g. weekly USDC",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹form.label›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/GuardiansScreen.tsx": [
+   {
+    "within": "GuardiansScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "onChangeText": "{(t) => setDrafts((p) => p.map((x, j) => (j === i ? { ...x, address: t } : x)))}",
+      "placeholder": "{tx('Guardian address (0x…)')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{d.address}"
+     },
+     "spreads": [
+      "fieldLabel(`guardian-${i}`, t('guardians.addressN', { n: i + 1 })).input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel(`guardian-${i}`, t('guardians.addressN', { n: i + 1 })).label"
+     ],
+     "children": "41 chars, sha256 4193233354f5f949c1680444b13d44b339d8b6841d969fcb1bf54ec127e3aa84"
+    },
+    "free": [
+     "d",
+     "fieldLabel",
+     "i",
+     "setDrafts",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "102947dd1b9efc4c",
+     "lang=es": "0bbdda21d0fb6aa0"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-guardian-‹i›",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Guardian ‹i›1"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Guardian ‹i›1 address",
+       "accessibilityLabelledBy": "field-:id:-guardian-‹i›",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "onChangeText": "fn:(a function)",
+       "placeholder": "Guardian address (0x…)",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹d.address›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "GuardiansScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "onChangeText": "{(t) => setDrafts((p) => p.map((x, j) => (j === i ? { ...x, label: t } : x)))}",
+      "placeholder": "{tx('Stored in the recovery record')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{d.label}"
+     },
+     "spreads": [
+      "fieldLabel(`guardian-${i}-label`, `Guardian ${i + 1} label (optional)`).input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel(`guardian-${i}-label`, `Guardian ${i + 1} label (optional)`).label"
+     ],
+     "children": "78 chars, sha256 0cad2a5ec901bd3aa08d0d3a539f23f18a8d01641dcad34197be3d19458962ef"
+    },
+    "free": [
+     "d",
+     "fieldLabel",
+     "i",
+     "setDrafts",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "9d3f407d43ea6f8d",
+     "lang=es": "bcc6919bf1a0759b"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-guardian-‹i›-label",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Guardian ‹i›1 label (optional)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Guardian ‹i›1 label (optional)",
+       "accessibilityLabelledBy": "field-:id:-guardian-‹i›-label",
+       "onChangeText": "fn:(a function)",
+       "placeholder": "Stored in the recovery record",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹d.label›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "GuardiansScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"number-pad\"",
+      "onChangeText": "{(t) => setDrafts((p) => p.map((x, j) => (j === i ? { ...x, weight: t } : x)))}",
+      "placeholder": "{tx('1 or more')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{d.weight}"
+     },
+     "spreads": [
+      "fieldLabel(`guardian-${i}-weight`, `Guardian ${i + 1} weight`).input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel(`guardian-${i}-weight`, `Guardian ${i + 1} weight`).label"
+     ],
+     "children": "69 chars, sha256 f474d142d74436d52f070daaa83801d9e63c7be7ce709f1e19d1542b4d8dd1ff"
+    },
+    "free": [
+     "d",
+     "fieldLabel",
+     "i",
+     "setDrafts",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "9e96b47ac538719c",
+     "lang=es": "02c7c73782c8c3d4"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-guardian-‹i›-weight",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Guardian ‹i›1 weight"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Guardian ‹i›1 weight",
+       "accessibilityLabelledBy": "field-:id:-guardian-‹i›-weight",
+       "keyboardType": "number-pad",
+       "onChangeText": "fn:(a function)",
+       "placeholder": "1 or more",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹d.weight›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "GuardiansScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"number-pad\"",
+      "onChangeText": "{setThreshold}",
+      "value": "{threshold}"
+     },
+     "spreads": [
+      "fieldLabel('threshold', 'Threshold (total weight needed to recover)').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('threshold', 'Threshold (total weight needed to recover)').label"
+     ],
+     "children": "49 chars, sha256 90211cb576836c49f19da46b14f5183472d0666e9aae1f87cc704c411df90ff6"
+    },
+    "free": [
+     "fieldLabel",
+     "setThreshold",
+     "theme",
+     "threshold"
+    ],
+    "cases": {
+     "lang=en": "ec3d947d1f962b44",
+     "lang=es": "cbf97a9ae3a8c82e"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-threshold",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Threshold (total weight needed to recover)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Threshold (total weight needed to recover)",
+       "accessibilityLabelledBy": "field-:id:-threshold",
+       "keyboardType": "number-pad",
+       "onChangeText": "fn:‹setThreshold›",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹threshold›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/HandleScreen.tsx": [
+   {
+    "within": "HandleScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "onChangeText": "{setLabelText}",
+      "placeholder": "{t('handle.label.placeholder')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{labelText}"
+     },
+     "spreads": [
+      "labelField.input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "labelField.label"
+     ],
+     "children": "17 chars, sha256 0cb6510d42c08c6c45eb5e0a48b42d852b88dc71c8f353b23c6c0ac8d3efc56c"
+    },
+    "free": [
+     "fieldLabel",
+     "labelText",
+     "setLabelText",
+     "t",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "761151c8facb7361",
+     "lang=es": "761151c8facb7361"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-handle-label",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "(not an element: \"‹t(…)›\")"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "fn:‹t(…)›",
+       "accessibilityLabelledBy": "field-:id:-handle-label",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "onChangeText": "fn:‹setLabelText›",
+       "placeholder": "fn:‹t(…)›",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 14,
+        "paddingVertical": 12
+       },
+       "value": "fn:‹labelText›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "HandleScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "onChangeText": "{setSubLabel}",
+      "placeholder": "{t('handle.sub.placeholder')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{subLabel}"
+     },
+     "spreads": [
+      "subField.input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "subField.label"
+     ],
+     "children": "15 chars, sha256 377666393b405eedd24b096b53cfd97bf313adac51a1a6047956ddf8553e4e56"
+    },
+    "free": [
+     "fieldLabel",
+     "setSubLabel",
+     "subLabel",
+     "t",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "da578dc58fd64bc7",
+     "lang=es": "da578dc58fd64bc7"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-handle-sub",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "(not an element: \"‹t(…)›\")"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "fn:‹t(…)›",
+       "accessibilityLabelledBy": "field-:id:-handle-sub",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "onChangeText": "fn:‹setSubLabel›",
+       "placeholder": "fn:‹t(…)›",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 14,
+        "paddingVertical": 12
+       },
+       "value": "fn:‹subLabel›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/ImportKeyScreen.tsx": [
+   {
+    "within": "ImportKeyScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "maxLength": "{MAX_ACCOUNT_NAME_LENGTH * 2}",
+      "onChangeText": "{setName}",
+      "placeholder": "{tx('Imported N')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "textContentType": "\"oneTimeCode\"",
+      "value": "{name}"
+     },
+     "spreads": [
+      "fieldLabel('name', 'Account name (optional)').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('name', 'Account name (optional)').label"
+     ],
+     "children": "30 chars, sha256 f17c752fe4347743eeee888cc2c912f1c0e844339940a1e1e93065ee9d78e078"
+    },
+    "free": [
+     "fieldLabel",
+     "name",
+     "setName",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "d62811ae2f8ddece",
+     "lang=es": "fa7049a347043ab0"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-name",
+       "style": {
+        "color": "theme.text",
+        "fontSize": 14,
+        "fontWeight": "600"
+       }
+      },
+      "children": [
+       "Account name (optional)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Account name (optional)",
+       "accessibilityLabelledBy": "field-:id:-name",
+       "maxLength": 64,
+       "onChangeText": "fn:‹setName›",
+       "placeholder": "Imported N",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "textContentType": "oneTimeCode",
+       "value": "fn:‹name›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "ImportKeyScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "accessibilityHint": "{tx('Hidden while typing. Paste or scan the key; the address it controls appears below.')}",
+      "autoCapitalize": "\"none\"",
+      "autoComplete": "\"off\"",
+      "autoCorrect": "{false}",
+      "importantForAutofill": "\"no\"",
+      "onChangeText": "{(text) => { setInput(text); setError(null); }}",
+      "placeholder": "{tx('64 hexadecimal characters, with or without 0x')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "secureTextEntry": "true",
+      "spellCheck": "{false}",
+      "textContentType": "\"oneTimeCode\"",
+      "value": "{input}"
+     },
+     "spreads": [
+      "fieldLabel('key', 'Ethereum private key').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('key', 'Ethereum private key').label"
+     ],
+     "children": "27 chars, sha256 18d56e08d80f68ea15e94168f80d921a0bc372b0f5bd82cc4e9b2c42999994cc"
+    },
+    "free": [
+     "fieldLabel",
+     "input",
+     "setError",
+     "setInput",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "694e7e392389d716",
+     "lang=es": "3d022534728cd670"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-key",
+       "style": {
+        "color": "theme.text",
+        "fontSize": 14,
+        "fontWeight": "600"
+       }
+      },
+      "children": [
+       "Ethereum private key"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityHint": "Hidden while typing. Paste or scan the key; the address it controls appears below.",
+       "accessibilityLabel": "Ethereum private key",
+       "accessibilityLabelledBy": "field-:id:-key",
+       "autoCapitalize": "none",
+       "autoComplete": "off",
+       "autoCorrect": false,
+       "importantForAutofill": "no",
+       "onChangeText": "fn:(a function)",
+       "placeholder": "64 hexadecimal characters, with or without 0x",
+       "placeholderTextColor": "theme.textMuted",
+       "secureTextEntry": true,
+       "spellCheck": false,
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "textContentType": "oneTimeCode",
+       "value": "fn:‹input›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/ImportScreen.tsx": [
+   {
+    "within": "ImportScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoComplete": "\"off\"",
+      "autoCorrect": "{false}",
+      "multiline": "true",
+      "onChangeText": "{(text) => { setInput(text); setError(null); }}",
+      "placeholder": "{tx('Enter your 12–24 word recovery phrase, separated by spaces')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "spellCheck": "{false}",
+      "value": "{input}"
+     },
+     "spreads": [
+      "fieldLabel('phrase', 'Recovery phrase', 'Enter your 12 to 24 word recovery phrase, separated by spaces.').input"
+     ]
+    },
+    "label": null,
+    "free": [
+     "fieldLabel",
+     "input",
+     "setError",
+     "setInput",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "82516bc8b6c07c69",
+     "lang=es": "87fcf5d25e5622a5"
+    },
+    "sample": [
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityHint": "Enter your 12 to 24 word recovery phrase, separated by spaces.",
+       "accessibilityLabel": "Recovery phrase",
+       "accessibilityLabelledBy": "field-:id:-phrase",
+       "autoCapitalize": "none",
+       "autoComplete": "off",
+       "autoCorrect": false,
+       "multiline": true,
+       "onChangeText": "fn:(a function)",
+       "placeholder": "Enter your 12–24 word recovery phrase, separated by spaces",
+       "placeholderTextColor": "theme.textMuted",
+       "spellCheck": false,
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 12,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "minHeight": 120,
+        "padding": 14,
+        "textAlignVertical": "top"
+       },
+       "value": "fn:‹input›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/InheritanceScreen.tsx": [
+   {
+    "within": "InheritanceScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "onChangeText": "{(t) => setDrafts((p) => p.map((x, j) => (j === i ? { ...x, address: t } : x)))}",
+      "placeholder": "{tx('Heir address (0x…)')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{d.address}"
+     },
+     "spreads": [
+      "fieldLabel(`heir-${i}`, t('inherit.addressN', { n: i + 1 })).input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel(`heir-${i}`, t('inherit.addressN', { n: i + 1 })).label"
+     ],
+     "children": "34 chars, sha256 d9e2883539e6c624f6989abbb2d0fa35630c0792030b79c196a3fc017f11548b"
+    },
+    "free": [
+     "d",
+     "fieldLabel",
+     "i",
+     "setDrafts",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "53c96e31f80471c6",
+     "lang=es": "9911815da31f0024"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-heir-‹i›",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Heir ‹i›1"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Heir ‹i›1 address",
+       "accessibilityLabelledBy": "field-:id:-heir-‹i›",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "onChangeText": "fn:(a function)",
+       "placeholder": "Heir address (0x…)",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹d.address›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "InheritanceScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "onChangeText": "{(t) => setDrafts((p) => p.map((x, j) => (j === i ? { ...x, label: t } : x)))}",
+      "placeholder": "{tx('Stored in the recovery record')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{d.label}"
+     },
+     "spreads": [
+      "fieldLabel(`heir-${i}-label`, `Heir ${i + 1} label (optional)`).input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel(`heir-${i}-label`, `Heir ${i + 1} label (optional)`).label"
+     ],
+     "children": "70 chars, sha256 2a8c8bb6b37b47c98375a51a0097830200388615515966d2e796c2fc99b2b2c9"
+    },
+    "free": [
+     "d",
+     "fieldLabel",
+     "i",
+     "setDrafts",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "e8d28745d6322948",
+     "lang=es": "f84610840c0c9dc1"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-heir-‹i›-label",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Heir ‹i›1 label (optional)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Heir ‹i›1 label (optional)",
+       "accessibilityLabelledBy": "field-:id:-heir-‹i›-label",
+       "onChangeText": "fn:(a function)",
+       "placeholder": "Stored in the recovery record",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹d.label›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "InheritanceScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"number-pad\"",
+      "onChangeText": "{(t) => setDrafts((p) => p.map((x, j) => (j === i ? { ...x, weight: t } : x)))}",
+      "placeholder": "{tx('1 or more')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{d.weight}"
+     },
+     "spreads": [
+      "fieldLabel(`heir-${i}-weight`, `Heir ${i + 1} weight`).input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel(`heir-${i}-weight`, `Heir ${i + 1} weight`).label"
+     ],
+     "children": "61 chars, sha256 4a4066b18fe84f7715d3d349d97a2ab450f74a3ce14184d91c5ef6268a99204a"
+    },
+    "free": [
+     "d",
+     "fieldLabel",
+     "i",
+     "setDrafts",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "d2a136ac27a12bdf",
+     "lang=es": "f9b991d0b1fbddd4"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-heir-‹i›-weight",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Heir ‹i›1 weight"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Heir ‹i›1 weight",
+       "accessibilityLabelledBy": "field-:id:-heir-‹i›-weight",
+       "keyboardType": "number-pad",
+       "onChangeText": "fn:(a function)",
+       "placeholder": "1 or more",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹d.weight›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "InheritanceScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"number-pad\"",
+      "onChangeText": "{setThreshold}",
+      "value": "{threshold}"
+     },
+     "spreads": [
+      "fieldLabel('threshold', 'Threshold (total weight a takeover needs)').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('threshold', 'Threshold (total weight a takeover needs)').label"
+     ],
+     "children": "48 chars, sha256 c53197400c541f98fe8efad6435f951eb199c96851bd18e7806f0064f6d68489"
+    },
+    "free": [
+     "fieldLabel",
+     "setThreshold",
+     "theme",
+     "threshold"
+    ],
+    "cases": {
+     "lang=en": "f3e4ae3d5ee1d27a",
+     "lang=es": "368b1ce7cc411fca"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-threshold",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Threshold (total weight a takeover needs)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Threshold (total weight a takeover needs)",
+       "accessibilityLabelledBy": "field-:id:-threshold",
+       "keyboardType": "number-pad",
+       "onChangeText": "fn:‹setThreshold›",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹threshold›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/LendScreen.tsx": [
+   {
+    "within": "LendScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"decimal-pad\"",
+      "onChangeText": "{setAmountText}",
+      "placeholder": "\"0.1\"",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{amountText}"
+     },
+     "spreads": [
+      "fieldLabel('amount', amountLabel).input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('amount', amountLabel).label"
+     ],
+     "children": "13 chars, sha256 ade4014a4f25f5ed9643143ac714034bf23587557883e021b80e239c3fc800f2"
+    },
+    "free": [
+     "amountText",
+     "evmChain",
+     "fieldLabel",
+     "offer",
+     "setAmountText",
+     "t",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "bc29d119dc6f00db",
+     "lang=es": "bc29d119dc6f00db"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-amount",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "(not an element: \"‹t(…)›\")"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "fn:‹t(…)›",
+       "accessibilityLabelledBy": "field-:id:-amount",
+       "keyboardType": "decimal-pad",
+       "onChangeText": "fn:‹setAmountText›",
+       "placeholder": "0.1",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 14,
+        "paddingVertical": 12
+       },
+       "value": "fn:‹amountText›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/MultisigScreen.tsx": [
+   {
+    "within": "MultisigScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"number-pad\"",
+      "onChangeText": "{setLocalWeight}",
+      "value": "{localWeight}"
+     },
+     "spreads": [
+      "fieldLabel('local-weight', 'Weight of this wallet’s signer').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('local-weight', 'Weight of this wallet’s signer').label"
+     ],
+     "children": "37 chars, sha256 18fd58177658c954a87c9ef2e16bc06db22e26d79a50fa6b01bd7c094484d744"
+    },
+    "free": [
+     "fieldLabel",
+     "localWeight",
+     "setLocalWeight",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "c693f91476ae74a1",
+     "lang=es": "60456019987f4ce1"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-local-weight",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Weight of this wallet’s signer"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Weight of this wallet’s signer",
+       "accessibilityLabelledBy": "field-:id:-local-weight",
+       "keyboardType": "number-pad",
+       "onChangeText": "fn:‹setLocalWeight›",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹localWeight›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "MultisigScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"number-pad\"",
+      "onChangeText": "{(text) => setCosigners((prev) => prev.map((x, j) => (j === i ? { ...x, weight: text } : x)))}",
+      "value": "{c.weight}"
+     },
+     "spreads": [
+      "fieldLabel(`cosigner-${i}-weight`, 'Weight').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel(`cosigner-${i}-weight`, 'Weight').label"
+     ],
+     "children": "51 chars, sha256 e6a2cad96d18cc1d462756883c3d19039f70a102573fa959355cca6d6cb07904"
+    },
+    "free": [
+     "c",
+     "fieldLabel",
+     "i",
+     "setCosigners",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "e0d3870e1181f184",
+     "lang=es": "4aa9d06403167dee"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-cosigner-‹i›-weight",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Weight"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Weight",
+       "accessibilityLabelledBy": "field-:id:-cosigner-‹i›-weight",
+       "keyboardType": "number-pad",
+       "onChangeText": "fn:(a function)",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹c.weight›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "MultisigScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"number-pad\"",
+      "onChangeText": "{setThreshold}",
+      "value": "{threshold}"
+     },
+     "spreads": [
+      "fieldLabel('threshold', 'Threshold: the combined weight every operation needs (at least two signers).').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('threshold', 'Threshold: the combined weight every operation needs (at least two signers).').label"
+     ],
+     "children": "83 chars, sha256 fde8aba98e71ecf8477c52ecb34d65db6ae655ce9204517e9a5a8b7b1e581776"
+    },
+    "free": [
+     "fieldLabel",
+     "setThreshold",
+     "theme",
+     "threshold"
+    ],
+    "cases": {
+     "lang=en": "bfb766d7ab5d55d0",
+     "lang=es": "70ae58dc2f980b58"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-threshold",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Threshold: the combined weight every operation needs (at least two signers)."
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Threshold: the combined weight every operation needs (at least two signers).",
+       "accessibilityLabelledBy": "field-:id:-threshold",
+       "keyboardType": "number-pad",
+       "onChangeText": "fn:‹setThreshold›",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹threshold›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "MultisigScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "onChangeText": "{setNameInput}",
+      "placeholder": "{tx('For example Family vault')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{nameInput}"
+     },
+     "spreads": [
+      "fieldLabel('multisig-name', 'Name (optional)').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('multisig-name', 'Name (optional)').label"
+     ],
+     "children": "53 chars, sha256 966692b95ac47370a002ba57de7a1aa99107efb9d5936664d3d3270385c78786"
+    },
+    "free": [
+     "fieldLabel",
+     "nameInput",
+     "setNameInput",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "74f9eeed9ea177b1",
+     "lang=es": "6006930622486210"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-multisig-name",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Name (optional)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Name (optional)",
+       "accessibilityLabelledBy": "field-:id:-multisig-name",
+       "onChangeText": "fn:‹setNameInput›",
+       "placeholder": "For example Family vault",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹nameInput›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "MultisigScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "onChangeText": "{setRecipient}",
+      "placeholder": "{tx('Recipient (0x…)')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{recipient}"
+     },
+     "spreads": [
+      "fieldLabel('op-recipient', 'Recipient address').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('op-recipient', 'Recipient address').label"
+     ],
+     "children": "54 chars, sha256 878b027d97a4c56598d44f36a860d3667c24b719d9477ac07585baf0e039cc44"
+    },
+    "free": [
+     "fieldLabel",
+     "recipient",
+     "setRecipient",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "62aa5c0cf6feb2d5",
+     "lang=es": "77a6dc4216757201"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-op-recipient",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Recipient address"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Recipient address",
+       "accessibilityLabelledBy": "field-:id:-op-recipient",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "onChangeText": "fn:‹setRecipient›",
+       "placeholder": "Recipient (0x…)",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹recipient›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "MultisigScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"decimal-pad\"",
+      "onChangeText": "{setAmount}",
+      "placeholder": "\"0.0\"",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{amount}"
+     },
+     "spreads": [
+      "fieldLabel('op-amount', t('multisig.field.amountIn', { symbol: symbolFor(asset) })).input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('op-amount', t('multisig.field.amountIn', { symbol: symbolFor(asset) })).label"
+     ],
+     "children": "90 chars, sha256 0bbc50a4977473921ab87dd6d2180c208f08d26f4bbe43f7c9d29963c05d7331"
+    },
+    "free": [
+     "amount",
+     "asset",
+     "evmChain",
+     "fieldLabel",
+     "setAmount",
+     "theme",
+     "tokens"
+    ],
+    "cases": {
+     "lang=en": "fcbab161967eec57",
+     "lang=es": "bf4ea3f5997d6836"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-op-amount",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Amount in ‹tokens.find(…).symbol›"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Amount in ‹tokens.find(…).symbol›",
+       "accessibilityLabelledBy": "field-:id:-op-amount",
+       "keyboardType": "decimal-pad",
+       "onChangeText": "fn:‹setAmount›",
+       "placeholder": "0.0",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹amount›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "MultisigScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "multiline": "true",
+      "onChangeText": "{setApprovalInput}",
+      "placeholder": "{tx('Approval text or a 0x… signature')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{approvalInput}"
+     },
+     "spreads": [
+      "fieldLabel('approval-paste', 'Paste a co-signer’s approval (or a 65-byte signature from another wallet)').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('approval-paste', 'Paste a co-signer’s approval (or a 65-byte signature from another wallet)').label"
+     ],
+     "children": "112 chars, sha256 bf0dfdd0f463bcc3e9c99d6450719e3623ba38998a50854f40b05a5c43e3bdb3"
+    },
+    "free": [
+     "approvalInput",
+     "fieldLabel",
+     "setApprovalInput",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "74642d70363c4683",
+     "lang=es": "34e6f30eb335901a"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-approval-paste",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Paste a co-signer’s approval (or a 65-byte signature from another wallet)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Paste a co-signer’s approval (or a 65-byte signature from another wallet)",
+       "accessibilityLabelledBy": "field-:id:-approval-paste",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "multiline": true,
+       "onChangeText": "fn:‹setApprovalInput›",
+       "placeholder": "Approval text or a 0x… signature",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹approvalInput›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "MultisigScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "multiline": "true",
+      "onChangeText": "{setImportInput}",
+      "placeholder": "{tx('Record text')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{importInput}"
+     },
+     "spreads": [
+      "fieldLabel('record-paste', 'Paste the multisig record').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('record-paste', 'Paste the multisig record').label"
+     ],
+     "children": "62 chars, sha256 c3196f7c3986b8ab51ff3d5a5c68aca44b02c90b30c902b3b3ff2762c0628767"
+    },
+    "free": [
+     "fieldLabel",
+     "importInput",
+     "setImportInput",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "a627e60e5f20cedb",
+     "lang=es": "87ba0ca4569ca268"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-record-paste",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Paste the multisig record"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Paste the multisig record",
+       "accessibilityLabelledBy": "field-:id:-record-paste",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "multiline": true,
+       "onChangeText": "fn:‹setImportInput›",
+       "placeholder": "Record text",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹importInput›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "MultisigScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "multiline": "true",
+      "onChangeText": "{setCosignInput}",
+      "placeholder": "{tx('Request text')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{cosignInput}"
+     },
+     "spreads": [
+      "fieldLabel('request-paste', 'Paste the multisig signing request').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('request-paste', 'Paste the multisig signing request').label"
+     ],
+     "children": "72 chars, sha256 2beb2274d357f324f5c92d98a460f8f186be2fd1462189702af2c9a5df3d57d2"
+    },
+    "free": [
+     "cosignInput",
+     "fieldLabel",
+     "setCosignInput",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "18c89bbb1a2d0a62",
+     "lang=es": "4469bdecc561d93e"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-request-paste",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Paste the multisig signing request"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Paste the multisig signing request",
+       "accessibilityLabelledBy": "field-:id:-request-paste",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "multiline": true,
+       "onChangeText": "fn:‹setCosignInput›",
+       "placeholder": "Request text",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹cosignInput›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/PriceAlertsScreen.tsx": [
+   {
+    "within": "WatchRow",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "editable": "{!disabled}",
+      "keyboardType": "\"decimal-pad\"",
+      "onChangeText": "{(v) => { setText(v); setFormError(null); }}",
+      "placeholder": "{tx('For example 3000')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{text}"
+     },
+     "spreads": [
+      "priceField.input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "priceField.label"
+     ],
+     "children": "17 chars, sha256 0a2cec3b79bf00f0cbcde434a8dcc522e69fdc8b35c8491bc7050a3ddef8e8f5"
+    },
+    "free": [
+     "asset",
+     "disabled",
+     "fieldLabel",
+     "setFormError",
+     "setText",
+     "text",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "08166ad0cbf7a297",
+     "lang=es": "77c1bc499d11690a"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-price",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Alert price for ‹asset.symbol› (US dollars)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Alert price for ‹asset.symbol› (US dollars)",
+       "accessibilityLabelledBy": "field-:id:-price",
+       "editable": false,
+       "keyboardType": "decimal-pad",
+       "onChangeText": "fn:(a function)",
+       "placeholder": "For example 3000",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.background",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹text›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/ProveOwnershipScreen.tsx": [
+   {
+    "within": "ProveOwnershipScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "multiline": "true",
+      "onChangeText": "{(t) => { setChallenge(t); setError(null); }}",
+      "placeholder": "{tx('Paste or type the challenge')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{challenge}"
+     },
+     "spreads": [
+      "fieldLabel('challenge', 'Challenge').input"
+     ]
+    },
+    "label": {
+     "attributes": {
+      "accessibilityLabel": "{tx('Challenge')}"
+     },
+     "spreads": [
+      "fieldLabel('challenge', 'Challenge').label"
+     ],
+     "children": "16 chars, sha256 fbcad90ce0c6997e54f3583426c70b6114cabb41b1774a1d4a5d5378ed2be016"
+    },
+    "free": [
+     "challenge",
+     "fieldLabel",
+     "setChallenge",
+     "setError",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "6c6d4a8f96c46d35",
+     "lang=es": "b977af9e1aee5921"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "accessibilityLabel": "Challenge",
+       "nativeID": "field-:id:-challenge",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 12,
+        "letterSpacing": 0.5,
+        "textTransform": "uppercase"
+       }
+      },
+      "children": [
+       "Challenge"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Challenge",
+       "accessibilityLabelledBy": "field-:id:-challenge",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "multiline": true,
+       "onChangeText": "fn:(a function)",
+       "placeholder": "Paste or type the challenge",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontFamily": "Platform.select({\"ios\":\"Menlo\",\"default\":\"monospace\"})",
+        "fontSize": 15,
+        "minHeight": 110,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10,
+        "textAlignVertical": "top"
+       },
+       "value": "fn:‹challenge›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "ProveOwnershipScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "keyboardType": "\"url\"",
+      "onChangeText": "{(t) => { setSite(t); setError(null); }}",
+      "placeholder": "\"example.com\"",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{site}"
+     },
+     "spreads": [
+      "fieldLabel('site', 'Site (only for a website sign-in message)').input"
+     ]
+    },
+    "label": {
+     "attributes": {
+      "accessibilityLabel": "{tx('Site (only for a website sign-in message)')}"
+     },
+     "spreads": [
+      "fieldLabel('site', 'Site (only for a website sign-in message)').label"
+     ],
+     "children": "48 chars, sha256 c2c135acc10d2b4439062ad87180601929ed3c06647c4c8d220b2f0a9cc37af3"
+    },
+    "free": [
+     "fieldLabel",
+     "setError",
+     "setSite",
+     "site",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "aeda2e1c0e08f4de",
+     "lang=es": "dca4d0a7a0236e14"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "accessibilityLabel": "Site (only for a website sign-in message)",
+       "nativeID": "field-:id:-site",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 12,
+        "letterSpacing": 0.5,
+        "textTransform": "uppercase"
+       }
+      },
+      "children": [
+       "Site (only for a website sign-in message)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Site (only for a website sign-in message)",
+       "accessibilityLabelledBy": "field-:id:-site",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "keyboardType": "url",
+       "onChangeText": "fn:(a function)",
+       "placeholder": "example.com",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹site›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/RecoverAccountScreen.tsx": [
+   {
+    "within": "RecoverAccountScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "onChangeText": "{setHashInput}",
+      "placeholder": "\"0x…\"",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{hashInput}"
+     },
+     "spreads": [
+      "fieldLabel('op-hash', 'UserOperation or transaction hash, optional').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('op-hash', 'UserOperation or transaction hash, optional').label"
+     ],
+     "children": "75 chars, sha256 7fa3b7af775a67264ef6c36501725c096c3bcbca833430ec60e0490342fead17"
+    },
+    "free": [
+     "fieldLabel",
+     "hashInput",
+     "setHashInput",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "5696f8c93afb9c50",
+     "lang=es": "1729f5d77ab39294"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-op-hash",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "UserOperation or transaction hash, optional"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "UserOperation or transaction hash, optional",
+       "accessibilityLabelledBy": "field-:id:-op-hash",
+       "autoCapitalize": "none",
+       "onChangeText": "fn:‹setHashInput›",
+       "placeholder": "0x…",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹hashInput›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "RecoverAccountScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "onChangeText": "{setAccountInput}",
+      "placeholder": "{tx('Account address (0x…)')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{accountInput}"
+     },
+     "spreads": [
+      "fieldLabel('lost-account', 'Lost account address').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('lost-account', 'Lost account address').label"
+     ],
+     "children": "57 chars, sha256 6c99d96aba557fe7afdad504570a07df98083e6c69ec1594584daed954249469"
+    },
+    "free": [
+     "accountInput",
+     "fieldLabel",
+     "setAccountInput",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "982fa8cc8481d668",
+     "lang=es": "bcb3c3bf42183960"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-lost-account",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Lost account address"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Lost account address",
+       "accessibilityLabelledBy": "field-:id:-lost-account",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "onChangeText": "fn:‹setAccountInput›",
+       "placeholder": "Account address (0x…)",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹accountInput›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "RecoverAccountScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "onChangeText": "{setOriginalOwnerInput}",
+      "placeholder": "\"0x…\"",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{originalOwnerInput}"
+     },
+     "spreads": [
+      "fieldLabel('original-owner', 'Original owner address, optional').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('original-owner', 'Original owner address, optional').label"
+     ],
+     "children": "71 chars, sha256 0984c78b5a3540774486141fe9fcdbbf759ddf6e1025a59d0a07b27390c396fa"
+    },
+    "free": [
+     "fieldLabel",
+     "originalOwnerInput",
+     "setOriginalOwnerInput",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "547991773dda2aad",
+     "lang=es": "69bc8b7f972a9433"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-original-owner",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Original owner address, optional"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Original owner address, optional",
+       "accessibilityLabelledBy": "field-:id:-original-owner",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "onChangeText": "fn:‹setOriginalOwnerInput›",
+       "placeholder": "0x…",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹originalOwnerInput›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/SendScreen.tsx": [
+   {
+    "within": "SendScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "onChangeText": "{(t) => { setFormError(null); if (isPaymentUriFor(route.params.chainId, t)) { void handlePaymentPayload(t, false); return; } const foreign = foreignPaymentFamily(route.params.chainId, t); if (foreign) { setRequestLines(null); setRequestError(foreignPaymentRequestSentence(foreign)); return; } setRequestError(null); setRecipient(t); }}",
+      "placeholder": "{localize(sendRecipientPlaceholder({ namesOffered, ethereum: Boolean(token || nftMode), symbol: account.symbol }))}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{recipient}"
+     },
+     "spreads": [
+      "recipientField.input"
+     ]
+    },
+    "label": null,
+    "free": [
+     "accounts",
+     "evmChain",
+     "field",
+     "handlePaymentPayload",
+     "recipient",
+     "route",
+     "setFormError",
+     "setRecipient",
+     "setRequestError",
+     "setRequestLines",
+     "theme",
+     "token"
+    ],
+    "cases": {
+     "lang=en": "79bfc2ce9a179302",
+     "lang=es": "8bbaf7e6b2ea0536"
+    },
+    "sample": [
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Recipient",
+       "accessibilityLabelledBy": "field-:id:-recipient",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "onChangeText": "fn:(a function)",
+       "placeholder": "Ethereum address",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "flex": 1,
+        "fontSize": 15,
+        "paddingHorizontal": 14,
+        "paddingVertical": 12
+       },
+       "value": "fn:‹recipient›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "SendScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "{nft ? 'number-pad' : 'decimal-pad'}",
+      "onChangeText": "{(t) => { setAmountText(t); setFormError(null); }}",
+      "placeholder": "{nft ? '1' : '0.0'}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{amountText}"
+     },
+     "spreads": [
+      "amountField.input"
+     ]
+    },
+    "label": null,
+    "free": [
+     "accounts",
+     "amountText",
+     "endpoint",
+     "evmChain",
+     "field",
+     "hideAmounts",
+     "nftTarget",
+     "route",
+     "setAmountText",
+     "setFormError",
+     "theme",
+     "token"
+    ],
+    "cases": {
+     "lang=en": "c15695cc2e42045a",
+     "lang=es": "7171b02a3bab413d"
+    },
+    "sample": [
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Amount (‹token.symbol›)",
+       "accessibilityLabelledBy": "field-:id:-amount",
+       "keyboardType": "decimal-pad",
+       "onChangeText": "fn:(a function)",
+       "placeholder": "0.0",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "flex": 1,
+        "fontSize": 15,
+        "paddingHorizontal": 14,
+        "paddingVertical": 12
+       },
+       "value": "fn:‹amountText›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/SessionsScreen.tsx": [
+   {
+    "within": "SessionsScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "onChangeText": "{(t) => setSubForm((prev) => ({ ...prev, merchant: t }))}",
+      "placeholder": "{recurringForm ? tx('Recipient address (0x…)') : tx('Merchant address (0x…)')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{subForm.merchant}"
+     },
+     "spreads": [
+      "fieldLabel('merchant', recurringForm ? 'Pay to (receives the payments)' : 'Merchant (receives the payments)').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('merchant', recurringForm ? 'Pay to (receives the payments)' : 'Merchant (receives the payments)').label"
+     ],
+     "children": "97 chars, sha256 d828002332926363ee23adaf86e04f159aa2dc8f36177507839ac78e195ee99f"
+    },
+    "free": [
+     "fieldLabel",
+     "setSubForm",
+     "subForm",
+     "subMode",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "19020e958d5486c0",
+     "lang=es": "d548f88dcc2d2c40"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-merchant",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "Merchant (receives the payments)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Merchant (receives the payments)",
+       "accessibilityLabelledBy": "field-:id:-merchant",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "onChangeText": "fn:(a function)",
+       "placeholder": "Merchant address (0x…)",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹subForm.merchant›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "SessionsScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"decimal-pad\"",
+      "onChangeText": "{(t) => setSubForm((prev) => ({ ...prev, amount: t }))}",
+      "placeholder": "{t('multisig.field.amountIn', { symbol: choice?.symbol ?? '' })}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{subForm.amount}"
+     },
+     "spreads": [
+      "fieldLabel('most', 'Most per payment').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('most', 'Most per payment').label"
+     ],
+     "children": "23 chars, sha256 b046f9fd15df178824685528ff328d60545b445c409b3dcf1610e1621d0376ab"
+    },
+    "free": [
+     "baseTokenChoices",
+     "evmChain",
+     "fieldLabel",
+     "loadedTokenChoices",
+     "setSubForm",
+     "subForm",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "b146669ee521aac4",
+     "lang=es": "6bd57215a9705436"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-most",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "Most per payment"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Most per payment",
+       "accessibilityLabelledBy": "field-:id:-most",
+       "keyboardType": "decimal-pad",
+       "onChangeText": "fn:(a function)",
+       "placeholder": "Amount in ‹baseTokenChoices.‹subForm.choiceIndex›.symbol›",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹subForm.amount›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "SessionsScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"number-pad\"",
+      "onChangeText": "{(t) => setSubForm((prev) => ({ ...prev, customCount: t }))}",
+      "placeholder": "{tx('How many')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{subForm.customCount}"
+     },
+     "spreads": [
+      "fieldLabel('custom-period', 'Custom period length').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('custom-period', 'Custom period length').label"
+     ],
+     "children": "58 chars, sha256 939e4539e39bf1ddf08f838cc868ad7d57f7ca914bd1d92004849d9acef68f93"
+    },
+    "free": [
+     "fieldLabel",
+     "setSubForm",
+     "subForm",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "fd0dd260aa3f683d",
+     "lang=es": "404315b0cd7516c0"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-custom-period",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "Custom period length"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Custom period length",
+       "accessibilityLabelledBy": "field-:id:-custom-period",
+       "keyboardType": "number-pad",
+       "onChangeText": "fn:(a function)",
+       "placeholder": "How many",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹subForm.customCount›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "SessionsScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"number-pad\"",
+      "onChangeText": "{(t) => setSubForm((prev) => ({ ...prev, payments: t }))}",
+      "value": "{subForm.payments}"
+     },
+     "spreads": [
+      "fieldLabel('payments', t('sessions.field.payments', { max: SUBSCRIPTION_MAX_PAYMENTS })).input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('payments', t('sessions.field.payments', { max: SUBSCRIPTION_MAX_PAYMENTS })).label"
+     ],
+     "children": "66 chars, sha256 9f0733b88f92a01ee51b7764f7938028c94eb6c4db7f6c47c76a4f00ea75eb61"
+    },
+    "free": [
+     "fieldLabel",
+     "setSubForm",
+     "subForm",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "39b294a5ffc5de8f",
+     "lang=es": "39819a0382138768"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-payments",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "Number of payments (1–120; sets the expiry)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Number of payments (1–120; sets the expiry)",
+       "accessibilityLabelledBy": "field-:id:-payments",
+       "keyboardType": "number-pad",
+       "onChangeText": "fn:(a function)",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹subForm.payments›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "SessionsScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"decimal-pad\"",
+      "onChangeText": "{(t) => setSubForm((prev) => ({ ...prev, feeBudget: t, feeEdited: t.trim() !== '' }))}",
+      "placeholder": "{feeBudgetPlaceholder(symbol)}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{subFeeBudgetText}"
+     },
+     "spreads": [
+      "fieldLabel('fee-budget', t('sessions.field.feeBudget', { symbol })).input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('fee-budget', t('sessions.field.feeBudget', { symbol })).label"
+     ],
+     "children": "43 chars, sha256 754feb628db24247dec00a06159cc39ba95ae09284f8a14f1d09519174eb4064"
+    },
+    "free": [
+     "baseTokenChoices",
+     "evmChain",
+     "fieldLabel",
+     "loadedTokenChoices",
+     "setSubForm",
+     "subFeeFacts",
+     "subForm",
+     "subInstallKeepBack",
+     "subNativeAmount",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "1c9bb90739061ed6",
+     "lang=es": "b7a22e79faa2540e"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-fee-budget",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "Fee budget (‹evmChain.displaySymbol›, all payments together)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Fee budget (‹evmChain.displaySymbol›, all payments together)",
+       "accessibilityLabelledBy": "field-:id:-fee-budget",
+       "keyboardType": "decimal-pad",
+       "onChangeText": "fn:(a function)",
+       "placeholder": "Total in ‹evmChain.displaySymbol›",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹subForm.feeBudget›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "SessionsScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "maxLength": "{64}",
+      "onChangeText": "{(t) => setSubForm((prev) => ({ ...prev, label: t }))}",
+      "placeholder": "{recurringForm ? tx('e.g. rent') : tx('e.g. the service’s name')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{subForm.label}"
+     },
+     "spreads": [
+      "fieldLabel('name', 'Name (optional)').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('name', 'Name (optional)').label"
+     ],
+     "children": "22 chars, sha256 3cfabd18e2fc683efc64b86cbc9707dd08d0273fdd883cd54c46754c760c72d4"
+    },
+    "free": [
+     "fieldLabel",
+     "setSubForm",
+     "subForm",
+     "subMode",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "906ecb6121070af1",
+     "lang=es": "4706d09b2162721a"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-name",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "Name (optional)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Name (optional)",
+       "accessibilityLabelledBy": "field-:id:-name",
+       "maxLength": 64,
+       "onChangeText": "fn:(a function)",
+       "placeholder": "e.g. the service’s name",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹subForm.label›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "SessionsScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "onChangeText": "{(t) => setDrafts((prev) => prev.map((x, j) => (j === i ? { ...x, target: t } : x)))}",
+      "placeholder": "{tx('Target address (0x…)')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{d.target}"
+     },
+     "spreads": [
+      "fieldLabel(`call-${i}`, t('sessions.call.targetLabel', { n: i + 1 })).input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel(`call-${i}`, t('sessions.call.targetLabel', { n: i + 1 })).label"
+     ],
+     "children": "42 chars, sha256 0e7526b6f57ca5c70fd3cfb36f60688b7ed85f7dac433c408d126a1bcd6b4974"
+    },
+    "free": [
+     "d",
+     "fieldLabel",
+     "i",
+     "setDrafts",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "787f5803204d7aba",
+     "lang=es": "e6579b93f72db7cc"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-call-‹i›",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "Allowed call ‹i›1"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Allowed call ‹i›1: target address",
+       "accessibilityLabelledBy": "field-:id:-call-‹i›",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "onChangeText": "fn:(a function)",
+       "placeholder": "Target address (0x…)",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹d.target›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "SessionsScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "onChangeText": "{(t) => setDrafts((prev) => prev.map((x, j) => (j === i ? { ...x, selector: t } : x)))}",
+      "placeholder": "{tx('0xa9059cbb or transfer(address,uint256)')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{d.selector}"
+     },
+     "spreads": [
+      "fieldLabel(`call-${i}-function`, t('sessions.call.function', { n: i + 1 })).input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel(`call-${i}-function`, t('sessions.call.function', { n: i + 1 })).label"
+     ],
+     "children": "82 chars, sha256 5a0c2b994f84d4a2f5390d9d827bc3c9e7534ad6eb26a01a0e30a5cd0b108be2"
+    },
+    "free": [
+     "d",
+     "fieldLabel",
+     "i",
+     "setDrafts",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "a4b44e027a74c967",
+     "lang=es": "2ed79078fa632ef8"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-call-‹i›-function",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Call ‹i›1: function (optional)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Call ‹i›1: function (optional)",
+       "accessibilityLabelledBy": "field-:id:-call-‹i›-function",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "onChangeText": "fn:(a function)",
+       "placeholder": "0xa9059cbb or transfer(address,uint256)",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹d.selector›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "SessionsScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"decimal-pad\"",
+      "onChangeText": "{(t) => setDrafts((prev) => prev.map((x, j) => (j === i ? { ...x, valueCapEth: t } : x)))}",
+      "placeholder": "{tx('Empty means 0')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{d.valueCapEth}"
+     },
+     "spreads": [
+      "fieldLabel(`call-${i}-cap`, t('sessions.call.cap', { n: i + 1, symbol })).input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel(`call-${i}-cap`, t('sessions.call.cap', { n: i + 1, symbol })).label"
+     ],
+     "children": "80 chars, sha256 91187362f82c1f3f5259a9f48b0779cb69efddf8a374ca54397ac74eaa3172f4"
+    },
+    "free": [
+     "d",
+     "evmChain",
+     "fieldLabel",
+     "i",
+     "setDrafts",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "81f2543dff10f6aa",
+     "lang=es": "e01ecd815267e8b5"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-call-‹i›-cap",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Call ‹i›1: most ‹evmChain.displaySymbol› per call"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Call ‹i›1: most ‹evmChain.displaySymbol› per call",
+       "accessibilityLabelledBy": "field-:id:-call-‹i›-cap",
+       "keyboardType": "decimal-pad",
+       "onChangeText": "fn:(a function)",
+       "placeholder": "Empty means 0",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹d.valueCapEth›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "SessionsScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"decimal-pad\"",
+      "onChangeText": "{setGasBudgetEth}",
+      "placeholder": "{feeBudgetPlaceholder(symbol)}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{gasBudgetEth}"
+     },
+     "spreads": [
+      "fieldLabel('gas-budget', 'Gas budget (optional)').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('gas-budget', 'Gas budget (optional)').label"
+     ],
+     "children": "28 chars, sha256 43abc79e208265eccb676feb2ba9ef3e219be2e73bebe69febb9c6206417c2a0"
+    },
+    "free": [
+     "evmChain",
+     "fieldLabel",
+     "gasBudgetEth",
+     "setGasBudgetEth",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "58b42b21707ee2d7",
+     "lang=es": "6288d522fd21095a"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-gas-budget",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "Gas budget (optional)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Gas budget (optional)",
+       "accessibilityLabelledBy": "field-:id:-gas-budget",
+       "keyboardType": "decimal-pad",
+       "onChangeText": "fn:‹setGasBudgetEth›",
+       "placeholder": "Total in ‹evmChain.displaySymbol›",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹gasBudgetEth›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/SolanaTokenSendScreen.tsx": [
+   {
+    "within": "SolanaTokenSendScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "onChangeText": "{setRecipient}",
+      "placeholder": "{tx('Base58 text')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{recipient}"
+     },
+     "spreads": [
+      "fieldLabel('spl-recipient', tx('Recipient (Solana address)')).input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('spl-recipient', tx('Recipient (Solana address)')).label"
+     ],
+     "children": "68 chars, sha256 c6c5d2da6013061edaa72804ff1437ba631038aa9eecc76f0c964bf1b6cab2ff"
+    },
+    "free": [
+     "fieldLabel",
+     "recipient",
+     "setRecipient",
+     "theme",
+     "tx"
+    ],
+    "cases": {
+     "lang=en": "741d9e9ad825835b",
+     "lang=es": "741d9e9ad825835b"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-spl-recipient",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "(not an element: \"‹tx(…)›\")"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "fn:‹tx(…)›",
+       "accessibilityLabelledBy": "field-:id:-spl-recipient",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "onChangeText": "fn:‹setRecipient›",
+       "placeholder": "fn:‹tx(…)›",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹recipient›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "SolanaTokenSendScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"decimal-pad\"",
+      "onChangeText": "{setAmountText}",
+      "placeholder": "\"0.0\"",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{amountText}"
+     },
+     "spreads": [
+      "fieldLabel('spl-amount', t('send.field.amount', { symbol: token.symbol })).input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('spl-amount', t('send.field.amount', { symbol: token.symbol })).label"
+     ],
+     "children": "81 chars, sha256 b5e4dca5ab6903f7b28c11a780ed0148283ab85451031c6de0f6e9862c487f8b"
+    },
+    "free": [
+     "amountText",
+     "fieldLabel",
+     "setAmountText",
+     "t",
+     "theme",
+     "token"
+    ],
+    "cases": {
+     "lang=en": "6d87dfdd4a8b97a3",
+     "lang=es": "6d87dfdd4a8b97a3"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-spl-amount",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "(not an element: \"‹t(…)›\")"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "fn:‹t(…)›",
+       "accessibilityLabelledBy": "field-:id:-spl-amount",
+       "keyboardType": "decimal-pad",
+       "onChangeText": "fn:‹setAmountText›",
+       "placeholder": "0.0",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹amountText›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/SolanaTokensScreen.tsx": [
+   {
+    "within": "SolanaTokensScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "onChangeText": "{(text) => { setMintText(text); setPreview(null); setError(null); }}",
+      "placeholder": "{tx('Base58 text')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{mintText}"
+     },
+     "spreads": [
+      "fieldLabel('spl-mint', 'Mint address').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('spl-mint', 'Mint address').label"
+     ],
+     "children": "45 chars, sha256 aafd8255b6d91724a4e4fb03079c67b51b5971bb21084f41a355a9e2b1538fc7"
+    },
+    "free": [
+     "fieldLabel",
+     "mintText",
+     "setError",
+     "setMintText",
+     "setPreview",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "bd1b41ef58bc95ad",
+     "lang=es": "95d1a097f46daf12"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-spl-mint",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Mint address"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Mint address",
+       "accessibilityLabelledBy": "field-:id:-spl-mint",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "onChangeText": "fn:(a function)",
+       "placeholder": "Base58 text",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹mintText›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "SolanaTokensScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"characters\"",
+      "autoCorrect": "{false}",
+      "maxLength": "{TOKEN_SYMBOL_MAX}",
+      "onChangeText": "{setManualSymbol}",
+      "placeholder": "{tx('For example ABC')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{manualSymbol}"
+     },
+     "spreads": [
+      "fieldLabel('spl-symbol', 'Token symbol').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('spl-symbol', 'Token symbol').label"
+     ],
+     "children": "47 chars, sha256 f68d69ee2909b434bf56ec0b551a4b72fb3986df37de64a629926b4c761e73fa"
+    },
+    "free": [
+     "fieldLabel",
+     "manualSymbol",
+     "setManualSymbol",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "66486cf273f2e7e5",
+     "lang=es": "12a71a6cce3d69b6"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-spl-symbol",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Token symbol"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Token symbol",
+       "accessibilityLabelledBy": "field-:id:-spl-symbol",
+       "autoCapitalize": "characters",
+       "autoCorrect": false,
+       "maxLength": 16,
+       "onChangeText": "fn:‹setManualSymbol›",
+       "placeholder": "For example ABC",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.background",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹manualSymbol›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "SolanaTokensScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCorrect": "{false}",
+      "maxLength": "{TOKEN_NAME_MAX}",
+      "onChangeText": "{setManualName}",
+      "placeholder": "{tx('For example Example Coin')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{manualName}"
+     },
+     "spreads": [
+      "fieldLabel('spl-name', 'Token name (optional)').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('spl-name', 'Token name (optional)').label"
+     ],
+     "children": "54 chars, sha256 10346aed8548255c98a8821563ba4f361834dca461bfd9962a6d6f804f28b103"
+    },
+    "free": [
+     "fieldLabel",
+     "manualName",
+     "setManualName",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "f9e4de5765d0f8ab",
+     "lang=es": "49a9e5cc40436257"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-spl-name",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Token name (optional)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Token name (optional)",
+       "accessibilityLabelledBy": "field-:id:-spl-name",
+       "autoCorrect": false,
+       "maxLength": 48,
+       "onChangeText": "fn:‹setManualName›",
+       "placeholder": "For example Example Coin",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.background",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹manualName›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/SpendingLimitsScreen.tsx": [
+   {
+    "within": "SpendingLimitsScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"decimal-pad\"",
+      "onChangeText": "{(t) => { setCapText(t); setFormError(null); }}",
+      "placeholder": "{t('spendingSol.limitPlaceholder', { symbol: chosen.symbol })}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{capText}"
+     },
+     "spreads": [
+      "fieldLabel('limit', t('spendingSol.limitLabel', { symbol: chosen.symbol })).input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('limit', t('spendingSol.limitLabel', { symbol: chosen.symbol })).label"
+     ],
+     "children": "56 chars, sha256 1a83068ce1a8f23a4295a022ee2cdac365d2e6d62277b69f57d57de167979e9f"
+    },
+    "free": [
+     "capText",
+     "fieldLabel",
+     "options",
+     "setCapText",
+     "setFormError",
+     "t",
+     "theme",
+     "tokenChoice"
+    ],
+    "cases": {
+     "lang=en": "f12461d8e6861878",
+     "lang=es": "f12461d8e6861878"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-limit",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "(not an element: \"‹t(…)›\")"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "fn:‹t(…)›",
+       "accessibilityLabelledBy": "field-:id:-limit",
+       "keyboardType": "decimal-pad",
+       "onChangeText": "fn:(a function)",
+       "placeholder": "fn:‹t(…)›",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 14,
+        "paddingVertical": 12
+       },
+       "value": "fn:‹capText›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "SpendingLimitsScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"number-pad\"",
+      "onChangeText": "{(t) => { setCustomText(t); setFormError(null); }}",
+      "placeholder": "{tx('Number')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{customText}"
+     },
+     "spreads": [
+      "fieldLabel('custom-window', t('limits.customLength', { unit: localize(customUnit) })).input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('custom-window', t('limits.customLength', { unit: localize(customUnit) })).label"
+     ],
+     "children": "92 chars, sha256 5fea7d1a3b0e1926934c5dd2e0be84489f4558e61c30455b5f6eb6f5ae7fb757"
+    },
+    "free": [
+     "customText",
+     "customUnit",
+     "fieldLabel",
+     "localize",
+     "setCustomText",
+     "setFormError",
+     "t",
+     "theme",
+     "tx"
+    ],
+    "cases": {
+     "lang=en": "8ef84a7f18bad489",
+     "lang=es": "8ef84a7f18bad489"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-custom-window",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "(not an element: \"‹t(…)›\")"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "fn:‹t(…)›",
+       "accessibilityLabelledBy": "field-:id:-custom-window",
+       "keyboardType": "number-pad",
+       "onChangeText": "fn:(a function)",
+       "placeholder": "fn:‹tx(…)›",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 14,
+        "paddingVertical": 12
+       },
+       "value": "fn:‹customText›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "SolanaLimitsSection",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"decimal-pad\"",
+      "onChangeText": "{(v) => { setCapText(v); setFormError(null); }}",
+      "placeholder": "{t('spendingSol.limitPlaceholder', { symbol: chosen.symbol })}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{capText}"
+     },
+     "spreads": [
+      "fieldLabel('sol-limit', t('spendingSol.limitLabel', { symbol: chosen.symbol })).input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('sol-limit', t('spendingSol.limitLabel', { symbol: chosen.symbol })).label"
+     ],
+     "children": "56 chars, sha256 1a83068ce1a8f23a4295a022ee2cdac365d2e6d62277b69f57d57de167979e9f"
+    },
+    "free": [
+     "capText",
+     "fieldLabel",
+     "mint",
+     "options",
+     "setCapText",
+     "setFormError",
+     "t",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "348aaed14adf7725",
+     "lang=es": "348aaed14adf7725"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-sol-limit",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "(not an element: \"‹t(…)›\")"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "fn:‹t(…)›",
+       "accessibilityLabelledBy": "field-:id:-sol-limit",
+       "keyboardType": "decimal-pad",
+       "onChangeText": "fn:(a function)",
+       "placeholder": "fn:‹t(…)›",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 14,
+        "paddingVertical": 12
+       },
+       "value": "fn:‹capText›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/StakingScreen.tsx": [
+   {
+    "within": "StakingScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"decimal-pad\"",
+      "onChangeText": "{setAmountText}",
+      "placeholder": "\"0.001\"",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{amountText}"
+     },
+     "spreads": [
+      "fieldLabel('amount', t('send.field.amount', { symbol: unit })).input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('amount', t('send.field.amount', { symbol: unit })).label"
+     ],
+     "children": "42 chars, sha256 34d096b7b136f58c72c8883eceaf41784d67f19ba5531deb2d6b43c765b80fff"
+    },
+    "free": [
+     "amountText",
+     "choice",
+     "evmChain",
+     "fieldLabel",
+     "setAmountText",
+     "t",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "2098f30924817160",
+     "lang=es": "2098f30924817160"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-amount",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "(not an element: \"‹t(…)›\")"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "fn:‹t(…)›",
+       "accessibilityLabelledBy": "field-:id:-amount",
+       "keyboardType": "decimal-pad",
+       "onChangeText": "fn:‹setAmountText›",
+       "placeholder": "0.001",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 14,
+        "paddingVertical": 12
+       },
+       "value": "fn:‹amountText›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/SwapScreen.tsx": [
+   {
+    "within": "SwapScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"decimal-pad\"",
+      "onChangeText": "{(t) => { setAmountText(t); setFormError(null); }}",
+      "placeholder": "\"0.0\"",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{amountText}"
+     },
+     "spreads": [
+      "fieldLabel('amount', t('send.field.amount', { symbol: sellSymbol })).input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('amount', t('send.field.amount', { symbol: sellSymbol })).label"
+     ],
+     "children": "48 chars, sha256 e5b76768a87222751cdeffdf729171f63f5cee9d3391448b7a07ccd34a3cd990"
+    },
+    "free": [
+     "amountText",
+     "evmChain",
+     "fieldLabel",
+     "sellAsset",
+     "setAmountText",
+     "setFormError",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "2a7a2bd137ff707b",
+     "lang=es": "1cafbd8dc3c7d099"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-amount",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "Amount (‹sellAsset.symbol›)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Amount (‹sellAsset.symbol›)",
+       "accessibilityLabelledBy": "field-:id:-amount",
+       "keyboardType": "decimal-pad",
+       "onChangeText": "fn:(a function)",
+       "placeholder": "0.0",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 14,
+        "paddingVertical": 12
+       },
+       "value": "fn:‹amountText›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "SwapScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "keyboardType": "\"number-pad\"",
+      "onChangeText": "{(t) => { setCustomBpsText(t); setFormError(null); }}",
+      "placeholder": "{tx('basis points, e.g. 75 (= 0.75%)')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{customBpsText}"
+     },
+     "spreads": [
+      "fieldLabel('custom-slippage', 'Custom maximum slippage in basis points').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('custom-slippage', 'Custom maximum slippage in basis points').label"
+     ],
+     "children": "79 chars, sha256 76e1871d6a8bc1a5dd85e1d4a1460b5ef6d8c6adacb1ffe11305f9966e45cd86"
+    },
+    "free": [
+     "customBpsText",
+     "fieldLabel",
+     "setCustomBpsText",
+     "setFormError",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "77a573fb30bb51f7",
+     "lang=es": "c5d378f75556dbfa"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-custom-slippage",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "fontWeight": "600",
+        "marginTop": 4
+       }
+      },
+      "children": [
+       "Custom maximum slippage in basis points"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Custom maximum slippage in basis points",
+       "accessibilityLabelledBy": "field-:id:-custom-slippage",
+       "keyboardType": "number-pad",
+       "onChangeText": "fn:(a function)",
+       "placeholder": "basis points, e.g. 75 (= 0.75%)",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 14,
+        "paddingVertical": 12
+       },
+       "value": "fn:‹customBpsText›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/TokensScreen.tsx": [
+   {
+    "within": "TokensScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "onChangeText": "{(text) => { setAddress(text); setPreview(null); setLookupError(null); setLookupTechnical(null); }}",
+      "placeholder": "\"0x…\"",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{address}"
+     },
+     "spreads": [
+      "fieldLabel('token-contract', 'Token contract address').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('token-contract', 'Token contract address').label"
+     ],
+     "children": "61 chars, sha256 ec519703913d4f573c96c2b1f6683f113ab4314033106a6f342a54e029efa429"
+    },
+    "free": [
+     "address",
+     "fieldLabel",
+     "setAddress",
+     "setLookupError",
+     "setLookupTechnical",
+     "setPreview",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "a7cfeb291e30d92b",
+     "lang=es": "e20826e0091e7f57"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-token-contract",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Token contract address"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Token contract address",
+       "accessibilityLabelledBy": "field-:id:-token-contract",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "onChangeText": "fn:(a function)",
+       "placeholder": "0x…",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹address›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "TokensScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"characters\"",
+      "autoCorrect": "{false}",
+      "maxLength": "{MAX_SYMBOL_LENGTH}",
+      "onChangeText": "{setManualSymbol}",
+      "placeholder": "{tx('Symbol (e.g. MKR)')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{manualSymbol}"
+     },
+     "spreads": [
+      "fieldLabel('token-symbol', 'Token symbol').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('token-symbol', 'Token symbol').label"
+     ],
+     "children": "49 chars, sha256 aff9969bdfcbedbd54a59ad103afef6f293c508a1c4c28f91b5103b263eeb5a8"
+    },
+    "free": [
+     "fieldLabel",
+     "manualSymbol",
+     "setManualSymbol",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "f15aa66faac0a58d",
+     "lang=es": "e0965e4bd40f5bce"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-token-symbol",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Token symbol"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Token symbol",
+       "accessibilityLabelledBy": "field-:id:-token-symbol",
+       "autoCapitalize": "characters",
+       "autoCorrect": false,
+       "maxLength": 16,
+       "onChangeText": "fn:‹setManualSymbol›",
+       "placeholder": "Symbol (e.g. MKR)",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.background",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹manualSymbol›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "TokensScreen",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCorrect": "{false}",
+      "maxLength": "{MAX_NAME_LENGTH}",
+      "onChangeText": "{setManualName}",
+      "placeholder": "{tx('For example Maker')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{manualName}"
+     },
+     "spreads": [
+      "fieldLabel('token-name', 'Token name (optional)').input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('token-name', 'Token name (optional)').label"
+     ],
+     "children": "56 chars, sha256 17f47d29f57b5fcbb8a1e1c3c6919754420fb76bef7550ceacd9b5b8d8c3cab1"
+    },
+    "free": [
+     "fieldLabel",
+     "manualName",
+     "setManualName",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "ea8e89e2946566b3",
+     "lang=es": "8086b7804e1f69a3"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-token-name",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Token name (optional)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Token name (optional)",
+       "accessibilityLabelledBy": "field-:id:-token-name",
+       "autoCorrect": false,
+       "maxLength": 48,
+       "onChangeText": "fn:‹setManualName›",
+       "placeholder": "For example Maker",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.background",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹manualName›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/settings/AppPinSection.tsx": [
+   {
+    "within": "AppPinSection",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoComplete": "\"off\"",
+      "autoCorrect": "{false}",
+      "importantForAutofill": "\"no\"",
+      "onChangeText": "{(t) => setWords((w) => (i === 0 ? [t, w[1]] : [w[0], t]))}",
+      "ref": "{i === 0 ? firstBackupWord : undefined}",
+      "secureTextEntry": "true",
+      "spellCheck": "{false}",
+      "textContentType": "\"oneTimeCode\"",
+      "value": "{words[i]}"
+     },
+     "spreads": [
+      "f.input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "f.label"
+     ],
+     "children": "8 chars, sha256 57c008256fe30c53a7b254f4749c8169da7284f09e9e72e96eaec548a33d1e0d"
+    },
+    "free": [
+     "fieldLabel",
+     "firstBackupWord",
+     "i",
+     "p",
+     "setWords",
+     "theme",
+     "words"
+    ],
+    "cases": {
+     "lang=en": "81c072da572b18a7",
+     "lang=es": "f6b277de8e617be1"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-backup-word-‹i›",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "Word ‹p›1 of your recovery phrase"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Word ‹p›1 of your recovery phrase",
+       "accessibilityLabelledBy": "field-:id:-backup-word-‹i›",
+       "autoCapitalize": "none",
+       "autoComplete": "off",
+       "autoCorrect": false,
+       "importantForAutofill": "no",
+       "onChangeText": "fn:(a function)",
+       "secureTextEntry": true,
+       "spellCheck": false,
+       "style": {
+        "backgroundColor": "theme.card",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "textContentType": "oneTimeCode",
+       "value": "fn:‹words.‹i››"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/settings/CustomNetworksSection.tsx": [
+   {
+    "within": "CustomNetworksSection/field",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "keyboardType": "{keyboard}",
+      "onChangeText": "{(text) => setForm((f) => ({ ...f, [key]: text }))}",
+      "placeholder": "{/^For example (.+)$/.test(placeholder) ? t('settings.custom.forExample', { example: /^For example (.+)$/.exec(placeholder)![1] }) : placeholder}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{String(form[key])}"
+     },
+     "spreads": [
+      "fieldLabel(`custom-${String(key)}`, label).input"
+     ]
+    },
+    "label": {
+     "attributes": {
+      "accessibilityLabel": "{localize(label)}"
+     },
+     "spreads": [
+      "fieldLabel(`custom-${String(key)}`, label).label"
+     ],
+     "children": "17 chars, sha256 f5606d7e66fa8287be25ffad24fb20280e962a25d8325e9c7b7d32fc94536413"
+    },
+    "free": [
+     "fieldLabel",
+     "form",
+     "key",
+     "keyboard",
+     "label",
+     "placeholder",
+     "setForm",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "b6b108bf9c0c2e18",
+     "lang=es": "b6b108bf9c0c2e18"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "accessibilityLabel": "fn:‹label›",
+       "nativeID": "field-:id:-custom-‹key›",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 12,
+        "letterSpacing": 0.5,
+        "textTransform": "uppercase"
+       }
+      },
+      "children": [
+       "(not an element: \"‹label›\")"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "fn:‹label›",
+       "accessibilityLabelledBy": "field-:id:-custom-‹key›",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "keyboardType": "fn:‹keyboard›",
+       "onChangeText": "fn:(a function)",
+       "placeholder": "fn:‹placeholder›",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.background",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "‹form.‹key››"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/settings/NetworkEndpointsSection.tsx": [
+   {
+    "within": "EndpointRow",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "keyboardType": "\"url\"",
+      "onChangeText": "{setDraft}",
+      "placeholder": "\"https://…\"",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{draft}"
+     },
+     "spreads": [
+      "fieldLabel('endpoint-url', t('settings.endpoint.urlCaption', { network: network.label })).input"
+     ]
+    },
+    "label": {
+     "attributes": {},
+     "spreads": [
+      "fieldLabel('endpoint-url', t('settings.endpoint.urlCaption', { network: network.label })).label"
+     ],
+     "children": "96 chars, sha256 952c8e5ec278adcd1d74bf3ddf3c389fa2987c70cb5a10dfd80883f5f4e61cb0"
+    },
+    "free": [
+     "draft",
+     "fieldLabel",
+     "network",
+     "setDraft",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "aba776f3bce73118",
+     "lang=es": "6f594facedad17db"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "nativeID": "field-:id:-endpoint-url",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 13,
+        "lineHeight": 19
+       }
+      },
+      "children": [
+       "‹network.label› endpoint URL"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "‹network.label› endpoint URL",
+       "accessibilityLabelledBy": "field-:id:-endpoint-url",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "keyboardType": "url",
+       "onChangeText": "fn:‹setDraft›",
+       "placeholder": "https://…",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.background",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹draft›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "BlockbookRow",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "keyboardType": "\"url\"",
+      "onChangeText": "{setUrlDraft}",
+      "placeholder": "\"https://…\"",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{urlDraft}"
+     },
+     "spreads": [
+      "fieldLabel('blockbook-url', 'Blockbook base URL').input"
+     ]
+    },
+    "label": {
+     "attributes": {
+      "accessibilityLabel": "{tx('Blockbook base URL')}"
+     },
+     "spreads": [
+      "fieldLabel('blockbook-url', 'Blockbook base URL').label"
+     ],
+     "children": "25 chars, sha256 f219635ae313467e12287932c7712307f7ae04248726b64fadb17d2cc0c29ca5"
+    },
+    "free": [
+     "fieldLabel",
+     "setUrlDraft",
+     "theme",
+     "urlDraft"
+    ],
+    "cases": {
+     "lang=en": "6c4ceed2f73c7451",
+     "lang=es": "82604d255361810b"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "accessibilityLabel": "Blockbook base URL",
+       "nativeID": "field-:id:-blockbook-url",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 12,
+        "letterSpacing": 0.5,
+        "textTransform": "uppercase"
+       }
+      },
+      "children": [
+       "Blockbook base URL"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "Blockbook base URL",
+       "accessibilityLabelledBy": "field-:id:-blockbook-url",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "keyboardType": "url",
+       "onChangeText": "fn:‹setUrlDraft›",
+       "placeholder": "https://…",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.background",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹urlDraft›"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "within": "BlockbookRow",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "onChangeText": "{setKeyDraft}",
+      "placeholder": "{tx('Provider API key, if required')}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{keyDraft}"
+     },
+     "spreads": [
+      "fieldLabel('blockbook-key', 'API key (optional)').input"
+     ]
+    },
+    "label": {
+     "attributes": {
+      "accessibilityLabel": "{tx('API key (optional)')}"
+     },
+     "spreads": [
+      "fieldLabel('blockbook-key', 'API key (optional)').label"
+     ],
+     "children": "25 chars, sha256 6b7aa9b2a7e5d8610eb32b4091452115d2263380064971e85d19d2150d429fe5"
+    },
+    "free": [
+     "fieldLabel",
+     "keyDraft",
+     "setKeyDraft",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "feb8b012fc0058ca",
+     "lang=es": "4109ca2c4ebf6ddf"
+    },
+    "sample": [
+     {
+      "el": "Text",
+      "props": {
+       "accessibilityLabel": "API key (optional)",
+       "nativeID": "field-:id:-blockbook-key",
+       "style": {
+        "color": "theme.textMuted",
+        "fontSize": 12,
+        "letterSpacing": 0.5,
+        "textTransform": "uppercase"
+       }
+      },
+      "children": [
+       "API key (optional)"
+      ]
+     },
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "API key (optional)",
+       "accessibilityLabelledBy": "field-:id:-blockbook-key",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "onChangeText": "fn:‹setKeyDraft›",
+       "placeholder": "Provider API key, if required",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.background",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹keyDraft›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ],
+  "src/screens/settings/fields.tsx": [
+   {
+    "within": "AaField",
+    "uses": "react-native#TextInput",
+    "input": {
+     "attributes": {
+      "autoCapitalize": "\"none\"",
+      "autoCorrect": "{false}",
+      "onChangeText": "{setDraft}",
+      "placeholder": "{localize(placeholder)}",
+      "placeholderTextColor": "{theme.textMuted}",
+      "value": "{draft}"
+     },
+     "spreads": [
+      "fieldLabel('aa', label).input"
+     ]
+    },
+    "label": null,
+    "free": [
+     "draft",
+     "fieldLabel",
+     "label",
+     "placeholder",
+     "setDraft",
+     "theme"
+    ],
+    "cases": {
+     "lang=en": "fd322dc1ffad70b7",
+     "lang=es": "fd322dc1ffad70b7"
+    },
+    "sample": [
+     {
+      "el": "TextInput",
+      "props": {
+       "accessibilityLabel": "fn:‹label›",
+       "accessibilityLabelledBy": "field-:id:-aa",
+       "autoCapitalize": "none",
+       "autoCorrect": false,
+       "onChangeText": "fn:‹setDraft›",
+       "placeholder": "fn:‹placeholder›",
+       "placeholderTextColor": "theme.textMuted",
+       "style": {
+        "backgroundColor": "theme.background",
+        "borderColor": "theme.controlBorder",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "color": "theme.text",
+        "fontSize": 15,
+        "paddingHorizontal": 12,
+        "paddingVertical": 10
+       },
+       "value": "fn:‹draft›"
+      },
+      "children": []
+     }
+    ]
+   }
+  ]
+ }
+}

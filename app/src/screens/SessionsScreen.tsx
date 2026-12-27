@@ -7,7 +7,6 @@ import {
   Platform,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { layout, radius, space, typeScale } from '../theme-tokens';
@@ -250,6 +249,7 @@ import { Screen } from '../ui/Screen';
 import { Card } from '../ui/Card';
 import type { ScreenLayout } from '../ui/screen-style';
 import type { CardLayout } from '../ui/card-style';
+import { TextField, type TextFieldLook } from '../ui/TextField';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Sessions'>;
 
@@ -2710,19 +2710,19 @@ export function SessionsScreen({ navigation }: Props) {
             revoke. A new key is created for the merchant; your account enforces the limits on-chain.</T>
           </Text>
         )}
-        <Text {...fieldLabel('merchant', recurringForm ? 'Pay to (receives the payments)' : 'Merchant (receives the payments)').label} style={[styles.label, { color: theme.textMuted }]}>
-          {localize(recurringForm ? 'Pay to (receives the payments)' : 'Merchant (receives the payments)')}
-        </Text>
-        <TextInput
-          {...fieldLabel('merchant', recurringForm ? 'Pay to (receives the payments)' : 'Merchant (receives the payments)').input}
+        <TextField
+          look={LABEL_FIELD_LOOK}
+          theme={theme}
+          field={fieldLabel('merchant', recurringForm ? 'Pay to (receives the payments)' : 'Merchant (receives the payments)')}
           value={subForm.merchant}
           onChangeText={(t) => setSubForm((prev) => ({ ...prev, merchant: t }))}
           placeholder={recurringForm ? tx('Recipient address (0x…)') : tx('Merchant address (0x…)')}
           placeholderTextColor={theme.textMuted}
           autoCapitalize="none"
           autoCorrect={false}
-          style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
-        />
+        >
+          {localize(recurringForm ? 'Pay to (receives the payments)' : 'Merchant (receives the payments)')}
+        </TextField>
         {merchantMatch && merchantMatch.kind !== 'none' ? (
           <RecipientContactNotice match={merchantMatch} address={subForm.merchant.trim()} />
         ) : null}
@@ -2738,16 +2738,18 @@ export function SessionsScreen({ navigation }: Props) {
             />
           ))}
         </View>
-        <Text {...fieldLabel('most', 'Most per payment').label} style={[styles.label, { color: theme.textMuted }]}><T>Most per payment</T></Text>
-        <TextInput
-          {...fieldLabel('most', 'Most per payment').input}
+        <TextField
+          look={LABEL_FIELD_LOOK}
+          theme={theme}
+          field={fieldLabel('most', 'Most per payment')}
           value={subForm.amount}
           onChangeText={(t) => setSubForm((prev) => ({ ...prev, amount: t }))}
           placeholder={t('multisig.field.amountIn', { symbol: choice?.symbol ?? '' })}
           placeholderTextColor={theme.textMuted}
           keyboardType="decimal-pad"
-          style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
-        />
+        >
+          <T>Most per payment</T>
+        </TextField>
         <Text style={[styles.label, { color: theme.textMuted }]}><T>Once every</T></Text>
         <View style={styles.rowButtons}>
           {subscriptionPeriodPresets(evmChain.testnet).map((p) => {
@@ -2771,16 +2773,18 @@ export function SessionsScreen({ navigation }: Props) {
         </View>
         {subForm.periodCustom ? (
           <>
-            <Text {...fieldLabel('custom-period', 'Custom period length').label} style={[styles.label, { color: theme.textMuted }]}>{fieldLabel('custom-period', 'Custom period length').text}</Text>
-            <TextInput
-              {...fieldLabel('custom-period', 'Custom period length').input}
+            <TextField
+              look={LABEL_FIELD_LOOK}
+              theme={theme}
+              field={fieldLabel('custom-period', 'Custom period length')}
               value={subForm.customCount}
               onChangeText={(t) => setSubForm((prev) => ({ ...prev, customCount: t }))}
               placeholder={tx('How many')}
               placeholderTextColor={theme.textMuted}
               keyboardType="number-pad"
-              style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
-            />
+            >
+              {fieldLabel('custom-period', 'Custom period length').text}
+            </TextField>
             <View style={styles.rowButtons}>
               {SUBSCRIPTION_PERIOD_UNITS.map((u) => (
                 <Button
@@ -2795,17 +2799,20 @@ export function SessionsScreen({ navigation }: Props) {
             <Text style={[styles.hint, { color: theme.textMuted }]}>{customPeriodHint}</Text>
           </>
         ) : null}
-        <Text {...fieldLabel('payments', t('sessions.field.payments', { max: SUBSCRIPTION_MAX_PAYMENTS })).label} style={[styles.label, { color: theme.textMuted }]}>{t('sessions.field.payments', { max: SUBSCRIPTION_MAX_PAYMENTS })}</Text>
-        <TextInput
-          {...fieldLabel('payments', t('sessions.field.payments', { max: SUBSCRIPTION_MAX_PAYMENTS })).input}
+        <TextField
+          look={LABEL_FIELD_LOOK}
+          theme={theme}
+          field={fieldLabel('payments', t('sessions.field.payments', { max: SUBSCRIPTION_MAX_PAYMENTS }))}
           value={subForm.payments}
           onChangeText={(t) => setSubForm((prev) => ({ ...prev, payments: t }))}
           keyboardType="number-pad"
-          style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
-        />
-        <Text {...fieldLabel('fee-budget', t('sessions.field.feeBudget', { symbol })).label} style={[styles.label, { color: theme.textMuted }]}>{t('sessions.field.feeBudget', { symbol })}</Text>
-        <TextInput
-          {...fieldLabel('fee-budget', t('sessions.field.feeBudget', { symbol })).input}
+        >
+          {t('sessions.field.payments', { max: SUBSCRIPTION_MAX_PAYMENTS })}
+        </TextField>
+        <TextField
+          look={LABEL_FIELD_LOOK}
+          theme={theme}
+          field={fieldLabel('fee-budget', t('sessions.field.feeBudget', { symbol }))}
           value={subFeeBudgetText}
           // Typing makes the figure the user's own; clearing the field goes
           // back to the suggestion that follows the payment count.
@@ -2813,8 +2820,9 @@ export function SessionsScreen({ navigation }: Props) {
           placeholder={feeBudgetPlaceholder(symbol)}
           placeholderTextColor={theme.textMuted}
           keyboardType="decimal-pad"
-          style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
-        />
+        >
+          {t('sessions.field.feeBudget', { symbol })}
+        </TextField>
         {recurringForm ? (
           <Text style={[styles.hint, { color: theme.textMuted }]}>{recurringFeeBudgetHint(symbol)}</Text>
         ) : (
@@ -2849,16 +2857,18 @@ export function SessionsScreen({ navigation }: Props) {
               : t('sessions.balance', { balance: formatUnits(subFeeFacts.balance, 18, 18), symbol })}
           </Text>
         ) : null}
-        <Text {...fieldLabel('name', 'Name (optional)').label} style={[styles.label, { color: theme.textMuted }]}><T>Name (optional)</T></Text>
-        <TextInput
-          {...fieldLabel('name', 'Name (optional)').input}
+        <TextField
+          look={LABEL_FIELD_LOOK}
+          theme={theme}
+          field={fieldLabel('name', 'Name (optional)')}
           value={subForm.label}
           onChangeText={(t) => setSubForm((prev) => ({ ...prev, label: t }))}
           placeholder={recurringForm ? tx('e.g. rent') : tx('e.g. the service’s name')}
           placeholderTextColor={theme.textMuted}
           maxLength={64}
-          style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
-        />
+        >
+          <T>Name (optional)</T>
+        </TextField>
         {formError ? <WarningBox announce>{formError}</WarningBox> : null}
         {phase === 'sub-quoting' ? (
           <View style={styles.center}>
@@ -3033,42 +3043,48 @@ export function SessionsScreen({ navigation }: Props) {
         </Text>
         {drafts.map((d, i) => (
           <Card key={i} layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
-            <Text {...fieldLabel(`call-${i}`, t('sessions.call.targetLabel', { n: i + 1 })).label} style={[styles.label, { color: theme.textMuted }]}>{t('sessions.call.heading', { n: i + 1 })}</Text>
-            <TextInput
-              {...fieldLabel(`call-${i}`, t('sessions.call.targetLabel', { n: i + 1 })).input}
+            <TextField
+              look={LABEL_FIELD_LOOK}
+              theme={theme}
+              field={fieldLabel(`call-${i}`, t('sessions.call.targetLabel', { n: i + 1 }))}
               value={d.target}
               onChangeText={(t) => setDrafts((prev) => prev.map((x, j) => (j === i ? { ...x, target: t } : x)))}
               placeholder={tx('Target address (0x…)')}
               placeholderTextColor={theme.textMuted}
               autoCapitalize="none"
               autoCorrect={false}
-              style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
-            />
+            >
+              {t('sessions.call.heading', { n: i + 1 })}
+            </TextField>
             {draftMatches[i] && draftMatches[i]!.kind !== 'none' ? (
               <RecipientContactNotice match={draftMatches[i]!} address={d.target.trim()} />
             ) : null}
             <Button title="Pick from contacts" variant="secondary" onPress={() => setPickerFor(i)} />
-            <Text {...fieldLabel(`call-${i}-function`, t('sessions.call.function', { n: i + 1 })).label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel(`call-${i}-function`, t('sessions.call.function', { n: i + 1 })).text}</Text>
-            <TextInput
-              {...fieldLabel(`call-${i}-function`, t('sessions.call.function', { n: i + 1 })).input}
+            <TextField
+              look={HINT_FIELD_LOOK}
+              theme={theme}
+              field={fieldLabel(`call-${i}-function`, t('sessions.call.function', { n: i + 1 }))}
               value={d.selector}
               onChangeText={(t) => setDrafts((prev) => prev.map((x, j) => (j === i ? { ...x, selector: t } : x)))}
               placeholder={tx('0xa9059cbb or transfer(address,uint256)')}
               placeholderTextColor={theme.textMuted}
               autoCapitalize="none"
               autoCorrect={false}
-              style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
-            />
-            <Text {...fieldLabel(`call-${i}-cap`, t('sessions.call.cap', { n: i + 1, symbol })).label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel(`call-${i}-cap`, t('sessions.call.cap', { n: i + 1, symbol })).text}</Text>
-            <TextInput
-              {...fieldLabel(`call-${i}-cap`, t('sessions.call.cap', { n: i + 1, symbol })).input}
+            >
+              {fieldLabel(`call-${i}-function`, t('sessions.call.function', { n: i + 1 })).text}
+            </TextField>
+            <TextField
+              look={HINT_FIELD_LOOK}
+              theme={theme}
+              field={fieldLabel(`call-${i}-cap`, t('sessions.call.cap', { n: i + 1, symbol }))}
               value={d.valueCapEth}
               onChangeText={(t) => setDrafts((prev) => prev.map((x, j) => (j === i ? { ...x, valueCapEth: t } : x)))}
               placeholder={tx('Empty means 0')}
               placeholderTextColor={theme.textMuted}
               keyboardType="decimal-pad"
-              style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
-            />
+            >
+              {fieldLabel(`call-${i}-cap`, t('sessions.call.cap', { n: i + 1, symbol })).text}
+            </TextField>
             {drafts.length > 1 ? (
               <Button
                 title="Remove this call"
@@ -3090,16 +3106,18 @@ export function SessionsScreen({ navigation }: Props) {
             />
           ))}
         </View>
-        <Text {...fieldLabel('gas-budget', 'Gas budget (optional)').label} style={[styles.label, { color: theme.textMuted }]}><T>Gas budget (optional)</T></Text>
-        <TextInput
-          {...fieldLabel('gas-budget', 'Gas budget (optional)').input}
+        <TextField
+          look={LABEL_FIELD_LOOK}
+          theme={theme}
+          field={fieldLabel('gas-budget', 'Gas budget (optional)')}
           value={gasBudgetEth}
           onChangeText={setGasBudgetEth}
           placeholder={feeBudgetPlaceholder(symbol)}
           placeholderTextColor={theme.textMuted}
           keyboardType="decimal-pad"
-          style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
-        />
+        >
+          <T>Gas budget (optional)</T>
+        </TextField>
         {formError ? <WarningBox announce>{formError}</WarningBox> : null}
         {phase === 'quoting' ? (
           <View style={styles.center}>
@@ -3595,3 +3613,11 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: typeScale.body.fontSize },
   rowButtons: { gap: 8 },
 });
+
+/**
+ * The looks of this file's text fields (src/ui/TextField.tsx): the input
+ * style of the stylesheet above, not filled, under a label drawn as a label
+ * or as a hint.
+ */
+const LABEL_FIELD_LOOK: TextFieldLook = { label: styles.label, input: styles.input, fill: null };
+const HINT_FIELD_LOOK: TextFieldLook = { label: styles.hint, input: styles.input, fill: null };

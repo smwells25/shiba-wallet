@@ -1524,10 +1524,10 @@ console.log('check-bridge: the emulator pass p21b findings (provider choice, spo
     bridgeFormInputsShown(sep) && !bridgeFormInputsShown(bridgeOfferFor(caip(BASE))) && !bridgeFormInputsShown(bridgeOfferFor(caip(HOODI))) &&
       bridgeFormInputsShown(bridgeOfferFor(caip(BASE), 'usdc')));
   const inputsGated = (src) =>
-    src.includes('{inputsShown && offer.destinations.length > 0 ? (') && /\{inputsShown \? \(\s*<>\s*<Text \{\.\.\.amountField\.label\}/.test(src) &&
+    src.includes('{inputsShown && offer.destinations.length > 0 ? (') && /\{inputsShown \? \(\s*<>\s*<TextField\s+look=\{confirmFieldLook\}\s+theme=\{theme\}\s+field=\{amountField\}/.test(src) &&
     src.includes('const inputsShown = offer !== null && bridgeFormInputsShown(offer);') && src.includes('{offer.unavailable ? <WarningBox>{offer.unavailable}</WarningBox> : null}');
   check('…the screen gates the chips and the amount on it; the explanatory sentence stays (source)', inputsGated(screen));
-  check('MUTANT (the amount field shown regardless) is caught', !inputsGated(screen.replace('{inputsShown ? (\n        <>\n          <Text {...amountField.label}', '{true ? (\n        <>\n          <Text {...amountField.label}')));
+  check('MUTANT (the amount field shown regardless) is caught', !inputsGated(screen.replace('{inputsShown ? (\n        <>\n          <TextField', '{true ? (\n        <>\n          <TextField')));
 
   // (7, leftover) Where a provider is listed but no destination can be sent
   // to from this network, a row's reason names only the source network. No

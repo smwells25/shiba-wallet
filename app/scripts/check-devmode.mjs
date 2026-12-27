@@ -1771,6 +1771,69 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
     return out;
   };
 
+  // The looks shared by several screens' text fields (a .ts file, which the
+  // walk above leaves out).
+  const textFieldLooksSrc = stripComments(readFs(`${root}ui/text-field-looks.ts`, 'utf8'));
+  // The shared text field (ui/TextField.tsx) draws a field's label and its
+  // input from one field label: the label <Text> spreads `field.label` and
+  // draws the children in the muted colour with the look's label style, the
+  // <TextInput> spreads `field.input` (held by scripts/check-ui-fields.mjs,
+  // prop by prop, with mutants). So a <TextField field={X}> is read here as
+  // the pair it draws: a caption tied to X with the look's label style and
+  // the children as its text, and an input spreading X.input.
+  // The value of a prop of an opening tag: "…", '…' or {…} (brace depth aware).
+  const propOf = (tag, name) => {
+    const m = new RegExp(`\\s${name}=`).exec(tag);
+    if (!m) return null;
+    const i = m.index + m[0].length;
+    if (tag[i] === '"' || tag[i] === "'") return tag.slice(i, tag.indexOf(tag[i], i + 1) + 1);
+    if (tag[i] !== '{') return null;
+    let d = 0;
+    for (let j = i; j < tag.length; j++) { if (tag[j] === '{') d++; else if (tag[j] === '}' && --d === 0) return tag.slice(i + 1, j).trim(); }
+    return null;
+  };
+  // Every <TextField …>children</TextField> of a source: its opening tag, its
+  // field expression, its look and its children (trimmed source text).
+  const textFields = (src) => tags(src, 'TextField').map((open) => {
+    const at = src.indexOf(open) + open.length;
+    const end = src.indexOf('</TextField>', at);
+    return { open, field: propOf(open, 'field'), look: propOf(open, 'look'), children: end < 0 ? null : src.slice(at, end).trim() };
+  });
+  // The label style of a look `look` named in `src`: its own constant, or one
+  // another file of the app exports, named as `src` imports its stylesheet
+  // (`recoveryLayout as styles`, `confirmStyles as styles`).
+  const lookLabelOf = (src, look) => {
+    const local = new RegExp(`const ${look}: TextFieldLook = \\{ label: (\\w+)\\.(\\w+),`).exec(src);
+    if (local) return `${local[1]}.${local[2]}`;
+    for (const other of [...files.map((x) => x.src), textFieldLooksSrc]) {
+      const m = new RegExp(`export const ${look}: TextFieldLook = \\{ label: (\\w+)\\.(\\w+),`).exec(other);
+      if (!m) continue;
+      const alias = new RegExp(`\\b${m[1]} as (\\w+)\\b`).exec(src);
+      return `${alias ? alias[1] : m[1]}.${m[2]}`;
+    }
+    return null;
+  };
+  // True when `src` draws the caption of field `e` (source text of the field
+  // label) with the label style `style` (or any `styles.` entry when null)
+  // and `{e.text}` as its text: as a <Text> spreading e.label, or as a
+  // TextField given `field={e}`.
+  const captionDrawn = (src, e, style = null) => {
+    const text = style === null ? `<Text {...${e}.label} style={[styles.` : `<Text {...${e}.label} style={[${style}, { color: theme.textMuted }]}>{${e}.text}</Text>`;
+    if (src.includes(text) && src.includes(`{${e}.text}`)) return true;
+    return textFields(src).some((x) => x.field === e && x.children === `{${e}.text}` &&
+      (style === null ? (lookLabelOf(src, x.look) ?? '').startsWith('styles.') : lookLabelOf(src, x.look) === style));
+  };
+  // True when `src` gives field `e`'s input to a TextInput (spreading
+  // e.input) or to a TextField (field={e}).
+  const inputGiven = (src, e) => src.includes(`{...${e}.input}`) || textFields(src).some((x) => x.field === e);
+  check('…the reading of the shared text field: a TextField is read as the caption it draws (its look\'s label style, its children) and the input it gives the field to (synthetic file)',
+    (() => {
+      const sample = "const LOOK: TextFieldLook = { label: styles.hint, input: styles.input, fill: null };\n<TextField look={LOOK} theme={theme} field={f}>\n  {f.text}\n</TextField>";
+      return captionDrawn(sample, 'f', 'styles.hint') && captionDrawn(sample, 'f') && inputGiven(sample, 'f') &&
+        !captionDrawn(sample, 'f', 'styles.label') && !captionDrawn(sample.replace('{f.text}', '{g.text}'), 'f') && !inputGiven(sample, 'g') &&
+        !captionDrawn(sample.replace('field={f}', 'field={g}'), 'f');
+    })());
+
   // (1) Every TextInput is named through ui/field-labels.tsx: useFieldLabels
   // (".input}", which also ties it to its visible label with
   // accessibilityLabelledBy on Android) or fieldA11y (no visible label).
@@ -1779,13 +1842,21 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
   // Pass p20d finding 1: fieldA11y counts only WITH a labelId (a label view
   // to be "labelled by"); a field without a visible label gets a
   // HiddenFieldLabel through useFieldLabels instead.
-  const inputProblems = (all) => all.flatMap(({ f, src }) =>
-    tags(src, 'TextInput').filter((t) => !/\.input\}|\.\.\.fieldA11y\([^)]*labelId/.test(t) || /\baccessibilityLabel=/.test(t)).map(() => f));
-  const inputCount = files.reduce((n, { src }) => n + tags(src, 'TextInput').length, 0);
-  check('finding 1: every TextInput in app/src is named through useFieldLabels or fieldA11y, none with a bare accessibilityLabel (allow-list empty)',
+  // A TextField is named by the field label it is given (field={…}), which
+  // its input spreads; it may not be given an accessibilityLabel of its own.
+  const inputProblems = (all) => all.flatMap(({ f, src }) => [
+    ...tags(src, 'TextInput').filter((t) => !/\.input\}|\.\.\.fieldA11y\([^)]*labelId/.test(t) || /\baccessibilityLabel=/.test(t)).map(() => f),
+    ...tags(src, 'TextField').filter((t) => propOf(t, 'field') === null || /\baccessibilityLabel=/.test(t)).map(() => f),
+  ]);
+  const inputCount = files.reduce((n, { src }) => n + tags(src, 'TextInput').length + tags(src, 'TextField').length, 0);
+  check('finding 1: every TextInput and TextField in app/src is named through useFieldLabels or fieldA11y, none with a bare accessibilityLabel (allow-list empty)',
     inputProblems(files).length === 0 && inputCount >= 65, `${inputCount} inputs; problems: ${inputProblems(files).join(', ')}`);
   check('…mutant caught: a TextInput named only by its placeholder',
     inputProblems([...files, { f: 'mutant.tsx', src: '<TextInput value={x} placeholder="0.001" />' }]).length === 1);
+  check('…mutant caught: a TextField given no field label',
+    inputProblems([...files, { f: 'mutant.tsx', src: '<TextField look={LOOK} theme={theme} value={x}>\n{caption}\n</TextField>' }]).length === 1);
+  check('…mutant caught: a TextField given a bare accessibilityLabel besides its field',
+    inputProblems([...files, { f: 'mutant.tsx', src: "<TextField look={LOOK} theme={theme} field={f} accessibilityLabel=\"Fee budget\">\n{f.text}\n</TextField>" }]).length === 1);
   check('…mutant caught: a TextInput with the old bare accessibilityLabel',
     inputProblems([...files, { f: 'mutant.tsx', src: '<TextInput value={x} accessibilityLabel="Fee budget" />' }]).length === 1);
   check('…mutant caught (p20d finding 1): a TextInput named by fieldA11y with no label view to point at',
@@ -1805,6 +1876,7 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
     const keys = (suffix) => [...src.matchAll(new RegExp(`fieldLabel\\(\\s*('[^']*'|\`[^\`]*\`),(?:(?!fieldLabel\\()[^])*?\\)\\.${suffix}\\}`, 'g'))].map((m) => m[1]);
     // A HiddenFieldLabel (p20d finding 1) is a label view too.
     const hidden = [...src.matchAll(/<HiddenFieldLabel field=\{fieldLabel\(\s*('[^']*'|`[^`]*`),/g)].map((m) => m[1]);
+    // (A TextField spreads neither: the piece ties its label to its input.)
     const labels = new Set([...keys('label'), ...hidden]);
     return keys('input').filter((k) => !labels.has(k)).map((k) => `${f} ${k}`);
   });
@@ -1831,7 +1903,11 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
     pairProblems([...files, hiddenPair]).length === 0);
   check('…mutant caught (p20d finding 1): a field whose hidden label view was dropped',
     pairProblems([...files, { ...hiddenPair, src: hiddenPair.src.replace(/<HiddenFieldLabel[^\n]*\n/, '') }]).length === 1);
-  const pasteCaptionMutant = files.map((x) => (x.f === 'screens/MultisigScreen.tsx' ? { ...x, src: x.src.replace("<Text {...fieldLabel('record-paste', 'Paste the multisig record').label}", '<Text') } : x));
+  // The paste box is a TextField, which ties its caption by construction; the
+  // mutant draws it as a caption and an input again, the caption without the
+  // field's nativeID.
+  const pasteCaptionMutant = files.map((x) => (x.f === 'screens/MultisigScreen.tsx' ? { ...x, src: x.src.replace("<TextField\n          look={recoveryCardFieldLook}\n          theme={theme}\n          field={fieldLabel('record-paste', 'Paste the multisig record')}",
+    "<Text style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel('record-paste', 'Paste the multisig record').text}</Text>\n        <TextInput\n          {...fieldLabel('record-paste', 'Paste the multisig record').input}") } : x));
   check('…mutant caught (phase 22): a paste box whose visible caption lost its nativeID', pairProblems(pasteCaptionMutant).length === 1);
   const captionMutant = files.map((x) => (x.f === 'screens/ConnectionsScreen.tsx' ? { ...x, src: x.src.replace("<Text {...fieldLabel('pairing-link', 'WalletConnect pairing link').label}", '<Text') } : x));
   check('…mutant caught (p21b finding 1): a field whose visible caption lost its nativeID', pairProblems(captionMutant).length === 1);
@@ -1919,14 +1995,14 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
     const pasteBoxProblems = (all) => pasteBoxes.filter(([f, e, ph]) => {
       const src = all.find((x) => x.f === f)?.src ?? '';
       const at = src.indexOf(`{...${e}.input}`);
-      const tag = at < 0 ? '' : src.slice(at, src.indexOf('/>', at));
+      const tag = at >= 0 ? src.slice(at, src.indexOf('/>', at)) : (textFields(src).find((x) => x.field === e)?.open ?? '');
       return src.includes(`<HiddenFieldLabel field={${e}} />`) || !tag.includes(ph);
     }).map(([f, e]) => `${f} ${e}`);
     check('phase 22: the four paste boxes no longer use HiddenFieldLabel and carry their short placeholders (exact)',
       pasteBoxProblems(files).length === 0, pasteBoxProblems(files).join(', '));
     check('…mutant caught (phase 22): a paste box with its hidden caption back',
       pasteBoxProblems(files.map((x) => (x.f === 'screens/MultisigScreen.tsx'
-        ? { ...x, src: x.src.replace("<TextInput\n          {...fieldLabel('request-paste'", "<HiddenFieldLabel field={fieldLabel('request-paste', 'Paste the multisig signing request')} />\n        <TextInput\n          {...fieldLabel('request-paste'") }
+        ? { ...x, src: x.src.replace("<TextField\n          look={recoveryCardFieldLook}\n          theme={theme}\n          field={fieldLabel('request-paste'", "<HiddenFieldLabel field={fieldLabel('request-paste', 'Paste the multisig signing request')} />\n        <TextField\n          look={recoveryCardFieldLook}\n          theme={theme}\n          field={fieldLabel('request-paste'") }
         : x))).length === 1);
     const pasteCallers = [
       ['screens/RecoverAccountScreen.tsx', 'label="Paste a guardian\'s approval (or a 65-byte signature from another wallet)"', 'placeholder="Approval text or a 0x… signature"'],
@@ -1993,10 +2069,7 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
       ['screens/SessionsScreen.tsx', "fieldLabel('custom-period', 'Custom period length')"],
       ...pasteBoxes.map(([f, e]) => [f, e]),
     ];
-    const captionMissing = captioned.filter(([f, e]) => {
-      const src = files.find((x) => x.f === f)?.src ?? '';
-      return !src.includes(`<Text {...${e}.label} style={[styles.`) || !src.includes(`{${e}.text}`);
-    });
+    const captionMissing = captioned.filter(([f, e]) => !captionDrawn(files.find((x) => x.f === f)?.src ?? '', e));
     check('p21b finding 1 / phase 22: all 28 fields that had a hidden label now show a visible caption tied to the field (source)',
       captioned.length === 28 && captionMissing.length === 0 && EN_TABLE['send.aa.addressLabel'] === '{label} address', captionMissing.map(([f, e]) => `${f} ${e}`).join(', '));
     check('…mutant caught: a hidden label moved away from its field (above a button)',
@@ -2014,8 +2087,7 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
       // Slice p29-P: the caption comes from the string table; its English is the caption pinned here before.
       priceSrc.includes("const priceField = fieldLabel('price', t('priceAlerts.field.alertPriceFor', { symbol: asset.symbol }));") &&
         EN_TABLE['priceAlerts.field.alertPriceFor'] === 'Alert price for {symbol} (US dollars)' &&
-        priceSrc.includes('<Text {...priceField.label} style={[styles.hint, { color: theme.textMuted }]}>{priceField.text}</Text>') &&
-        priceSrc.includes('{...priceField.input}'));
+        captionDrawn(priceSrc, 'priceField', 'styles.hint') && inputGiven(priceSrc, 'priceField'));
     const grouped = [
       ['screens/GuardiansScreen.tsx', 'fieldLabel(`guardian-${i}-label`, `Guardian ${i + 1} label (optional)`)'],
       ['screens/GuardiansScreen.tsx', 'fieldLabel(`guardian-${i}-weight`, `Guardian ${i + 1} weight`)'],
@@ -2029,7 +2101,7 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
     check('…the grouped guardian / heir / co-signer label-and-weight fields and the session-call function and cap fields have visible labels (source)',
       grouped.every(([f, call]) => {
         const src = files.find((x) => x.f === f).src;
-        return src.includes(`<Text {...${call}.label} style={[styles.hint, { color: theme.textMuted }]}>{${call}.text}</Text>`) && src.includes(`{...${call}.input}`);
+        return captionDrawn(src, call, 'styles.hint') && inputGiven(src, call);
       }));
     // Phase 22: no field's placeholder repeats its caption. TalkBack reads
     // an empty field's placeholder as if it were the value, then the caption
@@ -2122,8 +2194,16 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
         for (let j = i; j < tag.length; j++) { if (tag[j] === '{') d++; else if (tag[j] === '}' && --d === 0) return tag.slice(i + 1, j).trim(); }
         return null;
       };
-      // The caption of a TextInput: the label argument it spreads.
+      // The caption of a TextInput: the label argument it spreads (of a
+      // TextField: the label argument of the field it is given).
       const caption = (src, tag) => {
+        const given = /^<TextField\b/.test(tag) ? propOf(tag, 'field') : null;
+        if (given !== null) {
+          const callAt = /^(\w+)\(/.exec(given);
+          if (callAt) return callArgs(given, callAt[0].length - 1)?.[callAt[1] === 'fieldA11y' ? 0 : 1] ?? null;
+          const def = /^\w+$/.test(given) ? new RegExp(`const ${given} = (\\w+)\\(`).exec(src) : null;
+          return def ? callArgs(src, def.index + def[0].length - 1)?.[1] ?? null : null;
+        }
         const call = /\{\.\.\.\s*(\w+)\(/.exec(tag);
         if (call) {
           const args = callArgs(tag, call.index + call[0].length - 1);
@@ -2136,7 +2216,7 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
       };
       const placeholderProblems = (all) => all.flatMap(({ f, src }) => {
         const out = [];
-        for (const t of tags(src, 'TextInput')) {
+        for (const t of [...tags(src, 'TextInput'), ...tags(src, 'TextField')]) {
           const ph = prop(t, 'placeholder');
           if (ph === null) continue;
           const cap = caption(src, t);
@@ -2158,7 +2238,7 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
         }
         return out;
       });
-      const inputsWithPlaceholder = files.reduce((n, { src }) => n + tags(src, 'TextInput').filter((t) => prop(t, 'placeholder') !== null).length, 0);
+      const inputsWithPlaceholder = files.reduce((n, { src }) => n + [...tags(src, 'TextInput'), ...tags(src, 'TextField')].filter((t) => prop(t, 'placeholder') !== null).length, 0);
       check('phase 22: no field’s placeholder repeats its caption, ignoring case and punctuation (source scan of every TextInput with a placeholder in app/src, plus the PasteOrScan, AaField and custom-network field() callers; allow-list empty)',
         placeholderProblems(files).length === 0 && inputsWithPlaceholder >= 60,
         `${inputsWithPlaceholder} fields with a placeholder; ${placeholderProblems(files).join('; ')}`);
@@ -2183,14 +2263,14 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
       // The localised Activity note field (the polish follow-up): its caption
       // is a literal, its placeholder goes through tx(); both sides are read.
       const activity = files.find((x) => x.f === 'screens/ActivityScreen.tsx').src;
-      const noteTag = tags(activity, 'TextInput').find((t) => /fieldLabel\('note'/.test(t));
+      const noteTag = [...tags(activity, 'TextInput'), ...tags(activity, 'TextField')].find((t) => /fieldLabel\('note'/.test(t));
       check('…the Activity note field is in the scan: caption "Note (private, this phone only)", placeholder tx(\'For example: rent for October\') read as its English, an entry of the table',
         noteTag !== undefined && texts(caption(activity, noteTag) ?? '').includes('Note (private, this phone only)') &&
           JSON.stringify(texts(prop(noteTag, 'placeholder') ?? '')) === JSON.stringify(['For example: rent for October']) &&
           EN_TABLE['activity.note.placeholder'] === 'For example: rent for October');
       check('…mutant caught (p22a): the co-signer weight field\'s placeholder "Weight" again (every word already in its caption, "Co-signer N weight" then, "Weight" since phase 23 item 8)',
-        placeholderProblems(withFile('screens/MultisigScreen.tsx', "keyboardType=\"number-pad\"\n              style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}\n            />\n            {cosigners.length > 1",
-          "keyboardType=\"number-pad\"\n              placeholder=\"Weight\"\n              style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}\n            />\n            {cosigners.length > 1")).length === 1);
+        placeholderProblems(withFile('screens/MultisigScreen.tsx', "keyboardType=\"number-pad\"\n            >\n              {fieldLabel(`cosigner-${i}-weight`, 'Weight').text}",
+          "keyboardType=\"number-pad\"\n              placeholder=\"Weight\"\n            >\n              {fieldLabel(`cosigner-${i}-weight`, 'Weight').text}")).length === 1);
       check('…mutant caught (p22a): the Contacts name field\'s placeholder "Name" again (a word of its caption "Contact name")',
         // Slice p29-Q: the placeholder through tx() (its English unchanged), so the anchor is the new source.
         placeholderProblems(withFile('screens/ContactsScreen.tsx', "placeholder={tx('For example Alice')}", 'placeholder="Name"')).length === 1);

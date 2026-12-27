@@ -1,6 +1,6 @@
-// A helper for check-ui-pieces.mjs (not a suite): evaluating a component, or
-// one JSX element, of the app's source under Node, and drawing what it
-// renders as plain data.
+// A helper for check-ui-pieces.mjs and check-ui-fields.mjs (not a suite):
+// evaluating a component, one JSX element or a run of sibling elements of the
+// app's source under Node, and drawing what it renders as plain data.
 //
 // Node cannot render a React Native screen, and a screen file cannot be
 // loaded under Node as a whole (it imports React Native, Expo and the key
@@ -28,7 +28,16 @@
 //     never a guess;
 //   - names that are neither declared at the top of the file nor imported
 //     (the state of the screen around an element: `overrideSimulation`,
-//     `evmChain`, `theme`) come from an environment the caller gives.
+//     `evmChain`, `theme`) come from an environment the caller gives. A name
+//     a function inside the element declares (a handler's parameter `t`)
+//     hides only the reads inside that function, so `t('…')` beside the
+//     handler is still the imported `t`.
+//
+// `fragment` draws sibling elements together (a field's label and its input),
+// with chosen local consts of the function around them evaluated first, a
+// local whose value throws taking the environment's fallback instead.
+// `symbolic(path)` is a value that stands for an unknown name of the
+// environment: printed as its path, extended by a property or a call.
 //
 // That code is compiled with the app's TypeScript into a module of its own
 // in a scratch folder and loaded. Drawing an element (`draw`) calls every
@@ -155,25 +164,6 @@ function topLevel(q, rel) {
 /** True for a node of a type (an annotation, an interface, a type alias): its names are not values. */
 const isTypeOnly = (n) => ts.isTypeNode(n) || ts.isInterfaceDeclaration(n) || ts.isTypeAliasDeclaration(n) || ts.isTypeParameterDeclaration(n);
 
-/** The names a node declares inside itself (parameters, variables, functions, catch clauses). */
-function declaredIn(node) {
-  const out = new Set();
-  const bind = (n) => {
-    if (!n) return;
-    if (ts.isIdentifier(n)) out.add(n.text);
-    else if (ts.isObjectBindingPattern(n) || ts.isArrayBindingPattern(n)) for (const e of n.elements) if (!ts.isOmittedExpression(e)) bind(e.name);
-  };
-  const visit = (n) => {
-    if (isTypeOnly(n)) return;
-    if (ts.isParameter(n) || ts.isVariableDeclaration(n) || ts.isBindingElement(n)) bind(n.name);
-    if ((ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n) || ts.isClassDeclaration(n)) && n.name) out.add(n.name.text);
-    if (ts.isCatchClause(n) && n.variableDeclaration) bind(n.variableDeclaration.name);
-    ts.forEachChild(n, visit);
-  };
-  visit(node);
-  return out;
-}
-
 /** The value names a node refers to (types, property names and attribute names left out). */
 function referencedIn(node) {
   const out = new Set();
@@ -191,6 +181,57 @@ function referencedIn(node) {
     ts.forEachChild(n, visit);
   };
   visit(node);
+  return out;
+}
+
+const isFunctionLike = (n) => ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n) || ts.isArrowFunction(n) ||
+  ts.isMethodDeclaration(n) || ts.isConstructorDeclaration(n) || ts.isGetAccessorDeclaration(n) || ts.isSetAccessorDeclaration(n);
+
+/**
+ * The names a node declares outside the functions inside it (for a function,
+ * its parameters and the names its body declares outside nested functions; a
+ * nested function declaration's own name counts). Block scoping is not
+ * followed: a name declared in a block counts for the whole function.
+ */
+function shallowDeclaredIn(node) {
+  const out = new Set();
+  const bind = (n) => {
+    if (!n) return;
+    if (ts.isIdentifier(n)) out.add(n.text);
+    else if (ts.isObjectBindingPattern(n) || ts.isArrayBindingPattern(n)) for (const e of n.elements) if (!ts.isOmittedExpression(e)) bind(e.name);
+  };
+  const visit = (n, top) => {
+    if (isTypeOnly(n)) return;
+    if (!top && isFunctionLike(n)) {
+      if ((ts.isFunctionDeclaration(n)) && n.name) out.add(n.name.text);
+      return;
+    }
+    if (ts.isParameter(n) || ts.isVariableDeclaration(n)) bind(n.name);
+    if ((ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n) || ts.isClassDeclaration(n)) && n.name) out.add(n.name.text);
+    if (ts.isCatchClause(n) && n.variableDeclaration) bind(n.variableDeclaration.name);
+    ts.forEachChild(n, (c) => visit(c, false));
+  };
+  visit(node, true);
+  return out;
+}
+
+/**
+ * The value names a node reads that no function inside it declares where it
+ * reads them: a handler's parameter `t` hides `t` inside the handler only, so
+ * a `t('…')` beside the handler still reads the `t` from outside the node.
+ */
+function freeIn(node) {
+  const out = new Set();
+  const visit = (n, bound) => {
+    if (isTypeOnly(n)) return;
+    if (ts.isIdentifier(n)) {
+      if (referencedIn(n).has(n.text) && !bound.has(n.text)) out.add(n.text);
+      return;
+    }
+    const inner = n !== node && isFunctionLike(n) ? new Set([...bound, ...shallowDeclaredIn(n)]) : bound;
+    ts.forEachChild(n, (c) => visit(c, inner));
+  };
+  visit(node, new Set());
   return out;
 }
 
@@ -219,9 +260,13 @@ export function createEvaluator(q, dir) {
     const pending = [...roots];
     while (pending.length > 0) {
       const node = pending.pop();
-      const own = declaredIn(node);
-      for (const name of referencedIn(node)) {
-        if (own.has(name) && !(decls.has(name) && decls.get(name) === node)) continue;
+      // The names the node declares outside any function inside it (a
+      // statement's own names) are its own, except the top-level name it is
+      // the declaration of; the names a function inside it declares hide
+      // only the reads inside that function (freeIn).
+      const own = new Set([...shallowDeclaredIn(node)].filter((name) => !(decls.has(name) && decls.get(name) === node)));
+      for (const name of freeIn(node)) {
+        if (own.has(name)) continue;
         if (decls.has(name)) {
           const st = decls.get(name);
           if (!statements.has(st)) {
@@ -353,7 +398,71 @@ export function createEvaluator(q, dir) {
     freeNames(rel, node) {
       return closureOf(rel, [node]).free;
     },
+    /**
+     * Sibling JSX elements of `rel`, drawn together as a fragment, with
+     * `locals` (variable statements of the function around them, in source
+     * order, each declaring plain names) evaluated before them, as a function
+     * of their free names: { fn(env), free }. The free names are the ones the
+     * elements and the locals name that the file neither declares at its top
+     * nor imports, and that the locals do not declare. A local whose
+     * initializer throws takes `env.__fallback(name)` instead, so that one
+     * value the environment cannot make does not stop the drawing.
+     */
+    async fragment(rel, nodes, locals = []) {
+      const sf = q.parse(rel);
+      const own = new Set();
+      for (const st of locals) {
+        for (const d of st.declarationList.declarations) {
+          if (!ts.isIdentifier(d.name) || !d.initializer) throw new Error(`a local of ${rel} that is not a plain name with a value: ${d.getText(sf)}`);
+          own.add(d.name.text);
+        }
+      }
+      const free = closureOf(rel, [...locals, ...nodes]).free.filter((n) => !own.has(n)).sort();
+      const localText = locals.flatMap((st) => st.declarationList.declarations.map((d) =>
+        `  const ${d.name.text} = __local(${json(d.name.text)}, () => (${d.initializer.getText(sf)}));`));
+      const text = [
+        'function __expression(__env) {',
+        `  const { ${free.join(', ')} } = __env;`,
+        '  const __local = (name, make) => {',
+        '    try {',
+        '      return make();',
+        '    } catch {',
+        '      return __env.__fallback(name);',
+        '    }',
+        '  };',
+        ...localText,
+        `  return (<>${nodes.map((n) => n.getText(sf)).join('\n')}</>);`,
+        '}',
+      ].join('\n');
+      const { __expression } = await moduleOf(rel, [], ['__expression'], text, [...locals, ...nodes]);
+      return { fn: __expression, free };
+    },
   };
+}
+
+/**
+ * A stand-in for a value of a screen that a drawing cannot make (the state
+ * around a field, a prop, a value a hook returns), known by `path`: reading a
+ * property gives the stand-in of `path.property`, calling it gives the
+ * stand-in of `path(…)`, and as text, as JSON or as a drawn function it is
+ * `‹path›`. It has no keys of its own (a spread of it adds nothing) and is not
+ * iterable. Two drawings that read the same paths draw the same texts, and a
+ * prop that reads another path is drawn differently.
+ */
+export function symbolic(path) {
+  const shown = `‹${path}›`;
+  return new Proxy(() => undefined, {
+    get(_target, key) {
+      if (key === Symbol.toPrimitive || key === 'toString' || key === 'valueOf' || key === 'toJSON') return () => shown;
+      if (key === FN_NAME) return shown;
+      if (typeof key === 'symbol' || key === 'then' || key === '$$typeof') return undefined;
+      return symbolic(`${path}.${key}`);
+    },
+    apply: () => symbolic(`${path}(…)`),
+    has: () => false,
+    ownKeys: () => [],
+    getOwnPropertyDescriptor: () => undefined,
+  });
 }
 
 export function removeScratch(dir) {

@@ -277,7 +277,7 @@ export const APP_SCRIPTS = {
   'check-type-scale.mjs': { kind: 'offline', summary: 'counts' },
   // Loads a component or a JSX place of the app under Node, with React
   // Native and the app's hooks replaced by stand-ins, and draws it as a plain
-  // tree (used by check-ui-pieces.mjs).
+  // tree (used by check-ui-pieces.mjs and check-ui-fields.mjs).
   'ui-pieces-eval.mjs': { kind: 'helper' },
   // The shared label-and-value row, network badge and consent switch row
   // (src/ui): every copy and every place that draws one held to the record
@@ -286,6 +286,13 @@ export const APP_SCRIPTS = {
   // the pieces, the looks, the screens and the update of the record
   // (no network).
   'check-ui-pieces.mjs': { kind: 'offline', summary: 'counts' },
+  // The shared text field (src/ui/TextField.tsx): every text input and text
+  // field of the app held to the record of what it gives its input and its
+  // label, drawn in English and in Spanish; the piece held to passing every
+  // prop on unchanged and adding none; with mutants of the piece, the looks,
+  // the screens, the helper's additions and the update of the record
+  // (no network).
+  'check-ui-fields.mjs': { kind: 'offline', summary: 'counts' },
 
   // Offline: OP-stack L1 data fee in the EOA send quotes (fake GasPriceOracle);
   // --live adds a read-only getL1Fee quote on Base Sepolia.

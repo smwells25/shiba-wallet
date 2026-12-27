@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Platform, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Share, StyleSheet, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import QRCode from 'react-native-qrcode-svg';
 import { formatAssetId } from '@shiba-wallet/core';
@@ -20,6 +20,7 @@ import { T } from '../i18n/T';
 import { t, tx } from '../i18n/index';
 import { useI18n } from '../i18n/useI18n';
 import { typeScale } from '../theme-tokens';
+import { TextField, type TextFieldLook } from '../ui/TextField';
 
 const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
 
@@ -196,8 +197,6 @@ export function RequestAmountCard({
     }
   }
 
-  const inputStyle = [styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }];
-
   if (!open) {
     return (
       <Button
@@ -229,38 +228,42 @@ export function RequestAmountCard({
           ))}
         </View>
       ) : null}
-      <Text {...fieldLabel('amount', t('paymentRequest.amountField', { symbol: asset.symbol })).label} style={[styles.label, { color: theme.textMuted }]}>{t('paymentRequest.amountField', { symbol: asset.symbol })}</Text>
-      <TextInput
-        {...fieldLabel('amount', t('paymentRequest.amountField', { symbol: asset.symbol })).input}
+      <TextField
+        look={FIELD_LOOK}
+        theme={theme}
+        field={fieldLabel('amount', t('paymentRequest.amountField', { symbol: asset.symbol }))}
         value={amountText}
         onChangeText={setAmountText}
         placeholder="0.0"
         placeholderTextColor={theme.textMuted}
         keyboardType="decimal-pad"
-        style={inputStyle}
-      />
+      >
+        {t('paymentRequest.amountField', { symbol: asset.symbol })}
+      </TextField>
       {family !== 'evm' ? (
         <>
-          <Text {...fieldLabel('label', 'Label (optional, for example your name)').label} style={[styles.label, { color: theme.textMuted }]}>
-            Label (optional, for example your name)
-          </Text>
-          <TextInput
-            {...fieldLabel('label', 'Label (optional, for example your name)').input}
+          <TextField
+            look={FIELD_LOOK}
+            theme={theme}
+            field={fieldLabel('label', 'Label (optional, for example your name)')}
             value={label}
             onChangeText={setLabel}
             maxLength={MAX_REQUEST_TEXT_LENGTH}
             placeholderTextColor={theme.textMuted}
-            style={inputStyle}
-          />
-          <Text {...fieldLabel('note', 'Note (optional)').label} style={[styles.label, { color: theme.textMuted }]}><T>Note (optional)</T></Text>
-          <TextInput
-            {...fieldLabel('note', 'Note (optional)').input}
+          >
+            Label (optional, for example your name)
+          </TextField>
+          <TextField
+            look={FIELD_LOOK}
+            theme={theme}
+            field={fieldLabel('note', 'Note (optional)')}
             value={note}
             onChangeText={setNote}
             maxLength={MAX_REQUEST_TEXT_LENGTH}
             placeholderTextColor={theme.textMuted}
-            style={inputStyle}
-          />
+          >
+            <T>Note (optional)</T>
+          </TextField>
         </>
       ) : (
         <Text style={[styles.line, { color: theme.textMuted }]}>
@@ -373,3 +376,9 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
 });
+
+/**
+ * The look of this file's text fields (src/ui/TextField.tsx): the label and
+ * input styles of the stylesheet above, the input filled with the card colour.
+ */
+const FIELD_LOOK: TextFieldLook = { label: styles.label, input: styles.input, fill: 'card' };

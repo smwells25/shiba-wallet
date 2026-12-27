@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Platform, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { PriceQuote } from '@shiba-wallet/prices';
@@ -43,6 +43,7 @@ import { Screen } from '../ui/Screen';
 import { Card } from '../ui/Card';
 import type { ScreenLayout } from '../ui/screen-style';
 import type { CardLayout } from '../ui/card-style';
+import { TextField, type TextFieldLook } from '../ui/TextField';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PriceAlerts'>;
 
@@ -332,9 +333,10 @@ function WatchRow({
       {/* A visible label for the price field (pass p20d finding 1): TalkBack
           ignores a field's own accessibilityLabel while it shows a
           placeholder, so the field is "labelled by" this caption. */}
-      <Text {...priceField.label} style={[styles.hint, { color: theme.textMuted }]}>{priceField.text}</Text>
-      <TextInput
-        {...priceField.input}
+      <TextField
+        look={FIELD_LOOK}
+        theme={theme}
+        field={priceField}
         value={text}
         onChangeText={(v) => {
           setText(v);
@@ -344,8 +346,9 @@ function WatchRow({
         placeholder={tx('For example 3000')}
         placeholderTextColor={theme.textMuted}
         keyboardType="decimal-pad"
-        style={[styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.background }]}
-      />
+      >
+        {priceField.text}
+      </TextField>
       {formError ? <Text style={[styles.hint, { color: theme.danger }]}>{formError}</Text> : null}
       <Button
         title={direction === 'above' ? t('priceAlerts.set.above', { symbol: asset.symbol }) : t('priceAlerts.set.below', { symbol: asset.symbol })}
@@ -384,3 +387,9 @@ const styles = StyleSheet.create({
   smallButton: { paddingVertical: 8, paddingHorizontal: 12 },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: typeScale.body.fontSize },
 });
+
+/**
+ * The look of this file's text fields (src/ui/TextField.tsx): the label and
+ * input styles of the stylesheet above, the input filled with the background colour.
+ */
+const FIELD_LOOK: TextFieldLook = { label: styles.hint, input: styles.input, fill: 'background' };

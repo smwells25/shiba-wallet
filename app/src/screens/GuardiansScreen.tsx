@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AsyncStorage } from '../wallet/store-keys';
-import { ActivityIndicator, Alert, Linking, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Switch, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { KernelGuardianSet } from '@shiba-wallet/chains-evm';
 import type { RootStackParamList } from '../navigation';
@@ -18,6 +18,7 @@ import {
   recoveryLayout as styles,
   recoveryContent,
   recoveryCard,
+  recoveryFieldLook,
 } from '../components/RecoveryViews';
 import { RecordFileExportButton } from '../components/RecordFileActions';
 import { useTheme } from '../theme';
@@ -88,6 +89,7 @@ import { useI18n } from '../i18n/useI18n';
 import { Screen } from '../ui/Screen';
 import { Card } from '../ui/Card';
 import { cardStyle } from '../ui/card-style';
+import { TextField } from '../ui/TextField';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Guardians'>;
 
@@ -666,17 +668,19 @@ export function GuardiansScreen({ navigation }: Props) {
         </Text>
         {drafts.map((d, i) => (
           <Card key={i} layout={recoveryCard} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
-            <Text {...fieldLabel(`guardian-${i}`, t('guardians.addressN', { n: i + 1 })).label} style={[styles.hint, { color: theme.textMuted }]}>{t('approveRec.guardianN', { n: i + 1 })}</Text>
-            <TextInput
-              {...fieldLabel(`guardian-${i}`, t('guardians.addressN', { n: i + 1 })).input}
+            <TextField
+              look={recoveryFieldLook}
+              theme={theme}
+              field={fieldLabel(`guardian-${i}`, t('guardians.addressN', { n: i + 1 }))}
               value={d.address}
               onChangeText={(t) => setDrafts((p) => p.map((x, j) => (j === i ? { ...x, address: t } : x)))}
               placeholder={tx('Guardian address (0x…)')}
               placeholderTextColor={theme.textMuted}
               autoCapitalize="none"
               autoCorrect={false}
-              style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
-            />
+            >
+              {t('approveRec.guardianN', { n: i + 1 })}
+            </TextField>
             {draftMatches[i] && draftMatches[i]!.kind !== 'none' ? (
               <RecipientContactNotice match={draftMatches[i]!} address={d.address.trim()} />
             ) : null}
@@ -686,25 +690,29 @@ export function GuardiansScreen({ navigation }: Props) {
               variant="secondary"
               onPress={() => setPickerFor(i)}
             />
-            <Text {...fieldLabel(`guardian-${i}-label`, `Guardian ${i + 1} label (optional)`).label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel(`guardian-${i}-label`, `Guardian ${i + 1} label (optional)`).text}</Text>
-            <TextInput
-              {...fieldLabel(`guardian-${i}-label`, `Guardian ${i + 1} label (optional)`).input}
+            <TextField
+              look={recoveryFieldLook}
+              theme={theme}
+              field={fieldLabel(`guardian-${i}-label`, `Guardian ${i + 1} label (optional)`)}
               value={d.label}
               onChangeText={(t) => setDrafts((p) => p.map((x, j) => (j === i ? { ...x, label: t } : x)))}
               placeholder={tx('Stored in the recovery record')}
               placeholderTextColor={theme.textMuted}
-              style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
-            />
-            <Text {...fieldLabel(`guardian-${i}-weight`, `Guardian ${i + 1} weight`).label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel(`guardian-${i}-weight`, `Guardian ${i + 1} weight`).text}</Text>
-            <TextInput
-              {...fieldLabel(`guardian-${i}-weight`, `Guardian ${i + 1} weight`).input}
+            >
+              {fieldLabel(`guardian-${i}-label`, `Guardian ${i + 1} label (optional)`).text}
+            </TextField>
+            <TextField
+              look={recoveryFieldLook}
+              theme={theme}
+              field={fieldLabel(`guardian-${i}-weight`, `Guardian ${i + 1} weight`)}
               value={d.weight}
               onChangeText={(t) => setDrafts((p) => p.map((x, j) => (j === i ? { ...x, weight: t } : x)))}
               placeholder={tx('1 or more')}
               placeholderTextColor={theme.textMuted}
               keyboardType="number-pad"
-              style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
-            />
+            >
+              {fieldLabel(`guardian-${i}-weight`, `Guardian ${i + 1} weight`).text}
+            </TextField>
             {drafts.length > 1 ? (
               <Button
                 title="Remove this guardian"
@@ -716,14 +724,16 @@ export function GuardiansScreen({ navigation }: Props) {
           </Card>
         ))}
         <Button title="Add another guardian" variant="secondary" onPress={() => setDrafts((p) => [...p, { ...EMPTY_GUARDIAN_DRAFT }])} />
-        <Text {...fieldLabel('threshold', 'Threshold (total weight needed to recover)').label} style={[styles.hint, { color: theme.textMuted }]}><T>Threshold (total weight needed to recover)</T></Text>
-        <TextInput
-          {...fieldLabel('threshold', 'Threshold (total weight needed to recover)').input}
+        <TextField
+          look={recoveryFieldLook}
+          theme={theme}
+          field={fieldLabel('threshold', 'Threshold (total weight needed to recover)')}
           value={threshold}
           onChangeText={setThreshold}
           keyboardType="number-pad"
-          style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
-        />
+        >
+          <T>Threshold (total weight needed to recover)</T>
+        </TextField>
         <Text style={[styles.hint, { color: theme.textMuted }]}>
           <T>Delay between the guardians’ on-chain approval and the change of owner. During the delay you can veto
           from this wallet.</T>

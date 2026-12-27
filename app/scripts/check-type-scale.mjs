@@ -33,8 +33,15 @@
 //      place of the finished files that is given to a TextInput is drawn at
 //      the body step. A place handed to a component of the app (any prop) is
 //      followed one level: when that component's own function draws a
-//      TextInput, the place is reported, since this rule does not follow the
-//      style further inside it.
+//      TextInput (itself, or as the shared TextField), the place is
+//      reported, since this rule does not follow the style further inside
+//      it. The one exception is the shared text field
+//      (src/ui/TextField.tsx): a style that is the `input` or `label` of a
+//      look (a const typed TextFieldLook) handed to <TextField look> is read
+//      as given to the style of the TextInput or of the Text it draws, as
+//      long as the piece's own source gives look.input to its TextInput's
+//      style and look.label to its Text's style and to nothing else (held
+//      by a rule of its own, with mutants).
 //
 // A size written outside the finished files and handed in (a spread of an
 // object defined in another file) is not a place this suite reads; none of the
@@ -386,6 +393,76 @@ function listProblems(list, scale) {
 }
 
 /**
+ * Whether the shared text field's own function gives `look.input` to the
+ * style of the TextInput it draws and `look.label` to the style of the Text
+ * it draws, each once and to nothing else: [] when it does, else the
+ * problems. Only then does styleUses read a look handed to <TextField look>
+ * as given to those two styles.
+ */
+const TEXT_FIELD_REL = 'src/ui/TextField.tsx';
+function textFieldProblems(q) {
+  if (!q.exists(TEXT_FIELD_REL)) return [`${TEXT_FIELD_REL} is missing`];
+  const sf = q.parse(TEXT_FIELD_REL);
+  const fn = sf.statements.find((st) => ts.isFunctionDeclaration(st) && st.name?.text === 'TextField');
+  if (!fn) return ['the function TextField was not found'];
+  const out = [];
+  const reads = { input: [], label: [] };
+  const visit = (n) => {
+    if (ts.isPropertyAccessExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'look' && (n.name.text === 'input' || n.name.text === 'label')) reads[n.name.text].push(n);
+    ts.forEachChild(n, visit);
+  };
+  visit(fn);
+  const want = { input: 'TextInput', label: 'Text' };
+  for (const [prop, tag] of Object.entries(want)) {
+    if (reads[prop].length !== 1) {
+      out.push(`look.${prop} is read ${reads[prop].length} times in TextField, not once`);
+      continue;
+    }
+    let attr = null;
+    for (let p = reads[prop][0].parent; p && p !== fn; p = p.parent) {
+      if (ts.isJsxAttribute(p)) {
+        attr = p;
+        break;
+      }
+    }
+    const opening = attr?.parent?.parent;
+    if (!attr || attr.name.getText(sf) !== 'style' || opening.tagName.getText(sf) !== tag) out.push(`look.${prop} is not given to the style of the ${tag} TextField draws`);
+  }
+  return out;
+}
+
+/**
+ * The places that hand a look to the shared text field, by "<file> <name>" of
+ * the look's declaration: every `<TextField look={X}>` of src/ with X a plain
+ * name, X resolved to its own file's top-level const or through an import.
+ */
+function lookHandovers(q) {
+  const out = new Map();
+  for (const rel of q.scanTree('src')) {
+    if (!rel.endsWith('.tsx')) continue;
+    const sf = q.parse(rel);
+    const imports = q.imports(rel);
+    const visit = (n) => {
+      if ((ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) && n.tagName.getText(sf) === 'TextField') {
+        for (const a of n.attributes.properties) {
+          if (!ts.isJsxAttribute(a) || a.name.getText(sf) !== 'look' || !a.initializer || !ts.isJsxExpression(a.initializer)) continue;
+          const x = a.initializer.expression;
+          if (!x || !ts.isIdentifier(x)) continue;
+          const imp = imports.find((i) => i.local === x.text && !i.typeOnly);
+          const target = imp ? q.resolveModule(rel, imp.module) : rel;
+          const key = `${target} ${imp ? imp.imported : x.text}`;
+          if (!out.has(key)) out.set(key, []);
+          out.get(key).push({ rel, line: sf.getLineAndCharacterOfPosition(n.getStart()).line + 1, tag: 'TextField', attribute: 'look' });
+        }
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(sf);
+  }
+  return out;
+}
+
+/**
  * What the styles of the finished files are given to, by "<file> <sheet>.<entry>":
  * every read of `<sheet>.<entry>` anywhere in src/, where <sheet> is a
  * StyleSheet.create of a finished file (its own const there, or an import of
@@ -398,12 +475,15 @@ function listProblems(list, scale) {
 function styleUses(q) {
   const finished = new Set(FILES);
   const uses = new Map();
+  const handovers = lookHandovers(q);
+  const followLooks = textFieldProblems(q).length === 0;
   const add = (key, use) => {
     if (!uses.has(key)) uses.set(key, []);
     uses.get(key).push(use);
   };
   for (const rel of q.scanTree('src')) {
-    if (!rel.endsWith('.tsx') && !finished.has(rel)) continue;
+    // A .ts file that declares a look of the text field is read too.
+    if (!rel.endsWith('.tsx') && !finished.has(rel) && !q.text(rel).includes('TextFieldLook')) continue;
     const sf = q.parse(rel);
     const sheets = new Map();
     for (const i of q.imports(rel)) {
@@ -466,6 +546,22 @@ function styleUses(q) {
         continue;
       }
       const name = decl.name.text;
+      // A look of the shared text field: its `input` or `label` style reaches
+      // the TextInput's or the Text's style of every <TextField look={name}>,
+      // in this file or in one that imports it.
+      if (decl.type?.getText(sf) === 'TextFieldLook' && ts.isSourceFile(decl.parent.parent.parent)) {
+        let prop = null;
+        for (let p = read.parent; p && p !== decl; p = p.parent) {
+          if (ts.isPropertyAssignment(p) && p.parent.parent === decl) prop = p.name.getText(sf);
+        }
+        const given = handovers.get(`${rel} ${name}`) ?? [];
+        if (given.length === 0) add(key, { rel, line: lineOf(read), tag: null, attribute: `the look ${name}, which no <TextField look> is given` });
+        for (const u of given) {
+          if (followLooks && (prop === 'input' || prop === 'label')) add(key, { ...u, tag: prop === 'input' ? 'TextInput' : 'Text', attribute: 'style', via: `<TextField look={${name}}>` });
+          else add(key, u);
+        }
+        continue;
+      }
       const handed = [];
       // The reads of the const in its own scope: not a declaration of the
       // name, not a property named the same (`x.card`, `{ card: … }`).
@@ -486,7 +582,8 @@ function styleUses(q) {
 
 /**
  * Whether the component `tag`, as `rel` names it, draws a TextInput in its own
- * function: { draws, at } for a function of the app found (in `rel` itself or
+ * function, itself or as the shared TextField that draws one (then `through`
+ * says so): { draws, at, through } for a function of the app found (in `rel` itself or
  * through its imports and re-exports), { host: true } for a component of a
  * package (react-native and the rest), or { problem } when it cannot be found.
  */
@@ -505,12 +602,16 @@ function componentDraws(q, rel, tag, cache) {
     } else def = q.findFunction(rel, tag);
     if (def) {
       let at = null;
+      let through = '';
       const look = (n) => {
-        if (at === null && (ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n)) && n.tagName.getText() === 'TextInput') at = `${def.rel}:${n.getSourceFile().getLineAndCharacterOfPosition(n.getStart()).line + 1}`;
+        if (at === null && (ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n)) && ['TextInput', 'TextField'].includes(n.tagName.getText())) {
+          at = `${def.rel}:${n.getSourceFile().getLineAndCharacterOfPosition(n.getStart()).line + 1}`;
+          if (n.tagName.getText() === 'TextField') through = ' (as the shared TextField)';
+        }
         ts.forEachChild(n, look);
       };
       look(def.node);
-      result = { draws: at !== null, at };
+      result = { draws: at !== null, at, through };
     }
   } catch (e) {
     result = { problem: `<${tag}> could not be followed: ${e && e.message}` };
@@ -524,7 +625,7 @@ function inputProblems(q, list, scale) {
   const out = [];
   const uses = styleUses(q);
   const cache = new Map();
-  const shown = (u) => `${u.tag === null ? u.attribute : `<${u.tag} ${u.attribute}>`} at ${u.rel}:${u.line}`;
+  const shown = (u) => `${u.tag === null ? u.attribute : `<${u.tag} ${u.attribute}>`}${u.via ? ` through ${u.via}` : ''} at ${u.rel}:${u.line}`;
   const listed = list.places.filter((p) => FILES.includes(p.file));
   for (const p of listed) {
     const key = `${p.file} ${p.place}`;
@@ -541,7 +642,7 @@ function inputProblems(q, list, scale) {
       if (u.tag === null || u.tag === 'TextInput' || !/^[A-Z]/.test(u.tag)) continue;
       const c = componentDraws(q, u.rel, u.tag, cache);
       if (c.problem) out.push(`${key} is handed to ${shown(u)}: ${c.problem}`);
-      else if (c.draws) out.push(`${key} is handed to ${shown(u)}, whose function draws a TextInput at ${c.at}; this rule does not follow a style inside it`);
+      else if (c.draws) out.push(`${key} is handed to ${shown(u)}, whose function draws a TextInput${c.through} at ${c.at}; this rule does not follow a style inside it`);
     }
   }
   return out;
@@ -579,6 +680,9 @@ console.log('check-type-scale: the font sizes of the finished files are steps of
   const s = guarded(() => listProblems(LIST, scale));
   check(`the list: no weight changed; the moved sizes are exactly ${SNAPPED.length} (${SNAPPED.join('; ')}), each by a row of the table that moves it, to that row's step and by at most 2 dp; a size that was a step's moved only by the card-title or input row, any other to a nearest step unless a row waives it for the one place it names`,
     s.length === 0, s.join('; '));
+  const tf = guarded(() => textFieldProblems(appSource));
+  check('the shared text field (src/ui/TextField.tsx) gives its look\'s input style to the style of the TextInput it draws and its label style to the style of the Text it draws, each once and to nothing else, so a look handed to it is read as given to those (rule 5)',
+    tf.length === 0, tf.join('; '));
   const i = guarded(() => inputProblems(appSource, LIST, scale));
   check('the inputs: a place that names the input row is given, wherever src/ reads it, only to the style of a TextInput, and every place of the finished files given to a TextInput is drawn at the body step, and none is handed to a component of the app whose own function draws a TextInput',
     i.length === 0, i.join('; '));
@@ -668,7 +772,11 @@ treeMutant('a kept weight changed (confirmStyles.label 600 to 700)', CONFIRM,
 // The shared confirm components.
 const RECOVERY = 'src/components/RecoveryViews.tsx';
 const NOTE = 'src/components/TransactionNoteField.tsx';
-const INPUT_STYLE = 'style={[styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }]}';
+// The text fields are drawn by the shared TextField from a look: the mutants
+// change the look's input or label style.
+const PASTE_LOOK = "const FIELD_LOOK: TextFieldLook = { label: styles.hint, input: styles.input, fill: 'card' };";
+const NOTE_LOOK = "const FIELD_LOOK: TextFieldLook = { label: styles.label, input: styles.input, fill: 'card' };";
+const THROUGH = (look) => ` through <TextField look=\\{${look}\\}>`;
 treeMutant('a number written again in a shared confirm component (AaDepositNote\'s label 12)', 'src/components/AaDepositNote.tsx',
   '  label: {\n    fontSize: typeScale.caption.fontSize,', '  label: {\n    fontSize: 12,', (q) => literalProblems(q, scale), /AaDepositNote\.tsx:\d+ \(styles\.label\): fontSize written as 12$/);
 treeMutant('a number written again in a shared confirm component, seen by the shared scan (SpendingPolicyViews\' warning 14)', 'src/components/SpendingPolicyViews.tsx',
@@ -682,21 +790,39 @@ treeMutant('a kept weight dropped in a shared confirm component (the risk title 
 treeMutant('the recovery paste box put back at the callout step', RECOVERY,
   'paddingVertical: 10, fontSize: typeScale.body.fontSize, minHeight: 90,', 'paddingVertical: 10, fontSize: typeScale.callout.fontSize, minHeight: 90,',
   (q) => placeProblems(q, LIST), /RecoveryViews\.tsx:\d+ styles\.input names callout; the list says body/);
-treeMutant('the paste box\'s TextInput given another style than the one the input row names', RECOVERY, INPUT_STYLE, INPUT_STYLE.replace('styles.input', 'styles.hint'),
+treeMutant('the paste box\'s TextInput given another style than the one the input row names (its look\'s input)', RECOVERY, PASTE_LOOK, PASTE_LOOK.replace('input: styles.input', 'input: styles.hint'),
   (q) => inputProblems(q, LIST, scale), /RecoveryViews\.tsx styles\.input names the row "input" but is given to no TextInput's style/);
-treeMutant('…the same change, seen as a footnote-sized style given to a TextInput', RECOVERY, INPUT_STYLE, INPUT_STYLE.replace('styles.input', 'styles.hint'),
-  (q) => inputProblems(q, LIST, scale), /RecoveryViews\.tsx styles\.hint is given to <TextInput style> at src\/components\/RecoveryViews\.tsx:\d+ and is drawn at 13 \(footnote\), not at the body step/);
-treeMutant('the input row\'s style also given to a Text (the paste box\'s label)', RECOVERY,
-  "<Text {...fieldLabel('paste', label).label} style={[styles.hint,", "<Text {...fieldLabel('paste', label).label} style={[styles.input, styles.hint,",
-  (q) => inputProblems(q, LIST, scale), /RecoveryViews\.tsx styles\.input names the row "input" but is also given to <Text style> at src\/components\/RecoveryViews\.tsx:\d+/);
+treeMutant('…the same change, seen as a footnote-sized style given to a TextInput through the look', RECOVERY, PASTE_LOOK, PASTE_LOOK.replace('input: styles.input', 'input: styles.hint'),
+  (q) => inputProblems(q, LIST, scale), new RegExp(`RecoveryViews\\.tsx styles\\.hint is given to <TextInput style>${THROUGH('FIELD_LOOK')} at src/components/RecoveryViews\\.tsx:\\d+ and is drawn at 13 \\(footnote\\), not at the body step`));
+treeMutant('the input row\'s style also given to a Text (the paste box\'s label, through its look)', RECOVERY,
+  PASTE_LOOK, PASTE_LOOK.replace('label: styles.hint', 'label: [styles.input, styles.hint]'),
+  (q) => inputProblems(q, LIST, scale), new RegExp(`RecoveryViews\\.tsx styles\\.input names the row "input" but is also given to <Text style>${THROUGH('FIELD_LOOK')} at src/components/RecoveryViews\\.tsx:\\d+`));
+treeMutant('a look typed no more as a look of the text field (not followed: the piece then draws the TextInput the rule cannot see into)', RECOVERY,
+  PASTE_LOOK, PASTE_LOOK.replace('const FIELD_LOOK: TextFieldLook =', 'const FIELD_LOOK ='),
+  (q) => inputProblems(q, LIST, scale), /RecoveryViews\.tsx styles\.input names the row "input" but is also given to <TextField look> at src\/components\/RecoveryViews\.tsx:\d+/);
+treeMutant('a look handed to no text field (the paste box given another look)', RECOVERY,
+  '        look={FIELD_LOOK}\n', '        look={recoveryCardFieldLook}\n',
+  (q) => inputProblems(q, LIST, scale), /RecoveryViews\.tsx styles\.input names the row "input" but is also given to the look FIELD_LOOK, which no <TextField look> is given at src\/components\/RecoveryViews\.tsx:\d+/);
 treeMutant('the input row\'s style read into a const that no element is given', RECOVERY,
   'export const recoveryLayout', 'export const pasteFont = () => styles.input.fontSize;\nexport const recoveryLayout',
   (q) => inputProblems(q, LIST, scale), /styles\.input names the row "input" but is also given to the const pasteFont, which nothing reads at src\/components\/RecoveryViews\.tsx:\d+/);
-treeMutant('the note field\'s TextInput given its hint style', NOTE, INPUT_STYLE, INPUT_STYLE.replace('styles.input', 'styles.hint'),
-  (q) => inputProblems(q, LIST, scale), /TransactionNoteField\.tsx styles\.hint is given to <TextInput style> at src\/components\/TransactionNoteField\.tsx:\d+ and is drawn at 13 \(footnote\), not at the body step/);
-treeMutant('a TextInput given a smaller style through a const (Staking\'s amount field given the hint style)', 'src/screens/StakingScreen.tsx',
-  'const inputStyle = [styles.input,', 'const inputStyle = [styles.hint,',
-  (q) => inputProblems(q, LIST, scale), /confirm-styles\.ts confirmStyles\.hint is given to <TextInput style> at src\/screens\/StakingScreen\.tsx:\d+ and is drawn at 13 \(footnote\), not at the body step/);
+treeMutant('the note field\'s TextInput given its hint style (through its look)', NOTE, NOTE_LOOK, NOTE_LOOK.replace('input: styles.input', 'input: styles.hint'),
+  (q) => inputProblems(q, LIST, scale), new RegExp(`TransactionNoteField\\.tsx styles\\.hint is given to <TextInput style>${THROUGH('FIELD_LOOK')} at src/components/TransactionNoteField\\.tsx:\\d+ and is drawn at 13 \\(footnote\\), not at the body step`));
+treeMutant('a TextInput given a smaller style through a look of another file (the confirm screens\' shared look given the hint style, seen on the first of their fields)', 'src/ui/text-field-looks.ts',
+  'input: confirmStyles.input,', 'input: confirmStyles.hint,',
+  (q) => inputProblems(q, LIST, scale), new RegExp(`confirm-styles\\.ts confirmStyles\\.hint is given to <TextInput style>${THROUGH('confirmFieldLook')} at src/screens/(Bridge|Handle|Lend|Staking)Screen\\.tsx:\\d+ and is drawn at 13 \\(footnote\\), not at the body step`));
+// The rule reads a look through the piece only while the piece gives
+// look.input to its TextInput's style and look.label to its Text's style.
+for (const [label, from, to, expected] of [
+  ['the piece giving the look\'s input style to its Text', '[look.label, { color: theme.textMuted }]', '[look.input, { color: theme.textMuted }]', /look\.label is read 0 times in TextField, not once/],
+  ['the piece giving the look\'s input style to nothing', '          look.input,\n', '', /look\.input is read 0 times in TextField, not once/],
+  ['the piece giving the look\'s label style to its TextInput as well', '          look.input,\n', '          look.input,\n          look.label,\n', /look\.label is read 2 times in TextField, not once/],
+  ['the piece giving the look\'s input style to another prop of its TextInput', '        {...input}\n        style={[\n          look.input,\n', '        {...input}\n        selectionColor={look.input}\n        style={[\n', /look\.input is not given to the style of the TextInput TextField draws/],
+]) {
+  treeMutant(`${label} (the rule of the piece)`, 'src/ui/TextField.tsx', from, to, (q) => textFieldProblems(q), expected);
+  treeMutant(`…${label}: no look is followed through it, so the paste box\'s input row is reported`, 'src/ui/TextField.tsx', from, to, (q) => inputProblems(q, LIST, scale),
+    /RecoveryViews\.tsx styles\.input names the row "input" but is given to no TextInput's style/);
+}
 
 // The confirm screens with their own stylesheets.
 const SWAP = 'src/screens/SwapScreen.tsx';
@@ -714,12 +840,12 @@ treeMutant('a kept weight of 400 dropped (Approvals\' kind)', APPROVALS,
 treeMutant('Sessions\' inputs put at the callout step', 'src/screens/SessionsScreen.tsx',
   'paddingVertical: 10, fontSize: typeScale.body.fontSize },', 'paddingVertical: 10, fontSize: typeScale.callout.fontSize },',
   (q) => placeProblems(q, LIST), /SessionsScreen\.tsx:\d+ styles\.input names callout; the list says body/);
-treeMutant('the DCA form\'s TextInputs given the hint style through their const', 'src/screens/DcaViews.tsx',
-  'const input = [styles.input,', 'const input = [styles.hint,',
-  (q) => inputProblems(q, LIST, scale), /DcaViews\.tsx styles\.hint is given to <TextInput style> at src\/screens\/DcaViews\.tsx:\d+ and is drawn at 13 \(footnote\), not at the body step/);
+treeMutant('the DCA form\'s TextInputs given the hint style through their look', 'src/screens/DcaViews.tsx',
+  "const FIELD_LOOK: TextFieldLook = { label: styles.label, input: styles.input,", "const FIELD_LOOK: TextFieldLook = { label: styles.label, input: styles.hint,",
+  (q) => inputProblems(q, LIST, scale), new RegExp(`DcaViews\\.tsx styles\\.hint is given to <TextInput style>${THROUGH('FIELD_LOOK')} at src/screens/DcaViews\\.tsx:\\d+ and is drawn at 13 \\(footnote\\), not at the body step`));
 treeMutant('a place handed into a component whose function draws a TextInput (Swap\'s hint given to the note field)', SWAP,
   '<TransactionNoteField network={sentNetwork} txid={aaResult.txHash}', '<TransactionNoteField labelStyle={styles.hint} network={sentNetwork} txid={aaResult.txHash}',
-  (q) => inputProblems(q, LIST, scale), /SwapScreen\.tsx styles\.hint is handed to <TransactionNoteField labelStyle> at src\/screens\/SwapScreen\.tsx:\d+, whose function draws a TextInput at src\/components\/TransactionNoteField\.tsx:\d+/);
+  (q) => inputProblems(q, LIST, scale), /SwapScreen\.tsx styles\.hint is handed to <TransactionNoteField labelStyle> at src\/screens\/SwapScreen\.tsx:\d+, whose function draws a TextInput \(as the shared TextField\) at src\/components\/TransactionNoteField\.tsx:\d+/);
 // The app's ScrollView is a forwardRef the rule cannot read as a function;
 // the watch-only gate still draws it directly (the screens draw it through
 // the shared Screen piece, a plain function the rule follows).
@@ -736,9 +862,9 @@ treeMutant('a number written again, seen by the shared scan (Tokens\' input 14)'
 treeMutant('Activity\'s unavailable mark named by another step (title1)', ACTIVITY,
   '  unavailableMark: {\n    fontSize: typeScale.display.fontSize,', '  unavailableMark: {\n    fontSize: typeScale.title1.fontSize,',
   (q) => placeProblems(q, LIST), /ActivityScreen\.tsx:\d+ styles\.unavailableMark names title1; the list says display/);
-treeMutant('the Solana send form\'s recipient TextInput given the hint style', 'src/screens/SolanaTokenSendScreen.tsx',
-  'style={[styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }]}', 'style={[styles.hint, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }]}',
-  (q) => inputProblems(q, LIST, scale), /SolanaTokenSendScreen\.tsx styles\.hint is given to <TextInput style> at src\/screens\/SolanaTokenSendScreen\.tsx:\d+ and is drawn at 13 \(footnote\), not at the body step/);
+treeMutant('the Solana send form\'s TextInputs given the hint style through their look', 'src/screens/SolanaTokenSendScreen.tsx',
+  "const FIELD_LOOK: TextFieldLook = { label: styles.hint, input: styles.input,", "const FIELD_LOOK: TextFieldLook = { label: styles.hint, input: styles.hint,",
+  (q) => inputProblems(q, LIST, scale), new RegExp(`SolanaTokenSendScreen\\.tsx styles\\.hint is given to <TextInput style>${THROUGH('FIELD_LOOK')} at src/screens/SolanaTokenSendScreen\\.tsx:\\d+ and is drawn at 13 \\(footnote\\), not at the body step`));
 
 // The remaining screens and shared components.
 const WC_SHEET = 'src/components/WcApprovalSheet.tsx';
@@ -774,9 +900,9 @@ treeMutant('…the same, seen as drawn at another weight', BROWSER,
 treeMutant('a text field at another step (the recovery phrase box at bodyStrong, its size before)', IMPORT,
   '    padding: 14,\n    fontSize: typeScale.body.fontSize,', '    padding: 14,\n    fontSize: typeScale.bodyStrong.fontSize,',
   (q) => placeProblems(q, LIST), /ImportScreen\.tsx:\d+ styles\.input names bodyStrong; the list says body/);
-treeMutant('a text field given a smaller style (Price alerts\' price field given the hint style)', 'src/screens/PriceAlertsScreen.tsx',
-  'style={[styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.background }]}', 'style={[styles.hint, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.background }]}',
-  (q) => inputProblems(q, LIST, scale), /PriceAlertsScreen\.tsx styles\.hint is given to <TextInput style> at src\/screens\/PriceAlertsScreen\.tsx:\d+ and is drawn at 13 \(footnote\), not at the body step/);
+treeMutant('a text field given a smaller style (Price alerts\' price field given the hint style through its look)', 'src/screens/PriceAlertsScreen.tsx',
+  "const FIELD_LOOK: TextFieldLook = { label: styles.hint, input: styles.input,", "const FIELD_LOOK: TextFieldLook = { label: styles.hint, input: styles.hint,",
+  (q) => inputProblems(q, LIST, scale), new RegExp(`PriceAlertsScreen\\.tsx styles\\.hint is given to <TextInput style>${THROUGH('FIELD_LOOK')} at src/screens/PriceAlertsScreen\\.tsx:\\d+ and is drawn at 13 \\(footnote\\), not at the body step`));
 treeMutant('a number written again for a text field, seen by the shared scan (Contacts\' name field 14)', 'src/screens/ContactsScreen.tsx',
   '    paddingHorizontal: 12,\n    fontSize: typeScale.body.fontSize,', '    paddingHorizontal: 12,\n    fontSize: 14,', scanProblems, /ContactsScreen\.tsx:\d+ \(input\): fontSize 14$/);
 
@@ -1005,7 +1131,7 @@ treeMutant('a new style of the Settings stylesheet that sets a size and is not i
     if (!p) return false;
     p.row = 'input';
   }, (copy) => inputProblems(appSource, copy, scale));
-  listMutant('an input recorded at the callout step (the note field at 14)', /TransactionNoteField\.tsx styles\.input is given to <TextInput style> at .* and is drawn at 14 \(callout\), not at the body step/, (c) => {
+  listMutant('an input recorded at the callout step (the note field at 14)', /TransactionNoteField\.tsx styles\.input is given to <TextInput style> through <TextField look=\{FIELD_LOOK\}> at .* and is drawn at 14 \(callout\), not at the body step/, (c) => {
     const p = at(c, NOTE, 'styles.input');
     if (!p) return false;
     p.step = 'callout';

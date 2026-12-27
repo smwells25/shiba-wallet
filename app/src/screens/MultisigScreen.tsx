@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Text, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { httpTransport, type JsonRpcTransport } from '@shiba-wallet/chains-evm';
 import { spokenShortAddress } from '../a11y';
@@ -13,6 +13,8 @@ import {
   recoveryLayout as styles,
   recoveryContent,
   recoveryCard,
+  recoveryCardFieldLook,
+  recoveryFieldLook,
 } from '../components/RecoveryViews';
 import { pickRecordFile } from '../components/RecordFileActions';
 import { useTheme } from '../theme';
@@ -125,6 +127,7 @@ import {
 import { Screen } from '../ui/Screen';
 import { Card } from '../ui/Card';
 import { cardStyle } from '../ui/card-style';
+import { TextField } from '../ui/TextField';
 
 type Phase =
   | 'list'
@@ -706,14 +709,16 @@ export function MultisigScreen() {
         ) : (
           <WarningBox>{MULTISIG_PHRASE_SIGNER_ONLY}</WarningBox>
         )}
-        <Text {...fieldLabel('local-weight', 'Weight of this wallet’s signer').label} style={[styles.hint, { color: theme.textMuted }]}><T>Weight of this wallet’s signer</T></Text>
-        <TextInput
-          {...fieldLabel('local-weight', 'Weight of this wallet’s signer').input}
+        <TextField
+          look={recoveryFieldLook}
+          theme={theme}
+          field={fieldLabel('local-weight', 'Weight of this wallet’s signer')}
           value={localWeight}
           onChangeText={setLocalWeight}
           keyboardType="number-pad"
-          style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
-        />
+        >
+          <T>Weight of this wallet’s signer</T>
+        </TextField>
         {cosigners.map((c, i) => (
           <Card key={i} layout={recoveryCard} style={{ borderColor: theme.border }}>
             {/* The card's heading names the co-signer; the captions under it say only
@@ -732,14 +737,16 @@ export function MultisigScreen() {
               rationale={tx('Scan the co-signer’s Ethereum address QR code.')}
               scanLabel={t('multisig.cosigner.scanLabel', { n: i + 1 })}
             />
-            <Text {...fieldLabel(`cosigner-${i}-weight`, 'Weight').label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel(`cosigner-${i}-weight`, 'Weight').text}</Text>
-            <TextInput
-              {...fieldLabel(`cosigner-${i}-weight`, 'Weight').input}
+            <TextField
+              look={recoveryFieldLook}
+              theme={theme}
+              field={fieldLabel(`cosigner-${i}-weight`, 'Weight')}
               value={c.weight}
               onChangeText={(text) => setCosigners((prev) => prev.map((x, j) => (j === i ? { ...x, weight: text } : x)))}
               keyboardType="number-pad"
-              style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
-            />
+            >
+              {fieldLabel(`cosigner-${i}-weight`, 'Weight').text}
+            </TextField>
             {cosigners.length > 1 ? (
               <Button title={t('multisig.cosigner.remove', { n: i + 1 })} variant="secondary" onPress={() => setCosigners((prev) => prev.filter((_, j) => j !== i))} />
             ) : null}
@@ -748,23 +755,27 @@ export function MultisigScreen() {
         {cosigners.length < MAX_MULTISIG_COSIGNERS ? (
           <Button title="Add a co-signer" variant="secondary" onPress={() => setCosigners((prev) => [...prev, { address: '', weight: '1' }])} />
         ) : null}
-        <Text {...fieldLabel('threshold', 'Threshold: the combined weight every operation needs (at least two signers).').label} style={[styles.hint, { color: theme.textMuted }]}><T>Threshold: the combined weight every operation needs (at least two signers).</T></Text>
-        <TextInput
-          {...fieldLabel('threshold', 'Threshold: the combined weight every operation needs (at least two signers).').input}
+        <TextField
+          look={recoveryFieldLook}
+          theme={theme}
+          field={fieldLabel('threshold', 'Threshold: the combined weight every operation needs (at least two signers).')}
           value={threshold}
           onChangeText={setThreshold}
           keyboardType="number-pad"
-          style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
-        />
-        <Text {...fieldLabel('multisig-name', 'Name (optional)').label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel('multisig-name', 'Name (optional)').text}</Text>
-        <TextInput
-          {...fieldLabel('multisig-name', 'Name (optional)').input}
+        >
+          <T>Threshold: the combined weight every operation needs (at least two signers).</T>
+        </TextField>
+        <TextField
+          look={recoveryFieldLook}
+          theme={theme}
+          field={fieldLabel('multisig-name', 'Name (optional)')}
           value={nameInput}
           onChangeText={setNameInput}
           placeholder={tx('For example Family vault')}
           placeholderTextColor={theme.textMuted}
-          style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
-        />
+        >
+          {fieldLabel('multisig-name', 'Name (optional)').text}
+        </TextField>
         {errorBox}
         <Button title="Review" onPress={onReviewCreate} disabled={readiness !== null || !phraseSigner} />
         {back('list')}
@@ -968,27 +979,31 @@ export function MultisigScreen() {
             <Button key={key} title={symbolFor(key)} variant="secondary" selected={asset === key} onPress={() => setAsset(key)} />
           ))}
         </View>
-        <Text {...fieldLabel('op-recipient', 'Recipient address').label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel('op-recipient', 'Recipient address').text}</Text>
-        <TextInput
-          {...fieldLabel('op-recipient', 'Recipient address').input}
+        <TextField
+          look={recoveryFieldLook}
+          theme={theme}
+          field={fieldLabel('op-recipient', 'Recipient address')}
           value={recipient}
           onChangeText={setRecipient}
           placeholder={tx('Recipient (0x…)')}
           placeholderTextColor={theme.textMuted}
           autoCapitalize="none"
           autoCorrect={false}
-          style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
-        />
-        <Text {...fieldLabel('op-amount', t('multisig.field.amountIn', { symbol: symbolFor(asset) })).label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel('op-amount', t('multisig.field.amountIn', { symbol: symbolFor(asset) })).text}</Text>
-        <TextInput
-          {...fieldLabel('op-amount', t('multisig.field.amountIn', { symbol: symbolFor(asset) })).input}
+        >
+          {fieldLabel('op-recipient', 'Recipient address').text}
+        </TextField>
+        <TextField
+          look={recoveryFieldLook}
+          theme={theme}
+          field={fieldLabel('op-amount', t('multisig.field.amountIn', { symbol: symbolFor(asset) }))}
           value={amount}
           onChangeText={setAmount}
           placeholder="0.0"
           placeholderTextColor={theme.textMuted}
           keyboardType="decimal-pad"
-          style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
-        />
+        >
+          {fieldLabel('op-amount', t('multisig.field.amountIn', { symbol: symbolFor(asset) })).text}
+        </TextField>
         {errorBox}
         {busy ? <ActivityIndicator color={theme.accent} /> : <Button title="Build the signing request" onPress={() => void onBuildRequest()} disabled={readiness !== null || !node} />}
         {back('detail')}
@@ -1035,9 +1050,10 @@ export function MultisigScreen() {
         />
         {/* A visible caption and a short placeholder (phase 22): the placeholder
             no longer repeats the field's name, so a screen reader says it once. */}
-        <Text {...fieldLabel('approval-paste', 'Paste a co-signer’s approval (or a 65-byte signature from another wallet)').label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel('approval-paste', 'Paste a co-signer’s approval (or a 65-byte signature from another wallet)').text}</Text>
-        <TextInput
-          {...fieldLabel('approval-paste', 'Paste a co-signer’s approval (or a 65-byte signature from another wallet)').input}
+        <TextField
+          look={recoveryCardFieldLook}
+          theme={theme}
+          field={fieldLabel('approval-paste', 'Paste a co-signer’s approval (or a 65-byte signature from another wallet)')}
           value={approvalInput}
           onChangeText={setApprovalInput}
           placeholder={tx('Approval text or a 0x… signature')}
@@ -1045,8 +1061,9 @@ export function MultisigScreen() {
           multiline
           autoCapitalize="none"
           autoCorrect={false}
-          style={[styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }]}
-        />
+        >
+          {fieldLabel('approval-paste', 'Paste a co-signer’s approval (or a 65-byte signature from another wallet)').text}
+        </TextField>
         <Button title="Add approval" variant="secondary" disabled={!approvalInput.trim()} onPress={() => void onAddApproval(approvalInput)} />
         <Button title="Add an approval from a file" variant="secondary" onPress={() => void onPickApprovalFile()} />
         <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>3. Submit</T></Text>
@@ -1185,9 +1202,10 @@ export function MultisigScreen() {
         />
         {/* A visible caption and a short placeholder (phase 22): the placeholder
             no longer repeats the field's name, so a screen reader says it once. */}
-        <Text {...fieldLabel('record-paste', 'Paste the multisig record').label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel('record-paste', 'Paste the multisig record').text}</Text>
-        <TextInput
-          {...fieldLabel('record-paste', 'Paste the multisig record').input}
+        <TextField
+          look={recoveryCardFieldLook}
+          theme={theme}
+          field={fieldLabel('record-paste', 'Paste the multisig record')}
           value={importInput}
           onChangeText={setImportInput}
           placeholder={tx('Record text')}
@@ -1195,8 +1213,9 @@ export function MultisigScreen() {
           multiline
           autoCapitalize="none"
           autoCorrect={false}
-          style={[styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }]}
-        />
+        >
+          {fieldLabel('record-paste', 'Paste the multisig record').text}
+        </TextField>
         {errorBox}
         <Button title="Check the record" disabled={!importInput.trim()} onPress={() => onReviewImport(importInput)} />
         <Button title="Open a record file" variant="secondary" onPress={() => void pickInto(reviewImport)} />
@@ -1253,9 +1272,10 @@ export function MultisigScreen() {
         />
         {/* A visible caption and a short placeholder (phase 22): the placeholder
             no longer repeats the field's name, so a screen reader says it once. */}
-        <Text {...fieldLabel('request-paste', 'Paste the multisig signing request').label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel('request-paste', 'Paste the multisig signing request').text}</Text>
-        <TextInput
-          {...fieldLabel('request-paste', 'Paste the multisig signing request').input}
+        <TextField
+          look={recoveryCardFieldLook}
+          theme={theme}
+          field={fieldLabel('request-paste', 'Paste the multisig signing request')}
           value={cosignInput}
           onChangeText={setCosignInput}
           placeholder={tx('Request text')}
@@ -1263,8 +1283,9 @@ export function MultisigScreen() {
           multiline
           autoCapitalize="none"
           autoCorrect={false}
-          style={[styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }]}
-        />
+        >
+          {fieldLabel('request-paste', 'Paste the multisig signing request').text}
+        </TextField>
         {errorBox}
         <Button title="Review the request" disabled={!cosignInput.trim()} onPress={() => onReviewCosign(cosignInput)} />
         <Button title="Open a request file" variant="secondary" onPress={() => void pickInto(reviewCosign)} />

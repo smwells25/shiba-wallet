@@ -488,7 +488,9 @@ function fieldOk(src) {
     src.includes('saveNote(net, { txid: tx, userOpHash: op }, value)') &&
     src.includes('linkUserOperation(network, userOpHash, txid)') &&
     src.includes('useEffect(() => () => save(), [save]);') &&
-    src.includes('><T>Note (private, this phone only)</T></Text>') &&
+    // The caption: the children of the shared text field, which draws them
+    // in the field's label (src/ui/TextField.tsx, scripts/check-ui-fields.mjs).
+    /<TextField\b[^]*?field=\{fieldLabel\('note', 'Note \(private, this phone only\)'\)\}[^]*?>\s*<T>Note \(private, this phone only\)<\/T>\s*<\/TextField>/.test(src) &&
     src.includes("{t('activity.note.privacy')}</Text>")
   );
 }
@@ -592,7 +594,7 @@ console.log('One tap on Done saves the note and closes (emulator pass of 2026-10
   // form's amount keyboard was open (emulator pass p28-emu4, finding 1, three
   // of three), as it had on the Bridge form (pass p28-emu3). The rule is now
   // swept over every screen and component: a ScrollView whose own JSX holds a
-  // <TextInput passes taps through ("handled", directly or through
+  // <TextInput or a <TextField (the shared piece that draws one) passes taps through ("handled", directly or through
   // NOTE_VIEW_SCROLL_PROPS). Settings is pinned by name because its fields
   // sit inside child components, which this lexical sweep cannot see.
   /** The opening tag that starts at `open`, braces respected (a `=>` inside a prop does not end it). */
@@ -607,14 +609,16 @@ console.log('One tap on Done saves the note and closes (emulator pass of 2026-10
     return '';
   };
   const persistsTaps = (tag) => tag.includes('keyboardShouldPersistTaps="handled"') || tag.includes('{...NOTE_VIEW_SCROLL_PROPS}');
-  /** The scroll views of `src` (ScrollView or Screen) that hold a <TextInput and keep the default tap handling. */
+  /** True when JSX source holds a text input: a TextInput, or the shared TextField that draws one. */
+  const holdsInput = (body) => /<Text(Input|Field)\b/.test(body);
+  /** The scroll views of `src` (ScrollView or Screen) that hold a text input and keep the default tap handling. */
   const swallowingScrollViews = (src, label) => {
     const problems = [];
     for (const { at: open, name } of scrollOpens(src)) {
       const tag = openingTag(src, open);
       const close = src.indexOf(`</${name}>`, open);
       const body = tag.endsWith('/>') || close < 0 ? '' : src.slice(open + tag.length, close);
-      if (body.includes('<TextInput') && !persistsTaps(tag)) problems.push(`${label}: line ${src.slice(0, open).split('\n').length}`);
+      if (holdsInput(body) && !persistsTaps(tag)) problems.push(`${label}: line ${src.slice(0, open).split('\n').length}`);
     }
     return problems;
   };
@@ -622,7 +626,9 @@ console.log('One tap on Done saves the note and closes (emulator pass of 2026-10
     // Folders too: a screen split into parts keeps them in src/screens/<name>/.
     readdirSync(join(HERE, '..', dir), { recursive: true }).filter((name) => name.endsWith('.tsx')).sort().map((name) => `${dir}/${name}`));
   const uiSources = uiFiles.map((rel) => [rel, readSrc(rel)]);
-  const withInput = uiSources.filter(([, src]) => scrollOpens(src).length > 0 && src.includes('<TextInput'));
+  const withInput = uiSources.filter(([, src]) => scrollOpens(src).length > 0 && holdsInput(src));
+  check('…the sweep reads a TextField as a text input, and a plain <Text> as none (synthetic)',
+    holdsInput('<TextField look={LOOK} theme={theme} field={f}>') && holdsInput('<TextInput value={v} />') && !holdsInput('<Text style={s}>a</Text>') && !holdsInput('<TextFieldLook />'));
   const swallowing = uiSources.flatMap(([rel, src]) => swallowingScrollViews(src, rel));
   check('every ScrollView that holds a text field passes taps through, so one tap reaches a button while the keyboard is open (the sweep reads at least 20 such files)',
     withInput.length >= 20 && swallowing.length === 0, { files: withInput.length, swallowing });

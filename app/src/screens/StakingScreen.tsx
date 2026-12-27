@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Switch, Text, View } from 'react-native';
 import { addToken, knownStakingTokensForChain, listTokens } from '../wallet/tokens';
 import { formatAssetId } from '@shiba-wallet/core';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -85,6 +85,8 @@ import {
 } from './StakingViews';
 import { confirmStyles as styles, confirmContent } from '../ui/confirm-styles';
 import { Screen } from '../ui/Screen';
+import { TextField } from '../ui/TextField';
+import { confirmFieldLook } from '../ui/text-field-looks';
 
 /**
  * The route is registered by the CTO (navigation.ts `Staking: undefined`,
@@ -675,7 +677,6 @@ export function StakingScreen({ navigation }: Props) {
     }
   };
 
-  const inputStyle = [styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }];
   const sendingView = (text: string) => (
     <View style={styles.center}>
       <ActivityIndicator size="large" color={theme.accent} />
@@ -1038,16 +1039,18 @@ export function StakingScreen({ navigation }: Props) {
       ) : null}
       {unit !== 'none' ? (
         <>
-          <Text {...fieldLabel('amount', t('send.field.amount', { symbol: unit })).label} style={[styles.label, { color: theme.textMuted }]}>{t('send.field.amount', { symbol: unit })}</Text>
-          <TextInput
-            {...fieldLabel('amount', t('send.field.amount', { symbol: unit })).input}
-            style={inputStyle}
+          <TextField
+            look={confirmFieldLook}
+            theme={theme}
+            field={fieldLabel('amount', t('send.field.amount', { symbol: unit }))}
             value={amountText}
             onChangeText={setAmountText}
             keyboardType="decimal-pad"
             placeholder="0.001"
             placeholderTextColor={theme.textMuted}
-          />
+          >
+            {t('send.field.amount', { symbol: unit })}
+          </TextField>
         </>
       ) : (
         <Text style={[styles.hint, { color: theme.textMuted }]}><T>Claims every finalized Lido withdrawal request of this account.</T></Text>

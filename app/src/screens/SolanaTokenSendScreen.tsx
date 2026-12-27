@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { layout, typeScale } from '../theme-tokens';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { formatAssetId } from '@shiba-wallet/core';
@@ -44,6 +44,7 @@ import {
 } from '../wallet/spl-tokens';
 import { Screen } from '../ui/Screen';
 import type { ScreenLayout } from '../ui/screen-style';
+import { TextField, type TextFieldLook } from '../ui/TextField';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SolanaTokenSend'>;
 
@@ -301,31 +302,31 @@ export function SolanaTokenSendScreen({ navigation, route }: Props) {
       <Text style={[styles.hint, { color: theme.textMuted }]}>
         {splSendFormIntro(token.symbol, token.assetId.reference, label, endpoint.network.symbol)}
       </Text>
-      <Text {...fieldLabel('spl-recipient', tx('Recipient (Solana address)')).label} style={[styles.hint, { color: theme.textMuted }]}>
-        {fieldLabel('spl-recipient', tx('Recipient (Solana address)')).text}
-      </Text>
-      <TextInput
-        {...fieldLabel('spl-recipient', tx('Recipient (Solana address)')).input}
+      <TextField
+        look={FIELD_LOOK}
+        theme={theme}
+        field={fieldLabel('spl-recipient', tx('Recipient (Solana address)'))}
         value={recipient}
         onChangeText={setRecipient}
         placeholder={tx('Base58 text')}
         placeholderTextColor={theme.textMuted}
         autoCapitalize="none"
         autoCorrect={false}
-        style={[styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }]}
-      />
-      <Text {...fieldLabel('spl-amount', t('send.field.amount', { symbol: token.symbol })).label} style={[styles.hint, { color: theme.textMuted }]}>
-        {fieldLabel('spl-amount', t('send.field.amount', { symbol: token.symbol })).text}
-      </Text>
-      <TextInput
-        {...fieldLabel('spl-amount', t('send.field.amount', { symbol: token.symbol })).input}
+      >
+        {fieldLabel('spl-recipient', tx('Recipient (Solana address)')).text}
+      </TextField>
+      <TextField
+        look={FIELD_LOOK}
+        theme={theme}
+        field={fieldLabel('spl-amount', t('send.field.amount', { symbol: token.symbol }))}
         value={amountText}
         onChangeText={setAmountText}
         placeholder="0.0"
         placeholderTextColor={theme.textMuted}
         keyboardType="decimal-pad"
-        style={[styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }]}
-      />
+      >
+        {fieldLabel('spl-amount', t('send.field.amount', { symbol: token.symbol })).text}
+      </TextField>
       {maxBusy ? (
         <ActivityIndicator color={theme.textMuted} />
       ) : (
@@ -360,3 +361,9 @@ const styles = StyleSheet.create({
   rowValue: { fontSize: typeScale.callout.fontSize },
   input: { borderRadius: 10, borderWidth: 1, paddingVertical: 10, paddingHorizontal: 12, fontSize: typeScale.body.fontSize },
 });
+
+/**
+ * The look of this file's text fields (src/ui/TextField.tsx): the label and
+ * input styles of the stylesheet above, the input filled with the card colour.
+ */
+const FIELD_LOOK: TextFieldLook = { label: styles.hint, input: styles.input, fill: 'card' };

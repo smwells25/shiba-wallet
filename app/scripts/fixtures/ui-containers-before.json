@@ -918,7 +918,7 @@
       }
      }
     ],
-    "children": "6207 chars, sha256 744a7de1da614815741e7e58d845fe30df00257ae3f70f2664ddf5cb225dd748"
+    "children": "6058 chars, sha256 7a07f6db053f1d09ba31d2d6da924059d9b02cdb7a6d945bd95dbd74578545e9"
    },
    {
     "kind": "container",
@@ -1248,7 +1248,7 @@
       }
      }
     ],
-    "children": "3378 chars, sha256 9f910788a280f3b4f480e9c1a33d7eab35668b651864c91ab0c2638970446551"
+    "children": "3212 chars, sha256 d9a44c499eaf7205fe224eb942f5f7a1076d30f8d1add0984434691f72535c47"
    },
    {
     "kind": "container",
@@ -1291,7 +1291,7 @@
       }
      }
     ],
-    "children": "2898 chars, sha256 78772373b438b3a54ce9017c50caba7ba1e73a73fffd48fafbfbbbcd917873b4"
+    "children": "2732 chars, sha256 65deb3da3953c79a06dd8a16a46a63d3a70871ee456afb4b8d17f2e6e351cc40"
    },
    {
     "kind": "container",
@@ -1334,7 +1334,7 @@
       }
      }
     ],
-    "children": "3949 chars, sha256 cffc492df3599b75e92990c17911727a794ce61ee69683584eaa226753797e50"
+    "children": "3648 chars, sha256 0a946bc6b65679327e63f9a2ef9050e9b305ae6915589835f0155be46341b68e"
    }
   ],
   "src/screens/ConfirmBackupScreen.tsx": [
@@ -1444,7 +1444,7 @@
       }
      }
     ],
-    "children": "6240 chars, sha256 b75dab92ec1ace6ce30ee1068c1dc529a8b0621ec2b58eaa876d9ecbf8a361f9"
+    "children": "5943 chars, sha256 b1679cbd0d783886a4cc739696b1242aa44de173d911c70a6218e3d8c9578e1a"
    },
    {
     "kind": "card",
@@ -1471,7 +1471,7 @@
       }
      }
     ],
-    "children": "1934 chars, sha256 9188f0f618d85fef3b952122b1ed6b771aaef2d7967b89988810d1bed1cf5ea5"
+    "children": "1724 chars, sha256 cf97222d31f723842f4365b7d2c4c16d3809bcbeb00a4df962e029b64beb8abb"
    }
   ],
   "src/screens/DcaViews.tsx": [
@@ -1577,7 +1577,7 @@
       }
      }
     ],
-    "children": "5791 chars, sha256 7c37bc5dab57242aea5722011586914ca3058e1ce9dc32dcbc90e19747528e6e"
+    "children": "5095 chars, sha256 eda18e36ef6a869fda94104d6b0ef54924f775c2f784be92a8bd87feeaa06c3f"
    },
    {
     "kind": "card",
@@ -1604,7 +1604,7 @@
       }
      }
     ],
-    "children": "2274 chars, sha256 bc2faf5c580f744415c0c7577d4d7a5d2419606ecb64ef7e3b8030e5a7383d64"
+    "children": "1754 chars, sha256 c7f5e75737621e993c80970b40388bcb380c2bb58d6d492f5804760065886281"
    },
    {
     "kind": "container",
@@ -1851,7 +1851,7 @@
       }
      }
     ],
-    "children": "9314 chars, sha256 7a36ade027993712dcbf65fed7009c0807dc8ca88a46de67ba50900a751f193e"
+    "children": "9200 chars, sha256 626dab04c9964cc421e3af7d693111bf6101695463d452a3b4cea24d9eb75ce5"
    },
    {
     "kind": "card",
@@ -1932,7 +1932,7 @@
       }
      }
     ],
-    "children": "2055 chars, sha256 a132d344dc6489bf9ac862f868e2335953d63ed90b632701b97618d5d212a05e"
+    "children": "1999 chars, sha256 91c58cf8902d6f0853a1db9acfb7acb35a9bc63ce7118dc6e7d16ba0e59a5ea8"
    }
   ],
   "src/screens/HomeScreen.tsx": [
@@ -2218,7 +2218,7 @@
       }
      }
     ],
-    "children": "5436 chars, sha256 21d6effe0496abb5df4544141f44abf6ca14853a16c203e7da18ce50a9406843"
+    "children": "4763 chars, sha256 7bd2cfff257bf2d74a4267ca8bc9aef9ce00efe355ea8350e1b8aa44da0a66f3"
    },
    {
     "kind": "card",
@@ -2245,7 +2245,7 @@
       }
      }
     ],
-    "children": "2191 chars, sha256 ba8432ba79d34eb4604ca6167a5eab19e29ffdf24dcc065b96023f6ace0bde79"
+    "children": "1693 chars, sha256 2ac5794a96d1e857ab8997870f8570b6ddb8714cb151af489d36cfa4bfc1c3ad"
    },
    {
     "kind": "container",
@@ -2465,7 +2465,7 @@
       }
      }
     ],
-    "children": "2936 chars, sha256 d632da3243ae0770a5d0630bd2db38a9b1bdc635cbb46e6e01e7983adc90501d"
+    "children": "2855 chars, sha256 bb39ec582799a060e7a784267175b003ef3c48714ddb256e9f015646a464f491"
    }
   ],
   "src/screens/MultisigScreen.tsx": [
@@ -2536,7 +2536,7 @@
       }
      }
     ],
-    "children": "1615 chars, sha256 a3ac5349f339312dc39207de3b171a39fbc0db7bb0d2ce4165fcc2bb85a5365a"
+    "children": "1464 chars, sha256 da686f03b83a7720da8f7b8364d15fd9ac14cd7eee8ca0785958f97533f3293f"
    },
    {
     "kind": "card",
@@ -3144,7 +3144,7 @@
       }
      }
     ],
-    "children": "2903 chars, sha256 f68d7d22d29a6241dc442e25370f74705c1e4bb11b21da7b967960fa44447647"
+    "children": "2744 chars, sha256 01a683b208a00214ade36f83a25b5802ff64716ee2069e7ebf40aea875694dc1"
    }
   ],
   "src/screens/ProveOwnershipScreen.tsx": [
@@ -3292,7 +3292,7 @@
       }
      }
     ],
-    "children": "4857 chars, sha256 afca6d3973198941c2f8bb63aa6814548d118914df0b42a2108b44d1486d16f7"
+    "children": "4682 chars, sha256 d3891ad83fc9e1e64121ffdbfbf8a4bd50f3b1f8b76ddc8720b261f08086d2e9"
    },
    {
     "kind": "container",
@@ -3369,7 +3369,7 @@
       }
      }
     ],
-    "children": "3508 chars, sha256 d55770fd28be144025c3fbd6cee776bf546235158b23666f1817e7c18a366506"
+    "children": "3180 chars, sha256 358001c92b080bc2eecbe4a2d5b7be9b48b2ec9f66ee4e6fd386700e62230b3e"
    }
   ],
   "src/screens/SendScreen.tsx": [
@@ -3662,7 +3662,7 @@
       }
      }
     ],
-    "children": "8281 chars, sha256 907a183cdf7ecbce7fe5705f668fe714a1546d88eb2881f3496d7d92d2f5020a"
+    "children": "7235 chars, sha256 630abc692b0f599da64ccbf7ffdad2e24d4557fb046f96b56f1a8336b8756ca6"
    },
    {
     "kind": "container",
@@ -3723,7 +3723,7 @@
       }
      }
     ],
-    "children": "4436 chars, sha256 410237cab5d94905e19fd23dda1d659a5b01a3a2e5af045bf34cf7267bbc79e2"
+    "children": "3734 chars, sha256 c1a16e770dd1564bdcb43cc89aefda0c85189c85bf265a0418dd6bcbedab5030"
    },
    {
     "kind": "card",
@@ -3750,7 +3750,7 @@
       }
      }
     ],
-    "children": "2301 chars, sha256 2a51318d2037e5090c40d9ef0eeaba4741332ef9d889d34942464d19e26b33df"
+    "children": "1757 chars, sha256 3b2e380118290e4b88fb962ea87ad981ed7a3d066088f694d4e29af16f2c67cd"
    },
    {
     "kind": "container",
@@ -3987,7 +3987,7 @@
       }
      }
     ],
-    "children": "2142 chars, sha256 45f9d28dce86e079eaa1ae882d16a4e7117a00d33c67ff215253b667539dd375"
+    "children": "1717 chars, sha256 9e071387852592994b7d0a863e23c84be31378f22c524b69018834c4a740dfbd"
    }
   ],
   "src/screens/SolanaTokensScreen.tsx": [
@@ -4010,7 +4010,7 @@
       }
      }
     ],
-    "children": "7588 chars, sha256 159ea7c25b2c715ec9ca4b25c394c331771282bceaa481e6c38dba96d7c63b37"
+    "children": "7052 chars, sha256 f964ac6beacca2000d0bfca76c3fcacd87f7b4edfb63258c16e21d566db2a213"
    }
   ],
   "src/screens/SpendingLimitsScreen.tsx": [
@@ -4051,7 +4051,7 @@
       }
      }
     ],
-    "children": "7520 chars, sha256 01c3c5199c7262bfb17e4e3f933ad09f49a6b4dd7ecb8ff33b488b29567938b4"
+    "children": "7250 chars, sha256 18ba8c9ee6f8f7f873d512114e126cdb4bd8bc7a27cd4b96749aa4d31c92ed09"
    },
    {
     "kind": "card",
@@ -4103,7 +4103,7 @@
       }
      }
     ],
-    "children": "4232 chars, sha256 d20df0567737e7ee63a59adee12e8475e62be9815f83aba21e5e2547d821d597"
+    "children": "3962 chars, sha256 82a537967bff579da9b66a942313eed6cfed57ff4e4782d23469fb09bd7b1e64"
    },
    {
     "kind": "card",
@@ -4155,7 +4155,7 @@
       }
      }
     ],
-    "children": "2079 chars, sha256 e78f51b725fdd6ab59c5c30f2210fcf8f844d6b363c8db40f233586444b70224"
+    "children": "1944 chars, sha256 4955d3e493a2bbbf5e85a00d11a3bf759b0980bacb625135ba1e92df301b1728"
    }
   ],
   "src/screens/StakingScreen.tsx": [
@@ -4325,7 +4325,7 @@
       }
      }
     ],
-    "children": "3811 chars, sha256 55b32bcb27b3e2e2545f4835f733bcbb9c178b623f6e95b4e2e689297f25fa1b"
+    "children": "3701 chars, sha256 7da14462b899d60ced22227f608f3390a4d6c0ac40e613c71e2fe2666b8641b2"
    }
   ],
   "src/screens/StakingViews.tsx": [
@@ -4561,7 +4561,7 @@
       }
      }
     ],
-    "children": "6393 chars, sha256 aae25afa68bb931546d04d04c642ed6067a74d0dc2f57dc7089e54719f02b3e6"
+    "children": "6145 chars, sha256 d0e89118dd6cd8c9cfa782c0ee695170322a1a4edaba182a5501c812015a4694"
    }
   ],
   "src/screens/TokensScreen.tsx": [
@@ -4584,7 +4584,7 @@
       }
      }
     ],
-    "children": "8457 chars, sha256 71ffd7826add86bea94efe73122f76bbdbc79b5bfc1f34d5a694b87b831127d0"
+    "children": "7898 chars, sha256 c29a673dabb5a9902970f35f7aa1c3e5fa6e45d295d53ed227d9c7b9238ebf41"
    }
   ],
   "src/screens/UpgradeAccountScreen.tsx": [

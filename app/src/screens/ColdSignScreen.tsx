@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Platform, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Platform, StyleSheet, Switch, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { formatAssetId, type FungibleAsset } from '@shiba-wallet/core';
 import { randomBytes } from '@noble/hashes/utils.js';
@@ -108,6 +108,7 @@ import { COLD_AA_QR_KIND, ColdAaAccountCard, ColdAaConfirm, ColdSignPayloadQr, C
 import { T } from '../i18n/T';
 import { Screen } from '../ui/Screen';
 import type { ScreenLayout } from '../ui/screen-style';
+import { TextField, type TextFieldLook } from '../ui/TextField';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ColdSign'>;
 
@@ -948,9 +949,10 @@ export function ColdSignScreen({ route, navigation }: Props) {
             setSignatureError(message);
           }}
         />
-        <Text {...signatureField.label} style={[styles.label, { color: theme.textMuted }]}>{signatureField.text}</Text>
-        <TextInput
-          {...signatureField.input}
+        <TextField
+          look={MULTILINE_FIELD_LOOK}
+          theme={theme}
+          field={signatureField}
           value={signatureText}
           onChangeText={(t) => {
             setSignatureText(t);
@@ -961,8 +963,9 @@ export function ColdSignScreen({ route, navigation }: Props) {
           autoCapitalize="none"
           autoCorrect={false}
           multiline
-          style={[styles.input, styles.multiline, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }]}
-        />
+        >
+          {signatureField.text}
+        </TextField>
         <Button
           title={t('coldSign.checkPasted')}
           variant="secondary"
@@ -1058,9 +1061,10 @@ export function ColdSignScreen({ route, navigation }: Props) {
             setSignatureError(message);
           }}
         />
-        <Text {...signatureField.label} style={[styles.label, { color: theme.textMuted }]}>{signatureField.text}</Text>
-        <TextInput
-          {...signatureField.input}
+        <TextField
+          look={MULTILINE_FIELD_LOOK}
+          theme={theme}
+          field={signatureField}
           value={signatureText}
           onChangeText={(t) => {
             setSignatureText(t);
@@ -1071,8 +1075,9 @@ export function ColdSignScreen({ route, navigation }: Props) {
           autoCapitalize="none"
           autoCorrect={false}
           multiline
-          style={[styles.input, styles.multiline, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }]}
-        />
+        >
+          {signatureField.text}
+        </TextField>
         <Button
           title={t('coldSign.checkPasted')}
           variant="secondary"
@@ -1297,9 +1302,10 @@ export function ColdSignScreen({ route, navigation }: Props) {
               {t('coldSign.sendingToken', { symbol: token.symbol, contract: token.assetId.reference, fee: symbol })}
             </Text>
           ) : null}
-          <Text {...recipientField.label} style={[styles.label, { color: theme.textMuted }]}>{recipientField.text}</Text>
-          <TextInput
-            {...recipientField.input}
+          <TextField
+            look={PLAIN_FIELD_LOOK}
+            theme={theme}
+            field={recipientField}
             value={recipient}
             onChangeText={(t) => {
               setRecipient(t);
@@ -1309,8 +1315,9 @@ export function ColdSignScreen({ route, navigation }: Props) {
             placeholderTextColor={theme.textMuted}
             autoCapitalize="none"
             autoCorrect={false}
-            style={[styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }]}
-          />
+          >
+            {recipientField.text}
+          </TextField>
           <Button title="Scan an address" variant="secondary" onPress={() => setScannerOpen(true)} />
           <QrScanner
             visible={scannerOpen}
@@ -1321,9 +1328,10 @@ export function ColdSignScreen({ route, navigation }: Props) {
             }}
             onClose={() => setScannerOpen(false)}
           />
-          <Text {...amountField.label} style={[styles.label, { color: theme.textMuted }]}>{amountField.text}</Text>
-          <TextInput
-            {...amountField.input}
+          <TextField
+            look={PLAIN_FIELD_LOOK}
+            theme={theme}
+            field={amountField}
             value={amountText}
             onChangeText={(t) => {
               setAmountText(t);
@@ -1332,8 +1340,9 @@ export function ColdSignScreen({ route, navigation }: Props) {
             placeholder="0.0"
             placeholderTextColor={theme.textMuted}
             keyboardType="decimal-pad"
-            style={[styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }]}
-          />
+          >
+            {amountField.text}
+          </TextField>
           <Button
             title={maxBusy ? '…' : 'Max'}
             variant="secondary"
@@ -1423,6 +1432,14 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
 });
+
+/**
+ * The looks of this file's text fields (src/ui/TextField.tsx): the label and
+ * input styles of the stylesheet above, the input filled with the card
+ * colour, on one line or on several.
+ */
+const MULTILINE_FIELD_LOOK: TextFieldLook = { label: styles.label, input: [styles.input, styles.multiline], fill: 'card' };
+const PLAIN_FIELD_LOOK: TextFieldLook = { label: styles.label, input: styles.input, fill: 'card' };
 
 /**
  * The look of Row: a block with no divider, the label at the footnote

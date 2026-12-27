@@ -2333,7 +2333,12 @@ console.log('check-multisig: phase 23 item 8 — the co-signer card captions');
   // the captions under it say only which field: "Ethereum address" (the
   // PasteOrScan caption, which is its field's labelled-by source in
   // RecoveryViews.tsx) and "Weight" (a fieldLabel caption the weight field
-  // spreads). Source pins, each with a mutant.
+  // spreads). Source pins, each with a mutant. The weight field and
+  // PasteOrScan's field are drawn by the shared text field
+  // (src/ui/TextField.tsx), which draws the children as the caption spreading
+  // the field's label and then the input spreading its input, so a TextField
+  // given field={X} with {X.text} as its children is the caption-and-field
+  // pair (held prop by prop by scripts/check-ui-fields.mjs).
   const screenSrc = readFileSync(join(HERE, '..', 'src', 'screens', 'MultisigScreen.tsx'), 'utf8');
   const recoverySrc = readFileSync(join(HERE, '..', 'src', 'components', 'RecoveryViews.tsx'), 'utf8');
   const cardProblems = (src, rv = recoverySrc) => {
@@ -2344,16 +2349,20 @@ console.log('check-multisig: phase 23 item 8 — the co-signer card captions');
     const card = src.slice(start, end);
     const heading = card.indexOf("<Text accessibilityRole=\"header\" style={[styles.cardTitle, { color: theme.text }]}>{t('multisig.cosigner.heading', { n: i + 1 })}</Text>");
     const address = card.indexOf('label="Ethereum address"');
-    const weightCaption = card.indexOf("<Text {...fieldLabel(`cosigner-${i}-weight`, 'Weight').label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel(`cosigner-${i}-weight`, 'Weight').text}</Text>");
-    const weightInput = card.indexOf("<TextInput\n              {...fieldLabel(`cosigner-${i}-weight`, 'Weight').input}");
+    const weightField = card.indexOf("<TextField\n              look={recoveryFieldLook}\n              theme={theme}\n              field={fieldLabel(`cosigner-${i}-weight`, 'Weight')}\n");
+    const weightEnd = weightField < 0 ? -1 : card.indexOf('</TextField>', weightField);
+    const weightCaption = weightEnd < 0 ? -1 : card.slice(weightField, weightEnd).search(/\n {12}>\n {14}\{fieldLabel\(`cosigner-\$\{i\}-weight`, 'Weight'\)\.text\}\n {12}$/);
+    const weightInput = weightField;
     if (heading < 0) out.push('the heading "Co-signer {i + 1}" (header role) is missing');
     if (address < 0) out.push('the address caption is not exactly "Ethereum address"');
     if (weightCaption < 0) out.push('the weight caption is not exactly "Weight", drawn from the field label');
     if (weightInput < 0) out.push('the weight field does not spread the caption\'s .input (labelled-by)');
-    if (heading >= 0 && !(heading < address && address < weightCaption && weightCaption < weightInput)) out.push('order is not heading → address caption → weight caption → weight field');
+    if (heading >= 0 && !(heading < address && address < weightField)) out.push('order is not heading → address caption → weight caption → weight field');
+    // The look of the weight field draws its caption with the hint style.
+    if (!rv.includes('export const recoveryFieldLook: TextFieldLook = { label: recoveryLayout.hint,') || !src.includes('recoveryLayout as styles')) out.push('the weight caption is not drawn with the hint style');
     if (/Co-signer \$\{i \+ 1\}:|Co-signer \$\{i \+ 1\} weight/.test(card)) out.push('a caption still repeats the co-signer number');
     // The PasteOrScan caption stays its field's labelled-by source.
-    if (!rv.includes("<Text {...fieldLabel('paste', label).label}") || !rv.includes("{...fieldLabel('paste', label).input}")) out.push('PasteOrScan no longer ties its caption to its field');
+    if (!/<TextField\s+look=\{FIELD_LOOK\}\s+theme=\{theme\}\s+field=\{fieldLabel\('paste', label\)\}[^]*?>\s*\{fieldLabel\('paste', label\)\.text\}\s*<\/TextField>/.test(rv)) out.push('PasteOrScan no longer ties its caption to its field');
     return out;
   };
   check('phase 23 item 8: each co-signer card reads "Co-signer N" (heading), then the captions "Ethereum address" and "Weight", each its field\'s labelled-by source (source)',
@@ -2362,10 +2371,14 @@ console.log('check-multisig: phase 23 item 8 — the co-signer card captions');
     cardProblems(screenSrc.replace('label="Ethereum address"', 'label={`Co-signer ${i + 1}: Ethereum address`}')).length >= 1);
   check('…mutant caught: the weight caption restored to "Co-signer N weight"',
     cardProblems(screenSrc.replaceAll("fieldLabel(`cosigner-${i}-weight`, 'Weight')", 'fieldLabel(`cosigner-${i}-weight`, `Co-signer ${i + 1} weight`)')).length >= 1);
-  check('…mutant caught: the weight field no longer labelled by its caption (the .input spread dropped)',
-    cardProblems(screenSrc.replace("<TextInput\n              {...fieldLabel(`cosigner-${i}-weight`, 'Weight').input}", '<TextInput')).length >= 1);
+  check('…mutant caught: the weight field no longer labelled by its caption (given another field)',
+    cardProblems(screenSrc.replace("              field={fieldLabel(`cosigner-${i}-weight`, 'Weight')}\n", "              field={fieldLabel(`cosigner-${i}-amount`, 'Weight')}\n")).length >= 1);
+  check('…mutant caught: the weight caption not the field\'s text',
+    cardProblems(screenSrc.replace("              {fieldLabel(`cosigner-${i}-weight`, 'Weight').text}\n", '              Weight\n')).length >= 1);
+  check('…mutant caught: the weight caption drawn with another style (the recovery look\'s label)',
+    cardProblems(screenSrc, recoverySrc.replace('export const recoveryFieldLook: TextFieldLook = { label: recoveryLayout.hint,', 'export const recoveryFieldLook: TextFieldLook = { label: recoveryLayout.mono,')).length >= 1);
   check('…mutant caught: PasteOrScan\'s field no longer labelled by its caption',
-    cardProblems(screenSrc, recoverySrc.replace("{...fieldLabel('paste', label).input}", '')).length >= 1);
+    cardProblems(screenSrc, recoverySrc.replace("        field={fieldLabel('paste', label)}\n", "        field={fieldLabel('scan', label)}\n")).length >= 1);
   check('…mutant caught: the card heading without its header role',
     cardProblems(screenSrc.replace("<Text accessibilityRole=\"header\" style={[styles.cardTitle, { color: theme.text }]}>{t('multisig.cosigner.heading', { n: i + 1 })}</Text>", "<Text style={[styles.cardTitle, { color: theme.text }]}>{t('multisig.cosigner.heading', { n: i + 1 })}</Text>")).length >= 1);
   // Phase 23 item 8 (the third localisation pass) — the item-8c follow-up:

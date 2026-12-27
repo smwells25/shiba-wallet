@@ -2332,6 +2332,13 @@ function scanFile({ f, src }) {
     if (ts.isJsxElement(n)) {
       const tag = n.openingElement.tagName.getText(sf);
       if (tag === 'Text') text = true;
+      // The shared text field (src/ui/TextField.tsx) draws its children inside
+      // its label's <Text>; its props are not drawn there.
+      if (tag === 'TextField') {
+        visit(n.openingElement, inText);
+        for (const c of n.children) visit(c, true);
+        return;
+      }
       if (tag === 'T') {
         if (!inText) r.tOutsideText.push(sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1);
         for (const c of n.children) {
@@ -2388,6 +2395,12 @@ const isEntryOrDecorated = (text) => I.idOfEnglish(text) !== null || I.localizeI
     [...exportedNames.values()].every((id) => id in en && (CONSTANTS[id] === undefined || CONSTANTS[id] === en[id])) && SPENDING_SECTION_TITLE === en['settings.section.spending']);
   const outside = app.flatMap((s) => s.tOutsideText.map((l) => `${s.f}:${l}`));
   check('every <T> sits inside a <Text> (it renders a bare string)', outside.length === 0, outside.join(', '));
+  const sample = (body) => scanFile({ f: 'sample.tsx', src: `const a = (\n${body}\n);` }).tOutsideText;
+  const fieldChild = sample('<TextField look={look} theme={theme} field={field}>\n<T>Amount</T>\n</TextField>');
+  const fieldProp = sample('<TextField look={look} theme={theme} field={field} placeholder={<T>Amount</T>}>\n{field.text}\n</TextField>');
+  const viewChild = sample('<View>\n<T>Amount</T>\n</View>');
+  check('…a <T> among the children of the shared TextField is inside a <Text> (the piece draws them in its label), a <T> in one of its props or in a <View> is not',
+    fieldChild.length === 0 && fieldProp.length === 1 && viewChild.length === 1, JSON.stringify({ fieldChild, fieldProp, viewChild }));
   const tIds = app.flatMap((s) => s.tIds.map((v) => [s.f, v]));
   const tIdBad = tIds.filter(([, v]) => !(v in en));
   check(`every t('id') names an existing entry (${tIds.length} calls)`, tIds.length >= 80 && tIdBad.length === 0, tIdBad.slice(0, 3).map((x) => x.join(': ')).join('; '));

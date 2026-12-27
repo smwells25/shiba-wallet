@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Platform, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, StyleSheet, Switch, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { FungibleAsset } from '@shiba-wallet/core';
 import type { RootStackParamList } from '../navigation';
@@ -55,6 +55,7 @@ import { Screen } from '../ui/Screen';
 import { Card } from '../ui/Card';
 import type { ScreenLayout } from '../ui/screen-style';
 import type { CardLayout } from '../ui/card-style';
+import { TextField, type TextFieldLook } from '../ui/TextField';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SpendingLimits'>;
 
@@ -326,11 +327,6 @@ export function SpendingLimitsScreen({ navigation }: Props) {
     );
   };
 
-  const inputStyle = [
-    styles.input,
-    { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card },
-  ];
-
   if (!scope) {
     return (
       <Screen style={screenStyle(theme)} layout={CONTENT}>
@@ -424,12 +420,10 @@ export function SpendingLimitsScreen({ navigation }: Props) {
             ))}
           </View>
 
-          <Text {...fieldLabel('limit', t('spendingSol.limitLabel', { symbol: chosen.symbol })).label} style={[styles.label, { color: theme.textMuted }]}>
-            {t('spendingSol.limitLabel', { symbol: chosen.symbol })}
-          </Text>
-          <TextInput
-            {...fieldLabel('limit', t('spendingSol.limitLabel', { symbol: chosen.symbol })).input}
-            style={inputStyle}
+          <TextField
+            look={FIELD_LOOK}
+            theme={theme}
+            field={fieldLabel('limit', t('spendingSol.limitLabel', { symbol: chosen.symbol }))}
             value={capText}
             onChangeText={(t) => {
               setCapText(t);
@@ -438,7 +432,9 @@ export function SpendingLimitsScreen({ navigation }: Props) {
             placeholder={t('spendingSol.limitPlaceholder', { symbol: chosen.symbol })}
             placeholderTextColor={theme.textMuted}
             keyboardType="decimal-pad"
-          />
+          >
+            {t('spendingSol.limitLabel', { symbol: chosen.symbol })}
+          </TextField>
 
           <Text style={[styles.label, { color: theme.textMuted }]}>{t('spendingSol.window')}</Text>
           <View style={styles.choiceRow}>
@@ -462,10 +458,10 @@ export function SpendingLimitsScreen({ navigation }: Props) {
           </View>
           {windowChoice === 'custom' ? (
             <>
-              <Text {...fieldLabel('custom-window', t('limits.customLength', { unit: localize(customUnit) })).label} style={[styles.label, { color: theme.textMuted }]}>{fieldLabel('custom-window', t('limits.customLength', { unit: localize(customUnit) })).text}</Text>
-              <TextInput
-                {...fieldLabel('custom-window', t('limits.customLength', { unit: localize(customUnit) })).input}
-                style={inputStyle}
+              <TextField
+                look={FIELD_LOOK}
+                theme={theme}
+                field={fieldLabel('custom-window', t('limits.customLength', { unit: localize(customUnit) }))}
                 value={customText}
                 onChangeText={(t) => {
                   setCustomText(t);
@@ -474,7 +470,9 @@ export function SpendingLimitsScreen({ navigation }: Props) {
                 placeholder={tx('Number')}
                 placeholderTextColor={theme.textMuted}
                 keyboardType="number-pad"
-              />
+              >
+                {fieldLabel('custom-window', t('limits.customLength', { unit: localize(customUnit) })).text}
+              </TextField>
               <View style={styles.choiceRow}>
                 {UNITS.map((u) => (
                   <Button
@@ -689,7 +687,6 @@ function SolanaLimitsSection({
     );
   };
 
-  const inputStyle = [styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }];
   return (
     <>
       <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>
@@ -741,12 +738,10 @@ function SolanaLimitsSection({
               />
             ))}
           </View>
-          <Text {...fieldLabel('sol-limit', t('spendingSol.limitLabel', { symbol: chosen.symbol })).label} style={[styles.label, { color: theme.textMuted }]}>
-            {t('spendingSol.limitLabel', { symbol: chosen.symbol })}
-          </Text>
-          <TextInput
-            {...fieldLabel('sol-limit', t('spendingSol.limitLabel', { symbol: chosen.symbol })).input}
-            style={inputStyle}
+          <TextField
+            look={FIELD_LOOK}
+            theme={theme}
+            field={fieldLabel('sol-limit', t('spendingSol.limitLabel', { symbol: chosen.symbol }))}
             value={capText}
             onChangeText={(v) => {
               setCapText(v);
@@ -755,7 +750,9 @@ function SolanaLimitsSection({
             placeholder={t('spendingSol.limitPlaceholder', { symbol: chosen.symbol })}
             placeholderTextColor={theme.textMuted}
             keyboardType="decimal-pad"
-          />
+          >
+            {t('spendingSol.limitLabel', { symbol: chosen.symbol })}
+          </TextField>
           <Text style={[styles.label, { color: theme.textMuted }]}>{t('spendingSol.window')}</Text>
           <View style={styles.choiceRow}>
             {WINDOW_PRESETS.map((w) => (
@@ -860,3 +857,9 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
 });
+
+/**
+ * The look of this file's text fields (src/ui/TextField.tsx): the label and
+ * input styles of the stylesheet above, the input filled with the card colour.
+ */
+const FIELD_LOOK: TextFieldLook = { label: styles.label, input: styles.input, fill: 'card' };

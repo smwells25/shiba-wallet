@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Button, WarningBox, WatchOnlyNotice, useFieldLabels } from '../components';
 import { useTheme } from '../theme';
@@ -38,6 +38,7 @@ import {
 import { T } from '../i18n/T';
 import { localize, t, tx } from '../i18n/index';
 import { typeScale } from '../theme-tokens';
+import { TextField, type TextFieldLook } from '../ui/TextField';
 
 /**
  * Settings → Accounts (phase 6 item 3): list, add, rename, hide and show
@@ -341,20 +342,19 @@ export function AccountsSection({ onImportKey }: { onImportKey: () => void }) {
         ) : null}
         {isEditing ? (
           <View style={styles.editor}>
-            <Text {...fieldLabel(`account-name-${account.index}`, 'Account name').label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel(`account-name-${account.index}`, 'Account name').text}</Text>
-            <TextInput
-              {...fieldLabel(`account-name-${account.index}`, 'Account name').input}
+            <TextField
+              look={ON_BACKGROUND_FIELD_LOOK}
+              theme={theme}
+              field={fieldLabel(`account-name-${account.index}`, 'Account name')}
               value={draft}
               onChangeText={setDraft}
               autoFocus
               maxLength={MAX_ACCOUNT_NAME_LENGTH * 2}
               placeholder={tx('For example Savings')}
               placeholderTextColor={theme.textMuted}
-              style={[
-                styles.input,
-                { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.background },
-              ]}
-            />
+            >
+              {fieldLabel(`account-name-${account.index}`, 'Account name').text}
+            </TextField>
             <View style={styles.buttons}>
               <Button
                 title="Save"
@@ -457,19 +457,18 @@ export function AccountsSection({ onImportKey }: { onImportKey: () => void }) {
       </Text>
       {visible.map(renderRow)}
       <View style={styles.editor}>
-        <Text {...fieldLabel('new-account-name', 'New account name (optional)').label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel('new-account-name', 'New account name (optional)').text}</Text>
-        <TextInput
-          {...fieldLabel('new-account-name', 'New account name (optional)').input}
+        <TextField
+          look={ON_CARD_FIELD_LOOK}
+          theme={theme}
+          field={fieldLabel('new-account-name', 'New account name (optional)')}
           value={newName}
           onChangeText={setNewName}
           maxLength={MAX_ACCOUNT_NAME_LENGTH * 2}
           placeholder={tx('For example Savings')}
           placeholderTextColor={theme.textMuted}
-          style={[
-            styles.input,
-            { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card },
-          ]}
-        />
+        >
+          {fieldLabel('new-account-name', 'New account name (optional)').text}
+        </TextField>
         <Button title="Add account" onPress={() => void onAdd()} disabled={busy} />
         <Button
           title="Import a private key (Ethereum only)"
@@ -506,9 +505,10 @@ export function AccountsSection({ onImportKey }: { onImportKey: () => void }) {
           <Text accessibilityRole="header" style={[styles.subTitle, { color: theme.text }]}><T>Watch an address</T></Text>
           <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(WATCH_ADDRESS_INTRO)}</Text>
           <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(WATCH_ADDRESS_PRIVACY_NOTE)}</Text>
-          <Text {...fieldLabel('watch-address', 'Ethereum address to watch').label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel('watch-address', 'Ethereum address to watch').text}</Text>
-          <TextInput
-            {...fieldLabel('watch-address', 'Ethereum address to watch').input}
+          <TextField
+            look={ON_CARD_FIELD_LOOK}
+            theme={theme}
+            field={fieldLabel('watch-address', 'Ethereum address to watch')}
             value={watchAddress}
             onChangeText={setWatchAddress}
             autoCapitalize="none"
@@ -516,28 +516,25 @@ export function AccountsSection({ onImportKey }: { onImportKey: () => void }) {
             spellCheck={false}
             placeholder={tx('Ethereum address (0x…)')}
             placeholderTextColor={theme.textMuted}
-            style={[
-              styles.input,
-              { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card },
-            ]}
-          />
+          >
+            {fieldLabel('watch-address', 'Ethereum address to watch').text}
+          </TextField>
           <View style={styles.buttons}>
             <Button title="Paste" variant="secondary" onPress={() => void onPasteWatchAddress()} style={styles.flex} />
             <Button title="Scan QR" variant="secondary" onPress={() => setWatchScanning(true)} style={styles.flex} />
           </View>
-          <Text {...fieldLabel('watch-name', 'Name for the watched address').label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel('watch-name', 'Name for the watched address').text}</Text>
-          <TextInput
-            {...fieldLabel('watch-name', 'Name for the watched address').input}
+          <TextField
+            look={ON_CARD_FIELD_LOOK}
+            theme={theme}
+            field={fieldLabel('watch-name', 'Name for the watched address')}
             value={watchName}
             onChangeText={setWatchName}
             maxLength={MAX_ACCOUNT_NAME_LENGTH * 2}
             placeholder={tx('Name (optional)')}
             placeholderTextColor={theme.textMuted}
-            style={[
-              styles.input,
-              { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card },
-            ]}
-          />
+          >
+            {fieldLabel('watch-name', 'Name for the watched address').text}
+          </TextField>
           <Button
             title="Watch this address"
             onPress={() => void onWatch()}
@@ -660,6 +657,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 });
+
+/**
+ * The looks of this file's text fields (src/ui/TextField.tsx): the label and
+ * input styles of the stylesheet above and the colour the input is filled
+ * with, which differs between its forms.
+ */
+const ON_BACKGROUND_FIELD_LOOK: TextFieldLook = { label: styles.hint, input: styles.input, fill: 'background' };
+const ON_CARD_FIELD_LOOK: TextFieldLook = { label: styles.hint, input: styles.input, fill: 'card' };
 
 /** How long the removal dialog waits for the smart-account read before naming it as unchecked. */
 const REMOVAL_READ_TIMEOUT_MS = 6_000;

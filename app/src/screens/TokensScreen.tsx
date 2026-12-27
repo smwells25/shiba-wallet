@@ -4,7 +4,6 @@ import {
   Alert,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { layout, typeScale } from '../theme-tokens';
@@ -45,6 +44,7 @@ import {
 } from '../wallet/token-discovery';
 import { Screen } from '../ui/Screen';
 import type { ScreenLayout } from '../ui/screen-style';
+import { TextField, type TextFieldLook } from '../ui/TextField';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Tokens'>;
 
@@ -456,9 +456,10 @@ export function TokensScreen({ navigation }: Props) {
           {t('tokens.add.intro', { network: evmChain.label })}
         </Text>
         <OfflineNotice />
-        <Text {...fieldLabel('token-contract', 'Token contract address').label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel('token-contract', 'Token contract address').text}</Text>
-        <TextInput
-          {...fieldLabel('token-contract', 'Token contract address').input}
+        <TextField
+          look={ON_CARD_FIELD_LOOK}
+          theme={theme}
+          field={fieldLabel('token-contract', 'Token contract address')}
           value={address}
           onChangeText={(text) => {
             setAddress(text);
@@ -470,11 +471,9 @@ export function TokensScreen({ navigation }: Props) {
           placeholderTextColor={theme.textMuted}
           autoCapitalize="none"
           autoCorrect={false}
-          style={[
-            styles.input,
-            { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card },
-          ]}
-        />
+        >
+          {fieldLabel('token-contract', 'Token contract address').text}
+        </TextField>
         {lookupError ? (
           <Text accessibilityLiveRegion="polite" style={[styles.error, { color: theme.danger }]}>
             {lookupError}
@@ -503,9 +502,10 @@ export function TokensScreen({ navigation }: Props) {
                   {preview.metadata.note ??
                     tx('The contract did not return readable text metadata.')}
                 </Text>
-                <Text {...fieldLabel('token-symbol', 'Token symbol').label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel('token-symbol', 'Token symbol').text}</Text>
-                <TextInput
-                  {...fieldLabel('token-symbol', 'Token symbol').input}
+                <TextField
+                  look={ON_BACKGROUND_FIELD_LOOK}
+                  theme={theme}
+                  field={fieldLabel('token-symbol', 'Token symbol')}
                   value={manualSymbol}
                   onChangeText={setManualSymbol}
                   placeholder={tx('Symbol (e.g. MKR)')}
@@ -513,25 +513,22 @@ export function TokensScreen({ navigation }: Props) {
                   autoCapitalize="characters"
                   autoCorrect={false}
                   maxLength={MAX_SYMBOL_LENGTH}
-                  style={[
-                    styles.input,
-                    { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.background },
-                  ]}
-                />
-                <Text {...fieldLabel('token-name', 'Token name (optional)').label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel('token-name', 'Token name (optional)').text}</Text>
-                <TextInput
-                  {...fieldLabel('token-name', 'Token name (optional)').input}
+                >
+                  {fieldLabel('token-symbol', 'Token symbol').text}
+                </TextField>
+                <TextField
+                  look={ON_BACKGROUND_FIELD_LOOK}
+                  theme={theme}
+                  field={fieldLabel('token-name', 'Token name (optional)')}
                   value={manualName}
                   onChangeText={setManualName}
                   placeholder={tx('For example Maker')}
                   placeholderTextColor={theme.textMuted}
                   autoCorrect={false}
                   maxLength={MAX_NAME_LENGTH}
-                  style={[
-                    styles.input,
-                    { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.background },
-                  ]}
-                />
+                >
+                  {fieldLabel('token-name', 'Token name (optional)').text}
+                </TextField>
               </View>
             ) : null}
             <View style={styles.previewButtons}>
@@ -639,3 +636,11 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
 });
+
+/**
+ * The looks of this file's text fields (src/ui/TextField.tsx): the label and
+ * input styles of the stylesheet above and the colour the input is filled
+ * with, which differs between its forms.
+ */
+const ON_CARD_FIELD_LOOK: TextFieldLook = { label: styles.hint, input: styles.input, fill: 'card' };
+const ON_BACKGROUND_FIELD_LOOK: TextFieldLook = { label: styles.hint, input: styles.input, fill: 'background' };

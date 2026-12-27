@@ -36,6 +36,7 @@ import { Screen } from '../ui/Screen';
 import { Card } from '../ui/Card';
 import type { ScreenLayout } from '../ui/screen-style';
 import type { CardLayout } from '../ui/card-style';
+import { TextField, type TextFieldLook } from '../ui/TextField';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Contacts'>;
 
@@ -259,9 +260,10 @@ export function ContactsScreen(_props: Props) {
                 >
                   {isRenaming ? (
                     <>
-                      <Text {...fieldLabel(`rename-${contact.address}`, `New name for ${contact.name}`).label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel(`rename-${contact.address}`, `New name for ${contact.name}`).text}</Text>
-                      <TextInput
-                        {...fieldLabel(`rename-${contact.address}`, `New name for ${contact.name}`).input}
+                      <TextField
+                        look={ON_BACKGROUND_FIELD_LOOK}
+                        theme={theme}
+                        field={fieldLabel(`rename-${contact.address}`, `New name for ${contact.name}`)}
                         value={renameText}
                         onChangeText={(t) => {
                           setRenameText(t);
@@ -269,15 +271,9 @@ export function ContactsScreen(_props: Props) {
                         }}
                         autoCorrect={false}
                         maxLength={MAX_CONTACT_NAME_LENGTH * 2}
-                        style={[
-                          styles.input,
-                          {
-                            color: theme.text,
-                            borderColor: theme.controlBorder,
-                            backgroundColor: theme.background,
-                          },
-                        ]}
-                      />
+                      >
+                        {fieldLabel(`rename-${contact.address}`, `New name for ${contact.name}`).text}
+                      </TextField>
                       {renameError ? (
                         <Text style={[styles.error, { color: theme.danger }]}>{renameError}</Text>
                       ) : null}
@@ -361,9 +357,10 @@ export function ContactsScreen(_props: Props) {
             />
           ))}
         </View>
-        <Text {...fieldLabel('contact-name', 'Contact name').label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel('contact-name', 'Contact name').text}</Text>
-        <TextInput
-          {...fieldLabel('contact-name', 'Contact name').input}
+        <TextField
+          look={ON_CARD_FIELD_LOOK}
+          theme={theme}
+          field={fieldLabel('contact-name', 'Contact name')}
           value={name}
           onChangeText={(t) => {
             setName(t);
@@ -373,8 +370,9 @@ export function ContactsScreen(_props: Props) {
           placeholderTextColor={theme.textMuted}
           autoCorrect={false}
           maxLength={MAX_CONTACT_NAME_LENGTH * 2}
-          style={inputStyle}
-        />
+        >
+          {fieldLabel('contact-name', 'Contact name').text}
+        </TextField>
         <Text {...fieldLabel('contact-address', t('send.aa.addressLabel', { label: addNetwork?.network.label ?? '' })).label} style={[styles.hint, { color: theme.textMuted }]}>
           {fieldLabel('contact-address', t('send.aa.addressLabel', { label: addNetwork?.network.label ?? '' })).text}
         </Text>
@@ -493,4 +491,12 @@ const styles = StyleSheet.create({
     fontSize: typeScale.body.fontSize,
   },
 });
+
+/**
+ * The looks of this file's text fields (src/ui/TextField.tsx): the label and
+ * input styles of the stylesheet above and the colour the input is filled
+ * with, which differs between its forms.
+ */
+const ON_BACKGROUND_FIELD_LOOK: TextFieldLook = { label: styles.hint, input: styles.input, fill: 'background' };
+const ON_CARD_FIELD_LOOK: TextFieldLook = { label: styles.hint, input: styles.input, fill: 'card' };
 

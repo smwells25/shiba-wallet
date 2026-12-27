@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Switch, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { httpTransport as evmHttpTransport } from '@shiba-wallet/chains-evm';
 import type { RootStackParamList } from '../navigation';
@@ -128,6 +128,8 @@ import { confirmStyles as styles, confirmContent } from '../ui/confirm-styles';
 import { BridgeWarning, ProviderRadioRow, TransferStatusCard, TrustStatementCard, type ProviderRowQuote } from './BridgeViews';
 import { Screen } from '../ui/Screen';
 import { screenContentStyle } from '../ui/screen-style';
+import { TextField } from '../ui/TextField';
+import { confirmFieldLook } from '../ui/text-field-looks';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Bridge'>;
 
@@ -1204,10 +1206,10 @@ export function BridgeScreen({ navigation }: Props) {
           disabled provider rows below say why. */}
       {inputsShown ? (
         <>
-          <Text {...amountField.label} style={[styles.label, { color: theme.textMuted }]}>{amountField.text}</Text>
-          <TextInput
-            {...amountField.input}
-            style={[styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }]}
+          <TextField
+            look={confirmFieldLook}
+            theme={theme}
+            field={amountField}
             value={amountText}
             onChangeText={(t) => {
               setAmountText(t);
@@ -1216,7 +1218,9 @@ export function BridgeScreen({ navigation }: Props) {
             keyboardType="decimal-pad"
             placeholder={localize(bridgeAmountPlaceholder(asset))}
             placeholderTextColor={theme.textMuted}
-          />
+          >
+            {amountField.text}
+          </TextField>
           {asset === 'native' ? (
             <Text style={[styles.hint, { color: theme.textMuted }]}>{t('bridge.amount.nativeHint', { symbol })}</Text>
           ) : (

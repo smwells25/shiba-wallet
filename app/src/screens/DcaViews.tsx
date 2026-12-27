@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { layout, radius, space, typeScale } from '../theme-tokens';
 import { type DcaTerms, type SessionKeyGrant } from '@shiba-wallet/chains-evm';
 import { Button, WarningBox, useFieldLabels } from '../components';
@@ -65,6 +65,7 @@ import { dcaTermsOf } from '../wallet/sessions';
 import { useI18n } from '../i18n/useI18n';
 import { Card } from '../ui/Card';
 import type { CardLayout } from '../ui/card-style';
+import { TextField, type TextFieldLook } from '../ui/TextField';
 
 /**
  * The recurring-swap (dollar-cost averaging) views of the Sessions screen
@@ -131,7 +132,6 @@ export function DcaFormView(props: {
     account: props.account,
     nativeSymbol: props.symbol,
   });
-  const input = [styles.input, { color: theme.text, borderColor: theme.controlBorder }];
   // Visible labels tied to their fields (pass p20c finding 1).
   const amountField = field('amount', t('dca.field.amount', { symbol: props.symbol }));
   const floorField = field('floor', 'Minimum to receive per swap (% of the quote at review)');
@@ -147,16 +147,18 @@ export function DcaFormView(props: {
       <Text style={[styles.hint, { color: theme.textMuted }]}><T>{DCA_SPENDING_NOTE}</T></Text>
       <Text style={[styles.hint, { color: theme.textMuted }]}>{dcaSetupCostNote(props.feeFacts.maxFeePerGas, props.symbol)}</Text>
       {fundingWarning ? <WarningBox>{fundingWarning}</WarningBox> : null}
-      <Text {...amountField.label} style={[styles.label, { color: theme.textMuted }]}>{amountField.text}</Text>
-      <TextInput
-        {...amountField.input}
+      <TextField
+        look={FIELD_LOOK}
+        theme={theme}
+        field={amountField}
         value={form.amount}
         onChangeText={(t) => setForm((prev) => ({ ...prev, amount: t }))}
         placeholder={t('multisig.field.amountIn', { symbol: props.symbol })}
         placeholderTextColor={theme.textMuted}
         keyboardType="decimal-pad"
-        style={input}
-      />
+      >
+        {amountField.text}
+      </TextField>
       {dcaMarketLines({
         amountIn: props.quote?.amountIn ?? 0n,
         quotedOut: props.quote?.amountOut ?? null,
@@ -173,14 +175,16 @@ export function DcaFormView(props: {
       ) : (
         <Button title="Get a live quote" variant="secondary" onPress={props.onQuote} disabled={props.busy} />
       )}
-      <Text {...floorField.label} style={[styles.label, { color: theme.textMuted }]}>{floorField.text}</Text>
-      <TextInput
-        {...floorField.input}
+      <TextField
+        look={FIELD_LOOK}
+        theme={theme}
+        field={floorField}
         value={form.floorPercent}
         onChangeText={(t) => setForm((prev) => ({ ...prev, floorPercent: t }))}
         keyboardType="decimal-pad"
-        style={input}
-      />
+      >
+        {floorField.text}
+      </TextField>
       <Text style={[styles.hint, { color: theme.textMuted }]}>
         <T>The minimum is fixed when you start and never follows the price afterwards. Review reads a fresh quote and
         computes the minimum from it at this percentage.</T>
@@ -208,16 +212,18 @@ export function DcaFormView(props: {
       </View>
       {form.periodCustom ? (
         <>
-          <Text {...field('custom-period', 'Custom period length').label} style={[styles.label, { color: theme.textMuted }]}>{field('custom-period', 'Custom period length').text}</Text>
-          <TextInput
-            {...field('custom-period', 'Custom period length').input}
+          <TextField
+            look={FIELD_LOOK}
+            theme={theme}
+            field={field('custom-period', 'Custom period length')}
             value={form.customCount}
             onChangeText={(t) => setForm((prev) => ({ ...prev, customCount: t }))}
             placeholder={tx('How many')}
             placeholderTextColor={theme.textMuted}
             keyboardType="number-pad"
-            style={input}
-          />
+          >
+            {field('custom-period', 'Custom period length').text}
+          </TextField>
           <View style={styles.rowButtons}>
             {SUBSCRIPTION_PERIOD_UNITS.map((u) => (
               <Button
@@ -232,24 +238,28 @@ export function DcaFormView(props: {
           <Text style={[styles.hint, { color: theme.textMuted }]}>{customHint}</Text>
         </>
       ) : null}
-      <Text {...countField.label} style={[styles.label, { color: theme.textMuted }]}>{countField.text}</Text>
-      <TextInput
-        {...countField.input}
+      <TextField
+        look={FIELD_LOOK}
+        theme={theme}
+        field={countField}
         value={form.count}
         onChangeText={(t) => setForm((prev) => ({ ...prev, count: t }))}
         keyboardType="number-pad"
-        style={input}
-      />
-      <Text {...feeField.label} style={[styles.label, { color: theme.textMuted }]}>{feeField.text}</Text>
-      <TextInput
-        {...feeField.input}
+      >
+        {countField.text}
+      </TextField>
+      <TextField
+        look={FIELD_LOOK}
+        theme={theme}
+        field={feeField}
         value={props.feeBudgetText}
         onChangeText={(t) => setForm((prev) => ({ ...prev, feeBudget: t, feeEdited: t.trim() !== '' }))}
         placeholder={feeBudgetPlaceholder(props.symbol)}
         placeholderTextColor={theme.textMuted}
         keyboardType="decimal-pad"
-        style={input}
-      />
+      >
+        {feeField.text}
+      </TextField>
       <Text style={[styles.hint, { color: theme.textMuted }]}>{dcaFeeBudgetHint(props.symbol)}</Text>
       {/* The suggestion, or the cap note when the account cannot fund the
           usual budget. The cap note is a warning, so it is drawn as one
@@ -282,16 +292,18 @@ export function DcaFormView(props: {
             : t('sessions.balance', { balance: formatUnits(props.feeFacts.balance, 18, 18), symbol: props.symbol })}
         </Text>
       ) : null}
-      <Text {...nameField.label} style={[styles.label, { color: theme.textMuted }]}>{nameField.text}</Text>
-      <TextInput
-        {...nameField.input}
+      <TextField
+        look={FIELD_LOOK}
+        theme={theme}
+        field={nameField}
         value={form.label}
         onChangeText={(t) => setForm((prev) => ({ ...prev, label: t }))}
         placeholder={tx('e.g. weekly USDC')}
         placeholderTextColor={theme.textMuted}
         maxLength={64}
-        style={input}
-      />
+      >
+        {nameField.text}
+      </TextField>
       {props.error ? <WarningBox announce>{props.error}</WarningBox> : null}
       {props.busy ? (
         <View style={styles.center}>
@@ -583,3 +595,9 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: typeScale.body.fontSize },
   rowButtons: { gap: 8 },
 });
+
+/**
+ * The look of this file's text fields (src/ui/TextField.tsx): the label and
+ * input styles of the stylesheet above, the input not filled.
+ */
+const FIELD_LOOK: TextFieldLook = { label: styles.label, input: styles.input, fill: null };

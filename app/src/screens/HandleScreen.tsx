@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Text, View } from 'react-native';
 import { ScrollView } from '../components/ScrollView';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -124,6 +124,8 @@ import { NetworkBadge, Row, exact18 } from './StakingViews';
 import { confirmStyles as styles, confirmContent } from '../ui/confirm-styles';
 import { Screen } from '../ui/Screen';
 import { Card } from '../ui/Card';
+import { TextField } from '../ui/TextField';
+import { confirmFieldLook } from '../ui/text-field-looks';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Handle'>;
 
@@ -1052,7 +1054,6 @@ export function HandleScreen({ navigation }: Props) {
     });
   };
 
-  const inputStyle = [styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }];
   const busy = (text: string) => (
     <View style={styles.center}>
       <ActivityIndicator size="large" color={theme.accent} />
@@ -1493,17 +1494,19 @@ export function HandleScreen({ navigation }: Props) {
           ) : smartRefusal && aaConfig ? (
             <Note text={smartRefusal} theme={theme} />
           ) : null}
-          <Text {...labelField.label} style={[styles.label, { color: theme.textMuted }]}>{labelField.text}</Text>
-          <TextInput
-            {...labelField.input}
-            style={inputStyle}
+          <TextField
+            look={confirmFieldLook}
+            theme={theme}
+            field={labelField}
             value={labelText}
             onChangeText={setLabelText}
             autoCapitalize="none"
             autoCorrect={false}
             placeholder={t('handle.label.placeholder')}
             placeholderTextColor={theme.textMuted}
-          />
+          >
+            {labelField.text}
+          </TextField>
           {formError ? (
             <View onLayout={(e) => onAnchorLayout('answer', e.nativeEvent.layout.y)}>
               <WarningBox announce>{formError}</WarningBox>
@@ -1525,17 +1528,19 @@ export function HandleScreen({ navigation }: Props) {
                 theme={theme}
               />
               {smartPrimary?.status === 'ok' ? <Note text={t('handle.primary.ok', { name: smartPrimary.name })} theme={theme} /> : null}
-              <Text {...subField.label} style={[styles.label, { color: theme.textMuted }]}>{subField.text}</Text>
-              <TextInput
-                {...subField.input}
-                style={inputStyle}
+              <TextField
+                look={confirmFieldLook}
+                theme={theme}
+                field={subField}
                 value={subLabel}
                 onChangeText={setSubLabel}
                 autoCapitalize="none"
                 autoCorrect={false}
                 placeholder={t('handle.sub.placeholder')}
                 placeholderTextColor={theme.textMuted}
-              />
+              >
+                {subField.text}
+              </TextField>
               {subError ? <WarningBox announce>{subError}</WarningBox> : null}
               {subName && subPoints?.kind === 'points' ? (
                 // Finding 10: nothing to add when the record already points here.

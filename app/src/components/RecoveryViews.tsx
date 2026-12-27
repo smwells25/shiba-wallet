@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Platform, Share, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Platform, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 // react-native-qrcode-svg 6.3.26 (see ReceiveScreen for the Expo Go
 // verification). Recovery payloads are long, so they are rendered at
@@ -29,6 +29,7 @@ import { DetailRow } from '../ui/DetailRow';
 import { detailRowLooks } from '../ui/detail-row-looks';
 import { NetworkBadge } from '../ui/NetworkBadge';
 import { networkBadgeLooks } from '../ui/network-badge-looks';
+import { TextField, type TextFieldLook } from '../ui/TextField';
 
 const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
 
@@ -282,9 +283,10 @@ export function PasteOrScan({
   const [scanning, setScanning] = useState(false);
   return (
     <View style={styles.stack}>
-      <Text {...fieldLabel('paste', label).label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel('paste', label).text}</Text>
-      <TextInput
-        {...fieldLabel('paste', label).input}
+      <TextField
+        look={FIELD_LOOK}
+        theme={theme}
+        field={fieldLabel('paste', label)}
         value={value}
         onChangeText={onChange}
         placeholder={placeholder}
@@ -292,8 +294,9 @@ export function PasteOrScan({
         multiline
         autoCapitalize="none"
         autoCorrect={false}
-        style={[styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }]}
-      />
+      >
+        {fieldLabel('paste', label).text}
+      </TextField>
       <Button
         title="Scan QR code"
         accessibilityLabel={`${localize('Scan QR code')}: ${localize(scanLabel ?? label)}`}
@@ -348,6 +351,15 @@ export const recoveryLayout = StyleSheet.create({
   toggleLabel: { flex: 1, fontSize: typeScale.callout.fontSize, lineHeight: 20 },
 });
 
+/**
+ * The look of the recovery screens' text fields (src/ui/TextField.tsx): the
+ * label and input styles of recoveryLayout, the input not filled.
+ */
+export const recoveryFieldLook: TextFieldLook = { label: recoveryLayout.hint, input: recoveryLayout.input, fill: null };
+
+/** The same look with the input filled with the card colour. */
+export const recoveryCardFieldLook: TextFieldLook = { label: recoveryLayout.hint, input: recoveryLayout.input, fill: 'card' };
+
 const styles = StyleSheet.create({
   stack: { gap: 8 },
   mono: { fontFamily: mono, fontSize: typeScale.footnote.fontSize },
@@ -360,3 +372,9 @@ const styles = StyleSheet.create({
   barTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },
   barFill: { height: 8 },
 });
+
+/**
+ * The look of this file's text fields (src/ui/TextField.tsx): the label and
+ * input styles of the stylesheet above, the input filled with the card colour.
+ */
+const FIELD_LOOK: TextFieldLook = { label: styles.hint, input: styles.input, fill: 'card' };

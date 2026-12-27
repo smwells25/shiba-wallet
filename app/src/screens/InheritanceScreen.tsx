@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AsyncStorage } from '../wallet/store-keys';
-import { ActivityIndicator, Alert, Linking, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Switch, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { KernelGuardianSet } from '@shiba-wallet/chains-evm';
@@ -8,7 +8,7 @@ import type { RootStackParamList } from '../navigation';
 import { Button, WarningBox, screenStyle, switchColors, useFieldLabels } from '../components';
 import { localDateLabel } from '../config/dates';
 import { ContactPicker, RecipientContactNotice } from '../components/Contacts';
-import { GuardianSetView, InfoRow, PasteOrScan, RecoveryNetworkBadge, recoveryLayout as styles, recoveryContent, recoveryCard } from '../components/RecoveryViews';
+import { GuardianSetView, InfoRow, PasteOrScan, RecoveryNetworkBadge, recoveryLayout as styles, recoveryContent, recoveryCard, recoveryFieldLook } from '../components/RecoveryViews';
 import { AaDepositNote } from '../components/AaDepositNote';
 import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
 import { afterDeviceApproval, type PrePromptStep } from '../wallet/pre-prompt-guard';
@@ -79,6 +79,7 @@ import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
 import { Screen } from '../ui/Screen';
 import { Card } from '../ui/Card';
+import { TextField } from '../ui/TextField';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Inheritance'>;
 
@@ -546,38 +547,44 @@ export function InheritanceScreen({ navigation }: Props) {
         </Text>
         {drafts.map((d, i) => (
           <Card key={i} layout={recoveryCard} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
-            <Text {...fieldLabel(`heir-${i}`, t('inherit.addressN', { n: i + 1 })).label} style={[styles.hint, { color: theme.textMuted }]}>{t('inherit.heirN', { n: i + 1 })}</Text>
-            <TextInput
-              {...fieldLabel(`heir-${i}`, t('inherit.addressN', { n: i + 1 })).input}
+            <TextField
+              look={recoveryFieldLook}
+              theme={theme}
+              field={fieldLabel(`heir-${i}`, t('inherit.addressN', { n: i + 1 }))}
               value={d.address}
               onChangeText={(t) => setDrafts((p) => p.map((x, j) => (j === i ? { ...x, address: t } : x)))}
               placeholder={tx('Heir address (0x…)')}
               placeholderTextColor={theme.textMuted}
               autoCapitalize="none"
               autoCorrect={false}
-              style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
-            />
+            >
+              {t('inherit.heirN', { n: i + 1 })}
+            </TextField>
             {draftMatches[i] && draftMatches[i]!.kind !== 'none' ? <RecipientContactNotice match={draftMatches[i]!} address={d.address.trim()} /> : null}
             <Button title="Pick from contacts" accessibilityLabel={t('inherit.pickN', { n: i + 1 })} variant="secondary" onPress={() => setPickerFor(i)} />
-            <Text {...fieldLabel(`heir-${i}-label`, `Heir ${i + 1} label (optional)`).label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel(`heir-${i}-label`, `Heir ${i + 1} label (optional)`).text}</Text>
-            <TextInput
-              {...fieldLabel(`heir-${i}-label`, `Heir ${i + 1} label (optional)`).input}
+            <TextField
+              look={recoveryFieldLook}
+              theme={theme}
+              field={fieldLabel(`heir-${i}-label`, `Heir ${i + 1} label (optional)`)}
               value={d.label}
               onChangeText={(t) => setDrafts((p) => p.map((x, j) => (j === i ? { ...x, label: t } : x)))}
               placeholder={tx('Stored in the recovery record')}
               placeholderTextColor={theme.textMuted}
-              style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
-            />
-            <Text {...fieldLabel(`heir-${i}-weight`, `Heir ${i + 1} weight`).label} style={[styles.hint, { color: theme.textMuted }]}>{fieldLabel(`heir-${i}-weight`, `Heir ${i + 1} weight`).text}</Text>
-            <TextInput
-              {...fieldLabel(`heir-${i}-weight`, `Heir ${i + 1} weight`).input}
+            >
+              {fieldLabel(`heir-${i}-label`, `Heir ${i + 1} label (optional)`).text}
+            </TextField>
+            <TextField
+              look={recoveryFieldLook}
+              theme={theme}
+              field={fieldLabel(`heir-${i}-weight`, `Heir ${i + 1} weight`)}
               value={d.weight}
               onChangeText={(t) => setDrafts((p) => p.map((x, j) => (j === i ? { ...x, weight: t } : x)))}
               placeholder={tx('1 or more')}
               placeholderTextColor={theme.textMuted}
               keyboardType="number-pad"
-              style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
-            />
+            >
+              {fieldLabel(`heir-${i}-weight`, `Heir ${i + 1} weight`).text}
+            </TextField>
             {drafts.length > 1 ? (
               <Button title="Remove this heir" accessibilityLabel={t('inherit.removeN', { n: i + 1 })} variant="secondary" onPress={() => setDrafts((p) => p.filter((_, j) => j !== i))} />
             ) : null}
@@ -586,14 +593,16 @@ export function InheritanceScreen({ navigation }: Props) {
         {drafts.length < MAX_HEIRS ? (
           <Button title="Add another heir" variant="secondary" onPress={() => setDrafts((p) => [...p, { ...EMPTY_GUARDIAN_DRAFT }])} />
         ) : null}
-        <Text {...fieldLabel('threshold', 'Threshold (total weight a takeover needs)').label} style={[styles.hint, { color: theme.textMuted }]}><T>Threshold (total weight a takeover needs)</T></Text>
-        <TextInput
-          {...fieldLabel('threshold', 'Threshold (total weight a takeover needs)').input}
+        <TextField
+          look={recoveryFieldLook}
+          theme={theme}
+          field={fieldLabel('threshold', 'Threshold (total weight a takeover needs)')}
           value={threshold}
           onChangeText={setThreshold}
           keyboardType="number-pad"
-          style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
-        />
+        >
+          <T>Threshold (total weight a takeover needs)</T>
+        </TextField>
         <Text style={[styles.hint, { color: theme.textMuted }]}>
           <T>Delay between the heir’s on-chain approval and the takeover. During it, and until the takeover executes, you
           can veto from this wallet — if you know about it.</T>
