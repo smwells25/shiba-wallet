@@ -174,15 +174,32 @@ that is no token's stays a number until the reviewers of the look settle it. A
 number added to a layout is counted as a style literal (above), as it was in a
 stylesheet.
 
-`check-ui-containers` compares every content container and card of the app
-with a record of the same sites
-(`app/scripts/fixtures/ui-containers-before.json`, first taken before the
-pieces existed): the element, its function, its attributes and children, and
-the values its style resolves to. The record holds a hash of each site's
-children, so a change that edits a child of a card or of a screen's content
-fails the suite although the container is drawn as before, and a new Screen or
-Card has no row. The command that brings the record up to date is not built
-yet (docs/OPEN_ITEMS.md, C-96); until it is, such a change cannot land.
+`check-ui-containers` holds the content containers and cards of the screens to
+a record of the same sites as last reviewed
+(`app/scripts/fixtures/ui-containers-before.json`): the element, its function,
+its attributes and children, and the values its style resolves to. A change to
+a site (most often an edit inside a card or inside a screen's content, which
+changes the site's children) makes that suite fail and name the site.
+
+To accept a change, run `node scripts/check-ui-containers.mjs --update-record`
+in `app/`. It prints every difference from the record, one line per site and
+per kind of difference, and writes the record only when the children of sites
+are all that differ. Any other kind of difference is written only with the
+flag that names it: `--accept-style-changes` (a style value),
+`--accept-attribute-changes` (an attribute or spread, for example
+`keyboardShouldPersistTaps`), `--accept-element-changes` (the kind of element
+or the function it sits in) or `--accept-sites-added-or-gone` (a new screen or
+card, or one removed). Content handed to an element as a property counts as an
+attribute: an edit inside Home's list header changes the FlatList's
+`ListHeaderComponent` and needs `--accept-attribute-changes`. An attribute
+longer than 160 characters is printed as the length and hash of each side and
+the stretch that differs, with 40 characters of context. A misspelt flag is
+refused and nothing is written.
+
+Give only the flags for the changes you meant to make, and put the printed
+lines in the commit message or the review, since they are what the review
+reads. A site that cannot be read through `Screen` or `Card` is never written;
+fix the piece instead.
 
 ### Font sizes and the type scale
 

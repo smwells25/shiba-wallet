@@ -3698,3 +3698,206 @@ other family.
 Whole offline runner: ALL GREEN on each of the two commits (engine
 1,636; app 16,287 across 89 suites; repository suites 3,656 across 21;
 303 s and 344 s).
+
+### The sixth push of phase 35 (2026-12-27)
+
+Under the Chairperson's answer of 2026-12-27 ("approved to push phase
+35"), the CTO pushed `e92e30a..8657107` (five commits: 82fc4b5, 47044bf,
+3b35e4a, 8dda672, 8657107). The last of them is a correction made before
+the push: the entry p35-emu3 cited two rows of the register by the wrong
+id (Q-32 where Q-43 was meant, C-90 where C-97 holds the findings),
+which the CTO saw while writing the brief of the next emulator pass. The
+checks before the push, all on 8657107: the whole offline runner in the
+main checkout, ALL GREEN (engine 1,636; app 16,287 across 89 suites;
+repository suites 3,656 across 21; 119 steps, 2 skipped; 332 s); the
+secret scan of each of the five commits' whole trees, clean; the CTO's
+own search of the 9,209 added lines and the 189 lines of the five
+messages for pairing links, session keys, API keys, uuid-shaped strings,
+runs of 64 hex characters, long URL paths, paths under the secrets
+folder, the user's name and address and the private matter of H-04:
+nothing but 276 lines with 64 hex characters, of which 196 are the
+hashes of a site's children in the record of check-ui-containers
+(app/scripts/fixtures/ui-containers-before.json) and 80 are the
+placeholder hashes (`abab…`, `cdcd…`) of check-wallet-words and its
+record; no commit from before the rebuild of 2026-12-26 reachable from
+main. CI on the pushed commit completed with success (Linux) at 13:49
+UTC; it ran there for the first time the suites check-wallet-words and
+check-ui-containers.
+
+### p35-s14c (2026-12-27): the record of the content containers and cards can be brought up to date (stage 3, slice 14, third part; commit 98180cc)
+
+The defect the CTO found after slice 14's commits (the entry p35-s14,
+and C-96): the record that check-ui-containers compares the app with
+holds a hash of each site's children, and it could only be taken from a
+tree without the shared pieces. So no later change to a child of a card
+or of a screen's content could be accepted, and a new screen had no row.
+The builder of slice 14 was resumed for it.
+
+**The command.** `node scripts/check-ui-containers.mjs --update-record`,
+run in app/, reads the sites of the current tree exactly as the
+comparison does and prints every difference from the record, one line
+per site and per kind of difference. Alone it writes the record only
+when the children of sites are all that differ. Each other kind needs a
+flag of its own: `--accept-style-changes`, `--accept-attribute-changes`,
+`--accept-element-changes`, `--accept-sites-added-or-gone`. The reason
+for four flags and not one: each is a different question for a review
+(spacing; a property such as keyboard handling or refresh; what is drawn
+and where; which sites exist), and with one flag accepting one kind
+would let the others in unnamed. A site that cannot be read through
+Screen or Card is never written; a misspelt flag is refused; a refusal
+exits 1 and writes nothing. The old `--record` mode is removed (it is in
+the history of the file at 47044bf). The comparison itself now pairs the
+sites of a file in source order so that a site added or gone in the
+middle does not shift every site after it, and it prints the same lines
+as the update. Content handed to an element as a property (the header of
+Home's list) is held as an attribute; a long attribute is printed as the
+length and hash of each side and the stretch that differs. The record's
+sites are unchanged by this commit; no file of the app changes.
+
+**The CTO's review, and what it sent back.** The first patch (119
+checks) was read whole and ten mutations of the suite's own update code
+were run against it. Seven were caught. Three were not: the command line
+accepting a kind of change without its flag, the command line not
+refusing an unknown flag (no check went through the block that reads the
+typed arguments; the checks called the functions below it), and the
+function a site sits in not being compared (no mutant moved a site into
+another function; that gap is as old as the suite). The builder moved
+the body of the command into one function that the suite drives with
+typed arguments on overlays of the tree and a copy of the record, added
+three runs of the real command as a child process on a copy (the
+environment variable CHECK_UI_CONTAINERS_RECORD_FILE exists for that
+alone; it names the file the command writes), and added cases for a site
+moved into another function and for a site replaced by an unrelated one
+(it is printed as one changed site and needs the flag of every kind that
+differs; the flag for added or gone sites never accepts it). On the
+revised patch (152 checks) the CTO ran twelve mutations, the ten and two
+more (the command exiting 0 whatever the update returns; the command
+ignoring the file the environment names): all caught by named FAIL
+lines. The lists are kept in .local/p35/slices/
+(p35-st14c-cto-mutations-first-patch.txt and
+p35-st14c-cto-mutations.txt).
+
+**Shown on a real case.** The second part of slice 10 (p35-s10b) was the
+first change to need the command: nine differences printed, eight of
+children and one attribute, refused without
+`--accept-attribute-changes`, written with it, nine lines of the record
+changed.
+
+**What is loose.** The pairing is a heuristic: which site of the record
+a changed site is paired with can surprise a reader when many fields
+change at once; every difference is still printed and needs its flag.
+The printing of a long attribute compares character by character, so two
+edits far apart in one attribute print as one stretch, cut at 400
+characters. The child process checks read the real tree. By the
+builder's measurement the suite takes about 46 s alone and 125 s under
+the runner; the CTO did not measure it.
+
+**Not verified.** Nothing on a device; the commit changes a check and
+its record's description only.
+
+Whole offline runner on the commit's tree: ALL GREEN (engine 1,636; app
+16,339 across 89 suites; repository suites 3,656 across 21; 340 s).
+
+### p35-s10b (2026-12-27): the sentences of off-line signing and of the account upgrade live only in the string table (stage 3, slice 10, second part; commit de765d6)
+
+One builder on Opus, under .local/p35/BRIEF-st10b.md, on 82fc4b5; the
+CTO joined its patch onto main, where slice 14 had changed the same
+screens (two conflicts in ColdSignScreen.tsx, each a sentence line
+beside a closing tag; the joined change has the builder's changed lines,
+compared line for line).
+
+**What moved.** 37 exported English constants of
+app/src/wallet/cold-signing.ts (13), cold-aa.ts (16) and delegation.ts
+(8) that repeated an entry of the string table are removed; the 45
+places on ColdSignScreen, ColdSignViews, HomeScreen,
+UpgradeAccountScreen and DelegationViews that showed them now show the
+entry through `t()`. No entry changed, none was added. The pattern is
+the first part's (p35-s10a). The builder's census, which the CTO checked
+against the pairs it took from the diff: of the exported sentence
+constants, 14 of 27 in cold-signing.ts, 16 of 25 in cold-aa.ts and 8 of
+8 in delegation.ts equal an entry (the CTO had counted 7 for
+delegation.ts: the eighth, the upgrade explanation, equals its entry
+only with the delegate's short address put in, as
+`upgradeExplanationText()` already did).
+
+**One constant stays, for a script.** `COLD_SIGN_QR_TOO_LARGE` is read
+by scripts/testnet/cold-signer.mjs as the message of an error it throws.
+A builder cannot run a script under scripts/testnet, so the script is
+unchanged and the constant stays exported; its value is now
+`translateIn('en', 'coldSign.tooLarge')`, so the English is written
+once. check-wallet-words keeps a list of such names with the reason for
+each, and refuses any other moved name that is exported again.
+
+**Two sentences stay English on purpose, as before.** The caption of a
+single smart-account request code is handed on in English and translated
+by the component that shows it; and the title "Not sent" of a refusal on
+the off-line signing screen, which the screen keeps in its state and
+shows as it is, so a Spanish user reads it in English. The second is a
+remnant in Spanish older than this slice; it is recorded for the
+reviewers of the words (C-95) and not changed here, because changing it
+changes what a user reads.
+
+**Left as they are.** The constants with no entry of the same English
+(11 of cold-signing.ts, 9 of cold-aa.ts), and two that differ from an
+entry (`COLD_SIGN_HOME_LINK`, whose arrow the entry lacks, and
+`COLD_SIGN_QR_DAMAGED`): giving them entries would add Spanish, which is
+not a cleanup (C-95).
+
+**Checks.** check-wallet-words grows from 27 to 45 checks and its record
+from 155 to 253 rows; the record of the new rows was taken on the
+unchanged code, and the 155 earlier rows came out byte for byte. Sixteen
+pairs of check-i18n that compared a constant with its entry are gone
+with the constants; the English of those entries is held by the exact
+lists of check-cold-signing, check-cold-aa and check-7702 (now read from
+the table by key) and by the record. The builder planted its mutants in
+the real files for each converted check; all were caught. One blind spot
+is recorded, older than this slice: the check of check-i18n that a value
+"stays English with Spanish active" compares a value taken when the
+module was loaded in English, so it cannot see a constant made in the
+active language at load; check-wallet-words loads the module with the
+app in Spanish and does see it.
+
+**The CTO's review.** The source diff read whole. Its own comparison,
+not using the builder's suite: every changed line of the five screens
+paired with the constant it lost and the key it gained (45 pairs, none
+left over), each rendered before (`localize` of the constant, in a tree
+at 3b35e4a) and after (`t` of the key) in English and in Spanish, with
+the caption, the explanation, the kept constant and the describer's
+titles at three stages for four kinds of error: 158 lines, identical; no
+key's English is shared with another key, and no Spanish rendering is
+changed by a receiver that translates again. No file under app/,
+scripts/, demo/ or examples/ names a removed constant but the suite's
+own list. 24 own mutations (a word of an English and of a Spanish entry;
+sentences swapped between the regular and the smart-account view; a hint
+replaced by a label; `useI18n()` removed; the kept constant made in
+Spanish; a removed constant exported again; the title in the active
+language): all caught by named FAIL lines, ten of them by
+check-wallet-words alone among the eight suites run. Seven mutations of
+the first part, run again because the suite's rule for "the component
+that calls `useI18n()`" was rewritten (the nearest function whose name
+starts with a capital letter): caught as before.
+
+**A check that said more than it checked.** check-cold-aa had "the
+scanner of the smart-account view passes the SW-CU kind"; the scanner of
+the signature passes no kind and never did. The CTO read why that is
+right: the signature comes back in codes of the default kind
+(scripts/testnet/cold-signer.mjs renders every payload with
+`splitColdSignQrParts`), so the default is the matching reader. The two
+labels now say what they check; no behaviour changed.
+
+**The sites record.** The move changed the children of eight recorded
+sites and the header of Home's list, which the record holds as an
+attribute. The record was brought up to date with the command of
+p35-s14c (`--update-record --accept-attribute-changes`: nine differences
+printed, nine lines of the record changed).
+
+**Not verified.** Nothing was seen on a device: the off-line signing
+views (regular and smart-account) and the Upgrade screen's confirm for
+an upgrade and for a revocation, in English and in Spanish, are owed
+(C-82). scripts/testnet/cold-signer.mjs was not run against the kept
+constant; that it reads the export was confirmed by reading. The Spanish
+is the drafts' Spanish as before. docs/TROPIC_SQUARE.md named one
+removed constant and now names the entry.
+
+Whole offline runner on the commit's tree: ALL GREEN (engine 1,636; app
+16,357 across 89 suites; repository suites 3,656 across 21; 511 s).
