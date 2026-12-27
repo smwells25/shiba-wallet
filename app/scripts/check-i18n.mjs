@@ -10,13 +10,25 @@
 //  - every migrated id is in both tables, no id is unused, the placeholders
 //    of the two languages match, and a missing Spanish entry falls back to
 //    English (never to the id);
-//  - BYTE IDENTITY: every English entry equals the text the app showed
-//    before the migration — against scripts/fixtures/i18n-english-before.json
-//    (the English as found in the checkout of commit c5baff6, where it stood),
-//    against the constants the older suites pin (imported from the wallet
-//    modules), and by rendering the old functions and the new ones side by
-//    side (readiness rows for every phrase state, inbox, PIN messages, the
-//    Activity times, the banner, the spoken links);
+//  - every entry is either one recorded as migrated (named by id in
+//    scripts/fixtures/i18n-english-before.json) or belongs to a named group of
+//    later entries; the English recorded in that file is no longer compared;
+//  - the golden files (scripts/fixtures/i18n-*-golden.json): every recorded
+//    call of a function that builds a sentence gives exactly the recorded
+//    English (which entry in which branch, which value in which placeholder),
+//    and the Spanish sweep's calls also come out in Spanish with their values
+//    kept;
+//  - the entries the wallet modules also export equal those constants, and
+//    the new text functions give the same English as the module functions
+//    they stand beside (readiness rows for every phrase state, inbox, PIN
+//    messages, the Activity times, the banner, the spoken links);
+//  - the English table equals its snapshots (every id with its exact text,
+//    sorted by id): scripts/fixtures/i18n-english-snapshot.json for every id
+//    except a removable module's, which are in a snapshot file inside the
+//    module; a deliberate rewording is recorded by running
+//    `node scripts/check-i18n.mjs --update-english-snapshot`, which rewrites
+//    the snapshots and re-records the golden calls whose English changed, and
+//    committing that diff with it;
 //  - the exact-amount strings are byte-identical in English and in Spanish
 //    (no amount goes through the tables or Intl);
 //  - source scans: every tx('…') literal and every <T>…</T> text is a table
@@ -31,6 +43,13 @@
 //
 //   export PATH="$HOME/.nvm/versions/node/v24.21.0/bin:$PATH"
 //   node scripts/check-i18n.mjs
+//
+// and, only to record a deliberate change of the English table (writes the
+// snapshot files and the golden files that changed, prints per file the ids
+// added, removed and changed and each re-recorded call with its old and new
+// English, and runs no checks):
+//
+//   node scripts/check-i18n.mjs --update-english-snapshot
 
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -143,14 +162,14 @@ import * as P29Q_INS from '../src/wallet/insights.ts';
 import * as P29Q_NFT from '../src/wallet/nfts.ts';
 import { memoryStore } from './harness.mjs';
 
-// The golden cases below replay dates through config/dates.ts
-// localDateLabel, which labels a timestamp in the LOCAL calendar by design, so
-// the recorded English depends on the machine's time zone (timestamp 0 is
-// 1969-12-31 in America/New_York and 1970-01-01 in UTC, where CI runs). The
-// check therefore pins UTC before any date is formatted, and the fixture is
-// recorded under TZ=UTC. Node re-reads the zone when process.env.TZ is
-// assigned, and nothing imported above formats a date at import time; the
-// pin check beside the golden check proves both.
+// Some calls below format dates through config/dates.ts localDateLabel, which
+// labels a timestamp in the LOCAL calendar by design, so their text depends on
+// the machine's time zone (timestamp 0 is 1969-12-31 in America/New_York and
+// 1970-01-01 in UTC, where CI runs), and the golden files were recorded under
+// TZ=UTC. The check therefore pins UTC before any date is formatted. Node
+// re-reads the zone when process.env.TZ is assigned, and nothing imported
+// above formats a date at import time; the zone check in the fourth pass
+// proves both.
 process.env.TZ = 'UTC';
 
 let passed = 0;
@@ -173,6 +192,447 @@ const PLACEHOLDER = /\{([A-Za-z][A-Za-z0-9]*)\}/g;
 const placeholders = (s) => [...new Set([...s.matchAll(PLACEHOLDER)].map((m) => m[1]))].sort();
 const isTemplate = (s) => placeholders(s).length > 0;
 const EN_IDS = Object.keys(en);
+
+// The English snapshot: every id of the English table with its exact text, sorted by id, so that moving a line inside
+// en.ts changes nothing and rewording one changes exactly one entry of a snapshot. The snapshots are the one byte pin
+// of the whole English table. A deliberate rewording is made by changing en.ts, running the update command below,
+// and committing the snapshots' diff with the change, so that a reviewer sees which sentences changed. Without the
+// flag this script never writes a snapshot.
+//
+// The entries are split over several files. The general snapshot (scripts/fixtures/i18n-english-snapshot.json) holds
+// every id except those of removable modules (scripts/ci/check-removable-modules.mjs): what belongs to such a module
+// may live only in the module's own places or between its markers, so each module registers, between its markers
+// below, its ids and a snapshot file inside one of its places. Every id of the table is in exactly one file: its
+// module's if a module registered it, the general one otherwise. With no module registered, the general snapshot
+// holds the whole table.
+//
+// Each file is a JSON array of objects, each exactly { "id": "<id>", "en": "<text>" }, and it must stay that way; do
+// not "simplify" it into one object keyed by id. The pre-commit secret scan looks for twelve or more BIP-39 wordlist
+// words in a row across the whole file, not line by line, and punctuation and line breaks do not end such a run. In
+// an object sorted by id, the end of one sentence, the next id's words and the next sentence chain into one long run
+// that the entries never form in en.ts, and a window of it can pass the BIP-39 checksum by chance (it did, at the
+// first attempt). The keys "id" and "en" are not wordlist words, so in this form every run is cut between an id and
+// its text and between one entry and the next: a run can only lie inside one id or inside one sentence, which en.ts
+// already holds.
+const SNAPSHOT_REL = 'scripts/fixtures/i18n-english-snapshot.json';
+const SNAPSHOT_UPDATE_FLAG = '--update-english-snapshot';
+const SNAPSHOT_UPDATE_COMMAND = `node scripts/check-i18n.mjs ${SNAPSHOT_UPDATE_FLAG}`;
+// The snapshot of a table, held in memory as an id → text map: its entries sorted by id (code-unit order, so the
+// result is the same on every machine).
+const englishSnapshotOf = (table) => Object.fromEntries(Object.keys(table).sort().map((id) => [id, table[id]]));
+// The snapshot's file text: an array of { id, en } in id order, two-space indent and a final newline.
+const snapshotText = (snapshot) =>
+  `${JSON.stringify(Object.keys(snapshot).sort().map((id) => ({ id, en: snapshot[id] })), null, 2)}\n`;
+// Reads a snapshot file's text into an id → text map, and says what is wrong with its form ('' when nothing is):
+// it must be an array of objects whose keys are exactly "id" then "en", both strings, with no id twice, written
+// exactly as snapshotText writes it (so in id order, two-space indent, a final newline).
+function readSnapshotText(text) {
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch (e) {
+    return { snapshot: {}, problem: `not JSON (${e.message})` };
+  }
+  if (!Array.isArray(parsed)) return { snapshot: {}, problem: 'not an array of { "id", "en" } objects' };
+  const bad = parsed.findIndex((x) => x === null || typeof x !== 'object' || Array.isArray(x) ||
+    Object.keys(x).join() !== 'id,en' || typeof x.id !== 'string' || typeof x.en !== 'string');
+  if (bad >= 0) return { snapshot: {}, problem: `element ${bad} is not exactly { "id": string, "en": string }` };
+  const snapshot = {};
+  const twice = [];
+  for (const { id, en: text1 } of parsed) {
+    if (Object.hasOwn(snapshot, id)) twice.push(id);
+    snapshot[id] = text1;
+  }
+  if (twice.length > 0) return { snapshot, problem: `ids listed twice: ${twice.join(', ')}` };
+  if (text !== snapshotText(snapshot)) return { snapshot, problem: 'not in id order, or not written with a two-space indent and a final newline' };
+  return { snapshot, problem: '' };
+}
+// What differs between one snapshot and the entries meant for it: ids the entries have and the snapshot lacks, ids
+// the snapshot has and the entries lack, and ids whose text differs (with both texts). The update command prints it.
+function snapshotDiff(snapshot, table) {
+  const added = Object.keys(table).filter((id) => !Object.hasOwn(snapshot, id)).sort();
+  const removed = Object.keys(snapshot).filter((id) => !Object.hasOwn(table, id)).sort();
+  const changed = Object.keys(table).filter((id) => Object.hasOwn(snapshot, id) && snapshot[id] !== table[id]).sort()
+    .map((id) => ({ id, snapshot: snapshot[id], table: table[id] }));
+  return { added, removed, changed };
+}
+const snapshotDiffLines = (d) => [
+  ...d.changed.map((c) => `text changed: ${c.id}: snapshot ${JSON.stringify(c.snapshot)}, table ${JSON.stringify(c.table)}`),
+  ...d.added.map((id) => `added: ${id}`),
+  ...d.removed.map((id) => `removed: ${id}`),
+];
+// The snapshot files and the ids each must hold: one entry per removable module (its file and its ids), then the
+// general file for every other id. `modules` is a list of { file, ids }.
+function snapshotPlan(table, modules) {
+  const owner = new Map();
+  for (const m of modules) for (const id of m.ids) if (!owner.has(id)) owner.set(id, m.file);
+  const files = [...modules.map((m) => m.file), SNAPSHOT_REL];
+  const expected = Object.fromEntries(files.map((f) => [f, {}]));
+  for (const id of Object.keys(table)) expected[owner.get(id) ?? SNAPSHOT_REL][id] = table[id];
+  return { files, owner, expected: Object.fromEntries(files.map((f) => [f, englishSnapshotOf(expected[f])])) };
+}
+// Compares the table with the snapshot files as read (`read` maps each file to its id → text map, or to null when
+// the file is missing). Every id of the table must be in exactly one file, the one the plan gives it, with its exact
+// text; every id of a file must be in the table. One line per difference, naming the id and the file.
+function snapshotUnionLines(table, modules, read) {
+  const { files, owner } = snapshotPlan(table, modules);
+  const lines = [];
+  for (const f of files) if (read[f] === null || read[f] === undefined) lines.push(`snapshot file missing: ${f}`);
+  const holders = new Map();
+  for (const f of files) for (const id of Object.keys(read[f] ?? {})) holders.set(id, [...(holders.get(id) ?? []), f]);
+  for (const id of Object.keys(table).sort()) {
+    const home = owner.get(id) ?? SNAPSHOT_REL;
+    const inFiles = holders.get(id) ?? [];
+    if (inFiles.length === 0) lines.push(`id added to the table and not in the snapshot: ${id} (it belongs in ${home})`);
+    else if (inFiles.length > 1) lines.push(`id in more than one snapshot: ${id} (in ${inFiles.join(' and ')}; it belongs in ${home})`);
+    else if (inFiles[0] !== home) lines.push(`id in the wrong snapshot: ${id} (in ${inFiles[0]}; it belongs in ${home})`);
+    else if (read[home][id] !== table[id]) lines.push(`text changed: ${id} (${home}): snapshot ${JSON.stringify(read[home][id])}, table ${JSON.stringify(table[id])}`);
+  }
+  for (const [id, inFiles] of [...holders].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    if (!Object.hasOwn(table, id)) lines.push(`id in the snapshot and gone from the table: ${id} (in ${inFiles.join(' and ')})`);
+  }
+  return lines;
+}
+
+// The golden files: calls of the functions that build sentences (the function, its arguments and the English it
+// returned when the call was recorded). The checks of each pass below replay every call in English and require the
+// recorded English, so they show how a sentence is composed (which entry in which branch, which value in which
+// placeholder), which the snapshots of the table do not; the Spanish sweep also replays them with Spanish active.
+// A deliberate rewording re-records them with the same update command as the snapshots: each call is replayed and,
+// where its English now differs, only that case's "out" is rewritten, in the file's own formatting.
+const GOLDEN_FILES = [
+  'scripts/fixtures/i18n-fourth-pass-golden.json', 'scripts/fixtures/i18n-fifth-pass-golden.json',
+  'scripts/fixtures/i18n-sixth-pass-golden.json', 'scripts/fixtures/i18n-seventh-pass-golden.json',
+  'scripts/fixtures/i18n-p29m-golden.json', 'scripts/fixtures/i18n-p29n-golden.json',
+  'scripts/fixtures/i18n-p29p-golden.json', 'scripts/fixtures/i18n-p29q-golden.json',
+];
+const GOLDEN_FNS = {
+  wei: (x) => `${x} wei`,
+  payee: (a) => (a.startsWith('0x69') ? 'Payee' : null),
+  // Slice p29-M: the labels a guardian or heir set is shown with (a label the user typed, or none).
+  labelAlice: (a) => (a.toLowerCase().startsWith('0x1111') ? 'Alice' : null),
+  labelAll: (a) => ({ '0x11': 'Alice', '0x22': 'Bob', '0x33': 'Carol' })[a.toLowerCase().slice(0, 4)] ?? null,
+};
+function goldenArg(v) {
+  if (Array.isArray(v)) return v.map(goldenArg);
+  if (v && typeof v === 'object') {
+    if (typeof v.$b === 'string') return BigInt(v.$b);
+    if (v.$u === 1) return undefined;
+    if (typeof v.$f === 'string') return GOLDEN_FNS[v.$f];
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, goldenArg(x)]));
+  }
+  return v;
+}
+const goldenSer = (v) => JSON.stringify(v, (_, x) => (typeof x === 'bigint' ? `${x}n` : x));
+/** The golden cases whose migrated function no longer gives the recorded English. */
+async function goldenProblems(cases, modules) {
+  const bad = [];
+  for (const c of cases) {
+    const fn = modules[c.module]?.[c.fn];
+    if (typeof fn !== 'function') { bad.push(`${c.module} ${c.fn}: no such function`); continue; }
+    const out = fn(...goldenArg(c.args));
+    if (goldenSer(out) !== goldenSer(c.out)) bad.push(`${c.module} ${c.fn}: ${goldenSer(out).slice(0, 120)} ≠ ${goldenSer(c.out).slice(0, 120)}`);
+  }
+  return bad;
+}
+/** The modules a golden file's cases name (paths under src/), imported by path: the same instances the checks use. */
+async function goldenModulesFor(cases) {
+  const names = [...new Set(cases.map((c) => c.module))];
+  return Object.fromEntries(await Promise.all(names.map(async (m) => [m, await import(`../src/${m}`)])));
+}
+// A JSON reader that also says where each value lies in the text (start and end offsets), so that the update can
+// replace one case's "out" and leave every other byte of the file as it was.
+function jsonWithSpans(text) {
+  let i = 0;
+  const ATOM = /-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null/y;
+  const fail = (what) => { throw new Error(`${what} at offset ${i}`); };
+  const ws = () => { while (i < text.length && ' \t\n\r'.includes(text[i])) i += 1; };
+  const expect = (ch) => { if (text[i] !== ch) fail(`expected ${ch}`); i += 1; };
+  const string = () => {
+    const s = i;
+    expect('"');
+    while (text[i] !== '"') { if (i >= text.length) fail('unterminated string'); i += text[i] === '\\' ? 2 : 1; }
+    i += 1;
+    return JSON.parse(text.slice(s, i));
+  };
+  const value = () => {
+    ws();
+    const start = i;
+    let node;
+    if (text[i] === '{') {
+      i += 1;
+      const entries = [];
+      ws();
+      if (text[i] === '}') i += 1;
+      else for (;;) { ws(); const k = string(); ws(); expect(':'); entries.push([k, value()]); ws(); if (text[i] === ',') { i += 1; continue; } expect('}'); break; }
+      node = { kind: 'object', entries };
+    } else if (text[i] === '[') {
+      i += 1;
+      const items = [];
+      ws();
+      if (text[i] === ']') i += 1;
+      else for (;;) { items.push(value()); ws(); if (text[i] === ',') { i += 1; continue; } expect(']'); break; }
+      node = { kind: 'array', items };
+    } else if (text[i] === '"') {
+      string();
+      node = { kind: 'string' };
+    } else {
+      ATOM.lastIndex = i;
+      const m = ATOM.exec(text);
+      if (!m) fail('unexpected character');
+      i += m[0].length;
+      node = { kind: 'atom' };
+    }
+    node.start = start;
+    node.end = i;
+    return node;
+  };
+  const root = value();
+  ws();
+  if (i !== text.length) fail('trailing text');
+  return root;
+}
+// The ways a value may be written in a golden file: compact, or indented by 1, 2 or 4 spaces with its inner lines
+// carrying the indentation of the line it starts on. The update uses, for each case, the way that reproduces the
+// case's present "out" exactly.
+function goldenWriters(text, start) {
+  const lineStart = text.lastIndexOf('\n', start - 1) + 1;
+  const indent = /^[ \t]*/.exec(text.slice(lineStart, start))[0];
+  return [(v) => JSON.stringify(v), ...[1, 2, 4].map((n) => (v) => JSON.stringify(v, null, n).split('\n').join(`\n${indent}`))];
+}
+/**
+ * What the update command would do to one golden file: every case replayed in English (with `modules`, or the
+ * modules its cases name), the cases whose English differs listed with the old and the new output, and the file's
+ * new text, in which only those cases' "out" values differ. A case whose function is gone or throws, or whose "out"
+ * cannot be written back in the file's own form, is an error, and then the file must not be written.
+ */
+async function goldenUpdatePlan(rel, text, modules = null) {
+  const errors = [];
+  let data;
+  let root;
+  try {
+    data = JSON.parse(text);
+    root = jsonWithSpans(text);
+  } catch (e) {
+    return { changes: [], errors: [`${rel}: not JSON (${e.message})`], newText: text, unwritable: [] };
+  }
+  const casesNode = root.entries.find(([k]) => k === 'cases')?.[1];
+  if (!Array.isArray(data.cases) || casesNode?.kind !== 'array') return { changes: [], errors: [`${rel}: no "cases" array`], newText: text, unwritable: [] };
+  const mods = modules ?? await goldenModulesFor(data.cases);
+  const changes = [];
+  const unwritable = [];
+  data.cases.forEach((c, k) => {
+    const span = casesNode.items[k].entries?.find(([key]) => key === 'out')?.[1];
+    const writer = span && goldenWriters(text, span.start).find((w) => w(c.out) === text.slice(span.start, span.end));
+    if (!writer) unwritable.push(k);
+    const fn = mods[c.module]?.[c.fn];
+    if (typeof fn !== 'function') { errors.push(`${rel} case ${k}: ${c.module} ${c.fn} is no longer a function`); return; }
+    let out;
+    try {
+      out = fn(...goldenArg(c.args));
+    } catch (e) {
+      errors.push(`${rel} case ${k}: ${c.module} ${c.fn}(${goldenSer(c.args)}) throws: ${e.message}`);
+      return;
+    }
+    const ser = goldenSer(out);
+    if (ser === goldenSer(c.out)) return;
+    if (ser === undefined) { errors.push(`${rel} case ${k}: ${c.module} ${c.fn} returns nothing that can be recorded`); return; }
+    if (!writer) { errors.push(`${rel} case ${k}: its "out" is not written in a form the update can reproduce byte for byte`); return; }
+    const next = JSON.parse(ser);
+    changes.push({ k, module: c.module, fn: c.fn, args: c.args, old: c.out, next, start: span.start, end: span.end, text: writer(next) });
+  });
+  let newText = text;
+  for (const ch of [...changes].sort((a, b) => b.start - a.start)) newText = newText.slice(0, ch.start) + ch.text + newText.slice(ch.end);
+  if (changes.length > 0) {
+    const expected = JSON.parse(text);
+    for (const ch of changes) expected.cases[ch.k].out = ch.next;
+    if (goldenSer(JSON.parse(newText)) !== goldenSer(expected)) errors.push(`${rel}: the rewritten text does not read back as the file with only the changed cases replaced`);
+  }
+  return { changes, errors, newText, unwritable };
+}
+const goldenChangeLines = (rel, plan) => plan.changes.map((ch) =>
+  `${rel} case ${ch.k}: ${ch.module} ${ch.fn}(${goldenSer(ch.args)}): was ${goldenSer(ch.old)}, now ${goldenSer(ch.next)}`);
+
+// The entries of removable modules (scripts/ci/check-removable-modules.mjs). A module adds its ids to
+// REMOVABLE_MODULE_NEW, and registers its snapshot file with those ids in REMOVABLE_SNAPSHOTS, between its own
+// markers below, so that removing the module removes them too.
+const REMOVABLE_MODULE_NEW = [];
+const REMOVABLE_SNAPSHOTS = [];
+// demo:agent-purchase begin
+// The personal-agent demonstration (phase 31 step 7): its readiness row. The two notes of its Settings switch went with
+// the switch in slice p32-7b.
+const AGENT_PURCHASE_DEMO_NEW = ['readiness.agent-purchase-demo.title', 'readiness.agent-purchase-demo.reason'];
+// Phase 33, slice p33-26: the purchase card's and the payment line's own sentences and row labels (app/src/demo/
+// agent-purchase/approval-card.ts and payment-line.ts), each English text exactly the module's English of commit
+// e5451df (check-agent-purchase-app.mjs proves it), each with a Spanish draft.
+AGENT_PURCHASE_DEMO_NEW.push(
+  'agent-purchase-demo.card.title', 'agent-purchase-demo.card.doesNotPay', 'agent-purchase-demo.card.digestNote',
+  'agent-purchase-demo.card.namesUnverified', 'agent-purchase-demo.card.hiddenCharacters', 'agent-purchase-demo.card.untrackedToken',
+  'agent-purchase-demo.card.expired', 'agent-purchase-demo.card.farExpiry', 'agent-purchase-demo.card.otherChain',
+  'agent-purchase-demo.row.company', 'agent-purchase-demo.row.shop', 'agent-purchase-demo.row.item', 'agent-purchase-demo.row.quantity',
+  'agent-purchase-demo.row.price', 'agent-purchase-demo.row.payee', 'agent-purchase-demo.row.validUntil', 'agent-purchase-demo.row.orderId',
+  'agent-purchase-demo.row.revision', 'agent-purchase-demo.row.termsDigest',
+  'agent-purchase-demo.line.purchase', 'agent-purchase-demo.line.itemLabel', 'agent-purchase-demo.line.itemLabelShortened',
+  'agent-purchase-demo.line.matches', 'agent-purchase-demo.line.several', 'agent-purchase-demo.line.alreadyPaid',
+  'agent-purchase-demo.line.differs', 'agent-purchase-demo.line.unexplained', 'agent-purchase-demo.line.otherNetwork',
+  'agent-purchase-demo.line.differsTooLong', 'agent-purchase-demo.line.allPaid', 'agent-purchase-demo.line.calls',
+  'agent-purchase-demo.line.otherToken', 'agent-purchase-demo.line.coin', 'agent-purchase-demo.line.notTransfer',
+  'agent-purchase-demo.line.otherPayee', 'agent-purchase-demo.line.otherAmount', 'agent-purchase-demo.line.expired',
+  'agent-purchase-demo.line.otherSender',
+);
+REMOVABLE_MODULE_NEW.push(...AGENT_PURCHASE_DEMO_NEW);
+// The demonstration's English snapshot lives in its own folder (see the English snapshot above).
+REMOVABLE_SNAPSHOTS.push({ file: 'src/demo/agent-purchase/i18n-english-snapshot.json', ids: AGENT_PURCHASE_DEMO_NEW });
+// demo:agent-purchase end
+
+if (process.argv.includes(SNAPSHOT_UPDATE_FLAG)) {
+  // Update mode: rewrite every snapshot file from the table and re-record every golden call whose English changed;
+  // say per file what changed, write no file in which nothing changed, and run no checks. A golden file with an
+  // error (a function gone or throwing, a case that cannot be written back in the file's own form) is not written,
+  // and the command then ends with a non-zero exit code.
+  const { files, expected } = snapshotPlan(en, REMOVABLE_SNAPSHOTS);
+  for (const f of files) {
+    let present = null;
+    try {
+      present = read(f);
+    } catch {
+      present = null;
+    }
+    const previous = present === null ? {} : readSnapshotText(present).snapshot;
+    const next = snapshotText(expected[f]);
+    const d = snapshotDiff(previous, expected[f]);
+    if (present === next) {
+      console.log(`check-i18n: ${f} (${Object.keys(expected[f]).length} English entries) is the table already; not written`);
+      continue;
+    }
+    writeFileSync(join(APP, f), next);
+    console.log(`check-i18n: wrote ${f} (${Object.keys(expected[f]).length} English entries): added ${d.added.length}, removed ${d.removed.length}, changed ${d.changed.length}`);
+    for (const line of snapshotDiffLines(d)) console.log(`  ${line}`);
+  }
+  let goldenErrors = 0;
+  for (const f of GOLDEN_FILES) {
+    const plan = await goldenUpdatePlan(f, read(f));
+    if (plan.errors.length > 0) {
+      goldenErrors += plan.errors.length;
+      console.log(`check-i18n: NOT written ${f}: ${plan.errors.length} error(s)`);
+      for (const line of plan.errors) console.log(`  ${line}`);
+      continue;
+    }
+    if (plan.changes.length === 0) {
+      console.log(`check-i18n: ${f}: every recorded call gives the recorded English; not written`);
+      continue;
+    }
+    writeFileSync(join(APP, f), plan.newText);
+    console.log(`check-i18n: wrote ${f}: ${plan.changes.length} case(s) re-recorded`);
+    for (const line of goldenChangeLines(f, plan)) console.log(`  ${line}`);
+  }
+  console.log('check-i18n: no checks were run');
+  process.exit(goldenErrors > 0 ? 1 : 0);
+}
+
+// ---------------------------------------------------------------------------
+console.log('check-i18n: the English snapshots (every English entry, byte for byte)');
+// ---------------------------------------------------------------------------
+let SNAPSHOT_MUTANTS = 0;
+let SNAPSHOT_CAUGHT = 0;
+{
+  const { files } = snapshotPlan(en, REMOVABLE_SNAPSHOTS);
+  const readFiles = {};
+  const problems = [];
+  for (const f of files) {
+    let text = null;
+    try {
+      text = read(f);
+    } catch {
+      text = null;
+    }
+    if (text === null) {
+      readFiles[f] = null;
+      problems.push(`${f}: missing`);
+      continue;
+    }
+    const r = readSnapshotText(text);
+    readFiles[f] = r.snapshot;
+    if (r.problem) problems.push(`${f}: ${r.problem}`);
+  }
+  const lines = snapshotUnionLines(en, REMOVABLE_SNAPSHOTS, readFiles);
+  const held = files.reduce((n, f) => n + Object.keys(readFiles[f] ?? {}).length, 0);
+  check(`the English table equals the snapshots exactly (${held} entries in ${files.length} file(s): ${files.join(', ')}), each id in exactly one file`,
+    lines.length === 0,
+    `${lines.join('; ')}. If the change is deliberate, run \`${SNAPSHOT_UPDATE_COMMAND}\` in app/ and commit the snapshots' diff with it`);
+  check('…and every snapshot file is in its stable form (an array of { "id", "en" } in id order, no id twice, two-space indent, a final newline)',
+    problems.length === 0, `${problems.join('; ')}; rewrite them with \`${SNAPSHOT_UPDATE_COMMAND}\` in app/`);
+  // Moving entries inside en.ts changes the table's key order only: the snapshots of the reversed table are the same.
+  const reversed = Object.fromEntries(Object.entries(en).reverse());
+  const planNow = snapshotPlan(en, REMOVABLE_SNAPSHOTS);
+  const planReversed = snapshotPlan(reversed, REMOVABLE_SNAPSHOTS);
+  check('…moving entries inside the table changes nothing (the snapshots of the table in reverse order are the same text)',
+    planNow.files.every((f) => snapshotText(planReversed.expected[f]) === snapshotText(planNow.expected[f])));
+
+  const caughtS = (name, wasCaught) => {
+    SNAPSHOT_MUTANTS += 1;
+    if (wasCaught) SNAPSHOT_CAUGHT += 1;
+    check(`mutant caught (English snapshot): ${name}`, wasCaught);
+  };
+  // The mutants compare a broken table, or broken snapshots, with the snapshots of the table as it is now (not with
+  // the files), so that a real difference between the table and the files fails only the checks above, never a
+  // mutant. The module mutants use the first registered module; with none registered they use a module made up here
+  // of one general id, so that they still run.
+  const freeIds = EN_IDS.filter((id) => !isTemplate(en[id]) && en[id].length > 1 && !planNow.owner.has(id));
+  const [someId, otherId] = freeIds;
+  const modules = REMOVABLE_SNAPSHOTS.length > 0 ? REMOVABLE_SNAPSHOTS : [{ file: 'scripts/fixtures/a-module-snapshot.json', ids: [freeIds[2]] }];
+  const plan = snapshotPlan(en, modules);
+  const moduleFile = modules[0].file;
+  const moduleId = modules[0].ids.find((id) => Object.hasOwn(en, id));
+  const good = () => Object.fromEntries(plan.files.map((f) => [f, { ...plan.expected[f] }]));
+  const linesFor = (table, files) => snapshotUnionLines(table, modules, files);
+  const only = (ls, prefix, id) => ls.length === 1 && ls[0].startsWith(`${prefix}: ${id}`);
+  check('…the snapshots of the table as it is now show no difference (the baseline of the mutants below)', linesFor(en, good()).length === 0);
+  const oneChar = { ...en, [someId]: en[someId].slice(0, -1) + (en[someId].endsWith('!') ? '?' : '!') };
+  const lOne = linesFor(oneChar, good());
+  caughtS('one character of one English entry changed (named, with both texts)',
+    only(lOne, 'text changed', someId) && lOne[0].includes(JSON.stringify(en[someId])) && lOne[0].includes(JSON.stringify(oneChar[someId])));
+  caughtS('an entry added to the table only',
+    only(linesFor({ ...en, 'home.footer.notInSnapshot': 'A sentence the snapshot lacks.' }, good()), 'id added to the table and not in the snapshot', 'home.footer.notInSnapshot'));
+  const withoutSome = good();
+  delete withoutSome[SNAPSHOT_REL][someId];
+  caughtS('an id present in the table and missing from the snapshot', only(linesFor(en, withoutSome), 'id added to the table and not in the snapshot', someId));
+  const { [someId]: droppedFromTable, ...tableWithout } = en;
+  caughtS('an id present in the snapshot and gone from the table',
+    typeof droppedFromTable === 'string' && only(linesFor(tableWithout, good()), 'id in the snapshot and gone from the table', someId));
+  const lSwap = linesFor({ ...en, [someId]: en[otherId], [otherId]: en[someId] }, good());
+  caughtS('two entries\' texts swapped (both named)',
+    lSwap.length === 2 && [someId, otherId].every((id) => lSwap.some((l) => l.startsWith(`text changed: ${id} `))));
+  const moduleInGeneral = good();
+  moduleInGeneral[SNAPSHOT_REL][moduleId] = moduleInGeneral[moduleFile][moduleId];
+  delete moduleInGeneral[moduleFile][moduleId];
+  caughtS('a module\'s id moved into the general snapshot', only(linesFor(en, moduleInGeneral), 'id in the wrong snapshot', moduleId));
+  const generalInModule = good();
+  generalInModule[moduleFile][someId] = generalInModule[SNAPSHOT_REL][someId];
+  delete generalInModule[SNAPSHOT_REL][someId];
+  caughtS('a general id moved into a module\'s snapshot', only(linesFor(en, generalInModule), 'id in the wrong snapshot', someId));
+  const inBoth = good();
+  inBoth[moduleFile][someId] = inBoth[SNAPSHOT_REL][someId];
+  caughtS('an id in two snapshots', only(linesFor(en, inBoth), 'id in more than one snapshot', someId));
+  const moduleChar = { ...en, [moduleId]: en[moduleId].slice(0, -1) + (en[moduleId].endsWith('!') ? '?' : '!') };
+  const lModuleChar = linesFor(moduleChar, good());
+  caughtS('one character of a module\'s sentence changed', only(lModuleChar, 'text changed', moduleId) && lModuleChar[0].includes(`(${moduleFile})`));
+  const moduleMissing = good();
+  moduleMissing[moduleFile] = null;
+  const lMissing = linesFor(en, moduleMissing);
+  caughtS('a module\'s snapshot file missing',
+    lMissing[0] === `snapshot file missing: ${moduleFile}` && modules[0].ids.filter((id) => Object.hasOwn(en, id)).every((id) => lMissing.some((l) => l.startsWith(`id added to the table and not in the snapshot: ${id} `))));
+  const goodText = snapshotText(plan.expected[SNAPSHOT_REL]);
+  const goodIsGood = readSnapshotText(goodText).problem === '';
+  const unsorted = `${JSON.stringify(JSON.parse(goodText).reverse(), null, 2)}\n`;
+  caughtS('a snapshot file written out of id order', goodIsGood && readSnapshotText(unsorted).problem !== '');
+  const objectForm = `${JSON.stringify(plan.expected[SNAPSHOT_REL], null, 2)}\n`;
+  caughtS('a snapshot file in the form of one object keyed by id', goodIsGood && readSnapshotText(objectForm).problem !== '');
+  const twiceListed = `${JSON.stringify([...JSON.parse(goodText), JSON.parse(goodText).at(-1)], null, 2)}\n`;
+  caughtS('a snapshot file that lists an id twice', goodIsGood && readSnapshotText(twiceListed).problem !== '');
+  check(`English snapshot: at least five mutants of its own, all caught (${SNAPSHOT_CAUGHT} of ${SNAPSHOT_MUTANTS})`,
+    SNAPSHOT_MUTANTS >= 5 && SNAPSHOT_CAUGHT === SNAPSHOT_MUTANTS);
+}
 
 // ---------------------------------------------------------------------------
 console.log('check-i18n: the tables');
@@ -243,54 +703,14 @@ console.log('check-i18n: the accessor');
 }
 
 // ---------------------------------------------------------------------------
-console.log('check-i18n: byte identity with the English before the migration (fixture from commit c5baff6)');
+console.log('check-i18n: the entries (migrated or in a named group, Spanish drafts, the constants the wallet modules export)');
 // ---------------------------------------------------------------------------
+// The record of the migration (scripts/fixtures/i18n-english-before.json) is read for its ids only: which entries
+// were migrated, and by which step (its "base" field), so that each step's checks below can name its own entries.
+// The English it records is not compared with the tables any more; the "before" texts of its "changed" records are
+// used only as the old wording that a mutant puts back.
 const FIXTURE = JSON.parse(read('scripts/fixtures/i18n-english-before.json'));
-/** Static parts of a template (the text between placeholders). */
-const partsOf = (t) => t.split(/\{[A-Za-z][A-Za-z0-9]*\}/);
-/** The fixture's window rule: the parts in order, the first a suffix and the last a prefix of the old pieces. */
-function partsMatch(want, have) {
-  const k = want.length;
-  for (let i = 0; i + k <= have.length; i++) {
-    let ok = true;
-    for (let j = 0; j < k && ok; j++) {
-      const w = want[j];
-      const h = have[i + j];
-      if (k === 1) ok = h.includes(w);
-      else if (j === 0) ok = h.endsWith(w);
-      else if (j === k - 1) ok = h.startsWith(w);
-      else ok = h === w;
-    }
-    if (ok) return true;
-  }
-  return false;
-}
-function fixtureProblems(table, fixture) {
-  const p = [];
-  const sections = ['literal', 'template', 'composite'];
-  const known = new Set([...sections.flatMap((s) => Object.keys(fixture[s])), ...fixture.new]);
-  for (const id of Object.keys(table)) if (!known.has(id)) p.push(`${id}: not in the fixture (neither migrated nor new)`);
-  for (const id of known) if (!(id in table)) p.push(`${id}: in the fixture, not in the table`);
-  // A "changed" entry (reworded on purpose after the migration, with its
-  // reason) is compared with its new text, and its "before" must still be the
-  // record of the text at the base commit.
-  const changed = fixture.changed ?? {};
-  for (const [id, c] of Object.entries(changed)) {
-    const rec = sections.map((s) => fixture[s][id]).find(Boolean);
-    if (!rec) p.push(`${id}: changed, but not a migrated entry`);
-    else if (rec.en !== c.before) p.push(`${id}: its "before" is not the text at the base commit`);
-    if (typeof c.why !== 'string' || c.why.length < 20) p.push(`${id}: changed without a reason`);
-  }
-  for (const s of sections) {
-    for (const [id, f] of Object.entries(fixture[s])) {
-      const want = changed[id] ? changed[id].en : f.en;
-      if (table[id] !== undefined && table[id] !== want) p.push(`${id}: ${JSON.stringify(table[id])} is not the English ${changed[id] ? 'recorded as changed' : 'before'}, ${JSON.stringify(want)}`);
-      // A changed template's static parts are those of its recorded "before" text (the new English may add placeholders).
-      if (s === 'template' && table[id] !== undefined && !partsMatch(partsOf(changed[id] ? changed[id].before : table[id]), f.old)) p.push(`${id}: its static parts are not the old ones`);
-    }
-  }
-  return p;
-}
+const MIGRATED_IDS = new Set(['literal', 'template', 'composite'].flatMap((s) => Object.keys(FIXTURE[s])));
 // Phase 23 item 8 (the third pass): the spoken scan label of a co-signer's address field is new.
 const THIRD_PASS_NEW = ['multisig.cosigner.scanLabel'];
 // Phase 23 item 8 (the hygiene slice): the wallet's own period words (wallet/period-text.ts) are new.
@@ -490,34 +910,6 @@ const ACCOUNTS_UNREADABLE_NEW = ['accounts.listUnreadable', 'accounts.storageRea
 // (components/AccountsSection.tsx, wallet/WalletContext.tsx resetAccountList); one delimited block at the end of en.ts /
 // es.ts.
 const ACCOUNTS_RESET_NEW = ['accounts.unreadable.notice', 'accounts.unreadable.resetEffect', 'accounts.reset.button', 'accounts.reset.title', 'accounts.reset.body', 'accounts.reset.done.title', 'accounts.reset.done.body', 'accounts.reset.notNeeded', 'accounts.error.reset'];
-// The entries of removable modules (scripts/ci/check-removable-modules.mjs). A module adds its ids to this list, and to
-// the fixture's list of new entries, between its own markers below, so that removing the module removes them too.
-const REMOVABLE_MODULE_NEW = [];
-// demo:agent-purchase begin
-// The personal-agent demonstration (phase 31 step 7): its readiness row. The two notes of its Settings switch went with
-// the switch in slice p32-7b.
-const AGENT_PURCHASE_DEMO_NEW = ['readiness.agent-purchase-demo.title', 'readiness.agent-purchase-demo.reason'];
-// Phase 33, slice p33-26: the purchase card's and the payment line's own sentences and row labels (app/src/demo/
-// agent-purchase/approval-card.ts and payment-line.ts), each English text exactly the module's English of commit
-// e5451df (check-agent-purchase-app.mjs proves it), each with a Spanish draft.
-AGENT_PURCHASE_DEMO_NEW.push(
-  'agent-purchase-demo.card.title', 'agent-purchase-demo.card.doesNotPay', 'agent-purchase-demo.card.digestNote',
-  'agent-purchase-demo.card.namesUnverified', 'agent-purchase-demo.card.hiddenCharacters', 'agent-purchase-demo.card.untrackedToken',
-  'agent-purchase-demo.card.expired', 'agent-purchase-demo.card.farExpiry', 'agent-purchase-demo.card.otherChain',
-  'agent-purchase-demo.row.company', 'agent-purchase-demo.row.shop', 'agent-purchase-demo.row.item', 'agent-purchase-demo.row.quantity',
-  'agent-purchase-demo.row.price', 'agent-purchase-demo.row.payee', 'agent-purchase-demo.row.validUntil', 'agent-purchase-demo.row.orderId',
-  'agent-purchase-demo.row.revision', 'agent-purchase-demo.row.termsDigest',
-  'agent-purchase-demo.line.purchase', 'agent-purchase-demo.line.itemLabel', 'agent-purchase-demo.line.itemLabelShortened',
-  'agent-purchase-demo.line.matches', 'agent-purchase-demo.line.several', 'agent-purchase-demo.line.alreadyPaid',
-  'agent-purchase-demo.line.differs', 'agent-purchase-demo.line.unexplained', 'agent-purchase-demo.line.otherNetwork',
-  'agent-purchase-demo.line.differsTooLong', 'agent-purchase-demo.line.allPaid', 'agent-purchase-demo.line.calls',
-  'agent-purchase-demo.line.otherToken', 'agent-purchase-demo.line.coin', 'agent-purchase-demo.line.notTransfer',
-  'agent-purchase-demo.line.otherPayee', 'agent-purchase-demo.line.otherAmount', 'agent-purchase-demo.line.expired',
-  'agent-purchase-demo.line.otherSender',
-);
-REMOVABLE_MODULE_NEW.push(...AGENT_PURCHASE_DEMO_NEW);
-FIXTURE.new.push(...AGENT_PURCHASE_DEMO_NEW);
-// demo:agent-purchase end
 // Phase 29 item 5, slice p29-K (the Spanish sweep): the <T>{…}</T> expressions the slice added. Each is an exported
 // constant of a wallet or component module that a screen renders as <T>{CONSTANT}</T> (so the constant itself, which
 // older suites read, stays as it is), or a choice between two literals or constants that keeps a source text an older
@@ -554,9 +946,6 @@ const P29L_T_EXPRS = new Set([
 const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 'nft.ens.handover', 'nft.ens.resolver', 'nft.ens.expiry',
   'nft.ens.expired', 'nft.ens.stale', 'nft.ens.reading', 'nft.ens.unread'];
 {
-  const p = fixtureProblems(en, FIXTURE);
-  check(`every English entry is the text the app showed at ${FIXTURE.base} (${Object.keys(FIXTURE.literal).length} literals, ${Object.keys(FIXTURE.template).length} templates by their static parts, ${Object.keys(FIXTURE.composite).length} composites) or listed as new (${FIXTURE.new.length})`,
-    p.length === 0, p.slice(0, 5).join('; '));
   // Phase 22 polish: the passphrase forms of the app-lock notes are new too.
   const LOCK_KIND_NEW = ['inbox.passphraseNote', 'settings.autoLock.hintWithPassphrase', 'settings.autoLock.withPassphraseNote',
     'settings.screenProtection.withPassphrase', 'settings.notifications.offWithPassphrase'];
@@ -570,21 +959,23 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
   // broadcast sentences (an HTTP 5xx or a dropped connection, not a timeout).
   const BROADCAST_OPEN_NEW = ['broadcast.open.title', 'broadcast.tx.open', 'broadcast.tx.openUnlisted', 'broadcast.userop.open',
     'broadcast.userop.openUnlisted', 'broadcast.open'];
-  check('the new entries are exactly the Settings → Language ones, the five passphrase forms of the app-lock notes, the cold-aa readiness row, the Solana token-send readiness row, the wallet handle\'s, the six open-outcome broadcast sentences, the co-signer card\'s numbered Scan label, the eight period words of the hygiene slice, the four Bridge lines of pass p23-mint, the five lines of the p23-build fixes, the three Bridge lines of pass p23-bridge-recheck and the three navigation-bar lines of pass p23-navbar and the three iOS-pass lines (two iOS reminder notes, the "an" scanner sentence) and the five lines of the Solana-pass fix slice (the Solana devnet banner, the Solana token-fee line, the Solana devnet readiness line, two Max-lowering sentences) and the two smart-account Max-lowering sentences of the trim slice and the devnet form of the Solana token-fee line (pass p24-recheck) and the nine lines of the p24-unblock fixes (the Solana token Send link and its hint, seven Solana Activity sentences) and the hidden-fee word of an Activity row and the four gains-report lines of phase 25 item 3 and the ten ENS name-token lines of pass p25-emu1 and the three pending-list lines of phase 26 item 4 (account removal) and the Dogecoin no-endpoint line of pass p25-emu2 and the Solana spending-limit lines of phase 26 item 3b and the Lend screen\'s lines with its readiness row (phase 26 item 2) and the profit-and-loss devnet sentence of the p26-emu1 fixes and the three lines of the p26-emu2 fixes and the two withheld-fee lines of phase 27 item 1 and the two cold-signing busy lines of phase 28 item 1 and the twelve Bitcoin signet lines of phase 28 item 2 and the mint confirm\'s other-recipient line of pass p28-emu1 and the stand-in sentence of pass p28-emu2 and the two Bridge form lines of pass p28-emu3 and the approved-stage busy line of phase 29 item 1 (b) and the seventeen lines of slice p29-G (the earlier-operation guard, the bundlers\' refusals for the same cause, the pending card\'s two lines) and the twelve lines of slice p29-H (parallel sends from the Send screen) and the two lines of slice p29-J (the Review line of a send that takes a dropped operation\'s place, the base-unit form of a reserved token amount) and the five review lines of slice p31-2 (a grant a dApp requests through ERC-7715) and the two lines of slice p31-2b (the review line of an NFT safe transfer with no amount to cap, the proof screen\'s refusal of a 32-byte challenge) and the three revoke-confirm lines of slice p31-3 (a revocation behind an earlier operation of its permission, or in a dropped operation\'s place) and the thirty-seven lines of slice p31-3b (revoking with a transaction from the regular account) and the signing smart account\'s row of slice p31-7 and the three "nonce too low" outcome lines of slice p31-10 and the first-interaction sentence of slice p32-1i and the three approval-sheet footer lines of slice p32-1k and the sent view\'s line for a dApp of unknown name of slice p32-7e and the smallest-unit sentence of the USDC-fee worst-case hint of slice p33-13 and the unlisted second-attempt refusal of slice p33-21a and the two screen-reader sentences of slice p33-25b and the sentence of an account list this version cannot read and the entries of removable modules (REMOVABLE_MODULE_NEW)',
-    FIXTURE.new.every((id) => id.startsWith('settings.language.') || LOCK_KIND_NEW.includes(id) || COLD_AA_NEW.includes(id) || SPL_TOKENS_NEW.includes(id) || handleNew(id) || BROADCAST_OPEN_NEW.includes(id) || THIRD_PASS_NEW.includes(id) || PERIOD_NEW.includes(id) || BRIDGE_MINT_NEW.includes(id) || BUILD_FIX_NEW.includes(id) || BRIDGE_RECHECK_NEW.includes(id) || NAVBAR_FIX_NEW.includes(id) || IOS_FIX_NEW.includes(id) || SOLANA_FIX_NEW.includes(id) || AA_TRIM_NEW.includes(id) || RECHECK_FIX_NEW.includes(id) || UNBLOCK_FIX_NEW.includes(id) || SOLHIST_NEW.includes(id) || GAINS_NEW.includes(id) || NFT_ENS_NEW.includes(id) || PENDING_FORGET_NEW.includes(id) || DOGE_ENDPOINT_NEW.includes(id) || insightsNew(id) || spendingSolNew(id) || lendNew(id) || EMU1_FIX_NEW.includes(id) || EMU2_FIX_NEW.includes(id) || P27_SCREENS_NEW.includes(id) || P27_ACTIVITY_NEW.includes(id) || P28_PROMPT_NEW.includes(id) || BTC_SIGNET_NEW.includes(id) || P28_FIX_NEW.includes(id) || P28_EMU3_NEW.includes(id) || P28_EMU2_NEW.includes(id) || P29_APPROVED_NEW.includes(id) || P29_LANES_NEW.includes(id) || P29H_NEW.includes(id) || P29J_NEW.includes(id) || P31_2_NEW.includes(id) || P31_2B_NEW.includes(id) || P31_3_NEW.includes(id) || P31_3B_NEW.includes(id) || P31_7_NEW.includes(id) || P31_10_NEW.includes(id) || P32_1I_NEW.includes(id) || P32_1K_NEW.includes(id) || P32_7E_NEW.includes(id) || P32_7I_NEW.includes(id) || P33_13_NEW.includes(id) || P33_21A_NEW.includes(id) || P33_25B_NEW.includes(id) || ACCOUNTS_UNREADABLE_NEW.includes(id) || ACCOUNTS_RESET_NEW.includes(id) || REMOVABLE_MODULE_NEW.includes(id)) &&
-      BUILD_FIX_NEW.every((id) => FIXTURE.new.includes(id)) && BRIDGE_RECHECK_NEW.every((id) => FIXTURE.new.includes(id)) &&
-      LOCK_KIND_NEW.every((id) => FIXTURE.new.includes(id)) && COLD_AA_NEW.every((id) => FIXTURE.new.includes(id)) && SPL_TOKENS_NEW.every((id) => FIXTURE.new.includes(id)) &&
-      BROADCAST_OPEN_NEW.every((id) => FIXTURE.new.includes(id)) && THIRD_PASS_NEW.every((id) => FIXTURE.new.includes(id)) && PERIOD_NEW.every((id) => FIXTURE.new.includes(id)) &&
-      BRIDGE_MINT_NEW.every((id) => FIXTURE.new.includes(id)) && NAVBAR_FIX_NEW.every((id) => FIXTURE.new.includes(id)) && IOS_FIX_NEW.every((id) => FIXTURE.new.includes(id)) &&
-      SOLANA_FIX_NEW.every((id) => FIXTURE.new.includes(id)) && AA_TRIM_NEW.every((id) => FIXTURE.new.includes(id)) &&
-      RECHECK_FIX_NEW.every((id) => FIXTURE.new.includes(id)) && UNBLOCK_FIX_NEW.every((id) => FIXTURE.new.includes(id)) &&
-      SOLHIST_NEW.every((id) => FIXTURE.new.includes(id)) && GAINS_NEW.every((id) => FIXTURE.new.includes(id)) &&
-      NFT_ENS_NEW.every((id) => FIXTURE.new.includes(id)) && PENDING_FORGET_NEW.every((id) => FIXTURE.new.includes(id)) && DOGE_ENDPOINT_NEW.every((id) => FIXTURE.new.includes(id)) &&
-      EMU1_FIX_NEW.every((id) => FIXTURE.new.includes(id)) && EMU2_FIX_NEW.every((id) => FIXTURE.new.includes(id)) && P27_SCREENS_NEW.every((id) => FIXTURE.new.includes(id)) &&
-      P27_ACTIVITY_NEW.every((id) => FIXTURE.new.includes(id)) && P28_PROMPT_NEW.every((id) => FIXTURE.new.includes(id)) && BTC_SIGNET_NEW.every((id) => FIXTURE.new.includes(id)) && P28_FIX_NEW.every((id) => FIXTURE.new.includes(id)) && P28_EMU3_NEW.every((id) => FIXTURE.new.includes(id)) && P28_EMU2_NEW.every((id) => FIXTURE.new.includes(id)) && P29_APPROVED_NEW.every((id) => FIXTURE.new.includes(id)) && P29_LANES_NEW.every((id) => FIXTURE.new.includes(id)) && P29H_NEW.every((id) => FIXTURE.new.includes(id)) && P29J_NEW.every((id) => FIXTURE.new.includes(id)) && P31_2_NEW.every((id) => FIXTURE.new.includes(id)) && P31_2B_NEW.every((id) => FIXTURE.new.includes(id)) && P31_3_NEW.every((id) => FIXTURE.new.includes(id)) && P31_3B_NEW.every((id) => FIXTURE.new.includes(id)) && P31_7_NEW.every((id) => FIXTURE.new.includes(id)) && P31_10_NEW.every((id) => FIXTURE.new.includes(id)) && P32_1I_NEW.every((id) => FIXTURE.new.includes(id)) && P32_1K_NEW.every((id) => FIXTURE.new.includes(id)) && P32_7E_NEW.every((id) => FIXTURE.new.includes(id)) && P32_7I_NEW.every((id) => FIXTURE.new.includes(id)) && P33_13_NEW.every((id) => FIXTURE.new.includes(id)) && P33_21A_NEW.every((id) => FIXTURE.new.includes(id)) && P33_25B_NEW.every((id) => FIXTURE.new.includes(id)) && ACCOUNTS_UNREADABLE_NEW.every((id) => FIXTURE.new.includes(id)) && ACCOUNTS_RESET_NEW.every((id) => FIXTURE.new.includes(id)) && REMOVABLE_MODULE_NEW.every((id) => FIXTURE.new.includes(id)) &&
-      Object.keys(en).filter(insightsNew).length > 0 && Object.keys(en).filter(insightsNew).every((id) => FIXTURE.new.includes(id)) &&
-      Object.keys(en).filter(spendingSolNew).length > 0 && Object.keys(en).filter(spendingSolNew).every((id) => FIXTURE.new.includes(id)) &&
-      Object.keys(en).filter(lendNew).length > 0 && Object.keys(en).filter(lendNew).every((id) => FIXTURE.new.includes(id)));
+  // The later entries, by the named group each belongs to (every list above, and the prefix groups).
+  const LATER_LISTS = [LOCK_KIND_NEW, COLD_AA_NEW, SPL_TOKENS_NEW, BROADCAST_OPEN_NEW, THIRD_PASS_NEW, PERIOD_NEW, BRIDGE_MINT_NEW, BUILD_FIX_NEW,
+    BRIDGE_RECHECK_NEW, NAVBAR_FIX_NEW, IOS_FIX_NEW, SOLANA_FIX_NEW, AA_TRIM_NEW, RECHECK_FIX_NEW, UNBLOCK_FIX_NEW, SOLHIST_NEW, GAINS_NEW, NFT_ENS_NEW,
+    PENDING_FORGET_NEW, DOGE_ENDPOINT_NEW, EMU1_FIX_NEW, EMU2_FIX_NEW, P27_SCREENS_NEW, P27_ACTIVITY_NEW, P28_PROMPT_NEW, BTC_SIGNET_NEW, P28_FIX_NEW,
+    P28_EMU3_NEW, P28_EMU2_NEW, P29_APPROVED_NEW, P29_LANES_NEW, P29H_NEW, P29J_NEW, P31_2_NEW, P31_2B_NEW, P31_3_NEW, P31_3B_NEW, P31_7_NEW, P31_10_NEW,
+    P32_1I_NEW, P32_1K_NEW, P32_7E_NEW, P32_7I_NEW, P33_13_NEW, P33_21A_NEW, P33_25B_NEW, ACCOUNTS_UNREADABLE_NEW, ACCOUNTS_RESET_NEW, REMOVABLE_MODULE_NEW];
+  const isLater = (id) => id.startsWith('settings.language.') || handleNew(id) || insightsNew(id) || spendingSolNew(id) || lendNew(id) || LATER_LISTS.some((l) => l.includes(id));
+  // Every entry is accounted for: migrated (by id; its English is not compared), or in one of the named groups whose own
+  // checks below look after it. A new entry is added to a group here; nothing is added to the fixture any more.
+  const unaccounted = EN_IDS.filter((id) => !MIGRATED_IDS.has(id) && !isLater(id));
+  const gone = [...MIGRATED_IDS].filter((id) => !(id in en));
+  check(`every English entry is one of the ${MIGRATED_IDS.size} recorded as migrated (by id) or belongs to a named group of later entries, and every migrated id is still in the table`,
+    unaccounted.length === 0 && gone.length === 0, [...unaccounted.map((id) => `${id}: in no group`), ...gone.map((id) => `${id}: migrated, not in the table`)].slice(0, 5).join('; '));
+  const missingLater = LATER_LISTS.flat().filter((id) => !(id in en));
+  check('…every id of the named groups is in the table, and the prefix groups (the risk overview, the Solana spending limits, Lend) are not empty',
+    missingLater.length === 0 && Object.keys(en).filter(insightsNew).length > 0 && Object.keys(en).filter(spendingSolNew).length > 0 && Object.keys(en).filter(lendNew).length > 0,
+    missingLater.join(', '));
   // Phase 26 item 3b: the Solana spending-limit block — 26 ids, each with a Spanish draft that keeps the English placeholders,
   // the block delimited at the end of both tables, and each id named in the four files of the slice.
   {
@@ -1301,19 +1692,20 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
     check('…mutant caught: a Spanish name-token line missing', !ensOk(en, { ...es, 'nft.ens.handover': undefined }));
     check('…mutant caught: a placeholder dropped from a Spanish line', !ensOk(en, { ...es, 'nft.ens.is': es['nft.ens.is'].replace('{name}', 'el nombre') }));
   }
-  check('the changed entries are exactly the transaction-notes line (reworded for the records backup), the watch-only notice (reworded for the off-line signer), the bridge readiness reason (CCTP sent, phase 23), the records-backup note (smart-account recovery records, pass p23-build) the three CCTP time sentences (the measured spread, pass p23-bridge-recheck) and the inbox intro and empty line (what is listed, phase 24 item 4) and the inbox PIN note and the two inbox link hints (the same rewording, the Solana-pass fix slice) and the smart-account worst-case sentence (the gas-estimate margin, phase 29 item 1 (a)), each with its reason',
-    JSON.stringify(Object.keys(FIXTURE.changed ?? {})) === JSON.stringify(['activity.note.privacy', 'notice.watchOnly', 'readiness.bridge.reason', 'recordsBackup.what', ...CCTP_TIME_CHANGED, ...INBOX_WORDING_CHANGED, ...INBOX_NOTES_CHANGED, ...AA_MARGIN_CHANGED]) &&
-      AA_MARGIN_CHANGED.every((id) => typeof FIXTURE.changed[id].why === 'string' && FIXTURE.changed[id].why.length > 0) &&
-      en['activity.note.privacy'] === 'Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. A records backup (Settings → Records backup) includes them, and your recovery phrase restores them from it. Hide amounts does not hide them.');
+  check('the transaction-notes line (exact): kept on this phone, never sent anywhere, deleted on a wipe, included in a records backup that the recovery phrase restores, not hidden by Hide amounts',
+    en['activity.note.privacy'] === 'Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. A records backup (Settings → Records backup) includes them, and your recovery phrase restores them from it. Hide amounts does not hide them.');
   // Pass p22a: the shared watch-only notice no longer says the wallet cannot
   // send for the address (the off-line signer screen prepares sends for it,
   // and showed the notice right above saying so); the Spanish line follows.
+  const watchOnlyOk = (e, sp) =>
+    e['notice.watchOnly'] === 'Watch-only: this wallet can show this address but holds no key for it, so it cannot sign, swap or recover anything for it. A send on an Ethereum network can still be prepared with "Send with an off-line signer" and signed by an off-line signer that holds its key.' &&
+      e['notice.watchOnly'].includes(`"${e['home.link.coldSign']}"`) && !/cannot send/.test(e['notice.watchOnly']) &&
+      sp['notice.watchOnly'].includes(`«${sp['home.link.coldSign']}»`) && !/No puede enviar/i.test(sp['notice.watchOnly']);
   check('…the watch-only notice (exact): cannot sign, swap or recover; a send can be prepared with "Send with an off-line signer", in both languages, and never "cannot send"',
-    en['notice.watchOnly'] === 'Watch-only: this wallet can show this address but holds no key for it, so it cannot sign, swap or recover anything for it. A send on an Ethereum network can still be prepared with "Send with an off-line signer" and signed by an off-line signer that holds its key.' &&
-      en['notice.watchOnly'].includes(`"${en['home.link.coldSign']}"`) && !/cannot send/.test(en['notice.watchOnly']) &&
-      es['notice.watchOnly'].includes(`«${es['home.link.coldSign']}»`) && !/No puede enviar/i.test(es['notice.watchOnly']));
+    watchOnlyOk(en, es));
+  // The old wording a mutant puts back is the fixture's record of it (used as text only).
   check('…mutant caught (p22a): the old notice that said it cannot send',
-    fixtureProblems({ ...en, 'notice.watchOnly': FIXTURE.changed['notice.watchOnly'].before }, FIXTURE).length === 1);
+    !watchOnlyOk({ ...en, 'notice.watchOnly': FIXTURE.changed['notice.watchOnly'].before }, es));
   // Phase 23 item 4: the bridge readiness reason says CCTP has been sent on
   // the test networks (it said "has not yet sent one"); pass p23-mint: both
   // by script and through the Bridge screen (a burn and its mint, from the
@@ -1321,35 +1713,36 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
   // Spanish follows.
   const BRIDGE_REASON_0A5BC7F = 'A bridge provider’s contracts and verifiers hold your coins while they move: on the test networks each LayerZero route through Stargate is checked by a single verifier operated by LayerZero Labs, and Stargate’s test pools can be paused by a key whose private part is public. Circle’s USDC transfers rest on Circle’s own two attesters and on Circle’s power to pause them, refuse addresses and replace the contracts; this wallet has sent two Circle CCTP Standard Transfers on the test networks, by script (Base Sepolia to Arbitrum Sepolia, and Ethereum Sepolia to Base Sepolia). This wallet offers bridging only on test networks, and its bridge path has not been tested as a real build on real phones.';
   const LZ_CLAUSE = 'A bridge provider’s contracts and verifiers hold your coins while they move: on the test networks each LayerZero route through Stargate is checked by a single verifier operated by LayerZero Labs, and Stargate’s test pools can be paused by a key whose private part is public. ';
+  const bridgeReasonOk = (e, sp) =>
+    e['readiness.bridge.reason'].startsWith(LZ_CLAUSE) && BRIDGE_REASON_0A5BC7F.startsWith(LZ_CLAUSE) &&
+      /has sent Circle CCTP Standard Transfers on the test networks both by script \(Base Sepolia to Arbitrum Sepolia, and Ethereum Sepolia to Base Sepolia\) and through its own Bridge screen \(Arbitrum Sepolia to Base Sepolia: the burn on 2026-10-26 and its mint on 2026-10-27, each sent from the regular account\)\./.test(e['readiness.bridge.reason']) &&
+      !/has not yet sent one/.test(e['readiness.bridge.reason']) && !/has sent two Circle CCTP Standard Transfers on the test networks, by script/.test(e['readiness.bridge.reason']) &&
+      /ha enviado transferencias estándar de Circle CCTP en las redes de prueba tanto mediante un script/.test(sp['readiness.bridge.reason']) && /desde su propia pantalla Puente/.test(sp['readiness.bridge.reason']);
   check('…the bridge readiness reason (phase 23 item 4, pass p23-mint): CCTP Standard Transfers sent by script and through the Bridge screen (the burn and its mint, from the regular account), the LayerZero sentences kept byte for byte, in both languages, never "has not yet sent one" nor "two … by script" alone',
-    en['readiness.bridge.reason'] === FIXTURE.changed['readiness.bridge.reason'].en &&
-      en['readiness.bridge.reason'].startsWith(LZ_CLAUSE) && BRIDGE_REASON_0A5BC7F.startsWith(LZ_CLAUSE) &&
-      /has sent Circle CCTP Standard Transfers on the test networks both by script \(Base Sepolia to Arbitrum Sepolia, and Ethereum Sepolia to Base Sepolia\) and through its own Bridge screen \(Arbitrum Sepolia to Base Sepolia: the burn on 2026-10-26 and its mint on 2026-10-27, each sent from the regular account\)\./.test(en['readiness.bridge.reason']) &&
-      !/has not yet sent one/.test(en['readiness.bridge.reason']) && !/has sent two Circle CCTP Standard Transfers on the test networks, by script/.test(en['readiness.bridge.reason']) &&
-      /ha enviado transferencias estándar de Circle CCTP en las redes de prueba tanto mediante un script/.test(es['readiness.bridge.reason']) && /desde su propia pantalla Puente/.test(es['readiness.bridge.reason']));
+    bridgeReasonOk(en, es));
   check('…mutant caught (phase 23 item 4): the old bridge reason',
-    fixtureProblems({ ...en, 'readiness.bridge.reason': FIXTURE.changed['readiness.bridge.reason'].before }, FIXTURE).length === 1);
+    !bridgeReasonOk({ ...en, 'readiness.bridge.reason': FIXTURE.changed['readiness.bridge.reason'].before }, es));
   check('…mutant caught (pass p23-mint): the 0a5bc7f reason ("two … by script") restored',
-    fixtureProblems({ ...en, 'readiness.bridge.reason': BRIDGE_REASON_0A5BC7F }, FIXTURE).length === 1);
+    !bridgeReasonOk({ ...en, 'readiness.bridge.reason': BRIDGE_REASON_0A5BC7F }, es));
   // Pass p23-bridge-recheck: the CCTP time sentences give the spread of the
   // recorded attestation times (about 17 to 23 minutes so far) as measured,
   // not promised; the minutes are placeholders filled from the engine's record.
+  const cctpTimesOk = (e, sp) =>
+    e['bridge.cctp.mintStep'].startsWith('After Circle’s attestation (about {fromMinutes} to {toMinutes} minutes after the burn in the measured runs, not a promise) the USDC is minted on {destination}') &&
+      CCTP_TIME_CHANGED.every((id) => /\{fromMinutes\} to \{toMinutes\} minutes after the burn in the measured runs/.test(e[id]) && /not a promise/.test(e[id]) && !/about 17 minutes/.test(e[id]) &&
+        /unos \{fromMinutes\} a \{toMinutes\} minutos después de la quema/.test(sp[id]) && /sin garantía/.test(sp[id]));
   check('…the three CCTP time sentences (pass p23-bridge-recheck): "about {fromMinutes} to {toMinutes} minutes after the burn in the measured runs" with "not a promise", never "about 17 minutes", in both languages, filled as 17 and 23',
-    en['bridge.cctp.mintStep'].startsWith('After Circle’s attestation (about {fromMinutes} to {toMinutes} minutes after the burn in the measured runs, not a promise) the USDC is minted on {destination}') &&
-      CCTP_TIME_CHANGED.every((id) => en[id] === FIXTURE.changed[id].en && /\{fromMinutes\} to \{toMinutes\} minutes after the burn in the measured runs/.test(en[id]) && /not a promise/.test(en[id]) && !/about 17 minutes/.test(en[id]) &&
-        /unos \{fromMinutes\} a \{toMinutes\} minutos después de la quema/.test(es[id]) && /sin garantía/.test(es[id])) &&
+    cctpTimesOk(en, es) &&
       I.t('bridge.cctp.burnedBlock', { source: 'Base Sepolia', block: '51419841', fromMinutes: 17, toMinutes: 23 }) ===
         'Burned on Base Sepolia (block 51419841). Waiting for Circle’s attestation: it comes after the source chain’s hard finality, about 17 to 23 minutes after the burn in the measured runs (not a promise).');
   check('…mutant caught (pass p23-bridge-recheck): each old "about 17 minutes" sentence restored',
-    CCTP_TIME_CHANGED.every((id) => fixtureProblems({ ...en, [id]: FIXTURE.changed[id].before }, FIXTURE).length === 1));
+    CCTP_TIME_CHANGED.every((id) => !cctpTimesOk({ ...en, [id]: FIXTURE.changed[id].before }, es)));
 }
 
-// Phase 23 item 8 (the fourth pass): two pieces of the old code the
-// composites below are assembled with. The Developer hint was a constant in
-// SettingsScreen.tsx (an IIFE over EVM_TEST_PROFILES with a listJoin helper);
-// this is that code at commit a9998cc with its types removed and the profile
-// table as a parameter. The PIN measurement's spoken platform line was the
-// visible line rewritten word for word (pin-cost.ts at a9998cc).
+// The Developer hint as SettingsScreen.tsx built it before it moved to
+// custom-networks.ts (an IIFE over EVM_TEST_PROFILES with a listJoin helper),
+// with its types removed and the profile table as a parameter; the fourth
+// pass compares developerTestNetworkHint() with it.
 function oldDeveloperHint(EVM_TEST_PROFILES) {
   function listJoin(items, conjunction) {
     return items.length > 1 ? `${items.slice(0, -1).join(', ')} ${conjunction} ${items[items.length - 1]}` : items.join('');
@@ -1377,316 +1770,6 @@ function oldDeveloperHint(EVM_TEST_PROFILES) {
     'token list is unchanged.'
   );
 }
-function oldSpoken(visible) {
-  const parts = visible.replace(' development bundle (__DEV__): ', ' Development bundle: ').split(' · ').map((part) => part.trim());
-  return `${parts.join('. ')}.`;
-}
-
-// The composites, assembled the old way from their pieces.
-{
-  const old = {
-    'lock.tryAgain': ['Wrong PIN. Try again.', `${en['lock.pin.wrong']} ${en['lock.tryAgain']}`],
-    'lock.tryAgain.second': ['Try again in 1 second.', I.t('lock.tryAgain.second')],
-    'lock.tryAgain.seconds': [`Try again in ${30} second${'s'}.`, I.t('lock.tryAgain.seconds', { count: 30 })],
-    'readiness.details.show': ['Details for reviewers ' + '(show)', en['readiness.details.show']],
-    'readiness.details.hide': ['Details for reviewers ' + '(hide)', en['readiness.details.hide']],
-    'home.footer.derived': [`${'Account 1'}'s addresses, derived on this device ` + 'from your recovery phrase (one phrase backs up every account from it).', I.t('home.footer.derived', { name: 'Account 1' })],
-    'home.footer.derivedYours': [`${'Your'} addresses, derived on this device ` + 'from your recovery phrase (one phrase backs up every account from it).', en['home.footer.derivedYours']],
-    'receive.smart.note': ['A separate address controlled by this account’s key. Funds sent here are spent with “Send from smart account”, and the smart account pays its own gas from them.', en['receive.smart.note']],
-    'activity.row.received': [`${directionLabel('in')} transaction`, en['activity.row.received']],
-    'activity.row.sent': [`${directionLabel('out')} transaction`, en['activity.row.sent']],
-    'activity.row.self': [`${directionLabel('self')} transaction`, en['activity.row.self']],
-    'send.passkey.hint': ['Signs with this phone’s passkey instead of your account key. The smart account (the sender) and its address stay the same, and it pays the gas from its own balance as usual. Off by default; the account key signs otherwise.', en['send.passkey.hint']],
-    'send.token.intro': [`Sending ${'USDC'} (ERC-20 token, contract ${'0x1c7D4B19…'}${'7c3DE57238'}) from${' your smart account'}.`, I.t('send.token.intro', { symbol: 'USDC', contract: '0x1c7D4B19…7c3DE57238', from: I.t('send.token.fromSmart') })],
-    'send.utxo.feeRate.one': [`${5} sat/vB (target: ${1} block${''})`, I.t('send.utxo.feeRate.one', { rate: 5 })],
-    'send.utxo.feeRate': [`${5} sat/vB (target: ${6} block${'s'})`, I.t('send.utxo.feeRate', { rate: 5, blocks: 6 })],
-    // Phase 23 item 8 (the second pass): the not-succeeded branch of the
-    // smart-account receipt line, as Send and Staking built it.
-    'send.aa.included': [`Included on-chain${false ? ' — succeeded.' : '.'}`, en['send.aa.included']],
-    // Settings → Account Abstraction: the EIP-7702 owners sentence (ternary
-    // + {' '} + the JSX text), and a custom network's chip label.
-    'settings.aa.7702owners.one': [`${'One account uses'}${' '}its own address as the smart account on this network (EIP-7702, Kernel v3.3; see Upgrade this account). Those accounts need only the bundler; the type below applies to every other account.`, en['settings.aa.7702owners.one']],
-    'settings.aa.7702owners': [`${`${2} accounts use`}${' '}its own address as the smart account on this network (EIP-7702, Kernel v3.3; see Upgrade this account). Those accounts need only the bundler; the type below applies to every other account.`, I.t('settings.aa.7702owners', { count: 2 })],
-    'settings.custom.chipTest': [`${'Hoodi'}${true ? ' (test)' : ''}`, I.t('settings.custom.chipTest', { label: 'Hoodi' })],
-    // Staking: the skipped-events line and the simulation failure, by branch.
-    'staking.skippedLog': [`${1} event${1 === 1 ? '' : 's'} could not be read, so this may be incomplete.`, en['staking.skippedLog']],
-    'staking.skippedLogs': [`${3} event${3 === 1 ? '' : 's'} could not be read, so this may be incomplete.`, I.t('staking.skippedLogs', { count: 3 })],
-    'staking.simulation.failedPlain': [`The simulation of these calls failed${'' ? `: ${''}` : ''}.`, en['staking.simulation.failedPlain']],
-    'staking.simulation.failedReason': [`The simulation of these calls failed${'boom' ? `: ${'boom'}` : ''}.`, I.t('staking.simulation.failedReason', { reason: 'boom' })],
-    // Sessions: the smart account's balance line, without and with a deposit.
-    'sessions.balance': [`The smart account holds ${'0.5'} ${'test ETH'}` + (false ? 'x' : '') + ' (read just now).', I.t('sessions.balance', { balance: '0.5', symbol: 'test ETH' })],
-    // Swap: a call row's label and note, by branch.
-    'swap.aa.callApprove': [`Call ${1} of ${2}${true && 1 === 1 ? ' — approve' : ' — swap'}`, I.t('swap.aa.callApprove', { n: 1, count: 2 })],
-    'swap.aa.callSwap': [`Call ${2} of ${2}${false ? ' — approve' : ' — swap'}`, I.t('swap.aa.callSwap', { n: 2, count: 2 })],
-    'swap.aa.calldata': [`${68} bytes of calldata${0n > 0n ? 'x' : ''}`, I.t('swap.aa.calldata', { bytes: 68 })],
-    'swap.aa.calldataValue': [`${4} bytes of calldata${1n > 0n ? `, value ${'0.1'} ${'test ETH'}` : ''}`, I.t('swap.aa.calldataValue', { bytes: 4, value: '0.1', symbol: 'test ETH' })],
-    'sessions.balance.withDeposit': [`The smart account holds ${'0.5'} ${'test ETH'}` + (true ? ` plus an EntryPoint deposit of ${'0.01'} ${'test ETH'}` : '') + ' (read just now).',
-      I.t('sessions.balance.withDeposit', { balance: '0.5', deposit: '0.01', symbol: 'test ETH' })],
-    // Phase 23 item 8 (the third pass): Bridge — each branch as the old code built it.
-    'bridge.leaving.fee': [`Leaving your account for the bridge (amount + ${'native' === 'usdc' ? 'Circle fee' : 'fee'})`, en['bridge.leaving.fee']],
-    'bridge.leaving.circleFee': [`Leaving your account for the bridge (amount + ${'usdc' === 'usdc' ? 'Circle fee' : 'fee'})`, en['bridge.leaving.circleFee']],
-    'bridge.record.through': [`Through ${'LayerZero (Stargate)'}, to ${'0xR'}, sent ${'05:40:02'} UTC` + `${'regular' === 'smart-account' ? ' from your smart account' : ''}.`,
-      I.t('bridge.record.through', { provider: 'LayerZero (Stargate)', recipient: '0xR', time: '05:40:02' })],
-    'bridge.record.throughSmart': [`Through ${'LayerZero (Stargate)'}, to ${'0xR'}, sent ${'05:40:02'} UTC` + `${'smart-account' === 'smart-account' ? ' from your smart account' : ''}.`,
-      I.t('bridge.record.throughSmart', { provider: 'LayerZero (Stargate)', recipient: '0xR', time: '05:40:02' })],
-    'bridge.usdc.recipient.regular': [`The USDC is minted to your regular account${'0xR' ? ` ${'0xR'}` : ''} on ${'Base Sepolia'}, the same address as on this network.`,
-      I.t('bridge.usdc.recipient.regular', { recipient: '0xR', destination: 'Base Sepolia' })],
-    'bridge.usdc.recipient.regularLater': [`The USDC is minted to your regular account${'' ? ` ${''}` : ''} on ${'Base Sepolia'}, the same address as on this network.`,
-      I.t('bridge.usdc.recipient.regularLater', { destination: 'Base Sepolia' })],
-    'bridge.usdc.recipient.smart': [`The USDC is minted to your smart account${'0xS' ? ` ${'0xS'}` : ''} on ${'Base Sepolia'}, the same address as on this network${'0xS' ? '' : ' (shown when you review)'}. ` +
-      'It does not need to be deployed there: CCTP mints USDC with an ordinary token mint, which needs no code at the ' + 'recipient, unlike Stargate’s 2,300-gas ETH transfer.',
-      I.t('bridge.usdc.recipient.smart', { recipient: '0xS', destination: 'Base Sepolia' })],
-    'bridge.usdc.recipient.smartLater': [`The USDC is minted to your smart account${'' ? ` ${''}` : ''} on ${'Base Sepolia'}, the same address as on this network${'' ? '' : ' (shown when you review)'}. ` +
-      'It does not need to be deployed there: CCTP mints USDC with an ordinary token mint, which needs no code at the ' + 'recipient, unlike Stargate’s 2,300-gas ETH transfer.',
-      I.t('bridge.usdc.recipient.smartLater', { destination: 'Base Sepolia' })],
-    'bridge.worstCase.l1': [`Worst case at ${'0.001000013'} gwei max fee × ${'341035'} gas` + `${true ? ', plus the layer 1 data fee below' : ''}; the actual fee is usually lower.`,
-      I.t('bridge.worstCase.l1', { gwei: '0.001000013', gas: '341035' })],
-    'bridge.cctp.pin.recipientSmart': [`Recipient: ${'0xS'} (your ${'smart-account' === 'smart-account' ? 'smart account' : 'regular account'}).`, I.t('bridge.cctp.pin.recipientSmart', { recipient: '0xS' })],
-    'bridge.cctp.pin.recipientRegular': [`Recipient: ${'0xR'} (your ${'regular' === 'smart-account' ? 'smart account' : 'regular account'}).`, I.t('bridge.cctp.pin.recipientRegular', { recipient: '0xR' })],
-    // Pass p23-bridge-recheck: these two were reworded (the "changed" records), so the old pieces are compared with the recorded "before" text.
-    'bridge.cctp.burned': [`Burned on ${'Arbitrum Sepolia'}${null === null ? '' : ` (block ${null})`}. Waiting for Circle’s attestation: it comes after the ` + 'source chain’s hard finality, about 17 minutes in the measured runs.',
-      FIXTURE.changed['bridge.cctp.burned'].before.replace('{source}', 'Arbitrum Sepolia')],
-    'bridge.cctp.burnedBlock': [`Burned on ${'Arbitrum Sepolia'}${323018391n === null ? '' : ` (block ${323018391n})`}. Waiting for Circle’s attestation: it comes after the ` + 'source chain’s hard finality, about 17 minutes in the measured runs.',
-      FIXTURE.changed['bridge.cctp.burnedBlock'].before.replace('{source}', 'Arbitrum Sepolia').replace('{block}', '323018391')],
-    // Multisig — the exposure line's pieces, the two refusals ending in the engine's sentence, the funding figure's clause, the QR progress line.
-    'multisig.exposure.allBoth': [`Every operation needs ${2 === 2 ? 'both signers' : `all ${2} signers`}`, en['multisig.exposure.allBoth']],
-    'multisig.exposure.all': [`Every operation needs ${3 === 2 ? 'both signers' : `all ${3} signers`}`, I.t('multisig.exposure.all', { n: 3 })],
-    'multisig.exposure.whoAllOne': [`the ${1} co-signer${1 === 1 ? '' : 's'}`, I.t('multisig.exposure.whoAllOne', { count: 1 })],
-    'multisig.exposure.whoAll': [`the ${2} co-signer${2 === 1 ? '' : 's'}`, I.t('multisig.exposure.whoAll', { count: 2 })],
-    'multisig.refused.walletconnect': ['A multi-signature account is never offered to apps over WalletConnect: apps ask for message signatures, ' +
-      'which it cannot give honestly. ' + MS.MULTISIG_ERC1271_REFUSAL, I.t('multisig.refused.walletconnect', { refusal: MS.MULTISIG_ERC1271_REFUSAL })],
-    'multisig.refused.browser': ['A multi-signature account is never connected to sites in the in-app browser: sites ask for message ' +
-      'signatures, which it cannot give honestly. ' + MS.MULTISIG_ERC1271_REFUSAL, I.t('multisig.refused.browser', { refusal: MS.MULTISIG_ERC1271_REFUSAL })],
-    'multisig.funding.what': [` (the amount ${'5 wei'} plus ${0n > 0n ? 'the rest of ' : ''}the fee)`, I.t('multisig.funding.what', { amount: '5 wei' })],
-    'multisig.funding.whatRest': [` (the amount ${'5 wei'} plus ${3n > 0n ? 'the rest of ' : ''}the fee)`, I.t('multisig.funding.whatRest', { amount: '5 wei' })],
-    'multisig.qr.progress': [`${1} of ${3} parts read. ` + `Show the next part on the other phone (Next part) and scan it; ${2} ${2 === 1 ? 'part is' : 'parts are'} still missing.`,
-      I.t('multisig.qr.progress', { received: 1, total: 3, missing: 2 })],
-    'multisig.qr.progressOne': [`${2} of ${3} parts read. ` + `Show the next part on the other phone (Next part) and scan it; ${1} ${1 === 1 ? 'part is' : 'parts are'} still missing.`,
-      I.t('multisig.qr.progressOne', { received: 2, total: 3, missing: 1 })],
-    // Phase 23 item 8 (the fourth pass): the module sentences each branch of
-    // which the old code built from pieces, assembled here as it built them.
-    'tokenGas.erc7677.grant': [`This operation approves ${'Pimlico'}’s paymaster to take up to ${'4.466678'} ${'USDC'} from your smart account` +
-      (null !== null ? `, replacing an earlier approval of ${null} ${'USDC'}` : '') + '. It takes only the actual fee; the rest of the approval (up to ' +
-      `${'4.466678'} ${'USDC'} minus the fee) stays in place afterwards. Only operations from this smart account that ` + 'use this paymaster can draw on it, and the next one replaces it with a new exact approval.',
-      TGM.erc7677GrantSentence('4.466678', 'USDC', 'Pimlico', null)],
-    'tokenGas.erc7677.grantReplaces': [`This operation approves ${'Pimlico'}’s paymaster to take up to ${'4.466678'} ${'USDC'} from your smart account` +
-      ('3.0576' !== null ? `, replacing an earlier approval of ${'3.0576'} ${'USDC'}` : '') + '. It takes only the actual fee; the rest of the approval (up to ' +
-      `${'4.466678'} ${'USDC'} minus the fee) stays in place afterwards. Only operations from this smart account that ` + 'use this paymaster can draw on it, and the next one replaces it with a new exact approval.',
-      TGM.erc7677GrantSentence('4.466678', 'USDC', 'Pimlico', '3.0576')],
-    'settings.custom.remove.confirm': [`Remove “${'Linea Sepolia'}” (chain id ${'59141'}) from this wallet? This also deletes, for this chain only: ` +
-      `${['a', 'b', 'c'].slice(0, -1).join(', ')} and ${['a', 'b', 'c'][2]}.`, I.t('settings.custom.remove.confirm', { name: 'Linea Sepolia', chainId: '59141', labels: cnets.joinList(['a', 'b', 'c'], 'and') })],
-    'settings.dev.testNetworkHint': [oldDeveloperHint(EVM_TEST_PROFILES.map((p, i) => ({ ...p, aaPrefill: i === 0 ? { factory: '0x0' } : null }))),
-      cnets.developerTestNetworkHint(EVM_TEST_PROFILES.map((p, i) => ({ ...p, aaPrefill: i === 0 ? { factory: '0x0' } : null })))],
-    'settings.dev.testNetworkHintNoSimple': [oldDeveloperHint(EVM_TEST_PROFILES.map((p) => ({ ...p, aaPrefill: null }))),
-      cnets.developerTestNetworkHint(EVM_TEST_PROFILES.map((p) => ({ ...p, aaPrefill: null })))],
-    'settings.customNote': [EVMC.customNetworkNote({ label: 'Linea Sepolia', testnet: true, custom: { explorerBase: 'https://sepolia.lineascan.build' } }),
-      cnets.customNetworkNoteText({ label: 'Linea Sepolia', testnet: true, custom: { explorerBase: 'https://sepolia.lineascan.build' } })],
-    'settings.protect.platformRefused': [`This phone refused biometric-protected storage${''}; the phrase stays in standard secure storage.`, ppc.platformRefusedText(null)],
-    'settings.protect.platformRefusedDetail': [`This phone refused biometric-protected storage${' (x)'}; the phrase stays in standard secure storage.`, ppc.platformRefusedText('x')],
-    'settings.protect.verifyFailed': ['The protected copy could not be confirmed, so it was discarded; the phrase stays in standard ' + `storage${''}.`, ppc.verifyFailedText(null)],
-    'settings.protect.verifyFailedDetail': ['The protected copy could not be confirmed, so it was discarded; the phrase stays in standard ' + `storage${' (x)'}.`, ppc.verifyFailedText('x')],
-    'settings.protect.imported.unreadableOne': [`${'Your imported private key'} can no longer be opened on this phone after a biometric ` + `change; your recovery phrase cannot restore ${'it'}, only a copy you kept yourself can.`,
-      I.t('settings.protect.imported.unreadableOne', { subject: 'Your imported private key' })],
-    'settings.protect.imported.unreadableMany': [`${'Your 2 imported private keys'} can no longer be opened on this phone after a biometric ` + `change; your recovery phrase cannot restore ${'them'}, only a copy you kept yourself can.`,
-      I.t('settings.protect.imported.unreadableMany', { subject: 'Your 2 imported private keys' })],
-    'settings.protect.imported.stillStandardOne': [`${'Your imported private key'} ${'is'} still in standard secure storage, ` + 'readable by code inside the app while the phone is unlocked.',
-      I.t('settings.protect.imported.stillStandardOne', { subject: 'Your imported private key' })],
-    'settings.protect.imported.stillStandardMany': [`${'Your 2 imported private keys'} ${'are'} still in standard secure storage, ` + 'readable by code inside the app while the phone is unlocked.',
-      I.t('settings.protect.imported.stillStandardMany', { subject: 'Your 2 imported private keys' })],
-    'settings.protect.imported.movesOne': [` Protect with biometrics moves ${'it'} too.`.slice(1), en['settings.protect.imported.movesOne']],
-    'settings.protect.imported.movesMany': [` Protect with biometrics moves ${'them'} too.`.slice(1), en['settings.protect.imported.movesMany']],
-    'settings.protect.imported.protectedOne': [`${'One of your imported private keys'} ${'is'} protected by biometrics too.`, I.t('settings.protect.imported.protectedOne', { subject: 'One of your imported private keys' })],
-    'settings.protect.imported.protectedMany': [`${'2 of your 3 imported private keys'} ${'are'} protected by biometrics too.`, I.t('settings.protect.imported.protectedMany', { subject: '2 of your 3 imported private keys' })],
-    'settings.protect.imported.standardOne': [`${'Your imported private key'} ${'is'} in standard secure storage too` + (false ? 'x' : '.'), I.t('settings.protect.imported.standardOne', { subject: 'Your imported private key' })],
-    'settings.protect.imported.standardMany': [`${'Your 2 imported private keys'} ${'are'} in standard secure storage too` + (false ? 'x' : '.'), I.t('settings.protect.imported.standardMany', { subject: 'Your 2 imported private keys' })],
-    'settings.protect.imported.standardMovesOne': [`${'Your imported private key'} ${'is'} in standard secure storage too` + (true ? `; protecting the phrase moves ${'it'} too.` : '.'),
-      I.t('settings.protect.imported.standardMovesOne', { subject: 'Your imported private key' })],
-    'settings.protect.imported.standardMovesMany': [`${'Your 2 imported private keys'} ${'are'} in standard secure storage too` + (true ? `; protecting the phrase moves ${'them'} too.` : '.'),
-      I.t('settings.protect.imported.standardMovesMany', { subject: 'Your 2 imported private keys' })],
-    'sessions.grant.rateOneFrom': [`Rate limit: at most ${1} operation${1 === 1 ? '' : 's'} in total, ` + `one more becoming valid every ${120} s` + (1 > 0 ? ` from ${'2026-09-21 14:13:20 UTC'}` : ' (no start time: every slot is already open, so only the total is limited)') +
-      '; a missed slot can be used later. Counted per operation, not per transfer.', I.t('sessions.grant.rateOneFrom', { count: 1, interval: 120, start: '2026-09-21 14:13:20 UTC' })],
-    'sessions.grant.rateManyFrom': [`Rate limit: at most ${3} operation${3 === 1 ? '' : 's'} in total, ` + `one more becoming valid every ${86400} s` + (1 > 0 ? ` from ${'2026-09-21 14:13:20 UTC'}` : ' (no start time: every slot is already open, so only the total is limited)') +
-      '; a missed slot can be used later. Counted per operation, not per transfer.', I.t('sessions.grant.rateManyFrom', { count: 3, interval: 86400, start: '2026-09-21 14:13:20 UTC' })],
-    'sessions.grant.rateOneOpen': [`Rate limit: at most ${1} operation${1 === 1 ? '' : 's'} in total, ` + `one more becoming valid every ${60} s` + (0 > 0 ? ' from x' : ' (no start time: every slot is already open, so only the total is limited)') +
-      '; a missed slot can be used later. Counted per operation, not per transfer.', I.t('sessions.grant.rateOneOpen', { count: 1, interval: 60 })],
-    'sessions.grant.rateManyOpen': [`Rate limit: at most ${5} operation${5 === 1 ? '' : 's'} in total, ` + `one more becoming valid every ${3600} s` + (0 > 0 ? ' from x' : ' (no start time: every slot is already open, so only the total is limited)') +
-      '; a missed slot can be used later. Counted per operation, not per transfer.', I.t('sessions.grant.rateManyOpen', { count: 5, interval: 3600 })],
-    // SessionGrantViews' JSX text: "…following (" {n} " allowed call" {'' | 's'} "):".
-    'sessions.grant.onlyOne': ['The session may ONLY do the following (' + 1 + ' allowed call' + (1 === 1 ? '' : 's') + '):', en['sessions.grant.onlyOne']],
-    'sessions.grant.onlyMany': ['The session may ONLY do the following (' + 4 + ' allowed call' + (4 === 1 ? '' : 's') + '):', I.t('sessions.grant.onlyMany', { count: 4 })],
-    'sessions.subscription.shortOne': [`These terms last only ${'4 minutes'} in total (${1} payment${1 === 1 ? '' : 's'}, ` + `one every ${'2 minutes'}). Handing the key to the merchant and the merchant's first pull ` +
-      'happen inside the first period, so some payments may never be taken. Choose a longer period or more payments ' + 'unless this is a quick test.', I.t('sessions.subscription.shortOne', { total: '4 minutes', payments: 1, period: '2 minutes' })],
-    'sessions.subscription.shortMany': [`These terms last only ${'6 minutes'} in total (${3} payment${3 === 1 ? '' : 's'}, ` + `one every ${'2 minutes'}). Handing the key to the merchant and the merchant's first pull ` +
-      'happen inside the first period, so some payments may never be taken. Choose a longer period or more payments ' + 'unless this is a quick test.', I.t('sessions.subscription.shortMany', { total: '6 minutes', payments: 3, period: '2 minutes' })],
-    'sessions.recurring.review.countOne': [`At most ${1} payment${1 === 1 ? '' : 's'} in total: the first from ${'2026-09-21 14:13 UTC'}, ` + `then one more every ${'1 hour'}.`,
-      I.t('sessions.recurring.review.countOne', { count: 1, start: '2026-09-21 14:13 UTC', period: '1 hour' })],
-    'sessions.recurring.review.countMany': [`At most ${3} payment${3 === 1 ? '' : 's'} in total: the first from ${'2026-09-21 14:13 UTC'}, ` + `then one more every ${'1 hour'}.`,
-      I.t('sessions.recurring.review.countMany', { count: 3, start: '2026-09-21 14:13 UTC', period: '1 hour' })],
-    'sessions.recurring.review.missedGraced': ['Missed payments are not lost: a payment whose period passed while the wallet was closed can still be sent ' + 'later, even right before the next one, until the end date.' +
-      (true ? ' The end date is two periods after the last payment falls due (one period more than the terms alone ' + 'would allow, as a grace period), so a late last payment can still be sent too; this does not allow any ' + 'extra payment.' : ''),
-      en['sessions.recurring.review.missedGraced']],
-    'sessions.recurring.shortOne': [`These terms last only ${'6 minutes'} in total: ${1} payment${1 === 1 ? '' : 's'}, one ` + `every ${'2 minutes'}, and the last one can still be sent for ` +
-      `${'4 minutes'} after it falls due. Payments are sent only while the wallet is open and after you ` + 'confirm each one, so some may not be sent before the end date. Choose a longer period or more payments ' + 'unless this is a quick test.',
-      I.t('sessions.recurring.shortOne', { total: '6 minutes', count: 1, period: '2 minutes', untilLast: '4 minutes' })],
-    'sessions.recurring.shortMany': [`These terms last only ${'8 minutes'} in total: ${3} payment${3 === 1 ? '' : 's'}, one ` + `every ${'2 minutes'}, and the last one can still be sent for ` +
-      `${'4 minutes'} after it falls due. Payments are sent only while the wallet is open and after you ` + 'confirm each one, so some may not be sent before the end date. Choose a longer period or more payments ' + 'unless this is a quick test.',
-      I.t('sessions.recurring.shortMany', { total: '8 minutes', count: 3, period: '2 minutes', untilLast: '4 minutes' })],
-    'dca.shortOne': [`This plan lasts only ${'4 minutes'} in total: ${1} swap${1 === 1 ? '' : 's'}, one ` + `every ${'2 minutes'}. Swaps are sent only while the wallet is open and after you confirm ` +
-      'each one, so some may not be sent before the end date. Choose a longer period or more swaps unless this is a ' + 'quick test.', I.t('dca.shortOne', { total: '4 minutes', count: 1, period: '2 minutes' })],
-    'dca.shortMany': [`This plan lasts only ${'8 minutes'} in total: ${3} swap${3 === 1 ? '' : 's'}, one ` + `every ${'2 minutes'}. Swaps are sent only while the wallet is open and after you confirm ` +
-      'each one, so some may not be sent before the end date. Choose a longer period or more swaps unless this is a ' + 'quick test.', I.t('dca.shortMany', { total: '8 minutes', count: 3, period: '2 minutes' })],
-    'settings.pinCost.row.measured': [`${`N = 2^${12}`}: ${'33'} ms`, PCOST.pinCostRowText({ log2N: 12, status: 'measured', ms: 33 })],
-    'settings.pinCost.row.ceiling': [`${`N = 2^${16}`}: stopped after ${'150,000'} ms, at the 120-second limit for one size (it takes longer than that).`, PCOST.pinCostRowText({ log2N: 16, status: 'ceiling', ms: 150000 })],
-    'settings.pinCost.row.stopped': [`${`N = 2^${15}`}: stopped by you after ${'16,575'} ms (not finished).`, PCOST.pinCostRowText({ log2N: 15, status: 'stopped', ms: 16575 })],
-    'settings.pinCost.row.skipped': [`${`N = 2^${16}`}: skipped (a smaller size reached the 120-second limit).`, PCOST.pinCostRowText({ log2N: 16, status: 'skipped', reason: 'ceiling' })],
-    'settings.pinCost.row.notMeasured': [`${`N = 2^${16}`}: not measured (stopped by you).`, PCOST.pinCostRowText({ log2N: 16, status: 'skipped', reason: 'cancelled' })],
-    'settings.pinCost.platform': [`Platform: ${'android'} · Hermes: ${true ? 'yes' : 'no'} · development bundle (__DEV__): ${false ? 'yes' : 'no'}`, PCOST.pinCostPlatformText({ os: 'android', hermes: true, dev: false })],
-    'settings.pinCost.platformHashing': [`${`Platform: ${'ios'} · Hermes: ${false ? 'yes' : 'no'} · development bundle (__DEV__): ${true ? 'yes' : 'no'}`} · Hashing: ${PNS.PIN_HASH_NATIVE_LABEL}`,
-      PCOST.pinCostPlatformText({ os: 'ios', hermes: false, dev: true }, { start: { kind: 'native' }, end: { kind: 'native' } })],
-    'settings.pinCost.platformHashingChanged': [`${`Platform: ${'android'} · Hermes: ${true ? 'yes' : 'no'} · development bundle (__DEV__): ${false ? 'yes' : 'no'}`} · Hashing: ${PNS.PIN_HASH_NATIVE_LABEL} at the start, then ${PNS.PIN_HASH_JS_LABEL} after the native hash failed during the run`,
-      PCOST.pinCostPlatformText({ os: 'android', hermes: true, dev: false }, { start: { kind: 'native' }, end: { kind: 'js', reason: 'native-error' } })],
-    'settings.pinCost.platformSpoken': [oldSpoken(`Platform: ${'android'} · Hermes: ${true ? 'yes' : 'no'} · development bundle (__DEV__): ${false ? 'yes' : 'no'}`),
-      PCOST.pinCostPlatformSpokenText({ os: 'android', hermes: true, dev: false })],
-    'settings.pinCost.platformHashingSpoken': [oldSpoken(`Platform: ${'ios'} · Hermes: ${false ? 'yes' : 'no'} · development bundle (__DEV__): ${true ? 'yes' : 'no'} · Hashing: ${PNS.PIN_HASH_JS_LABEL}`),
-      PCOST.pinCostPlatformSpokenText({ os: 'ios', hermes: false, dev: true }, { start: { kind: 'js', reason: 'absent' }, end: { kind: 'js', reason: 'absent' } })],
-    'settings.pinCost.platformHashingChangedSpoken': [oldSpoken(`Platform: ${'android'} · Hermes: ${true ? 'yes' : 'no'} · development bundle (__DEV__): ${false ? 'yes' : 'no'} · Hashing: ${PNS.PIN_HASH_NATIVE_LABEL} at the start, then ${PNS.PIN_HASH_JS_LABEL} after the native hash failed during the run`),
-      PCOST.pinCostPlatformSpokenText({ os: 'android', hermes: true, dev: false }, { start: { kind: 'native' }, end: { kind: 'js', reason: 'native-error' } })],
-    'settings.pinCost.resultNote': ['Each figure is one hash. Unlocking with the app PIN computes two hashes at the PIN\'s size. Nothing was stored.', en['settings.pinCost.resultNote']],
-    // Phase 23 item 8 (the fifth pass): the Settings endpoint tag, one template literal at 337c60c with a `behind` suffix chosen by choice.stale.
-    'settings.endpoint.tag.choice': [`default (${1 + 1} of ${4}: ${'eth-sepolia-testnet.api.pocket.network'}${false ? ', behind the chain' : ''})`,
-      EP.describeDefaultChoice({ url: 'https://eth-sepolia-testnet.api.pocket.network/', index: 1, total: 4, healthy: true, primaryUnreachable: true })],
-    'settings.endpoint.tag.choiceBehind': [`default (${2 + 1} of ${4}: ${'0xrpc.io'}${true ? ', behind the chain' : ''})`,
-      EP.describeDefaultChoice({ url: 'https://0xrpc.io/sep', index: 2, total: 4, healthy: false, primaryUnreachable: true, stale: true })],
-    // Phase 28 item 5 (base df6926b): the over-limit sentences, the outside / skipped lines and the Limits-elsewhere line,
-    // each assembled exactly as the df6926b code built it, beside the migrated function's answer (English).
-    ...(() => {
-      const s = 'USDC';
-      const cap = '1,234.56789';
-      const w = '7 days';
-      const spent = '0.5';
-      const amt = '2';
-      const pol = (countFees, allowOverride) => ({ id: 'p', token: '0x' + '1'.repeat(40), symbol: s, decimals: 6, cap: 1234567890n, windowSeconds: 604800, allowOverride, countFees });
-      const entry = { token: '0x' + '1'.repeat(40), cap: 1234567890n, spentInWindow: 500000n, proposed: 2000000n, remaining: 0n, exceeds: true };
-      const blocked = (p) => ({ status: 'blocked', results: [{ policy: p, entry }], decision: { allowed: false, enforcement: 'client-side', entries: [entry] }, basis: 'quote', outflows: [], overrideAllowed: false, title: null, message: null, note: null });
-      const oldOver = (countFees) => `This send would go over your spending limit for ${s}: ${cap} ${s} per ` + `${w}. Already spent in this window: ${spent} ${s}; ` + `this send: ${amt} ${s}${countFees ? ' (network fee included)' : ''}.`;
-      const oldPreview = (countFees) => `This send would go over the limit for ${s} (${cap} ${s} per ` + `${w}): already spent ${spent} ${s}, this send ` + `${amt} ${s}${countFees ? ' with the network fee' : ''}. `;
-      const oldOutside = (accounts) => `Also ${'0.25'} ${'USDC'} held outside the associated account ` + `(${accounts} other token account${accounts === 1 ? '' : 's'}), not sendable from here.`;
-      const oldSkipped = (skipped) => `${skipped} token account${skipped === 1 ? '' : 's'} returned by the network endpoint failed this wallet’s checks and ${skipped === 1 ? 'is' : 'are'} not shown.`;
-      const oldElsewhere = (count) => `${'0x1234'}…${'abcd'} on${' '}${'Base Sepolia'}: ${count} limit${count === 1 ? '' : 's'}`;
-      return {
-        'limits.over': [oldOver(false), SPP.overLimitSentence(pol(false, false), entry)],
-        'limits.overWithFee': [oldOver(true), SPP.overLimitSentence(pol(true, false), entry)],
-        'limits.preview.over': [oldPreview(false) + 'Tapping Send will stop it; raise or remove the limit first.', SPP.overLimitPreviewLines(blocked(pol(false, false)), false)[0]],
-        'limits.preview.overWithFee': [oldPreview(true) + 'Tapping Send will ask whether to send anyway.', SPP.overLimitPreviewLines(blocked(pol(true, true)), false)[0]],
-        'limits.feesCounted': [' Network fees are counted.', ` ${en['limits.feesCounted']}`],
-        'limits.feesNotCounted': [' Network fees are not counted.', ` ${en['limits.feesNotCounted']}`],
-        'limits.elsewhere.one': [oldElsewhere(1), I.t('limits.elsewhere.one', { owner: '0x1234…abcd', network: 'Base Sepolia', count: 1 })],
-        'limits.elsewhere.many': [oldElsewhere(3), I.t('limits.elsewhere.many', { owner: '0x1234…abcd', network: 'Base Sepolia', count: 3 })],
-        'spl.row.outsideOne': [oldOutside(1), SPLT.splOutsideLine('0.25', 'USDC', 1)],
-        'spl.row.outsideMany': [oldOutside(4), SPLT.splOutsideLine('0.25', 'USDC', 4)],
-        'spl.row.skippedOne': [oldSkipped(1), SPLT.splSkippedLine(1)],
-        'spl.row.skippedMany': [oldSkipped(6), SPLT.splSkippedLine(6)],
-      };
-    })(),
-    // Pass p28-emu2 (base 41b489d): Settings → Tokens' fee sentence (wallet/token-gas.ts) and Home's account-switcher
-    // label (components/AccountSwitcher.tsx), each assembled exactly as the 41b489d code built it, beside the migrated
-    // function's answer (English).
-    ...(() => {
-      const base = 'The network fee for a token send is normally paid in ETH (test ETH on test networks), not in the token';
-      const oldJoin = (labels) => (labels.length <= 2 ? labels.join(' and ') : `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`);
-      const labels = TGM.tokenGasAnyNetworkLabels();
-      const oldFee = (ls) => (ls.length === 0 ? `${base}.` : `${base}; on ${oldJoin(ls)}, a smart-account send can pay it in ${'USDC'} instead ` + 'when the Send screen offers that choice.');
-      const oldSwitcher = (a) => `Active account: ${a.name}${a.watchOnly ? ', watch-only, no key in this wallet' : ''}${a.multisig ? ', multi-signature account, operations need co-signers' : ''}. Switch account`;
-      const acct = (watchOnly, multisig) => ({ name: 'Account 1', watchOnly, multisig });
-      return {
-        'settings.tokens.fee': [oldFee([]), en['settings.tokens.fee']],
-        'settings.tokens.feeUsdc': [oldFee(labels), labels.length > 0 ? TGM.settingsTokensFeeSentence() : 'no USDC network'],
-        'accounts.switcher.label': [oldSwitcher(acct(false, false)), ACC.accountSwitcherLabel(acct(false, false))],
-        'accounts.switcher.labelWatchOnly': [oldSwitcher(acct(true, false)), ACC.accountSwitcherLabel(acct(true, false))],
-        'accounts.switcher.labelMultisig': [oldSwitcher(acct(false, true)), ACC.accountSwitcherLabel(acct(false, true))],
-        'accounts.switcher.labelWatchOnlyMultisig': [oldSwitcher(acct(true, true)), ACC.accountSwitcherLabel(acct(true, true))],
-      };
-    })(),
-    // Slice p29-M (base 2598fe4): the sentences of the wallet modules (and two notes of the Approvals screen) that
-    // were assembled from parts, each built exactly as the 2598fe4 code built it, beside the migrated function's
-    // answer (English).
-    ...(() => {
-      const addr = ['0x1111111111111111111111111111111111111111', '0x2222222222222222222222222222222222222222', '0x3333333333333333333333333333333333333333'];
-      const set = (weights, threshold, delaySeconds) => ({ guardians: weights.map((w, i) => ({ address: addr[i], weight: w })), threshold, delaySeconds });
-      const oldWeaker = (r) => `That is fewer than the ${r} guardian${r === 1 ? '' : 's'} your threshold needs for a recovery: the ` +
-        'deployed guardian contract lets the last signature repeat an earlier signer, so the heaviest ' +
-        'member of a group counts twice. No wallet setting can change this.';
-      const oldRecovery = (s) => {
-        const r = M_REC.describeGuardianExposure(s).exposure.recoveryMinimumGuardians;
-        const total = s.guardians.reduce((sum, g) => sum + g.weight, 0);
-        return `Replacing your key needs ${r} guardian${r === 1 ? '' : 's'} (threshold ${s.threshold} of total ` +
-          `weight ${total}). ` +
-          (s.delaySeconds > 0
-            ? `They approve on-chain first; the change can execute ${M_REC.formatDuration(s.delaySeconds)} later, ` +
-              'and until it executes you can veto it from this wallet.'
-            : 'With no delay this happens in one operation and you cannot veto it.');
-      };
-      const oldPending = (approvedWeight, threshold) => {
-        const weight = threshold !== null ? `approved weight ${approvedWeight} of ${threshold}` : `approved weight ${approvedWeight}`;
-        return `Pending: not approved on-chain yet (${weight}). You can veto it.`;
-      };
-      const ongoing = { status: 'ongoing', approvedWeight: 1, validAfter: 0, passed: false };
-      const oldCoverage = (result) => {
-        const start = result.startsAtInstall
-          ? `from block ${result.startBlock} (when the heirs were installed)`
-          : `from block ${result.startBlock} (the first check; earlier blocks were not scanned)`;
-        const last = result.scannedTo !== null ? ` This check read blocks ${result.scannedFrom}–${result.scannedTo}.` : '';
-        const left =
-          result.remainingBlocks > 0n
-            ? ` ${result.remainingBlocks} newer block${result.remainingBlocks === 1n ? ' is' : 's are'} not scanned yet: check again to continue.`
-            : ' Every block up to the latest one has been scanned.';
-        return `Scanning ${start}.${last}${left} Only approvals sent directly to the guardian contract are found.`;
-      };
-      const cov = (startsAtInstall, read, remainingBlocks) => ({ startBlock: 9000100n, startsAtInstall, remainingBlocks,
-        scannedFrom: read ? 9000100n : null, scannedTo: read ? 9000159n : null });
-      const coverage = (c) => [oldCoverage(c), M_INH.takeoverCoverageText(c)];
-      const oldSpam = (n) => `${n} collection${n === 1 ? '' : 's'} flagged as spam ` + 'by the NFT indexer were not checked.';
-      const oldRule = (alert, symbol) => `${symbol} ${alert.direction} ${M_PA.thresholdText(alert.threshold)}`;
-      const NOW = 1_790_000_000_000;
-      const oldState = (alert, symbol, nowMs) => {
-        const next =
-          `the next time ${symbol} crosses ${M_PA.thresholdText(alert.threshold)} after first moving back ` +
-          `${M_PA.PRICE_ALERT_REARM_PERCENT.toString()}% to the other side`;
-        return alert.firedAt !== undefined
-          ? `Fired ${M_PRICES.describeAge(Math.max(60_000, nowMs - alert.firedAt))} at ${M_PA.priceText(alert.firedPrice)}; it fires again ${next}.`
-          : `The price was already past this alert when you set it; it fires ${next}.`;
-      };
-      const tripped = (o) => ({ id: 'a1', assetId: 'x', direction: 'above', threshold: '2500', state: 'tripped', createdAt: 0, ...o });
-      return {
-        'recovery.exposure.weakerThanRecovery': [oldWeaker(3), M_REC.describeGuardianExposure(set([1, 1, 1], 3, 3600)).weaker],
-        'recovery.exposure.needsOneGuardian': [oldRecovery(set([1], 1, 86_400)), M_REC.describeGuardianExposure(set([1], 1, 86_400)).recovery],
-        'recovery.exposure.needsGuardians': [oldRecovery(set([1, 1, 1], 3, 0)), M_REC.describeGuardianExposure(set([1, 1, 1], 3, 0)).recovery],
-        'recovery.proposal.pendingOfThreshold': [oldPending(1, 3), M_REC.proposalStatusText(ongoing, 3, 1_800_000_000)],
-        'recovery.proposal.pendingWeightOnly': [oldPending(1, null), M_REC.proposalStatusText(ongoing, null, 1_800_000_000)],
-        'inherit.coverage.fromInstallBlock': coverage(cov(true, false, 0n)),
-        'inherit.coverage.fromFirstCheckBlock': coverage(cov(false, true, 1n)),
-        'inherit.coverage.newerBlockUnscanned': coverage(cov(true, true, 1n)),
-        'inherit.coverage.newerBlocksUnscanned': coverage(cov(false, false, 1234n)),
-        'inherit.coverage.everyBlockScanned': coverage(cov(false, true, 0n)),
-        'inherit.coverage.directApprovalsOnly': coverage(cov(true, true, 1234n)),
-        'approvals.note.spamCollectionSkipped': [oldSpam(1), I.t('approvals.note.spamCollectionSkipped', { count: 1 })],
-        'approvals.note.spamCollectionsSkipped': [oldSpam(4), I.t('approvals.note.spamCollectionsSkipped', { count: 4 })],
-        'priceAlerts.rule.aboveThreshold': [oldRule({ direction: 'above', threshold: '3000' }, 'ETH'), M_PA.alertRuleText({ direction: 'above', threshold: '3000' }, 'ETH')],
-        'priceAlerts.rule.belowThreshold': [oldRule({ direction: 'below', threshold: '0.5' }, 'ETH'), M_PA.alertRuleText({ direction: 'below', threshold: '0.5' }, 'ETH')],
-        'priceAlerts.state.firedWillFireAgain': [oldState(tripped({ firedAt: NOW - 3_600_000, firedPrice: '2505.97' }), 'ETH', NOW), M_PA.alertStateText(tripped({ firedAt: NOW - 3_600_000, firedPrice: '2505.97' }), 'ETH', NOW)],
-        'priceAlerts.state.alreadyPastWhenSet': [oldState(tripped({}), 'ETH', NOW), M_PA.alertStateText(tripped({}), 'ETH', NOW)],
-      };
-    })(),
-    ...p29nCompositeOld(),
-    ...p29pCompositeOld(),
-    ...p29qCompositeOld(),
-  };
-  const bad = Object.entries(old).filter(([, [a, b]]) => a !== b).map(([id, [a, b]]) => `${id}: ${a} ≠ ${b}`);
-  check(`the ${Object.keys(old).length} composites assemble to exactly the old text`, bad.length === 0, bad.join('; '));
-  check('…and every composite in the fixture is assembled here (or is the banner, checked below)',
-    Object.keys(FIXTURE.composite).every((id) => id in old || id === 'banner.testnet'));
-}
-
 // Slice p29-K: the entries whose English a screen shows from an exported constant of a wallet module that is built
 // by string concatenation (so its English stands at no single call site): [id, module under src, export name].
 const P29K_CONSTANT_SOURCES = [
@@ -1847,44 +1930,6 @@ for (const [id, mod, name] of P29N_CONSTANT_SOURCES) {
   const DEF = await import('../src/config/defaults.ts');
   P29N_CONSTANTS['settings.endpoint.dogecoinNoKeyless'] = DEF.DEFAULT_NETWORKS.find((n) => n.chainId === 'bip122:1a91e3dace36e2be3bf030a65679fe82')?.note;
 }
-/**
- * Slice p29-N's composites, assembled from the English the 15500d2 modules gave: for each composite entry, the
- * first golden output (or listed constant) in which the entry's template, with its placeholders as wildcards,
- * stands as a whole stretch of text; the template filled with the values found there must give that stretch back.
- */
-function p29nCompositeOld() {
-  const texts = [];
-  const collect = (v) => {
-    if (typeof v === 'string') texts.push(v);
-    else if (Array.isArray(v)) v.forEach(collect);
-    else if (v && typeof v === 'object') Object.values(v).forEach(collect);
-  };
-  // The golden cases of slice p29-N (recorded from the 15500d2 modules), and the composites whose English is an
-  // exported constant rather than a function's output.
-  for (const c of JSON.parse(read('scripts/fixtures/i18n-p29n-golden.json')).cases) collect(c.out);
-  texts.push(P29N_DEL.UPGRADE_EXPLANATION);
-  // The Apps header of 15500d2 was the JSX text "Apps on " followed by {describeChain(evmChain.caip2)}, which React
-  // renders as one string; the fixture's record locates the JSX text in that checkout.
-  texts.push(`Apps on ${P29N_WC.describeChain('eip155:11155111')}`);
-  const out = {};
-  for (const [id, f] of Object.entries(FIXTURE.composite)) {
-    if (f.base !== '15500d2') continue;
-    const names = [];
-    const pattern = en[id].split(/(\{[A-Za-z][A-Za-z0-9]*\})/).map((part) => {
-      const m = /^\{([A-Za-z][A-Za-z0-9]*)\}$/.exec(part);
-      if (!m) return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      if (names.includes(m[1])) return `\\k<${m[1]}>`;
-      names.push(m[1]);
-      return `(?<${m[1]}>.+?)`;
-    }).join('');
-    const re = new RegExp(`(?:^|(?<= ))${pattern}(?=$| |\\.)`);
-    let hit = null;
-    for (const x of texts) { hit = re.exec(x); if (hit) break; }
-    out[id] = hit ? [hit[0], I.fill(en[id], hit.groups ?? {})] : [`(no 15500d2 text matches ${id})`, en[id]];
-  }
-  return out;
-}
-
 // Slice p29-P: the entries whose English a screen shows from a value a wallet module (or the engine) exports, so its
 // English stands at no call site of the screen that draws it: [id, the value]. The Bridge trust statements are the
 // engine's own (packages/chains-evm, re-exported as BRIDGE_TRUST); a screen shows one through its entry only when it is
@@ -1910,83 +1955,6 @@ const P29P_CONSTANT_SOURCES = [
   ['subscriptions.preset.thirtyDays', subsMod.SUBSCRIPTION_PERIOD_PRESETS[4]?.label],
 ];
 const P29P_CONSTANTS = Object.fromEntries(P29P_CONSTANT_SOURCES);
-/**
- * Slice p29-P's composites, assembled from the English the 9dbc218 modules gave (scripts/fixtures/i18n-p29p-golden.json),
- * on the same terms as p29nCompositeOld: the entry's template, with its placeholders as wildcards, must stand as a
- * whole stretch of one golden output, and the template filled with the values found there must give that stretch back.
- */
-function p29pCompositeOld() {
-  const texts = [];
-  const collect = (v) => {
-    if (typeof v === 'string') texts.push(v);
-    else if (Array.isArray(v)) v.forEach(collect);
-    else if (v && typeof v === 'object') Object.values(v).forEach(collect);
-  };
-  for (const c of JSON.parse(read('scripts/fixtures/i18n-p29p-golden.json')).cases) collect(c.out);
-  const out = {};
-  for (const [id, f] of Object.entries(FIXTURE.composite)) {
-    if (f.base !== '9dbc218') continue;
-    const names = [];
-    const pattern = en[id].split(/(\{[A-Za-z][A-Za-z0-9]*\})/).map((part) => {
-      const m = /^\{([A-Za-z][A-Za-z0-9]*)\}$/.exec(part);
-      if (!m) return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      if (names.includes(m[1])) return `\\k<${m[1]}>`;
-      names.push(m[1]);
-      return `(?<${m[1]}>.+?)`;
-    }).join('');
-    // Anchored on both sides to a whole output: each p29-P composite is a whole line (or, for the scan progress, the
-    // line after the "already read" prefix).
-    const re = new RegExp(`(?:^|(?<= ))${pattern}$`);
-    let hit = null;
-    for (const x of texts) { hit = re.exec(x); if (hit) break; }
-    out[id] = hit ? [hit[0], I.fill(en[id], hit.groups ?? {})] : [`(no 9dbc218 text matches ${id})`, en[id]];
-  }
-  return out;
-}
-
-/**
- * Slice p29-Q's composites. The module-built ones (the NFT tile's copies, the switcher's multisig row) on the same
- * terms as p29pCompositeOld, against the English the 95ee0e2 modules gave (scripts/fixtures/i18n-p29q-golden.json); the
- * Contacts scanner sentence against the template ContactsScreen.tsx built at 95ee0e2, copied here with the article
- * helper it called, for a label taking "a" and one taking "an".
- */
-function p29qCompositeOld() {
-  const texts = [];
-  const collect = (v) => {
-    if (typeof v === 'string') texts.push(v);
-    else if (Array.isArray(v)) v.forEach(collect);
-    else if (v && typeof v === 'object') Object.values(v).forEach(collect);
-  };
-  for (const c of JSON.parse(read('scripts/fixtures/i18n-p29q-golden.json')).cases) collect(c.out);
-  const oldRationale = (label) => `Point the camera at ${P29Q_AR.englishIndefiniteArticle(label)} ${label} address QR code. The camera is only used to read the code.`;
-  const inline = {
-    'contacts.scan.cameraRationale': [oldRationale('Base Sepolia'), I.fill(en['contacts.scan.cameraRationale'], { network: 'Base Sepolia' })],
-    'contacts.scan.cameraRationaleAn': [oldRationale('Ethereum Sepolia'), I.fill(en['contacts.scan.cameraRationaleAn'], { network: 'Ethereum Sepolia' })],
-  };
-  const out = {};
-  for (const [id, f] of Object.entries(FIXTURE.composite)) {
-    if (f.base !== '95ee0e2') continue;
-    if (inline[id]) {
-      out[id] = inline[id];
-      continue;
-    }
-    const names = [];
-    const pattern = en[id].split(/(\{[A-Za-z][A-Za-z0-9]*\})/).map((part) => {
-      const m = /^\{([A-Za-z][A-Za-z0-9]*)\}$/.exec(part);
-      if (!m) return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      if (names.includes(m[1])) return `\\k<${m[1]}>`;
-      names.push(m[1]);
-      return `(?<${m[1]}>.+?)`;
-    }).join('');
-    // Anchored on both sides to a whole output: each p29-Q module composite is a whole spoken label.
-    const re = new RegExp(`^${pattern}$`);
-    let hit = null;
-    for (const x of texts) { hit = re.exec(x); if (hit) break; }
-    out[id] = hit ? [hit[0], I.fill(en[id], hit.groups ?? {})] : [`(no 95ee0e2 text matches ${id})`, en[id]];
-  }
-  return out;
-}
-
 // The pinned constants of the wallet modules (the older suites read these).
 const CONSTANTS = {
   'inbox.title': inbox.INBOX_TITLE, 'inbox.intro': inbox.INBOX_INTRO, 'inbox.pinNote': inbox.INBOX_PIN_NOTE,
@@ -2422,9 +2390,8 @@ const isEntryOrDecorated = (text) => I.idOfEnglish(text) !== null || I.localizeI
   const tables = FILES.filter((x) => !x.f.startsWith('src/i18n/') && /from '[^']*i18n\/(en|es)(\.ts)?'/.test(x.src)).map((x) => x.f);
   check('only the accessor reads the tables (no file outside src/i18n imports en.ts or es.ts)', tables.length === 0, tables.join(', '));
 }
-// Pass p22b: the cheap migrations. Each English text is the one the app
-// showed at the fixture's base (literal entries), each has a Spanish line,
-// and each call site goes through the accessor.
+// Pass p22b: the cheap migrations. Each has a Spanish line, and each call
+// site goes through the accessor.
 {
   const P22B = {
     'accounts.title': 'Cuentas',
@@ -2437,8 +2404,8 @@ const isEntryOrDecorated = (text) => I.idOfEnglish(text) !== null || I.localizeI
     'send.recipient.namesHint': 'Introduce una dirección de Ethereum (0x…) o un nombre ENS como nick.eth.',
     'receive.request.title': 'Solicitar un importe',
   };
-  check('p22b: eight more entries, each a literal of the base commit, each with its Spanish line',
-    Object.entries(P22B).every(([id, spanish]) => FIXTURE.literal[id] !== undefined && FIXTURE.literal[id].en === en[id] && es[id] === spanish && I.localizeIn('es', en[id]) === spanish));
+  check('p22b: eight more entries, each with its Spanish line, which localize gives for the English',
+    Object.entries(P22B).every(([id, spanish]) => typeof en[id] === 'string' && es[id] === spanish && I.localizeIn('es', en[id]) === spanish));
   const src = (rel) => read(rel);
   const sites = {
     accountsSection: src('src/components/AccountsSection.tsx').includes('<T>Accounts</T>'),
@@ -2494,20 +2461,17 @@ function caught8(name, wasCaught) {
 // ---------------------------------------------------------------------------
 console.log('check-i18n: the second localisation pass (phase 23 item 8)');
 // ---------------------------------------------------------------------------
-// The entries migrated in this pass were located in the checkout of commit
-// 5cb4601 (the fixture records "base": "5cb4601" on each of them); every one
-// is checked above against that record like the groundwork's entries. Here:
-// the ids, their Spanish draft, the screens they come from, the sentences the
-// wallet modules now build through the table, and four mutants.
+// The entries migrated in this pass are those the fixture records with
+// "base": "5cb4601". Here: the ids, their Spanish draft, the screens they come
+// from, the sentences the wallet modules now build through the table, and
+// mutants.
 {
   const ITEM8 = ['literal', 'template', 'composite'].flatMap((s) => Object.entries(FIXTURE[s]).filter(([, f]) => f.base === '5cb4601').map(([id]) => id));
   const AREAS = ['send.aa.', 'aa.', 'staking.', 'settings.', 'accounts.', 'recordsBackup.', 'sessions.', 'dca.', 'subscriptionKey.', 'swap.', 'broadcast.', 'coldAa.'];
   check(`phase 23 item 8: ${ITEM8.length} ids migrated from 5cb4601, each from the screens of this pass, each with a Spanish draft that differs from the id`,
     ITEM8.length >= 650 && ITEM8.every((id) => AREAS.some((a) => id.startsWith(a)) && typeof es[id] === 'string' && es[id] !== id),
     ITEM8.filter((id) => !AREAS.some((a) => id.startsWith(a)) || typeof es[id] !== 'string').slice(0, 5).join(', '));
-  check('…the fixture of the groundwork is untouched: its own entries keep no "base" (they are the c5baff6 record)',
-    Object.keys(FIXTURE.literal).filter((id) => FIXTURE.literal[id].base === undefined).length === 336 && FIXTURE.base === 'c5baff6');
-  // A handful of exact English entries, one per screen (the rest is the fixture's job).
+  // A handful of exact English entries, one per screen.
   const EXACT = {
     'send.aa.button.send': 'Send {symbol} from smart account',
     'send.aa.included': 'Included on-chain.',
@@ -2585,10 +2549,8 @@ console.log('check-i18n: the second localisation pass (phase 23 item 8)');
   const esMissing8 = { ...es };
   delete esMissing8['sessions.feeBudget.lowered'];
   caught8('item 8: a Spanish line missing for a migrated id', EN_IDS.some((id) => typeof esMissing8[id] !== 'string'));
-  caught8('item 8: an English entry changed by one character (the wipe dialog\'s title without its "?")',
-    fixtureProblems({ ...en, 'settings.wipe.title': 'Wipe wallet' }, FIXTURE).length >= 1);
   const enUnused8 = { ...en, 'swap.unusedLine': 'A swap sentence no screen shows.' };
-  caught8('item 8: an unused id added to the table', unusedIds(enUnused8, SCANS).includes('swap.unusedLine') && fixtureProblems(enUnused8, FIXTURE).length === 1);
+  caught8('item 8: an unused id added to the table', unusedIds(enUnused8, SCANS).includes('swap.unusedLine'));
   const sendMutant = sendSrc.replace(receipt, "Included on-chain{aaResult.success === true ? ' — succeeded.' : '.'}");
   caught8('item 8: the old English-only receipt line in Send', ![sendMutant, stakingSrc].every((s) => s.includes(receipt)));
 }
@@ -2596,13 +2558,11 @@ console.log('check-i18n: the second localisation pass (phase 23 item 8)');
 // ---------------------------------------------------------------------------
 console.log('check-i18n: the third localisation pass (phase 23 item 8: Bridge, Multisig, the rest of Home)');
 // ---------------------------------------------------------------------------
-// The entries migrated in this pass were located in the checkout of commit
-// 6a1d2bb (the fixture records "base": "6a1d2bb" on each of them); every one
-// is checked above against that record like the earlier passes' entries.
-// Here: the ids, their Spanish draft, the two earlier passes untouched, one
-// exact English entry per screen, the sentences the wallet modules now build
-// through the table (the English before, byte for byte), the texts for
-// someone else kept English, and mutants of its own.
+// The entries migrated in this pass are those the fixture records with
+// "base": "6a1d2bb". Here: the ids, their Spanish draft, one exact English
+// entry per screen, the sentences the wallet modules now build through the
+// table (exact English), the texts for someone else kept English, and mutants
+// of its own.
 let THIRD_MUTANTS = 0;
 let THIRD_CAUGHT = 0;
 function caught3(name, wasCaught) {
@@ -2620,9 +2580,6 @@ function caught3(name, wasCaught) {
   const perScreen = Object.fromEntries(AREAS3.map((a) => [a, all3.filter((id) => id.startsWith(a)).length]));
   check(`…per screen: Home ${perScreen['home.']}, Bridge ${perScreen['bridge.']}, Multisig ${perScreen['multisig.']}`,
     perScreen['home.'] === 20 && perScreen['bridge.'] === 179 && perScreen['multisig.'] === 276);
-  const second = ['literal', 'template', 'composite'].flatMap((s) => Object.entries(FIXTURE[s]).filter(([, f]) => f.base === '5cb4601'));
-  check('…the earlier passes are untouched: 690 entries of the second pass (5cb4601) and the 336 of the groundwork (c5baff6) keep their record',
-    second.length === 690 && Object.keys(FIXTURE.literal).filter((id) => FIXTURE.literal[id].base === undefined).length === 336 && FIXTURE.base === 'c5baff6');
   const EXACT3 = {
     'home.footer.multisig': '{name} is a multi-signature account: its operations are built on the Multisig screen and need its co-signers’ approvals. Balances come from the RPC endpoints in Settings; pull down to refresh. Activity and NFTs read this address from the indexers in Settings.',
     'bridge.mint.button': 'Mint on {destination}',
@@ -2662,10 +2619,8 @@ function caught3(name, wasCaught) {
   const esMissing3 = { ...es };
   delete esMissing3['bridge.mint.button'];
   caught3('third pass: a Spanish line missing for a migrated id', all3.some((id) => typeof esMissing3[id] !== 'string'));
-  caught3('third pass: an English entry changed by one character (Bridge title without its closing parenthesis)',
-    fixtureProblems({ ...en, 'bridge.title': 'Bridge (test networks' }, FIXTURE).length >= 1);
   const enUnused3 = { ...en, 'multisig.unusedLine': 'A multisig sentence no screen shows.' };
-  caught3('third pass: an unused id added to the table', unusedIds(enUnused3, SCANS).includes('multisig.unusedLine') && fixtureProblems(enUnused3, FIXTURE).length === 1);
+  caught3('third pass: an unused id added to the table', unusedIds(enUnused3, SCANS).includes('multisig.unusedLine'));
   caught3('third pass: the old English-only receipt line in Bridge', !bridgeSrc.replace(receipt3, "Included on-chain{aaResult.success === true ? ' — succeeded.' : '.'}").includes(receipt3));
   const msSrc3 = read('src/wallet/multisig.ts');
   const shapeMutant = msSrc3.replace(/(export function multisigShapeLabel\([^)]*\)[^{]*\{\n)/, "$1  void t('multisig.cosigner.heading', { n: 1 });\n");
@@ -2676,15 +2631,13 @@ check(`third pass: at least four mutants of its own, all caught (${THIRD_CAUGHT}
 // ---------------------------------------------------------------------------
 console.log('check-i18n: the fourth localisation pass (phase 23 item 8: the sentences built inside the wallet modules)');
 // ---------------------------------------------------------------------------
-// The entries migrated in this pass were located in the checkout of commit
-// a9998cc (the fixture records "base": "a9998cc" on each of them); every one
-// is checked above against that record like the earlier passes' entries.
-// Here: the ids per module, their Spanish draft, the earlier passes untouched,
-// one exact English entry per module, the GOLDEN CASES (each migrated
-// function called with the arguments the a9998cc module was called with,
-// requiring that module's English output: scripts/fixtures/
-// i18n-fourth-pass-golden.json), the prompt titles and the stored summaries
-// kept English, and mutants of its own.
+// The entries migrated in this pass are those the fixture records with
+// "base": "a9998cc". Here: the ids per module, their Spanish draft, one exact
+// English entry per module, the golden cases (each migrated function called
+// with the arguments recorded in scripts/fixtures/i18n-fourth-pass-golden.json,
+// first recorded from the a9998cc modules, requiring the English recorded
+// there), the prompt titles and the stored summaries kept English, and mutants
+// of its own.
 let FOURTH_MUTANTS = 0;
 let FOURTH_CAUGHT = 0;
 function caught4(name, wasCaught) {
@@ -2693,35 +2646,6 @@ function caught4(name, wasCaught) {
   check(`mutant caught: ${name}`, wasCaught);
 }
 const GOLDEN = JSON.parse(read('scripts/fixtures/i18n-fourth-pass-golden.json'));
-const GOLDEN_FNS = {
-  wei: (x) => `${x} wei`,
-  payee: (a) => (a.startsWith('0x69') ? 'Payee' : null),
-  // Slice p29-M: the labels a guardian or heir set is shown with (a label the user typed, or none).
-  labelAlice: (a) => (a.toLowerCase().startsWith('0x1111') ? 'Alice' : null),
-  labelAll: (a) => ({ '0x11': 'Alice', '0x22': 'Bob', '0x33': 'Carol' })[a.toLowerCase().slice(0, 4)] ?? null,
-};
-function goldenArg(v) {
-  if (Array.isArray(v)) return v.map(goldenArg);
-  if (v && typeof v === 'object') {
-    if (typeof v.$b === 'string') return BigInt(v.$b);
-    if (v.$u === 1) return undefined;
-    if (typeof v.$f === 'string') return GOLDEN_FNS[v.$f];
-    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, goldenArg(x)]));
-  }
-  return v;
-}
-const goldenSer = (v) => JSON.stringify(v, (_, x) => (typeof x === 'bigint' ? `${x}n` : x));
-/** The golden cases whose migrated function no longer gives the recorded English. */
-async function goldenProblems(cases, modules) {
-  const bad = [];
-  for (const c of cases) {
-    const fn = modules[c.module]?.[c.fn];
-    if (typeof fn !== 'function') { bad.push(`${c.module} ${c.fn}: no such function`); continue; }
-    const out = fn(...goldenArg(c.args));
-    if (goldenSer(out) !== goldenSer(c.out)) bad.push(`${c.module} ${c.fn}: ${goldenSer(out).slice(0, 120)} ≠ ${goldenSer(c.out).slice(0, 120)}`);
-  }
-  return bad;
-}
 const FOURTH_MODULE_FILES = ['wallet/token-gas.ts', 'wallet/aa.ts', 'wallet/send.ts', 'wallet/custom-networks.ts', 'wallet/phrase-protection-copy.ts', 'wallet/imported-keys.ts',
   'wallet/watch-only.ts', 'wallet/staking.ts', 'wallet/sessions.ts', 'wallet/subscriptions.ts', 'wallet/recurring.ts', 'wallet/dca.ts', 'wallet/pin-cost.ts', 'wallet/pin-native-scrypt.ts'];
 const FOURTH_MODULES = Object.fromEntries(await Promise.all(FOURTH_MODULE_FILES.map(async (f) => [f, await import(`../src/${f}`)])));
@@ -2754,11 +2678,6 @@ const FOURTH_MODULES = Object.fromEntries(await Promise.all(FOURTH_MODULE_FILES.
     [...ungrouped, ...FOURTH.filter((id) => typeof es[id] !== 'string')].slice(0, 5).join(', '));
   check(`…per module: ${Object.entries(counts).map(([g, n]) => `${g.split(' ')[0]} ${n}`).join(', ')}`,
     Object.entries(EXPECTED).every(([g, n]) => counts[g] === n), JSON.stringify(counts));
-  const second = ['literal', 'template', 'composite'].flatMap((s) => Object.entries(FIXTURE[s]).filter(([, f]) => f.base === '5cb4601'));
-  const third = ['literal', 'template', 'composite'].flatMap((s) => Object.entries(FIXTURE[s]).filter(([, f]) => f.base === '6a1d2bb'));
-  check('…the earlier passes are untouched: 474 entries of the third pass (6a1d2bb), 690 of the second (5cb4601) and the 336 of the groundwork (c5baff6) keep their record, and nothing of this pass is listed as new or changed',
-    third.length === 474 && second.length === 690 && Object.keys(FIXTURE.literal).filter((id) => FIXTURE.literal[id].base === undefined).length === 336 && FIXTURE.base === 'c5baff6' &&
-      !FOURTH.some((id) => FIXTURE.new.includes(id) || id in (FIXTURE.changed ?? {})));
   const EXACT4 = {
     'tokenGas.circle.fee': 'Network fee paid in {symbol}: up to {max} {symbol}; the unused part is refunded in the same transaction; no ETH is needed for the fee.',
     'aa.maxAdjustment': "The amount was lowered from {requested} to {amount} because the network fee rose after you tapped Max. The amount plus the worst-case fee now fits the smart account's balance; its EntryPoint deposit, if any, is left as a reserve for the fee.",
@@ -2778,14 +2697,14 @@ const FOURTH_MODULES = Object.fromEntries(await Promise.all(FOURTH_MODULE_FILES.
   };
   check('…exact English for one entry of each module (token-gas, aa, send, custom networks, the custom-network note, phrase protection, imported keys, watch-only, the accounts\' backup hint, staking, sessions, subscriptions, recurring, DCA, the PIN measurement and its hashing path)',
     Object.entries(EXACT4).every(([id, v]) => en[id] === v), Object.entries(EXACT4).filter(([id, v]) => en[id] !== v).map(([id]) => id).join(', '));
-  // The golden cases: the a9998cc English of every migrated function, branch by branch.
+  // The golden cases: the English recorded in i18n-fourth-pass-golden.json for every migrated function, branch by branch.
   check('the golden replay runs in UTC whatever the machine\'s zone (process.env.TZ pinned before any date is formatted; timestamp 0 labels as 1970-01-01), so the recorded dates hold on CI and on this Mac alike',
     process.env.TZ === 'UTC' && new Date(0).getFullYear() === 1970 && new Date(0).getDate() === 1
       && GOLDEN.cases.some((c) => c.module === 'wallet/phrase-protection-copy.ts' && c.fn === 'protectionDate' && goldenSer(c.args) === '[0]' && c.out === '1970-01-01'));
   const perModule = {};
   for (const c of GOLDEN.cases) perModule[c.module] = (perModule[c.module] ?? 0) + 1;
   const goldenBad = await goldenProblems(GOLDEN.cases, FOURTH_MODULES);
-  check(`the golden cases (${GOLDEN.cases.length}, recorded from the a9998cc modules): every migrated function gives exactly the English it gave there — ${Object.entries(perModule).map(([m, n]) => `${m.replace(/^.*\//, '')} ${n}`).join(', ')}`,
+  check(`the golden cases (${GOLDEN.cases.length}, first recorded from the a9998cc modules): every migrated function gives exactly the English recorded in i18n-fourth-pass-golden.json — ${Object.entries(perModule).map(([m, n]) => `${m.replace(/^.*\//, '')} ${n}`).join(', ')}`,
     GOLDEN.base === 'a9998cc' && GOLDEN.cases.length >= 600 && FOURTH_MODULE_FILES.every((f) => perModule[f] > 0) && goldenBad.length === 0, goldenBad.slice(0, 3).join('; '));
   const goldenFns = new Set(GOLDEN.cases.map((c) => `${c.module} ${c.fn}`));
   const MIGRATED_FNS = ['wallet/token-gas.ts tokenGasConfirmLines', 'wallet/token-gas.ts tokenGasChargedLine', 'wallet/token-gas.ts tokenGasMaxAdjustmentSentence',
@@ -2852,12 +2771,10 @@ const FOURTH_MODULES = Object.fromEntries(await Promise.all(FOURTH_MODULE_FILES.
   const esMissing4 = { ...es };
   delete esMissing4['tokenGas.circle.fee'];
   caught4('fourth pass: a Spanish line missing for a migrated id', FOURTH.some((id) => typeof esMissing4[id] !== 'string'));
-  caught4('fourth pass: an English entry changed by one character (the block-time line without its final period)',
-    fixtureProblems({ ...en, 'settings.custom.blockTimeNone': en['settings.custom.blockTimeNone'].slice(0, -1) }, FIXTURE).length >= 1);
   const enUnused4 = { ...en, 'sessions.grant.unusedLine': 'A grant sentence no screen shows.' };
-  caught4('fourth pass: an unused id added to the table', unusedIds(enUnused4, SCANS).includes('sessions.grant.unusedLine') && fixtureProblems(enUnused4, FIXTURE).length === 1);
+  caught4('fourth pass: an unused id added to the table', unusedIds(enUnused4, SCANS).includes('sessions.grant.unusedLine'));
   const driftedCase = GOLDEN.cases.find((c) => c.module === 'wallet/send.ts' && typeof c.out === 'string');
-  caught4('fourth pass: a migrated function whose English drifted from a9998cc (a golden case one character off)',
+  caught4('fourth pass: a migrated function whose English differs from i18n-fourth-pass-golden.json (a golden case one character off)',
     (await goldenProblems([{ ...driftedCase, out: `${driftedCase.out}x` }], FOURTH_MODULES)).length === 1);
   caught4('fourth pass: a staking prompt title built through the label (it would follow the language)',
     !promptsEnglish(stakingSrc4.replace('requireLocalAuth(stakingActionTitle(plan.action, symbol))', 'requireLocalAuth(stakingActionLabel(plan.action, symbol))')));
@@ -2871,14 +2788,10 @@ console.log('check-i18n: the fifth localisation pass (phase 23 item 8: the Setti
 // ---------------------------------------------------------------------------
 // The fourth pass left config/endpoint-probe.ts describeDefaultChoice and
 // describeDefaultFallbackNote, and Settings' endpoint tag, in English while
-// the log-window fix owned that file. They were located in the checkout of
-// commit 337c60c (the fixture records "base": "337c60c"); every entry is
-// checked above against that record like the earlier passes' entries. Here:
-// the ids, their Spanish draft, the earlier passes untouched, exact English,
-// the GOLDEN CASES (each function called with the arguments the 337c60c module
-// was called with, requiring that module's English output: scripts/fixtures/
-// i18n-fifth-pass-golden.json, every branch), the call sites, hosts passing
-// through untouched, and mutants of its own.
+// the log-window fix owned that file. Their entries are those the fixture
+// records with "base": "337c60c". Here: the ids, their Spanish draft, exact
+// English, the call sites, hosts passing through untouched, and mutants of its
+// own.
 let FIFTH_MUTANTS = 0;
 let FIFTH_CAUGHT = 0;
 function caught5(name, wasCaught) {
@@ -2899,11 +2812,6 @@ const templatePattern = (text) => new RegExp(`^${text.split(/\{[A-Za-z][A-Za-z0-
       FIFTH_IDS.filter((id) => FIXTURE.literal[id]).length === 2 && FIFTH_IDS.filter((id) => FIXTURE.template[id]).length === 4 && FIFTH_IDS.filter((id) => FIXTURE.composite[id]).length === 2 &&
       FIFTH.every((id) => typeof en[id] === 'string' && typeof es[id] === 'string' && es[id] !== id && es[id] !== en[id]),
     FIFTH.filter((id) => typeof es[id] !== 'string').join(', '));
-  const count = (base) => ['literal', 'template', 'composite'].flatMap((s) => Object.values(FIXTURE[s]).filter((f) => f.base === base)).length;
-  check('…the earlier passes are untouched: 204 entries of the fourth pass (a9998cc), 474 of the third (6a1d2bb), 690 of the second (5cb4601) and the 336 of the groundwork (c5baff6) keep their record, and nothing of this pass is listed as new or changed',
-    count('a9998cc') === 204 && count('6a1d2bb') === 474 && count('5cb4601') === 690 &&
-      Object.keys(FIXTURE.literal).filter((id) => FIXTURE.literal[id].base === undefined).length === 336 && FIXTURE.base === 'c5baff6' &&
-      !FIFTH_IDS.some((id) => FIXTURE.new.includes(id) || id in (FIXTURE.changed ?? {})));
   const EXACT5 = {
     'settings.endpoint.tag.default': 'default',
     'settings.endpoint.tag.custom': 'custom',
@@ -2912,10 +2820,10 @@ const templatePattern = (text) => new RegExp(`^${text.split(/\{[A-Za-z][A-Za-z0-
   };
   check('…exact English for the two tag literals, the stale tag and the primary-stale note',
     Object.entries(EXACT5).every(([id, v]) => en[id] === v), Object.entries(EXACT5).filter(([id, v]) => en[id] !== v).map(([id]) => id).join(', '));
-  // The golden cases: the 337c60c English of both functions, branch by branch.
+  // The golden cases: the English recorded in i18n-fifth-pass-golden.json for both functions, branch by branch.
   const goldenBad = await goldenProblems(GOLDEN5.cases, FIFTH_MODULES);
   const fns = new Set(GOLDEN5.cases.map((c) => c.fn));
-  check(`the golden cases (${GOLDEN5.cases.length}, recorded from the 337c60c module): describeDefaultChoice and describeDefaultFallbackNote give exactly the English they gave there`,
+  check(`the golden cases (${GOLDEN5.cases.length}, first recorded from the 337c60c module): describeDefaultChoice and describeDefaultFallbackNote give exactly the English recorded in i18n-fifth-pass-golden.json`,
     GOLDEN5.base === '337c60c' && GOLDEN5.cases.length >= 60 && GOLDEN5.cases.every((c) => c.module === 'config/endpoint-probe.ts') &&
       fns.has('describeDefaultChoice') && fns.has('describeDefaultFallbackNote') && goldenBad.length === 0, goldenBad.slice(0, 3).join('; '));
   // Every branch is among the cases: each id endpoint-probe.ts builds matches some recorded output, and the note's null answer is there too.
@@ -2963,17 +2871,15 @@ const templatePattern = (text) => new RegExp(`^${text.split(/\{[A-Za-z][A-Za-z0-
   const esMissing5 = { ...es };
   delete esMissing5['settings.endpoint.fallback.noneAnswered'];
   caught5('fifth pass: a Spanish line missing for a migrated id', FIFTH_IDS.some((id) => typeof esMissing5[id] !== 'string'));
-  caught5('fifth pass: an English entry changed (the stale tag with "the" dropped)',
-    fixtureProblems({ ...en, 'settings.endpoint.tag.choiceBehind': 'default ({index} of {total}: {host}, behind chain)' }, FIXTURE).length >= 1);
   const drifted5 = GOLDEN5.cases.find((c) => c.fn === 'describeDefaultFallbackNote' && typeof c.out === 'string');
-  caught5('fifth pass: a function whose English drifted from 337c60c (a golden case one character off)',
+  caught5('fifth pass: a function whose English differs from i18n-fifth-pass-golden.json (a golden case one character off)',
     (await goldenProblems([{ ...drifted5, out: `${drifted5.out}x` }], FIFTH_MODULES)).length === 1);
   caught5('fifth pass: the old English-only tag line restored in Settings',
     !tagThroughTable(settingsSrc5.replace(TAG_LINE, "const tag = isOverride ? 'custom' : defaultChoice ? describeDefaultChoice(defaultChoice) : 'default';")));
   caught5('fifth pass: the old stale-tag literal restored in describeDefaultChoice',
     !fnPlain(probeSrc.replace("return t('settings.endpoint.tag.default');", "return 'default';")));
   const enUnused5 = { ...en, 'settings.endpoint.tag.unused': 'an endpoint tag no screen shows' };
-  caught5('fifth pass: an unused id added to the table', unusedIds(enUnused5, SCANS).includes('settings.endpoint.tag.unused') && fixtureProblems(enUnused5, FIXTURE).length === 1);
+  caught5('fifth pass: an unused id added to the table', unusedIds(enUnused5, SCANS).includes('settings.endpoint.tag.unused'));
 }
 check(`fifth pass: at least four mutants of its own, all caught (${FIFTH_CAUGHT} of ${FIFTH_MUTANTS})`, FIFTH_MUTANTS >= 4 && FIFTH_CAUGHT === FIFTH_MUTANTS);
 
@@ -3056,9 +2962,8 @@ console.log('check-i18n: phase 28 item 5 — the Spanish gaps of passes p27-emu1
 // ---------------------------------------------------------------------------
 // The spending limits (both halves, the window chips, the over-limit sentences and alerts), the cancel alert, the
 // balance-change preview's and the risk card's headings, the Solana devnet card and switch, the Solana token send's
-// app-built sentences, the coin-address placeholders and the ENS renewal's risk line: 131 entries recorded from
-// df6926b, their English proven byte for byte by the fixture (literals, template parts, composites assembled the old
-// way above) and by i18n-sixth-pass-golden.json, replayed here against the migrated modules.
+// app-built sentences, the coin-address placeholders and the ENS renewal's risk line: the 131 entries the fixture
+// records with "base": "df6926b".
 let SIXTH_MUTANTS = 0;
 let SIXTH_CAUGHT = 0;
 function caught6(name, wasCaught) {
@@ -3066,21 +2971,20 @@ function caught6(name, wasCaught) {
   if (wasCaught) SIXTH_CAUGHT += 1;
   check(`mutant caught: ${name}`, wasCaught);
 }
-const GOLDEN6 = JSON.parse(read('scripts/fixtures/i18n-sixth-pass-golden.json'));
-const SIXTH_MODULES = { 'wallet/spending-policy.ts': SPP, 'wallet/simulation.ts': SIMM, 'wallet/spl-tokens.ts': SPLT, 'wallet/risk.ts': RISKM, 'wallet/ens-names.ts': ENSN };
 // One Spanish entry may equal its English: "Mint", the Solana term the Spanish screens keep.
 const SIXTH_SAME_IN_SPANISH = ['spl.row.mint'];
+const GOLDEN6 = JSON.parse(read('scripts/fixtures/i18n-sixth-pass-golden.json'));
+const SIXTH_MODULES = { 'wallet/spending-policy.ts': SPP, 'wallet/simulation.ts': SIMM, 'wallet/spl-tokens.ts': SPLT, 'wallet/risk.ts': RISKM, 'wallet/ens-names.ts': ENSN };
 {
   const SIXTH = ['literal', 'template', 'composite'].flatMap((s) => Object.entries(FIXTURE[s]).filter(([, f]) => f.base === 'df6926b').map(([id]) => id));
   const kinds = ['literal', 'template', 'composite'].map((s) => SIXTH.filter((id) => FIXTURE[s][id]).length);
   const ph = (x) => (x.match(/\{[A-Za-z][A-Za-z0-9]*\}/g) ?? []).sort().join(',');
+  const sixthDraftOk = (e, sp, id) => typeof e[id] === 'string' && typeof sp[id] === 'string' && ph(sp[id]) === ph(e[id]) && (sp[id] !== e[id] || SIXTH_SAME_IN_SPANISH.includes(id));
   check(`phase 28 item 5: ${SIXTH.length} ids migrated from df6926b (86 literals, 33 templates, 12 composites), each with a Spanish draft keeping the placeholders`,
-    SIXTH.length === 131 && kinds.join() === '86,33,12' &&
-      SIXTH.every((id) => typeof en[id] === 'string' && typeof es[id] === 'string' && ph(es[id]) === ph(en[id]) && (es[id] !== en[id] || SIXTH_SAME_IN_SPANISH.includes(id))),
-    SIXTH.filter((id) => typeof es[id] !== 'string' || ph(es[id]) !== ph(en[id]) || (es[id] === en[id] && !SIXTH_SAME_IN_SPANISH.includes(id))).join(', '));
-  check('…and the one new line (bridge.mint.recipientOther) with a Spanish draft keeping its placeholders, none of these listed as changed',
-    P28_FIX_NEW.every((id) => typeof es[id] === 'string' && es[id] !== en[id] && ph(es[id]) === ph(en[id])) &&
-      !SIXTH.some((id) => FIXTURE.new.includes(id) || id in (FIXTURE.changed ?? {})));
+    SIXTH.length === 131 && kinds.join() === '86,33,12' && SIXTH.every((id) => sixthDraftOk(en, es, id)),
+    SIXTH.filter((id) => !sixthDraftOk(en, es, id)).join(', '));
+  check('…and the one new line (bridge.mint.recipientOther) with a Spanish draft keeping its placeholders',
+    P28_FIX_NEW.every((id) => typeof es[id] === 'string' && es[id] !== en[id] && ph(es[id]) === ph(en[id])));
   const enSrc6 = read('src/i18n/en.ts');
   const esSrc6 = read('src/i18n/es.ts');
   const block6 = (src) => {
@@ -3090,10 +2994,10 @@ const SIXTH_SAME_IN_SPANISH = ['spl.row.mint'];
       ONLY_BLOCKS_THEN_CLOSE.test(src.slice(src.indexOf('\n', e) + 1));
   };
   check('…all 132 in one delimited block at the end of each table', block6(enSrc6) && block6(esSrc6));
-  // The golden cases: the df6926b English of every module-built sentence, call by call.
+  // The golden cases: the English recorded in i18n-sixth-pass-golden.json for every module-built sentence, call by call.
   const goldenBad = await goldenProblems(GOLDEN6.cases, SIXTH_MODULES);
   const fns6 = new Set(GOLDEN6.cases.map((c) => `${c.module} ${c.fn}`));
-  check(`the golden cases (${GOLDEN6.cases.length}, recorded from the df6926b modules): 22 functions give exactly the English they gave there`,
+  check(`the golden cases (${GOLDEN6.cases.length}, first recorded from the df6926b modules): 22 functions give exactly the English recorded in i18n-sixth-pass-golden.json`,
     GOLDEN6.base === 'df6926b' && GOLDEN6.cases.length >= 80 && fns6.size === 22 && goldenBad.length === 0, goldenBad.slice(0, 3).join('; '));
   // The window words: the limits' window follows the wallet's period words (24 hours stays 24 hours), so a Spanish
   // screen no longer mixes "1 hour" into a Spanish sentence (pass p27-emu1).
@@ -3144,11 +3048,13 @@ const SIXTH_SAME_IN_SPANISH = ['spl.row.mint'];
   const esMissing6 = { ...es };
   delete esMissing6['limits.summary'];
   caught6('phase 28 item 5: a Spanish line missing for a migrated id', SIXTH.some((id) => typeof esMissing6[id] !== 'string'));
-  caught6('phase 28 item 5: an English entry changed by one character (the over-limit preview with "the" dropped)',
-    fixtureProblems({ ...en, 'limits.preview.askAnyway': 'Tapping Send will ask whether to send anyway' }, FIXTURE).length >= 1);
   const drifted6 = GOLDEN6.cases.find((c) => c.fn === 'policySummary');
-  caught6('phase 28 item 5: a module whose English drifted from df6926b (a golden case one character off)',
+  caught6('phase 28 item 5: a module whose English differs from i18n-sixth-pass-golden.json (a golden case one character off)',
     (await goldenProblems([{ ...drifted6, out: `${drifted6.out}x` }], SIXTH_MODULES)).length === 1);
+  const someTemplate6 = SIXTH.find((id) => ph(en[id]) !== '');
+  caught6('phase 28 item 5: a Spanish template that dropped its placeholder', !SIXTH.every((id) => sixthDraftOk(en, { ...es, [someTemplate6]: es[someTemplate6].replace(/\{[A-Za-z][A-Za-z0-9]*\}/, '') }, id)));
+  caught6('phase 28 item 5: a Spanish draft left as the English text (the over-limit preview)',
+    !SIXTH.every((id) => sixthDraftOk(en, { ...es, 'limits.preview.askAnyway': en['limits.preview.askAnyway'] }, id)));
   caught6('phase 28 item 5: the old English-only windowLabel restored',
     !windowThroughPeriod(spSrc.replace(/export function windowLabel\(seconds: number\): string \{[\s\S]*?\n\}/, "export function windowLabel(seconds: number): string {\n  return `${seconds / 3600} hours`;\n}")));
   caught6('phase 28 item 5: the blocked alert built from check.title again (no "Nothing was signed.")',
@@ -3161,10 +3067,9 @@ check(`phase 28 item 5: at least five mutants of its own, all caught (${SIXTH_CA
 console.log('check-i18n: pass p28-emu2 — the stand-in sentence and the English left on Spanish screens');
 // ---------------------------------------------------------------------------
 // Settings → Tokens' fee sentence and the Tokens screen's "Find my tokens" / "Search again", the Spending limits chip
-// of the network's coin, the saved-contact label and Home's account-switcher label: 10 entries recorded from 41b489d,
-// their English proven byte for byte by the fixture (literals, the chip's template parts, the composites assembled the
-// old way above) and by i18n-seventh-pass-golden.json, replayed here against the migrated modules; and the one new
-// sentence shown after a send whose gas limits came from the estimate checked before approval.
+// of the network's coin, the saved-contact label and Home's account-switcher label: the 10 entries the fixture records
+// with "base": "41b489d"; and the one new sentence shown after a send whose gas limits came from the estimate checked
+// before approval.
 let SEVENTH_MUTANTS = 0;
 let SEVENTH_CAUGHT = 0;
 function caught7(name, wasCaught) {
@@ -3178,11 +3083,12 @@ const SEVENTH_MODULES = { 'wallet/token-gas.ts': TGM, 'wallet/spending-policy.ts
   const SEVENTH = ['literal', 'template', 'composite'].flatMap((s) => Object.entries(FIXTURE[s]).filter(([, f]) => f.base === '41b489d').map(([id]) => id));
   const kinds = ['literal', 'template', 'composite'].map((s) => SEVENTH.filter((id) => FIXTURE[s][id]).length);
   const ph = (x) => (x.match(/\{[A-Za-z][A-Za-z0-9]*\}/g) ?? []).sort().join(',');
-  const draftOk = (id) => typeof en[id] === 'string' && typeof es[id] === 'string' && es[id] !== en[id] && ph(es[id]) === ph(en[id]);
+  const draftOkIn = (e, sp) => (id) => typeof e[id] === 'string' && typeof sp[id] === 'string' && sp[id] !== e[id] && ph(sp[id]) === ph(e[id]);
+  const draftOk = draftOkIn(en, es);
   check(`pass p28-emu2: ${SEVENTH.length} ids migrated from 41b489d (3 literals, 1 template, 6 composites), each with a Spanish draft keeping the placeholders`,
     SEVENTH.length === 10 && kinds.join() === '3,1,6' && SEVENTH.every(draftOk), SEVENTH.filter((id) => !draftOk(id)).join(', '));
-  check('…and the one new line (aa.gasStandIn.sent) with a Spanish draft, none of these listed as changed',
-    P28_EMU2_NEW.every(draftOk) && !SEVENTH.some((id) => FIXTURE.new.includes(id) || id in (FIXTURE.changed ?? {})));
+  check('…and the one new line (aa.gasStandIn.sent) with a Spanish draft',
+    P28_EMU2_NEW.every(draftOk));
   const enSrc7 = read('src/i18n/en.ts');
   const esSrc7 = read('src/i18n/es.ts');
   const block7 = (src) => {
@@ -3196,10 +3102,10 @@ const SEVENTH_MODULES = { 'wallet/token-gas.ts': TGM, 'wallet/spending-policy.ts
     en['aa.gasStandIn.sent'] === 'The bundler’s gas estimate at send time was unusable, so the estimate checked before you approved was used for this operation’s gas limits. Nothing else changed.' &&
       es['aa.gasStandIn.sent'] === 'La estimación de gas del bundler en el momento del envío no se podía usar, así que para los límites de gas de esta operación se usó la estimación comprobada antes de tu aprobación. No cambió nada más.' &&
       aa.aaGasStandInSentence() === en['aa.gasStandIn.sent']);
-  // The golden cases: the 41b489d English of every migrated function, call by call.
+  // The golden cases: the English recorded in i18n-seventh-pass-golden.json for every migrated function, call by call.
   const goldenBad = await goldenProblems(GOLDEN7.cases, SEVENTH_MODULES);
   const fns7 = new Set(GOLDEN7.cases.map((c) => `${c.module} ${c.fn}`));
-  check(`the golden cases (${GOLDEN7.cases.length}, recorded from the 41b489d modules and the old switcher template): 3 functions give exactly the English they gave there`,
+  check(`the golden cases (${GOLDEN7.cases.length}, first recorded from the 41b489d modules and the old switcher template): 3 functions give exactly the English recorded in i18n-seventh-pass-golden.json`,
     GOLDEN7.base === '41b489d' && GOLDEN7.cases.length === 12 && fns7.size === 3 && goldenBad.length === 0, goldenBad.slice(0, 3).join('; '));
   // In Spanish: no English left in these lines; the unit symbol ("test ETH") stays as given.
   const spanish7 = (() => {
@@ -3228,7 +3134,7 @@ const SEVENTH_MODULES = { 'wallet/token-gas.ts': TGM, 'wallet/spending-policy.ts
       !/network fee|token send| and |network coin|Active account|Switch account/.test(`${spanish7.fee} ${spanish7.chip} ${spanish7.switcher} ${spanish7.switcherWatch}`), JSON.stringify(spanish7));
   check('…the Settings → Tokens hint names the Tokens screen\'s button by its Spanish label, which that button and section title now show ("Buscar mis tokens", "Buscar de nuevo")',
     spanish7.find === 'Buscar mis tokens' && spanish7.again === 'Buscar de nuevo' && spanish7.perNetwork.includes(`“${spanish7.find}”`) && !spanish7.perNetwork.includes('Find my tokens'));
-  check('…in English the lines are exactly the old ones (golden above), the chip "test ETH (network coin)"',
+  check('…in English the chip is "test ETH (network coin)" and the switcher label "Active account: Account 1. Switch account" (exact)',
     SPP.spendingTokenOptions('eip155:11155111', 'test ETH', [])[0].label === 'test ETH (network coin)' &&
       ACC.accountSwitcherLabel({ name: 'Account 1' }) === 'Active account: Account 1. Switch account');
   // Source: every call site goes through the table; no English literal of these lines is left in the components.
@@ -3252,11 +3158,13 @@ const SEVENTH_MODULES = { 'wallet/token-gas.ts': TGM, 'wallet/spending-policy.ts
   const esMissing7 = { ...es };
   delete esMissing7['contacts.saved'];
   caught7('pass p28-emu2: a Spanish line missing for a migrated id', [...SEVENTH, ...P28_EMU2_NEW].some((id) => typeof esMissing7[id] !== 'string'));
-  caught7('pass p28-emu2: an English entry changed by one character (the coin chip without its closing parenthesis)',
-    fixtureProblems({ ...en, 'limits.token.native': '{symbol} (network coin' }, FIXTURE).length >= 1);
   const drifted7 = GOLDEN7.cases.find((c) => c.fn === 'accountSwitcherLabel');
-  caught7('pass p28-emu2: a module whose English drifted from 41b489d (a golden case one character off)',
+  caught7('pass p28-emu2: a module whose English differs from i18n-seventh-pass-golden.json (a golden case one character off)',
     (await goldenProblems([{ ...drifted7, out: `${drifted7.out}x` }], SEVENTH_MODULES)).length === 1);
+  caught7('pass p28-emu2: a Spanish template that dropped its placeholder (the coin chip)',
+    !SEVENTH.every(draftOkIn(en, { ...es, 'limits.token.native': es['limits.token.native'].replace('{symbol}', 'la moneda') })));
+  caught7('pass p28-emu2: a Spanish draft left as the English text (the saved-contact label)',
+    !SEVENTH.every(draftOkIn(en, { ...es, 'contacts.saved': en['contacts.saved'] })));
   caught7('pass p28-emu2: the saved-contact English literal restored', !contactsOk(contactsSrc.replace("{t('contacts.saved')}</Text>", 'Saved contact</Text>')));
   caught7('pass p28-emu2: the inline English switcher label restored',
     !switcherOk(switcherSrc.replace('accessibilityLabel={accountSwitcherLabel(activeAccount)}', 'accessibilityLabel={`Active account: ${activeAccount.name}. Switch account`}')));
@@ -3497,8 +3405,7 @@ function caught(name, wasCaught) {
       BANNER.solanaDevnetBannerText() === en['banner.solanaDevnet'] &&
       I.translateFrom({ en, es }, 'es', 'banner.solanaDevnet') === es['banner.solanaDevnet'] && /devnet de Solana/.test(es['banner.solanaDevnet']));
   // Pass p24-recheck finding 6: the line said "(test SOL on devnet)" under mainnet rows too. Two forms now, chosen by
-  // the network the listed tokens belong to. The id is a "new" entry (SOLANA_FIX_NEW), so its rewording is checked
-  // here, not through the fixture's "changed" record (fixtureProblems allows "changed" only for migrated entries).
+  // the network the listed tokens belong to. Its rewording is checked here by the exact texts.
   const homeFeeLine = "{tokensHere.length > 0 ? (\n              <Text style={[styles.manageTokens, { color: theme.textMuted }]}>\n                {t(network === SOLANA_DEVNET_ROW_CAIP2 ? 'home.solanaTokens.feeDevnet' : 'home.solanaTokens.fee')}\n              </Text>";
   const feeTextsOk = (e, s) =>
     e['home.solanaTokens.fee'] === 'The network fee for a Solana token send is paid in SOL, not in the token.' &&
@@ -3523,27 +3430,32 @@ function caught(name, wasCaught) {
       read('src/screens/SettingsScreen.tsx').includes('{readinessRowNoteText(feature) !== null ? ('));
   const homeSrc = read('src/screens/HomeScreen.tsx');
   const settingsSrc = read('src/screens/SettingsScreen.tsx');
-  check('the inbox notes and both inbox link hints name what the inbox lists and never "sent transactions" (exact; the screens pass the new English)',
-    en['inbox.pinNote'] === inbox.INBOX_PIN_NOTE && en['inbox.passphraseNote'] === inbox.INBOX_PASSPHRASE_NOTE &&
+  const inboxNotesOk = (e) =>
+    e['inbox.pinNote'] === inbox.INBOX_PIN_NOTE && e['inbox.passphraseNote'] === inbox.INBOX_PASSPHRASE_NOTE &&
       inbox.INBOX_PIN_NOTE.endsWith('such as the recurring-payment banner, price alerts, requests from connected apps that the wallet sent, and speed-ups and cancellations.') &&
       inbox.INBOX_PASSPHRASE_NOTE === inbox.INBOX_PIN_NOTE.replace('The app PIN is on', 'The app passphrase is on') &&
-      en['settings.openInbox.hint'] === 'Lists what the wallet has told you: reminders, alerts, requests from connected apps that it sent, and speed-ups and cancellations' &&
-      en['home.link.inbox.hint'] === 'Reminders, alerts, requests from connected apps that the wallet sent, speed-ups and cancellations' &&
-      settingsSrc.includes(`accessibilityHint="${en['settings.openInbox.hint']}"`) && homeSrc.includes(`'${en['home.link.inbox.hint']}')`) &&
-      !['inbox.pinNote', 'inbox.passphraseNote', 'settings.openInbox.hint', 'home.link.inbox.hint'].some((id) => /sent transactions|transacciones enviadas/.test(en[id] + es[id])));
+      e['settings.openInbox.hint'] === 'Lists what the wallet has told you: reminders, alerts, requests from connected apps that it sent, and speed-ups and cancellations' &&
+      e['home.link.inbox.hint'] === 'Reminders, alerts, requests from connected apps that the wallet sent, speed-ups and cancellations' &&
+      settingsSrc.includes(`accessibilityHint="${e['settings.openInbox.hint']}"`) && homeSrc.includes(`'${e['home.link.inbox.hint']}')`) &&
+      !['inbox.pinNote', 'inbox.passphraseNote', 'settings.openInbox.hint', 'home.link.inbox.hint'].some((id) => /sent transactions|transacciones enviadas/.test(e[id] + es[id]));
+  check('the inbox notes and both inbox link hints name what the inbox lists and never "sent transactions" (exact; the screens pass the new English)',
+    inboxNotesOk(en));
+  // The old wording a mutant puts back is the fixture's record of it (used as text only).
   check('…mutant caught: the old inbox PIN note restored',
-    fixtureProblems({ ...en, 'inbox.pinNote': FIXTURE.changed['inbox.pinNote'].before }, FIXTURE).length === 1);
+    !inboxNotesOk({ ...en, 'inbox.pinNote': FIXTURE.changed['inbox.pinNote'].before }));
   // Phase 29 item 1 (a): the worst-case sentence states the estimate, the margin
   // (its percentage a placeholder filled from aa.ts AA_GAS_ESTIMATE_MARGIN_PERCENT,
   // never a literal) and the product; the Spanish draft has the same placeholders.
   {
     const id = 'send.aa.worstCase';
     const ph = (x) => (x.match(/\{[a-zA-Z]+\}/g) ?? []).sort().join();
+    const worstCaseOk = (e, sp) =>
+      e[id] === 'Worst case at {gwei} gwei max fee × {gas} gas: the gas limits from the bundler’s estimate ({estimate} gas) plus a {percent}% margin ({margin} gas) in case the estimate moves slightly before signing. Nothing above this amount is ever signed. The margin is not part of the signed operation, so it is never charged.' &&
+        ph(sp[id]) === ph(e[id]) && ph(e[id]) === '{estimate},{gas},{gwei},{margin},{percent}' && !/\d\s?%/.test(e[id] + sp[id]);
     check('phase 29 item 1 (a): the worst-case sentence (exact English) states the estimate, the margin from a placeholder and the product; the Spanish draft has the same placeholders and no literal percentage',
-      en[id] === FIXTURE.changed[id].en &&
-        en[id] === 'Worst case at {gwei} gwei max fee × {gas} gas: the gas limits from the bundler’s estimate ({estimate} gas) plus a {percent}% margin ({margin} gas) in case the estimate moves slightly before signing. Nothing above this amount is ever signed. The margin is not part of the signed operation, so it is never charged.' &&
-        ph(es[id]) === ph(en[id]) && ph(en[id]) === '{estimate},{gas},{gwei},{margin},{percent}' && !/\d\s?%/.test(en[id] + es[id]));
-    check('…mutant caught: the old worst-case sentence restored', fixtureProblems({ ...en, [id]: FIXTURE.changed[id].before }, FIXTURE).length === 1);
+      worstCaseOk(en, es));
+    // The old wording a mutant puts back is the fixture's record of it (used as text only).
+    check('…mutant caught: the old worst-case sentence restored', !worstCaseOk({ ...en, [id]: FIXTURE.changed[id].before }, es));
   }
   const q = (reason) => ({ amount: 5n, maxAdjustment: { requested: 9n, ...(reason ? { reason } : {}) } });
   const wei = (v) => `${v} wei`;
@@ -3625,9 +3537,8 @@ function caught(name, wasCaught) {
 // ---------------------------------------------------------------------------
 console.log('check-i18n: phase 29 item 5, slice p29-K — the Spanish sweep');
 // ---------------------------------------------------------------------------
-// The user-facing texts of screens and components that did not go through the accessor at c6e0446, recorded from
-// that commit in the fixture (base "c6e0446"): their English is proven byte for byte by the fixture checks above
-// (literals whole, templates by their static parts), each has a Spanish draft keeping the placeholders, all of them
+// The user-facing texts of screens and components that did not go through the accessor before this slice, the
+// entries the fixture records with "base": "c6e0446": each has a Spanish draft keeping the placeholders, all of them
 // sit in one delimited block at the end of each table, and none of the new wording names a nonce or a lane. The
 // entries whose English a screen shows from an exported constant of a wallet module (P29K_CONSTANT_SOURCES) must
 // still equal that constant, so a later change to the constant cannot leave a stale entry behind.
@@ -3645,16 +3556,14 @@ function caughtK(name, wasCaught) {
   const draftOk = (e, sp, id) => typeof e[id] === 'string' && typeof sp[id] === 'string' && sp[id].trim() !== '' && sp[id] !== e[id] && ph(sp[id]) === ph(e[id]);
   check(`slice p29-K: ${P29K.length} ids recorded from c6e0446 (${kinds[0]} literals, ${kinds[1]} templates, no composites), each with a Spanish draft that differs from the English and keeps its placeholders`,
     P29K.length === P29K_COUNT && kinds.join() === P29K_KINDS && P29K.every((id) => draftOk(en, es, id)), P29K.filter((id) => !draftOk(en, es, id)).join(', '));
-  check('slice p29-K: none of them is listed as new or as changed (each English is the text the app showed at c6e0446)',
-    !P29K.some((id) => FIXTURE.new.includes(id) || id in (FIXTURE.changed ?? {})));
   // Six entries carry "nonce" in English because the app said so before the slice (the regular transactions'
-  // speed-up and cancel texts and Solana's no-replacement sentence); their English is kept byte for byte and the
-  // Spanish keeps the same technical word. Every other p29-K entry names neither a nonce nor a lane.
+  // speed-up and cancel texts and Solana's no-replacement sentence), and the Spanish keeps the same technical word.
+  // Every other p29-K entry names neither a nonce nor a lane.
   const NONCE_BEFORE = ['pending.cancel.hint', 'pending.solana.cannotReplace', 'pending.replace.cancelExplainer', 'pending.replace.speedUpExplainer', 'pending.nonceUsed', 'pending.replace.replaces'];
   const laneIds = (e, sp) => P29K.filter((id) => /\bnonce|\blane|\bcarril/i.test(`${e[id]} ${sp[id]}`));
   const laneOk = (e, sp) => laneIds(e, sp).sort().join() === [...NONCE_BEFORE].sort().join();
-  check('slice p29-K: no entry names a nonce or a lane, except the six whose English said "nonce" at c6e0446',
-    laneOk(en, es) && NONCE_BEFORE.every((id) => /\bnonce/.test(FIXTURE.literal[id]?.en ?? FIXTURE.template[id]?.en ?? '')), laneIds(en, es).join(', '));
+  check('slice p29-K: no entry names a nonce or a lane, except the six whose English said "nonce" before the slice',
+    laneOk(en, es), laneIds(en, es).join(', '));
   const constantsOk = (table) => P29K_CONSTANT_SOURCES.every(([id]) => P29K.includes(id) && typeof P29K_CONSTANTS[id] === 'string' && P29K_CONSTANTS[id] === table[id]);
   check(`slice p29-K: the ${P29K_CONSTANT_SOURCES.length} entries shown from an exported wallet constant equal that constant`, constantsOk(en));
   const enSrcK = read('src/i18n/en.ts');
@@ -3680,9 +3589,6 @@ function caughtK(name, wasCaught) {
   // Mutants.
   const someLiteral = P29K.find((id) => FIXTURE.literal[id]);
   const someTemplate = P29K.find((id) => FIXTURE.template[id]);
-  caughtK('a p29-K English entry changed by one character', fixtureProblems({ ...en, [someLiteral]: `${en[someLiteral]}.` }, FIXTURE).length === 1);
-  const fixtureBadOld = { ...FIXTURE, template: { ...FIXTURE.template, [someTemplate]: { ...FIXTURE.template[someTemplate], old: FIXTURE.template[someTemplate].old.map((x) => `${x}Z`) } } };
-  caughtK('a p29-K template recorded with static parts the old source did not have', fixtureProblems(en, fixtureBadOld).length === 1 && /static parts/.test(fixtureProblems(en, fixtureBadOld)[0]));
   const esMissingK = { ...es };
   delete esMissingK[someLiteral];
   caughtK('a p29-K Spanish draft missing', !P29K.every((id) => draftOk(en, esMissingK, id)));
@@ -3700,9 +3606,9 @@ console.log('check-i18n: phase 29 item 5, slice p29-L — the Spanish sweep, sec
 // ---------------------------------------------------------------------------
 // The user-facing texts of the screens and components that slice p29-K left (the WalletConnect approval sheet, the
 // approvals, swap, session, multisig, staking and payment-request views, the smart-account upgrade, passkey, off-line
-// signing and proof screens, and the recovery family), recorded from 44c7e43 in the fixture (base "44c7e43"). The
-// same guarantees as for p29-K: their English is proven byte for byte by the fixture checks above, each has a Spanish
-// draft keeping the placeholders, all of them sit in one delimited block at the end of each table (after p29-K's),
+// signing and proof screens, and the recovery family), the entries the fixture records with "base": "44c7e43". The
+// same guarantees as for p29-K: each has a Spanish draft keeping the placeholders, all of them sit in one delimited
+// block at the end of each table (after p29-K's),
 // and the entries whose English a screen shows from an exported constant of a wallet module (P29L_CONSTANT_SOURCES)
 // still equal that constant.
 let P29L_MUTANTS = 0;
@@ -3719,8 +3625,6 @@ function caughtL(name, wasCaught) {
   const draftOk = (e, sp, id) => typeof e[id] === 'string' && typeof sp[id] === 'string' && sp[id].trim() !== '' && sp[id] !== e[id] && ph(sp[id]) === ph(e[id]);
   check(`slice p29-L: ${P29L.length} ids recorded from 44c7e43 (${kinds[0]} literals, ${kinds[1]} templates, no composites), each with a Spanish draft that differs from the English and keeps its placeholders`,
     P29L.length === P29L_COUNT && kinds.join() === P29L_KINDS && P29L.every((id) => draftOk(en, es, id)), P29L.filter((id) => !draftOk(en, es, id)).join(', '));
-  check('slice p29-L: none of them is listed as new or as changed (each English is the text the app showed at 44c7e43)',
-    !P29L.some((id) => FIXTURE.new.includes(id) || id in (FIXTURE.changed ?? {})));
   const constantsOk = (table) => P29L_CONSTANT_SOURCES.every(([id]) => P29L.includes(id) && typeof P29L_CONSTANTS[id] === 'string' && P29L_CONSTANTS[id] === table[id]);
   check(`slice p29-L: the ${P29L_CONSTANT_SOURCES.length} entries shown from an exported wallet constant equal that constant`, constantsOk(en));
   const enSrcL = read('src/i18n/en.ts');
@@ -3747,9 +3651,6 @@ function caughtL(name, wasCaught) {
   // Mutants.
   const someLiteral = P29L.find((id) => FIXTURE.literal[id]);
   const someTemplate = P29L.find((id) => FIXTURE.template[id]);
-  caughtL('a p29-L English entry changed by one character', fixtureProblems({ ...en, [someLiteral]: `${en[someLiteral]}.` }, FIXTURE).length === 1);
-  const fixtureBadOldL = { ...FIXTURE, template: { ...FIXTURE.template, [someTemplate]: { ...FIXTURE.template[someTemplate], old: FIXTURE.template[someTemplate].old.map((x) => `${x}Z`) } } };
-  caughtL('a p29-L template recorded with static parts the old source did not have', fixtureProblems(en, fixtureBadOldL).length === 1 && /static parts/.test(fixtureProblems(en, fixtureBadOldL)[0]));
   const esMissingL = { ...es };
   delete esMissingL[someLiteral];
   caughtL('a p29-L Spanish draft missing', !P29L.every((id) => draftOk(en, esMissingL, id)));
@@ -3769,9 +3670,9 @@ console.log('check-i18n: phase 29 item 5, slice p29-M — the Spanish sweep, thi
 // warnings, the proposal and takeover status lines, the takeover check's coverage sentence and notes, the Approvals
 // screen's notes, the passkey status, the subscription's permission-id line, the cold-signing part captions, the
 // ownership-proof refusals, the price-alert rule and status lines, and the wallet's own two network-failure
-// details), recorded from 2598fe4 in the fixture (base "2598fe4"). Their English is proven byte for byte by the
-// fixture checks above (literals whole, templates by their static parts, composites assembled the old way) and,
-// call by call, by scripts/fixtures/i18n-p29m-golden.json, recorded from the 2598fe4 modules and replayed here.
+// details): the entries the fixture records with "base": "2598fe4". The calls recorded in
+// scripts/fixtures/i18n-p29m-golden.json are replayed here with Spanish active and compared with the same calls in
+// English now.
 // The texts these modules store, share or notify stay English in every language: the fired price alert (the inbox
 // stores it), the proof's shareable text and its verify note, the stale-price marker (the gains report exports
 // it), the plain network-failure description, and everything wallet/recovery.ts builds (it does not import the
@@ -3786,7 +3687,7 @@ function caughtM(name, wasCaught) {
 // The size of slice p29-M's block: the ids recorded from 2598fe4, and how many are literals, templates and composites.
 const P29M_COUNT = 63;
 const P29M_KINDS = '24,22,17';
-// Existing entries the slice reuses (their English is unchanged and proven by their own records).
+// Existing entries the slice reuses (migrated by an earlier step).
 const P29M_REUSED = ['upgrade.statusUnknown', 'multisig.qr.partCaption', 'activity.time.minAgo', 'activity.time.hoursAgo', 'coldAa.requestCaption'];
 const GOLDEN_M = JSON.parse(read('scripts/fixtures/i18n-p29m-golden.json'));
 const P29M_MODULES = {
@@ -3804,9 +3705,8 @@ const sameInSpanishM = (c) => c.fn === 'firedAlertText' || (c.fn === 'takeoverSt
   const draftOk = (e, sp, id) => typeof e[id] === 'string' && typeof sp[id] === 'string' && sp[id].trim() !== '' && sp[id] !== e[id] && ph(sp[id]) === ph(e[id]);
   check(`slice p29-M: ${P29M.length} ids recorded from 2598fe4 (${kinds[0]} literals, ${kinds[1]} templates, ${kinds[2]} composites), each with a Spanish draft that differs from the English and keeps its placeholders`,
     P29M.length === P29M_COUNT && kinds.join() === P29M_KINDS && P29M.every((id) => draftOk(en, es, id)), P29M.filter((id) => !draftOk(en, es, id)).join(', '));
-  check('slice p29-M: none of them is listed as new or as changed (each English is the text the app showed at 2598fe4), and the reused entries are older records',
-    !P29M.some((id) => FIXTURE.new.includes(id) || id in (FIXTURE.changed ?? {})) &&
-      P29M_REUSED.every((id) => id in en && !P29M.includes(id) && ['literal', 'template', 'composite'].some((s) => FIXTURE[s][id] && FIXTURE[s][id].base !== '2598fe4')));
+  check('slice p29-M: the reused entries are in the table, are not among the slice\'s own, and were migrated by an earlier step',
+    P29M_REUSED.every((id) => id in en && !P29M.includes(id) && MIGRATED_IDS.has(id)));
   // No id ends in a single common word (the pre-commit secret scan matched such a fixture line in slice p29-L).
   const COMMON_LAST = /^(subscription|permissions|policies|signer|account|grant|session|chain|owner|status|note|text|title|body|label)$/;
   check('slice p29-M: every id ends in a specific name, never a single common word', P29M.every((id) => !COMMON_LAST.test(id.split('.').pop())),
@@ -3824,14 +3724,15 @@ const sameInSpanishM = (c) => c.fn === 'firedAlertText' || (c.fn === 'takeoverSt
   };
   check('slice p29-M: all of them in one delimited block at the end of each table, after the p29-L block', blockM(enSrcM) && blockM(esSrcM));
 
-  // The golden cases: the 2598fe4 English of every migrated function, call by call (and of firedAlertText, which
-  // is not migrated), replayed in English.
+  // The recorded calls with Spanish active: every screen-only line comes out in Spanish (it differs from the same call
+  // in English now, and keeps every address, amount, name and number of the recorded English), and the stored
+  // fired-alert text stays English (the same as the call in English now).
+  // The golden cases, replayed in English: every recorded call gives exactly the English recorded in the file.
   const goldenBad = await goldenProblems(GOLDEN_M.cases, P29M_MODULES);
   const fnsM = new Set(GOLDEN_M.cases.map((c) => `${c.module} ${c.fn}`));
-  check(`slice p29-M: the golden cases (${GOLDEN_M.cases.length}, recorded from the 2598fe4 modules): 14 functions give exactly the English they gave there`,
+  check(`slice p29-M: the golden cases (${GOLDEN_M.cases.length}, first recorded from the 2598fe4 modules): 14 functions give exactly the English recorded in i18n-p29m-golden.json`,
     GOLDEN_M.base === '2598fe4' && GOLDEN_M.cases.length === 97 && fnsM.size === 14 && goldenBad.length === 0, goldenBad.slice(0, 3).join('; '));
-  // The same cases with Spanish active: every screen-only line comes out in Spanish (it differs from the English
-  // and keeps every address, amount, name and number of the English), and the stored fired-alert text stays English.
+  const englishNowM = GOLDEN_M.cases.map((c) => P29M_MODULES[c.module][c.fn](...goldenArg(c.args)));
   const spanishCases = await (async () => {
     I.setActiveLanguage('es');
     try {
@@ -3843,11 +3744,11 @@ const sameInSpanishM = (c) => c.fn === 'firedAlertText' || (c.fn === 'takeoverSt
   const flat = (v) => (typeof v === 'string' ? v : v && typeof v === 'object' ? [v.reason, v.signing, v.weaker, v.recovery].filter((x) => typeof x === 'string').join(' ') : '');
   // The parts that must survive translation: addresses, labels, amounts and every number of the English line.
   const kept = (english) => (english.match(/0x[0-9a-fA-F]{8,}|\$[0-9][0-9,.]*|\b(?:Alice|Bob|Carol|ETH|USDC|WETH|Base Sepolia|Ethereum Sepolia|app\.example(?::8443)?)\b|[0-9][0-9,.]*/g) ?? []);
-  const spanishBad = spanishCases.filter(({ c, out }) => {
-    const e = flat(c.out);
+  const spanishBad = spanishCases.filter(({ c, out }, i) => {
+    const e = flat(englishNowM[i]);
     const s = flat(out);
     if (sameInSpanishM(c)) return s !== e;
-    return s === e || !kept(e).every((k) => s.includes(k));
+    return s === e || !kept(flat(c.out)).every((k) => s.includes(k));
   });
   check('slice p29-M: with Spanish active every screen-only case comes out in Spanish and keeps every address, label, amount and number, while the stored fired-alert text and the untranslated captions stay as they were',
     spanishBad.length === 0 && spanishCases.length === GOLDEN_M.cases.length, spanishBad.slice(0, 2).map(({ c, out }) => `${c.fn}: ${goldenSer(out).slice(0, 160)}`).join('; '));
@@ -3965,12 +3866,6 @@ const sameInSpanishM = (c) => c.fn === 'firedAlertText' || (c.fn === 'takeoverSt
       reusedEs[2] === 'Estado desconocido: fetch failed' && reusedEs[3].includes(`cuando tocas ${es['sessions.startSubscription']}.`) && reusedEs[4] === es['coldSign.qr.unsignedCaption'], reusedEs.join(' | '));
 
   // Mutants.
-  const someLiteral = P29M.find((id) => FIXTURE.literal[id]);
-  const someTemplate = P29M.find((id) => FIXTURE.template[id]);
-  caughtM('a p29-M English entry changed by one character (the guardian warning without "no veto")',
-    fixtureProblems({ ...en, 'recovery.exposure.signingGuardiansTogether': en['recovery.exposure.signingGuardiansTogether'].replace(' and no veto', '') }, FIXTURE).some((x) => x.startsWith('recovery.exposure.signingGuardiansTogether:')));
-  const fixtureBadOldM = { ...FIXTURE, template: { ...FIXTURE.template, [someTemplate]: { ...FIXTURE.template[someTemplate], old: FIXTURE.template[someTemplate].old.map((x) => `${x}Z`) } } };
-  caughtM('a p29-M template recorded with static parts the old source did not have', fixtureProblems(en, fixtureBadOldM).length === 1 && /static parts/.test(fixtureProblems(en, fixtureBadOldM)[0]));
   const esMissingM = { ...es };
   delete esMissingM['inherit.exposure.oneHeirAloneCanSign'];
   caughtM('a p29-M Spanish draft missing (the heir warning)', !P29M.every((id) => draftOk(en, esMissingM, id)));
@@ -3978,8 +3873,6 @@ const sameInSpanishM = (c) => c.fn === 'firedAlertText' || (c.fn === 'takeoverSt
     !P29M.every((id) => draftOk(en, { ...es, 'recovery.exposure.signingOneGuardian': es['recovery.exposure.signingOneGuardian'].replace('{names}', '') }, id)));
   caughtM('a loose entry after the p29-M block', !blockM(enSrcM.replace('  // ---- END slice p29-M ----\n', "  // ---- END slice p29-M ----\n  'x.loose': 'Loose',\n")));
   caughtM('a p29-L block that ends after the p29-M block begins', !blockM(esSrcM.replace('  // ---- END slice p29-M ----\n', '  // ---- END slice p29-L ----\n  // ---- END slice p29-M ----\n')));
-  const drifted = GOLDEN_M.cases.find((c) => c.fn === 'takeoverCoverageText');
-  caughtM('a module whose English drifted from 2598fe4 (a golden case one character off)', (await goldenProblems([{ ...drifted, out: `${drifted.out}x` }], P29M_MODULES)).length === 1);
   caughtM('the fired alert built with the translated rule text (the inbox would store Spanish)',
     !firedPlain(paSrc.replace('`Price alert: ${englishAlertRuleText(', '`Price alert: ${alertRuleText(')));
   caughtM('the proof\'s shareable text built through the accessor', !plain(proofSrc.replace("'Proof of address ownership',", "t('proof.yourProof'),"), 'formatProofText'));
@@ -3987,13 +3880,14 @@ const sameInSpanishM = (c) => c.fn === 'firedAlertText' || (c.fn === 'takeoverSt
     !approvalsNotesOk(apSrc.replace("t(fromNfts.spamSkipped === 1 ? 'approvals.note.spamCollectionSkipped' : 'approvals.note.spamCollectionsSkipped', {", '`${fromNfts.spamSkipped} collections flagged as spam` || ({')));
   caughtM('recovery.ts importing the accessor again', !recSplitOk(`import { t } from '../i18n/index.ts';\n${recSrcM}`, recTextSrc));
   caughtM('an exported constant changed while its entry stayed', !constantsOk({ ...en, [P29M_CONSTANT_SOURCES[0][0]]: `${en[P29M_CONSTANT_SOURCES[0][0]]} ` }));
+  const driftedGolden = GOLDEN_M.cases.find((c) => c.fn === 'takeoverCoverageText');
+  caughtM('a module whose English differs from i18n-p29m-golden.json (a golden case one character off)', (await goldenProblems([{ ...driftedGolden, out: `${driftedGolden.out}x` }], P29M_MODULES)).length === 1);
   caughtM('a Spanish case that lost an address (the sign-in naming another account)', (() => {
     const c = GOLDEN_M.cases.find((x) => x.fn === 'screenProofChallenge' && /names the account/.test(x.out.reason));
     const s = es['proof.refuse.siweOtherAccount'].replace('{named}', 'otra cuenta');
     const out = I.fill(s, { signer: c.args[1].signer });
     return !kept(c.out.reason).every((k) => out.includes(k));
   })());
-  void someLiteral;
 }
 check(`slice p29-M: at least five mutants of its own, all caught (${P29M_CAUGHT} of ${P29M_MUTANTS})`, P29M_MUTANTS >= 5 && P29M_CAUGHT === P29M_MUTANTS);
 
@@ -4005,9 +3899,9 @@ console.log('check-i18n: slice p29-N (phase 29 item 5, the Spanish sweep, fourth
 // risk card, the multisig message-signing refusal, the Pimlico choice, the Lido line, the Upgrade explanation, the
 // Inheritance bullets, the passkey gate, the Dogecoin endpoint note, the in-app browser's residual risks), the Review's
 // balance-change lines, the session cards' status lines, the Activity export note, the note field, and the pinned
-// literals the pass saw in English. Each English is recorded from 15500d2 in the fixture (base "15500d2") and proven
-// there; the module-built ones are also proven call by call by scripts/fixtures/i18n-p29n-golden.json, recorded from
-// the 15500d2 modules and replayed here. What leaves the screen stays English: the stored one-line summaries and
+// literals the pass saw in English: the entries the fixture records with "base": "15500d2". The calls recorded in
+// scripts/fixtures/i18n-p29n-golden.json are replayed here with Spanish active and compared with the same calls in
+// English now. What leaves the screen stays English: the stored one-line summaries and
 // record labels of subscriptions, recurring payments and swaps, the due state's reasons (other English sentences
 // build on them), the engine's multisig refusal that aa.ts throws, the UPGRADE_EXPLANATION constant, and the
 // multisig shape label (it is part of shared texts).
@@ -4036,8 +3930,6 @@ const sameInSpanishN = (c) => (c.fn === 'refusedNote' || c.fn === 'lidoHonestyLi
   const draftOk = (e, sp, id) => typeof e[id] === 'string' && typeof sp[id] === 'string' && sp[id].trim() !== '' && sp[id] !== e[id] && ph(sp[id]) === ph(e[id]);
   check(`slice p29-N: ${P29N.length} ids recorded from 15500d2 (${kinds[0]} literals, ${kinds[1]} templates, ${kinds[2]} composites), each with a Spanish draft that differs from the English and keeps its placeholders`,
     P29N.length === P29N_COUNT && kinds.join() === P29N_KINDS && P29N.every((id) => draftOk(en, es, id)), P29N.filter((id) => !draftOk(en, es, id)).join(', '));
-  check('slice p29-N: none of them is listed as new or as changed (each English is the text the app showed at 15500d2)',
-    !P29N.some((id) => FIXTURE.new.includes(id) || id in (FIXTURE.changed ?? {})));
   const twoWords = (id) => /^[a-z]+[A-Z][A-Za-z0-9]*$/.test(id.split('.').pop());
   check('slice p29-N: the last segment of every id is at least two camelCase words', P29N.every(twoWords), P29N.filter((id) => !twoWords(id)).join(', '));
   const constantsOk = (table) => P29N_CONSTANT_SOURCES.every(([id]) => P29N.includes(id) && typeof P29N_CONSTANTS[id] === 'string' && P29N_CONSTANTS[id] === table[id]) &&
@@ -4054,12 +3946,14 @@ const sameInSpanishN = (c) => (c.fn === 'refusedNote' || c.fn === 'lidoHonestyLi
   };
   check('slice p29-N: all of them in one delimited block at the end of each table, after the p29-M block', blockN(enSrcN) && blockN(esSrcN));
 
-  // The golden cases, replayed in English.
+  // The recorded calls with Spanish active: every line comes out in Spanish (it differs from the same call in English
+  // now) and keeps every address, amount and number of the recorded English.
+  // The golden cases, replayed in English: every recorded call gives exactly the English recorded in the file.
   const goldenBad = await goldenProblems(GOLDEN_N.cases, P29N_MODULES);
   const fnsN = new Set(GOLDEN_N.cases.map((c) => `${c.module} ${c.fn}`));
-  check(`slice p29-N: the golden cases (${GOLDEN_N.cases.length}, recorded from the 15500d2 modules): ${fnsN.size} functions give exactly the English they gave there`,
+  check(`slice p29-N: the golden cases (${GOLDEN_N.cases.length}, first recorded from the 15500d2 modules): ${fnsN.size} functions give exactly the English recorded in i18n-p29n-golden.json`,
     GOLDEN_N.base === '15500d2' && GOLDEN_N.cases.length === 185 && fnsN.size === 33 && goldenBad.length === 0, goldenBad.slice(0, 3).join('; '));
-  // The same cases with Spanish active: every line comes out in Spanish and keeps every address, amount and number.
+  const englishNowN = GOLDEN_N.cases.map((c) => P29N_MODULES[c.module][c.fn](...goldenArg(c.args)));
   const spanishCases = (() => {
     I.setActiveLanguage('es');
     try {
@@ -4070,11 +3964,11 @@ const sameInSpanishN = (c) => (c.fn === 'refusedNote' || c.fn === 'lidoHonestyLi
   })();
   const flat = (v) => (typeof v === 'string' ? v : Array.isArray(v) ? v.map(flat).join(' | ') : v && typeof v === 'object' ? [v.text, v.note].filter((x) => typeof x === 'string').join(' ') : '');
   const kept = (english) => (english.match(/0x[0-9a-fA-F]{8,}|0x[0-9a-fA-F]{4}…[0-9a-fA-F]{4}|\b(?:ETH|USDC|stETH|PEPE|Pimlico|Lido|Sepolia|Hoodi|Base Sepolia|Arbitrum Sepolia|OP Sepolia)\b|[0-9][0-9,.]*/g) ?? []);
-  const spanishBad = spanishCases.filter(({ c, out }) => {
-    const e = flat(c.out);
+  const spanishBad = spanishCases.filter(({ c, out }, i) => {
+    const e = flat(englishNowN[i]);
     const s = flat(out);
     if (sameInSpanishN(c)) return s !== e;
-    return s === e || !kept(e).every((k) => s.includes(k));
+    return s === e || !kept(flat(c.out)).every((k) => s.includes(k));
   });
   check('slice p29-N: with Spanish active every golden case comes out in Spanish and keeps every address, amount, symbol and number (the empty answers stay empty)',
     spanishBad.length === 0 && spanishCases.length === GOLDEN_N.cases.length, spanishBad.slice(0, 2).map(({ c, out }) => `${c.fn}: ${goldenSer(out).slice(0, 160)}`).join('; '));
@@ -4156,16 +4050,12 @@ const sameInSpanishN = (c) => (c.fn === 'refusedNote' || c.fn === 'lidoHonestyLi
     screensOk(screens));
 
   // Mutants.
-  caughtN('a p29-N English entry changed by one character (the unlimited approval in lower case)',
-    fixtureProblems({ ...en, 'preview.approval.spendUnlimited': en['preview.approval.spendUnlimited'].replace('UNLIMITED', 'unlimited') }, FIXTURE).some((x) => x.startsWith('preview.approval.spendUnlimited:')));
   const esMissingN = { ...es };
   delete esMissingN['multisig.refusal.messageSigningOff'];
   caughtN('a p29-N Spanish draft missing (the multisig refusal)', !P29N.every((id) => draftOk(en, esMissingN, id)));
   caughtN('a p29-N Spanish template that dropped its placeholder (the spender of an unlimited approval)',
     !P29N.every((id) => draftOk(en, { ...es, 'preview.approval.spendUnlimited': es['preview.approval.spendUnlimited'].replace('{spender}', 'alguien') }, id)));
   caughtN('a loose entry after the p29-N block', !blockN(enSrcN.replace('  // ---- END slice p29-N ----\n', "  // ---- END slice p29-N ----\n  'x.loose': 'Loose',\n")));
-  const drifted = GOLDEN_N.cases.find((c) => c.fn === 'activityExportNote');
-  caughtN('a module whose English drifted from 15500d2 (a golden case one character off)', (await goldenProblems([{ ...drifted, out: `${drifted.out}x` }], P29N_MODULES)).length === 1);
   caughtN('a Spanish case that lost an address (the spender of an approval)', (() => {
     const c = GOLDEN_N.cases.find((x) => x.fn === 'describeAssetChanges');
     const line = c.out.find((l) => l.text.startsWith('Approval: ') && l.text.includes('UNLIMITED'));
@@ -4177,6 +4067,8 @@ const sameInSpanishN = (c) => (c.fn === 'refusedNote' || c.fn === 'lidoHonestyLi
     !unknownShared(dcaSrcN.replace("const line = t('sessions.status.unknownReason', { reason: due.reason });", 'const line = `Status unknown: ${due.reason}`;')));
   caughtN('an App.tsx title restored as a bare literal', !screensOk({ ...screens, app: screens.app.replace("options={{ title: tx('Price alerts') }}", "options={{ title: 'Price alerts' }}") }));
   caughtN('an exported constant changed while its entry stayed', !constantsOk({ ...en, [P29N_CONSTANT_SOURCES[0][0]]: `${en[P29N_CONSTANT_SOURCES[0][0]]} ` }));
+  const driftedGolden = GOLDEN_N.cases.find((c) => c.fn === 'activityExportNote');
+  caughtN('a module whose English differs from i18n-p29n-golden.json (a golden case one character off)', (await goldenProblems([{ ...driftedGolden, out: `${driftedGolden.out}x` }], P29N_MODULES)).length === 1);
 }
 check(`slice p29-N: at least five mutants of its own, all caught (${P29N_CAUGHT} of ${P29N_MUTANTS})`, P29N_MUTANTS >= 5 && P29N_CAUGHT === P29N_MUTANTS);
 
@@ -4189,9 +4081,9 @@ console.log('check-i18n: slice p29-P (phase 29 item 5, the Spanish sweep, fifth 
 // and image placeholders, the price-alert field and its "already past" note, the cold-signing QR progress lines, the
 // Staking holder line, balance notes, statement intros and buttons, the Bridge trust statements (each tied to the
 // engine's constant by equality), the Apps site texts, the switcher's watch-only label and the Settings WalletConnect
-// list of test networks. Each English is recorded from 9dbc218 in the fixture (base "9dbc218"); the module-built ones
-// are also proven call by call by scripts/fixtures/i18n-p29p-golden.json, recorded from the 9dbc218 modules and
-// replayed here. What leaves the screen or feeds other English stays English: listText, staleNoteFor and describeAge
+// list of test networks: the entries the fixture records with "base": "9dbc218". The calls recorded in
+// scripts/fixtures/i18n-p29p-golden.json are replayed here with Spanish active and compared with the same calls in
+// English now. What leaves the screen or feeds other English stays English: listText, staleNoteFor and describeAge
 // (the gains report and the stored fired-alert text), the stored preset list (its labels are translated by the form
 // buttons that draw them), the stored alert record, testNetworkLabelsOr (the WalletConnect text a dApp sees), and the
 // protocols' own quoted sentences and source titles on the Staking screen.
@@ -4221,8 +4113,6 @@ const sameInSpanishP = (c) => P29P_STAYS_ENGLISH.includes(c.fn) || (c.fn === 'po
   const draftOk = (e, sp, id) => typeof e[id] === 'string' && typeof sp[id] === 'string' && sp[id].trim() !== '' && sp[id] !== e[id] && ph(sp[id]) === ph(e[id]);
   check(`slice p29-P: ${P29P.length} ids recorded from 9dbc218 (${kinds[0]} literals, ${kinds[1]} templates, ${kinds[2]} composites), each with a Spanish draft that differs from the English and keeps its placeholders`,
     P29P.length === P29P_COUNT && kinds.join() === P29P_KINDS && P29P.every((id) => draftOk(en, es, id)), P29P.filter((id) => !draftOk(en, es, id)).join(', '));
-  check('slice p29-P: none of them is listed as new or as changed (each English is the text the app showed at 9dbc218)',
-    !P29P.some((id) => FIXTURE.new.includes(id) || id in (FIXTURE.changed ?? {})));
   const twoWords = (id) => /^[a-z]+[A-Z][A-Za-z0-9]*$/.test(id.split('.').pop());
   check('slice p29-P: the last segment of every id is at least two camelCase words', P29P.every(twoWords), P29P.filter((id) => !twoWords(id)).join(', '));
   const constantsOk = (table) => P29P_CONSTANT_SOURCES.every(([id, v]) => P29P.includes(id) && typeof v === 'string' && v === table[id]);
@@ -4241,13 +4131,15 @@ const sameInSpanishP = (c) => P29P_STAYS_ENGLISH.includes(c.fn) || (c.fn === 'po
   };
   check('slice p29-P: all of them in one delimited block at the end of each table, after the p29-N block', blockP(enSrcP) && blockP(esSrcP));
 
-  // The golden cases, replayed in English.
+  // The recorded calls with Spanish active: every line comes out in Spanish (it differs from the same call in English
+  // now) and keeps every address, amount, symbol and number of the recorded English; the functions that stay English
+  // give exactly what the same call gives in English now.
+  // The golden cases, replayed in English: every recorded call gives exactly the English recorded in the file.
   const goldenBad = await goldenProblems(GOLDEN_P.cases, P29P_MODULES);
   const fnsP = new Set(GOLDEN_P.cases.map((c) => `${c.module} ${c.fn}`));
-  check(`slice p29-P: the golden cases (${GOLDEN_P.cases.length}, recorded from the 9dbc218 modules): ${fnsP.size} functions give exactly the English they gave there`,
+  check(`slice p29-P: the golden cases (${GOLDEN_P.cases.length}, first recorded from the 9dbc218 modules): ${fnsP.size} functions give exactly the English recorded in i18n-p29p-golden.json`,
     GOLDEN_P.base === '9dbc218' && GOLDEN_P.cases.length === 110 && fnsP.size === 21 && goldenBad.length === 0, goldenBad.slice(0, 3).join('; '));
-  // The same cases with Spanish active: every line comes out in Spanish and keeps every address, amount, symbol and
-  // number; the functions that stay English give exactly their English.
+  const englishNowP = GOLDEN_P.cases.map((c) => P29P_MODULES[c.module][c.fn](...goldenArg(c.args)));
   const spanishCases = (() => {
     I.setActiveLanguage('es');
     try {
@@ -4258,17 +4150,18 @@ const sameInSpanishP = (c) => P29P_STAYS_ENGLISH.includes(c.fn) || (c.fn === 'po
   })();
   const flatP = (v) => (typeof v === 'string' ? v : Array.isArray(v) ? v.map(flatP).join(' | ') : v && typeof v === 'object' ? Object.values(v).map(flatP).join(' | ') : String(v));
   const keptP = (english) => (english.match(/0x[0-9a-fA-F]{8,}|\b(?:test ETH|ETH|USDC|EURC|BTC|PEPE|XYZ|stETH|CoinGecko|Sepolia|Glamsterdam|EntryPoint|Account [0-9]|Multisig [0-9] \(2-of-3\))\b|\$?[0-9][0-9,.]*[0-9]|[0-9]/g) ?? []);
-  const spanishBad = spanishCases.filter(({ c, out }) => {
-    const e = flatP(c.out);
+  const spanishBad = spanishCases.filter(({ c, out }, i) => {
+    const e = flatP(englishNowP[i]);
     const s = flatP(out);
     if (sameInSpanishP(c)) return s !== e;
-    return s === e || !keptP(e).every((k) => s.includes(k));
+    return s === e || !keptP(flatP(c.out)).every((k) => s.includes(k));
   });
   check('slice p29-P: with Spanish active every golden case comes out in Spanish and keeps every address, amount, symbol and number (the functions that stay English, the empty answers and the bare figures stay exactly as they are)',
     spanishBad.length === 0 && spanishCases.length === GOLDEN_P.cases.length && spanishCases.filter(({ c }) => sameInSpanishP(c)).length === 13,
     spanishBad.slice(0, 2).map(({ c, out }) => `${c.fn}: ${goldenSer(out).slice(0, 160)}`).join('; '));
   // The alert record that addAlert stores is the same in both languages; only the note shown once differs.
-  const storedSame = spanishCases.filter(({ c }) => c.fn === 'addAlert').every(({ c, out }) => goldenSer(out.book) === goldenSer(c.out.book) && goldenSer(out.result.alert) === goldenSer(c.out.result.alert));
+  const storedSame = spanishCases.map((x, i) => ({ ...x, english: englishNowP[i] })).filter(({ c }) => c.fn === 'addAlert')
+    .every(({ out, english }) => goldenSer(out.book) === goldenSer(english.book) && goldenSer(out.result.alert) === goldenSer(english.result.alert));
   check('slice p29-P: the price-alert record addAlert stores is byte for byte the same with Spanish active (only the note it shows once is in Spanish)', storedSame);
 
   // Warnings, exact in Spanish (the drafts the report lists beside the English).
@@ -4365,11 +4258,11 @@ const sameInSpanishP = (c) => P29P_STAYS_ENGLISH.includes(c.fn) || (c.fn === 'po
   const esMissingP = { ...es };
   delete esMissingP['bridge.trust.layerzeroRefundRule'];
   caughtP29P('a p29-P Spanish draft missing (a trust statement)', !P29P.every((id) => draftOk(en, esMissingP, id)));
+  const driftedGolden = GOLDEN_P.cases.find((c) => c.fn === 'portfolioCountedNote');
+  caughtP29P('a module whose English differs from i18n-p29p-golden.json (a golden case one character off)', (await goldenProblems([{ ...driftedGolden, out: `${driftedGolden.out}x` }], P29P_MODULES)).length === 1);
   caughtP29P('a p29-P Spanish template that dropped its placeholder (the threshold of the "already above" note)',
     !P29P.every((id) => draftOk(en, { ...es, 'priceAlerts.created.alreadyAbove': es['priceAlerts.created.alreadyAbove'].replace('cruce {threshold}', 'cruce el umbral') }, id)));
   caughtP29P('a loose entry after the p29-P block', !blockP(enSrcP.replace('  // ---- END slice p29-P ----\n', "  // ---- END slice p29-P ----\n  'x.loose': 'Loose',\n")));
-  const driftedP = GOLDEN_P.cases.find((c) => c.fn === 'portfolioCountedNote');
-  caughtP29P('a module whose English drifted from 9dbc218 (a golden case one character off)', (await goldenProblems([{ ...driftedP, out: `${driftedP.out}x` }], P29P_MODULES)).length === 1);
   caughtP29P('a Spanish case that lost a number (the reservation of the set-up note)', (() => {
     const c = GOLDEN_P.cases.find((x) => x.fn === 'dcaSetupCostNote' && x.out.includes('8,000,000'));
     return !keptP(c.out).every((k) => exP.setup.replace('8,000,000', 'ocho millones').includes(k));
@@ -4394,9 +4287,9 @@ console.log('check-i18n: slice p29-Q (phase 29, the leftovers of the Spanish dev
 // placeholders, the address caption and the scanner sentence of the Contacts form, the reading's age in the Risk
 // overview's two source lines (prices.ts describeAge; the screen now uses portfolio.ts shownAge), the NFT tile's
 // spoken copies and the switcher's spoken multisig row. It corrected Spanish entries that named a Settings section in
-// English and made the NFTs intro name the smart account in Spanish. Each new English is recorded from 95ee0e2 in the
-// fixture (base "95ee0e2"); the module-built ones are also proven call by call by scripts/fixtures/i18n-p29q-golden.json,
-// recorded from the 95ee0e2 modules and replayed here. What stays English: describeAge (the gains report and the stored
+// English and made the NFTs intro name the smart account in Spanish: the entries the fixture records with "base":
+// "95ee0e2". The calls recorded in scripts/fixtures/i18n-p29q-golden.json are replayed here with Spanish active and
+// compared with the same calls in English now. What stays English: describeAge (the gains report and the stored
 // fired-alert text use it), nftDisplayName (a shared text, also the NFT detail screen's title), the multisig account's
 // name and multisigNetworkName's "network unknown", and the system camera prompt's text (app.json cameraPermission).
 let P29Q_MUTANTS = 0;
@@ -4419,8 +4312,6 @@ const sameInSpanishQ = (c) => c.fn === 'nftTileSpokenLabel' && c.args[0].standar
   const draftOk = (e, sp, id) => typeof e[id] === 'string' && typeof sp[id] === 'string' && sp[id].trim() !== '' && sp[id] !== e[id] && ph(sp[id]) === ph(e[id]);
   check(`slice p29-Q: ${P29Q.length} ids recorded from 95ee0e2 (${kinds[0]} literal, ${kinds[1]} templates, ${kinds[2]} composites), each with a Spanish draft that differs from the English and keeps its placeholders`,
     P29Q.length === P29Q_COUNT && kinds.join() === P29Q_KINDS && P29Q.every((id) => draftOk(en, es, id)), P29Q.filter((id) => !draftOk(en, es, id)).join(', '));
-  check('slice p29-Q: none of them is listed as new or as changed (each English is the text the app showed at 95ee0e2)',
-    !P29Q.some((id) => FIXTURE.new.includes(id) || id in (FIXTURE.changed ?? {})));
   const twoWords = (id) => /^[a-z]+[A-Z][A-Za-z0-9]*$/.test(id.split('.').pop());
   check('slice p29-Q: the last segment of every id is at least two camelCase words', P29Q.every(twoWords), P29Q.filter((id) => !twoWords(id)).join(', '));
   const enSrcQ = read('src/i18n/en.ts');
@@ -4440,13 +4331,15 @@ const sameInSpanishQ = (c) => c.fn === 'nftTileSpokenLabel' && c.args[0].standar
   check('slice p29-Q: the reused entries keep their English ("{label} address", "For example Alice", "Contacts", "amount hidden", "unknown address"), and the multisig row\'s entry holds the visible line MULTISIG_SWITCHER_LINE without its lead',
     reusedOk(en));
 
-  // The golden cases, replayed in English.
+  // The recorded calls with Spanish active: every answer comes out in Spanish (it differs from the same call in English
+  // now) and keeps every address, name, network and number of the recorded English; an ERC-721 tile (its display name
+  // alone) is the same as in English now.
+  // The golden cases, replayed in English: every recorded call gives exactly the English recorded in the file.
   const goldenBad = await goldenProblems(GOLDEN_Q.cases, P29Q_MODULES);
   const fnsQ = new Set(GOLDEN_Q.cases.map((c) => `${c.module} ${c.fn}`));
-  check(`slice p29-Q: the golden cases (${GOLDEN_Q.cases.length}, recorded from the 95ee0e2 modules): ${fnsQ.size} functions give exactly the English they gave there`,
+  check(`slice p29-Q: the golden cases (${GOLDEN_Q.cases.length}, first recorded from the 95ee0e2 modules): ${fnsQ.size} functions give exactly the English recorded in i18n-p29q-golden.json`,
     GOLDEN_Q.base === '95ee0e2' && GOLDEN_Q.cases.length === 31 && fnsQ.size === 4 && goldenBad.length === 0, goldenBad.slice(0, 3).join('; '));
-  // The same cases with Spanish active: every answer comes out in Spanish and keeps every address, name, network and
-  // number; an ERC-721 tile (its display name alone) is the same.
+  const englishNowQ = GOLDEN_Q.cases.map((c) => P29Q_MODULES[c.module][c.fn](...goldenArg(c.args)));
   const spanishCases = (() => {
     I.setActiveLanguage('es');
     try {
@@ -4457,11 +4350,11 @@ const sameInSpanishQ = (c) => c.fn === 'nftTileSpokenLabel' && c.args[0].standar
   })();
   const flatQ = (v) => (typeof v === 'string' ? v : Array.isArray(v) ? v.map(flatQ).join(' | ') : v && typeof v === 'object' ? Object.values(v).map(flatQ).join(' | ') : String(v));
   const keptQ = (english) => (english.match(/0x[0-9a-fA-F]{4}…[0-9a-fA-F]{4}|0x[0-9a-fA-F]{40}|Multisig [0-9] \([0-9]-of-[0-9]\)|qzv7hk2wmt\.eth|Account [0-9]|(?:Ethereum|Base|Arbitrum) Sepolia|eip155:[0-9]+|[0-9]+/g) ?? []);
-  const spanishBad = spanishCases.filter(({ c, out }) => {
-    const e = flatQ(c.out);
+  const spanishBad = spanishCases.filter(({ c, out }, i) => {
+    const e = flatQ(englishNowQ[i]);
     const s = flatQ(out);
     if (sameInSpanishQ(c)) return s !== e;
-    return s === e || !keptQ(e).every((k) => s.includes(k));
+    return s === e || !keptQ(flatQ(c.out)).every((k) => s.includes(k));
   });
   check('slice p29-Q: with Spanish active every golden case comes out in Spanish and keeps every address, name, network and number (the two ERC-721 tiles, spoken by their name alone, stay exactly as they are)',
     spanishBad.length === 0 && spanishCases.length === GOLDEN_Q.cases.length && spanishCases.filter(({ c }) => sameInSpanishQ(c)).length === 2,
@@ -4554,17 +4447,16 @@ const sameInSpanishQ = (c) => c.fn === 'nftTileSpokenLabel' && c.args[0].standar
     screensOkQ(screensQ));
 
   // Mutants.
-  caughtP29Q('a p29-Q English entry changed by one character (the plural copies)',
-    fixtureProblems({ ...en, 'nfts.tile.spokenCopies': '{name}, {count} copy' }, FIXTURE).some((x) => x.startsWith('nfts.tile.spokenCopies:')));
   const esMissingQ = { ...es };
   delete esMissingQ['contacts.field.pasteOrTypeAddress'];
   caughtP29Q('a p29-Q Spanish draft missing (the address placeholder)', !P29Q.every((id) => draftOk(en, esMissingQ, id)));
+  const driftedGolden = GOLDEN_Q.cases.find((c) => c.fn === 'multisigSwitcherA11yLabel');
+  caughtP29Q('a module whose English differs from i18n-p29q-golden.json (a golden case one character off)', (await goldenProblems([{ ...driftedGolden, out: `${driftedGolden.out}x` }], P29Q_MODULES)).length === 1);
   caughtP29Q('a p29-Q Spanish template that dropped its placeholder (the multisig row\'s address)',
     !P29Q.every((id) => draftOk(en, { ...es, 'multisig.switcher.spokenRowLabel': es['multisig.switcher.spokenRowLabel'].replace(', {address}', '') }, id)));
   caughtP29Q('a loose entry after the p29-Q block', !blockQ(enSrcQ.replace('  // ---- END slice p29-Q ----\n', "  // ---- END slice p29-Q ----\n  'x.loose': 'Loose',\n")));
-  const driftedQ = GOLDEN_Q.cases.find((c) => c.fn === 'multisigSwitcherA11yLabel');
-  caughtP29Q('a module whose English drifted from 95ee0e2 (a golden case one character off)', (await goldenProblems([{ ...driftedQ, out: `${driftedQ.out}x` }], P29Q_MODULES)).length === 1);
-  caughtP29Q('a Spanish case that lost the short address (the multisig row)', !keptQ(driftedQ.out).every((k) => exQ.ms.replace('0x944c…0d38', 'su dirección').includes(k)));
+  const multisigRowCase = GOLDEN_Q.cases.find((c) => c.fn === 'multisigSwitcherA11yLabel');
+  caughtP29Q('a Spanish case that lost the short address (the multisig row)', !keptQ(multisigRowCase.out).every((k) => exQ.ms.replace('0x944c…0d38', 'su dirección').includes(k)));
   caughtP29Q('the multisig row\'s entry no longer holding the visible line (a co-signer word changed)',
     !reusedOk({ ...en, 'multisig.switcher.spokenRowLabel': en['multisig.switcher.spokenRowLabel'].replace('co-signers', 'cosigners') }));
   caughtP29Q('insights.ts ageText back on describeAge (the "5 min ago" the pass heard)',
@@ -4583,15 +4475,93 @@ check(`slice p29-Q: at least five mutants of its own, all caught (${P29Q_CAUGHT}
   const esMissing = { ...es };
   delete esMissing['inbox.empty'];
   caught('a Spanish table missing an id', EN_IDS.some((id) => typeof esMissing[id] !== 'string'));
-  const fixtureBadBefore = { ...FIXTURE, changed: { ...FIXTURE.changed, 'activity.note.privacy': { ...FIXTURE.changed['activity.note.privacy'], before: 'Notes are kept only on this phone.' } } };
-  caught('a changed entry whose "before" is not the text at the base commit (a silent rewrite of history)', fixtureProblems(en, fixtureBadBefore).length === 1);
-  const enChanged = { ...en, 'home.manageTokens': 'Manage Tokens' };
-  caught('an English entry changed by one character (no longer the text before)', fixtureProblems(enChanged, FIXTURE).length === 1);
   const enExtra = { ...en, 'home.unusedThing': 'A sentence no screen shows.' };
-  caught('an unused id added to the table', unusedIds(enExtra, SCANS).includes('home.unusedThing') && fixtureProblems(enExtra, FIXTURE).length === 1);
+  caught('an unused id added to the table', unusedIds(enExtra, SCANS).includes('home.unusedThing'));
 }
-check(`at least six mutants, all caught (${mutantsCaught} of ${mutants + 5} including the table mutants)`, mutants + 5 >= 6 && mutantsCaught === mutants + 5);
+check(`at least six mutants, all caught (${mutantsCaught} of ${mutants + 3} including the table mutants)`, mutants + 3 >= 6 && mutantsCaught === mutants + 3);
 check(`phase 23 item 8: at least three mutants of its own, all caught (${ITEM8_CAUGHT} of ${ITEM8_MUTANTS})`, ITEM8_MUTANTS >= 3 && ITEM8_CAUGHT === ITEM8_MUTANTS);
 
-console.log(`\ncheck-i18n: ${passed} passed, ${failed} failed (${mutants + 5 + ITEM8_MUTANTS + THIRD_MUTANTS + FOURTH_MUTANTS + FIFTH_MUTANTS + PERIOD_MUTANTS + SIXTH_MUTANTS + P29K_MUTANTS + P29L_MUTANTS + P29M_MUTANTS + P29N_MUTANTS + P29P_MUTANTS + P29Q_MUTANTS} mutants)`);
+// ---------------------------------------------------------------------------
+console.log('check-i18n: the update command re-records the golden files (each case in the file\'s own form)');
+// ---------------------------------------------------------------------------
+let GOLDEN_UPDATE_MUTANTS = 0;
+let GOLDEN_UPDATE_CAUGHT = 0;
+{
+  const caughtG = (name, wasCaught) => {
+    GOLDEN_UPDATE_MUTANTS += 1;
+    if (wasCaught) GOLDEN_UPDATE_CAUGHT += 1;
+    check(`mutant caught (golden update): ${name}`, wasCaught);
+  };
+  const texts = Object.fromEntries(GOLDEN_FILES.map((f) => [f, read(f)]));
+  const plans = Object.fromEntries(await Promise.all(GOLDEN_FILES.map(async (f) => [f, await goldenUpdatePlan(f, texts[f])])));
+  const caseCount = GOLDEN_FILES.reduce((n, f) => n + JSON.parse(texts[f]).cases.length, 0);
+  const problems = GOLDEN_FILES.flatMap((f) => [...plans[f].errors, ...plans[f].unwritable.map((k) => `${f} case ${k}: its "out" cannot be written back in the file's own form`)]);
+  check(`the update command replays every case of the ${GOLDEN_FILES.length} golden files without error and can write each one back in its file's own form (${caseCount} cases)`,
+    GOLDEN_FILES.length === 8 && caseCount === 1196 && problems.length === 0, problems.slice(0, 3).join('; '));
+  // The mutants below start from each file as the update would leave it (the file itself when the table and the
+  // file agree), so that a real difference between them fails only the replays above, never a mutant.
+  const synced = Object.fromEntries(GOLDEN_FILES.map((f) => [f, plans[f].newText]));
+  const again = Object.fromEntries(await Promise.all(GOLDEN_FILES.map(async (f) => [f, await goldenUpdatePlan(f, synced[f])])));
+  check('…an update with nothing to change writes no byte (each file as the update leaves it, updated again, gives no change and the same text)',
+    GOLDEN_FILES.every((f) => again[f].changes.length === 0 && again[f].errors.length === 0 && again[f].newText === synced[f]));
+  // The update imports each case's module by its path; the checks above use their own tables of the same modules.
+  const tables = {
+    'scripts/fixtures/i18n-fourth-pass-golden.json': FOURTH_MODULES, 'scripts/fixtures/i18n-fifth-pass-golden.json': FIFTH_MODULES,
+    'scripts/fixtures/i18n-sixth-pass-golden.json': SIXTH_MODULES, 'scripts/fixtures/i18n-seventh-pass-golden.json': SEVENTH_MODULES,
+    'scripts/fixtures/i18n-p29m-golden.json': P29M_MODULES, 'scripts/fixtures/i18n-p29n-golden.json': P29N_MODULES,
+    'scripts/fixtures/i18n-p29p-golden.json': P29P_MODULES, 'scripts/fixtures/i18n-p29q-golden.json': P29Q_MODULES,
+  };
+  const sameModules = [];
+  for (const f of GOLDEN_FILES) {
+    const byPath = await goldenModulesFor(JSON.parse(texts[f]).cases);
+    if (!Object.keys(byPath).every((m) => tables[f][m] === byPath[m])) sameModules.push(f);
+  }
+  check('…and it replays each golden file against the same module instances the checks above use', sameModules.length === 0, sameModules.join(', '));
+
+  // A case one character off: the replay finds it, and the update writes back exactly the file as it was.
+  const offByOne = (f, k) => {
+    const text = synced[f];
+    const span = jsonWithSpans(text).entries.find(([key]) => key === 'cases')[1].items[k].entries.find(([key]) => key === 'out')[1];
+    const c = JSON.parse(text).cases[k];
+    return text.slice(0, span.start) + JSON.stringify(`${c.out}x`) + text.slice(span.end);
+  };
+  for (const f of ['scripts/fixtures/i18n-fourth-pass-golden.json', 'scripts/fixtures/i18n-seventh-pass-golden.json']) {
+    const k = JSON.parse(synced[f]).cases.findIndex((c) => typeof c.out === 'string');
+    const broken = offByOne(f, k);
+    const plan = await goldenUpdatePlan(f, broken, tables[f]);
+    caughtG(`a case one character off in ${f.replace('scripts/fixtures/', '')} is found by the replay and the update restores the file byte for byte`,
+      (await goldenProblems(JSON.parse(broken).cases, tables[f])).length === 1 && plan.errors.length === 0 && plan.changes.length === 1 && plan.newText === synced[f]);
+  }
+  // A sentence a golden function builds, reworded in the table (in memory only): the replay catches the cases that
+  // show it, and the update re-records exactly those, leaving the rest of the file as it was.
+  const f7 = 'scripts/fixtures/i18n-seventh-pass-golden.json';
+  const id7 = 'accounts.switcher.label';
+  const before7 = en[id7];
+  let reworded = { bad: 0, plan: null };
+  try {
+    en[id7] = `${before7} (reworded)`;
+    reworded = { bad: (await goldenProblems(JSON.parse(synced[f7]).cases, SEVENTH_MODULES)).length, plan: await goldenUpdatePlan(f7, synced[f7], SEVENTH_MODULES) };
+  } finally {
+    en[id7] = before7;
+  }
+  const rp = reworded.plan;
+  caughtG('a sentence built by a golden function reworded in the table: the replay fails and the update re-records exactly the cases that show it',
+    reworded.bad > 0 && rp.errors.length === 0 && rp.changes.length === reworded.bad &&
+      rp.changes.every((ch) => ch.fn === 'accountSwitcherLabel' && goldenSer(ch.next).includes(' (reworded)') && !goldenSer(ch.old).includes(' (reworded)')) &&
+      rp.newText !== synced[f7] && rp.newText.replaceAll(' (reworded)', '') === synced[f7] && en[id7] === before7);
+  const gone = texts[f7].replace('"fn": "accountSwitcherLabel"', '"fn": "noSuchFunction"');
+  const gonePlan = await goldenUpdatePlan(f7, gone, SEVENTH_MODULES);
+  caughtG('a case whose function is gone is an error, and the file is not to be written', gone !== texts[f7] && gonePlan.errors.some((e) => e.includes('noSuchFunction')));
+  const throwing = { ...SEVENTH_MODULES, 'wallet/accounts.ts': { ...ACC, accountSwitcherLabel: () => { throw new Error('boom'); } } };
+  caughtG('a case whose function throws is an error, and the file is not to be written',
+    (await goldenUpdatePlan(f7, texts[f7], throwing)).errors.some((e) => e.includes('throws: boom')));
+  const f4 = 'scripts/fixtures/i18n-fourth-pass-golden.json';
+  const escaped = texts[f4].replace('’', '\\u2019');
+  caughtG('a case whose "out" is written in a form the update cannot reproduce (an escaped apostrophe) is found',
+    escaped !== texts[f4] && (await goldenUpdatePlan(f4, escaped, FOURTH_MODULES)).unwritable.length === plans[f4].unwritable.length + 1);
+  check(`golden update: at least five mutants of its own, all caught (${GOLDEN_UPDATE_CAUGHT} of ${GOLDEN_UPDATE_MUTANTS})`,
+    GOLDEN_UPDATE_MUTANTS >= 5 && GOLDEN_UPDATE_CAUGHT === GOLDEN_UPDATE_MUTANTS);
+}
+
+console.log(`\ncheck-i18n: ${passed} passed, ${failed} failed (${mutants + 3 + SNAPSHOT_MUTANTS + GOLDEN_UPDATE_MUTANTS + ITEM8_MUTANTS + THIRD_MUTANTS + FOURTH_MUTANTS + FIFTH_MUTANTS + PERIOD_MUTANTS + SIXTH_MUTANTS + P29K_MUTANTS + P29L_MUTANTS + P29M_MUTANTS + P29N_MUTANTS + P29P_MUTANTS + P29Q_MUTANTS} mutants)`);
 if (failed > 0) process.exit(1);

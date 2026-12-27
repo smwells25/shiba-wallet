@@ -813,8 +813,36 @@ check(`no write to the app\'s key-value store during the whole suite (${storageW
   const sources = readdirSync(folder).map((f) => readFileSync(join(folder, f), 'utf8')).join('\n');
   check('the module\'s sources name no store (no AsyncStorage, secure store, store keys or preferences writer)',
     !/AsyncStorage|SecureStore|store-keys|writeStoreItem|setItem|PrefsContext|usePrefs/.test(sources));
-  check('the module\'s files are exactly the card, the line, the gate, the registration and the text helpers (no switch, no Settings row)',
-    same(readdirSync(folder).sort(), ['approval-card.ts', 'gate.ts', 'payment-line.ts', 'register.ts', 'text.ts']), json(readdirSync(folder)));
+  check('the module\'s files are exactly the card, the line, the gate, the registration, the text helpers and the English snapshot of its strings, which is data read only by check-i18n (no switch, no Settings row)',
+    same(readdirSync(folder).sort(), ['approval-card.ts', 'gate.ts', 'i18n-english-snapshot.json', 'payment-line.ts', 'register.ts', 'text.ts']), json(readdirSync(folder)));
+  // The English snapshot of the module's strings is data for check-i18n only: no file of the app names it (so it
+  // cannot reach the bundle), and it holds only the module's own entries, each an { id, en } pair whose id is the
+  // feature id or the readiness row's (readiness.<feature id>).
+  const SNAPSHOT_NAME = 'i18n-english-snapshot';
+  const appFiles = new Map([['App.tsx', readFileSync(join(APP, 'App.tsx'), 'utf8')]]);
+  for (const rel of readdirSync(join(APP, 'src'), { recursive: true })) {
+    if (/\.(?:ts|tsx|js|jsx|mjs|cjs|json)$/.test(rel)) appFiles.set(`src/${rel}`, readFileSync(join(APP, 'src', rel), 'utf8'));
+  }
+  const filesNamingSnapshot = (files) => [...files].filter(([, text]) => text.includes(SNAPSHOT_NAME)).map(([rel]) => rel);
+  const moduleIdOk = (id) => id.startsWith(`${AGENT_PURCHASE_DEMO_FEATURE}.`) || id.startsWith(`readiness.${AGENT_PURCHASE_DEMO_FEATURE}.`);
+  const snapshotShapeOk = (text) => {
+    try {
+      const parsed = JSON.parse(text);
+      return Array.isArray(parsed) && parsed.length > 0 && parsed.every((x) => x !== null && typeof x === 'object' &&
+        Object.keys(x).join() === 'id,en' && typeof x.id === 'string' && typeof x.en === 'string' && moduleIdOk(x.id));
+    } catch {
+      return false;
+    }
+  };
+  const snapshotText = readFileSync(join(folder, `${SNAPSHOT_NAME}.json`), 'utf8');
+  check(`the English snapshot is not loaded by the app (no file under src/ and not App.tsx names it; ${appFiles.size} files read), and it is an array of { id, en } holding only the module's ids`,
+    appFiles.size > 100 && filesNamingSnapshot(appFiles).length === 0 && snapshotShapeOk(snapshotText), json(filesNamingSnapshot(appFiles)));
+  check('caught: a source file under src/ that imports the snapshot',
+    filesNamingSnapshot(new Map([...appFiles, ['src/screens/Mutant.tsx', `import strings from '../demo/agent-purchase/${SNAPSHOT_NAME}.json';`]])).length === 1);
+  check('caught: a snapshot holding an id of another feature',
+    !snapshotShapeOk(JSON.stringify([...JSON.parse(snapshotText), { id: 'home.footer.usd', en: 'x' }])));
+  check('caught: a snapshot in the form of one object keyed by id',
+    !snapshotShapeOk(JSON.stringify(Object.fromEntries(JSON.parse(snapshotText).map((x) => [x.id, x.en])))));
   const code = sources.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   check('the module\'s code holds no switch: no state that turns it on or off, no subscription, no React',
     !/switchedOn|setAgentPurchase|subscribe|useSyncExternalStore|from 'react|Switch|onAgentPurchaseDemoOff/.test(code));

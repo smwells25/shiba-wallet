@@ -154,6 +154,46 @@ in `app/` and say why in the commit. A change that removes literals
 fails too until the baseline is lowered with the same command without
 `--allow-rise`, so that every fall is recorded.
 
+### The app's strings and their English snapshot
+
+Every sentence the app shows is an entry of `app/src/i18n/en.ts`, with its
+Spanish draft in `app/src/i18n/es.ts`. `check-i18n` checks them. Four rules
+follow from it:
+
+- A new string id is added to a named group in `app/scripts/check-i18n.mjs`
+  (one of the lists of later entries, or a prefix group). An id in no group
+  fails the suite.
+- The English text of every entry is pinned byte for byte by a snapshot,
+  `app/scripts/fixtures/i18n-english-snapshot.json`: one array of
+  `{ "id", "en" }` objects, sorted by id. Moving a line inside `en.ts`
+  changes nothing. Rewording one fails the suite, which names each id that
+  differs. Keep the array form: an object keyed by id lets the pre-commit
+  secret scan see runs of BIP-39 words across entries (the comment above
+  the snapshot code in `check-i18n.mjs` explains why).
+- Sentences that functions build from entries (for example a fee line with
+  an amount and a symbol in it) have recorded calls in the golden files,
+  `app/scripts/fixtures/i18n-*-golden.json`: each call's function, its
+  arguments and the English it returned. `check-i18n` replays every call
+  and requires that English, so it checks how a sentence is put together,
+  not only the entries' text.
+- After a deliberate rewording, run
+  `node scripts/check-i18n.mjs --update-english-snapshot` in `app/`. It
+  rewrites the snapshot files, re-records every golden call whose English
+  changed (only that call's recorded output, in the file's own formatting),
+  and prints each changed sentence and each re-recorded call with its old
+  and new text. That output, and the fixtures' diff, belong in the review
+  of the change. A change it prints that you did not intend is a bug in the
+  function that builds the sentence, not something to record. A file with
+  nothing changed is not written. A few sentences are also pinned word for
+  word inside `check-i18n.mjs` itself (the check's name says "exact"); if
+  one of those was reworded, that check still fails after the command and
+  its pin is edited by hand.
+
+A removable module's ids (see `scripts/ci/check-removable-modules.mjs`) are
+not in the general snapshot. They live in the module's own snapshot file,
+inside one of its places; the file is named in the module's registration,
+between its markers in `check-i18n.mjs`. The same update command writes it.
+
 ### Adding an app suite
 
 Every `.mjs` file in `app/scripts/` must be listed in `scripts/ci/suites.mjs`
