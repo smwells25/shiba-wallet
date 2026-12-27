@@ -37,6 +37,7 @@ import ts from 'typescript';
 
 import * as seam from '../src/wallet/store-keys.ts';
 import { check, failed, passed } from './harness.mjs';
+import { appSource, packageLoadRows } from './source-query.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const APP = join(HERE, '..');
@@ -979,6 +980,13 @@ console.log('check-storage-seam: both wipe lists REMOVE the wallet-scoped keys t
   check('…shown in the dialog after the body and before the app-lock note',
     tree['src/screens/SettingsScreen.tsx'].includes("t('settings.wipe.body') +\n        // Pass p23-build finding 1: name the other records the wipe deletes\n        // (contacts were kept before the fix) and what it keeps.\n        ` ${t('settings.wipe.records')}` +\n        (appPinOn ? ` ${localize(wipeWithLockNote(settingsLockKind))}` : ''),"));
 }
+
+// AsyncStorage is loaded at run time by the storage seam, store-keys.ts, and by no other file: every other file reaches
+// the stored data through the seam's functions or a store handed to it. A scan of every source file, which also sees
+// re-exports, `import =`, import() and require(), with the mutants it must catch.
+console.log('check-storage-seam: which files load @react-native-async-storage/async-storage');
+for (const [name, ok, detail] of packageLoadRows(appSource, { label: '@react-native-async-storage/async-storage', pkg: '@react-native-async-storage/async-storage',
+  expected: ['src/wallet/store-keys.ts'] })) check(name, ok, detail);
 
 console.log(`\ncheck-storage-seam: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

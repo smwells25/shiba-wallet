@@ -632,6 +632,29 @@ const enc = encodeURIComponent;
   const dl = read('src/wallet/deep-links.ts');
   check('deep-links.ts imports no vault, signer, biometric gate, wallet context or network client (source)',
     !/from '\.\/(storage|biometric|WalletContext|send|aa|walletconnect|sessions)(\.ts)?'/.test(dl) && !/signWith|requireLocalAuth|fetch\(|httpTransport|readSecureItem|eth_/.test(dl));
+  // The pin above reads deep-links.ts alone, so an import or a call moved into a helper file passes it. The same rule
+  // across files: loading deep-links.ts loads none of those modules (its import closure), and nothing it runs, in itself
+  // or in any app file it calls, reaches signWith, requireLocalAuth, fetch, httpTransport or readSecureItem, or any
+  // function of those modules. The pin stays for its "eth_" part: a request method's name is a string, which reach does
+  // not see (a request also needs fetch or httpTransport, which reach does see).
+  {
+    const NO_GO = ['storage', 'biometric', 'WalletContext', 'send', 'aa', 'walletconnect', 'sessions'];
+    const noGo = (f) => NO_GO.some((m) => f === `src/wallet/${m}.ts` || f === `src/wallet/${m}.tsx`);
+    const closureNoGo = (q) => {
+      const c = q.importClosure('src/wallet/deep-links.ts');
+      return [...c.files.filter(noGo), ...c.unresolved.map((u) => `unresolved ${u.rel} ${u.module}`)];
+    };
+    check('deep-links.ts loads no vault, signer, biometric gate, wallet context or network client, itself or through any file it imports (import closure)',
+      closureNoGo(appSource).length === 0, closureNoGo(appSource).join(', '));
+    const helperImport = appSource.withOverlay({
+      'src/wallet/moved-call-mutant.ts': "import { requireLocalAuth } from './biometric';\nexport const moved = requireLocalAuth;\n",
+      'src/wallet/deep-links.ts': appSource.withCallInjected('src/wallet/deep-links.ts', null, { importLine: "import { moved } from './moved-call-mutant';", statement: 'void moved;' }),
+    });
+    check('mutant caught: biometric.ts imported by a new file that deep-links.ts imports', closureNoGo(helperImport).length > 0);
+    reachRows({ label: 'deep-links.ts: no signing, prompt, fetch or secure-store read', rel: 'src/wallet/deep-links.ts', list: 'inbox: deep-links.ts',
+      forbidden: (n) => /signWith|requireLocalAuth|(^|\.)fetch$|httpTransport|readSecureItem/.test(n), forbiddenFile: noGo,
+      mutant: [{ name: 'requireLocalAuth', from: './biometric', call: (n) => `${n}('x')` }, { global: 'fetch', call: (n) => `${n}('https://example.invalid')` }] });
+  }
   check('App.tsx: the handler sits inside the navigation container after the banners, the source starts in App, no `linking` prop',
     /<RecurringDueBanner \/>\n\s+<DeepLinkHandler \/>\n\s+<\/NavigationContainer>/.test(app()) && app().includes('appDeepLinks().start();') && !/<NavigationContainer[^>]*linking=/.test(app()) &&
       app().includes("nav.dispatch(StackActions.push('Send', action.params))") && app().includes("nav.dispatch(StackActions.popTo('Home'))"));

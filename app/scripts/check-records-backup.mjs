@@ -62,6 +62,7 @@ import { NATIVE_TOKEN, listSpendingPolicies, saveSpendingPolicy } from '../src/w
 import { importedAccountId, multisigAccountId, watchOnlyAccountId } from '../src/wallet/account-ids.ts';
 import { NOTES_READ_ONLY_MESSAGE } from '../src/wallet/notes.ts';
 import { check, failed, mutantLoader, passed } from './harness.mjs';
+import { appSource, packageLoadRows } from './source-query.mjs';
 
 async function caught(fn) {
   try {
@@ -866,6 +867,14 @@ const importMutant = (relPath, from, to) => mutants.mutate(relPath, [[from, to]]
   await m9.importRecordsBackup({ text: exported.text, deriveKey: deriverFor(SEED_A), context: { store: C9, ownAccounts: OWN_ACCOUNTS, verifyNetwork } });
   check('mutant (a tripped alert restored as armed) is caught', (await loadPriceAlerts(C9)).alerts.find((a) => a.direction === 'below')?.state !== 'tripped');
 }
+
+// The files of the app that load expo-file-system (it reads and writes files on the device: the records backup, the
+// recovery and multi-signature record files, the subscription key handed to another device). There is no single
+// wrapper: three files load it, and the set is pinned as it is, so a fourth is noticed. A scan of every source file,
+// which also sees re-exports, `import =`, import() and require(), with the mutants it must catch.
+console.log('check-records-backup: which files load expo-file-system');
+for (const [name, ok, detail] of packageLoadRows(appSource, { label: 'expo-file-system', pkg: 'expo-file-system',
+  expected: ['src/components/RecordFileActions.tsx', 'src/components/SubscriptionKeyHandover.tsx', 'src/screens/RecordsBackupSection.tsx'] })) check(name, ok, detail);
 
 console.log(`\n${passed} passed, ${failed} failed (${mutants.count} mutants)`);
 process.exit(failed === 0 ? 0 : 1);

@@ -128,6 +128,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check, failed, passed } from './harness.mjs';
+import { appSource, packageLoadRows } from './source-query.mjs';
 
 async function checkRejects(name, fn, messagePart) {
   try {
@@ -2501,6 +2502,13 @@ console.log('check-wc: the sent view after a dApp transaction, batch or browser 
       sheet.includes('wasAllowed.current = reach.allowed;'));
   check('p32-1k (mutant): approveLocked without the rule is caught', !ruleOk(sheet.replace('identityLocked || !reach.allowed', 'identityLocked')));
 }
+
+// The WalletConnect wallet kit (it keeps its own pairing keys and sessions in the device's storage) is loaded at run
+// time by walletconnect.ts alone, by import(). A scan of every source file, which also sees re-exports, `import =`,
+// static imports and require(), with the mutants it must catch.
+console.log('check-wc: which files load @reown/walletkit');
+for (const [name, ok, detail] of packageLoadRows(appSource, { label: '@reown/walletkit', pkg: '@reown/walletkit',
+  expected: ['src/wallet/walletconnect.ts'] })) check(name, ok, detail);
 console.log('');
 console.log(`check-wc: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

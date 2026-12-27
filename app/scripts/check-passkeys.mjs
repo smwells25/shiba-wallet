@@ -118,6 +118,7 @@ import {
 } from '../src/wallet/passkeys.ts';
 import { KERNEL_ACCOUNT_0, OWNER_0, TEST_MNEMONIC, decodeKernelExecute, fakeKernelNode, fromRpcOp, memoryStore } from './fakes-kernel.mjs';
 import { check, failed, passed } from './harness.mjs';
+import { appSource, packageLoadRows } from './source-query.mjs';
 
 async function caught(fn) {
   try {
@@ -1363,5 +1364,11 @@ console.log('check-passkeys: mainnet readiness gate (phase 9 item 6)');
   check("phase 27 item 2: Passkey \u2014 no confirm button still calls the handler outside the guard",
     ["onPress={() => void onInstall()}", "onPress={() => void onRemove()}"].every((old) => !guardScreen0.includes(old)));
 }
+// The native passkey module (it creates and uses passkeys, behind the device's own check) is loaded at run time by its
+// wrapper passkey-native.ts alone, by import(). A scan of every source file, which also sees re-exports, `import =`,
+// static imports and require(), with the mutants it must catch.
+console.log('check-passkeys: which files load react-native-passkeys');
+for (const [name, ok, detail] of packageLoadRows(appSource, { label: 'react-native-passkeys', pkg: 'react-native-passkeys',
+  expected: ['src/wallet/passkey-native.ts'] })) check(name, ok, detail);
 console.log(`\ncheck-passkeys: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

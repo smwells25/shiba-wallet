@@ -636,13 +636,19 @@ console.log('check-watch-only: the audit list (modules other screens use)');
     /checkWatchAddress\(address, known\)/.test(addBody) && /addWatchOnlyAccountEntry\(checked\.address, cleanName\)/.test(addBody) &&
       !/readPhrase|importedKeyVault\.(read|save|remove)|saveNewPhrase|sessionKeyVault|SecureStore/.test(addBody));
   // The pin on addWatchOnly above reads its body's text, so a secret read moved into a helper passes it. The same rule,
-  // following calls (the positive parts of the pin stay there). removeWatchOnly's pin below has no such check: followed,
-  // it reaches importedKeyVault.list (through remainingEvmAddresses, for the addresses that remain), which its rule
-  // forbids as written, so it stays a text pin until that rule is settled.
+  // following calls (the positive parts of the pin stay there).
+  const noSecret = (n) => /readPhrase|importedKeyVault\.(read|save|remove)|saveNewPhrase|sessionKeyVault|SecureStore/.test(n);
   reachRows({ label: 'addWatchOnly', rel: 'src/wallet/WalletContext.tsx', entry: 'addWatchOnly', list: 'watch-only: addWatchOnly',
-    forbidden: (n) => /readPhrase|importedKeyVault\.(read|save|remove)|saveNewPhrase|sessionKeyVault|SecureStore/.test(n),
-    mutant: { name: 'readPhrase', from: './storage', call: (n) => `${n}('x')` } });
+    forbidden: noSecret, mutant: { name: 'readPhrase', from: './storage', call: (n) => `${n}('x')` } });
   check('removeWatchOnly: deletes only the list entry (no vault, no prompt)', /removeWatchOnlyAccountEntry\(index\)/.test(removeBody) && !/importedKeyVault|requireLocalAuth|readPhrase/.test(removeBody));
+  // The pin above reads removeWatchOnly's text. The same rule, following calls, as addWatchOnly's, and no device check:
+  // no secret is read or written and nothing prompts. Followed, removeWatchOnly reaches importedKeyVault.list (through
+  // remainingEvmAddresses, for the addresses still held), which reads the public record of imported accounts (slot,
+  // address, where each key is kept, dates) with the plain secure-store options, so it reads no key and shows no
+  // prompt; it is allowed. The text pin stays: it also says that the body itself names no vault at all.
+  reachRows({ label: 'removeWatchOnly', rel: 'src/wallet/WalletContext.tsx', entry: 'removeWatchOnly', list: 'watch-only: removeWatchOnly',
+    forbidden: (n) => noSecret(n) || /requireLocalAuth/.test(n),
+    mutant: [{ name: 'readPhrase', from: './storage', call: (n) => `${n}('x')` }, { name: 'requireLocalAuth', from: './biometric', call: (n) => `${n}('x')` }] });
   check('the key import also checks watched addresses', /\.filter\(\(a\) => a\.watchOnly\)/.test(CTX_SRC.slice(CTX_SRC.indexOf('const importPrivateKey'), CTX_SRC.indexOf('const removeImportedAccount'))));
   check('watch-only shown names always end in " (watch-only)"', WATCH_ONLY_NAME_SUFFIX === ' (watch-only)' && /name: `\$\{a\.name\}\$\{WATCH_ONLY_NAME_SUFFIX\}`/.test(CTX_SRC));
   // Nothing these three files run, in themselves or in any app file they call, logs or touches AsyncStorage or the

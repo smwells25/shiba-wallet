@@ -44,7 +44,7 @@ import {
   parseVaultMeta,
 } from '../src/wallet/storage.ts';
 import { check, failed, passed } from './harness.mjs';
-import { appSource, blindSpotList, reachCheckRows } from './source-query.mjs';
+import { appSource, blindSpotList, packageLoadRows, reachCheckRows } from './source-query.mjs';
 
 const PHRASE =
   'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
@@ -838,6 +838,16 @@ console.log('check-storage: source rules');
   check('WalletContext uses the session-key vault only to delete keys on wipe', (ctxSrc.replace(/^\s*\/\/.*$/gm, '').match(/sessionKeyVault/g) ?? []).length === 2 && /forgetAllSessions\(AsyncStorage, sessionKeyVault\)/.test(ctxSrc));
   check('App.tsx keys the navigator on the active account index only', /<NavigationContainer key=\{`account-\$\{activeAccount\?\.index \?\? 0\}`\}/.test(appSrc) && (appSrc.match(/key=\{/g) ?? []).length === 1);
 }
+
+// The two native packages that hold or open secrets are each loaded at run time by their one wrapper and by no other
+// file: the secure store by WalletContext.tsx (which hands it to the storage seam, see above), the device check by
+// biometric.ts (requireLocalAuth). A scan of every source file, which also sees re-exports, `import =`, import() and
+// require(), with the mutants it must catch (a new file that loads the package in each of those ways).
+console.log('check-storage: which files load expo-secure-store');
+for (const [name, ok, detail] of packageLoadRows(appSource, { label: 'expo-secure-store', pkg: 'expo-secure-store',
+  expected: ['src/wallet/WalletContext.tsx'] })) check(name, ok, detail);
+for (const [name, ok, detail] of packageLoadRows(appSource, { label: 'expo-local-authentication', pkg: 'expo-local-authentication',
+  expected: ['src/wallet/biometric.ts'] })) check(name, ok, detail);
 
 console.log(`\ncheck-storage: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

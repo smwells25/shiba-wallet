@@ -133,7 +133,7 @@ import { sendEvm } from '../src/wallet/send.ts';
 import { featureReadiness } from '../src/config/readiness.ts';
 import { USEROP_HASH, decodeKernelExecute, fakeBundler, fakeKernelNode, fromRpcOp, memoryStore } from './fakes-kernel.mjs';
 import { check, failed, passed } from './harness.mjs';
-import { appSource, blindSpotList, reachCheckRows } from './source-query.mjs';
+import { appSource, blindSpotList, boundaryRow, packageLoadRows, reachCheckRows } from './source-query.mjs';
 
 async function rejects(fn) {
   try {
@@ -1015,14 +1015,25 @@ const KERNEL_IMPORTED = predictKernelAddress(ADDR_A, { index: 0n });
   for (const f of ['wallet/walletconnect.ts', 'wallet/wc-controller.ts', 'wallet/WalletConnectContext.tsx']) {
     check(`${f} never touches the import path`, !/importPrivateKey|importedKeyVault|parsePrivateKeyInput/.test(src(f)));
   }
-  // The same rule, following calls, for two of the three files. WalletConnectContext.tsx stays on the text pin above
-  // only: the signWith it takes from the wallet context reaches importedKeyVault.read (signing with an imported key), so
-  // the rule as written does not hold for it once calls are followed; which calls the rule means is a question left open.
+  // The same rule, following calls, for the three files.
+  const wcForbidden = (n) => /importPrivateKey|importedKeyVault|parsePrivateKeyInput/.test(n);
+  const wcMutant = { name: 'importedKeyVault', from: './storage', call: (n) => `${n}.save('0x', '0x')` };
   for (const f of ['walletconnect.ts', 'wc-controller.ts']) {
-    reachRows({ label: `${f} (WalletConnect)`, rel: `src/wallet/${f}`, list: `key-import: ${f}`,
-      forbidden: (n) => /importPrivateKey|importedKeyVault|parsePrivateKeyInput/.test(n),
-      mutant: { name: 'importedKeyVault', from: './storage', call: (n) => `${n}.save('0x', '0x')` } });
+    reachRows({ label: `${f} (WalletConnect)`, rel: `src/wallet/${f}`, list: `key-import: ${f}`, forbidden: wcForbidden, mutant: wcMutant });
   }
+  // The WalletConnect context signs through the wallet context's signWith, which is how an account with an imported
+  // key signs (decision D9 in docs/ARCHITECTURE.md), so its rule is: WalletConnect code never imports a key and never
+  // touches the imported-key vault except by asking the wallet to sign. signWith is therefore a deliberate boundary
+  // (stopAt): it is the wallet's one signing function, and its own behaviour is checked where it is defined (the
+  // imported-key signing checks above). No other function the wallet context offers reaches the vault from here.
+  // What the forbidden names do not cover: the device check that precedes a signature (requireLocalAuth, then the
+  // vault's openPhraseForApproval in storage.ts) opens the protected imported key that the signature will use and
+  // holds it for that one signing call. That gate is one of the listed places this check cannot follow.
+  reachRows({ label: 'WalletConnectContext.tsx (WalletConnect), up to the wallet\'s signWith', rel: 'src/wallet/WalletConnectContext.tsx',
+    list: 'key-import: WalletConnectContext.tsx', stopAt: ['signWith'], forbidden: wcForbidden, mutant: wcMutant });
+  check(...boundaryRow(appSource, { label: 'WalletConnectContext.tsx (WalletConnect)', rel: 'src/wallet/WalletConnectContext.tsx',
+    forbidden: wcForbidden, boundary: "the wallet's signWith",
+    through: (path) => path.some((step, i) => / signWith$/.test(step) && (path[i + 1] ?? '').startsWith('src/wallet/WalletContext.tsx:')) }));
 }
 
 // ===========================================================================
@@ -1368,13 +1379,26 @@ console.log('check-key-import: honesty and input hygiene in the screens (source 
   for (const f of ['wallet/imported-keys.ts', 'wallet/account-ids.ts', 'screens/ImportKeyScreen.tsx', 'components/ImportedKeyReveal.tsx']) {
     check(`${f}: no console logging, no AsyncStorage`, !/console\.\w+\(/.test(src(f)) && !/AsyncStorage/.test(src(f)));
   }
-  // The same rule, following calls, for three of the four files. ImportKeyScreen.tsx stays on the text pin above only:
-  // the importPrivateKey it takes from the wallet context reaches AsyncStorage (the account list, through loadAccounts),
-  // so the rule as written does not hold for it once calls are followed; which calls the rule means is a question left open.
+  // The same rule, following calls, for the four files.
   for (const f of ['wallet/imported-keys.ts', 'wallet/account-ids.ts', 'components/ImportedKeyReveal.tsx']) {
     reachRows({ label: f, rel: `src/${f}`, list: `key-import: ${f.split('/').pop()}`, forbidden: (n) => isConsole(n) || /AsyncStorage/.test(n),
       mutant: asyncStorageRead(f.startsWith('wallet/') ? './store-keys' : '../wallet/store-keys') });
   }
+  // The Import key screen hands what was typed to the wallet context's importPrivateKey, which stores the new account
+  // in the account list (AsyncStorage, through loadAccounts and saveAccounts). So the rule for the screen is: the screen
+  // itself, and everything it runs other than the wallet's importPrivateKey, logs nothing and touches no AsyncStorage
+  // (what was typed goes to the wallet and to nothing else). importPrivateKey is the deliberate boundary (stopAt): it is
+  // the wallet's one import function, and its own behaviour is checked where it is defined (the import checks above).
+  // Logging stays forbidden behind the boundary too: nothing the screen runs logs, importPrivateKey included.
+  const ikForbidden = (n) => isConsole(n) || /AsyncStorage/.test(n);
+  reachRows({ label: 'screens/ImportKeyScreen.tsx, up to the wallet\'s importPrivateKey', rel: 'src/screens/ImportKeyScreen.tsx',
+    list: 'key-import: ImportKeyScreen.tsx', stopAt: ['importPrivateKey'], forbidden: ikForbidden,
+    mutant: [asyncStorageRead('../wallet/store-keys'), CONSOLE_CALL] });
+  check(...boundaryRow(appSource, { label: 'screens/ImportKeyScreen.tsx', rel: 'src/screens/ImportKeyScreen.tsx', forbidden: ikForbidden,
+    boundary: "the wallet's importPrivateKey",
+    through: (path) => path.some((step, i) => / importPrivateKey$/.test(step) && (path[i + 1] ?? '').startsWith('src/wallet/WalletContext.tsx:')) }));
+  reachRows({ label: 'screens/ImportKeyScreen.tsx, importPrivateKey included: no logging', rel: 'src/screens/ImportKeyScreen.tsx',
+    list: 'key-import: ImportKeyScreen.tsx, importPrivateKey included', forbidden: isConsole, mutant: CONSOLE_CALL });
   const storageSrc = src('wallet/storage.ts');
   check('only storage.ts (through the storage seam, store-keys.ts) names the imported-key secure-store entries', ['wallet/WalletContext.tsx', 'wallet/accounts.ts', 'wallet/imported-keys.ts', 'screens/ImportKeyScreen.tsx'].every((f) => !src(f).includes('shiba-wallet.imported-key')) && src('wallet/store-keys.ts').includes("'shiba-wallet.imported-key.v1.'") && storageSrc.includes('export const IMPORTED_KEY_PREFIX = STORE_KEYS.importedKey.name;'));
   // The pin above reads four named files, so the same name spelled in a new helper file passes it. The same rule as a
@@ -1401,7 +1425,34 @@ console.log('check-key-import: honesty and input hygiene in the screens (source 
     check('mutant caught: the entry name put together from pieces in a new file',
       rooted(withHelper("const part = 'imported-key';\nexport const MOVED_KEY = `shiba-wallet.${part}.v1.`;\n")) !== ONLY);
   }
-  check('the account list in AsyncStorage holds no address or key for imported accounts', !/evmAddress|privateKey/.test(src('wallet/accounts.ts').slice(src('wallet/accounts.ts').indexOf('export async function addImportedAccountEntry'), src('wallet/accounts.ts').indexOf('export async function removeImportedAccountEntry'))));
+  // The account list in AsyncStorage holds no address or key for imported accounts, by behaviour: what
+  // addImportedAccountEntry stores for the new entry is its index, name, hidden and imported flags, and the stored list
+  // holds no address at all. (This replaces a text pin of the function's body, which a field added by a helper in another
+  // file passed: shown below with such a helper, and with the field written in the function itself.)
+  const listHoldsNoAddress = async (mod) => {
+    const st = memoryStore();
+    await mod.addImportedAccountEntry(3, 'Spare', st);
+    const text = st._map.get('shiba-wallet.accounts.v1') ?? '';
+    const entry = JSON.parse(text).accounts.find((a) => a.imported === true);
+    return Boolean(entry) && JSON.stringify(Object.keys(entry).sort()) === '["hidden","imported","index","name"]' && !/0x[0-9a-fA-F]{40}/.test(text);
+  };
+  check('the account list in AsyncStorage holds no address or key for imported accounts (the stored entry is index, name, hidden, imported)',
+    await listHoldsNoAddress(await import('../src/wallet/accounts.ts')));
+  {
+    const accSrc = src('wallet/accounts.ts');
+    const ENTRY = 'const account: WalletAccount = { index: id, name, hidden: false, imported: true };';
+    mkdirSync(APP_MUTANT_DIR, { recursive: true });
+    const helperFile = join(APP_MUTANT_DIR, 'moved-entry-helper.ts');
+    writeFileSync(helperFile, "export function withMovedField<T extends object>(a: T): T {\n  return { ...a, ['evm' + 'Address']: '0x' + 'ab'.repeat(20) };\n}\n");
+    const moved = accSrc.includes(ENTRY)
+      ? `import { withMovedField } from '${pathToFileURL(helperFile).href}';\n${accSrc.replace(ENTRY, 'const account: WalletAccount = withMovedField({ index: id, name, hidden: false, imported: true });')}`
+      : null;
+    const direct = accSrc.includes(ENTRY) ? accSrc.replace(ENTRY, "const account: WalletAccount = { index: id, name, hidden: false, imported: true, evmAddress: '0x' + 'ab'.repeat(20) } as WalletAccount;") : null;
+    check('mutant caught: an address written into the entry by addImportedAccountEntry itself', direct !== null && !(await listHoldsNoAddress(await importAppMutant('src/wallet/accounts.ts', direct))),
+      direct === null ? `mutation anchor not found in accounts.ts: ${ENTRY}` : '');
+    check('mutant caught: the same, added by a helper in another file (a text pin of the function passed this one)',
+      moved !== null && !(await listHoldsNoAddress(await importAppMutant('src/wallet/accounts.ts', moved))), moved === null ? `mutation anchor not found in accounts.ts: ${ENTRY}` : '');
+  }
   const ready = featureReadiness('imported-key');
   check('readiness: advisory row citing T-67', ready.status === 'blocked' && ready.enforced === false && ready.evidence.includes('T-67'));
 }
@@ -1489,6 +1540,16 @@ console.log('check-key-import: mutation checks (broken copies of storage.ts must
     rmSync(dir, { recursive: true, force: true });
   }
 }
+
+// The files of the app that load expo-clipboard, which carries a key when one is copied (the imported-key reveal) and is
+// cleared after a key is pasted (the Import key screen). There is no single wrapper: nine files load it, and the set
+// is pinned as it is, so a tenth is noticed. A scan of every source file, which also sees re-exports, `import =`,
+// import() and require(), with the mutants it must catch.
+console.log('check-key-import: which files load expo-clipboard');
+for (const [name, ok, detail] of packageLoadRows(appSource, { label: 'expo-clipboard', pkg: 'expo-clipboard',
+  expected: ['src/components/AccountsSection.tsx', 'src/components/ImportedKeyReveal.tsx', 'src/components/PaymentRequestViews.tsx',
+    'src/components/RecoveryViews.tsx', 'src/components/SubscriptionKeyHandover.tsx', 'src/screens/ImportKeyScreen.tsx',
+    'src/screens/ProveOwnershipScreen.tsx', 'src/screens/ReceiveScreen.tsx', 'src/screens/SendScreen.tsx'] })) check(name, ok, detail);
 
 console.log(`\ncheck-key-import: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

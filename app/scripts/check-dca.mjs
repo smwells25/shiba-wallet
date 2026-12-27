@@ -1106,8 +1106,14 @@ console.log('check-dca: phase 20 item 0 finding 8 (a review never started leaves
     handler('const onSubReview = async', 'const onSubInstall = async'),
     handler('const onDcaReview = async', 'const onDcaInstall = async'),
   ];
-  check('no review handler (session, subscription / recurring payment, recurring swap) touches the key vault or installs (source)',
-    reviewBodies.every((b2) => b2.length > 200 && !/sessionKeyVault|installSession\(|\.save\(/.test(b2)), reviewBodies.map((b2) => b2.length).join(','));
+  // No review handler (session, subscription / recurring payment, recurring swap) touches the key vault or installs:
+  // nothing each one runs, in the screen or in any app file it calls, reaches the session-key vault, installSession or
+  // any save. (This replaces a text pin of the three handlers' bodies, which a call moved into a helper passed.)
+  for (const entry of ['onReview', 'onSubReview', 'onDcaReview']) {
+    reachRows({ label: `${entry}: no key vault, no install`, rel: 'src/screens/SessionsScreen.tsx', entry, list: `dca: ${entry}`,
+      forbidden: (n) => /sessionKeyVault|installSession|(^|\.)save$/.test(n),
+      mutant: { name: 'sessionKeyVault', from: '../wallet/storage', call: (n) => `${n}.save('x', 'y')` } });
+  }
   check('each review first discards (zeroes) any earlier unsubmitted key, and zeroes its own key on every early return (source)',
     reviewBodies.every((b2) => /discardPending\(\);/.test(b2.slice(0, 400)) && /key\.privateKey\.fill\(0\)/.test(b2)));
   check('discardPending zeroes all three pending keys and also runs when the screen unmounts (source)',

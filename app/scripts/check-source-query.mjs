@@ -33,19 +33,8 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { check, failed, passed } from './harness.mjs';
 import * as real from './source-query.mjs';
-
-let passed = 0;
-let failed = 0;
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
 
 // ---------------------------------------------------------------------------
 // The fixture tree
@@ -206,6 +195,14 @@ export function Blind() {
   const onNamespace = () => hand(audit);
   const onLost = () => gone();
   const onClass = () => new Engine().start();
+  const onGlobal = () => (globalThis as any).ctoGate?.ask();
+  const onGlobalElement = () => globalThis['ctoGate'].ask();
+  const onWindow = () => window.ctoGate.ask();
+  const onGlobalAlias = () => {
+    const g = globalThis as any;
+    return g.ctoGate.ask();
+  };
+  const onGlobalCall = () => (globalThis as any).getGate().ask();
   return null;
 }
 function hand(x: unknown) {
@@ -244,6 +241,150 @@ const BLIND_FILES = {
   'src/wallet/inject.ts': `export function block() {\n  return 1;\n}\nexport const arrow = () => 2;\n`,
   'src/wallet/legacy.js': `module.exports = 1;\n`,
   'src/wallet/sub/old.cjs': `module.exports = 2;\n`,
+  'src/wallet/members.ts': `const holder: Record<string, unknown> = {};
+holder.assigned = () => 1;
+holder['elementAssigned'] = () => 2;
+holder.logical ??= () => 3;
+holder.plainAssigned = 'x';
+export const obj = { ['computedKey']: () => 4, ['computedMethod']() { return 5; }, plainValue: 'x' };
+export class K {
+  classMethod() {}
+  classProp = () => 6;
+}
+export function withDefault({ destructured = () => 7 }: { destructured?: () => number } = {}) {
+  return destructured;
+}
+const { renamedDefault: local = () => 8 } = {} as { renamedDefault?: () => number };
+void local;
+`,
+  'src/wallet/loads.ts': `import 'side-effect-pkg';
+import type { T } from 'type-only-pkg';
+import { type U } from 'typed-name-pkg';
+import * as Ns from 'ns-pkg';
+export { x } from 'reexport-pkg';
+export type { Y } from 'type-reexport-pkg';
+import eq = require('eq-pkg');
+export const lazy = () => import('dyn-pkg');
+export const req = () => require('req-pkg');
+export const computed = (n: string) => import(n);
+`,
+};
+
+// A third tree for values taken from a React context: a provider whose value
+// is built with useMemo, a hook that returns useContext of it, and screens
+// that take its members in every form the app uses (and some it does not).
+const CTX_WALLET = `import React, { createContext, useCallback, useContext, useMemo } from 'react';
+import { readSecret } from './secret';
+
+type Value = { signWith(x: number): number; status: string };
+const WalletContext = createContext<Value | null>(null);
+
+export function WalletProvider({ children }: { children: React.ReactNode }) {
+  const signWith = useCallback((x: number) => readSecret(x), []);
+  const status = 'ready';
+  const value = useMemo(
+    () => ({
+      signWith,
+      status,
+      inline: () => readSecret(2),
+      method() {
+        return readSecret(3);
+      },
+      list: listOnly,
+    }),
+    [signWith, status],
+  );
+  return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>;
+}
+
+function listOnly() {
+  return 0;
+}
+
+export function useWallet(): Value {
+  const ctx = useContext(WalletContext);
+  if (!ctx) throw new Error('useWallet must be used inside WalletProvider');
+  return ctx;
+}
+`;
+
+const CTX_LOCK = `import { createContext, useContext } from 'react';
+import { readSecret } from './secret';
+
+const LockContext = createContext({ locked: false });
+
+export function LockProvider() {
+  const ask = () => readSecret(5);
+  return <LockContext.Provider value={{ locked: true, ask }}>{null}</LockContext.Provider>;
+}
+
+export function useLock() {
+  return useContext(LockContext);
+}
+`;
+
+const CTX_SCREEN = `import { useWallet } from '../wallet/WalletContext';
+import * as W from '../wallet/WalletContext';
+import { useLock } from '../wallet/LockContext';
+
+export function Screen() {
+  const { signWith, list } = useWallet();
+  const onSign = () => signWith(1);
+  const onList = () => list();
+  const onPass = () => run(signWith);
+  return null;
+}
+export function Renamed() {
+  const { signWith: sign, list: items } = useWallet();
+  const onSign = () => sign(1);
+  const onItems = () => items();
+  return null;
+}
+export function Whole() {
+  const wallet = useWallet();
+  const onSign = () => wallet.signWith(1);
+  const onInline = () => wallet.inline();
+  const onMethod = () => wallet.method();
+  const onMember = () => run(wallet.signWith);
+  const onAll = () => run(wallet);
+  const { signWith: again } = wallet;
+  const onAgain = () => again(1);
+  const onStatus = () => wallet.status.toString();
+  return null;
+}
+export const onDirect = () => useWallet().signWith(1);
+export const onNamespace = () => {
+  const w = W.useWallet();
+  return w.signWith(1);
+};
+export function Defaulted() {
+  const { signWith = fallback } = useWallet();
+  const onSign = () => signWith(1);
+  return null;
+}
+export function NotConst() {
+  let wallet = useWallet();
+  const onSign = () => wallet.signWith(1);
+  return null;
+}
+export function Locked() {
+  const { ask } = useLock();
+  const onAsk = () => ask();
+  return null;
+}
+function run(f: unknown) {
+  return f;
+}
+function fallback(x: number) {
+  return x;
+}
+`;
+
+const CTX_FILES = {
+  'src/wallet/WalletContext.tsx': CTX_WALLET,
+  'src/wallet/LockContext.tsx': CTX_LOCK,
+  'src/wallet/secret.ts': `export function readSecret(x: number) {\n  return x;\n}\n`,
+  'src/screens/Screen.tsx': CTX_SCREEN,
 };
 
 /** The 1-based line of the first occurrence of `needle` in `text`. */
@@ -635,6 +776,141 @@ async function runChecks(lib, record) {
     return o.parse(PAY_REL) === q.parse(PAY_REL) && o.parse('src/wallet/flow.ts') !== q.parse('src/wallet/flow.ts') &&
       !o.reach(PAY_REL, 'onPay').has('signWith') && q.reach(PAY_REL, 'onPay').has('signWith');
   });
+
+  // Calls through the global object: never left out of a list, however they are spelled.
+  const globalEntry = (entry) => nf(entry).find((e) => /ask$/.test(e.name));
+  guard('cannotHide: a call rooted at the global object stays in the list, cast and optional ((globalThis as any).ctoGate?.ask())', () => {
+    const e = globalEntry('onGlobal');
+    return e && !b.definedMemberNames().has('ask') && !b.cannotHide(e);
+  }, () => JSON.stringify(nf('onGlobal')));
+  guard('cannotHide: the same through an element access with a string (globalThis[\'ctoGate\'].ask()) and through window', () =>
+    !b.cannotHide(globalEntry('onGlobalElement')) && !b.cannotHide(globalEntry('onWindow')), () => JSON.stringify([nf('onGlobalElement'), nf('onWindow')]));
+  guard('cannotHide: the same through a variable set to the global object (const g = globalThis; g.ctoGate.ask())', () => {
+    const e = globalEntry('onGlobalAlias');
+    return e && e.binding.init === 'globalThis' && !b.cannotHide(e);
+  }, () => JSON.stringify(nf('onGlobalAlias')));
+  guard('cannotHide: the same through a call result whose chain starts at the global object ((globalThis as any).getGate().ask())', () => {
+    const e = globalEntry('onGlobalCall');
+    return e && e.binding.kind === 'call result' && e.binding.root === 'globalThis' && !b.cannotHide(e);
+  }, () => JSON.stringify(nf('onGlobalCall')));
+
+  // definedMemberNames: every way an app source can give a member a function
+  const members = () => b.definedMemberNames(['src/wallet/members.ts']);
+  guard('definedMemberNames: x.m = fn, x[\'m\'] = fn and x.m ??= fn count; x.m = \'text\' does not', () => {
+    const m = members();
+    return m.has('assigned') && m.has('elementAssigned') && m.has('logical') && !m.has('plainAssigned');
+  }, () => JSON.stringify([...members()]));
+  guard('definedMemberNames: an object literal\'s computed string key counts, for a property and for a method; a plain value does not', () => {
+    const m = members();
+    return m.has('computedKey') && m.has('computedMethod') && !m.has('plainValue');
+  }, () => JSON.stringify([...members()]));
+  guard('definedMemberNames: a class method and a class property holding a function count', () => members().has('classMethod') && members().has('classProp'),
+    () => JSON.stringify([...members()]));
+  guard('definedMemberNames: a destructuring default counts, also a renamed one ({ m: local = fn })', () => members().has('destructured') && members().has('renamedDefault'),
+    () => JSON.stringify([...members()]));
+
+  // loadsOf and packageLoadRows
+  guard('loadsOf: every run-time load of a file, by how it is made; import type and export type are left out', () => {
+    const l = b.loadsOf('src/wallet/loads.ts').map((x) => `${x.how} ${x.module}`);
+    return JSON.stringify(l) === JSON.stringify(['import side-effect-pkg', 'import typed-name-pkg', 'import ns-pkg', 'export from reexport-pkg', 'import = eq-pkg',
+      'import() dyn-pkg', 'require() req-pkg', 'import() ?']);
+  }, () => JSON.stringify(b.loadsOf('src/wallet/loads.ts').map((x) => `${x.how} ${x.module}`)));
+  const pkgRows = (qq, expected) => lib.packageLoadRows(qq, { label: 'pkg', pkg: 'ns-pkg', expected });
+  const lq = lib.createSourceQuery({ files: { 'src/wallet/wrapper.ts': "import * as Ns from 'ns-pkg';\nexport const ns = Ns;\n", 'src/wallet/other.ts': 'export const y = 1;\n' } });
+  guard('packageLoadRows: the files that load a package are pinned, with the five mutants a new loader is (import, renamed, re-export, import(), require())', () => {
+    const rows = pkgRows(lq, ['src/wallet/wrapper.ts']);
+    return rows.length === 7 && rows.every((r) => r[1]);
+  }, () => JSON.stringify(pkgRows(lq, ['src/wallet/wrapper.ts']).filter((r) => !r[1])));
+  guard('packageLoadRows: a second loader fails the first row; a load by a computed name, or a JavaScript file, fails the second', () => {
+    const two = pkgRows(lq.withOverlay({ 'src/wallet/other.ts': "export * from 'ns-pkg/sub';\n" }), ['src/wallet/wrapper.ts']);
+    const computed = pkgRows(lq.withOverlay({ 'src/wallet/other.ts': 'export const f = (n: string) => import(n);\n' }), ['src/wallet/wrapper.ts']);
+    const script = pkgRows(lq.withOverlay({ 'src/wallet/old.js': 'module.exports = 1;\n' }), ['src/wallet/wrapper.ts']);
+    return !two[0][1] && two[1][1] && computed[0][1] && !computed[1][1] && !script[1][1];
+  });
+
+  // forbiddenFile, several mutant calls, stopAt in reachCheckRows, boundaryRow
+  guard('reachAudit: forbiddenFile makes every function of that file a hit, with its path (onPay reaches flow.ts)', () => {
+    const v = lib.reachAudit(q.reach(PAY_REL, 'onPay'), { forbidden: () => false, forbiddenFile: (f) => f === 'src/wallet/flow.ts' });
+    const h = v.hits.find((x) => x.name === 'submit (a function of src/wallet/flow.ts)');
+    return h && h.path.length === 3 && lib.reachAudit(q.reach(PAY_REL, 'onPreview'), { forbidden: () => false, forbiddenFile: (f) => f === 'src/wallet/flow.ts' }).hits.length === 0;
+  }, () => JSON.stringify(lib.reachAudit(q.reach(PAY_REL, 'onPay'), { forbidden: () => false, forbiddenFile: (f) => f === 'src/wallet/flow.ts' }).hits));
+  const sign = { name: 'signWith', from: '../wallet/keys', call: (n) => `${n}(1)` };
+  const note = { name: 'note', from: '../wallet/audit', call: (n) => `${n}('x')` };
+  guard('reachCheckRows: a list of mutant calls gives four rows for each, named by the call', () => {
+    const rows = lib.reachCheckRows(q, { label: 'L', rel: PAY_REL, entry: 'onRecord', forbidden: (n) => n === 'signWith' || n === 'note', mutant: [sign, note], expected: [], listName: 'x' });
+    return rows.length === 10 && rows.every((r) => r[1]) && rows.filter((r) => r[0].endsWith(' (note)')).length === 4 && rows.filter((r) => r[0].endsWith(' (signWith)')).length === 4;
+  }, () => JSON.stringify(lib.reachCheckRows(q, { label: 'L', rel: PAY_REL, entry: 'onRecord', forbidden: (n) => n === 'signWith' || n === 'note', mutant: [sign, note], expected: [], listName: 'x' }).map((r) => r.slice(0, 2))));
+  guard('reachCheckRows: forbiddenFile is used for the mutants too (a mutant that only reaches a function of the forbidden file is caught)', () => {
+    const rows = lib.reachCheckRows(q, { label: 'L', rel: PAY_REL, entry: 'onRecord', forbidden: () => false, forbiddenFile: (f) => f === 'src/wallet/keys.ts', mutant: sign, expected: [], listName: 'x' });
+    return rows.length === 6 && rows.every((r) => r[1]);
+  });
+  guard('reachCheckRows: { stopAt } is a boundary: onPay reaches signWith only through finish, so stopped there it does not, and the stop is listed', () => {
+    const rows = lib.reachCheckRows(q, { label: 'L', rel: PAY_REL, entry: 'onPay', stopAt: ['finish'], forbidden: (n) => n === 'signWith', mutant: sign,
+      expected: ['finalize (stopped by stopAt)'], listName: 'x' });
+    return rows.length === 6 && rows.every((r) => r[1]);
+  }, () => JSON.stringify(lib.reachCheckRows(q, { label: 'L', rel: PAY_REL, entry: 'onPay', stopAt: ['finish'], forbidden: (n) => n === 'signWith', mutant: sign, expected: ['finalize (stopped by stopAt)'], listName: 'x' }).filter((r) => !r[1])));
+  guard('boundaryRow: without the boundary the forbidden name is reached, and through it: the row holds', () =>
+    lib.boundaryRow(q, { label: 'L', rel: PAY_REL, entry: 'onPay', forbidden: (n) => n === 'signWith', boundary: 'finish',
+      through: (path) => path.some((step) => / finalize$/.test(step)) })[1]);
+  guard('boundaryRow: a path that does not go through the boundary, or nothing forbidden at all, fails the row', () =>
+    !lib.boundaryRow(q, { label: 'L', rel: PAY_REL, entry: 'onPay', forbidden: (n) => n === 'signWith', boundary: 'x', through: () => false })[1] &&
+      !lib.boundaryRow(q, { label: 'L', rel: PAY_REL, entry: 'onPreview', forbidden: (n) => n === 'signWith', boundary: 'x', through: () => true })[1]);
+
+  // Values taken from a React context
+  const c = lib.createSourceQuery({ files: CTX_FILES });
+  const SC = 'src/screens/Screen.tsx';
+  const cr = (entry, within = null, opts = {}) => c.reach(SC, entry, { within, ...opts });
+  guard('context: a member destructured from the hook is the provider\'s function of that name (signWith → readSecret), and nothing is listed', () => {
+    const r = cr('onSign', 'Screen');
+    const path = r.pathTo('readSecret');
+    return r.has('readSecret') && r.notFollowed.length === 0 && Array.isArray(path) && path.some((p) => p.startsWith('src/wallet/WalletContext.tsx:'));
+  }, () => JSON.stringify(cr('onSign', 'Screen').notFollowed));
+  guard('context: a member taken under another name ({ signWith: sign }) is recorded under its own name too', () => {
+    const r = cr('onSign', 'Renamed');
+    return r.has('sign') && r.has('signWith') && r.has('readSecret');
+  });
+  guard('context: a member called on the whole value (wallet.signWith()), and one called on the hook\'s result (useWallet().signWith())', () =>
+    cr('onSign', 'Whole').has('readSecret') && cr('onDirect').has('readSecret'));
+  guard('context: a member written in the value itself, as an arrow function or a method, and one set to a plain name (list: listOnly)', () =>
+    cr('onInline', 'Whole').has('readSecret') && cr('onMethod', 'Whole').has('readSecret') && cr('onList', 'Screen').has('listOnly'));
+  guard('context: a member handed on as a value is followed, destructured (run(signWith)) or read off the value (run(wallet.signWith))', () =>
+    cr('onPass', 'Screen').has('readSecret') && cr('onMember', 'Whole').has('readSecret'));
+  guard('context: the whole value handed on is every function of it (run(wallet) reaches readSecret and listOnly)', () => {
+    const r = cr('onAll', 'Whole');
+    return r.has('readSecret') && r.has('listOnly');
+  });
+  guard('context: a member destructured from a const that holds the value (const { signWith: again } = wallet)', () => cr('onAgain', 'Whole').has('readSecret'));
+  guard('context: the hook imported through a namespace (W.useWallet())', () => cr('onNamespace').has('readSecret'));
+  guard('context: a hook that returns useContext(…) directly, with an object literal as the provider\'s value and a plain default', () =>
+    cr('onAsk', 'Locked').has('readSecret'));
+  guard('context: { stopAt } stops at a resolved member, by its name in the value also when it was taken under another one, and it is listed as stopped', () => {
+    const r = cr('onSign', 'Screen', { stopAt: ['signWith'] });
+    const renamed = cr('onItems', 'Renamed', { stopAt: ['list'] });
+    return !r.has('readSecret') && r.notFollowed.some((e) => e.name === 'signWith' && e.reason === 'stopped by stopAt') &&
+      cr('onItems', 'Renamed').functions.some((f) => f.endsWith(' listOnly')) && !renamed.functions.some((f) => f.endsWith(' listOnly')) && renamed.notFollowed.some((e) => e.name === 'items' && e.reason === 'stopped by stopAt');
+  });
+  guard('context: a member that holds no function (wallet.status.toString()) stays a place not followed', () =>
+    cr('onStatus', 'Whole').notFollowed.some((e) => e.name === 'wallet.status.toString'));
+  const unresolvedSign = (qq, within = 'Screen') => {
+    const r = qq.reach(SC, 'onSign', { within });
+    const e = r.notFollowed.find((x) => x.name === 'signWith' || x.name === 'wallet.signWith');
+    return !r.has('readSecret') && Boolean(e) && (e.reason === 'unknown binding' || e.reason === 'member of an unknown object');
+  };
+  guard('context, not resolved: a destructured name with a default ({ signWith = fallback })', () => unresolvedSign(c, 'Defaulted'));
+  guard('context, not resolved: a value held by a let', () => unresolvedSign(c, 'NotConst'));
+  const variant = (from, to) => c.withOverlay({ 'src/wallet/WalletContext.tsx': CTX_WALLET.replace(from, to) });
+  guard('context, not resolved: the context is exported (another file could provide it)', () =>
+    unresolvedSign(variant('const WalletContext = createContext', 'export const WalletContext = createContext')));
+  guard('context, not resolved: the context has two providers', () =>
+    unresolvedSign(variant('function listOnly() {', 'export function Other() {\n  return <WalletContext.Provider value={{ signWith: (x: number) => x }}>{null}</WalletContext.Provider>;\n}\n\nfunction listOnly() {')));
+  guard('context, not resolved: the context is used in another way (an alias could provide it)', () =>
+    unresolvedSign(variant('function listOnly() {', 'export const Alias = WalletContext;\n\nfunction listOnly() {')));
+  guard('context, not resolved: the provided object has a spread', () => unresolvedSign(variant('      signWith,\n      status,', '      ...extra,\n      signWith,\n      status,')));
+  guard('context, not resolved: useContext is not React\'s', () =>
+    unresolvedSign(variant("import React, { createContext, useCallback, useContext, useMemo } from 'react';",
+      "import React, { createContext, useCallback, useMemo } from 'react';\nimport { useContext } from 'other-context';")));
+  guard('context, not resolved: the default given to createContext holds a function of that name', () =>
+    unresolvedSign(variant('createContext<Value | null>(null)', 'createContext<Value | null>({ signWith: (x: number) => x, status: \'\' })')));
 }
 
 // ---------------------------------------------------------------------------
@@ -711,7 +987,7 @@ const MUTANTS = [
   ['a plain call of an unknown name is not listed', 'notFollowed: a call of a parameter',
     "else if (b.kind === 'unknown' && isCall) skip(", 'else if (false) skip('],
   ['a parameter is not told apart from a global', 'notFollowed: a call of a parameter',
-    "if (param) return { kind: 'parameter', ...patternSlot(param.name, name) };", 'if (false) return {};'],
+    "if (found.kind === 'parameter') return { kind: 'parameter', ...patternSlot(found.param.name, name) };", 'if (false) return {};'],
   ['the property a destructured name was taken from is lost', 'notFollowed: a hook result renamed',
     'if (el) return { property: propertyNameText(el.propertyName ?? el.name) };', 'if (el) return {};'],
   ['a method of an unknown object is not listed', 'notFollowed: a method of a parameter',
@@ -743,6 +1019,76 @@ const MUTANTS = [
   ['a variable set to a plain name does not say so', 'movedCallMutants: for a global', '...(plain ? { init: plain } : {}),', ''],
   ['scriptsNotScanned misses .cjs files', 'scriptsNotScanned:', 'const OTHER = /\\.(jsx?|mjs|cjs)$/;', 'const OTHER = /\\.(jsx?|mjs)$/;'],
   ['withCallInjected treats an expression body as a block', 'withCallInjected: a statement first', 'if (ts.isBlock(body)) edits.push(', 'if (true) edits.push('],
+  // Calls through the global object, and the member names the app defines.
+  ['a call rooted at the global object is left out like any other unknown method', 'cannotHide: a call rooted at the global object stays',
+    "if (GLOBAL_OBJECTS.has(root) || (b && (GLOBAL_OBJECTS.has(String(b.init ?? '').split('.')[0]) || GLOBAL_OBJECTS.has(b.root)))) return false;", ''],
+  ['a variable set to the global object is not taken for it', 'cannotHide: the same through a variable set to the global object',
+    "GLOBAL_OBJECTS.has(String(b.init ?? '').split('.')[0]) || ", ''],
+  ['the root of a call result\'s chain is not recorded', 'cannotHide: the same through a call result whose chain',
+    "binding: { kind: 'call result', ...(root !== null ? { root } : {}) }", "binding: { kind: 'call result' }"],
+  ['window is not a name of the global object', 'cannotHide: the same through an element access', "export const GLOBAL_OBJECTS = new Set(['globalThis', 'global', 'window', 'self']);",
+    "export const GLOBAL_OBJECTS = new Set(['globalThis', 'global', 'self']);"],
+  ['an element assignment (x[\'m\'] = fn) does not count as defining m', 'definedMemberNames: x.m = fn',
+    "else if (left && ts.isElementAccessExpression(left) && ts.isStringLiteralLike(left.argumentExpression)) name = left.argumentExpression.text;", ''],
+  ['a logical assignment (x.m ??= fn) does not count', 'definedMemberNames: x.m = fn', 'ts.SyntaxKind.QuestionQuestionEqualsToken, ', ''],
+  ['a computed string key does not count', 'definedMemberNames: an object literal\'s computed string key', 'return e && ts.isStringLiteralLike(e) ? e.text : null;', 'return null;'],
+  ['a destructuring default does not count', 'definedMemberNames: a destructuring default',
+    'name = n.propertyName ? memberKeyText(n.propertyName) : ts.isIdentifier(n.name) ? n.name.text : null;', 'name = null;'],
+  ['a class property holding a function does not count', 'definedMemberNames: a class method and a class property',
+    'else if ((ts.isPropertyAssignment(n) || ts.isPropertyDeclaration(n)) && (!n.initializer || notPlain(n.initializer))) name = memberKeyText(n.name);',
+    'else if (ts.isPropertyAssignment(n) && (!n.initializer || notPlain(n.initializer))) name = memberKeyText(n.name);'],
+  // loadsOf and packageLoadRows
+  ['loadsOf misses re-exports', 'loadsOf:', "out.push({ rel: r, line: lineOf(st), module: st.moduleSpecifier.text, how: 'export from' });", ''],
+  ['loadsOf leaves out an import whose names are all marked type', 'loadsOf:',
+    "if (ts.isImportDeclaration(st) && ts.isStringLiteralLike(st.moduleSpecifier) && !(st.importClause && st.importClause.isTypeOnly)) {",
+    "if (ts.isImportDeclaration(st) && ts.isStringLiteralLike(st.moduleSpecifier) && isValueImport(st)) {"],
+  ['loadsOf misses import = require', 'loadsOf:', "how: 'import =' });", "how: 'import =' }) && out.pop();"],
+  ['loadsOf misses dynamic loads', 'loadsOf:', 'for (const d of dynamicLoadsOf(r)) out.push(', 'for (const d of []) out.push('],
+  ['packageLoadRows misses a path inside the package', 'packageLoadRows: a second loader', '(l) => l.module === pkg || l.module.startsWith(`${pkg}/`)', '(l) => l.module === pkg'],
+  ['packageLoadRows does not look for loads by a computed name', 'packageLoadRows: a second loader', 'computed.length === 0 && scripts.length === 0', 'scripts.length === 0'],
+  ['packageLoadRows\' mutants never change the tree', 'packageLoadRows: the files that load a package', 'loaders(q.withOverlay({ [NEW]: text }))', 'loaders(q)'],
+  // forbiddenFile, several mutant calls, stopAt, boundaryRow
+  ['reachAudit ignores forbiddenFile', 'reachAudit: forbiddenFile', 'if (!forbiddenFile(rel)) continue;', 'continue;'],
+  ['reachCheckRows uses only the first of several mutant calls', 'reachCheckRows: a list of mutant calls', 'const specs = Array.isArray(mutant) ? mutant : [mutant];',
+    'const specs = [Array.isArray(mutant) ? mutant[0] : mutant];'],
+  ['reachCheckRows does not use forbiddenFile for its mutants', 'reachCheckRows: forbiddenFile is used for the mutants',
+    'caught = reachAudit(run(q.withOverlay(overlay)), { forbidden, forbiddenFile }).hits.length > 0;', 'caught = reachAudit(run(q.withOverlay(overlay)), { forbidden }).hits.length > 0;'],
+  ['reachCheckRows ignores stopAt', 'reachCheckRows: { stopAt } is a boundary', 'qq.reach(rel, entry, { within, stopAt })', 'qq.reach(rel, entry, { within })'],
+  ['boundaryRow passes when nothing forbidden is reached at all', 'boundaryRow: a path that does not go through', 'hits.length > 0 && bad.length === 0,', 'bad.length === 0,'],
+  ['boundaryRow does not look at the path', 'boundaryRow: a path that does not go through', 'const bad = hits.filter((n) => !through(r.pathTo(n) ?? []));', 'const bad = [];'],
+  // Values taken from a React context
+  ['a destructured context member is not resolved', 'context: a member destructured from the hook',
+    'const fns = cb !== null && cb.property !== null ? contextMember(cb.value, cb.property) : null;', 'const fns = null;'],
+  ['a member called on the whole context value is not resolved', 'context: a member called on the whole value',
+    'const fns = cb !== null && cb.property === null ? contextMember(cb.value, parts[1]) : null;', 'const fns = null;'],
+  ['a member called on the hook\'s result is not resolved', 'context: a member called on the whole value', 'const fromHook = contextMemberOfHookCall(def.rel, c.node);', 'const fromHook = null;'],
+  ['a context member handed on as a value is not followed', 'context: a member handed on as a value', 'const viaContext = contextReference(def.rel, ref);', 'const viaContext = null;'],
+  ['the whole context value handed on follows nothing', 'context: the whole value handed on', 'for (const prop of cb.value.object.properties) {', 'for (const prop of []) {'],
+  ['a member destructured from a const that holds the value is not resolved', 'context: a member destructured from a const',
+    'const whole = contextBindingOf(rel, init.text, d.decl, depth + 1);', 'const whole = null;'],
+  ['the provider\'s useMemo is not unwrapped', 'context: a member destructured from the hook',
+    "if (v && ts.isCallExpression(v) && isReactExport(rel, dottedName(v.expression), 'useMemo') && v.arguments.length > 0) {", 'if (false) {'],
+  ['a method written in the provided value is not found', 'context: a member written in the value itself',
+    'if (ts.isMethodDeclaration(p) && p.body) return [makeDef(rel, `${label}.${prop}`, p, p, [])];', ''],
+  ['a resolved context member is not stopped by stopAt', 'context: { stopAt } stops at a resolved member',
+    'const names = [c.name, ...originalNames(def.rel, c.name), ...viaContext,', 'const names = [c.name, ...originalNames(def.rel, c.name),'],
+  ['a destructured name with a default is resolved', 'context, not resolved: a destructured name with a default',
+    'if (!el || el.initializer || el.dotDotDotToken) return null;', 'if (!el) return null;'],
+  ['a value held by a let is resolved', 'context, not resolved: a value held by a let',
+    "if (d.kind !== 'variable' || !d.decl || !d.decl.initializer || !(d.list.flags & ts.NodeFlags.Const)) return null;",
+    "if (d.kind !== 'variable' || !d.decl || !d.decl.initializer) return null;"],
+  ['an exported context is resolved', 'context, not resolved: the context is exported',
+    'if (st.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) return fail(`${ctxName} is exported`);', ''],
+  ['a context with two providers is resolved', 'context, not resolved: the context has two providers', 'if (providers.length !== 1)', 'if (providers.length < 1)'],
+  ['a context used in another way is resolved', 'context, not resolved: the context is used in another way',
+    'otherUse = `${ctxName} is used in another way at line ${lineOf(n)}`;\n        return false;', 'return true;'],
+  ['a provided object with a spread is resolved', 'context, not resolved: the provided object has a spread',
+    "if (v.properties.some((p) => ts.isSpreadAssignment(p))) return fail('the provided object has a spread');", ''],
+  ['useContext from any package is taken for React\'s', 'context, not resolved: useContext is not React',
+    "if (parts.length === 1) return imports(rel).some((i) => i.local === parts[0] && i.module === 'react' && i.imported === exported && !i.typeOnly);",
+    'if (parts.length === 1) return true;'],
+  ['a default value that holds a function of that name is ignored', 'context, not resolved: the default given to createContext',
+    'if (value.fallback && mayHoldFunction(value.fallback, prop)) return null;', ''],
 ];
 
 console.log('');

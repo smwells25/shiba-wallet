@@ -668,6 +668,15 @@ console.log('check-recurring: the foreground check never reads a key or sends');
   const banner = src('../src/components/RecurringDueBanner.tsx');
   check('the banner uses the read-only check and has no path to a payment, a key or the phrase (source)',
     banner.includes('findDueRecurringPayments(') && !/payRecurringPayment|planRecurringPayment|runRecurringPayment|sendSessionCalls|sessionKeyVault|requireLocalAuth|signWith|storage'/.test(banner));
+  // The pin above reads the banner's text, so a path to a payment, a key or the phrase moved into a helper passes it.
+  // The same rule, following calls from everything the banner's file runs: none of those names is reached, and no
+  // function of storage.ts (the pin's "storage'", an import of the storage module) is reached either. The places not
+  // followed are the same as for check-dca's banner check (same file, same options), so the two share one list. The pin
+  // stays for its first part, the read-only check.
+  reachRows({ label: 'the banner: no path to a payment, a key or the phrase', rel: 'src/components/RecurringDueBanner.tsx', list: 'dca: RecurringDueBanner.tsx',
+    forbidden: (n) => /payRecurringPayment|planRecurringPayment|runRecurringPayment|sendSessionCalls|sessionKeyVault|requireLocalAuth|signWith/.test(n),
+    forbiddenFile: (f) => f === 'src/wallet/storage.ts',
+    mutant: [{ name: 'requireLocalAuth', from: '../wallet/biometric', call: (n) => `${n}('x')` }, { name: 'readPhrase', from: '../wallet/storage', call: (n) => `${n}('x')` }] });
   const rsrc = src('../src/wallet/recurring.ts');
   // findDueRecurringPayments reaches no vault, bundler or send, following calls. The engine packages (@shiba-wallet/*)
   // stay in the list of places not followed, because they talk to nodes and bundlers themselves. (This replaces a text
@@ -803,10 +812,12 @@ console.log('check-recurring: confirm before submit');
   check('loading, focusing and refreshing never pay (source)', refresh.length > 100 && reload.length > 50 && !/onPayNow|runRecurringPayment|payRecurringPayment/.test(refresh + reload));
   check('the only caller of onPayNow is the card\'s "Send the payment now" button (source)',
     (screen.match(/onPayNow\(/g) ?? []).length === 1 && /title="Send the payment now"[\s\S]{0,260}onPress=\{\(\) => void onPayNow\(r\)\}/.test(screen));
-  const code = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-  const onPay = code(body(screen, 'const onPayNow = async', 'const onRevokeQuote = async'));
-  check('a payment never opens the recovery phrase or the owner key: no requireLocalAuth or signWith on the payment path (source)',
-    onPay.length > 200 && !/requireLocalAuth|signWith/.test(onPay) && !/requireLocalAuth|signWith/.test(code(dialog)));
+  // A payment never opens the recovery phrase or the owner key: nothing onPayNow runs (its confirmation dialog
+  // included), in the screen or in any app file it calls, reaches the device check or the owner's signing. (This
+  // replaces a text pin of the handler's and the dialog's bodies, which a call moved into a helper passed.)
+  reachRows({ label: 'a payment never opens the recovery phrase or the owner key', rel: 'src/screens/SessionsScreen.tsx', entry: 'onPayNow',
+    list: 'recurring: onPayNow', forbidden: (n) => /requireLocalAuth|signWith/.test(n),
+    mutant: { name: 'requireLocalAuth', from: '../wallet/biometric', call: (n) => `${n}('x')` } });
 }
 
 // ---------------------------------------------------------------------------
@@ -907,9 +918,26 @@ for (const protectedPhrase of [true, false]) {
   check(`${label}: the operation is signed by the payment key`, same(ethers.recoverAddress(ethers.hashMessage(getUserOpHash(fromRpcOp(b4.lastOp), ENTRYPOINT_V07, CHAIN_ID)), toHex(fromRpcOp(b4.lastOp).signature.slice(1))), r4.keyAddress));
 }
 {
-  const rsrc = src('../src/wallet/recurring.ts');
-  check('recurring.ts has no path to the phrase or the owner key (no storage, biometric, WalletContext import; no signWith)',
-    !/from '\.\/storage|from '\.\/biometric|WalletContext|signWith\(|loadMnemonic|mnemonicToSeed|requireLocalAuth/.test(rsrc));
+  // recurring.ts has no path to the phrase or the owner key. Loading it loads none of storage.ts, biometric.ts and
+  // WalletContext.tsx (its import closure: every file it imports at run time, and every file those import), and nothing
+  // it runs, in itself or in any app file it calls, reaches signWith, loadMnemonic, mnemonicToSeed or requireLocalAuth,
+  // or any function of those three files. (This replaces a text pin of recurring.ts, which an import or a call moved
+  // into a helper file passed.)
+  const KEY_FILES = ['src/wallet/storage.ts', 'src/wallet/biometric.ts', 'src/wallet/WalletContext.tsx'];
+  const closureKeyFiles = (q) => {
+    const c = q.importClosure('src/wallet/recurring.ts');
+    return [...c.files.filter((f) => KEY_FILES.includes(f)), ...c.unresolved.map((u) => `unresolved ${u.rel} ${u.module}`)];
+  };
+  check('recurring.ts loads none of storage.ts, biometric.ts and WalletContext.tsx, itself or through any file it imports (import closure)',
+    closureKeyFiles(appSource).length === 0, closureKeyFiles(appSource).join(', '));
+  const helperImport = appSource.withOverlay({
+    'src/wallet/moved-call-mutant.ts': "import { readPhrase } from './storage';\nexport const moved = readPhrase;\n",
+    'src/wallet/recurring.ts': appSource.withCallInjected('src/wallet/recurring.ts', null, { importLine: "import { moved } from './moved-call-mutant';", statement: 'void moved;' }),
+  });
+  check('mutant caught: storage.ts imported by a new file that recurring.ts imports', closureKeyFiles(helperImport).length > 0);
+  reachRows({ label: 'recurring.ts: no path to the phrase or the owner key', rel: 'src/wallet/recurring.ts', list: 'recurring: recurring.ts',
+    forbidden: (n) => /signWith|loadMnemonic|mnemonicToSeed|requireLocalAuth/.test(n), forbiddenFile: (f) => KEY_FILES.includes(f),
+    mutant: [{ name: 'requireLocalAuth', from: './biometric', call: (n) => `${n}('x')` }, { name: 'readPhrase', from: './storage', call: (n) => `${n}('x')` }] });
 }
 
 // ---------------------------------------------------------------------------

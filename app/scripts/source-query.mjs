@@ -87,6 +87,8 @@ export const BUILT_IN_GLOBALS = new Set(['JSON', 'Math', 'Number', 'String', 'Bo
   'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'encodeURIComponent', 'decodeURIComponent', 'encodeURI',
   'decodeURI', 'queueMicrotask', 'structuredClone', 'TextEncoder', 'TextDecoder', 'AbortController', 'URL', 'URLSearchParams',
   'Intl', 'Reflect']);
+/** The names of the global object: a call through one can reach whatever any code put there. */
+export const GLOBAL_OBJECTS = new Set(['globalThis', 'global', 'window', 'self']);
 /** The extensions tried, in this order, for a relative import written without one. */
 const RESOLVE_SUFFIXES = ['', '.ts', '.tsx', '/index.ts', '/index.tsx'];
 
@@ -140,6 +142,19 @@ function dottedName(expr) {
   return null;
 }
 
+/**
+ * The name a chain of member reads and calls starts from (`globalThis` in
+ * `(globalThis as any).get?.().ask`), or null when it starts from anything
+ * else (a literal, a `new`, a parenthesized operator).
+ */
+function chainRoot(expr) {
+  let e = skipOuter(expr);
+  while (e && (ts.isPropertyAccessExpression(e) || ts.isElementAccessExpression(e) || ts.isCallExpression(e))) e = skipOuter(e.expression);
+  if (e && ts.isIdentifier(e)) return e.text;
+  if (e && e.kind === ts.SyntaxKind.ThisKeyword) return 'this';
+  return null;
+}
+
 /** The function a variable's initializer holds, unwrapping `useCallback(fn, …)`, `memo(fn)` and `forwardRef(fn)`. */
 function functionValue(init) {
   const e = skipOuter(init);
@@ -170,34 +185,55 @@ function isAncestor(maybeAncestor, node) {
   return false;
 }
 
+/** Whether an expression is plainly not a function: a string, number, boolean, null, template, regular expression, array or object literal. */
+function isPlainValue(init) {
+  const e = skipOuter(init);
+  if (!e) return false;
+  return ts.isStringLiteralLike(e) || ts.isNumericLiteral(e) || ts.isBigIntLiteral(e) || ts.isTemplateExpression(e) ||
+    ts.isRegularExpressionLiteral(e) || ts.isArrayLiteralExpression(e) || ts.isObjectLiteralExpression(e) ||
+    e.kind === ts.SyntaxKind.TrueKeyword || e.kind === ts.SyntaxKind.FalseKeyword || e.kind === ts.SyntaxKind.NullKeyword ||
+    (ts.isPrefixUnaryExpression(e) && ts.isNumericLiteral(e.operand));
+}
+
 /** The member names one syntax tree may give a function value (see definedMemberNames); cached per tree. */
 const memberNamesCache = new WeakMap();
 function memberNamesOf(sf) {
   if (memberNamesCache.has(sf)) return memberNamesCache.get(sf);
   const out = new Set();
-  const notPlain = (init) => {
-    const e = skipOuter(init);
-    if (!e) return true;
-    return !(ts.isStringLiteralLike(e) || ts.isNumericLiteral(e) || ts.isBigIntLiteral(e) || ts.isTemplateExpression(e) ||
-      ts.isRegularExpressionLiteral(e) || ts.isArrayLiteralExpression(e) || ts.isObjectLiteralExpression(e) ||
-      e.kind === ts.SyntaxKind.TrueKeyword || e.kind === ts.SyntaxKind.FalseKeyword || e.kind === ts.SyntaxKind.NullKeyword ||
-      (ts.isPrefixUnaryExpression(e) && ts.isNumericLiteral(e.operand)));
-  };
+  const notPlain = (init) => !isPlainValue(init);
   walk(sf, (n) => {
     if (ts.isTypeNode(n) || ts.isInterfaceDeclaration(n) || ts.isTypeAliasDeclaration(n)) return false;
     let name = null;
-    if (ts.isMethodDeclaration(n) || ts.isGetAccessorDeclaration(n) || ts.isSetAccessorDeclaration(n) || ts.isShorthandPropertyAssignment(n)) name = propertyNameText(n.name);
-    else if ((ts.isPropertyAssignment(n) || ts.isPropertyDeclaration(n)) && (!n.initializer || notPlain(n.initializer))) name = propertyNameText(n.name);
+    if (ts.isMethodDeclaration(n) || ts.isGetAccessorDeclaration(n) || ts.isSetAccessorDeclaration(n) || ts.isShorthandPropertyAssignment(n)) name = memberKeyText(n.name);
+    else if ((ts.isPropertyAssignment(n) || ts.isPropertyDeclaration(n)) && (!n.initializer || notPlain(n.initializer))) name = memberKeyText(n.name);
     else if (ts.isJsxAttribute(n) && n.initializer && !ts.isStringLiteral(n.initializer)) name = n.name.getText(sf);
-    else if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsToken && notPlain(n.right)) {
+    else if (ts.isBinaryExpression(n) && ASSIGNMENTS.has(n.operatorToken.kind) && notPlain(n.right)) {
+      // `x.m = fn`, `x['m'] = fn`, and the logical assignments (`x.m ??= fn`).
       const left = skipOuter(n.left);
       if (left && ts.isPropertyAccessExpression(left)) name = left.name.text;
+      else if (left && ts.isElementAccessExpression(left) && ts.isStringLiteralLike(left.argumentExpression)) name = left.argumentExpression.text;
+    } else if (ts.isBindingElement(n) && n.initializer && notPlain(n.initializer) && n.parent && ts.isObjectBindingPattern(n.parent)) {
+      // A destructuring default: `const { m = fn } = obj` (or a parameter `{ m = fn }`) gives obj's member m a function.
+      name = n.propertyName ? memberKeyText(n.propertyName) : ts.isIdentifier(n.name) ? n.name.text : null;
     }
     if (name !== null) out.add(name);
     return true;
   });
   memberNamesCache.set(sf, out);
   return out;
+}
+
+/** The assignment operators by which a property can be given a value. */
+const ASSIGNMENTS = new Set([ts.SyntaxKind.EqualsToken, ts.SyntaxKind.QuestionQuestionEqualsToken, ts.SyntaxKind.BarBarEqualsToken,
+  ts.SyntaxKind.AmpersandAmpersandEqualsToken]);
+
+/** A member key as written, also a computed key that is a string (`['m']`); null for any other computed key. */
+function memberKeyText(name) {
+  if (name && ts.isComputedPropertyName(name)) {
+    const e = skipOuter(name.expression);
+    return e && ts.isStringLiteralLike(e) ? e.text : null;
+  }
+  return propertyNameText(name);
 }
 
 function propertyNameText(name) {
@@ -617,36 +653,285 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
    */
   function bindingOf(rel, name, site) {
     if (name === 'this') return { kind: 'this' };
+    const found = declarationOf(rel, name, site);
+    if (found.kind === 'parameter') return { kind: 'parameter', ...patternSlot(found.param.name, name) };
+    if (found.kind === 'variable' && found.decl) {
+      const decl = found.decl;
+      const from = initializerCallee(decl);
+      const root = from === null ? null : from.split('.')[0];
+      const imp = root === null ? null : imports(rel).find((i) => i.local === root && !i.typeOnly);
+      const plain = from === null ? dottedName(skipOuter(decl.initializer) ?? null) : null;
+      return { kind: 'variable', from, fromModule: imp && !imp.module.startsWith('.') ? imp.module : null, ...(plain ? { init: plain } : {}),
+        ...patternSlot(decl.name, name) };
+    }
+    if (found.kind === 'variable') return { kind: 'variable', from: null, fromModule: null };
+    if (found.kind === 'imported') return { kind: 'imported value', module: found.imp.module };
+    return { kind: 'global' };
+  }
+
+  /**
+   * Where `name` is declared, seen from `site`, walking outwards through the
+   * enclosing scopes: { kind: 'parameter', param } (of an enclosing function),
+   * { kind: 'variable', decl, list } (a variable statement; `list` is its
+   * declaration list, so a caller can ask whether it is `const`),
+   * { kind: 'variable' } (a catch clause, a loop variable, a class or an enum),
+   * { kind: 'imported', imp }, or { kind: 'global' } (declared nowhere in the file).
+   */
+  function declarationOf(rel, name, site) {
     for (let p = site ? site.parent : null; p; p = p.parent) {
       if (isFunctionLike(p) || ts.isConstructorDeclaration(p) || ts.isGetAccessorDeclaration(p) || ts.isSetAccessorDeclaration(p)) {
         const param = p.parameters.find((x) => boundNames(x.name).includes(name));
-        if (param) return { kind: 'parameter', ...patternSlot(param.name, name) };
+        if (param) return { kind: 'parameter', param };
       }
-      if (ts.isCatchClause(p) && p.variableDeclaration && boundNames(p.variableDeclaration.name).includes(name)) return { kind: 'variable', from: null, fromModule: null };
+      if (ts.isCatchClause(p) && p.variableDeclaration && boundNames(p.variableDeclaration.name).includes(name)) return { kind: 'variable' };
       if ((ts.isForOfStatement(p) || ts.isForInStatement(p) || ts.isForStatement(p)) && p.initializer && ts.isVariableDeclarationList(p.initializer)) {
-        if (p.initializer.declarations.some((d) => boundNames(d.name).includes(name))) return { kind: 'variable', from: null, fromModule: null };
+        if (p.initializer.declarations.some((d) => boundNames(d.name).includes(name))) return { kind: 'variable' };
       }
       if (p.statements) {
         for (const st of p.statements) {
           if (ts.isVariableStatement(st)) {
             const decl = st.declarationList.declarations.find((d) => boundNames(d.name).includes(name));
-            if (decl) {
-              const from = initializerCallee(decl);
-              const root = from === null ? null : from.split('.')[0];
-              const imp = root === null ? null : imports(rel).find((i) => i.local === root && !i.typeOnly);
-              const plain = from === null ? dottedName(skipOuter(decl.initializer) ?? null) : null;
-              return { kind: 'variable', from, fromModule: imp && !imp.module.startsWith('.') ? imp.module : null, ...(plain ? { init: plain } : {}),
-                ...patternSlot(decl.name, name) };
-            }
+            if (decl) return { kind: 'variable', decl, list: st.declarationList };
           } else if ((ts.isClassDeclaration(st) || ts.isEnumDeclaration(st)) && st.name && st.name.text === name) {
-            return { kind: 'variable', from: null, fromModule: null };
+            return { kind: 'variable' };
           }
         }
       }
     }
     const imp = imports(rel).find((i) => i.local === name && !i.typeOnly);
-    if (imp) return { kind: 'imported value', module: imp.module };
+    if (imp) return { kind: 'imported', imp };
     return { kind: 'global' };
+  }
+
+  // -------------------------------------------------------------------------
+  // Values taken from a React context
+  // -------------------------------------------------------------------------
+
+  /** Whether the dotted name `callee` of `rel` is React's export `exported` (`useContext`, or `React.useContext` with React imported from 'react'). */
+  function isReactExport(rel, callee, exported) {
+    if (callee === null) return false;
+    const parts = callee.split('.');
+    if (parts.length === 1) return imports(rel).some((i) => i.local === parts[0] && i.module === 'react' && i.imported === exported && !i.typeOnly);
+    if (parts.length === 2 && parts[1] === exported) {
+      return imports(rel).some((i) => i.local === parts[0] && i.module === 'react' && (i.imported === 'default' || i.imported === '*') && !i.typeOnly);
+    }
+    return false;
+  }
+
+  /** The return statements of a function itself, not of the functions nested in it; an expression body counts as one. */
+  function ownReturns(fn) {
+    if (!fn.body) return [];
+    if (!ts.isBlock(fn.body)) return [fn.body];
+    const out = [];
+    const visit = (n) => {
+      if (n !== fn && (isFunctionLike(n) || ts.isClassLike(n))) return;
+      if (ts.isReturnStatement(n)) out.push(n.expression ?? null);
+      ts.forEachChild(n, visit);
+    };
+    ts.forEachChild(fn.body, visit);
+    return out;
+  }
+
+  /** The single function a dotted callee names (`useWallet`, or `ns.useWallet` through a namespace import), or null. */
+  function functionOfCallee(rel, callee, site) {
+    if (callee === null) return null;
+    const parts = callee.split('.');
+    let b = { kind: 'unknown' };
+    if (parts.length === 1) b = resolveName(rel, parts[0], site);
+    else if (parts.length === 2) b = memberOf(resolveName(rel, parts[0], site), parts[1]);
+    return b.kind === 'functions' && b.defs.length === 1 ? b.defs[0] : null;
+  }
+
+  const contextCache = new Map();
+  /**
+   * The value that the hook `hookDef` hands out, when the hook is a context
+   * hook whose provider can be found without a type checker:
+   *
+   *  - every return statement of the hook returns `useContext(C)` (React's),
+   *    or a `const` of the hook set to `useContext(C)`;
+   *  - C is a top-level `const C = createContext(…)` (React's) of the hook's
+   *    file and is not exported, so no other file can provide it; and in that
+   *    file C is used only there, in `useContext(C)` and as the tag
+   *    `C.Provider`, so no alias can provide it either;
+   *  - there is exactly one `<C.Provider …>`, with a `value={…}` attribute and
+   *    no spread; the value is an object literal, or a `const` set to one or
+   *    to `useMemo(() => objectLiteral, deps)` (React's; a block body with a
+   *    single return of an object literal counts too), with no spread in it.
+   *
+   * Returns { ok: true, rel, object, fallback, context } (`fallback` is the
+   * object literal given to createContext as its default, or null) or
+   * { ok: false, why }. Cached per hook.
+   */
+  function contextValueOfHook(hookDef) {
+    const key = `${hookDef.rel}@${hookDef.node.pos}`;
+    if (contextCache.has(key)) return contextCache.get(key);
+    const answer = (() => {
+      const rel = hookDef.rel;
+      const fail = (why) => ({ ok: false, why });
+      const returns = ownReturns(hookDef.node);
+      if (returns.length === 0) return fail('the hook returns nothing');
+      let ctxName = null;
+      for (const ret of returns) {
+        let e = skipOuter(ret);
+        if (e && ts.isIdentifier(e)) {
+          const d = declarationOf(rel, e.text, ret);
+          if (d.kind !== 'variable' || !d.decl || !ts.isIdentifier(d.decl.name) || !(d.list.flags & ts.NodeFlags.Const) || !isAncestor(hookDef.node, d.decl)) {
+            return fail(`the hook returns ${e.text}, which is not a const of the hook`);
+          }
+          e = skipOuter(d.decl.initializer);
+        }
+        if (!e || !ts.isCallExpression(e) || !isReactExport(rel, dottedName(e.expression), 'useContext') || e.arguments.length !== 1) {
+          return fail('the hook does not return useContext(…)');
+        }
+        const arg = skipOuter(e.arguments[0]);
+        if (!ts.isIdentifier(arg)) return fail('useContext is not given a plain name');
+        if (ctxName !== null && ctxName !== arg.text) return fail('the hook returns more than one context');
+        ctxName = arg.text;
+      }
+      const sf = parse(rel);
+      let ctxDecl = null;
+      for (const st of sf.statements) {
+        if (!ts.isVariableStatement(st)) continue;
+        const d = st.declarationList.declarations.find((x) => ts.isIdentifier(x.name) && x.name.text === ctxName);
+        if (!d) continue;
+        if (!(st.declarationList.flags & ts.NodeFlags.Const)) return fail(`${ctxName} is not a const`);
+        if (st.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) return fail(`${ctxName} is exported`);
+        ctxDecl = d;
+      }
+      if (ctxDecl === null) return fail(`${ctxName} is not a top-level const of ${rel}`);
+      const made = skipOuter(ctxDecl.initializer);
+      if (!made || !ts.isCallExpression(made) || !isReactExport(rel, dottedName(made.expression), 'createContext')) return fail(`${ctxName} is not made by createContext`);
+      const fallbackArg = made.arguments.length > 0 ? skipOuter(made.arguments[0]) : null;
+      const fallback = fallbackArg && ts.isObjectLiteralExpression(fallbackArg) ? fallbackArg : null;
+      const providers = [];
+      let otherUse = null;
+      walk(sf, (n) => {
+        if (otherUse !== null) return false;
+        if (ts.isExportDeclaration(n)) {
+          const named = !n.moduleSpecifier && n.exportClause && ts.isNamedExports(n.exportClause) &&
+            n.exportClause.elements.some((el) => (el.propertyName ?? el.name).text === ctxName);
+          if (named) otherUse = `${ctxName} is exported`;
+          return false;
+        }
+        if (ts.isExportAssignment(n)) {
+          const e = skipOuter(n.expression);
+          if (e && ts.isIdentifier(e) && e.text === ctxName) otherUse = `${ctxName} is exported`;
+          return !otherUse;
+        }
+        if (ts.isTypeNode(n)) return false;
+        if (!ts.isIdentifier(n) || n.text !== ctxName) return true;
+        const p = n.parent;
+        if (p === ctxDecl) return true;
+        if (ts.isCallExpression(p) && p.arguments.length === 1 && skipOuter(p.arguments[0]) === n && isReactExport(rel, dottedName(p.expression), 'useContext')) return true;
+        if (ts.isParenthesizedExpression(p) || ts.isAsExpression(p) || ts.isNonNullExpression(p)) {
+          // A wrapped argument of useContext: `useContext(C as X)`.
+          let up = p;
+          while (up && (ts.isParenthesizedExpression(up) || ts.isAsExpression(up) || ts.isNonNullExpression(up))) up = up.parent;
+          if (up && ts.isCallExpression(up) && isReactExport(rel, dottedName(up.expression), 'useContext')) return true;
+        }
+        if (ts.isPropertyAccessExpression(p) && p.expression === n && p.name.text === 'Provider' && p.parent &&
+          (ts.isJsxOpeningElement(p.parent) || ts.isJsxSelfClosingElement(p.parent) || ts.isJsxClosingElement(p.parent)) && p.parent.tagName === p) {
+          if (!ts.isJsxClosingElement(p.parent)) providers.push(p.parent);
+          return true;
+        }
+        otherUse = `${ctxName} is used in another way at line ${lineOf(n)}`;
+        return false;
+      });
+      if (otherUse !== null) return fail(otherUse);
+      if (providers.length !== 1) return fail(`${ctxName}.Provider is rendered ${providers.length} times`);
+      const provider = providers[0];
+      const attrs = provider.attributes.properties;
+      if (attrs.some((a) => ts.isJsxSpreadAttribute(a))) return fail(`${ctxName}.Provider takes a spread`);
+      const valueAttr = attrs.find((a) => ts.isJsxAttribute(a) && a.name.getText(sf) === 'value');
+      if (!valueAttr || !valueAttr.initializer || !ts.isJsxExpression(valueAttr.initializer) || !valueAttr.initializer.expression) {
+        return fail(`${ctxName}.Provider has no value={…}`);
+      }
+      let v = skipOuter(valueAttr.initializer.expression);
+      if (ts.isIdentifier(v)) {
+        const d = declarationOf(rel, v.text, provider);
+        if (d.kind !== 'variable' || !d.decl || !ts.isIdentifier(d.decl.name) || !(d.list.flags & ts.NodeFlags.Const)) return fail(`the provided ${v.text} is not a const`);
+        v = skipOuter(d.decl.initializer);
+        if (v && ts.isCallExpression(v) && isReactExport(rel, dottedName(v.expression), 'useMemo') && v.arguments.length > 0) {
+          const fn = skipOuter(v.arguments[0]);
+          if (!fn || !(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn))) return fail('useMemo is not given a function written in place');
+          const rets = ownReturns(fn);
+          if (rets.length !== 1) return fail('the useMemo function has more than one return');
+          v = skipOuter(rets[0]);
+        }
+      }
+      if (!v || !ts.isObjectLiteralExpression(v)) return fail('the provided value is not an object literal');
+      if (v.properties.some((p) => ts.isSpreadAssignment(p))) return fail('the provided object has a spread');
+      return { ok: true, rel, object: v, fallback, context: ctxName };
+    })();
+    contextCache.set(key, answer);
+    return answer;
+  }
+
+  /** The functions an object literal's member `prop` holds, seen in `rel` (a shorthand or a plain name is resolved where it stands), or null. */
+  function functionsOfMember(rel, object, prop, label) {
+    const props = object.properties.filter((p) => propertyNameText(p.name) === prop);
+    if (props.length !== 1) return null;
+    const p = props[0];
+    if (ts.isMethodDeclaration(p) && p.body) return [makeDef(rel, `${label}.${prop}`, p, p, [])];
+    let target = null;
+    if (ts.isShorthandPropertyAssignment(p)) target = p.name;
+    else if (ts.isPropertyAssignment(p)) {
+      const fn = functionValue(p.initializer);
+      if (fn) return [makeDef(rel, `${label}.${prop}`, fn, p, [])];
+      const e = skipOuter(p.initializer);
+      if (e && ts.isIdentifier(e)) target = e;
+    }
+    if (target === null) return null;
+    const b = resolveName(rel, target.text, p);
+    return b.kind === 'functions' ? b.defs : null;
+  }
+
+  /** Whether an object literal's member `prop` may hold a function (it is there and is not a plain value). */
+  function mayHoldFunction(object, prop) {
+    return object.properties.some((p) => propertyNameText(p.name) === prop && !(ts.isPropertyAssignment(p) && isPlainValue(p.initializer)));
+  }
+
+  /**
+   * The context value a name stands for, when it is a `const` set to a call of
+   * a context hook (`const wallet = useWallet()`), or to another such name
+   * (`const { pair } = wc` where `const wc = useWalletConnect()`), seen from
+   * `site`: { value } (see contextValueOfHook) with `property` set when the
+   * name was taken out of it by destructuring (`const { signWith: s } =
+   * useWallet()`: s is signWith), or null when the name is anything else.
+   * A destructured name with a default (`{ signWith = other }`) or a rest
+   * element is not resolved: what it holds is not only the provider's member.
+   */
+  function contextBindingOf(rel, name, site, depth = 0) {
+    if (depth > 1) return null;
+    const d = declarationOf(rel, name, site);
+    if (d.kind !== 'variable' || !d.decl || !d.decl.initializer || !(d.list.flags & ts.NodeFlags.Const)) return null;
+    let property = null;
+    if (ts.isObjectBindingPattern(d.decl.name)) {
+      const el = d.decl.name.elements.find((e) => ts.isIdentifier(e.name) && e.name.text === name);
+      if (!el || el.initializer || el.dotDotDotToken) return null;
+      property = propertyNameText(el.propertyName ?? el.name);
+      if (property === null) return null;
+    } else if (!ts.isIdentifier(d.decl.name)) return null;
+    const init = skipOuter(d.decl.initializer);
+    let value = null;
+    if (init && ts.isCallExpression(init) && init.arguments.length === 0) {
+      const hook = functionOfCallee(rel, dottedName(init.expression), init);
+      if (hook === null) return null;
+      const v = contextValueOfHook(hook);
+      if (!v.ok) return null;
+      value = v;
+    } else if (init && ts.isIdentifier(init)) {
+      const whole = contextBindingOf(rel, init.text, d.decl, depth + 1);
+      if (whole === null || whole.property !== null) return null;
+      value = whole.value;
+    } else return null;
+    return { value, property };
+  }
+
+  /** The functions of a context value's member `prop`, or null when it does not plainly hold a function (or the default value may hold one). */
+  function contextMember(value, prop) {
+    if (value.fallback && mayHoldFunction(value.fallback, prop)) return null;
+    return functionsOfMember(value.rel, value.object, prop, value.context);
   }
 
   /** The member `prop` of an object binding: function defs to follow, or a binding it aliases. */
@@ -659,6 +944,54 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
       return { kind: 'functions', defs: [m] };
     }
     return { kind: 'unknown' };
+  }
+
+  /** For a call `hook().m()` of a context hook: the provider's functions of the member m, or null. */
+  function contextMemberOfHookCall(rel, callNode) {
+    const callee = skipOuter(callNode.expression);
+    if (!callee || !ts.isPropertyAccessExpression(callee)) return null;
+    const inner = skipOuter(callee.expression);
+    if (!inner || !ts.isCallExpression(inner) || inner.arguments.length !== 0) return null;
+    const hook = functionOfCallee(rel, dottedName(inner.expression), inner);
+    if (hook === null) return null;
+    const v = contextValueOfHook(hook);
+    return v.ok ? contextMember(v, callee.name.text) : null;
+  }
+
+  /**
+   * For a reference (a name used as a value, not called) to something taken
+   * from a context: { defs, names } of the provider's functions it hands on,
+   * or null. A destructured member (`onPress={removeWatchOnly}`) is that
+   * member; a member read off the whole value (`run(wallet.signWith)`) is
+   * that member; the whole value handed on (`run(wallet)`) is every function
+   * of the provider's value, because whoever receives it may call any of
+   * them. The whole value taken apart by a destructuring (`const { pair } =
+   * wc`) is not counted here: each name taken out is followed where it is used.
+   */
+  function contextReference(rel, ref) {
+    const cb = contextBindingOf(rel, ref.name, ref.node);
+    if (cb === null) return null;
+    if (cb.property !== null) {
+      const fns = contextMember(cb.value, cb.property);
+      return fns === null ? null : { defs: fns, names: [cb.property, ...fns.map((x) => x.name)] };
+    }
+    const p = ref.node.parent;
+    if (p && ts.isPropertyAccessExpression(p) && p.expression === ref.node) {
+      const fns = contextMember(cb.value, p.name.text);
+      return fns === null ? null : { defs: fns, names: [`${ref.name}.${p.name.text}`, p.name.text, ...fns.map((x) => x.name)] };
+    }
+    if (p && ts.isVariableDeclaration(p) && p.initializer === ref.node && ts.isObjectBindingPattern(p.name)) return null;
+    const defs = [];
+    const names = [];
+    for (const prop of cb.value.object.properties) {
+      const key = propertyNameText(prop.name);
+      if (key === null) continue;
+      const fns = contextMember(cb.value, key);
+      if (fns === null) continue;
+      defs.push(...fns);
+      names.push(`${cb.value.context}.${key}`, ...fns.map((x) => x.name));
+    }
+    return { defs, names };
   }
 
   // -------------------------------------------------------------------------
@@ -787,15 +1120,36 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
 
       for (const c of calls(def)) {
         if (c.name === null) {
-          record([c.callee], [...path, `${def.rel}:${c.line} ${c.callee}`]);
-          skip(def, c.node, c.callee, 'member of an unknown object', { binding: { kind: 'call result' } });
+          const step = [...path, `${def.rel}:${c.line} ${c.callee}`];
+          const fromHook = contextMemberOfHookCall(def.rel, c.node);
+          if (fromHook !== null) {
+            // `useWallet().signWith()`: the provider's function of that name.
+            const names = [c.callee, ...fromHook.map((x) => x.name)];
+            record(names, step);
+            if (names.some((n) => stop.has(n))) skip(def, c.node, c.callee, 'stopped by stopAt');
+            else follow({ kind: 'functions', defs: fromHook }, step);
+            continue;
+          }
+          record([c.callee], step);
+          const root = chainRoot(c.node.expression);
+          skip(def, c.node, c.callee, 'member of an unknown object', { binding: { kind: 'call result', ...(root !== null ? { root } : {}) } });
           continue;
         }
         const step = [...path, `${def.rel}:${c.line} ${c.name}`];
         const parts = c.name.split('.');
         if (parts.length === 1) {
-          const b = resolveName(def.rel, c.name, c.node);
-          const names = [c.name, ...originalNames(def.rel, c.name), ...b.kind === 'functions' ? b.defs.map((x) => x.name) : []];
+          let b = resolveName(def.rel, c.name, c.node);
+          const viaContext = [];
+          if (b.kind === 'unknown') {
+            // `const { signWith } = useWallet(); signWith()`: the provider's function of that name.
+            const cb = contextBindingOf(def.rel, c.name, c.node);
+            const fns = cb !== null && cb.property !== null ? contextMember(cb.value, cb.property) : null;
+            if (fns !== null) {
+              b = { kind: 'functions', defs: fns };
+              viaContext.push(cb.property);
+            }
+          }
+          const names = [c.name, ...originalNames(def.rel, c.name), ...viaContext, ...b.kind === 'functions' ? b.defs.map((x) => x.name) : []];
           record(names, step);
           if (names.some((n) => stop.has(n))) skip(def, c.node, c.name, 'stopped by stopAt');
           else {
@@ -805,7 +1159,16 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
         } else if (parts.length === 2 && parts[0] !== 'this') {
           const base = resolveName(def.rel, parts[0], c.node);
           const qualified = [c.name, ...originalNames(def.rel, parts[0]).map((o) => `${o}.${parts[1]}`)];
-          const member = memberOf(base, parts[1]);
+          let member = memberOf(base, parts[1]);
+          if (base.kind === 'unknown') {
+            // `const wallet = useWallet(); wallet.signWith()`: the provider's function of that name.
+            const cb = contextBindingOf(def.rel, parts[0], c.node);
+            const fns = cb !== null && cb.property === null ? contextMember(cb.value, parts[1]) : null;
+            if (fns !== null) {
+              member = { kind: 'functions', defs: fns };
+              qualified.push(parts[1]);
+            }
+          }
           if (member.kind === 'functions') qualified.push(...member.defs.map((x) => x.name));
           if (base.kind === 'namespace') qualified.push(parts[1]);
           record(qualified, step);
@@ -855,8 +1218,16 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
       if (followReferences) {
         for (const ref of references(def)) {
           const step = [...path, `${def.rel}:${ref.line} ${ref.name}`];
-          const b = resolveName(def.rel, ref.name, ref.node);
+          let b = resolveName(def.rel, ref.name, ref.node);
           const names = [ref.name, ...originalNames(def.rel, ref.name)];
+          if (b.kind === 'unknown') {
+            // A function taken from a context and handed on as a value: the provider's function.
+            const viaContext = contextReference(def.rel, ref);
+            if (viaContext !== null) {
+              b = { kind: 'functions', defs: viaContext.defs };
+              names.push(...viaContext.names);
+            }
+          }
           record(names, step);
           if (b.kind === 'unresolved') unresolved.add(b.module);
           if (names.some((n) => stop.has(n))) {
@@ -925,6 +1296,12 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
    *     over src/ and the app's root files), so that the call can only run
    *     a built-in's or a package's method.
    *
+   * None of these applies to a call rooted at the global object (globalThis,
+   * global, window or self), however it is spelled (`globalThis.x.m()`,
+   * `(globalThis as any).x?.m()`, `globalThis['x'].m()`, `g.x.m()` after
+   * `const g = globalThis`, `globalThis.f().m()`): any code may have put a
+   * function there under any name, so such a call always stays in the list.
+   *
    * A check whose forbidden thing is itself a package or a global looks for
    * it before this rule is applied (see reachAudit).
    */
@@ -932,6 +1309,8 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
     const b = entry.binding ?? null;
     if (entry.reason === 'package import') return !keepPackages.some((p) => String(entry.module).startsWith(p));
     const root = entry.name.split('.')[0];
+    // A call through the global object can reach anything any code put there (`(globalThis as any).gate?.ask()`).
+    if (GLOBAL_OBJECTS.has(root) || (b && (GLOBAL_OBJECTS.has(String(b.init ?? '').split('.')[0]) || GLOBAL_OBJECTS.has(b.root)))) return false;
     if (b && b.kind === 'global' && BUILT_IN_GLOBALS.has(root)) return true;
     if (entry.reason === 'unknown binding' && b && b.kind === 'variable' && b.position === 1 && b.fromModule === 'react' &&
       /(^|\.)use(State|Reducer)$/.test(String(b.from))) return true;
@@ -974,6 +1353,34 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
       }
       return true;
     });
+    return out;
+  }
+
+  /**
+   * Every load of a module that the file `rel` makes at run time: { rel, line,
+   * module, how }, where `how` is 'import' (an import declaration, also a
+   * bare `import 'x'` and one whose names are all marked `type`, since
+   * whether a build erases that one depends on its settings), 'export from'
+   * (a re-export), 'import =' (`import x = require('x')`), 'import()' or
+   * 'require()'. Only `import type …` and `export type … from` are left out:
+   * every build erases those. A dynamic load whose specifier is not a string
+   * literal has `module` '?'.
+   */
+  function loadsOf(rel) {
+    const r = normalizeRel(rel);
+    const sf = parse(r);
+    const out = [];
+    for (const st of sf.statements) {
+      if (ts.isImportDeclaration(st) && ts.isStringLiteralLike(st.moduleSpecifier) && !(st.importClause && st.importClause.isTypeOnly)) {
+        out.push({ rel: r, line: lineOf(st), module: st.moduleSpecifier.text, how: 'import' });
+      } else if (ts.isExportDeclaration(st) && !st.isTypeOnly && st.moduleSpecifier && ts.isStringLiteralLike(st.moduleSpecifier)) {
+        out.push({ rel: r, line: lineOf(st), module: st.moduleSpecifier.text, how: 'export from' });
+      } else if (ts.isImportEqualsDeclaration(st) && !st.isTypeOnly && ts.isExternalModuleReference(st.moduleReference)) {
+        const e = st.moduleReference.expression;
+        out.push({ rel: r, line: lineOf(st), module: e && ts.isStringLiteralLike(e) ? e.text : '?', how: 'import =' });
+      }
+    }
+    for (const d of dynamicLoadsOf(r)) out.push({ rel: r, line: d.line, module: d.spec, how: d.how });
     return out;
   }
 
@@ -1260,6 +1667,7 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
     cannotHide,
     importClosure,
     dynamicLoads: dynamicLoadsOf,
+    loadsOf,
     scriptsNotScanned,
     namesIn,
     usesOf,
@@ -1308,6 +1716,9 @@ export function blindSpotKey(entry) {
  *                     (`const out = console`), so a forbidden package, a
  *                     renamed hook member or a global under another name is
  *                     found too.
+ *   forbiddenFile(rel) optional: true for a file none of whose functions may be
+ *                     reached (`src/wallet/storage.ts` for "no path into the
+ *                     storage module"); every function visited is asked about.
  *   ignore(entry)     true for a not-followed place that plainly cannot hide a
  *                     forbidden call (usually the query's cannotHide).
  *   expected          the keys (blindSpotKey) of the not-followed places a
@@ -1320,7 +1731,7 @@ export function blindSpotKey(entry) {
  * list is kept exact, so it can be trusted as the list of what the check
  * cannot see).
  */
-export function reachAudit(result, { forbidden, ignore = () => false, expected = [] }) {
+export function reachAudit(result, { forbidden, forbiddenFile = null, ignore = () => false, expected = [] }) {
   const hits = [];
   const seen = new Set();
   const hit = (name, path) => {
@@ -1329,6 +1740,14 @@ export function reachAudit(result, { forbidden, ignore = () => false, expected =
     hits.push({ name, path });
   };
   for (const n of result.names) if (forbidden(n)) hit(n, result.pathTo(n));
+  if (forbiddenFile !== null) {
+    for (const f of result.functions) {
+      const rel = f.slice(0, f.indexOf(':'));
+      if (!forbiddenFile(rel)) continue;
+      const name = f.slice(f.indexOf(' ') + 1);
+      hit(`${name} (a function of ${rel})`, result.pathTo(name) ?? [f]);
+    }
+  }
   for (const e of result.notFollowed) {
     const facts = [e.module, e.binding?.property, e.binding?.from, e.binding?.init, e.binding?.module].filter((x) => typeof x === 'string');
     for (const f of facts) if (forbidden(f)) hit(`${f} (at ${e.at})`, [e.at]);
@@ -1408,41 +1827,141 @@ const MUTANT_WORDS = {
  *      (with `keepPackages`), are exactly `expected`: a new one fails and
  *      asks a person to look, a vanished one fails until it is struck;
  *   3. to 6. each of the four mutants of movedCallMutants (with `mutant` as
- *      its forbidden call) makes the forbidden name reachable.
+ *      its forbidden call) makes the forbidden name reachable; `mutant` may
+ *      be a list of such calls, each with its four rows.
+ *
+ * `forbiddenFile`, as for reachAudit, also forbids every function of a file.
+ *
+ * `stopAt` names deliberate boundaries, as for reach(): a function the
+ * check does not look behind because its own behaviour is checked where it
+ * is defined. The caller says why in a comment, and should add a row of its
+ * own showing that the boundary is used (see boundaryRow).
  *
  * `label` starts every row's name. A query that throws fails its row; it
  * never passes.
  */
-export function reachCheckRows(q, { label, rel, entry = null, within = null, forbidden, keepPackages = [], mutant, expected, listName }) {
-  const run = (qq) => (entry === null ? qq.reachModule(rel) : qq.reach(rel, entry, { within }));
+export function reachCheckRows(q, { label, rel, entry = null, within = null, stopAt = [], forbidden, forbiddenFile = null, keepPackages = [], mutant, expected, listName }) {
+  const run = (qq) => (entry === null ? qq.reachModule(rel, { stopAt }) : qq.reach(rel, entry, { within, stopAt }));
   const where = entry === null ? `anything ${rel} runs` : `${entry} (${rel})`;
   const rows = [];
   try {
-    const v = reachAudit(run(q), { forbidden, ignore: (e) => q.cannotHide(e, { keepPackages }), expected });
+    const v = reachAudit(run(q), { forbidden, forbiddenFile, ignore: (e) => q.cannotHide(e, { keepPackages }), expected });
     rows.push([`${label}: nothing forbidden is reachable from ${where}, following calls across files`, v.hits.length === 0, v.hitText]);
     rows.push([`${label}: what the check cannot follow is the reviewed list ${listName}`, v.added.length === 0 && v.gone.length === 0, v.blindText]);
   } catch (e) {
     rows.push([`${label}: nothing forbidden is reachable from ${where}`, false, `threw: ${e && e.message}`]);
     return rows;
   }
-  let mutants;
+  // One mutant spec, or several (each named in its rows) when the rule forbids things a single call cannot stand for.
+  const specs = Array.isArray(mutant) ? mutant : [mutant];
+  for (const spec of specs) {
+    const named = Array.isArray(mutant) ? ` (${spec.global ?? spec.name})` : '';
+    let mutants;
+    try {
+      mutants = movedCallMutants(q, { rel, entry, within, forbidden: spec });
+    } catch (e) {
+      rows.push([`${label}: mutants built${named}`, false, `threw: ${e && e.message}`]);
+      continue;
+    }
+    for (const [kind, overlay] of Object.entries(mutants)) {
+      let caught = false;
+      let why = 'the forbidden name was not reached';
+      try {
+        caught = reachAudit(run(q.withOverlay(overlay)), { forbidden, forbiddenFile }).hits.length > 0;
+      } catch (e) {
+        why = `threw: ${e && e.message}`;
+      }
+      rows.push([`${label}: mutant caught, the forbidden call ${MUTANT_WORDS[kind]}${named}`, caught, caught ? '' : why]);
+    }
+  }
+  return rows;
+}
+
+/** The app's own code, as scanned by a "which files load this package" check: every source file under src, and App.tsx and index.ts. */
+function appCodeFiles(q) {
+  return [...q.scanTree('src'), ...['App.tsx', 'index.ts'].filter((f) => q.exists(f))];
+}
+
+/**
+ * The rows of a check that pins which files of the app load the package
+ * `pkg` (or a path inside it, `pkg/…`) at run time, as [name, ok, detail]:
+ *
+ *   1. the files that load it (q.loadsOf over every source file: imports,
+ *      re-exports, `import =`, import() and require()) are exactly `expected`;
+ *   2. the scan sees every load: no import() or require() in the app has a
+ *      specifier that is not a string literal, and src holds no JavaScript
+ *      file (which the scan does not read);
+ *   3. to 7. a new file that loads the package is caught, whether it imports
+ *      it, imports one of its names under another name, re-exports it, or
+ *      loads it by import() or by require().
+ *
+ * `label` starts every row's name.
+ */
+export function packageLoadRows(q, { label, pkg, expected }) {
+  const want = JSON.stringify([...expected].sort());
+  const loaders = (qq) => [...new Set(appCodeFiles(qq).filter((f) => qq.loadsOf(f).some((l) => l.module === pkg || l.module.startsWith(`${pkg}/`))))].sort();
+  const rows = [];
   try {
-    mutants = movedCallMutants(q, { rel, entry, within, forbidden: mutant });
+    const found = loaders(q);
+    rows.push([`${label}: ${pkg} is loaded at run time by ${expected.join(', ')} and no other file (scan of every source file)`, JSON.stringify(found) === want, JSON.stringify(found)]);
+    const computed = appCodeFiles(q).flatMap((f) => q.loadsOf(f).filter((l) => l.module === '?').map((l) => `${l.rel}:${l.line}`));
+    const scripts = q.scriptsNotScanned('src');
+    rows.push([`${label}: the scan sees every load (no import() or require() of a computed name, no JavaScript file under src)`,
+      computed.length === 0 && scripts.length === 0, JSON.stringify([computed, scripts])]);
   } catch (e) {
-    rows.push([`${label}: mutants built`, false, `threw: ${e && e.message}`]);
+    rows.push([`${label}: ${pkg} is loaded at run time by ${expected.join(', ')} and no other file`, false, `threw: ${e && e.message}`]);
     return rows;
   }
-  for (const [kind, overlay] of Object.entries(mutants)) {
+  const NEW = 'src/wallet/moved-call-mutant.ts';
+  const mutants = [
+    ['a new file imports it', `import * as Moved from '${pkg}';
+export const moved = Moved;
+`],
+    ['a new file imports one of its names under another name', `import { default as renamedForMutant } from '${pkg}';
+export const moved = renamedForMutant;
+`],
+    ['a new file re-exports it', `export * from '${pkg}';
+`],
+    ['a new file loads it by import()', `export const moved = () => import('${pkg}');
+`],
+    ['a new file loads it by require()', `export const moved = () => require('${pkg}');
+`],
+  ];
+  for (const [what, text] of mutants) {
     let caught = false;
-    let why = 'the forbidden name was not reached';
+    let why = 'the new file was not seen';
     try {
-      caught = reachAudit(run(q.withOverlay(overlay)), { forbidden }).hits.length > 0;
+      caught = JSON.stringify(loaders(q.withOverlay({ [NEW]: text }))) !== want;
     } catch (e) {
       why = `threw: ${e && e.message}`;
     }
-    rows.push([`${label}: mutant caught, the forbidden call ${MUTANT_WORDS[kind]}`, caught, caught ? '' : why]);
+    rows.push([`${label}: mutant caught, ${what}`, caught, caught ? '' : why]);
   }
   return rows;
+}
+
+/**
+ * The row that shows a deliberate boundary of a check (its `stopAt`) is not
+ * vacuous: without the boundary, a forbidden name IS reachable from the
+ * entry, and the path by which each was first reached goes through the
+ * boundary. Returns
+ * [name, ok, detail]. `through(path)` says whether a path (a list of steps
+ * 'rel:line name', from the entry) goes through the boundary (for example, a
+ * call of signWith followed by a step inside WalletContext.tsx). The forbidden names reached without the boundary are
+ * found again WITH it by the check's first row, so a path that avoids the
+ * boundary fails there; this row says that the boundary is what keeps them out.
+ */
+export function boundaryRow(q, { label, rel, entry = null, within = null, forbidden, boundary, through }) {
+  const name = `${label}: the boundary ${boundary} is used (without it a forbidden name is reached, and only through it)`;
+  try {
+    const r = entry === null ? q.reachModule(rel) : q.reach(rel, entry, { within });
+    const hits = r.names.filter((n) => forbidden(n));
+    const bad = hits.filter((n) => !through(r.pathTo(n) ?? []));
+    return [name, hits.length > 0 && bad.length === 0,
+      hits.length === 0 ? 'nothing forbidden is reached even without the boundary' : `reached not through ${boundary}: ${bad.map((n) => `${n} by ${r.pathTo(n).join(' -> ')}`).join('; ')}`];
+  } catch (e) {
+    return [name, false, `threw: ${e && e.message}`];
+  }
 }
 
 /**
