@@ -463,9 +463,13 @@ console.log('\nSeparation: a token never appears on another network (with contro
       to: 'evmChain.caip2', what: "the chainCaip2 of Send's prepareErc20Send",
     }], (t) => !tokenChainOk(t)));
   // Home's, Send's and Settings' texts are read over all of each screen's parts, so a split-out part is searched too.
-  check('no "tracked tokens are mainnet assets" copy is left in the app sources',
-    [...['../src/screens/TokensScreen.tsx', '../src/screens/SwapScreen.tsx', '../src/wallet/approvals.ts', '../src/config/evm-chain.ts'].map(src),
-      partsText(appSource, screenParts(appSource, 'Home')), partsText(appSource, screenParts(appSource, 'Send')), partsText(appSource, screenParts(appSource, 'Settings'))].every((text) => !/mainnet assets|mainnet-only|mainnet feature/i.test(text)));
+  // The Swap screen's steps and their hook (src/screens/swap/) are read with the screen.
+  const noMainnetCopy = (read) =>
+    [...['../src/screens/TokensScreen.tsx', '../src/screens/SwapScreen.tsx', '../src/screens/swap/swap-flow.ts', '../src/screens/swap/useSwapFlow.ts', '../src/wallet/approvals.ts', '../src/config/evm-chain.ts'].map(read),
+      partsText(appSource, screenParts(appSource, 'Home')), partsText(appSource, screenParts(appSource, 'Send')), partsText(appSource, screenParts(appSource, 'Settings'))].every((text) => !/mainnet assets|mainnet-only|mainnet feature/i.test(text));
+  check('no "tracked tokens are mainnet assets" copy is left in the app sources', noMainnetCopy(src));
+  check('…mutant caught: the copy back in the Swap screen\'s hook',
+    !noMainnetCopy((rel) => (rel === '../src/screens/swap/useSwapFlow.ts' ? `${src(rel)}\n// Tracked tokens are mainnet assets.\n` : src(rel))));
 }
 
 console.log('\nAnti-spoofing text rule (cleanTokenText == the preview\'s sanitizeSymbol):');

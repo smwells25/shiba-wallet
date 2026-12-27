@@ -2314,10 +2314,19 @@ await (async () => {
         (t) => !sendFloorOrderOk(t)));
     // The handler as text, for the M6 mutant below (which moves the check in the real file).
     const onSend = handler(send, 'const onSend = async (step: PrePromptStep = () => {}) => {', '// ------------------------------------------------- ');
-    const swap = read('../src/screens/SwapScreen.tsx');
-    check('Swap (smart account): before the spending-limit gate and the biometric prompt',
-      before(handler(swap, 'const bundleUrl = aaBundleUrl.current;', 'setPhase(\'aa-sending\');'), 'requireLocalAuth(') &&
-        before(handler(swap, 'const bundleUrl = aaBundleUrl.current;', 'setPhase(\'aa-sending\');'), 'spendingGateForQuote('));
+    // The Swap screen's smart-account step is in src/screens/swap/swap-flow.ts
+    // (check-swap-flow.mjs runs it and checks the same order by behaviour).
+    const swapFlow = read('../src/screens/swap/swap-flow.ts');
+    const swapStep = (src) => handler(src, 'export async function swapFromSmartAccount(', "progress({ kind: 'signing' });");
+    const swapFloorFirst = (src) => before(swapStep(src), 'requireLocalAuth(') && before(swapStep(src), 'spendingGateForQuote(');
+    check('Swap (smart account): before the spending-limit gate and the biometric prompt', swapFloorFirst(swapFlow));
+    {
+      const floorCall = '  try {\n    await checkAaQuoteBeforeApproval(bundle.bundler, aaQuote);\n  } catch (error) {\n    return { kind: \'floor-rose\', error };\n  }\n';
+      const authCall = '  if (!auth.ok) return { kind: \'not-approved\', message: auth.message };\n';
+      const movedSwap = swapFlow.replace(floorCall, '').replace(authCall, `${authCall}${floorCall}`);
+      check('…mutant caught: the Swap smart-account step that checks the floor after the biometric prompt',
+        swapFlow.includes(floorCall) && swapFlow.includes(authCall) && movedSwap !== swapFlow && !swapFloorFirst(movedSwap));
+    }
     for (const [name, file, start, gate] of [
       // Phase 27 item 2: each handler takes the pre-prompt guard's step (form changed in place).
       ['Guardians', '../src/screens/GuardiansScreen.tsx', 'const onConfirm = async (step: PrePromptStep) => {', 'requireLocalAuth(what)'],
@@ -2440,8 +2449,21 @@ await (async () => {
     check('…mutant caught: the passkey failure that keeps its quote',
       ...mutantCaught(appSource, [{ node: (q) => (retryParts(q).passkeyCatch ? callsUnder(q, retryParts(q).passkeyCatch, 'setQuote').filter((c) => c.args[0] === 'null').map((c) => c.node) : null), to: 'void 0', what: "setQuote(null) in the passkey submission's catch block in Send" }],
         (t) => !sendRetryOk(t)));
-    check('Swap (smart account): quote dropped, back to the review',
-      /describeSendError\(e, sellSymbol, evmChain\.displaySymbol\);\s*Alert\.alert\(title, detail\);[\s\S]{0,300}setAaQuote\(null\);\s*setPhase\('review'\);/.test(read('../src/screens/SwapScreen.tsx')));
+    // The Swap screen: swap-flow.ts gives the outcome 'failed', useSwapFlow.ts shows it, drops the quote and moves to
+    // the phase SWAP_PHASE_AFTER names for it (check-swap-flow.mjs holds the whole screen to its recorded behaviour,
+    // including the scenario of a failed smart-account submission).
+    const { SWAP_PHASE_AFTER: swapAfter } = await import('../src/screens/swap/swap-flow.ts');
+    const swapHook = read('../src/screens/swap/useSwapFlow.ts');
+    const swapDropsQuote = (hook, after) => {
+      const onAaSwap = hook.slice(hook.indexOf('const onAaSwap = async (step: PrePromptStep) => {'));
+      return after.smartSwap.failed === 'review' &&
+        /case 'failed': \{\s*const \{ title, detail \} =\s*describeAaError\([^\n]*\?\?\s*describeSendError\(outcome\.error, sellSymbol, evmChain\.displaySymbol\);\s*Alert\.alert\(title, detail\);[\s\S]{0,300}setAaQuote\(null\);\s*go\(AFTER\.smartSwap\.failed\);/.test(onAaSwap);
+    };
+    check('Swap (smart account): quote dropped, back to the review', swapDropsQuote(swapHook, swapAfter));
+    check('…mutant caught: the Swap failure that keeps its used-up quote',
+      !swapDropsQuote(swapHook.replace("        setAaQuote(null);\n        go(AFTER.smartSwap.failed);", '        go(AFTER.smartSwap.failed);'), swapAfter));
+    check('…mutant caught: the Swap failure that goes back to the smart-account confirm',
+      !swapDropsQuote(swapHook, { ...swapAfter, smartSwap: { ...swapAfter.smartSwap, failed: 'aa-confirm' } }));
     check('Guardians: operation dropped, back to where it was prepared',
       /setOperation\(null\);\s*setPhase\(op\.kind === 'install' \|\| op\.kind === 'renew' \? 'form' : 'overview'\);/.test(read('../src/screens/GuardiansScreen.tsx')));
     check('Change owner: rotation dropped, back to the overview',

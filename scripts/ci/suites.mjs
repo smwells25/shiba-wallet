@@ -167,6 +167,15 @@ export const APP_SCRIPTS = {
   'check-staking.mjs': { kind: 'offline', summary: 'counts' },
   'check-lending.mjs': { kind: 'offline', summary: 'counts' }, // Phase 26 item 2: the Lend screen (Aave v3 on Arbitrum Sepolia; the engine's recorded reads replayed, fake Kernel node and bundler).
   'check-swap.mjs': { kind: 'offline', summary: 'counts' },
+  // The Swap screen's flow separated from its layout (src/screens/swap/):
+  // every scenario of the screen against a record of what the screen did
+  // before the separation (fixtures/swap-trace-before.json), each step of
+  // swap-flow.ts with recording fakes and planted mutants, and what
+  // swap-flow.ts loads and reaches.
+  'check-swap-flow.mjs': { kind: 'offline', summary: 'counts' },
+  // The Swap screen run under Node with stand-ins, scenario by scenario, as a
+  // trace (used by check-swap-flow.mjs).
+  'swap-trace.mjs': { kind: 'helper' },
   'check-token-send.mjs': { kind: 'offline', summary: 'counts' },
   // Phase 13 item 2: paying the network fee in USDC through Circle's paymaster (fakes only).
   'check-token-gas.mjs': { kind: 'offline', summary: 'counts' },

@@ -453,6 +453,8 @@ const readSrc = (rel) => readFileSync(join(HERE, '..', rel), 'utf8');
 const FIELD = readSrc('src/components/TransactionNoteField.tsx');
 const SEND = readSrc('src/screens/SendScreen.tsx');
 const SWAP = readSrc('src/screens/SwapScreen.tsx');
+// The Swap screen's outcomes are mapped to its state in this hook; the views stay in the screen.
+const SWAP_FLOW = readSrc('src/screens/swap/useSwapFlow.ts');
 const SESSIONS = readSrc('src/screens/SessionsScreen.tsx');
 const WC = readSrc('src/components/WcApprovalSheet.tsx');
 /** The import of the field (it may share the line with the field's view helpers). */
@@ -503,7 +505,7 @@ function sendOk(src) {
     src.includes('<TransactionNoteField network={endpoint.network.chainId} txid={result.txid} userOpHash={null} />')
   );
 }
-function swapOk(src) {
+function swapOk(src, flowSrc = SWAP_FLOW) {
   const aaView = between(src, "if (phase === 'success' && aaResult) {", '</Screen>');
   const eoaView = between(src, "if (phase === 'success' && result) {", '</Screen>');
   return (
@@ -511,8 +513,8 @@ function swapOk(src) {
     rendersBeforeDone(aaView, '<TransactionNoteField network={sentNetwork} txid={aaResult.txHash} userOpHash={aaResult.userOpHash} />') &&
     rendersBeforeDone(eoaView, '<TransactionNoteField network={sentNetwork} txid={result.txid} userOpHash={null} />') &&
     // The network is captured when the swap is sent, before the success view shows.
-    src.includes("setSentNetwork(evmChain.caip2);\n      setResult(sent);") &&
-    src.includes("setSentNetwork(evmChain.caip2);\n      setAaResult({ userOpHash, receiptState: 'pending', success: null, txHash: null });")
+    flowSrc.includes("setSentNetwork(evmChain.caip2);\n        setResult(outcome.result);") &&
+    flowSrc.includes("setSentNetwork(evmChain.caip2);\n        setAaResult({ userOpHash, receiptState: 'pending', success: null, txHash: null });")
   );
 }
 function sessionsOk(src) {
@@ -698,6 +700,11 @@ check('mutant: the field placed after "Done" on the Swap view is caught',
   !swapOk(SWAP.replace(
     "        {sentNetwork ? <TransactionNoteField network={sentNetwork} txid={result.txid} userOpHash={null} /> : null}\n        <Button title=\"Done\" onPress={() => dismissKeyboardThenClose(() => navigation.popToTop())} />",
     "        <Button title=\"Done\" onPress={() => dismissKeyboardThenClose(() => navigation.popToTop())} />\n        {sentNetwork ? <TransactionNoteField network={sentNetwork} txid={result.txid} userOpHash={null} /> : null}")));
+check('mutant: the Swap network not captured before the regular swap\'s result is caught',
+  SWAP_FLOW.includes('        setSentNetwork(evmChain.caip2);\n        setResult(outcome.result);') &&
+    !swapOk(SWAP, SWAP_FLOW.replace('        setSentNetwork(evmChain.caip2);\n        setResult(outcome.result);', '        setResult(outcome.result);')));
+check('mutant: the Swap network not captured before the smart-account result is caught',
+  !swapOk(SWAP, SWAP_FLOW.replace("        setSentNetwork(evmChain.caip2);\n        setAaResult({ userOpHash,", '        setAaResult({ userOpHash,')));
 check('mutant: a Sessions progress record without its network is caught',
   !sessionsOk(SESSIONS.replace("setProgress({ kind: 'test', network: record.chain,", "setProgress({ kind: 'test',")));
 check('mutant: the Sessions render removed is caught', !sessionsOk(SESSIONS.replace(/<TransactionNoteField[\s\S]*?\/>/, '')));

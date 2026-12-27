@@ -307,17 +307,17 @@
    "prompt title"
   ],
   [
-   "src/screens/SwapScreen.tsx",
+   "src/screens/swap/useSwapFlow.ts",
    "Approve ${exact(quote.sellAmount, sellDecimals)} ${sellSymbol} for the swap contract",
    "prompt title"
   ],
   [
-   "src/screens/SwapScreen.tsx",
+   "src/screens/swap/useSwapFlow.ts",
    "Swap ${exact(quote.sellAmount, sellDecimals)} ${sellSymbol} for ${buySymbol}",
    "prompt title"
   ],
   [
-   "src/screens/SwapScreen.tsx",
+   "src/screens/swap/useSwapFlow.ts",
    "Swap ${exact(quote.sellAmount, sellDecimals)} ${sellSymbol} for ${buySymbol} from your smart account",
    "prompt title"
   ],

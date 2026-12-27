@@ -917,7 +917,9 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
     const GUARDED_PROMPTS = [
       ['src/screens/LendScreen.tsx', 'const aaSendGuarded = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('aa-sending');"],
       ['src/screens/BridgeScreen.tsx', 'const onAaSend = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('aa-sending');"],
-      ['src/screens/SwapScreen.tsx', 'const onAaSwap = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('aa-sending');"],
+      // The Swap screen's smart-account step: its 'signing' progress is what moves the screen to 'aa-sending'
+      // (SWAP_PHASE_AFTER.smartSwap.signing; check-swap-flow.mjs checks that mapping by behaviour).
+      ['src/screens/swap/swap-flow.ts', 'export async function swapFromSmartAccount(', 'await requireLocalAuth(', "progress({ kind: 'signing' });"],
       ['src/screens/StakingScreen.tsx', 'const onAaSend = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('aa-sending');"],
       ['src/screens/HandleScreen.tsx', 'const aaApproveGuarded = async (step: PrePromptStep) => {', 'if (!(await authorizeJob(job, aaQuote, url))) return;', "setPhase('aa-sending');"],
       // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
@@ -957,13 +959,18 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
     {
       // Completeness: each screen under the guard (except the off-line signing screen, which has no device prompt)
       // carries as many afterDeviceApproval calls as the table lists for it, so a new guarded prompt is noticed.
-      // Folders too: a screen split into parts keeps them in src/screens/<name>/.
+      // Folders too: a screen split into parts keeps them in src/screens/<name>/, and the steps of a screen's flow
+      // kept apart from React (src/screens/<name>/*.ts, such as swap/swap-flow.ts) are counted as well.
       const screens = readdirSync(join(APP_ROOT, 'src/screens'), { recursive: true }).filter((n) => n.endsWith('.tsx')).sort().map((n) => `src/screens/${n}`);
+      const flowFiles = readdirSync(join(APP_ROOT, 'src/screens'), { recursive: true }).filter((n) => n.endsWith('.ts')).sort().map((n) => `src/screens/${n}`);
       const guarded = screens.filter((f) => read(f).includes('usePrePromptGuard()') && !f.endsWith('ColdSignScreen.tsx'));
-      const files = [...guarded, 'src/wallet/WalletConnectContext.tsx'];
-      const mismatched = files.filter((f) => (read(f).match(/await afterDeviceApproval\(/g) ?? []).length !== GUARDED_PROMPTS.filter(([file]) => file === f).length);
+      const files = [...guarded, ...flowFiles, 'src/wallet/WalletConnectContext.tsx'];
+      const mismatchedWith = (readFile) => files.filter((f) => (readFile(f).match(/await afterDeviceApproval\(/g) ?? []).length !== GUARDED_PROMPTS.filter(([file]) => file === f).length);
+      const mismatched = mismatchedWith(read);
       check('phase 29 item 1 (b): the table covers every screen under the guard (and the WalletConnect provider), call for call',
-        guarded.length === 13 && mismatched.length === 0, mismatched.join(', '));
+        guarded.length === 13 && flowFiles.includes('src/screens/swap/swap-flow.ts') && mismatched.length === 0, mismatched.join(', '));
+      check('MUTANT (a second guarded prompt in the Swap flow, not in the table) is caught (source)',
+        mismatchedWith((f) => (f === 'src/screens/swap/swap-flow.ts' ? `${read(f)}\nawait afterDeviceApproval(step);\n` : read(f))).join() === 'src/screens/swap/swap-flow.ts');
     }
     {
       // The passkey-signed paths: the platform passkey prompt runs inside sendPasskeyCalls, after the screen has
@@ -984,6 +991,8 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
     // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
     const sendSrc = read('src/screens/SendScreen.tsx');
     check(`MUTANT (${'the Send confirm\'s phase set before the "approved" line is drawn'}) is caught (source)`, sitesOk((f) => f === 'src/screens/SendScreen.tsx' ? sendSrc.replace("    if (quote.kind === 'aa') await afterDeviceApproval(step);\n    setPhase('sending');", "    setPhase('sending');\n    if (quote.kind === 'aa') await afterDeviceApproval(step);") : read(f)).length === 1);
+    const swapFlowSrc = read('src/screens/swap/swap-flow.ts');
+    check(`MUTANT (${'the Swap smart-account step that moves to "aa-sending" before the "approved" line is drawn'}) is caught (source)`, sitesOk((f) => f === 'src/screens/swap/swap-flow.ts' ? swapFlowSrc.replace("  await afterDeviceApproval(step);\n  progress({ kind: 'signing' });", "  progress({ kind: 'signing' });\n  await afterDeviceApproval(step);") : read(f)).length === 1);
     const wcSrc = read('src/wallet/WalletConnectContext.tsx');
     check(`MUTANT (${'the WalletConnect provider without the "approved" stage'}) is caught (source)`, sitesOk((f) => f === 'src/wallet/WalletConnectContext.tsx' ? wcSrc.replace('      if (prePromptStep) await afterDeviceApproval(prePromptStep);\n', '') : read(f)).length === 1);
   }

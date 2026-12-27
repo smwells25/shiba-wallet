@@ -995,5 +995,32 @@
     "query.split (member of an unknown object: parameter)",
     "query.split (member of an unknown object: variable)",
     "require (unknown binding: global)"
+  ],
+  "swap: swap-flow.ts": [
+    "afterDeviceApproval (unknown binding: variable .afterDeviceApproval)",
+    "checkAaQuoteBeforeApproval (unknown binding: variable .checkAaQuoteBeforeApproval)",
+    "effects.bundle (member of an unknown object: parameter)",
+    "effects.bundleUrl (member of an unknown object: parameter)",
+    "effects.checkAllowance (member of an unknown object: parameter)",
+    "effects.currentEndpoint (member of an unknown object: parameter)",
+    "effects.isQuoteStale (member of an unknown object: parameter)",
+    "effects.markPreparedFrom (member of an unknown object: parameter)",
+    "effects.prepareAaSwap (member of an unknown object: parameter)",
+    "effects.prepareApproveSend (member of an unknown object: parameter)",
+    "effects.prepareSwapSend (member of an unknown object: parameter)",
+    "effects.prepareVia (member of an unknown object: parameter)",
+    "effects.requote (member of an unknown object: parameter)",
+    "effects.waitForAllowance (member of an unknown object: parameter)",
+    "endpointProblem (unknown binding: variable .endpointProblem)",
+    "input.expectedSigner (member of an unknown object: parameter)",
+    "input.preparedFrom (member of an unknown object: parameter)",
+    "isQuoteStale (unknown binding: variable .isQuoteStale)",
+    "progress (unknown binding: parameter)",
+    "requireLocalAuth (unknown binding: variable .requireLocalAuth)",
+    "sendAa (unknown binding: variable .sendAa)",
+    "sendEvm (unknown binding: variable .sendEvm)",
+    "signWith (unknown binding: variable .signWith)",
+    "spendingGateForQuote (unknown binding: variable .spendingGateForQuote)",
+    "step (unknown binding: parameter)"
   ]
 }

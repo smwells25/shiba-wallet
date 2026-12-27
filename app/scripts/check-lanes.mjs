@@ -1281,8 +1281,12 @@ await runBlock("the block opening with the check: the Send screen passes its lan
   check('wiring: the passkey Review throws its "Send again" refusal before quoting, and a passkey send that went out uses the pin up (as the owner path does)',
     /const passkeySameWay = aaResendNeedsSameWay\(aaResendPin\(\), passkeyLaneKey\(pbundle\)\);\n\s*if \(passkeySameWay\) throw passkeySameWay;/.test(send) &&
       /await sendPasskeyCalls\([\s\S]{0,900}?\);\n(?:\s*\/\/[^\n]*\n)*\s*setResendPinParam\(null\);/.test(send));
-  check('no other file passes the Send screen\'s option', ['src/wallet/passkeys.ts', 'src/wallet/token-gas.ts', 'src/wallet/cold-aa.ts', 'src/screens/SwapScreen.tsx', 'src/wallet/sessions.ts']
-    .every((rel) => !src(rel).includes('sendScreen: true')));
+  // The Swap screen's steps and their hook (src/screens/swap/) are read with the screen.
+  const sendScreenOptionFree = (read) => ['src/wallet/passkeys.ts', 'src/wallet/token-gas.ts', 'src/wallet/cold-aa.ts', 'src/screens/SwapScreen.tsx', 'src/screens/swap/swap-flow.ts', 'src/screens/swap/useSwapFlow.ts', 'src/wallet/sessions.ts']
+    .every((rel) => !read(rel).includes('sendScreen: true'));
+  check('no other file passes the Send screen\'s option', sendScreenOptionFree(src));
+  check('…mutant caught: the Swap screen\'s smart-account step passing the Send screen\'s option',
+    !sendScreenOptionFree((rel) => (rel === 'src/screens/swap/swap-flow.ts' ? src(rel).replace("{ kind: 'swap' }", "{ kind: 'swap', sendScreen: true }") : src(rel))));
   // The line about a parallel send, and the dropped operation's line in a
   // warning box, read off the confirm's elements over all of Send's parts.
   const alongsideOk = (q) => callSites(q, screenParts(q, 'Send'), 'aaQuoteAlongsideNotice')
@@ -1854,8 +1858,10 @@ await runBlock("the block opening with the check: prepareSessionRevoke passes th
   const wcApproval = src('src/components/WcApprovalSheet.tsx');
   check('…and the ERC-7715 installation of the WalletConnect sheet goes through prepareSessionInstall', wcApproval.includes('await prepareSessionInstall(loaded.bundle, smart.owner, smart.address, grant)'));
   // Every part of the Send screen, so a split-out part of it is searched too.
-  const files = ['src/wallet/passkeys.ts', 'src/wallet/token-gas.ts', 'src/wallet/cold-aa.ts', 'src/screens/SwapScreen.tsx', ...screenParts(appSource, 'Send'), 'src/wallet/subscriptions.ts', 'src/wallet/recurring.ts', 'src/wallet/dca.ts', 'src/screens/SessionsScreen.tsx'];
+  const files = ['src/wallet/passkeys.ts', 'src/wallet/token-gas.ts', 'src/wallet/cold-aa.ts', 'src/screens/SwapScreen.tsx', 'src/screens/swap/swap-flow.ts', 'src/screens/swap/useSwapFlow.ts', ...screenParts(appSource, 'Send'), 'src/wallet/subscriptions.ts', 'src/wallet/recurring.ts', 'src/wallet/dca.ts', 'src/screens/SessionsScreen.tsx'];
   check('no other file passes the revocation option', files.every((rel) => !src(rel).includes('revocation: true')));
+  check('…mutant caught: the Swap screen\'s hook passing the revocation option',
+    !files.every((rel) => !(rel === 'src/screens/swap/useSwapFlow.ts' ? `${src(rel)}\nconst o = { revocation: true };\n` : src(rel)).includes('revocation: true')));
   const screen = src('src/screens/SessionsScreen.tsx');
   check('subscriptions, recurring payments and recurring swaps are revoked through the same quote (every Revoke button calls onRevokeQuote, which calls prepareSessionRevoke)',
     (screen.match(/onRevokeQuote\(r/g) ?? []).length === 5 && screen.includes('await quoteOnNode((b) => prepareSessionRevoke(b, owner, record));') &&

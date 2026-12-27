@@ -683,10 +683,26 @@ await checkRejects(
 // ---------------------------------------------------------------------------
 {
   const { readFileSync } = await import('node:fs');
-  const swapSrc = readFileSync(new URL('../src/screens/SwapScreen.tsx', import.meta.url), 'utf8');
-  check("Swap: the smart-account submit passes kind 'swap' to sendAa", swapSrc.includes("sendAa(bundle, signer, aaQuote, { kind: 'swap' })") && !/sendAa\(bundle, signer, aaQuote\)/.test(swapSrc));
-  check('Swap: all eight error wordings pass the fee coin (evmChain.displaySymbol)',
-    (swapSrc.match(/describeSendError\(e, sellSymbol, evmChain\.displaySymbol\)/g) ?? []).length === 8 && !/describeSendError\(e, sellSymbol\)/.test(swapSrc));
+  // The steps live in src/screens/swap/swap-flow.ts, their outcomes are
+  // worded in src/screens/swap/useSwapFlow.ts and the views stay in the
+  // screen; the three are read as one text. check-swap-flow.mjs runs the
+  // smart-account step and checks the 'swap' kind by behaviour as well.
+  const swapRead = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
+  const swapSrc = ['src/screens/SwapScreen.tsx', 'src/screens/swap/swap-flow.ts', 'src/screens/swap/useSwapFlow.ts'].map(swapRead).join('\n');
+  const kindOk = (src) => src.includes("sendAa(bundle, signer, aaQuote, { kind: 'swap' })") && !/sendAa\(bundle, signer, aaQuote\)/.test(src);
+  /** Every describeSendError call of the screen names the fee coin, and there are eight. */
+  const feeCoinOk = (src) => {
+    const calls = src.match(/describeSendError\([^()]*\)/g) ?? [];
+    return calls.length === 8 && calls.every((c) => /^describeSendError\((?:e|outcome\.error), sellSymbol, evmChain\.displaySymbol\)$/.test(c));
+  };
+  check("Swap: the smart-account submit passes kind 'swap' to sendAa", kindOk(swapSrc));
+  check('Swap: all eight error wordings pass the fee coin (evmChain.displaySymbol)', feeCoinOk(swapSrc));
+  check("MUTANT (the smart-account submit without kind 'swap') is caught",
+    swapSrc.includes("sendAa(bundle, signer, aaQuote, { kind: 'swap' })") && !kindOk(swapSrc.replace("sendAa(bundle, signer, aaQuote, { kind: 'swap' })", 'sendAa(bundle, signer, aaQuote)')));
+  check('MUTANT (one error wording without the fee coin) is caught',
+    swapSrc.includes('describeSendError(outcome.error, sellSymbol, evmChain.displaySymbol)') &&
+      !feeCoinOk(swapSrc.replace('describeSendError(outcome.error, sellSymbol, evmChain.displaySymbol)', 'describeSendError(outcome.error, sellSymbol)')));
+  check('MUTANT (a ninth error wording) is caught', !feeCoinOk(`${swapSrc}\ndescribeSendError(e, sellSymbol, evmChain.displaySymbol)`));
 }
 
 // ---------------------------------------------------------------------------
@@ -706,9 +722,24 @@ await checkRejects(
     return h > 0 && c > h && f > c && g > f;
   };
   const guardScreen0 = readGuardSrc(new URL("../src/screens/SwapScreen.tsx", import.meta.url), 'utf8');
+  // The smart-account step itself is in swap-flow.ts; the hook hands it the
+  // guard's step (check-swap-flow.mjs runs the step and checks the order by
+  // behaviour as well).
+  const guardFlow0 = readGuardSrc(new URL("../src/screens/swap/swap-flow.ts", import.meta.url), 'utf8');
+  const guardHook0 = readGuardSrc(new URL("../src/screens/swap/useSwapFlow.ts", import.meta.url), 'utf8');
+  const smartGuardOk = (screen, flow, hook) =>
+    screen.includes('const prePrompt = usePrePromptGuard();') && screen.includes("const onAaSwapTap = () => void prePrompt.guard.run((step) => onAaSwap(step));") &&
+    /const onAaSwap = async \(step: PrePromptStep\) => \{[^]*?await swapFromSmartAccount\([^]*?\n {6}step,\n/.test(hook) &&
+    guardOrder(flow, "export async function swapFromSmartAccount(", "await checkAaQuoteBeforeApproval(bundle.bundler, aaQuote);", "await requireLocalAuth(");
   check("phase 27 item 2: Swap (smart account) \u2014 onAaSwap runs under the guard: the bundler check, then \"final\", then the device prompt",
-    guardScreen0.includes('const prePrompt = usePrePromptGuard();') && guardScreen0.includes("const onAaSwapTap = () => void prePrompt.guard.run((step) => onAaSwap(step));") &&
-      guardOrder(guardScreen0, "const onAaSwap = async (step: PrePromptStep) => {", "await checkAaQuoteBeforeApproval(bundle.bundler, aaQuote);", "requireLocalAuth("));
+    smartGuardOk(guardScreen0, guardFlow0, guardHook0));
+  check('MUTANT ("final" after the device prompt in the smart-account step) is caught',
+    guardFlow0.includes("  step('final');\n") &&
+      !smartGuardOk(guardScreen0, guardFlow0.replace("  step('final');\n", '').replace('  await afterDeviceApproval(step);\n', "  await afterDeviceApproval(step);\n  step('final');\n"), guardHook0));
+  check('MUTANT (the hook not handing the guard\'s step to the smart-account step) is caught',
+    !smartGuardOk(guardScreen0, guardFlow0, guardHook0.replace(/(await swapFromSmartAccount\([^]*?\n) {6}step,\n/, '$1')));
+  check('MUTANT (the confirm calling onAaSwap outside the guard) is caught',
+    !smartGuardOk(guardScreen0.replace("const onAaSwapTap = () => void prePrompt.guard.run((step) => onAaSwap(step));", 'const onAaSwapTap = () => void onAaSwap(() => {});'), guardFlow0, guardHook0));
   check("phase 27 item 2: Swap (smart account) \u2014 Approve and Back disabled while the guard runs, the busy line between them", guardScreen0.includes("              onPress={onAaSwapTap}\n              disabled={prePrompt.stage !== 'idle'}\n            />\n            <PrePromptCheckNote stage={prePrompt.stage} />\n            <Button title=\"Back\" variant=\"secondary\" onPress={() => setPhase('review')} disabled={prePrompt.stage !== 'idle'} />"));
   check("phase 27 item 2: Swap (smart account) \u2014 no confirm button still calls the handler outside the guard",
     ["onPress={() => void onAaSwap()}"].every((old) => !guardScreen0.includes(old)));

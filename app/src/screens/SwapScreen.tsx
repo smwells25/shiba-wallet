@@ -1,7 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Linking,
   Platform,
   Pressable,
@@ -20,14 +19,7 @@ import { Button, ImportedKeyNotice, WarningBox, screenStyle, switchColors, useFi
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
 import { localize, t, tx } from '../i18n/index';
-import {
-  callWithFailover,
-  getEndpoint,
-  reportEndpointFailure,
-  withEndpoint,
-  type NetworkEndpoint,
-  type UsableEndpoint,
-} from '../config/networks';
+import { getEndpoint, withEndpoint, type NetworkEndpoint } from '../config/networks';
 import { OfflineNotice, TechnicalDetail } from '../wallet/connectivity';
 import { sanitizeEndpointMessage } from '../config/endpoint-probe';
 import { useTheme } from '../theme';
@@ -40,47 +32,26 @@ import { SimulationOverride } from '../ui/SimulationOverride';
 import { consentSwitchLooks } from '../ui/consent-switch-looks';
 import { BalanceChangePreview } from '../components/BalanceChangePreview';
 import { RiskWarnings } from '../components/RiskWarnings';
-import { SpendingPolicyNotice, spendingGateForQuote } from '../components/SpendingPolicyViews';
+import { SpendingPolicyNotice } from '../components/SpendingPolicyViews';
 import { useWallet } from '../wallet/WalletContext';
 import { usePrefs } from '../wallet/PrefsContext';
-import { requireLocalAuth } from '../wallet/biometric';
 import {
   fetchNativeBalance,
   formatBalanceDisplay,
   formatUnits,
-  parseUnits,
   spokenAmount,
 } from '../wallet/balances';
 import { fetchErc20Balance } from '../wallet/erc20';
 import { listTokens } from '../wallet/tokens';
-import {
-  EVM_CHAIN_ID,
-  QUOTE_ENDPOINT_CHANGED_TITLE,
-  describeSendError,
-  quoteEndpointChange,
-  sendEvm,
-  type EvmSendQuote,
-  type SendResult,
-} from '../wallet/send';
+import { EVM_CHAIN_ID } from '../wallet/send';
 import {
   DEFAULT_SLIPPAGE_BPS,
   NATIVE_TOKEN_ADDRESS,
   SLIPPAGE_CHOICES_BPS,
-  assertSellBalance,
-  checkAllowance,
-  describeSwapFailure,
-  estimateSwapFee,
-  fetchSwapQuote,
   getSwapConfig,
   impliedRate,
-  isQuoteStale,
-  prepareAaSwap,
-  prepareApproveSend,
-  prepareSwapSend,
   validateSlippageBps,
-  waitForAllowance,
   type SwapConfig,
-  type SwapQuoteView,
 } from '../wallet/swap';
 import {
   KERNEL_BUNDLER_NOTE,
@@ -88,47 +59,26 @@ import {
   aaAccountTypeLabel,
   aaSenderLabel,
   createAaClientFromConfig,
-  checkAaQuoteBeforeApproval,
-  describeAaError,
   effectiveAaAccountType,
   getAaConfig,
   isAaConfigured,
   resolveAaSender,
-  sendAa,
-  waitForAaReceipt,
   type AaChainConfig,
-  type AaClientBundle,
-  type AaSendQuote,
 } from '../wallet/aa';
 import { PREVIEW_AA_NOTE } from '../wallet/simulation';
 import { Eip7702QuoteNotice } from '../components/DelegationViews';
 import { AaDepositNote } from '../components/AaDepositNote';
 import { NOTE_VIEW_SCROLL_PROPS, TransactionNoteField, dismissKeyboardThenClose } from '../components/TransactionNoteField';
 import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
-import { afterDeviceApproval, type PrePromptStep } from '../wallet/pre-prompt-guard';
 import { usePrices } from '../wallet/usePrices';
 import { fiatLine, formatFiat, nativePriceAssetId, tokenPriceAssetId } from '../wallet/prices';
 import { Screen } from '../ui/Screen';
 import type { ScreenLayout } from '../ui/screen-style';
 import { TextField, type TextFieldLook } from '../ui/TextField';
+import type { SwapAsset } from './swap/swap-flow';
+import { bindSwapActions, useSwapFlow } from './swap/useSwapFlow';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Swap'>;
-
-type Phase =
-  | 'form'
-  | 'quoting'
-  | 'review'
-  | 'preparing'
-  | 'approve'
-  | 'approving'
-  | 'confirm'
-  | 'sending'
-  | 'aa-confirm'
-  | 'aa-sending'
-  | 'success';
-
-/** 'native' is the chain's own coin (ETH); tokens come from the tracked list. */
-type SwapAsset = 'native' | FungibleAsset;
 
 const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
 
@@ -171,7 +121,30 @@ export function SwapScreen({ navigation }: Props) {
   const [config, setConfig] = useState<SwapConfig | null | undefined>(undefined);
   const [tokens, setTokens] = useState<FungibleAsset[]>([]);
 
-  const [phase, setPhase] = useState<Phase>('form');
+  const flow = useSwapFlow();
+  const {
+    phase,
+    setPhase,
+    formError,
+    setFormError,
+    notice,
+    quoteView,
+    setQuoteView,
+    feeInfo,
+    approveQuote,
+    approveTxid,
+    sendQuote,
+    quotedUrl,
+    overrideSimulation,
+    setOverrideSimulation,
+    result,
+    preparedFromShown,
+    aaQuote,
+    setAaQuote,
+    setSmartSession,
+    aaResult,
+    sentNetwork,
+  } = flow;
   // Phase 27 item 2: the smart-account confirm's busy state while the checks before the device prompt run.
   const prePrompt = usePrePromptGuard();
   const [sellAsset, setSellAsset] = useState<SwapAsset>('native');
@@ -188,56 +161,11 @@ export function SwapScreen({ navigation }: Props) {
   // line under the plain sentence (same rule as the Activity screen).
   const [sellBalanceDetail, setSellBalanceDetail] = useState<string | null>(null);
   const [sellBalanceTry, setSellBalanceTry] = useState(0);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-
-  const [quoteView, setQuoteView] = useState<SwapQuoteView | null>(null);
-  const [feeInfo, setFeeInfo] = useState<{
-    zeroExGas: bigint | null;
-    worstCaseFee: bigint | null;
-  } | null>(null);
-  const [approveQuote, setApproveQuote] = useState<EvmSendQuote | null>(null);
-  const [approveTxid, setApproveTxid] = useState<string | null>(null);
-  const [sendQuote, setSendQuote] = useState<EvmSendQuote | null>(null);
-  // The endpoint URL the current approve or swap quote was prepared
-  // through; it is signed and broadcast only through this URL, and only
-  // while the wallet would still use it (send.ts quoteEndpointChange).
-  const [quotedUrl, setQuotedUrl] = useState<string | null>(null);
-  const [overrideSimulation, setOverrideSimulation] = useState(false);
-  const [result, setResult] = useState<SendResult | null>(null);
-  // The address the approve/swap transactions were prepared for (nonce,
-  // balance, simulation). signWith refuses to sign unless the active
-  // account's key controls exactly this address. On the smart-account path
-  // this is the OWNER EOA (the key that signs the UserOperation).
-  const preparedFrom = useRef<string | null>(null);
-  // The same address as state, for display on the confirm screens (a ref
-  // must not be read while rendering). Both are written together by
-  // markPreparedFrom; the signing path keeps reading the ref.
-  const [preparedFromShown, setPreparedFromShown] = useState<string | null>(null);
-  const markPreparedFrom = (address: string) => {
-    preparedFrom.current = address;
-    setPreparedFromShown(address);
-  };
 
   // Smart-account mode (see the component comment).
   const [aaConfig, setAaConfig] = useState<AaChainConfig | null>(null);
   const [aaEnabled, setAaEnabled] = useState(false);
   const [aaSender, setAaSender] = useState<string | null>(null);
-  const [aaQuote, setAaQuote] = useState<AaSendQuote | null>(null);
-  const aaBundle = useRef<AaClientBundle | null>(null);
-  // The node URL the smart-account bundle was built with (its quotes come
-  // from it, so the send is pinned to it like the EOA path).
-  const aaBundleUrl = useRef<string | null>(null);
-  const [aaResult, setAaResult] = useState<{
-    userOpHash: string;
-    receiptState: 'pending' | 'found' | 'timeout';
-    success: boolean | null;
-    txHash: string | null;
-  } | null>(null);
-  // CAIP-2 id of the network the swap was sent on, captured at sending so a
-  // note typed on the success view is saved for that network even if the
-  // active network changes while the view is open.
-  const [sentNetwork, setSentNetwork] = useState<string | null>(null);
 
   useEffect(() => {
     navigation.setOptions({ title: tx('Swap') });
@@ -334,8 +262,7 @@ export function SwapScreen({ navigation }: Props) {
   // handler clears the previous address; nothing is set synchronously here.
   useEffect(() => {
     if (!aaActive || !url || !aaConfig || !activeAccount || !account) {
-      aaBundle.current = null;
-      aaBundleUrl.current = null;
+      setSmartSession(null, null);
       return;
     }
     let cancelled = false;
@@ -347,8 +274,7 @@ export function SwapScreen({ navigation }: Props) {
           accountIndex: activeAccount.index,
           ownerAddress: account.address,
         });
-        aaBundle.current = bundle;
-        aaBundleUrl.current = url;
+        setSmartSession(bundle, url);
         return resolveAaSender(bundle, account.address);
       })
       .then(
@@ -365,7 +291,7 @@ export function SwapScreen({ navigation }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [aaActive, url, aaConfig, activeAccount, account, evmChain.chainIdDecimal]);
+  }, [aaActive, url, aaConfig, activeAccount, account, evmChain.chainIdDecimal, setFormError, setSmartSession]);
 
   // The 0x taker and balance holder: the smart account on the AA path.
   const holder = aaActive ? aaSender : (account?.address ?? null);
@@ -483,517 +409,39 @@ export function SwapScreen({ navigation }: Props) {
   const currentSlippageBps = (): number =>
     slippageMode === 'custom' ? validateSlippageBps(customBpsText) : presetBps;
 
-  const requote = async (): Promise<SwapQuoteView | null> => {
-    if (!url || !buyAsset) return null;
-    if (!holder) {
-      throw new Error('The smart-account address is not resolved yet; try again in a moment.');
-    }
-    const amount = parseUnits(amountText, sellDecimals);
-    const view = await fetchSwapQuote({
-      apiKey,
-      // ACTIVE chain id from the profile — 11155111 in Sepolia test mode.
-      chainIdDecimal: evmChain.chainIdDecimal,
-      sellToken: addressOf(sellAsset),
-      buyToken: addressOf(buyAsset),
-      sellAmount: amount,
-      // The wallet address, or the smart account on the AA path (it holds
-      // the sell asset and executes the call).
-      taker: holder,
-      slippageBps: currentSlippageBps(),
-    });
-    setQuoteView(view);
-    if (view.result.ok) {
-      const quoted = view.result.quote;
-      try {
-        const { value: fee } = await withEndpoint(EVM_CHAIN_ID, (ep) => estimateSwapFee(ep.url, quoted));
-        setFeeInfo({ zeroExGas: fee.zeroExGas, worstCaseFee: fee.worstCaseFee });
-      } catch {
-        setFeeInfo(null);
-      }
-    } else {
-      setFeeInfo(null);
-    }
-    return view;
-  };
+  // The handlers of this render: each runs a step of swap/swap-flow.ts with the
+  // real effects (swap/useSwapFlow.ts) and shows its outcome as before.
+  const { onGetQuote, onRefreshQuote, onContinue, onApprove, onSwap, onAaSwap } = bindSwapActions(flow, {
+    account,
+    evmChain,
+    url,
+    holder,
+    apiKey,
+    sellAsset,
+    buyAsset,
+    amountText,
+    sellDecimals,
+    sellSymbol,
+    buySymbol,
+    sellBalance,
+    quote,
+    currentSlippageBps,
+    addressOf,
+    aaActive,
+    aaType,
+    setEndpoint,
+    signWith,
+    exact,
+  });
 
   /**
-   * The node endpoint to prepare an approve or swap transaction through,
-   * resolved NOW (failover elsewhere or a Settings change may have moved
-   * it since this screen opened). The screen follows it.
-   */
-  const currentEndpoint = async (): Promise<UsableEndpoint> => {
-    const fresh = await getEndpoint(EVM_CHAIN_ID);
-    if (!fresh || fresh.url === null) {
-      setEndpoint(fresh ?? null);
-      throw new Error('No Ethereum endpoint is configured. Set one in Settings → Network endpoints.');
-    }
-    if (fresh.network.chainId !== evmChain.caip2) {
-      throw new Error('The network changed while this screen was open. Start the swap again.');
-    }
-    if (fresh.url !== url) setEndpoint(fresh);
-    return { ...fresh, url: fresh.url };
-  };
-
-  /**
-   * Prepares through `start` with the shared failover rule; the whole
-   * preparation runs again from scratch on the next healthy candidate when
-   * a default endpoint fails. Returns the value and the URL that produced
-   * it (the URL the transaction must later be sent through).
-   */
-  const prepareVia = async <T,>(
-    start: UsableEndpoint,
-    operation: (ep: UsableEndpoint) => Promise<T>,
-  ): Promise<{ value: T; url: string }> => {
-    const outcome = await callWithFailover(start, operation);
-    if (outcome.switched) setEndpoint(outcome.endpoint);
-    return { value: outcome.value, url: outcome.endpoint.url };
-  };
-
-  /**
-   * Quote pinning before any signature: null when `pinned` is still the
-   * URL the wallet would use, else the plain refusal to show.
-   */
-  const pinnedEndpointProblem = async (pinned: string): Promise<string | null> => {
-    let current: string | null = null;
-    try {
-      current = (await getEndpoint(EVM_CHAIN_ID))?.url ?? null;
-    } catch {
-      current = null;
-    }
-    return quoteEndpointChange(pinned, current);
-  };
-
-  /** Each allowance poll asks the endpoint the wallet would use right now. */
-  const allowancePollUrl = async (): Promise<string> => {
-    const ep = await getEndpoint(EVM_CHAIN_ID);
-    if (!ep || ep.url === null || ep.network.chainId !== evmChain.caip2) {
-      throw new Error('No usable Ethereum endpoint for this network right now.');
-    }
-    return ep.url;
-  };
-
-  const onGetQuote = async () => {
-    if (!url) return;
-    setFormError(null);
-    setNotice(null);
-    if (!buyAsset) {
-      setFormError(tx('Pick an asset to receive.'));
-      return;
-    }
-    let amount: bigint;
-    let bps: number;
-    try {
-      amount = parseUnits(amountText, sellDecimals);
-      if (amount <= 0n) throw new Error('Amount must be greater than zero');
-      bps = currentSlippageBps();
-      void bps;
-      if (sellBalance !== null) assertSellBalance(amount, sellBalance, sellSymbol);
-    } catch (e) {
-      setFormError(e instanceof Error ? e.message : tx('Invalid input.'));
-      return;
-    }
-    setPhase('quoting');
-    try {
-      const view = await requote();
-      if (view && !view.result.ok) {
-        setFormError(describeSwapFailure(view.result));
-        setPhase('form');
-        return;
-      }
-      setPhase('review');
-    } catch (e) {
-      setFormError(e instanceof Error ? e.message : tx('The quote request failed.'));
-      setPhase('form');
-    }
-  };
-
-  /**
-   * Review → the execute pipeline. A stale quote is refreshed and the user
-   * stays on review to see the new numbers; a fresh one proceeds to the
-   * allowance check (token sells; native ETH needs no approval per the 0x
-   * docs) and then to the standard send confirm.
-   */
-  const onContinue = async () => {
-    if (!url || !quoteView || !quote) return;
-    setNotice(null);
-    if (isQuoteStale(quoteView.quotedAt)) {
-      setPhase('quoting');
-      try {
-        const view = await requote();
-        if (view && !view.result.ok) {
-          setFormError(describeSwapFailure(view.result));
-          setPhase('form');
-          return;
-        }
-        setNotice(tx('The quote was older than 60 seconds, so it was refreshed with current prices. Review the updated numbers before continuing.'));
-        setPhase('review');
-      } catch (e) {
-        setFormError(e instanceof Error ? e.message : tx('The quote refresh failed.'));
-        setPhase('form');
-      }
-      return;
-    }
-    setPhase('preparing');
-    if (aaActive) {
-      try {
-        const bundle = aaBundle.current;
-        if (!bundle) throw new Error('Smart-account session expired; go back and quote again.');
-        markPreparedFrom(account.address);
-        const prepared = await prepareAaSwap(
-          bundle,
-          account.address,
-          sellAsset === 'native'
-            ? null
-            : { token: sellAsset.assetId.reference, symbol: sellAsset.symbol },
-          quote,
-        );
-        setAaQuote(prepared);
-        setPhase('aa-confirm');
-      } catch (e) {
-        const { title, detail } =
-          (aaType ? describeAaError(e, { accountType: aaType, deployed: null }) : null) ??
-          describeSendError(e, sellSymbol, evmChain.displaySymbol);
-        setFormError(`${title}\n${detail}`);
-        setPhase('review');
-      }
-      return;
-    }
-    try {
-      const start = await currentEndpoint();
-      // The allowance check and the transaction it leads to come from the
-      // same endpoint (one failover-wrapped preparation).
-      const { value: next, url: preparedUrl } = await prepareVia(start, async (ep) => {
-        if (sellAsset !== 'native') {
-          const amount = quote.sellAmount;
-          const { sufficient } = await checkAllowance(
-            ep.url,
-            sellAsset.assetId.reference,
-            account.address,
-            quote.transaction.to,
-            amount,
-          );
-          if (!sufficient) {
-            const prepared = await prepareApproveSend(
-              ep.url,
-              account.address,
-              sellAsset.assetId.reference,
-              quote.transaction.to,
-              amount, // exactly the sell amount — never unlimited
-              evmChain.caip2,
-            );
-            return { kind: 'approve' as const, prepared };
-          }
-        }
-        const prepared = await prepareSwapSend(ep.url, account.address, quote, evmChain.caip2);
-        return { kind: 'swap' as const, prepared };
-      });
-      markPreparedFrom(account.address);
-      setQuotedUrl(preparedUrl);
-      setOverrideSimulation(false);
-      if (next.kind === 'approve') {
-        setApproveQuote(next.prepared);
-        setPhase('approve');
-        return;
-      }
-      setSendQuote(next.prepared);
-      setPhase('confirm');
-    } catch (e) {
-      const { title, detail } = describeSendError(e, sellSymbol, evmChain.displaySymbol);
-      setFormError(`${title}\n${detail}`);
-      setPhase('review');
-    }
-  };
-
-  /** Step 1 of 2 (token sells only): sign+broadcast the exact approve. */
-  const onApprove = async () => {
-    if (!quotedUrl || !approveQuote || !quote || sellAsset === 'native') return;
-    const approveUrl = quotedUrl;
-    const changed = await pinnedEndpointProblem(approveUrl);
-    if (changed) {
-      Alert.alert(QUOTE_ENDPOINT_CHANGED_TITLE, changed);
-      setApproveQuote(null);
-      setPhase('review');
-      return;
-    }
-    const auth = await requireLocalAuth(
-      `Approve ${exact(quote.sellAmount, sellDecimals)} ${sellSymbol} for the swap contract`,
-    );
-    if (!auth.ok) {
-      Alert.alert(tx('Not approved'), auth.message);
-      return;
-    }
-    setPhase('approving');
-    try {
-      const sent = await signWith(EVM_CHAIN_ID, preparedFrom.current ?? '', (signer) =>
-        sendEvm(approveUrl, signer, approveQuote, evmChain.explorerTxBase),
-      );
-      setApproveTxid(sent.txid);
-      // Polls follow the endpoint the wallet would use NOW: a default that
-      // fails a poll is reported, so the next poll goes to a healthy one.
-      const confirmed = await waitForAllowance(
-        allowancePollUrl,
-        sellAsset.assetId.reference,
-        account.address,
-        quote.transaction.to,
-        quote.sellAmount,
-        {
-          onPollError: (_error, pollUrl) => {
-            if (pollUrl) reportEndpointFailure(evmChain.caip2, pollUrl);
-          },
-        },
-      );
-      if (!confirmed) {
-        Alert.alert(
-          tx('Approval not confirmed yet'),
-          t('swap.approval.notConfirmed', { txid: sent.txid }),
-        );
-        setPhase('review');
-        return;
-      }
-      // The wait can take a while, so the swap calldata is re-quoted
-      // rather than reusing what was priced before the approval.
-      const view = await requote();
-      if (!view || !view.result.ok) {
-        setFormError(
-          view && view.result.ok === false
-            ? describeSwapFailure(view.result)
-            : tx('The post-approval quote failed.'),
-        );
-        setPhase('form');
-        return;
-      }
-      const fresh = view.result.quote;
-      if (fresh.transaction.to.toLowerCase() !== quote.transaction.to.toLowerCase()) {
-        // The spender the user approved is not the one the new quote pulls
-        // through — do not silently chain another approval.
-        setFormError(tx('The refreshed quote uses a different swap contract than the one just approved. Start the swap again to review the new approval.'));
-        setPhase('form');
-        return;
-      }
-      const start = await currentEndpoint();
-      const { value: prepared, url: preparedUrl } = await prepareVia(start, (ep) =>
-        prepareSwapSend(ep.url, account.address, fresh, evmChain.caip2),
-      );
-      markPreparedFrom(account.address);
-      setQuotedUrl(preparedUrl);
-      setSendQuote(prepared);
-      setOverrideSimulation(false);
-      setNotice(tx('Approval confirmed. The quote was refreshed after the approval — these are the final numbers.'));
-      setPhase('confirm');
-    } catch (e) {
-      const { title, detail } = describeSendError(e, sellSymbol, evmChain.displaySymbol);
-      Alert.alert(title, detail);
-      setPhase('approve');
-    }
-  };
-
-  /** Final step: sign+broadcast the 0x transaction via the existing path. */
-  const onSwap = async () => {
-    if (!quotedUrl || !sendQuote || !quoteView || !quote) return;
-    if (isQuoteStale(quoteView.quotedAt)) {
-      setPhase('preparing');
-      try {
-        const view = await requote();
-        if (!view || !view.result.ok) {
-          setFormError(
-            view && view.result.ok === false
-              ? describeSwapFailure(view.result)
-              : tx('The quote refresh failed.'),
-          );
-          setPhase('form');
-          return;
-        }
-        const refreshed = view.result.quote;
-        const start = await currentEndpoint();
-        const { value: prepared, url: preparedUrl } = await prepareVia(start, (ep) =>
-          prepareSwapSend(ep.url, account.address, refreshed, evmChain.caip2),
-        );
-        markPreparedFrom(account.address);
-        setQuotedUrl(preparedUrl);
-        setSendQuote(prepared);
-        setOverrideSimulation(false);
-        setNotice(tx('The quote was older than 60 seconds, so it was refreshed and re-checked. Review the updated numbers, then confirm again.'));
-        setPhase('confirm');
-      } catch (e) {
-        const { title, detail } = describeSendError(e, sellSymbol, evmChain.displaySymbol);
-        setFormError(`${title}\n${detail}`);
-        setPhase('review');
-      }
-      return;
-    }
-    const swapUrl = quotedUrl;
-    const changed = await pinnedEndpointProblem(swapUrl);
-    if (changed) {
-      Alert.alert(QUOTE_ENDPOINT_CHANGED_TITLE, changed);
-      setSendQuote(null);
-      setPhase('review');
-      return;
-    }
-    // App-enforced spending limits (phase 12 item 3): sell side, after the
-    // eth_call gate, before the biometric gate.
-    const swapFrom = preparedFrom.current ?? account.address;
-    const withinLimits = await spendingGateForQuote({
-      chain: evmChain.caip2,
-      owner: swapFrom,
-      from: swapFrom,
-      quote: sendQuote,
-      url: swapUrl,
-      ...(sellAsset === 'native' ? {} : { quoteOutflows: [{ token: sellAsset.assetId.reference, amount: quote.sellAmount }] }),
-    });
-    if (!withinLimits) return;
-    const auth = await requireLocalAuth(
-      `Swap ${exact(quote.sellAmount, sellDecimals)} ${sellSymbol} for ${buySymbol}`,
-    );
-    if (!auth.ok) {
-      Alert.alert(tx('Not sent'), auth.message);
-      return;
-    }
-    setPhase('sending');
-    try {
-      const sent = await signWith(EVM_CHAIN_ID, preparedFrom.current ?? '', (signer) =>
-        sendEvm(swapUrl, signer, sendQuote, evmChain.explorerTxBase),
-      );
-      setSentNetwork(evmChain.caip2);
-      setResult(sent);
-      setPhase('success');
-    } catch (e) {
-      const { title, detail } = describeSendError(e, sellSymbol, evmChain.displaySymbol);
-      Alert.alert(title, detail);
-      setPhase('confirm');
-    }
-  };
-
-  /**
-   * Smart-account execute: ONE UserOperation carrying the whole batch. A
-   * stale quote is refreshed (with the smart account as taker) and
-   * re-prepared, and the user reviews again; otherwise biometric gate, then
-   * the owner key signs through signWith (expectAddress = the owner EOA the
-   * operation was prepared for).
-   */
-  /**
-   * The swap as one smart-account operation, under the pre-prompt guard (phase 27 item 2, as on the Lend
+   * The swap as one smart-account operation, under the pre-prompt guard (as on the Lend
    * screen): from the tap until the handler returns Approve and Back are
    * disabled and a second tap starts nothing; the busy line shows while the
    * bundler check ('bundler') and then the spending checks ('final') run, before the
    * device prompt.
    */
   const onAaSwapTap = () => void prePrompt.guard.run((step) => onAaSwap(step));
-  const onAaSwap = async (step: PrePromptStep) => {
-    if (!url || !aaQuote || !quoteView || !quote) return;
-    const bundle = aaBundle.current;
-    if (!bundle) {
-      Alert.alert(tx('Not sent'), tx('Smart-account session expired; go back and quote again.'));
-      return;
-    }
-    if (isQuoteStale(quoteView.quotedAt)) {
-      setPhase('preparing');
-      try {
-        const view = await requote();
-        if (!view || !view.result.ok) {
-          setFormError(
-            view && view.result.ok === false
-              ? describeSwapFailure(view.result)
-              : tx('The quote refresh failed.'),
-          );
-          setPhase('form');
-          return;
-        }
-        markPreparedFrom(account.address);
-        const prepared = await prepareAaSwap(
-          bundle,
-          account.address,
-          sellAsset === 'native'
-            ? null
-            : { token: sellAsset.assetId.reference, symbol: sellAsset.symbol },
-          view.result.quote,
-        );
-        setAaQuote(prepared);
-        setNotice(tx('The quote was older than 60 seconds, so it was refreshed and re-estimated. Review the updated numbers, then confirm again.'));
-        setPhase('aa-confirm');
-      } catch (e) {
-        const { title, detail } =
-          describeAaError(e, { accountType: bundle.accountType, deployed: null }) ??
-          describeSendError(e, sellSymbol, evmChain.displaySymbol);
-        setFormError(`${title}\n${detail}`);
-        setPhase('review');
-      }
-      return;
-    }
-    const bundleUrl = aaBundleUrl.current;
-    const changed = bundleUrl ? await pinnedEndpointProblem(bundleUrl) : null;
-    if (changed) {
-      Alert.alert(QUOTE_ENDPOINT_CHANGED_TITLE, changed);
-      setAaQuote(null);
-      setPhase('review');
-      return;
-    }
-    // The bundler's fee floor, BEFORE the spending-limit and device checks
-    // (aa.ts checkAaQuoteBeforeApproval): a floor that rose above the
-    // reviewed fees sends the user back to the review, whose next step
-    // prepares a fresh operation, without having approved anything.
-    try {
-      await checkAaQuoteBeforeApproval(bundle.bundler, aaQuote);
-    } catch (e) {
-      const { title, detail } =
-        describeAaError(e, { accountType: aaQuote.accountType, deployed: aaQuote.deployed }) ??
-        describeSendError(e, sellSymbol, evmChain.displaySymbol);
-      Alert.alert(title, detail);
-      setAaQuote(null);
-      setPhase('review');
-      return;
-    }
-    step('final');
-    // App-enforced spending limits (phase 12 item 3): the batch's sell side,
-    // after the bundler-estimate gate, before the biometric gate.
-    const withinLimits = await spendingGateForQuote({
-      chain: evmChain.caip2,
-      owner: preparedFrom.current ?? account.address,
-      from: preparedFrom.current ?? account.address,
-      quote: aaQuote,
-      url: bundleUrl ?? url,
-      ...(sellAsset === 'native' ? {} : { quoteOutflows: [{ token: sellAsset.assetId.reference, amount: quote.sellAmount }] }),
-    });
-    if (!withinLimits) return;
-    const auth = await requireLocalAuth(
-      `Swap ${exact(quote.sellAmount, sellDecimals)} ${sellSymbol} for ${buySymbol} from your smart account`,
-    );
-    if (!auth.ok) {
-      Alert.alert(tx('Not sent'), auth.message);
-      return;
-    }
-    await afterDeviceApproval(step);
-    setPhase('aa-sending');
-    try {
-      const { userOpHash } = await signWith(EVM_CHAIN_ID, preparedFrom.current ?? '', (signer) =>
-        sendAa(bundle, signer, aaQuote, { kind: 'swap' }),
-      );
-      setSentNetwork(evmChain.caip2);
-      setAaResult({ userOpHash, receiptState: 'pending', success: null, txHash: null });
-      setPhase('success');
-      void waitForAaReceipt(bundle, userOpHash, { timeoutMs: 120_000, pollMs: 3_000 }).then(
-        ({ summary }) =>
-          setAaResult((prev) =>
-            prev && prev.userOpHash === userOpHash
-              ? { ...prev, receiptState: 'found', success: summary.success, txHash: summary.txHash }
-              : prev,
-          ),
-        () =>
-          setAaResult((prev) =>
-            prev && prev.userOpHash === userOpHash ? { ...prev, receiptState: 'timeout' } : prev,
-          ),
-      );
-    } catch (e) {
-      const { title, detail } =
-        describeAaError(e, { accountType: aaQuote.accountType, deployed: aaQuote.deployed }) ??
-        describeSendError(e, sellSymbol, evmChain.displaySymbol);
-      Alert.alert(title, detail);
-      // The smart-account quote went out once and is used up (aa.ts
-      // claimQuoteForSubmission): back to the review, whose next step
-      // prepares a fresh operation with fresh fees.
-      setAaQuote(null);
-      setPhase('review');
-    }
-  };
 
   // ------------------------------------------- success (smart account)
   if (phase === 'success' && aaResult) {
@@ -1526,24 +974,7 @@ export function SwapScreen({ navigation }: Props) {
             <Button
               title="Refresh quote"
               variant="secondary"
-              onPress={() => {
-                setNotice(null);
-                setFormError(null);
-                setPhase('quoting');
-                void requote()
-                  .then((view) => {
-                    if (view && !view.result.ok) {
-                      setFormError(describeSwapFailure(view.result));
-                      setPhase('form');
-                    } else {
-                      setPhase('review');
-                    }
-                  })
-                  .catch((e) => {
-                    setFormError(e instanceof Error ? e.message : tx('The quote refresh failed.'));
-                    setPhase('form');
-                  });
-              }}
+              onPress={onRefreshQuote}
             />
             <Button title="Back" variant="secondary" onPress={() => setPhase('form')} />
           </>
